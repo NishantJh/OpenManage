@@ -158,9 +158,18 @@ export type ConfigBatchItem = {
   label: string;
   old_value: string;
   new_value: string;
+  op?: "set" | "unset" | "add_section" | "delete_section" | "reorder";
+  config?: string;
+  section?: string;
+  section_type?: string;
+  values?: Record<string, string>;
+  order?: string[];
+  old_order?: string[];
+  created_section?: string;
 };
 export type ConfigChangeBatchRecord = ConfigChangeRecord & {
   changes: ConfigBatchItem[];
+  disruption_acknowledged?: boolean;
   undo_of?: number;
   can_undo?: boolean;
 };
@@ -902,6 +911,8 @@ export type IpamView = {
   routers: IpamRouter[];
   conflicts: IpamConflict[];
   notes: string[];
+  live_as_of: string | null;
+  live_stale: boolean;
 };
 export type ChatDestination = {
   id: string;
@@ -1286,6 +1297,8 @@ export interface GuestPassPreview {
   networks: GuestPassNetwork[];
   snapshot_captured_at: string | null;
   note?: string;
+  needs_hostapd_utils?: boolean;
+  hostapd_utils_note?: string;
 }
 export type PracticeFinding = {
   device_id: string;

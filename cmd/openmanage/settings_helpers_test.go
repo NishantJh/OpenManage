@@ -34,8 +34,8 @@ func TestBatchGrantObjects(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := batchGrantObjects(c.fields); !reflect.DeepEqual(got, c.want) {
-				t.Fatalf("batchGrantObjects = %v, want %v", got, c.want)
+			if got := batchAllGrantObjects(c.fields, nil); !reflect.DeepEqual(got, c.want) {
+				t.Fatalf("batchAllGrantObjects = %v, want %v", got, c.want)
 			}
 		})
 	}

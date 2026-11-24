@@ -17,8 +17,8 @@ import (
 const (
 	configBatchSetting     = "settings.batch"
 	configBatchBodyLimit   = 32 * 1024
-	configBatchMaxItems    = 12
-	configBatchMaxGroups   = 4
+	configBatchMaxItems    = 64
+	configBatchMaxGroups   = 16
 	configBatchMaxPackages = 128
 	// The roaming profile writes several options on every radio of an access point in one
 	// batch, so its batches may be larger than the ones the settings editor accepts.
@@ -36,6 +36,14 @@ type configBatchInput struct {
 	// Remove deletes the option instead of setting it; Value must be empty. Only
 	// fields marked Removable accept it.
 	Remove bool `json:"remove,omitempty"`
+	// L3 section operations: Op is ""/"set", "unset", "add_section", "delete_section", or "reorder".
+	// Section and Order always use real UCI section IDs (cfgXXXXXX or named IDs), never @type[n].
+	Op          string            `json:"op,omitempty"`
+	Config      string            `json:"config,omitempty"`
+	Section     string            `json:"section,omitempty"`
+	SectionType string            `json:"section_type,omitempty"`
+	Values      map[string]string `json:"values,omitempty"`
+	Order       []string          `json:"order,omitempty"`
 }
 
 type configBatchRequest struct {
@@ -62,6 +70,15 @@ type configBatchItem struct {
 	// the engine verifies a reconnect at the new address and disables the generic undo.
 	AddressChange bool `json:"address_change,omitempty"`
 	Management    bool `json:"management,omitempty"`
+	// L3 section-operation fields (empty for ordinary field edits).
+	Op             string            `json:"op,omitempty"`
+	Config         string            `json:"config,omitempty"`
+	Section        string            `json:"section,omitempty"`
+	SectionType    string            `json:"section_type,omitempty"`
+	Values         map[string]string `json:"values,omitempty"`
+	Order          []string          `json:"order,omitempty"`
+	OldOrder       []string          `json:"old_order,omitempty"`
+	CreatedSection string            `json:"created_section,omitempty"`
 }
 
 type configChangeBatch struct {
@@ -87,8 +104,47 @@ func validateConfigBatchLimits(in configBatchRequest, maxItems, maxGroups int) (
 	}
 	seen := make(map[string]bool, len(in.Changes))
 	groups := make(map[string]bool, len(in.Changes))
+	addDelTypes := make(map[string]bool)
+	reorderTypes := make(map[string]bool)
 	needsDisruptionAck := false
-	for _, change := range in.Changes {
+	for i, change := range in.Changes {
+		if isSectionOpInput(change) {
+			if msg := validateSectionOpInput(change); msg != "" {
+				return false, msg
+			}
+			dupKey := ""
+			groupKey := change.Config + "\x00" + change.Section
+			typeKey := change.Config + "\x00" + change.SectionType
+			switch change.Op {
+			case "delete_section":
+				dupKey = "delete:" + change.Config + "." + change.Section
+				if change.SectionType != "" {
+					addDelTypes[typeKey] = true
+				}
+			case "reorder":
+				dupKey = "reorder:" + change.Config + "." + change.SectionType
+				groupKey = change.Config + "\x00@order:" + change.SectionType
+				reorderTypes[typeKey] = true
+			case "add_section":
+				addDelTypes[typeKey] = true
+				if change.Section != "" {
+					dupKey = "add:" + change.Config + "." + change.Section
+				} else {
+					groupKey = change.Config + "\x00@add#" + strconv.Itoa(i)
+				}
+			}
+			if reorderTypes[typeKey] && addDelTypes[typeKey] {
+				return false, "reorder cannot be combined with add_section or delete_section for the same section type in one batch"
+			}
+			if dupKey != "" {
+				if seen[dupKey] {
+					return false, "a section operation may not target the same section twice in one batch"
+				}
+				seen[dupKey] = true
+			}
+			groups[groupKey] = true
+			continue
+		}
 		if seen[change.Setting] {
 			return false, "a setting may appear only once in a batch"
 		}
@@ -113,9 +169,6 @@ func validateConfigBatchLimits(in configBatchRequest, maxItems, maxGroups int) (
 		}
 	}
 	if len(groups) > maxGroups {
-		if maxGroups == configBatchMaxGroups {
-			return false, "a batch may update at most four UCI sections"
-		}
 		return false, "a batch may update at most " + strconv.Itoa(maxGroups) + " UCI sections"
 	}
 	if needsDisruptionAck && !in.AcknowledgeDisruption {
@@ -212,6 +265,9 @@ func configBatchOldValuesMatch(cfg uciConfig, fields []settingField, changes []c
 		return false
 	}
 	for i, f := range fields {
+		if isSectionOpItem(changes[i]) {
+			continue
+		}
 		value, exists := readSettingFromConfig(cfg, f)
 		if !exists || value != changes[i].OldValue {
 			return false
@@ -297,7 +353,15 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "device settings changed since this page was loaded; refresh and review the current values")
 		return
 	}
-	items, status, msg := buildConfigBatchItems(cfg, in.Changes)
+	var liveSections map[string][]uciConfigSection
+	if pkgs := sectionOpPackagesFromInputs(in.Changes); len(pkgs) > 0 {
+		liveSections, err = readUCIConfigPackages(ctx, target, pkgs)
+		if err != nil {
+			writeError(w, http.StatusBadGateway, "could not read section IDs from the device")
+			return
+		}
+	}
+	items, status, msg := buildConfigBatchItemsWithSections(cfg, liveSections, in.Changes)
 	if status != 0 {
 		writeError(w, status, msg)
 		return
@@ -424,8 +488,20 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 // buildConfigBatchItems compares requested changes with the live configuration. A non-zero
 // status is the HTTP status for the returned message.
 func buildConfigBatchItems(cfg uciConfig, changes []configBatchInput) ([]configBatchItem, int, string) {
+	return buildConfigBatchItemsWithSections(cfg, nil, changes)
+}
+
+func buildConfigBatchItemsWithSections(cfg uciConfig, liveSections map[string][]uciConfigSection, changes []configBatchInput) ([]configBatchItem, int, string) {
 	items := make([]configBatchItem, 0, len(changes))
 	for _, change := range changes {
+		if isSectionOpInput(change) {
+			item, status, msg := buildSectionBatchItem(liveSections, change)
+			if status != 0 {
+				return nil, status, msg
+			}
+			items = append(items, item)
+			continue
+		}
 		f, _ := settingsField(change.Setting)
 		oldValue, sectionExists := readSettingFromConfig(cfg, f)
 		if !sectionExists {
@@ -613,7 +689,7 @@ func (a *app) executeConfigChangeBatchSecrets(ctx context.Context, deviceID stri
 		return batch, status, msg
 	}
 	runCtx, cancelRun := detachedApplyContext(ctx)
-	outcome, detail := a.runConfigChangeBatchSecrets(runCtx, batch, versions, userID, secrets)
+	outcome, detail := a.runConfigChangeBatchSecrets(runCtx, &batch, versions, userID, secrets)
 	cancelRun()
 	saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -621,8 +697,13 @@ func (a *app) executeConfigChangeBatchSecrets(ctx context.Context, deviceID stri
 	if err == nil {
 		defer tx.Rollback(saveCtx)
 		updated := batch.configChangeRecord
-		err = scanConfigChange(tx.QueryRow(saveCtx, `UPDATE config_changes SET status=$2,detail=$3,finished_at=NOW()
-			WHERE id=$1 RETURNING `+configChangeColumns, batch.ID, outcome, detail), &updated)
+		if rawChanges, merr := json.Marshal(batch.Changes); merr == nil {
+			err = scanConfigChange(tx.QueryRow(saveCtx, `UPDATE config_changes SET status=$2,detail=$3,batch_changes=$4,finished_at=NOW()
+				WHERE id=$1 RETURNING `+configChangeColumns, batch.ID, outcome, detail, rawChanges), &updated)
+		} else {
+			err = scanConfigChange(tx.QueryRow(saveCtx, `UPDATE config_changes SET status=$2,detail=$3,finished_at=NOW()
+				WHERE id=$1 RETURNING `+configChangeColumns, batch.ID, outcome, detail), &updated)
+		}
 		if err == nil {
 			keys := make([]string, 0, len(batch.Changes))
 			unlocked := make([]string, 0)
@@ -709,7 +790,7 @@ func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, chang
 	if err = json.Unmarshal(rawChanges, &batch.Changes); err == nil {
 		err = json.Unmarshal(rawVersions, &versions)
 	}
-	if err != nil || len(batch.Changes) == 0 || len(batch.Changes) > roamingBatchMaxItems {
+	if err != nil || len(batch.Changes) == 0 || len(batch.Changes) > configBatchMaxItems {
 		return batch, nil, http.StatusInternalServerError, "could not read the settings batch"
 	}
 	batch.Label = "Settings batch"
@@ -720,7 +801,7 @@ func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, chang
 	return batch, versions, 0, ""
 }
 
-func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch configChangeBatch, versions map[string]string, userID string, secrets map[string]string) (string, string) {
+func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChangeBatch, versions map[string]string, userID string, secrets map[string]string) (string, string) {
 	key, err := encryptionKey()
 	if err != nil {
 		return "failed", "server encryption key is not configured"
@@ -732,9 +813,22 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch configChang
 	if !settingsVersionsMatch(cfg, key, versions) {
 		return "failed", "device settings changed after preview; nothing was applied"
 	}
+	var liveSections map[string][]uciConfigSection
+	if pkgs := sectionOpPackagesFromItems(batch.Changes); len(pkgs) > 0 {
+		liveSections, err = readUCIConfigPackages(ctx, target, pkgs)
+		if err != nil {
+			return "failed", "could not read current UCI sections; nothing was applied"
+		}
+	}
 	fields := make([]settingField, len(batch.Changes))
 	needsDisruptionAck := false
 	for i, item := range batch.Changes {
+		if isSectionOpItem(item) {
+			if msg := sectionBatchItemMatchesLive(liveSections, item); msg != "" {
+				return "failed", msg + "; nothing was applied"
+			}
+			continue
+		}
 		f, ok := settingsField(item.Setting)
 		if !ok || (!batchEditableField(f) && !(item.Management && addressEditableField(f))) {
 			return "failed", "a setting is no longer allowed; nothing was applied"
@@ -801,8 +895,8 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch configChang
 	defer session.Close()
 	spec := stagedApplySpec{
 		Target: target, Session: session,
-		Grants:  batchGrantObjects(fields),
-		Touched: batchConfigs(fields),
+		Grants:  batchAllGrantObjects(fields, batch.Changes),
+		Touched: batchAllConfigs(fields, batch.Changes),
 		// A DFS channel (auto channel with DFS on) keeps the radio off for the radar check,
 		// longer than the confirm deadline: do not judge the radios by "up" for it.
 		NoHealth:     batchHasDFSChannel(cfg, batch.Changes),
@@ -810,6 +904,13 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch configChang
 		// After an address move the old connection is gone; rpcd expires the session on its own.
 		NoDestroy: move != nil,
 		Stage: func(rpcID string) string {
+			for i := range batch.Changes {
+				if isSectionOpItem(batch.Changes[i]) {
+					if msg := stageSectionBatchItem(session, rpcID, &batch.Changes[i]); msg != "" {
+						return msg
+					}
+				}
+			}
 			for _, change := range batchSetGroups(fields, batch.Changes) {
 				if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": change.Config,
 					"section": change.Section, "values": change.Values}); res.Status != "ok" {
@@ -876,9 +977,21 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch configChang
 				return "OpenManage could not read settings after applying"
 			}
 			for i, item := range batch.Changes {
+				if isSectionOpItem(item) {
+					continue
+				}
 				got, sectionExists := readSettingFromConfig(verifiedConfig, fields[i])
 				if !sectionExists || got != item.NewValue {
 					return "the new settings did not read back"
+				}
+			}
+			if pkgs := sectionOpPackagesFromItems(batch.Changes); len(pkgs) > 0 {
+				verifiedSections, err := readUCIConfigPackagesOnSession(verify, pkgs)
+				if err != nil {
+					return "OpenManage could not read section order after applying"
+				}
+				if msg := verifySectionBatchItems(verifiedSections, batch.Changes); msg != "" {
+					return msg
 				}
 			}
 			for section, pass := range secrets {
@@ -919,10 +1032,17 @@ type batchUCISet struct {
 	Values  map[string]any
 }
 
-func batchGrantObjects(fields []settingField) [][]string {
+func batchAllGrantObjects(fields []settingField, changes []configBatchItem) [][]string {
 	configs := map[string]bool{}
 	for _, f := range fields {
-		configs[f.Config] = true
+		if f.Config != "" {
+			configs[f.Config] = true
+		}
+	}
+	for _, ch := range changes {
+		if isSectionOpItem(ch) && ch.Config != "" {
+			configs[ch.Config] = true
+		}
 	}
 	names := make([]string, 0, len(configs))
 	for name := range configs {
@@ -939,7 +1059,7 @@ func batchGrantObjects(fields []settingField) [][]string {
 func batchSetGroups(fields []settingField, changes []configBatchItem) []batchUCISet {
 	groups := map[string]*batchUCISet{}
 	for i, f := range fields {
-		if changes[i].Remove {
+		if changes[i].Remove || isSectionOpItem(changes[i]) {
 			continue
 		}
 		groupKey := f.Config + "\x00" + f.Section
@@ -978,7 +1098,7 @@ type batchUCIRemoval struct {
 func batchRemovals(fields []settingField, changes []configBatchItem) []batchUCIRemoval {
 	var out []batchUCIRemoval
 	for i, f := range fields {
-		if changes[i].Remove {
+		if changes[i].Remove && !isSectionOpItem(changes[i]) {
 			out = append(out, batchUCIRemoval{Config: f.Config, Section: f.Section, Option: f.Option})
 		}
 	}
@@ -991,15 +1111,22 @@ func batchRemovals(fields []settingField, changes []configBatchItem) []batchUCIR
 	return out
 }
 
-// batchConfigs lists the UCI configs a batch writes.
-func batchConfigs(fields []settingField) []string {
+// batchAllConfigs lists the UCI configs a batch writes.
+func batchAllConfigs(fields []settingField, changes []configBatchItem) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, f := range fields {
-		if !seen[f.Config] {
+		if f.Config != "" && !seen[f.Config] {
 			seen[f.Config] = true
 			out = append(out, f.Config)
 		}
 	}
+	for _, ch := range changes {
+		if isSectionOpItem(ch) && ch.Config != "" && !seen[ch.Config] {
+			seen[ch.Config] = true
+			out = append(out, ch.Config)
+		}
+	}
+	sort.Strings(out)
 	return out
 }
