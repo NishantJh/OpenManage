@@ -318,10 +318,20 @@ func guestValuesMatch(output, ssid string) bool {
 	return str("ssid") == ssid && str("network") == "lan" && str("isolate") == "1"
 }
 
+// guestSectionPresent: a missing section answers `ubus call uci get` with exit 0 and no values,
+// so only a non-empty values object means the section exists.
+func guestSectionPresent(output string) bool {
+	var out struct {
+		Values map[string]json.RawMessage `json:"values"`
+	}
+	return json.Unmarshal([]byte(output), &out) == nil && len(out.Values) > 0
+}
+
 // guestSectionsGone is the undo read-back: every section must be missing.
 func guestSectionsGone(verify *deviceSession, radios []guestRadioPlan) bool {
 	for _, r := range radios {
-		if verify.runWrite(opUCIGet, map[string]string{"config": "wireless", "section": r.Section}).Status == "ok" {
+		res := verify.runWrite(opUCIGet, map[string]string{"config": "wireless", "section": r.Section})
+		if res.Status == "ok" && guestSectionPresent(res.Output) {
 			return false
 		}
 	}

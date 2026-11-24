@@ -221,3 +221,14 @@ func TestGuestValuesMatchWithMetadata(t *testing.T) {
 		}
 	}
 }
+
+func TestGuestSectionPresent(t *testing.T) {
+	if !guestSectionPresent(`{"values":{".anonymous":false,"ssid":"G"}}`) {
+		t.Fatal("section with values is present")
+	}
+	for _, gone := range []string{"", "{}", `{"values":{}}`, "not json"} {
+		if guestSectionPresent(gone) {
+			t.Fatalf("must read as gone: %q", gone)
+		}
+	}
+}
