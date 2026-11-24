@@ -468,7 +468,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("PUT /api/guest-bot", a.putGuestBot)
 	handle("GET /api/network/topology", a.getNetworkTopology)
 	handle("POST /api/network/topology/refresh", a.refreshNetworkTopology)
-	handle("GET /api/network/links", a.getNetworkLinks)
+	handle("GET /api/network/links", a.listNetworkLinks)
 	handle("PUT /api/network/links", a.putNetworkLink)
 	handle("DELETE /api/network/links/{kind}/{id}", a.deleteNetworkLink)
 	handle("GET /api/network/switches", a.listNetworkSwitches)

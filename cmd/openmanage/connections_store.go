@@ -32,6 +32,8 @@ const (
 	linkSourceWiring = "wiring"
 	// linkSourceTopology marks a link the user set on the topology page; both go through setLink.
 	linkSourceTopology = "topology"
+	// linkSourceFDB is the resolver's evidence from the stored forwarding tables (C3).
+	linkSourceFDB = "fdb"
 
 	// linkEvidenceDays is how long poll evidence is kept.
 	linkEvidenceDays = 7

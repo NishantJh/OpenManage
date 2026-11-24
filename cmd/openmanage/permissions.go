@@ -97,7 +97,6 @@ var permissions = map[string][]string{
 	"get_h_a_a_p_i":                             rolesAdmin,
 	"get_home_assistant":                        rolesAdmin,
 	"get_i_p_a_m_plan":                          rolesAll,
-	"get_network_links":                         rolesAll,
 	"get_network_state":                         rolesAll,
 	"get_package_reinstalls":                    rolesOperate,
 	"get_r_a_d_i_u_s_status":                    rolesAdmin,

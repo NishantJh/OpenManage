@@ -1,9 +1,6 @@
 package main
 
-import (
-	"testing"
-	"time"
-)
+import "testing"
 
 func TestLinkFromInput(t *testing.T) {
 	l, err := linkFromInput(connectionLinkInput{
@@ -37,35 +34,5 @@ func TestLinkFromInput(t *testing.T) {
 	l, err = linkFromInput(connectionLinkInput{ChildKind: linkSwitch, ChildID: "s1", ParentKind: linkInternet, ParentID: "ignored"}, "")
 	if err != nil || l.ParentID != "" {
 		t.Fatalf("internet parent: %+v, %v", l, err)
-	}
-}
-
-func TestConnectionLinkViews(t *testing.T) {
-	now := time.Now()
-	views := connectionLinkViews([]networkLink{
-		{
-			ChildKind: linkDevice, ChildID: "d2", ChildPort: "lan1",
-			ParentKind: linkSwitch, ParentID: "s1", ParentPort: "port 4",
-			Medium: mediumCable, State: linkInferred, Confidence: 80, Source: "poll",
-			FirstSeen: now, LastSeen: now,
-		},
-		{
-			ChildKind: linkSwitch, ChildID: "s2",
-			ParentKind: linkInternet,
-			Medium:     mediumCable, State: linkConfirmed, Confidence: 100, Source: linkSourceTopology,
-			FirstSeen: now, LastSeen: now,
-		},
-	}, map[string]string{"d2": "Living room AP"}, map[string]string{"s1": "Garage switch", "s2": "Hall switch"})
-	if len(views) != 2 {
-		t.Fatalf("got %d views", len(views))
-	}
-	if views[0].ChildName != "Living room AP" || views[0].ParentName != "Garage switch" {
-		t.Fatalf("device/switch names not joined: %+v", views[0])
-	}
-	if views[1].ChildName != "Hall switch" || views[1].ParentName != "" {
-		t.Fatalf("internet parent must have no name: %+v", views[1])
-	}
-	if views[0].State != linkInferred || views[0].Confidence != 80 || views[0].ChildPort != "lan1" {
-		t.Fatalf("link fields changed: %+v", views[0])
 	}
 }

@@ -286,11 +286,9 @@ let demoConnectionLinks: T.ConnectionLink[] = [
   {
     child_kind: "switch",
     child_id: "s1",
-    child_name: "Garage switch",
     child_port: "port 1",
     parent_kind: "device",
     parent_id: "d1",
-    parent_name: "Main router",
     parent_port: "lan1",
     medium: "cable",
     state: "inferred",
@@ -302,11 +300,9 @@ let demoConnectionLinks: T.ConnectionLink[] = [
   {
     child_kind: "device",
     child_id: "d2",
-    child_name: "Living room AP",
     child_port: "lan1",
     parent_kind: "switch",
     parent_id: "s1",
-    parent_name: "Garage switch",
     parent_port: "port 4",
     medium: "cable",
     state: "confirmed",
@@ -318,11 +314,9 @@ let demoConnectionLinks: T.ConnectionLink[] = [
   {
     child_kind: "switch",
     child_id: "s2",
-    child_name: "Hall switch",
     child_port: "port 1",
     parent_kind: "switch",
     parent_id: "s1",
-    parent_name: "Garage switch",
     parent_port: "port 7",
     medium: "cable",
     state: "inferred",
@@ -334,11 +328,9 @@ let demoConnectionLinks: T.ConnectionLink[] = [
   {
     child_kind: "device",
     child_id: "d3",
-    child_name: "Upstairs AP",
     child_port: "lan1",
     parent_kind: "switch",
     parent_id: "s2",
-    parent_name: "Hall switch",
     parent_port: "port 2",
     medium: "cable",
     state: "inferred",
@@ -350,11 +342,9 @@ let demoConnectionLinks: T.ConnectionLink[] = [
   {
     child_kind: "device",
     child_id: "d4",
-    child_name: "Garage AP",
     child_port: "lan1",
     parent_kind: "switch",
     parent_id: "s2",
-    parent_name: "Hall switch",
     parent_port: "port 3",
     medium: "cable",
     state: "inferred",
@@ -366,11 +356,9 @@ let demoConnectionLinks: T.ConnectionLink[] = [
   {
     child_kind: "device",
     child_id: "d7",
-    child_name: "Garden AP",
     child_port: "lan1",
     parent_kind: "switch",
     parent_id: "s2",
-    parent_name: "Hall switch",
     parent_port: "port 5",
     medium: "cable",
     state: "conflict",
@@ -382,11 +370,9 @@ let demoConnectionLinks: T.ConnectionLink[] = [
   {
     child_kind: "device",
     child_id: "d5",
-    child_name: "Basement workshop access point",
     child_port: "lan1",
     parent_kind: "switch",
     parent_id: "s2",
-    parent_name: "Hall switch",
     parent_port: "port 4",
     medium: "cable",
     state: "inferred",
@@ -398,11 +384,9 @@ let demoConnectionLinks: T.ConnectionLink[] = [
   {
     child_kind: "device",
     child_id: "d6",
-    child_name: "Top floor guest bedroom point",
     child_port: "",
     parent_kind: "device",
     parent_id: "d2",
-    parent_name: "Living room AP",
     parent_port: "",
     medium: "wifi_backhaul",
     state: "inferred",
@@ -1490,7 +1474,6 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
     if (p === "/api/wifi/usteer")
       return [200, { ...d, devices: [], history: [], suggestion: undefined }];
     if (p === "/api/network/topology") return [200, { ...d, devices: [], links: [] }];
-    if (p === "/api/network/links") return [200, { links: [] }];
     if (p === "/api/ipam") return [200, { ...d, subnets: [], addresses: [] }];
     if (p === "/api/wifi-client-events") return [200, Array.isArray(d) ? [] : { ...d, events: [] }];
     if (/^\/api\/devices\/[^/]+\/guest-wifi$/.test(p))
@@ -4087,9 +4070,9 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ),
         row,
       ];
-      return [200, { links: [row] }];
+      return [200, { ok: true }];
     }
-    return [200, { links: demoConnectionLinks }];
+    return [200, demoConnectionLinks];
   }
   m = p.match(/^\/api\/network\/links\/([^/]+)\/([^/]+)$/);
   if (m && method === "DELETE") {

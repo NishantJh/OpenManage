@@ -5,109 +5,13 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 )
 
-// Connections HTTP read and fix-in-place (C4, docs/connections.md sections 3 and 6). Reads come
-// from network_links; writes go through setLink/clearLink, the same store the wiring PUT uses,
-// so the topology page owns no second copy. C3 may add the same GET; the shape stays one link
-// per child with both ports so the page can draw a chain.
-
-// connectionLinkView is one link with the names a page needs, without a second query per row.
-type connectionLinkView struct {
-	ChildKind  string    `json:"child_kind"`
-	ChildID    string    `json:"child_id"`
-	ChildName  string    `json:"child_name,omitempty"`
-	ChildPort  string    `json:"child_port"`
-	ParentKind string    `json:"parent_kind"`
-	ParentID   string    `json:"parent_id"`
-	ParentName string    `json:"parent_name,omitempty"`
-	ParentPort string    `json:"parent_port"`
-	Medium     string    `json:"medium"`
-	State      string    `json:"state"`
-	Confidence int       `json:"confidence"`
-	Source     string    `json:"source"`
-	FirstSeen  time.Time `json:"first_seen"`
-	LastSeen   time.Time `json:"last_seen"`
-}
-
-// connectionLinkViews joins the two node names a link can point at. A missing node keeps an
-// empty name; the page then says "unknown" rather than inventing one.
-func connectionLinkViews(links []networkLink, deviceNames, switchNames map[string]string) []connectionLinkView {
-	out := make([]connectionLinkView, 0, len(links))
-	for _, l := range links {
-		v := connectionLinkView{
-			ChildKind: l.ChildKind, ChildID: l.ChildID, ChildPort: l.ChildPort,
-			ParentKind: l.ParentKind, ParentID: l.ParentID, ParentPort: l.ParentPort,
-			Medium: l.Medium, State: l.State, Confidence: l.Confidence, Source: l.Source,
-			FirstSeen: l.FirstSeen, LastSeen: l.LastSeen,
-		}
-		if l.ChildKind == linkDevice {
-			v.ChildName = deviceNames[l.ChildID]
-		} else if l.ChildKind == linkSwitch {
-			v.ChildName = switchNames[l.ChildID]
-		}
-		if l.ParentKind == linkDevice {
-			v.ParentName = deviceNames[l.ParentID]
-		} else if l.ParentKind == linkSwitch {
-			v.ParentName = switchNames[l.ParentID]
-		}
-		out = append(out, v)
-	}
-	return out
-}
-
-func (a *app) loadLinkNames(ctx context.Context) (map[string]string, map[string]string, error) {
-	devices, switches := map[string]string{}, map[string]string{}
-	rows, err := a.db.Query(ctx, `SELECT id::text,name FROM devices`)
-	if err != nil {
-		return nil, nil, err
-	}
-	for rows.Next() {
-		var id, name string
-		if err := rows.Scan(&id, &name); err != nil {
-			rows.Close()
-			return nil, nil, err
-		}
-		devices[id] = name
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, nil, err
-	}
-	rows, err = a.db.Query(ctx, `SELECT id::text,name FROM network_switches`)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id, name string
-		if err := rows.Scan(&id, &name); err != nil {
-			return nil, nil, err
-		}
-		switches[id] = name
-	}
-	return devices, switches, rows.Err()
-}
-
-func (a *app) getNetworkLinks(w http.ResponseWriter, r *http.Request) {
-	if !require(w, r, "get_network_links") {
-		return
-	}
-	links, err := loadLinks(r.Context(), a.db)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not read the connections")
-		return
-	}
-	devices, switches, err := a.loadLinkNames(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not read the connections")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"links": connectionLinkViews(links, devices, switches)})
-}
+// Connections fix-in-place (C4, docs/connections.md sections 3 and 6). The read endpoint is C3's
+// listNetworkLinks; writes go through setLink/clearLink, the same store the wiring PUT uses, so
+// the topology page owns no second copy and no second reader.
 
 // connectionLinkInput is what the topology form sends. State and confidence are never accepted
 // from a browser: a user edit is always a confirmed "You set this" link.

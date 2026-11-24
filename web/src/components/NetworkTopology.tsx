@@ -178,7 +178,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   const [connectionLinks, setConnectionLinks] = useState<ConnectionLink[] | null>(null);
   const networkState = useNetworkState();
   const refreshState = networkState.refresh;
-  // C3 may also put the same rows in the shared snapshot; use them when the endpoint is missing.
+  // C3 also puts the same rows in the shared snapshot; use them when the endpoint is missing.
   const sharedLinks = networkState.state?.links;
   const usage: UsageInterface[] = useSharedUsage()?.interfaces ?? [];
   const [switchError, setSwitchError] = useState("");
@@ -365,6 +365,15 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
         ? topologySwitchIDs.has(l.child_id)
         : false,
   );
+  // C3's rows carry ids only; the names come from the devices and switches already on the page.
+  const deviceNameByID = new Map(devices.map((d) => [d.device_id, d.device_name]));
+  const switchNameByID = new Map(switches.map((s) => [s.id, s.name]));
+  const linkNodeName = (kind: string, id: string) =>
+    kind === "internet"
+      ? "The internet"
+      : kind === "device"
+        ? deviceNameByID.get(id)
+        : switchNameByID.get(id);
   const showSavedLinks = hasLinkFeed && savedLinks.length > 0;
   const ready = devices.filter((d) => d.status === "ready").length;
   const switchGroups = new Map<string, { name: string; devices: typeof devices }>();
@@ -664,7 +673,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
                 {
                   key: "device",
                   label: "DEVICE",
-                  render: (l) => <b>{l.child_name || "Unknown"}</b>,
+                  render: (l) => <b>{linkNodeName(l.child_kind, l.child_id) ?? "Unknown"}</b>,
                 },
                 {
                   key: "link",
@@ -680,7 +689,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
                   label: "PLUGGED INTO",
                   render: (l) => (
                     <>
-                      {l.parent_kind === "internet" ? "The internet" : l.parent_name || "Unknown"}
+                      {linkNodeName(l.parent_kind, l.parent_id) ?? "Unknown"}
                       {(l.child_port || l.parent_port) && (
                         <>
                           {" "}
