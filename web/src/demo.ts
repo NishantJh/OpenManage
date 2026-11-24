@@ -4024,11 +4024,86 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     p === "/api/network/vlan-path-tests"
   )
     return [200, []];
-  if (p === "/api/network/vlan-plan")
+  if (p === "/api/network/vlan-plan") {
+    const preset = String(body?.preset ?? "guest");
+    const vlanID = Number(body?.vlan_id ?? (preset === "iot" ? 30 : preset === "cameras" ? 40 : 20));
+    const name = String(body?.name ?? preset);
+    const subnet = String(body?.subnet ?? `192.168.${vlanID}.0/24`);
     return [
       200,
-      { request: body, generated_at: now(), findings: [], devices: [], warnings: [], notes: [] },
+      {
+        preset,
+        name,
+        vlan_id: vlanID,
+        subnet,
+        gateway: subnet.replace(/\.0\/\d+$/, ".1"),
+        auto_id: !body?.vlan_id,
+        auto_subnet: !body?.subnet,
+        read_only: true,
+        checked_at: now(),
+        findings: [
+          {
+            severity: "note",
+            code: "store_plan",
+            text: "Built from stored device snapshots without opening SSH.",
+          },
+        ],
+        devices: [
+          {
+            device_id: "d1",
+            device_name: "Hallway router",
+            role: "router",
+            status: "ready",
+            summary: [
+              `Add bridge VLAN ${vlanID} tagged on lan1.`,
+              `Add interface ${name} at ${subnet.replace(/\.0\/\d+$/, ".1")}/24.`,
+            ],
+            changes: [
+              {
+                path: `network.vlan${vlanID}`,
+                kind: "added",
+                new: "bridge-vlan",
+              },
+              {
+                path: `network.${name}.proto`,
+                kind: "added",
+                new: "static",
+              },
+            ],
+          },
+        ],
+        switches: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            router_device_id: "d1",
+            router_name: "Hallway router",
+            router_port: "lan1",
+            ap_port: "lan1",
+            vlan_id: vlanID,
+            steps: [
+              `Keep VLAN 1 untagged and add VLAN ${vlanID} tagged between Hallway router and Living room AP.`,
+            ],
+          },
+        ],
+        switch_recipe: [
+          {
+            name: "Managed switch (Horaco / SST-WTG4E2S)",
+            address: "192.168.1.250",
+            model_hint: "Horaco / SST-WTG4E2S (untested recipe)",
+            untested: true,
+            warning:
+              "Untested recipe: OpenManage never writes to managed switches, and this recipe has NOT been verified on real Horaco / SST-WTG4E2S hardware. Do NOT press Save in the switch web UI until Path test (V3) passes.",
+            steps: [
+              `Create VLAN ${vlanID} in 802.1Q VLAN settings.`,
+              `Keep PVID 1 and VLAN 1 untagged on the router and AP ports, and tag VLAN ${vlanID}.`,
+              "Do NOT press Save until the Path test passes cleanly.",
+            ],
+          },
+        ],
+      } satisfies T.NetworkPlan,
     ];
+  }
   if (p === "/api/triage/runbooks")
     return [
       200,

@@ -1710,6 +1710,14 @@ export type NetworkSwitchInstruction = {
   vlan_id: number;
   steps: string[];
 };
+export type NetworkSwitchRecipe = {
+  name: string;
+  address?: string;
+  model_hint: string;
+  untested: boolean;
+  warning: string;
+  steps: string[];
+};
 export type NetworkPlan = {
   preset: string;
   name: string;
@@ -1723,6 +1731,7 @@ export type NetworkPlan = {
   findings: NetworkPlanFinding[];
   devices: NetworkPlanDevice[];
   switches: NetworkSwitchInstruction[];
+  switch_recipe?: NetworkSwitchRecipe[];
 };
 export type NetworkPathTest = {
   id: number;
@@ -1775,13 +1784,16 @@ export type VlanApplyRun = {
 };
 export type VlanSSIDRun = {
   id: number;
-  ap_apply_id: number;
+  ap_apply_id?: number;
+  router_apply_id?: number;
   ap_device_id: string;
   ap_name: string;
   vlan_id: number;
   name: string;
   ssid: string;
   generated: boolean;
+  mode?: "new" | "move";
+  existing_section?: string;
   status: "previewed" | "applying" | "applied" | "failed" | "undoing" | "undone" | "expired";
   detail?: string;
   ops: VlanApplyOp[];

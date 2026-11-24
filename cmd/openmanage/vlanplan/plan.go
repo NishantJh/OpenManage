@@ -55,12 +55,36 @@ type Request struct {
 	LANReach   *bool  `json:"lan_reach,omitempty"`
 	LANReaches *bool  `json:"lan_reaches,omitempty"`
 	// Firewall pinhole targets, as in docs/vlans.md "Firewall rules per preset".
-	HomeAssistantIP string          `json:"home_assistant_ip,omitempty"`
-	NVRIP           string          `json:"nvr_ip,omitempty"`
-	NVRPorts        string          `json:"nvr_ports,omitempty"`
-	DNSServers      []ServiceTarget `json:"dns_servers,omitempty"`
-	NTPServers      []ServiceTarget `json:"ntp_servers,omitempty"`
-	DHCPServers     []ServiceTarget `json:"dhcp_servers,omitempty"`
+	HomeAssistantIP       string             `json:"home_assistant_ip,omitempty"`
+	NVRIP                 string             `json:"nvr_ip,omitempty"`
+	NVRPorts              string             `json:"nvr_ports,omitempty"`
+	DNSServers            []ServiceTarget    `json:"dns_servers,omitempty"`
+	NTPServers            []ServiceTarget    `json:"ntp_servers,omitempty"`
+	DHCPServers           []ServiceTarget    `json:"dhcp_servers,omitempty"`
+	AccessPorts           []string           `json:"access_ports,omitempty"`
+	AcknowledgeDisconnect bool               `json:"acknowledge_disconnect,omitempty"`
+	ExtraSubnets          []string           `json:"-"` // stored IPAM/router subnets; filled server-side
+	ManualSwitches        []ManualSwitchInfo `json:"-"` // manual managed switches; filled server-side
+}
+
+// ManualSwitchInfo is one administrator-entered managed switch from Connections.
+// OpenManage never connects or writes to switches.
+type ManualSwitchInfo struct {
+	Name      string
+	Address   string
+	PortCount int
+	APNames   []string
+}
+
+// SwitchRecipeItem is the manual port recipe shown to the administrator.
+// Hardware switch behavior is unverified until Path test (V3) passes on that port.
+type SwitchRecipeItem struct {
+	Name      string   `json:"name"`
+	Address   string   `json:"address,omitempty"`
+	ModelHint string   `json:"model_hint"`
+	Untested  bool     `json:"untested"`
+	Warning   string   `json:"warning"`
+	Steps     []string `json:"steps"`
 }
 
 // ServiceTarget is a user-run DNS, NTP or DHCP server. Port 0 means the protocol
@@ -100,33 +124,35 @@ type SwitchInstruction struct {
 }
 
 type Plan struct {
-	Preset    string              `json:"preset"`
-	Name      string              `json:"name"`
-	VLANID    int                 `json:"vlan_id"`
-	Subnet    string              `json:"subnet"`
-	Gateway   string              `json:"gateway"`
-	AutoID    bool                `json:"auto_id"`
-	AutoNet   bool                `json:"auto_subnet"`
-	ReadOnly  bool                `json:"read_only"`
-	CheckedAt time.Time           `json:"checked_at"`
-	Findings  []Finding           `json:"findings"`
-	Devices   []Device            `json:"devices"`
-	Switches  []SwitchInstruction `json:"switches"`
+	Preset       string              `json:"preset"`
+	Name         string              `json:"name"`
+	VLANID       int                 `json:"vlan_id"`
+	Subnet       string              `json:"subnet"`
+	Gateway      string              `json:"gateway"`
+	AutoID       bool                `json:"auto_id"`
+	AutoNet      bool                `json:"auto_subnet"`
+	ReadOnly     bool                `json:"read_only"`
+	CheckedAt    time.Time           `json:"checked_at"`
+	Findings     []Finding           `json:"findings"`
+	Devices      []Device            `json:"devices"`
+	Switches     []SwitchInstruction `json:"switches"`
+	SwitchRecipe []SwitchRecipeItem  `json:"switch_recipe,omitempty"`
 }
 
-// Input is one device's live read: V1's observation and network parse plus
-// the full configuration (for the diff and the firewall zones).
+// Input is one device's live read or stored snapshot+observation: V1's
+// observation and network parse plus the full configuration (for the diff and firewall).
 type Input struct {
-	ID        string
-	Name      string
-	Address   string
-	Role      string
-	Reachable bool
-	Reason    string
-	Obs       Observation
-	Cfg       Config
-	Net       NetworkInfo
-	Firewall  FirewallInfo
+	ID         string
+	Name       string
+	Address    string
+	Role       string
+	SwitchHint string
+	Reachable  bool
+	Reason     string
+	Obs        Observation
+	Cfg        Config
+	Net        NetworkInfo
+	Firewall   FirewallInfo
 }
 
 type FirewallZone struct {
@@ -343,7 +369,7 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 			if usedIDs[candidate] {
 				continue
 			}
-			if len(clashes(devices, SubnetForID(candidate))) > 0 {
+			if len(clashes(devices, req.ExtraSubnets, SubnetForID(candidate))) > 0 {
 				continue
 			}
 			id = candidate
@@ -376,10 +402,8 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 	}
 	plan.Subnet, plan.AutoNet = subnet.String(), autoNet
 	plan.Gateway = FirstHost(subnet)
-	if len(clashes(devices, subnet)) > 0 {
-		for _, c := range clashes(devices, subnet) {
-			add("blocker", "subnet_clash", c.DeviceID, c.DeviceName, c.Text)
-		}
+	for _, c := range clashes(devices, req.ExtraSubnets, subnet) {
+		add("blocker", "subnet_clash", c.DeviceID, c.DeviceName, c.Text)
 	}
 
 	if HasBlocker(plan.Findings) {
@@ -477,7 +501,11 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 	}
 
 	// Build each device's change set.
-	fwOpts := FirewallOptions{HAIP: haIP, NVRIP: nvrIP, NVRPorts: nvrPorts, DNS: dnsServers, NTP: ntpServers, DHCP: dhcpServers, Gateway: FirstHost(subnet)}
+	fwOpts := FirewallOptions{
+		HAIP: haIP, NVRIP: nvrIP, NVRPorts: nvrPorts,
+		DNS: dnsServers, NTP: ntpServers, DHCP: dhcpServers, Gateway: FirstHost(subnet),
+		AccessPorts: req.AccessPorts, AcknowledgeDisconnect: req.AcknowledgeDisconnect,
+	}
 	if len(dhcpServers) > 0 {
 		for _, t := range dhcpServers {
 			if ip := net.ParseIP(t.Address); ip != nil && !subnet.Contains(ip) {
@@ -512,11 +540,53 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 			RouterPort: apRouterPorts[ap.ID], APPort: apUplinks[ap.ID], VLANID: id, Steps: steps,
 		})
 	}
+	plan.SwitchRecipe = buildSwitchRecipe(id, plan.Switches, req.ManualSwitches)
 	plan.Findings = append(plan.Findings, Finding{
 		Severity: "note", Code: "ssid_not_planned",
 		Text: "SSIDs and passphrases are not part of this plan. They are added only in V4/V5, and existing SSIDs are never changed.",
 	})
 	return plan, ""
+}
+
+func buildSwitchRecipe(vlanID int, switches []SwitchInstruction, manual []ManualSwitchInfo) []SwitchRecipeItem {
+	if len(switches) == 0 && len(manual) == 0 {
+		return nil
+	}
+	const untestedWarning = "Untested recipe: OpenManage never writes to managed switches, and this recipe has NOT been verified on real Horaco / SST-WTG4E2S hardware. Do NOT press Save in the switch web UI until Path test (V3) passes."
+	stepsFor := func(apLabel string) []string {
+		return []string{
+			fmt.Sprintf("In VLAN -> 802.1Q VLAN: create VLAN %d.", vlanID),
+			fmt.Sprintf("On the router uplink port and the port to %s: keep PVID 1 and VLAN 1 untagged (Hybrid, or Trunk only if it keeps VLAN 1 untagged — never tag VLAN 1 or management stops).", apLabel),
+			fmt.Sprintf("Add VLAN %d as Tagged on both the router uplink port and the port to %s.", vlanID, apLabel),
+			"Apply/test in switch RAM if supported, then run OpenManage Path test (V3) across that port.",
+			"Do NOT press Save / Write Configuration until Path test passes cleanly (then Save so a power cut keeps the VLAN).",
+		}
+	}
+	var out []SwitchRecipeItem
+	for _, m := range manual {
+		label := "the access point(s)"
+		if len(m.APNames) > 0 {
+			label = strings.Join(m.APNames, ", ")
+		}
+		out = append(out, SwitchRecipeItem{
+			Name:      m.Name,
+			Address:   m.Address,
+			ModelHint: "Horaco / SST-WTG4E2S (untested recipe)",
+			Untested:  true,
+			Warning:   untestedWarning,
+			Steps:     stepsFor(label),
+		})
+	}
+	if len(out) == 0 {
+		out = append(out, SwitchRecipeItem{
+			Name:      "Managed switch between router and AP",
+			ModelHint: "Horaco / SST-WTG4E2S (untested recipe)",
+			Untested:  true,
+			Warning:   untestedWarning,
+			Steps:     stepsFor("each wired access point"),
+		})
+	}
+	return out
 }
 
 func HasBlocker(findings []Finding) bool {
@@ -552,9 +622,9 @@ type clash struct {
 	DeviceID, DeviceName, Text string
 }
 
-// clashes compares the candidate subnet with every static interface subnet and
-// every live route on every device. WAN and VPN routes are covered by the route table.
-func clashes(devices []Input, candidate *net.IPNet) []clash {
+// clashes compares the candidate subnet with every static interface subnet,
+// every live route on every device, and any extra stored IPAM subnets.
+func clashes(devices []Input, extraSubnets []string, candidate *net.IPNet) []clash {
 	var out []clash
 	for i := range devices {
 		if !devices[i].Reachable {
@@ -576,6 +646,19 @@ func clashes(devices []Input, candidate *net.IPNet) []clash {
 			out = append(out, clash{devices[i].ID, devices[i].Name,
 				fmt.Sprintf("A live route on %s already covers %s.", devices[i].Name, n.String())})
 		}
+	}
+	seenExtra := map[string]bool{}
+	for _, raw := range extraSubnets {
+		_, n, err := net.ParseCIDR(strings.TrimSpace(raw))
+		if err != nil || !networksOverlap(candidate, n) {
+			continue
+		}
+		cidr := n.String()
+		if seenExtra[cidr] {
+			continue
+		}
+		seenExtra[cidr] = true
+		out = append(out, clash{Text: fmt.Sprintf("Stored network inventory already uses %s.", cidr)})
 	}
 	return out
 }
@@ -743,13 +826,15 @@ func containsToken(values []string, want string) bool {
 // FirewallOptions carries the user's pinhole and service-server choices into the
 // firewall plan. Empty lists keep the router defaults.
 type FirewallOptions struct {
-	HAIP     string
-	NVRIP    string
-	NVRPorts []int
-	DNS      []ServiceTarget
-	NTP      []ServiceTarget
-	DHCP     []ServiceTarget
-	Gateway  string
+	HAIP                  string
+	NVRIP                 string
+	NVRPorts              []int
+	DNS                   []ServiceTarget
+	NTP                   []ServiceTarget
+	DHCP                  []ServiceTarget
+	Gateway               string
+	AccessPorts           []string
+	AcknowledgeDisconnect bool
 }
 
 func planRouterVLAN(router *Input, p Preset, name string, id int, subnet *net.IPNet, ports map[string]bool, routerOnly bool, opts FirewallOptions, findings *[]Finding) (Device, bool) {
@@ -770,16 +855,22 @@ func planRouterVLAN(router *Input, p Preset, name string, id int, subnet *net.IP
 		return block("No LAN bridge was found on the router.")
 	}
 	interfaceDevice := bridge
-	if !routerOnly {
-		if len(ports) == 0 {
+	useBridgeVLAN := !routerOnly || len(opts.AccessPorts) > 0
+	if useBridgeVLAN {
+		if len(ports) == 0 && len(opts.AccessPorts) == 0 {
 			return block("No trunk port to an access point was found on the router.")
 		}
 		PlanVLAN1(Target{Cfg: after, Net: router.Net, Bridge: bridge}, &d)
 		section := FreeSectionName(after, "network", "vlan"+strconv.Itoa(id))
-		AddSection(after, "network", section, "bridge-vlan", map[string]string{
-			"device": bridge, "vlan": strconv.Itoa(id), "ports": taggedPorts(ports),
-		})
-		d.Summary = append(d.Summary, fmt.Sprintf("Add bridge VLAN %d tagged on %s.", id, strings.Join(portNames(ports), ", ")))
+		vlanOpts := map[string]string{"device": bridge, "vlan": strconv.Itoa(id)}
+		if len(ports) > 0 {
+			vlanOpts["ports"] = taggedPorts(ports)
+		}
+		AddSection(after, "network", section, "bridge-vlan", vlanOpts)
+		if len(ports) > 0 {
+			d.Summary = append(d.Summary, fmt.Sprintf("Add bridge VLAN %d tagged on %s.", id, strings.Join(portNames(ports), ", ")))
+		}
+		PlanAccessPort(Target{Cfg: after, Net: router.Net, Bridge: bridge}, id, ports, opts.AccessPorts, opts.AcknowledgeDisconnect, &d, findings)
 		interfaceDevice = bridge + "." + strconv.Itoa(id)
 	} else {
 		dev := FreeSectionName(after, "network", "dev_"+name)

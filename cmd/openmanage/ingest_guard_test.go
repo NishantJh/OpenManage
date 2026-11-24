@@ -126,7 +126,7 @@ func TestIngestReaderAllowListEntriesExist(t *testing.T) {
 var exportReadNotStoredHere = map[string]unstoredRead{
 	"exportDeviceConfigText":   {1, "helper: returns the text to its caller, which is counted as a read itself"},
 	"readInsideRollbackWindow": {1, "read between apply and confirm: the device may still roll back (design section 4); the apply stores its own read after confirm (captureSnapshot)"},
-	"applyVLANOps":             {1, "Verify read between apply and confirm (design section 4); the run stores its own read after confirm (captureSnapshot)"},
+	"applyVLANOpsWithCheck":    {1, "Verify read between apply and confirm (design section 4); the run stores its own read after confirm (captureSnapshot)"},
 	"runWifiSecretChange":      {1, "Verify read between apply and confirm (design section 4); the run stores its own read after confirm (captureSnapshot)"},
 	"readConfigCheck":          {1, "poll: returns the export in configCheck; ingestOutsideChange stores it (ingestConfigRead)"},
 	"readDeviceNow":            {1, "refresh: returns the text in refreshRead; refreshDeviceWith stores it (ingestConfigRead)"},
