@@ -10,12 +10,13 @@ import (
 // the existing handlers, discovery code and tests unchanged; the wrappers below are the few
 // helpers other main-package files call.
 type (
-	vlanPlanRequest   = vlanplan.Request
-	vlanServiceTarget = vlanplan.ServiceTarget
-	vlanPlanFinding   = vlanplan.Finding
-	vlanPlanDevice    = vlanplan.Device
-	vlanPlan          = vlanplan.Plan
-	vlanPlanInput     = vlanplan.Input
+	vlanPlanRequest      = vlanplan.Request
+	vlanServiceTarget    = vlanplan.ServiceTarget
+	vlanPlanFinding      = vlanplan.Finding
+	vlanPlanDevice       = vlanplan.Device
+	vlanPlan             = vlanplan.Plan
+	vlanPlanInput        = vlanplan.Input
+	vlanManualSwitchInfo = vlanplan.ManualSwitchInfo
 )
 
 var vlanPresets = vlanplan.Presets
@@ -27,7 +28,8 @@ func buildVLANPlan(devices []vlanPlanInput, req vlanPlanRequest, now time.Time) 
 	for i := range devices {
 		v1[i] = vlanDeviceInput{
 			ID: devices[i].ID, Name: devices[i].Name, Address: devices[i].Address, Role: devices[i].Role,
-			Reachable: devices[i].Reachable, Reason: devices[i].Reason, Obs: devices[i].Obs, Cfg: devices[i].Net,
+			SwitchHint: devices[i].SwitchHint,
+			Reachable:  devices[i].Reachable, Reason: devices[i].Reason, Obs: devices[i].Obs, Cfg: devices[i].Net,
 		}
 	}
 	top := buildVLANTopology(v1, now)

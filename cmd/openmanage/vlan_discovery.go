@@ -364,6 +364,7 @@ type vlanDeviceInput struct {
 	Address         string
 	Role            string
 	MAC             string // stored device_facts LAN address (C9); never looked up per request
+	SwitchHint      string
 	UplinkKind      string
 	UplinkName      string
 	UplinkPort      string
@@ -483,6 +484,8 @@ func buildVLANTopologyDevice(in vlanDeviceInput) vlanTopologyDevice {
 		d.Switch = "swconfig"
 	case cfg.HasVLANS || hasConduit(in.Obs):
 		d.Switch = "dsa"
+	case in.SwitchHint == "dsa" || in.SwitchHint == "swconfig":
+		d.Switch = in.SwitchHint
 	case cfg.Bridge != "":
 		d.Switch = "bridge"
 	default:

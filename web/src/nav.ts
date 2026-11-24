@@ -27,7 +27,6 @@ export type PageKey = (typeof pages)[number]["key"];
 
 // Pages for experts: hidden from tabs in simple mode, still reachable by direct URL.
 export const advancedPages: PageKey[] = [
-  "networkPlan",
   "networkPathTest",
   "firmwareSoftware",
   "firmwarePackages",
