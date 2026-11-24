@@ -204,7 +204,7 @@ func validACMEDomain(raw string) bool {
 func probeDeviceHTTPS(ctx context.Context, devAddr, wantFingerprint string) string {
 	dialer := &net.Dialer{Timeout: httpsCertTimeout}
 	cfg := &tls.Config{
-		InsecureSkipVerify: true, // verified explicitly via leaf SHA-256 or handshake completion
+		InsecureSkipVerify: true, // #nosec G402 -- device certificates are self-signed; the leaf SHA-256 is checked explicitly below
 		MinVersion:         tls.VersionTLS12,
 	}
 	conn, err := tls.DialWithDialer(dialer, "tcp", net.JoinHostPort(devAddr, "443"), cfg)
