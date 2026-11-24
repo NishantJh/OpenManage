@@ -17,6 +17,7 @@ import {
   fullTime,
 } from "../ui";
 import type { Load } from "./useAttention";
+import { ConnectionAskActions } from "../ConnectionAskCard";
 
 const severityLabel: Record<AttentionSeverity, string> = {
   problem: "Problem",
@@ -233,50 +234,72 @@ export default function AttentionCard({
             role="region"
             aria-label="Things that need you"
           >
-            {items.map((item) => (
-              <ListRow
-                key={item.key}
-                title={
-                  <span className="ui-cluster">
-                    <StatusPill tone={severityPill[item.severity]}>
-                      {severityLabel[item.severity]}
-                    </StatusPill>
-                    <span className="attn-title">{item.title}</span>
-                  </span>
-                }
-                subtitle={item.detail}
-                action={
-                  <div className="ui-cluster">
-                    {item.dismissible && canDismiss && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        busy={busyKey === item.key}
-                        onClick={() => void handleDismiss(item)}
-                      >
-                        Hide for 7 days
-                      </Button>
-                    )}
-                    {item.source === "drift" && role === "admin" && (
-                      <Button
-                        size="sm"
-                        busy={busyKey === item.key}
-                        onClick={() => void handleKeep(item)}
-                      >
-                        Keep it
-                      </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant={item.source === "drift" ? "primary" : "secondary"}
-                      onClick={() => openItem(item)}
-                    >
-                      {item.action.label ?? "Open"}
+            {items.map((item) =>
+              item.source === "connections" && item.ask ? (
+                <div key={item.key} className="ui-stack">
+                  <ListRow
+                    title={
+                      <span className="ui-cluster">
+                        <StatusPill tone={severityPill[item.severity]}>
+                          {severityLabel[item.severity]}
+                        </StatusPill>
+                        <span className="attn-title">{item.title}</span>
+                      </span>
+                    }
+                    subtitle={item.detail}
+                  />
+                  <ConnectionAskActions ask={item.ask} role={role} onAnswered={onReload} />
+                  <div className="ui-inline-actions">
+                    <Button size="sm" variant="ghost" onClick={() => openItem(item)}>
+                      Open on Connections
                     </Button>
                   </div>
-                }
-              />
-            ))}
+                </div>
+              ) : (
+                <ListRow
+                  key={item.key}
+                  title={
+                    <span className="ui-cluster">
+                      <StatusPill tone={severityPill[item.severity]}>
+                        {severityLabel[item.severity]}
+                      </StatusPill>
+                      <span className="attn-title">{item.title}</span>
+                    </span>
+                  }
+                  subtitle={item.detail}
+                  action={
+                    <div className="ui-cluster">
+                      {item.dismissible && canDismiss && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          busy={busyKey === item.key}
+                          onClick={() => void handleDismiss(item)}
+                        >
+                          Hide for 7 days
+                        </Button>
+                      )}
+                      {item.source === "drift" && role === "admin" && (
+                        <Button
+                          size="sm"
+                          busy={busyKey === item.key}
+                          onClick={() => void handleKeep(item)}
+                        >
+                          Keep it
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant={item.source === "drift" ? "primary" : "secondary"}
+                        onClick={() => openItem(item)}
+                      >
+                        {item.action.label ?? "Open"}
+                      </Button>
+                    </div>
+                  }
+                />
+              ),
+            )}
           </div>
         )}
 

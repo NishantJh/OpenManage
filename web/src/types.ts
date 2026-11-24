@@ -1698,6 +1698,10 @@ export type NetworkSwitch = {
   notes: string;
   created_at: string;
   updated_at: string;
+  uplink_kind?: "auto" | "router" | "switch";
+  uplink_name?: string;
+  uplink_port?: string;
+  uplink_local_port?: string;
 };
 export type NetworkDevice = {
   device_id: string;
@@ -1882,7 +1886,29 @@ export type AttentionItem = {
   action: { kind: "navigate" | "preview"; path: string; label?: string };
   since: string;
   dismissible: boolean;
+  ask?: ConnectionAsk;
 };
+export type ConnectionAskSubject = { kind: "device" | "switch"; id: string; name: string };
+export type ConnectionAskOption = {
+  id: string;
+  label: string;
+  parent_kind?: "device" | "switch" | "internet";
+  parent_id?: string;
+  parent_port?: string;
+  new_switch?: string;
+  ports?: number;
+};
+export type ConnectionAsk = {
+  key: string;
+  kind: "device_where" | "switch_where" | "shared_switch" | "switch_port" | "moved";
+  title: string;
+  detail: string;
+  subject: ConnectionAskSubject;
+  recommended: string;
+  options: ConnectionAskOption[];
+  since: string;
+};
+export type ConnectionAsksView = { ask: ConnectionAsk | null; total: number };
 export type AttentionView = {
   items: AttentionItem[];
   dismissed: (AttentionItem & { dismissed_until: string })[];
