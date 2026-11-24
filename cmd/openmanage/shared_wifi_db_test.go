@@ -9,6 +9,55 @@ import (
 // TestSharedWifiClaimAndSweep covers the parts that only a real schema can show: one claim
 // per change, the preview lifetime being enforced, and a restart or crash not leaving a
 // sealed working copy or a running row behind.
+func TestSharedWifiRunClaimMovesOnce(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	ctx := context.Background()
+	var runID int64
+	if err := db.QueryRow(ctx, `INSERT INTO shared_wifi_runs (status,entries,warnings) VALUES('previewed','[]','[]') RETURNING id`).Scan(&runID); err != nil {
+		t.Fatal(err)
+	}
+	rules := fleetClaimRules{ConflictUsed: "used", NotFound: "not found", Internal: "internal"}
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, code, msg := claimFleetPreview(ctx, tx, "shared_wifi_runs", sharedWifiRunColumns,
+		" AND status='previewed'", "", nil, runID, rules, scanSharedWifiRun)
+	if code != 0 || run.Status != "applying" {
+		t.Fatalf("claim = (%d, %q), status %q; want applying", code, msg, run.Status)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	tx, err = db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, code, msg := claimFleetPreview(ctx, tx, "shared_wifi_runs", sharedWifiRunColumns,
+		" AND status='previewed'", "", nil, runID, rules, scanSharedWifiRun); code != http.StatusConflict || msg != "used" {
+		t.Fatalf("second claim = (%d, %q), want (409, used)", code, msg)
+	}
+	if _, code, msg := claimFleetPreview(ctx, tx, "shared_wifi_runs", sharedWifiRunColumns,
+		" AND status='previewed'", "", nil, runID+1000000, rules, scanSharedWifiRun); code != http.StatusNotFound || msg != "not found" {
+		t.Fatalf("missing claim = (%d, %q), want (404, not found)", code, msg)
+	}
+	var previewingID int64
+	if err := db.QueryRow(ctx, `INSERT INTO shared_wifi_runs (status,entries,warnings) VALUES('previewing','[]','[]') RETURNING id`).Scan(&previewingID); err != nil {
+		t.Fatal(err)
+	}
+	if err := failFleetRunRow(ctx, db, "shared_wifi_runs", previewingID, []string{"previewing", "applying"}, "stopped"); err != nil {
+		t.Fatal(err)
+	}
+	var status, detail string
+	if err := db.QueryRow(ctx, `SELECT status,detail FROM shared_wifi_runs WHERE id=$1`, previewingID).Scan(&status, &detail); err != nil {
+		t.Fatal(err)
+	}
+	if status != "failed" || detail != "stopped" {
+		t.Fatalf("failed row = (%q, %q), want (failed, stopped)", status, detail)
+	}
+}
+
 func TestSharedWifiClaimAndSweep(t *testing.T) {
 	db := newEnrollmentTestDB(t)
 	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)

@@ -576,11 +576,14 @@ func (a *app) runDeviceTemplate(runID int64, userID string, plan templatePlan) {
 		// A fresh short context: the run context may be what ran out.
 		saveCtx, saveCancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer saveCancel()
-		if _, err := a.db.Exec(saveCtx, `UPDATE template_runs SET status=$2,detail=$3,plan=$4,backup_id=$5,finished_at=NOW() WHERE id=$1`,
-			runID, status, detail, data, backupID); err != nil {
-			log.Printf("template run %d: could not record its result: %v", runID, err)
-		}
-		a.auditTemplate(saveCtx, userID, plan.TargetID, runID, status, detail)
+		a.finishRun(saveCtx, "template run", func(ctx context.Context, q runResultExec) error {
+			_, err := q.Exec(ctx, `UPDATE template_runs SET status=$2,detail=$3,plan=$4,backup_id=$5,finished_at=NOW() WHERE id=$1`,
+				runID, status, detail, data, backupID)
+			return err
+		}, func(ctx context.Context, tx pgx.Tx) error {
+			return insertAuditEvent(ctx, tx, userID, "device.template.apply", "device", plan.TargetID,
+				map[string]any{"run_id": runID, "status": status, "detail": detail})
+		})
 	}
 	defer func() {
 		if rec := recover(); rec != nil {
@@ -671,18 +674,6 @@ func templateReason(s string) string {
 		return templateFailureFallback
 	}
 	return s
-}
-
-func (a *app) auditTemplate(ctx context.Context, userID, targetID string, runID int64, status, detail string) {
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		return
-	}
-	defer tx.Rollback(ctx)
-	if insertAuditEvent(ctx, tx, userID, "device.template.apply", "device", targetID,
-		map[string]any{"run_id": runID, "status": status, "detail": detail}) == nil {
-		_ = tx.Commit(ctx)
-	}
 }
 
 // runTemplateBatch builds and applies the ordinary config batch for the selected items.

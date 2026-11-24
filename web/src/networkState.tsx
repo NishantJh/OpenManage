@@ -1,9 +1,17 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { startPoll } from "./useApi";
 import type { ReactNode } from "react";
 import { apiFetch } from "./api";
-import type { NetworkState } from "./types";
-import { STATE_REFRESHED_EVENT, versionMoved } from "./stateRefresh";
+import type { NetworkState, UsageView } from "./types";
+import { STATE_REFRESHED_EVENT, coalescedRunner, versionMoved } from "./stateRefresh";
 
 type NetworkStateValue = {
   state: NetworkState | null;
@@ -24,27 +32,29 @@ export function NetworkStateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<NetworkState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const inFlight = useRef(false);
   const known = useRef<number | null>(null);
 
-  const refresh = useCallback(async () => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    try {
-      const r = await apiFetch("/api/network-state");
-      if (!r.ok) throw Error("request failed");
-      const next = (await r.json()) as NetworkState;
-      known.current = next.state_version;
-      setState(next);
-      setError("");
-    } catch {
-      // Keep the last good snapshot on screen; the page decides how to show the error.
-      setError("Could not refresh the network state.");
-    } finally {
-      inFlight.current = false;
-      setLoading(false);
-    }
-  }, []);
+  // One read at a time; a call made while one runs makes it go once more afterwards (N5), so a
+  // read asked for right after a write is never answered by one that began before the write.
+  const refresh = useMemo(
+    () =>
+      coalescedRunner(async () => {
+        try {
+          const r = await apiFetch("/api/network-state");
+          if (!r.ok) throw Error("request failed");
+          const next = (await r.json()) as NetworkState;
+          known.current = next.state_version;
+          setState(next);
+          setError("");
+        } catch {
+          // Keep the last good snapshot on screen; the page decides how to show the error.
+          setError("Could not refresh the network state.");
+        } finally {
+          setLoading(false);
+        }
+      }),
+    [],
+  );
 
   const checkVersion = useCallback(async () => {
     try {
@@ -78,6 +88,12 @@ export function NetworkStateProvider({ children }: { children: ReactNode }) {
       {children}
     </NetworkStateContext.Provider>
   );
+}
+
+// The shared 24 hour usage view (N3). Null while loading, for roles that may not see traffic, or
+// when the server could not read it. Pages that need another window still call /api/usage.
+export function useSharedUsage(): UsageView | null {
+  return useNetworkState().state?.usage ?? null;
 }
 
 export function useNetworkState(): NetworkStateValue {

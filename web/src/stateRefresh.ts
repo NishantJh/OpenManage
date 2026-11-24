@@ -80,3 +80,27 @@ export function userFactText(
   const who = f.updated_by && f.updated_by !== me ? "Set by " + f.updated_by : "You set this";
   return who + ", " + when + ".";
 }
+
+// Runs `run` one at a time. A call made while it runs does not start a second copy and is not
+// dropped: it makes `run` go once more when the current one ends, so a read asked for right
+// after a write is never answered by a read that began before the write (N5).
+export function coalescedRunner(run: () => Promise<void>): () => Promise<void> {
+  let running = false;
+  let again = false;
+  return async function call() {
+    if (running) {
+      again = true;
+      return;
+    }
+    running = true;
+    try {
+      await run();
+    } finally {
+      running = false;
+      if (again) {
+        again = false;
+        void call();
+      }
+    }
+  };
+}

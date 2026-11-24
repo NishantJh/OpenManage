@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { apiJSON } from "../api";
+import { useNetworkState, useSharedUsage } from "../networkState";
 import { deviceTabPath, navigate } from "../nav";
 import type { DeviceTab } from "../nav";
 import type {
@@ -34,9 +35,6 @@ import type {
   MonitoringCheck,
   MonitoringSettings,
   Role,
-  UsageInterface,
-  UsageView,
-  WifiClient,
 } from "../types";
 import ActivityWindow from "./ActivityWindow";
 import DeviceBackups from "./DeviceBackups";
@@ -128,10 +126,12 @@ export default function DevicePage({
   onSetWifiAbsent,
   onChanged,
 }: Props) {
-  const [clients, setClients] = useState<WifiClient[]>([]);
-  const [usage, setUsage] = useState<UsageInterface[]>([]);
+  const snapshotClients = useNetworkState().state?.clients;
+  const clients = (snapshotClients ?? []).filter((c) => c.device_id === device?.id && c.connected);
+  const sharedUsage = useSharedUsage();
+  const usage = (sharedUsage?.interfaces ?? []).filter((i) => i.device_id === device?.id);
   const [usageClients, setUsageClients] = useState<ClientUsage[]>([]);
-  const [usageEnabled, setUsageEnabled] = useState(false);
+  const usageEnabled = sharedUsage?.enabled ?? false;
   const [checks, setChecks] = useState<MonitoringCheck[]>([]);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
   const phone = useMediaQuery(PHONE_QUERY);
@@ -152,30 +152,7 @@ export default function DevicePage({
     if (!device) return;
     let live = true;
     void (async () => {
-      try {
-        const list = await apiJSON<WifiClient[]>(
-          "/api/wifi-clients",
-          "GET",
-          undefined,
-          "Could not load clients",
-        );
-        if (live) setClients(list.filter((c) => c.device_id === device.id && c.connected));
-      } catch {
-        /* the page works without live clients */
-      }
       if (role !== "readonly") {
-        try {
-          const u = await apiJSON<UsageView>(
-            "/api/usage?hours=24",
-            "GET",
-            undefined,
-            "Could not load wired clients",
-          );
-          if (live) setUsage(u.interfaces.filter((i) => i.device_id === device.id));
-          if (live) setUsageEnabled(u.enabled);
-        } catch {
-          /* wired clients need usage tracking */
-        }
         try {
           const uc = await apiJSON<ClientUsageView>(
             "/api/usage/clients?hours=24",

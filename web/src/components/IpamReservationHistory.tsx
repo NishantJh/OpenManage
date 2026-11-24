@@ -14,6 +14,19 @@ const opText: Record<string, string> = {
 };
 const ackText = "I understand this can move a connected device to a new address when it renews";
 
+type PoolValues = { start: number; limit: number };
+const poolText = (v: PoolValues) =>
+  `addresses ${v.start} to ${v.start + v.limit - 1} (${v.limit} addresses)`;
+
+function PoolSide({ label, v }: { label: string; v: PoolValues }) {
+  return (
+    <div>
+      <b>{label}</b>
+      <div>{poolText(v)}</div>
+    </div>
+  );
+}
+
 function Side({ label, v }: { label: string; v: DhcpReservationRecord["old"] }) {
   if (!v) return null;
   return (
@@ -65,7 +78,7 @@ export default function IpamReservationHistory({
     }
     setItems(
       all
-        .filter((c) => c.status === "applied" && c.op !== "pool")
+        .filter((c) => c.status === "applied" && (c.op !== "pool" || c.can_undo || c.undo_of))
         .sort((a, b) => String(b.finished_at).localeCompare(String(a.finished_at)))
         .slice(0, 10),
     );
@@ -103,7 +116,8 @@ export default function IpamReservationHistory({
             label: "Change",
             render: (c) => (
               <>
-                {opText[c.op] ?? c.op} <code>{(c.new ?? c.old)?.ip}</code>
+                {opText[c.op] ?? c.op}{" "}
+                <code>{c.pool ? (c.pool.cidr ?? "") : (c.new ?? c.old)?.ip}</code>
                 {c.undo_of && <small className="muted"> (undo)</small>}
               </>
             ),
@@ -113,8 +127,14 @@ export default function IpamReservationHistory({
             label: "Device",
             render: (c) => (
               <>
-                {(c.new ?? c.old)?.name || <span className="muted">No name</span>}
-                <div className="muted">{(c.new ?? c.old)?.mac_hints.join(", ")}</div>
+                {c.pool ? (
+                  <span className="muted">DHCP pool: {poolText(c.pool.new)}</span>
+                ) : (
+                  <>
+                    {(c.new ?? c.old)?.name || <span className="muted">No name</span>}
+                    <div className="muted">{(c.new ?? c.old)?.mac_hints.join(", ")}</div>
+                  </>
+                )}
                 <small className="muted">on {name(c.device_id)}</small>
               </>
             ),
@@ -165,8 +185,17 @@ export default function IpamReservationHistory({
       {rc.record && (
         <div className="ipam-diff">
           <div className="form-row">
-            <Side label="Now" v={rc.record.old} />
-            <Side label="After undo" v={rc.record.new} />
+            {rc.record.pool ? (
+              <>
+                <PoolSide label="Now" v={rc.record.pool.old} />
+                <PoolSide label="After undo" v={rc.record.pool.new} />
+              </>
+            ) : (
+              <>
+                <Side label="Now" v={rc.record.old} />
+                <Side label="After undo" v={rc.record.new} />
+              </>
+            )}
           </div>
           {rc.record.warnings.map((w) => (
             <Callout tone="warn" className="ipam-gap-2" key={w}>

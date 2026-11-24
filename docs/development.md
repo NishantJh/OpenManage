@@ -355,16 +355,16 @@ Why: pages used to answer the same question from different sources. The Usage ra
 
 Shape:
 
-- `GET /api/network-state` → `{generated_at, devices, clients}`. `clients` is the same shape as `/api/wifi-clients` (signal, placement, room, connected and last seen), so a page can move over without translating fields.
+- `GET /api/network-state` → `{generated_at, state_version, devices, clients, user_facts, usage}`. `usage` (N3, built) is the 24 hour answer of `GET /api/usage` (`loadUsageView`, shared by both): interfaces with series and their clients. The cached snapshot is shared, so the handler removes `usage` for roles without `get_usage` (readonly); a failed usage read gives `null` and does not fail the snapshot. Home, the device page, the topology card and the wiring card read it through `useSharedUsage()`; pages that need another window (Usage, Map, device ports: 1 h) still call `/api/usage?hours=`. `clients` is the same shape as `/api/wifi-clients` (signal, placement, room, connected and last seen), so a page can move over without translating fields.
 - `generated_at` is when the snapshot was built, not when it was served. A page can say "as of" without guessing; a later slice can flag a snapshot that is older than a few poll intervals.
 - The cache is one mutex-guarded struct on `app`, like the attention feed. It is built with a detached context so a browser that disconnects mid-build does not leave the cache empty for the next caller.
-- Both loaders (`loadDevices`, `loadWifiClients`) are shared with the existing handlers, so the old endpoints and the snapshot cannot drift apart. N6 removes the duplicate handlers only after their last caller is gone.
+- Both loaders (`loadDevices`, `loadWifiClients`) are shared with the existing handlers, so the old endpoints and the snapshot cannot drift apart. N6 (built for the browser): Home, the device page, the Wi-Fi access point list, the VLAN plan and the path test read devices and clients from the snapshot, and no longer fetch `/api/devices` or `/api/wifi-clients`. The handlers stay: they are the documented API for tokens and integrations ([api](api.md)). The Map and the topology card still fetch clients themselves (the Map needs the read-ok flag and events; topology reads right after a live read).
 
 Failure modes:
 
 - Devices are required: without them the snapshot would silently look empty. A failure returns 500 and the page shows its normal error, never a half snapshot presented as complete.
 - Clients are required too, for the same reason: an empty list would read as "no clients" rather than "could not read".
 - A failed build is remembered for two seconds, so callers queued behind it fail fast instead of each starting a fresh attempt against a struggling database. The build itself is bounded at ten seconds, under the server write timeout.
-- The 10 second TTL bounds the cost of many tabs. Until mutations invalidate the cache (N5), a page can still see a snapshot up to 10 seconds older than a write it just made; `refresh()` fetches immediately but does not bypass the server cache.
+- The 10 second TTL bounds the cost of many tabs. Writes drop the cache on the server (`invalidateNetworkState`, called by ingest and by the write handlers), so a read after a write is rebuilt. In the browser (N5, built) `NetworkStateProvider` mounts once above `Dashboard` in `App`, the dashboard device list (`useDevices`) follows the snapshot instead of fetching `/api/devices` itself, and `refresh()` is coalesced: a call made while a read runs makes it go once more afterwards, so it is never answered by a read that began before the write.
 
 What this is not: a second service, a WebSocket, an event bus or a cache in the browser. It is one read-only endpoint over the tables the polls already maintain.

@@ -8,6 +8,9 @@ type Fix = {
   label: string;
   op: "edit" | "remove";
   section: string;
+  target_ip?: string;
+  target_mac?: string;
+  target_name?: string;
   ip?: string;
   name?: string;
   needs_name?: boolean;
@@ -105,7 +108,9 @@ export default function DhcpCheck({
   async function preview(f: Fix, nm: string, acknowledge: boolean, dup: boolean) {
     const body: Record<string, unknown> = {
       op: f.op,
-      section: f.section,
+      ...(f.section
+        ? { section: f.section }
+        : { target_ip: f.target_ip, target_mac: f.target_mac, target_name: f.target_name }),
       acknowledge_client_impact: acknowledge,
       acknowledge_duplicate_name: dup,
     };

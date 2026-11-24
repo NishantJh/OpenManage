@@ -38,7 +38,6 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 **2. Firmware.** Later: self-hosted ASU mode. Hardware qualification record (firmware.md §6c) deliberately not recorded; fleet flashing stays off. Hardware recovery by hand (failsafe, TFTP) is not part of OpenManage.
 
 **3. IPAM**
-- Manual undo of a manually applied DHCP pool change (until then the previous `start`/`limit` is re-applied by hand).
 - v2 Part 0 improvements P1-P10 (order P9, P2, P1, P3, P5, P6, P7, P4, P8, P10), then slices A1-A5, B1-B5, C1-C3 (new-device alert, one name everywhere, free probe, history, scan, rogue DHCP, per-device options, wake): [docs/addresses.md](addresses.md).
 - Larger MAC-maker table for device guesses (v2).
 - Rules: writes are user-started or opt-in rules; reservations only to an enrolled OpenWrt DHCP server for its subnets; MAC reveal admin-only and audited. Non-goals: IPv6 planning, WAN addresses, OpenManage as DHCP server, writes to external DNS.
@@ -88,7 +87,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 
 **11. Guided care.** S1a advisor source and S1b Home card are built; S8c, S8d, G2 optimize and G5 coverage merged 2026-11-14 (#509, #510, #513, #519, #512); next G3 trials, G6 guest wizard, G7 client verdict (with a good/fair/poor quality word per client). Decisions D1-D7 open: [docs/guided-care.md](guided-care.md).
 
-**12. Unified network state.** S14 board facts (**built**: `/etc/board.json` and LEDs as typed facts, capabilities derived, readers still to move over; [docs/device-data.md](device-data.md) 9.3). N3 usage (interfaces with their clients join the snapshot); N4 wiring and rooms; N5 shell (provider mounts once, dashboard device list reads it, mutations call `refresh()` and invalidate the cache); N6 retire fetch paths with no remaining caller.
+**12. Unified network state.** S14 board facts (**built**: `/etc/board.json` and LEDs as typed facts, capabilities derived, readers still to move over; [docs/device-data.md](device-data.md) 9.3). N3 usage (**built**: 24 h interfaces with their clients join the snapshot; Usage page and 1 h readers stay on `/api/usage`); N4 wiring and rooms; N5 shell (**built**: provider mounts once above the dashboard, dashboard device list reads it, `refresh()` coalesced, server cache invalidated on writes); N6 retire fetch paths with no remaining caller (**built** for the browser: Home, device page, AP list, VLAN plan and path test use the snapshot; handlers stay for the API; Map and topology keep their own client fetch).
 
 **Idea pool (do not add yet).** Dual WAN, guest network page, traffic monitor, extend Wi-Fi, USB storage, VPN, port forwarding, SQM cake on WAN, per-device speed cap (nft policer; flow offloading skips it, so it is unreliable on most routers), per-client time limits (firewall rule with weekdays and times). PostgreSQL 18 optional, not scheduled (Dependabot #206); production stays on 17.
 
@@ -111,10 +110,8 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 
 #### 4.3 IPAM (P9, do before any new writer A2, B3, C2)
 
-- [ ] Real-router check of I3, I3b, I5 Auto and the stale-reservation rule: lab router first, then the main router with Nishant at the desk. Writers are only proven on fake routers.
-- [ ] Guided "Fix…" cards (#516): each conflict kind goes option -> preview -> result on a real router (several MACs on one address, reserved address used by another device, duplicate entries, one name on two addresses).
-- [ ] "Add name" and device guess (#517): rename of a no-name reservation previews and applies on a real router.
-- [ ] "Check my DHCP" cleanup and DHCP pool suggestion.
+- [x] Lab router: I3, I3b (reservation and pool exclusion), I5 Auto, stale rule with undo, Fix cards (each kind), Add name and device guess, Check my DHCP cleanup, pool suggestion apply and manual pool undo proven 2026-11-23 ([lab item 3](tests/lab-item3-2026-11-23.md)). Open: Check my DHCP card fix on LuCI-made entries retest, UI pool Undo button in a browser, identical-duplicate wording.
+- [ ] Same checks on the main router with Nishant at the desk.
 
 #### 4.4 Wi-Fi
 
@@ -142,17 +139,19 @@ Rule: do not mark an item verified without device evidence (device model, OpenWr
 
 #### 4.8 Central settings
 
+Lab run 2026-11-23: [lab-item4](tests/lab-item4-2026-11-23.md). Still open: W1 (editor refuses the 25.12 `/24` address form), W3/W4 country and width, T template copy.
+
 Start with `OPENMANAGE_LAB_SUITE=essential ./scripts/openwrt-lab-test.sh` (or `full`; 43/43 passed on the W1 branch, but it does not cover re-addressing, fleet Wi-Fi or template copy), then this checklist on the AX23 and the main router. Live run 2026-11-10 ([results](reviews.md)) passed S1, W2 DHCP guards, W3 guest isolate/hidden and S4 refusal on a key-file network; still open: S4 and F2-F4 on an ordinary-passphrase SSID, W1 address move, template copy retry, mesh fix, reservations and DHCP auto-removal.
 
-- [ ] **Setup.** Snapshot and back up both devices; record `uci export`, `ubus call system board` and free LAN IPs. Enroll the AX23; keep a phone/AP client ready; admin browser session.
-- [ ] **S1 safe keys.** Apply timezone, zone name and NTP fleet-wide. Expect AP-first/router-last order, one batch per device, live NTP sync, drift in sync afterwards. Revert with a device-scoped entry and re-check drift.
-- [ ] **C1c-C1f.** Apply a best-practice fix on the AX23 and undo it; old values return with a fresh snapshot. Dismiss a check and confirm it stays dismissed.
-- [ ] **S4 passphrase.** Change one AP network's passphrase; reconnect the phone. Force a failed read-back and confirm the 60 s rollback restores it. A second apply must return 409. Grep the DB dump and app log for the test passphrase: no hits.
+- [x] **Setup.** Snapshot and back up both devices; record `uci export`, `ubus call system board` and free LAN IPs. Enroll the AX23; keep a phone/AP client ready; admin browser session.
+- [x] **S1 safe keys.** Apply timezone, zone name and NTP fleet-wide. Expect AP-first/router-last order, one batch per device, live NTP sync, drift in sync afterwards. Revert with a device-scoped entry and re-check drift.
+- [x] **C1c-C1f.** Apply a best-practice fix on the AX23 and undo it; old values return with a fresh snapshot. Dismiss a check and confirm it stays dismissed.
+- [x] **S4 passphrase.** Change one AP network's passphrase; reconnect the phone. Force a failed read-back and confirm the 60 s rollback restores it. A second apply must return 409. Grep the DB dump and app log for the test passphrase: no hits.
 - [ ] **W1 management address.** Move the AX23 LAN address to a free IP on the same subnet. Expect the typed-name gate at preview and apply, the device answering at the new IP, `devices.address` updated, `device.address_change` audited, no Undo in history. Public, occupied, network/broadcast or local-server address must be refused. Force an unreachable target: rollback restores the old IP, inventory unchanged. Restart the server after a successful confirm: reconciliation keeps the new address.
-- [ ] **W2 DHCP/DNS guards.** On the AX23 (AP, not DHCP host): `dhcp.lan.start`/`limit` preview refused; `ignore=0` and removing `ignore` refused; `ignore=1`, `leasetime` and DNS fields apply. On the router: a pool crossing the subnet or including the router address refused; a valid pool applies and a client gets a lease. Change dnsmasq domain/upstream DNS and verify clients resolve.
+- [x] **W2 DHCP/DNS guards.** On the AX23 (AP, not DHCP host): `dhcp.lan.start`/`limit` preview refused; `ignore=0` and removing `ignore` refused; `ignore=1`, `leasetime` and DNS fields apply. On the router: a pool crossing the subnet or including the router address refused; a valid pool applies and a client gets a lease. Change dnsmasq domain/upstream DNS and verify clients resolve.
 - [ ] **W3/W4.** Change SSID, hidden/isolate, country and channel width on the AX23; a client reconnects; every Settings sub-page reads live values. Raw UCI and secrets stay read-only.
-- [ ] **F1 fleet keys.** Apply dnsmasq domain, upstream DNS and lease time fleet-wide; router applies them; clients get the new lease time. Undo from history restores the old values.
-- [ ] **F2/F3/F4 fleet Wi-Fi.** Save an SSID+band profile with a test passphrase. Preview lists APs before the router; apply with the disconnect tickbox; clients reconnect; drift in sync. Change one AP's passphrase on the device, expect drift, "Preview correction" restores it. A scoped entry with a blank passphrase reuses the sealed one; a different passphrase is refused. Profiles, runs, drift and audit contain no passphrase; the scope view explains which entry wins.
+- [x] **F1 fleet keys.** Apply dnsmasq domain, upstream DNS and lease time fleet-wide; router applies them; clients get the new lease time. Undo from history restores the old values.
+- [x] **F2/F3/F4 fleet Wi-Fi.** Save an SSID+band profile with a test passphrase. Preview lists APs before the router; apply with the disconnect tickbox; clients reconnect; drift in sync. Change one AP's passphrase on the device, expect drift, "Preview correction" restores it. A scoped entry with a blank passphrase reuses the sealed one; a different passphrase is refused. Profiles, runs, drift and audit contain no passphrase; the scope view explains which entry wins.
 - [ ] **T template.** Reset or add a spare AP, enroll it, copy the working AP's setup. Expect a pinned backup, DHCP forced off on the target, the source passphrase working, values matching. Untick items: only ticked change. A source with two networks on one band is skipped with a reason. Plan/history/audit contain no passphrase; restoring the pinned backup (password required) returns the AP to its pre-copy state.
 - [ ] **Cross-cutting.** During every apply: one change per device (other writes get 409), a device reachable at a known address after every failure, no passphrase, private key or secret in responses, audit details, history, logs or the DB dump.
 - [ ] Software page and raw UCI writes, once built.
