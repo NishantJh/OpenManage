@@ -1870,6 +1870,31 @@ export type VlanAPApplyRun = {
   finished_at?: string | null;
   undone_at?: string | null;
 };
+export type WatchcatStatus = {
+  device_id: string;
+  device_name: string;
+  role: string;
+  installed: boolean;
+  has_wan: boolean;
+  default_ping_host?: string;
+  enabled: boolean;
+  section?: string;
+  ping_host: string;
+  period_minutes: number;
+  ping_period_minutes: number;
+  force_delay_seconds: number;
+  restarts_24h: number;
+  tripped: boolean;
+  busy_reason?: string;
+  block_reason?: string;
+};
+export type WatchcatPlan = {
+  ops: VlanApplyOp[];
+  undo_ops: VlanApplyOp[];
+  changes: ConfigChange[];
+  guards: Record<string, string>;
+  summary: string;
+};
 export type AttentionSeverity = "problem" | "warning" | "note";
 export type AttentionItem = {
   key: string;
@@ -2110,4 +2135,69 @@ export type TidyItem = {
   title: string;
   detail: string;
   remove_label: string;
+};
+export type IGMPBridgeState = {
+  section: string;
+  name: string;
+  igmp_snooping: boolean;
+  multicast_querier: boolean;
+  is_management: boolean;
+};
+export type IGMPSnoopingStatus = {
+  device_id: string;
+  device_name: string;
+  role: string;
+  bridges: IGMPBridgeState[];
+  querier_name?: string;
+  has_querier: boolean;
+  mdns_clients: string[];
+  recommended: boolean;
+  recommend_reason?: string;
+  prefer_m2u_note: string;
+  known_issues: string[];
+  busy_reason?: string;
+};
+export type IGMPSnoopingPlan = {
+  section: string;
+  bridge_name: string;
+  enabled: boolean;
+  multicast_querier: boolean;
+  ops: VlanApplyOp[];
+  undo_ops: VlanApplyOp[];
+  changes: ConfigChange[];
+  guards: Record<string, string>;
+  summary: string;
+};
+export type HTTPSCertStatus = {
+  device_id: string;
+  device_name: string;
+  address: string;
+  hostname?: string;
+  acme_installed: boolean;
+  acme_enabled: boolean;
+  acme_domain?: string;
+  acme_method?: string;
+  redirect_https: boolean;
+  https_verified: boolean;
+  cert_path: string;
+  key_path: string;
+  source: string;
+  subject?: string;
+  issuer?: string;
+  not_after?: string | null;
+  fingerprint?: string;
+  expiring_soon: boolean;
+  expired: boolean;
+  busy_reason?: string;
+  redirect_block_msg?: string;
+};
+export type HTTPSCertPreview = {
+  subject: string;
+  issuer: string;
+  not_before: string;
+  not_after: string;
+  fingerprint: string;
+  cert_path: string;
+  key_path: string;
+  summary: string;
 };

@@ -22,6 +22,9 @@ import type {
 } from "../types";
 import { deviceTabPath, navigate } from "../nav";
 import TemplateCopy from "./TemplateCopy";
+import WatchcatCard from "./WatchcatCard";
+import IGMPSnoopingCard from "./IGMPSnoopingCard";
+import TrustedCertCard from "./TrustedCertCard";
 import {
   BasketBar,
   Button,
@@ -795,6 +798,15 @@ export default function DeviceSettings({
               <>
                 {current?.key === "wireless" && settings.wifi_capabilities?.wpad_reason && (
                   <Callout tone="info">{settings.wifi_capabilities.wpad_reason}</Callout>
+                )}
+                {!simple && role === "admin" && current?.key === "system" && (
+                  <>
+                    <WatchcatCard deviceId={deviceId} />
+                    <TrustedCertCard deviceId={deviceId} />
+                  </>
+                )}
+                {!simple && role === "admin" && current?.key === "interfaces" && (
+                  <IGMPSnoopingCard deviceId={deviceId} />
                 )}
                 {securityWarning && <Callout tone="warn">{securityWarning}</Callout>}
                 {pageFields.length > 0 && (
