@@ -198,7 +198,7 @@ export type DeviceSettingsSchema = {
 };
 export type PendingSectionOp = {
   id: string;
-  op: "add_section" | "delete_section" | "reorder";
+  op: "add_section" | "delete_section" | "edit_section" | "reorder";
   config: string;
   section?: string;
   section_type: string;
@@ -211,14 +211,16 @@ export type ConfigBatchItem = {
   label: string;
   old_value: string;
   new_value: string;
-  op?: "set" | "unset" | "add_section" | "delete_section" | "reorder";
+  op?: "set" | "unset" | "add_section" | "delete_section" | "edit_section" | "reorder";
   config?: string;
   section?: string;
   section_type?: string;
   values?: Record<string, string>;
+  old_values?: Record<string, string>;
   order?: string[];
   old_order?: string[];
   created_section?: string;
+  default_route?: boolean;
 };
 export type ConfigChangeBatchRecord = ConfigChangeRecord & {
   changes: ConfigBatchItem[];

@@ -5,6 +5,7 @@ import {
   isOptionVisible,
   matchesSectionQuery,
   reorderIds,
+  replacesDefaultRoute,
   resolveRefOptions,
   sectionOpConflictReason,
   sectionRowTitle,
@@ -144,5 +145,13 @@ describe("sectionUtils", () => {
       [firewallRuleSection],
     );
     expect(pages.map((p) => p.key)).toEqual(["firewall"]);
+  });
+
+  it("detects a route that replaces the default route", () => {
+    expect(replacesDefaultRoute("route", { target: "0.0.0.0/0" })).toBe(true);
+    expect(replacesDefaultRoute("route", { target: "0.0.0.0", netmask: "0.0.0.0" })).toBe(true);
+    expect(replacesDefaultRoute("route6", { target: "::/0" })).toBe(true);
+    expect(replacesDefaultRoute("route", { target: "10.0.0.0/8" })).toBe(false);
+    expect(replacesDefaultRoute("redirect", { target: "0.0.0.0/0" })).toBe(false);
   });
 });

@@ -1,0 +1,176 @@
+import { useEffect, useState } from "react";
+import { apiJSON } from "../api";
+import type { CatalogSection, ClientUsageView, PendingSectionOp } from "../types";
+import { Button, Callout, Card, FieldRow, Select, TextInput } from "../components/ui";
+
+function validPort(v: string): boolean {
+  const n = Number(v);
+  return /^\d+$/.test(v) && n >= 1 && n <= 65535;
+}
+
+// The Simple-mode card for L18: open a port for one device, queued in the same basket
+// as every other settings change, so it goes through preview, rollback and Undo.
+export default function OpenPortCard({
+  section,
+  deviceId,
+  role,
+  busy,
+  sectionOps,
+  onQueueOp,
+}: {
+  section: CatalogSection;
+  deviceId: string;
+  role: string;
+  busy: boolean;
+  sectionOps: PendingSectionOp[];
+  onQueueOp: (op: PendingSectionOp) => void;
+}) {
+  const [clients, setClients] = useState<{ name: string; ip: string }[]>([]);
+  const [name, setName] = useState("");
+  const [client, setClient] = useState("");
+  const [port, setPort] = useState("");
+  const [proto, setProto] = useState("tcp");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    apiJSON<ClientUsageView>("/api/usage/clients?hours=24", "GET", undefined, "Could not load devices")
+      .then((view) => {
+        if (!live) return;
+        setClients(
+          view.clients
+            .filter((c) => c.ip)
+            .map((c) => ({ name: c.name || c.ip || c.id, ip: c.ip as string })),
+        );
+      })
+      .catch(() => {
+        if (live) setClients([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [deviceId]);
+
+  const canEdit = role === "admin" && !busy;
+
+  function add() {
+    if (!name.trim()) {
+      setError("Give this port forward a name.");
+      return;
+    }
+    if (!client) {
+      setError("Pick the device that should receive the traffic.");
+      return;
+    }
+    if (!validPort(port)) {
+      setError("Enter a port number between 1 and 65535.");
+      return;
+    }
+    onQueueOp({
+      id: `add:${section.package}.${section.type}:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`,
+      op: "add_section",
+      config: section.package,
+      section_type: section.type,
+      values: {
+        name: name.trim(),
+        proto,
+        src: "wan",
+        src_dport: port,
+        dest: "lan",
+        dest_ip: client,
+        dest_port: port,
+        enabled: "1",
+      },
+      summary: `Open port ${port} to ${name.trim()}`,
+    });
+    setName("");
+    setPort("");
+    setError("");
+  }
+
+  return (
+    <Card
+      title="Open a port"
+      subtitle="Let something on the internet reach a device on your network."
+    >
+      <FieldRow
+        label="What is it for?"
+        help="A short name, for example Game server or Camera."
+        render={({ labelId, describedBy }) => (
+          <TextInput
+            id={labelId}
+            ariaLabel="What is it for?"
+            ariaDescribedBy={describedBy}
+            value={name}
+            onChange={setName}
+            placeholder="Game server"
+          />
+        )}
+      />
+      <FieldRow
+        label="Device"
+        help="The device that receives the traffic."
+        render={({ labelId, describedBy }) => (
+          <Select
+            id={labelId}
+            ariaLabel="Device"
+            ariaDescribedBy={describedBy}
+            value={client}
+            onChange={setClient}
+            options={
+              clients.length > 0
+                ? [
+                    { value: "", label: "Pick a device" },
+                    ...clients.map((c) => ({ value: c.ip, label: `${c.name} (${c.ip})` })),
+                  ]
+                : [{ value: "", label: "No devices seen yet" }]
+            }
+          />
+        )}
+      />
+      <FieldRow
+        label="Port"
+        help="The port the service listens on, for example 25565 for a game server."
+        render={({ labelId, describedBy }) => (
+          <TextInput
+            id={labelId}
+            ariaLabel="Port"
+            ariaDescribedBy={describedBy}
+            type="number"
+            value={port}
+            onChange={setPort}
+            placeholder="25565"
+          />
+        )}
+      />
+      <FieldRow
+        label="Protocol"
+        help="Most game servers and cameras use TCP."
+        render={({ labelId, describedBy }) => (
+          <Select
+            id={labelId}
+            ariaLabel="Protocol"
+            ariaDescribedBy={describedBy}
+            value={proto}
+            onChange={setProto}
+            options={[
+              { value: "tcp", label: "TCP" },
+              { value: "udp", label: "UDP" },
+              { value: "tcp udp", label: "TCP and UDP" },
+            ]}
+          />
+        )}
+      />
+      {error && <Callout tone="warn">{error}</Callout>}
+      <div className="tools">
+        <Button variant="primary" disabled={!canEdit} onClick={add}>
+          Add to basket
+        </Button>
+      </div>
+      <p className="empty-line">
+        Nothing changes until you review the basket and apply it. Pending:{" "}
+        {sectionOps.length} change{sectionOps.length === 1 ? "" : "s"}.
+      </p>
+    </Card>
+  );
+}

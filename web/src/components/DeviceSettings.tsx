@@ -50,9 +50,10 @@ import {
 } from "./deviceSettingsCatalog";
 import SettingInput from "../settings/SettingInput";
 import SectionList from "../settings/SectionList";
+import OpenPortCard from "../settings/OpenPortCard";
 import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
 import SettingsHistory from "../settings/SettingsHistory";
-import { matchesSectionQuery } from "../settings/sectionUtils";
+import { matchesSectionQuery, replacesDefaultRoute } from "../settings/sectionUtils";
 import {
   deviceFromPath,
   fieldValue,
@@ -252,8 +253,11 @@ export default function DeviceSettings({
   const rawPages = schema?.pages ?? [];
   const allCatalogSections = schema?.sections ?? [];
   const allPages = orderCatalog(rawPages);
-  // Simple mode hides the Raw UCI menu entry; a direct ?page=advanced link still opens it.
-  const pages = simple ? allPages.filter((p) => p.key !== "advanced") : allPages;
+  // Simple mode hides the Raw UCI menu entry and the routes page (L16 is Advanced only);
+  // a direct ?page=advanced link still opens it.
+  const pages = simple
+    ? allPages.filter((p) => p.key !== "advanced" && p.key !== "routes")
+    : allPages;
   const current = allPages.find((p) => p.key === pageKey) ?? pages[0];
   const selectedDevice = devices.find((d) => d.id === deviceId);
   const packageNames =
@@ -263,7 +267,9 @@ export default function DeviceSettings({
     (s) =>
       s.page === current?.key &&
       (!query.trim() || matchesSectionQuery(query, s)) &&
-      (!simple || !s.owner_link),
+      (!simple || !s.owner_link) &&
+      // Port forwards are the Simple card (L18); the full list is Advanced only.
+      (!simple || s.type !== "redirect"),
   );
   const pendingFor = (key: string, packages: string[] = [], fallback?: typeof pageFields) =>
     (settings
@@ -292,6 +298,11 @@ export default function DeviceSettings({
   const totalBasketCount = changedFields.length + sectionOps.length;
   const hasDisruptiveChange = changedFields.some((f) => f.risk === "disruptive");
   const hasAddressChange = changedFields.some((f) => f.risk === "management");
+  const defaultRouteChange = sectionOps.some(
+    (op) =>
+      (op.op === "add_section" || op.op === "edit_section") &&
+      replacesDefaultRoute(op.section_type, op.values ?? {}),
+  );
   const hasManagementMove = changedFields.some((f) => f.management);
   const needsRouterMoveAck =
     hasAddressChange && (selectedDevice?.role === "router" || Boolean(selectedDevice?.dhcp_host));
@@ -818,6 +829,24 @@ export default function DeviceSettings({
                     onApplied={() => void refreshSettings()}
                   />
                 )}
+                {simple &&
+                  current?.key === "firewall" &&
+                  selectedDevice?.role === "router" &&
+                  (() => {
+                    const redirect = allCatalogSections.find(
+                      (s) => s.package === "firewall" && s.type === "redirect",
+                    );
+                    return redirect ? (
+                      <OpenPortCard
+                        section={redirect}
+                        deviceId={deviceId}
+                        role={role}
+                        busy={busy}
+                        sectionOps={sectionOps}
+                        onQueueOp={queueSectionOp}
+                      />
+                    ) : null;
+                  })()}
                 {pageFields.length > 0 && (
                   <div className="settings-fields">
                     {visiblePageFields.map((f, i) => {
@@ -1036,6 +1065,7 @@ export default function DeviceSettings({
         onAckRouterMoveChange={setAckRouterMove}
         hasAddressChange={hasAddressChange}
         addressChange={addressChange}
+        defaultRouteChange={defaultRouteChange}
         managementChange={managementChange}
         typedName={typedName}
         onTypedNameChange={setTypedName}

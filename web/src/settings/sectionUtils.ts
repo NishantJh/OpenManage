@@ -140,6 +140,24 @@ export function matchesSectionQuery(query: string, section: CatalogSection): boo
   ].some((text) => text.toLowerCase().includes(needle));
 }
 
+// replacesDefaultRoute mirrors the server check for a route that takes over the default
+// route; applying it needs the typed device name.
+export function replacesDefaultRoute(
+  sectionType: string,
+  values: Record<string, string>,
+): boolean {
+  if (sectionType !== "route" && sectionType !== "route6") return false;
+  const target = (values.target ?? "").trim();
+  if (!target) return false;
+  if (target.includes("/")) {
+    const prefix = Number(target.split("/")[1]);
+    return prefix === 0;
+  }
+  if (sectionType === "route6") return target === "::";
+  const netmask = (values.netmask ?? "").trim();
+  return target === "0.0.0.0" && (netmask === "0.0.0.0" || netmask === "0");
+}
+
 export function isRealSectionID(name: string): boolean {
   return Boolean(name) && !name.startsWith("@");
 }

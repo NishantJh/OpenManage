@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, ExternalLink, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { navigate } from "../nav";
 import type { CatalogSection, DeviceSettings, PendingSectionOp } from "../types";
 import { Button, Callout, Card, Drawer } from "../components/ui";
@@ -46,6 +46,9 @@ export default function SectionList({
   onRemoveQueuedOp: (id: string) => void;
 }) {
   const [addOpen, setAddOpen] = useState(false);
+  const [editRow, setEditRow] = useState<{ id: string; title: string; values: Record<string, string> } | null>(
+    null,
+  );
 
   if (section.owner_link) {
     const link = section.owner_link;
@@ -83,6 +86,10 @@ export default function SectionList({
   const pendingAdds = sectionOps.filter(
     (o) =>
       o.op === "add_section" && o.config === section.package && o.section_type === section.type,
+  );
+  const pendingEdits = sectionOps.filter(
+    (o) =>
+      o.op === "edit_section" && o.config === section.package && o.section_type === section.type,
   );
 
   let visibleRows = rawRows.filter((r) => !pendingDeletes.has(r.name));
@@ -141,6 +148,19 @@ export default function SectionList({
     });
   }
 
+  function queueEdit(id: string, title: string, values: Record<string, string>) {
+    onQueueOp({
+      id: `edit:${section.package}.${id}`,
+      op: "edit_section",
+      config: section.package,
+      section: id,
+      section_type: section.type,
+      values,
+      summary: `Edit ${section.singular} “${title}”`,
+    });
+    setEditRow(null);
+  }
+
   function queueMove(index: number, direction: "up" | "down") {
     const nextOrder = reorderIds(realIDs, index, direction);
     if (nextOrder === realIDs) return;
@@ -181,6 +201,7 @@ export default function SectionList({
             const title = sectionRowTitle(section, row);
             const summary = describeSectionOptions(section, row.options);
             const hasRealId = isRealSectionID(row.name);
+            const queuedEdit = pendingEdits.find((o) => o.section === row.name);
             return (
               <div className="settings-field" key={row.name}>
                 <div className="settings-section-title">
@@ -188,6 +209,14 @@ export default function SectionList({
                   {!simple && <code>{`${section.package}.${row.name}`}</code>}
                 </div>
                 {summary && <small>{summary}</small>}
+                {queuedEdit && (
+                  <small>
+                    {queuedEdit.summary} (queued){" "}
+                    <Button size="sm" variant="ghost" onClick={() => onRemoveQueuedOp(queuedEdit.id)}>
+                      Remove
+                    </Button>
+                  </small>
+                )}
                 {canEdit && (
                   <div className="tools">
                     {section.ordered && realIDs.length > 1 && (
@@ -227,6 +256,33 @@ export default function SectionList({
                           Down
                         </Button>
                       </>
+                    )}
+                    {section.options.length > 0 && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={<Pencil size={14} />}
+                        ariaLabel={`Edit ${title}`}
+                        disabled={!hasRealId || Boolean(queuedEdit) || pendingDeletes.has(row.name)}
+                        title={
+                          !hasRealId
+                            ? "Refresh settings from device for real section IDs"
+                            : "Edit in basket"
+                        }
+                        onClick={() =>
+                          setEditRow({
+                            id: row.name,
+                            title,
+                            values: Object.fromEntries(
+                              row.options
+                                .filter((o) => o.value !== undefined)
+                                .map((o) => [o.name, o.value ?? ""]),
+                            ),
+                          })
+                        }
+                      >
+                        Edit
+                      </Button>
                     )}
                     {section.can_delete && (
                       <Button
@@ -274,6 +330,19 @@ export default function SectionList({
             submitLabel={`Add to basket`}
             onSubmit={queueAdd}
             onCancel={() => setAddOpen(false)}
+          />
+        </Drawer>
+      )}
+      {editRow && (
+        <Drawer title={`Edit ${section.singular}`} onClose={() => setEditRow(null)}>
+          <SectionForm
+            section={section}
+            settings={settings}
+            simple={simple}
+            submitLabel="Save to basket"
+            initialValues={editRow.values}
+            onSubmit={(values) => queueEdit(editRow.id, editRow.title, values)}
+            onCancel={() => setEditRow(null)}
           />
         </Drawer>
       )}
