@@ -166,27 +166,42 @@ func TestDHCPCheckCards(t *testing.T) {
 }
 
 // Cards with overlapping fix sets ({A,B}, {A}, {B}) must get distinct keys, so each is its own
-// queue item and Skip choice.
+// queue item and Skip choice. Three separate checks produce exactly those fix sets.
 func TestBuildDHCPCheckCardKeysUseWholeFixSet(t *testing.T) {
-	cards := []dhcpCheckCard{
-		{Fixes: []dhcpCheckFix{{Section: "s1"}, {Section: "s2"}}},
-		{Fixes: []dhcpCheckFix{{Section: "s1"}}},
-		{Fixes: []dhcpCheckFix{{Section: "s2"}}},
-		{Fixes: nil},
+	build := func(hosts string) []dhcpCheckCard {
+		t.Helper()
+		cfg := mustCfg(t, `package dhcp
+`+hosts)
+		return buildDHCPCheck(dhcpCheckInput{Router: ipamRouterInput{DeviceID: "r1", Cfg: cfg}, Now: time.Now()})
 	}
-	assignDHCPCheckKeys(cards)
+	two := build(`config host 'A'
+	option ip '192.168.1.30'
+config host 'B'
+	option ip '192.168.1.30'
+`)
+	if len(two) != 1 || two[0].Kind != checkDuplicateIP {
+		t.Fatalf("duplicate address cards = %+v", two)
+	}
+	a := build(`config host 'A'
+	option ip '192.168.1.31'
+`)
+	b := build(`config host 'B'
+	option ip '192.168.1.32'
+`)
+	if len(a) != 1 || len(b) != 1 {
+		t.Fatalf("single cards = %+v / %+v", a, b)
+	}
+	keys := []string{two[0].Key, a[0].Key, b[0].Key}
+	want := []string{"A,B", "A", "B"}
 	seen := map[string]bool{}
-	for _, c := range cards[:3] {
-		if c.Key == "" {
-			t.Fatalf("empty key for fixes %+v", c.Fixes)
+	for i, k := range keys {
+		if k != want[i] {
+			t.Errorf("card key %d = %q, want %q", i, k, want[i])
 		}
-		if seen[c.Key] {
-			t.Fatalf("overlapping fix sets shared key %q", c.Key)
+		if seen[k] {
+			t.Errorf("overlapping fix sets shared key %q", k)
 		}
-		seen[c.Key] = true
-	}
-	if cards[3].Key != "" {
-		t.Errorf("a card with no fix got key %q", cards[3].Key)
+		seen[k] = true
 	}
 }
 
