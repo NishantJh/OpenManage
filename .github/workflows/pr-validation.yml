@@ -153,13 +153,13 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" node --test scripts/ui-layout-guard.test.mjs
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" node scripts/ui-layout-guard.mjs --serve "$RUNNER_TEMP/demo-dist" "$RUNNER_TEMP/layout-guard"
       - name: Upload layout guard screenshots
-        if: always() && needs.scope.outputs.web != 'false'
+        if: failure() && needs.scope.outputs.web != 'false'
         uses: actions/upload-artifact@v7
         with:
           name: layout-guard
           path: ${{ runner.temp }}/layout-guard
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 1
       - name: Prepare embedded assets
         if: needs.scope.outputs.docs_only != 'true'
         # Web unchanged: Go tests only need the embed pattern satisfied, so an empty page will do.

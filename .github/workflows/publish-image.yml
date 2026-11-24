@@ -17,6 +17,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
+    env:
+      DOCKER_BUILD_RECORD_UPLOAD: "false"
     # workflow_dispatch can target arbitrary refs; only main and version tags are published.
     # Manual dispatch is main-only; tags come from pushes.
     # GitHub-hosted runner only: the public image must never be built on the home runners that
@@ -138,6 +140,7 @@ jobs:
         if: steps.seen.outputs.skip != 'true'
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
         if: steps.seen.outputs.skip != 'true'
+      # No build-record artifacts: each one is stored for 90 days and fills Actions storage.
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         id: build
         if: steps.seen.outputs.skip != 'true'
@@ -148,7 +151,7 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/NishantJh/OpenManage
           tags: ${{ steps.tags.outputs.list }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: type=gha,mode=min
           provenance: mode=max
       # Keyless signature on the digest, bound to this workflow run (verify command: README).
       - name: Sign the image
