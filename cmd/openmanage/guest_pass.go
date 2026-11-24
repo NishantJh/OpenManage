@@ -35,7 +35,16 @@ type guestPassPreview struct {
 	Networks   []guestPassNetwork `json:"networks"`
 	CapturedAt *time.Time         `json:"snapshot_captured_at"`
 	Note       string             `json:"note,omitempty"`
+	// NeedsHostapdUtils is true when the stored package list shows hostapd-utils is missing.
+	// Creating keys is blocked until it is installed; HostapdUtilsNote says so in plain words.
+	NeedsHostapdUtils bool   `json:"needs_hostapd_utils"`
+	HostapdUtilsNote  string `json:"hostapd_utils_note,omitempty"`
 }
+
+const guestNeedsUtilsNote = "Guest passes need the small add-on hostapd-utils on this device. It is not installed. Install it first (Software, Extra packages); until then passes cannot be made."
+
+// guestUtilsNeeded reports whether the device's stored package list is known and lacks hostapd-utils.
+func guestUtilsNeeded(c deviceCapabilities) bool { return c.WpadKnown && !c.HostapdUtils }
 
 // guestPassFile is the key file for a guest network. It is named after the UCI network so the
 // 2.4 and 5 GHz networks of one guest zone share it. guestNetworkPattern keeps the name safe.
@@ -119,6 +128,9 @@ func (a *app) guestPassPreviewHandler(w http.ResponseWriter, r *http.Request) {
 		if len(out.Networks) == 0 {
 			out.Note = "No guest network was found in the latest snapshot."
 		}
+	}
+	if caps, err := a.loadCapabilities(r.Context(), deviceID); err == nil && guestUtilsNeeded(caps) {
+		out.NeedsHostapdUtils, out.HostapdUtilsNote = true, guestNeedsUtilsNote
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
