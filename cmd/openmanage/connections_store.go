@@ -32,6 +32,8 @@ const (
 	mediumWifi         = "wifi"
 
 	linkSourceWiring = "wiring"
+	// linkSourceTopology marks a link the user set on the topology page; both go through setLink.
+	linkSourceTopology = "topology"
 	// linkSourceFDB is the evidence read from stored forwarding tables: the C3 resolver feed
 	// writes it for device pairs and the usage poll writes it for clients (C8); one source name.
 	linkSourceFDB = "fdb"
