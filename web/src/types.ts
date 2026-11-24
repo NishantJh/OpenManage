@@ -2142,3 +2142,36 @@ export type IGMPSnoopingPlan = {
   guards: Record<string, string>;
   summary: string;
 };
+export type HTTPSCertStatus = {
+  device_id: string;
+  device_name: string;
+  address: string;
+  hostname?: string;
+  acme_installed: boolean;
+  acme_enabled: boolean;
+  acme_domain?: string;
+  acme_method?: string;
+  redirect_https: boolean;
+  https_verified: boolean;
+  cert_path: string;
+  key_path: string;
+  source: string;
+  subject?: string;
+  issuer?: string;
+  not_after?: string | null;
+  fingerprint?: string;
+  expiring_soon: boolean;
+  expired: boolean;
+  busy_reason?: string;
+  redirect_block_msg?: string;
+};
+export type HTTPSCertPreview = {
+  subject: string;
+  issuer: string;
+  not_before: string;
+  not_after: string;
+  fingerprint: string;
+  cert_path: string;
+  key_path: string;
+  summary: string;
+};

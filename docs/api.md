@@ -99,6 +99,11 @@ Pillar 11 S7c. Three guided checks that combine stored data with a few fixed, re
 - `POST /api/devices/{id}/igmp-snooping/preview`: reads the live bridge configuration, checks the IGMP querier and mDNS-break acknowledgement rules, and returns exact staged UCI ops and guards. Admin.
 - `POST /api/devices/{id}/igmp-snooping/apply`: applies bridge `igmp_snooping` / `multicast_querier` via the staged 60 s rollback workflow. Admin, audited as `device.igmp_snooping`.
 - `POST /api/devices/{id}/igmp-snooping/undo`: disables bridge IGMP snooping and restores prior querier settings via the staged 60 s rollback workflow. Admin, audited as `device.igmp_snooping`.
+- `GET /api/devices/{id}/https-cert`: returns stored L11 `uhttpd` certificate metadata (subject, issuer, expiry, source), ACME readiness/package status, and `redirect_https` state without opening SSH or returning any key. Admin.
+- `POST /api/devices/{id}/https-cert/preview`: validates a pasted/uploaded PEM certificate and private key pair (match, expiry, SAN/CN vs device IP/hostname) and returns certificate summary without logging or storing the key. Admin.
+- `POST /api/devices/{id}/https-cert/apply`: requires admin password re-check and typed device name, takes a pinned backup, writes `/etc/uhttpd.crt` and `/etc/uhttpd.key` (`0600`) with a 60 s restore timer, reloads `uhttpd`, probes TLS port 443 to confirm, records `system / device certificate` metadata (no key), and audits as `device.https_cert`. Admin.
+- `POST /api/devices/{id}/https-cert/acme`: requires admin password re-check, typed device name, and installed `acme` package; configures ACME certificate domain and validation (`webroot` or `dns`) with 60 s rollback. Admin, audited as `device.https_acme`.
+- `POST /api/devices/{id}/https-cert/redirect`: toggles `uhttpd.main.redirect_https` ("HTTPS only") with 60 s rollback; enabling refuses if the server's live TLS probe on port 443 fails. Admin.
 
 ## Shared settings and fleet previews
 

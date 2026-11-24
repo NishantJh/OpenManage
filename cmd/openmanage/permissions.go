@@ -263,6 +263,11 @@ var permissions = map[string][]string{
 	"preview_device_igmp_snooping":              rolesAdmin,
 	"apply_device_igmp_snooping":                rolesAdmin,
 	"undo_device_igmp_snooping":                 rolesAdmin,
+	"get_device_https_cert":                     rolesAdmin,
+	"preview_device_https_cert":                 rolesAdmin,
+	"apply_device_https_cert":                   rolesAdmin,
+	"apply_device_https_acme":                   rolesAdmin,
+	"apply_device_https_redirect":               rolesAdmin,
 	"wifi_score":                                rolesOperate,
 	// Rules inside handlers that are not a route's gate (visibility, rollout membership).
 	"acknowledge_rollout_result":  rolesAdmin,

@@ -75,6 +75,8 @@ func recordClass(pkg, typ string) (category, entity string) {
 		return "firewall", "ipset"
 	case "watchcat/watchcat":
 		return "services", "watchcat"
+	case "acme/acme", "acme/cert":
+		return "services", "acme"
 	}
 	return "other", "uci section"
 }
