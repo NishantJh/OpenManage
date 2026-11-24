@@ -117,7 +117,7 @@ func loadSwitchUplinks(ctx context.Context, q linkQuerier, out []networkSwitch) 
 }
 
 // networkSwitchNameTaken reports whether another switch already uses this name (case-insensitive).
-// The unique index in migration 099 is the backstop for a race.
+// The unique index in migration 101 is the backstop for a race.
 func networkSwitchNameTaken(ctx context.Context, q rowQuerier, name, excludeID string) (bool, error) {
 	var taken bool
 	err := q.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM network_switches WHERE lower(name)=lower($1) AND id::text<>$2)`,
