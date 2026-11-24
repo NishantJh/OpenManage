@@ -223,10 +223,9 @@ App settings (users, chat, firmware settings, monitoring) are not network facts 
 
 ### 8.3 Topology and VLAN plan on the store
 
-- Read `config_snapshots` (network config) and a stored observation (ports, links, neighbours, FDB) from the store instead of SSH on every page load. The observation becomes part of the status poll reading (ingested to `device_observations` with leases and neighbours).
-- The user's wiring and switches are the user layer of `network_links`; the resolver merges them with discovered evidence by rule 2.
-- Refresh on the topology page = "Read the devices now" (section 3.4), then reload from the store. An offline device keeps its last known place, marked "Last seen 14:02".
-- VLAN apply still reads live right before writing (safety), and ingests that read.
+- `GET /api/network/topology` reads `Config` (`config_snapshots`) + `Observations` (`device_observations`: `network/port`, `forwarding`, `arp`, `live route`, `port summary`) + `Facts` (`device / board` S14 switch kind) — zero SSH.
+- Planned M11/C7b upgrade for `POST /api/network/vlan-plan`: read `Config` + `Facts` (`device / board`) + `Links` (`connections/`) + `User layer` (`network_switches` port map) from store instead of live SSH per device or private FDB uplink guess.
+- Apply & V3 path test still read live right before staging (`runStagedApply` 60 s rollback; V3 120 s router / 90 s AP), ingesting both before/after snapshots and persisting `vlan_applies`, `vlan_ap_applies`, `vlan_ssid_applies`, and `vlan_path_tests`.
 
 ### 8.4 Slices (add to section 6)
 
