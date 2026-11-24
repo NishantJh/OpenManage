@@ -1,6 +1,6 @@
 # Main router day, 2026-11-24
 
-Target: NanoPi R5S "HomeRouter" 192.168.1.1, OpenWrt 25.12.6 (live home network, PPPoE WAN). Test app: Docker instance on the test VM (192.168.1.149, loopback port 8081), current main (`cebeca23`), never production. Status: **Phase 1 and Phase 2 done (owner approved W0-W4 at 13:52 UTC). B2b 1 GB step not run.**
+Target: NanoPi R5S "HomeRouter" 192.168.1.1, OpenWrt 25.12.6 (live home network, PPPoE WAN). Test app: Docker instance on the test VM (192.168.1.149, loopback port 8081), current main (`cebeca23`), never production. Status: **Phase 1 and Phase 2 done (owner approved W0-W4 at 13:52 UTC). B2b 1 GB step run later the same day: passed (see Results).**
 
 ## Phase 1: read-only facts
 
@@ -67,7 +67,7 @@ All on the router 192.168.1.1, test app from main `cebeca23`, 2026-11-24. Router
 | Backup first | app backup (66 files, 20 KB) and own `sysupgrade -b` plus config tar kept on the VM | done |
 | Enrol (W0/W1) | host key pinned (fingerprint confirmed by owner), key login ok, health check and snapshot ok, role set router + DHCP host | Proven on device |
 | B2a WAN total | app counts `eth0` (physical), `pppoe-wan` skipped. Between two polls 5 min apart: router rx delta 392 279 915 B, app 392 312 983 B (0.008 %); tx 49 966 024 vs 49 981 419 (0.03 %). Within 2 % | Proven on device |
-| B2b per device | `/api/usage/devices`: wired and Wi-Fi-less hosts named (services, homepc, APs, VM, phone), `matched_percent` 100, `wan_bytes` 160 MB. The 1 GB download step (matched 90-100 % under load) was not run | Partly proven, 1 GB step Not run |
+| B2b per device | `/api/usage/devices`: wired hosts named, `matched_percent` 100 at idle. 1 GiB download from `proof.ovh.net` on wired homepc (192.168.1.10), app on main `cebeca23`, same poll window: homepc down app 1,172,303,089 B vs R5S nlbwmon 1,172,303,089 B (100.00 %); up 42,614,318 vs 42,614,318 (100.00 %); WAN total app 1,316,052,539 vs sysfs 1,316,120,016 (0.005 %); `matched_percent` 98 under load; homepc top device. Test key (W0) added then removed, VM images pruned. Compare windows must match the 5 min poll | Proven on device |
 | IPAM read | 81 addresses, 1 subnet 192.168.1.0/24 pool .190-.229, 10 `fixed_ip_in_pool` notes, queue 27 items (16 no-name, 10 in-pool, 1 pool). Nothing applied from the queue | Proven on device |
 | IPAM A1 reservation | preview (no warnings, no client impact), apply "verified over a new connection, and confirmed", host count 65 to 66; undo (a remove preview, then apply) back to 65, section gone | Proven on device |
 | VLAN 4.9 step 3 plan Guest | VLAN 20, 192.168.20.0/24; router-only plan adds `br-guest` bridge (no port moved), interface, DHCP, firewall zone and rules; does not touch `lan` or `br-lan` | Proven on device |
@@ -86,5 +86,4 @@ Cleanup done: test key line removed from the router (login with it now refused),
 
 ## Next
 
-- B2b under load: run a 1 GB download on a wired PC with the app enrolled, check `matched_percent` 90-100 and the PC at the top.
 - AX23 + switch + phone for VLAN steps 4-10 (owner's call on the switch recipe).
