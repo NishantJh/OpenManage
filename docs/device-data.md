@@ -273,6 +273,8 @@ UX6 (device page), UX7 (Wi-Fi page), OB6 / OB6a (`MeshWpadCard`, `LinkByWifiCard
 4. **Raw history stays bounded** (evidence 7 days, changes 90 days, time series as today); the current value never expires, it only goes "last seen".
 5. **Derived results** (advisor findings, scores, plans, AP-only `network_mode` [`AO0`, derived never stored], C2 link certainty words, device capabilities from board facts, client quality words, the Wi-Fi quality score in [guided-care](guided-care.md) QS1-QS4) are not buckets. They are recomputed from buckets, so they can never disagree with them. Also IPAM v2 keeps `ipam_mac_seen` + A4 90-day address history keyed-hashed under Observations/history with zero raw MACs in audit.
 
+6. **Reads shown once are audited, not stored.** L22 logs and L23 diagnostics (`ping`, `traceroute`, name lookup) keep the target and outcome in `audit_events`; the output itself and the LED locate writes have no bucket (S13 allow-list reasons).
+
 ### 9.3 Slice
 
 | Slice                                | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Done when                                                                                                                                      |
