@@ -267,23 +267,27 @@ func (a *app) deviceSmartHomeClientCount(ctx context.Context) int {
 
 func deviceWifiCapabilitiesFor(info wifiPackageInfo, smartHomeClients int) *deviceWifiCapabilities {
 	restricted := info.Variant == variantMini || info.Variant == variantBasic
+	unknown := info.Variant != variantFull && !restricted
 	caps := &deviceWifiCapabilities{
 		WpadVariant:      string(info.Variant),
 		WpadPackage:      info.Package,
-		SupportsWPA3:     !restricted,
-		SupportsOWE:      !restricted,
+		SupportsWPA3:     info.Variant == variantFull,
+		SupportsOWE:      info.Variant == variantFull,
 		SmartHomeClients: smartHomeClients,
 	}
 	if restricted {
 		caps.WpadReason = "WPA3 and open-encrypted (OWE) need a full wpad package (such as wpad-mbedtls or wpad-openssl). Upgrade the Wi-Fi package on the Updates page."
+	} else if unknown {
+		caps.WpadReason = "This device's Wi-Fi package could not be confirmed yet; refresh the device before enabling WPA3 or open-encrypted (OWE)."
 	}
 	return caps
 }
 
 func applyWifiSecurityCapabilities(fields []settingField, cfg uciConfig, info wifiPackageInfo) []settingField {
-	if info.Variant != variantMini && info.Variant != variantBasic {
+	if info.Variant == variantFull {
 		return fields
 	}
+	unknown := info.Variant != variantMini && info.Variant != variantBasic
 	out := append([]settingField(nil), fields...)
 	for i := range out {
 		f := &out[i]
@@ -299,8 +303,12 @@ func applyWifiSecurityCapabilities(fields []settingField, cfg uciConfig, info wi
 			filtered = append(filtered, opt)
 		}
 		f.Options = filtered
-		if !strings.Contains(f.Help, "are hidden because") {
-			f.Help = strings.TrimSpace(f.Help) + " WPA3 and open encrypted (OWE) are hidden because this device runs a limited wpad package."
+		if !strings.Contains(f.Help, "are hidden") {
+			if unknown {
+				f.Help = strings.TrimSpace(f.Help) + " WPA3 and open encrypted (OWE) are hidden until the device's Wi-Fi package is confirmed."
+			} else {
+				f.Help = strings.TrimSpace(f.Help) + " WPA3 and open encrypted (OWE) are hidden because this device runs a limited wpad package."
+			}
 		}
 	}
 	return out

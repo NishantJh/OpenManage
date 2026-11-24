@@ -4576,6 +4576,82 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.NetworkPlan,
     ];
   }
+  if (p === "/api/network/mesh")
+    return [
+      200,
+      {
+        ready: true,
+        mesh_id: "om-mesh",
+        shared_channel: "36",
+        suggested_band: "5g",
+        blockers: [],
+        warnings: [],
+        wpad: {
+          ready: true,
+          message: "All nodes run matching full wpad-mesh-mbedtls builds.",
+          target: "wpad-mesh-mbedtls",
+          nodes: [
+            {
+              device_id: "d2",
+              name: "Living room AP",
+              state: "ok",
+              detail: "wpad-mesh-mbedtls 2024",
+            },
+            { device_id: "d3", name: "Hallway AP", state: "ok", detail: "wpad-mesh-mbedtls 2024" },
+          ],
+        },
+        nodes: [
+          {
+            device_id: "d2",
+            name: "Living room AP",
+            role: "ap",
+            radio_5g: "radio1",
+            channel_5g: "36",
+            mesh_fwding: true,
+            stp: true,
+            signal_dbm: -58,
+            mesh_peers: 1,
+            wpad_package: "wpad-mesh-mbedtls",
+            wpad_variant: "full",
+          },
+          {
+            device_id: "d3",
+            name: "Hallway AP",
+            role: "ap",
+            radio_5g: "radio1",
+            channel_5g: "36",
+            mesh_fwding: true,
+            stp: true,
+            signal_dbm: -61,
+            mesh_peers: 1,
+            wpad_package: "wpad-mesh-mbedtls",
+            wpad_variant: "full",
+          },
+        ],
+      } satisfies T.MeshView,
+    ];
+  if (p === "/api/network/mesh/apply" && method === "POST")
+    return [
+      200,
+      {
+        status: "applied",
+        mesh_id: typeof body?.mesh_id === "string" ? body.mesh_id : "om-mesh",
+        channel: typeof body?.channel === "string" ? body.channel : "36",
+        band: typeof body?.band === "string" ? body.band : "5g",
+        unplug_ready: true,
+        nodes: [
+          {
+            device_id: "d2",
+            name: "Living room AP",
+            status: "applied",
+            detail: "WPA3 SAE mesh applied with 5-minute rollback protection and read back.",
+            mesh_peers: 1,
+            frames_seen: 42,
+            unplug_ready: true,
+          },
+        ],
+      } satisfies T.MeshApplyResponse,
+    ];
   if (p === "/api/triage/runbooks")
     return [
       200,

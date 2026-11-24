@@ -164,12 +164,12 @@ Nothing above needs a new sidebar item, a new page or a new layout pattern: ever
 
 One guided card at a time in Simple; plain words; VPN is WireGuard only; zero unopted disconnects; existing SSIDs/passwords & RADIUS untouched; DFS refused; no GPL, no CDN:
 
-- **Mesh SAE (`OB6` / `OB6a`):** Connections / AP Overview `FlowShell` (`MeshWpadCard` swap first, SAE auto-key, unplug check in Simple; peer signal/STP details in Expert).
+- **Mesh SAE (`OB6` / `OB6a` built):** Connections (`LinkByWifiCard` / `MeshWpadCard` swap check, SAE auto-key, 5-min rollback, unplug check in Simple; band/channel, peer signal/STP details in Expert).
 - **NSS / hardware offload (`NO0–NO4`):** Router Overview / AP radios `"Faster routing"` card (Wired + Wi-Fi ticks, pre-ticks recommended, trade-off list before Apply; Expert adds `Settings > Services` chip + counter details).
-- **WPA3 / OWE (`L14`):** **Wi-Fi > Networks** & `Settings > Wireless` picker (`psk2` default, `wpad` fail-closed gate, client-compatibility callout, `hostapd` BSS check).
+- **WPA3 / OWE (`L14` built):** **Wi-Fi > Networks** & `Settings > Wireless` picker (`psk2` default, `variantUnknown` fail-closed gate, `bss_transition=0` guard, client-compatibility callout, `hostapd` BSS `ENABLED` check).
 - **Watchcat (`L19`):** hidden in Simple; Expert router `Settings > Services` `"Restart if the internet is gone"` switch (off by default, min 10 m, 3/24 h breaker -> attention card).
 - **HTTPS cert (`L11`):** hidden in Simple; Expert `Settings > Access` `"Trusted certificate"` card (Upload / ACME, L5 key, 14-day expiry card).
-- **802.11k + `nrsyncd` (`#757` / `#786`):** Simple one switch + Suggestions `"Fix roaming automatically"`; Expert `Wi-Fi > Roaming` per-AP `partial`/Retry + tuning Undo.
+- **802.11k + `nrsyncd` (`#757` / `#786` built):** Simple single switch `"Manage steering with usteer and 802.11k neighbour sync"` + Suggestions `"Fix roaming automatically"`; Expert `Wi-Fi > Roaming` thresholds, `umdns`/sync table, opt-in 802.11k/v SSID toggle + tuning Undo.
 - **IGMP snooping (`L13`):** hidden in Simple unless IPTV/heavy multicast -> one Home `GuidedCard` preferring Wi-Fi multicast-to-unicast first; Expert `Settings > Network` bridge switch with querier + mDNS warning.
 
 ## 2. Simple and Expert: progressive disclosure

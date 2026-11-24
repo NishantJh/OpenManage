@@ -33,12 +33,15 @@ import {
   Select,
   StatusPill,
   TextInput,
+  WidgetBoundary,
   timeAgo,
 } from "./ui";
+import { useUIPrefsContext } from "../useUIPrefs";
 import ConfigDiff from "./ConfigDiff";
 import HoracoSwitchRecipe from "./vlan/HoracoSwitchRecipe";
 import VlanWizard from "./vlan/VlanWizard";
 import { buildSsidPreviewPayload } from "./vlan/vlanWizardHelpers";
+import LinkByWifiCard from "./mesh/LinkByWifiCard";
 
 const presets = [
   {
@@ -1392,6 +1395,10 @@ export default function NetworkPlan({ role }: { role: Role }) {
           </Callout>
         </>
       )}
+
+      <WidgetBoundary name="Link by Wi-Fi">
+        <LinkByWifiCard role={role} simple={simple} />
+      </WidgetBoundary>
     </div>
   );
 }

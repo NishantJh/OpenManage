@@ -1120,6 +1120,7 @@ export type UsteerDeviceSetup = {
   usteer_running: boolean;
   nrsyncd_installed: boolean;
   nrsyncd_running: boolean;
+  umdns_running?: boolean;
   config_applied: boolean;
   detail: string;
   checked_at: string | null;
@@ -2044,6 +2045,51 @@ export type MeshWpad = {
   target?: string;
   target_build?: string;
   target_choices?: string[];
+};
+export type MeshNodeView = {
+  device_id: string;
+  name: string;
+  role: string;
+  radio_5g?: string;
+  radio_2g?: string;
+  channel_5g?: string;
+  mesh_section?: string;
+  mesh_id?: string;
+  encryption?: string;
+  mesh_fwding: boolean;
+  stp: boolean;
+  signal_dbm?: number;
+  mesh_peers: number;
+  wpad_package?: string;
+  wpad_variant: string;
+};
+export type MeshView = {
+  ready: boolean;
+  mesh_id: string;
+  shared_channel: string;
+  suggested_band: "5g" | "2g";
+  blockers: string[];
+  warnings: string[];
+  wpad: MeshWpad;
+  nodes: MeshNodeView[];
+};
+export type MeshApplyNodeResult = {
+  device_id: string;
+  name: string;
+  status: string;
+  detail: string;
+  mesh_peers: number;
+  frames_seen: number;
+  unplug_ready: boolean;
+};
+export type MeshApplyResponse = {
+  status: string;
+  mesh_id: string;
+  channel: string;
+  band: string;
+  unplug_ready: boolean;
+  passphrase?: string;
+  nodes: MeshApplyNodeResult[];
 };
 export type ReachView = {
   band: "5" | "2.4";
