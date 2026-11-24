@@ -1986,7 +1986,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     ];
   }
   if (
-    /^\/api\/devices\/[^/]+\/(backups|restores|config-changes|config-change-batches|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(
+    /^\/api\/devices\/[^/]+\/(backups|restores|config-change-batches|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(
       p,
     ) &&
     method === "GET"
@@ -2038,7 +2038,6 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ],
       } satisfies T.DeviceSettingsSchema,
     ];
-  if (p === "/api/config-settings") return [200, []];
   if (p === "/api/wifi/calibration") {
     if (method === "GET") return [200, calibration];
     if (method === "POST") {
@@ -3898,14 +3897,39 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             device_id: m[1],
             setting: "settings.batch",
             label: "Settings batch",
+            old_value: "",
+            new_value: "",
             status: "previewed",
-            changes: body?.changes ?? [],
+            changes: (body?.changes ?? []) as T.ConfigBatchItem[],
             disruption_acknowledged: true,
             detail: "",
             created_at: now(),
-          },
+            expires_at: now(),
+            finished_at: null,
+          } satisfies T.ConfigChangeBatchRecord,
         ]
       : [200, []];
+  m = p.match(/^\/api\/devices\/([^/]+)\/config-change-batches\/([0-9]+)\/undo$/);
+  if (m && method === "POST")
+    return [
+      201,
+      {
+        id: Number(m[2]) + 1,
+        device_id: m[1],
+        setting: "settings.batch",
+        label: "Settings batch",
+        old_value: "",
+        new_value: "",
+        status: "previewed",
+        undo_of: Number(m[2]),
+        changes: [],
+        disruption_acknowledged: true,
+        detail: "",
+        created_at: now(),
+        expires_at: now(),
+        finished_at: null,
+      } satisfies T.ConfigChangeBatchRecord,
+    ];
   m = p.match(/^\/api\/devices\/([^/]+)\/config-change-batches\/([0-9]+)\/apply$/);
   if (m && method === "POST")
     return [
@@ -3918,6 +3942,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         old_value: "",
         new_value: "",
         status: "applied",
+        can_undo: true,
         changes: [],
         detail: "Settings applied in the demo.",
         created_at: now(),

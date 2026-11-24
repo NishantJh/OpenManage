@@ -125,8 +125,8 @@ func TestStuckApplyingRowsStopBlockingAfterFiveMinutes(t *testing.T) {
 	// A change claimed from a nine-minute-old preview is not swept by a second claim.
 	var first, second int64
 	for _, id := range []*int64{&first, &second} {
-		if err := a.db.QueryRow(ctx, `INSERT INTO config_changes(device_id,setting,old_value,new_value,status,created_at)
-			VALUES($1,'system.hostname','a','b','previewed',NOW()-INTERVAL '9 minutes') RETURNING id`, dev).Scan(id); err != nil {
+		if err := a.db.QueryRow(ctx, `INSERT INTO config_changes(device_id,setting,old_value,new_value,status,created_at,batch_changes,base_versions)
+			VALUES($1,'batch','','','previewed',NOW()-INTERVAL '9 minutes','[{"setting":"system.hostname","old_value":"a","new_value":"b"}]'::jsonb,'{"system":"v1"}'::jsonb) RETURNING id`, dev).Scan(id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -134,10 +134,10 @@ func TestStuckApplyingRowsStopBlockingAfterFiveMinutes(t *testing.T) {
 	if err := a.db.QueryRow(ctx, `INSERT INTO users(username,password_hash,role) VALUES('claimer','x','admin') RETURNING id`).Scan(&userID); err != nil {
 		t.Fatal(err)
 	}
-	if _, status, msg := a.claimConfigChange(ctx, dev, first, userID); status != 0 {
+	if _, _, status, msg := a.claimConfigChangeBatch(ctx, dev, first, userID); status != 0 {
 		t.Fatalf("first claim: %d %s", status, msg)
 	}
-	if _, status, _ := a.claimConfigChange(ctx, dev, second, userID); status != 409 {
+	if _, _, status, _ := a.claimConfigChangeBatch(ctx, dev, second, userID); status != 409 {
 		t.Fatalf("second claim: status %d, want 409", status)
 	}
 	var st string

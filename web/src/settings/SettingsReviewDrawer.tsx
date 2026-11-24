@@ -1,0 +1,297 @@
+import type { FormEvent } from "react";
+import { Eye, RefreshCw, ShieldCheck, Undo2 } from "lucide-react";
+import type { ConfigChangeBatchRecord, Device, DeviceSettings, SettingField } from "../types";
+import { Button, Callout, Checkbox, Drawer, SubSteps, TextInput, shortTime } from "../components/ui";
+import {
+  applyProgressSteps,
+  formatFieldValue,
+  nice,
+  niceLabel,
+  rawFieldValue,
+  type ApplyPhase,
+} from "./settingsHelpers";
+
+export default function SettingsReviewDrawer({
+  open,
+  onClose,
+  device,
+  settings,
+  changedFields,
+  drafts,
+  hasDisruptiveChange,
+  ackDisruption,
+  onAckDisruptionChange,
+  needsRouterMoveAck,
+  ackRouterMove,
+  onAckRouterMoveChange,
+  hasAddressChange,
+  addressChange,
+  managementChange,
+  typedName,
+  onTypedNameChange,
+  busy,
+  staleError,
+  onReloadKeepingDrafts,
+  errorMessage,
+  noticeMessage,
+  preview,
+  applyPhase,
+  applyResult,
+  pendingDisruptiveUndoId,
+  ackUndoDisruption,
+  onAckUndoDisruptionChange,
+  onConfirmDisruptiveUndo,
+  onCancelDisruptiveUndo,
+  onPreview,
+  onApply,
+  onUndo,
+}: {
+  open: boolean;
+  onClose: () => void;
+  device: Device | undefined;
+  settings: DeviceSettings | null;
+  changedFields: SettingField[];
+  drafts: Record<string, string>;
+  hasDisruptiveChange: boolean;
+  ackDisruption: boolean;
+  onAckDisruptionChange: (v: boolean) => void;
+  needsRouterMoveAck: boolean;
+  ackRouterMove: boolean;
+  onAckRouterMoveChange: (v: boolean) => void;
+  hasAddressChange: boolean;
+  addressChange: boolean;
+  managementChange: boolean;
+  typedName: string;
+  onTypedNameChange: (v: string) => void;
+  busy: boolean;
+  staleError: boolean;
+  onReloadKeepingDrafts: () => void;
+  errorMessage: string;
+  noticeMessage: string;
+  preview: ConfigChangeBatchRecord | null;
+  applyPhase: ApplyPhase;
+  applyResult: ConfigChangeBatchRecord | null;
+  pendingDisruptiveUndoId: number | null;
+  ackUndoDisruption: boolean;
+  onAckUndoDisruptionChange: (v: boolean) => void;
+  onConfirmDisruptiveUndo: () => void;
+  onCancelDisruptiveUndo: () => void;
+  onPreview: (e?: FormEvent) => void;
+  onApply: () => void;
+  onUndo: (id: number) => void;
+}) {
+  if (!open) return null;
+
+  const title =
+    applyPhase === "applying"
+      ? "Applying changes"
+      : applyPhase === "applied"
+        ? "Changes kept"
+        : applyPhase === "rolled_back"
+          ? "Changes rolled back"
+          : preview
+            ? preview.undo_of
+              ? "Undo preview"
+              : "Settings preview"
+            : `Review ${changedFields.length} change${changedFields.length === 1 ? "" : "s"}`;
+
+  return (
+    <Drawer title={title} onClose={onClose}>
+      <div className="settings-batch-editor">
+        {staleError && (
+          <Callout tone="warn" title="Device settings changed">
+            <p>
+              Another read or edit updated this device while you were editing. Your draft values are
+              kept safely in your basket.
+            </p>
+            <div className="tools">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<RefreshCw size={14} />}
+                disabled={busy}
+                onClick={onReloadKeepingDrafts}
+              >
+                Reload latest settings (keep my edits)
+              </Button>
+            </div>
+          </Callout>
+        )}
+
+        {errorMessage && !staleError && <div className="error">{errorMessage}</div>}
+        {noticeMessage && applyPhase !== "applied" && <div className="notice">{noticeMessage}</div>}
+
+        {applyPhase !== "idle" && <SubSteps steps={applyProgressSteps(applyPhase)} />}
+
+        {applyPhase === "applied" && applyResult && (
+          <Callout tone="ok" title="Settings were applied, verified over a fresh connection, and confirmed.">
+            {applyResult.detail && <p>{applyResult.detail}</p>}
+            {applyResult.can_undo && (
+              <div className="tools">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<Undo2 size={14} />}
+                  disabled={busy}
+                  onClick={() => onUndo(applyResult.id)}
+                >
+                  Undo
+                </Button>
+              </div>
+            )}
+          </Callout>
+        )}
+
+        {applyPhase === "rolled_back" && applyResult && (
+          <Callout tone="warn" title="Rolled back">
+            <p>{applyResult.detail || "Previous configuration was restored automatically."}</p>
+          </Callout>
+        )}
+
+        {applyPhase === "failed" && applyResult && (
+          <Callout tone="error" title="Not applied">
+            <p>{applyResult.detail || "Nothing on the device was changed."}</p>
+          </Callout>
+        )}
+
+        {pendingDisruptiveUndoId !== null && (
+          <Callout tone="warn" title="Confirm undo">
+            <p>Undoing this change may make wireless clients reconnect.</p>
+            <Checkbox
+              checked={ackUndoDisruption}
+              onChange={onAckUndoDisruptionChange}
+              label="I understand undoing this can temporarily disconnect clients."
+            />
+            <div className="tools">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={busy || !ackUndoDisruption}
+                onClick={onConfirmDisruptiveUndo}
+              >
+                Continue undo preview
+              </Button>
+              <Button variant="ghost" size="sm" disabled={busy} onClick={onCancelDisruptiveUndo}>
+                Cancel
+              </Button>
+            </div>
+          </Callout>
+        )}
+
+        {preview && applyPhase === "idle" && (
+          <div className="change-preview settings-batch-preview">
+            <div>
+              <b>
+                {preview.undo_of ? "Undo preview" : "Settings preview"} · {preview.changes.length}{" "}
+                change{preview.changes.length === 1 ? "" : "s"}
+              </b>
+              <div className="settings-batch-diff">
+                {preview.changes.map((c) => (
+                  <div key={c.setting}>
+                    <b>{niceLabel(c.label)}</b>
+                    <span className="config-value">{nice(c.old_value || "(not set)")}</span> →{" "}
+                    <span className="config-value">{nice(c.new_value || "(empty)")}</span>
+                  </div>
+                ))}
+              </div>
+              <small className="field-help">
+                Expires {shortTime(preview.expires_at)}. Applying arms a 60-second OpenWrt rollback
+                and verifies over a fresh connection.
+              </small>
+              {managementChange && (
+                <div className="notice">
+                  This moves the device. OpenManage reconnects at the new address before
+                  confirming; if it cannot, the rollback timer restores the old address. This batch
+                  cannot be undone from history.
+                </div>
+              )}
+              {(hasAddressChange || addressChange) && (
+                <TextInput
+                  label={`Type ${device?.name || "the device name"} to confirm the network address change`}
+                  ariaLabel="Type the device name"
+                  autoComplete="off"
+                  value={typedName}
+                  onChange={onTypedNameChange}
+                />
+              )}
+            </div>
+            <Button
+              variant="primary"
+              type="button"
+              icon={<ShieldCheck size={15} />}
+              disabled={busy || (addressChange && typedName !== (device?.name ?? ""))}
+              onClick={onApply}
+            >
+              {busy ? "Applying…" : "Apply with rollback"}
+            </Button>
+          </div>
+        )}
+
+        {!preview && applyPhase === "idle" && changedFields.length > 0 && (
+          <form className="settings-batch-editor" onSubmit={onPreview}>
+            <div>
+              <b>
+                Review {changedFields.length} change{changedFields.length === 1 ? "" : "s"}
+              </b>
+              <p>
+                Only the settings you changed are sent. You will see a preview before anything
+                happens.
+              </p>
+              <div className="settings-batch-diff">
+                {changedFields.map((f) => {
+                  const prev = settings ? (rawFieldValue(settings, f) ?? "") : "";
+                  const next = drafts[f.key] ?? "";
+                  return (
+                    <div key={f.key}>
+                      <b>{niceLabel(f.label)}</b>
+                      <span className="config-value">{formatFieldValue(f, prev)}</span> →{" "}
+                      <span className="config-value">{formatFieldValue(f, next)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            {hasDisruptiveChange && (
+              <Checkbox
+                checked={ackDisruption}
+                onChange={onAckDisruptionChange}
+                label="I understand these changes can disconnect wireless clients or interrupt network access while the device applies them."
+              />
+            )}
+            {needsRouterMoveAck && (
+              <Checkbox
+                checked={ackRouterMove}
+                onChange={onAckRouterMoveChange}
+                label="I understand this device is the router or hands out addresses: every device on the network loses internet until it reconnects."
+              />
+            )}
+            {(hasAddressChange || addressChange) && (
+              <TextInput
+                label={`Type ${device?.name || "the device name"} to confirm the network address change`}
+                ariaLabel="Type the device name"
+                autoComplete="off"
+                value={typedName}
+                onChange={onTypedNameChange}
+              />
+            )}
+            <Button
+              variant="secondary"
+              type="submit"
+              icon={<Eye size={15} />}
+              disabled={
+                busy ||
+                !changedFields.length ||
+                (hasDisruptiveChange && !ackDisruption) ||
+                (needsRouterMoveAck && !ackRouterMove) ||
+                (hasAddressChange && typedName !== (device?.name ?? ""))
+              }
+            >
+              Preview {changedFields.length || ""} change
+              {changedFields.length === 1 ? "" : "s"}
+            </Button>
+          </form>
+        )}
+      </div>
+    </Drawer>
+  );
+}

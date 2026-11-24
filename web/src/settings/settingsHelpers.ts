@@ -1,0 +1,187 @@
+import type { ConfigChangeBatchRecord, DeviceSettings, SettingField } from "../types";
+import type { SubStepState } from "../components/ui";
+
+export function deviceFromPath(): string {
+  const match = window.location.pathname.match(/^\/settings\/([^/]+)\/?$/);
+  if (!match) return "";
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+export function pageFromQuery(): string {
+  return new URLSearchParams(window.location.search).get("page") ?? "";
+}
+
+export const friendly: Record<string, string> = {
+  psk2: "WPA2",
+  psk: "WPA",
+  sae: "WPA3",
+  "sae-mixed": "WPA2/WPA3 mixed",
+  owe: "Open encrypted (OWE)",
+  none: "Open (no password)",
+  HT20: "20 MHz",
+  HT40: "40 MHz",
+  VHT20: "20 MHz",
+  VHT40: "40 MHz",
+  VHT80: "80 MHz",
+  VHT160: "160 MHz",
+  HE20: "20 MHz",
+  HE40: "40 MHz",
+  HE80: "80 MHz",
+  HE160: "160 MHz",
+  static: "Fixed address",
+  dhcp: "Automatic (DHCP)",
+  pppoe: "PPPoE (internet login)",
+  auto: "Automatic",
+};
+
+export const nice = (v: string) => friendly[v] ?? v;
+
+// Network labels from the API start with the raw UCI section ("lan protocol"); show "LAN: Protocol".
+export const sectionNames: Record<string, string> = {
+  lan: "LAN",
+  wan: "Internet (WAN)",
+  wan6: "Internet (WAN, IPv6)",
+  guest: "Guest",
+  loopback: "Loopback",
+};
+
+export function niceLabel(l: string): string {
+  const m = /^([a-z][a-z0-9_]*) (.+)$/.exec(l);
+  if (!m) return l;
+  const rest = m[2];
+  return (
+    (sectionNames[m[1]] ?? m[1].charAt(0).toUpperCase() + m[1].slice(1)) +
+    ": " +
+    rest.charAt(0).toUpperCase() +
+    rest.slice(1)
+  );
+}
+
+export function boolOptionLabels(option: string): { value: string; label: string }[] {
+  switch (option) {
+    case "disabled":
+      return [
+        { value: "1", label: "Off" },
+        { value: "0", label: "On" },
+      ];
+    case "ignore":
+      return [
+        { value: "1", label: "Off (do not serve)" },
+        { value: "0", label: "On" },
+      ];
+    case "hidden":
+      return [
+        { value: "0", label: "Visible (broadcast name)" },
+        { value: "1", label: "Hidden" },
+      ];
+    default:
+      return [
+        { value: "0", label: "Off" },
+        { value: "1", label: "On" },
+      ];
+  }
+}
+
+export function formatFieldValue(field: Pick<SettingField, "kind" | "option">, value: string): string {
+  if (!value) return "(not set)";
+  if (field.kind === "bool") {
+    const match = boolOptionLabels(field.option).find((o) => o.value === value);
+    if (match) return match.label;
+  }
+  return nice(value);
+}
+
+export function fieldValue(settings: DeviceSettings | null, field: SettingField): string {
+  const section = settings?.packages[field.config]?.sections.find((s) => s.name === field.section);
+  if (!section) return "Not on this device";
+  const option = section.options.find((o) => o.name === field.option);
+  if (field.secret || option?.secret) return "Hidden · secret value";
+  if (!option) return "Not set";
+  if (option.value === "") return "(empty)";
+  return formatFieldValue(field, option.value ?? "");
+}
+
+export function rawFieldValue(settings: DeviceSettings, field: SettingField): string | null {
+  const section = settings.packages[field.config]?.sections.find((s) => s.name === field.section);
+  if (!section) return null;
+  const option = section.options.find((o) => o.name === field.option);
+  if (option?.secret || field.secret) return null;
+  return option?.value ?? "";
+}
+
+export const batchStatusTone: Record<ConfigChangeBatchRecord["status"], string> = {
+  previewed: "unknown",
+  applying: "degraded",
+  applied: "online",
+  rolled_back: "degraded",
+  failed: "offline",
+  expired: "unknown",
+};
+
+export const batchStatusText: Record<ConfigChangeBatchRecord["status"], string> = {
+  previewed: "PREVIEWED",
+  applying: "APPLYING",
+  applied: "APPLIED",
+  rolled_back: "ROLLED BACK",
+  failed: "FAILED",
+  expired: "EXPIRED",
+};
+
+export function isStaleConfigError(err: unknown): boolean {
+  const status = typeof err === "object" && err !== null ? (err as { status?: number }).status : undefined;
+  const msg = (err instanceof Error ? err.message : String(err ?? "")).toLowerCase();
+  if (
+    msg.includes("another configuration change") ||
+    msg.includes("already been") ||
+    msg.includes("is running")
+  ) {
+    return false;
+  }
+  if (status === 409) return true;
+  return (
+    msg.includes("changed since this page was loaded") ||
+    msg.includes("changed on the device") ||
+    msg.includes("refresh and review") ||
+    msg.includes("stale")
+  );
+}
+
+export type ApplyPhase = "idle" | "applying" | "applied" | "rolled_back" | "failed";
+
+export function applyProgressSteps(
+  phase: Exclude<ApplyPhase, "idle">,
+): { label: string; state: SubStepState }[] {
+  const labels = ["Backup", "Sent", "Waiting", "Reachable", "Kept"] as const;
+  if (phase === "applied") {
+    return labels.map((label) => ({ label, state: "done" as SubStepState }));
+  }
+  if (phase === "applying") {
+    return [
+      { label: "Backup", state: "done" },
+      { label: "Sent", state: "done" },
+      { label: "Waiting", state: "current" },
+      { label: "Reachable", state: "todo" },
+      { label: "Kept", state: "todo" },
+    ];
+  }
+  if (phase === "rolled_back") {
+    return [
+      { label: "Backup", state: "done" },
+      { label: "Sent", state: "done" },
+      { label: "Waiting", state: "done" },
+      { label: "Reachable", state: "current" },
+      { label: "Kept", state: "todo" },
+    ];
+  }
+  return [
+    { label: "Backup", state: "current" },
+    { label: "Sent", state: "todo" },
+    { label: "Waiting", state: "todo" },
+    { label: "Reachable", state: "todo" },
+    { label: "Kept", state: "todo" },
+  ];
+}
