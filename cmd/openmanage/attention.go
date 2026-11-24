@@ -125,13 +125,16 @@ func (a *app) listAttention(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Connection questions depend on this user's snoozes, so they are added after the shared
-	// cache instead of being cached with it. They are notes: they never hide a problem.
-	askItem, askHidden, askErr := a.connectionAskAttention(r.Context(), user.ID)
+	// cache instead of being cached with it. Copy the cached slice first: append must never
+	// write into the array another request is reading. They are notes: they never hide a problem.
+	askItem, askHidden, askErr := a.connectionAskAttention(r.Context(), dismissed)
 	if askErr != nil {
-		unavailable = append(unavailable, "connections")
+		unavailable = append(append(make([]string, 0, len(unavailable)+1), unavailable...), "connections")
 	} else if askItem != nil {
-		items = append(items, *askItem)
-		items = sortAttention(items)
+		merged := make([]attentionItem, 0, len(items)+1)
+		merged = append(merged, items...)
+		merged = append(merged, *askItem)
+		items = sortAttention(merged)
 	}
 	visible := make([]attentionItem, 0, len(items))
 	hidden := make([]attentionDismissed, 0)

@@ -26,10 +26,33 @@ const (
 	askMoved        = "moved"
 
 	askSnoozeDays = 7
-	askMaxPorts   = 48
+	// A switch may report up to 128 ports; a port picker is generated up to the real count.
+	askMaxPorts = 128
 
 	linkSourceAsk = "ask"
 )
+
+// askKeyPart sanitizes one value for an attention key. Ports and names can contain spaces,
+// brackets and other punctuation, and a key with those cannot be dismissed or answered because
+// it is also a URL path segment.
+func askKeyPart(value string) string {
+	var b strings.Builder
+	for _, r := range strings.TrimSpace(value) {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	if b.Len() == 0 {
+		return "unknown"
+	}
+	out := b.String()
+	if len(out) > 48 {
+		out = out[:48]
+	}
+	return out
+}
 
 type connectionAskSubject struct {
 	Kind string `json:"kind"`
@@ -205,7 +228,6 @@ func loadConnectionAsks(ctx context.Context, q linkQuerier) ([]connectionAsk, er
 	}
 
 	out := []connectionAsk{}
-	seenSubject := map[string]bool{}
 	for _, l := range links {
 		if l.ChildKind == linkClient {
 			continue
@@ -216,27 +238,22 @@ func loadConnectionAsks(ctx context.Context, q linkQuerier) ([]connectionAsk, er
 		}
 		ev, hasEv := evidence[linkNodeKey(l.ChildKind, l.ChildID)]
 		subject := connectionAskSubject{Kind: l.ChildKind, ID: l.ChildID, Name: childName}
-		subjectKey := linkNodeKey(l.ChildKind, l.ChildID)
 
 		if l.State == linkConflict || l.State == linkUnknown {
-			if l.State == linkConflict || (l.State == linkConfirmed && shiftedEvidence(l, ev, hasEv)) {
+			if l.State == linkConflict {
 				out = append(out, movedAsk(l, ev, hasEv, subject, nodeLabel))
-				seenSubject[subjectKey] = true
 				continue
 			}
 			// An unknown row names no usable parent: ask where the node is plugged in.
 			out = append(out, whereAsk(l, subject, routerID, name, sortedSwitches, usedNames))
-			seenSubject[subjectKey] = true
 			continue
 		}
 		if l.State == linkConfirmed && shiftedEvidence(l, ev, hasEv) {
 			out = append(out, movedAsk(l, ev, hasEv, subject, nodeLabel))
-			seenSubject[subjectKey] = true
 			continue
 		}
 		if l.ParentKind == linkSwitch && l.ParentPort == "" {
 			out = append(out, switchPortAsk(l, subject, switches))
-			seenSubject[subjectKey] = true
 		}
 	}
 
@@ -284,9 +301,6 @@ func loadConnectionAsks(ctx context.Context, q linkQuerier) ([]connectionAsk, er
 		}
 		parentName := name(g.parentKind, g.parentID)
 		if parentName == "" {
-			continue
-		}
-		if seenSubject["segment:"+k] {
 			continue
 		}
 		out = append(out, sharedSwitchAsk(g.parentKind, g.parentID, g.parentPort, parentName, g.links, name, sortedSwitches, usedNames, g.links[0].FirstSeen))
@@ -339,12 +353,14 @@ func askRank(kind string) int {
 }
 
 // shiftedEvidence reports whether the newest observation names a different parent than the
-// stored link. A conflict row is handled by the caller.
+// stored link. Empty evidence fields mean "not seen", so they never claim a move.
 func shiftedEvidence(l networkLink, ev askEvidence, has bool) bool {
 	if !has || l.State == linkUnknown {
 		return false
 	}
-	return ev.ParentKind != l.ParentKind || ev.ParentID != l.ParentID || ev.ParentPort != l.ParentPort
+	return (ev.ParentKind != "" && ev.ParentKind != l.ParentKind) ||
+		(ev.ParentID != "" && ev.ParentID != l.ParentID) ||
+		(ev.ParentPort != "" && ev.ParentPort != l.ParentPort)
 }
 
 func loadNewestLinkEvidence(ctx context.Context, q linkQuerier) (map[string]askEvidence, error) {
@@ -485,9 +501,11 @@ func sharedSwitchAsk(parentKind, parentID, parentPort, parentName string, member
 			ID: "switch:" + s.ID, Label: "Yes, it is " + s.Name,
 			ParentKind: linkSwitch, ParentID: s.ID,
 		})
-		if recommended == "" {
-			recommended = "switch:" + s.ID
-		}
+	}
+	// Never recommend the alphabetically first switch: only a single known switch is a real
+	// guess. With none or several, creating the suggested new switch is the safe default.
+	if len(options) == 1 {
+		recommended = options[0].ID
 	}
 	suggested := suggestSwitchName(parentName, usedNames)
 	options = append(options, connectionAskOption{ID: "new_switch", Label: "Another switch: " + suggested, NewSwitch: suggested})
@@ -503,14 +521,11 @@ func sharedSwitchAsk(parentKind, parentID, parentPort, parentName string, member
 	title := parentName + " port " + parentPort + " carries several devices"
 	detail := "Several devices share this port, so a switch is there."
 	if len(memberNames) >= 2 {
-		detail = memberNames[0] + " and " + memberNames[1]
-		if len(memberNames) > 2 {
-			detail += " (and " + fmt.Sprint(len(memberNames)-2) + " more)"
-		}
-		detail += " share " + parentName + " port " + parentPort + ", so a switch is there. Is it one of these?"
+		detail = strings.Join(memberNames, ", ") + " share " + parentName + " port " + parentPort +
+			", so a switch is there. Is it one of these?"
 	}
 	return connectionAsk{
-		Key:  "connection:" + askSharedSwitch + ":" + parentID + ":" + attentionKeyPart(parentPort),
+		Key:  "connection:" + askSharedSwitch + ":" + parentID + ":" + askKeyPart(parentPort),
 		Kind: askSharedSwitch, Title: title, Detail: detail,
 		Subject:     connectionAskSubject{Kind: parentKind, ID: parentID, Name: parentName},
 		Recommended: recommended, Options: options, Since: since,
@@ -566,16 +581,23 @@ func movedAsk(l networkLink, ev askEvidence, hasEv bool, subject connectionAskSu
 	if target.ParentKind == linkDevice && target.ParentID == "" {
 		target.ParentKind = linkInternet
 	}
+	sameParent := target.ParentKind == l.ParentKind && target.ParentID == l.ParentID && target.ParentPort == l.ParentPort
+	var options []connectionAskOption
+	if sameParent {
+		// Writing the same link only confirms what is already stored, so "keep this" is honest.
+		target.Label = "Keep this"
+		options = []connectionAskOption{target, {ID: "dont_know", Label: "I don't know"}}
+	} else {
+		target.Label = "Yes, update"
+		options = []connectionAskOption{target, {ID: "keep", Label: "No, keep mine"},
+			{ID: "dont_know", Label: "I don't know"}}
+	}
 	return connectionAsk{
 		Key: "connection:" + askMoved + ":" + subject.ID, Kind: askMoved,
 		Title:  subject.Name + " looks moved",
 		Detail: detail, Subject: subject, Recommended: "update",
-		Options: []connectionAskOption{
-			target,
-			{ID: "keep", Label: "No, keep mine"},
-			{ID: "dont_know", Label: "I don't know"},
-		},
-		Since: l.FirstSeen, parentKind: l.ParentKind, parentID: l.ParentID, parentPort: l.ParentPort,
+		Options: options,
+		Since:   l.FirstSeen, parentKind: l.ParentKind, parentID: l.ParentID, parentPort: l.ParentPort,
 	}
 }
 
@@ -703,9 +725,11 @@ func (a *app) answerConnectionAsk(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
-		if err = applyConnectionAskAnswer(ctx, tx, *ask, *opt, user.ID); err != nil {
+		var affected []string
+		affected, err = applyConnectionAskAnswer(ctx, tx, *ask, *opt, user.ID)
+		if err != nil {
 			if errors.Is(err, errBadLink) {
-				writeError(w, http.StatusBadRequest, "that answer would make a loop; pick another")
+				writeError(w, http.StatusBadRequest, "that answer would not make a valid link; pick another")
 				return
 			}
 			writeError(w, http.StatusInternalServerError, "could not save the answer")
@@ -713,7 +737,8 @@ func (a *app) answerConnectionAsk(w http.ResponseWriter, r *http.Request) {
 		}
 		if err = insertAuditEvent(ctx, tx, user.ID, "connections.ask.answer", "connections_ask", key,
 			map[string]string{"kind": ask.Kind, "subject_kind": ask.Subject.Kind,
-				"subject_id": ask.Subject.ID, "option": opt.ID}); err != nil {
+				"subject_id": ask.Subject.ID, "option": opt.ID,
+				"affected": strings.Join(affected, ","), "affected_count": fmt.Sprint(len(affected))}); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not save the answer")
 			return
 		}
@@ -744,35 +769,36 @@ func (a *app) snoozeConnectionAsk(ctx context.Context, tx pgx.Tx, userID, key, r
 		map[string]string{"reason": reason, "days": fmt.Sprint(askSnoozeDays)})
 }
 
-// applyConnectionAskAnswer turns one offered answer into confirmed links.
-func applyConnectionAskAnswer(ctx context.Context, tx pgx.Tx, ask connectionAsk, opt connectionAskOption, userID string) error {
+// applyConnectionAskAnswer turns one offered answer into confirmed links and returns the
+// children it wrote (kind:id) so the audit can name every affected link.
+func applyConnectionAskAnswer(ctx context.Context, tx pgx.Tx, ask connectionAsk, opt connectionAskOption, userID string) ([]string, error) {
 	switch ask.Kind {
 	case askSharedSwitch:
 		parentKind, parentID, parentPort := ask.parentKind, ask.parentID, ask.parentPort
 		switchID := opt.ParentID
 		if opt.NewSwitch != "" {
 			if !validNetworkSwitchName(opt.NewSwitch) {
-				return errBadLink
+				return nil, errBadLink
 			}
 			if err := tx.QueryRow(ctx, `INSERT INTO network_switches(name) VALUES($1) RETURNING id::text`, opt.NewSwitch).Scan(&switchID); err != nil {
-				return err
+				return nil, err
 			}
 			if err := setUserFact(ctx, tx, ufSwitch, switchID, userID, false); err != nil {
-				return err
+				return nil, err
 			}
 		}
 		if switchID == "" {
-			return errBadLink
+			return nil, errBadLink
 		}
 		if err := setLink(ctx, tx, networkLink{ChildKind: linkSwitch, ChildID: switchID,
 			ParentKind: parentKind, ParentID: parentID, ParentPort: parentPort, Source: linkSourceAsk}, userID); err != nil {
-			return err
+			return nil, err
 		}
 		rows, err := tx.Query(ctx, `SELECT child_kind, child_id, child_port, medium FROM network_links
 			WHERE parent_kind=$1 AND parent_id=$2 AND parent_port=$3 AND child_kind IN ('device','switch')`,
 			parentKind, parentID, parentPort)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		type member struct{ kind, id, port, medium string }
 		members := []member{}
@@ -780,7 +806,7 @@ func applyConnectionAskAnswer(ctx context.Context, tx pgx.Tx, ask connectionAsk,
 			var m member
 			if err := rows.Scan(&m.kind, &m.id, &m.port, &m.medium); err != nil {
 				rows.Close()
-				return err
+				return nil, err
 			}
 			if m.kind == linkSwitch && m.id == switchID {
 				continue
@@ -789,42 +815,44 @@ func applyConnectionAskAnswer(ctx context.Context, tx pgx.Tx, ask connectionAsk,
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
-			return err
+			return nil, err
 		}
+		affected := make([]string, 0, len(members))
 		for _, m := range members {
 			if err := setLink(ctx, tx, networkLink{ChildKind: m.kind, ChildID: m.id, ChildPort: m.port,
 				ParentKind: linkSwitch, ParentID: switchID, Medium: m.medium, Source: linkSourceAsk}, userID); err != nil {
-				return err
+				return nil, err
 			}
+			affected = append(affected, m.kind+":"+m.id)
 		}
-		return nil
+		return affected, nil
 	case askSwitchPort:
 		current, ok, err := currentLink(ctx, tx, ask.Subject.Kind, ask.Subject.ID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if !ok {
-			return errBadLink
+			return nil, errBadLink
 		}
-		return setLink(ctx, tx, networkLink{ChildKind: current.ChildKind, ChildID: current.ChildID,
+		return nil, setLink(ctx, tx, networkLink{ChildKind: current.ChildKind, ChildID: current.ChildID,
 			ChildPort: current.ChildPort, ParentKind: current.ParentKind, ParentID: current.ParentID,
 			ParentPort: opt.ParentPort, Medium: current.Medium, Source: linkSourceAsk}, userID)
 	default:
 		childKind, childID := ask.Subject.Kind, ask.Subject.ID
 		current, _, err := currentLink(ctx, tx, childKind, childID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		parentKind, parentID := opt.ParentKind, opt.ParentID
 		if opt.NewSwitch != "" {
 			if !validNetworkSwitchName(opt.NewSwitch) {
-				return errBadLink
+				return nil, errBadLink
 			}
 			if err := tx.QueryRow(ctx, `INSERT INTO network_switches(name) VALUES($1) RETURNING id::text`, opt.NewSwitch).Scan(&parentID); err != nil {
-				return err
+				return nil, err
 			}
 			if err := setUserFact(ctx, tx, ufSwitch, parentID, userID, false); err != nil {
-				return err
+				return nil, err
 			}
 			parentKind = linkSwitch
 		}
@@ -832,7 +860,7 @@ func applyConnectionAskAnswer(ctx context.Context, tx pgx.Tx, ask connectionAsk,
 		if medium == "" {
 			medium = mediumCable
 		}
-		return setLink(ctx, tx, networkLink{ChildKind: childKind, ChildID: childID, ChildPort: current.ChildPort,
+		return nil, setLink(ctx, tx, networkLink{ChildKind: childKind, ChildID: childID, ChildPort: current.ChildPort,
 			ParentKind: parentKind, ParentID: parentID, ParentPort: opt.ParentPort, Medium: medium,
 			Source: linkSourceAsk}, userID)
 	}
@@ -853,13 +881,10 @@ func currentLink(ctx context.Context, tx pgx.Tx, kind, id string) (networkLink, 
 }
 
 // connectionAskAttention builds the one ask item for the feed, plus the caller's snoozed asks
-// for the Hidden list. It runs after the cached feed because snoozes are per user.
-func (a *app) connectionAskAttention(ctx context.Context, userID string) (*attentionItem, []attentionDismissed, error) {
+// for the Hidden list. It runs after the cached feed because snoozes are per user; the caller
+// passes the dismissals it already loaded so the feed reads them once.
+func (a *app) connectionAskAttention(ctx context.Context, dismissed map[string]time.Time) (*attentionItem, []attentionDismissed, error) {
 	asks, err := loadConnectionAsks(ctx, a.db)
-	if err != nil {
-		return nil, nil, err
-	}
-	dismissed, err := a.loadAttentionDismissals(ctx, userID)
 	if err != nil {
 		return nil, nil, err
 	}

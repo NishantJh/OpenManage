@@ -123,23 +123,42 @@ func TestConnectionAskDeviceWhere(t *testing.T) {
 func TestConnectionAskSharedSwitch(t *testing.T) {
 	a, ids := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
+	// Two unrelated switches: the ask must not recommend the alphabetically first one.
+	for _, name := range []string{"A switch", "B switch"} {
+		if _, err := a.db.Exec(context.Background(), `INSERT INTO network_switches(name) VALUES($1)`, name); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, id := range []string{ids["AP1"], ids["AP2"]} {
 		insertTestLink(t, a, networkLink{ChildKind: linkDevice, ChildID: id, ParentKind: linkDevice,
 			ParentID: ids["router"], ParentPort: "eth1", Source: linkSourceWiring})
 	}
+	// A device on another router port is not part of the segment and keeps its user link.
+	insertTestLink(t, a, networkLink{ChildKind: linkDevice, ChildID: ids["AP3"], ParentKind: linkDevice,
+		ParentID: ids["router"], ParentPort: "eth9", Source: linkSourceWiring})
 	asks := connectionAskList(t, a, user, "admin")
 	if asks.Ask == nil || asks.Ask.Kind != askSharedSwitch || asks.Ask.Recommended != "new_switch" {
 		t.Fatalf("ask = %+v", asks.Ask)
 	}
-	if !strings.Contains(asks.Ask.Detail, "AP1") || !strings.Contains(asks.Ask.Detail, "eth1") {
+	if !strings.Contains(asks.Ask.Detail, "AP1") || !strings.Contains(asks.Ask.Detail, "AP2") ||
+		!strings.Contains(asks.Ask.Detail, "eth1") {
 		t.Fatalf("detail = %q", asks.Ask.Detail)
+	}
+	var newSwitch connectionAskOption
+	for _, o := range asks.Ask.Options {
+		if o.ID == "new_switch" {
+			newSwitch = o
+		}
+	}
+	if newSwitch.NewSwitch == "" {
+		t.Fatalf("no new-switch option: %+v", asks.Ask.Options)
 	}
 	if code := connectionAskAnswerAs(t, a, user, "admin", asks.Ask.Key, `{"option":"new_switch"}`); code != http.StatusOK {
 		t.Fatalf("answer: %d", code)
 	}
 	var switchID string
 	if err := a.db.QueryRow(context.Background(), `SELECT id::text FROM network_switches WHERE name=$1`,
-		asks.Ask.Options[0].NewSwitch).Scan(&switchID); err != nil {
+		newSwitch.NewSwitch).Scan(&switchID); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range []string{ids["AP1"], ids["AP2"]} {
@@ -148,9 +167,21 @@ func TestConnectionAskSharedSwitch(t *testing.T) {
 			t.Fatalf("device %s link = %+v", id, link)
 		}
 	}
+	if link, ok := linkFor(t, a, linkDevice, ids["AP3"]); !ok || link.ParentPort != "eth9" || link.ParentID != ids["router"] {
+		t.Fatalf("unrelated user link changed: %+v", link)
+	}
 	sw, ok := linkFor(t, a, linkSwitch, switchID)
 	if !ok || sw.ParentKind != linkDevice || sw.ParentID != ids["router"] || sw.ParentPort != "eth1" {
 		t.Fatalf("switch link = %+v, ok %v", sw, ok)
+	}
+	var details string
+	if err := a.db.QueryRow(context.Background(), `SELECT details::text FROM audit_events
+		WHERE action='connections.ask.answer' AND resource_id=$1`, asks.Ask.Key).Scan(&details); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(details, ids["AP1"]) || !strings.Contains(details, ids["AP2"]) ||
+		!strings.Contains(details, `"affected_count": "2"`) {
+		t.Fatalf("audit details = %s", details)
 	}
 }
 
@@ -281,8 +312,146 @@ func TestConnectionAskDontKnowSnoozesPerUser(t *testing.T) {
 	if connectionAskList(t, a, user1, "admin").Ask == nil {
 		t.Fatal("snooze did not expire")
 	}
-	// Read-only and operator users may read; only admin may answer.
+	// Read-only and operator users may read; only admin may answer. Exercise both.
 	if code := connectionAskAnswerAs(t, a, user2, "operator", ask.Key, `{"option":"router"}`); code != http.StatusForbidden {
 		t.Fatalf("operator answer: %d, want 403", code)
+	}
+	readonly := connectionTestUser(t, a, "readonly")
+	if asks := connectionAskList(t, a, readonly, "readonly"); asks.Ask == nil {
+		t.Fatal("read-only user cannot read the question")
+	}
+	if code := connectionAskAnswerAs(t, a, readonly, "readonly", ask.Key, `{"option":"router"}`); code != http.StatusForbidden {
+		t.Fatalf("read-only answer: %d, want 403", code)
+	}
+}
+
+// A port name with spaces and brackets must still produce an answerable, snoozable key.
+func TestConnectionAskPortKeyIsSanitized(t *testing.T) {
+	a, ids := newConnectionTestApp(t)
+	user := connectionTestUser(t, a, "admin")
+	for _, id := range []string{ids["AP1"], ids["AP2"]} {
+		insertTestLink(t, a, networkLink{ChildKind: linkDevice, ChildID: id, ParentKind: linkDevice,
+			ParentID: ids["router"], ParentPort: "Port 4 (uplink)", Source: linkSourceWiring})
+	}
+	ask := connectionAskList(t, a, user, "admin").Ask
+	if ask == nil || ask.Kind != askSharedSwitch {
+		t.Fatalf("ask = %+v", ask)
+	}
+	if !attentionKeyRe.MatchString(ask.Key) {
+		t.Fatalf("key %q does not match the attention key pattern", ask.Key)
+	}
+	if strings.ContainsAny(ask.Key, " ()") {
+		t.Fatalf("key %q was not sanitized", ask.Key)
+	}
+	if code := connectionAskAnswerAs(t, a, user, "admin", ask.Key, `{"option":"dont_know"}`); code != http.StatusOK {
+		t.Fatalf("snooze: %d", code)
+	}
+	if connectionAskList(t, a, user, "admin").Ask != nil {
+		t.Fatal("snoozed port question came back")
+	}
+}
+
+// Only the first question is returned, with the total waiting behind it.
+func TestConnectionAskReturnsOneWithTotal(t *testing.T) {
+	a, ids := newConnectionTestApp(t)
+	user := connectionTestUser(t, a, "admin")
+	for _, id := range []string{ids["AP2"], ids["AP3"]} {
+		if _, err := a.db.Exec(context.Background(), `INSERT INTO network_links(child_kind,child_id,parent_kind,state,confidence,source)
+			VALUES('device',$1,'internet','unknown',0,'resolver')`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	asks := connectionAskList(t, a, user, "admin")
+	if asks.Ask == nil || asks.Total != 2 {
+		t.Fatalf("ask = %+v, total = %d", asks.Ask, asks.Total)
+	}
+}
+
+// "No, keep mine" must leave the user link exactly where it was.
+func TestConnectionAskKeepMineLeavesLink(t *testing.T) {
+	a, ids := newConnectionTestApp(t)
+	user := connectionTestUser(t, a, "admin")
+	insertTestLink(t, a, networkLink{ChildKind: linkDevice, ChildID: ids["AP1"], ParentKind: linkDevice,
+		ParentID: ids["router"], ParentPort: "eth1", Source: linkSourceWiring})
+	if _, err := a.db.Exec(context.Background(), `INSERT INTO network_link_evidence
+		(child_kind,child_id,parent_kind,parent_id,parent_port,source) VALUES('device',$1,'device',$2,'eth2','fdb')`,
+		ids["AP1"], ids["router"]); err != nil {
+		t.Fatal(err)
+	}
+	ask := connectionAskList(t, a, user, "admin").Ask
+	if ask == nil || ask.Kind != askMoved {
+		t.Fatalf("ask = %+v", ask)
+	}
+	if code := connectionAskAnswerAs(t, a, user, "admin", ask.Key, `{"option":"keep"}`); code != http.StatusOK {
+		t.Fatalf("keep: %d", code)
+	}
+	link, _ := linkFor(t, a, linkDevice, ids["AP1"])
+	if link.ParentPort != "eth1" || link.State != linkConfirmed {
+		t.Fatalf("keep changed the link: %+v", link)
+	}
+	if connectionAskList(t, a, user, "admin").Ask != nil {
+		t.Fatal("keep did not snooze the question")
+	}
+}
+
+// An answer that would make a switch loop is refused through the answer route.
+func TestConnectionAskAnswerRefusesLoop(t *testing.T) {
+	a, _ := newConnectionTestApp(t)
+	user := connectionTestUser(t, a, "admin")
+	var aSwitch, bSwitch string
+	if err := a.db.QueryRow(context.Background(), `INSERT INTO network_switches(name) VALUES('A switch') RETURNING id::text`).Scan(&aSwitch); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.db.QueryRow(context.Background(), `INSERT INTO network_switches(name) VALUES('B switch') RETURNING id::text`).Scan(&bSwitch); err != nil {
+		t.Fatal(err)
+	}
+	// A is already below B, so putting B below A closes a loop.
+	insertTestLink(t, a, networkLink{ChildKind: linkSwitch, ChildID: aSwitch, ParentKind: linkSwitch,
+		ParentID: bSwitch, Source: linkSourceWiring})
+	ask := connectionAskList(t, a, user, "admin").Ask
+	if ask == nil || ask.Kind != askSwitchWhere || ask.Subject.ID != bSwitch {
+		t.Fatalf("ask = %+v", ask)
+	}
+	var loopOption string
+	for _, o := range ask.Options {
+		if o.ParentKind == linkSwitch && o.ParentID == aSwitch {
+			loopOption = o.ID
+		}
+	}
+	if loopOption == "" {
+		t.Fatalf("no loop option: %+v", ask.Options)
+	}
+	if code := connectionAskAnswerAs(t, a, user, "admin", ask.Key, `{"option":"`+loopOption+`"}`); code != http.StatusBadRequest {
+		t.Fatalf("loop answer: %d, want 400", code)
+	}
+	if _, ok := linkFor(t, a, linkSwitch, bSwitch); ok {
+		t.Fatal("loop answer wrote a link")
+	}
+}
+
+// The cached feed slice must not be written by a request that adds an ask.
+func TestAttentionAskDoesNotMutateCachedSlice(t *testing.T) {
+	a, ids := newConnectionTestApp(t)
+	user := connectionTestUser(t, a, "admin")
+	if _, err := a.db.Exec(context.Background(), `INSERT INTO network_links(child_kind,child_id,parent_kind,state,confidence,source)
+		VALUES('device',$1,'internet','unknown',0,'resolver')`, ids["AP3"]); err != nil {
+		t.Fatal(err)
+	}
+	base := []attentionItem{
+		{Key: "zzz_base", Severity: "note", Source: "test", Title: "base", Since: time.Now()},
+		{Key: "sentinel", Severity: "note", Source: "test", Title: "sentinel", Since: time.Now()},
+	}
+	a.attention.at = time.Now()
+	a.attention.items = base[:1] // spare capacity: a bad append writes into base[1]
+	rec := httptest.NewRecorder()
+	a.listAttention(rec, attentionTestRequest(http.MethodGet, "/api/attention", user, "admin", ""))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("attention: %d %s", rec.Code, rec.Body)
+	}
+	if base[1].Key != "sentinel" {
+		t.Fatalf("cached backing array was mutated: %+v", base[1])
+	}
+	if a.attention.items[0].Key != "zzz_base" {
+		t.Fatalf("cached items were replaced: %+v", a.attention.items)
 	}
 }

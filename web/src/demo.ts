@@ -3089,9 +3089,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [200, uiPrefs];
   }
   if (p === "/api/attention") {
-    const base = connectionDemoSnoozed
-      ? attentionDemoItems
-      : [...attentionDemoItems, connectionDemoItem];
+    const base = [...attentionDemoItems, connectionDemoItem];
     const items = base.filter((i) => !(i.key in attentionDismissed && i.severity === "note"));
     const dismissed = base
       .filter((i) => i.key in attentionDismissed && i.severity === "note")
@@ -3109,7 +3107,13 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   }
   m = p.match(/^\/api\/connections\/asks\/([^/]+)\/answer$/);
   if (m && method === "POST") {
-    if (body?.option === "dont_know") connectionDemoSnoozed = true;
+    if (body?.option === "dont_know") {
+      connectionDemoSnoozed = true;
+      attentionDismissed[connectionDemoAsk.key] = new Date(Date.now() + 7 * 86400000).toISOString();
+    } else if (body?.option === "port") {
+      connectionDemoSnoozed = false;
+      delete attentionDismissed[connectionDemoAsk.key];
+    }
     return [200, { ok: true }];
   }
   m = p.match(/^\/api\/attention\/([^/]+)\/dismiss$/);
@@ -3118,12 +3122,14 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     const days = Number(body?.days) || 7;
     const until = new Date(Date.now() + days * 86400000).toISOString();
     attentionDismissed[key] = until;
+    if (key === connectionDemoAsk.key) connectionDemoSnoozed = true;
     return [200, { dismissed: true, dismissed_until: until }];
   }
   m = p.match(/^\/api\/attention\/([^/]+)$/);
   if (m && method === "DELETE") {
     const key = decodeURIComponent(m[1]);
     delete attentionDismissed[key];
+    if (key === connectionDemoAsk.key) connectionDemoSnoozed = false;
     return [200, { dismissed: false }];
   }
   if (p === "/api/wifi/advisor")

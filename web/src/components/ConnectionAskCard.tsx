@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Cable } from "lucide-react";
 import { apiJSON } from "../api";
+import { STATE_REFRESHED_EVENT } from "../stateRefresh";
 import type { ConnectionAsk, ConnectionAsksView, Role } from "../types";
 import { Button, Callout, Card, Field, Select } from "./ui";
 
@@ -19,11 +20,13 @@ export function ConnectionAskActions({
 }) {
   const portOption = ask.options.find((o) => o.id === "port");
   const [port, setPort] = useState(portOption?.parent_port ?? "1");
+  const [choice, setChoice] = useState(ask.recommended);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
     setPort(portOption?.parent_port ?? "1");
-  }, [ask.key, portOption?.parent_port]);
+    setChoice(ask.recommended);
+  }, [ask.key, ask.recommended, portOption?.parent_port]);
   async function answer(option: string) {
     setBusy(option);
     setError("");
@@ -34,6 +37,7 @@ export function ConnectionAskActions({
         option === "port" ? { option, port } : { option },
         "Could not save the answer",
       );
+      window.dispatchEvent(new Event(STATE_REFRESHED_EVENT));
       onAnswered();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save the answer");
@@ -69,6 +73,27 @@ export function ConnectionAskActions({
               onClick={() => void answer("port")}
             >
               {portOption.label}
+            </Button>
+          </div>
+        </div>
+      ) : ask.kind === "shared_switch" ? (
+        <div className="ui-controls-row">
+          <Field label="Which switch is there?" help="Or create the suggested new one.">
+            <Select
+              value={choice}
+              disabled={busy !== ""}
+              onChange={setChoice}
+              options={plain.map((o) => ({ value: o.id, label: o.label }))}
+            />
+          </Field>
+          <div className="ui-inline-actions">
+            <Button
+              size="sm"
+              variant="primary"
+              busy={busy === choice}
+              onClick={() => void answer(choice)}
+            >
+              Save
             </Button>
           </div>
         </div>
