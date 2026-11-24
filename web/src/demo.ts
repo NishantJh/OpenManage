@@ -1719,13 +1719,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [200, d];
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/settings$/);
-<<<<<<< HEAD
   if (m && method === "GET") return [200, getDemoDeviceSettings(m[1])];
   m = p.match(/^\/api\/devices\/([^/]+)\/watchcat$/);
-=======
-  if (m && method === "GET") return [200, deviceSettings(m[1])];
-  m = p.match(/^\/api\/devices\/([^/]+)\/igmp-snooping$/);
->>>>>>> pr/813
   if (m && method === "GET") {
     const id = m[1];
     const dev = devices.find((d) => d.id === id);
@@ -1735,7 +1730,6 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         device_id: id,
         device_name: dev?.name ?? "Router",
         role: dev?.role ?? "router",
-<<<<<<< HEAD
         installed: true,
         has_wan: (dev?.role ?? "router") === "router",
         default_ping_host: "1.1.1.1",
@@ -1750,7 +1744,37 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     ];
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/watchcat\/preview$/);
-=======
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        ops: [
+          {
+            kind: "add_section",
+            config: "watchcat",
+            section: "om_watchcat",
+            type: "watchcat",
+          },
+        ],
+        undo_ops: [{ kind: "delete_section", config: "watchcat", section: "om_watchcat" }],
+        changes: [
+          { path: "watchcat.om_watchcat", kind: "added", new: "watchcat" },
+          { path: "watchcat.om_watchcat.mode", kind: "added", new: "ping_reboot" },
+        ],
+        guards: {},
+        summary: "Restart if 1.1.1.1 does not answer for 30 minutes (check every 1 min).",
+      } satisfies T.WatchcatPlan,
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/igmp-snooping$/);
+  if (m && method === "GET") {
+    const id = m[1];
+    const dev = devices.find((d) => d.id === id);
+    return [
+      200,
+      {
+        device_id: id,
+        device_name: dev?.name ?? "Router",
+        role: dev?.role ?? "router",
         bridges: [
           {
             section: "br_lan_dev",
@@ -1773,29 +1797,10 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     ];
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/igmp-snooping\/preview$/);
->>>>>>> pr/813
   if (m && method === "POST")
     return [
       200,
       {
-<<<<<<< HEAD
-        ops: [
-          {
-            kind: "add_section",
-            config: "watchcat",
-            section: "om_watchcat",
-            type: "watchcat",
-          },
-        ],
-        undo_ops: [{ kind: "delete_section", config: "watchcat", section: "om_watchcat" }],
-        changes: [
-          { path: "watchcat.om_watchcat", kind: "added", new: "watchcat" },
-          { path: "watchcat.om_watchcat.mode", kind: "added", new: "ping_reboot" },
-        ],
-        guards: {},
-        summary: "Restart if 1.1.1.1 does not answer for 30 minutes (check every 1 min).",
-      } satisfies T.WatchcatPlan,
-=======
         section: "br_lan_dev",
         bridge_name: "br-lan",
         enabled: true,
@@ -1824,7 +1829,6 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         guards: {},
         summary: "Enable IGMP snooping on bridge br-lan (querier=true).",
       } satisfies T.IGMPSnoopingPlan,
->>>>>>> pr/813
     ];
   m = p.match(/^\/api\/devices\/([^/]+)\/package-set$/);
   if (m && method === "GET") return [200, { device_id: m[1], current_revision: 0, revisions: [] }];
