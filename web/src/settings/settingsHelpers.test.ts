@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyProgressSteps,
+  boolOptionLabels,
+  formatFieldValue,
+  isStaleConfigError,
+  niceLabel,
+} from "./settingsHelpers";
+
+describe("settingsHelpers", () => {
+  it("labels negative-sense bools cleanly", () => {
+    expect(boolOptionLabels("disabled")).toEqual([
+      { value: "1", label: "Off" },
+      { value: "0", label: "On" },
+    ]);
+    expect(boolOptionLabels("ignore")).toEqual([
+      { value: "1", label: "Off (do not serve)" },
+      { value: "0", label: "On" },
+    ]);
+    expect(boolOptionLabels("hidden")).toEqual([
+      { value: "0", label: "Visible (broadcast name)" },
+      { value: "1", label: "Hidden" },
+    ]);
+    expect(boolOptionLabels("enabled")).toEqual([
+      { value: "0", label: "Off" },
+      { value: "1", label: "On" },
+    ]);
+  });
+
+  it("formats bool and unset values for review summaries", () => {
+    expect(formatFieldValue({ kind: "bool", option: "disabled" }, "1")).toBe("Off");
+    expect(formatFieldValue({ kind: "bool", option: "disabled" }, "0")).toBe("On");
+    expect(formatFieldValue({ kind: "bool", option: "enabled" }, "")).toBe("(not set)");
+    expect(formatFieldValue({ kind: "enum", option: "encryption" }, "sae-mixed")).toBe(
+      "WPA2/WPA3 mixed",
+    );
+  });
+
+  it("formats section prefixes into plain labels", () => {
+    expect(niceLabel("wan protocol")).toBe("Internet (WAN): Protocol");
+    expect(niceLabel("lan netmask")).toBe("LAN: Netmask");
+  });
+
+  it("detects stale-config 409 while ignoring busy-device 409", () => {
+    const staleByStatus = Object.assign(new Error("conflict"), { status: 409 });
+    const staleByMsg = new Error(
+      "device settings changed since this page was loaded; refresh and review",
+    );
+    const busyConflict = Object.assign(
+      new Error("another configuration change is running on this device"),
+      { status: 409 },
+    );
+    expect(isStaleConfigError(staleByStatus)).toBe(true);
+    expect(isStaleConfigError(staleByMsg)).toBe(true);
+    expect(isStaleConfigError(busyConflict)).toBe(false);
+    expect(isStaleConfigError(new Error("invalid value"))).toBe(false);
+  });
+
+  it("maps apply phases to the 5 live steps", () => {
+    expect(applyProgressSteps("applying").map((s) => `${s.label}:${s.state}`)).toEqual([
+      "Backup:done",
+      "Sent:done",
+      "Waiting:current",
+      "Reachable:todo",
+      "Kept:todo",
+    ]);
+    expect(applyProgressSteps("applied").every((s) => s.state === "done")).toBe(true);
+    expect(applyProgressSteps("rolled_back")[3]).toEqual({ label: "Reachable", state: "current" });
+    expect(applyProgressSteps("failed")[0]).toEqual({ label: "Backup", state: "current" });
+  });
+});

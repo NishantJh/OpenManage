@@ -59,7 +59,7 @@ func TestReservationPreviewIsStoredSealedAndAudited(t *testing.T) {
 	if rr.Code != http.StatusOK || strings.Contains(strings.ToLower(rr.Body.String()), "aa:bb:cc:dd:ee:ff") || !strings.Contains(rr.Body.String(), "secret-cam") {
 		t.Fatalf("history %d %s", rr.Code, rr.Body.String())
 	}
-	for name, h := range map[string]http.HandlerFunc{"changes": a.listConfigChanges, "batches": a.listConfigChangeBatches} {
+	for name, h := range map[string]http.HandlerFunc{"batches": a.listConfigChangeBatches} {
 		rr = httptest.NewRecorder()
 		req = userRequest(http.MethodGet, "/x", "", "admin")
 		req.SetPathValue("id", deviceID)
@@ -112,12 +112,12 @@ func TestReservationApplyNeedsClientImpactAcknowledgement(t *testing.T) {
 		t.Fatalf("second claim while applying: %d", status)
 	}
 	var single int64
-	if err := db.QueryRow(ctx, `INSERT INTO config_changes(device_id,setting,old_value,new_value,status)
-		VALUES($1,'system.hostname','a','b','previewed') RETURNING id`, deviceID).Scan(&single); err != nil {
+	if err := db.QueryRow(ctx, `INSERT INTO config_changes(device_id,setting,old_value,new_value,status,batch_changes,base_versions)
+		VALUES($1,'batch','','','previewed','[{"setting":"system.hostname","old_value":"a","new_value":"b"}]'::jsonb,'{"system":"v1"}'::jsonb) RETURNING id`, deviceID).Scan(&single); err != nil {
 		t.Fatal(err)
 	}
-	if _, status, _ = a.claimConfigChange(ctx, deviceID, single, userID); status != http.StatusConflict {
-		t.Fatalf("hostname change while a reservation applies: %d", status)
+	if _, _, status, _ := a.claimConfigChangeBatch(ctx, deviceID, single, userID); status != http.StatusConflict {
+		t.Fatalf("hostname batch while a reservation applies: %d", status)
 	}
 }
 

@@ -113,7 +113,6 @@ export type UserRecord = {
   disabled_at: string | null;
   two_step?: boolean;
 };
-export type WritableSetting = { key: string; label: string; help: string };
 export type ConfigChangeRecord = {
   id: number;
   device_id: string;
@@ -152,7 +151,61 @@ export type SettingsPageSchema = {
   packages: string[];
   fields: SettingField[];
 };
-export type DeviceSettingsSchema = { pages: SettingsPageSchema[] };
+export type DependsCond = {
+  option: string;
+  in: string[];
+};
+export type OwnerLink = {
+  label: string;
+  path: string;
+  help: string;
+};
+export type CatalogOption = {
+  name: string;
+  label: string;
+  help: string;
+  kind: string;
+  required?: boolean;
+  placeholder?: string;
+  default?: string;
+  options?: string[];
+  words?: Record<string, string>;
+  ref?: string;
+  depends?: DependsCond[];
+  level?: string;
+  restart?: string;
+  min?: number;
+  max?: number;
+};
+export type CatalogSection = {
+  page: string;
+  package: string;
+  type: string;
+  label: string;
+  singular: string;
+  help: string;
+  can_add: boolean;
+  can_delete: boolean;
+  ordered: boolean;
+  title_from: string;
+  level: string;
+  owner_link?: OwnerLink;
+  options: CatalogOption[];
+};
+export type DeviceSettingsSchema = {
+  pages: SettingsPageSchema[];
+  sections?: CatalogSection[];
+};
+export type PendingSectionOp = {
+  id: string;
+  op: "add_section" | "delete_section" | "reorder";
+  config: string;
+  section?: string;
+  section_type: string;
+  values?: Record<string, string>;
+  order?: string[];
+  summary: string;
+};
 export type ConfigBatchItem = {
   setting: string;
   label: string;
