@@ -203,7 +203,7 @@ func loadConnectionAsks(ctx context.Context, q linkQuerier) ([]connectionAsk, er
 		sortedSwitches = append(sortedSwitches, s)
 	}
 	sort.Slice(sortedSwitches, func(i, j int) bool {
-		if strings.ToLower(sortedSwitches[i].Name) != strings.ToLower(sortedSwitches[j].Name) {
+		if !strings.EqualFold(sortedSwitches[i].Name, sortedSwitches[j].Name) {
 			return strings.ToLower(sortedSwitches[i].Name) < strings.ToLower(sortedSwitches[j].Name)
 		}
 		return sortedSwitches[i].ID < sortedSwitches[j].ID
