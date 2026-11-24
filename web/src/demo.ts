@@ -2095,6 +2095,67 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ],
       } satisfies { suggestions: T.PoolSuggestion[] },
     ];
+  if (p === "/api/ipam/queue") {
+    const conflicts = ipam.conflicts.filter((c) => c.severity !== "note");
+    const items: Record<string, unknown>[] = conflicts.map((c) => ({
+      id: "conflict|" + c.kind + "|" + (c.ip ?? ""),
+      source: "conflict",
+      severity: c.severity,
+      title: "Conflict" + (c.ip ? ": " + c.ip : ""),
+      message: c.message,
+      conflict: c,
+    }));
+    items.push(
+      {
+        id: "dhcp|d1|no_name|192.168.1.40",
+        source: "dhcp",
+        severity: "advice",
+        title: "192.168.1.40 has no name",
+        message: "This reservation has no name. A name makes it easy to find later.",
+        device_id: "d1",
+        card: {
+          kind: "no_name",
+          title: "192.168.1.40 has no name",
+          message: "This reservation has no name. A name makes it easy to find later.",
+          ip: "192.168.1.40",
+          fixes: [
+            {
+              label: "Add a name",
+              op: "edit",
+              section: "cfg0a1b2c",
+              ip: "192.168.1.40",
+              needs_name: true,
+            },
+          ],
+        },
+      },
+      {
+        id: "pool|d1|lan",
+        source: "pool",
+        severity: "advice",
+        title: "DHCP pool on Main router (192.168.1.0/24)",
+        message: "A different pool would fit your devices better.",
+        device_id: "d1",
+        pool: {
+          device_id: "d1",
+          device_name: "Main router",
+          interface: "lan",
+          cidr: "192.168.1.0/24",
+          status: "suggest",
+          current: { start: "192.168.1.100", end: "192.168.1.249", size: 150 },
+          suggested: { start: "192.168.1.100", end: "192.168.1.119", size: 20 },
+          start_offset: 100,
+          limit: 20,
+          leases: 3,
+          fixed: 4,
+          why: ["3 devices have a lease now. The pool has room for 20."],
+          conflicts: [],
+          impact: [],
+        },
+      },
+    );
+    return [200, { items, count: items.length }];
+  }
   if (p === "/api/ipam/free")
     return [200, { ip: null, reason: "No free address in the demo." } satisfies T.IpamFree];
   if (/^\/api\/devices\/[^/]+\/setup-apply$/.test(p) && method === "POST")

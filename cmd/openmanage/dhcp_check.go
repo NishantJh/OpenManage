@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"sort"
@@ -407,11 +408,6 @@ func (a *app) getDHCPCheck(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
-	key, err := encryptionKey()
-	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "server encryption key is not configured")
-		return
-	}
 	id := r.PathValue("id")
 	var rt *ipamRouterInput
 	for i := range in.Routers {
@@ -423,20 +419,34 @@ func (a *app) getDHCPCheck(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "this device is not a DHCP host with a saved snapshot yet")
 		return
 	}
+	cards, tracked, status, msg := a.dhcpCheckFor(ctx, in, *rt, days)
+	if status != 0 {
+		writeError(w, status, msg)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"cards": cards, "stale_days": days, "stale_ready": tracked != nil && !tracked.After(time.Now().Add(-time.Duration(days)*24*time.Hour))})
+}
+
+// dhcpCheckFor builds the "Check my DHCP" cards of one DHCP host from the store. A non-zero
+// status carries a message that is safe to show. Shared by GET .../dhcp-check and the single
+// "Check my addresses" queue (ipam_queue.go).
+func (a *app) dhcpCheckFor(ctx context.Context, in ipamInputs, rt ipamRouterInput, days int) ([]dhcpCheckCard, *time.Time, int, string) {
+	key, err := encryptionKey()
+	if err != nil {
+		return nil, nil, http.StatusServiceUnavailable, "server encryption key is not configured"
+	}
+	id := rt.DeviceID
 	roles, err := loadPlanRoles(ctx, a.db, id)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load the address plan")
-		return
+		return nil, nil, http.StatusInternalServerError, "could not load the address plan"
 	}
 	tags, err := a.loadPlanTags(ctx, id)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load the address plan")
-		return
+		return nil, nil, http.StatusInternalServerError, "could not load the address plan"
 	}
 	seen, tracked, err := a.loadMACsSeen(ctx)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load last-seen data")
-		return
+		return nil, nil, http.StatusInternalServerError, "could not load last-seen data"
 	}
 	live, hostnames := map[string]bool{}, map[string]string{}
 	for _, o := range in.Observations {
@@ -450,7 +460,7 @@ func (a *app) getDHCPCheck(w http.ResponseWriter, r *http.Request) {
 			live[n.MAC] = true
 		}
 	}
-	cards := buildDHCPCheck(dhcpCheckInput{Router: *rt, View: buildIPAMView(in), Roles: roles, Tags: tags, Key: key,
+	cards := buildDHCPCheck(dhcpCheckInput{Router: rt, View: buildIPAMView(in), Roles: roles, Tags: tags, Key: key,
 		Seen: seen, TrackedAt: tracked, Live: live, Hostnames: hostnames, StaleDays: days, Now: time.Now()})
-	writeJSON(w, http.StatusOK, map[string]any{"cards": cards, "stale_days": days, "stale_ready": tracked != nil && !tracked.After(time.Now().Add(-time.Duration(days)*24*time.Hour))})
+	return cards, tracked, 0, ""
 }

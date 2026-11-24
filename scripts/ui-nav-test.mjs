@@ -41,7 +41,7 @@ const pages = [
   { section: "Devices", direct: true, label: "Device settings", path: "/settings", h1: "Device settings", has: ["Pick a device to see its settings"], absent: ["All devices", "Monitoring history"] },
   { section: "Devices", direct: true, label: "Backups", path: "/backups", h1: "Backups", has: ["Pick a device to back up"], absent: ["All devices", "Monitoring history"] },
   { section: "Devices", tab: "Checks", label: "Checks", path: "/checks", h1: "Checks", has: ["Monitoring history"], absent: ["All devices"] },
-  { section: "Addresses", label: "Addresses", path: "/addresses", h1: "Addresses", has: ["Networks", "Needs attention"], absent: ["All devices", "Monitoring history"] },
+  { section: "Addresses", label: "Addresses", path: "/addresses", h1: "Addresses", has: ["Networks", "Check my addresses"], absent: ["All devices", "Monitoring history"] },
   // A fresh install has no usage data, so /usage is one empty state (tracking off) with no
   // section headings; the "Tracking"/"Internet traffic" headings exist only with data.
   { section: "Usage", label: "Usage", path: "/usage", h1: "Usage", has: [], absent: ["All devices", "Monitoring history"] },

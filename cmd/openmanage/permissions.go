@@ -134,6 +134,7 @@ var permissions = map[string][]string{
 	"list_package_removals":                     rolesOperate,
 	"list_package_sources":                      rolesOperate,
 	"list_plan_auto":                            rolesOperate,
+	"list_ipam_queue":                           rolesAll,
 	"list_pool_suggestions":                     rolesAll,
 	"list_roaming_runs":                         rolesAdmin,
 	"list_shared_runs":                          rolesAdmin,

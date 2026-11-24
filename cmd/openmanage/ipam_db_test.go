@@ -128,3 +128,83 @@ config host
 		}
 	}
 }
+
+// TestListIPAMQueueFromSnapshot checks the single "Check my addresses" queue end to end: an
+// unnamed reservation becomes a DHCP card for administrators only, and read-only users still get
+// the endpoint without a full MAC.
+func TestListIPAMQueueFromSnapshot(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	router := ids["AP1"]
+	if _, err := a.db.Exec(ctx, `UPDATE devices SET dhcp_host=TRUE, role='router' WHERE id=$1`, router); err != nil {
+		t.Fatal(err)
+	}
+	export := `package network
+
+config interface 'lan'
+	option proto 'static'
+	option ipaddr '192.168.1.1'
+	option netmask '255.255.255.0'
+
+package dhcp
+
+config dhcp 'lan'
+	option interface 'lan'
+	option start '100'
+	option limit '50'
+
+config host
+	option mac 'aa:bb:cc:00:00:01'
+	option ip '192.168.1.20'
+`
+	key, err := encryptionKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ciphertext, err := sealSecret(key, []byte(export), configSnapshotAAD(router))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.db.Exec(ctx, `INSERT INTO config_snapshots(device_id,digest,size_bytes,option_count,ciphertext)
+		VALUES($1,'d',$2,1,$3)`, router, len(export), ciphertext); err != nil {
+		t.Fatal(err)
+	}
+	get := func(role string) ([]queueItem, string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		a.listIPAMQueue(rec, userRequest(http.MethodGet, "/api/ipam/queue", "", role))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d: %s", role, rec.Code, rec.Body.String())
+		}
+		var out struct {
+			Items []queueItem `json:"items"`
+			Count int         `json:"count"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		if out.Count != len(out.Items) {
+			t.Fatalf("count %d != %d items", out.Count, len(out.Items))
+		}
+		return out.Items, rec.Body.String()
+	}
+	admin, _ := get("admin") // administrators get full MACs in fixes, as on the old endpoints
+	var dhcp int
+	for _, it := range admin {
+		if it.Source == queueDHCP {
+			dhcp++
+		}
+	}
+	if dhcp == 0 {
+		t.Fatalf("admin queue has no DHCP card for the unnamed reservation: %+v", admin)
+	}
+	ro, roBody := get("readonly")
+	if strings.Contains(roBody, "00:00:01") {
+		t.Fatal("full MAC in read-only queue")
+	}
+	for _, it := range ro {
+		if it.Source == queueDHCP {
+			t.Fatalf("readonly sees a DHCP card: %+v", it)
+		}
+	}
+}
