@@ -3,10 +3,11 @@
 // clock of its own, so the resolver rules can be tested as a table.
 //
 // Callers pass one observation per enrolled device (ports, forwarding table, the MAC the
-// device reported, the port the user confirmed) plus the user-set confirmed links and the
-// declared switches. Resolve returns one row per node: confirmed rows are copied through
-// (a contradiction turns the state into "conflict", never the user's answer), inferred and
-// unknown rows come from the forwarding evidence.
+// device reported, the port the user confirmed) plus the user-set confirmed links. Resolve
+// returns one row per node: confirmed rows are copied through (a contradiction turns the state
+// into "conflict", never the user's answer), inferred and unknown rows come from the
+// forwarding evidence. A declared switch arrives as a confirmed switch row, so no switch list
+// is needed here.
 package connections
 
 import (
@@ -195,6 +196,12 @@ func Resolve(in Input) []Link {
 					continue // unknown uplink, or learned from above: proves nothing
 				}
 			}
+			if p.Ports[port] == PortWifi && meshMirror(x, p, uplink[x.ID]) {
+				// A two-node Wi-Fi mesh pair sees each other on its wireless uplink. Accepting
+				// both directions would make a cycle (each behind the other); accept neither and
+				// fall back to the router, where the missing BSSID read (section 7) will settle it.
+				continue
+			}
 			deviceCandidates[x.ID] = append(deviceCandidates[x.ID], observed{parent: p, port: port, wifi: p.Ports[port] == PortWifi})
 		}
 	}
@@ -273,7 +280,7 @@ func Resolve(in Input) []Link {
 			if o.wifi {
 				medium = MediumWifiBackhaul
 			}
-			if uplink[x.ID] != "" {
+			if bothSidesAgree(x, uplink[x.ID], routerMAC) {
 				confidence = ConfidenceBothSides
 			}
 			out = append(out, Link{
@@ -363,11 +370,11 @@ func Resolve(in Input) []Link {
 		}
 		switch l.ChildKind {
 		case KindDevice:
-			if o, ok := chosen[l.ChildID]; ok && contradicts(l, o, switchAt) {
+			if o, ok := chosen[l.ChildID]; ok && contradicts(l, o, switchAt, confirmed) {
 				l.State, l.Confidence = StateConflict, ConfidenceConflict
 			}
 		case KindClient:
-			if o, ok := clientChosen[l.ChildID]; ok && contradicts(l, o, switchAt) {
+			if o, ok := clientChosen[l.ChildID]; ok && contradicts(l, o, switchAt, confirmed) {
 				l.State, l.Confidence = StateConflict, ConfidenceConflict
 			}
 		}
@@ -425,7 +432,10 @@ func uplinkPort(d Device, confirmed, routerMAC string) (string, bool) {
 
 // lowest picks the deepest candidate: the one that is not seen by another candidate. The
 // router is always above every other device, so it loses to any non-router candidate; after
-// that the pairwise checks pick the device that is not seen by the other.
+// that the pairwise checks pick the device that is not seen by the other. When two candidates
+// are unrelated (neither FDB lists the other) or share a table size, the tie-break is the
+// smaller forwarding table, then input order (devices are sorted by name and id), so the
+// answer is stable across polls.
 func lowest(cands []observed, byID map[string]Device) observed {
 	best := cands[0]
 	for _, c := range cands[1:] {
@@ -455,9 +465,34 @@ func lowest(cands []observed, byID map[string]Device) observed {
 	return best
 }
 
+// bothSidesAgree reports rule 3 from the child's side too: the child learned the router's MAC
+// on exactly the port it uses as its uplink. A single-cable fallback (no router MAC in the
+// child's table) is only one side of the evidence and stays a lower-confidence guess.
+func bothSidesAgree(x Device, uplink, routerMAC string) bool {
+	if uplink == "" || routerMAC == "" {
+		return false
+	}
+	port, ok := x.FDB[routerMAC]
+	return ok && port == uplink
+}
+
+// meshMirror reports whether p is the device x already reaches on x's wireless uplink. Two
+// mesh nodes see each other on their wireless uplinks; that edge is not a hierarchy, so the
+// resolver rejects both directions instead of making a cycle. The missing BSSID read
+// (docs/connections.md section 7) will name the root later.
+func meshMirror(x, p Device, uplink string) bool {
+	if uplink == "" || x.Ports[uplink] != PortWifi || p.MAC == "" {
+		return false
+	}
+	port, ok := x.FDB[p.MAC]
+	return ok && port == uplink
+}
+
 // contradicts reports whether fresh evidence disagrees with a confirmed row. A confirmed
 // link with no current evidence is not a contradiction: the device may simply be offline.
-func contradicts(l Link, o observed, switchAt map[string]string) bool {
+// For a switch parent, an empty switchAt means "no switch is named on that port", which is
+// "cannot tell", not a contradiction; only a different, unrelated switch contradicts it.
+func contradicts(l Link, o observed, switchAt map[string]string, confirmed map[string]Link) bool {
 	switch l.ParentKind {
 	case KindDevice:
 		if o.parent.ID != l.ParentID {
@@ -471,9 +506,35 @@ func contradicts(l Link, o observed, switchAt map[string]string) bool {
 		}
 		return false
 	case KindSwitch:
-		return switchAt[key(o.parent.ID, o.port)] != l.ParentID
+		observed := switchAt[key(o.parent.ID, o.port)]
+		if observed == "" {
+			return false // no switch named on the observed port: cannot tell
+		}
+		if observed == l.ParentID {
+			return false
+		}
+		// The user's switch may sit below the observed switch (a chain); that still fits the
+		// same cable. A sibling or higher switch does not.
+		return !switchBelow(confirmed, l.ParentID, observed)
 	case KindInternet:
 		return true
+	}
+	return false
+}
+
+// switchBelow walks the user's confirmed switch chain from childID upward and reports whether
+// it reaches ancestorID. A depth bound stops a bad row from looping.
+func switchBelow(confirmed map[string]Link, childID, ancestorID string) bool {
+	id := childID
+	for i := 0; i < 64; i++ {
+		if id == ancestorID {
+			return true
+		}
+		l, ok := confirmed[key(KindSwitch, id)]
+		if !ok || l.ParentKind != KindSwitch {
+			return false
+		}
+		id = l.ParentID
 	}
 	return false
 }

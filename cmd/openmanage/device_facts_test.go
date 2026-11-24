@@ -83,6 +83,16 @@ func TestDeviceFactsSurviveRestart(t *testing.T) {
 	if status != 0 || msg != "" || len(devices) != 1 || devices[0].MAC != "aa:bb:cc:00:00:01" {
 		t.Fatalf("devices = %#v status=%d msg=%q", devices, status, msg)
 	}
+	// C3's resolver reads the same stored MAC instead of walking ARP tables.
+	in, _, err := restarted.linkNetworkInput(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range in.Devices {
+		if d.ID == id && d.MAC != "aa:bb:cc:00:00:01" {
+			t.Fatalf("resolver device MAC = %q", d.MAC)
+		}
+	}
 	var mac, source string
 	if err := db.QueryRow(ctx, `SELECT mac, source FROM device_facts WHERE device_id=$1`, id).Scan(&mac, &source); err != nil {
 		t.Fatal(err)

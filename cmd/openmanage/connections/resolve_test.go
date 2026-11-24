@@ -209,8 +209,10 @@ func TestResolveConfirmedWinsAndConflict(t *testing.T) {
 	}
 }
 
-// A confirmed link behind a switch whose switch is no longer on that port conflicts too.
-func TestResolveConfirmedSwitchConflict(t *testing.T) {
+// A confirmed link behind a switch is not contradicted just because no switch row is known on
+// the observed port: an empty port means "cannot tell". It must not become conflict on every
+// poll (B1).
+func TestResolveConfirmedSwitchWithoutUplinkStaysConfirmed(t *testing.T) {
 	in := Input{Now: testNow,
 		Confirmed: []Link{{ChildKind: KindDevice, ChildID: "a1", ChildPort: "lan1", ParentKind: KindSwitch, ParentID: "sw", ParentPort: "", Medium: MediumCable, State: StateConfirmed, Source: SourceWiring}},
 		Devices: []Device{
@@ -218,7 +220,38 @@ func TestResolveConfirmedSwitchConflict(t *testing.T) {
 			dev("a1", testAP1MAC, "access_point", ports("lan1"), map[string]string{testRouterMAC: "lan1"}),
 		}}
 	got := linksByChild(t, Resolve(in))
-	wantParent(t, got, "a1", KindSwitch, "sw", "", MediumCable, StateConflict)
+	wantParent(t, got, "a1", KindSwitch, "sw", "", MediumCable, StateConfirmed)
+}
+
+// A switch chain S2 -> S1 is compatible with seeing the AP on S1's parent port: S2 is below
+// S1, so the user's answer and the evidence describe the same cable (B1).
+func TestResolveConfirmedSwitchDescendantStaysConfirmed(t *testing.T) {
+	in := Input{Now: testNow, Confirmed: []Link{
+		{ChildKind: KindDevice, ChildID: "a1", ChildPort: "lan1", ParentKind: KindSwitch, ParentID: "s2", Medium: MediumCable, State: StateConfirmed, Source: SourceWiring},
+		{ChildKind: KindSwitch, ChildID: "s2", ParentKind: KindSwitch, ParentID: "s1", ParentPort: "p2", Medium: MediumCable, State: StateConfirmed, Source: SourceWiring},
+		{ChildKind: KindSwitch, ChildID: "s1", ParentKind: KindDevice, ParentID: "router", ParentPort: "lan1", Medium: MediumCable, State: StateConfirmed, Source: SourceWiring},
+	}, Devices: []Device{
+		dev("router", testRouterMAC, "router", ports("lan1"), map[string]string{testAP1MAC: "lan1"}),
+		dev("a1", testAP1MAC, "access_point", ports("lan1"), map[string]string{testRouterMAC: "lan1"}),
+	}}
+	got := linksByChild(t, Resolve(in))
+	wantParent(t, got, "a1", KindSwitch, "s2", "", MediumCable, StateConfirmed)
+	if got["s2"].State != StateConfirmed || got["s1"].State != StateConfirmed {
+		t.Fatalf("switch chain became conflict: %+v", got)
+	}
+}
+
+// A different switch on the observed port, not in the user's chain, is a real contradiction.
+func TestResolveConfirmedSwitchDifferentSwitchConflicts(t *testing.T) {
+	in := Input{Now: testNow, Confirmed: []Link{
+		{ChildKind: KindDevice, ChildID: "a1", ChildPort: "lan1", ParentKind: KindSwitch, ParentID: "s2", Medium: MediumCable, State: StateConfirmed, Source: SourceWiring},
+		{ChildKind: KindSwitch, ChildID: "other", ParentKind: KindDevice, ParentID: "router", ParentPort: "lan1", Medium: MediumCable, State: StateConfirmed, Source: SourceWiring},
+	}, Devices: []Device{
+		dev("router", testRouterMAC, "router", ports("lan1"), map[string]string{testAP1MAC: "lan1"}),
+		dev("a1", testAP1MAC, "access_point", ports("lan1"), map[string]string{testRouterMAC: "lan1"}),
+	}}
+	got := linksByChild(t, Resolve(in))
+	wantParent(t, got, "a1", KindSwitch, "s2", "", MediumCable, StateConflict)
 }
 
 // Stale evidence is ignored: a confirmed link is kept as confirmed, and a stale guess is not
@@ -270,5 +303,41 @@ func TestResolveNoObserverIsBestGuess(t *testing.T) {
 	wantParent(t, got, "a1", KindDevice, "router", "", MediumCable, StateInferred)
 	if got["a1"].Confidence != ConfidenceBestGuess {
 		t.Errorf("confidence %d, want %d", got["a1"].Confidence, ConfidenceBestGuess)
+	}
+}
+
+// High confidence needs both ends: the parent saw the child and the child saw the router on
+// the same uplink. A single-cable fallback (no router MAC in the child's table) is one side.
+func TestResolveConfidenceNeedsBothSides(t *testing.T) {
+	in := Input{Now: testNow, Devices: []Device{
+		dev("router", testRouterMAC, "router", ports("lan1"), map[string]string{testAP1MAC: "lan1"}),
+		dev("a1", testAP1MAC, "access_point", ports("lan1"), map[string]string{}),
+	}}
+	got := linksByChild(t, Resolve(in))
+	wantParent(t, got, "a1", KindDevice, "router", "lan1", MediumCable, StateInferred)
+	if got["a1"].Confidence != ConfidenceOneSide {
+		t.Errorf("confidence %d, want %d when the child has no router row", got["a1"].Confidence, ConfidenceOneSide)
+	}
+}
+
+// Two mesh nodes see each other on their wireless uplinks. That is not a hierarchy: no
+// A-behind-B and B-behind-A pair (S3).
+func TestResolveMeshPairHasNoCycle(t *testing.T) {
+	in := Input{Now: testNow, Devices: []Device{
+		dev("router", testRouterMAC, "router", ports("lan1"), map[string]string{
+			testAP1MAC: "lan1", testAP2MAC: "lan1"}),
+		dev("a1", testAP1MAC, "access_point", ports("wlan0:wifi"), map[string]string{
+			testRouterMAC: "wlan0", testAP2MAC: "wlan0"}),
+		dev("a2", testAP2MAC, "access_point", ports("wlan0:wifi"), map[string]string{
+			testRouterMAC: "wlan0", testAP1MAC: "wlan0"}),
+	}}
+	got := linksByChild(t, Resolve(in))
+	for _, id := range []string{"a1", "a2"} {
+		if l := got[id]; l.ParentID == "a1" || l.ParentID == "a2" {
+			t.Fatalf("%s is behind its mesh peer: %+v", id, l)
+		}
+		if l := got[id]; l.ParentID != "router" {
+			t.Fatalf("%s = %+v, want a best guess under the router", id, l)
+		}
 	}
 }
