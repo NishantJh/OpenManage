@@ -89,7 +89,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 
 **13. Connections (C1–C9, C3p — held).** One `network_links` store + pure resolver replacing ad-hoc topology/FDB guesses; C0 done ([docs/connections.md](connections.md)).
 
-**14. AP-only mode (AO0-AO7 - held).** Derived mode when main router not OpenWrt; capability gate, greyed UI, foreign-router checks, AP-only Addresses ([docs/ap-only-mode.md](ap-only-mode.md)). AO0, AO2, AO3 and AO6 built dark behind `apOnlyUnlocked`; AO1, AO4, AO5 and AO7 remain.
+**14. AP-only mode (AO0-AO7 - held).** Derived mode when main router not OpenWrt; capability gate, greyed UI, foreign-router checks, AP-only Addresses ([docs/ap-only-mode.md](ap-only-mode.md)). AO0, AO2, AO3, AO6 and AO7 built dark behind `apOnlyUnlocked`; AO1, AO4 and AO5 remain.
 
 #### Held-item design plans (build held until lab proves basics)
 

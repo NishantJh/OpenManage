@@ -122,6 +122,8 @@ Own thread each, Sonnet, one PR, plan.md updated in it. All depend on the store 
 | AO6 | Replace and double-router flows (section 7). | Fixtures; replace prefill never applies without a tick. | OB3 |
 | AO7 (later) | Optional lease import: user pastes or uploads the router's lease table to get device names. Read once, stored, labelled "imported on". | Parser tests for common formats; no secret fields stored. | AO3 |
 
+As built (dark, 2026-11-25): `POST /api/ipam/leases/import` (admin, dark behind `apOnlyUnlocked`) accepts `{format, text}` for `openwrt`, `dnsmasq` or `isc`, up to 4 MB and 5000 unique addresses. It replaces the previous import in one transaction, stores only the keyed MAC hash and the masked hint (never the full MAC), and labels the rows with the import time. `GET /api/ipam/leases/import` returns `{count, imported_at, source}`. The names appear in the Addresses view as the `imported` source when no reservation, lease or managed name is better; no lease, reservation or `fixed_ip` flag is invented. The lease file has no secrets, and nothing is written to a device.
+
 Order: AO0, AO1, AO2, AO3, AO4 (inside OB0b), AO5, AO6, AO7. Place in the whole roadmap: AO0 and AO1 sit with first-run setup and UX shell (goal review section 6, phase 4) so the first AP-only user does not meet a router-only page; AO3 and AO4 land with OB0b.
 
 ### As built (dark, 2026-11-25)

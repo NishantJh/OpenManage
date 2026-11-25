@@ -33,10 +33,11 @@ const (
 	ipamSourceReservation = "reservation"
 	ipamSourceNeighbour   = "neighbour"
 	ipamSourceManaged     = "managed_device"
-	ipamSourceNote        = "note" // only a label or note exists for this address (phase I4)
+	ipamSourceNote        = "note"     // only a label or note exists for this address (phase I4)
+	ipamSourceImported    = "imported" // a name from an imported lease file (AO7)
 )
 
-var ipamSourceOrder = []string{ipamSourceLease, ipamSourceReservation, ipamSourceNeighbour, ipamSourceManaged, ipamSourceNote}
+var ipamSourceOrder = []string{ipamSourceLease, ipamSourceReservation, ipamSourceNeighbour, ipamSourceManaged, ipamSourceNote, ipamSourceImported}
 
 // ipamSubnet is one static IPv4 network on a router, with its DHCP pool when it has one.
 type ipamSubnet struct {
@@ -368,6 +369,9 @@ type ipamInputs struct {
 	// APSubnets are the LAN subnets of access points in AP-only mode. They replace the
 	// DHCP host snapshot as the source of subnets; no lease is invented.
 	APSubnets []ipamSubnet
+	// ImportedNames maps an address to a name from an imported lease file (AO7). It is a
+	// name source only.
+	ImportedNames map[string]string
 	// NetworkMode is router or ap_only (AO3). It changes wording and rules, never data.
 	NetworkMode string
 	Notes       map[string]ipamNoteRequest // label and note by canonical address (phase I4)
@@ -430,13 +434,14 @@ type ipamView struct {
 
 type ipamRow struct {
 	ipamAddress
-	num         uint32
-	sources     map[string]bool
-	macs        map[string]bool
-	seenOn      map[string]bool
-	resName     string
-	leaseName   string
-	managedName string
+	num          uint32
+	sources      map[string]bool
+	macs         map[string]bool
+	seenOn       map[string]bool
+	resName      string
+	leaseName    string
+	importedName string
+	managedName  string
 
 	// Inputs for conflict detection (ipam_conflicts.go); never serialised.
 	liveMACs  map[string]bool // MACs seen in a lease or neighbour table for this address
@@ -585,6 +590,14 @@ func buildIPAMView(in ipamInputs) ipamView {
 		b, _ := ip4Uint(v.Subnets[j].network.IP)
 		return a < b
 	})
+	// Imported lease names (AO7) fill a row that has no better name. They are a name
+	// source only: no lease, no reservation and no fixed-IP flag is invented.
+	for _, r := range rows {
+		if name := in.ImportedNames[r.IP]; name != "" {
+			r.importedName = name
+			r.sources[ipamSourceImported] = true
+		}
+	}
 	order := make([]*ipamRow, 0, len(rows))
 	for _, r := range rows {
 		order = append(order, r)
@@ -598,6 +611,8 @@ func buildIPAMView(in ipamInputs) ipamView {
 			a.Hostname = r.resName
 		case r.leaseName != "":
 			a.Hostname = r.leaseName
+		case r.importedName != "":
+			a.Hostname = r.importedName
 		default:
 			a.Hostname = r.managedName
 		}
@@ -772,6 +787,16 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 		return in, http.StatusInternalServerError, "could not load notes"
 	}
 	in.Notes = notes
+	in.ImportedNames = map[string]string{}
+	if irows, ierr := a.db.Query(ctx, `SELECT ip, hostname FROM imported_leases WHERE hostname <> ''`); ierr == nil {
+		for irows.Next() {
+			var ip, name string
+			if irows.Scan(&ip, &name) == nil {
+				in.ImportedNames[ip] = name
+			}
+		}
+		irows.Close()
+	}
 	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.address, d.dhcp_host FROM devices d ORDER BY d.name, d.id`)
 	if err != nil {
 		return in, http.StatusInternalServerError, "could not load devices"

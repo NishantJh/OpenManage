@@ -521,6 +521,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/ipam", a.listIPAM)
 	if apOnlyUnlocked {
 		handle("POST /api/ipam/sweep", a.runIPAMSweep)
+		handle("POST /api/ipam/leases/import", a.importLeasesHandler)
+		handle("GET /api/ipam/leases/import", a.getImportedLeases)
 	}
 	handle("GET /api/ipam/free", a.ipamFreeAddressHandler)
 	handle("GET /api/ipam/pool-suggestions", a.listPoolSuggestions)
