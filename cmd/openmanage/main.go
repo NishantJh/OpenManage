@@ -606,6 +606,9 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 }
 
 func main() {
+	if handled, code := runKeyRotationCommand(os.Args[1:], os.Stdout, os.Stderr); handled {
+		os.Exit(code)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

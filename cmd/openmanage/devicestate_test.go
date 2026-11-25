@@ -15,6 +15,8 @@ func TestStoredConfigReadOnlyThroughStore(t *testing.T) {
 	allow := map[string]bool{
 		"config_snapshots.go": true, "attention_sources.go": true,
 		"main.go": true, "scheduled_snapshots.go": true,
+		// Key rotation re-seals the ciphertext as bytes; it never parses the stored config.
+		"rotate_key.go": true,
 	}
 	files, _ := filepath.Glob("*.go")
 	for _, f := range files {
