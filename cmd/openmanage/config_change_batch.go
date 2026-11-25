@@ -940,13 +940,24 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 		return "failed", "could not open a verified SSH session to the device"
 	}
 	defer session.Close()
+	// A DFS channel (the editor with the gate open, or auto channel with DFS on) keeps the
+	// radio off for the radar check. While the gate is closed the old no-health rule stands;
+	// with it open the health step waits for the radar check on that radio only.
+	var radarMoves []string
+	dfsTargets := dfsApplyTargets(cfg, batch.Changes, dfsUnlocked)
+	for i := range dfsTargets {
+		radio := dfsTargets[i].Radio
+		dfsTargets[i].Moved = func(channel int) {
+			radarMoves = append(radarMoves, "radar moved radio "+radio+" to channel "+strconv.Itoa(channel))
+		}
+	}
 	spec := stagedApplySpec{
 		Target: target, Session: session,
-		Grants:  batchAllGrantObjects(fields, batch.Changes),
-		Touched: batchAllConfigs(fields, batch.Changes),
-		// A DFS channel (auto channel with DFS on) keeps the radio off for the radar check,
-		// longer than the confirm deadline: do not judge the radios by "up" for it.
-		NoHealth:     batchHasDFSChannel(cfg, batch.Changes),
+		Grants:       batchAllGrantObjects(fields, batch.Changes),
+		Touched:      batchAllConfigs(fields, batch.Changes),
+		NoHealth:     dfsNoHealth(cfg, batch.Changes, dfsUnlocked),
+		DFS:          dfsTargets,
+		Rollback:     dfsRollback(dfsTargets),
 		GrantFailMsg: "could not grant access to the selected settings",
 		// After an address move the old connection is gone; rpcd expires the session on its own.
 		NoDestroy: move != nil,
@@ -1059,6 +1070,12 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 	status, detail := runStagedApply(spec)
 	if status != "applied" {
 		return status, detail
+	}
+	if len(radarMoves) > 0 {
+		a.recordRadarAfterApply(ctx, batch.DeviceID, target)
+		for _, move := range radarMoves {
+			detail += "; " + move
+		}
 	}
 	if move != nil {
 		if err := a.finishAddressMove(ctx, userID, batch.DeviceID, move.From, move.To, "confirmed"); err != nil {
