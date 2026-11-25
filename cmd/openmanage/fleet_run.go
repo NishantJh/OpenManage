@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -57,9 +58,7 @@ func decodeRunJSON[T any](entries, warnings []byte, outEntries *[]T, outWarnings
 // reapFleetRuns expires old previews and fails runs interrupted by a restart. The device's own
 // rollback timer has already restored anything that was mid-apply. applyingDetail is the
 // feature's wording for a run that was applying.
-func reapFleetRuns(ctx context.Context, q interface {
-	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
-}, table, applyingDetail string) error {
+func reapFleetRuns(ctx context.Context, q runResultExec, table, applyingDetail string) error {
 	if _, err := q.Exec(ctx, `UPDATE `+table+` SET status='expired',finished_at=NOW()
 		WHERE status='previewed' AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int(changePreviewTTL.Seconds())); err != nil {
 		return err
@@ -72,6 +71,19 @@ func reapFleetRuns(ctx context.Context, q interface {
 	_, err := q.Exec(ctx, `UPDATE `+table+` SET status='failed',finished_at=NOW(),
 		detail=$2
 		WHERE status='applying' AND COALESCE(started_at,created_at) < NOW() - ($1 * INTERVAL '1 second')`, int(roamingRunStaleness.Seconds()), applyingDetail)
+	return err
+}
+
+// reapTemplateRuns fails template copy runs interrupted past the one-hour budget. When
+// targetID is non-empty only that device's runs are reaped.
+func reapTemplateRuns(ctx context.Context, q runResultExec, targetID string) error {
+	if targetID != "" {
+		_, err := q.Exec(ctx, `UPDATE template_runs SET status='failed', detail='interrupted before it finished', finished_at=NOW()
+			WHERE target_id=$1 AND status='applying' AND started_at < NOW() - INTERVAL '1 hour'`, targetID)
+		return err
+	}
+	_, err := q.Exec(ctx, `UPDATE template_runs SET status='failed', detail='interrupted before it finished', finished_at=NOW()
+		WHERE status='applying' AND started_at < NOW() - INTERVAL '1 hour'`)
 	return err
 }
 
@@ -142,18 +154,14 @@ func annotateFleetRuns(runs []fleetRunRef, rules fleetUndoRules) {
 	}
 }
 
-// finishFleetRun stores a run's final status and entries and writes the audit event in one
-// transaction. The caller supplies the audit event; results are added to its details.
-func (a *app) finishFleetRun(table, label string, runID int64, status, detail string, entries []roamingEntry,
+// finishFleetRunEntries stores a run's final status, JSON entries and audit event in one
+// transaction. Features whose entries are not []roamingEntry call this directly so they keep
+// their own entry type and audit details.
+func (a *app) finishFleetRunEntries(table, label string, runID int64, status, detail string, entries any,
 	userID, action, entity, target string, details map[string]any) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	data, _ := json.Marshal(entries)
-	results := []map[string]any{}
-	for _, e := range entries {
-		results = append(results, map[string]any{"device_id": e.DeviceID, "result": e.Status})
-	}
-	details["results"] = results
 	a.finishRun(ctx, label, func(ctx context.Context, q runResultExec) error {
 		_, err := q.Exec(ctx, `UPDATE `+table+` SET status=$2,detail=$3,entries=$4,finished_at=NOW() WHERE id=$1`,
 			runID, status, detail, data)
@@ -161,6 +169,18 @@ func (a *app) finishFleetRun(table, label string, runID int64, status, detail st
 	}, func(ctx context.Context, tx pgx.Tx) error {
 		return insertAuditEvent(ctx, tx, userID, action, entity, target, details)
 	})
+}
+
+// finishFleetRun stores a run's final status and entries and writes the audit event in one
+// transaction. The caller supplies the audit event; results are added to its details.
+func (a *app) finishFleetRun(table, label string, runID int64, status, detail string, entries []roamingEntry,
+	userID, action, entity, target string, details map[string]any) {
+	results := []map[string]any{}
+	for _, e := range entries {
+		results = append(results, map[string]any{"device_id": e.DeviceID, "result": e.Status})
+	}
+	details["results"] = results
+	a.finishFleetRunEntries(table, label, runID, status, detail, entries, userID, action, entity, target, details)
 }
 
 // failFleetRunRow ends a run that could not be prepared or claimed. from lists the transient
@@ -237,13 +257,28 @@ func findFleetUndoSource[T any](runs []T, runID int64, ref func(T) fleetRunRef, 
 	return zero, http.StatusNotFound, notFound
 }
 
-// loadFleetRuns reads the newest runs of one table, newest first.
-func loadFleetRuns[T any](ctx context.Context, q interface {
+// loadFleetRunsWhere reads the newest runs matching an optional WHERE clause up to limit.
+// table, columns and where must be trusted SQL fragments; placeholders in where must match
+// args starting at $1 (limit is appended as the final parameter).
+func loadFleetRunsWhere[T any](ctx context.Context, q interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
-}, table, columns string, scan func(pgx.Row, *T) error) ([]T, error) {
+}, table, columns, where string, args []any, limit int, scan func(pgx.Row, *T) error) ([]T, error) {
+	query := `SELECT ` + columns + ` FROM ` + table
+	if where != "" {
+		query += ` WHERE ` + where
+	}
+	query += fmt.Sprintf(` ORDER BY created_at DESC, id DESC LIMIT $%d`, len(args)+1)
+	all := append(append([]any{}, args...), limit)
 	return queryAll(ctx, q, func(rows pgx.Rows) (T, error) {
 		var r T
 		err := scan(rows, &r)
 		return r, err
-	}, `SELECT `+columns+` FROM `+table+` ORDER BY created_at DESC, id DESC LIMIT $1`, roamingRunListLimit)
+	}, query, all...)
+}
+
+// loadFleetRuns reads the newest runs of one table, newest first.
+func loadFleetRuns[T any](ctx context.Context, q interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}, table, columns string, scan func(pgx.Row, *T) error) ([]T, error) {
+	return loadFleetRunsWhere(ctx, q, table, columns, "", nil, roamingRunListLimit, scan)
 }
