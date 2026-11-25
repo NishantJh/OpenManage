@@ -91,6 +91,7 @@ The dedicated Ubuntu VM is the persistent runner for trusted main-branch CI, sch
 ### Security rules
 
 - The repository is private and PRs come only from the owner, so PR jobs may use self-hosted runners via `CI_RUNNER`. If it ever becomes public, set `CI_RUNNER` back to nothing or restore `ubuntu-latest` for `pull_request` jobs: a PR can edit its own workflow files.
+- No GitHub Actions artifacts or caches for sharing (the free 0.5 GB storage fills). Failed layout-guard screenshots stay on the runner at `~/ci-out/layout-guard/<run>-<attempt>` (pruned after 7 days); agents re-run `scripts/ui-layout-guard.mjs --serve` locally. Docker build cache lives in GHCR (`:buildcache` tag). Only `dependency-metadata` (1 day, tiny, job-to-job) remains.
 - Self-hosted workflows execute only trusted code from `main`. Any `workflow_dispatch` job targeting this runner must reject refs other than `refs/heads/main`.
 - Do not use `pull_request_target` to check out or execute PR code.
 - Keep runner service accounts unprivileged. Do not grant blanket passwordless sudo, membership in the `sudo` group, or passwordless access to general-purpose `ip`, `iptables`, `sysctl`, `chmod`, or shell commands.
