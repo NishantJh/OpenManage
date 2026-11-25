@@ -4768,9 +4768,34 @@ td:nth-child(4) {
   flex: 1 1 auto;
   min-width: 0;
 }
-.fp-wall-tab {
+.fp-walls-tab {
   display: grid;
   gap: 12px;
+}
+.fp-walls-bulk {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.fp-walls-bulk > b {
+  font-size: var(--fs-label);
+  color: var(--text);
+}
+.fp-walls-bulk-foot {
+  display: grid;
+  gap: 6px;
+}
+.fp-walls-bulk-foot .ui-btn {
+  width: 100%;
+}
+.fp-walls-bulk-foot small {
+  margin: 0;
+  font-size: var(--fs-micro);
+  line-height: 1.4;
+  color: var(--muted);
 }
 .welcome-step {
   display: grid;

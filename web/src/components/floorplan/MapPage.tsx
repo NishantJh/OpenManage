@@ -7,6 +7,7 @@ import {
   Toggle,
   useConfirm,
   useMediaQuery,
+  useToast,
   PHONE_QUERY,
 } from "../ui";
 import { startPoll } from "../../useApi";
@@ -24,6 +25,7 @@ import type {
   MonitoringSettings,
   Role,
   UsageView,
+  WallMaterial,
   WifiClient,
   WifiClientEvent,
 } from "../../types";
@@ -59,6 +61,7 @@ import {
   MAX,
   PAD,
   REFRESH_MS,
+  applyBulkWallChange,
   guessedRoom,
   imageView,
   inRoom,
@@ -66,8 +69,11 @@ import {
   latch,
   placeDots,
   placedAt,
+  planBulkWallChange,
+  roomWallsForDefault,
+  wallChoices,
 } from "./geometry";
-import type { Drag, WiredFocus } from "./geometry";
+import type { Drag, WallScope, WiredFocus } from "./geometry";
 import { defaultUnit, saveUnit, scaleChoices, toMetres } from "./units";
 import type { Unit } from "./units";
 
@@ -148,6 +154,7 @@ export default function MapPage({
     [width, setWidth] = useState(900);
   const tracking = Boolean(settings?.client_tracking_enabled);
   const { confirm, dialog } = useConfirm();
+  const toast = useToast();
   const {
     plan,
     status,
@@ -189,6 +196,8 @@ export default function MapPage({
           return hit ? "About " + Math.round(hit.dbm) + " dBm, " + hit.label.toLowerCase() : null;
         }
       : undefined;
+  const activeFloorName = floors.find((f) => f.id === activeFloor)?.name ?? "Ground";
+  const defaultWall: WallMaterial = plan.default_wall ?? "drywall";
   const roomCount = (id: string) => plan.rooms.filter((r) => (r.floor || firstFloor) === id).length;
   // The legend's "Set wall types" opens the Walls tab with that room selected.
   function openWalls(roomID?: string) {
@@ -719,6 +728,7 @@ export default function MapPage({
     const id = "r" + Date.now().toString(36),
       n = view.rooms.length + 1,
       x = Math.min(MAX - 12 * FT, Math.max(0, ...view.rooms.map((r) => r.x + r.w)));
+    const walls = roomWallsForDefault(plan.default_wall);
     change({
       ...plan,
       rooms: [
@@ -727,6 +737,7 @@ export default function MapPage({
           id,
           name: "Room " + n,
           ...(activeFloor ? { floor: activeFloor } : {}),
+          ...(walls ? { walls } : {}),
           ...(r ?? { x, y: 0, w: 12 * FT, h: 10 * FT }),
         },
       ],
@@ -735,6 +746,36 @@ export default function MapPage({
     setTool("select");
     setSel({ kind: "room", id });
     setFocusRoom(id);
+  }
+  async function applyAllWalls(scope: WallScope, material: WallMaterial) {
+    const preview = planBulkWallChange(view.rooms, scope, material);
+    if (preview.walls === 0) return;
+    const wWord = preview.walls === 1 ? "wall" : "walls";
+    const rWord = preview.rooms === 1 ? "room" : "rooms";
+    const wallLabel = wallChoices.find((c) => c.value === material)?.label ?? material;
+    const scopeWord = scope === "outside" ? "outside" : scope === "inside" ? "inside" : "all";
+    const summary = `Changes ${preview.walls} ${wWord} in ${preview.rooms} ${rWord} on ${activeFloorName}.`;
+    if (
+      !(await confirm({
+        title: `Change ${scopeWord} walls on ${activeFloorName}?`,
+        body: `${summary} Sets them to ${wallLabel}.`,
+        confirmLabel: "Apply to this floor",
+      }))
+    )
+      return;
+    const nextRooms = applyBulkWallChange(plan.rooms, activeFloor, firstFloor, scope, material);
+    change({ ...plan, rooms: nextRooms });
+    toast(
+      `Changed ${preview.walls} ${wWord} in ${preview.rooms} ${rWord} on ${activeFloorName}.`,
+      "ok",
+      {
+        label: "Undo",
+        run: undo,
+      },
+    );
+  }
+  function setDefaultWall(wall: WallMaterial) {
+    change({ ...plan, default_wall: wall === "drywall" ? undefined : wall });
   }
   async function done() {
     if (
@@ -1315,10 +1356,14 @@ export default function MapPage({
             {sideTab === "walls" ? (
               <WallsTab
                 rooms={view.rooms}
+                floorName={activeFloorName}
                 roomId={wallRoom}
+                defaultWall={defaultWall}
                 canEdit={canEdit}
                 onPick={setWallRoom}
                 patchRoom={patchRoom}
+                onApplyAll={(scope, material) => void applyAllWalls(scope, material)}
+                onDefaultWall={setDefaultWall}
                 onAddRoom={() => addRoom()}
               />
             ) : coverageShown && coverageRoom ? (

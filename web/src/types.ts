@@ -359,6 +359,7 @@ export type FloorPlan = {
   rooms: FloorRoom[];
   placements: FloorPlacement[];
   image?: FloorImage;
+  default_wall?: WallMaterial;
   room_hints?: RoomPresenceHint[];
   updated_at?: string;
 };

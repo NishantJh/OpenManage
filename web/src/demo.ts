@@ -3545,7 +3545,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     ];
   if (p === "/api/floor-plan") {
     if (method === "PUT") {
-      floor = { ...floor, ...body };
+      floor = { ...floor, ...body, default_wall: body.default_wall };
     }
     return [200, floor];
   }
