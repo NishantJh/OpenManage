@@ -1005,3 +1005,42 @@
   color: var(--gray-96);
   margin: 0;
 }
+
+.settings-channel-picker {
+  display: grid;
+  gap: 6px;
+}
+.settings-channel-picker-label {
+  color: var(--gray-80);
+  font-size: 9px;
+  font-weight: 600;
+}
+.settings-channel-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.settings-channel-chips .ui-chip {
+  height: 30px;
+  padding: 0 10px;
+}
+.settings-channel-chips .ui-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.settings-channel-chips .ui-chip.dfs {
+  border-style: dashed;
+}
+.settings-channel-badge {
+  border-radius: var(--r-pill);
+  padding: 0 5px;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--surface-3);
+  color: var(--muted);
+}
+.settings-channel-chips .ui-chip.on .settings-channel-badge {
+  background: color-mix(in srgb, var(--surface) 20%, transparent);
+  color: inherit;
+}

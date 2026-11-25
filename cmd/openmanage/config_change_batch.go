@@ -83,6 +83,9 @@ type configBatchItem struct {
 	Order          []string          `json:"order,omitempty"`
 	OldOrder       []string          `json:"old_order,omitempty"`
 	CreatedSection string            `json:"created_section,omitempty"`
+	// Note is a plain preview line for a DFS channel change (radio, connected-device count,
+	// radar wait). It is set only when the DFS gate is open.
+	Note string `json:"note,omitempty"`
 	// DefaultRoute marks a route or rule that replaces the default route; applying it
 	// needs the typed device name.
 	DefaultRoute bool `json:"default_route,omitempty"`
@@ -393,11 +396,24 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	if msg := dfsChannelGuard(cfg, items); msg != "" {
-		writeError(w, http.StatusBadRequest, msg)
-		return
+	// While the DFS gate is closed the refusal is exactly today's and needs no device read.
+	// With it open, radioListMessage judges the DFS channel against the same live list.
+	if !dfsUnlocked {
+		if msg := dfsChannelGuard(cfg, items, dfsGuard{}); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
 	}
-	if msg := a.radioListMessage(ctx, deviceID, target, cfg, items); msg != "" {
+	allowDFS := false
+	if dfsUnlocked {
+		set, err := a.loadACSettings(ctx)
+		if err != nil {
+			writeError(w, http.StatusServiceUnavailable, "could not read the DFS setting")
+			return
+		}
+		allowDFS = set.AllowDFS
+	}
+	if msg := a.radioListMessage(ctx, deviceID, target, cfg, items, allowDFS, true); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
@@ -706,7 +722,7 @@ func (a *app) executeConfigChangeBatchSecrets(ctx context.Context, deviceID stri
 	if status != 0 {
 		return batch, status, msg
 	}
-	runCtx, cancelRun := detachedApplyContext(ctx)
+	runCtx, cancelRun := detachedApplyContextFor(ctx, batchApplyLimit(batch.Changes))
 	outcome, detail := a.runConfigChangeBatchSecrets(runCtx, &batch, versions, userID, secrets)
 	cancelRun()
 	saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -754,7 +770,41 @@ func (a *app) executeConfigChangeBatchSecrets(ctx context.Context, deviceID stri
 // caller goes away (a closed browser tab), because stopping half way leaves the device to roll
 // back a change that was fine. It keeps the caller's values and its own time limit.
 func detachedApplyContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), configBatchApplyTimeout)
+	return detachedApplyContextFor(ctx, configBatchApplyTimeout)
+}
+
+// detachedApplyContextFor is detachedApplyContext with an explicit time limit.
+func detachedApplyContextFor(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), limit)
+}
+
+// batchApplyLimit is how long the detached run may take. A DFS batch waits for the radar
+// check inside its own rollback window, so the normal 90 s response limit would cut the run
+// short and leave the device to roll back a change that was fine.
+func batchApplyLimit(items []configBatchItem) time.Duration {
+	if batchWantsDFSWindow(items, dfsUnlocked) {
+		return time.Duration(dfsRollbackSeconds)*time.Second + dfsConfirmMargin
+	}
+	return configBatchApplyTimeout
+}
+
+// batchWantsDFSWindow reports whether the stored batch moves a radio to a DFS channel while
+// the gate is open. It is deliberately conservative: the live band is not read here, and a
+// 2.4 GHz channel 52-144 is invalid anyway.
+func batchWantsDFSWindow(items []configBatchItem, unlocked bool) bool {
+	if !unlocked {
+		return false
+	}
+	for _, item := range items {
+		f, ok := settingsField(item.Setting)
+		if !ok || f.Config != "wireless" || f.Option != "channel" || item.Remove {
+			continue
+		}
+		if ch, err := strconv.Atoi(item.NewValue); err == nil && ch >= 52 && ch <= 144 {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, changeID int64, userID string) (configChangeBatch, map[string]string, int, string) {
@@ -885,7 +935,17 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, batch.DeviceID).Variant, cfg, batch.Changes); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
-	if msg := a.radioListMessage(ctx, batch.DeviceID, target, cfg, batch.Changes); msg != "" {
+	// Re-check the DFS switch at apply time when the gate is open: a DFS channel accepted at
+	// preview must still be allowed now, against a fresh live channel list.
+	allowDFS := false
+	if dfsUnlocked {
+		set, err := a.loadACSettings(ctx)
+		if err != nil {
+			return "failed", "could not read the DFS setting; nothing was applied"
+		}
+		allowDFS = set.AllowDFS
+	}
+	if msg := a.radioListMessage(ctx, batch.DeviceID, target, cfg, batch.Changes, allowDFS, false); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
 	// Meshing may only be switched off while the cable to the router is proven, and the
@@ -914,13 +974,24 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 		return "failed", "could not open a verified SSH session to the device"
 	}
 	defer session.Close()
+	// A DFS channel (the editor with the gate open, or auto channel with DFS on) keeps the
+	// radio off for the radar check. While the gate is closed the old no-health rule stands;
+	// with it open the health step waits for the radar check on that radio only.
+	var radarMoves []string
+	dfsTargets := dfsApplyTargets(cfg, batch.Changes, dfsUnlocked)
+	for i := range dfsTargets {
+		radio := dfsTargets[i].Radio
+		dfsTargets[i].Moved = func(channel int) {
+			radarMoves = append(radarMoves, "radar moved radio "+radio+" to channel "+strconv.Itoa(channel))
+		}
+	}
 	spec := stagedApplySpec{
 		Target: target, Session: session,
-		Grants:  batchAllGrantObjects(fields, batch.Changes),
-		Touched: batchAllConfigs(fields, batch.Changes),
-		// A DFS channel (auto channel with DFS on) keeps the radio off for the radar check,
-		// longer than the confirm deadline: do not judge the radios by "up" for it.
-		NoHealth:     batchHasDFSChannel(cfg, batch.Changes),
+		Grants:       batchAllGrantObjects(fields, batch.Changes),
+		Touched:      batchAllConfigs(fields, batch.Changes),
+		NoHealth:     dfsNoHealth(cfg, batch.Changes, dfsUnlocked),
+		DFS:          dfsTargets,
+		Rollback:     dfsRollback(dfsTargets),
 		GrantFailMsg: "could not grant access to the selected settings",
 		// After an address move the old connection is gone; rpcd expires the session on its own.
 		NoDestroy: move != nil,
@@ -1033,6 +1104,12 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 	status, detail := runStagedApply(spec)
 	if status != "applied" {
 		return status, detail
+	}
+	if len(radarMoves) > 0 {
+		a.recordRadarAfterApply(ctx, batch.DeviceID, target)
+		for _, move := range radarMoves {
+			detail += "; " + move
+		}
 	}
 	if move != nil {
 		if err := a.finishAddressMove(ctx, userID, batch.DeviceID, move.From, move.To, "confirmed"); err != nil {

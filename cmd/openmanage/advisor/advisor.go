@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/NishantJh/OpenManage/cmd/openmanage/autochannel"
 	"github.com/NishantJh/OpenManage/cmd/openmanage/ucicfg"
 )
 
-// DFSChannel reports whether a 5 GHz channel needs radar detection.
-func DFSChannel(band string, ch int) bool {
-	return band == "5g" && ((ch >= 52 && ch <= 64) || (ch >= 100 && ch <= 144))
-}
+// DFSChannel reports whether a 5 GHz channel needs radar detection. It uses the one list
+// in autochannel, so the advisor, auto channel and the settings editor cannot drift apart.
+func DFSChannel(band string, ch int) bool { return autochannel.StaticDFS(band, ch) }
 
 // Roaming advisor (plan.md Section 12, R5). Read-only: it turns the hourly signal summaries
 // (wifi_signal_hourly), the roaming history (wifi_client_events) and the stored configuration

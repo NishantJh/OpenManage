@@ -127,6 +127,11 @@ type app struct {
 	haState haAPIState
 	// radius is nil unless OPENMANAGE_RADIUS_LISTEN is set.
 	radius *radiusServer
+	// probeDeps replaces the device-side port probe; tests set it.
+	probeDeps *portProbeDeps
+	// probeMu and probeLast keep the port probe to one run per five minutes.
+	probeMu   sync.Mutex
+	probeLast time.Time
 }
 
 type contextKey string
@@ -484,6 +489,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("PUT /api/guest-bot", a.putGuestBot)
 	handle("GET /api/network/topology", a.getNetworkTopology)
 	handle("POST /api/network/topology/refresh", a.refreshNetworkTopology)
+	handleLong("POST /api/network/probe", 2*time.Minute, a.runPortProbe)
 	handle("GET /api/network/links", a.listNetworkLinks)
 	handle("GET /api/connections/asks", a.listConnectionAsks)
 	handle("POST /api/connections/asks/{key}/answer", a.answerConnectionAsk)
@@ -607,6 +613,9 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 }
 
 func main() {
+	if handled, code := runKeyRotationCommand(os.Args[1:], os.Stdout, os.Stderr); handled {
+		os.Exit(code)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

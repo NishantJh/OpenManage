@@ -88,6 +88,7 @@ var permissions = map[string][]string{
 	"get_device_capabilities":                   rolesAll,
 	"locate_device":                             rolesOperate,
 	"run_device_tool":                           rolesOperate,
+	"run_network_probe":                         rolesOperate,
 	"get_device_wiring":                         rolesAll,
 	"get_status_settings":                       rolesAll,
 	"get_firmware_inventory":                    rolesAll,

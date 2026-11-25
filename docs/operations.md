@@ -139,7 +139,7 @@ Two things to know:
 - Generate a 32-byte key with `openssl rand -base64 32` before enrolling devices.
 - Store the exact value of `OPENMANAGE_ENCRYPTION_KEY` in an encrypted password manager or secrets vault, and keep a separately protected recovery copy.
 - Do not commit `.env`, print the key into logs, attach it to issues, or store it beside an unencrypted database dump.
-- Do not replace the key casually. Existing encrypted credentials require the original key unless a deliberate, tested credential re-encryption/rotation workflow is implemented.
+- Do not replace the key casually. Existing encrypted credentials require the original key unless you use the tested rotation command: stop the app, run `openmanage rotate-key --dry-run` for counts, then `openmanage rotate-key --old-key-env OLD --new-key-env NEW` (the flags name environment variables, never key values). It re-seals every sealed row in one transaction, verifies with the new key and rolls back on any failure. Procedure and limits: [key rotation](key-rotation.md).
 
 What the encryption key protects (security review S13 preparation; every column sealed with AES-256-GCM, AAD-bound to its row, sorted by what is lost if the key is lost):
 
@@ -164,6 +164,8 @@ What the encryption key protects (security review S13 preparation; every column 
 Not covered by the key: login and network-user passwords are stored as bcrypt hashes, not sealed and not affected (`users.password_hash` in `migrations/002_auth_audit.sql:4`, `network_users.password_hash` in `migrations/009_radius.sql:6`); the PostgreSQL password lives in `.env`/Compose, outside the database; TLS certificates and keys belong to the reverse proxy in front of OpenManage, not to the app; device SSH host keys are never stored, only their fingerprints (`device_credentials.host_key_fingerprint`, `migrations/003_device_credentials.sql:5`); session cookies and CSRF tokens are ephemeral. Three values are key-dependent but not sealed: the `wifi_clients.client_key` hash (`wifi_clients.go:255`), the record secret digests in `device_records` (`devicestate_parse.go:143`) and the snapshot digest (`config_snapshots.go:65`, `keyedDigest` `config_snapshots.go:71`). They hold no recoverable secret, but a replacement key computes different values, so client history would stop matching and old digests would not compare equal.
 
 If the key is lost, OpenManage cannot decrypt the SSH credentials stored in the database. Re-enrolling devices with new credentials may be required.
+
+To rotate the key, stop the app first so no write is in flight, take a database dump, then run the command above. The rotation rewrites every sealed column in the table above, including the older v1 SSH key form, and refuses while a device job is running or the app still holds a table lock. The keyed hashes and digests are not rotatable; old client history stops matching. Keep the old key until the new key and a restored dump are verified. Details: [key rotation](key-rotation.md).
 
 ### Create a database backup
 
