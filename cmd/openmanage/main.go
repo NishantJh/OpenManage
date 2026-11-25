@@ -512,6 +512,13 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/network/vlan-ssid-applies/{id}/apply", a.applyVLANSSID)
 	handle("POST /api/network/vlan-ssid-applies/{id}/undo", a.undoVLANSSID)
 	handle("GET /api/network/vlan-ssid-applies", a.listVLANSSID)
+	if vlan2Unlocked {
+		handle("POST /api/network/vlan2/mdns/preview", a.previewVLAN2MDNS)
+		handle("POST /api/network/vlan2/ap-guest/preview", a.previewVLAN2APGuest)
+		handle("POST /api/network/vlan2/runs/{id}/apply", a.applyVLAN2)
+		handle("POST /api/network/vlan2/runs/{id}/undo", a.undoVLAN2)
+		handle("GET /api/network/vlan2/runs", a.listVLAN2)
+	}
 	handle("GET /api/ipam", a.listIPAM)
 	handle("GET /api/ipam/free", a.ipamFreeAddressHandler)
 	handle("GET /api/ipam/pool-suggestions", a.listPoolSuggestions)

@@ -1,0 +1,347 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/vlanplan"
+)
+
+// fakeUCI answers the typed UCI operations the VLAN apply engine stages, with the same
+// section/option shape an OpenWrt device returns. It is enough to prove an apply and its
+// undo read back exactly.
+type fakeUCI struct {
+	mu  sync.Mutex
+	cfg uciConfig
+}
+
+func (f *fakeUCI) handle(cmd string, stdin []byte) (string, uint32) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	switch cmd {
+	case opUCIAdd.command:
+		var p struct {
+			Config string
+			Type   string
+			Name   string
+			Values map[string]any
+		}
+		_ = json.Unmarshal(stdin, &p)
+		base := p.Config + "." + p.Name
+		f.cfg[base] = p.Type
+		for k, v := range p.Values {
+			f.cfg[base+"."+k] = fakeUCIValue(v)
+		}
+		return `{"section":"` + p.Name + `"}`, 0
+	case opUCISet.command:
+		var p struct {
+			Config  string
+			Section string
+			Values  map[string]any
+		}
+		_ = json.Unmarshal(stdin, &p)
+		for k, v := range p.Values {
+			f.cfg[p.Config+"."+p.Section+"."+k] = fakeUCIValue(v)
+		}
+		return "{}", 0
+	case opUCIDelete.command:
+		var p struct {
+			Config  string
+			Section string
+			Option  string
+		}
+		_ = json.Unmarshal(stdin, &p)
+		base := p.Config + "." + p.Section
+		if p.Option != "" {
+			delete(f.cfg, base+"."+p.Option)
+			return "{}", 0
+		}
+		for path := range f.cfg {
+			if path == base || strings.HasPrefix(path, base+".") {
+				delete(f.cfg, path)
+			}
+		}
+		return "{}", 0
+	case opSessionCreate.command:
+		return `{"ubus_rpc_session":"s1"}`, 0
+	case opSessionGrant.command, opSessionDestroy.command:
+		return "{}", 0
+	}
+	return "", 127
+}
+
+func fakeUCIValue(v any) string {
+	switch t := v.(type) {
+	case []any:
+		parts := make([]string, 0, len(t))
+		for _, item := range t {
+			parts = append(parts, fmt.Sprint(item))
+		}
+		return strings.Join(parts, "\n")
+	case []string:
+		return strings.Join(t, "\n")
+	default:
+		return fmt.Sprint(v)
+	}
+}
+
+func vlan2TestConfig() uciConfig {
+	return uciConfig{
+		"network.lan": "interface", "network.lan.proto": "static",
+		"network.lan.ipaddr": "192.168.1.2", "network.lan.netmask": "255.255.255.0",
+		"network.brlan": "device", "network.brlan.type": "bridge",
+		"network.brlan.name": "br-lan", "network.brlan.ports": "lan1\nlan2",
+		"network.iot": "interface", "network.iot.proto": "static", "network.iot.device": "br-lan.30",
+		"firewall.lan": "zone", "firewall.lan.name": "lan", "firewall.lan.network": "lan",
+		"firewall.iot": "zone", "firewall.iot.name": "iot", "firewall.iot.network": "iot",
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "2g",
+		"wireless.radio1": "wifi-device", "wireless.radio1.band": "5g",
+	}
+}
+
+func vlan2TestInput(cfg uciConfig) vlanPlanInput {
+	return vlanPlanInput{ID: "dev1", Name: "AP1", Role: "access_point", Reachable: true,
+		Cfg: cfg, Net: parseNetworkConfig(cfg), Firewall: vlanplan.ParseFirewallConfig(cfg)}
+}
+
+func TestVLAN2MDNSPlanAddsReflectorAndRule(t *testing.T) {
+	cfg := vlan2TestConfig()
+	input := vlan2TestInput(cfg)
+	findings := []vlanPlanFinding{}
+	d := vlanplan.PlanMDNSReflector(&input, "iot", &findings)
+	if d.Status != "ready" {
+		t.Fatalf("status = %q (%s)", d.Status, d.Reason)
+	}
+	changes := map[string]configChange{}
+	for _, c := range d.Changes {
+		changes[c.Path] = c
+	}
+	if _, ok := changes["firewall.iot_mdns"]; !ok {
+		t.Fatalf("no mDNS firewall rule: %+v", d.Changes)
+	}
+	if got := changes["umdns.instance.network"].New; got != "lan\niot" {
+		t.Fatalf("umdns network = %q, want lan and iot", got)
+	}
+	if changes["umdns.instance"].New != "umdns" {
+		t.Fatalf("no umdns instance section: %+v", d.Changes)
+	}
+}
+
+func TestVLAN2MDNSPlanKeepsExistingNetworkList(t *testing.T) {
+	cfg := vlan2TestConfig()
+	cfg["umdns.instance"] = "umdns"
+	cfg["umdns.instance.network"] = "lan"
+	cfg["umdns.instance.disabled"] = "1"
+	input := vlan2TestInput(cfg)
+	findings := []vlanPlanFinding{}
+	d := vlanplan.PlanMDNSReflector(&input, "iot", &findings)
+	changes := map[string]configChange{}
+	for _, c := range d.Changes {
+		changes[c.Path] = c
+	}
+	if got := changes["umdns.instance.network"].New; got != "lan\niot" {
+		t.Fatalf("umdns network = %q, want lan and iot", got)
+	}
+	if got := changes["umdns.instance.disabled"].New; got != "0" {
+		t.Fatalf("umdns disabled = %q, want 0", got)
+	}
+}
+
+func TestVLAN2MDNSPlanRefusesMissingNetwork(t *testing.T) {
+	cfg := vlan2TestConfig()
+	input := vlan2TestInput(cfg)
+	findings := []vlanPlanFinding{}
+	d := vlanplan.PlanMDNSReflector(&input, "missing", &findings)
+	if d.Status != "blocked" || !strings.Contains(d.Reason, "does not exist") {
+		t.Fatalf("status = %q reason = %q", d.Status, d.Reason)
+	}
+}
+
+func TestVLAN2APGuestPlanBuildsZoneAndSSIDs(t *testing.T) {
+	cfg := vlan2TestConfig()
+	input := vlan2TestInput(cfg)
+	subnet, msg := vlanplan.ParseSubnet("192.168.99.0/24")
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	findings := []vlanPlanFinding{}
+	d := vlanplan.PlanAPGuestZone(&input, vlanplan.APGuestOptions{
+		Name: "guest", Subnet: subnet, SSID: "Guests", Encryption: "sae-mixed", WirelessBackhaul: true,
+	}, &findings)
+	if d.Status != "ready" {
+		t.Fatalf("status = %q (%s)", d.Status, d.Reason)
+	}
+	changes := map[string]configChange{}
+	for _, c := range d.Changes {
+		changes[c.Path] = c
+	}
+	for _, path := range []string{
+		"network.dev_guest", "network.guest", "dhcp.guest", "firewall.guest",
+		"firewall.fwd_guest_lan", "firewall.guest_block_lan", "firewall.guest_dhcp",
+		"firewall.guest_dns", "firewall.guest_ntp", "firewall.lan.masq",
+		"wireless.om_guest_guest_radio0", "wireless.om_guest_guest_radio1",
+	} {
+		if _, ok := changes[path]; !ok {
+			t.Errorf("missing change %s", path)
+		}
+	}
+	if got := changes["firewall.lan.masq"].New; got != "1" {
+		t.Errorf("lan masq = %q, want 1", got)
+	}
+	if got := changes["network.guest.ipaddr"].New; got != "192.168.99.1" {
+		t.Errorf("guest gateway = %q", got)
+	}
+	keys := 0
+	for _, c := range d.Changes {
+		if c.Redacted {
+			keys++
+			if !strings.HasSuffix(c.Path, ".key") {
+				t.Errorf("redacted change is not a key: %s", c.Path)
+			}
+		}
+	}
+	if keys != 2 {
+		t.Errorf("redacted key changes = %d, want 2", keys)
+	}
+}
+
+func TestVLAN2APGuestPlanRefusesWiredUplink(t *testing.T) {
+	cfg := vlan2TestConfig()
+	input := vlan2TestInput(cfg)
+	subnet, _ := vlanplan.ParseSubnet("192.168.99.0/24")
+	findings := []vlanPlanFinding{}
+	d := vlanplan.PlanAPGuestZone(&input, vlanplan.APGuestOptions{
+		Name: "guest", Subnet: subnet, SSID: "Guests", WirelessBackhaul: false,
+	}, &findings)
+	if d.Status != "blocked" || !strings.Contains(d.Reason, "wired uplink") {
+		t.Fatalf("status = %q reason = %q", d.Status, d.Reason)
+	}
+}
+
+func TestVLAN2APGuestPlanRefusesSubnetOverlap(t *testing.T) {
+	cfg := vlan2TestConfig()
+	input := vlan2TestInput(cfg)
+	subnet, _ := vlanplan.ParseSubnet("192.168.1.0/24")
+	findings := []vlanPlanFinding{}
+	d := vlanplan.PlanAPGuestZone(&input, vlanplan.APGuestOptions{
+		Name: "guest", Subnet: subnet, SSID: "Guests", WirelessBackhaul: true,
+	}, &findings)
+	if d.Status != "blocked" || !strings.Contains(d.Reason, "overlaps") {
+		t.Fatalf("status = %q reason = %q", d.Status, d.Reason)
+	}
+}
+
+func TestVLAN2APGuestPlanRefusesNameAndSSIDClash(t *testing.T) {
+	cfg := vlan2TestConfig()
+	cfg["network.guest"] = "interface"
+	input := vlan2TestInput(cfg)
+	subnet, _ := vlanplan.ParseSubnet("192.168.99.0/24")
+	findings := []vlanPlanFinding{}
+	d := vlanplan.PlanAPGuestZone(&input, vlanplan.APGuestOptions{
+		Name: "guest", Subnet: subnet, SSID: "Guests", WirelessBackhaul: true,
+	}, &findings)
+	if d.Status != "blocked" || !strings.Contains(d.Reason, "already used") {
+		t.Fatalf("name clash: status = %q reason = %q", d.Status, d.Reason)
+	}
+	cfg = vlan2TestConfig()
+	cfg["wireless.w0"] = "wifi-iface"
+	cfg["wireless.w0.ssid"] = "Guests"
+	input = vlan2TestInput(cfg)
+	findings = []vlanPlanFinding{}
+	d = vlanplan.PlanAPGuestZone(&input, vlanplan.APGuestOptions{
+		Name: "guest", Subnet: subnet, SSID: "Guests", WirelessBackhaul: true,
+	}, &findings)
+	if d.Status != "blocked" || !strings.Contains(d.Reason, "already exists") {
+		t.Fatalf("ssid clash: status = %q reason = %q", d.Status, d.Reason)
+	}
+}
+
+// stageAndVerify runs the typed operations against the fake device and checks the read-back.
+func stageAndVerify(t *testing.T, f *fakeUCI, ops []vlanApplyOp, secret string) {
+	t.Helper()
+	open := startFakeSSH(t, f.handle)
+	sess, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Close()
+	if msg := stageVLANApply(sess, "s1", ops, secret); msg != "" {
+		t.Fatalf("stage: %s", msg)
+	}
+	if !verifyVLANApply(f.cfg, ops, secret) {
+		t.Fatalf("read-back did not match the operations")
+	}
+}
+
+func TestVLAN2MDNSApplyAndUndoOverFakeRouter(t *testing.T) {
+	cfg := vlan2TestConfig()
+	input := vlan2TestInput(cfg)
+	findings := []vlanPlanFinding{}
+	d := vlanplan.PlanMDNSReflector(&input, "iot", &findings)
+	ops, undo, msg := buildVLANApplyOps(d.Changes)
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	f := &fakeUCI{cfg: cloneUCI(cfg)}
+	stageAndVerify(t, f, ops, "")
+	if f.cfg["firewall.iot_mdns"] != "rule" || f.cfg["umdns.instance"] != "umdns" {
+		t.Fatalf("apply did not write the reflector: %+v", f.cfg)
+	}
+	stageAndVerify(t, f, undo, "")
+	if _, ok := f.cfg["firewall.iot_mdns"]; ok {
+		t.Fatal("undo left the mDNS rule behind")
+	}
+	if _, ok := f.cfg["umdns.instance"]; ok {
+		t.Fatal("undo left the umdns section behind")
+	}
+}
+
+func TestVLAN2APGuestApplyAndUndoOverFakeRouter(t *testing.T) {
+	cfg := vlan2TestConfig()
+	input := vlan2TestInput(cfg)
+	subnet, _ := vlanplan.ParseSubnet("192.168.99.0/24")
+	findings := []vlanPlanFinding{}
+	d := vlanplan.PlanAPGuestZone(&input, vlanplan.APGuestOptions{
+		Name: "guest", Subnet: subnet, SSID: "Guests", Encryption: "sae-mixed", WirelessBackhaul: true,
+	}, &findings)
+	plain, secretChanges := splitVLAN2SecretChanges(d.Changes)
+	ops, undo, msg := buildVLANApplyOps(plain)
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	ops = append(ops, vlan2SecretOps(secretChanges)...)
+	f := &fakeUCI{cfg: cloneUCI(cfg)}
+	stageAndVerify(t, f, ops, "guest-pass-123")
+	if f.cfg["wireless.om_guest_guest_radio0.key"] != "guest-pass-123" {
+		t.Fatalf("apply did not write the sealed passphrase: %+v", f.cfg)
+	}
+	if f.cfg["firewall.lan.masq"] != "1" {
+		t.Fatalf("apply did not turn on NAT: %+v", f.cfg)
+	}
+	stageAndVerify(t, f, undo, "")
+	if _, ok := f.cfg["wireless.om_guest_guest_radio0"]; ok {
+		t.Fatal("undo left the guest SSID behind")
+	}
+	if _, ok := f.cfg["network.guest"]; ok {
+		t.Fatal("undo left the guest interface behind")
+	}
+}
+
+func TestVLAN2RoutesAreDarkWhileLocked(t *testing.T) {
+	if vlan2Unlocked {
+		t.Skip("gate is unlocked; the routes are expected")
+	}
+	var paths []string
+	registerRoutes(&app{}, func(pattern string, _ func(http.ResponseWriter, *http.Request)) {
+		paths = append(paths, pattern)
+	})
+	for _, p := range paths {
+		if strings.Contains(p, "/vlan2/") {
+			t.Fatalf("locked gate registered %s", p)
+		}
+	}
+}
