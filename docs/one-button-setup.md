@@ -306,3 +306,6 @@ Checked this design against [device-data](device-data.md) and the [store review]
 | F18 | Slice table out of order; no prerequisites | OB0b listed after OB2 | ordered, "Needs first" column | 9 |
 
 Still open (need a lab): empty-password SSH login on 24.10 and 25.12; whether a staged batch can create the sections a fresh AP lacks; CPU limits for cake per chip; 802.11s forwarding choice.
+
+OB3 lab note: the router probe and apply stay dark until lab step L10 passes.
+
