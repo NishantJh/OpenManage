@@ -1,6 +1,6 @@
 # AP-only mode: OpenManage with a main router that is not OpenWrt
 
-Design, 2026-11-17. Status: proposed, not built. Planning only; no feature code. Asked by Nishant 2026-11-17: what happens when the main router (ISP box, UniFi, Fritz, anything) is not OpenWrt, so it is not part of OpenManage. Related: [one-button setup](one-button-setup.md) (6.1 first contact), [addresses](addresses.md), [settings-full](settings-full.md), [connections](connections.md), [device data](device-data.md).
+Design, 2026-11-17. Status: AO0, AO2 and AO3 built **dark** behind `apOnlyUnlocked` (`ap_only_gate.go`) on 2026-11-25; AO1 (UI), AO4 (fresh-device command), AO5 (foreign-router node), AO6 (replace/double-router) and AO7 (lease import) remain. Planning only for the remaining slices; no feature code outside the dark gate. Asked by Nishant 2026-11-17: what happens when the main router (ISP box, UniFi, Fritz, anything) is not OpenWrt, so it is not part of OpenManage. Related: [one-button setup](one-button-setup.md) (6.1 first contact), [addresses](addresses.md), [settings-full](settings-full.md), [connections](connections.md), [device data](device-data.md).
 
 Contents: [1. Idea](#1-idea) · [2. Rules](#2-rules) · [3. Detecting the router](#3-detecting-the-router) · [4. Feature table](#4-feature-table) · [5. What the screens do](#5-what-the-screens-do) · [6. Fresh device on a clashing 192.168.1.1](#6-fresh-device-on-a-clashing-19216811) · [7. Adding an OpenWrt router later](#7-adding-an-openwrt-router-later) · [8. Slices](#8-slices) · [9. Decisions](#9-decisions) · [10. Review](#10-review-2026-11-17)
 
@@ -105,6 +105,8 @@ Fix is the decided path A from [one-button setup 6.1](one-button-setup.md#61-fir
 - **Keep both** (new OpenWrt router behind the old box = double router): detected through the gateway layers; a card explains the double NAT trade-off in plain words and suggests access point mode for the old box or a bridge. No automatic change.
 - Notes from AP-only days (reserved-on-router ticks, router label, router name) are kept as user facts and shown "Set by ..." (S9).
 
+As built (dark, 2026-11-25): `GET /api/router/prefill` (admin, dark behind `apOnlyUnlocked`) returns the replace candidates the store already knows: the LAN subnet and gateway seen on the access points, the address notes as reservation candidates, and the device names. Every row is `ticked:false` and carries its source; the prefill never applies a value, and OB3 (DeepSeek C) is the only apply path. When the access points see more than one gateway, the same answer carries a `double_router` card with the addresses, a plain double-NAT sentence and three suggestions (use the old box as an access point, bridge it, or keep both). Nothing is changed automatically. The "Reserved on my router" ticks are a later UI fact; the address notes stand in for them until then.
+
 ## 8. Slices
 
 Own thread each, Sonnet, one PR, plan.md updated in it. All depend on the store fixes already merged.
@@ -120,7 +122,16 @@ Own thread each, Sonnet, one PR, plan.md updated in it. All depend on the store 
 | AO6 | Replace and double-router flows (section 7). | Fixtures; replace prefill never applies without a tick. | OB3 |
 | AO7 (later) | Optional lease import: user pastes or uploads the router's lease table to get device names. Read once, stored, labelled "imported on". | Parser tests for common formats; no secret fields stored. | AO3 |
 
+As built (dark, 2026-11-25): `POST /api/ipam/leases/import` (admin, dark behind `apOnlyUnlocked`) accepts `{format, text}` for `openwrt`, `dnsmasq` or `isc`, up to 4 MB and 5000 unique addresses. It replaces the previous import in one transaction, stores only the keyed MAC hash and the masked hint (never the full MAC), and labels the rows with the import time. `GET /api/ipam/leases/import` returns `{count, imported_at, source}`. The names appear in the Addresses view as the `imported` source when no reservation, lease or managed name is better; no lease, reservation or `fixed_ip` flag is invented. The lease file has no secrets, and nothing is written to a device.
+
 Order: AO0, AO1, AO2, AO3, AO4 (inside OB0b), AO5, AO6, AO7. Place in the whole roadmap: AO0 and AO1 sit with first-run setup and UX shell (goal review section 6, phase 4) so the first AP-only user does not meet a router-only page; AO3 and AO4 land with OB0b.
+
+### As built (dark, 2026-11-25)
+
+- **AO0** (`network_mode.go`): `networkMode(store)` derives `router` or `ap_only` from device roles only, never stored. An unroled device with a WAN interface or a LAN DHCP server keeps router mode until the role question is answered (upgrade safety); an offline router keeps its role. `routerCapabilities` names each router-only write and what it needs (`router` or `dhcp`); `requireRouter` answers `409 router_required` with a plain sentence. The guard is on the VLAN router apply and path test, the guest VLAN wizard, DHCP reservation preview/apply and faster-routing apply. `/api/network-state` carries `network_mode` and `router_kind`. The first-run setup accepts an optional `router_kind` (`openwrt`, `other`, `unknown`) and stores it in `router_settings`; while the gate is false it is ignored.
+- **AO2** (`router_fingerprint.go`): `POST /api/router/check` (admin, click only, private IPv4 only) reads `GET /` and `GET /cgi-bin/luci/` and the TCP 22 banner, with no login, cookie, guessed password or write, no redirects and a 64 KiB body cap. LuCI means `openwrt`; another web page means `other`; Dropbear alone means `unknown` (many non-OpenWrt boxes run it); silence means `unknown`. The verdict is stored in `router_settings` and audited as `router.fingerprint` without credentials. `routerKindClaim` returns the one plain question when the user's answer and the fingerprint disagree; the user wins.
+- **AO3** (`ipam.go`, `ipam_sweep.go`): the IPAM view carries `network_mode`; in AP-only mode it says addresses are seen on the network, not leased, and lease-based rules are off. Subnets come from the APs' own LAN interfaces, not a DHCP host snapshot; no lease or `fixed_ip` flag is invented. `POST /api/ipam/sweep` (admin, click only) pings one access point's own private /24, one address every 50 ms, then reads `/proc/net/arp`; it is read-only, bounded to 254 addresses, and refuses any other subnet. The schedule is a later UI step. The rogue-DHCP probe is not started.
+- While `apOnlyUnlocked` is false every install stays in router mode exactly as today: the new routes are not registered, the first-run field is ignored, and the IPAM view says `router`.
 
 Not built here: managing any non-OpenWrt device, reading or writing a foreign router (login, SNMP, TR-069, vendor APIs), automatic reservations, DHCP relay, automatic double-router fixes.
 

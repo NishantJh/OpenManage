@@ -747,6 +747,9 @@ func (a *app) applyDeviceOffload(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "apply_device_offload") {
 		return
 	}
+	if !a.requireRouter(w, r, "apply_device_offload") {
+		return
+	}
 	deviceID := r.PathValue("id")
 	if !validUUID(deviceID) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")

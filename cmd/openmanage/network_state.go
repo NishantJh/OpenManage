@@ -43,6 +43,13 @@ type networkState struct {
 	// Usage is the last 24 hours of interface traffic with each interface's clients (N3). Null
 	// when a read failed and for roles that may not see traffic (the handler removes it).
 	Usage *usageView `json:"usage"`
+	// NetworkMode is derived from the stored device roles (AP-only mode, AO0). RouterKind is
+	// the user's answer about the main router. Both are read-only.
+	NetworkMode string `json:"network_mode"`
+	RouterKind  string `json:"router_kind"`
+	// RouterKindClaim is the one plain question when the user's answer and the fingerprint
+	// disagree; empty when they agree or one is unknown (AO2).
+	RouterKindClaim string `json:"router_kind_claim,omitempty"`
 }
 
 // networkStateCache keeps the newest snapshot in memory. It holds no per-user data, so it is
@@ -77,6 +84,14 @@ func (a *app) loadNetworkState(ctx context.Context) (networkState, error) {
 		return networkState{}, err
 	}
 	st := networkState{GeneratedAt: time.Now().UTC(), StateVersion: version, Devices: devices, Clients: clients, Links: []networkLink{}}
+	if mode, merr := a.networkMode(ctx); merr == nil {
+		st.NetworkMode, st.RouterKind = mode.Mode, mode.RouterKind
+		if apOnlyUnlocked {
+			st.RouterKindClaim = routerKindClaim(st.RouterKind, a.routerFingerprintKind(ctx))
+		}
+	} else {
+		st.NetworkMode, st.RouterKind = "router", "unknown"
+	}
 	readAt, source, err := a.newestStateRead(ctx)
 	if err != nil {
 		return networkState{}, err

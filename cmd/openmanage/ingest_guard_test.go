@@ -15,6 +15,7 @@ import (
 var ingestReaderNotStored = map[string]string{
 	"guestHostapdCLIPresent": "read-only hostapd_cli presence check before one guest key write",
 	"readUsageFlows":         "B3a live view: conntrack read shown once from a 10 s memory cache; docs/device-data.md says it stores nothing",
+	"runIPAMSweep":           "AO3 read-only /24 ping sweep behind apOnlyUnlocked: shown once to the admin, nothing stored",
 	"portProbeDeps":          "C3p device side: the probe stores its evidence (network_link_evidence, source=probe) in recordPortProbe after the send/read loop; this function only builds the session actions",
 	"revalidateACDecisions":  "safety re-check right before a write; the apply that follows ingests",
 	"exportDeviceConfigText": "helper: returns the text; TestEveryFullConfigReadIsStored checks every caller stores it",

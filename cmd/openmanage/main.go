@@ -59,6 +59,8 @@ type app struct {
 	flowsCache usageFlowsCache
 	// usageFlowsRead replaces the router read in tests; nil means a real SSH session.
 	usageFlowsRead func(ctx context.Context, deviceID string) (string, string)
+	// routerProbe replaces the read-only router fingerprint in tests; nil means the real one.
+	routerProbe func(ctx context.Context, address string) routerProbeResult
 	// leaseNames holds DHCP hostnames per device so any router's leases can name a client.
 	leaseNames leaseCache
 	// wifiLabels names each AP's wireless interfaces from its last client poll.
@@ -400,6 +402,10 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/tidy-up/answer", a.answerTidyUp)
 	handle("GET /api/network-state", a.getNetworkState)
 	handle("GET /api/network-state/version", a.getNetworkStateVersion)
+	if apOnlyUnlocked {
+		handle("POST /api/router/check", a.checkRouter)
+		handle("GET /api/router/prefill", a.getRouterPrefill)
+	}
 	handleLong("POST /api/network-state/refresh", refreshFleetTimeout+10*time.Second, a.refreshNetworkHandler)
 	handleLong("POST /api/devices/{id}/refresh", refreshFleetTimeout+10*time.Second, a.refreshDeviceHandler)
 	handle("GET /api/triage/runbooks", a.listTriageRunbooks)
@@ -524,6 +530,11 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 		handle("GET /api/network/vlan2/runs", a.listVLAN2)
 	}
 	handle("GET /api/ipam", a.listIPAM)
+	if apOnlyUnlocked {
+		handle("POST /api/ipam/sweep", a.runIPAMSweep)
+		handle("POST /api/ipam/leases/import", a.importLeasesHandler)
+		handle("GET /api/ipam/leases/import", a.getImportedLeases)
+	}
 	handle("GET /api/ipam/free", a.ipamFreeAddressHandler)
 	handle("GET /api/ipam/pool-suggestions", a.listPoolSuggestions)
 	handle("GET /api/ipam/queue", a.listIPAMQueue)
