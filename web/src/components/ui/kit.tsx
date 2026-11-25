@@ -1,5 +1,5 @@
 import { Fragment, useId, useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { RefreshCw } from "lucide-react";
 import { useDialog } from "./dialog";
 import { readDevicesNow } from "../../stateRefresh";
@@ -47,6 +47,7 @@ export function Button({
   mobileOnly = false,
   id,
   linkTone = "inherit",
+  buttonRef,
 }: {
   children?: ReactNode;
   variant?: "primary" | "secondary" | "ghost" | "danger" | "link" | "nav" | "icon" | "tile";
@@ -67,9 +68,11 @@ export function Button({
   mobileOnly?: boolean;
   id?: string;
   linkTone?: "inherit" | "primary";
+  buttonRef?: Ref<HTMLButtonElement>;
 }) {
   return (
     <button
+      ref={buttonRef}
       id={id}
       type={type}
       className={`ui-btn ui-btn-${variant}${linkTone === "primary" ? " ui-btn-link-primary" : ""}${size === "sm" ? " ui-btn-sm" : ""}${active ? " active" : ""}${mobileOnly ? " ui-btn-mobile-only" : ""}${className ? " " + className : ""}`}

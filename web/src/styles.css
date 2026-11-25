@@ -844,7 +844,7 @@ tr.selected td {
   align-items: start;
 }
 .fp-card {
-  overflow: hidden;
+  overflow: visible;
 }
 .fp-toolbar {
   display: flex;
@@ -4250,7 +4250,8 @@ td:nth-child(4) {
 .fp-track-pop {
   display: grid;
   gap: 12px;
-  min-width: 240px;
+  min-width: min(240px, calc(100vw - 48px));
+  max-width: 100%;
   padding: 4px;
 }
 .fp-track-state {
