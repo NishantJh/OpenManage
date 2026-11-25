@@ -99,42 +99,115 @@ func PlanMDNSReflector(router *Input, name string, findings *[]Finding) Device {
 	if _, ok := FindInterface(router.Cfg, name); !ok {
 		return block(fmt.Sprintf("The network %q does not exist on the router.", name))
 	}
+	lanDev := ucicfg.CleanValue(router.Cfg["network.lan.device"])
+	if lanDev == "" {
+		lanDev = ucicfg.CleanValue(router.Cfg["network.lan.ifname"])
+	}
+	netDev := ucicfg.CleanValue(router.Cfg["network."+name+".device"])
+	if lanDev == "" || netDev == "" {
+		return block("The interface names for the main network and " + name + " could not be read.")
+	}
 	after := CloneUCI(router.Cfg)
 	addRule(after, name+"_mdns", map[string]string{
 		"src": name, "proto": "udp", "dest_port": "5353", "target": "ACCEPT",
 	}, &d, fmt.Sprintf("Allow mDNS (5353/udp) from %s to the router so the reflector can answer.", name))
 
-	// umdns keeps one instance section with a network list. Add the new network next to
-	// the LAN; an existing list is never replaced.
+	// avahi-daemon is the reflector. Its UCI section lists the interfaces it may reflect
+	// between; only the LAN and the chosen network are added, never every interface.
 	section := ""
-	for _, sec := range ucicfg.Sections(after, "umdns", "umdns") {
+	for _, sec := range ucicfg.Sections(after, "avahi-daemon", "avahi-daemon") {
 		section = sec
 		break
 	}
 	if section == "" {
-		AddSection(after, "umdns", "instance", "umdns", map[string]string{
-			"disabled": "0", "network": "lan\n" + name,
+		AddSection(after, "avahi-daemon", "settings", "avahi-daemon", map[string]string{
+			"enabled": "1", "enable_reflector": "1", "allow_interfaces": lanDev + "\n" + netDev,
 		})
-		d.Summary = append(d.Summary, "Turn on the mDNS reflector (umdns) for the main network and "+name+".")
+		d.Summary = append(d.Summary, "Turn on the avahi mDNS reflector for "+lanDev+" and "+netDev+".")
 	} else {
-		nets := ucicfg.Tokens(after["umdns."+section+".network"])
-		if !containsToken(nets, name) {
-			nets = append(nets, name)
-			after["umdns."+section+".network"] = strings.Join(nets, "\n")
-			d.Summary = append(d.Summary, "Add "+name+" to the mDNS reflector (umdns).")
+		if after["avahi-daemon."+section+".enabled"] == "0" {
+			after["avahi-daemon."+section+".enabled"] = "1"
+			d.Summary = append(d.Summary, "Turn the avahi mDNS reflector back on.")
 		}
-		if after["umdns."+section+".disabled"] == "1" {
-			after["umdns."+section+".disabled"] = "0"
-			d.Summary = append(d.Summary, "Turn the mDNS reflector back on.")
+		if after["avahi-daemon."+section+".enable_reflector"] != "1" {
+			after["avahi-daemon."+section+".enable_reflector"] = "1"
+			d.Summary = append(d.Summary, "Turn on avahi reflection.")
+		}
+		ifaces := ucicfg.Tokens(after["avahi-daemon."+section+".allow_interfaces"])
+		changed := false
+		for _, dev := range []string{lanDev, netDev} {
+			if !containsToken(ifaces, dev) {
+				ifaces = append(ifaces, dev)
+				changed = true
+			}
+		}
+		if changed {
+			after["avahi-daemon."+section+".allow_interfaces"] = strings.Join(ifaces, "\n")
+			d.Summary = append(d.Summary, "Add "+netDev+" to the avahi reflector's allowed interfaces.")
 		}
 	}
-	add("note", "mdns_package", "Install umdns from the package catalog on the router first (Updates > Packages). The reflector is off until this preview is applied.")
+	add("note", "mdns_package", "Install avahi-daemon from the package catalog on the router first (Updates > Packages). The reflector is off until this preview is applied.")
 	add("note", "mdns_warning", "Casting and printer discovery may cross networks once the reflector is on. It is off by default and can be undone.")
 	d.Changes = ucicfg.Diff(router.Cfg, after)
 	if len(d.Changes) == 0 {
 		d.Status = "unchanged"
 	}
 	return d
+}
+
+// dnsmasqEnabled reports a DHCP server that is not switched off. The guest pool needs it.
+func dnsmasqEnabled(cfg Config) bool {
+	for _, sec := range ucicfg.Sections(cfg, "dhcp", "dnsmasq") {
+		if cfg["dhcp."+sec+".disabled"] != "1" {
+			return true
+		}
+	}
+	return false
+}
+
+// firewallEnabled reports a firewall defaults section that is not switched off.
+func firewallEnabled(cfg Config) bool {
+	for _, sec := range ucicfg.Sections(cfg, "firewall", "defaults") {
+		if cfg["firewall."+sec+".disabled"] != "1" {
+			return true
+		}
+	}
+	return false
+}
+
+// uplinkZoneForAP finds the network the AP uses to reach the internet and the firewall
+// zone that carries it. A bridged AP uses its LAN; a repeater uses wwan/wan. The guest
+// forwarding, NAT and block rules all target this zone, never a hardcoded "lan".
+func uplinkZoneForAP(ap *Input) (name, section string, ok bool) {
+	uplink := ""
+	for _, sec := range ucicfg.Sections(ap.Cfg, "network", "interface") {
+		proto := ap.Cfg["network."+sec+".proto"]
+		if sec == "wan" || sec == "wan6" || sec == "wwan" || proto == "pppoe" {
+			uplink = sec
+			break
+		}
+		if proto == "dhcp" && ap.Cfg["network."+sec+".device"] != ap.Net.Bridge {
+			uplink = sec
+			break
+		}
+	}
+	if uplink == "" && ap.Cfg["network.lan.proto"] == "static" {
+		uplink = "lan"
+	}
+	if uplink == "" {
+		return "", "", false
+	}
+	for _, z := range ap.Firewall.Zones {
+		if containsToken(z.Networks, uplink) {
+			return z.Name, z.Section, true
+		}
+	}
+	for _, z := range ap.Firewall.Zones {
+		if z.Name == uplink {
+			return z.Name, z.Section, true
+		}
+	}
+	return "", "", false
 }
 
 // APGuestOptions carries the administrator's choices for the AP-local guest zone (V10).
@@ -173,6 +246,16 @@ func PlanAPGuestZone(ap *Input, opts APGuestOptions, findings *[]Finding) Device
 	if lan == nil {
 		return block("The access point's LAN address could not be read, so the guest zone cannot be kept away from the home network.")
 	}
+	if !dnsmasqEnabled(ap.Cfg) {
+		return block("The DHCP server (dnsmasq) is off on this access point, so guests cannot get an address.")
+	}
+	if !firewallEnabled(ap.Cfg) {
+		return block("The firewall is off on this access point, so the guest zone cannot be kept away from the home network.")
+	}
+	uplinkName, uplinkSection, ok := uplinkZoneForAP(ap)
+	if !ok {
+		return block("The access point's uplink network or firewall zone could not be found, so the guest zone cannot be kept away from the home network.")
+	}
 	if networksOverlap(opts.Subnet, lan) {
 		return block(fmt.Sprintf("The guest subnet %s overlaps the access point's LAN subnet %s.", opts.Subnet, lan))
 	}
@@ -181,10 +264,6 @@ func PlanAPGuestZone(ap *Input, opts APGuestOptions, findings *[]Finding) Device
 	}
 	if SectionExists(ap.Cfg, "network", "dev_"+opts.Name) {
 		return block(fmt.Sprintf("A device section named dev_%s already exists on this access point.", opts.Name))
-	}
-	lanZone := zoneForNetwork(ap.Firewall, "lan")
-	if lanZone == nil {
-		return block("No LAN firewall zone was found on this access point.")
 	}
 	radios := wifiRadioSections(ap.Cfg)
 	if len(radios) == 0 {
@@ -219,21 +298,28 @@ func PlanAPGuestZone(ap *Input, opts APGuestOptions, findings *[]Finding) Device
 	AddSection(after, "firewall", opts.Name, "zone", map[string]string{
 		"name": opts.Name, "input": "REJECT", "output": "ACCEPT", "forward": "REJECT", "network": opts.Name,
 	})
-	addForwarding(after, ap.Firewall, opts.Name, "lan", true, &d)
-	// The forwarding reaches the internet through the home router, so the home LAN must
-	// be blocked explicitly. Rules are evaluated before forwardings.
-	addRule(after, opts.Name+"_block_lan", map[string]string{
-		"src": opts.Name, "dest": "lan", "dest_ip": lan.String(), "target": "REJECT",
-	}, &d, "Block guests from reaching the home network.")
+	addForwarding(after, ap.Firewall, opts.Name, uplinkName, true, &d)
+	// The forwarding reaches the internet through the uplink, so every private network
+	// behind it must be blocked explicitly. Rules are evaluated before forwardings.
+	for _, b := range []struct{ name, cidr, text string }{
+		{"lan", lan.String(), "Block guests from reaching the home network."},
+		{"10", "10.0.0.0/8", "Block guests from reaching other private networks (10.0.0.0/8)."},
+		{"172", "172.16.0.0/12", "Block guests from reaching other private networks (172.16.0.0/12)."},
+		{"192", "192.168.0.0/16", "Block guests from reaching other private networks (192.168.0.0/16)."},
+	} {
+		addRule(after, opts.Name+"_block_"+b.name, map[string]string{
+			"src": opts.Name, "dest": uplinkName, "dest_ip": b.cidr, "target": "REJECT",
+		}, &d, b.text)
+	}
 	addRule(after, opts.Name+"_dhcp", map[string]string{"src": opts.Name, "proto": "udp", "dest_port": "67", "target": "ACCEPT"}, &d,
 		"Allow DHCP from the access point.")
 	addRule(after, opts.Name+"_dns", map[string]string{"src": opts.Name, "proto": "tcp udp", "dest_port": "53", "target": "ACCEPT"}, &d,
 		"Allow DNS from the access point.")
 	addRule(after, opts.Name+"_ntp", map[string]string{"src": opts.Name, "proto": "udp", "dest_port": "123", "target": "ACCEPT"}, &d,
 		"Allow NTP from the access point.")
-	// NAT on the AP's LAN zone: guest traffic leaves through the wireless backhaul.
-	after["firewall."+lanZone.Section+".masq"] = "1"
-	d.Summary = append(d.Summary, "Turn on NAT on the access point's LAN zone (double NAT).")
+	// NAT on the AP's uplink zone: guest traffic leaves through the wireless backhaul.
+	after["firewall."+uplinkSection+".masq"] = "1"
+	d.Summary = append(d.Summary, "Turn on NAT on the access point's uplink zone (double NAT).")
 
 	encryption := opts.Encryption
 	if encryption == "" {

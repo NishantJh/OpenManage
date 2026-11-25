@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -93,12 +94,15 @@ func vlan2TestConfig() uciConfig {
 	return uciConfig{
 		"network.lan": "interface", "network.lan.proto": "static",
 		"network.lan.ipaddr": "192.168.1.2", "network.lan.netmask": "255.255.255.0",
-		"network.brlan": "device", "network.brlan.type": "bridge",
+		"network.lan.device": "br-lan",
+		"network.brlan":      "device", "network.brlan.type": "bridge",
 		"network.brlan.name": "br-lan", "network.brlan.ports": "lan1\nlan2",
 		"network.iot": "interface", "network.iot.proto": "static", "network.iot.device": "br-lan.30",
-		"firewall.lan": "zone", "firewall.lan.name": "lan", "firewall.lan.network": "lan",
+		"firewall.@defaults[0]": "defaults",
+		"firewall.lan":          "zone", "firewall.lan.name": "lan", "firewall.lan.network": "lan",
 		"firewall.iot": "zone", "firewall.iot.name": "iot", "firewall.iot.network": "iot",
-		"wireless.radio0": "wifi-device", "wireless.radio0.band": "2g",
+		"dhcp.@dnsmasq[0]": "dnsmasq",
+		"wireless.radio0":  "wifi-device", "wireless.radio0.band": "2g",
 		"wireless.radio1": "wifi-device", "wireless.radio1.band": "5g",
 	}
 }
@@ -123,19 +127,19 @@ func TestVLAN2MDNSPlanAddsReflectorAndRule(t *testing.T) {
 	if _, ok := changes["firewall.iot_mdns"]; !ok {
 		t.Fatalf("no mDNS firewall rule: %+v", d.Changes)
 	}
-	if got := changes["umdns.instance.network"].New; got != "lan\niot" {
-		t.Fatalf("umdns network = %q, want lan and iot", got)
+	if got := changes["avahi-daemon.settings.allow_interfaces"].New; got != "br-lan\nbr-lan.30" {
+		t.Fatalf("avahi interfaces = %q, want br-lan and br-lan.30", got)
 	}
-	if changes["umdns.instance"].New != "umdns" {
-		t.Fatalf("no umdns instance section: %+v", d.Changes)
+	if changes["avahi-daemon.settings"].New != "avahi-daemon" {
+		t.Fatalf("no avahi-daemon section: %+v", d.Changes)
 	}
 }
 
 func TestVLAN2MDNSPlanKeepsExistingNetworkList(t *testing.T) {
 	cfg := vlan2TestConfig()
-	cfg["umdns.instance"] = "umdns"
-	cfg["umdns.instance.network"] = "lan"
-	cfg["umdns.instance.disabled"] = "1"
+	cfg["avahi-daemon.settings"] = "avahi-daemon"
+	cfg["avahi-daemon.settings.allow_interfaces"] = "br-lan"
+	cfg["avahi-daemon.settings.enabled"] = "0"
 	input := vlan2TestInput(cfg)
 	findings := []vlanPlanFinding{}
 	d := vlanplan.PlanMDNSReflector(&input, "iot", &findings)
@@ -143,11 +147,11 @@ func TestVLAN2MDNSPlanKeepsExistingNetworkList(t *testing.T) {
 	for _, c := range d.Changes {
 		changes[c.Path] = c
 	}
-	if got := changes["umdns.instance.network"].New; got != "lan\niot" {
-		t.Fatalf("umdns network = %q, want lan and iot", got)
+	if got := changes["avahi-daemon.settings.allow_interfaces"].New; got != "br-lan\nbr-lan.30" {
+		t.Fatalf("avahi interfaces = %q, want br-lan and br-lan.30", got)
 	}
-	if got := changes["umdns.instance.disabled"].New; got != "0" {
-		t.Fatalf("umdns disabled = %q, want 0", got)
+	if got := changes["avahi-daemon.settings.enabled"].New; got != "1" {
+		t.Fatalf("avahi enabled = %q, want 1", got)
 	}
 }
 
@@ -181,13 +185,17 @@ func TestVLAN2APGuestPlanBuildsZoneAndSSIDs(t *testing.T) {
 	}
 	for _, path := range []string{
 		"network.dev_guest", "network.guest", "dhcp.guest", "firewall.guest",
-		"firewall.fwd_guest_lan", "firewall.guest_block_lan", "firewall.guest_dhcp",
+		"firewall.fwd_guest_lan", "firewall.guest_block_lan", "firewall.guest_block_10",
+		"firewall.guest_block_172", "firewall.guest_block_192", "firewall.guest_dhcp",
 		"firewall.guest_dns", "firewall.guest_ntp", "firewall.lan.masq",
 		"wireless.om_guest_guest_radio0", "wireless.om_guest_guest_radio1",
 	} {
 		if _, ok := changes[path]; !ok {
 			t.Errorf("missing change %s", path)
 		}
+	}
+	if got := changes["firewall.guest_block_lan.target"].New; got != "REJECT" {
+		t.Errorf("guest_block_lan target = %q, want REJECT", got)
 	}
 	if got := changes["firewall.lan.masq"].New; got != "1" {
 		t.Errorf("lan masq = %q, want 1", got)
@@ -288,15 +296,15 @@ func TestVLAN2MDNSApplyAndUndoOverFakeRouter(t *testing.T) {
 	}
 	f := &fakeUCI{cfg: cloneUCI(cfg)}
 	stageAndVerify(t, f, ops, "")
-	if f.cfg["firewall.iot_mdns"] != "rule" || f.cfg["umdns.instance"] != "umdns" {
+	if f.cfg["firewall.iot_mdns"] != "rule" || f.cfg["avahi-daemon.settings"] != "avahi-daemon" {
 		t.Fatalf("apply did not write the reflector: %+v", f.cfg)
 	}
 	stageAndVerify(t, f, undo, "")
 	if _, ok := f.cfg["firewall.iot_mdns"]; ok {
 		t.Fatal("undo left the mDNS rule behind")
 	}
-	if _, ok := f.cfg["umdns.instance"]; ok {
-		t.Fatal("undo left the umdns section behind")
+	if _, ok := f.cfg["avahi-daemon.settings"]; ok {
+		t.Fatal("undo left the avahi-daemon section behind")
 	}
 }
 
@@ -343,5 +351,87 @@ func TestVLAN2RoutesAreDarkWhileLocked(t *testing.T) {
 		if strings.Contains(p, "/vlan2/") {
 			t.Fatalf("locked gate registered %s", p)
 		}
+	}
+}
+
+func TestVLAN2APGuestUsesRepeaterUplinkZone(t *testing.T) {
+	cfg := vlan2TestConfig()
+	cfg["network.wwan"] = "interface"
+	cfg["network.wwan.proto"] = "dhcp"
+	cfg["network.wwan.device"] = "phy0-sta0"
+	cfg["firewall.wan"] = "zone"
+	cfg["firewall.wan.name"] = "wan"
+	cfg["firewall.wan.network"] = "wan wwan"
+	input := vlan2TestInput(cfg)
+	subnet, _ := vlanplan.ParseSubnet("192.168.99.0/24")
+	findings := []vlanPlanFinding{}
+	d := vlanplan.PlanAPGuestZone(&input, vlanplan.APGuestOptions{
+		Name: "guest", Subnet: subnet, SSID: "Guests", WirelessBackhaul: true,
+	}, &findings)
+	if d.Status != "ready" {
+		t.Fatalf("status = %q (%s)", d.Status, d.Reason)
+	}
+	changes := map[string]configChange{}
+	for _, c := range d.Changes {
+		changes[c.Path] = c
+	}
+	if got := changes["firewall.wan.masq"].New; got != "1" {
+		t.Fatalf("wan masq = %q, want 1", got)
+	}
+	if _, ok := changes["firewall.fwd_guest_wan"]; !ok {
+		t.Fatal("no forwarding to the wan zone")
+	}
+	if got := changes["firewall.guest_block_lan.dest"].New; got != "wan" {
+		t.Fatalf("block dest = %q, want wan", got)
+	}
+}
+
+func TestVLAN2APGuestRefusesMissingServices(t *testing.T) {
+	subnet, _ := vlanplan.ParseSubnet("192.168.99.0/24")
+	for _, tc := range []struct {
+		name string
+		del  string
+		want string
+	}{
+		{"no dnsmasq", "dhcp.@dnsmasq[0]", "dnsmasq"},
+		{"no firewall", "firewall.@defaults[0]", "firewall"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := vlan2TestConfig()
+			delete(cfg, tc.del)
+			input := vlan2TestInput(cfg)
+			findings := []vlanPlanFinding{}
+			d := vlanplan.PlanAPGuestZone(&input, vlanplan.APGuestOptions{
+				Name: "guest", Subnet: subnet, SSID: "Guests", WirelessBackhaul: true,
+			}, &findings)
+			if d.Status != "blocked" || !strings.Contains(d.Reason, tc.want) {
+				t.Fatalf("status=%q reason=%q, want blocked with %q", d.Status, d.Reason, tc.want)
+			}
+		})
+	}
+}
+
+func TestVLAN2FinalStatusKeepsFailedUndoRetryable(t *testing.T) {
+	if got := vlan2FinalStatus(false, true); got != "applied" {
+		t.Fatalf("apply ok = %q", got)
+	}
+	if got := vlan2FinalStatus(false, false); got != "failed" {
+		t.Fatalf("apply failed = %q", got)
+	}
+	if got := vlan2FinalStatus(true, true); got != "undone" {
+		t.Fatalf("undo ok = %q", got)
+	}
+	if got := vlan2FinalStatus(true, false); got != "applied" {
+		t.Fatalf("failed undo = %q, want applied so it can be retried", got)
+	}
+}
+
+func TestVLAN2APGuestPreviewRequiresReconnectAck(t *testing.T) {
+	a := &app{}
+	rec := httptest.NewRecorder()
+	a.previewVLAN2APGuest(rec, attentionTestRequest("POST", "/api/network/vlan2/ap-guest/preview", "", "admin",
+		`{"ap_device_id":"11111111-1111-1111-1111-111111111111","name":"guest","ssid":"Guests"}`))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
 }

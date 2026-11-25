@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -13,7 +12,6 @@ import (
 
 	"github.com/NishantJh/OpenManage/cmd/openmanage/vlanplan"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // VLAN phase 2 (docs/vlans.md V9 and V10), dark behind vlan2Unlocked. V9 is the opt-in
@@ -86,6 +84,21 @@ func scanVLAN2Run(row pgx.Row) (vlan2Run, error) {
 
 func vlan2AAD(id int64, deviceID string) string {
 	return fmt.Sprintf("openmanage:vlan2:%d:%s", id, deviceID)
+}
+
+// vlan2FinalStatus keeps a failed undo retryable: the change is still applied, so the
+// status returns to applied with the failure in detail.
+func vlan2FinalStatus(undo, ok bool) string {
+	if undo {
+		if ok {
+			return "undone"
+		}
+		return "applied"
+	}
+	if ok {
+		return "applied"
+	}
+	return "failed"
 }
 
 func vlan2Input(cfg uciConfig, id, name, role string) vlanPlanInput {
@@ -183,6 +196,10 @@ func (a *app) previewVLAN2MDNS(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "apply the router VLAN first")
 		return
 	}
+	if routerRun.Preset == "guest" {
+		writeError(w, http.StatusBadRequest, "mDNS reflection is not offered for a guest or isolated network.")
+		return
+	}
 	cfg, msg := a.readVLANApplyConfig(r.Context(), routerRun.RouterDeviceID)
 	if msg != "" {
 		writeError(w, http.StatusConflict, msg)
@@ -221,11 +238,12 @@ func (a *app) previewVLAN2MDNS(w http.ResponseWriter, r *http.Request) {
 }
 
 type vlan2APGuestRequest struct {
-	APDeviceID string `json:"ap_device_id"`
-	Name       string `json:"name"`
-	Subnet     string `json:"subnet,omitempty"`
-	SSID       string `json:"ssid"`
-	Passphrase string `json:"passphrase,omitempty"`
+	APDeviceID           string `json:"ap_device_id"`
+	Name                 string `json:"name"`
+	Subnet               string `json:"subnet,omitempty"`
+	SSID                 string `json:"ssid"`
+	Passphrase           string `json:"passphrase,omitempty"`
+	AcknowledgeReconnect bool   `json:"acknowledge_reconnect,omitempty"`
 }
 
 // previewVLAN2APGuest serves POST /api/network/vlan2/ap-guest/preview. The access point
@@ -238,6 +256,10 @@ func (a *app) previewVLAN2APGuest(w http.ResponseWriter, r *http.Request) {
 	var in vlan2APGuestRequest
 	if err := decodeJSONBody(w, r, vlan2BodyLimit, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid AP guest zone request")
+		return
+	}
+	if !in.AcknowledgeReconnect {
+		writeError(w, http.StatusBadRequest, "acknowledge that the Wi-Fi radios reload and clients may reconnect")
 		return
 	}
 	if !validUUID(in.APDeviceID) {
@@ -374,6 +396,15 @@ func (a *app) startVLAN2(w http.ResponseWriter, r *http.Request, undo bool) {
 		writeError(w, http.StatusInternalServerError, "could not load the preview")
 		return
 	}
+	if run.Kind == "ap_guest" {
+		var ack struct {
+			AcknowledgeReconnect bool `json:"acknowledge_reconnect"`
+		}
+		if err := decodeJSONBody(w, r, 512, &ack); err != nil || !ack.AcknowledgeReconnect {
+			writeError(w, http.StatusBadRequest, "acknowledge that the Wi-Fi radios reload and clients may reconnect")
+			return
+		}
+	}
 	if undo {
 		if run.Status != "applied" {
 			writeError(w, http.StatusConflict, "this change is not applied")
@@ -456,11 +487,6 @@ func (a *app) startVLAN2(w http.ResponseWriter, r *http.Request, undo bool) {
 		return
 	}
 	if _, err := tx.Exec(r.Context(), `UPDATE vlan2_runs SET status=$2, started_at=NOW(), finished_at=NULL, detail='' WHERE id=$1`, id, status); err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			writeError(w, http.StatusConflict, "another VLAN phase 2 change is running")
-			return
-		}
 		writeError(w, http.StatusInternalServerError, "could not start the change")
 		return
 	}
@@ -482,13 +508,7 @@ func (a *app) startVLAN2(w http.ResponseWriter, r *http.Request, undo bool) {
 		unlock := a.vlanAPApplyLocks.lock(run.DeviceID)
 		defer unlock()
 		detail, guards := a.applyVLANOps(ctx, run.DeviceID, ops, user.ID, secret)
-		final := "applied"
-		if undo {
-			final = "undone"
-		}
-		if guards == nil {
-			final = "failed"
-		}
+		final := vlan2FinalStatus(undo, guards != nil)
 		a.finishVLAN2(id, run, final, detail, guards, undo, user.ID)
 	}()
 	writeJSON(w, http.StatusAccepted, run)
