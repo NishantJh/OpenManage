@@ -147,6 +147,21 @@
   --fp-ap-name: #1f2433;
   --fp-client-on: #12a15e;
   --fp-client-off: #e5484d;
+  /* Wi-Fi reach zone palette (M3): ordered green -> amber -> red-orange, CVD-safe on light SVG canvas. */
+  --reach-strong: rgba(13, 165, 132, 0.34);
+  --reach-usable: rgba(245, 178, 25, 0.3);
+  --reach-weak: rgba(220, 62, 36, 0.28);
+  --reach-strong-line: #059669;
+  --reach-usable-line: #b45309;
+  --reach-weak-line: #c8321b;
+  --reach-strong-chip: #dcfce7;
+  --reach-usable-chip: #fef3c7;
+  --reach-weak-chip: #fee2e2;
+  --reach-strong-ink: #065f46;
+  --reach-usable-ink: #78350f;
+  --reach-weak-ink: #7f1d1d;
+  --reach-arc: rgba(52, 64, 84, 0.22);
+  --reach-arc-weak: rgba(52, 64, 84, 0.14);
 
   /* Exact palette: the dark scale inverted so contrast carries over, for rules that predate v2.
      Names are <family>-<step>, darkest step 00. New work uses the semantic tokens above. */
@@ -548,6 +563,21 @@
   --warn-ink: #f2b84b;
   --bad-ink: #ff7373;
   --info-ink: #6ba8ff;
+  /* Wi-Fi reach zone palette (dark): SVG floor canvas stays light, legend adopts dark surface contrast. */
+  --reach-strong: rgba(16, 185, 129, 0.36);
+  --reach-usable: rgba(251, 191, 36, 0.32);
+  --reach-weak: rgba(248, 90, 62, 0.3);
+  --reach-strong-line: #34d399;
+  --reach-usable-line: #fbbf24;
+  --reach-weak-line: #f87171;
+  --reach-strong-chip: #dcfce7;
+  --reach-usable-chip: #fef3c7;
+  --reach-weak-chip: #fee2e2;
+  --reach-strong-ink: #065f46;
+  --reach-usable-ink: #78350f;
+  --reach-weak-ink: #7f1d1d;
+  --reach-arc: rgba(52, 64, 84, 0.22);
+  --reach-arc-weak: rgba(52, 64, 84, 0.14);
 
   /* Exact dark palette, kept for the pre-v2 rules. */
 

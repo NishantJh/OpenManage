@@ -192,7 +192,8 @@ export default function MapPage({
   const readoutAt =
     reachData && reachOn
       ? (x: number, y: number) => {
-          const hit = reachAt(reachData, view.placements, x, y);
+          const active = view.placements.filter((a) => online(a.device_id));
+          const hit = reachAt(reachData, active, x, y);
           return hit ? "About " + Math.round(hit.dbm) + " dBm, " + hit.label.toLowerCase() : null;
         }
       : undefined;
