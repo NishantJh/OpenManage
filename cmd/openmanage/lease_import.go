@@ -39,9 +39,9 @@ func validImportedHostname(s string) bool {
 
 // parseLeaseImport reads the common lease formats. It returns a user-safe message for an
 // input that is too large or a format it does not know.
-func parseLeaseImport(text, format string) ([]importedLease, int, string) {
+func parseLeaseImport(text, format string) ([]importedLease, int, string, string) {
 	if len(text) > leaseImportMaxBytes {
-		return nil, 0, "the lease file is larger than 4 MB"
+		return nil, 0, "", "the lease file is larger than 4 MB"
 	}
 	format = strings.ToLower(strings.TrimSpace(format))
 	if format == "" {
@@ -52,7 +52,7 @@ func parseLeaseImport(text, format string) ([]importedLease, int, string) {
 		}
 	}
 	if format != "openwrt" && format != "dnsmasq" && format != "isc" {
-		return nil, 0, "format must be openwrt, dnsmasq or isc"
+		return nil, 0, "", "format must be openwrt, dnsmasq or isc"
 	}
 	byIP := map[string]importedLease{}
 	var order []string
@@ -119,19 +119,19 @@ func parseLeaseImport(text, format string) ([]importedLease, int, string) {
 		}
 	}
 	if len(order) > leaseImportMaxRows {
-		return nil, skipped, "the lease file has more than 5000 leases"
+		return nil, skipped, format, "the lease file has more than 5000 leases"
 	}
 	out := make([]importedLease, 0, len(order))
 	for _, ip := range order {
 		out = append(out, byIP[ip])
 	}
-	return out, skipped, ""
+	return out, skipped, format, ""
 }
 
 // importLeases replaces the previous import in one transaction. Only the keyed MAC hash
 // and the masked hint are stored.
 func (a *app) importLeases(ctx context.Context, text, format, userID string) (int, int, time.Time, string) {
-	leases, skipped, msg := parseLeaseImport(text, format)
+	leases, skipped, detected, msg := parseLeaseImport(text, format)
 	if msg != "" {
 		return 0, skipped, time.Time{}, msg
 	}
@@ -154,12 +154,12 @@ func (a *app) importLeases(ctx context.Context, text, format, userID string) (in
 	for _, l := range leases {
 		if _, err := tx.Exec(ctx, `INSERT INTO imported_leases(ip,mac_key,mac_hint,hostname,source,imported_at,imported_by)
 			VALUES($1,$2,$3,$4,$5,$6,NULLIF($7,'')::uuid)`,
-			l.IP, clientKey(key, l.MAC), maskMAC(l.MAC), l.Hostname, format, now, userID); err != nil {
+			l.IP, clientKey(key, l.MAC), maskMAC(l.MAC), l.Hostname, detected, now, userID); err != nil {
 			return 0, skipped, time.Time{}, "could not save the imported leases"
 		}
 	}
 	if err := insertAuditEvent(ctx, tx, userID, "ipam.leases.import", "ipam", "",
-		map[string]any{"imported": len(leases), "skipped": skipped, "format": format}); err != nil {
+		map[string]any{"imported": len(leases), "skipped": skipped, "format": detected}); err != nil {
 		return 0, skipped, time.Time{}, "could not save the imported leases"
 	}
 	if err := tx.Commit(ctx); err != nil {

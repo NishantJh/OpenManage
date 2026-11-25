@@ -18,7 +18,7 @@ func TestParseLeaseImportOpenWrt(t *testing.T) {
 short line
 1700000000 aa:bb:cc:00:00:04 192.168.1.53 printer 01:aa:bb:cc:00:00:04
 `
-	leases, skipped, msg := parseLeaseImport(text, "openwrt")
+	leases, skipped, _, msg := parseLeaseImport(text, "openwrt")
 	if msg != "" {
 		t.Fatal(msg)
 	}
@@ -50,7 +50,7 @@ lease 192.168.1.62 {
   client-hostname "no-mac";
 }
 `
-	leases, _, msg := parseLeaseImport(text, "isc")
+	leases, _, _, msg := parseLeaseImport(text, "isc")
 	if msg != "" {
 		t.Fatal(msg)
 	}
@@ -66,17 +66,17 @@ lease 192.168.1.62 {
 }
 
 func TestParseLeaseImportLimits(t *testing.T) {
-	if _, _, msg := parseLeaseImport(strings.Repeat("x", leaseImportMaxBytes+1), "openwrt"); msg == "" {
+	if _, _, _, msg := parseLeaseImport(strings.Repeat("x", leaseImportMaxBytes+1), "openwrt"); msg == "" {
 		t.Fatal("an oversized file was accepted")
 	}
 	var b strings.Builder
 	for i := 0; i < leaseImportMaxRows+1; i++ {
 		b.WriteString("1700000000 aa:bb:cc:00:00:01 10.0." + strconv.Itoa(i/256) + "." + strconv.Itoa(i%256) + " phone\n")
 	}
-	if _, _, msg := parseLeaseImport(b.String(), "openwrt"); !strings.Contains(msg, "5000") {
+	if _, _, _, msg := parseLeaseImport(b.String(), "openwrt"); !strings.Contains(msg, "5000") {
 		t.Fatalf("too many rows: %q", msg)
 	}
-	if _, _, msg := parseLeaseImport("x", "unknown"); msg == "" {
+	if _, _, _, msg := parseLeaseImport("x", "unknown"); msg == "" {
 		t.Fatal("an unknown format was accepted")
 	}
 }
@@ -109,8 +109,18 @@ func TestImportLeasesStoresNoFullMAC(t *testing.T) {
 	}
 }
 
+func TestParseLeaseImportDetectsFormat(t *testing.T) {
+	if _, _, format, _ := parseLeaseImport("1700000000 aa:bb:cc:00:00:01 192.168.1.50 phone\n", ""); format != "openwrt" {
+		t.Fatalf("detected = %q, want openwrt", format)
+	}
+	if _, _, format, _ := parseLeaseImport("lease 192.168.1.60 {\n hardware ethernet aa:bb:cc:00:00:06;\n}\n", ""); format != "isc" {
+		t.Fatalf("detected = %q, want isc", format)
+	}
+}
+
 func TestBuildIPAMViewUsesImportedNames(t *testing.T) {
 	in := ipamInputs{
+		NetworkMode:   "ap_only",
 		ImportedNames: map[string]string{"192.168.1.50": "Phone"},
 		Observations: []ipamObsInput{{DeviceID: "d", Name: "AP1", Obs: ipamObservation{
 			ObservedAt: time.Now(),
@@ -129,6 +139,11 @@ func TestBuildIPAMViewUsesImportedNames(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("imported source missing: %+v", v.Addresses[0].Sources)
+	}
+	// Router mode reads its own leases; an imported name is not used.
+	in.NetworkMode = "router"
+	if v := buildIPAMView(in); v.Addresses[0].Hostname == "Phone" {
+		t.Fatal("router mode used an imported name")
 	}
 }
 

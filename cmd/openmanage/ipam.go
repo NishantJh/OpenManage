@@ -591,11 +591,14 @@ func buildIPAMView(in ipamInputs) ipamView {
 		return a < b
 	})
 	// Imported lease names (AO7) fill a row that has no better name. They are a name
-	// source only: no lease, no reservation and no fixed-IP flag is invented.
-	for _, r := range rows {
-		if name := in.ImportedNames[r.IP]; name != "" {
-			r.importedName = name
-			r.sources[ipamSourceImported] = true
+	// source only: no lease, no reservation and no fixed-IP flag is invented. They are
+	// used only in AP-only mode; router mode reads its own leases.
+	if in.NetworkMode == "ap_only" {
+		for _, r := range rows {
+			if name := in.ImportedNames[r.IP]; name != "" {
+				r.importedName = name
+				r.sources[ipamSourceImported] = true
+			}
 		}
 	}
 	order := make([]*ipamRow, 0, len(rows))
@@ -788,14 +791,16 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 	}
 	in.Notes = notes
 	in.ImportedNames = map[string]string{}
-	if irows, ierr := a.db.Query(ctx, `SELECT ip, hostname FROM imported_leases WHERE hostname <> ''`); ierr == nil {
-		for irows.Next() {
-			var ip, name string
-			if irows.Scan(&ip, &name) == nil {
-				in.ImportedNames[ip] = name
+	if apOnlyUnlocked && in.NetworkMode == "ap_only" {
+		if irows, ierr := a.db.Query(ctx, `SELECT ip, hostname FROM imported_leases WHERE hostname <> ''`); ierr == nil {
+			for irows.Next() {
+				var ip, name string
+				if irows.Scan(&ip, &name) == nil {
+					in.ImportedNames[ip] = name
+				}
 			}
+			irows.Close()
 		}
-		irows.Close()
 	}
 	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.address, d.dhcp_host FROM devices d ORDER BY d.name, d.id`)
 	if err != nil {
