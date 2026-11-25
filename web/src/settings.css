@@ -141,7 +141,7 @@
   margin-top: 8px;
 }
 .settings-editor-control > small {
-  color: var(--gray-80);
+  color: var(--muted);
   font-size: 9px;
 }
 .settings-editor-control > small output {
@@ -244,7 +244,7 @@
   font-size: 10px;
 }
 .settings-section-title small {
-  color: var(--gray-80);
+  color: var(--muted);
   font-size: 9px;
 }
 .settings-section dl {
@@ -721,7 +721,7 @@
     display: none;
   }
   .settings-field {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .settings-pending {

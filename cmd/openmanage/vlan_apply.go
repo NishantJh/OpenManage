@@ -217,7 +217,7 @@ func buildVLANApplyOps(changes []configChange) ([]vlanApplyOp, []vlanApplyOp, st
 }
 
 func vlanListOption(option string) bool {
-	return option == "ports" || option == "network" || option == "addresses"
+	return option == "ports" || option == "network" || option == "addresses" || option == "allow_interfaces"
 }
 
 // vlanUndoReverseMove reports why an undo must not run: its stored inverse moves an

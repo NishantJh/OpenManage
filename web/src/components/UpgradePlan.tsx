@@ -9,7 +9,7 @@ import type {
   FirmwareSettings,
   Role,
 } from "../types";
-import { Button, Callout, Select } from "./ui";
+import { Button, Callout, Card, Select } from "./ui";
 
 function Names({
   title,
@@ -158,171 +158,167 @@ export default function UpgradePlan({
   })();
   return (
     <div className="upgrade-plan">
-      <div className="section-head">
-        <div>
-          <h2>Choose an update</h2>
-          <p>
-            Pick a release to see what an update keeps, renames or leaves out. Nothing is built or
-            installed yet.
-          </p>
-        </div>
-        {enabled && canPlan && releases.length > 0 && (
-          <div className="tools">
-            <Select
-              ariaLabel="Release"
-              value={version}
-              onChange={setVersion}
-              options={releases.map((r) => ({ value: r.version, label: releaseLabel(r, current) }))}
-            />
+      <Card
+        icon={<CloudDownload size={16} aria-hidden="true" />}
+        tone="orange"
+        title="Choose an update"
+        subtitle="Pick a release to see what an update keeps, renames or leaves out. Nothing is built or installed yet."
+        action={
+          enabled && canPlan && releases.length > 0 ? (
+            <div className="tools">
+              <Select
+                ariaLabel="Release"
+                value={version}
+                onChange={setVersion}
+                options={releases.map((r) => ({
+                  value: r.version,
+                  label: releaseLabel(r, current),
+                }))}
+              />
+            </div>
+          ) : undefined
+        }
+      >
+        {!enabled ? (
+          <div className="info-card blue">
+            <CloudDownload size={20} />
+            <div>
+              <b>Build server is off</b>
+              <p>
+                Upgrade plans use the OpenWrt build server at <b>{host}</b>, which lists the
+                releases and the packages each one offers. Turning it on lets OpenManage ask it
+                about each device's target and model. Your package list is sent only when an image
+                is built, which is a later step.
+              </p>
+              {role === "admin" ? (
+                <div className="snapshot-controls">
+                  <Button variant="primary" onClick={() => void turnOn()} disabled={busy}>
+                    {busy ? "Turning on…" : "Turn on the build server"}
+                  </Button>
+                </div>
+              ) : (
+                <p>Ask an administrator to turn it on.</p>
+              )}
+              {error && <p>{error}</p>}
+              <span>OPT-IN</span>
+            </div>
+          </div>
+        ) : !canPlan ? (
+          <p className="empty-line">Operators and administrators can view upgrade plans.</p>
+        ) : (
+          <div className="ui-stack">
+            {error ? (
+              <Callout tone="error" className="backup-message">
+                {error}
+              </Callout>
+            ) : /^http:/i.test(settings?.build_server_url ?? "") ? (
+              <Callout tone="warn" className="plan-warnings">
+                This build server uses plain http. Anyone on your network could swap the firmware
+                image it sends. Use https unless it is your own server on a trusted network.
+              </Callout>
+            ) : null}
+            {busy && !plan && <p className="empty-line">Asking the build server…</p>}
+            {plan && (
+              <>
+                <div className="firmware-facts table-card">
+                  <div>
+                    <small>UPGRADE</small>
+                    <b>
+                      {current} → {plan.version}
+                    </b>
+                    <span>{plan.version_code || "revision not reported"}</span>
+                  </div>
+                  <div>
+                    <small>IMAGE PROFILE</small>
+                    <b>{plan.profile || "—"}</b>
+                    <span>{plan.profile_title || "no matching image"}</span>
+                  </div>
+                  <div>
+                    <small>PACKAGE MANAGER</small>
+                    <b>{plan.package_manager}</b>
+                    <span>{plan.kernel ? "kernel " + plan.kernel : ""}</span>
+                  </div>
+                </div>
+                {plan.blockers.map((b) => (
+                  <Callout key={b} tone="error" className="backup-message">
+                    {b}
+                  </Callout>
+                ))}
+                {plan.warnings.length > 0 && (
+                  <Callout tone="warn" className="plan-warnings">
+                    <ul>
+                      {plan.warnings.map((w) => (
+                        <li key={w}>{w}</li>
+                      ))}
+                    </ul>
+                  </Callout>
+                )}
+                {plan.blockers.length === 0 && (
+                  <details className="table-card plan-details">
+                    <summary className="table-meta">
+                      <span className="plan-details-title">
+                        <Package size={15} /> Package details
+                      </span>
+                      <span className="plan-details-hint">
+                        <span className="plan-details-copy">What is kept, renamed or left out</span>
+                        <ChevronDown size={16} className="plan-details-chevron" />
+                      </span>
+                    </summary>
+                    <div className="firmware-grid">
+                      <Names
+                        title="Your packages in the new image"
+                        items={plan.packages.filter((p) => !p.startsWith("-"))}
+                        empty="None besides the release's defaults."
+                        note="on top of the defaults"
+                      />
+                      <Names
+                        title="Not in the official feeds"
+                        items={plan.unavailable}
+                        empty="None. Every package you added is available."
+                        note="install again afterwards"
+                      />
+                      <Names
+                        title="Defaults left out"
+                        items={plan.removed_defaults}
+                        empty="None."
+                        note="you removed these"
+                      />
+                      {plan.renamed.length > 0 && (
+                        <Names
+                          title="Renamed in this release"
+                          items={plan.renamed.map((r) => r.from + " → " + r.to)}
+                          empty=""
+                        />
+                      )}
+                      {plan.dropped.length > 0 && (
+                        <Names title="Dropped in this release" items={plan.dropped} empty="" />
+                      )}
+                      {(plan.not_included ?? []).length > 0 && (
+                        <Names
+                          title="Installed but not in the new image"
+                          items={plan.not_included ?? []}
+                          empty=""
+                          note="the build leaves these out"
+                        />
+                      )}
+                    </div>
+                  </details>
+                )}
+              </>
+            )}
           </div>
         )}
-      </div>
-      {!enabled ? (
-        <div className="info-card blue">
-          <CloudDownload size={20} />
-          <div>
-            <b>Build server is off</b>
-            <p>
-              Upgrade plans use the OpenWrt build server at <b>{host}</b>, which lists the releases
-              and the packages each one offers. Turning it on lets OpenManage ask it about each
-              device's target and model. Your package list is sent only when an image is built,
-              which is a later step.
-            </p>
-            {role === "admin" ? (
-              <div className="snapshot-controls">
-                <Button variant="primary" onClick={() => void turnOn()} disabled={busy}>
-                  {busy ? "Turning on…" : "Turn on the build server"}
-                </Button>
-              </div>
-            ) : (
-              <p>Ask an administrator to turn it on.</p>
-            )}
-            {error && <p>{error}</p>}
-            <span>OPT-IN</span>
-          </div>
-        </div>
-      ) : !canPlan ? (
-        <div className="table-card">
-          <p className="empty-line">Operators and administrators can view upgrade plans.</p>
-        </div>
-      ) : (
-        <>
-          {error && (
-            <Callout tone="error" className="backup-message">
-              {error}
-            </Callout>
-          )}
-          {/^http:/i.test(settings?.build_server_url ?? "") && (
-            <Callout tone="warn" className="plan-warnings">
-              This build server uses plain http. Anyone on your network could swap the firmware
-              image it sends. Use https unless it is your own server on a trusted network.
-            </Callout>
-          )}
-          {busy && !plan && (
-            <div className="table-card">
-              <p className="empty-line">Asking the build server…</p>
-            </div>
-          )}
-          {plan && (
-            <>
-              <div className="firmware-facts table-card">
-                <div>
-                  <small>UPGRADE</small>
-                  <b>
-                    {current} → {plan.version}
-                  </b>
-                  <span>{plan.version_code || "revision not reported"}</span>
-                </div>
-                <div>
-                  <small>IMAGE PROFILE</small>
-                  <b>{plan.profile || "—"}</b>
-                  <span>{plan.profile_title || "no matching image"}</span>
-                </div>
-                <div>
-                  <small>PACKAGE MANAGER</small>
-                  <b>{plan.package_manager}</b>
-                  <span>{plan.kernel ? "kernel " + plan.kernel : ""}</span>
-                </div>
-              </div>
-              {plan.blockers.map((b) => (
-                <Callout key={b} tone="error" className="backup-message">
-                  {b}
-                </Callout>
-              ))}
-              {plan.warnings.length > 0 && (
-                <Callout tone="warn" className="plan-warnings">
-                  <ul>
-                    {plan.warnings.map((w) => (
-                      <li key={w}>{w}</li>
-                    ))}
-                  </ul>
-                </Callout>
-              )}
-              {plan.blockers.length === 0 && (
-                <details className="table-card plan-details">
-                  <summary className="table-meta">
-                    <span className="plan-details-title">
-                      <Package size={15} /> Package details
-                    </span>
-                    <span className="plan-details-hint">
-                      <span className="plan-details-copy">What is kept, renamed or left out</span>
-                      <ChevronDown size={16} className="plan-details-chevron" />
-                    </span>
-                  </summary>
-                  <div className="firmware-grid">
-                    <Names
-                      title="Your packages in the new image"
-                      items={plan.packages.filter((p) => !p.startsWith("-"))}
-                      empty="None besides the release's defaults."
-                      note="on top of the defaults"
-                    />
-                    <Names
-                      title="Not in the official feeds"
-                      items={plan.unavailable}
-                      empty="None. Every package you added is available."
-                      note="install again afterwards"
-                    />
-                    <Names
-                      title="Defaults left out"
-                      items={plan.removed_defaults}
-                      empty="None."
-                      note="you removed these"
-                    />
-                    {plan.renamed.length > 0 && (
-                      <Names
-                        title="Renamed in this release"
-                        items={plan.renamed.map((r) => r.from + " → " + r.to)}
-                        empty=""
-                      />
-                    )}
-                    {plan.dropped.length > 0 && (
-                      <Names title="Dropped in this release" items={plan.dropped} empty="" />
-                    )}
-                    {(plan.not_included ?? []).length > 0 && (
-                      <Names
-                        title="Installed but not in the new image"
-                        items={plan.not_included ?? []}
-                        empty=""
-                        note="the build leaves these out"
-                      />
-                    )}
-                  </div>
-                </details>
-              )}
-              {plan.blockers.length === 0 && (
-                <UpgradeJob
-                  deviceId={deviceId}
-                  deviceName={deviceName}
-                  deviceRole={deviceRole}
-                  version={plan.version}
-                  role={role}
-                  plan={plan}
-                  onStep={onStep}
-                />
-              )}
-            </>
-          )}
-        </>
+      </Card>
+      {enabled && canPlan && plan && plan.blockers.length === 0 && (
+        <UpgradeJob
+          deviceId={deviceId}
+          deviceName={deviceName}
+          deviceRole={deviceRole}
+          version={plan.version}
+          role={role}
+          plan={plan}
+          onStep={onStep}
+        />
       )}
     </div>
   );

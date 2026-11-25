@@ -32,7 +32,7 @@ button:disabled {
   margin-top: 3px;
 }
 nav a.muted {
-  color: var(--gray-79);
+  color: var(--muted);
 }
 .profile {
   display: flex;
@@ -114,11 +114,14 @@ nav a.muted {
 }
 .section-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 15px;
 }
 .tools {
   display: flex;
+  flex-wrap: wrap;
   gap: 9px;
 }
 .search {
@@ -130,7 +133,7 @@ nav a.muted {
   border-radius: 8px;
   padding: 0 10px;
   width: 205px;
-  color: var(--gray-83);
+  color: var(--muted);
 }
 .search input {
   min-width: 0;
@@ -143,19 +146,22 @@ nav a.muted {
   font-size: 11px;
 }
 .search input::placeholder {
-  color: var(--gray-78);
+  color: var(--muted);
 }
 .table-meta {
-  height: 47px;
+  height: auto;
+  min-height: 47px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 8px 12px;
 }
 .table-meta b {
   padding: 3px 6px;
 }
 .table-meta > span:last-child {
-  color: var(--gray-76);
+  color: var(--muted);
 }
 table {
   width: 100%;
@@ -262,8 +268,8 @@ footer {
   justify-content: space-between;
   gap: 15px;
   padding: 24px 1px 5px;
-  color: var(--gray-77);
-  font-size: 10px;
+  color: var(--muted);
+  font-size: var(--fs-label);
 }
 footer a {
   color: var(--violet-10);
@@ -399,15 +405,15 @@ footer a {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: radial-gradient(ellipse at 50% 0%, var(--gray-31) 0%, var(--gray-02) 52%);
+  background: radial-gradient(ellipse at 50% 0%, var(--primary-soft) 0%, var(--bg) 60%);
 }
 .auth-card {
   width: min(410px, 100%);
   padding: 32px;
-  border: 1px solid var(--gray-60);
-  border-radius: 16px;
-  background: var(--gray-10);
-  box-shadow: 0 25px 90px var(--black-a0400);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
 }
 .auth-mark {
   width: 44px;
@@ -415,7 +421,7 @@ footer a {
   border-radius: 12px;
   display: grid;
   place-items: center;
-  background: linear-gradient(145deg, var(--violet-07), var(--violet-03));
+  background: linear-gradient(145deg, var(--primary), var(--violet));
   color: var(--white);
   margin-bottom: 23px;
 }
@@ -423,18 +429,21 @@ footer a {
   font: 600 25px var(--font);
   letter-spacing: -0.7px;
   margin: 9px 0 8px;
-  color: var(--gray-145);
+  color: var(--text);
 }
 .auth-card > p {
-  font-size: 12px;
+  font-size: var(--fs-small);
   line-height: 1.6;
-  color: var(--gray-96);
+  color: var(--muted);
   margin: 0 0 25px;
+}
+.auth-card .ui-field {
+  margin-bottom: 16px;
 }
 .auth-card label {
   display: block;
-  color: var(--gray-124);
-  font-size: 11px;
+  color: var(--text-2);
+  font-size: var(--fs-label);
   font-weight: 600;
   margin-bottom: 16px;
 }
@@ -442,17 +451,17 @@ footer a {
   display: block;
   width: 100%;
   margin-top: 7px;
-  background: var(--gray-03);
-  border: 1px solid var(--gray-65);
-  border-radius: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-ctl);
   height: 41px;
   padding: 0 11px;
-  color: var(--gray-144);
+  color: var(--text);
   outline: 0;
-  font-size: 12px;
+  font-size: var(--fs-small);
 }
 .auth-card input:focus {
-  border-color: var(--violet);
+  border-color: var(--primary);
 }
 .auth-submit {
   width: 100%;
@@ -463,27 +472,27 @@ footer a {
   display: block;
   text-align: center;
   margin-top: 17px;
-  color: var(--gray-81);
-  font-size: 10px;
+  color: var(--muted);
+  font-size: var(--fs-label);
   line-height: 1.6;
 }
 .auth-error {
-  border: 1px solid var(--red-00);
-  background: var(--gray-28);
-  color: var(--orange-08);
-  border-radius: 7px;
-  padding: 10px;
-  margin-bottom: 16px;
-  font-size: 11px;
-}
-.auth-notice {
-  border: 1px solid var(--warn-a0280);
-  background: var(--warn-a0080);
-  color: var(--orange-14);
-  border-radius: 9px;
+  border: 1px solid var(--bad);
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+  border-radius: var(--r-ctl);
   padding: 10px 12px;
   margin-bottom: 16px;
-  font-size: 12px;
+  font-size: var(--fs-label);
+}
+.auth-notice {
+  border: 1px solid var(--attention-line);
+  background: var(--attention-soft);
+  color: var(--warn-ink);
+  border-radius: var(--r-ctl);
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  font-size: var(--fs-label);
   line-height: 1.5;
 }
 .auth-card .ui-check {
@@ -676,8 +685,8 @@ footer a {
 }
 .health-result-head small {
   display: block;
-  font-size: 9px;
-  color: var(--gray-82);
+  font-size: var(--fs-label);
+  color: var(--muted);
   margin-top: 4px;
 }
 .health-pill {
@@ -747,7 +756,7 @@ footer a {
 }
 .row-action:disabled:hover {
   background: transparent;
-  color: var(--gray-73);
+  color: var(--muted);
 }
 .config-changes p {
   font-size: 11px;
@@ -808,7 +817,7 @@ tr.selected td {
   font-size: 11px;
 }
 .cert-card dt {
-  color: var(--gray-85);
+  color: var(--muted);
 }
 .cert-card dd {
   margin: 0;
@@ -844,7 +853,7 @@ tr.selected td {
   align-items: start;
 }
 .fp-card {
-  overflow: hidden;
+  overflow: visible;
 }
 .fp-toolbar {
   display: flex;
@@ -1027,8 +1036,8 @@ tr.selected td {
   color: var(--gray-144);
 }
 .fp-tip small {
-  font-size: 10px;
-  color: var(--gray-74);
+  font-size: var(--fs-label);
+  color: var(--muted);
 }
 .fp-empty {
   padding: 26px 16px;
@@ -1468,12 +1477,6 @@ tr.selected td {
   --cov-ink-weak: #8a4b00;
   --cov-ink-none: #b42318;
   --cov-ink-unknown: #5b6474;
-  /* One hue ramp for estimated reach; the arcs and the legend carry the band meaning too. */
-  --reach-strong: rgba(8, 105, 88, 0.12);
-  --reach-usable: rgba(8, 105, 88, 0.06);
-  --reach-weak: rgba(8, 105, 88, 0.03);
-  --reach-arc: rgba(8, 105, 88, 0.9);
-  --reach-arc-weak: rgba(8, 105, 88, 0.6);
 }
 .fp-coverage-layer g {
   cursor: pointer;
@@ -1688,23 +1691,41 @@ tr.selected td {
   }
 }
 
-/* Estimated reach (UX10d). Heat fills nest weak to strong; dashed arcs say which band ends where.
-   The pulse copies scale from the access point with transform and opacity only, and are left out
-   entirely when motion is reduced or there are many access points. */
+/* Estimated reach (UX10d, M3). Thin low-contrast arcs sit under three disjoint iso-band zones
+   (Strong green, Good amber, Weak red-orange + hatch). Room fills go neutral so only reach colour speaks. */
+.fp-svg.has-reach .fp-room:not(.sel) {
+  fill: transparent;
+  stroke: var(--fp-room-stroke);
+}
+.fp-svg.has-reach .fp-room-outline {
+  stroke: var(--fp-room-stroke);
+}
 .fp-reach-layer {
   pointer-events: none;
 }
-.fp-reach-heat {
+.fp-reach-zone {
   stroke: none;
-  /* Multiply keeps a soft overlap where several access points meet; the map surface is white in
-     both themes, so the result stays the same tint. */
-  mix-blend-mode: multiply;
+}
+.fp-reach-zone-strong {
+  fill: var(--reach-strong);
+}
+.fp-reach-zone-usable {
+  fill: var(--reach-usable);
+}
+.fp-reach-zone-weak {
+  fill: var(--reach-weak);
+}
+.fp-reach-hatch-line {
+  stroke: var(--reach-weak-line);
+  stroke-width: 1.2px;
+  stroke-opacity: 0.45;
+  vector-effect: non-scaling-stroke;
 }
 .fp-reach-arc {
   fill: none;
   stroke: var(--reach-arc);
-  stroke-width: 1.5px;
-  stroke-dasharray: 7 4;
+  stroke-width: 1px;
+  stroke-dasharray: 6 4;
   vector-effect: non-scaling-stroke;
 }
 .fp-reach-arc-weak {
@@ -1725,7 +1746,7 @@ tr.selected td {
 @keyframes fp-reach-out {
   from {
     transform: scale(0.7);
-    opacity: 0.5;
+    opacity: 0.45;
   }
   to {
     transform: scale(1);
@@ -1738,61 +1759,97 @@ tr.selected td {
     display: none;
   }
 }
+.fp-reach-chip {
+  stroke-width: 1.2px;
+  vector-effect: non-scaling-stroke;
+}
+.fp-reach-chip-strong {
+  fill: var(--reach-strong-chip);
+  stroke: var(--reach-strong-line);
+}
+.fp-reach-chip-usable {
+  fill: var(--reach-usable-chip);
+  stroke: var(--reach-usable-line);
+}
+.fp-reach-chip-weak {
+  fill: var(--reach-weak-chip);
+  stroke: var(--reach-weak-line);
+}
+.fp-reach-chip-text {
+  font-weight: var(--fw-bold);
+}
+.fp-reach-chip-text-strong {
+  fill: var(--reach-strong-ink);
+}
+.fp-reach-chip-text-usable {
+  fill: var(--reach-usable-ink);
+}
+.fp-reach-chip-text-weak {
+  fill: var(--reach-weak-ink);
+}
 .fp-reach-legend {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   padding: 10px 16px;
-  border-top: 1px solid var(--gray-39);
-  font-size: 11px;
-  color: var(--gray-119);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-micro);
+  line-height: 1.4;
+  color: var(--text-2);
 }
 .fp-reach-band {
-  color: var(--gray-104);
-  font-size: 10px;
+  color: var(--muted);
+  font-size: var(--fs-micro);
   letter-spacing: 0.02em;
 }
 .fp-reach-bands {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 16px;
+  gap: 6px 14px;
 }
 .fp-reach-bands span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 .fp-reach-bands b {
-  font-weight: 600;
-  color: var(--gray-131);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
 }
 .fp-reach-bands small {
-  color: var(--gray-94);
-  font-size: 10px;
+  color: var(--text-2);
+  font-size: var(--fs-micro);
 }
 .fp-reach-swatch {
   display: inline-block;
   flex: none;
-  width: 14px;
-  height: 10px;
-  border-radius: 2px;
-  border: 1px solid transparent;
+  width: 18px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1.5px solid transparent;
 }
 .fp-reach-swatch-strong {
   background: var(--reach-strong);
-  border-color: var(--reach-arc);
+  border-color: var(--reach-strong-line);
 }
 .fp-reach-swatch-usable {
   background: var(--reach-usable);
-  border: 1px dashed var(--reach-arc);
+  border-color: var(--reach-usable-line);
 }
 .fp-reach-swatch-weak {
-  background: var(--reach-weak);
-  border: 1px dotted var(--reach-arc-weak);
+  background:
+    repeating-linear-gradient(45deg, transparent 0 3px, var(--reach-weak-line) 3px 4px),
+    var(--reach-weak);
+  border-color: var(--reach-weak-line);
 }
 .fp-reach-note {
   margin: 0;
-  color: var(--gray-94);
+  color: var(--muted);
+  font-size: var(--fs-micro);
+}
+.fp-reach-note .ui-btn-link {
+  color: var(--primary-text);
+  font-weight: var(--fw-semibold);
 }
 .fp-reach-side {
   display: grid;
@@ -1826,29 +1883,25 @@ tr.selected td {
   color: var(--gray-94);
   font-size: 10px;
 }
-/* The legend floats over the canvas as one pill (mockup); on phones it drops below the map. */
+/* The legend floats over the canvas as one pill; on narrow viewports it drops below the map. */
 .fp-stage > .fp-reach-legend {
   position: absolute;
   left: 12px;
-  right: 64px;
-  top: 12px;
+  top: 10px;
   width: fit-content;
-  max-width: calc(100% - 76px);
-  grid-auto-flow: column;
+  max-width: calc(100% - 24px);
   align-items: center;
-  gap: 4px 14px;
+  gap: 4px 12px;
   padding: 8px 14px;
-  border: 1px solid var(--gray-39);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--white) 92%, transparent);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--glass);
+  box-shadow: var(--shadow-1);
   pointer-events: none;
 }
-.fp-stage > .fp-reach-legend button {
+.fp-stage > .fp-reach-legend button,
+.fp-stage > .fp-reach-legend .fp-reach-bands span {
   pointer-events: auto;
-}
-.fp-stage > .fp-reach-legend .fp-reach-bands small {
-  display: none;
 }
 .fp-stage > .fp-reach-legend .fp-reach-band {
   display: none;
@@ -1858,20 +1911,18 @@ tr.selected td {
     position: static;
     width: auto;
     max-width: none;
-    grid-auto-flow: row;
     border-radius: 0;
     border-width: 1px 0 0;
     box-shadow: none;
     pointer-events: auto;
   }
-  .fp-stage > .fp-reach-legend .fp-reach-bands small,
   .fp-stage > .fp-reach-legend .fp-reach-band {
     display: initial;
   }
 }
 @media (max-width: 560px) {
   .fp-reach-legend {
-    padding: 9px 12px;
+    padding: 10px 14px;
   }
 }
 .device-firmware {
@@ -2127,14 +2178,14 @@ tr.selected td {
   color: var(--gray-121);
 }
 .check-warning {
-  color: var(--orange-04);
+  color: var(--warn-ink);
 }
 .check-failed {
-  color: var(--red-06);
+  color: var(--bad-ink);
 }
 .job-needs_attention,
 .job-done_with_warnings {
-  color: var(--orange-04);
+  color: var(--warn-ink);
 }
 .upgrade-job button.danger {
   background: var(--red-01);
@@ -2332,9 +2383,9 @@ tr.selected td {
 }
 .rollout-facts small {
   display: block;
-  font-size: 8px;
-  letter-spacing: 0.7px;
-  color: var(--gray-85);
+  font-size: var(--fs-label);
+  letter-spacing: 0.04em;
+  color: var(--muted);
 }
 .rollout-facts b {
   display: block;
@@ -3180,7 +3231,7 @@ td:nth-child(4) {
   color: var(--gray-118);
 }
 .activity-meta time {
-  color: var(--gray-76);
+  color: var(--muted);
 }
 .activity-meta em {
   font-style: normal;
@@ -3718,7 +3769,7 @@ td:nth-child(4) {
   border-radius: 12px;
 }
 .danger-confirm b {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 .danger-confirm p {
   margin: 4px 0 0;
@@ -3861,16 +3912,16 @@ td:nth-child(4) {
   margin: 4px 0;
 }
 .advisor-results li.applied b {
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 .advisor-results li.failed b {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 .advisor-results li.failed svg {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 .advisor-results li.applied svg {
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 .optimize-panel {
   display: grid;
@@ -3948,7 +3999,8 @@ td:nth-child(4) {
 /* Page-level banners size to their message rather than stretching across the page. */
 .content > .notice,
 .content > .error,
-.content > .warning {
+.content > .warning,
+.content > .ui-callout {
   margin-block: 0 16px;
   margin-inline: 0;
 }
@@ -4250,7 +4302,8 @@ td:nth-child(4) {
 .fp-track-pop {
   display: grid;
   gap: 12px;
-  min-width: 240px;
+  min-width: min(240px, calc(100vw - 48px));
+  max-width: 100%;
   padding: 4px;
 }
 .fp-track-state {
@@ -4381,7 +4434,7 @@ td:nth-child(4) {
   color: var(--muted);
 }
 .fp-save-status.err {
-  color: var(--red-04);
+  color: var(--bad-ink);
 }
 .fp-inspector {
   display: grid;
@@ -4528,6 +4581,11 @@ td:nth-child(4) {
 @media (max-width: 760px) {
   /* Keep the map sheet above the 65 px page switcher. The sheet styles are scoped under .fp-sheet
     because ui.css loads after this file and would win at equal specificity. */
+  .fp-zoom .ui-btn-icon,
+  .fp-tools .ui-btn-icon {
+    width: 44px;
+    height: 44px;
+  }
   .fp-edit-prompt {
     margin: 10px 12px 0;
   }
@@ -4767,9 +4825,34 @@ td:nth-child(4) {
   flex: 1 1 auto;
   min-width: 0;
 }
-.fp-wall-tab {
+.fp-walls-tab {
   display: grid;
   gap: 12px;
+}
+.fp-walls-bulk {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.fp-walls-bulk > b {
+  font-size: var(--fs-label);
+  color: var(--text);
+}
+.fp-walls-bulk-foot {
+  display: grid;
+  gap: 6px;
+}
+.fp-walls-bulk-foot .ui-btn {
+  width: 100%;
+}
+.fp-walls-bulk-foot small {
+  margin: 0;
+  font-size: var(--fs-micro);
+  line-height: 1.4;
+  color: var(--muted);
 }
 .welcome-step {
   display: grid;
@@ -5019,12 +5102,15 @@ td:nth-child(4) {
 }
 .home-hero h2 {
   margin: 8px 0;
-  font: 800 32px/1.12 var(--font);
+  font: 800 32px/1.24 var(--font);
   letter-spacing: -0.03em;
   color: #fff;
 }
 .home-hero h2 span {
   display: block;
+}
+.home-hero h2 span + span {
+  margin-top: 2px;
 }
 .home-hero p {
   margin: 0 0 20px;
