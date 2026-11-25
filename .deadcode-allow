@@ -23,3 +23,5 @@ swconfigSwitchSection # V8 helper of the planner above
 swconfigHasVLAN # V8 helper of the planner above
 swconfigPortsToken # V8 helper of the planner above
 swconfigValidate # V8 helper of the planner above
+swconfigChipCheck # V8 helper of the planner above
+swconfigFreeIndex # V8 helper of the planner above
