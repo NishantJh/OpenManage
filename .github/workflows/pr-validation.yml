@@ -152,14 +152,18 @@ jobs:
           (cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0 && npx playwright install chromium >/dev/null)
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" node --test scripts/ui-layout-guard.test.mjs
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" node scripts/ui-layout-guard.mjs --serve "$RUNNER_TEMP/demo-dist" "$RUNNER_TEMP/layout-guard"
-      - name: Upload layout guard screenshots
+      - name: Keep layout guard screenshots on the runner
+        # Self-hosted runner disk, not GitHub artifacts (they fill the free Actions storage).
+        # Read them at ~/ci-out/layout-guard/<run>-<attempt>; folders older than 7 days go.
         if: failure() && needs.scope.outputs.web != 'false'
-        uses: actions/upload-artifact@v7
-        with:
-          name: layout-guard
-          path: ${{ runner.temp }}/layout-guard
-          if-no-files-found: ignore
-          retention-days: 1
+        shell: bash
+        run: |
+          out="$HOME/ci-out/layout-guard"
+          mkdir -p "$out"
+          find "$out" -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} +
+          if [ -d "$RUNNER_TEMP/layout-guard" ]; then
+            cp -a "$RUNNER_TEMP/layout-guard" "$out/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          fi
       - name: Prepare embedded assets
         if: needs.scope.outputs.docs_only != 'true'
         # Web unchanged: Go tests only need the embed pattern satisfied, so an empty page will do.
