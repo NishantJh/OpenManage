@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Rocket } from "lucide-react";
 import { startPoll } from "../useApi";
 import { apiJSON } from "../api";
 import type {
@@ -14,11 +15,15 @@ import UpgradeJob from "./UpgradeJob";
 import {
   Button,
   Callout,
+  Card,
   Checkbox,
   Field,
   RefreshButton,
   Select,
+  StatusPill,
+  TextArea,
   TextInput,
+  rolloutStatusLabel,
   shortDate,
   useAutoClear,
 } from "./ui";
@@ -361,125 +366,129 @@ export default function FirmwareRollouts({
 
   if (!canRead) return null;
   return (
-    <section className="firmware-rollouts">
-      <div className="section-head">
-        <div>
-          <h2>Update several devices</h2>
-          <p>
-            Update one device first. If it works, update the rest in small groups. Nothing starts
-            until you say so.
-          </p>
-        </div>
-        <div className="tools">
-          {canAdmin && (
-            <Button variant="primary" onClick={() => setShowCreate((v) => !v)}>
-              {showCreate ? "Close" : "New update plan"}
-            </Button>
-          )}
-          <RefreshButton onRefresh={() => refresh()} disabled={loading || busy} />
-        </div>
-      </div>
-      {error && (
+    <section className="firmware-rollouts ui-stack">
+      <Card
+        icon={<Rocket size={16} aria-hidden="true" />}
+        tone="orange"
+        title="Update several devices"
+        subtitle="Update one device first. If it works, update the rest in small groups. Nothing starts until you say so."
+        action={
+          <div className="tools">
+            {canAdmin && (
+              <Button
+                variant={showCreate ? "secondary" : "primary"}
+                onClick={() => setShowCreate((v) => !v)}
+              >
+                {showCreate ? "Close" : "New update plan"}
+              </Button>
+            )}
+            <RefreshButton onRefresh={() => refresh()} disabled={loading || busy} />
+          </div>
+        }
+      >
+        {showCreate && canAdmin ? (
+          <div className="rollout-create">
+            <p className="muted">Making a plan does not change any device.</p>
+            <div className="rollout-form-grid">
+              <Select
+                label="Target release"
+                value={version}
+                onChange={setVersion}
+                options={releases
+                  .filter(stableRelease)
+                  .map((r) => ({ value: r.version, label: r.version + " · " + r.branch }))}
+              />
+              <Select
+                label="Update this device first"
+                value={canaryID}
+                onChange={setCanaryID}
+                options={[
+                  { value: "", label: "Choose a device" },
+                  ...enrolled.map((d) => ({
+                    value: d.id,
+                    label: d.name + " · " + (d.firmware || "release unknown"),
+                  })),
+                ]}
+              />
+              <Select
+                label="Devices updated at the same time"
+                value={maxConcurrent}
+                onChange={setMaxConcurrent}
+                options={[
+                  { value: "1", label: "1 device" },
+                  { value: "2", label: "2 devices (maximum)" },
+                ]}
+              />
+            </div>
+            <p className="firmware-read">
+              Tick the other devices and put them in groups. The first device is updated alone,
+              before any group.
+            </p>
+            <div className="rollout-device-select">
+              {enrolled
+                .filter((d) => d.id !== canaryID)
+                .map((d) => (
+                  <div className="rollout-device-row" key={d.id}>
+                    <Checkbox
+                      checked={assignments[d.id] !== undefined}
+                      onChange={(checked) =>
+                        setAssignments((old) => {
+                          const next = { ...old };
+                          if (checked) next[d.id] = 1;
+                          else delete next[d.id];
+                          return next;
+                        })
+                      }
+                      label={
+                        <>
+                          <span>{d.name}</span>
+                          <small>
+                            {d.model || "Model unknown"} · {d.firmware || "Release unknown"} ·{" "}
+                            {d.status}
+                          </small>
+                        </>
+                      }
+                    />
+                    {assignments[d.id] !== undefined && (
+                      <Select
+                        ariaLabel={"Batch for " + d.name}
+                        value={String(assignments[d.id])}
+                        onChange={(v) => setAssignments((old) => ({ ...old, [d.id]: Number(v) }))}
+                        options={[1, 2, 3, 4].map((n) => ({
+                          value: String(n),
+                          label: "Batch " + n,
+                        }))}
+                      />
+                    )}
+                  </div>
+                ))}
+              {!enrolled.length && (
+                <p className="empty-line">Add devices before making an update plan.</p>
+              )}
+            </div>
+            <div className="snapshot-controls">
+              <Button
+                variant="primary"
+                disabled={busy || !version || !canaryID || !enrolled.length}
+                onClick={() => void createDraft()}
+              >
+                {busy ? "Creating…" : "Create plan"}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <p className="empty-line">Pick a plan below or create a new one.</p>
+        )}
+      </Card>
+      {error ? (
         <Callout tone="error" className="backup-message">
           {error}
         </Callout>
-      )}
-      {notice && (
+      ) : notice ? (
         <Callout tone="info" className="backup-message">
           {notice}
         </Callout>
-      )}
-      {showCreate && canAdmin && (
-        <div className="table-card rollout-create">
-          <div className="table-meta">
-            <span>● &nbsp; New update plan</span>
-            <span>Making a plan does not change any device.</span>
-          </div>
-          <div className="rollout-form-grid">
-            <Select
-              label="Target release"
-              value={version}
-              onChange={setVersion}
-              options={releases
-                .filter(stableRelease)
-                .map((r) => ({ value: r.version, label: r.version + " · " + r.branch }))}
-            />
-            <Select
-              label="Update this device first"
-              value={canaryID}
-              onChange={setCanaryID}
-              options={[
-                { value: "", label: "Choose a device" },
-                ...enrolled.map((d) => ({
-                  value: d.id,
-                  label: d.name + " · " + (d.firmware || "release unknown"),
-                })),
-              ]}
-            />
-            <Select
-              label="Devices updated at the same time"
-              value={maxConcurrent}
-              onChange={setMaxConcurrent}
-              options={[
-                { value: "1", label: "1 device" },
-                { value: "2", label: "2 devices (maximum)" },
-              ]}
-            />
-          </div>
-          <p className="firmware-read">
-            Tick the other devices and put them in groups. The first device is updated alone, before
-            any group.
-          </p>
-          <div className="rollout-device-select">
-            {enrolled
-              .filter((d) => d.id !== canaryID)
-              .map((d) => (
-                <div className="rollout-device-row" key={d.id}>
-                  <Checkbox
-                    checked={assignments[d.id] !== undefined}
-                    onChange={(checked) =>
-                      setAssignments((old) => {
-                        const next = { ...old };
-                        if (checked) next[d.id] = 1;
-                        else delete next[d.id];
-                        return next;
-                      })
-                    }
-                    label={
-                      <>
-                        <span>{d.name}</span>
-                        <small>
-                          {d.model || "Model unknown"} · {d.firmware || "Release unknown"} ·{" "}
-                          {d.status}
-                        </small>
-                      </>
-                    }
-                  />
-                  {assignments[d.id] !== undefined && (
-                    <Select
-                      ariaLabel={"Batch for " + d.name}
-                      value={String(assignments[d.id])}
-                      onChange={(v) => setAssignments((old) => ({ ...old, [d.id]: Number(v) }))}
-                      options={[1, 2, 3, 4].map((n) => ({ value: String(n), label: "Batch " + n }))}
-                    />
-                  )}
-                </div>
-              ))}
-            {!enrolled.length && (
-              <p className="empty-line">Add devices before making an update plan.</p>
-            )}
-          </div>
-          <div className="snapshot-controls">
-            <Button
-              variant="primary"
-              disabled={busy || !version || !canaryID || !enrolled.length}
-              onClick={() => void createDraft()}
-            >
-              {busy ? "Creating…" : "Create plan"}
-            </Button>
-          </div>
-        </div>
-      )}
+      ) : null}
       <div className="rollout-layout">
         <div className="table-card rollout-list">
           <div className="table-meta">
@@ -508,7 +517,7 @@ export default function FirmwareRollouts({
                   </small>
                 </span>
                 <strong className={"rollout-status status-" + r.status}>
-                  {r.status.replaceAll("_", " ")}
+                  {rolloutStatusLabel(r.status)}
                 </strong>
               </Button>
             ))
@@ -528,7 +537,7 @@ export default function FirmwareRollouts({
                     ● &nbsp; Update plan #{selected.id} · OpenWrt {selected.version}
                   </span>
                   <strong className={"rollout-status status-" + selected.status}>
-                    {selected.status.replaceAll("_", " ")}
+                    {rolloutStatusLabel(selected.status)}
                   </strong>
                 </div>
                 <div className="rollout-facts">
@@ -642,7 +651,9 @@ export default function FirmwareRollouts({
                 <div className="table-card rollout-qualification">
                   <div className="table-meta">
                     <span>● &nbsp; Tried on this hardware</span>
-                    <b>{qualification?.qualified ? "TRIED" : "NOT YET TRIED"}</b>
+                    <StatusPill tone={qualification?.qualified ? "ok" : "warn"} dot={false}>
+                      {qualification?.qualified ? "Tried on hardware" : "Not tried yet"}
+                    </StatusPill>
                   </div>
                   {qualification && (
                     <p>
@@ -797,14 +808,12 @@ export default function FirmwareRollouts({
                           placeholder="Lab run, ticket, report or test record"
                         />
                       </Field>
-                      <Field label="Notes">
-                        <textarea
-                          className="ui-input ui-textarea"
-                          value={qualificationDraft.notes}
-                          onChange={(e) => updateDraft("notes", e.target.value)}
-                          rows={2}
-                        />
-                      </Field>
+                      <TextArea
+                        label="Notes"
+                        value={qualificationDraft.notes}
+                        onChange={(v) => updateDraft("notes", v)}
+                        rows={2}
+                      />
                       <div className="snapshot-controls">
                         <Button
                           variant="primary"
@@ -844,7 +853,7 @@ export default function FirmwareRollouts({
                           {member.batch_number === 0 ? "FIRST" : "GROUP " + member.batch_number}
                         </span>
                         <strong className={"rollout-status status-" + member.status}>
-                          {member.status.replaceAll("_", " ")}
+                          {rolloutStatusLabel(member.status)}
                         </strong>
                       </div>
                     </div>

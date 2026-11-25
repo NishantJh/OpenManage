@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Router, KeyRound } from "lucide-react";
 import { apiJSON } from "../api";
-import { Button, SecretOnceCard } from "./ui";
+import { Button, SecretOnceCard, TextInput, authLabels } from "./ui";
 
 // First-run setup (N1a): setup code from the server log, then the administrator, then the
 // recovery key shown once. Nothing here touches a device.
@@ -76,55 +76,47 @@ export default function Setup({ onDone }: { onDone: () => void }) {
           <Router size={23} />
         </div>
         <div className="eyebrow">WELCOME · STEP 1 OF 2</div>
-        <h1>Set up OpenManage</h1>
+        <h1>{authLabels.setupTitle}</h1>
         <p>
           Make the administrator account. The setup code is in the server log: run{" "}
           <code>docker compose logs app</code> and look for “setup code”.
         </p>
         {error && <div className="auth-error">{error}</div>}
-        <label>
-          Setup code
-          <input
-            autoFocus
-            autoComplete="off"
-            required
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-          />
-        </label>
-        <label>
-          Your name for signing in
-          <input
-            autoComplete="username"
-            required
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-        </label>
-        <label>
-          Password (at least 12 characters)
-          <input
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={12}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        <label>
-          Password again
-          <input
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={12}
-            value={again}
-            onChange={(e) => setAgain(e.target.value)}
-          />
-        </label>
+        <TextInput
+          label="Setup code"
+          autoFocus
+          autoComplete="off"
+          required
+          value={code}
+          onChange={setCode}
+        />
+        <TextInput
+          label="Your name for signing in"
+          autoComplete="username"
+          required
+          value={username}
+          onChange={setUsername}
+        />
+        <TextInput
+          label="Password (at least 12 characters)"
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={12}
+          value={password}
+          onChange={setPassword}
+        />
+        <TextInput
+          label="Password again"
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={12}
+          value={again}
+          onChange={setAgain}
+        />
         <Button type="submit" variant="primary" className="auth-submit" busy={busy}>
-          {busy ? "Setting up." : "Create administrator"}
+          {busy ? authLabels.settingUp : authLabels.setupAction}
         </Button>
         <small>The setup code works once. Keep this service on a trusted network.</small>
       </form>

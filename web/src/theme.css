@@ -1133,7 +1133,7 @@ nav a.active svg {
   color: var(--muted);
   background: var(--white-a0012);
   border-bottom: 1px solid var(--line-soft);
-  padding: 0 18px;
+  padding: 10px 18px;
 }
 .table-meta b {
   background: var(--accent-soft);
@@ -1815,7 +1815,7 @@ td small,
   letter-spacing: 0.04em;
 }
 th {
-  color: var(--gray-82);
+  color: var(--faint);
   font-weight: 700;
   height: 40px;
   padding: 0 15px;

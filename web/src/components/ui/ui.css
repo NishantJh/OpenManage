@@ -402,7 +402,13 @@
   .ui-segment button,
   .ui-btn-sm,
   .ui-btn,
-  .ui-check {
+  .ui-check,
+  .ui-refresh,
+  .ui-th-sort,
+  .th-sort,
+  button.secondary,
+  a.secondary {
+    min-width: 44px;
     min-height: 44px;
   }
   /* Link buttons inside a sentence can be shorter than 44 px (audit P7, guard "small target"). */
@@ -410,13 +416,52 @@
     min-width: 44px;
     display: inline-block;
   }
-  .ui-card-link {
-    display: flex;
+  .ui-card-link,
+  .settings-moved a,
+  .device-back {
+    display: inline-flex;
     align-items: center;
+    min-width: 44px;
     min-height: 44px;
   }
+  .ui-card-link {
+    justify-content: flex-end;
+  }
+  details > summary,
   .ui-disclosure summary {
+    min-width: 44px;
     min-height: 44px;
+    padding-block: 10px;
+  }
+  /* Keep the 38x22 switch visual inside a full 44x44 phone touch box (NB4). */
+  .ui-switch > button {
+    width: 44px;
+    height: 44px;
+    background: transparent;
+  }
+  .ui-switch > button::before {
+    content: "";
+    position: absolute;
+    top: 11px;
+    left: 3px;
+    width: 38px;
+    height: 22px;
+    border-radius: var(--r-pill);
+    background: var(--surface-3);
+    transition: background var(--ease);
+  }
+  .ui-switch.on > button {
+    background: transparent;
+  }
+  .ui-switch.on > button::before {
+    background: var(--primary);
+  }
+  .ui-switch > button > span {
+    top: 14px;
+    left: 6px;
+  }
+  .ui-search {
+    min-width: min(180px, 100%);
   }
 }
 .ui-btn:disabled {
@@ -982,12 +1027,17 @@
 
 .ui-callout {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
   font-size: var(--fs-small);
   line-height: 1.5;
+}
+.ui-callout > .ui-btn:last-child {
+  margin-left: auto;
 }
 .ui-callout-title {
   display: block;
@@ -1273,6 +1323,18 @@
   font-size: var(--fs-small);
   vertical-align: middle;
 }
+:root[data-density="compact"] .ui-card-head {
+  padding: var(--card-pad) var(--card-pad) 0;
+}
+:root[data-density="compact"] .ui-card-body {
+  padding: var(--space-3) var(--card-pad) var(--card-pad);
+}
+:root[data-density="compact"] .ui-table th {
+  height: var(--row-h);
+}
+:root[data-density="compact"] .ui-table td {
+  padding: 8px 14px;
+}
 .ui-table tr:last-child td {
   border-bottom: 0;
 }
@@ -1437,7 +1499,8 @@
   margin: 12px 16px 0;
 }
 .chat-destinations > .notice,
-.chat-destinations > .error {
+.chat-destinations > .error,
+.chat-destinations > .ui-callout {
   margin: 12px 16px;
 }
 .chat-destinations .audit-section form {
