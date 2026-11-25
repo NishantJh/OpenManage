@@ -463,6 +463,10 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 		handle("POST /api/devices/{id}/sqm/not-now", a.notNowSQM)
 		handle("POST /api/devices/{id}/sqm/preview", a.previewSQM)
 		handle("POST /api/devices/{id}/sqm/apply", a.applySQM)
+		handle("GET /api/devices/{id}/sqm/tuner", a.getSQMTuner)
+		handle("PUT /api/devices/{id}/sqm/tuner", a.putSQMTuner)
+		handle("POST /api/devices/{id}/sqm/tuner/run", a.runSQMTuner)
+		handle("POST /api/devices/{id}/sqm/tuner/apply", a.applySQMTuner)
 	}
 	handle("POST /api/first-contact/plan", a.firstContactPlanHandler)
 	handle("POST /api/first-contact/check", a.firstContactCheckHandler)
