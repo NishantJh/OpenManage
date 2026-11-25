@@ -1623,6 +1623,9 @@ export type AutoChannelStatus = {
   changes: AutoChannelChange[];
   radar?: AutoChannelRadar[];
   paused: string;
+  // Compile-time DFS gate from the server (docs/handoffs/ext-dfs.md). While false the page is
+  // exactly as before and no DFS channel is offered anywhere.
+  dfs_unlocked: boolean;
 };
 export type AutoChannelRadar = {
   device_id: string;

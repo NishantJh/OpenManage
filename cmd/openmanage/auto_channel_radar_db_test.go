@@ -26,13 +26,17 @@ func TestAutoChannelStatusCarriesRadar(t *testing.T) {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
 	}
 	var empty struct {
-		Radar []acRadarEvent `json:"radar"`
+		Radar       []acRadarEvent `json:"radar"`
+		DfsUnlocked bool           `json:"dfs_unlocked"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &empty); err != nil {
 		t.Fatal(err)
 	}
 	if empty.Radar == nil || len(empty.Radar) != 0 {
 		t.Fatalf("radar before any read = %#v, want an empty list", empty.Radar)
+	}
+	if empty.DfsUnlocked != dfsUnlocked {
+		t.Fatalf("dfs_unlocked = %v, want %v", empty.DfsUnlocked, dfsUnlocked)
 	}
 
 	// Store two detections on channel 52 and one on channel 104.

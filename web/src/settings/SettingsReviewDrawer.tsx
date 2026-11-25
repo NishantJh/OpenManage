@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Eye, RefreshCw, ShieldCheck, Undo2 } from "lucide-react";
+import { Eye, Info, RefreshCw, ShieldCheck, Undo2 } from "lucide-react";
 import type {
   ConfigChangeBatchRecord,
   Device,
@@ -7,6 +8,7 @@ import type {
   PendingSectionOp,
   SettingField,
 } from "../types";
+import { DFS_CHECK_SECONDS, dfsApplyText, isDFSChannel } from "../dfsChannels";
 import {
   Button,
   Callout,
@@ -24,6 +26,22 @@ import {
   rawFieldValue,
   type ApplyPhase,
 } from "./settingsHelpers";
+
+// DfsApplyCountdown counts the radar check in plain seconds while a DFS batch applies. The
+// server may need longer than the check; after 0 s the line says the radio stays off until the
+// check finishes instead of claiming success.
+function DfsApplyCountdown() {
+  const [left, setLeft] = useState(DFS_CHECK_SECONDS);
+  useEffect(() => {
+    const id = window.setInterval(() => setLeft((s) => (s > 0 ? s - 1 : 0)), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <div className="notice" role="status">
+      <Info size={14} /> {dfsApplyText(left)}
+    </div>
+  );
+}
 
 export default function SettingsReviewDrawer({
   open,
@@ -107,6 +125,11 @@ export default function SettingsReviewDrawer({
     preview?.changes.some((c) => c.management || c.address_change || c.default_route),
   );
   const typedNameRequired = hasAddressChange || defaultRouteChange || previewNeedsName;
+  // A DFS batch waits for the radar check; the apply card then shows its own countdown and a
+  // longer rollback window (docs/settings-full.md 5.6).
+  const hasDfsChange = Boolean(
+    preview?.changes.some((c) => c.setting.endsWith(".channel") && isDFSChannel(c.new_value)),
+  );
   const title =
     applyPhase === "applying"
       ? "Applying changes"
@@ -147,6 +170,7 @@ export default function SettingsReviewDrawer({
         {noticeMessage && applyPhase !== "applied" && <div className="notice">{noticeMessage}</div>}
 
         {applyPhase !== "idle" && <SubSteps steps={applyProgressSteps(applyPhase)} />}
+        {applyPhase === "applying" && hasDfsChange && <DfsApplyCountdown />}
 
         {applyPhase === "applied" && applyResult && (
           <Callout
@@ -237,8 +261,10 @@ export default function SettingsReviewDrawer({
                 ))}
               </div>
               <small className="field-help">
-                Expires {shortTime(preview.expires_at)}. Applying arms a 60-second OpenWrt rollback
-                and verifies over a fresh connection.
+                Expires {shortTime(preview.expires_at)}. Applying arms a{" "}
+                {hasDfsChange ? "3-minute" : "60-second"} OpenWrt rollback and verifies over a fresh
+                connection.
+                {hasDfsChange && " The radio is checked for radar before the change is kept."}
               </small>
               {managementChange && (
                 <div className="notice">
