@@ -102,8 +102,13 @@ func deriveNetworkMode(devices []networkModeDevice, cfgs map[string]uciConfig, u
 	return info
 }
 
-// networkMode derives the mode from the store. It never contacts a device.
+// networkMode derives the mode from the store. It never contacts a device. While the
+// gate is false it returns router mode without reading devices or snapshots, so a locked
+// install does exactly the work it did before.
 func (a *app) networkMode(ctx context.Context) (networkModeInfo, error) {
+	if !apOnlyUnlocked {
+		return networkModeInfo{Mode: "router", RouterKind: "unknown", Reason: "AP-only mode is not enabled yet."}, nil
+	}
 	kind := a.routerKind(ctx)
 	rows, err := a.db.Query(ctx, `SELECT id::text, role FROM devices ORDER BY name, id`)
 	if err != nil {
