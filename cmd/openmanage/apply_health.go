@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/autochannel"
 )
 
 // Service health before confirm (settings-full L0e, review P1-2). A change whose UCI value
@@ -277,12 +279,7 @@ func radioChannelListGuard(cfg uciConfig, items []configBatchItem, output string
 	}
 	sort.Strings(names)
 	for _, radio := range names {
-		phy := ""
-		for _, iface := range scan.RadioIfaces[radio] {
-			if scan.Ifaces[iface] != nil && scan.Ifaces[iface].Phy != "" {
-				phy = scan.Ifaces[iface].Phy
-			}
-		}
+		phy := radioPhy(scan, radio)
 		list := lists[phy]
 		if phy == "" || len(list) == 0 {
 			return cannotRead + " for " + radio
@@ -308,8 +305,9 @@ func batchNeedsChannelList(items []configBatchItem) bool {
 }
 
 // radioListMessage reads the live channel lists once and applies radioChannelListGuard. It
-// opens a session only when the batch changes a channel.
-func (a *app) radioListMessage(ctx context.Context, deviceID string, target deviceTarget, cfg uciConfig, items []configBatchItem) string {
+// opens a session only when the batch changes a channel. When the DFS gate is open it also
+// applies dfsChannelGuard against the same read, and annotates DFS items for the preview.
+func (a *app) radioListMessage(ctx context.Context, deviceID string, target deviceTarget, cfg uciConfig, items []configBatchItem, allowDFS, annotate bool) string {
 	if !batchNeedsChannelList(items) {
 		return ""
 	}
@@ -322,18 +320,36 @@ func (a *app) radioListMessage(ctx context.Context, deviceID string, target devi
 	if res.Status != "ok" {
 		return "could not read the radio's channel list"
 	}
-	a.ingestChannelScan(ctx, ingestSourcePoll, deviceID, parseACScan(res.Output))
-	return radioChannelListGuard(cfg, items, res.Output)
+	scan := parseACScan(res.Output)
+	a.ingestChannelScan(ctx, ingestSourcePoll, deviceID, scan)
+	if msg := radioChannelListGuard(cfg, items, res.Output); msg != "" {
+		return msg
+	}
+	if !dfsUnlocked {
+		return ""
+	}
+	if msg := dfsChannelGuard(cfg, items, dfsGuard{Unlocked: true, AllowDFS: allowDFS, ChannelList: res.Output}); msg != "" {
+		return msg
+	}
+	if annotate {
+		for i := range items {
+			if dfsChannelItem(cfg, items[i]) {
+				items[i].Note = dfsPreviewNote(cfg, items[i], scan)
+			}
+		}
+	}
+	return ""
 }
 
-// dfsChannelItem reports whether an item sets a DFS channel (52-144 on 5 GHz).
+// dfsChannelItem reports whether an item sets a DFS channel, using the one list in
+// autochannel (5 GHz 52-144).
 func dfsChannelItem(cfg uciConfig, item configBatchItem) bool {
 	f, ok := settingsField(item.Setting)
 	if !ok || f.Config != "wireless" || f.Option != "channel" || item.Remove {
 		return false
 	}
 	n, err := strconv.Atoi(item.NewValue)
-	return err == nil && n >= 52 && n <= 144 && radioBand(cfg, "wireless."+f.Section) == "5g"
+	return err == nil && autochannel.StaticDFS(radioBand(cfg, "wireless."+f.Section), n)
 }
 
 func batchHasDFSChannel(cfg uciConfig, items []configBatchItem) bool {
@@ -345,16 +361,115 @@ func batchHasDFSChannel(cfg uciConfig, items []configBatchItem) bool {
 	return false
 }
 
-// dfsChannelGuard refuses DFS channels in the settings editor (preview only). A DFS channel
-// keeps the radio off for about a minute while it listens for radar, longer than the confirm
-// deadline, so the health step would undo it. Auto channel has its own DFS switch and applies
-// through the same engine, so this guard is not part of settingsGuardMessage; a batch that sets
-// a DFS channel skips the radio health check instead (see runConfigChangeBatchSecrets).
-func dfsChannelGuard(cfg uciConfig, items []configBatchItem) string {
+// dfsGuard is what the editor knows when it judges a DFS channel: whether the compile-time
+// gate is open, the stored auto-channel DFS switch, and the live channel list from
+// acInfoOperation when one was read.
+type dfsGuard struct {
+	Unlocked    bool
+	AllowDFS    bool
+	ChannelList string
+}
+
+// dfsChannelGuard refuses DFS channels in the settings editor. While the gate is closed it
+// returns today's message without touching a device. With the gate open it follows the
+// auto-channel switch: the switch off keeps the refusal and says where to turn it on; the
+// switch on accepts only a channel the live list allows, whose state is not unavailable and
+// whose width fits (autochannel.Usable). Weather-radar channels stay refused always.
+// Auto channel has its own switch and applies through the same engine, so this guard is not
+// part of settingsGuardMessage.
+func dfsChannelGuard(cfg uciConfig, items []configBatchItem, g dfsGuard) string {
 	for _, item := range items {
-		if dfsChannelItem(cfg, item) {
-			return "channel " + item.NewValue + " needs radar checking (DFS), which keeps the radio off for about a minute; pick a channel from 36 to 48 or 149 to 165"
+		if !dfsChannelItem(cfg, item) {
+			continue
+		}
+		locked := "channel " + item.NewValue + " needs radar checking (DFS), which keeps the radio off for about a minute; pick a channel from 36 to 48 or 149 to 165"
+		if !g.Unlocked {
+			return locked
+		}
+		if !g.AllowDFS {
+			return locked + "; turn on DFS in Wi-Fi > Channels to allow it"
+		}
+		if msg := dfsUsableMessage(cfg, item, g.ChannelList); msg != "" {
+			return msg
 		}
 	}
 	return ""
+}
+
+// dfsUsableMessage explains why the live channel list does not accept a DFS channel, or ""
+// when it does. autochannel.Usable makes the decision; the checks here only name the reason.
+func dfsUsableMessage(cfg uciConfig, item configBatchItem, list string) string {
+	f, _ := settingsField(item.Setting)
+	radio := f.Section
+	ch, _ := strconv.Atoi(item.NewValue)
+	if autochannel.Weather(ch) {
+		return "channel " + item.NewValue + " is a weather-radar channel (120 to 128) and is never used"
+	}
+	scan := parseACScan(list)
+	phy := radioPhy(scan, radio)
+	allowed := scan.Phy[phy]
+	if phy == "" || len(allowed) == 0 {
+		return "could not read " + radio + "'s channel list; the DFS channel was not used"
+	}
+	r := autochannel.Radio{Band: "5g", WidthMHz: autochannel.Width(cfg["wireless."+radio+".htmode"]), Allowed: allowed}
+	if _, ok := autochannel.Usable(r, ch, autochannel.Settings{AllowDFS: true}); ok {
+		return ""
+	}
+	cov := autochannel.Covered("5g", ch, r.WidthMHz)
+	if cov == nil {
+		return fmt.Sprintf("channel %d with width %d MHz does not fit on this radio", ch, r.WidthMHz)
+	}
+	for _, c := range cov {
+		info, ok := allowed[c]
+		switch {
+		case !ok:
+			return fmt.Sprintf("channel %d is not allowed on this radio (%s) with the country set on the device", ch, radio)
+		case autochannel.Weather(c):
+			return fmt.Sprintf("channel %d with width %d MHz overlaps a weather-radar channel (120 to 128)", ch, r.WidthMHz)
+		case info.Unavailable:
+			return fmt.Sprintf("channel %d is unavailable right now (radar non-occupancy period); pick another channel", ch)
+		}
+	}
+	return "channel " + item.NewValue + " cannot be used on this radio right now"
+}
+
+// dfsPreviewNote is the plain preview line for one DFS channel item: the radio, the number
+// of connected devices that will drop (count only, never a MAC) and the radar wait.
+func dfsPreviewNote(cfg uciConfig, item configBatchItem, scan acScanData) string {
+	f, _ := settingsField(item.Setting)
+	note := "Radio " + f.Section + " is silent for about 1 minute while it checks channel " + item.NewValue + " for radar"
+	if n, known := radioClientCount(scan, f.Section); known {
+		note += fmt.Sprintf("; %d connected device%s will drop and reconnect", n, attentionPlural(n))
+	} else {
+		note += "; the connected devices will drop and reconnect"
+	}
+	return note + "."
+}
+
+// radioPhy finds the wiphy behind one UCI radio, or "" when it cannot be tied to it.
+func radioPhy(scan acScanData, radio string) string {
+	for _, iface := range scan.RadioIfaces[radio] {
+		if scan.Ifaces[iface] != nil && scan.Ifaces[iface].Phy != "" {
+			return scan.Ifaces[iface].Phy
+		}
+	}
+	return ""
+}
+
+// radioClientCount sums the connected devices of one radio. known is false when any count
+// could not be read, so the preview never shows a made-up number.
+func radioClientCount(scan acScanData, radio string) (n int, known bool) {
+	known = true
+	for _, iface := range scan.RadioIfaces[radio] {
+		i := scan.Ifaces[iface]
+		if i == nil {
+			continue
+		}
+		if i.Clients < 0 {
+			known = false
+			continue
+		}
+		n += i.Clients
+	}
+	return n, known
 }

@@ -83,6 +83,9 @@ type configBatchItem struct {
 	Order          []string          `json:"order,omitempty"`
 	OldOrder       []string          `json:"old_order,omitempty"`
 	CreatedSection string            `json:"created_section,omitempty"`
+	// Note is a plain preview line for a DFS channel change (radio, connected-device count,
+	// radar wait). It is set only when the DFS gate is open.
+	Note string `json:"note,omitempty"`
 	// DefaultRoute marks a route or rule that replaces the default route; applying it
 	// needs the typed device name.
 	DefaultRoute bool `json:"default_route,omitempty"`
@@ -393,11 +396,24 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	if msg := dfsChannelGuard(cfg, items); msg != "" {
-		writeError(w, http.StatusBadRequest, msg)
-		return
+	// While the DFS gate is closed the refusal is exactly today's and needs no device read.
+	// With it open, radioListMessage judges the DFS channel against the same live list.
+	if !dfsUnlocked {
+		if msg := dfsChannelGuard(cfg, items, dfsGuard{}); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
 	}
-	if msg := a.radioListMessage(ctx, deviceID, target, cfg, items); msg != "" {
+	allowDFS := false
+	if dfsUnlocked {
+		set, err := a.loadACSettings(ctx)
+		if err != nil {
+			writeError(w, http.StatusServiceUnavailable, "could not read the DFS setting")
+			return
+		}
+		allowDFS = set.AllowDFS
+	}
+	if msg := a.radioListMessage(ctx, deviceID, target, cfg, items, allowDFS, true); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
@@ -885,7 +901,17 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, batch.DeviceID).Variant, cfg, batch.Changes); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
-	if msg := a.radioListMessage(ctx, batch.DeviceID, target, cfg, batch.Changes); msg != "" {
+	// Re-check the DFS switch at apply time when the gate is open: a DFS channel accepted at
+	// preview must still be allowed now, against a fresh live channel list.
+	allowDFS := false
+	if dfsUnlocked {
+		set, err := a.loadACSettings(ctx)
+		if err != nil {
+			return "failed", "could not read the DFS setting; nothing was applied"
+		}
+		allowDFS = set.AllowDFS
+	}
+	if msg := a.radioListMessage(ctx, batch.DeviceID, target, cfg, batch.Changes, allowDFS, false); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
 	// Meshing may only be switched off while the cable to the router is proven, and the

@@ -139,7 +139,7 @@ Hard rules (all slices L3–L24):
 - **No unopted disconnect:** never change settings that drop connected clients without server-checked opt-in ack.
 - **Keep existing Wi-Fi intact:** never alter existing SSID names or passwords; secret edits are explicit, user-triggered, sealed.
 - **RADIUS off:** RADIUS options stay disabled/excluded in L0–L24 until pillar 10.
-- **Refuse DFS:** editor always refuses 5 GHz DFS channels (52–144, plus live `iw phy` regdomain flags when read).
+- **Refuse DFS (dark gate):** while the compile-time `dfsUnlocked` gate is false (built dark, [ext-dfs](handoffs/ext-dfs.md)) the editor always refuses 5 GHz DFS channels (52–144, plus live `iw phy` regdomain flags when read). With the gate open, the auto-channel "Allow DFS channels" switch governs the editor too: weather 120–128, `unavailable` or unreadable channels, and a width that does not fit stay refused, and the normal client-drop acknowledgement is required.
 - **Any network:** zero hardcoded lab IPs/SSIDs/subnets (`192.168.1.x`, `192.168.2.x`, switch models); works on any OpenWrt 23.05–25.12 router/AP.
 - **No GPL, no CDN:** stock OpenWrt + MIT/Apache/Go stdlib only; no external fonts/CDNs.
 
@@ -159,7 +159,7 @@ Replace per-field `riskManagement` with `managementImpact(liveConfig, changes, t
 
 - Traces management path: interface holding management IP (supports both `ipaddr`+`netmask` and OpenWrt 25.12 `ip/prefix` CIDR; refuse multi-IP lists), bridge/device/VLAN, firewall zone (by `name`, never index), dropbear instance/port, wireless client/mesh uplink, gateway/route.
 - Touching any section on path -> management-class (typed device name, pinned backup, double verify). Uncataloged packages in Expert -> management-class.
-- **Hard refusals (no tickbox bypasses):** delete/disable management interface, device, or bridge; route overriding server reachability; firewall leaving server SSH rejected; off last dropbear listener; delete OpenManage SSH key; disable `rpcd`, `dropbear`, `network`, or `firewall` at boot; DFS channels (5 GHz 52–144).
+- **Hard refusals (no tickbox bypasses):** delete/disable management interface, device, or bridge; route overriding server reachability; firewall leaving server SSH rejected; off last dropbear listener; delete OpenManage SSH key; disable `rpcd`, `dropbear`, `network`, or `firewall` at boot; DFS channels (5 GHz 52–144) while the DFS gate is closed (when it is open, the auto-channel switch governs DFS as in 5.1).
 - Final proof: fresh SSH dial + auth must pass before `uci confirm`.
 
 ### 5.3 Clients & `wpad` capability gate
@@ -191,7 +191,7 @@ These have no `uci apply` rollback, so each gets its own typed operation with it
 
 - Editor batches rise from 12 options / 4 sections to 64 / 16 (one firewall page can be saved at once). Fleet runs keep their own limits.
 - One apply per device at a time (existing claim), serialised with restore, firmware, packages, VLAN work.
-- Rollback window stays 60 s. Changes that cannot settle in 60 s (some PPPoE redials) are refused for now; DFS gets a longer window once lab-proven ([ext-dfs](handoffs/ext-dfs.md)); L0d made the window a spec parameter (`Rollback`), so a longer window for radio-only changes can come later and DFS is not refused for good (goal review decision 4, 2026-11-17).
+- Rollback window stays 60 s. Changes that cannot settle in 60 s (some PPPoE redials) are refused for now. A DFS channel change (only when the gate is open) gets its own named window (start 180 s, tuned after the lab) and a radar-check-aware health step ([ext-dfs](handoffs/ext-dfs.md)); L0d made the window a spec parameter (`Rollback`), so a longer window for radio-only changes is possible without refusing DFS for good (goal review decision 4, 2026-11-17).
 
 ### 5.7 Security rules for these slices (security review 2026-11-16, P1-P12)
 
@@ -359,7 +359,7 @@ All nine defaults accepted. The answer is in brackets.
 1. **Scheduled tasks, startup script, firewall include.** They are root shell text, so editing them bends "the browser never sends shell commands". Without them LuCI is not fully redundant. [Build them, Expert only, typed device name, diff preview, backup first (L20).]
 2. **Expert writes to any package** (L9), including ones OpenManage does not understand. [Yes, always treated as management class.]
 3. **Device password change from OpenManage.** [Yes, shown once, never stored.]
-4. **Longer rollback window for slow changes** (PPPoE redial, DFS). [Keep 60 s for everything else. DFS: owner wants it before launch (2026-11-25); built dark behind `dfsUnlocked` with a longer window, flipped after lab timings, see [ext-dfs](handoffs/ext-dfs.md).]
+4. **Longer rollback window for slow changes** (PPPoE redial, DFS). [Keep 60 s for everything else. DFS: owner wants it before launch (2026-11-25); DFS1 built the one channel list and the editor gate dark behind `dfsUnlocked`; the longer window comes with DFS2, and Claude flips the gate after the lab, see [ext-dfs](handoffs/ext-dfs.md).]
 5. **One owner per fact:** static leases stay in Addresses, VLANs in Network > VLANs, Wi-Fi name and password in Wi-Fi > Networks; the editor links there. [Yes.]
 6. **Safety phase first:** no new coverage until L0a-L0e are merged. [Yes.]
 7. **IPv6:** in Advanced only, no Simple card. [Yes.]
