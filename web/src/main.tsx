@@ -11,6 +11,7 @@ import "./components/ui/ui.css";
 import "./components/ui/motion.css";
 import "./components/ui/parts.css";
 import { installDemo } from "./demo";
+import { registerServiceWorker } from "./pwa/registerSw";
 // Light is the default. A saved choice wins; the top-bar toggle writes it.
 try {
   document.documentElement.dataset.theme =
@@ -35,3 +36,8 @@ createRoot(document.getElementById("root")!).render(
     )}
   </React.StrictMode>,
 );
+void registerServiceWorker({
+  prod: import.meta.env.PROD,
+  demo: import.meta.env.VITE_DEMO === "1",
+  serviceWorker: typeof navigator !== "undefined" ? navigator.serviceWorker : undefined,
+});
