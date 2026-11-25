@@ -47,6 +47,24 @@ func ports(kinds ...string) map[string]string {
 	return out
 }
 
+func TestProbeSourceOnInferredLinks(t *testing.T) {
+	router := dev("r", testRouterMAC, "router", ports("lan1", "lan2"), map[string]string{testAP1MAC: "lan2"})
+	ap := dev("a1", testAP1MAC, "access_point", ports("lan1"), map[string]string{testRouterMAC: "lan1"})
+	router.Source, ap.Source = SourceProbe, SourceProbe
+	got := linksByChild(t, Resolve(Input{Now: testNow, Devices: []Device{router, ap}}))
+	if l := got["a1"]; l.Source != SourceProbe || l.State != StateInferred {
+		t.Fatalf("probe source = %+v", l)
+	}
+	// A poll leaves the source empty and keeps the existing fdb name.
+	polled := linksByChild(t, Resolve(Input{Now: testNow, Devices: []Device{
+		dev("r", testRouterMAC, "router", ports("lan1", "lan2"), map[string]string{testAP1MAC: "lan2"}),
+		dev("a1", testAP1MAC, "access_point", ports("lan1"), map[string]string{testRouterMAC: "lan1"}),
+	}}))
+	if l := polled["a1"]; l.Source != SourceFDB {
+		t.Fatalf("poll source = %+v", l)
+	}
+}
+
 func linksByChild(t *testing.T, links []Link) map[string]Link {
 	t.Helper()
 	out := map[string]Link{}

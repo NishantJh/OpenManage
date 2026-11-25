@@ -302,6 +302,19 @@ func (a *app) saveResolvedLinks(ctx context.Context, links []connections.Link, a
 		return 0, err
 	}
 	defer tx.Rollback(ctx)
+	changed, err := a.saveResolvedLinksTx(ctx, tx, links, allowDelete)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return changed, nil
+}
+
+// saveResolvedLinksTx is the body of saveResolvedLinks inside a caller's transaction, so the
+// port probe can write its evidence, links and audit line in one commit.
+func (a *app) saveResolvedLinksTx(ctx context.Context, tx pgx.Tx, links []connections.Link, allowDelete bool) (int, error) {
 	changed := 0
 	deviceIDs := []string{}
 	for _, l := range links {
@@ -358,9 +371,6 @@ func (a *app) saveResolvedLinks(ctx context.Context, links []connections.Link, a
 		if err := bumpStateVersion(ctx, tx); err != nil {
 			return 0, err
 		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return 0, err
 	}
 	return changed, nil
 }
