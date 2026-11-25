@@ -19,7 +19,7 @@ func TestEveryPlanItemIsAnEngineSetting(t *testing.T) {
 	cfg, plan := fullAPPlan(t)
 	stages := splitSetupPlan(cfg, plan.Items, map[string]bool{})
 	for _, list := range [][]setupItem{stages.Device, stages.Networks, stages.Address} {
-		items, msg := setupBatchItems(cfg, list)
+		items, msg := setupBatchItems(cfg, list, setupRoleAP)
 		if msg != "" {
 			t.Fatalf("%s", msg)
 		}
@@ -82,13 +82,13 @@ func TestSetupKeyMapsSystemOptions(t *testing.T) {
 
 func TestSetupBatchRefusesWhatTheEngineRefuses(t *testing.T) {
 	cfg := mustCfg(t, freshAX23)
-	if _, msg := setupBatchItems(cfg, []setupItem{{Key: "system.@system[0].ttylogin", Label: "TTY", After: "1"}}); msg == "" {
+	if _, msg := setupBatchItems(cfg, []setupItem{{Key: "system.@system[0].ttylogin", Label: "TTY", After: "1"}}, setupRoleAP); msg == "" {
 		t.Fatal("an unknown setting was accepted")
 	}
-	if _, msg := setupBatchItems(cfg, []setupItem{{Key: "wireless.radio0.channel", Label: "Channel", After: "abc"}}); msg == "" {
+	if _, msg := setupBatchItems(cfg, []setupItem{{Key: "wireless.radio0.channel", Label: "Channel", After: "abc"}}, setupRoleAP); msg == "" {
 		t.Fatal("a bad channel was accepted")
 	}
-	if items, msg := setupBatchItems(cfg, []setupItem{{Key: "wireless.radio0.band", Label: "Band", After: "2g"}}); msg == "" && len(items) == 0 {
+	if items, msg := setupBatchItems(cfg, []setupItem{{Key: "wireless.radio0.band", Label: "Band", After: "2g"}}, setupRoleAP); msg == "" && len(items) == 0 {
 		t.Log("band is not a catalog field; refused or dropped")
 	}
 }
@@ -96,7 +96,7 @@ func TestSetupBatchRefusesWhatTheEngineRefuses(t *testing.T) {
 func TestNetworkStageItemsNeedUnlock(t *testing.T) {
 	cfg, plan := fullAPPlan(t)
 	stages := splitSetupPlan(cfg, plan.Items, map[string]bool{})
-	items, _ := setupBatchItems(cfg, stages.Networks)
+	items, _ := setupBatchItems(cfg, stages.Networks, setupRoleAP)
 	for _, it := range items {
 		f, _ := settingsField(it.Setting)
 		if f.UnlockRequired && it.OldValue != "" && !it.UnlockExisting {

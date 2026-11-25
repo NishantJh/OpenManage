@@ -71,6 +71,9 @@ type configBatchItem struct {
 	// the engine verifies a reconnect at the new address and disables the generic undo.
 	AddressChange bool `json:"address_change,omitempty"`
 	Management    bool `json:"management,omitempty"`
+	// Setup marks a router-setup item that the guided flow may write although the settings
+	// editor keeps it read-only (the WAN protocol). It is set by the server only.
+	Setup bool `json:"setup,omitempty"`
 	// L3 section-operation fields (empty for ordinary field edits).
 	Op          string            `json:"op,omitempty"`
 	Config      string            `json:"config,omitempty"`
@@ -702,12 +705,24 @@ func (a *app) executeConfigChangeBatch(ctx context.Context, deviceID string, cha
 // memory only (never in the batch row, audit or logs) and are written and read back as the
 // section's key option. One-button setup uses it so a new network never comes up open.
 func (a *app) executeConfigChangeBatchSecrets(ctx context.Context, deviceID string, changeID int64, userID string, secrets map[string]string) (configChangeBatch, int, string) {
+	return a.executeConfigChangeBatchWithSecrets(ctx, deviceID, changeID, userID, batchSecrets{Wifi: secrets})
+}
+
+// batchSecrets carries the values that are staged in the same apply but never stored in the
+// batch row: Wi-Fi passphrases (wifi-iface section -> passphrase) and the PPPoE login
+// password (network interface section -> password).
+type batchSecrets struct {
+	Wifi    map[string]string
+	Network map[string]string
+}
+
+func (a *app) executeConfigChangeBatchWithSecrets(ctx context.Context, deviceID string, changeID int64, userID string, secrets batchSecrets) (configChangeBatch, int, string) {
 	batch, versions, status, msg := a.claimConfigChangeBatch(ctx, deviceID, changeID, userID)
 	if status != 0 {
 		return batch, status, msg
 	}
 	runCtx, cancelRun := detachedApplyContext(ctx)
-	outcome, detail := a.runConfigChangeBatchSecrets(runCtx, &batch, versions, userID, secrets)
+	outcome, detail := a.runConfigChangeBatchWithSecrets(runCtx, &batch, versions, userID, secrets)
 	cancelRun()
 	saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -819,7 +834,7 @@ func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, chang
 	return batch, versions, 0, ""
 }
 
-func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChangeBatch, versions map[string]string, userID string, secrets map[string]string) (string, string) {
+func (a *app) runConfigChangeBatchWithSecrets(ctx context.Context, batch *configChangeBatch, versions map[string]string, userID string, secrets batchSecrets) (string, string) {
 	key, err := encryptionKey()
 	if err != nil {
 		return "failed", "server encryption key is not configured"
@@ -848,7 +863,7 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 			continue
 		}
 		f, ok := settingsField(item.Setting)
-		if !ok || (!batchEditableField(f) && !(item.Management && addressEditableField(f))) {
+		if !ok || (!batchEditableField(f) && !(item.Management && addressEditableField(f)) && !(item.Setup && setupRouterField(f))) {
 			return "failed", "a setting is no longer allowed; nothing was applied"
 		}
 		needsDisruptionAck = needsDisruptionAck || f.Risk == riskDisruptive
@@ -944,10 +959,16 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 					return "could not stage the selected settings"
 				}
 			}
-			for section, pass := range secrets {
+			for section, pass := range secrets.Wifi {
 				if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": "wireless",
 					"section": section, "values": map[string]string{"key": pass}}); res.Status != "ok" {
 					return "could not stage the Wi-Fi password"
+				}
+			}
+			for section, pass := range secrets.Network {
+				if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": "network",
+					"section": section, "values": map[string]string{"password": pass}}); res.Status != "ok" {
+					return "could not stage the internet password"
 				}
 			}
 			return ""
@@ -1015,9 +1036,14 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 					return msg
 				}
 			}
-			for section, pass := range secrets {
+			for section, pass := range secrets.Wifi {
 				if verifiedConfig["wireless."+section+".key"] != pass {
 					return "the Wi-Fi password did not read back"
+				}
+			}
+			for section, pass := range secrets.Network {
+				if verifiedConfig["network."+section+".password"] != pass {
+					return "the internet password did not read back"
 				}
 			}
 			if move != nil && time.Since(appliedAt) > (changeRollbackSeconds-10)*time.Second {
