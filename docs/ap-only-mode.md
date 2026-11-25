@@ -105,6 +105,8 @@ Fix is the decided path A from [one-button setup 6.1](one-button-setup.md#61-fir
 - **Keep both** (new OpenWrt router behind the old box = double router): detected through the gateway layers; a card explains the double NAT trade-off in plain words and suggests access point mode for the old box or a bridge. No automatic change.
 - Notes from AP-only days (reserved-on-router ticks, router label, router name) are kept as user facts and shown "Set by ..." (S9).
 
+As built (dark, 2026-11-25): `GET /api/router/prefill` (admin, dark behind `apOnlyUnlocked`) returns the replace candidates the store already knows: the LAN subnet and gateway seen on the access points, the address notes as reservation candidates, and the device names. Every row is `ticked:false` and carries its source; the prefill never applies a value, and OB3 (DeepSeek C) is the only apply path. When the access points see more than one gateway, the same answer carries a `double_router` card with the addresses, a plain double-NAT sentence and three suggestions (use the old box as an access point, bridge it, or keep both). Nothing is changed automatically. The "Reserved on my router" ticks are a later UI fact; the address notes stand in for them until then.
+
 ## 8. Slices
 
 Own thread each, Sonnet, one PR, plan.md updated in it. All depend on the store fixes already merged.

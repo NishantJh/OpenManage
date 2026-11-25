@@ -106,6 +106,7 @@ var permissions = map[string][]string{
 	"get_firmware_settings":                     rolesAll,
 	"get_firmware_stock_diff":                   rolesOperate,
 	"get_guest_bot":                             rolesAdmin,
+	"get_router_prefill":                        rolesAdmin,
 	"get_guest_pass_key":                        rolesOperate,
 	"get_h_a_a_p_i":                             rolesAdmin,
 	"get_home_assistant":                        rolesAdmin,

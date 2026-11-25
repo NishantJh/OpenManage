@@ -400,6 +400,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/network-state/version", a.getNetworkStateVersion)
 	if apOnlyUnlocked {
 		handle("POST /api/router/check", a.checkRouter)
+		handle("GET /api/router/prefill", a.getRouterPrefill)
 	}
 	handleLong("POST /api/network-state/refresh", refreshFleetTimeout+10*time.Second, a.refreshNetworkHandler)
 	handleLong("POST /api/devices/{id}/refresh", refreshFleetTimeout+10*time.Second, a.refreshDeviceHandler)
