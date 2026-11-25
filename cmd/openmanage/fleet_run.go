@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -258,13 +259,26 @@ func findFleetUndoSource[T any](runs []T, runID int64, ref func(T) fleetRunRef, 
 	return zero, http.StatusNotFound, notFound
 }
 
-// loadFleetRuns reads the newest runs of one table, newest first.
-func loadFleetRuns[T any](ctx context.Context, q interface {
+// loadFleetRunsWhere reads the newest runs matching an optional WHERE clause up to limit.
+func loadFleetRunsWhere[T any](ctx context.Context, q interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
-}, table, columns string, scan func(pgx.Row, *T) error) ([]T, error) {
+}, table, columns, where string, args []any, limit int, scan func(pgx.Row, *T) error) ([]T, error) {
+	query := `SELECT ` + columns + ` FROM ` + table
+	if where != "" {
+		query += ` WHERE ` + where
+	}
+	query += fmt.Sprintf(` ORDER BY created_at DESC, id DESC LIMIT $%d`, len(args)+1)
+	all := append(append([]any{}, args...), limit)
 	return queryAll(ctx, q, func(rows pgx.Rows) (T, error) {
 		var r T
 		err := scan(rows, &r)
 		return r, err
-	}, `SELECT `+columns+` FROM `+table+` ORDER BY created_at DESC, id DESC LIMIT $1`, roamingRunListLimit)
+	}, query, all...)
+}
+
+// loadFleetRuns reads the newest runs of one table, newest first.
+func loadFleetRuns[T any](ctx context.Context, q interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}, table, columns string, scan func(pgx.Row, *T) error) ([]T, error) {
+	return loadFleetRunsWhere(ctx, q, table, columns, "", nil, roamingRunListLimit, scan)
 }
