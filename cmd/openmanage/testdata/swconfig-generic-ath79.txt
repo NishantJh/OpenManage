@@ -1,5 +1,5 @@
 # Synthetic fixture: written from OpenWrt documentation, not a real device export.
-# Archer C7 v2 (ath79, swconfig switch0, CPU port 5).
+# Generic ath79 board (QCA8337-style, swconfig switch0, CPU port 6).
 package network
 
 config interface 'loopback'
@@ -31,9 +31,9 @@ config switch
 config switch_vlan
 	option device 'switch0'
 	option vlan '1'
-	option ports '1 2 3 4 5t'
+	option ports '1 2 3 4 6t'
 
 config switch_vlan
 	option device 'switch0'
 	option vlan '2'
-	option ports '0 5t'
+	option ports '0 6t'
