@@ -58,9 +58,7 @@ func decodeRunJSON[T any](entries, warnings []byte, outEntries *[]T, outWarnings
 // reapFleetRuns expires old previews and fails runs interrupted by a restart. The device's own
 // rollback timer has already restored anything that was mid-apply. applyingDetail is the
 // feature's wording for a run that was applying.
-func reapFleetRuns(ctx context.Context, q interface {
-	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
-}, table, applyingDetail string) error {
+func reapFleetRuns(ctx context.Context, q runResultExec, table, applyingDetail string) error {
 	if _, err := q.Exec(ctx, `UPDATE `+table+` SET status='expired',finished_at=NOW()
 		WHERE status='previewed' AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int(changePreviewTTL.Seconds())); err != nil {
 		return err
@@ -260,6 +258,8 @@ func findFleetUndoSource[T any](runs []T, runID int64, ref func(T) fleetRunRef, 
 }
 
 // loadFleetRunsWhere reads the newest runs matching an optional WHERE clause up to limit.
+// table, columns and where must be trusted SQL fragments; placeholders in where must match
+// args starting at $1 (limit is appended as the final parameter).
 func loadFleetRunsWhere[T any](ctx context.Context, q interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
 }, table, columns, where string, args []any, limit int, scan func(pgx.Row, *T) error) ([]T, error) {
