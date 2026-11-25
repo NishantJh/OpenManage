@@ -196,6 +196,7 @@ func newPoolFakeRouter() *fakeRouter {
 }
 
 func TestPoolChangeOverSSH(t *testing.T) {
+	fastApplyTiming(t)
 	deps := func(f *fakeRouter) reservationDeps {
 		return reservationDeps{open: startFakeRouterSSH(t, f), snapshot: func(bool) string { return "" }}
 	}
