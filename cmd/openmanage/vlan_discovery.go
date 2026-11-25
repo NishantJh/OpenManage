@@ -504,7 +504,11 @@ func buildVLANTopologyDevice(in vlanDeviceInput) vlanTopologyDevice {
 
 	switch {
 	case d.Switch == "swconfig":
-		d.Status, d.Reason = "unsupported", vlanReasonSw
+		if swconfigUnlocked {
+			d.Status, d.Reason = "unsupported", "swconfig support is built but needs a lab device before it is enabled."
+		} else {
+			d.Status, d.Reason = "unsupported", vlanReasonSw
+		}
 	case !versionSupportsVLAN(d.Release):
 		d.Status, d.Reason = "unsupported", vlanReasonOld
 	case d.Switch == "unknown":

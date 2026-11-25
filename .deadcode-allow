@@ -16,3 +16,10 @@ lldpIDType # G12 helper of the parser above
 lldpMacs # G12 helper of the parser above
 loadLinks # C1, wired later (C3 links API)
 addLinkEvidence # C1, wired later (C3 polls write evidence)
+PlanSwconfigVLAN # V8, wired after a swconfig lab device
+PlanAPSwconfigVLAN # V8, wired after a swconfig lab device
+validSwconfigPort # V8 helper of the planner above
+swconfigSwitchSection # V8 helper of the planner above
+swconfigHasVLAN # V8 helper of the planner above
+swconfigPortsToken # V8 helper of the planner above
+swconfigValidate # V8 helper of the planner above
