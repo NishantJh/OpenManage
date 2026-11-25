@@ -1,0 +1,860 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// OB4 SQM offer (docs/one-button-setup.md section 7), dark behind sqmUnlocked. The offer
+// measures the internet from the app host, checks the CPU from stored facts, installs the
+// two official packages after a visible line, and applies the SQM settings through the
+// normal settings batch (preview, backup, 60 s rollback, read-back, audit). "Not now" is a
+// user fact. SQM Auto is not part of this slice.
+
+const (
+	sqmEntityCPU       = "sqm_cpu"
+	sqmEntitySpeed     = "speedtest"
+	sqmEntityStats     = "sqm_stats"
+	sqmOfferFact       = "sqm_offer"
+	sqmPackageScripts  = "sqm-scripts"
+	sqmPackageCake     = "kmod-sched-cake"
+	sqmDefaultOverhead = 44
+)
+
+// sqmProbeOperation reads the CPU, the stored SQM configuration, the service state and the
+// tc counters. tc comes with sqm-scripts, so the stats section is empty when it is missing.
+var sqmProbeOperation = operation{
+	Name: "sqm_probe", Label: "SQM check", Class: operationRead, Roles: rolesAdmin,
+	Timeout: healthCheckTimeout, OutputLimit: 16 * 1024, Audit: auditBestEffort,
+	command: `echo @@cpu
+grep -c '^processor' /proc/cpuinfo 2>/dev/null
+grep -m1 'model name' /proc/cpuinfo 2>/dev/null | cut -d: -f2-
+echo @@sqm
+uci -q show sqm 2>/dev/null
+echo @@service
+if [ -x /etc/init.d/sqm ]; then /etc/init.d/sqm running && echo running=1 || echo running=0; fi
+echo @@tc
+tc -s qdisc show 2>/dev/null
+true`,
+}
+
+type sqmCPU struct {
+	Cores int    `json:"cores"`
+	Model string `json:"model"`
+}
+
+type sqmProbe struct {
+	CPU     sqmCPU
+	Running bool
+	Stats   tcStats
+}
+
+func parseSQMProbe(out string) sqmProbe {
+	sections := splitInventorySections(out)
+	var p sqmProbe
+	cpu := sections["cpu"]
+	if len(cpu) > 0 {
+		if n, err := strconv.Atoi(strings.TrimSpace(cpu[0])); err == nil && n > 0 && n <= 256 {
+			p.CPU.Cores = n
+		}
+	}
+	if len(cpu) > 1 {
+		p.CPU.Model = cleanInventoryField(strings.Join(cpu[1:], " "))
+	}
+	for _, line := range sections["service"] {
+		if strings.TrimSpace(line) == "running=1" {
+			p.Running = true
+		}
+	}
+	p.Stats = parseTCStats(strings.Join(sections["tc"], "\n"))
+	return p
+}
+
+// tcStats is what `tc -s qdisc` reports for one shaped interface. Unknown output leaves
+// Known false so nothing bogus is stored.
+type tcStats struct {
+	Known          bool   `json:"known"`
+	Interface      string `json:"interface,omitempty"`
+	SentBytes      int64  `json:"sent_bytes"`
+	SentPackets    int64  `json:"sent_packets"`
+	Dropped        int64  `json:"dropped"`
+	Overlimits     int64  `json:"overlimits"`
+	Requeues       int64  `json:"requeues"`
+	BacklogBytes   int64  `json:"backlog_bytes"`
+	BacklogPackets int64  `json:"backlog_packets"`
+	PeakDelayMs    int    `json:"peak_delay_ms,omitempty"`
+}
+
+// parseTCStats reads the first qdisc block of `tc -s qdisc show`. It accepts the cake,
+// fq_codel and htb shapes and ignores lines it does not know.
+func parseTCStats(out string) tcStats {
+	var s tcStats
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) == 0 {
+			continue
+		}
+		switch {
+		case f[0] == "qdisc" && len(f) >= 2:
+			if s.Interface == "" && len(f) >= 6 {
+				// qdisc cake 8001: root refcnt 2 ... (no interface in this line)
+			}
+			s.Known = true
+		case f[0] == "Sent" && len(f) >= 6:
+			s.SentBytes, _ = strconv.ParseInt(f[1], 10, 64)
+			s.SentPackets, _ = strconv.ParseInt(f[3], 10, 64)
+			rest := strings.Join(f[4:], " ")
+			s.Dropped = intAfter(rest, "dropped ")
+			s.Overlimits = intAfter(rest, "overlimits ")
+			s.Requeues = intAfter(rest, "requeues ")
+		case f[0] == "backlog" && len(f) >= 3:
+			s.BacklogBytes = intAfter(f[1], "")
+			s.BacklogPackets = intAfter(f[2], "")
+		case strings.HasPrefix(line, "  peak") || strings.HasPrefix(line, " peak"):
+			s.PeakDelayMs = int(intAfter(line, "peak "))
+		}
+	}
+	return s
+}
+
+// intAfter returns the integer that follows prefix in s, or 0.
+func intAfter(s, prefix string) int64 {
+	if prefix != "" {
+		i := strings.Index(s, prefix)
+		if i < 0 {
+			return 0
+		}
+		s = s[i+len(prefix):]
+	}
+	s = strings.TrimSpace(s)
+	end := 0
+	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
+		end++
+	}
+	if end == 0 {
+		return 0
+	}
+	n, _ := strconv.ParseInt(s[:end], 10, 64)
+	return n
+}
+
+type speedTestResult struct {
+	DownMbps float64   `json:"down_mbps"`
+	UpMbps   float64   `json:"up_mbps"`
+	IdleMs   int       `json:"idle_ms"`
+	LoadedMs int       `json:"loaded_ms"`
+	Host     string    `json:"host"`
+	Metered  bool      `json:"metered"`
+	TestedAt time.Time `json:"tested_at"`
+	Varies   bool      `json:"varies"`
+}
+
+type speedTestHost struct {
+	Name string
+	Down string // %d is the byte count
+	Up   string
+	Ping string
+}
+
+// speedTestHosts is the fallback list. Cloudflare is the only host with a public upload
+// endpoint; the others are download-only test files. The first host that answers wins.
+var speedTestHosts = []speedTestHost{
+	{Name: "Cloudflare", Down: "https://speed.cloudflare.com/__down?bytes=%d", Up: "https://speed.cloudflare.com/__up", Ping: "https://speed.cloudflare.com/__down?bytes=0"},
+	{Name: "Hetzner", Down: "https://speed.hetzner.de/10MB.bin", Ping: "https://speed.hetzner.de/1MB.bin"},
+	{Name: "OVH", Down: "https://proof.ovh.net/files/10Mb.dat", Ping: "https://proof.ovh.net/files/1Mb.dat"},
+	{Name: "Tele2", Down: "https://speedtest.tele2.net/10MB.zip", Ping: "https://speedtest.tele2.net/1MB.zip"},
+}
+
+// speedTestClient is the small surface the speed test needs, so tests use a fake.
+type speedTestClient interface {
+	Download(ctx context.Context, url string, limit int64) (int64, time.Duration, error)
+	Upload(ctx context.Context, url string, size int64) (int64, time.Duration, error)
+	Latency(ctx context.Context, url string) (time.Duration, error)
+}
+
+// runSpeedTest measures one host from the list. A metered line gets a short run and no
+// loaded-latency pass. The result is stored by the caller.
+func runSpeedTest(ctx context.Context, client speedTestClient, hosts []speedTestHost, metered bool) (speedTestResult, error) {
+	downBytes, upBytes := int64(10<<20), int64(2<<20)
+	if metered {
+		downBytes, upBytes = 2<<20, 512<<10
+	}
+	var lastErr error
+	for _, h := range hosts {
+		downURL := h.Down
+		if strings.Contains(downURL, "%d") {
+			downURL = fmt.Sprintf(downURL, downBytes)
+		}
+		n, d, err := client.Download(ctx, downURL, downBytes)
+		if err != nil || n <= 0 || d <= 0 {
+			lastErr = err
+			continue
+		}
+		res := speedTestResult{Host: h.Name, Metered: metered, TestedAt: time.Now().UTC()}
+		res.DownMbps = mbps(n, d)
+		if h.Up != "" {
+			if un, ud, uerr := client.Upload(ctx, h.Up, upBytes); uerr == nil && un > 0 && ud > 0 {
+				res.UpMbps = mbps(un, ud)
+			}
+		}
+		if h.Ping != "" {
+			if idle, lerr := client.Latency(ctx, h.Ping); lerr == nil {
+				res.IdleMs = int(idle.Milliseconds())
+			}
+			if !metered {
+				if loaded, lerr := loadedLatency(ctx, client, h.Ping); lerr == nil {
+					res.LoadedMs = int(loaded.Milliseconds())
+				}
+			}
+		}
+		return res, nil
+	}
+	if lastErr == nil {
+		lastErr = errors.New("no speed test host answered")
+	}
+	return speedTestResult{}, lastErr
+}
+
+func mbps(bytes int64, d time.Duration) float64 {
+	if d <= 0 {
+		return 0
+	}
+	return float64(bytes) * 8 / d.Seconds() / 1e6
+}
+
+// loadedLatency measures latency while a download runs, so the grade reflects a busy link.
+func loadedLatency(ctx context.Context, client speedTestClient, pingURL string) (time.Duration, error) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _, _ = client.Download(ctx, pingURL, 4<<20)
+	}()
+	time.Sleep(200 * time.Millisecond)
+	var total time.Duration
+	var n int
+	for i := 0; i < 5; i++ {
+		if d, err := client.Latency(ctx, pingURL); err == nil {
+			total += d
+			n++
+		}
+	}
+	<-done
+	if n == 0 {
+		return 0, errors.New("no loaded latency sample")
+	}
+	return total / time.Duration(n), nil
+}
+
+// safeSpeedHTTPClient refuses private, loopback and link-local addresses at dial time, so a
+// speed-test host cannot be pointed at the server or the home network.
+func safeSpeedHTTPClient() *http.Client {
+	dialer := &net.Dialer{
+		Timeout: 10 * time.Second,
+		Control: func(_, address string, _ syscall.RawConn) error {
+			host, _, err := net.SplitHostPort(address)
+			if err != nil {
+				return err
+			}
+			ip := net.ParseIP(host)
+			if ip == nil || !isPublicIP(ip) {
+				return errors.New("refused a non-public speed-test address")
+			}
+			return nil
+		},
+	}
+	return &http.Client{
+		Timeout: 30 * time.Second,
+		Transport: &http.Transport{
+			DialContext:       dialer.DialContext,
+			DisableKeepAlives: true,
+		},
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 3 {
+				return errors.New("too many redirects")
+			}
+			if req.URL.Host != via[0].URL.Host {
+				return errors.New("refused a redirect to another host")
+			}
+			return nil
+		},
+	}
+}
+
+func isPublicIP(ip net.IP) bool {
+	return ip != nil && !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast() &&
+		!ip.IsLinkLocalMulticast() && !ip.IsUnspecified() && !ip.IsMulticast()
+}
+
+type httpSpeedClient struct{ c *http.Client }
+
+func (h httpSpeedClient) Download(ctx context.Context, url string, limit int64) (int64, time.Duration, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return 0, 0, err
+	}
+	start := time.Now()
+	resp, err := h.c.Do(req)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		return 0, 0, fmt.Errorf("speed host answered %d", resp.StatusCode)
+	}
+	n, err := io.Copy(io.Discard, io.LimitReader(resp.Body, limit))
+	return n, time.Since(start), err
+}
+
+func (h httpSpeedClient) Upload(ctx context.Context, url string, size int64) (int64, time.Duration, error) {
+	body := bytes.NewReader(make([]byte, size))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, body)
+	if err != nil {
+		return 0, 0, err
+	}
+	req.Header.Set("Content-Type", "application/octet-stream")
+	start := time.Now()
+	resp, err := h.c.Do(req)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		return 0, 0, fmt.Errorf("speed host answered %d", resp.StatusCode)
+	}
+	return size, time.Since(start), nil
+}
+
+func (h httpSpeedClient) Latency(ctx context.Context, url string) (time.Duration, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, url, nil)
+	if err != nil {
+		return 0, err
+	}
+	start := time.Now()
+	resp, err := h.c.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	resp.Body.Close()
+	return time.Since(start), nil
+}
+
+// sqmPlan is the offer's typed plan. It uses the same catalog keys as the SQM settings page.
+type sqmPlan struct {
+	Interface     string      `json:"interface"`
+	DownloadKbps  int         `json:"download_kbps"`
+	UploadKbps    int         `json:"upload_kbps"`
+	Qdisc         string      `json:"qdisc"`
+	Script        string      `json:"script"`
+	Overhead      int         `json:"overhead"`
+	LinkLayer     string      `json:"link_layer"`
+	NeedsPackages []string    `json:"needs_packages"`
+	Warnings      []string    `json:"warnings"`
+	Notes         []string    `json:"notes"`
+	Items         []setupItem `json:"items"`
+}
+
+// buildSQMPlan turns a measurement and stored facts into the settings the offer applies.
+// The rates are 90% of the measured speed (85% when the runs vary), never above the CPU
+// table's safe ceiling. It never invents a measurement.
+func buildSQMPlan(cfg uciConfig, speed speedTestResult, cpu sqmCPU, packages map[string]bool) sqmPlan {
+	p := sqmPlan{
+		Qdisc: "cake", Script: "piece_of_cake.qos", Overhead: sqmDefaultOverhead, LinkLayer: "ethernet",
+		NeedsPackages: []string{}, Warnings: []string{}, Notes: []string{}, Items: []setupItem{},
+	}
+	p.Interface = sqmWANInterface(cfg)
+	if p.Interface == "" {
+		p.Warnings = append(p.Warnings, "The internet interface is not known yet; refresh the device first.")
+	}
+	if speed.DownMbps <= 0 {
+		p.Warnings = append(p.Warnings, "Run the speed test first: the offer needs a measured speed.")
+		return p
+	}
+	ratio := 0.90
+	if speed.Varies {
+		ratio = 0.85
+	}
+	down := int(speed.DownMbps * ratio * 1000)
+	up := int(speed.UpMbps * ratio * 1000)
+	if cap, ok := sqmCPUCeiling(cpu); ok && down > cap {
+		p.Warnings = append(p.Warnings, fmt.Sprintf("This CPU shapes about %d Mbit/s; the target is lowered to that.", cap/1000))
+		down = cap
+	}
+	if up <= 0 {
+		p.Warnings = append(p.Warnings, "The upload speed was not measured; the upload rate is left at the download rate's share.")
+		up = down / 4
+	}
+	p.DownloadKbps, p.UploadKbps = down, up
+	for _, name := range []string{sqmPackageScripts, sqmPackageCake} {
+		if !packages[name] {
+			p.NeedsPackages = append(p.NeedsPackages, name)
+		}
+	}
+	p.Items = []setupItem{
+		{Key: "sqm.@queue[0].enabled", Group: "Smart queue", Label: "SQM on", Before: cfg["sqm.@queue[0].enabled"], After: "1", Reason: "Keeps lag low when someone downloads a lot."},
+		{Key: "sqm.@queue[0].interface", Group: "Smart queue", Label: "Internet interface", Before: cfg["sqm.@queue[0].interface"], After: p.Interface, Reason: "Shape the traffic on the interface that carries it."},
+		{Key: "sqm.@queue[0].download", Group: "Smart queue", Label: "Download speed", Before: cfg["sqm.@queue[0].download"], After: strconv.Itoa(down), Reason: "About 90% of the measured speed leaves headroom so the queue stays on the router."},
+		{Key: "sqm.@queue[0].upload", Group: "Smart queue", Label: "Upload speed", Before: cfg["sqm.@queue[0].upload"], After: strconv.Itoa(up), Reason: "About 90% of the measured speed."},
+		{Key: "sqm.@queue[0].qdisc", Group: "Smart queue", Label: "Queue type", Before: cfg["sqm.@queue[0].qdisc"], After: "cake", Reason: "Simple and robust."},
+		{Key: "sqm.@queue[0].script", Group: "Smart queue", Label: "Shaping script", Before: cfg["sqm.@queue[0].script"], After: "piece_of_cake.qos", Reason: "Simple and robust."},
+		{Key: "sqm.@queue[0].overhead", Group: "Smart queue", Label: "Overhead", Before: cfg["sqm.@queue[0].overhead"], After: strconv.Itoa(sqmDefaultOverhead), Reason: "44 bytes is safe for most links."},
+		{Key: "sqm.@queue[0].linklayer", Group: "Smart queue", Label: "Link layer", Before: cfg["sqm.@queue[0].linklayer"], After: "ethernet", Reason: "Safe for most links."},
+		{Key: "firewall.@defaults[0].flow_offloading", Group: "Speed", Label: "Flow offloading", Before: cfg["firewall.@defaults[0].flow_offloading"], After: "0", Reason: "Offloading bypasses the shaper; this is the trade-off of smooth internet."},
+		{Key: "firewall.@defaults[0].flow_offloading_hw", Group: "Speed", Label: "Hardware flow offloading", Before: cfg["firewall.@defaults[0].flow_offloading_hw"], After: "0", Reason: "Hardware offloading also bypasses the shaper."},
+	}
+	p.Notes = append(p.Notes, "Applying restarts SQM: the internet pauses for a few seconds and Wi-Fi stays connected.")
+	return p
+}
+
+// sqmWANInterface is the device that carries WAN traffic. On PPPoE the shaped device is
+// pppoe-wan, not the Ethernet port.
+func sqmWANInterface(cfg uciConfig) string {
+	if cfg["network.wan.proto"] == "pppoe" {
+		return "pppoe-wan"
+	}
+	if d := cfg["network.wan.device"]; d != "" {
+		return d
+	}
+	if d := cfg["network.wan.ifname"]; d != "" {
+		return d
+	}
+	return ""
+}
+
+// sqmCPUCeiling is the conservative shaping ceiling per known CPU family. Values are
+// starting points for the lab, not promises.
+func sqmCPUCeiling(cpu sqmCPU) (int, bool) {
+	model := strings.ToLower(cpu.Model)
+	switch {
+	case strings.Contains(model, "mt7621"):
+		return 500000, true
+	case strings.Contains(model, "mt7622"), strings.Contains(model, "mt7981"):
+		return 900000, true
+	case strings.Contains(model, "mt7986"), strings.Contains(model, "mt7988"):
+		return 2000000, true
+	case cpu.Cores > 0 && cpu.Cores <= 1:
+		return 300000, true
+	}
+	return 0, false
+}
+
+// sqmGrade turns the loaded-latency increase into a plain A-F grade.
+type sqmGrade struct {
+	Letter   string `json:"letter"`
+	Increase int    `json:"increase_ms"`
+	Detail   string `json:"detail"`
+}
+
+func gradeSQM(before, after speedTestResult) sqmGrade {
+	if before.LoadedMs <= 0 || after.LoadedMs <= 0 {
+		return sqmGrade{Letter: "", Detail: "Run a speed test before and after to see the grade."}
+	}
+	inc := after.LoadedMs - before.LoadedMs
+	switch {
+	case inc <= 5:
+		return sqmGrade{"A", inc, "Calls and games stay smooth under load."}
+	case inc <= 15:
+		return sqmGrade{"B", inc, "Little lag under load."}
+	case inc <= 30:
+		return sqmGrade{"C", inc, "Some lag under load."}
+	case inc <= 60:
+		return sqmGrade{"D", inc, "Noticeable lag under load."}
+	case inc <= 100:
+		return sqmGrade{"E", inc, "Heavy lag under load."}
+	default:
+		return sqmGrade{"F", inc, "The link is still congested under load."}
+	}
+}
+
+type sqmOfferState struct {
+	Enabled   bool             `json:"enabled"`
+	Installed bool             `json:"installed"`
+	Packages  []string         `json:"packages"`
+	Speed     *speedTestResult `json:"speed,omitempty"`
+	CPU       sqmCPU           `json:"cpu"`
+	Stats     tcStats          `json:"stats"`
+	Plan      sqmPlan          `json:"plan"`
+	Grade     sqmGrade         `json:"grade"`
+	NotNow    bool             `json:"not_now"`
+	OffloadOn bool             `json:"offload_on"`
+	Warnings  []string         `json:"warnings"`
+}
+
+// loadSQMState reads only the store: packages, CPU, the latest speed test, the latest tc
+// stats, the stored SQM config and the "not now" fact.
+func (a *app) loadSQMState(ctx context.Context, deviceID string) (sqmOfferState, error) {
+	out := sqmOfferState{Enabled: sqmUnlocked, Packages: []string{}, Warnings: []string{}}
+	packages := map[string]bool{}
+	rows, err := a.db.Query(ctx, `SELECT key FROM device_records WHERE device_id=$1 AND category='device' AND entity='package'`, deviceID)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			rows.Close()
+			return out, err
+		}
+		packages[name] = true
+	}
+	rows.Close()
+	out.Installed = packages[sqmPackageScripts] && packages[sqmPackageCake]
+	for _, name := range []string{sqmPackageScripts, sqmPackageCake} {
+		if packages[name] {
+			out.Packages = append(out.Packages, name)
+		}
+	}
+	if raw, err := a.recordFields(ctx, deviceID, "system", sqmEntityCPU, "cpu"); err == nil {
+		out.CPU.Cores, _ = strconv.Atoi(raw["cores"])
+		out.CPU.Model = raw["model"]
+	}
+	if raw, err := a.recordFields(ctx, deviceID, "probe", sqmEntitySpeed, "latest"); err == nil {
+		s := speedTestResult{
+			DownMbps: parseFloat(raw["down_mbps"]), UpMbps: parseFloat(raw["up_mbps"]),
+			IdleMs: atoi(raw["idle_ms"]), LoadedMs: atoi(raw["loaded_ms"]), Host: raw["host"],
+			Metered: raw["metered"] == "true", Varies: raw["varies"] == "true",
+		}
+		if t, err := time.Parse(time.RFC3339, raw["tested_at"]); err == nil {
+			s.TestedAt = t
+		}
+		out.Speed = &s
+	}
+	if raw, err := a.recordFields(ctx, deviceID, "probe", sqmEntityStats, "latest"); err == nil {
+		out.Stats = tcStats{
+			Known: raw["known"] == "true", Interface: raw["interface"],
+			SentBytes: atoi64(raw["sent_bytes"]), SentPackets: atoi64(raw["sent_packets"]),
+			Dropped: atoi64(raw["dropped"]), Overlimits: atoi64(raw["overlimits"]),
+			Requeues: atoi64(raw["requeues"]), BacklogBytes: atoi64(raw["backlog_bytes"]),
+			BacklogPackets: atoi64(raw["backlog_packets"]), PeakDelayMs: atoi(raw["peak_delay_ms"]),
+		}
+	}
+	sc, found, err := a.stateConfigOf(ctx, deviceID)
+	if err != nil {
+		return out, err
+	}
+	cfg := uciConfig{}
+	if found {
+		cfg = sc.Cfg
+	}
+	out.OffloadOn = cfg["firewall.@defaults[0].flow_offloading"] == "1" || cfg["firewall.@defaults[0].flow_offloading_hw"] == "1"
+	if out.Speed != nil {
+		out.Plan = buildSQMPlan(cfg, *out.Speed, out.CPU, packages)
+		out.Warnings = append(out.Warnings, out.Plan.Warnings...)
+	} else {
+		out.Plan = buildSQMPlan(cfg, speedTestResult{}, out.CPU, packages)
+	}
+	if out.Speed != nil {
+		before := *out.Speed
+		if raw, err := a.recordFields(ctx, deviceID, "probe", sqmEntitySpeed, "before"); err == nil {
+			before = speedTestResult{LoadedMs: atoi(raw["loaded_ms"])}
+		}
+		out.Grade = gradeSQM(before, *out.Speed)
+	}
+	var exists bool
+	if err := a.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM user_facts WHERE kind=$1 AND key=$2)`, sqmOfferFact, deviceID).Scan(&exists); err == nil {
+		out.NotNow = exists
+	}
+	return out, nil
+}
+
+func (a *app) recordFields(ctx context.Context, deviceID, category, entity, key string) (map[string]string, error) {
+	var raw []byte
+	if err := a.db.QueryRow(ctx, `SELECT fields FROM device_records WHERE device_id=$1 AND category=$2 AND entity=$3 AND key=$4`,
+		deviceID, category, entity, key).Scan(&raw); err != nil {
+		return nil, err
+	}
+	var f map[string]string
+	if err := json.Unmarshal(raw, &f); err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+func parseFloat(s string) float64 { v, _ := strconv.ParseFloat(s, 64); return v }
+func atoi(s string) int           { v, _ := strconv.Atoi(s); return v }
+func atoi64(s string) int64       { v, _ := strconv.ParseInt(s, 10, 64); return v }
+
+func (a *app) getSQM(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "get_sqm") {
+		return
+	}
+	deviceID := strings.ToLower(r.PathValue("id"))
+	if !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	state, err := a.loadSQMState(r.Context(), deviceID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the SQM state")
+		return
+	}
+	writeJSON(w, http.StatusOK, state)
+}
+
+func (a *app) checkSQM(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "check_sqm") {
+		return
+	}
+	deviceID := strings.ToLower(r.PathValue("id"))
+	if !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	target, err := a.loadDeviceTarget(r.Context(), deviceID)
+	if err != nil {
+		status, msg := targetError(err)
+		writeError(w, status, msg)
+		return
+	}
+	session, err := openDeviceSession(r.Context(), target, healthCheckTimeout)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "could not open a verified SSH session to the device")
+		return
+	}
+	defer session.Close()
+	res := session.run(sqmProbeOperation)
+	if res.Status != "ok" {
+		writeError(w, http.StatusBadGateway, "the SQM check failed: "+res.Error)
+		return
+	}
+	p := parseSQMProbe(res.Output)
+	a.ingestFactRecord(r.Context(), ingestSourceRefresh, deviceID, deviceRecord{
+		Category: "system", Entity: sqmEntityCPU, Key: "cpu",
+		Fields: map[string]string{"cores": strconv.Itoa(p.CPU.Cores), "model": p.CPU.Model},
+	}, false)
+	if p.Stats.Known {
+		a.ingestFactRecord(r.Context(), ingestSourceRefresh, deviceID, deviceRecord{
+			Category: "probe", Entity: sqmEntityStats, Key: "latest",
+			Fields: map[string]string{
+				"known": "true", "interface": p.Stats.Interface,
+				"sent_bytes": strconv.FormatInt(p.Stats.SentBytes, 10), "sent_packets": strconv.FormatInt(p.Stats.SentPackets, 10),
+				"dropped": strconv.FormatInt(p.Stats.Dropped, 10), "overlimits": strconv.FormatInt(p.Stats.Overlimits, 10),
+				"requeues": strconv.FormatInt(p.Stats.Requeues, 10), "backlog_bytes": strconv.FormatInt(p.Stats.BacklogBytes, 10),
+				"backlog_packets": strconv.FormatInt(p.Stats.BacklogPackets, 10), "peak_delay_ms": strconv.Itoa(p.Stats.PeakDelayMs),
+			},
+		}, false)
+	}
+	state, err := a.loadSQMState(r.Context(), deviceID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the SQM state")
+		return
+	}
+	writeJSON(w, http.StatusOK, state)
+}
+
+// sqmSpeedTest is replaceable in tests.
+var sqmSpeedTest = func(ctx context.Context, metered bool) (speedTestResult, error) {
+	return runSpeedTest(ctx, httpSpeedClient{c: safeSpeedHTTPClient()}, speedTestHosts, metered)
+}
+
+func (a *app) runSQMSpeedTest(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "run_sqm_speedtest") {
+		return
+	}
+	deviceID := strings.ToLower(r.PathValue("id"))
+	if !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	var in struct {
+		Metered bool `json:"metered"`
+	}
+	_ = decodeJSONBody(w, r, 1024, &in)
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	res, err := sqmSpeedTest(ctx, in.Metered)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "the speed test did not finish: "+err.Error())
+		return
+	}
+	a.ingestFactRecord(r.Context(), ingestSourceRefresh, deviceID, deviceRecord{
+		Category: "probe", Entity: sqmEntitySpeed, Key: "latest",
+		Fields: map[string]string{
+			"down_mbps": strconv.FormatFloat(res.DownMbps, 'f', 2, 64),
+			"up_mbps":   strconv.FormatFloat(res.UpMbps, 'f', 2, 64),
+			"idle_ms":   strconv.Itoa(res.IdleMs), "loaded_ms": strconv.Itoa(res.LoadedMs),
+			"host": res.Host, "metered": strconv.FormatBool(res.Metered), "varies": strconv.FormatBool(res.Varies),
+			"tested_at": res.TestedAt.Format(time.RFC3339),
+		},
+	}, false)
+	state, err := a.loadSQMState(r.Context(), deviceID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the SQM state")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"speed": res, "state": state})
+}
+
+func (a *app) notNowSQM(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "not_now_sqm") {
+		return
+	}
+	deviceID := strings.ToLower(r.PathValue("id"))
+	if !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	user := currentUser(r)
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not remember the answer")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	if err := setUserFact(r.Context(), tx, sqmOfferFact, deviceID, user.ID, false); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not remember the answer")
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not remember the answer")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"not_now": true})
+}
+
+func (a *app) previewSQM(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "preview_sqm") {
+		return
+	}
+	deviceID := strings.ToLower(r.PathValue("id"))
+	if !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	state, err := a.loadSQMState(r.Context(), deviceID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the SQM state")
+		return
+	}
+	writeJSON(w, http.StatusOK, state)
+}
+
+// applySQM installs the two official packages when needed, then applies the plan through
+// the settings batch engine. The package install is a fixed, typed operation.
+func (a *app) applySQM(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "apply_sqm") {
+		return
+	}
+	deviceID := strings.ToLower(r.PathValue("id"))
+	if !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	var in struct {
+		AcknowledgeDisconnect bool `json:"acknowledge_disconnect"`
+	}
+	if err := decodeJSONBody(w, r, 4*1024, &in); err != nil || !in.AcknowledgeDisconnect {
+		writeError(w, http.StatusBadRequest, "tick the confirmation: applying SQM restarts the shaper and the internet pauses for a few seconds")
+		return
+	}
+	state, err := a.loadSQMState(r.Context(), deviceID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the SQM state")
+		return
+	}
+	if state.Speed == nil {
+		writeError(w, http.StatusConflict, "run the speed test first: the offer needs a measured speed")
+		return
+	}
+	user := currentUser(r)
+	// Keep the measurement taken before SQM so the result card can grade before and after.
+	a.ingestFactRecord(r.Context(), ingestSourceApply, deviceID, deviceRecord{
+		Category: "probe", Entity: sqmEntitySpeed, Key: "before",
+		Fields: map[string]string{
+			"down_mbps": strconv.FormatFloat(state.Speed.DownMbps, 'f', 2, 64),
+			"up_mbps":   strconv.FormatFloat(state.Speed.UpMbps, 'f', 2, 64),
+			"idle_ms":   strconv.Itoa(state.Speed.IdleMs), "loaded_ms": strconv.Itoa(state.Speed.LoadedMs),
+			"host": state.Speed.Host, "tested_at": state.Speed.TestedAt.Format(time.RFC3339),
+		},
+	}, false)
+	if len(state.Plan.NeedsPackages) > 0 {
+		if status, msg := a.installSQMPackages(r.Context(), deviceID, user.ID); status != 0 {
+			writeError(w, status, msg)
+			return
+		}
+	}
+	// Rebuild the plan from the live configuration so every old value is current.
+	_, cfg, err := readDeviceUCIExport(r.Context(), a, deviceID)
+	if err != nil {
+		status, msg := settingsReadError(err)
+		writeError(w, status, msg)
+		return
+	}
+	packages := map[string]bool{}
+	for _, name := range state.Packages {
+		packages[name] = true
+	}
+	plan := buildSQMPlan(cfg, *state.Speed, state.CPU, packages)
+	items := make([]configBatchItem, 0, len(plan.Items))
+	for _, it := range plan.Items {
+		f, ok := settingsField(it.Key)
+		if !ok || !batchEditableField(f) {
+			writeError(w, http.StatusConflict, "the SQM settings are not available on this device")
+			return
+		}
+		items = append(items, configBatchItem{Setting: f.Key, Label: f.Label, OldValue: it.Before, NewValue: it.After,
+			UnlockExisting: requiresExistingValueUnlock(f, it.Before)})
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "SQM is disabled: server encryption key is not configured")
+		return
+	}
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not record the SQM preview")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	rec, err := insertConfigBatchPreview(r.Context(), tx, user.ID, deviceID, items, settingsVersionMap(cfg, key), true)
+	if err == nil {
+		err = tx.Commit(r.Context())
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not record the SQM preview")
+		return
+	}
+	batch, code, msg := a.executeConfigChangeBatch(r.Context(), deviceID, rec.ID, user.ID)
+	if code != 0 {
+		writeError(w, code, msg)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": batch.Status, "detail": batch.Detail, "change_id": batch.ID})
+}
+
+// opInstallSQMPackages installs only the two official SQM packages. The package names are
+// constants, never from the browser.
+var opInstallSQMPackages = packageOperation("sqm_packages", "Install SQM packages",
+	`(opkg update >/dev/null 2>&1; opkg install sqm-scripts kmod-sched-cake 2>&1) || (apk update >/dev/null 2>&1; apk add sqm-scripts kmod-sched-cake 2>&1)`,
+	packageInstallTTL)
+
+func (a *app) installSQMPackages(ctx context.Context, deviceID, userID string) (int, string) {
+	target, err := a.loadDeviceTarget(ctx, deviceID)
+	if err != nil {
+		status, msg := targetError(err)
+		return status, msg
+	}
+	session, err := openDeviceSession(ctx, target, packageInstallTTL)
+	if err != nil {
+		return http.StatusBadGateway, "could not open a verified SSH session to the device"
+	}
+	defer session.Close()
+	res := session.runWriteRaw(opInstallSQMPackages, nil)
+	if res.Status != "ok" {
+		return http.StatusBadGateway, "the SQM packages could not be installed: " + res.Error
+	}
+	if tx, err := a.db.Begin(ctx); err == nil {
+		_ = insertAuditEvent(ctx, tx, userID, "device.sqm.packages", "device", deviceID, map[string]any{"packages": []string{sqmPackageScripts, sqmPackageCake}})
+		_ = tx.Commit(ctx)
+	}
+	return 0, ""
+}

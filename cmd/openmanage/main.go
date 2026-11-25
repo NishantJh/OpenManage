@@ -456,6 +456,14 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	if routerSetupUnlocked {
 		handle("POST /api/devices/{id}/router-setup-probe", a.routerSetupProbeHandler)
 	}
+	if sqmUnlocked {
+		handle("GET /api/devices/{id}/sqm", a.getSQM)
+		handle("POST /api/devices/{id}/sqm/check", a.checkSQM)
+		handle("POST /api/devices/{id}/sqm/speedtest", a.runSQMSpeedTest)
+		handle("POST /api/devices/{id}/sqm/not-now", a.notNowSQM)
+		handle("POST /api/devices/{id}/sqm/preview", a.previewSQM)
+		handle("POST /api/devices/{id}/sqm/apply", a.applySQM)
+	}
 	handle("POST /api/first-contact/plan", a.firstContactPlanHandler)
 	handle("POST /api/first-contact/check", a.firstContactCheckHandler)
 	handle("POST /api/devices/{id}/template", a.applyDeviceTemplate)
