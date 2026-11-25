@@ -399,7 +399,7 @@ const clients = [
 }));
 let autoChannel: T.AutoChannelSettings = {
   enabled: false,
-  allow_dfs: false,
+  allow_dfs: true,
   quiet_enabled: false,
   quiet_start: "00:00",
   quiet_end: "06:00",
@@ -4950,6 +4950,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
               } satisfies T.AutoChannelRadar,
             ],
             paused: "",
+            dfs_unlocked: true,
           },
     ];
   }

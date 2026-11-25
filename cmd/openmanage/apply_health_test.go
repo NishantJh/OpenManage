@@ -97,19 +97,105 @@ func TestRadioChannelListGuard(t *testing.T) {
 	}
 }
 
+const dfsChannelInfo = `@@wireless
+{"radio1":{"up":true,"interfaces":[{"ifname":"phy1-ap0"}]}}
+@@if phy1-ap0
+	wiphy 1
+@@clients phy1-ap0
+3
+@@phy phy1
+		* 5180.0 MHz [36] (23.0 dBm)
+		* 5260.0 MHz [52] (23.0 dBm) (radar detection)
+		* 5500.0 MHz [100] (23.0 dBm) (radar detection)
+		* 5580.0 MHz [116] (23.0 dBm) (radar detection)
+		* 5600.0 MHz [120] (23.0 dBm) (radar detection)
+		* 5640.0 MHz [128] (23.0 dBm) (radar detection)
+		* 5745.0 MHz [149] (23.0 dBm)
+@@dfs phy1
+		* 5260.0 MHz [52]
+DFS state: unavailable
+		* 5500.0 MHz [100]
+DFS state: usable
+		* 5580.0 MHz [116]
+DFS state: usable
+		* 5600.0 MHz [120]
+DFS state: usable
+		* 5640.0 MHz [128]
+DFS state: usable
+`
+
 func TestDFSChannelGuard(t *testing.T) {
 	item := func(radio, ch string) []configBatchItem {
 		return []configBatchItem{{Setting: "wireless." + radio + ".channel", NewValue: ch}}
 	}
-	if dfsChannelGuard(healthRadioCfg(), item("radio1", "100")) == "" {
-		t.Fatal("DFS accepted")
+	cfg := healthRadioCfg()
+	cfg["wireless.radio1.htmode"] = "VHT20"
+	on := dfsGuard{Unlocked: true, AllowDFS: true, ChannelList: dfsChannelInfo}
+	cases := []struct {
+		name    string
+		cfg     uciConfig
+		items   []configBatchItem
+		guard   dfsGuard
+		refused bool
+		reason  string
+	}{
+		{"locked", cfg, item("radio1", "100"), dfsGuard{}, true, ""},
+		{"unlocked switch off", cfg, item("radio1", "100"), dfsGuard{Unlocked: true}, true, "turn on DFS"},
+		{"on usable", cfg, item("radio1", "100"), on, false, ""},
+		{"on unavailable", cfg, item("radio1", "52"), on, true, "unavailable"},
+		{"on weather", cfg, item("radio1", "120"), on, true, "weather"},
+		{"on unreadable", cfg, item("radio1", "100"), dfsGuard{Unlocked: true, AllowDFS: true}, true, "could not read"},
+		{"on not allowed", cfg, item("radio1", "60"), on, true, "not allowed"},
+		{"on non-DFS", cfg, item("radio1", "36"), on, false, ""},
+		{"2.4 GHz never DFS", cfg, item("radio0", "6"), on, false, ""},
 	}
-	for _, ok := range []string{"36", "149", "165", "auto"} {
-		if msg := dfsChannelGuard(healthRadioCfg(), item("radio1", ok)); msg != "" {
-			t.Fatalf("%s refused: %s", ok, msg)
+	for _, c := range cases {
+		msg := dfsChannelGuard(c.cfg, c.items, c.guard)
+		if (msg != "") != c.refused {
+			t.Errorf("%s: refused=%v, msg=%q", c.name, msg != "", msg)
+			continue
+		}
+		if c.reason != "" && !strings.Contains(msg, c.reason) {
+			t.Errorf("%s: msg %q does not mention %q", c.name, msg, c.reason)
 		}
 	}
-	if dfsChannelGuard(healthRadioCfg(), item("radio0", "6")) != "" {
-		t.Fatal("2.4 GHz channel 6 is not DFS")
+	// The locked message is exactly the one shipped before the gate existed.
+	want := "channel 100 needs radar checking (DFS), which keeps the radio off for about a minute; pick a channel from 36 to 48 or 149 to 165"
+	if got := dfsChannelGuard(cfg, item("radio1", "100"), dfsGuard{}); got != want {
+		t.Fatalf("locked message changed:\n got %q\nwant %q", got, want)
+	}
+}
+
+func TestDFSChannelGuardWidthOverWeather(t *testing.T) {
+	item := []configBatchItem{{Setting: "wireless.radio1.channel", NewValue: "116"}}
+	on := dfsGuard{Unlocked: true, AllowDFS: true, ChannelList: dfsChannelInfo}
+	for _, htmode := range []string{"VHT80", "HE160"} {
+		cfg := healthRadioCfg()
+		cfg["wireless.radio1.htmode"] = htmode
+		if msg := dfsChannelGuard(cfg, item, on); msg == "" {
+			t.Fatalf("%s over a weather channel accepted", htmode)
+		}
+	}
+	// The same channel at 20 MHz does not overlap 120-128.
+	cfg := healthRadioCfg()
+	cfg["wireless.radio1.htmode"] = "VHT20"
+	if msg := dfsChannelGuard(cfg, item, on); msg != "" {
+		t.Fatalf("20 MHz channel 116 refused: %s", msg)
+	}
+}
+
+func TestDFSPreviewNote(t *testing.T) {
+	item := configBatchItem{Setting: "wireless.radio1.channel", NewValue: "100"}
+	note := dfsPreviewNote(healthRadioCfg(), item, parseACScan(dfsChannelInfo))
+	for _, want := range []string{"radio1", "about 1 minute", "3 connected devices"} {
+		if !strings.Contains(note, want) {
+			t.Fatalf("note %q does not mention %q", note, want)
+		}
+	}
+	// No client count read: no invented number.
+	unknown := parseACScan(strings.Split(dfsChannelInfo, "@@clients")[0])
+	note = dfsPreviewNote(healthRadioCfg(), item, unknown)
+	if !strings.Contains(note, "the connected devices will drop") || strings.Contains(note, "0 connected") {
+		t.Fatalf("unknown count guessed: %q", note)
 	}
 }

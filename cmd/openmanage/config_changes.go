@@ -21,6 +21,10 @@ const (
 	// changeRollbackSeconds is how long rpcd waits for confirm before reverting. It
 	// is longer than an API request, so a request that dies mid-apply still reverts.
 	changeRollbackSeconds = 60
+	// dfsRollbackSeconds is the window for a radio-only DFS channel change: the radio is
+	// off for the channel availability check (about a minute) before it can be confirmed.
+	// One place only; the lab measures the real wait and this value is tuned there.
+	dfsRollbackSeconds = 180
 	// staleApplyAfter marks an "applying" row as interrupted (the server restarted mid
 	// apply); by then rpcd has rolled the device back on its own.
 	staleApplyAfter   = 5 * time.Minute

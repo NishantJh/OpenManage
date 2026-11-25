@@ -262,7 +262,7 @@ var readOperationBucket = map[string]string{
 	"wifiClientsOperation":        "wifi_client_state and addresses / lease, addresses / neighbour (applyClientPoll, ingestObservationsAs)",
 	"usageOperation":              "usage_* tables (Traffic bucket)",
 	"nlbwOperation":               "usage_* tables (Traffic bucket)",
-	"applyHealthOperation":        "not stored: dnsmasq and radio running state compared before and after one apply (safety re-check); outcome is the change's status and detail",
+	"applyHealthOperation":        "not stored: dnsmasq, radio running state, hostapd BSS state and live channel compared before and after one apply (safety re-check); outcome is the change's status and detail",
 	"acInfoOperation":             "wifi / radio state, neighbour AP, channel survey (ingestChannelScan) and wifi_channel_state",
 	"radarLogOperation":           "wifi / radar event, wifi / DFS channel (ingestRadar)",
 	"meshProbeOperation":          "wifi / mesh uplink (ingestMeshUplink)",

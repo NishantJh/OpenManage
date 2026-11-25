@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { apiJSON } from "../api";
 import type {
+  AutoChannelStatus,
   ConfigChangeBatchRecord,
   Device,
   DeviceSettings,
@@ -53,6 +54,7 @@ import SectionList from "../settings/SectionList";
 import OpenPortCard from "../settings/OpenPortCard";
 import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
 import SettingsHistory from "../settings/SettingsHistory";
+import { sectionBand } from "./deviceRadios";
 import { matchesSectionQuery, replacesDefaultRoute } from "../settings/sectionUtils";
 import {
   deviceFromPath,
@@ -110,6 +112,26 @@ export default function DeviceSettings({
     [preview, setPreview] = useState<ConfigChangeBatchRecord | null>(null),
     [history, setHistory] = useState<ConfigChangeBatchRecord[]>([]);
   const [unlockedFields, setUnlockedFields] = useState<Record<string, boolean>>({});
+  // The DFS gate and the one admin switch, read once for the channel pickers. A failed read
+  // keeps today's field: no picker and no DFS channel.
+  const [dfs, setDfs] = useState({ unlocked: false, allowed: false });
+  useEffect(() => {
+    if (role !== "admin") return;
+    let alive = true;
+    void apiJSON<AutoChannelStatus>(
+      "/api/wifi/auto-channel",
+      "GET",
+      undefined,
+      "Could not load channel options",
+    )
+      .then((s) => {
+        if (alive) setDfs({ unlocked: s.dfs_unlocked, allowed: s.settings.allow_dfs });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [role]);
   const [ackDisruption, setAckDisruption] = useState(false),
     [ackRouterMove, setAckRouterMove] = useState(false),
     [busy, setBusy] = useState(false),
@@ -903,6 +925,10 @@ export default function DeviceSettings({
                                     disabled={busy || locked}
                                     inputId={labelId}
                                     describedBy={describedBy}
+                                    band={sectionBand(settings, f.section)}
+                                    simple={simple}
+                                    dfsUnlocked={dfs.unlocked}
+                                    dfsAllowed={dfs.allowed}
                                     onChange={(value) => {
                                       setDrafts((d) => ({ ...d, [f.key]: value }));
                                       setPreview(null);

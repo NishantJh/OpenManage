@@ -278,6 +278,17 @@ func TestDFSNonOccupancyAndUnknownState(t *testing.T) {
 	if !none.Phy["phy1"][52].Unavailable {
 		t.Fatal("unknown DFS state must be treated as unavailable")
 	}
+	// Some regulatory domains omit the radar flag (lab AX23 showed 52 unflagged). The 52-144
+	// range still fails closed when the DFS state cannot be read.
+	unflagged := parseACScan("@@phy phy1\n\t* 5260.0 MHz [52] (23.0 dBm)\n@@dfs phy1\n")
+	if !unflagged.Phy["phy1"][52].Unavailable {
+		t.Fatal("unflagged 52 with unknown DFS state must be unavailable")
+	}
+	// A 6 GHz channel with the same number is not a DFS channel.
+	six := parseACScan("@@phy phy2\n\t* 6210.0 MHz [52] (23.0 dBm)\n@@dfs phy2\n")
+	if six.Phy["phy2"][52].Unavailable {
+		t.Fatal("6 GHz channel 52 must not be treated as DFS")
+	}
 }
 
 func TestScanWidthLineWithSpaceIndent(t *testing.T) {
