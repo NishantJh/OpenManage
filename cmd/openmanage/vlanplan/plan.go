@@ -1196,7 +1196,9 @@ func addForwarding(after Config, fw FirewallInfo, src, dest string, want bool, d
 
 func addRule(after Config, base string, options map[string]string, d *Device, summary string) {
 	section := FreeSectionName(after, "firewall", base)
-	options["target"] = "ACCEPT"
+	if _, ok := options["target"]; !ok {
+		options["target"] = "ACCEPT"
+	}
 	AddSection(after, "firewall", section, "rule", options)
 	d.Summary = append(d.Summary, summary)
 }
