@@ -355,7 +355,11 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/config-schema", a.getConfigSchema)
 	handle("GET /api/devices/{id}/nrsyncd", a.nrsyncdStatusHandler)
 	handle("GET /api/network/mesh", a.getNetworkMesh)
-	handleLong("POST /api/network/mesh/apply", time.Duration(meshRollbackSeconds+120)*time.Second, a.applyNetworkMesh)
+	if wifiLinkUnlocked {
+		handleLong("POST /api/network/mesh/apply", time.Duration(meshRollbackSeconds+120)*time.Second, a.applyNetworkMesh)
+		handle("POST /api/network/mesh/precheck", a.precheckNetworkMesh)
+		handle("POST /api/network/mesh/preview", a.previewNetworkMesh)
+	}
 	handle("GET /api/devices/{id}/status", a.getDeviceStatus)
 	handle("POST /api/devices/{id}/status/read", a.readDeviceStatus)
 	handle("POST /api/devices/{id}/status/logs", a.readDeviceLogs)

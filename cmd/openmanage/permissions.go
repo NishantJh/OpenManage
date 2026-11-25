@@ -274,6 +274,8 @@ var permissions = map[string][]string{
 	"undo_wifi_usteer_tune":                     rolesAdmin,
 	"get_network_mesh":                          rolesAll,
 	"apply_network_mesh":                        rolesAdmin,
+	"precheck_network_mesh":                     rolesAdmin,
+	"preview_network_mesh":                      rolesAdmin,
 	"get_wifi_schedules":                        rolesAll,
 	"put_wifi_schedule":                         rolesAdmin,
 	"delete_wifi_schedule":                      rolesAdmin,
