@@ -1,6 +1,19 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { ReachView } from "../../types";
-import { heatID, heatStops, pointDBM, reachAt, reachPolygon, reachRadius, rayAt } from "./reach";
+import type { FloorRoom, ReachView } from "../../types";
+import ReachLayer, { ReachLegend } from "./ReachLayer";
+import {
+  buildReachZones,
+  pointDBM,
+  rayAt,
+  reachAt,
+  reachBandForDBm,
+  reachChipLayout,
+  reachPolygon,
+  reachRadius,
+  roomReachBand,
+} from "./reach";
 
 const floorRays = (d: number) => Array.from({ length: 72 }, () => d);
 
@@ -55,7 +68,16 @@ describe("pointDBM", () => {
   });
 });
 
-describe("reachAt", () => {
+describe("reachAt and band classification", () => {
+  it("maps dBm values to ordered band labels", () => {
+    const floors = view().floors;
+    expect(reachBandForDBm(-55, floors)).toBe("Strong");
+    expect(reachBandForDBm(-60, floors)).toBe("Strong");
+    expect(reachBandForDBm(-60.1, floors)).toBe("Good");
+    expect(reachBandForDBm(-67, floors)).toBe("Good");
+    expect(reachBandForDBm(-67.1, floors)).toBe("Weak");
+    expect(reachBandForDBm(-82, floors)).toBe("Weak");
+  });
   it("picks the strongest access point and names the band", () => {
     const placements = [
       { device_id: "ap1", x: 0, y: 0 },
@@ -78,22 +100,110 @@ describe("reachRadius", () => {
   });
 });
 
-describe("heat gradient", () => {
-  it("fades from the access point outward and keeps the bands ordered", () => {
-    for (const band of ["strong", "usable", "weak"] as const) {
-      const stops = heatStops(band);
-      expect(stops[0].offset).toBe(0);
-      expect(stops.at(-1)?.offset).toBe(1);
-      expect(stops[0].opacity).toBe(1);
-      expect(stops.at(-1)!.opacity).toBeLessThan(1);
-      for (let i = 1; i < stops.length; i++) {
-        expect(stops[i].opacity).toBeLessThan(stops[i - 1].opacity);
-      }
-    }
-    expect(heatStops("strong")[1].opacity).toBeGreaterThan(heatStops("weak")[1].opacity);
+describe("buildReachZones", () => {
+  it("returns empty paths when no active placements exist", () => {
+    expect(buildReachZones(view(), [], { x: -1, y: -1, w: 12, h: 12 })).toEqual({
+      strongPath: "",
+      usablePath: "",
+      weakPath: "",
+      weakClipPath: "",
+    });
   });
-  it("names one gradient per access point and band", () => {
-    expect(heatID("ap-1", "strong")).toBe("fp-reach-heat-ap-1-strong");
-    expect(heatID("ap-1", "strong")).not.toBe(heatID("ap-1", "weak"));
+
+  it("builds closed contours for Strong, Good, and Weak without NaN", () => {
+    const zones = buildReachZones(view(), [{ device_id: "ap1", x: 5, y: 5 }], {
+      x: -1,
+      y: -1,
+      w: 20,
+      h: 14,
+    });
+    expect(zones.strongPath).toMatch(/^M.*Z$/);
+    expect(zones.usablePath).toMatch(/^M.*Z$/);
+    expect(zones.weakPath).toMatch(/^M.*Z$/);
+    expect(zones.weakClipPath).toMatch(/^M.*Z$/);
+    // Good punches Strong out via evenodd so strongPath is appended inside usablePath.
+    expect(zones.usablePath.includes(zones.strongPath)).toBe(true);
+    expect(zones.strongPath + zones.usablePath + zones.weakPath).not.toContain("NaN");
+  });
+});
+
+describe("roomReachBand and chip layout", () => {
+  const placements = [{ device_id: "ap1", x: 2, y: 2 }];
+  const smallStrongRoom: FloorRoom = { id: "r1", name: "Study", x: 0, y: 0, w: 3, h: 3 };
+  const mixedRoom: FloorRoom = { id: "r2", name: "Hall", x: 0, y: 0, w: 7, h: 3 };
+  const farRoom: FloorRoom = { id: "r3", name: "Garage", x: 8, y: 0, w: 4, h: 4 };
+
+  it("takes the worst band across centre and corners", () => {
+    expect(roomReachBand(view(), placements, smallStrongRoom)).toMatchObject({
+      label: "Strong",
+      key: "strong",
+    });
+    // Corner (7, 3) is 5.1m from ap1 -> Good, while centre is Strong -> room chip reads Good.
+    expect(roomReachBand(view(), placements, mixedRoom)).toMatchObject({
+      label: "Good",
+      key: "usable",
+    });
+    expect(roomReachBand(view(), placements, farRoom)).toMatchObject({
+      label: "Weak",
+      key: "weak",
+    });
+    expect(roomReachBand(view(), [], smallStrongRoom)).toBeNull();
+  });
+
+  it("shows chip in spacious rooms, hides in small rooms, and avoids AP obstacles", () => {
+    const px = 0.02; // 50 px per metre
+    // 5m x 4m room -> 250px x 200px: fits comfortably at centre.
+    const big: FloorRoom = { id: "r", name: "Living room", x: 0, y: 0, w: 5, h: 4 };
+    const clear = reachChipLayout(big, "Strong", px, 42, []);
+    expect(clear).not.toBeNull();
+    expect(clear!.cx).toBeCloseTo(2.5);
+    expect(clear!.cy).toBeCloseTo(2);
+
+    // AP circle + pill directly on centre forces layout to shift away cleanly.
+    const obstacle = { x: 1.8, y: 1.5, w: 1.4, h: 1.0 };
+    const shifted = reachChipLayout(big, "Strong", px, 42, [obstacle]);
+    expect(shifted).not.toBeNull();
+    expect(Math.hypot(shifted!.cx - 2.5, shifted!.cy - 2)).toBeGreaterThan(0.5);
+
+    // Small 1.2m x 1.2m room (60px x 60px) cannot fit chip below title.
+    const tiny: FloorRoom = { id: "t", name: "Closet", x: 0, y: 0, w: 1.2, h: 1.2 };
+    expect(reachChipLayout(tiny, "Strong", px, 42, [])).toBeNull();
+  });
+});
+
+describe("ReachLayer and ReachLegend markup", () => {
+  it("renders disjoint banded zones, weak hatch pattern, and underlying arcs", () => {
+    const html = renderToStaticMarkup(
+      createElement(ReachLayer, {
+        view: view(),
+        placements: [{ device_id: "ap1", x: 5, y: 5 }],
+        rooms: [{ id: "r1", name: "Living room", x: 0, y: 0, w: 10, h: 10 }],
+        P: (n: number) => n * 0.02,
+        animate: false,
+        bounds: { x: -1, y: -1, w: 14, h: 14 },
+      }),
+    );
+    expect(html).toContain("fp-reach-weak-hatch");
+    expect(html).toContain("fp-reach-zone-strong");
+    expect(html).toContain("fp-reach-zone-usable");
+    expect(html).toContain("fp-reach-zone-weak");
+    expect(html).toContain("fp-reach-arc-usable");
+    expect(html).not.toContain("NaN");
+  });
+
+  it("renders plain band meanings and keeps dBm in tooltips only", () => {
+    const html = renderToStaticMarkup(
+      createElement(ReachLegend, {
+        view: view(),
+        onSetWalls: () => {},
+        floorNote: false,
+      }),
+    );
+    expect(html).toContain("great for video and games");
+    expect(html).toContain("fine for browsing and calls");
+    expect(html).toContain("may drop or be slow");
+    expect(html).toContain("Estimated from wall types, not measured.");
+    expect(html).toContain('title="About -60 dBm or better"');
+    expect(html).not.toContain("<small>about -60 dBm");
   });
 });

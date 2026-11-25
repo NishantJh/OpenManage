@@ -2042,7 +2042,9 @@ function demoReach(path: string): T.ReachView {
     shown = q.get("floor") ?? first,
     onFloor = floor.placements.filter((p) => (p.floor || first) === shown);
   const base =
-    band === "5" ? { strong: 7, usable: 11.5, weak: 16 } : { strong: 10, usable: 15.5, weak: 21 };
+    band === "5"
+      ? { strong: 4.1, usable: 6.2, weak: 9.2 }
+      : { strong: 5.5, usable: 8.5, weak: 12.5 };
   const toward = (deg: number, to: number, spread: number, min: number) => {
     const raw = Math.abs(deg - to);
     const d = Math.min(raw, 360 - raw);
@@ -2050,8 +2052,8 @@ function demoReach(path: string): T.ReachView {
   };
   const factor = (id: string, angle: number) => {
     const deg = ((((angle * 180) / Math.PI) % 360) + 360) % 360;
-    if (id === "d2") return Math.min(toward(deg, 180, 70, 0.45), toward(deg, 90, 50, 0.85));
-    if (id === "d1") return toward(deg, 0, 80, 0.5);
+    if (id === "d2") return Math.min(toward(deg, 180, 25, 0.75), toward(deg, 0, 65, 0.35));
+    if (id === "d1") return toward(deg, 0, 75, 0.38);
     return 1;
   };
   const rays = (id: string, r: number) =>
@@ -3545,7 +3547,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     ];
   if (p === "/api/floor-plan") {
     if (method === "PUT") {
-      floor = { ...floor, ...body };
+      floor = { ...floor, ...body, default_wall: body.default_wall };
     }
     return [200, floor];
   }

@@ -98,8 +98,23 @@ func TestFloorLayoutOldJSONKeepsWallsAbsent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(out), "walls") {
-		t.Fatalf("old plan gained a walls field: %s", out)
+	if strings.Contains(string(out), "walls") || strings.Contains(string(out), "default_wall") {
+		t.Fatalf("old plan gained a walls or default_wall field: %s", out)
+	}
+}
+
+func TestFloorLayoutDefaultWallValidate(t *testing.T) {
+	for _, m := range wallMaterials {
+		l := floorLayout{DefaultWall: m.Name}
+		if err := l.validate(); err != nil {
+			t.Errorf("known default wall %q rejected: %v", m.Name, err)
+		}
+	}
+	for _, bad := range []string{"titanium", "Drywall", "stone"} {
+		l := floorLayout{DefaultWall: bad}
+		if err := l.validate(); err == nil {
+			t.Errorf("default_wall %q: expected error", bad)
+		}
 	}
 }
 

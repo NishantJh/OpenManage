@@ -3,6 +3,7 @@ package main
 import (
 	"io/fs"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -122,5 +123,28 @@ func TestWebAPIPathsHaveRoutes(t *testing.T) {
 	}
 	if checked < 50 {
 		t.Fatalf("only %d web API paths found; scan is broken", checked)
+	}
+}
+
+func TestServiceWorkerHeaders(t *testing.T) {
+	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
+	h := securityHeadersWith(ok, false)
+
+	res := httptest.NewRecorder()
+	h.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/sw.js", nil))
+	if got := res.Header().Get("Cache-Control"); got != "no-cache" {
+		t.Fatalf("/sw.js Cache-Control = %q, want %q", got, "no-cache")
+	}
+
+	apiRes := httptest.NewRecorder()
+	h.ServeHTTP(apiRes, httptest.NewRequest(http.MethodGet, "/api/devices", nil))
+	if got := apiRes.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("/api/devices Cache-Control = %q, want %q", got, "no-store")
+	}
+
+	rootRes := httptest.NewRecorder()
+	h.ServeHTTP(rootRes, httptest.NewRequest(http.MethodGet, "/", nil))
+	if got := rootRes.Header().Get("Cache-Control"); got != "" {
+		t.Fatalf("/ Cache-Control = %q, want empty", got)
 	}
 }

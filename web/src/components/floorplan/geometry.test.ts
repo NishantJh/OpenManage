@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FloorRoom, WifiClient } from "../../types";
 import {
+  applyBulkWallChange,
   bars,
   clamp,
   clusterDots,
@@ -9,11 +10,15 @@ import {
   guessedRoom,
   handlePos,
   inRoom,
+  innerSides,
   isFree,
   nameRoomToken,
+  outerSides,
   overlaps,
   placeDots,
+  planBulkWallChange,
   roomKey,
+  roomWallsForDefault,
   sharedWall,
   snapToWall,
   strongerWall,
@@ -109,6 +114,67 @@ describe("walls", () => {
     expect(own).toHaveLength(8);
     expect(shared).toHaveLength(1);
     expect(shared[0].material).toBe("drywall");
+  });
+  it("outerSides and innerSides classify full, partial, corner-only, and cross-floor neighbours", () => {
+    expect(innerSides(A, [A])).toEqual([]);
+    expect(outerSides(A, [A])).toEqual(["n", "e", "s", "w"]);
+    expect(innerSides(A, [A, B])).toEqual(["e"]);
+    expect(outerSides(A, [A, B])).toEqual(["n", "s", "w"]);
+    // Corner-only contact (4,4) does not count as inner.
+    const diag = room("d", 4, 4, 4, 4);
+    expect(innerSides(A, [A, diag])).toEqual([]);
+    expect(outerSides(A, [A, diag])).toEqual(["n", "e", "s", "w"]);
+    // Partial edge overlap counts as inner on that side.
+    const partialNorth = room("pn", 1, -2, 2, 2);
+    expect(innerSides(A, [A, partialNorth])).toEqual(["n"]);
+    // Room on a different floor does not make a side inner.
+    const upperB = { ...B, id: "ub", floor: "first" };
+    expect(innerSides(A, [A, upperB])).toEqual([]);
+    // Interior cell in a 3x3 grid has 4 inner sides and 0 outer sides.
+    const grid = [0, 1, 2].flatMap((gx) =>
+      [0, 1, 2].map((gy) => room(`g${gx}${gy}`, gx * 2, gy * 2, 2, 2)),
+    );
+    const center = grid.find((r) => r.id === "g11")!;
+    expect(innerSides(center, grid)).toEqual(["n", "e", "s", "w"]);
+    expect(outerSides(center, grid)).toEqual([]);
+    // 9-room 3x3 grid: 12 outer edges in 8 perimeter rooms, 24 shared edges across all 9 rooms.
+    expect(planBulkWallChange(grid, "outside", "brick")).toEqual({ walls: 12, rooms: 8 });
+    expect(planBulkWallChange(grid, "inside", "open")).toEqual({ walls: 24, rooms: 9 });
+    const brickOut = applyBulkWallChange(grid, "", "", "outside", "brick");
+    expect(
+      innerSides(center, brickOut).every((s) => wallMaterial(brickOut[4], s) === "drywall"),
+    ).toBe(true);
+    const openIn = applyBulkWallChange(grid, "", "", "inside", "open");
+    expect(sharedWall(openIn[0], openIn[3])?.material).toBe("open");
+  });
+  it("planBulkWallChange and applyBulkWallChange update only the targeted floor and sides", () => {
+    const first = { ...A, id: "a1", floor: "ground", walls: { n: "brick" } } as FloorRoom;
+    const second = { ...B, id: "b1", floor: "ground" } as FloorRoom;
+    const upper = { ...A, id: "u1", floor: "first" } as FloorRoom;
+    expect(planBulkWallChange([first, second], "outside", "concrete")).toEqual({
+      walls: 6,
+      rooms: 2,
+    });
+    expect(planBulkWallChange([first, second], "inside", "glass")).toEqual({
+      walls: 2,
+      rooms: 2,
+    });
+    expect(planBulkWallChange([first, second], "outside", "brick")).toEqual({
+      walls: 5,
+      rooms: 2,
+    });
+    const out = applyBulkWallChange([first, second, upper], "ground", "ground", "outside", "brick");
+    expect(out[0].walls).toEqual({ n: "brick", s: "brick", w: "brick" });
+    expect(out[1].walls).toEqual({ n: "brick", e: "brick", s: "brick" });
+    expect(out[2]).toBe(upper);
+    expect(roomWallsForDefault()).toBeUndefined();
+    expect(roomWallsForDefault("drywall")).toBeUndefined();
+    expect(roomWallsForDefault("concrete")).toEqual({
+      n: "concrete",
+      e: "concrete",
+      s: "concrete",
+      w: "concrete",
+    });
   });
 });
 

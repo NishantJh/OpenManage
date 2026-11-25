@@ -1,5 +1,15 @@
 import { History, Package } from "lucide-react";
-import { Button, Callout, Card, DataTable, Select, TextArea, shortTime, useConfirm } from "./ui";
+import {
+  Button,
+  Callout,
+  Card,
+  DataTable,
+  Select,
+  TextArea,
+  actorLabel,
+  shortTime,
+  useConfirm,
+} from "./ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiJSON } from "../api";
 import type { DevicePackageSet, DevicePackageSetRevision, PackageSource, Role } from "../types";
@@ -211,37 +221,30 @@ export default function DesiredPackageSet({
           ...(s.source_id ? { source_id: s.source_id } : {}),
         })),
       );
+  const revisionNote = data?.current_revision
+    ? "Revision " + data.current_revision
+    : "Initial revision";
   return (
     <section className="desired-package-set">
-      <div className="section-head">
-        <div>
-          <h2>Desired package set</h2>
-          <p>
-            Versioned package intent for {deviceName}. Changes affect future firmware plans, not the
-            running device.
-          </p>
-        </div>
-        <span className="firmware-read">
-          {data?.current_revision
-            ? "Current revision " + data.current_revision
-            : "No revisions yet"}
-        </span>
-      </div>
-      {error && (
+      {error ? (
         <Callout tone="error" className="backup-message">
           {error}
         </Callout>
-      )}
-      {notice && (
+      ) : notice ? (
         <Callout tone="info" className="backup-message">
           {notice}
         </Callout>
-      )}
+      ) : null}
       {loading ? (
         <Card
           icon={<Package size={16} aria-hidden="true" />}
           tone="blue"
-          title="Packages for the next firmware"
+          title="Desired package set"
+          subtitle={
+            "Versioned package intent for " +
+            deviceName +
+            ". Changes affect future firmware plans, not the running device."
+          }
         >
           <p className="empty-line">Loading desired package set…</p>
         </Card>
@@ -249,8 +252,13 @@ export default function DesiredPackageSet({
         <>
           <Card
             icon={<Package size={16} aria-hidden="true" />}
-            title="Packages for the next firmware"
-            subtitle={current ? "Revision " + current.revision : "Initial revision"}
+            title="Desired package set"
+            subtitle={
+              "Versioned package intent for " +
+              deviceName +
+              ". Changes affect future firmware plans, not the running device."
+            }
+            action={<span className="firmware-read">{revisionNote}</span>}
             tone="blue"
           >
             <div className="upgrade-body">
@@ -361,8 +369,8 @@ export default function DesiredPackageSet({
                   </Button>
                   {confirmedSources.length === 0 && (
                     <small>
-                      Register and confirm a package in Extra packages (Firmware updates) before
-                      adding it here.
+                      Register and confirm a package in Extra packages (Updates) before adding it
+                      here.
                     </small>
                   )}
                 </div>
@@ -414,7 +422,7 @@ export default function DesiredPackageSet({
                     render: (r) => (
                       <>
                         {shortTime(r.created_at)}
-                        <small>{r.created_by ? "Actor ID: " + r.created_by : "System actor"}</small>
+                        <small>{actorLabel(r.created_by)}</small>
                       </>
                     ),
                   },
