@@ -39,12 +39,32 @@ type routerPrefillInput struct {
 	Gateway      string
 	Reservations []routerPrefillReservation
 	DeviceNames  []string
-	Gateways     []string
+	// WANAddresses are the managed router's WAN address or gateway. A private or CGNAT
+	// value suggests the router sits behind another router (double NAT). AP LAN gateways
+	// are not used here: several APs listing the same home gateway is normal.
+	WANAddresses []string
 }
 
 type routerPrefillReservation struct {
 	IP   string
 	Name string
+}
+
+var cgnatRange = func() *net.IPNet {
+	_, n, _ := net.ParseCIDR("100.64.0.0/10")
+	return n
+}()
+
+func privateOrCGNAT(raw string) bool {
+	raw = strings.TrimSpace(raw)
+	if i := strings.IndexByte(raw, '/'); i >= 0 {
+		raw = raw[:i]
+	}
+	ip := net.ParseIP(raw)
+	if ip == nil || ip.To4() == nil {
+		return false
+	}
+	return ip.IsPrivate() || ip.IsLinkLocalUnicast() || cgnatRange.Contains(ip)
 }
 
 // buildRouterPrefill is pure. It never applies a value: every field is unticked, and the
@@ -65,21 +85,27 @@ func buildRouterPrefill(in routerPrefillInput, now time.Time) routerPrefill {
 	for _, name := range in.DeviceNames {
 		add("device_name", name, "A device you named")
 	}
+	sort.SliceStable(out.Replace, func(i, j int) bool {
+		if out.Replace[i].Field != out.Replace[j].Field {
+			return out.Replace[i].Field < out.Replace[j].Field
+		}
+		return out.Replace[i].Value < out.Replace[j].Value
+	})
 	seen := map[string]bool{}
-	var gateways []string
-	for _, g := range in.Gateways {
+	var wan []string
+	for _, g := range in.WANAddresses {
 		g = strings.TrimSpace(g)
-		if g == "" || seen[g] {
+		if g == "" || seen[g] || !privateOrCGNAT(g) {
 			continue
 		}
 		seen[g] = true
-		gateways = append(gateways, g)
+		wan = append(wan, g)
 	}
-	sort.Strings(gateways)
-	if len(gateways) > 1 {
+	sort.Strings(wan)
+	if len(wan) > 0 {
 		out.DoubleRouter = &doubleRouterCard{
-			Gateways: gateways,
-			Text:     "Your access points see more than one router address. That usually means two routers in a row (double NAT): devices may not find each other, and port forwarding has to be set on both.",
+			Gateways: wan,
+			Text:     "Your router's Internet address is private. That usually means it sits behind another router (double NAT): devices may not find each other, and port forwarding has to be set on both.",
 			Suggestions: []string{
 				"Use the old box as an access point, so only one router hands out addresses.",
 				"Bridge the old box if your provider allows it.",
@@ -122,10 +148,14 @@ func (a *app) loadRouterPrefill(ctx context.Context) (routerPrefill, error) {
 			m := net.IPMask(mask.To4())
 			in.LANSubnet = (&net.IPNet{IP: ip.To4().Mask(m), Mask: m}).String()
 		}
-		if gw := strings.TrimSpace(cfg["network.lan.gateway"]); gw != "" {
-			in.Gateways = append(in.Gateways, gw)
-			if in.Gateway == "" {
-				in.Gateway = gw
+		if gw := strings.TrimSpace(cfg["network.lan.gateway"]); gw != "" && in.Gateway == "" {
+			in.Gateway = gw
+		}
+		if cfg["network.wan"] == "interface" {
+			for _, key := range []string{"network.wan.gateway", "network.wan.ipaddr"} {
+				if v := strings.TrimSpace(cfg[key]); v != "" {
+					in.WANAddresses = append(in.WANAddresses, v)
+				}
 			}
 		}
 	}

@@ -14,7 +14,6 @@ func TestBuildRouterPrefill(t *testing.T) {
 		Gateway:      "192.168.1.1",
 		Reservations: []routerPrefillReservation{{IP: "192.168.1.20", Name: "Printer"}},
 		DeviceNames:  []string{"Hall AP"},
-		Gateways:     []string{"192.168.1.1"},
 	}, time.Now())
 	if len(out.Replace) != 4 {
 		t.Fatalf("fields = %+v", out.Replace)
@@ -28,22 +27,46 @@ func TestBuildRouterPrefill(t *testing.T) {
 		}
 	}
 	if out.DoubleRouter != nil {
-		t.Fatal("one gateway must not raise the double-router card")
+		t.Fatal("no WAN address must not raise the double-router card")
+	}
+	// AP LAN gateways are not WAN addresses: several APs listing the same home gateway is
+	// normal and must not raise the card.
+	if out := buildRouterPrefill(routerPrefillInput{Gateway: "192.168.1.1"}, time.Now()); out.DoubleRouter != nil {
+		t.Fatal("an AP LAN gateway must not raise the double-router card")
 	}
 }
 
 func TestBuildRouterPrefillDoubleRouter(t *testing.T) {
 	out := buildRouterPrefill(routerPrefillInput{
-		Gateways: []string{"192.168.1.1", "192.168.0.1", "192.168.1.1"},
+		WANAddresses: []string{"192.168.1.1", "100.64.0.1", "192.168.1.1"},
 	}, time.Now())
 	if out.DoubleRouter == nil {
-		t.Fatal("two gateways must raise the card")
+		t.Fatal("a private or CGNAT WAN address must raise the card")
 	}
 	if len(out.DoubleRouter.Gateways) != 2 || out.DoubleRouter.Text == "" || len(out.DoubleRouter.Suggestions) == 0 {
 		t.Fatalf("card = %+v", out.DoubleRouter)
 	}
+	if out := buildRouterPrefill(routerPrefillInput{WANAddresses: []string{"8.8.8.8"}}, time.Now()); out.DoubleRouter != nil {
+		t.Fatal("a public WAN address must not raise the card")
+	}
 	if out := buildRouterPrefill(routerPrefillInput{}, time.Now()); out.DoubleRouter != nil {
-		t.Fatal("no gateway must not guess a double router")
+		t.Fatal("no WAN address must not guess a double router")
+	}
+}
+
+func TestBuildRouterPrefillSortsRows(t *testing.T) {
+	out := buildRouterPrefill(routerPrefillInput{
+		Reservations: []routerPrefillReservation{
+			{IP: "192.168.1.30", Name: "Zed"},
+			{IP: "192.168.1.20", Name: "Printer"},
+		},
+		DeviceNames: []string{"Hall AP", "Attic AP"},
+	}, time.Now())
+	for i := 1; i < len(out.Replace); i++ {
+		a, b := out.Replace[i-1], out.Replace[i]
+		if a.Field > b.Field || (a.Field == b.Field && a.Value > b.Value) {
+			t.Fatalf("rows are not sorted: %+v", out.Replace)
+		}
 	}
 }
 
