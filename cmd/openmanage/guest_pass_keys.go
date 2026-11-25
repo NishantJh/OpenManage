@@ -618,6 +618,9 @@ func (a *app) dropGuestKeys(ctx context.Context, deviceID string, keys map[strin
 // disappear. When the bot kill switch is on, every bot-created key is selected too.
 func (a *app) guestPassExpiryLoop(ctx context.Context) {
 	a.expireGuestPassKeys(ctx)
+	if guestBotCreateUnlocked {
+		a.expireBotGuestNetworks(ctx, false)
+	}
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
@@ -626,6 +629,9 @@ func (a *app) guestPassExpiryLoop(ctx context.Context) {
 			return
 		case <-t.C:
 			a.expireGuestPassKeys(ctx)
+			if guestBotCreateUnlocked {
+				a.expireBotGuestNetworks(ctx, false)
+			}
 		}
 	}
 }
