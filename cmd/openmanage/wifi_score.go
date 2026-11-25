@@ -23,6 +23,18 @@ const (
 	scoreDropWindow   = 5 * time.Minute
 )
 
+// QS1 (docs/guided-care.md "QS. Wi-Fi quality score on Home"): weights of the four parts in
+// the overall quality number. They live here, in one file, so no reader or browser invents
+// its own. Speed and retries have no stored input until QS2, so they are left out of the mean
+// and the day is marked partial. The good/fair/poor word and its cut-offs are not set yet:
+// the owner reviews a week of real rows first, so this file returns numbers and a cause only.
+const (
+	scoreWeightCoverage  = 40
+	scoreWeightStability = 40
+	scoreWeightSpeed     = 10
+	scoreWeightRetries   = 10
+)
+
 type dayScore struct {
 	Day            time.Time `json:"day"`
 	ClientHours    float64   `json:"client_hours"`
@@ -31,6 +43,64 @@ type dayScore struct {
 	DropsPer100    float64   `json:"drops_per_100"`
 	Score          float64   `json:"score"`
 	Enough         bool      `json:"enough"`
+	// Quality is the weighted mean of the parts that have data, 0-100, higher is better.
+	// The parts are omitted when the stored data cannot measure them.
+	Coverage  *float64 `json:"coverage,omitempty"`
+	Stability *float64 `json:"stability,omitempty"`
+	Speed     *float64 `json:"speed,omitempty"`
+	Retries   *float64 `json:"retries,omitempty"`
+	Quality   float64  `json:"quality"`
+	// Partial is true when any part has no data. Today it is always true because speed and
+	// retries need the QS2 client poll; the card must say "based on coverage and stability".
+	Partial bool `json:"partial"`
+	// Weakest names the lowest part and Cause says it in plain words, using the same cause
+	// words as the client quality word. Both are empty when every measured part is 100.
+	Weakest string `json:"weakest,omitempty"`
+	Cause   string `json:"cause,omitempty"`
+}
+
+// scorePart is one input to the weighted mean. HasData is false when the stored rows say
+// nothing about it, so it is left out instead of being counted as zero.
+type scorePart struct {
+	Name    string
+	Score   float64
+	Weight  int
+	HasData bool
+}
+
+// scoreOverall combines the parts that have data. The weakest part and its plain cause are
+// reported only when that part is below 100, so a perfect day has no invented problem.
+func scoreOverall(parts []scorePart, dropsPer100, pingPongPer100 float64) (quality float64, partial bool, weakest, cause string) {
+	sum, weight, lowest := 0.0, 0, 101.0
+	for _, p := range parts {
+		if !p.HasData {
+			partial = true
+			continue
+		}
+		sum += p.Score * float64(p.Weight)
+		weight += p.Weight
+		if p.Score < lowest {
+			lowest, weakest = p.Score, p.Name
+		}
+	}
+	if weight == 0 {
+		return 0, true, "", ""
+	}
+	quality = scoreRound(sum / float64(weight))
+	if lowest >= 100 {
+		return quality, partial, "", ""
+	}
+	switch weakest {
+	case "coverage":
+		cause = "Some devices had weak signal for hours."
+	case "stability":
+		if dropsPer100 >= pingPongPer100 {
+			cause = "Some devices dropped and reconnected often."
+		} else {
+			cause = "Some devices moved back and forth between access points."
+		}
+	}
+	return quality, partial, weakest, cause
 }
 
 type scoreHour struct {
@@ -163,6 +233,20 @@ func buildDailyScores(hours []scoreHour, events []scoreEvent, from, to time.Time
 			d.PingPongPer100 = scoreRound(float64(c.pingPong) / d.ClientHours * 100)
 			d.DropsPer100 = scoreRound(float64(c.drops) / d.ClientHours * 100)
 			d.Score = scoreRound(d.BadHoursPct + 0.5*d.PingPongPer100 + 0.5*d.DropsPer100)
+			coverage := scoreRound(100 - d.BadHoursPct)
+			stability := scoreRound(100 - d.DropsPer100 - d.PingPongPer100)
+			if stability < 0 {
+				stability = 0
+			}
+			d.Coverage, d.Stability = &coverage, &stability
+			d.Quality, d.Partial, d.Weakest, d.Cause = scoreOverall([]scorePart{
+				{Name: "coverage", Score: coverage, Weight: scoreWeightCoverage, HasData: true},
+				{Name: "stability", Score: stability, Weight: scoreWeightStability, HasData: true},
+				{Name: "speed", Weight: scoreWeightSpeed},
+				{Name: "retries", Weight: scoreWeightRetries},
+			}, d.DropsPer100, d.PingPongPer100)
+		} else {
+			d.Partial = true
 		}
 		d.Enough = d.ClientHours >= scoreEnoughHours
 		out = append(out, *d)
