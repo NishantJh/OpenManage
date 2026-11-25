@@ -191,7 +191,7 @@ These have no `uci apply` rollback, so each gets its own typed operation with it
 
 - Editor batches rise from 12 options / 4 sections to 64 / 16 (one firewall page can be saved at once). Fleet runs keep their own limits.
 - One apply per device at a time (existing claim), serialised with restore, firmware, packages, VLAN work.
-- Rollback window stays 60 s. Changes that cannot settle in 60 s (DFS, some PPPoE redials) are refused for now; L0d made the window a spec parameter (`Rollback`), so a longer window for radio-only changes can come later and DFS is not refused for good (goal review decision 4, 2026-11-17).
+- Rollback window stays 60 s. Changes that cannot settle in 60 s (some PPPoE redials) are refused for now; DFS gets a longer window once lab-proven ([ext-dfs](handoffs/ext-dfs.md)); L0d made the window a spec parameter (`Rollback`), so a longer window for radio-only changes can come later and DFS is not refused for good (goal review decision 4, 2026-11-17).
 
 ### 5.7 Security rules for these slices (security review 2026-11-16, P1-P12)
 
@@ -359,7 +359,7 @@ All nine defaults accepted. The answer is in brackets.
 1. **Scheduled tasks, startup script, firewall include.** They are root shell text, so editing them bends "the browser never sends shell commands". Without them LuCI is not fully redundant. [Build them, Expert only, typed device name, diff preview, backup first (L20).]
 2. **Expert writes to any package** (L9), including ones OpenManage does not understand. [Yes, always treated as management class.]
 3. **Device password change from OpenManage.** [Yes, shown once, never stored.]
-4. **Longer rollback window for slow changes** (PPPoE redial, DFS). [Keep 60 s and keep refusing DFS until lab timings from L0d say what is needed.]
+4. **Longer rollback window for slow changes** (PPPoE redial, DFS). [Keep 60 s for everything else. DFS: owner wants it before launch (2026-11-25); built dark behind `dfsUnlocked` with a longer window, flipped after lab timings, see [ext-dfs](handoffs/ext-dfs.md).]
 5. **One owner per fact:** static leases stay in Addresses, VLANs in Network > VLANs, Wi-Fi name and password in Wi-Fi > Networks; the editor links there. [Yes.]
 6. **Safety phase first:** no new coverage until L0a-L0e are merged. [Yes.]
 7. **IPv6:** in Advanced only, no Simple card. [Yes.]

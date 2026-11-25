@@ -411,7 +411,7 @@ Design: [one-button-setup](one-button-setup.md). One guided card at a time, reco
 
 ### 13. Full device settings screens (L0–L2 + UX9 built; L3–L24 designed)
 
-L0d/L0e/L1/L2 (built): Settings read from store (`read_at`, `read_source`); apply waits 5–15 s for reload verify + `apply_health` (incl. `hostapd` BSS check) before confirm; DFS refused; zones by name; secrets hidden; background-safe apply.
+L0d/L0e/L1/L2 (built): Settings read from store (`read_at`, `read_source`); apply waits 5–15 s for reload verify + `apply_health` (incl. `hostapd` BSS check) before confirm; DFS refused until the lab-proven unlock (planned: one admin switch, 1 min radar countdown, [ext-dfs](handoffs/ext-dfs.md)); zones by name; secrets hidden; background-safe apply.
 
 Design: [settings-full](settings-full.md#4-ux) & [L3–L24 specs](settings-full.md#7-slices). Device page tabs **Settings**, plus **Status** (L22) and **Tools** (L23) in Expert.
 
