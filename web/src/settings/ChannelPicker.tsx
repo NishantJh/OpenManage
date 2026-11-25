@@ -1,4 +1,5 @@
 import { channelChoices } from "../dfsChannels";
+import { Button } from "../components/ui";
 
 // ChannelPicker offers the common 5 GHz channels beside the free-text field. It only renders
 // when the compile-time DFS gate is open (docs/handoffs/ext-dfs.md): while it is closed the
@@ -32,25 +33,25 @@ export function ChannelPickerView({
     <div className="settings-channel-picker">
       <span className="settings-channel-picker-label">Common channels</span>
       <div className="settings-channel-chips" role="group" aria-label="Common channels">
-        <button
-          type="button"
+        <Button
+          size="sm"
           className={`ui-chip${value === "auto" ? " on" : ""}`}
-          aria-pressed={value === "auto"}
+          ariaPressed={value === "auto"}
           disabled={disabled}
           onClick={() => onChange("auto")}
         >
           Auto
-        </button>
+        </Button>
         {shown.map(({ channel, dfs }) => {
           const key = String(channel);
           const blocked = disabled || (dfs && !dfsAllowed);
           return (
-            <button
+            <Button
               key={key}
-              type="button"
+              size="sm"
               className={`ui-chip${value === key ? " on" : ""}${dfs ? " dfs" : ""}`}
-              aria-pressed={value === key}
-              aria-label={
+              ariaPressed={value === key}
+              ariaLabel={
                 dfs ? `Channel ${channel}, radar check about 1 minute` : `Channel ${channel}`
               }
               title={
@@ -63,7 +64,7 @@ export function ChannelPickerView({
             >
               {channel}
               {dfs && <span className="settings-channel-badge">radar</span>}
-            </button>
+            </Button>
           );
         })}
       </div>
