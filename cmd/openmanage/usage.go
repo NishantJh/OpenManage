@@ -424,6 +424,8 @@ type usageView struct {
 	// OffloadSoftware/Hardware: any device with flow offloading on (from the last read).
 	OffloadSoftware bool `json:"offload_software"`
 	OffloadHardware bool `json:"offload_hardware"`
+	// LiveConnectionsEnabled says whether the admin-only live connections view is on.
+	LiveConnectionsEnabled bool `json:"live_connections_enabled"`
 }
 
 // usageOffloadCache keeps each device's last offload flags (memory only).
@@ -480,6 +482,7 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 // network state snapshot (N3), so the two cannot drift.
 func (a *app) loadUsageView(ctx context.Context, hours int) (usageView, error) {
 	out := usageView{Hours: hours, Interfaces: []usageInterface{}}
+	out.LiveConnectionsEnabled = liveFlowsUnlocked
 	out.OffloadSoftware, out.OffloadHardware = a.usageOffload.any()
 	if err := a.db.QueryRow(ctx, `SELECT usage_tracking_enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&out.Enabled); err != nil {
 		return usageView{}, err

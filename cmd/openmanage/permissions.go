@@ -114,6 +114,7 @@ var permissions = map[string][]string{
 	"get_triage_run":                            rolesAdmin,
 	"get_u_i_prefs":                             rolesAll,
 	"get_usage":                                 rolesOperate,
+	"get_usage_flows":                           rolesAdmin,
 	"get_wifi_optimize":                         rolesAdmin,
 	"get_wifi_package_preview":                  rolesAdmin,
 	"guest_pass_preview_handler":                rolesOperate,

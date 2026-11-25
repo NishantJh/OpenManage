@@ -55,6 +55,10 @@ type app struct {
 	usageOffload usageOffloadCache
 	// usageNlbw remembers which routers have nlbwmon (memory only).
 	usageNlbw usageNlbwCache
+	// flowsCache holds the last live-connections answer for ten seconds (B3a, memory only).
+	flowsCache usageFlowsCache
+	// usageFlowsRead replaces the router read in tests; nil means a real SSH session.
+	usageFlowsRead func(ctx context.Context, deviceID string) (string, string)
 	// leaseNames holds DHCP hostnames per device so any router's leases can name a client.
 	leaseNames leaseCache
 	// wifiLabels names each AP's wireless interfaces from its last client poll.
@@ -602,6 +606,9 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/usage", a.getUsage)
 	handle("GET /api/usage/clients", a.getClientUsage)
 	handle("GET /api/usage/devices", a.getDeviceUsage)
+	if liveFlowsUnlocked {
+		handle("GET /api/usage/flows", a.getUsageFlows)
+	}
 	handle("DELETE /api/usage", a.clearUsage)
 }
 

@@ -14,6 +14,7 @@ import (
 // ingest or capture, with the reason (docs/device-data.md 9.2 rule 1).
 var ingestReaderNotStored = map[string]string{
 	"guestHostapdCLIPresent": "read-only hostapd_cli presence check before one guest key write",
+	"readUsageFlows":         "B3a live view: conntrack read shown once from a 10 s memory cache; docs/device-data.md says it stores nothing",
 	"portProbeDeps":          "C3p device side: the probe stores its evidence (network_link_evidence, source=probe) in recordPortProbe after the send/read loop; this function only builds the session actions",
 	"revalidateACDecisions":  "safety re-check right before a write; the apply that follows ingests",
 	"exportDeviceConfigText": "helper: returns the text; TestEveryFullConfigReadIsStored checks every caller stores it",
@@ -285,6 +286,7 @@ var readOperationBucket = map[string]string{
 	"opGuestHostapdCli":           "not stored: hostapd_cli present check before one guest write",
 	"opTriageRouteDump":           "not stored: triage text shown once (allowed kind)",
 	"opTriagePing":                "not stored: triage text shown once (allowed kind)",
+	"connectionTableOperation":    "not stored: live connections shown once from a 10 s memory cache (B3a, allowed kind)",
 	"opTriageDNS":                 "not stored: triage text shown once (allowed kind)",
 	"wifiProbeOperation":          "not stored as a record: preflight check of the Wi-Fi package swap; its outcome is kept as a check line on the wifi_package_upgrades run",
 	"wifiStagedListOperation":     "not stored as a record: safety check of the staged files; its outcome is kept as a step on the wifi_package_upgrades run",
