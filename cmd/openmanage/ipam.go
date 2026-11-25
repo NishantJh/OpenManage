@@ -98,6 +98,19 @@ func parseUCIInt(raw string, def int) (int, bool) {
 // ipamSubnets lists the static IPv4 networks in a router's network config, each with its
 // DHCP pool from the matching dhcp section. DHCP-client, loopback and malformed interfaces
 // are skipped. When an interface has several addresses the pool belongs to the first.
+// apLANSubnet reads one access point's LAN subnet in AP-only mode. It is the source of
+// subnets when no managed router hands out addresses; no lease is invented.
+func apLANSubnet(cfg uciConfig, id, name string) (ipamSubnet, bool) {
+	ip := net.ParseIP(cfg["network.lan.ipaddr"])
+	mask := net.ParseIP(cfg["network.lan.netmask"])
+	if ip == nil || ip.To4() == nil || mask == nil || mask.To4() == nil {
+		return ipamSubnet{}, false
+	}
+	m := net.IPMask(mask.To4())
+	n := &net.IPNet{IP: ip.To4().Mask(m), Mask: m}
+	return ipamSubnet{DeviceID: id, DeviceName: name, Interface: "lan", Router: ip.To4().String(), CIDR: n.String(), network: n}, true
+}
+
 func ipamSubnets(cfg uciConfig) []ipamSubnet {
 	var out []ipamSubnet
 	for _, iface := range uciSections(cfg, "network", "interface") {
@@ -333,7 +346,12 @@ type ipamInputs struct {
 	Routers      []ipamRouterInput // devices marked as DHCP host
 	Observations []ipamObsInput
 	Managed      []ipamManagedInput
-	Notes        map[string]ipamNoteRequest // label and note by canonical address (phase I4)
+	// APSubnets are the LAN subnets of access points in AP-only mode. They replace the
+	// DHCP host snapshot as the source of subnets; no lease is invented.
+	APSubnets []ipamSubnet
+	// NetworkMode is router or ap_only (AO3). It changes wording and rules, never data.
+	NetworkMode string
+	Notes       map[string]ipamNoteRequest // label and note by canonical address (phase I4)
 	// Attachments is the stored wired place by full MAC (C8): "Plugged into <device>, port <p>"
 	// or "Behind <switch>, port unknown".
 	Attachments map[string]string
@@ -382,6 +400,9 @@ type ipamView struct {
 	Routers   []ipamRouterStatus `json:"routers"`
 	Conflicts []ipamConflict     `json:"conflicts"`
 	Notes     []string           `json:"notes"`
+	// NetworkMode is router or ap_only (AO3). In AP-only mode the page says addresses are
+	// seen on the network, not leased, and lease-based rules are off.
+	NetworkMode string `json:"network_mode"`
 	// LiveAsOf is the newest poll behind the live data. LiveStale is true when that poll is
 	// older than ipamObsMaxAge (for example just after a restart): the page shows "as of".
 	LiveAsOf  *time.Time `json:"live_as_of"`
@@ -417,6 +438,14 @@ type ipamRowRes struct {
 // but administrators.
 func buildIPAMView(in ipamInputs) ipamView {
 	v := ipamView{Subnets: []ipamSubnet{}, Addresses: []ipamAddress{}, Routers: []ipamRouterStatus{}, Conflicts: []ipamConflict{}, Notes: []string{}}
+	v.NetworkMode = in.NetworkMode
+	if v.NetworkMode == "" {
+		v.NetworkMode = "router"
+	}
+	v.Subnets = append(v.Subnets, in.APSubnets...)
+	if v.NetworkMode == "ap_only" {
+		v.Notes = append(v.Notes, "Your main router is not managed by OpenManage. Addresses are seen on the network, not leased; reservation rules are off.")
+	}
 	rows := map[uint32]*ipamRow{}
 	row := func(ip string) *ipamRow {
 		n, ok := ip4Uint(net.ParseIP(ip))
@@ -710,6 +739,11 @@ func (a *app) loadIPAMView(w http.ResponseWriter, r *http.Request) (ipamView, bo
 // observations. A non-zero status carries a message that is safe to show.
 func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 	var in ipamInputs
+	if mode, err := a.networkMode(ctx); err == nil {
+		in.NetworkMode = mode.Mode
+	} else {
+		in.NetworkMode = "router"
+	}
 	key, err := encryptionKey()
 	if err != nil {
 		return in, http.StatusServiceUnavailable, "server encryption key is not configured"
@@ -758,6 +792,13 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 			in.Observations = append(in.Observations, ipamObsInput{DeviceID: d.id, Name: d.name, Obs: obs})
 		}
 		if !d.dhcpHost {
+			if in.NetworkMode == "ap_only" {
+				if cfg, _, found, err := a.latestSnapshotConfig(ctx, d.id); err == nil && found {
+					if s, ok := apLANSubnet(cfg, d.id, d.name); ok {
+						in.APSubnets = append(in.APSubnets, s)
+					}
+				}
+			}
 			continue
 		}
 		rt := ipamRouterInput{DeviceID: d.id, Name: d.name}

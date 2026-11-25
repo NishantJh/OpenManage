@@ -49,6 +49,10 @@ A row gets `fixed_ip: true` when the address is in a neighbour table on a subnet
 
 This is a heuristic. A client whose lease has expired but is still in the neighbour table can look fixed, and the neighbour table only lists devices that talked recently, so a quiet fixed device may not appear. Nothing is done automatically.
 
+### AP-only mode (AO3, dark)
+
+When no managed device has the router role, the view carries `network_mode: "ap_only"` and says plainly: "Your main router is not managed by OpenManage. Addresses are seen on the network, not leased; reservation rules are off." Subnets come from the access points' own LAN interfaces, not a DHCP host snapshot. No lease is invented and no row gets `fixed_ip`; the lease-based rules (`fixed_ip`, `fixed_ip_in_pool`, `unrecorded_live_client`, stale reservations) are off. The click-only `POST /api/ipam/sweep` (admin, dark behind `apOnlyUnlocked`) pings one access point's own private /24, one address every 50 ms, then reads `/proc/net/arp`; it is read-only, bounded to 254 addresses, refuses any other subnet, and returns masked MAC hints. The schedule and the rogue-DHCP probe are not started.
+
 ### Free-address hint (I2)
 
 `GET /api/ipam/free?subnet=<cidr>&from=<ip>&to=<ip>` (admin, operator, read-only) returns `{"ip":"<first free>"}` or `{"ip":null,"reason":"..."}`. `subnet` must be a subnet in the current view; `from` and `to` are optional IPv4 addresses inside it (default: the whole usable range) and `from` must not be after `to`; otherwise 400. An address counts as used when it is the network or broadcast address, a router address, any row in the address list, or inside a DHCP pool. By default the search skips DHCP pools entirely: an address inside the pool may be leased to any client at any time, so it is not a safe fixed address. (Decided by Nishant, 2026-11-03: the hint stays outside the pool for now.) At most 65536 addresses are scanned. The hint is never applied anywhere and nothing is reserved.

@@ -465,6 +465,9 @@ func (a *app) previewVLANPathTest(w http.ResponseWriter, r *http.Request) {
 	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, settingsExportOperation}) {
 		return
 	}
+	if !a.requireRouter(w, r, "preview_vlan_path_test") {
+		return
+	}
 	var in vlanPathRequest
 	if err := decodeJSONBody(w, r, vlanPathBodyLimit, &in); err != nil || in.VLANID == nil {
 		writeError(w, http.StatusBadRequest, "invalid path test request")
@@ -509,6 +512,9 @@ func (a *app) previewVLANPathTest(w http.ResponseWriter, r *http.Request) {
 // runVLANPathTest serves POST /api/network/vlan-path-tests/{id}/run.
 func (a *app) runVLANPathTest(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "run_v_l_a_n_path_test") {
+		return
+	}
+	if !a.requireRouter(w, r, "run_vlan_path_test") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
