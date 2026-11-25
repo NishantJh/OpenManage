@@ -30,6 +30,7 @@ type autoEnv struct {
 
 func newAutoEnv(t *testing.T) *autoEnv {
 	t.Helper()
+	fastApplyTiming(t)
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	router := ids["AP1"]
