@@ -109,6 +109,7 @@ const dfsChannelInfo = `@@wireless
 		* 5500.0 MHz [100] (23.0 dBm) (radar detection)
 		* 5580.0 MHz [116] (23.0 dBm) (radar detection)
 		* 5600.0 MHz [120] (23.0 dBm) (radar detection)
+		* 5640.0 MHz [128] (23.0 dBm) (radar detection)
 		* 5745.0 MHz [149] (23.0 dBm)
 @@dfs phy1
 		* 5260.0 MHz [52]
@@ -118,6 +119,8 @@ DFS state: usable
 		* 5580.0 MHz [116]
 DFS state: usable
 		* 5600.0 MHz [120]
+DFS state: usable
+		* 5640.0 MHz [128]
 DFS state: usable
 `
 

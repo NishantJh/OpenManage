@@ -83,6 +83,33 @@ func TestDFSApplyCheck(t *testing.T) {
 	}
 }
 
+func TestDFSApplyCheckSlowReload(t *testing.T) {
+	ifaces := []string{"phy1-ap0"}
+	// A slow reload still shows the old channel as ENABLED. That is not a radar move.
+	slow := dfsApply{Radio: "radio1", Channel: 100, FromChannel: 36}
+	if msg := slow.check(parseApplyHealth(dfsHealthFixture("ENABLED", 36)), ifaces); !strings.Contains(msg, "still on channel 36") {
+		t.Fatalf("old channel confirmed as a move: %q", msg)
+	}
+	if slow.moved {
+		t.Fatal("old channel reported as a radar move")
+	}
+	// Once the radar check was seen, a different channel is a real move.
+	seen := dfsApply{Radio: "radio1", Channel: 100, FromChannel: 36}
+	if msg := seen.check(parseApplyHealth(dfsHealthFixture("DFS", 36)), ifaces); !strings.Contains(msg, "did not come up") {
+		t.Fatalf("DFS state not seen: %q", msg)
+	}
+	moved := 0
+	seen.Moved = func(ch int) { moved = ch }
+	if msg := seen.check(parseApplyHealth(dfsHealthFixture("ENABLED", 52)), ifaces); msg != "" || moved != 52 {
+		t.Fatalf("move after the radar check: %q %d", msg, moved)
+	}
+	// Without a known old channel, only a seen radar check makes a different channel a move.
+	unknown := dfsApply{Radio: "radio1", Channel: 100}
+	if msg := unknown.check(parseApplyHealth(dfsHealthFixture("ENABLED", 36)), ifaces); !strings.Contains(msg, "still on channel 36") {
+		t.Fatalf("unknown old channel confirmed: %q", msg)
+	}
+}
+
 func TestDFSApplyOtherRadiosStayUp(t *testing.T) {
 	before := parseApplyHealth(dfsHealthFixture("ENABLED", 36))
 	skipRadios := map[string]bool{"radio1": true}
@@ -128,11 +155,12 @@ func TestDFSHealthCheck(t *testing.T) {
 func TestDFSSettleWaitsForRadarCheck(t *testing.T) {
 	f := &settleFake{t: time.Unix(1000, 0), health: []string{"checking", "checking", "checking", ""}}
 	s := f.steps(true)
+	s.poll = dfsHealthPoll
 	s.deadline = s.appliedAt.Add(time.Duration(dfsRollbackSeconds) * time.Second)
 	if sess, reason := s.run(); reason != "" || sess == nil {
 		t.Fatalf("radar check did not settle: %q", reason)
 	}
-	if want := 3 * applyHealthPoll; f.t.Sub(s.appliedAt) != applySecondVerifyAfter+want {
+	if want := 3 * dfsHealthPoll; f.t.Sub(s.appliedAt) != applySecondVerifyAfter+want {
 		t.Fatalf("polled %v after apply, want %v", f.t.Sub(s.appliedAt), applySecondVerifyAfter+want)
 	}
 }
@@ -140,7 +168,8 @@ func TestDFSSettleWaitsForRadarCheck(t *testing.T) {
 func TestDFSSettleGivesUpAtDeadline(t *testing.T) {
 	f := &settleFake{t: time.Unix(1000, 0)}
 	s := f.steps(true)
-	s.deadline = s.appliedAt.Add(time.Duration(dfsRollbackSeconds)*time.Second - applyConfirmMargin)
+	s.poll = dfsHealthPoll
+	s.deadline = s.appliedAt.Add(time.Duration(dfsRollbackSeconds)*time.Second - dfsConfirmMargin)
 	s.health = func(*deviceSession) string { return "radio did not come up on channel 100" }
 	sess, reason := s.run()
 	if sess != nil || !strings.Contains(reason, "did not come up on channel 100") {
@@ -162,12 +191,13 @@ func TestDFSSettleLosesSSH(t *testing.T) {
 
 func TestDFSApplyTargetsGate(t *testing.T) {
 	cfg := healthRadioCfg()
+	cfg["wireless.radio1.channel"] = "36"
 	items := []configBatchItem{{Setting: "wireless.radio1.channel", NewValue: "100"}}
 	if got := dfsApplyTargets(cfg, items, false); got != nil {
 		t.Fatalf("gate closed produced targets: %+v", got)
 	}
 	got := dfsApplyTargets(cfg, items, true)
-	if len(got) != 1 || got[0].Radio != "radio1" || got[0].Channel != 100 {
+	if len(got) != 1 || got[0].Radio != "radio1" || got[0].Channel != 100 || got[0].FromChannel != 36 {
 		t.Fatalf("gate open targets: %+v", got)
 	}
 	if dfsRollback(got) != dfsRollbackSeconds || dfsRollback(nil) != 0 {
@@ -182,6 +212,72 @@ func TestDFSApplyTargetsGate(t *testing.T) {
 	nonDFS := []configBatchItem{{Setting: "wireless.radio1.channel", NewValue: "36"}}
 	if len(dfsApplyTargets(cfg, nonDFS, true)) != 0 || dfsNoHealth(cfg, nonDFS, true) {
 		t.Fatal("non-DFS channel treated as DFS")
+	}
+}
+
+func TestDFSHealthRefusal(t *testing.T) {
+	targets := []dfsApply{{Radio: "radio1", Channel: 100}}
+	if msg := dfsHealthRefusal(true, targets); msg != "" {
+		t.Fatalf("readable before state refused: %q", msg)
+	}
+	if msg := dfsHealthRefusal(false, nil); msg != "" {
+		t.Fatalf("non-DFS batch refused: %q", msg)
+	}
+	if msg := dfsHealthRefusal(false, targets); !strings.Contains(msg, "could not read") {
+		t.Fatalf("DFS batch with an unreadable before state accepted: %q", msg)
+	}
+}
+
+func TestDFSWidthGuard(t *testing.T) {
+	cfg := healthRadioCfg()
+	cfg["wireless.radio1.channel"] = "100"
+	cfg["wireless.radio1.htmode"] = "VHT20"
+	on := dfsGuard{Unlocked: true, AllowDFS: true, ChannelList: dfsChannelInfo}
+	width := func(mode string) []configBatchItem {
+		return []configBatchItem{{Setting: "wireless.radio1.htmode", NewValue: mode}}
+	}
+	// 160 MHz on channel 100 is refused; the same channel at 20 MHz is fine, so the width the
+	// batch sets is what is judged.
+	if msg := dfsWidthGuard(cfg, width("VHT160"), on); msg == "" {
+		t.Fatal("160 MHz over the weather range accepted")
+	}
+	if msg := dfsWidthGuard(cfg, width("VHT20"), on); msg != "" {
+		t.Fatalf("20 MHz on channel 100 refused: %q", msg)
+	}
+	// While locked the editor behaves as before: no width guard.
+	if msg := dfsWidthGuard(cfg, width("VHT160"), dfsGuard{}); msg != "" {
+		t.Fatalf("locked width guard ran: %q", msg)
+	}
+	// A channel change uses the width the batch sets, not the old one.
+	items := []configBatchItem{
+		{Setting: "wireless.radio1.channel", NewValue: "100"},
+		{Setting: "wireless.radio1.htmode", NewValue: "VHT160"},
+	}
+	if msg := dfsChannelGuard(cfg, items, on); msg == "" {
+		t.Fatal("batch width not used for the channel check")
+	}
+	items[1].NewValue = "VHT20"
+	if msg := dfsChannelGuard(cfg, items, on); msg != "" {
+		t.Fatalf("20 MHz channel change refused: %q", msg)
+	}
+	// A channel change is judged against the new channel, not the old DFS one.
+	items[0].NewValue = "116"
+	if msg := dfsChannelGuard(cfg, items, on); msg != "" {
+		t.Fatalf("channel 116 with 20 MHz refused against the old channel: %q", msg)
+	}
+}
+
+func TestBatchApplyLimit(t *testing.T) {
+	dfs := []configBatchItem{{Setting: "wireless.radio1.channel", NewValue: "100"}}
+	if !batchWantsDFSWindow(dfs, true) || batchWantsDFSWindow(dfs, false) {
+		t.Fatal("DFS window gate")
+	}
+	if batchWantsDFSWindow([]configBatchItem{{Setting: "wireless.radio1.channel", NewValue: "36"}}, true) {
+		t.Fatal("non-DFS channel asked for the DFS window")
+	}
+	// The gate is closed in this build, so the normal response limit still applies.
+	if got := batchApplyLimit(dfs); got != configBatchApplyTimeout {
+		t.Fatalf("closed gate limit = %v", got)
 	}
 }
 

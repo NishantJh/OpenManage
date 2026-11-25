@@ -722,7 +722,7 @@ func (a *app) executeConfigChangeBatchSecrets(ctx context.Context, deviceID stri
 	if status != 0 {
 		return batch, status, msg
 	}
-	runCtx, cancelRun := detachedApplyContext(ctx)
+	runCtx, cancelRun := detachedApplyContextFor(ctx, batchApplyLimit(batch.Changes))
 	outcome, detail := a.runConfigChangeBatchSecrets(runCtx, &batch, versions, userID, secrets)
 	cancelRun()
 	saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -770,7 +770,41 @@ func (a *app) executeConfigChangeBatchSecrets(ctx context.Context, deviceID stri
 // caller goes away (a closed browser tab), because stopping half way leaves the device to roll
 // back a change that was fine. It keeps the caller's values and its own time limit.
 func detachedApplyContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), configBatchApplyTimeout)
+	return detachedApplyContextFor(ctx, configBatchApplyTimeout)
+}
+
+// detachedApplyContextFor is detachedApplyContext with an explicit time limit.
+func detachedApplyContextFor(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), limit)
+}
+
+// batchApplyLimit is how long the detached run may take. A DFS batch waits for the radar
+// check inside its own rollback window, so the normal 90 s response limit would cut the run
+// short and leave the device to roll back a change that was fine.
+func batchApplyLimit(items []configBatchItem) time.Duration {
+	if batchWantsDFSWindow(items, dfsUnlocked) {
+		return time.Duration(dfsRollbackSeconds)*time.Second + dfsConfirmMargin
+	}
+	return configBatchApplyTimeout
+}
+
+// batchWantsDFSWindow reports whether the stored batch moves a radio to a DFS channel while
+// the gate is open. It is deliberately conservative: the live band is not read here, and a
+// 2.4 GHz channel 52-144 is invalid anyway.
+func batchWantsDFSWindow(items []configBatchItem, unlocked bool) bool {
+	if !unlocked {
+		return false
+	}
+	for _, item := range items {
+		f, ok := settingsField(item.Setting)
+		if !ok || f.Config != "wireless" || f.Option != "channel" || item.Remove {
+			continue
+		}
+		if ch, err := strconv.Atoi(item.NewValue); err == nil && ch >= 52 && ch <= 144 {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, changeID int64, userID string) (configChangeBatch, map[string]string, int, string) {

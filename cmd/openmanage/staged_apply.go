@@ -192,7 +192,11 @@ func runStagedApply(s stagedApplySpec) (string, string) {
 		return status, msg
 	}
 	var restoreServices func(*deviceSession)
-	s.Health, restoreServices = engineHealth(&s)
+	var refuse string
+	s.Health, restoreServices, refuse = engineHealth(&s)
+	if refuse != "" {
+		return notApplied("failed", refuse)
+	}
 	h, outcome, detail, appliedAt := beginStagedApply(&s)
 	if h == nil {
 		return notApplied(outcome, detail)
@@ -245,6 +249,10 @@ var (
 	applySecondVerifyAfter = 12 * time.Second // second fresh connection, after the reload settled
 	applyConfirmMargin     = 15 * time.Second // confirm must be sent this long before the rollback fires
 	applyHealthPoll        = 3 * time.Second
+	// A DFS radio is off for the channel availability check, so its health step follows the
+	// handoff timings: poll every 4 s and keep a 20 s margin before the rollback fires.
+	dfsHealthPoll    = 4 * time.Second
+	dfsConfirmMargin = 20 * time.Second
 )
 
 // networkClassConfigs are the configs whose reload can cut management a few seconds late.
@@ -266,6 +274,7 @@ func touchesNetwork(touched []string) bool {
 type settleSteps struct {
 	appliedAt, deadline time.Time
 	second              bool
+	poll                time.Duration // health poll interval; 0 uses applyHealthPoll
 	openFailMsg         string
 	open                func() (*deviceSession, error)
 	verify              func(*deviceSession, time.Time) string
@@ -306,16 +315,20 @@ func (c settleSteps) run() (*deviceSession, string) {
 		}
 	}
 	if c.health != nil {
+		poll := c.poll
+		if poll <= 0 {
+			poll = applyHealthPoll
+		}
 		for {
 			reason := c.health(sess)
 			if reason == "" {
 				break
 			}
-			if !c.now().Add(applyHealthPoll).Before(c.deadline) {
+			if !c.now().Add(poll).Before(c.deadline) {
 				c.closeSession(sess)
 				return nil, reason
 			}
-			c.sleep(applyHealthPoll)
+			c.sleep(poll)
 		}
 	}
 	if c.now().After(c.deadline) {
@@ -327,12 +340,17 @@ func (c settleSteps) run() (*deviceSession, string) {
 
 func settleAfterApply(s *stagedApplySpec, h *stagedApplyHandle, appliedAt time.Time) (*deviceSession, string) {
 	margin := applyConfirmMargin
+	poll := applyHealthPoll
+	if len(s.DFS) > 0 {
+		margin = dfsConfirmMargin
+		poll = dfsHealthPoll
+	}
 	if window := time.Duration(s.Rollback) * time.Second; margin > window/2 {
 		margin = window / 2
 	}
 	return settleSteps{
 		appliedAt: appliedAt, deadline: appliedAt.Add(time.Duration(s.Rollback)*time.Second - margin),
-		second: touchesNetwork(s.Touched), openFailMsg: s.ReconnectFailMsg,
+		second: touchesNetwork(s.Touched), poll: poll, openFailMsg: s.ReconnectFailMsg,
 		open: s.Open, verify: s.Verify, health: s.Health,
 		closeSession: func(d *deviceSession) { d.Close() },
 		now:          time.Now, sleep: time.Sleep,

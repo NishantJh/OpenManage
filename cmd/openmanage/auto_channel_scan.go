@@ -59,6 +59,7 @@ type acScanData struct {
 	Survey      map[string]map[int]float64 // iface -> channel -> external busy %
 	Scan        map[string][]autochannel.Neighbour
 	Phy         map[string]map[int]autochannel.Channel
+	phyBand     map[string]string         // phy -> band ("5g" or "6g")
 	dfsState    map[string]map[int]string // phy -> channel -> DFS state word
 	dfsSeen     map[string]bool
 	Truncated   bool
@@ -97,7 +98,7 @@ func parseACScan(output string) acScanData {
 	d := acScanData{
 		RadioIfaces: map[string][]string{}, Ifaces: map[string]*acIface{},
 		Survey: map[string]map[int]float64{}, Scan: map[string][]autochannel.Neighbour{},
-		Phy: map[string]map[int]autochannel.Channel{}, dfsState: map[string]map[int]string{}, dfsSeen: map[string]bool{},
+		Phy: map[string]map[int]autochannel.Channel{}, phyBand: map[string]string{}, dfsState: map[string]map[int]string{}, dfsSeen: map[string]bool{},
 	}
 	section, name := "", ""
 	var wireless strings.Builder
@@ -276,6 +277,7 @@ func parseACScan(output string) acScanData {
 				}
 				if _, band := freqToChannel(int(freq)); band == "5g" || band == "6g" {
 					d.Phy[name][ch] = autochannel.Channel{DFS: strings.Contains(rest, "radar")}
+					d.phyBand[name] = band
 				}
 			}
 		}
@@ -284,10 +286,12 @@ func parseACScan(output string) acScanData {
 	flushSurvey()
 	// A DFS channel is only usable when the device says so: one in its non-occupancy period
 	// after radar is "unavailable", and when the state cannot be read at all, DFS channels
-	// are treated as unavailable too.
+	// are treated as unavailable too. The 52-144 range counts even when the device's radar
+	// flag is missing (lab AX23 showed 52 unflagged).
 	for phy, chans := range d.Phy {
+		band := d.phyBand[phy]
 		for ch, info := range chans {
-			if info.DFS && (!d.dfsSeen[phy] || d.dfsState[phy][ch] == "unavailable") {
+			if (info.DFS || autochannel.StaticDFS(band, ch)) && (!d.dfsSeen[phy] || d.dfsState[phy][ch] == "unavailable") {
 				info.Unavailable = true
 				chans[ch] = info
 			}

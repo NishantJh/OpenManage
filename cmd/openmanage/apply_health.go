@@ -247,10 +247,12 @@ func (before applyHealth) compareExcept(after applyHealth, dnsmasq, wifi bool, s
 // never sets the channel again: if hostapd moves the radio after radar, Moved reports it once
 // and the change is confirmed as it is.
 type dfsApply struct {
-	Radio   string
-	Channel int
-	Moved   func(channel int)
-	moved   bool // Moved was already called for this radio
+	Radio       string
+	Channel     int
+	FromChannel int // the channel the radio had before the apply; 0 when unknown
+	Moved       func(channel int)
+	moved       bool // Moved was already called for this radio
+	sawDFS      bool // hostapd reported the radar check at least once
 }
 
 // check judges one DFS radio from one health read. "" means the radio is up: on the requested
@@ -264,21 +266,34 @@ func (d *dfsApply) check(after applyHealth, ifaces []string) string {
 		return "could not read the Wi-Fi state of " + d.Radio + " after applying"
 	}
 	for _, iface := range ifaces {
-		if after.HostapdState["hostapd."+iface] != "ENABLED" {
+		state := after.HostapdState["hostapd."+iface]
+		if state == "DFS" {
+			d.sawDFS = true
+		}
+		if state != "ENABLED" {
 			return "radio " + d.Radio + " did not come up on channel " + strconv.Itoa(d.Channel) +
 				" within " + strconv.Itoa(dfsRollbackSeconds) + " s"
 		}
 	}
 	for _, iface := range ifaces {
-		if ch := after.IfaceChannel[iface]; ch > 0 && ch != d.Channel {
-			if !d.moved {
-				d.moved = true
-				if d.Moved != nil {
-					d.Moved(ch)
-				}
-			}
-			return ""
+		ch := after.IfaceChannel[iface]
+		if ch <= 0 || ch == d.Channel {
+			continue
 		}
+		// A different channel is only a radar move once the radar check was seen, or when it
+		// is not the channel the radio had before the apply. A slow reload still shows the old
+		// channel as ENABLED, and that must not be confirmed as a move.
+		if !d.sawDFS && (d.FromChannel == 0 || ch == d.FromChannel) {
+			return "radio " + d.Radio + " is still on channel " + strconv.Itoa(ch) +
+				"; waiting for the radar check"
+		}
+		if !d.moved {
+			d.moved = true
+			if d.Moved != nil {
+				d.Moved(ch)
+			}
+		}
+		return ""
 	}
 	return ""
 }
@@ -317,14 +332,17 @@ var startDnsmasqOperation = maintenanceOperation("start_dnsmasq", "Start DHCP an
 // result, when set, starts dnsmasq again after a successful rollback if it ran before and
 // is down now: `init stop` removes the procd instance, so the rollback's reload has
 // nothing to restart (lab 2026-11-21).
-func engineHealth(s *stagedApplySpec) (func(*deviceSession) string, func(*deviceSession)) {
+func engineHealth(s *stagedApplySpec) (func(*deviceSession) string, func(*deviceSession), string) {
 	if s.Health != nil || s.NoHealth {
-		return s.Health, nil
+		return s.Health, nil, ""
 	}
 	dnsmasq, wifi := healthWatches(s.Touched)
 	before, ok := readApplyHealth(s.Session)
+	if refuse := dfsHealthRefusal(ok, s.DFS); refuse != "" {
+		return nil, nil, refuse
+	}
 	if !ok || (!dnsmasq && !wifi && len(s.DFS) == 0) {
-		return nil, nil
+		return nil, nil, ""
 	}
 	s.defaults()
 	open := s.Open
@@ -353,13 +371,23 @@ func engineHealth(s *stagedApplySpec) (func(*deviceSession) string, func(*device
 		return dfsHealthCheck(before, after, s.DFS, dnsmasq, wifi)
 	}
 	if !dnsmasq || !before.DnsmasqKnown || !before.DnsmasqRunning {
-		return check, nil
+		return check, nil, ""
 	}
 	return check, func(sess *deviceSession) {
 		if after, ok := readApplyHealth(sess); ok && after.DnsmasqKnown && !after.DnsmasqRunning {
 			sess.runWriteFixed(startDnsmasqOperation)
 		}
+	}, ""
+}
+
+// dfsHealthRefusal is the fail-closed rule for a DFS batch whose pre-apply read failed: the
+// health step cannot wait for a radar check it cannot see, so the apply is refused before
+// anything is written. Other batches keep today's behaviour.
+func dfsHealthRefusal(beforeOK bool, targets []dfsApply) string {
+	if beforeOK || len(targets) == 0 {
+		return ""
 	}
+	return "OpenManage could not read the Wi-Fi state before applying, so it cannot wait for the radar check"
 }
 
 // --- radio channel list (preview and apply) -------------------------------------------------
@@ -522,7 +550,8 @@ func dfsApplyTargets(cfg uciConfig, items []configBatchItem, unlocked bool) []df
 		}
 		f, _ := settingsField(item.Setting)
 		ch, _ := strconv.Atoi(item.NewValue)
-		out = append(out, dfsApply{Radio: f.Section, Channel: ch})
+		from, _ := strconv.Atoi(cfg["wireless."+f.Section+".channel"])
+		out = append(out, dfsApply{Radio: f.Section, Channel: ch, FromChannel: from})
 	}
 	return out
 }
@@ -574,9 +603,86 @@ func dfsChannelGuard(cfg uciConfig, items []configBatchItem, g dfsGuard) string 
 		if msg := dfsUplinkMessage(cfg, f.Section); msg != "" {
 			return msg
 		}
-		if msg := dfsUsableMessage(cfg, item, g.ChannelList); msg != "" {
+		if msg := dfsUsableMessage(cfg, items, item, g.ChannelList); msg != "" {
 			return msg
 		}
+	}
+	return dfsWidthGuard(cfg, items, g)
+}
+
+// batchOptionValue is the value the batch sets for one option on one radio, or the live value
+// when the batch does not touch it. It lets the DFS checks judge the width the batch will
+// actually apply, not the old one.
+func batchOptionValue(cfg uciConfig, items []configBatchItem, radio, option string) string {
+	key := "wireless." + radio + "." + option
+	for _, item := range items {
+		if item.Setting == key && !item.Remove {
+			return item.NewValue
+		}
+	}
+	return cfg[key]
+}
+
+// batchSetsOption reports whether the batch sets one option on one radio.
+func batchSetsOption(items []configBatchItem, radio, option string) bool {
+	key := "wireless." + radio + "." + option
+	for _, item := range items {
+		if item.Setting == key && !item.Remove {
+			return true
+		}
+	}
+	return false
+}
+
+// dfsWidthGuard refuses a width-only change on a radio that is already on a DFS channel when
+// the new width would overlap a weather channel or not fit. Only with the gate open and the
+// switch on; while locked the editor behaves exactly as before.
+func dfsWidthGuard(cfg uciConfig, items []configBatchItem, g dfsGuard) string {
+	if !g.Unlocked || !g.AllowDFS {
+		return ""
+	}
+	for _, item := range items {
+		f, ok := settingsField(item.Setting)
+		if !ok || f.Config != "wireless" || f.Option != "htmode" || item.Remove {
+			continue
+		}
+		radio := f.Section
+		// A channel change in the same batch is judged by dfsUsableMessage with the new width;
+		// do not judge the width again against the old channel.
+		if batchSetsOption(items, radio, "channel") {
+			continue
+		}
+		ch, err := strconv.Atoi(cfg["wireless."+radio+".channel"])
+		if err != nil || !autochannel.StaticDFS(radioBand(cfg, "wireless."+radio), ch) {
+			continue
+		}
+		scan := parseACScan(g.ChannelList)
+		phy := radioPhy(scan, radio)
+		allowed := scan.Phy[phy]
+		if phy == "" || len(allowed) == 0 {
+			return "could not read " + radio + "'s channel list; the width change was not used"
+		}
+		width := autochannel.Width(item.NewValue)
+		r := autochannel.Radio{Band: "5g", WidthMHz: width, Allowed: allowed}
+		if _, ok := autochannel.Usable(r, ch, autochannel.Settings{AllowDFS: true}); ok {
+			continue
+		}
+		cov := autochannel.Covered("5g", ch, width)
+		if cov == nil {
+			return fmt.Sprintf("width %d MHz does not fit on channel %d", width, ch)
+		}
+		for _, c := range cov {
+			info, ok := allowed[c]
+			switch {
+			case !ok:
+				return fmt.Sprintf("width %d MHz on channel %d is not allowed on this radio (%s)", width, ch, radio)
+			case autochannel.Weather(c):
+				return fmt.Sprintf("width %d MHz on channel %d overlaps a weather-radar channel (120 to 128)", width, ch)
+			case info.Unavailable:
+				return fmt.Sprintf("channel %d is unavailable right now (radar non-occupancy period); pick another channel", ch)
+			}
+		}
+		return fmt.Sprintf("width %d MHz cannot be used on channel %d right now", width, ch)
 	}
 	return ""
 }
@@ -602,7 +708,8 @@ func dfsUplinkMessage(cfg uciConfig, radio string) string {
 
 // dfsUsableMessage explains why the live channel list does not accept a DFS channel, or ""
 // when it does. autochannel.Usable makes the decision; the checks here only name the reason.
-func dfsUsableMessage(cfg uciConfig, item configBatchItem, list string) string {
+// The width is the one the batch sets for that radio, not the old one.
+func dfsUsableMessage(cfg uciConfig, items []configBatchItem, item configBatchItem, list string) string {
 	f, _ := settingsField(item.Setting)
 	radio := f.Section
 	ch, _ := strconv.Atoi(item.NewValue)
@@ -615,7 +722,8 @@ func dfsUsableMessage(cfg uciConfig, item configBatchItem, list string) string {
 	if phy == "" || len(allowed) == 0 {
 		return "could not read " + radio + "'s channel list; the DFS channel was not used"
 	}
-	r := autochannel.Radio{Band: "5g", WidthMHz: autochannel.Width(cfg["wireless."+radio+".htmode"]), Allowed: allowed}
+	width := autochannel.Width(batchOptionValue(cfg, items, radio, "htmode"))
+	r := autochannel.Radio{Band: "5g", WidthMHz: width, Allowed: allowed}
 	if _, ok := autochannel.Usable(r, ch, autochannel.Settings{AllowDFS: true}); ok {
 		return ""
 	}
