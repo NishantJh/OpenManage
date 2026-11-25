@@ -86,7 +86,9 @@ func (a *app) loadNetworkState(ctx context.Context) (networkState, error) {
 	st := networkState{GeneratedAt: time.Now().UTC(), StateVersion: version, Devices: devices, Clients: clients, Links: []networkLink{}}
 	if mode, merr := a.networkMode(ctx); merr == nil {
 		st.NetworkMode, st.RouterKind = mode.Mode, mode.RouterKind
-		st.RouterKindClaim = routerKindClaim(st.RouterKind, a.routerFingerprintKind(ctx))
+		if apOnlyUnlocked {
+			st.RouterKindClaim = routerKindClaim(st.RouterKind, a.routerFingerprintKind(ctx))
+		}
 	} else {
 		st.NetworkMode, st.RouterKind = "router", "unknown"
 	}

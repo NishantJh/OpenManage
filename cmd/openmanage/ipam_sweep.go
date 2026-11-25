@@ -61,6 +61,27 @@ type ipamSweepResult struct {
 	Addresses []ipamSweepAddress `json:"addresses"`
 }
 
+// filterSweepNeighbours keeps only addresses inside the swept /24. /proc/net/arp covers
+// every interface on the device, so the answer must not leak another subnet.
+func filterSweepNeighbours(neigh map[string]string, subnet string) []ipamSweepAddress {
+	_, n, err := net.ParseCIDR(subnet)
+	if err != nil {
+		return nil
+	}
+	out := []ipamSweepAddress{}
+	for ip, mac := range neigh {
+		parsed := net.ParseIP(ip)
+		if parsed == nil || !n.Contains(parsed) {
+			continue
+		}
+		out = append(out, ipamSweepAddress{IP: ip, MACHint: maskMAC(mac)})
+		if len(out) >= ipamSweepMax {
+			break
+		}
+	}
+	return out
+}
+
 // runIPAMSweep serves POST /api/ipam/sweep. Admin only, click only, private /24 only,
 // and only the access point's own LAN subnet.
 func (a *app) runIPAMSweep(w http.ResponseWriter, r *http.Request) {
@@ -116,13 +137,7 @@ func (a *app) runIPAMSweep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	obs := parseVLANObservation(res.Output)
-	out := ipamSweepResult{Subnet: in.Subnet, DeviceID: in.DeviceID, Addresses: []ipamSweepAddress{}}
-	for ip, mac := range obs.Neighbours {
-		out.Addresses = append(out.Addresses, ipamSweepAddress{IP: ip, MACHint: maskMAC(mac)})
-		if len(out.Addresses) >= ipamSweepMax {
-			break
-		}
-	}
+	out := ipamSweepResult{Subnet: in.Subnet, DeviceID: in.DeviceID, Addresses: filterSweepNeighbours(obs.Neighbours, in.Subnet)}
 	user := r.Context().Value(userContextKey).(authUser)
 	tx, err := a.db.Begin(r.Context())
 	if err == nil {

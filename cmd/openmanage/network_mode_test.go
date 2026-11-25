@@ -23,10 +23,11 @@ func TestDeriveNetworkMode(t *testing.T) {
 	}{
 		{"locked stays router", []networkModeDevice{ap}, nil, false, "router"},
 		{"no devices", nil, nil, true, "ap_only"},
-		{"access points only", []networkModeDevice{ap}, nil, true, "ap_only"},
+		{"access points only", []networkModeDevice{ap}, map[string]uciConfig{"a": {"network.lan": "interface"}}, true, "ap_only"},
+		{"missing config keeps router", []networkModeDevice{ap}, nil, true, "router"},
 		{"router added", []networkModeDevice{ap, router}, nil, true, "router"},
 		{"router offline keeps its role", []networkModeDevice{router}, nil, true, "router"},
-		{"router deleted", []networkModeDevice{ap}, nil, true, "ap_only"},
+		{"router deleted", []networkModeDevice{ap}, map[string]uciConfig{"a": {"network.lan": "interface"}}, true, "ap_only"},
 		{"unroled router with WAN", []networkModeDevice{ap}, map[string]uciConfig{"a": wan}, true, "router"},
 		{"unroled router with DHCP", []networkModeDevice{ap}, map[string]uciConfig{"a": dhcp}, true, "router"},
 		{"unroled access point", []networkModeDevice{ap}, map[string]uciConfig{"a": {"network.lan": "interface"}}, true, "ap_only"},

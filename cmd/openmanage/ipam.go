@@ -99,16 +99,35 @@ func parseUCIInt(raw string, def int) (int, bool) {
 // DHCP pool from the matching dhcp section. DHCP-client, loopback and malformed interfaces
 // are skipped. When an interface has several addresses the pool belongs to the first.
 // apLANSubnet reads one access point's LAN subnet in AP-only mode. It is the source of
-// subnets when no managed router hands out addresses; no lease is invented.
+// subnets when no managed router hands out addresses; no lease is invented. The Router
+// field is the gateway the AP uses, never the AP's own address.
 func apLANSubnet(cfg uciConfig, id, name string) (ipamSubnet, bool) {
-	ip := net.ParseIP(cfg["network.lan.ipaddr"])
-	mask := net.ParseIP(cfg["network.lan.netmask"])
-	if ip == nil || ip.To4() == nil || mask == nil || mask.To4() == nil {
-		return ipamSubnet{}, false
+	var n *net.IPNet
+	ipaddr := strings.TrimSpace(cfg["network.lan.ipaddr"])
+	if strings.Contains(ipaddr, "/") {
+		_, parsed, err := net.ParseCIDR(ipaddr)
+		if err != nil || parsed.IP.To4() == nil {
+			return ipamSubnet{}, false
+		}
+		n = parsed
+	} else {
+		ip := net.ParseIP(ipaddr)
+		mask := net.ParseIP(cfg["network.lan.netmask"])
+		if ip == nil || ip.To4() == nil || mask == nil || mask.To4() == nil {
+			return ipamSubnet{}, false
+		}
+		m := net.IPMask(mask.To4())
+		n = &net.IPNet{IP: ip.To4().Mask(m), Mask: m}
 	}
-	m := net.IPMask(mask.To4())
-	n := &net.IPNet{IP: ip.To4().Mask(m), Mask: m}
-	return ipamSubnet{DeviceID: id, DeviceName: name, Interface: "lan", Router: ip.To4().String(), CIDR: n.String(), network: n}, true
+	router := strings.TrimSpace(cfg["network.lan.gateway"])
+	if router != "" {
+		if ip := net.ParseIP(router); ip == nil || ip.To4() == nil {
+			router = ""
+		} else {
+			router = ip.To4().String()
+		}
+	}
+	return ipamSubnet{DeviceID: id, DeviceName: name, Interface: "lan", Router: router, CIDR: n.String(), network: n}, true
 }
 
 func ipamSubnets(cfg uciConfig) []ipamSubnet {
@@ -782,6 +801,7 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 	if status != 0 {
 		return in, status, msg
 	}
+	seenAPSubnet := map[string]bool{}
 	for _, d := range devs {
 		in.Managed = append(in.Managed, ipamManagedInput{DeviceID: d.id, Name: d.name, Address: d.address})
 		obs, hasObs := a.ipamObs.get(d.id)
@@ -794,7 +814,8 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 		if !d.dhcpHost {
 			if in.NetworkMode == "ap_only" {
 				if cfg, _, found, err := a.latestSnapshotConfig(ctx, d.id); err == nil && found {
-					if s, ok := apLANSubnet(cfg, d.id, d.name); ok {
+					if s, ok := apLANSubnet(cfg, d.id, d.name); ok && !seenAPSubnet[s.CIDR] {
+						seenAPSubnet[s.CIDR] = true
 						in.APSubnets = append(in.APSubnets, s)
 					}
 				}

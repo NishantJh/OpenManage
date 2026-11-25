@@ -89,7 +89,9 @@ func deriveNetworkMode(devices []networkModeDevice, cfgs map[string]uciConfig, u
 	for _, d := range devices {
 		cfg, ok := cfgs[d.ID]
 		if !ok {
-			continue
+			info.RouterID = d.ID
+			info.Reason = "A device has no stored configuration yet, so its role cannot be checked; router mode is kept until it is read."
+			return info
 		}
 		if cfgHasWAN(cfg) || cfgServesDHCP(cfg) {
 			info.RouterID = d.ID
@@ -187,6 +189,9 @@ func routerCapabilityAllowed(cap routerCapability, mode string, dhcp bool) bool 
 // in AP-only mode. It returns true when the handler may continue. A database error fails
 // open, so a transient read never blocks a working router install.
 func (a *app) requireRouter(w http.ResponseWriter, r *http.Request, action string) bool {
+	if !apOnlyUnlocked {
+		return true
+	}
 	cap, ok := routerCapabilityFor(action)
 	if !ok {
 		return true

@@ -39,11 +39,37 @@ func TestIPAMSweepOperationIsReadOnly(t *testing.T) {
 func TestAPLANSubnet(t *testing.T) {
 	cfg := uciConfig{"network.lan.ipaddr": "192.168.1.2", "network.lan.netmask": "255.255.255.0"}
 	s, ok := apLANSubnet(cfg, "d", "AP1")
-	if !ok || s.CIDR != "192.168.1.0/24" || s.Router != "192.168.1.2" || s.DeviceName != "AP1" {
+	if !ok || s.CIDR != "192.168.1.0/24" || s.Router != "" || s.DeviceName != "AP1" {
 		t.Fatalf("subnet = %+v ok=%v", s, ok)
+	}
+	cfg["network.lan.gateway"] = "192.168.1.1"
+	if s, _ := apLANSubnet(cfg, "d", "AP1"); s.Router != "192.168.1.1" {
+		t.Fatalf("router = %q, want the gateway", s.Router)
+	}
+	cidr := uciConfig{"network.lan.ipaddr": "192.168.1.2/24"}
+	if s, ok := apLANSubnet(cidr, "d", "AP1"); !ok || s.CIDR != "192.168.1.0/24" {
+		t.Fatalf("CIDR form = %+v ok=%v", s, ok)
 	}
 	if _, ok := apLANSubnet(uciConfig{}, "d", "AP1"); ok {
 		t.Fatal("an empty config must not produce a subnet")
+	}
+}
+
+func TestFilterSweepNeighbours(t *testing.T) {
+	neigh := map[string]string{
+		"192.168.1.5":  "aa:bb:cc:00:00:01",
+		"192.168.1.99": "aa:bb:cc:00:00:02",
+		"10.0.0.5":     "aa:bb:cc:00:00:03",
+		"not-an-ip":    "aa:bb:cc:00:00:04",
+	}
+	got := filterSweepNeighbours(neigh, "192.168.1.0/24")
+	if len(got) != 2 {
+		t.Fatalf("addresses = %+v", got)
+	}
+	for _, a := range got {
+		if !strings.HasPrefix(a.IP, "192.168.1.") {
+			t.Fatalf("leaked another subnet: %+v", a)
+		}
 	}
 }
 
