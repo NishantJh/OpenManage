@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"testing"
 )
@@ -115,5 +116,60 @@ func TestSharedWifiClaimAndSweep(t *testing.T) {
 	}
 	if staleRuns != 1 {
 		t.Fatalf("failed template runs = %d, want 1", staleRuns)
+	}
+}
+
+func TestSharedWifiSweepExpiresPreviewedAndFinishEntries(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	deviceID, userID := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	ctx := context.Background()
+
+	var stalePreviewID, freshPreviewID, applyID int64
+	if err := db.QueryRow(ctx, `INSERT INTO shared_wifi_runs (status,created_at) VALUES('previewed',NOW() - INTERVAL '15 minutes') RETURNING id`).Scan(&stalePreviewID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `INSERT INTO shared_wifi_runs (status,created_at) VALUES('previewed',NOW() - INTERVAL '2 minutes') RETURNING id`).Scan(&freshPreviewID); err != nil {
+		t.Fatal(err)
+	}
+	a.sweepSharedWifiRuns(ctx)
+
+	var staleStatus, freshStatus string
+	var staleFinished bool
+	if err := db.QueryRow(ctx, `SELECT status, finished_at IS NOT NULL FROM shared_wifi_runs WHERE id=$1`, stalePreviewID).Scan(&staleStatus, &staleFinished); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `SELECT status FROM shared_wifi_runs WHERE id=$1`, freshPreviewID).Scan(&freshStatus); err != nil {
+		t.Fatal(err)
+	}
+	if staleStatus != "expired" || !staleFinished || freshStatus != "previewed" {
+		t.Fatalf("previewed sweep = stale(%s, finished=%v) fresh(%s), want expired/true and previewed", staleStatus, staleFinished, freshStatus)
+	}
+
+	if err := db.QueryRow(ctx, `INSERT INTO shared_wifi_runs (status,started_at) VALUES('applying',NOW()) RETURNING id`).Scan(&applyID); err != nil {
+		t.Fatal(err)
+	}
+	entries := []sharedWifiRunEntry{{DeviceID: deviceID, DeviceName: "test-router", Section: "default_radio0", Status: "applied"}}
+	a.finishFleetRunEntries("shared_wifi_runs", "shared Wi-Fi run", applyID, "applied", "all selected devices were updated", entries,
+		userID, "shared_settings.wifi_network.apply", "shared_settings", "",
+		map[string]any{"run_id": applyID, "phase": "finished", "status": "applied"})
+
+	var gotStatus, gotDetail string
+	var rawEntries []byte
+	var finished bool
+	if err := db.QueryRow(ctx, `SELECT status, detail, entries, finished_at IS NOT NULL FROM shared_wifi_runs WHERE id=$1`, applyID).
+		Scan(&gotStatus, &gotDetail, &rawEntries, &finished); err != nil {
+		t.Fatal(err)
+	}
+	var gotEntries []sharedWifiRunEntry
+	if err := json.Unmarshal(rawEntries, &gotEntries); err != nil {
+		t.Fatal(err)
+	}
+	if gotStatus != "applied" || !finished || len(gotEntries) != 1 || gotEntries[0].DeviceID != deviceID {
+		t.Fatalf("finished run = (%s, finished=%v, entries=%+v)", gotStatus, finished, gotEntries)
+	}
+	var audits int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM audit_events WHERE action='shared_settings.wifi_network.apply'`).Scan(&audits); err != nil || audits != 1 {
+		t.Fatalf("audit count = %d (err=%v), want 1", audits, err)
 	}
 }

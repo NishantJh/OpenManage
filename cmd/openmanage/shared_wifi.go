@@ -562,12 +562,8 @@ func (a *app) listSharedWifiRuns(w http.ResponseWriter, r *http.Request) {
 // copies older than their lifetime. It runs before listing or starting work, and once at
 // startup, so a crashed run never blocks the card or keeps sealed values around.
 func (a *app) sweepSharedWifiRuns(ctx context.Context) {
-	_, _ = a.db.Exec(ctx, `UPDATE shared_wifi_runs SET status='failed', detail='interrupted before it finished', finished_at=NOW()
-		WHERE status='previewing' AND created_at < NOW() - INTERVAL '15 minutes'`)
-	_, _ = a.db.Exec(ctx, `UPDATE shared_wifi_runs SET status='failed', detail='interrupted before it finished', finished_at=NOW()
-		WHERE status='applying' AND COALESCE(started_at,created_at) < NOW() - INTERVAL '50 minutes'`)
-	_, _ = a.db.Exec(ctx, `UPDATE template_runs SET status='failed', detail='interrupted before it finished', finished_at=NOW()
-		WHERE status='applying' AND started_at < NOW() - INTERVAL '1 hour'`)
+	_ = reapFleetRuns(ctx, a.db, "shared_wifi_runs", "interrupted before it finished")
+	_ = reapTemplateRuns(ctx, a.db, "")
 	_, _ = a.db.Exec(ctx, `UPDATE wifi_secret_changes SET status='expired', finished_at=NOW(), new_ciphertext=NULL, old_ciphertext=NULL
 		WHERE status='previewed' AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int(changePreviewTTL.Seconds()))
 }
@@ -717,23 +713,9 @@ func (a *app) runSharedWifiRun(runID int64, userID string) {
 	case failed:
 		status, detail = "partial", "stopped after a device failed"
 	}
-	a.finishSharedWifiRun(runID, userID, status, detail, run.Entries)
-}
-
-// finishSharedWifiRun stores the run's final status and entries and writes the audit event in
-// one transaction.
-func (a *app) finishSharedWifiRun(runID int64, userID, status, detail string, entries []sharedWifiRunEntry) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	data, _ := json.Marshal(entries)
-	a.finishRun(ctx, "shared Wi-Fi run", func(ctx context.Context, q runResultExec) error {
-		_, err := q.Exec(ctx, `UPDATE shared_wifi_runs SET status=$2,entries=$3,detail=$4,finished_at=NOW() WHERE id=$1`,
-			runID, status, data, detail)
-		return err
-	}, func(ctx context.Context, tx pgx.Tx) error {
-		return insertAuditEvent(ctx, tx, userID, "shared_settings.wifi_network.apply", "shared_settings", "",
-			map[string]any{"run_id": runID, "phase": "finished", "status": status})
-	})
+	a.finishFleetRunEntries("shared_wifi_runs", "shared Wi-Fi run", runID, status, detail, run.Entries,
+		userID, "shared_settings.wifi_network.apply", "shared_settings", "",
+		map[string]any{"run_id": runID, "phase": "finished", "status": status})
 }
 
 type sharedWifiDriftItem struct {

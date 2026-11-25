@@ -14,6 +14,7 @@ import (
 // ingest or capture, with the reason (docs/device-data.md 9.2 rule 1).
 var ingestReaderNotStored = map[string]string{
 	"guestHostapdCLIPresent": "read-only hostapd_cli presence check before one guest key write",
+	"portProbeDeps":          "C3p device side: the probe stores its evidence (network_link_evidence, source=probe) in recordPortProbe after the send/read loop; this function only builds the session actions",
 	"revalidateACDecisions":  "safety re-check right before a write; the apply that follows ingests",
 	"exportDeviceConfigText": "helper: returns the text; TestEveryFullConfigReadIsStored checks every caller stores it",
 	"collectHealthDetail":    "helper: the health handler stores it through ingestHealthDetail",
@@ -287,6 +288,8 @@ var readOperationBucket = map[string]string{
 	"opTriageDNS":                 "not stored: triage text shown once (allowed kind)",
 	"wifiProbeOperation":          "not stored as a record: preflight check of the Wi-Fi package swap; its outcome is kept as a check line on the wifi_package_upgrades run",
 	"wifiStagedListOperation":     "not stored as a record: safety check of the staged files; its outcome is kept as a step on the wifi_package_upgrades run",
+	"portProbeSendOperation":      "not stored: one frame whose source MAC is used only for this run",
+	"portProbeFDBOperation":       "network_link_evidence: the learned port is stored as source=probe evidence by recordPortProbe, then the resolver writes network_links",
 	"wifiReadbackOperation":       "not stored as a record: read-back after the swap; its outcome is kept on the wifi_package_upgrades run",
 	"wifiStatusOperation":         "not stored as a record: Wi-Fi up/down after the swap; its outcome is kept on the wifi_package_upgrades run",
 	"opUCIGet":                    "not stored: one option re-read right before a single-setting write; the apply stores the full config",

@@ -156,7 +156,7 @@ No device agent, no push from devices, no WebSocket, no new service. Backups sta
 
 ## 5. Fit with connections
 
-`network_links` (`C1`) and `network_link_evidence` (7 d TTL, `C3`/`C3p`) form the Links domain. `C3` serves both `GET /api/network/links` and the same rows as `links` in `/api/network-state`; the topology page (`C4`) reads them and writes user answers through `setLink`, and its Connections table uses the same rows. Other readers move over in `C7`, never scanning ports on open. Evidence writers (topology, client, usage polls, C3p 1-frame probe) ingest into `network_link_evidence`, then C2 pure resolver runs after ingest (confirmed wiring overrides; contradictions raise `conflict` ask card). `device_facts` here matches C9, shrinking C9 to moving remaining MAC readers off live ARP.
+`network_links` (`C1`) and `network_link_evidence` (7 d TTL, `C3`/`C3p`) form the Links domain. `C3` serves both `GET /api/network/links` and the same rows as `links` in `/api/network-state`; the topology page (`C4`) reads them and writes user answers through `setLink`, and its Connections table uses the same rows. Other readers move over in `C7`, never scanning ports on open. Evidence writers (topology, client, usage polls, C3p 1-frame probe with `source=probe`) ingest into `network_link_evidence`, then C2 pure resolver runs after ingest (confirmed wiring overrides; contradictions raise `conflict` ask card). `device_facts` here matches C9, shrinking C9 to moving remaining MAC readers off live ARP.
 
 ## 6. Slices
 

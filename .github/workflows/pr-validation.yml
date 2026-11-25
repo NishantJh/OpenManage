@@ -83,7 +83,7 @@ jobs:
     if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     # Private repo, PRs only from the owner: use any openmanage-ci runner when CI_RUNNER is set.
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17-alpine
@@ -210,7 +210,7 @@ jobs:
         # The PostgreSQL-backed suite runs in about four minutes alone. Two PR
         # validations sharing the runner host can double that, which is too close
         # to Go's ten-minute default for a mocked timeout to mean a real hang.
-        run: go test -race -timeout 15m ./...
+        run: go test -race -timeout 25m ./...
       - name: Validate Compose configuration
         if: needs.scope.outputs.docs_only != 'true'
         env:
