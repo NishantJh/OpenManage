@@ -494,7 +494,7 @@
   overflow-wrap: anywhere;
 }
 .ui-fieldrow-err {
-  color: var(--bad);
+  color: var(--bad-ink);
   font-size: var(--fs-small);
 }
 .ui-fieldrow-mark {
@@ -523,7 +523,7 @@
   min-width: 140px;
 }
 .ui-fieldrow-error .ui-fieldrow-label {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 @media (max-width: 760px) {
   .ui-fieldrow {

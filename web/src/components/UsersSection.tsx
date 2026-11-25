@@ -1,15 +1,18 @@
 import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Plus, RefreshCw, KeyRound, UserX, UserCheck } from "lucide-react";
+import { Plus, RefreshCw, KeyRound, UserX, UserCheck, Users } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Role, UserRecord } from "../types";
 import PasswordModal from "./PasswordModal";
 import {
   Button,
+  Card,
   DataTable,
   EmptyState,
   StatusPill,
+  roleLabel,
+  roleLabels,
   timeAgo,
   useAutoClear,
   useConfirm,
@@ -18,11 +21,6 @@ import {
   TextInput,
 } from "./ui";
 
-const roleLabel: Record<Role, string> = {
-  admin: "Administrator",
-  operator: "Operator",
-  readonly: "Read-only",
-};
 // Object.keys returns strings; the closed role list keeps both role Selects typed.
 const roleKeys: Role[] = ["admin", "operator", "readonly"];
 
@@ -115,7 +113,7 @@ export default function UsersSection({
       setUsers((prev) => [...prev, data]);
       setShowAdd(false);
       setForm({ username: "", role: "operator", password: "" });
-      setMessage({ tone: "notice", text: "User " + data.username + " added." });
+      setMessage({ tone: "notice", text: data.username + " added." });
       onChanged();
     } catch (e) {
       setMessage({ tone: "error", text: e instanceof Error ? e.message : "Could not add person" });
@@ -125,178 +123,187 @@ export default function UsersSection({
     }
   }
   return (
-    <div className="ui-stack">
-      <div className="section-head">
-        <p className="muted">Changes sign that person out.</p>
-        <div className="ui-card-actions">
-          <Button
-            size="sm"
-            icon={<RefreshCw size={14} />}
-            busy={loading}
-            onClick={() => void load()}
-          >
-            Refresh
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            icon={<Plus size={14} />}
-            onClick={() => {
-              setMessage(null);
-              setShowAdd(true);
-            }}
-          >
-            Add person
-          </Button>
-        </div>
-      </div>
-      {message && (
-        <div className={message.tone}>
-          {message.text}
-          <Button variant="link" size="sm" onClick={() => setMessage(null)}>
-            Dismiss
-          </Button>
-        </div>
-      )}
-      <DataTable
-        rows={users}
-        rowKey={(u) => u.id}
-        empty={
-          loading ? (
-            <div className="muted">Loading people.</div>
-          ) : (
-            <EmptyState
-              picture="devices"
-              tone="pink"
-              title="No people yet."
-              action={
-                <Button
-                  variant="primary"
-                  icon={<Plus size={16} />}
-                  onClick={() => setShowAdd(true)}
-                >
-                  Add person
-                </Button>
-              }
-            />
-          )
+    <>
+      <Card
+        icon={<Users size={16} aria-hidden="true" />}
+        tone="pink"
+        title="People"
+        subtitle="Who can sign in to OpenManage, and what they can do. Changes sign that person out."
+        action={
+          <div className="ui-card-actions">
+            <Button
+              size="sm"
+              icon={<RefreshCw size={14} />}
+              busy={loading}
+              onClick={() => void load()}
+            >
+              Refresh
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              icon={<Plus size={14} />}
+              onClick={() => {
+                setMessage(null);
+                setShowAdd(true);
+              }}
+            >
+              Add person
+            </Button>
+          </div>
         }
-        columns={[
-          {
-            key: "user",
-            label: "Person",
-            render: (u) => {
-              const self = u.username === currentUsername;
-              return (
-                <div className="ui-home-device">
-                  <span className="ui-avatar">{u.username.slice(0, 2).toUpperCase()}</span>
-                  <span>
-                    <b>{u.username}</b>
-                    {self && <small>You</small>}
-                  </span>
-                </div>
-              );
-            },
-          },
-          {
-            key: "role",
-            label: "Role",
-            render: (u) => {
-              const self = u.username === currentUsername;
-              return (
-                <Select
-                  ariaLabel={"Role for " + u.username}
-                  value={u.role}
-                  disabled={self || busyId === u.id}
-                  title={self ? "Ask another administrator to change your role" : undefined}
-                  onChange={(next) => {
-                    void (async () => {
-                      if (
-                        !(await confirm({
-                          title: "Change role?",
-                          body:
-                            "Change " +
-                            u.username +
-                            "'s role to " +
-                            roleLabel[next] +
-                            "? Their sessions will be signed out.",
-                          confirmLabel: "Change role",
-                        }))
-                      )
-                        return;
-                      void update(
-                        u,
-                        { role: next },
-                        u.username + " is now " + roleLabel[next].toLowerCase() + ".",
-                      );
-                    })();
-                  }}
-                  options={roleKeys.map((r) => ({
-                    value: r,
-                    label: roleLabel[r],
-                  }))}
+      >
+        <div className="ui-stack">
+          {message && (
+            <div className={message.tone}>
+              {message.text}
+              <Button variant="link" size="sm" onClick={() => setMessage(null)}>
+                Dismiss
+              </Button>
+            </div>
+          )}
+          <DataTable
+            rows={users}
+            rowKey={(u) => u.id}
+            empty={
+              loading ? (
+                <div className="muted">Loading people.</div>
+              ) : (
+                <EmptyState
+                  picture="devices"
+                  tone="pink"
+                  title="No people yet."
+                  action={
+                    <Button
+                      variant="primary"
+                      icon={<Plus size={16} />}
+                      onClick={() => setShowAdd(true)}
+                    >
+                      Add person
+                    </Button>
+                  }
                 />
-              );
-            },
-          },
-          {
-            key: "status",
-            label: "Status",
-            render: (u) => (
-              <>
-                <StatusPill tone={u.disabled ? "bad" : "ok"}>
-                  {u.disabled ? "Disabled" : "Active"}
-                </StatusPill>
-                {u.two_step && <StatusPill tone="ok">Two-step on</StatusPill>}
-              </>
-            ),
-          },
-          { key: "created", label: "Created", render: (u) => timeAgo(u.created_at) },
-          {
-            key: "actions",
-            label: "",
-            render: (u) => {
-              const self = u.username === currentUsername;
-              return (
-                <div className="row-actions">
-                  {!self && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="row-action"
-                      title="Reset password"
-                      ariaLabel={"Reset password for " + u.username}
-                      icon={<KeyRound size={15} />}
-                      onClick={() => {
-                        setMessage(null);
-                        setResetTarget(u);
+              )
+            }
+            columns={[
+              {
+                key: "user",
+                label: "Person",
+                render: (u) => {
+                  const self = u.username === currentUsername;
+                  return (
+                    <div className="ui-home-device">
+                      <span className="ui-avatar">{u.username.slice(0, 2).toUpperCase()}</span>
+                      <span>
+                        <b>{u.username}</b>
+                        {self && <small>You</small>}
+                      </span>
+                    </div>
+                  );
+                },
+              },
+              {
+                key: "role",
+                label: "Role",
+                render: (u) => {
+                  const self = u.username === currentUsername;
+                  return (
+                    <Select
+                      ariaLabel={"Role for " + u.username}
+                      value={u.role}
+                      disabled={self || busyId === u.id}
+                      title={self ? "Ask another administrator to change your role" : undefined}
+                      onChange={(next) => {
+                        void (async () => {
+                          if (
+                            !(await confirm({
+                              title: "Change role?",
+                              body:
+                                "Change " +
+                                u.username +
+                                "'s role to " +
+                                roleLabel(next) +
+                                "? Their sessions will be signed out.",
+                              confirmLabel: "Change role",
+                            }))
+                          )
+                            return;
+                          void update(
+                            u,
+                            { role: next },
+                            u.username + " is now " + roleLabel(next).toLowerCase() + ".",
+                          );
+                        })();
                       }}
+                      options={roleKeys.map((r) => ({
+                        value: r,
+                        label: roleLabels[r],
+                      }))}
                     />
-                  )}
-                  {!self && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="row-action"
-                      title={u.disabled ? "Re-enable" : "Disable"}
-                      ariaLabel={(u.disabled ? "Enable " : "Disable ") + u.username}
-                      disabled={busyId === u.id}
-                      icon={u.disabled ? <UserCheck size={15} /> : <UserX size={15} />}
-                      onClick={() =>
-                        void update(
-                          u,
-                          { disabled: !u.disabled },
-                          u.username + (u.disabled ? " re-enabled." : " disabled and signed out."),
-                        )
-                      }
-                    />
-                  )}
-                </div>
-              );
-            },
-          },
-        ]}
-      />
+                  );
+                },
+              },
+              {
+                key: "status",
+                label: "Status",
+                render: (u) => (
+                  <>
+                    <StatusPill tone={u.disabled ? "bad" : "ok"}>
+                      {u.disabled ? "Disabled" : "Active"}
+                    </StatusPill>
+                    {u.two_step && <StatusPill tone="ok">Two-step on</StatusPill>}
+                  </>
+                ),
+              },
+              { key: "created", label: "Created", render: (u) => timeAgo(u.created_at) },
+              {
+                key: "actions",
+                label: "",
+                render: (u) => {
+                  const self = u.username === currentUsername;
+                  return (
+                    <div className="row-actions">
+                      {!self && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="row-action"
+                          title="Reset password"
+                          ariaLabel={"Reset password for " + u.username}
+                          icon={<KeyRound size={15} />}
+                          onClick={() => {
+                            setMessage(null);
+                            setResetTarget(u);
+                          }}
+                        />
+                      )}
+                      {!self && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="row-action"
+                          title={u.disabled ? "Re-enable" : "Disable"}
+                          ariaLabel={(u.disabled ? "Enable " : "Disable ") + u.username}
+                          disabled={busyId === u.id}
+                          icon={u.disabled ? <UserCheck size={15} /> : <UserX size={15} />}
+                          onClick={() =>
+                            void update(
+                              u,
+                              { disabled: !u.disabled },
+                              u.username +
+                                (u.disabled ? " re-enabled." : " disabled and signed out."),
+                            )
+                          }
+                        />
+                      )}
+                    </div>
+                  );
+                },
+              },
+            ]}
+          />
+        </div>
+      </Card>
       {showAdd && (
         <div
           className="overlay"
@@ -338,7 +345,7 @@ export default function UsersSection({
                 onChange={(v) => setForm({ ...form, role: v })}
                 options={roleKeys.map((r) => ({
                   value: r,
-                  label: roleLabel[r],
+                  label: roleLabels[r],
                 }))}
               />
             </Field>
@@ -379,6 +386,6 @@ export default function UsersSection({
         />
       )}
       {dialog}
-    </div>
+    </>
   );
 }

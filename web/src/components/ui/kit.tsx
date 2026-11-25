@@ -653,7 +653,7 @@ export function TableSortButton({
   return (
     <button
       type="button"
-      className={"th-sort" + (active ? " on" : "")}
+      className={"ui-th-sort th-sort" + (active ? " on" : "")}
       title={title}
       onClick={onClick}
     >
@@ -830,7 +830,7 @@ export function RefreshButton({
   return (
     <button
       type="button"
-      className={`secondary ui-refresh${className ? " " + className : ""}`}
+      className={`ui-btn ui-btn-secondary ui-refresh${className ? " " + className : ""}`}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       onClick={() => void run()}

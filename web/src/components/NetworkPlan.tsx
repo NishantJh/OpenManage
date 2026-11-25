@@ -627,7 +627,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
             <Field label="Name (optional)" help="Up to 12 characters.">
               <TextInput value={name} maxLength={12} placeholder="guest" onChange={setName} />
             </Field>
-            <Field label="VLAN id (optional)" help="Suggested when left empty.">
+            <Field label="VLAN id (optional)" help="Leave empty for a suggested ID.">
               <TextInput
                 value={vlanID}
                 inputMode="numeric"
@@ -635,7 +635,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
                 onChange={(v) => setVLANID(v.replace(/\D/g, "").slice(0, 4))}
               />
             </Field>
-            <Field label="Subnet (optional)" help="Suggested when left empty.">
+            <Field label="Subnet (optional)" help="Leave empty for a suggested subnet.">
               <TextInput
                 value={subnet}
                 placeholder="suggested, e.g. 192.168.20.0/24"
@@ -691,17 +691,17 @@ export default function NetworkPlan({ role }: { role: Role }) {
           </Disclosure>
           <Disclosure title="Advanced: servers for this VLAN">
             <div className="ui-controls-row">
-              <Field label="DNS servers (optional)" help="The router is the default.">
+              <Field label="DNS servers (optional)" help="Router answers DNS by default.">
                 <TextInput
                   value={dnsServers}
                   placeholder="192.168.1.53, 192.168.1.53:5353"
                   onChange={setDNSServers}
                 />
               </Field>
-              <Field label="NTP servers (optional)" help="The router is the default.">
+              <Field label="NTP servers (optional)" help="Router provides time by default.">
                 <TextInput value={ntpServers} placeholder="192.168.1.53" onChange={setNTPServers} />
               </Field>
-              <Field label="DHCP servers (optional)" help="The router is the default.">
+              <Field label="DHCP servers (optional)" help="Router assigns leases by default.">
                 <TextInput
                   value={dhcpServers}
                   placeholder="192.168.1.54"

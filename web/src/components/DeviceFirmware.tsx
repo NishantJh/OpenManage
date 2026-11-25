@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Cpu, ListChecks, Package, PackageSearch, RefreshCw } from "lucide-react";
+import { Download, ListChecks, Package, PackageSearch, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type {
@@ -26,6 +26,7 @@ import {
   Select,
   StatusPill,
   FlowShell,
+  firmwareCardStatus,
   shortTime,
 } from "./ui";
 
@@ -35,18 +36,6 @@ const space = (kb: number) =>
     : kb < 1024 * 1024
       ? (kb / 1024).toFixed(kb < 10240 ? 1 : 0) + " MiB"
       : (kb / 1024 / 1024).toFixed(1) + " GiB";
-
-function firmwareCardStatus(
-  firmware: string,
-  hasUpdate: boolean,
-): { label: string; tone: "ok" | "warn" | "mute" } {
-  if (hasUpdate) return { label: "Update ready", tone: "warn" };
-  const clean = firmware.trim();
-  if (!clean) return { label: "Not checked", tone: "mute" };
-  const match = /\b(\d{2})\.(\d{2})\b/.exec(clean);
-  if (match && Number(match[1]) < 24) return { label: "Old", tone: "warn" };
-  return { label: "Latest", tone: "ok" };
-}
 
 function List({
   title,
@@ -264,82 +253,58 @@ export default function DeviceFirmware({
         {canRead ? " Read from device to see its release and packages." : ""}
       </p>
     );
-  const content = (
-    <>
-      {view === "update" && (
-        <div className="section-head firmware-stepper-controls">
-          <p className="muted">
-            OpenManage reads what the device has now, so nothing you installed is lost.
-          </p>
-          {controls}
-        </div>
-      )}
-      {view === "update" && noInventory && emptyHint}
-      {view === "advanced" && (
-        <>
-          <div className="section-head">
-            <div>
-              <h2>Software on this device</h2>
-              <p>What the device runs today. Reading it changes nothing on the device.</p>
-            </div>
-            {controls}
-          </div>
-          {noInventory && emptyHint}
-        </>
-      )}
-      {message && <div className={message.tone + " backup-message"}>{message.text}</div>}
-      {view === "advanced" && device && (
-        <DesiredPackageSet
-          deviceId={device.id}
-          deviceName={device.name}
-          role={role}
-          onChanged={onChanged}
-        />
-      )}
-      {!enrolled.length ? (
-        <div className="table-card">
-          <p className="empty-line">Enroll a device to see its firmware.</p>
-        </div>
-      ) : loading ? (
-        <div className="table-card">
-          <p className="empty-line">Loading…</p>
-        </div>
-      ) : !m ? null : (
-        <>
-          {view === "update" ? (
-            <>
-              <p className="firmware-read">
-                {device?.name} runs OpenWrt {m.release}
-                {m.model ? " on " + m.model : ""}. Read {shortTime(inventory!.captured_at)}.
-              </p>
-              {m.extroot && (
-                <Callout tone="error">
-                  This device keeps its packages on external storage (extroot). Firmware upgrades
-                  will not be offered for it.
-                </Callout>
-              )}
-              <UpgradePlan
-                deviceId={deviceId}
-                deviceName={device?.name ?? ""}
-                deviceRole={device?.role}
-                inventory={inventory!}
-                role={role}
-                settings={settings}
-                onSettings={(s) => {
-                  setSettings(s);
-                  onChanged();
-                }}
-                onStep={setFlowStep}
-              />
-            </>
-          ) : (
-            <>
-              <Card
-                icon={<Cpu size={16} aria-hidden="true" />}
-                tone="indigo"
-                title="Device software summary"
-                subtitle={device?.name}
-              >
+  const softwareBanner = m?.extroot
+    ? {
+        tone: "error" as const,
+        text: "This device keeps its packages on external storage (extroot). Firmware upgrades will not be offered for it.",
+      }
+    : message
+      ? {
+          tone: message.tone === "error" ? ("error" as const) : ("info" as const),
+          text: message.text,
+        }
+      : !m
+        ? null
+        : !m.rom_known
+          ? {
+              tone: "info" as const,
+              text: "This device has no read-only firmware image to compare with, so packages you added and defaults you removed cannot be told apart from the image.",
+            }
+          : !stock && canRead && stockError
+            ? {
+                tone: "info" as const,
+                text: "Could not compare with the official image: " + stockError,
+              }
+            : !stock && canRead && !settings?.build_server_enabled
+              ? {
+                  tone: "info" as const,
+                  text: "Turn on the build server in Extra packages (Updates) to compare this device with the official image. Until then these lists come from the device's own image copy and can include packages that were installed and removed separately.",
+                }
+              : null;
+
+  if (view !== "update") {
+    return (
+      <div className="device-firmware">
+        <Card
+          icon={<PackageSearch size={16} aria-hidden="true" />}
+          tone="orange"
+          title="Software on this device"
+          subtitle="What the device runs today. Reading it changes nothing on the device."
+          action={controls}
+        >
+          <div className="upgrade-body">
+            {noInventory && emptyHint}
+            {softwareBanner && (
+              <Callout tone={softwareBanner.tone} className="backup-message">
+                {softwareBanner.text}
+              </Callout>
+            )}
+            {!enrolled.length ? (
+              <p className="empty-line">Enroll a device to see its firmware.</p>
+            ) : loading ? (
+              <p className="empty-line">Loading…</p>
+            ) : !m ? null : (
+              <>
                 <dl className="firmware-facts-dl">
                   <div>
                     <dt>Release</dt>
@@ -384,195 +349,230 @@ export default function DeviceFirmware({
                     </dd>
                   </div>
                 </dl>
-              </Card>
-              <PackageRemovalCard
-                deviceId={deviceId}
-                deviceName={device?.name ?? ""}
-                role={role}
-                packages={m.user_installed.map((n) => ({
-                  name: n,
-                  version: m.packages.find((p) => p.name === n)?.version ?? "",
-                }))}
-                onRemoved={() => void load()}
-              />
-              <p className="firmware-read">
-                Read {shortTime(inventory!.captured_at)} · last matched{" "}
-                {shortTime(inventory!.last_verified_at)}
-              </p>
-              {m.extroot && (
-                <Callout tone="error">
-                  This device keeps its packages on external storage (extroot). Firmware upgrades
-                  will not be offered for it.
-                </Callout>
-              )}
-              {!m.rom_known && (
-                <Callout tone="info">
-                  This device has no read-only firmware image to compare with, so packages you added
-                  and defaults you removed cannot be told apart from the image.
-                </Callout>
-              )}
-              {stock && (
                 <p className="firmware-read">
-                  Compared with the official OpenWrt {stock.release} image for{" "}
-                  {stock.profile_title || stock.profile} ({stock.stock_count} default packages).
-                  Packages you installed and later removed do not appear.
-                  {stock.note ? " " + stock.note : ""}
+                  Read {shortTime(inventory!.captured_at)} · last matched{" "}
+                  {shortTime(inventory!.last_verified_at)}
                 </p>
-              )}
-              {!stock &&
-                canRead &&
-                (stockError ? (
-                  <Callout tone="info">
-                    Could not compare with the official image: {stockError}
-                  </Callout>
-                ) : (
-                  !settings?.build_server_enabled && (
-                    <Callout tone="info">
-                      Turn on the build server in Extra packages (Firmware updates) to compare this
-                      device with the official image. Until then these lists come from the device's
-                      own image copy and can include packages that were installed and removed
-                      separately.
-                    </Callout>
-                  )
-                ))}
-              <div className="firmware-grid">
-                {stock ? (
-                  <>
-                    <List
-                      title="Added to the stock image"
-                      items={stock.added}
-                      empty="None. The device has only what the official image has."
-                      note="add these to a new image"
-                    />
-                    <List
-                      title="Removed from the stock image"
-                      items={stock.removed}
-                      empty="None."
-                      note="leave these out with a minus sign"
-                    />
-                  </>
-                ) : (
-                  <>
-                    <List
-                      title="Installed by you"
-                      items={m.user_installed}
-                      empty="None. Everything on the device came with the firmware image."
-                      note="kept on upgrade"
-                    />
-                    <List
-                      title="Removed from the image"
-                      items={m.removed_defaults}
-                      empty={m.rom_known ? "None." : "Unknown on this device."}
-                      note="left out on upgrade"
-                    />
-                  </>
+                {stock && (
+                  <p className="firmware-read">
+                    Compared with the official OpenWrt {stock.release} image for{" "}
+                    {stock.profile_title || stock.profile} ({stock.stock_count} default packages).
+                    Packages you installed and later removed do not appear.
+                    {stock.note ? " " + stock.note : ""}
+                  </p>
                 )}
-                <List
-                  title="Custom feeds"
-                  items={m.custom_feeds}
-                  empty="None."
-                  note="credentials hidden"
-                />
-                <List
-                  title="Files kept on upgrade"
-                  items={m.keep_list}
-                  empty="Only the standard configuration files."
-                  note="/etc/sysupgrade.conf"
-                />
-              </div>
-              <Card
-                className="firmware-all"
-                icon={<ListChecks size={16} aria-hidden="true" />}
-                tone="slate"
-                title={"All packages (" + m.packages.length + ")"}
-                action={
-                  <Button size="sm" variant="secondary" onClick={() => setShowAll((v) => !v)}>
-                    {showAll ? "Hide" : "Show"}
-                  </Button>
-                }
-              >
-                {showAll && (
-                  <DataTable<(typeof m.packages)[number]>
-                    rowKey={(p) => p.name}
-                    rows={m.packages}
-                    columns={[
-                      { key: "pkg", label: "Package", render: (p) => p.name },
-                      {
-                        key: "version",
-                        label: "Version",
-                        render: (p) => <code>{p.version || "—"}</code>,
-                      },
-                      {
-                        key: "flags",
-                        label: "",
-                        render: (p) => (
-                          <>
-                            {added.has(p.name) && <span className="drift-tag">ADDED</span>}
-                            {!stock && p.user_installed && <span className="drift-tag">YOURS</span>}
-                            {p.hold && <span className="drift-tag">HELD</span>}
-                          </>
-                        ),
-                      },
-                    ]}
+              </>
+            )}
+          </div>
+        </Card>
+        {device && (
+          <DesiredPackageSet
+            deviceId={device.id}
+            deviceName={device.name}
+            role={role}
+            onChanged={onChanged}
+          />
+        )}
+        {m && (
+          <>
+            <PackageRemovalCard
+              deviceId={deviceId}
+              deviceName={device?.name ?? ""}
+              role={role}
+              packages={m.user_installed.map((n) => ({
+                name: n,
+                version: m.packages.find((p) => p.name === n)?.version ?? "",
+              }))}
+              onRemoved={() => void load()}
+            />
+            <div className="firmware-grid">
+              {stock ? (
+                <>
+                  <List
+                    title="Added to the stock image"
+                    items={stock.added}
+                    empty="None. The device has only what the official image has."
+                    note="add these to a new image"
                   />
-                )}
-              </Card>
-            </>
+                  <List
+                    title="Removed from the stock image"
+                    items={stock.removed}
+                    empty="None."
+                    note="leave these out with a minus sign"
+                  />
+                </>
+              ) : (
+                <>
+                  <List
+                    title="Installed by you"
+                    items={m.user_installed}
+                    empty="None. Everything on the device came with the firmware image."
+                    note="kept on upgrade"
+                  />
+                  <List
+                    title="Removed from the image"
+                    items={m.removed_defaults}
+                    empty={m.rom_known ? "None." : "Unknown on this device."}
+                    note="left out on upgrade"
+                  />
+                </>
+              )}
+              <List
+                title="Custom feeds"
+                items={m.custom_feeds}
+                empty="None."
+                note="credentials hidden"
+              />
+              <List
+                title="Files kept on upgrade"
+                items={m.keep_list}
+                empty="Only the standard configuration files."
+                note="/etc/sysupgrade.conf"
+              />
+            </div>
+            <Card
+              className="firmware-all"
+              icon={<ListChecks size={16} aria-hidden="true" />}
+              tone="slate"
+              title={"All packages (" + m.packages.length + ")"}
+              action={
+                <Button size="sm" variant="secondary" onClick={() => setShowAll((v) => !v)}>
+                  {showAll ? "Hide" : "Show"}
+                </Button>
+              }
+            >
+              {showAll && (
+                <DataTable<(typeof m.packages)[number]>
+                  rowKey={(p) => p.name}
+                  rows={m.packages}
+                  columns={[
+                    { key: "pkg", label: "Package", render: (p) => p.name },
+                    {
+                      key: "version",
+                      label: "Version",
+                      render: (p) => <code>{p.version || "—"}</code>,
+                    },
+                    {
+                      key: "flags",
+                      label: "",
+                      render: (p) => (
+                        <>
+                          {added.has(p.name) && <span className="drift-tag">ADDED</span>}
+                          {!stock && p.user_installed && <span className="drift-tag">YOURS</span>}
+                          {p.hold && <span className="drift-tag">HELD</span>}
+                        </>
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </Card>
+          </>
+        )}
+      </div>
+    );
+  }
+  const content = (
+    <>
+      <div className="section-head firmware-stepper-controls">
+        <p className="muted">
+          OpenManage reads what the device has now, so nothing you installed is lost.
+        </p>
+        {controls}
+      </div>
+      {noInventory && emptyHint}
+      {message && (
+        <Callout tone={message.tone === "error" ? "error" : "info"} className="backup-message">
+          {message.text}
+        </Callout>
+      )}
+      {!enrolled.length ? (
+        <div className="table-card">
+          <p className="empty-line">Enroll a device to see its firmware.</p>
+        </div>
+      ) : loading ? (
+        <div className="table-card">
+          <p className="empty-line">Loading…</p>
+        </div>
+      ) : !m ? null : (
+        <>
+          <p className="firmware-read">
+            {device?.name} runs OpenWrt {m.release}
+            {m.model ? " on " + m.model : ""}. Read {shortTime(inventory!.captured_at)}.
+          </p>
+          {m.extroot && (
+            <Callout tone="error">
+              This device keeps its packages on external storage (extroot). Firmware upgrades will
+              not be offered for it.
+            </Callout>
           )}
+          <UpgradePlan
+            deviceId={deviceId}
+            deviceName={device?.name ?? ""}
+            deviceRole={device?.role}
+            inventory={inventory!}
+            role={role}
+            settings={settings}
+            onSettings={(s) => {
+              setSettings(s);
+              onChanged();
+            }}
+            onStep={setFlowStep}
+          />
         </>
       )}
     </>
   );
-  if (view !== "update") return <div className="device-firmware">{content}</div>;
   if (!picked) {
     return (
       <div className="device-firmware">
-        <div className="section-head">
-          <div>
-            <h2>Update one device</h2>
-            <p>Pick a device. Nothing installs until you review its plan and type the name.</p>
-          </div>
-        </div>
-        {enrolled.length === 0 ? (
-          <EmptyState
-            picture="devices"
-            title="Enroll a device to update its firmware."
-            action={<Button onClick={() => navigate("/devices")}>Open Devices</Button>}
-          />
-        ) : (
-          <div className="firmware-device-cards">
-            {enrolled.map((d) => {
-              const hasUpdate = ready.has(d.id);
-              const status = firmwareCardStatus(d.firmware, hasUpdate);
-              const artState =
-                d.status === "offline"
-                  ? "offline"
-                  : d.config_drift || hasUpdate
-                    ? "attention"
-                    : "online";
-              return (
-                <Button
-                  key={d.id}
-                  variant="tile"
-                  className="firmware-device-card"
-                  onClick={() => {
-                    rememberDevice(d.id);
-                    setDeviceId(d.id);
-                    setFlowStep(1);
-                    setPicked(true);
-                  }}
-                >
-                  <DeviceArt kind={artKind(d.role, d.model)} state={artState} size={56} />
-                  <span className="firmware-device-name">{d.name}</span>
-                  <span className="firmware-device-model" title={d.model || d.address}>
-                    {d.model || d.address}
-                  </span>
-                  <StatusPill tone={status.tone}>{status.label}</StatusPill>
-                </Button>
-              );
-            })}
-          </div>
-        )}
+        <Card
+          icon={<Download size={16} aria-hidden="true" />}
+          tone="orange"
+          title="Update one device"
+          subtitle="Pick a device. Nothing installs until you review its plan and type the name."
+        >
+          {enrolled.length === 0 ? (
+            <EmptyState
+              picture="devices"
+              title="Enroll a device to update its firmware."
+              action={<Button onClick={() => navigate("/devices")}>Open Devices</Button>}
+            />
+          ) : (
+            <div className="firmware-device-cards">
+              {enrolled.map((d) => {
+                const hasUpdate = ready.has(d.id);
+                const status = firmwareCardStatus(d.firmware, hasUpdate);
+                const artState =
+                  d.status === "offline"
+                    ? "offline"
+                    : d.config_drift || hasUpdate
+                      ? "attention"
+                      : "online";
+                return (
+                  <Button
+                    key={d.id}
+                    variant="tile"
+                    className="firmware-device-card"
+                    onClick={() => {
+                      rememberDevice(d.id);
+                      setDeviceId(d.id);
+                      setFlowStep(1);
+                      setPicked(true);
+                    }}
+                  >
+                    <DeviceArt kind={artKind(d.role, d.model)} state={artState} size={56} />
+                    <span className="firmware-device-name">{d.name}</span>
+                    <span className="firmware-device-model" title={d.model || d.address}>
+                      {d.model || d.address}
+                    </span>
+                    <StatusPill tone={status.tone}>{status.label}</StatusPill>
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+        </Card>
       </div>
     );
   }

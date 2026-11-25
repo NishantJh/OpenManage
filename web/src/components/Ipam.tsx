@@ -14,6 +14,7 @@ import {
   Select,
   StatusPill,
   Tabs,
+  TextArea,
   TextInput,
   timeAgo,
   shortTime,
@@ -296,15 +297,14 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
         />
       </Field>
       <Field label="Note">
-        <textarea
-          className="ui-input ui-textarea"
-          aria-label="Note"
+        <TextArea
+          ariaLabel="Note"
           placeholder="Up to 500 characters"
           maxLength={500}
           rows={3}
           value={noteEdit.note}
           disabled={noteBusy}
-          onChange={(e) => setNoteEdit({ ...noteEdit, note: e.target.value })}
+          onChange={(v) => setNoteEdit({ ...noteEdit, note: v })}
         />
       </Field>
       <div className="muted">
