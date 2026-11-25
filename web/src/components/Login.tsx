@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Router, LockKeyhole } from "lucide-react";
 import { apiJSON } from "../api";
-import { Button, Field, TextInput } from "./ui";
+import { Button, TextInput, authLabels } from "./ui";
 import type { Role } from "../types";
 
 export default function Login({
@@ -47,41 +47,36 @@ export default function Login({
         <div className="auth-mark">
           <Router size={23} />
         </div>
-        <div className="eyebrow">OPENMANAGE</div>
-        <h1>Sign in to OpenManage</h1>
-        <p>Sign in with your administrator account.</p>
+        <div className="eyebrow">{authLabels.brand}</div>
+        <h1>{authLabels.signInTitle}</h1>
+        <p>{authLabels.signInSubtitle}</p>
         {notice && !error && <div className="auth-notice">{notice}</div>}
         {error && <div className="auth-error">{error}</div>}
-        <label>
-          Username
-          <input
-            autoFocus
-            autoComplete="username"
-            required
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
+        <TextInput
+          label="Username"
+          autoFocus
+          autoComplete="username"
+          required
+          value={username}
+          onChange={setUsername}
+        />
+        <TextInput
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={setPassword}
+        />
         {needCode && (
-          <Field label="Two-step code (or a recovery code)">
-            <TextInput
-              autoFocus
-              autoComplete="one-time-code"
-              required
-              value={code}
-              onChange={setCode}
-            />
-          </Field>
+          <TextInput
+            label="Two-step code (or a recovery code)"
+            autoFocus
+            autoComplete="one-time-code"
+            required
+            value={code}
+            onChange={setCode}
+          />
         )}
         <Button
           type="submit"
@@ -90,9 +85,9 @@ export default function Login({
           busy={busy}
           icon={<LockKeyhole size={15} />}
         >
-          {busy ? "Signing in." : "Sign in"}
+          {busy ? authLabels.signingIn : authLabels.signInAction}
         </Button>
-        <small>Sessions expire after 12 hours. Keep this service on a trusted network.</small>
+        <small>{authLabels.sessionNote}</small>
       </form>
     </div>
   );

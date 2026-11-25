@@ -309,6 +309,7 @@ OpenManage serves plain HTTP on its own port. Put a TLS reverse proxy in front f
 - With `OPENMANAGE_COOKIE_SECURE=true`, plain HTTP login fails (the browser drops the cookie). Use only the HTTPS address.
 - Never port-forward the app or the proxy to the internet.
 - Direct HTTP on a LAN IP is the less-secure fallback: trusted, isolated LAN only, never guest or shared Wi-Fi.
+- Browser app installation (PWA) and service worker registration require HTTPS with a certificate your browser trusts (`localhost` / `127.0.0.1` excepted for local tests). Plain HTTP on a LAN IP still works in a browser tab without offline fallback or installability.
 - Back up proxy config and certificates separately (see [Backup and recovery](#backup-and-recovery)).
 
 ### Why the cookie default stays `false`

@@ -5,9 +5,11 @@ import type { FloorPlan as Plan, ImageCrop } from "../../types";
 import type { CoverageRoom, CoverageView, ReachView } from "../../types";
 import CoverageLayer from "../coverage/CoverageLayer";
 import ReachLayer from "../coverage/ReachLayer";
+import { reachChipLayout, roomReachBand } from "../coverage/reach";
 import { Check, Wifi } from "lucide-react";
 import {
   HANDLES,
+  PAD,
   handlePos,
   clusterDots,
   confidenceOpacity,
@@ -161,6 +163,38 @@ export default function PlanCanvas({
     if (onRoomPick) onRoomPick(id);
     else if (!coverage) zoom(id);
   };
+  const onlinePlacements = plan.placements.filter((a) => online(a.device_id));
+  const reachBounds = {
+    x: -PAD,
+    y: -PAD,
+    w:
+      Math.max(...plan.rooms.map((r) => r.x + r.w), ...plan.placements.map((a) => a.x), 4) +
+      PAD * 2,
+    h:
+      Math.max(...plan.rooms.map((r) => r.y + r.h), ...plan.placements.map((a) => a.y), 4) +
+      PAD * 2,
+  };
+  const apItems = (() => {
+    const labels: { x0: number; x1: number; y: number }[] = [];
+    const obstacles: { x: number; y: number; w: number; h: number }[] = [];
+    const list = plan.placements.map((a) => {
+      const name = nameOf(a.device_id),
+        w = P(name.length * 6.6 + 16),
+        on = online(a.device_id);
+      let ly = a.y + P(22);
+      while (
+        labels.some((l) => Math.abs(l.y - ly) < P(18) && a.x - w / 2 < l.x1 && a.x + w / 2 > l.x0)
+      )
+        ly += P(14);
+      labels.push({ x0: a.x - w / 2, x1: a.x + w / 2, y: ly });
+      obstacles.push(
+        { x: a.x - P(14), y: a.y - P(14), w: P(28), h: P(28) },
+        { x: a.x - w / 2, y: ly - P(9), w, h: P(18) },
+      );
+      return { a, name, w, ly, on };
+    });
+    return { list, obstacles };
+  })();
   return (
     <>
       <svg
@@ -172,6 +206,7 @@ export default function PlanCanvas({
           (pz.k > 1 ? " zoomed" : "") +
           (!editing && pz.k === 1 ? " fp-touch-pan" : "") +
           (plan.image ? " has-image" : "") +
+          (reach ? " has-reach" : "") +
           ((adjust || cropping) && img ? " adjusting" : "")
         }
         onPointerDown={(e) => {
@@ -396,7 +431,7 @@ export default function PlanCanvas({
                   (editing ? " editing" : coverage ? "" : " click") +
                   (isSel ? " sel" : "")
                 }
-                data-tint={ri % 6}
+                data-tint={reach ? undefined : ri % 6}
                 onPointerDown={(e) => tool === "select" && ed.start(e, "room", r.id, r.x, r.y)}
                 onClick={roomClick(r.id)}
                 onDoubleClick={editing || onRoomPick ? undefined : () => zoom(r.id)}
@@ -444,21 +479,11 @@ export default function PlanCanvas({
         {reach && (
           <ReachLayer
             view={reach.view}
-            placements={plan.placements}
-            online={online}
+            placements={onlinePlacements}
+            rooms={plan.rooms}
+            P={P}
             animate={reach.animate}
-            clip={{
-              w: Math.max(
-                ...plan.rooms.map((r) => r.x + r.w),
-                ...plan.placements.map((a) => a.x),
-                1,
-              ),
-              h: Math.max(
-                ...plan.rooms.map((r) => r.y + r.h),
-                ...plan.placements.map((a) => a.y),
-                1,
-              ),
-            }}
+            bounds={reachBounds}
           />
         )}
         {/* Room outlines above the reach heat, so walls and labels stay readable. */}
@@ -491,7 +516,12 @@ export default function PlanCanvas({
               r.w,
               P(Math.max(1, ...lines.map((l) => l.length)) * fontPx * 0.62 + 14),
             ),
-            chipH = P(fontPx * 1.45);
+            chipH = P(fontPx * 1.45),
+            topUsedPx = showName ? 14 + lines.length * fontPx * 1.25 + (showArea ? 18 : 4) : 8,
+            band = reach ? roomReachBand(reach.view, onlinePlacements, r) : null,
+            bandChip = band
+              ? reachChipLayout(r, band.label, px, topUsedPx, apItems.obstacles)
+              : null;
           return (
             <g
               key={"labels-" + r.id}
@@ -552,70 +582,70 @@ export default function PlanCanvas({
                   {areaText(r.w, r.h, unit)}
                 </text>
               )}
+              {band && bandChip && (
+                <g className="fp-reach-chip-g" pointerEvents="none">
+                  <rect
+                    x={bandChip.cx - bandChip.w / 2}
+                    y={bandChip.cy - bandChip.h / 2}
+                    width={bandChip.w}
+                    height={bandChip.h}
+                    rx={P(10)}
+                    className={`fp-reach-chip fp-reach-chip-${band.key}`}
+                  />
+                  <text
+                    x={bandChip.cx}
+                    y={bandChip.cy + P(4)}
+                    textAnchor="middle"
+                    fontSize={P(11)}
+                    className={`fp-reach-chip-text fp-reach-chip-text-${band.key}`}
+                  >
+                    {band.label}
+                  </text>
+                </g>
+              )}
             </g>
           );
         })}
-        {(() => {
-          const labels: { x0: number; x1: number; y: number }[] = [];
-          return plan.placements.map((a) => {
-            const name = nameOf(a.device_id),
-              w = P(name.length * 6.6 + 16),
-              on = online(a.device_id);
-            let ly = a.y + P(22);
-            while (
-              labels.some(
-                (l) => Math.abs(l.y - ly) < P(18) && a.x - w / 2 < l.x1 && a.x + w / 2 > l.x0,
-              )
-            )
-              ly += P(14);
-            labels.push({ x0: a.x - w / 2, x1: a.x + w / 2, y: ly });
-            return (
-              <g
-                key={a.device_id}
-                className={
-                  "fp-ap-g" +
-                  (editing ? " editing" : "") +
-                  (sel?.kind === "ap" && sel.id === a.device_id ? " sel" : "")
-                }
-                onPointerDown={(e) => tool === "select" && ed.start(e, "ap", a.device_id, a.x, a.y)}
-              >
-                <circle
-                  cx={a.x}
-                  cy={a.y}
-                  r={P(14)}
-                  className={on ? "fp-ap online" : "fp-ap offline"}
-                />
-                <Wifi
-                  x={a.x - P(7)}
-                  y={a.y - P(7)}
-                  width={P(14)}
-                  height={P(14)}
-                  className={on ? "fp-ap-icon" : "fp-ap-icon off"}
-                  pointerEvents="none"
-                />
-                <rect
-                  x={a.x - w / 2}
-                  y={ly - P(9)}
-                  width={w}
-                  height={P(18)}
-                  rx={P(9)}
-                  className="fp-ap-pill"
-                  pointerEvents="none"
-                />
-                <text
-                  x={a.x}
-                  y={ly + P(4)}
-                  textAnchor="middle"
-                  className="fp-ap-name"
-                  style={{ fontSize: P(12) }}
-                  pointerEvents="none"
-                >
-                  {name}
-                </text>
-              </g>
-            );
-          });
-        })()}
+        {apItems.list.map(({ a, name, w, ly, on }) => (
+          <g
+            key={a.device_id}
+            className={
+              "fp-ap-g" +
+              (editing ? " editing" : "") +
+              (sel?.kind === "ap" && sel.id === a.device_id ? " sel" : "")
+            }
+            onPointerDown={(e) => tool === "select" && ed.start(e, "ap", a.device_id, a.x, a.y)}
+          >
+            <circle cx={a.x} cy={a.y} r={P(14)} className={on ? "fp-ap online" : "fp-ap offline"} />
+            <Wifi
+              x={a.x - P(7)}
+              y={a.y - P(7)}
+              width={P(14)}
+              height={P(14)}
+              className={on ? "fp-ap-icon" : "fp-ap-icon off"}
+              pointerEvents="none"
+            />
+            <rect
+              x={a.x - w / 2}
+              y={ly - P(9)}
+              width={w}
+              height={P(18)}
+              rx={P(9)}
+              className="fp-ap-pill"
+              pointerEvents="none"
+            />
+            <text
+              x={a.x}
+              y={ly + P(4)}
+              textAnchor="middle"
+              className="fp-ap-name"
+              style={{ fontSize: P(12) }}
+              pointerEvents="none"
+            >
+              {name}
+            </text>
+          </g>
+        ))}
         {(() => {
           const { singles, clusters } = clusterDots(dots, P(12), focusId);
           return (

@@ -163,13 +163,14 @@ function Suggestion({ s }: { s: AdvisorSuggestion }) {
       )}
       {s.kind === "physical" && (
         <small>
-          Informational only: this needs a change in the building, so there is nothing to apply
+          {s.title}: informational only — this needs a change in the building, so nothing is applied
           here.
         </small>
       )}
       <details className="roaming-details">
         <summary>Evidence</summary>
         <small>
+          {s.title}:{" "}
           {hasSpan && (
             <>
               {when(ev.from)} to {when(ev.to)}.{" "}

@@ -1,7 +1,9 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { Button } from "./kit";
+import { chooseMenuPlacement, intersectBounds } from "./menuPosition";
+import type { MenuAlign, MenuPlacement } from "./menuPosition";
 
 export function Field({
   label,
@@ -390,18 +392,76 @@ export function Menu({
   className = "",
   ariaLabel,
   footer,
+  align = "end",
 }: {
   label: ReactNode;
   icon?: ReactNode;
   className?: string;
   ariaLabel?: string;
   footer?: ReactNode;
+  align?: MenuAlign;
   items: { label: string; onSelect: () => void; danger?: boolean; disabled?: boolean }[];
 }) {
   const [open, setOpen] = useState(false);
+  const [placement, setPlacement] = useState<MenuPlacement>({ align, side: "bottom", shiftX: 0 });
   const wrap = useRef<HTMLSpanElement>(null),
     trigger = useRef<HTMLButtonElement>(null),
+    pop = useRef<HTMLSpanElement>(null),
     itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  useLayoutEffect(() => {
+    if (!open) {
+      setPlacement({ align, side: "bottom", shiftX: 0 });
+      return;
+    }
+    const measure = () => {
+      const t = trigger.current;
+      const p = pop.current;
+      if (!t || !p) return;
+      const margin = 12;
+      let bounds = {
+        left: margin,
+        top: margin,
+        right: window.innerWidth - margin,
+        bottom: window.innerHeight - margin,
+      };
+      for (
+        let el = wrap.current?.parentElement ?? null;
+        el && el !== document.body;
+        el = el.parentElement
+      ) {
+        const cs = getComputedStyle(el);
+        if (cs.overflowX !== "visible" || cs.overflowY !== "visible") {
+          const r = el.getBoundingClientRect();
+          bounds = intersectBounds(bounds, {
+            left: cs.overflowX !== "visible" ? r.left : bounds.left,
+            right: cs.overflowX !== "visible" ? r.right : bounds.right,
+            top: cs.overflowY !== "visible" ? r.top : bounds.top,
+            bottom: cs.overflowY !== "visible" ? r.bottom : bounds.bottom,
+          });
+        }
+      }
+      const next = chooseMenuPlacement({
+        trigger: t.getBoundingClientRect(),
+        panel: { width: p.offsetWidth, height: p.offsetHeight },
+        bounds,
+        preferredAlign: align,
+      });
+      if (next.shiftX) p.style.setProperty("--ui-menu-shift", `${next.shiftX}px`);
+      else p.style.removeProperty("--ui-menu-shift");
+      setPlacement((prev) =>
+        prev.align === next.align && prev.side === next.side && prev.shiftX === next.shiftX
+          ? prev
+          : next,
+      );
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+    };
+  }, [open, align]);
   useEffect(() => {
     if (!open) return;
     itemRefs.current.find((el) => el && !el.disabled)?.focus();
@@ -438,41 +498,49 @@ export function Menu({
   return (
     <span className={"ui-menu " + className} ref={wrap}>
       <Button
+        buttonRef={trigger}
         variant="secondary"
         size="sm"
         icon={icon}
         ariaLabel={ariaLabel}
         ariaExpanded={open}
-        ariaHasPopup="menu"
+        ariaHasPopup={items.length > 0 ? "menu" : undefined}
         onClick={() => setOpen((v) => !v)}
       >
         {label}
         {label ? <ChevronDown size={13} aria-hidden="true" /> : null}
       </Button>
       {open && (
-        <span className="ui-menu-pop">
-          <span role="menu">
-            {items.map((item, i) => (
-              <button
-                key={item.label}
-                ref={(el) => {
-                  itemRefs.current[i] = el;
-                }}
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                disabled={item.disabled}
-                className={item.danger ? "danger" : ""}
-                onClick={() => {
-                  setOpen(false);
-                  item.onSelect();
-                }}
-                onKeyDown={(e) => move(e, i)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </span>
+        <span
+          ref={pop}
+          className="ui-menu-pop"
+          data-align={placement.align}
+          data-side={placement.side}
+        >
+          {items.length > 0 && (
+            <span role="menu">
+              {items.map((item, i) => (
+                <button
+                  key={item.label}
+                  ref={(el) => {
+                    itemRefs.current[i] = el;
+                  }}
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  disabled={item.disabled}
+                  className={item.danger ? "danger" : ""}
+                  onClick={() => {
+                    setOpen(false);
+                    item.onSelect();
+                  }}
+                  onKeyDown={(e) => move(e, i)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </span>
+          )}
           {footer && <span className="ui-menu-footer">{footer}</span>}
         </span>
       )}

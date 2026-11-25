@@ -6,7 +6,17 @@ import { adminOnlyPages, navigate, pages, pathOf, sectionOf, sections, usePage }
 import { shortcutFor } from "../shortcuts";
 import Sidebar, { sectionIcons } from "../components/Sidebar";
 import SupportLinks from "../components/SupportLinks";
-import { BottomSheet, Button, CommandPalette, ModeSwitch, ShortcutSheet } from "../components/ui";
+import {
+  APPEARANCE_EVENT,
+  BottomSheet,
+  Button,
+  CommandPalette,
+  ModeSwitch,
+  ShortcutSheet,
+  readAppearancePrefs,
+  roleLabel,
+  saveAppearancePrefs,
+} from "../components/ui";
 import type { PaletteItem } from "../components/ui";
 
 // Top bar, sidebar, phone navigation, theme and account menu. Page content goes in children;
@@ -94,19 +104,14 @@ export default function AppShell({
   const accountRef = useRef<HTMLDivElement>(null);
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    try {
-      localStorage.setItem("om_theme", next);
-    } catch {
-      /* storage may be unavailable */
-    }
+    saveAppearancePrefs({ theme: next });
     setTheme(next);
   }
   useEffect(() => {
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", theme === "dark" ? "#080c12" : "#f4f6fb");
-  }, [theme]);
+    const onAppearance = () => setTheme(readAppearancePrefs().theme);
+    window.addEventListener(APPEARANCE_EVENT, onAppearance);
+    return () => window.removeEventListener(APPEARANCE_EVENT, onAppearance);
+  }, []);
   useEffect(() => {
     const on = (e: PointerEvent) => {
       if (!accountRef.current?.contains(e.target as Node)) setAccountOpen(false);
@@ -171,8 +176,7 @@ export default function AppShell({
     },
   ];
   const initials = username.slice(0, 2).toUpperCase();
-  const roleText =
-    role === "admin" ? "Administrator" : role === "operator" ? "Operator" : "Read-only";
+  const roleText = roleLabel(role);
   // Bottom bar order from the mockup: Home, Devices, Wi-Fi, Map, then More.
   const phoneKeys = ["home", "devices", "wifi", "map"];
   const phoneSections = phoneKeys.flatMap((k) => sections.filter((x) => x.key === k));

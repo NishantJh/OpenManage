@@ -119,10 +119,11 @@ type floorPlacement struct {
 }
 
 type floorLayout struct {
-	Floors     []floor          `json:"floors,omitempty"`
-	Rooms      []floorRoom      `json:"rooms"`
-	Placements []floorPlacement `json:"placements"`
-	Image      *floorImage      `json:"image,omitempty"`
+	Floors      []floor          `json:"floors,omitempty"`
+	Rooms       []floorRoom      `json:"rooms"`
+	Placements  []floorPlacement `json:"placements"`
+	Image       *floorImage      `json:"image,omitempty"`
+	DefaultWall string           `json:"default_wall,omitempty"`
 }
 
 // firstFloorID is the floor a room or placement with no floor belongs to. An old plan with no
@@ -196,6 +197,9 @@ func (l *floorLayout) validate() error {
 		if err := l.Image.validate(); err != nil {
 			return err
 		}
+	}
+	if l.DefaultWall != "" && !wallMaterialKnown(l.DefaultWall) {
+		return errors.New("unknown default wall material")
 	}
 	if len(l.Floors) > floorPlanMaxFloors {
 		return fmt.Errorf("at most %d floors", floorPlanMaxFloors)

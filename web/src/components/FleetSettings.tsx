@@ -3,15 +3,15 @@ import {
   Callout,
   Checkbox,
   DataTable,
-  Field,
   Select,
+  TextArea,
   TextInput,
   shortTime,
   useConfirm,
 } from "./ui";
 import { startPoll } from "../useApi";
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Info, Undo2 } from "lucide-react";
+import { AlertTriangle, Clock, Info, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type {
   Device,
@@ -284,16 +284,15 @@ export default function FleetSettings({
       ]}
     />
   ) : info.kind === "list" ? (
-    <Field label="Value" help="One per line.">
-      <textarea
-        className="ui-input ui-textarea"
-        aria-label="Value"
-        rows={3}
-        value={value}
-        placeholder="e.g. pool.ntp.org"
-        onChange={(e) => setValue(e.target.value)}
-      />
-    </Field>
+    <TextArea
+      label="Value"
+      help="One per line."
+      ariaLabel="Value"
+      rows={3}
+      value={value}
+      placeholder="e.g. pool.ntp.org"
+      onChange={setValue}
+    />
   ) : isTimezone ? (
     <TimezoneInput value={value} onChange={setValue} disabled={busy} />
   ) : (
@@ -302,6 +301,18 @@ export default function FleetSettings({
   return (
     <div className="ui-stack">
       <div className="table-card wifi-roaming">
+        <header className="ui-card-head">
+          <span className="ui-tile ui-tile-violet">
+            <Clock size={16} aria-hidden="true" />
+          </span>
+          <div className="ui-card-title">
+            <h2>Time and NTP for all devices</h2>
+            <p>
+              Set it once for every device. A single device overrides its role, which overrides all
+              devices.
+            </p>
+          </div>
+        </header>
         <div className="table-meta">
           <span>
             Only safe settings (time zone and NTP) can be shared. Wi-Fi names and passwords are

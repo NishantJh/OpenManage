@@ -1,6 +1,7 @@
 import type {
   FloorPlan as Plan,
   FloorRoom,
+  FloorWalls,
   ImageCrop,
   WallMaterial,
   WifiClient,
@@ -216,6 +217,81 @@ export function wallLines(rooms: FloorRoom[]): { own: WallLine[]; shared: Shared
       if (w) shared.push(w);
     }
   return { own, shared };
+}
+
+export type WallScope = "outside" | "inside" | "all";
+export const wallScopeChoices: { value: WallScope; label: string }[] = [
+  { value: "outside", label: "Outside walls" },
+  { value: "inside", label: "Inside walls between rooms" },
+  { value: "all", label: "All walls" },
+];
+
+// Sides of `room` that touch any other room on the same floor (including partial contacts).
+export function innerSides(room: FloorRoom, rooms: FloorRoom[]): WallSide[] {
+  const inner = new Set<WallSide>();
+  for (const o of rooms) {
+    if (o.id === room.id || (o.floor ?? "") !== (room.floor ?? "")) continue;
+    const s = sharedWall(room, o);
+    if (s) inner.add(s.sideA);
+  }
+  return WALL_SIDES.filter((side) => inner.has(side));
+}
+
+// Sides of `room` with no touching neighbour on the same floor.
+export function outerSides(room: FloorRoom, rooms: FloorRoom[]): WallSide[] {
+  const inner = new Set(innerSides(room, rooms));
+  return WALL_SIDES.filter((side) => !inner.has(side));
+}
+
+export function targetedSides(room: FloorRoom, rooms: FloorRoom[], scope: WallScope): WallSide[] {
+  if (scope === "outside") return outerSides(room, rooms);
+  if (scope === "inside") return innerSides(room, rooms);
+  return [...WALL_SIDES];
+}
+
+// Counts how many room sides and distinct rooms on the floor change when setting `scope` to `material`.
+export function planBulkWallChange(
+  rooms: FloorRoom[],
+  scope: WallScope,
+  material: WallMaterial,
+): { walls: number; rooms: number } {
+  let walls = 0,
+    changedRooms = 0;
+  for (const r of rooms) {
+    const diff = targetedSides(r, rooms, scope).filter((s) => wallMaterial(r, s) !== material);
+    if (diff.length > 0) {
+      walls += diff.length;
+      changedRooms++;
+    }
+  }
+  return { walls, rooms: changedRooms };
+}
+
+// Returns updated rooms array with `scope` sides on `floorId` set to `material`.
+export function applyBulkWallChange(
+  allRooms: FloorRoom[],
+  floorId: string,
+  firstFloorId: string,
+  scope: WallScope,
+  material: WallMaterial,
+): FloorRoom[] {
+  const floorRooms = allRooms.filter((r) => (r.floor || firstFloorId) === floorId);
+  return allRooms.map((r) => {
+    if ((r.floor || firstFloorId) !== floorId) return r;
+    const sides = targetedSides(r, floorRooms, scope).filter(
+      (s) => wallMaterial(r, s) !== material,
+    );
+    if (sides.length === 0) return r;
+    const walls: FloorWalls = { ...r.walls };
+    for (const side of sides) walls[side] = material;
+    return { ...r, walls };
+  });
+}
+
+// Initial walls for a newly drawn room based on plan.default_wall (missing/drywall keeps JSON compact).
+export function roomWallsForDefault(defaultWall?: WallMaterial): FloorWalls | undefined {
+  if (!defaultWall || defaultWall === "drywall") return undefined;
+  return { n: defaultWall, e: defaultWall, s: defaultWall, w: defaultWall };
 }
 
 // Room names are drawn at a fixed screen size; in a narrow room a single line would run into the
