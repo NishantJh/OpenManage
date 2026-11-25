@@ -353,7 +353,9 @@
   right: 0;
   top: calc(100% + 6px);
   z-index: var(--z-popover);
+  width: max-content;
   min-width: 200px;
+  max-width: min(320px, calc(100vw - 24px));
   display: grid;
   gap: 2px;
   padding: 6px;
@@ -361,6 +363,15 @@
   border-radius: 10px;
   background: var(--surface);
   box-shadow: var(--shadow-pop);
+  transform: translateX(var(--ui-menu-shift, 0px));
+}
+.ui-menu-pop[data-align="start"] {
+  left: 0;
+  right: auto;
+}
+.ui-menu-pop[data-side="top"] {
+  top: auto;
+  bottom: calc(100% + 6px);
 }
 .ui-menu-pop button {
   display: flex;
@@ -391,6 +402,9 @@
 .ui-menu-footer {
   display: grid;
   gap: 6px;
+  min-width: 0;
+}
+.ui-menu-pop > [role="menu"] + .ui-menu-footer {
   margin-top: 4px;
   padding-top: 6px;
   border-top: 1px solid var(--line);
