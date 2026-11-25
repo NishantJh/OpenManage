@@ -502,6 +502,9 @@ func (a *app) previewVLANApply(w http.ResponseWriter, r *http.Request) {
 	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, settingsExportOperation}) {
 		return
 	}
+	if !a.requireRouter(w, r, "preview_vlan_apply") {
+		return
+	}
 	var in vlanPlanRequest
 	if err := decodeJSONBody(w, r, vlanApplyBodyLimit, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid apply preview request")
@@ -600,6 +603,9 @@ func (a *app) undoVLANApply(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) startVLANApply(w http.ResponseWriter, r *http.Request, undo bool) {
 	if !require(w, r, "start_v_l_a_n_apply") {
+		return
+	}
+	if !a.requireRouter(w, r, "start_vlan_apply") {
 		return
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)

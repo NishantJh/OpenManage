@@ -196,6 +196,9 @@ func (a *app) previewDHCPReservation(w http.ResponseWriter, r *http.Request) {
 	if !requireOperationRoles(w, r, changeOperations) {
 		return
 	}
+	if !a.requireRouter(w, r, "preview_dhcp_reservation") {
+		return
+	}
 	var in dhcpReservationRequest
 	if err := decodeJSONBody(w, r, reservationBodyLimit, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid reservation request")
@@ -447,6 +450,9 @@ func (a *app) applyDHCPReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !requireOperationRoles(w, r, changeOperations) {
+		return
+	}
+	if !a.requireRouter(w, r, "apply_dhcp_reservation") {
 		return
 	}
 	key, err := encryptionKey()

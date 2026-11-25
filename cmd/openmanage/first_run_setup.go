@@ -127,9 +127,10 @@ func (a *app) setupStatus(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) setupFirstRun(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Code     string `json:"code"`
-		Username string `json:"username"`
-		Password string `json:"password"`
+		Code       string `json:"code"`
+		Username   string `json:"username"`
+		Password   string `json:"password"`
+		RouterKind string `json:"router_kind,omitempty"`
 	}
 	if err := decodeJSONBody(w, r, setupBodyLimit, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
@@ -170,7 +171,7 @@ func (a *app) setupFirstRun(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not set up the administrator")
 		return
 	}
-	recovery, status, msg := a.finishFirstRun(r.Context(), in.Username, string(hash))
+	recovery, status, msg := a.finishFirstRun(r.Context(), in.Username, string(hash), in.RouterKind)
 	if status != http.StatusOK {
 		writeError(w, status, msg)
 		return
@@ -186,7 +187,7 @@ func (a *app) setupFirstRun(w http.ResponseWriter, r *http.Request) {
 // finishFirstRun creates the administrator and, if no key is configured, the key file, in
 // one step. A key file made here is removed again if the database write fails. It returns
 // the new key text (empty when a key was already configured) or an error status.
-func (a *app) finishFirstRun(ctx context.Context, username, hash string) (string, int, string) {
+func (a *app) finishFirstRun(ctx context.Context, username, hash, routerKind string) (string, int, string) {
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		return "", http.StatusInternalServerError, "could not set up the administrator"
@@ -212,6 +213,13 @@ func (a *app) finishFirstRun(ctx context.Context, username, hash string) (string
 	}
 	var id string
 	err = tx.QueryRow(ctx, "INSERT INTO users(username,password_hash,role,ui_prefs) VALUES($1,$2,'admin','{\"simple_mode\":true}'::jsonb) RETURNING id::text", username, hash).Scan(&id)
+	if err == nil && apOnlyUnlocked {
+		switch routerKind {
+		case "openwrt", "other", "unknown":
+			_, err = tx.Exec(ctx, `INSERT INTO router_settings(id,router_kind,updated_at) VALUES(TRUE,$1,NOW())
+				ON CONFLICT (id) DO UPDATE SET router_kind=EXCLUDED.router_kind, updated_at=NOW()`, routerKind)
+		}
+	}
 	if err == nil {
 		err = insertAuditEvent(ctx, tx, id, "setup.first_run", "user", id, map[string]bool{"key_created": madeKey})
 	}

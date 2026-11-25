@@ -192,6 +192,9 @@ func (a *app) postGuestWizardPreview(w http.ResponseWriter, r *http.Request) {
 	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, settingsExportOperation}) {
 		return
 	}
+	if !a.requireRouter(w, r, "preview_guest_wizard") {
+		return
+	}
 	var in guestWizardRequest
 	if err := decodeJSONBody(w, r, vlanPlanBodyLimit, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid guest network request")
