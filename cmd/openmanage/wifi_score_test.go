@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -62,8 +63,21 @@ func TestBuildDailyScoresCountsAndDedupes(t *testing.T) {
 	if d1.Score != 10 {
 		t.Fatalf("day 1 score = %v, want 10", d1.Score)
 	}
+	if d1.Coverage == nil || *d1.Coverage != 91.67 || d1.Stability == nil || *d1.Stability != 96.66 {
+		t.Fatalf("day 1 parts = %+v", d1)
+	}
+	if d1.Quality != 94.17 || !d1.Partial || d1.Weakest != "coverage" || d1.Cause == "" {
+		t.Fatalf("day 1 quality = %+v", d1)
+	}
+	if d1.Speed != nil || d1.Retries != nil {
+		t.Fatalf("speed and retries must have no data before QS2: %+v", d1)
+	}
 	if d2.ClientHours != 20 || d2.Enough || d2.Score != 0 {
 		t.Fatalf("day 2 = %+v", d2)
+	}
+	if d2.Coverage == nil || *d2.Coverage != 100 || d2.Stability == nil || *d2.Stability != 100 ||
+		d2.Quality != 100 || !d2.Partial || d2.Weakest != "" || d2.Cause != "" {
+		t.Fatalf("day 2 quality = %+v", d2)
 	}
 }
 
@@ -78,6 +92,54 @@ func TestBuildDailyScoresEmptyDays(t *testing.T) {
 		if d.ClientHours != 0 || d.Score != 0 || d.Enough {
 			t.Fatalf("empty day = %+v", d)
 		}
+		if d.Coverage != nil || d.Stability != nil || d.Quality != 0 || !d.Partial || d.Weakest != "" {
+			t.Fatalf("empty day quality = %+v", d)
+		}
+	}
+	raw, err := json.Marshal(got[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{`"coverage"`, `"stability"`, `"speed"`, `"retries"`, `"weakest"`} {
+		if bytes.Contains(raw, []byte(key)) {
+			t.Fatalf("a part with no data must be left out: %s", raw)
+		}
+	}
+	if !bytes.Contains(raw, []byte(`"partial":true`)) {
+		t.Fatalf("empty day must be partial: %s", raw)
+	}
+}
+
+// The weighted mean leaves out parts with no data and names the weakest one with a plain
+// cause. Cut-offs for a good/fair/poor word are not set yet, so no word is returned.
+func TestScoreOverallParts(t *testing.T) {
+	parts := func(coverage, stability float64) []scorePart {
+		return []scorePart{
+			{Name: "coverage", Score: coverage, Weight: scoreWeightCoverage, HasData: true},
+			{Name: "stability", Score: stability, Weight: scoreWeightStability, HasData: true},
+			{Name: "speed", Weight: scoreWeightSpeed},
+			{Name: "retries", Weight: scoreWeightRetries},
+		}
+	}
+	quality, partial, weakest, cause := scoreOverall(parts(70, 90), 0, 0)
+	if quality != 80 || !partial || weakest != "coverage" || cause != "Some devices had weak signal for hours." {
+		t.Fatalf("coverage weakest = %v %v %q %q", quality, partial, weakest, cause)
+	}
+	quality, _, weakest, cause = scoreOverall(parts(90, 50), 0, 3)
+	if quality != 70 || weakest != "stability" || cause != "Some devices moved back and forth between access points." {
+		t.Fatalf("stability weakest = %v %q %q", quality, weakest, cause)
+	}
+	_, _, weakest, cause = scoreOverall(parts(90, 50), 3, 0)
+	if weakest != "stability" || cause != "Some devices dropped and reconnected often." {
+		t.Fatalf("drops cause = %q %q", weakest, cause)
+	}
+	quality, partial, weakest, cause = scoreOverall(parts(100, 100), 0, 0)
+	if quality != 100 || !partial || weakest != "" || cause != "" {
+		t.Fatalf("perfect day invented a problem: %v %v %q %q", quality, partial, weakest, cause)
+	}
+	quality, partial, weakest, cause = scoreOverall([]scorePart{{Name: "coverage", Weight: 40}}, 0, 0)
+	if quality != 0 || !partial || weakest != "" || cause != "" {
+		t.Fatalf("no data = %v %v %q %q", quality, partial, weakest, cause)
 	}
 }
 
