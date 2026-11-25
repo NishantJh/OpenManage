@@ -401,7 +401,7 @@
   .ui-select,
   .ui-segment button,
   .ui-btn-sm,
-  .ui-btn:not(.ui-btn-tile):not(.ui-btn-link),
+  .ui-btn,
   .ui-check,
   .ui-refresh,
   .ui-th-sort,
