@@ -13,7 +13,7 @@ Contents:
 
 ## Bandwidth and flow tracking: design (B0)
 
-Pillar 6, plan Section 13. Status: B1a-B1c and B2a-B2c are built; B2d (optional) and B3 remain. B0 still needs the 24.10 lab run. Build plan for B2 and B3 (slices, touch points, done-when): [bandwidth-b2-b3.md](#bandwidth-b2-and-b3-build-plan); where it differs from the notes below, it wins.
+Pillar 6, plan Section 13. Status: B1a-B1c and B2a-B2c are built; B3a is built dark behind `liveFlowsUnlocked`; B2d (optional) and B3b remain. B0 still needs the 24.10 lab run. Build plan for B2 and B3 (slices, touch points, done-when): [bandwidth-b2-b3.md](#bandwidth-b2-and-b3-build-plan); where it differs from the notes below, it wins.
 
 ### Goal
 
@@ -132,6 +132,8 @@ Real-router checks (hour total within 2% of `eth0`; wired PC and phone named; 1 
 A typed admin op with the fixed package name from the official signed feed (`apk add nlbwmon` / `opkg install nlbwmon`), confirm dialog, audited, per device. It is a device write: needs the owner's OK and a review. Not needed for his network.
 
 ### B3a: live connections (backend, no migration)
+
+Status: built dark 2026-11-25 behind `liveFlowsUnlocked` (`live_flows_gate.go`). While false the route is not registered and `GET /api/usage` reports `live_connections_enabled:false`; every page is unchanged. The implementation is `usage_flows.go`: the `connection_table` operation (8 s, 256 KiB, read-only), the parser, the 10 s in-memory cache and `GET /api/usage/flows`. The operation prints the accounting flag, at most 400 `flow PROTO SRC DST DPORT UP DOWN OFFLOAD` lines biggest first, and `total N`; a missing file prints `missing`. The parser keeps only private or link-local sources, validates every address, protocol and port, and drops garbage. The handler picks the device whose counter `is_wan`, reads once, groups by source address, names devices from the in-memory `clientIPs` and lease caches, caps at 50 devices and 10 destinations, audits `usage.flows.view`, and stores nothing. `accounting:false` returns connection counts only. Tests: parser table (TCP, UDP, IPv6, offloaded, no bytes, garbage, missing), handler role and cache, op read-only, and a dark-route test. The lab must confirm `/proc/net/nf_conntrack` fields on 24.10 and 25.12 and that ten reads in a row leave the router's CPU and memory unchanged (the cache holds).
 
 - New op `connection_table` (read-only, 8 s, 256 KiB): one `awk` over `/proc/net/nf_conntrack` that prints at most 400 lines `flow PROTO SRC DST DPORT UP DOWN OFFLOAD`, biggest first. `SRC`, `DST`, `DPORT` and `UP` come from the first (original) tuple, `DOWN` is the `bytes=` of the reply tuple, `OFFLOAD` is 1 when the line has `[OFFLOAD]` or `[HW_OFFLOAD]`. Also print `acct 0|1` from `/proc/sys/net/netfilter/nf_conntrack_acct` and `total N` (line count). If the file is missing print `missing`.
 - New file `usage_flows.go`:
