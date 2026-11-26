@@ -42,6 +42,9 @@ type applyHealth struct {
 	HostapdEnabled  map[string]bool     // hostapd object -> status == "ENABLED"
 	HostapdDisabled map[string]bool     // hostapd object -> explicit status != "ENABLED"
 	IfaceChannel    map[string]int      // interface name -> live channel from `iw dev`
+	// RemovalExpected is set on the "before" read when the change deletes a Wi-Fi interface:
+	// a hostapd object that was ENABLED and is gone afterwards is then the intended result.
+	RemovalExpected bool
 }
 
 func parseHostapdStatusSection(lines []string) (known bool, state map[string]string) {
@@ -226,6 +229,9 @@ func (before applyHealth) compareExcept(after applyHealth, dnsmasq, wifi bool, s
 		var bad []string
 		for iface, wasEn := range before.HostapdEnabled {
 			if wasEn && !after.HostapdEnabled[iface] && !skipIfaces[iface] {
+				if _, present := after.HostapdState[iface]; !present && before.RemovalExpected {
+					continue
+				}
 				bad = append(bad, iface)
 			}
 		}
@@ -345,6 +351,7 @@ func engineHealth(s *stagedApplySpec) (func(*deviceSession) string, func(*device
 		return nil, nil, ""
 	}
 	s.defaults()
+	before.RemovalExpected = s.RemovesWifi
 	open := s.Open
 	readAfter := func(verify *deviceSession) (applyHealth, bool) {
 		after, ok := readApplyHealth(verify)

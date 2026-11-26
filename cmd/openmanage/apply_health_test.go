@@ -199,3 +199,22 @@ func TestDFSPreviewNote(t *testing.T) {
 		t.Fatalf("unknown count guessed: %q", note)
 	}
 }
+
+// A change that deletes a Wi-Fi interface expects its hostapd object to vanish; without
+// that expectation (or when it is only disabled, not gone) the check still fails.
+func TestApplyHealthRemovedWifiIface(t *testing.T) {
+	const wl = "@@hostapd\n== hostapd.wlan0\n{\"status\":\"ENABLED\"}\n== hostapd.wlan0-1\n{\"status\":\"ENABLED\"}\n"
+	const gone = "@@hostapd\n== hostapd.wlan0\n{\"status\":\"ENABLED\"}\n"
+	const disabled = "@@hostapd\n== hostapd.wlan0\n{\"status\":\"ENABLED\"}\n== hostapd.wlan0-1\n{\"status\":\"DISABLED\"}\n"
+	before, afterGone, afterDisabled := parseApplyHealth(wl), parseApplyHealth(gone), parseApplyHealth(disabled)
+	if msg := before.compare(afterGone, false, true); !strings.Contains(msg, "wlan0-1") {
+		t.Fatalf("vanished iface without removal expected must fail: %q", msg)
+	}
+	before.RemovalExpected = true
+	if msg := before.compare(afterGone, false, true); msg != "" {
+		t.Fatalf("removed iface blamed: %q", msg)
+	}
+	if msg := before.compare(afterDisabled, false, true); !strings.Contains(msg, "wlan0-1") {
+		t.Fatalf("disabled iface must still fail: %q", msg)
+	}
+}

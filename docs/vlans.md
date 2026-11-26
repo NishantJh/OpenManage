@@ -95,7 +95,7 @@ Detection is read-only from the live `uci export network` and `ubus call network
 1. Additive only: never change `lan`'s subnet, DHCP, address, existing SSIDs or passphrases. The one exception: when the first `bridge-vlan` is added to a bridge, interfaces on the bare bridge move to `<bridge>.1` in the same apply (the device is unreachable for a few seconds; rollback and undo move it back). Previews list it; the path test needs the LAN-drop tickbox.
 2. Every device write uses the Section 3 workflow: preview diff, stale check, backup, `uci apply` with 60 s rollback, read-back over a fresh SSH connection, then confirm.
 3. Extra read-back for network changes: before confirm on the router, OpenManage also checks every AP that was reachable before still answers over SSH. Any AP lost means no confirm, so the router rolls back by itself.
-4. Order: router first (the VLAN must exist upstream), then each AP one at a time, stop at first failure. Undo goes the other way: APs, then router.
+4. Order: router first (the VLAN must exist upstream), then each AP one at a time, stop at first failure. Undo goes the other way: APs, then router. An AP VLAN undo is refused while a Wi-Fi network (V5b) still uses it; removing that Wi-Fi network first expects its hostapd object to vanish (lab L1 fix 2026-11-26).
 5. Refuse any change to a port that carries management or an uplink, except adding a tagged VLAN.
 6. No client is moved without a per-change opt-in tickbox (access ports V6, moving an existing SSID V7).
 7. RADIUS stays off. Dynamic VLANs per user are out of scope until pillar 10.
