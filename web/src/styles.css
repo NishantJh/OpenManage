@@ -3099,11 +3099,6 @@ td:nth-child(4) {
 .ipam-subnet-filter {
   margin: 8px 0;
 }
-.ipam-conflicts {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 8px;
-}
 .ipam-conflict {
   margin: 0;
 }
@@ -3629,15 +3624,6 @@ td:nth-child(4) {
 /* UI polish: settings, notifications, integrations, activity, remove confirm */
 .settings-page .audit-section {
   margin-top: 0;
-}
-.settings-lead {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  min-width: 0;
-}
-.settings-lead p {
-  margin: 3px 0 0;
 }
 .ha-guide {
   margin: 8px 0 14px;

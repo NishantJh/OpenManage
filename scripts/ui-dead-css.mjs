@@ -11,10 +11,20 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const cssFiles = [
   "web/src/styles.css",
+  "web/src/theme.css",
+  "web/src/settings.css",
   "web/src/components/ui/parts.css",
   "web/src/components/ui/motion.css",
 ];
 const sourceRoot = resolve(root, "web/src");
+// Documented classes that no .ts/.tsx string names (docs/ui.md motion kit). One per line:
+// `name reason`; `#` starts a comment. Allow-listed names are never reported.
+const allow = new Set(
+  readFileSync(resolve(root, "scripts/ui-dead-css.allow"), "utf8")
+    .split("\n")
+    .map((l) => l.replace(/#.*/, "").trim().split(/\s+/)[0])
+    .filter(Boolean),
+);
 const asJson = process.argv.includes("--json");
 
 // --- CSS: class selectors with their line numbers -------------------------------------------
@@ -117,7 +127,7 @@ for (const rel of cssFiles) {
   const dead = [];
   const dynamic = [];
   for (const s of unique) {
-    if (tokens.has(s.name)) continue;
+    if (tokens.has(s.name) || allow.has(s.name)) continue;
     const by = prefixes.find((p) => s.name.startsWith(p));
     if (by) dynamic.push({ ...s, prefix: by });
     else dead.push(s);
