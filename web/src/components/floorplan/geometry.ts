@@ -157,9 +157,10 @@ const span = (a1: number, a2: number, b1: number, b2: number): [number, number] 
   return hi - lo > EPS ? [lo, hi] : null;
 };
 
-// The edge two touching rooms share, as one segment with the stronger of their two materials.
-// Partial contacts (one wall longer than the other) give only the overlapping part.
+// The edge two touching rooms on the same floor share, as one segment with the stronger of their
+// two materials. Partial contacts (one wall longer than the other) give only the overlapping part.
 export function sharedWall(a: FloorRoom, b: FloorRoom): SharedWall | null {
+  if ((a.floor ?? "") !== (b.floor ?? "")) return null;
   const make = (
     sideA: WallSide,
     sideB: WallSide,
@@ -197,27 +198,119 @@ export function sharedWall(a: FloorRoom, b: FloorRoom): SharedWall | null {
   return null;
 }
 
-// Every room side as a line, plus the shared edges, which are drawn once with the stronger
-// material instead of twice with each room's own one.
-export function wallLines(rooms: FloorRoom[]): { own: WallLine[]; shared: SharedWall[] } {
-  const own: WallLine[] = [],
-    shared: SharedWall[] = [];
-  for (const r of rooms) {
-    const sides: [WallSide, number, number, number, number][] = [
-      ["n", r.x, r.y, r.x + r.w, r.y],
-      ["e", r.x + r.w, r.y, r.x + r.w, r.y + r.h],
-      ["s", r.x, r.y + r.h, r.x + r.w, r.y + r.h],
-      ["w", r.x, r.y, r.x, r.y + r.h],
-    ];
-    for (const [side, x1, y1, x2, y2] of sides)
-      own.push({ x1, y1, x2, y2, material: wallMaterial(r, side) });
+type Interval = [number, number];
+
+function subtractInterval(list: Interval[], lo: number, hi: number): Interval[] {
+  const out: Interval[] = [];
+  for (const [s0, s1] of list) {
+    if (hi <= s0 + EPS || lo >= s1 - EPS) {
+      out.push([s0, s1]);
+      continue;
+    }
+    if (lo - s0 > EPS) out.push([s0, lo]);
+    if (s1 - hi > EPS) out.push([hi, s1]);
   }
+  return out;
+}
+
+// Every wall segment once: unshared parts in `own` and touching overlaps once in `shared` with
+// the stronger material, matching Go reachRoomWalls.
+export function wallLines(rooms: FloorRoom[]): { own: WallLine[]; shared: SharedWall[] } {
+  const rem = rooms.map((r): Record<WallSide, Interval[]> => ({
+    n: [[r.x, r.x + r.w]],
+    e: [[r.y, r.y + r.h]],
+    s: [[r.x, r.x + r.w]],
+    w: [[r.y, r.y + r.h]],
+  }));
+  const shared: SharedWall[] = [];
   for (let i = 0; i < rooms.length; i++)
     for (let j = i + 1; j < rooms.length; j++) {
       const w = sharedWall(rooms[i], rooms[j]);
-      if (w) shared.push(w);
+      if (!w) continue;
+      const lo = w.sideA === "n" || w.sideA === "s" ? w.x1 : w.y1;
+      const hi = w.sideA === "n" || w.sideA === "s" ? w.x2 : w.y2;
+      rem[i][w.sideA] = subtractInterval(rem[i][w.sideA], lo, hi);
+      rem[j][w.sideB] = subtractInterval(rem[j][w.sideB], lo, hi);
+      shared.push(w);
     }
+  const own: WallLine[] = [];
+  rooms.forEach((r, i) => {
+    for (const side of WALL_SIDES) {
+      const material = wallMaterial(r, side);
+      for (const [lo, hi] of rem[i][side]) {
+        if (side === "n") own.push({ x1: lo, y1: r.y, x2: hi, y2: r.y, material });
+        else if (side === "e") own.push({ x1: r.x + r.w, y1: lo, x2: r.x + r.w, y2: hi, material });
+        else if (side === "s") own.push({ x1: lo, y1: r.y + r.h, x2: hi, y2: r.y + r.h, material });
+        else own.push({ x1: r.x, y1: lo, x2: r.x, y2: hi, material });
+      }
+    }
+  });
   return { own, shared };
+}
+
+export type SharedNeighbour = { room: FloorRoom; side: WallSide; shared: SharedWall };
+
+// All touching neighbours along `side` of `room` on the same floor.
+export function sharedNeighbours(
+  room: FloorRoom,
+  side: WallSide,
+  rooms: FloorRoom[],
+  firstFloor = "",
+): SharedNeighbour[] {
+  const rf = room.floor || firstFloor;
+  const normRoom = { ...room, floor: rf };
+  const out: SharedNeighbour[] = [];
+  for (const o of rooms) {
+    if (o.id === room.id) continue;
+    const ofloor = o.floor || firstFloor;
+    if (ofloor !== rf) continue;
+    const s = sharedWall(normRoom, { ...o, floor: ofloor });
+    if (s && s.sideA === side) out.push({ room: o, side: s.sideB, shared: s });
+  }
+  return out;
+}
+
+// Effective wall material for one room side: keeps the stronger material when touching sides of
+// an older plan disagree and flags `differs` so the UI can show a hint.
+export function effectiveWallMaterial(
+  room: FloorRoom,
+  side: WallSide,
+  rooms: FloorRoom[],
+  firstFloor = "",
+): { material: WallMaterial; differs: boolean; neighbours: SharedNeighbour[] } {
+  const own = wallMaterial(room, side);
+  const neighbours = sharedNeighbours(room, side, rooms, firstFloor);
+  let material = own;
+  let differs = false;
+  for (const nb of neighbours) {
+    const nbMat = wallMaterial(nb.room, nb.side);
+    if (nbMat !== own) differs = true;
+    material = strongerWall(material, nbMat);
+  }
+  return { material, differs, neighbours };
+}
+
+// Writes `material` to `side` of `roomId` and to the touching side of every sharing neighbour on
+// the same floor in one immutable update.
+export function setSharedWall(
+  rooms: FloorRoom[],
+  roomId: string,
+  side: WallSide,
+  material: WallMaterial,
+  firstFloor = "",
+): FloorRoom[] {
+  const target = rooms.find((r) => r.id === roomId);
+  if (!target) return rooms;
+  const neighbours = sharedNeighbours(target, side, rooms, firstFloor);
+  const updates = new Map<string, Partial<Record<WallSide, WallMaterial>>>();
+  updates.set(target.id, { [side]: material });
+  for (const nb of neighbours) {
+    updates.set(nb.room.id, { ...updates.get(nb.room.id), [nb.side]: material });
+  }
+  return rooms.map((r) => {
+    const patch = updates.get(r.id);
+    return patch ? { ...r, walls: { ...r.walls, ...patch } } : r;
+  });
 }
 
 export type WallScope = "outside" | "inside" | "all";

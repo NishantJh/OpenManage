@@ -1,10 +1,18 @@
 import type { RefObject } from "react";
 import { Trash2 } from "lucide-react";
 import { Button, Field, Select, TextInput } from "../ui";
-import type { FloorPlan as Plan, FloorRoom } from "../../types";
+import type { FloorPlan as Plan, FloorRoom, WallMaterial } from "../../types";
 import PictureControls from "./PictureControls";
 import SizeInput from "./SizeInput";
-import { inRoom, latch, wallChoices, wallMaterial, wallSideName, WALL_SIDES } from "./geometry";
+import {
+  effectiveWallMaterial,
+  inRoom,
+  latch,
+  wallChoices,
+  wallSideName,
+  WALL_SIDES,
+} from "./geometry";
+import type { WallSide } from "./geometry";
 import type { Sel } from "./useDragEdit";
 import { areaText } from "./units";
 import type { Unit } from "./units";
@@ -15,10 +23,13 @@ type Pic = Parameters<typeof PictureControls>[0];
 export default function Inspector({
   card,
   plan,
+  floorRooms,
+  firstFloor = "",
   sel,
   unit,
   nameOf,
   patchRoom,
+  onSetWall,
   deleteRoom,
   removeAp,
   onTemplate,
@@ -26,10 +37,13 @@ export default function Inspector({
 }: {
   card: RefObject<HTMLDivElement | null>;
   plan: Plan;
+  floorRooms: FloorRoom[];
+  firstFloor?: string;
   sel: Sel;
   unit: Unit;
   nameOf: (id: string) => string;
   patchRoom: (id: string, p: Partial<FloorRoom>) => void;
+  onSetWall: (id: string, side: WallSide, value: WallMaterial) => void;
   deleteRoom: (id: string) => void;
   removeAp: (id: string) => void;
   onTemplate: () => void;
@@ -79,18 +93,32 @@ export default function Inspector({
               measurement.
             </p>
             <div className="fp-wall-grid">
-              {WALL_SIDES.map((side) => (
-                <Field key={side} label={wallSideName[side]}>
-                  <Select
-                    value={wallMaterial(room, side)}
-                    onChange={(value) =>
-                      patchRoom(room.id, { walls: { ...room.walls, [side]: value } })
-                    }
-                    options={wallChoices}
-                    ariaLabel={room.name + " " + wallSideName[side] + " wall"}
-                  />
-                </Field>
-              ))}
+              {WALL_SIDES.map((side) => {
+                const { material, differs, neighbours } = effectiveWallMaterial(
+                  room,
+                  side,
+                  floorRooms,
+                  firstFloor,
+                );
+                const sharedNames = neighbours.map((n) => n.room.name).join(", ");
+                const label = sharedNames
+                  ? `${wallSideName[side]}: shared with ${sharedNames}`
+                  : wallSideName[side];
+                return (
+                  <Field
+                    key={side}
+                    label={label}
+                    help={differs ? "Sides differ, fixed on next edit" : undefined}
+                  >
+                    <Select
+                      value={material}
+                      onChange={(value) => onSetWall(room.id, side, value)}
+                      options={wallChoices}
+                      ariaLabel={room.name + " " + wallSideName[side] + " wall"}
+                    />
+                  </Field>
+                );
+              })}
             </div>
           </div>
           <Button variant="ghost" onClick={() => deleteRoom(room.id)} icon={<Trash2 size={14} />}>

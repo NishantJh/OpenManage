@@ -65,6 +65,49 @@ func TestEstimateReachSharedEdgeUsesStrongerMaterial(t *testing.T) {
 	}
 }
 
+func TestReachRoomWallsAgreement(t *testing.T) {
+	// Equal walls on shared edge: emitted once, not duplicated.
+	equal := floorLayout{Rooms: []floorRoom{
+		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 4, Walls: &floorWalls{E: "brick"}},
+		{ID: "b", Name: "B", X: 4, Y: 0, W: 4, H: 4, Walls: &floorWalls{W: "brick"}},
+	}}
+	if walls := reachRoomWalls(equal); len(walls) != 7 {
+		t.Fatalf("equal shared edge emitted %d segments, want 7: %+v", len(walls), walls)
+	}
+
+	// Unequal materials with a 5 mm gap (inside 1 cm tolerance): still one wall with the stronger material.
+	unequal := floorLayout{Rooms: []floorRoom{
+		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 4, Walls: &floorWalls{N: "open", E: "open", S: "open", W: "open"}},
+		{ID: "b", Name: "B", X: 4.005, Y: 0, W: 4, H: 4, Walls: &floorWalls{N: "open", E: "open", S: "open", W: "brick"}},
+	}}
+	res := estimateReach(unequal, []reachAPInput{{ID: "ap", X: 2, Y: 2}}, 24, nil)
+	wantBrick := math.Pow(10, (reachP0TwoFour-6-coverageGoodDBM)/(10*reachPathLossN))
+	reachRayNear(t, res.APs[0].Rays["strong"][0], wantBrick, 0.03, "unequal shared wall within 1 cm")
+
+	// Partial contact: A(0..8) touches B(2..4) on x=4. Only [2..4] uses brick; [0..2] and [4..8] keep A's drywall.
+	partial := floorLayout{Rooms: []floorRoom{
+		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 8, Walls: &floorWalls{N: "open", E: "drywall", S: "open", W: "open"}},
+		{ID: "b", Name: "B", X: 4, Y: 2, W: 4, H: 2, Walls: &floorWalls{N: "open", E: "open", S: "open", W: "brick"}},
+	}}
+	walls := reachRoomWalls(partial)
+	var atX4 []reachWall
+	for _, w := range walls {
+		if math.Abs(w.X1-4) < 1e-6 && math.Abs(w.X2-4) < 1e-6 {
+			atX4 = append(atX4, w)
+		}
+	}
+	if len(atX4) != 3 {
+		t.Fatalf("partial contact x=4 segments = %+v, want 3", atX4)
+	}
+	// Ray through y=1 crosses only drywall (3 dB at 2.4 GHz); ray through y=3 crosses brick (6 dB).
+	lossTop := pathLoss(2, 1, 6, 1, walls, 24)
+	lossMid := pathLoss(2, 3, 6, 3, walls, 24)
+	lossBot := pathLoss(2, 6, 6, 6, walls, 24)
+	if lossTop != 3 || lossMid != 6 || lossBot != 3 {
+		t.Fatalf("partial contact losses = (top=%.0f mid=%.0f bot=%.0f), want (3, 6, 3)", lossTop, lossMid, lossBot)
+	}
+}
+
 func TestEstimateReachAPOutsideEveryRoom(t *testing.T) {
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 30, H: 30}}}
 	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 100, Y: 100}}, 5, nil)

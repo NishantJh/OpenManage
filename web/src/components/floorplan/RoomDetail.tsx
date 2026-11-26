@@ -1,7 +1,7 @@
 import { Wifi } from "lucide-react";
 import { Button, StatusPill } from "../ui";
 import type { FloorRoom, RoomPresenceHint } from "../../types";
-import { wallMaterial, wallSideName, WALL_SIDES } from "./geometry";
+import { effectiveWallMaterial, wallSideName, WALL_SIDES } from "./geometry";
 import { areaText } from "./units";
 import type { Unit } from "./units";
 
@@ -9,6 +9,8 @@ import type { Unit } from "./units";
 // offers the two actions that belong to a room (calibration and wall types) without leaving the map.
 export default function RoomDetail({
   room,
+  rooms,
+  firstFloor = "",
   unit,
   aps,
   devices,
@@ -18,6 +20,8 @@ export default function RoomDetail({
   onEditWalls,
 }: {
   room: FloorRoom;
+  rooms?: FloorRoom[];
+  firstFloor?: string;
   unit: Unit;
   aps: { id: string; name: string }[];
   devices: { id: string; name: string; connected: boolean }[];
@@ -90,7 +94,7 @@ export default function RoomDetail({
         <b>Wall types</b>
         <ul className="fp-wall-list">
           {WALL_SIDES.map((side) => {
-            const material = wallMaterial(room, side);
+            const { material } = effectiveWallMaterial(room, side, rooms ?? [room], firstFloor);
             return (
               <li key={side}>
                 <span>{wallSideName[side]}</span>

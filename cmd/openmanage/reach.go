@@ -60,17 +60,145 @@ type reachWall struct {
 	Material       string
 }
 
-// reachRoomWalls lists the four sides of every room with the material of that side. A shared
-// edge is listed by both rooms; wallCrossings counts it once with the stronger material.
+const reachWallEPS = 0.01
+
+type wallSpan struct {
+	lo, hi float64
+}
+
+func wallRank(name string) int {
+	for i, m := range wallMaterials {
+		if m.Name == name {
+			return i
+		}
+	}
+	return 2 // drywall
+}
+
+func strongerWallMaterial(a, b string) string {
+	if wallRank(a) >= wallRank(b) {
+		return a
+	}
+	return b
+}
+
+func overlapWallSpan(a1, a2, b1, b2 float64) (float64, float64, bool) {
+	lo := math.Max(a1, b1)
+	hi := math.Min(a2, b2)
+	if hi-lo <= reachWallEPS {
+		return 0, 0, false
+	}
+	return lo, hi, true
+}
+
+func subtractWallSpan(spans []wallSpan, lo, hi float64) []wallSpan {
+	out := make([]wallSpan, 0, len(spans))
+	for _, s := range spans {
+		if hi <= s.lo+reachWallEPS || lo >= s.hi-reachWallEPS {
+			out = append(out, s)
+			continue
+		}
+		if lo-s.lo > reachWallEPS {
+			out = append(out, wallSpan{s.lo, lo})
+		}
+		if s.hi-hi > reachWallEPS {
+			out = append(out, wallSpan{hi, s.hi})
+		}
+	}
+	return out
+}
+
+type sharedEdgeMatch struct {
+	sideA, sideB   string
+	x1, y1, x2, y2 float64
+	lo, hi         float64
+}
+
+// sharedRoomEdge finds the touching segment between two rooms on the same floor using the same
+// 1 cm edge tolerance as the UI's sharedWall helper.
+func sharedRoomEdge(a, b floorRoom) (sharedEdgeMatch, bool) {
+	near := func(u, v float64) bool { return math.Abs(u-v) <= reachWallEPS }
+	if near(a.X+a.W, b.X) {
+		if lo, hi, ok := overlapWallSpan(a.Y, a.Y+a.H, b.Y, b.Y+b.H); ok {
+			x := a.X + a.W
+			return sharedEdgeMatch{"e", "w", x, lo, x, hi, lo, hi}, true
+		}
+	}
+	if near(b.X+b.W, a.X) {
+		if lo, hi, ok := overlapWallSpan(a.Y, a.Y+a.H, b.Y, b.Y+b.H); ok {
+			return sharedEdgeMatch{"w", "e", a.X, lo, a.X, hi, lo, hi}, true
+		}
+	}
+	if near(a.Y+a.H, b.Y) {
+		if lo, hi, ok := overlapWallSpan(a.X, a.X+a.W, b.X, b.X+b.W); ok {
+			y := a.Y + a.H
+			return sharedEdgeMatch{"s", "n", lo, y, hi, y, lo, hi}, true
+		}
+	}
+	if near(b.Y+b.H, a.Y) {
+		if lo, hi, ok := overlapWallSpan(a.X, a.X+a.W, b.X, b.X+b.W); ok {
+			return sharedEdgeMatch{"n", "s", lo, a.Y, hi, a.Y, lo, hi}, true
+		}
+	}
+	return sharedEdgeMatch{}, false
+}
+
+// reachRoomWalls lists every wall segment once: a shared edge between two touching rooms on the
+// same floor is emitted once with the stronger material, and partial contacts split cleanly.
 func reachRoomWalls(l floorLayout) []reachWall {
+	sideIdx := func(side string) int {
+		switch side {
+		case "n":
+			return 0
+		case "e":
+			return 1
+		case "s":
+			return 2
+		default:
+			return 3
+		}
+	}
+	sideNames := [4]string{"n", "e", "s", "w"}
+	rem := make([][4][]wallSpan, len(l.Rooms))
+	for i, r := range l.Rooms {
+		rem[i][0] = []wallSpan{{r.X, r.X + r.W}}
+		rem[i][1] = []wallSpan{{r.Y, r.Y + r.H}}
+		rem[i][2] = []wallSpan{{r.X, r.X + r.W}}
+		rem[i][3] = []wallSpan{{r.Y, r.Y + r.H}}
+	}
 	var out []reachWall
-	for _, r := range l.Rooms {
-		out = append(out,
-			reachWall{r.X, r.Y, r.X + r.W, r.Y, r.Walls.material("n")},
-			reachWall{r.X + r.W, r.Y, r.X + r.W, r.Y + r.H, r.Walls.material("e")},
-			reachWall{r.X, r.Y + r.H, r.X + r.W, r.Y + r.H, r.Walls.material("s")},
-			reachWall{r.X, r.Y, r.X, r.Y + r.H, r.Walls.material("w")},
-		)
+	for i := range l.Rooms {
+		for j := i + 1; j < len(l.Rooms); j++ {
+			if l.floorOf(l.Rooms[i].Floor) != l.floorOf(l.Rooms[j].Floor) {
+				continue
+			}
+			m, ok := sharedRoomEdge(l.Rooms[i], l.Rooms[j])
+			if !ok {
+				continue
+			}
+			ia, ib := sideIdx(m.sideA), sideIdx(m.sideB)
+			rem[i][ia] = subtractWallSpan(rem[i][ia], m.lo, m.hi)
+			rem[j][ib] = subtractWallSpan(rem[j][ib], m.lo, m.hi)
+			mat := strongerWallMaterial(l.Rooms[i].Walls.material(m.sideA), l.Rooms[j].Walls.material(m.sideB))
+			out = append(out, reachWall{m.x1, m.y1, m.x2, m.y2, mat})
+		}
+	}
+	for i, r := range l.Rooms {
+		for sIdx, side := range sideNames {
+			mat := r.Walls.material(side)
+			for _, sp := range rem[i][sIdx] {
+				switch side {
+				case "n":
+					out = append(out, reachWall{sp.lo, r.Y, sp.hi, r.Y, mat})
+				case "e":
+					out = append(out, reachWall{r.X + r.W, sp.lo, r.X + r.W, sp.hi, mat})
+				case "s":
+					out = append(out, reachWall{sp.lo, r.Y + r.H, sp.hi, r.Y + r.H, mat})
+				case "w":
+					out = append(out, reachWall{r.X, sp.lo, r.X, sp.hi, mat})
+				}
+			}
+		}
 	}
 	return out
 }

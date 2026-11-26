@@ -6,6 +6,7 @@ import {
   clamp,
   clusterDots,
   edgeSnap,
+  effectiveWallMaterial,
   fitRoomName,
   guessedRoom,
   handlePos,
@@ -19,6 +20,8 @@ import {
   planBulkWallChange,
   roomKey,
   roomWallsForDefault,
+  setSharedWall,
+  sharedNeighbours,
   sharedWall,
   snapToWall,
   strongerWall,
@@ -109,11 +112,51 @@ describe("walls", () => {
       w = sharedWall(long, short)!;
     expect([w.y1, w.y2]).toEqual([2, 4]);
   });
-  it("wallLines lists four sides per room and one shared edge per touching pair", () => {
-    const { own, shared } = wallLines([A, B]);
-    expect(own).toHaveLength(8);
-    expect(shared).toHaveLength(1);
-    expect(shared[0].material).toBe("drywall");
+  it("wallLines emits unshared wall parts in own and each shared edge once with stronger material", () => {
+    // Equal touching rooms: 6 unshared edges in own, 1 shared edge.
+    const eq = wallLines([
+      { ...A, walls: { e: "brick" } },
+      { ...B, walls: { w: "brick" } },
+    ]);
+    expect(eq.own).toHaveLength(6);
+    expect(eq.shared).toHaveLength(1);
+    expect(eq.shared[0].material).toBe("brick");
+
+    // Unequal within 1 cm tolerance: still one shared edge using stronger material.
+    const un = wallLines([
+      { ...A, walls: { e: "open" } },
+      { ...room("b", 4.005, 0, 4, 4), walls: { w: "brick" } },
+    ]);
+    expect(un.own).toHaveLength(6);
+    expect(un.shared).toHaveLength(1);
+    expect(un.shared[0].material).toBe("brick");
+
+    // Partial contact: A(0..8) touches B(2..4) on x=4 -> A.e splits into [0..2], [4..8] plus shared [2..4].
+    const partial = wallLines([
+      { ...room("a", 0, 0, 4, 8), walls: { e: "drywall" } },
+      { ...room("b", 4, 2, 4, 2), walls: { w: "brick" } },
+    ]);
+    const atX4Own = partial.own.filter((w) => w.x1 === 4 && w.x2 === 4);
+    expect(atX4Own).toHaveLength(2);
+    expect(partial.shared).toHaveLength(1);
+    expect(partial.shared[0]).toMatchObject({ x1: 4, y1: 2, y2: 4, material: "brick" });
+  });
+  it("sharedNeighbours, effectiveWallMaterial, and setSharedWall keep touching sides in sync", () => {
+    const a = { ...A, floor: "ground", walls: { e: "open" } } as FloorRoom;
+    const b = { ...B, floor: "ground", walls: { w: "brick" } } as FloorRoom;
+    const upstairs = { ...B, id: "u", floor: "first", walls: { w: "concrete" } } as FloorRoom;
+    expect(sharedNeighbours(a, "e", [a, b, upstairs], "ground").map((n) => n.room.id)).toEqual([
+      "b",
+    ]);
+    expect(effectiveWallMaterial(a, "e", [a, b, upstairs], "ground")).toMatchObject({
+      material: "brick",
+      differs: true,
+    });
+    const synced = setSharedWall([a, b, upstairs], "a", "e", "glass", "ground");
+    expect(synced[0].walls?.e).toBe("glass");
+    expect(synced[1].walls?.w).toBe("glass");
+    expect(synced[2].walls?.w).toBe("concrete");
+    expect(effectiveWallMaterial(synced[0], "e", synced, "ground").differs).toBe(false);
   });
   it("outerSides and innerSides classify full, partial, corner-only, and cross-floor neighbours", () => {
     expect(innerSides(A, [A])).toEqual([]);

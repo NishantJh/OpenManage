@@ -75,10 +75,11 @@ import {
   placedAt,
   planBulkWallChange,
   roomWallsForDefault,
+  setSharedWall,
   wallChoices,
   type ForeignRouterMapNode,
 } from "./geometry";
-import type { Drag, WallScope, WiredFocus } from "./geometry";
+import type { Drag, WallScope, WallSide, WiredFocus } from "./geometry";
 import { defaultUnit, saveUnit, scaleChoices, toMetres } from "./units";
 import type { Unit } from "./units";
 
@@ -882,6 +883,9 @@ export default function MapPage({
     }
     change({ ...plan, rooms: next });
   }
+  function setWall(id: string, side: WallSide, material: WallMaterial) {
+    change({ ...plan, rooms: setSharedWall(plan.rooms, id, side, material, firstFloor) });
+  }
   function placeDevice(id: string) {
     const load = (r: FloorRoom) => view.placements.filter((a) => inRoom(r, a.x, a.y, EPS)).length,
       r = [...view.rooms].sort((a, b) => load(a) - load(b))[0],
@@ -1348,10 +1352,13 @@ export default function MapPage({
             {...{
               card,
               plan,
+              floorRooms: view.rooms,
+              firstFloor,
               sel,
               unit,
               nameOf,
               patchRoom,
+              onSetWall: setWall,
               deleteRoom,
               removeAp,
               onTemplate: () => setWizard(true),
@@ -1385,11 +1392,13 @@ export default function MapPage({
               <WallsTab
                 rooms={view.rooms}
                 floorName={activeFloorName}
+                firstFloor={firstFloor}
                 roomId={wallRoom}
                 defaultWall={defaultWall}
                 canEdit={canEdit}
                 onPick={setWallRoom}
                 patchRoom={patchRoom}
+                onSetWall={setWall}
                 onApplyAll={(scope, material) => void applyAllWalls(scope, material)}
                 onDefaultWall={setDefaultWall}
                 onAddRoom={() => addRoom()}
@@ -1408,6 +1417,8 @@ export default function MapPage({
             ) : zoomedRoom ? (
               <RoomDetail
                 room={zoomedRoom}
+                rooms={view.rooms}
+                firstFloor={firstFloor}
                 unit={unit}
                 aps={view.placements
                   .filter((a) => inRoom(zoomedRoom, a.x, a.y, EPS))

@@ -3,35 +3,39 @@ import { Button, Field, Select } from "../ui";
 import type { FloorRoom, WallMaterial } from "../../types";
 import {
   WALL_SIDES,
+  effectiveWallMaterial,
   planBulkWallChange,
   wallChoices,
-  wallMaterial,
   wallScopeChoices,
   wallSideName,
 } from "./geometry";
-import type { WallScope } from "./geometry";
+import type { WallScope, WallSide } from "./geometry";
 
-// Walls tab of the Map side panel (UX10d follow-up, M2): bulk floor defaults at top, then per-room side selects.
+// Walls tab of the Map side panel (UX10d follow-up, M2, M4): bulk floor defaults at top, then per-room side selects.
 // Both write through the same floor-plan save path; there is no separate route.
 export default function WallsTab({
   rooms,
   floorName,
+  firstFloor = "",
   roomId,
   defaultWall,
   canEdit,
   onPick,
   patchRoom,
+  onSetWall,
   onApplyAll,
   onDefaultWall,
   onAddRoom,
 }: {
   rooms: FloorRoom[];
   floorName: string;
+  firstFloor?: string;
   roomId: string;
   defaultWall: WallMaterial;
   canEdit: boolean;
   onPick: (id: string) => void;
   patchRoom: (id: string, p: Partial<FloorRoom>) => void;
+  onSetWall?: (id: string, side: WallSide, value: WallMaterial) => void;
   onApplyAll: (scope: WallScope, material: WallMaterial) => void;
   onDefaultWall: (material: WallMaterial) => void;
   onAddRoom: () => void;
@@ -124,15 +128,30 @@ export default function WallsTab({
           </Field>
           <div className="fp-wall-grid">
             {WALL_SIDES.map((side) => {
-              const material = wallMaterial(room, side);
+              const { material, differs, neighbours } = effectiveWallMaterial(
+                room,
+                side,
+                rooms,
+                firstFloor,
+              );
+              const sharedNames = neighbours.map((n) => n.room.name).join(", ");
+              const label = sharedNames
+                ? `${wallSideName[side]}: shared with ${sharedNames}`
+                : wallSideName[side];
               return (
-                <Field key={side} label={wallSideName[side]}>
+                <Field
+                  key={side}
+                  label={label}
+                  help={differs ? "Sides differ, fixed on next edit" : undefined}
+                >
                   <span className="fp-wall-choice">
                     <span className={"fp-wall-swatch fp-wall-" + material} aria-hidden="true" />
                     <Select<WallMaterial>
                       value={material}
                       onChange={(value) =>
-                        patchRoom(room.id, { walls: { ...room.walls, [side]: value } })
+                        onSetWall
+                          ? onSetWall(room.id, side, value)
+                          : patchRoom(room.id, { walls: { ...room.walls, [side]: value } })
                       }
                       options={wallChoices}
                       disabled={!canEdit}
@@ -144,8 +163,7 @@ export default function WallsTab({
             })}
           </div>
           <p className="fp-note">
-            Estimates are a guide, not a measurement. A shared wall uses the stronger of the two
-            rooms.
+            Estimates are a guide, not a measurement. Shared walls stay in sync between rooms.
           </p>
         </>
       )}
