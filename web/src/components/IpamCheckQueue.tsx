@@ -30,11 +30,13 @@ const label = { problem: "Problem", warning: "Check", advice: "Advice" } as cons
 // Later hides it for seven days. Both are personal choices and change nothing on a device (P3).
 export default function IpamCheckQueue({
   isAdmin,
+  apOnly = false,
   reloadKey,
   onDone,
   onReserve,
 }: {
   isAdmin: boolean;
+  apOnly?: boolean;
   reloadKey: unknown;
   onDone: () => void;
   onReserve: (d: ReservationDraft) => void;
@@ -176,7 +178,7 @@ export default function IpamCheckQueue({
                     ? " (" + cur.conflict.mac_hints.join(", ") + ")"
                     : "")}
               </Callout>
-              {isAdmin && cur.conflict.fix && (
+              {isAdmin && !apOnly && cur.conflict.fix && (
                 <IpamConflictFix
                   key={cur.id}
                   conflict={cur.conflict}

@@ -1174,6 +1174,18 @@
 .ui-device-card:hover {
   border-color: var(--primary);
 }
+.ui-device-card.is-unmanaged {
+  cursor: default;
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+.ui-device-card.is-unmanaged:hover {
+  border-color: var(--line-strong);
+}
+.ui-device-card.is-unmanaged .ui-device-art {
+  background: var(--surface-3);
+}
 .ui-device-card.is-offline .ui-device-art {
   opacity: 0.55;
 }
@@ -1720,6 +1732,13 @@
   margin: var(--space-1) 0 0;
   color: var(--muted);
   font-size: var(--fs-small);
+}
+.device-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  flex: none;
 }
 .device-setup .ui-btn {
   flex: none;

@@ -113,6 +113,7 @@ export default function PageRouter({
   onRetryLoad,
   onRefreshDevices,
   onAdd,
+  onAddRouter,
   onPrepare,
   onEnroll,
   onHealthCheck,
@@ -147,6 +148,7 @@ export default function PageRouter({
   onRetryLoad: () => void;
   onRefreshDevices: () => Promise<void>;
   onAdd: () => void;
+  onAddRouter: (address?: string) => void;
   onPrepare: () => void;
   onEnroll: (d: Device) => void;
   onHealthCheck: (d: Device) => void;
@@ -259,6 +261,7 @@ export default function PageRouter({
           onRemove={onRemove}
           onReviewChanges={onReviewChanges}
           onSetWifiAbsent={onSetWifiAbsent}
+          onAddRouter={onAddRouter}
           onChanged={onChanged}
         />
       )}
@@ -276,6 +279,7 @@ export default function PageRouter({
           error={error}
           onRefresh={onRefreshDevices}
           onAdd={onAdd}
+          onAddRouter={role === "readonly" ? undefined : onAddRouter}
           onQuery={onQuery}
         />
       )}
@@ -301,12 +305,18 @@ export default function PageRouter({
       {page === "wifi" && (
         <WifiPage devices={devices} role={role} simple={simple} onChanged={onChanged} />
       )}
-      {page === "guestWifi" && <GuestWifiPage devices={devices} role={role} />}
-      {page === "ipam" && <Ipam role={role} simple={simple} />}
-      {page === "usage" && <Usage role={role} devices={devices} />}
+      {page === "guestWifi" && (
+        <GuestWifiPage devices={devices} role={role} simple={simple} onAddRouter={onAddRouter} />
+      )}
+      {page === "ipam" && <Ipam role={role} simple={simple} onAddRouter={onAddRouter} />}
+      {page === "usage" && (
+        <Usage role={role} devices={devices} simple={simple} onAddRouter={onAddRouter} />
+      )}
       {page === "network" && <NetworkTopology role={role} />}
-      {page === "networkPlan" && <NetworkPlan role={role} />}
-      {page === "networkPathTest" && <NetworkPathTest role={role} />}
+      {page === "networkPlan" && <NetworkPlan role={role} onAddRouter={onAddRouter} />}
+      {page === "networkPathTest" && (
+        <NetworkPathTest role={role} simple={simple} onAddRouter={onAddRouter} />
+      )}
       {page === "floorplan" && (
         <FloorPlan
           devices={devices}
@@ -337,6 +347,7 @@ export default function PageRouter({
           loading={loading}
           loadError={error}
           onAdd={onAdd}
+          onAddRouter={onAddRouter}
           onPrepare={onPrepare}
           simple={simple}
           attention={attention}

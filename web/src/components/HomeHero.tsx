@@ -1,5 +1,5 @@
 import { LifeBuoy, Sun } from "lucide-react";
-import type { AttentionItem, Device } from "../types";
+import type { AttentionItem, Device, RouterKind } from "../types";
 import { Button } from "./ui";
 import { NetworkPicture } from "./NetworkPicture";
 
@@ -36,6 +36,8 @@ export default function HomeHero({
   items,
   loading,
   greeting,
+  apOnly = false,
+  routerKind = "unknown",
   onFix,
   onChecks,
   onTroubleshoot,
@@ -46,6 +48,8 @@ export default function HomeHero({
   items: AttentionItem[];
   loading: boolean;
   greeting?: string;
+  apOnly?: boolean;
+  routerKind?: RouterKind;
   onFix: (first: AttentionItem) => void;
   onChecks: () => void;
   onTroubleshoot?: () => void;
@@ -89,7 +93,12 @@ export default function HomeHero({
           )}
         </div>
       </div>
-      <NetworkPicture devices={devices} clientsBy={clientsBy} />
+      <NetworkPicture
+        devices={devices}
+        clientsBy={clientsBy}
+        apOnly={apOnly}
+        routerKind={routerKind}
+      />
     </section>
   );
 }

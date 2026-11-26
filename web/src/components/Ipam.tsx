@@ -4,6 +4,7 @@ import {
   Button,
   Callout,
   Card,
+  CopyBlock,
   DataTable,
   EmptyState,
   Field,
@@ -21,11 +22,22 @@ import {
 } from "./ui";
 import StateFreshness from "./StateFreshness";
 import UserFactLine from "./UserFactLine";
+import RouterRequiredCard from "./RouterRequiredCard";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { apiJSON } from "../api";
+import { isApOnlyMode } from "../networkMode";
+import { useOptionalNetworkState } from "../networkState";
 import { can } from "../permissions";
-import type { IpamAddress, IpamConflict, IpamFree, IpamPlan, IpamView, Role } from "../types";
+import type {
+  IpamAddress,
+  IpamConflict,
+  IpamFree,
+  IpamPlan,
+  IpamView,
+  NetworkState,
+  Role,
+} from "../types";
 import IpamAutoRules from "./IpamAuto";
 import IpamTidy from "./IpamTidy";
 import IpamReservationHistory from "./IpamReservationHistory";
@@ -39,6 +51,7 @@ const sourceLabel: Record<string, string> = {
   lease: "DHCP lease",
   reservation: "Reservation",
   neighbour: "Neighbour table",
+  imported: "Imported list",
   managed_device: "Managed device",
   note: "Note only",
 };
@@ -62,11 +75,44 @@ const tabs: { key: Tab; label: string; action?: string }[] = [
 const tabShown = (t: (typeof tabs)[number]) => !t.action || can(t.action);
 const tabKeys = tabs.map((t) => t.key as string);
 
-export default function Ipam({ role, simple = false }: { role: Role; simple?: boolean }) {
-  const [view, setView] = useState<IpamView | null>(null),
+export function apOnlyReservationCandidates(addresses: IpamAddress[]) {
+  return addresses
+    .filter((a) => !(a.sources.length === 1 && a.sources[0] === "note"))
+    .map((a) => ({
+      ip: a.ip,
+      name: a.hostname || a.label || a.name_suggestion || a.device_guess || "Unnamed device",
+      mac: a.mac_hint || "—",
+      subnet: a.subnet,
+    }));
+}
+
+export function apOnlyCopyListText(addresses: IpamAddress[]): string {
+  const rows = apOnlyReservationCandidates(addresses);
+  if (rows.length === 0) return "";
+  return rows.map((r) => `${r.ip}\t${r.name}\t${r.mac}`).join("\n");
+}
+
+export default function Ipam({
+  role,
+  simple = false,
+  onAddRouter,
+  networkState: networkStateProp,
+  initialView,
+  initialTab,
+}: {
+  role: Role;
+  simple?: boolean;
+  onAddRouter?: () => void;
+  networkState?: NetworkState | null;
+  initialView?: IpamView;
+  initialTab?: Tab;
+}) {
+  const [view, setView] = useState<IpamView | null>(initialView ?? null),
     [error, setError] = useState(""),
-    [loading, setLoading] = useState(true),
+    [loading, setLoading] = useState(!initialView),
     [query, setQuery] = useState("");
+  const netCtx = useOptionalNetworkState();
+  const netState = networkStateProp !== undefined ? networkStateProp : netCtx?.state;
   const [draft, setDraft] = useState<ReservationDraft | null>(null),
     [plan, setPlan] = useState<IpamPlan | null>(null),
     [tagError, setTagError] = useState("");
@@ -89,6 +135,7 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
   const canTag = can("put_plan_tag");
   const showRowActions = canNote || canTag || isAdmin;
   const [tab, setTab] = useState<Tab>(() => {
+    if (initialTab) return initialTab;
     const t = new URLSearchParams(window.location.search).get("tab") ?? "";
     const k = (tabKeys.includes(t) ? t : "overview") as Tab;
     const found = tabs.find((x) => x.key === k);
@@ -101,6 +148,8 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
     window.history.replaceState(null, "", u);
   };
   const routers = view?.routers ?? [];
+  const apOnly = view?.network_mode === "ap_only" || isApOnlyMode(netState);
+  const dhcpCapable = !apOnly && routers.length > 0;
   // The router that owns the address's subnet; a row can be seen on several devices.
   const routerFor = (a: IpamAddress) =>
     view?.subnets.find(
@@ -228,14 +277,14 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
       title={(severityLabel[c.severity] ?? c.severity) + (c.ip ? ": " + c.ip : "")}
       subtitle={c.message + (c.mac_hints?.length ? " (" + c.mac_hints.join(", ") + ")" : "")}
       action={
-        isAdmin && routers.length > 0 && c.fix ? (
+        isAdmin && dhcpCapable && c.fix ? (
           <Button size="sm" variant="secondary" onClick={() => setFixKey(fixId(c))}>
             {c.fix.options.length > 0 ? "Fix…" : "What is this?"}
           </Button>
         ) : undefined
       }
     >
-      {fixKey === fixId(c) && c.fix && (
+      {dhcpCapable && fixKey === fixId(c) && c.fix && (
         <IpamConflictFix
           conflict={c}
           onDraft={(d) => {
@@ -249,7 +298,7 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
   );
   const reservable = (a: IpamAddress) =>
     isAdmin &&
-    routers.length > 0 &&
+    dhcpCapable &&
     !a.reservation_device_id &&
     (a.sources.includes("lease") || a.sources.includes("neighbour"));
   const subnetCIDRs = [...new Set((view?.subnets ?? []).map((s) => s.cidr))];
@@ -403,7 +452,11 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
           <div className="section-head ipam-gap-4">
             <div>
               <h2>Networks</h2>
-              <p>From each DHCP host's latest saved snapshot.</p>
+              <p>
+                {apOnly
+                  ? "Seen on the network from your access points and neighbours."
+                  : "From each DHCP host's latest saved snapshot."}
+              </p>
             </div>
           </div>
           <div className="ipam-subnets">
@@ -427,7 +480,7 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
                   <div className="muted ipam-subnet-sub">
                     {s.device_name} · {s.interface}
                   </div>
-                  {kv("Router", <code>{s.router_address}</code>)}
+                  {kv("Router", <code>{s.router_address || "—"}</code>)}
                   {kv(
                     "DHCP pool",
                     s.pool_start ? (
@@ -458,7 +511,11 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
             {view && view.subnets.length === 0 && !loading && (
               <EmptyState
                 picture="addresses"
-                title="No networks found yet. Read a device with its DHCP snapshot."
+                title={
+                  apOnly
+                    ? "No subnets seen on your access points yet."
+                    : "No networks found yet. Read a device with its DHCP snapshot."
+                }
                 action={<Button onClick={() => void load()}>Check again</Button>}
               />
             )}
@@ -482,6 +539,7 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
           ))}
           <IpamCheckQueue
             isAdmin={isAdmin}
+            apOnly={apOnly}
             reloadKey={view}
             onDone={() => void load()}
             onReserve={reserve}
@@ -571,7 +629,7 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
                 render: (a) => (
                   <>
                     {a.hostname ||
-                      (isAdmin && a.reservation_device_id ? (
+                      (isAdmin && dhcpCapable && a.reservation_device_id ? (
                         <Button
                           variant="link"
                           linkTone="primary"
@@ -675,7 +733,7 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
                                   },
                                 ]
                               : []),
-                            ...(isAdmin && a.reservation_device_id
+                            ...(isAdmin && dhcpCapable && a.reservation_device_id
                               ? [
                                   {
                                     label: "Edit reservation",
@@ -778,43 +836,112 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
 
       {tab === "reservations" && (
         <>
-          {isAdmin && routers.length === 0 && (
-            <EmptyState
-              picture="addresses"
-              tone="blue"
-              title="No router is marked as handing out addresses yet."
-              action={<Button onClick={() => changeTab("overview")}>Check my DHCP</Button>}
-            />
-          )}
-          {isAdmin && routers.length > 0 && (
-            <div ref={formRef} className="ipam-gap-3">
-              {draft ? (
-                <IpamReservations
-                  draft={draft}
-                  routers={routers}
-                  addresses={view?.addresses ?? []}
-                  suggested={free?.ip ?? undefined}
-                  onChange={setDraft}
-                  onClose={() => setDraft(null)}
-                  onDone={() => void load()}
+          {apOnly ? (
+            <>
+              <RouterRequiredCard
+                action="preview_dhcp_reservation"
+                title="Reserved on my router"
+                reason="Your main router's DHCP server runs outside OpenManage. Copy these address details into your router's reservation page, or add an OpenWrt router to manage leases here."
+                excludeReasonId="dhcp"
+                role={role}
+                simple={simple}
+                primaryVariant="secondary"
+                onAddRouter={onAddRouter}
+              />
+              <Card
+                tone="blue"
+                title="Copy list for your main router"
+                subtitle="Enter these static reservations directly on your router's DHCP page."
+              >
+                {(() => {
+                  const candidateRows = apOnlyReservationCandidates(view?.addresses ?? []);
+                  const copyText = apOnlyCopyListText(view?.addresses ?? []);
+                  return (
+                    <>
+                      {copyText && (
+                        <CopyBlock
+                          tabs={[
+                            {
+                              key: "list",
+                              label: "Static lease summary",
+                              text: copyText,
+                            },
+                          ]}
+                        />
+                      )}
+                      <DataTable
+                        rowKey={(r) => r.ip}
+                        rows={candidateRows}
+                        empty="No devices seen on the network yet."
+                        columns={[
+                          {
+                            key: "ip",
+                            label: "IP address",
+                            render: (r) => <code>{r.ip}</code>,
+                          },
+                          {
+                            key: "name",
+                            label: "Name",
+                            render: (r) => r.name,
+                          },
+                          {
+                            key: "mac",
+                            label: "MAC hint",
+                            render: (r) => <code>{r.mac}</code>,
+                          },
+                          {
+                            key: "subnet",
+                            label: "Subnet",
+                            render: (r) => <code>{r.subnet}</code>,
+                          },
+                        ]}
+                      />
+                    </>
+                  );
+                })()}
+              </Card>
+            </>
+          ) : (
+            <>
+              {isAdmin && routers.length === 0 && (
+                <EmptyState
+                  picture="addresses"
+                  tone="blue"
+                  title="No router is marked as handing out addresses yet."
+                  action={<Button onClick={() => changeTab("overview")}>Check my DHCP</Button>}
                 />
-              ) : (
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    setDraft({
-                      op: "add",
-                      deviceId: routers[0].device_id,
-                      ip: free?.ip ?? "",
-                      name: "",
-                      macs: "",
-                    })
-                  }
-                >
-                  Add reservation
-                </Button>
               )}
-            </div>
+              {isAdmin && routers.length > 0 && (
+                <div ref={formRef} className="ipam-gap-3">
+                  {draft ? (
+                    <IpamReservations
+                      draft={draft}
+                      routers={routers}
+                      addresses={view?.addresses ?? []}
+                      suggested={free?.ip ?? undefined}
+                      onChange={setDraft}
+                      onClose={() => setDraft(null)}
+                      onDone={() => void load()}
+                    />
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        setDraft({
+                          op: "add",
+                          deviceId: routers[0].device_id,
+                          ip: free?.ip ?? "",
+                          name: "",
+                          macs: "",
+                        })
+                      }
+                    >
+                      Add reservation
+                    </Button>
+                  )}
+                </div>
+              )}
+            </>
           )}
           <details open={!!free || undefined}>
             <summary>
@@ -850,7 +977,7 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
                 <Callout tone="info">
                   Suggested address: <code>{free.ip}</code>.{" "}
                   {isAdmin &&
-                    routers.length > 0 &&
+                    dhcpCapable &&
                     (draft ? (
                       "It is filled into the form above."
                     ) : (
@@ -875,7 +1002,7 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
                 <Callout tone="info">{free.reason || "No free address found."}</Callout>
               ))}
           </details>
-          {isAdmin && routers.length > 0 && (
+          {isAdmin && dhcpCapable && (
             <IpamReservationHistory routers={routers} reloadKey={view} onDone={() => void load()} />
           )}
         </>
@@ -883,6 +1010,12 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
 
       {tab === "plan" && can("put_plan_role") && (
         <>
+          {apOnly && (
+            <Callout tone="info">
+              Planning roles work with your AP inventory; writing DHCP pool rules unlocks once a
+              managed OpenWrt router is added.
+            </Callout>
+          )}
           <IpamPlanPanel
             plan={plan}
             routers={routers}
@@ -930,31 +1063,42 @@ export default function Ipam({ role, simple = false }: { role: Role; simple?: bo
 
       {tab === "auto" && can("put_auto_rule") && (
         <>
-          {routers.length === 0 && (
-            <p className="muted">
-              Nothing to automate yet. Open the device that hands out addresses, then set it as the
-              DHCP host in its Role card.
-            </p>
-          )}
-          <IpamTidy
-            routers={routers}
-            hostname={hostOf}
-            onDraft={reserve}
-            onChanged={() => void load()}
-          />
-          <details>
-            <summary className="muted more-options-summary">
-              More options and per-rule settings
-            </summary>
-            <PlanAutoRules
-              routers={routers}
-              hostname={hostOf}
-              onDraft={reserve}
-              onChanged={() => void load()}
-              showLog={false}
+          {apOnly ? (
+            <RouterRequiredCard
+              action="apply_dhcp_reservation"
+              role={role}
+              simple={simple}
+              onAddRouter={onAddRouter}
             />
-            <IpamAutoRules onChanged={() => void load()} showLog={false} />
-          </details>
+          ) : (
+            <>
+              {routers.length === 0 && (
+                <p className="muted">
+                  Nothing to automate yet. Open the device that hands out addresses, then set it as
+                  the DHCP host in its Role card.
+                </p>
+              )}
+              <IpamTidy
+                routers={routers}
+                hostname={hostOf}
+                onDraft={reserve}
+                onChanged={() => void load()}
+              />
+              <details>
+                <summary className="muted more-options-summary">
+                  More options and per-rule settings
+                </summary>
+                <PlanAutoRules
+                  routers={routers}
+                  hostname={hostOf}
+                  onDraft={reserve}
+                  onChanged={() => void load()}
+                  showLog={false}
+                />
+                <IpamAutoRules onChanged={() => void load()} showLog={false} />
+              </details>
+            </>
+          )}
         </>
       )}
     </div>

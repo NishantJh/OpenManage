@@ -1,5 +1,6 @@
 import { Sparkles } from "lucide-react";
-import type { Device, WifiClient } from "../../types";
+import { FOREIGN_ROUTER_ID, hasManagedRouter, routerKindWords } from "../../networkMode";
+import type { Device, RouterKind, WifiClient } from "../../types";
 import { Button, DeviceArt, DevicePicker, EmptyState, Skeleton, timeAgo } from "../ui";
 import { deviceStatus, firmwarePill, firmwareVersion, newestFirmwareBranch } from "./deviceFilters";
 
@@ -20,7 +21,10 @@ export default function DeviceCards({
   filterActive,
   onOpen,
   onAdd,
+  onAddRouter,
   onShowAll,
+  apOnly = false,
+  routerKind = "unknown",
 }: {
   devices: Device[];
   visible: Device[];
@@ -30,10 +34,14 @@ export default function DeviceCards({
   filterActive: boolean;
   onOpen: (id: string) => void;
   onAdd: () => void;
+  onAddRouter?: () => void;
   onShowAll: () => void;
+  apOnly?: boolean;
+  routerKind?: RouterKind;
 }) {
   const newest = newestFirmwareBranch(devices);
-  const cards = visible.map((device) => {
+  const showUnmanagedRouter = apOnly && !hasManagedRouter(devices) && !filterActive;
+  const deviceCards = visible.map((device) => {
     const status = deviceStatus(device);
     const pill = firmwarePill(device, ready, newest);
     return {
@@ -57,6 +65,22 @@ export default function DeviceCards({
       firmwarePill: pill,
     };
   });
+  const cards = showUnmanagedRouter
+    ? [
+        {
+          id: FOREIGN_ROUTER_ID,
+          name: "Main router, not managed",
+          model: routerKindWords(routerKind),
+          role: "router",
+          status: "unmanaged",
+          statusLabel: "Not managed",
+          statusTone: "mute" as const,
+          artState: "unmanaged" as const,
+          unmanaged: true,
+        },
+        ...deviceCards,
+      ]
+    : deviceCards;
   return (
     <div className="device-cards">
       {loading && devices.length === 0 ? (
@@ -95,9 +119,16 @@ export default function DeviceCards({
               match your network.
             </p>
           </div>
-          <Button variant="primary" icon={<Sparkles size={16} />} onClick={onAdd}>
-            Set up a new device
-          </Button>
+          <div className="device-setup-actions">
+            <Button variant="primary" icon={<Sparkles size={16} />} onClick={onAdd}>
+              Set up a new device
+            </Button>
+            {apOnly && !hasManagedRouter(devices) && onAddRouter && (
+              <Button variant="secondary" onClick={onAddRouter}>
+                Add an OpenWrt router
+              </Button>
+            )}
+          </div>
         </section>
       )}
     </div>

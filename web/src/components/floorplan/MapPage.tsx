@@ -23,12 +23,15 @@ import type {
   ImageCrop,
   MapFloor,
   MonitoringSettings,
+  NetworkState,
   Role,
   UsageView,
   WallMaterial,
   WifiClient,
   WifiClientEvent,
 } from "../../types";
+import { foreignRouterNode } from "../../networkMode";
+import { useOptionalNetworkState } from "../../networkState";
 import DevicesPanel from "./DevicesPanel";
 import EditorToolbar from "./EditorToolbar";
 import FloorBar from "./FloorBar";
@@ -62,6 +65,7 @@ import {
   PAD,
   REFRESH_MS,
   applyBulkWallChange,
+  foreignRouterCanvasPos,
   guessedRoom,
   imageView,
   inRoom,
@@ -72,6 +76,7 @@ import {
   planBulkWallChange,
   roomWallsForDefault,
   wallChoices,
+  type ForeignRouterMapNode,
 } from "./geometry";
 import type { Drag, WallScope, WiredFocus } from "./geometry";
 import { defaultUnit, saveUnit, scaleChoices, toMetres } from "./units";
@@ -85,13 +90,17 @@ export default function MapPage({
   onChanged,
   presence,
   simple = false,
+  networkState: networkStateProp,
 }: {
   devices: Device[];
   role: Role;
   onChanged: () => void;
   presence?: ReactNode;
   simple?: boolean;
+  networkState?: NetworkState | null;
 }) {
+  const netCtx = useOptionalNetworkState();
+  const netState = networkStateProp !== undefined ? networkStateProp : netCtx?.state;
   const canEdit = role !== "readonly",
     isAdmin = role === "admin",
     phone = useMediaQuery(PHONE_QUERY);
@@ -543,18 +552,29 @@ export default function MapPage({
   const cr = plan.image?.crop ?? FULL_CROP;
   const img = imageView(plan);
   const cropping = draft !== null && img !== null;
+  const foreignInfo = activeFloor === firstFloor ? foreignRouterNode(netState, devices) : null;
+  const foreignRouter: ForeignRouterMapNode | null = foreignInfo
+    ? {
+        id: foreignInfo.id,
+        name: foreignInfo.name,
+        detail: foreignInfo.detail,
+        ...foreignRouterCanvasPos(view.rooms, view.placements),
+      }
+    : null;
   const fit = {
     x: Math.max(
       6,
       cropping && img ? img.fullX + img.fullW + 1 : 0,
       ...view.rooms.map((r) => r.x + r.w + 1),
       ...view.placements.map((a) => a.x + 1),
+      foreignRouter ? foreignRouter.x + 2.4 : 0,
       img ? img.x + img.width_m + 1 : 0,
     ),
     y: Math.max(
       4,
       ...view.rooms.map((r) => r.y + r.h + 1),
       ...view.placements.map((a) => a.y + 1),
+      foreignRouter ? foreignRouter.y + 2.5 : 0,
       cropping && img ? img.fullY + img.fullH + 1 : 0,
       img ? img.y + img.h + 1 : 0,
     ),
@@ -1115,6 +1135,12 @@ export default function MapPage({
                   <i className="fp-dot wired" />
                   Wired (room of its port)
                 </span>
+                {foreignRouter && (
+                  <span className="fp-chip">
+                    <i className="fp-dot unmanaged" />
+                    Unmanaged router
+                  </span>
+                )}
               </div>
               <div className="fp-view-opts">
                 <Toggle label="Show coverage" checked={coverageOn} onChange={toggleCoverage} />
@@ -1239,6 +1265,7 @@ export default function MapPage({
               wallsOn={wallsOn}
               reach={reachOn && reachData ? { view: reachData, animate: reachAnimate } : null}
               readoutAt={reachOn ? readoutAt : undefined}
+              foreignRouter={foreignRouter}
             />
             <ZoomControls pz={pz} onFit={zoomRoom ? leaveRoom : undefined} />
             {reachOn && !editing && reachData && (

@@ -6,7 +6,7 @@ import type { CoverageRoom, CoverageView, ReachView } from "../../types";
 import CoverageLayer from "../coverage/CoverageLayer";
 import ReachLayer from "../coverage/ReachLayer";
 import { reachChipLayout, roomReachBand } from "../coverage/reach";
-import { Check, Wifi } from "lucide-react";
+import { Check, Router, Wifi } from "lucide-react";
 import {
   HANDLES,
   PAD,
@@ -17,6 +17,7 @@ import {
   fitRoomName,
   placedAt,
   wallLines,
+  type ForeignRouterMapNode,
 } from "./geometry";
 import { areaText, lenText } from "./units";
 import ScaleBar from "./ScaleBar";
@@ -83,6 +84,7 @@ export default function PlanCanvas({
   reach = null,
   readoutAt,
   coverage,
+  foreignRouter = null,
 }: {
   svg: RefObject<SVGSVGElement | null>;
   plan: Plan;
@@ -131,6 +133,7 @@ export default function PlanCanvas({
     onPick: (room: CoverageRoom) => void;
     onZoom: (id: string) => void;
   } | null;
+  foreignRouter?: ForeignRouterMapNode | null;
 }) {
   const downAt = useRef<{ x: number; y: number } | null>(null);
   const [read, setRead] = useState<{ fx: number; fy: number; text: string } | null>(null);
@@ -646,6 +649,42 @@ export default function PlanCanvas({
             </text>
           </g>
         ))}
+        {foreignRouter && (
+          <g className="fp-foreign-router" aria-label={foreignRouter.name} pointerEvents="none">
+            <title>{foreignRouter.detail}</title>
+            <circle
+              cx={foreignRouter.x}
+              cy={foreignRouter.y}
+              r={P(14)}
+              className="fp-router-unmanaged"
+            />
+            <Router
+              x={foreignRouter.x - P(7)}
+              y={foreignRouter.y - P(7)}
+              width={P(14)}
+              height={P(14)}
+              className="fp-router-icon"
+              pointerEvents="none"
+            />
+            <rect
+              x={foreignRouter.x - P(foreignRouter.name.length * 6.5 + 18) / 2}
+              y={foreignRouter.y + P(14)}
+              width={P(foreignRouter.name.length * 6.5 + 18)}
+              height={P(18)}
+              rx={P(9)}
+              className="fp-router-pill"
+            />
+            <text
+              x={foreignRouter.x}
+              y={foreignRouter.y + P(27)}
+              textAnchor="middle"
+              className="fp-router-name"
+              fontSize={P(12)}
+            >
+              {foreignRouter.name}
+            </text>
+          </g>
+        )}
         {(() => {
           const { singles, clusters } = clusterDots(dots, P(12), focusId);
           return (

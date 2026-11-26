@@ -5425,6 +5425,9 @@ td:nth-child(4) {
   .home-col > * {
     order: 7;
   }
+  .home-ap-only-card {
+    order: 0;
+  }
   .home-o-needs {
     order: 1;
   }
@@ -5524,4 +5527,110 @@ td:nth-child(4) {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* AP-only mode UI (AO1) and foreign router node styles (AO5). Tokens only. */
+.router-required-wrap:not(.offload-card) {
+  margin-block: var(--space-4);
+}
+.home-ap-only-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.home-ap-only-status {
+  margin-top: var(--space-2);
+  font-size: var(--fs-small);
+}
+.home-ap-only-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.home-ap-only-check {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  margin-bottom: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.ap-only-why,
+.ap-only-expert-reasons {
+  margin-top: var(--space-3);
+}
+.ap-only-reason-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
+  color: var(--text-soft);
+  font-size: var(--fs-small);
+}
+.devices-unmanaged-note {
+  margin-bottom: var(--space-3);
+}
+.devices-unmanaged-note > div {
+  flex: 1;
+  min-width: 0;
+}
+.devices-unmanaged-note-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.net-link.unmanaged {
+  stroke: color-mix(in srgb, var(--white) 38%, transparent);
+  stroke-dasharray: 4 5;
+}
+.net-node.router.unmanaged rect {
+  fill: color-mix(in srgb, var(--white) 10%, transparent);
+  stroke: color-mix(in srgb, var(--white) 42%, transparent);
+  stroke-dasharray: 4 4;
+}
+.net-node.unmanaged .net-icon {
+  opacity: 0.78;
+}
+.net-node.unmanaged .net-sub {
+  opacity: 0.85;
+}
+.topo-node.unmanaged rect {
+  stroke-dasharray: 5 4;
+}
+.topo-node.unmanaged:hover rect,
+.topo-node.unmanaged:focus-visible rect {
+  stroke: var(--muted);
+}
+.fp-dot.unmanaged {
+  border: 1.5px dashed var(--muted);
+  background: var(--surface-2);
+}
+.fp-router-unmanaged {
+  fill: var(--surface-2);
+  stroke: var(--muted);
+  stroke-width: 1.8px;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+.fp-router-icon {
+  color: var(--muted);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.fp-router-pill {
+  fill: var(--surface-2);
+  stroke: var(--line-strong);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.fp-router-name {
+  fill: var(--text-soft);
+  font-weight: 600;
 }
