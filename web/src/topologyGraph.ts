@@ -1,3 +1,4 @@
+import { FOREIGN_ROUTER_ID, type ForeignRouterNodeInfo } from "./networkMode";
 import type { ConnectionLink, NetworkSwitch } from "./types";
 
 // Pure helpers for the topology drawing (C4, docs/connections.md section 3). The graph renders
@@ -105,4 +106,13 @@ export function resolveDepths(
   }
   for (const id of ids) if (!depth.has(id)) depth.set(id, fallback);
   return depth;
+}
+
+// Root parent below Internet on the topology graph: managed router when present,
+// unmanaged foreign router node in AO5 AP-only mode, or direct Internet fallback.
+export function topologyRootParent(
+  routerDeviceId: string | undefined,
+  foreignRouter: Pick<ForeignRouterNodeInfo, "id"> | null,
+): string {
+  return routerDeviceId ?? (foreignRouter ? FOREIGN_ROUTER_ID : "internet");
 }

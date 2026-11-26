@@ -111,6 +111,7 @@ type Props = {
   onRemove: (d: Device) => void;
   onReviewChanges: (d: Device) => void;
   onSetWifiAbsent: (d: Device, absent: boolean) => void;
+  onAddRouter?: () => void;
   onChanged: () => void;
 };
 
@@ -130,6 +131,7 @@ export default function DevicePage({
   onRemove,
   onReviewChanges,
   onSetWifiAbsent,
+  onAddRouter,
   onChanged,
 }: Props) {
   const snapshotClients = useNetworkState().state?.clients;
@@ -696,7 +698,13 @@ export default function DevicePage({
 
       {tab === "settings" &&
         (role === "admin" ? (
-          <DeviceSettings devices={devices} role={role} simple={simple} onRead={setSettingsRead} />
+          <DeviceSettings
+            devices={devices}
+            role={role}
+            simple={simple}
+            onAddRouter={onAddRouter}
+            onRead={setSettingsRead}
+          />
         ) : (
           <div className="notice">Device settings are available to administrators.</div>
         ))}

@@ -88,11 +88,13 @@ export default function DeviceSettings({
   devices,
   role,
   simple = false,
+  onAddRouter,
   onRead,
 }: {
   devices: Device[];
   role: string;
   simple?: boolean;
+  onAddRouter?: () => void;
   onRead?: (read: { at: string; source: string } | null) => void;
 }) {
   const [deviceId, setDeviceId] = useState(deviceFromPath),
@@ -848,6 +850,7 @@ export default function DeviceSettings({
                     device={selectedDevice}
                     role={role}
                     simple={simple}
+                    onAddRouter={onAddRouter}
                     onApplied={() => void refreshSettings()}
                   />
                 )}

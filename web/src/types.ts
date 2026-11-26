@@ -385,6 +385,26 @@ export type WifiClient = {
   room_source?: "" | "calibrated" | "pin" | "home_assistant";
   pinned_room_id?: string;
 };
+export type NetworkMode = "router" | "ap_only";
+export type RouterKind = "openwrt" | "other" | "unknown";
+export type RouterCapabilityAction =
+  | "preview_vlan_apply"
+  | "start_vlan_apply"
+  | "preview_vlan_path_test"
+  | "run_vlan_path_test"
+  | "preview_guest_wizard"
+  | "preview_dhcp_reservation"
+  | "apply_dhcp_reservation"
+  | "apply_device_offload";
+export type RouterFingerprint = {
+  kind: RouterKind;
+  label?: string;
+  address: string;
+  checked_at: string;
+  luci: boolean;
+  dropbear: boolean;
+};
+
 // NetworkState is the canonical snapshot pages read (plan.md Section 18). generated_at is when
 // the server built it, so a page can show how fresh the facts are.
 // state_version moves whenever stored device state changes; pages poll it instead of the whole
@@ -404,6 +424,10 @@ export type NetworkState = {
   // C3 puts the connections store in the shared snapshot; the topology graph uses it when the
   // standalone endpoint is unavailable.
   links?: ConnectionLink[];
+  // Derived on the server from managed device roles (AP-only mode, AO0/AO2).
+  network_mode?: NetworkMode;
+  router_kind?: RouterKind;
+  router_kind_claim?: string;
 };
 export type CalibrationRoom = {
   room_id: string;
@@ -1008,6 +1032,7 @@ export type IpamRouter = {
   has_leases: boolean;
 };
 export type IpamView = {
+  network_mode?: NetworkMode;
   subnets: IpamSubnet[];
   addresses: IpamAddress[];
   routers: IpamRouter[];

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { useNetworkState } from "../networkState";
+import { isApOnlyMode } from "../networkMode";
+import { useOptionalNetworkState } from "../networkState";
 import { useUIPrefsContext } from "../useUIPrefs";
 import { startPoll } from "../useApi";
 import {
@@ -17,6 +18,7 @@ import type {
   Device,
   NetworkPlan as Plan,
   NetworkPlanFinding,
+  NetworkState,
   Role,
   VlanAPApplyRun,
   VlanApplyRun,
@@ -41,6 +43,7 @@ import HoracoSwitchRecipe from "./vlan/HoracoSwitchRecipe";
 import VlanWizard from "./vlan/VlanWizard";
 import { buildSsidPreviewPayload } from "./vlan/vlanWizardHelpers";
 import LinkByWifiCard from "./mesh/LinkByWifiCard";
+import RouterRequiredCard from "./RouterRequiredCard";
 
 const presets = [
   {
@@ -96,9 +99,23 @@ function serviceTargets(text: string) {
 
 // VLAN plan, phase V2 (pillar 8). Read-only: reads every device and shows the exact
 // UCI changes, blockers and the switch checklist. Nothing is applied or stored.
-export default function NetworkPlan({ role }: { role: Role }) {
+export default function NetworkPlan({
+  role,
+  onAddRouter,
+  networkState: networkStateProp,
+  simple: simpleProp,
+}: {
+  role: Role;
+  onAddRouter?: () => void;
+  networkState?: NetworkState | null;
+  simple?: boolean;
+}) {
   const isAdmin = role === "admin";
-  const { simple } = useUIPrefsContext();
+  const uiSimple = useUIPrefsContext().simple;
+  const simple = simpleProp ?? uiSimple;
+  const netCtx = useOptionalNetworkState();
+  const netState = networkStateProp !== undefined ? networkStateProp : netCtx?.state;
+  const apOnly = isApOnlyMode(netState);
   const [preset, setPreset] = useState<string>("guest");
   const [name, setName] = useState("");
   const [vlanID, setVLANID] = useState("");
@@ -125,7 +142,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
   const [applying, setApplying] = useState(false);
   const [apTarget, setAPTarget] = useState("");
   const [routerRunID, setRouterRunID] = useState("");
-  const devices: Device[] = useNetworkState().state?.devices ?? [];
+  const devices: Device[] = netState?.devices ?? [];
   const [apApply, setAPApply] = useState<VlanAPApplyRun | null>(null);
   const [apApplies, setAPApplies] = useState<VlanAPApplyRun[]>([]);
   const [apAck, setAPAck] = useState(false);
@@ -149,7 +166,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
   const poll = useRef<(() => void) | null>(null);
 
   async function loadApplies() {
-    if (!isAdmin) return;
+    if (!isAdmin || apOnly) return;
     try {
       const [router, ap, ssids] = await Promise.all([
         apiJSON<VlanApplyRun[]>(
@@ -180,7 +197,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
   }
   useEffect(() => {
     void loadApplies();
-  }, [isAdmin]);
+  }, [isAdmin, apOnly]);
   useEffect(
     () => () => {
       if (poll.current) poll.current?.();
@@ -482,6 +499,21 @@ export default function NetworkPlan({ role }: { role: Role }) {
     }
   }
 
+  if (apOnly) {
+    return (
+      <div className="network-plan">
+        <RouterRequiredCard
+          action="preview_vlan_apply"
+          role={role}
+          simple={simple}
+          onAddRouter={onAddRouter}
+        />
+        <WidgetBoundary name="Link by Wi-Fi">
+          <LinkByWifiCard role={role} simple={simple} />
+        </WidgetBoundary>
+      </div>
+    );
+  }
   if (simple) return <VlanWizard isAdmin={isAdmin} />;
   if (!isAdmin) return <div className="notice">Only administrators can build a VLAN plan.</div>;
 

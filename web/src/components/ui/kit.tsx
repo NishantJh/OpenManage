@@ -5,6 +5,7 @@ import { useDialog } from "./dialog";
 import { readDevicesNow } from "../../stateRefresh";
 import { focusAttr } from "../../focus";
 import { DeviceArt, artKind } from "./DeviceArt";
+import type { DeviceArtState } from "./DeviceArt";
 import { Illustration } from "./Illustration";
 import type { IllustrationName } from "./Illustration";
 
@@ -493,9 +494,10 @@ export function DevicePicker({
     // Devices list extras (UX5); the pickers leave them unset.
     statusLabel?: string;
     statusTone?: StatusTone;
-    artState?: "online" | "attention" | "offline";
+    artState?: DeviceArtState;
     connected?: string;
     firmwarePill?: { label: string; tone: StatusTone };
+    unmanaged?: boolean;
   }[];
   onPick: (id: string) => void;
 }) {
@@ -504,21 +506,23 @@ export function DevicePicker({
       {devices.map((device) => {
         const status = device.status ?? "unknown";
         const kindLabel = device.role === "router" ? "Router" : "Access point";
-        return (
-          <button
-            key={device.id}
-            type="button"
-            className={"ui-device-card" + (status === "offline" ? " is-offline" : "")}
-            onClick={() => onPick(device.id)}
-          >
-            <span className="ui-device-art" aria-hidden="true">
+        const cardInner = (
+          <>
+            <span className="ui-device-art" aria-hidden={device.unmanaged ? undefined : true}>
               <DeviceArt
                 kind={artKind(device.role, device.model)}
                 state={
                   device.artState ??
-                  (status === "offline" ? "offline" : status === "online" ? "online" : "attention")
+                  (device.unmanaged
+                    ? "unmanaged"
+                    : status === "offline"
+                      ? "offline"
+                      : status === "online"
+                        ? "online"
+                        : "attention")
                 }
                 size={84}
+                label={device.unmanaged ? device.name : undefined}
               />
             </span>
             <span className="ui-device-head">
@@ -536,17 +540,20 @@ export function DevicePicker({
                         ? "warn"
                         : "mute")
                 }
+                dot={!device.unmanaged}
               >
                 {device.statusLabel ??
-                  (status === "online"
-                    ? "Online"
-                    : status === "offline"
-                      ? "Offline"
-                      : status === "degraded"
-                        ? "Degraded"
-                        : status === "unknown"
-                          ? "Not checked yet"
-                          : status)}
+                  (device.unmanaged
+                    ? "Not managed"
+                    : status === "online"
+                      ? "Online"
+                      : status === "offline"
+                        ? "Offline"
+                        : status === "degraded"
+                          ? "Degraded"
+                          : status === "unknown"
+                            ? "Not checked yet"
+                            : status)}
               </StatusPill>
             </span>
             <span className="ui-device-model">
@@ -582,6 +589,27 @@ export function DevicePicker({
                 )}
               </span>
             )}
+          </>
+        );
+        if (device.unmanaged) {
+          return (
+            <article
+              key={device.id}
+              className="ui-device-card is-unmanaged"
+              aria-label={device.name}
+            >
+              {cardInner}
+            </article>
+          );
+        }
+        return (
+          <button
+            key={device.id}
+            type="button"
+            className={"ui-device-card" + (status === "offline" ? " is-offline" : "")}
+            onClick={() => onPick(device.id)}
+          >
+            {cardInner}
           </button>
         );
       })}

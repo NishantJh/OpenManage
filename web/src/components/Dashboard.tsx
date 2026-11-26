@@ -39,6 +39,8 @@ export default function Dashboard({
     [notice, setNotice] = useState(""),
     [showWizard, setShowWizard] = useState(false),
     [wizardDevice, setWizardDevice] = useState<Device | null>(null),
+    [wizardRole, setWizardRole] = useState<"access_point" | "router">("access_point"),
+    [wizardAddress, setWizardAddress] = useState(""),
     [configDevice, setConfigDevice] = useState<Device | null>(null),
     [changingPassword, setChangingPassword] = useState(false),
     [twoStepOpen, setTwoStepOpen] = useState(false),
@@ -83,8 +85,14 @@ export default function Dashboard({
       : [];
   const needsYou = attentionItems.length;
   const updatesReady = attentionItems.filter((i) => i.source === "firmware").length;
-  const openWizard = (d: Device | null) => {
+  const openWizard = (
+    d: Device | null,
+    defaultRole: "access_point" | "router" = "access_point",
+    defaultAddress = "",
+  ) => {
     setWizardDevice(d);
+    setWizardRole(defaultRole);
+    setWizardAddress(defaultAddress);
     setShowWizard(true);
   };
   const reviewChanges = (d: Device) => {
@@ -119,6 +127,7 @@ export default function Dashboard({
         onTwoStep={() => setTwoStepOpen(true)}
         onApiTokens={() => setTokensOpen(true)}
         onAddDevice={() => openWizard(null)}
+        onAddRouter={() => openWizard(null, "router")}
         overlays={
           <>
             {healthDevice && (
@@ -196,6 +205,8 @@ export default function Dashboard({
             {showWizard && (
               <AddApWizard
                 existing={wizardDevice}
+                defaultRole={wizardRole}
+                defaultAddress={wizardAddress}
                 onClose={() => setShowWizard(false)}
                 onAdvanced={() => {
                   setShowWizard(false);
@@ -282,6 +293,7 @@ export default function Dashboard({
             return load();
           }}
           onAdd={() => openWizard(null)}
+          onAddRouter={(address) => openWizard(null, "router", address ?? "")}
           onPrepare={() => setShowPrepare(true)}
           onEnroll={(d) => {
             if (d.has_key) {

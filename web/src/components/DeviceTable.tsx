@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { navigate } from "../nav";
 import { useUIPrefsContext } from "../useUIPrefs";
 import type { Device } from "../types";
+import { isApOnlyMode, routerKindOf } from "../networkMode";
 import { useNetworkState } from "../networkState";
 import DeviceCards from "./devices/DeviceCards";
 import DevicesTable from "./devices/DevicesTable";
@@ -24,6 +25,7 @@ export default function DeviceTable({
   error,
   onRefresh,
   onAdd,
+  onAddRouter,
   onQuery,
 }: {
   devices: Device[];
@@ -34,6 +36,7 @@ export default function DeviceTable({
   error?: string;
   onRefresh?: () => void;
   onAdd: () => void;
+  onAddRouter?: () => void;
   onQuery: (query: string) => void;
 }) {
   const ui = useUIPrefsContext();
@@ -42,6 +45,8 @@ export default function DeviceTable({
     parseDevicesView(window.location.search, window.matchMedia("(max-width: 760px)").matches),
   );
   const { state: networkState } = useNetworkState();
+  const apOnly = isApOnlyMode(networkState);
+  const routerKind = routerKindOf(networkState);
 
   // The width picks the default; an explicit ?view= sticks. Back/forward re-reads the URL.
   useEffect(() => {
@@ -97,7 +102,10 @@ export default function DeviceTable({
           filterActive={status !== "all"}
           onOpen={(id) => navigate("/devices/" + id)}
           onAdd={onAdd}
+          onAddRouter={onAddRouter}
           onShowAll={() => setStatus("all")}
+          apOnly={apOnly}
+          routerKind={routerKind}
         />
       ) : (
         <DevicesTable
@@ -110,10 +118,13 @@ export default function DeviceTable({
           onChip={setStatus}
           onRefresh={onRefresh}
           onAdd={onAdd}
+          onAddRouter={onAddRouter}
           onQuery={onQuery}
           columns={ui.prefs.table_cols["devices"]}
           onColumns={(cols) => void ui.setTableCols("devices", cols)}
           expert={!ui.simple}
+          apOnly={apOnly}
+          routerKind={routerKind}
         />
       )}
       {error && <div className="error">{error}</div>}

@@ -22,6 +22,7 @@ import {
 import { activityKind, activityParts } from "../activity";
 import { activityKindIcon } from "./AuditLog";
 import { navigate } from "../nav";
+import { isApOnlyMode, routerKindOf } from "../networkMode";
 import { useNetworkState, useSharedUsage } from "../networkState";
 import type {
   AttentionItem,
@@ -50,6 +51,7 @@ import {
 } from "./ui";
 import ClaimCheckCard from "./ClaimCheckCard";
 import FinishSetupCard from "./FinishSetupCard";
+import HomeApOnlyCard from "./HomeApOnlyCard";
 import TidyUpCard from "./TidyUpCard";
 import WelcomeFlow from "./WelcomeFlow";
 import { WELCOME_KEY, shouldShowWelcome } from "../welcome";
@@ -107,6 +109,7 @@ export default function Home({
   loading,
   loadError,
   onAdd,
+  onAddRouter,
   onPrepare,
   simple,
   attention,
@@ -121,13 +124,17 @@ export default function Home({
   loading: boolean;
   loadError?: string;
   onAdd: () => void;
+  onAddRouter?: (address?: string) => void;
   onPrepare: () => void;
   simple?: boolean;
   attention: ReturnType<typeof useAttention>;
   onReviewChanges: (d: Device) => void;
 }) {
+  const networkState = useNetworkState().state;
+  const apOnly = isApOnlyMode(networkState);
+  const routerKind = routerKindOf(networkState);
   // Clients come from the shared snapshot (N6); null until it has loaded.
-  const clients: WifiClient[] | null = useNetworkState().state?.clients ?? null;
+  const clients: WifiClient[] | null = networkState?.clients ?? null;
   const usage = useSharedUsage();
   const [helpOpen, setHelpOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -289,6 +296,8 @@ export default function Home({
         items={heroItems}
         loading={loading || attention.state.phase === "loading"}
         greeting={greeting() + ", " + username}
+        apOnly={apOnly}
+        routerKind={routerKind}
         onFix={fixItem}
         onChecks={() => navigate("/checks")}
         onTroubleshoot={role === "admin" ? () => setHelpOpen(true) : undefined}
@@ -296,6 +305,15 @@ export default function Home({
 
       <div className="home-cols">
         <div className="home-col home-col-main">
+          {apOnly && (
+            <HomeApOnlyCard
+              role={role}
+              simple={simple}
+              routerKind={routerKind}
+              devices={devices}
+              onAddRouter={onAddRouter ?? (() => navigate("/devices"))}
+            />
+          )}
           <div className={cardClass("home-needs home-o-needs", "needs")}>
             <div className="home-needs-main">
               {simple && !showAll && heroItems.length > 0 ? (

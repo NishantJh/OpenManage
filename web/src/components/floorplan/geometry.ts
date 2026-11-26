@@ -1,4 +1,5 @@
 import type {
+  FloorPlacement,
   FloorPlan as Plan,
   FloorRoom,
   FloorWalls,
@@ -494,4 +495,34 @@ export function edgeSnap(vals: number[], to: number[]): { d: number; at: number 
 export function wallsOf(rooms: FloorRoom[], skip: string) {
   const o = rooms.filter((r) => r.id !== skip);
   return { xs: o.flatMap((r) => [r.x, r.x + r.w]), ys: o.flatMap((r) => [r.y, r.y + r.h]) };
+}
+
+export type ForeignRouterMapNode = {
+  id: string;
+  name: string;
+  detail: string;
+  x: number;
+  y: number;
+};
+
+// Computes a deterministic read-only canvas position for the unmanaged foreign router (AO5).
+// Never stored in floor_plan.placements (the Go handler requires enrolled device UUIDs).
+export function foreignRouterCanvasPos(
+  rooms: Pick<FloorRoom, "x" | "y" | "w" | "h">[],
+  placements: Pick<FloorPlacement, "x" | "y">[],
+): { x: number; y: number } {
+  if (rooms.length === 0) {
+    let x = 2.2;
+    const y = 1.5;
+    while (placements.some((p) => Math.hypot(p.x - x, p.y - y) < 1.3)) x += 2.2;
+    return { x, y };
+  }
+  const minX = Math.min(...rooms.map((r) => r.x));
+  const maxX = Math.max(...rooms.map((r) => r.x + r.w));
+  const maxY = Math.max(...rooms.map((r) => r.y + r.h));
+  // Keep right and clear of the bottom-left SVG ScaleBar even on narrow 390 px screens.
+  let x = Math.max(minX + 4.8, maxX - 1.8);
+  const y = maxY + 1.1;
+  while (placements.some((p) => Math.hypot(p.x - x, p.y - y) < 1.3)) x += 2.4;
+  return { x, y };
 }
