@@ -203,7 +203,7 @@ export default function AppShell({
             label: "Open a port (needs OpenWrt router)",
             hint: "Firewall / DNS",
             keywords: "port forward nat dns firewall router",
-            run: () => navigate("/devices"),
+            run: () => navigate("/"),
           },
           {
             id: "act-aponly-dhcp",
