@@ -14,6 +14,10 @@ import (
 var (
 	webAPIPathRe  = regexp.MustCompile("[\"'`](/api/[^\"'`\\s]*)[\"'`]")
 	webTemplateRe = regexp.MustCompile(`\$\{[^}]*\}`)
+	// Dark-gated routes are omitted from registerRoutes until their gate flips to true.
+	darkGatedRoutes = map[string]bool{
+		"/api/usage/flows": !liveFlowsUnlocked,
+	}
 )
 
 // registeredRoutePaths returns every path pattern passed to registerRoutes, split into segments.
@@ -110,7 +114,7 @@ func TestWebAPIPathsHaveRoutes(t *testing.T) {
 			if strings.HasSuffix(path, "/") || strings.HasSuffix(path, "{x}") && !strings.Contains(m[1], "/{x}") {
 				found = pathPrefixHasRoute(routes, path)
 			} else {
-				found = pathHasRoute(routes, path)
+				found = pathHasRoute(routes, path) || darkGatedRoutes[path]
 			}
 			if !found {
 				t.Errorf("%s calls %s but no route is registered for it", p, m[1])
