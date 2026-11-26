@@ -1286,6 +1286,9 @@
   background: var(--rgba-4-8-13-a0720);
   backdrop-filter: blur(6px);
 }
+.ui-modal-overlay-confirm {
+  z-index: var(--z-confirm);
+}
 .ui-modal {
   width: min(560px, 100%);
   max-height: calc(100vh - 36px);

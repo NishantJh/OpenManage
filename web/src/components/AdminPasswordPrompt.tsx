@@ -38,7 +38,12 @@ export default function AdminPasswordPrompt() {
     if (password) finish(password);
   };
   return (
-    <Modal title="Confirm with your password" subtitle={ask.reason} onClose={() => finish(null)}>
+    <Modal
+      confirm
+      title="Confirm with your password"
+      subtitle={ask.reason}
+      onClose={() => finish(null)}
+    >
       <form onSubmit={submit}>
         <label>
           Your password
