@@ -21,6 +21,7 @@ import { physicalPorts } from "./PortTiles";
 import PortGrid from "./ports/PortGrid";
 import { usageOffloadNote } from "./fasterRoutingHelpers";
 import { usageEmptyTitle } from "./usageEmpty";
+import LiveConnectionsCard from "./LiveConnectionsCard";
 import { bytesText } from "./ui/format";
 import {
   Button,
@@ -574,6 +575,11 @@ export default function Usage({
             ) : undefined
           }
         />
+        <LiveConnectionsCard
+          role={role}
+          enabled={usage.live_connections_enabled}
+          className="usage-section"
+        />
       </div>
     );
   }
@@ -875,6 +881,11 @@ export default function Usage({
           </tbody>
         </Table>
       </div>
+      <LiveConnectionsCard
+        role={role}
+        enabled={usage?.live_connections_enabled}
+        className="usage-section"
+      />
       {dialog}
     </div>
   );

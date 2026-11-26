@@ -1734,6 +1734,31 @@ export type UsageView = {
   collecting?: boolean;
   offload_software?: boolean;
   offload_hardware?: boolean;
+  live_connections_enabled?: boolean;
+};
+export type UsageFlowTop = {
+  dst: string;
+  port: number;
+  proto: string;
+  service?: string;
+  up_bytes: number;
+  down_bytes: number;
+  offloaded: boolean;
+};
+export type UsageFlowDevice = {
+  name: string;
+  ip: string;
+  connections: number;
+  up_bytes: number;
+  down_bytes: number;
+  top: UsageFlowTop[];
+};
+export type UsageFlowsView = {
+  available: boolean;
+  accounting: boolean;
+  total_connections: number;
+  read_at: string;
+  devices: UsageFlowDevice[];
 };
 export type ClientUsage = {
   id: string;
