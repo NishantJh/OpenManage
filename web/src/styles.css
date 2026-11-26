@@ -5616,6 +5616,7 @@ td:nth-child(4) {
 .fp-router-name {
   fill: var(--text-soft);
   font-weight: 600;
+}
 
 /* Live connections card (B3b, dark behind live_connections_enabled). */
 .live-flows-card {
