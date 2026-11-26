@@ -13,7 +13,7 @@ Contents:
 
 ## Bandwidth and flow tracking: design (B0)
 
-Pillar 6, plan Section 13. Status: B1a-B1c and B2a-B2c are built; B3a is built dark behind `liveFlowsUnlocked`; B2d (optional) and B3b remain. B0 still needs the 24.10 lab run. Build plan for B2 and B3 (slices, touch points, done-when): [bandwidth-b2-b3.md](#bandwidth-b2-and-b3-build-plan); where it differs from the notes below, it wins.
+Pillar 6, plan Section 13. Status: B1a-B1c and B2a-B2c are built; B3a and B3b are built dark behind `liveFlowsUnlocked`; B2d (optional) remains. B0 still needs the 24.10 lab run. Build plan for B2 and B3 (slices, touch points, done-when): [bandwidth-b2-b3.md](#bandwidth-b2-and-b3-build-plan); where it differs from the notes below, it wins.
 
 ### Goal
 
@@ -149,9 +149,12 @@ Done when: tests pass; on the main router the answer lists the test PC with its 
 
 ### B3b: Live connections card (UI, admin only)
 
-- `Usage.tsx`, last section: "Live connections" with one button "Show now". Result is one row per device ("Laptop: 42 connections, 1.2 GB so far"); click a row for its top 10 destinations (address, service, bytes). Bytes are totals since each connection opened, not speed; say so in one line.
-- States: not available (no router with Internet port, or file missing), no byte counts ("install nlbwmon for sizes"), reading, error.
-- `types.ts`, `demo.ts` as in B2c.
+Status: built dark 2026-11-26 behind `live_connections_enabled` (`liveFlowsUnlocked` in `live_flows_gate.go`).
+
+- `Usage.tsx`, last section (`LiveConnectionsCard.tsx` + `liveConnections.ts`): admin only, hidden completely unless `usage.live_connections_enabled === true`. One `"Show now"` button reads `GET /api/usage/flows` once per click (no polling).
+- Normal state: shows `"Bytes since each connection opened, not speed."`, one row per device (name/IP, connection count, down/up/total bytes), click/keyboard expand to reveal the device's top 10 destinations (destination, service/port, protocol, down/up bytes, `Offloaded` pill and note when offloaded).
+- States: idle, reading (skeleton), error (with Try again), unavailable (`available:false`), empty, and accounting-off (`accounting:false`, shows connection counts only without guessing byte sizes).
+- `types.ts`, `demo.ts` (locked by default; `?live-flows`, `?flows-unavailable`, `?flows-no-acct` for demo testing), and `LiveConnectionsCard.test.ts` (Vitest).
 
 Done when: build passes; demo mode works; operator does not see the card; screenshots in the PR.
 
