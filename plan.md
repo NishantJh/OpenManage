@@ -78,7 +78,7 @@ Nothing is marked verified without device evidence; each result is labelled Prov
 - **Guest Wi-Fi** ([guest-wifi](docs/guest-wifi.md)): real Telegram bot; hostapd key reload on a real device; guest passphrase after a flash.
 - **Bandwidth** ([bandwidth](docs/bandwidth.md)): main-router accuracy checks, 24.10 probe (lab item 6 done 2026-11-24: FDB, hostapd `bytes` and nlbwmon direction proven); main router 2026-11-24: B2a and B2b (1 GB load, 100 % match) proven, [main-router](docs/tests/main-router-2026-11-24.md)). Usage first-read wait fixed.
 - **Central settings** ([settings](docs/settings.md)): full checklist on the AX23 and main router (keys, passphrases, management address, DHCP/DNS guards, fleet Wi-Fi, templates).
-- **VLANs** ([vlans](docs/vlans.md)): end-to-end live test on the AX23 and main router, including the failure drill. Router-only VLAN 20 apply/undo proven on main router 2026-11-24; switch, AX23 and phone steps not run.
+- **VLANs** ([vlans](docs/vlans.md)): end-to-end live test on the AX23 and main router, including the failure drill. Router-only VLAN 20 apply/undo proven on main router 2026-11-24; switch, AX23 and phone steps not run; L1 found SSID-undo health and AP-undo guard bugs, fixed.
 - **Interface** ([ui](docs/ui.md)): desktop and phone check after deploy.
 - **RADIUS** ([radius](docs/radius.md)): iPhone, Android and Windows clients.
 

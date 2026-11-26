@@ -115,3 +115,32 @@ func TestVLANAPApplyRunStored(t *testing.T) {
 		t.Fatalf("list: %d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestVLANAPUndoBlockedByLiveSSID(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	var apID int64
+	if err := a.db.QueryRow(ctx, `INSERT INTO vlan_ap_apply_runs
+		(vlan_id,name,preset,ap_device_id,ap_name,status,expires_at)
+		VALUES (20,'guest','guest',$1,'Attic AP','applied',NOW()+INTERVAL '10 minutes') RETURNING id`, ids["AP1"]).Scan(&apID); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.liveVLANSSIDOnAPRun(ctx, apID); got != "" {
+		t.Fatalf("no SSID yet, got %q", got)
+	}
+	var ssidID int64
+	if err := a.db.QueryRow(ctx, `INSERT INTO vlan_ssid_runs
+		(ap_apply_id,ap_device_id,ap_name,vlan_id,name,ssid,mode,status,expires_at)
+		VALUES ($1,$2,'Attic AP',20,'guest','GuestNet','new','applied',NOW()+INTERVAL '10 minutes') RETURNING id`, apID, ids["AP1"]).Scan(&ssidID); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.liveVLANSSIDOnAPRun(ctx, apID); got != "GuestNet" {
+		t.Fatalf("live SSID not seen: %q", got)
+	}
+	if _, err := a.db.Exec(ctx, `UPDATE vlan_ssid_runs SET status='undone' WHERE id=$1`, ssidID); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.liveVLANSSIDOnAPRun(ctx, apID); got != "" {
+		t.Fatalf("undone SSID still blocks: %q", got)
+	}
+}

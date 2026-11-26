@@ -39,6 +39,9 @@ type stagedApplySpec struct {
 	// NoHealth turns the built-in service health check off (it watches dnsmasq and the
 	// radios that were up before the apply, by what Touched lists).
 	NoHealth bool
+	// RemovesWifi says the change deletes a Wi-Fi interface, so its hostapd object is
+	// expected to be gone after the apply (the health check must not roll that back).
+	RemovesWifi bool
 	// DFS lists the radios this batch moves to a DFS channel (only when the gate is open).
 	// The built-in health check waits for each radio's radar check instead of judging it by
 	// "up"; a radio hostapd moved after radar is reported through dfsApply.Moved.

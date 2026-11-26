@@ -253,6 +253,10 @@ func (a *app) startVLANAPApply(w http.ResponseWriter, r *http.Request, undo bool
 			writeError(w, http.StatusConflict, "this AP change is not applied")
 			return
 		}
+		if ssid := a.liveVLANSSIDOnAPRun(r.Context(), id); ssid != "" {
+			writeError(w, http.StatusConflict, "Wi-Fi network \""+ssid+"\" still uses this VLAN; remove that Wi-Fi network first, then undo the VLAN")
+			return
+		}
 	} else {
 		if run.Status != "previewed" {
 			writeError(w, http.StatusConflict, "this AP preview is no longer runnable")
@@ -392,4 +396,17 @@ func (a *app) listVLANAPApplies(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// liveVLANSSIDOnAPRun returns the SSID of a Wi-Fi mapping still bound to this AP VLAN run
+// (applied, or in a state that may have left the SSID on the device), or "". Undoing the
+// VLAN first would leave that SSID broadcasting on a network that no longer exists.
+func (a *app) liveVLANSSIDOnAPRun(ctx context.Context, apApplyID int64) string {
+	var ssid string
+	err := a.db.QueryRow(ctx, `SELECT ssid FROM vlan_ssid_runs
+		WHERE ap_apply_id=$1 AND status IN ('applied','applying','undoing','failed') ORDER BY id DESC LIMIT 1`, apApplyID).Scan(&ssid)
+	if err != nil {
+		return ""
+	}
+	return ssid
 }
