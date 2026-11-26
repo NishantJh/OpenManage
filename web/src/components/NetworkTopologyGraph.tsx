@@ -7,14 +7,17 @@ import type {
   NetworkDevice,
   NetworkLink,
   NetworkSwitch,
+  RouterKind,
   UsageInterface,
   WifiClient,
 } from "../types";
+import { foreignRouterNode } from "../networkMode";
 import {
   buildConnectionEdges,
   linkLookWord,
   resolveDepths,
   switchNodeID,
+  topologyRootParent,
   type ConnectionEdge,
   type LinkLook,
 } from "../topologyGraph";
@@ -36,6 +39,9 @@ type Node = {
   sub: string;
   x: number;
   y: number;
+  unmanaged?: boolean;
+  detailTitle?: string;
+  detailText?: string;
   device?: NetworkDevice;
   sw?: NetworkSwitch;
 };
@@ -74,6 +80,8 @@ export default function NetworkTopologyGraph({
   connectionLinks,
   hasLinkFeed,
   canEdit,
+  apOnly = false,
+  routerKind = "unknown",
   onLinksChanged,
 }: {
   devices: NetworkDevice[];
@@ -84,6 +92,8 @@ export default function NetworkTopologyGraph({
   connectionLinks: ConnectionLink[];
   hasLinkFeed: boolean;
   canEdit: boolean;
+  apOnly?: boolean;
+  routerKind?: RouterKind;
   onLinksChanged: () => void | Promise<void>;
 }) {
   const idPrefix = useId();
@@ -91,6 +101,12 @@ export default function NetworkTopologyGraph({
   const [picked, setPicked] = useState<string | null>(null);
   const [fix, setFix] = useState<"change" | "switch" | null>(null);
   const router = devices.find((d) => d.role === "router");
+  const foreign =
+    !router && apOnly
+      ? foreignRouterNode({ network_mode: "ap_only", router_kind: routerKind }, [])
+      : null;
+  const topRouterId = router?.device_id ?? foreign?.id ?? null;
+  const rootParent = topologyRootParent(router?.device_id, foreign);
   const others = devices.filter((d) => d !== router);
   const linkOf = new Map(links.map((l) => [l.device_id, l]));
   const enrolledIPs = new Set(devices.map((d) => d.address).filter(Boolean));
@@ -189,7 +205,7 @@ export default function NetworkTopologyGraph({
   // no feed at all, keep the pre-C4 rule so the map still works on an older server.
   const known = new Set<string>([
     "internet",
-    ...(router ? [router.device_id] : []),
+    ...(topRouterId ? [topRouterId] : []),
     ...items.map((it) => it.id),
   ]);
   const connectionByChild = buildConnectionEdges(
@@ -200,19 +216,19 @@ export default function NetworkTopologyGraph({
   const legacyParent = (it: (typeof items)[number]) => {
     const d = it.device;
     const l = d ? linkOf.get(d.device_id) : undefined;
-    if (d?.uplink_kind === "router") return router?.device_id ?? "internet";
+    if (d?.uplink_kind === "router") return rootParent;
     if (d?.uplink_kind === "switch" && d.uplink_name.trim()) {
       const managed = l?.behind_device_id;
       if (managed && known.has(managed)) return managed;
       return switchNodeID(d.uplink_name);
     }
     if (d && l?.behind_device_id && known.has(l.behind_device_id)) return l.behind_device_id;
-    return router?.device_id ?? "internet";
+    return rootParent;
   };
   const fdbParent = (it: (typeof items)[number]) => {
     const l = it.device ? linkOf.get(it.device.device_id) : undefined;
     if (l?.behind_device_id && known.has(l.behind_device_id)) return l.behind_device_id;
-    return router?.device_id ?? "internet";
+    return rootParent;
   };
   const parentOf = new Map<string, string>();
   for (const it of items) {
@@ -223,9 +239,9 @@ export default function NetworkTopologyGraph({
 
   const depthParents = new Map(parentOf);
   const depthIDs = items.map((it) => it.id);
-  if (router) {
-    depthParents.set(router.device_id, "internet");
-    depthIDs.push(router.device_id);
+  if (topRouterId) {
+    depthParents.set(topRouterId, "internet");
+    depthIDs.push(topRouterId);
   }
   const depths = resolveDepths(depthParents, depthIDs, "internet", 2);
   for (const it of items) depths.set(it.id, Math.max(2, depths.get(it.id) ?? 2));
@@ -235,7 +251,7 @@ export default function NetworkTopologyGraph({
   const levels = [...new Set(items.map((it) => depths.get(it.id) ?? 2))].sort((a, b) => a - b);
   const order = new Map<string, number>([
     ["internet", 0],
-    ...(router ? ([[router.device_id, 1]] as [string, number][]) : []),
+    ...(topRouterId ? ([[topRouterId, 1]] as [string, number][]) : []),
   ]);
   let orderN = 2;
   const ordered: typeof items = [];
@@ -295,7 +311,7 @@ export default function NetworkTopologyGraph({
       y: internetY,
     },
   ];
-  if (router)
+  if (router) {
     nodes.push({
       id: router.device_id,
       kind: "router",
@@ -305,6 +321,19 @@ export default function NetworkTopologyGraph({
       y: routerY,
       device: router,
     });
+  } else if (foreign) {
+    nodes.push({
+      id: foreign.id,
+      kind: "router",
+      unmanaged: true,
+      label: foreign.shortName,
+      sub: foreign.sub,
+      detailTitle: foreign.name,
+      detailText: foreign.detail,
+      x: cx - NW / 2,
+      y: routerY,
+    });
+  }
   for (const chunk of chunks) {
     chunk.items.forEach((it, i) => {
       const x = cx - ((chunk.items.length - 1) * (NW + COL_GAP)) / 2 - NW / 2 + i * (NW + COL_GAP);
@@ -322,18 +351,18 @@ export default function NetworkTopologyGraph({
   }
   const byId = new Map(nodes.map((n) => [n.id, n]));
 
-  const graphEdges = router
+  const graphEdges = topRouterId
     ? [
         {
           from: "internet",
-          to: router.device_id,
-          label: router.uplink_local_port ? router.uplink_local_port + " · WAN" : "WAN",
-          look: "confirmed" as LinkLook,
+          to: topRouterId,
+          label: router?.uplink_local_port ? router.uplink_local_port + " · WAN" : "WAN",
+          look: (foreign ? "guess" : "confirmed") as LinkLook,
           medium: "cable" as ConnectionLink["medium"],
         },
         ...items.map((it) => {
           const connection = connectionByChild.get(it.id);
-          const from = parentOf.get(it.id) ?? router.device_id;
+          const from = parentOf.get(it.id) ?? topRouterId;
           const reported = it.device ? linkOf.get(it.device.device_id) : undefined;
           const saved = connection && connection.parent === from;
           const medium = saved
@@ -633,7 +662,7 @@ export default function NetworkTopologyGraph({
               .find((p) => !blocked(p.x, p.y)) ?? pointAt(0.5);
           const mx = labelAt.x,
             labelY = labelAt.y;
-          const selectable = e.to !== router?.device_id;
+          const selectable = e.to !== router?.device_id && e.to !== foreign?.id;
           return (
             <g
               key={e.from + "-" + e.to}
@@ -728,8 +757,9 @@ export default function NetworkTopologyGraph({
         })}
         {nodes.map((n, idx) => {
           const count = n.device ? (clientsByDevice.get(n.device.device_id)?.length ?? 0) : 0;
-          const tone =
-            n.kind === "internet"
+          const tone = n.unmanaged
+            ? "var(--muted)"
+            : n.kind === "internet"
               ? "var(--cyan)"
               : n.kind === "router"
                 ? "var(--primary)"
@@ -737,7 +767,7 @@ export default function NetworkTopologyGraph({
           return (
             <g
               key={n.id}
-              className="topo-node"
+              className={"topo-node" + (n.unmanaged ? " unmanaged" : "")}
               role="button"
               tabIndex={0}
               aria-label={`${clip(n.label, 18)}${clip(n.sub, 30)}${count > 0 ? `${count} cl` : ""}`}
@@ -759,14 +789,17 @@ export default function NetworkTopologyGraph({
                 width={NW}
                 height={NH}
                 rx={10}
-                fill="var(--surface-3)"
+                fill={n.unmanaged ? "var(--surface-2)" : "var(--surface-3)"}
                 stroke={
                   picked === n.id
                     ? "var(--primary)"
                     : n.kind === "internet"
                       ? "var(--cyan)"
-                      : "var(--faint)"
+                      : n.unmanaged
+                        ? "var(--muted)"
+                        : "var(--faint)"
                 }
+                strokeDasharray={n.unmanaged ? "5 4" : undefined}
                 strokeWidth={picked === n.id ? 2 : 1.2}
               />
               <circle
@@ -880,13 +913,17 @@ export default function NetworkTopologyGraph({
       {selected && (
         <div className="topo-detail" aria-live="polite">
           <div>
-            <b>{selected.label}</b>
+            <b>{selected.detailTitle ?? selected.label}</b>
             <small>
               {selected.device
                 ? `${roleText(selected.device)} · ${selected.device.address} · ${statusText[selected.device.status]}${selected.device.release ? " · OpenWrt " + selected.device.release : ""}`
-                : selected.sw
-                  ? `Unmanaged switch${selected.sw.port_count ? " · " + selected.sw.port_count + " ports" : ""}${selected.sw.address ? " · " + selected.sw.address : ""}${selected.sw.notes ? " · " + selected.sw.notes : ""}`
-                  : "Unmanaged switch"}
+                : selected.unmanaged
+                  ? (selected.detailText ?? "Not managed by OpenManage. Read-only gateway node.")
+                  : selected.sw
+                    ? `Unmanaged switch${selected.sw.port_count ? " · " + selected.sw.port_count + " ports" : ""}${selected.sw.address ? " · " + selected.sw.address : ""}${selected.sw.notes ? " · " + selected.sw.notes : ""}`
+                    : selected.kind === "internet"
+                      ? "Internet uplink"
+                      : "Unmanaged switch"}
             </small>
             {selectedEdge && (
               <small className="topo-link-line">
@@ -900,8 +937,14 @@ export default function NetworkTopologyGraph({
             {!selectedEdge && selected.device?.role === "router" && (
               <small>This router is the top of your network. Its WAN goes to the internet.</small>
             )}
+            {!selectedEdge && selected.unmanaged && (
+              <small>
+                Gateway upstream of your access points. OpenManage never logs in or changes it.
+              </small>
+            )}
             {!selectedEdge &&
               selected.kind !== "internet" &&
+              !selected.unmanaged &&
               selected.device?.role !== "router" && (
                 <small>
                   No saved connection. The line shows what the devices last reported
@@ -947,7 +990,11 @@ export default function NetworkTopologyGraph({
               </small>
             )}
           </div>
-          {selected.sw ? (
+          {selected.unmanaged ? (
+            <small className="muted">
+              Unmanaged gateway. No device page, credentials, or edit actions.
+            </small>
+          ) : selected.sw ? (
             <small className="muted">
               Shown as one box. OpenManage does not read this switch's ports or clients.
             </small>

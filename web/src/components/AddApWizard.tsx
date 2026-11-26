@@ -36,11 +36,15 @@ const wizardGuidance: Record<string, string> = {
 
 export default function AddApWizard({
   existing,
+  defaultRole = "access_point",
+  defaultAddress = "",
   onClose,
   onAdded,
   onAdvanced,
 }: {
   existing?: Device | null;
+  defaultRole?: "access_point" | "router";
+  defaultAddress?: string;
   onClose: () => void;
   onAdded: (d: Device) => void;
   onAdvanced: () => void;
@@ -52,11 +56,11 @@ export default function AddApWizard({
     [added, setAdded] = useState<Device | null>(null),
     [secret, setSecret] = useState<string | null>(null),
     [copied, setCopied] = useState(false),
-    [address, setAddress] = useState(existing?.address ?? ""),
+    [address, setAddress] = useState(existing?.address ?? defaultAddress),
     [fingerprint, setFingerprint] = useState(""),
     [name, setName] = useState(existing?.name ?? ""),
     [role, setRole] = useState<"access_point" | "router">(
-      existing?.role === "router" ? "router" : "access_point",
+      existing?.role === "router" ? "router" : defaultRole,
     ),
     [switches, setSwitches] = useState<NetworkSwitch[]>([]),
     [plugTarget, setPlugTarget] = useState(""),
@@ -227,7 +231,13 @@ export default function AddApWizard({
   }
   return (
     <FlowShell
-      eyebrow={"ADD ACCESS POINT · STEP " + step + " OF " + steps.length}
+      eyebrow={
+        (isAp ? "ADD ACCESS POINT" : "ADD OPENWRT ROUTER") +
+        " · STEP " +
+        step +
+        " OF " +
+        steps.length
+      }
       title={
         step === 3 && isAp
           ? "Where is it plugged in?"
@@ -235,7 +245,9 @@ export default function AddApWizard({
             ? "Set up RADIUS on it"
             : existing
               ? "Set up " + existing.name
-              : "Add an access point"
+              : isAp
+                ? "Add an access point"
+                : "Add an OpenWrt router"
       }
       subtitle={
         step === 1
@@ -246,7 +258,7 @@ export default function AddApWizard({
               ? "Optional. Pick the router or a switch you recorded, so the Connections picture is right."
               : "The device is added. Set up RADIUS on it with the steps below."
       }
-      art={<DeviceArt kind="ap-disc" size={72} />}
+      art={<DeviceArt kind={isAp ? "ap-disc" : "router"} size={72} />}
       steps={steps}
       step={step}
       dirty={

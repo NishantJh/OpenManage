@@ -7,8 +7,9 @@ export type GuidedItem = {
   id: string;
   title: string;
   body: ReactNode;
-  primary: { label: string; onClick: () => void };
-  secondary?: { label: string; onClick: () => void };
+  primary?: { label: string; onClick: () => void; variant?: "primary" | "secondary" };
+  secondary?: { label: string; onClick: () => void; ariaExpanded?: boolean };
+  extra?: ReactNode;
   art?: ReactNode;
 };
 
@@ -22,6 +23,8 @@ export function GuidedCard({
   next,
   seeAll,
   warm = false,
+  tone,
+  ariaLabel = "Needs you",
   dots = "bottom",
 }: {
   items: GuidedItem[];
@@ -33,6 +36,8 @@ export function GuidedCard({
   ) => { title: string; label: string; onClick: () => void } | null;
   seeAll?: { label: string; onClick: () => void };
   warm?: boolean;
+  tone?: "default" | "warm" | "muted";
+  ariaLabel?: string;
   dots?: "bottom" | "top";
 }) {
   const [at, setAt] = useState(0),
@@ -40,6 +45,7 @@ export function GuidedCard({
     i = n === 0 ? 0 : Math.min(at, n - 1),
     item = items[i];
   if (!item) return null;
+  const resolvedTone = tone ?? (warm ? "warm" : "default");
   const nextData = next?.(item, i, n) ?? null;
   const pager =
     n > 1 ? (
@@ -57,7 +63,17 @@ export function GuidedCard({
       </div>
     ) : null;
   return (
-    <section className={"ui-guided" + (warm ? " ui-guided-warm" : "")} aria-label="Needs you">
+    <section
+      className={
+        "ui-guided" +
+        (resolvedTone === "warm"
+          ? " ui-guided-warm"
+          : resolvedTone === "muted"
+            ? " ui-guided-muted"
+            : "")
+      }
+      aria-label={ariaLabel}
+    >
       {(label || (dots === "top" && pager)) && (
         <div className="ui-guided-top">
           {label && (
@@ -73,19 +89,26 @@ export function GuidedCard({
         <div className="ui-guided-slide m-enter" key={item.id}>
           <h3>{item.title}</h3>
           <div className="ui-guided-body">{item.body}</div>
-          <div className="ui-guided-actions">
-            <Button variant="primary" onClick={item.primary.onClick}>
-              {item.primary.label}
-            </Button>
-            {item.secondary && (
-              <Button onClick={item.secondary.onClick}>{item.secondary.label}</Button>
-            )}
-            {n > 1 && (
-              <Button variant="ghost" onClick={() => setAt((i + 1) % n)}>
-                Later
-              </Button>
-            )}
-          </div>
+          {(item.primary || item.secondary || n > 1) && (
+            <div className="ui-guided-actions">
+              {item.primary && (
+                <Button variant={item.primary.variant ?? "primary"} onClick={item.primary.onClick}>
+                  {item.primary.label}
+                </Button>
+              )}
+              {item.secondary && (
+                <Button ariaExpanded={item.secondary.ariaExpanded} onClick={item.secondary.onClick}>
+                  {item.secondary.label}
+                </Button>
+              )}
+              {n > 1 && (
+                <Button variant="ghost" onClick={() => setAt((i + 1) % n)}>
+                  Later
+                </Button>
+              )}
+            </div>
+          )}
+          {item.extra}
         </div>
         {item.art && <div className="ui-guided-art">{item.art}</div>}
       </div>

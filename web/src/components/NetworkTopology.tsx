@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Cable, Network, Pencil, Plus, RefreshCw, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { fetchConnectionLinks } from "../connectionsApi";
+import { isApOnlyMode, routerKindOf } from "../networkMode";
 import { useNetworkState, useSharedUsage } from "../networkState";
 import { navigate } from "../nav";
 import { connectionLook, linkLookWord } from "../topologyGraph";
@@ -189,6 +190,8 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   const [connectionLinks, setConnectionLinks] = useState<ConnectionLink[] | null>(null);
   const networkState = useNetworkState();
   const refreshState = networkState.refresh;
+  const apOnly = isApOnlyMode(networkState.state);
+  const routerKind = routerKindOf(networkState.state);
   // C3 also puts the same rows in the shared snapshot; use them when the endpoint is missing.
   const sharedLinks = networkState.state?.links;
   const usage: UsageInterface[] = useSharedUsage()?.interfaces ?? [];
@@ -483,13 +486,16 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
               connectionLinks={storeLinks}
               hasLinkFeed={hasLinkFeed}
               canEdit={isAdmin}
+              apOnly={apOnly}
+              routerKind={routerKind}
               onLinksChanged={refreshLinks}
             />
           )}
           {topology && devices.length > 0 && (
             <p className="muted">
-              {ready} of {devices.length} device{devices.length === 1 ? "" : "s"} ready for VLAN
-              planning. Management stays on the untagged default VLAN; a new VLAN is only added.
+              {apOnly
+                ? "Showing your access points behind your unmanaged main router. Add an OpenWrt router to plan VLANs."
+                : `${ready} of ${devices.length} device${devices.length === 1 ? "" : "s"} ready for VLAN planning. Management stays on the untagged default VLAN; a new VLAN is only added.`}
             </p>
           )}
         </Card>

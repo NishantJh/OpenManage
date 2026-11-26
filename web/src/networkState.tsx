@@ -13,7 +13,7 @@ import { apiFetch } from "./api";
 import type { NetworkState, UsageView } from "./types";
 import { STATE_REFRESHED_EVENT, coalescedRunner, versionMoved } from "./stateRefresh";
 
-type NetworkStateValue = {
+export type NetworkStateValue = {
   state: NetworkState | null;
   loading: boolean;
   error: string;
@@ -22,7 +22,7 @@ type NetworkStateValue = {
   version: number;
 };
 
-const NetworkStateContext = createContext<NetworkStateValue | null>(null);
+export const NetworkStateContext = createContext<NetworkStateValue | null>(null);
 
 // One snapshot for the whole signed-in app. The server composes it from the canonical tables
 // (docs/device-data.md). Every 30 seconds the provider asks only for the small state version and
@@ -100,4 +100,8 @@ export function useNetworkState(): NetworkStateValue {
   const value = useContext(NetworkStateContext);
   if (!value) throw Error("useNetworkState must be used inside NetworkStateProvider");
   return value;
+}
+
+export function useOptionalNetworkState(): NetworkStateValue | null {
+  return useContext(NetworkStateContext);
 }

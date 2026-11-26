@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Search, LogOut, KeyRound, Moon, Sun, Bell, ChevronDown, Menu } from "lucide-react";
-import type { Device, Role } from "../types";
+import type { Device, NetworkState, Role } from "../types";
 import { adminOnlyPages, navigate, pages, pathOf, sectionOf, sections, usePage } from "../nav";
+import { isApOnlyMode } from "../networkMode";
+import { useOptionalNetworkState } from "../networkState";
 import { shortcutFor } from "../shortcuts";
 import Sidebar, { sectionIcons } from "../components/Sidebar";
 import SupportLinks from "../components/SupportLinks";
@@ -35,6 +37,8 @@ export default function AppShell({
   onTwoStep,
   onApiTokens,
   onAddDevice,
+  onAddRouter,
+  networkState: networkStateProp,
   children,
   overlays,
 }: {
@@ -51,9 +55,15 @@ export default function AppShell({
   onTwoStep: () => void;
   onApiTokens: () => void;
   onAddDevice: () => void;
+  onAddRouter?: () => void;
+  networkState?: NetworkState | null;
   children: ReactNode;
   overlays: ReactNode;
 }) {
+  const networkCtx = useOptionalNetworkState();
+  const apOnly = isApOnlyMode(
+    networkStateProp !== undefined ? networkStateProp : networkCtx?.state,
+  );
   const [theme, setTheme] = useState<"light" | "dark">(() =>
     document.documentElement.dataset.theme === "dark" ? "dark" : "light",
   );
@@ -174,6 +184,37 @@ export default function AppShell({
       hint: "?",
       run: () => setHelpOpen(true),
     },
+    ...(apOnly
+      ? [
+          ...(role !== "readonly" && onAddRouter
+            ? [
+                {
+                  id: "act-add-router",
+                  group: "Actions" as const,
+                  label: "Add an OpenWrt router",
+                  keywords: "gateway router ap-only setup",
+                  run: onAddRouter,
+                },
+              ]
+            : []),
+          {
+            id: "act-aponly-router-settings",
+            group: "Actions" as const,
+            label: "Open a port (needs OpenWrt router)",
+            hint: "Firewall / DNS",
+            keywords: "port forward nat dns firewall router",
+            run: () => navigate("/"),
+          },
+          {
+            id: "act-aponly-dhcp",
+            group: "Actions" as const,
+            label: "DHCP reservations (not managed)",
+            hint: "Copy list",
+            keywords: "dhcp reservations router copy",
+            run: () => navigate("/addresses?tab=reservations"),
+          },
+        ]
+      : []),
   ];
   const initials = username.slice(0, 2).toUpperCase();
   const roleText = roleLabel(role);

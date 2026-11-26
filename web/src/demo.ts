@@ -1775,11 +1775,101 @@ const stressClients = Array.from({ length: 8 }, (_, i) => {
     signals: [{ device_name: stressNames[i % 2], smoothed_dbm: -55 - i * 3, connected: true }],
   };
 });
+function applyApOnlyShape(p: string, d: any): any {
+  if (p === "/api/network-state") {
+    return {
+      ...d,
+      network_mode: "ap_only" as const,
+      router_kind: "other" as const,
+      devices: (d.devices ?? []).filter((x: T.Device) => x.role !== "router"),
+    };
+  }
+  if (p === "/api/ipam") {
+    return {
+      ...d,
+      network_mode: "ap_only" as const,
+      routers: [],
+      subnets: [
+        {
+          device_id: "d2",
+          device_name: "Living room AP",
+          interface: "lan",
+          router_address: "192.168.1.1",
+          cidr: "192.168.1.0/24",
+        },
+      ],
+      addresses: (d.addresses ?? [])
+        .filter((a: T.IpamAddress) => a.ip !== "192.168.1.1")
+        .map((a: T.IpamAddress) => ({
+          ...a,
+          fixed_ip: false,
+          in_pool: false,
+          reservation_device_id: undefined,
+          sources: a.sources.includes("managed_device") ? ["managed_device"] : ["neighbour"],
+          seen_on: ["Living room AP"],
+        })),
+      conflicts: [],
+      notes: ["Seen on the network from your access points (main router is not managed)."],
+    };
+  }
+  if (p === "/api/ipam/queue") {
+    return { items: [], count: 0 };
+  }
+  if (p === "/api/network/topology") {
+    return {
+      ...d,
+      devices: (d.devices ?? []).filter((x: T.NetworkDevice) => x.role !== "router"),
+      links: (d.links ?? []).filter((l: T.NetworkLink) => l.behind_device_id !== "d1"),
+    };
+  }
+  if (p === "/api/network/links" && Array.isArray(d)) {
+    return d.filter(
+      (l: T.ConnectionLink) =>
+        !(l.child_kind === "device" && l.child_id === "d1") &&
+        !(l.parent_kind === "device" && l.parent_id === "d1"),
+    );
+  }
+  if (p === "/api/floor-plan") {
+    return {
+      ...d,
+      placements: (d.placements ?? []).filter((x: T.FloorPlacement) => x.device_id !== "d1"),
+    };
+  }
+  if (p === "/api/usage" && d.interfaces) {
+    return {
+      ...d,
+      interfaces: d.interfaces.filter((x: T.UsageInterface) => x.device_id !== "d1"),
+    };
+  }
+  if (p === "/api/usage/devices") {
+    return { ...d, available: false, devices: [] };
+  }
+  if (p === "/api/guest-wifi" && d.groups) {
+    return {
+      groups: d.groups.map((g: any) => ({
+        ...g,
+        devices: (g.devices ?? []).filter((x: any) => x.device_id !== "d1"),
+        qr_device_id: "d2",
+      })),
+    };
+  }
+  if (p === "/api/attention") {
+    return {
+      ...d,
+      items: (d.items ?? []).filter(
+        (i: T.AttentionItem) => !(i.devices ?? []).every((dev) => dev.id === "d1"),
+      ),
+    };
+  }
+  return d;
+}
+
 function shapeDemo(p: string, method: string, res: [number, unknown]): [number, unknown] {
   if (method !== "GET" || res[0] !== 200) return res;
-  const d: any = res[1];
+  let d: any = res[1];
   const empty = demoHas("empty");
   const stress = demoHas("stress");
+  const apOnly = demoHas("ap_only");
   if (empty) {
     if (Array.isArray(d) && p !== "/api/users") return [200, []];
     if (p === "/api/network-state") return [200, { ...d, devices: [], clients: [] }];
@@ -1802,7 +1892,8 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
       return [200, { networks: [], snapshot_captured_at: null }];
     return res;
   }
-  if (!stress) return res;
+  if (apOnly) d = applyApOnlyShape(p, d);
+  if (!stress) return [200, d];
   if (p === "/api/wifi/usteer") {
     const extra: T.UsteerDeviceSetup[] = [
       {
@@ -2139,7 +2230,23 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     }
     // /?empty in demo mode previews the first-run Home (UX13, OB0b).
     if (typeof location !== "undefined" && location.search.includes("empty")) return [200, []];
+    if (demoHas("ap_only")) return [200, devices.filter((d) => d.role !== "router")];
     return [200, devices];
+  }
+  if (p === "/api/router/check" && method === "POST") {
+    const address = String(body?.address ?? "").trim() || "192.168.1.1";
+    const openwrt = address.endsWith(".10");
+    return [
+      200,
+      {
+        kind: openwrt ? "openwrt" : "other",
+        label: openwrt ? "OpenWrt LuCI" : "ISP gateway (not OpenWrt)",
+        address,
+        checked_at: now(),
+        luci: openwrt,
+        dropbear: false,
+      } satisfies T.RouterFingerprint,
+    ];
   }
   let m = p.match(/^\/api\/devices\/([^/]+)$/);
   if (m && method === "DELETE") {
@@ -2307,6 +2414,16 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   m = p.match(/^\/api\/devices\/([^/]+)\/offload$/);
   if (m && method === "GET") return [200, demoOffloadFor(m[1])];
   if (m && method === "POST") {
+    if (demoHas("ap_only")) {
+      return [
+        409,
+        {
+          error:
+            "Faster routing needs your main router to run OpenWrt. Add an OpenWrt router to use it.",
+          code: "router_required",
+        },
+      ];
+    }
     const cur = demoOffloadFor(m[1]);
     const wired = Boolean(body?.wired);
     const wifi = Boolean(body?.wifi);
@@ -3469,6 +3586,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         state_version: 1,
         read_at: new Date(Date.now() - 2 * 60000).toISOString(),
         read_source: "refresh",
+        network_mode: "router",
+        router_kind: "unknown",
         devices,
         clients,
         user_facts: [],
@@ -4752,10 +4871,32 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.UsageView,
     ];
   }
-  if (/^\/api\/devices\/[^/]+\/dhcp-reservations\/preview$/.test(p) && method === "POST")
+  if (/^\/api\/devices\/[^/]+\/dhcp-reservations\/preview$/.test(p) && method === "POST") {
+    if (demoHas("ap_only")) {
+      return [
+        409,
+        {
+          error:
+            "Reservations need a managed DHCP server. Your router's DHCP is handled elsewhere.",
+          code: "router_required",
+        },
+      ];
+    }
     return demoReservationPreview(body);
-  if (/^\/api\/dhcp-reservation-changes\/[0-9]+\/apply$/.test(p) && method === "POST")
+  }
+  if (/^\/api\/dhcp-reservation-changes\/[0-9]+\/apply$/.test(p) && method === "POST") {
+    if (demoHas("ap_only")) {
+      return [
+        409,
+        {
+          error:
+            "Reservations need a managed DHCP server. Your router's DHCP is handled elsewhere.",
+          code: "router_required",
+        },
+      ];
+    }
     return demoReservationApply();
+  }
   if (p === "/api/ipam") return [200, { ...ipam }];
   if (p === "/api/ipam/plan")
     return [
@@ -5566,6 +5707,20 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           },
         ],
       } satisfies T.NetworkTopology,
+    ];
+  if (
+    demoHas("ap_only") &&
+    method === "POST" &&
+    (p === "/api/network/vlan-applies/preview" ||
+      p === "/api/network/vlan-path-tests/preview" ||
+      p === "/api/guest-wifi/wizard")
+  )
+    return [
+      409,
+      {
+        error: "Needs your main router to run OpenWrt. Add an OpenWrt router to use this.",
+        code: "router_required",
+      },
     ];
   if (
     p === "/api/network/vlan-applies" ||

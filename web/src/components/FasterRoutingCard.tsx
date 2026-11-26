@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { ShieldCheck, Zap } from "lucide-react";
 import { apiJSON } from "../api";
-import type { ApplyOffloadResponse, Device, DeviceOffloadState } from "../types";
+import { isApOnlyMode } from "../networkMode";
+import { useOptionalNetworkState } from "../networkState";
+import { toRole } from "../permissions";
+import type { ApplyOffloadResponse, Device, DeviceOffloadState, NetworkState } from "../types";
+import RouterRequiredCard from "./RouterRequiredCard";
 import { Button, Callout, Card, Checkbox, StatusPill, Toggle, shortTime } from "./ui";
 import {
   buildOffloadPreviewLines,
@@ -16,15 +20,22 @@ export default function FasterRoutingCard({
   device,
   role,
   simple = false,
+  onAddRouter,
   onApplied,
+  networkState: networkStateProp,
 }: {
   device: Device;
   role: string;
   simple?: boolean;
+  onAddRouter?: () => void;
   onApplied?: () => void;
+  networkState?: NetworkState | null;
 }) {
+  const netCtx = useOptionalNetworkState();
+  const netState = networkStateProp !== undefined ? networkStateProp : netCtx?.state;
+  const apOnly = isApOnlyMode(netState);
   const [state, setState] = useState<DeviceOffloadState | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!apOnly);
   const [loadError, setLoadError] = useState("");
   const [draftWired, setDraftWired] = useState(false);
   const [draftWifi, setDraftWifi] = useState(false);
@@ -37,6 +48,10 @@ export default function FasterRoutingCard({
   } | null>(null);
 
   async function load(signal?: AbortSignal) {
+    if (apOnly) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setLoadError("");
     try {
@@ -63,11 +78,28 @@ export default function FasterRoutingCard({
   }
 
   useEffect(() => {
+    if (apOnly) {
+      setLoading(false);
+      setState(null);
+      return;
+    }
     const controller = new AbortController();
     setResult(null);
     void load(controller.signal);
     return () => controller.abort();
-  }, [device.id]);
+  }, [device.id, apOnly]);
+
+  if (apOnly) {
+    return (
+      <RouterRequiredCard
+        action="apply_device_offload"
+        role={toRole(role)}
+        simple={simple}
+        onAddRouter={onAddRouter}
+        className="offload-card"
+      />
+    );
+  }
 
   if (loading && !state) {
     return (
