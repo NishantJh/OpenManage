@@ -84,7 +84,15 @@ func (a *app) precheckNetworkMesh(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadGateway, "the scan failed on "+target.Name+": "+res.Error)
 			return
 		}
+		// Keep only the strongest AP per interface. The mesh signal check reads the weakest
+		// stored neighbour, so an unrelated weak AP must not drag it down.
+		best := map[string]meshScanAP{}
 		for _, ap := range parseMeshScan(res.Output) {
+			if cur, ok := best[ap.Interface]; !ok || ap.SignalDBm > cur.SignalDBm {
+				best[ap.Interface] = ap
+			}
+		}
+		for _, ap := range best {
 			a.ingestFactRecord(r.Context(), ingestSourceRefresh, id, deviceRecord{
 				Category: "wifi", Entity: entityNeighbourAP, Key: ap.Interface + "/" + ap.BSSID,
 				Fields: map[string]string{"signal": strconv.Itoa(ap.SignalDBm), "ssid": ap.SSID},

@@ -609,30 +609,45 @@ func (a *app) checkSQM(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	target, err := a.loadDeviceTarget(r.Context(), deviceID)
-	if err != nil {
+	if _, err := a.probeSQM(r.Context(), deviceID); err != nil {
 		status, msg := targetError(err)
+		if status == 0 {
+			status = http.StatusBadGateway
+		}
 		writeError(w, status, msg)
 		return
 	}
-	session, err := openDeviceSession(r.Context(), target, healthCheckTimeout)
+	state, err := a.loadSQMState(r.Context(), deviceID)
 	if err != nil {
-		writeError(w, http.StatusBadGateway, "could not open a verified SSH session to the device")
+		writeError(w, http.StatusInternalServerError, "could not read the SQM state")
 		return
+	}
+	writeJSON(w, http.StatusOK, state)
+}
+
+// probeSQM runs the read-only SQM check and ingests its CPU and tc facts. It is used by
+// the Check button and by the scheduled tuner tests.
+func (a *app) probeSQM(ctx context.Context, deviceID string) (sqmProbe, error) {
+	target, err := a.loadDeviceTarget(ctx, deviceID)
+	if err != nil {
+		return sqmProbe{}, err
+	}
+	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
+	if err != nil {
+		return sqmProbe{}, errors.New("could not open a verified SSH session to the device")
 	}
 	defer session.Close()
 	res := session.run(sqmProbeOperation)
 	if res.Status != "ok" {
-		writeError(w, http.StatusBadGateway, "the SQM check failed: "+res.Error)
-		return
+		return sqmProbe{}, errors.New("the SQM check failed: " + res.Error)
 	}
 	p := parseSQMProbe(res.Output)
-	a.ingestFactRecord(r.Context(), ingestSourceRefresh, deviceID, deviceRecord{
+	a.ingestFactRecord(ctx, ingestSourceRefresh, deviceID, deviceRecord{
 		Category: "system", Entity: sqmEntityCPU, Key: "cpu",
 		Fields: map[string]string{"cores": strconv.Itoa(p.CPU.Cores), "model": p.CPU.Model},
 	}, false)
 	if p.Stats.Known {
-		a.ingestFactRecord(r.Context(), ingestSourceRefresh, deviceID, deviceRecord{
+		a.ingestFactRecord(ctx, ingestSourceRefresh, deviceID, deviceRecord{
 			Category: "probe", Entity: sqmEntityStats, Key: "latest",
 			Fields: map[string]string{
 				"known": "true", "interface": p.Stats.Interface,
@@ -643,12 +658,7 @@ func (a *app) checkSQM(w http.ResponseWriter, r *http.Request) {
 			},
 		}, false)
 	}
-	state, err := a.loadSQMState(r.Context(), deviceID)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not read the SQM state")
-		return
-	}
-	writeJSON(w, http.StatusOK, state)
+	return p, nil
 }
 
 // sqmSpeedTest is replaceable in tests.
@@ -676,7 +686,18 @@ func (a *app) runSQMSpeedTest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "the speed test did not finish: "+err.Error())
 		return
 	}
-	a.ingestFactRecord(r.Context(), ingestSourceRefresh, deviceID, deviceRecord{
+	a.storeSpeedLatest(r.Context(), deviceID, res)
+	state, err := a.loadSQMState(r.Context(), deviceID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the SQM state")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"speed": res, "state": state})
+}
+
+// storeSpeedLatest writes the newest measurement the offer and the tuner read.
+func (a *app) storeSpeedLatest(ctx context.Context, deviceID string, res speedTestResult) {
+	a.ingestFactRecord(ctx, ingestSourceRefresh, deviceID, deviceRecord{
 		Category: "probe", Entity: sqmEntitySpeed, Key: "latest",
 		Fields: map[string]string{
 			"down_mbps": strconv.FormatFloat(res.DownMbps, 'f', 2, 64),
@@ -686,12 +707,6 @@ func (a *app) runSQMSpeedTest(w http.ResponseWriter, r *http.Request) {
 			"tested_at": res.TestedAt.Format(time.RFC3339),
 		},
 	}, false)
-	state, err := a.loadSQMState(r.Context(), deviceID)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not read the SQM state")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"speed": res, "state": state})
 }
 
 func (a *app) notNowSQM(w http.ResponseWriter, r *http.Request) {

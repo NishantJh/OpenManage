@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
@@ -238,6 +240,32 @@ func TestSQMProbeCommandUsesOnlyStockTools(t *testing.T) {
 	for _, word := range regexp.MustCompile(`[A-Za-z][A-Za-z0-9_-]*`).FindAllString(sqmProbeOperation.command, -1) {
 		if !allowed[word] {
 			t.Errorf("SQM probe uses %q; stock OpenWrt may not have it", word)
+		}
+	}
+}
+
+func TestSettingsSchemaHidesDarkGuidedFields(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/api/config/schema", nil)
+	req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u1", Role: "admin"}))
+	rec := httptest.NewRecorder()
+	(&app{}).getConfigSchema(rec, req)
+	var out struct {
+		Pages []settingsPage `json:"pages"`
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) != nil {
+		t.Fatalf("schema: %d %s", rec.Code, rec.Body)
+	}
+	for _, p := range out.Pages {
+		if p.Key == "sqm" && !sqmUnlocked {
+			t.Fatal("the SQM page is visible while its gate is locked")
+		}
+		for _, f := range p.Fields {
+			if f.Key == "network.globals.packet_steering" && !routerSetupUnlocked {
+				t.Fatal("packet steering is visible while the router gate is locked")
+			}
+			if (f.Key == "firewall.@defaults[0].flow_offloading" || f.Key == "firewall.@defaults[0].flow_offloading_hw") && !sqmUnlocked {
+				t.Fatalf("%s is visible while the SQM gate is locked", f.Key)
+			}
 		}
 	}
 }

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -150,13 +149,20 @@ func (a *app) loadSpeedHistory(ctx context.Context, deviceID string) ([]speedTes
 		if json.Unmarshal(raw, &f) != nil {
 			continue
 		}
-		out = append(out, speedTestResult{
+		res := speedTestResult{
 			DownMbps: parseFloat(f["down_mbps"]), UpMbps: parseFloat(f["up_mbps"]),
 			IdleMs: atoi(f["idle_ms"]), LoadedMs: atoi(f["loaded_ms"]), Host: f["host"],
 			Metered: f["metered"] == "true",
-		})
+		}
+		if t, err := time.Parse(time.RFC3339, f["tested_at"]); err == nil {
+			res.TestedAt = t
+		}
+		out = append(out, res)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].DownMbps < out[j].DownMbps })
+	// The query returns newest first; the rules read the last three as the most recent.
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
 	return out, rows.Err()
 }
 
@@ -237,8 +243,9 @@ func (a *app) putSQMTuner(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Mode           string `json:"mode"`
-		ScheduledTests bool   `json:"scheduled_tests"`
+		Mode                  string `json:"mode"`
+		ScheduledTests        bool   `json:"scheduled_tests"`
+		AcknowledgeDisconnect bool   `json:"acknowledge_disconnect"`
 	}
 	if err := decodeJSONBody(w, r, 4*1024, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid tuner settings")
@@ -246,6 +253,10 @@ func (a *app) putSQMTuner(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Mode != sqmTunerAsk && in.Mode != sqmTunerAuto {
 		writeError(w, http.StatusBadRequest, "mode must be ask or auto")
+		return
+	}
+	if in.Mode == sqmTunerAuto && !in.AcknowledgeDisconnect {
+		writeError(w, http.StatusBadRequest, "tick the confirmation: Auto changes the SQM rate on its own and the internet pauses for a few seconds")
 		return
 	}
 	user := currentUser(r)
@@ -263,7 +274,7 @@ func (a *app) putSQMTuner(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err = insertAuditEvent(r.Context(), tx, user.ID, "device.sqm.tuner_settings", "device", deviceID,
-		map[string]any{"mode": in.Mode, "scheduled_tests": in.ScheduledTests}); err != nil {
+		map[string]any{"mode": in.Mode, "scheduled_tests": in.ScheduledTests, "auto_acknowledged": in.AcknowledgeDisconnect}); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the tuner settings")
 		return
 	}
@@ -388,12 +399,48 @@ func (a *app) applySQMTuner(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		DownloadKbps int `json:"download_kbps"`
-		UploadKbps   int `json:"upload_kbps"`
+		DownloadKbps          int  `json:"download_kbps"`
+		UploadKbps            int  `json:"upload_kbps"`
+		AcknowledgeDisconnect bool `json:"acknowledge_disconnect"`
 	}
 	if err := decodeJSONBody(w, r, 4*1024, &in); err != nil || in.DownloadKbps <= 0 {
 		writeError(w, http.StatusBadRequest, "a positive download rate is required")
 		return
+	}
+	if !in.AcknowledgeDisconnect {
+		writeError(w, http.StatusBadRequest, "tick the confirmation: applying SQM restarts the shaper and the internet pauses for a few seconds")
+		return
+	}
+	state, err := a.loadSQMState(r.Context(), deviceID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the SQM state")
+		return
+	}
+	history, err := a.loadSpeedHistory(r.Context(), deviceID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the speed history")
+		return
+	}
+	best := 0
+	for _, s := range history {
+		if int(s.DownMbps*1000) > best {
+			best = int(s.DownMbps * 1000)
+		}
+	}
+	currentDown, currentUp := currentSQMRates(state.Plan)
+	suggestion := buildSQMTunerSuggestion(history, state.Stats, currentDown, best)
+	if suggestion.MaxKbps <= 0 {
+		writeError(w, http.StatusConflict, "run a speed test first: the tuner needs a measured speed")
+		return
+	}
+	if in.DownloadKbps < suggestion.MinKbps {
+		in.DownloadKbps = suggestion.MinKbps
+	}
+	if in.DownloadKbps > suggestion.MaxKbps {
+		in.DownloadKbps = suggestion.MaxKbps
+	}
+	if currentDown > 0 && currentUp > 0 {
+		in.UploadKbps = int(float64(currentUp) * float64(in.DownloadKbps) / float64(currentDown))
 	}
 	if in.UploadKbps <= 0 {
 		in.UploadKbps = in.DownloadKbps / 4
@@ -406,8 +453,30 @@ func (a *app) applySQMTuner(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"status": status, "detail": detail})
 }
 
+// storedSQMStats returns the stored tc sample and when it was read.
+func (a *app) storedSQMStats(ctx context.Context, deviceID string) (time.Time, tcStats) {
+	var raw []byte
+	var readAt time.Time
+	if err := a.db.QueryRow(ctx, `SELECT fields,read_at FROM device_records
+		WHERE device_id=$1 AND category='probe' AND entity=$2 AND key='latest'`, deviceID, sqmEntityStats).Scan(&raw, &readAt); err != nil {
+		return time.Time{}, tcStats{}
+	}
+	var f map[string]string
+	if json.Unmarshal(raw, &f) != nil {
+		return time.Time{}, tcStats{}
+	}
+	return readAt, tcStats{
+		Known: f["known"] == "true", Interface: f["interface"],
+		SentBytes: atoi64(f["sent_bytes"]), SentPackets: atoi64(f["sent_packets"]),
+		Dropped: atoi64(f["dropped"]), Overlimits: atoi64(f["overlimits"]),
+		Requeues: atoi64(f["requeues"]), BacklogBytes: atoi64(f["backlog_bytes"]),
+		BacklogPackets: atoi64(f["backlog_packets"]), PeakDelayMs: atoi(f["peak_delay_ms"]),
+	}
+}
+
 // runDueSQMTests runs the opt-in scheduled speed tests. It is called by the monitoring
 // scheduler; it never runs on a metered line, a busy device, or outside the off-peak window.
+// It reads the live tc counters so a stale stored sample cannot claim the WAN is idle.
 func (a *app) runDueSQMTests(ctx context.Context) {
 	if !sqmUnlocked {
 		return
@@ -432,9 +501,15 @@ func (a *app) runDueSQMTests(ctx context.Context) {
 		if err != nil || state.Speed == nil {
 			continue
 		}
-		// WAN idle: the last tc sample has no backlog and no new packets since the previous one.
-		wanIdle := state.Stats.Known && state.Stats.BacklogBytes == 0
-		if !sqmTunerDue(state.Speed.TestedAt, time.Now().UTC(), wanIdle, state.Speed.Metered) {
+		live, err := a.probeSQM(ctx, id)
+		if err != nil {
+			continue
+		}
+		storedAt, stored := a.storedSQMStats(ctx, id)
+		// Idle means no new bytes since a sample at least five minutes old.
+		wanIdle := live.Stats.Known && stored.Known && live.Stats.SentBytes == stored.SentBytes &&
+			!storedAt.IsZero() && time.Since(storedAt) >= sqmTunerIdleFor
+		if !sqmTunerDue(state.Speed.TestedAt, time.Now(), wanIdle, state.Speed.Metered) {
 			continue
 		}
 		res, err := sqmSpeedTest(ctx, state.Speed.Metered)
@@ -442,5 +517,6 @@ func (a *app) runDueSQMTests(ctx context.Context) {
 			continue
 		}
 		a.storeSpeedHistory(ctx, id, res)
+		a.storeSpeedLatest(ctx, id, res)
 	}
 }

@@ -175,7 +175,7 @@ func (a *app) routerSetupProbeHandler(w http.ResponseWriter, r *http.Request) {
 // although the settings editor keeps it read-only: the WAN protocol. The address fields
 // travel through the existing management-address path instead.
 func setupRouterField(f settingField) bool {
-	return f.Config == "network" && f.Option == "proto"
+	return f.Config == "network" && f.Section == "wan" && f.Option == "proto"
 }
 
 // devicePasswordAlphabet avoids characters that are hard to type on a phone keyboard.

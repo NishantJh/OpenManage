@@ -77,15 +77,22 @@ func TestMeshScanCommandUsesOnlyStockTools(t *testing.T) {
 
 func TestMeshLinkRoutesAreDarkWhileLocked(t *testing.T) {
 	if wifiLinkUnlocked {
-		t.Skip("gate is unlocked; the mesh routes are expected")
+		t.Skip("gate is unlocked; the pre-check and preview routes are expected")
 	}
 	var paths []string
 	registerRoutes(&app{}, func(pattern string, _ func(http.ResponseWriter, *http.Request)) {
 		paths = append(paths, pattern)
 	})
+	apply := false
 	for _, p := range paths {
-		if strings.Contains(p, "/mesh/apply") || strings.Contains(p, "/mesh/precheck") || strings.Contains(p, "/mesh/preview") {
+		if strings.Contains(p, "/mesh/apply") {
+			apply = true
+		}
+		if strings.Contains(p, "/mesh/precheck") || strings.Contains(p, "/mesh/preview") {
 			t.Fatalf("locked gate registered %s", p)
 		}
+	}
+	if !apply {
+		t.Fatal("the live mesh apply route must stay registered while the new routes are dark")
 	}
 }
