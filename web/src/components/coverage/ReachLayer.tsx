@@ -1,5 +1,6 @@
 import { Button } from "../ui";
 import type { FloorPlacement, FloorRoom, ReachView } from "../../types";
+import { roomGroups, unionOutlinePath } from "../floorplan/geometry";
 import { buildReachZones, reachPolygon } from "./reach";
 import type { RectBox } from "./reach";
 
@@ -12,6 +13,7 @@ export default function ReachLayer({
   view,
   placements,
   rooms,
+  firstFloor = "",
   P,
   animate,
   bounds,
@@ -19,6 +21,7 @@ export default function ReachLayer({
   view: ReachView;
   placements: FloorPlacement[];
   rooms: FloorRoom[];
+  firstFloor?: string;
   P: (n: number) => number;
   animate: boolean;
   bounds: RectBox;
@@ -26,6 +29,7 @@ export default function ReachLayer({
   const zones = buildReachZones(view, placements, bounds);
   const hatchGap = Math.max(0.05, P(9));
   const rx = P(6);
+  const groups = roomGroups(rooms, firstFloor);
   return (
     <g className="fp-reach-layer" pointerEvents="none" clipPath="url(#fp-reach-bounds)">
       <defs>
@@ -34,9 +38,20 @@ export default function ReachLayer({
         </clipPath>
         <clipPath id="fp-reach-mask">
           {zones.weakClipPath && <path d={zones.weakClipPath} clipRule="evenodd" />}
-          {rooms.map((r) => (
-            <rect key={r.id} x={r.x} y={r.y} width={r.w} height={r.h} rx={rx} />
-          ))}
+          {groups.map((g) =>
+            g.parts.length === 1 ? (
+              <rect
+                key={g.key}
+                x={g.primary.x}
+                y={g.primary.y}
+                width={g.primary.w}
+                height={g.primary.h}
+                rx={rx}
+              />
+            ) : (
+              <path key={g.key} d={unionOutlinePath(g.parts)} clipRule="evenodd" />
+            ),
+          )}
         </clipPath>
         <pattern
           id="fp-reach-weak-hatch"

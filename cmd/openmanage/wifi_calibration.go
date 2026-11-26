@@ -120,15 +120,18 @@ func matchCalibratedRoom(samples []roomSample, readings []apReading, now time.Ti
 	return all[0].room, true
 }
 
-// loadRoomSamples reads the stored fingerprints of rooms that are still on the floor plan.
+// loadRoomSamples reads the stored fingerprints of rooms that are still on the floor plan,
+// collapsing joined room parts to their group canonical ID.
 func (a *app) loadRoomSamples(ctx context.Context) ([]roomSample, error) {
 	layout, err := a.loadFloorLayout(ctx)
 	if err != nil {
 		return nil, err
 	}
-	live := make(map[string]bool, len(layout.Rooms))
-	for _, r := range layout.Rooms {
-		live[r.ID] = true
+	canonOf := make(map[string]string, len(layout.Rooms))
+	for _, lr := range layout.logicalRooms() {
+		for _, m := range lr.Members {
+			canonOf[m.ID] = lr.Canonical.ID
+		}
 	}
 	rows, err := a.db.Query(ctx, `SELECT room_id, signals, created_at FROM wifi_room_samples ORDER BY room_id, id DESC`)
 	if err != nil {
@@ -142,9 +145,11 @@ func (a *app) loadRoomSamples(ctx context.Context) ([]roomSample, error) {
 		if err := rows.Scan(&s.RoomID, &raw, &s.CreatedAt); err != nil {
 			return nil, err
 		}
-		if !live[s.RoomID] || json.Unmarshal(raw, &s.Signals) != nil || len(s.Signals) == 0 {
+		cid, ok := canonOf[s.RoomID]
+		if !ok || json.Unmarshal(raw, &s.Signals) != nil || len(s.Signals) == 0 {
 			continue
 		}
+		s.RoomID = cid
 		out = append(out, s)
 	}
 	return out, rows.Err()
@@ -184,10 +189,21 @@ func (a *app) listCalibration(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load calibration")
 		return
 	}
-	out := []calibrationRoom{}
-	for _, room := range layout.Rooms {
-		c := counts[room.ID]
+	logical := layout.logicalRooms()
+	out := make([]calibrationRoom, 0, len(logical))
+	for _, lr := range logical {
+		room := lr.Canonical
+		var c calibrationRoom
 		c.RoomID, c.RoomName = room.ID, room.Name
+		for _, m := range lr.Members {
+			if mc, ok := counts[m.ID]; ok {
+				c.Samples += mc.Samples
+				if mc.LastAt != nil && (c.LastAt == nil || mc.LastAt.After(*c.LastAt)) {
+					t := *mc.LastAt
+					c.LastAt = &t
+				}
+			}
+		}
 		c.Ready = c.Samples >= calMinSamples
 		out = append(out, c)
 	}
@@ -214,11 +230,12 @@ func (a *app) addCalibration(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not calibrate the room")
 		return
 	}
-	roomName, ok := layoutRoomName(layout, in.RoomID)
+	canon, ok := layout.canonicalRoom(in.RoomID)
 	if !ok {
 		writeError(w, http.StatusNotFound, "room not found")
 		return
 	}
+	roomID, roomName := canon.ID, canon.Name
 	key, err := hex.DecodeString(in.Client)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "request must name a device and a room")
@@ -241,13 +258,13 @@ func (a *app) addCalibration(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	_, err = tx.Exec(r.Context(), `INSERT INTO wifi_room_samples(room_id,room_name,signals) VALUES($1,$2,$3)`, in.RoomID, roomName, raw)
+	_, err = tx.Exec(r.Context(), `INSERT INTO wifi_room_samples(room_id,room_name,signals) VALUES($1,$2,$3)`, roomID, roomName, raw)
 	if err == nil {
 		_, err = tx.Exec(r.Context(), `DELETE FROM wifi_room_samples WHERE room_id=$1 AND anchor_key IS NULL AND id NOT IN
-			(SELECT id FROM wifi_room_samples WHERE room_id=$1 AND anchor_key IS NULL ORDER BY id DESC LIMIT $2)`, in.RoomID, calMaxPerRoom)
+			(SELECT id FROM wifi_room_samples WHERE room_id=$1 AND anchor_key IS NULL ORDER BY id DESC LIMIT $2)`, roomID, calMaxPerRoom)
 	}
 	if err == nil {
-		err = insertAuditEvent(r.Context(), tx, actor.ID, "wifi_calibration.add", "wifi_room", in.RoomID, map[string]any{"access_points": len(signals)})
+		err = insertAuditEvent(r.Context(), tx, actor.ID, "wifi_calibration.add", "wifi_room", roomID, map[string]any{"access_points": len(signals)})
 	}
 	if err == nil {
 		err = tx.Commit(r.Context())
@@ -305,6 +322,22 @@ func (a *app) resetCalibration(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid room")
 		return
 	}
+	targetIDs := []string{room}
+	auditRoom := room
+	if layout, err := a.loadFloorLayout(r.Context()); err == nil {
+		for _, lr := range layout.logicalRooms() {
+			for _, m := range lr.Members {
+				if m.ID == room {
+					auditRoom = lr.Canonical.ID
+					targetIDs = make([]string, 0, len(lr.Members))
+					for _, mm := range lr.Members {
+						targetIDs = append(targetIDs, mm.ID)
+					}
+					break
+				}
+			}
+		}
+	}
 	actor := r.Context().Value(userContextKey).(authUser)
 	tx, err := a.db.Begin(r.Context())
 	if err != nil {
@@ -312,9 +345,9 @@ func (a *app) resetCalibration(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	tag, err := tx.Exec(r.Context(), `DELETE FROM wifi_room_samples WHERE room_id=$1 AND anchor_key IS NULL`, room)
+	tag, err := tx.Exec(r.Context(), `DELETE FROM wifi_room_samples WHERE room_id = ANY($1) AND anchor_key IS NULL`, targetIDs)
 	if err == nil {
-		err = insertAuditEvent(r.Context(), tx, actor.ID, "wifi_calibration.reset", "wifi_room", room, map[string]any{"samples": tag.RowsAffected()})
+		err = insertAuditEvent(r.Context(), tx, actor.ID, "wifi_calibration.reset", "wifi_room", auditRoom, map[string]any{"samples": tag.RowsAffected()})
 	}
 	if err == nil {
 		err = tx.Commit(r.Context())

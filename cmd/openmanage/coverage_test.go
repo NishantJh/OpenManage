@@ -73,3 +73,27 @@ func TestBuildCoverageStaleAndMoveHint(t *testing.T) {
 		t.Fatalf("missing move_closer hint: %+v", view.Hints)
 	}
 }
+
+func TestBuildCoverageTreatsGroupedRoomAsOneRoom(t *testing.T) {
+	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
+	layout := floorLayout{Rooms: []floorRoom{
+		{ID: "r1", Name: "Living room", X: 0, Y: 0, W: 6, H: 4, Group: "living"},
+		{ID: "r1b", Name: "Living room", X: 0, Y: 4, W: 3.5, H: 3, Group: "living"},
+		{ID: "r2", Name: "Kitchen", X: 6, Y: 0, W: 4, H: 4},
+	}}
+	// Samples exist across both parts of the group; both must combine into the one Living room entry.
+	samples := []roomSample{
+		coverageSample("r1", now.Add(-2*time.Minute), map[string]float64{"ap1": -56}),
+		coverageSample("r1b", now.Add(-1*time.Minute), map[string]float64{"ap1": -58}),
+	}
+	view := buildCoverage(layout, samples, map[string]string{"ap1": "Living AP"}, now)
+	if len(view.Rooms) != 2 {
+		t.Fatalf("grouped room produced %d entries, want 2: %+v", len(view.Rooms), view.Rooms)
+	}
+	if view.Rooms[0].ID != "r1" || view.Rooms[0].Samples != 2 || view.Rooms[0].Verdict != "good" {
+		t.Fatalf("living coverage = %+v", view.Rooms[0])
+	}
+	if len(view.Hints) != 1 || view.Hints[0].RoomID != "r2" {
+		t.Fatalf("expected only Kitchen uncalibrated hint, got %+v", view.Hints)
+	}
+}

@@ -322,6 +322,16 @@ export type RadiusStatus = {
 };
 export type WallMaterial = "open" | "glass" | "drywall" | "wood" | "brick" | "concrete";
 export type FloorWalls = { n?: WallMaterial; e?: WallMaterial; s?: WallMaterial; w?: WallMaterial };
+export type DoorKind = "doorway" | "door" | "glass";
+export type FloorDoor = {
+  id: string;
+  room: string;
+  side: "n" | "e" | "s" | "w";
+  at: number;
+  width: number;
+  kind: DoorKind;
+  floor?: string;
+};
 // A storey in the floor plan document. A plan with no floors list reads as one Ground floor.
 export type MapFloor = { id: string; name: string };
 export type FloorRoom = {
@@ -333,6 +343,8 @@ export type FloorRoom = {
   h: number;
   // Missing means the first floor (docs/device-data.md 9.1).
   floor?: string;
+  // Rooms with the same group ID form one joined (e.g. L-shaped) room (docs/device-data.md 9.1).
+  group?: string;
   // Wall material per room side; a missing side is drywall (docs/device-data.md 9.1).
   walls?: FloorWalls;
 };
@@ -358,6 +370,7 @@ export type FloorPlan = {
   floors?: MapFloor[];
   rooms: FloorRoom[];
   placements: FloorPlacement[];
+  doors?: FloorDoor[];
   image?: FloorImage;
   default_wall?: WallMaterial;
   room_hints?: RoomPresenceHint[];

@@ -97,8 +97,12 @@ func buildCoverage(layout floorLayout, samples []roomSample, names map[string]st
 	}
 	sort.Slice(apIDs, func(i, j int) bool { return names[apIDs[i]] < names[apIDs[j]] })
 
-	for _, room := range layout.Rooms {
-		list := append([]roomSample(nil), byRoom[room.ID]...)
+	for _, lr := range layout.logicalRooms() {
+		room := lr.Canonical
+		var list []roomSample
+		for _, member := range lr.Members {
+			list = append(list, byRoom[member.ID]...)
+		}
 		sort.Slice(list, func(i, j int) bool { return list[i].CreatedAt.After(list[j].CreatedAt) })
 		if len(list) > coverageSamplesPerRoom {
 			list = list[:coverageSamplesPerRoom]

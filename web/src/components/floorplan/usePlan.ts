@@ -85,6 +85,7 @@ export function usePlan(canEdit: boolean, onSaved: () => void) {
             ...(p.floors ? { floors: p.floors } : {}),
             rooms: p.rooms,
             placements: p.placements,
+            ...(p.doors?.length ? { doors: p.doors } : {}),
             ...(p.default_wall && p.default_wall !== "drywall"
               ? { default_wall: p.default_wall }
               : {}),

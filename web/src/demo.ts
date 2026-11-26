@@ -596,7 +596,19 @@ let floor: T.FloorPlan = {
       w: 6,
       h: 4,
       floor: "ground",
-      walls: { n: "glass", e: "drywall", s: "drywall", w: "brick" },
+      group: "living",
+      walls: { n: "glass", e: "brick", s: "drywall", w: "brick" },
+    },
+    {
+      id: "r1b",
+      name: "Living room",
+      x: 0,
+      y: 4,
+      w: 3.5,
+      h: 3,
+      floor: "ground",
+      group: "living",
+      walls: { n: "drywall", e: "drywall", s: "drywall", w: "brick" },
     },
     {
       id: "r2",
@@ -606,7 +618,7 @@ let floor: T.FloorPlan = {
       w: 4,
       h: 4,
       floor: "ground",
-      walls: { n: "glass", e: "concrete", s: "drywall", w: "drywall" },
+      walls: { n: "glass", e: "concrete", s: "drywall", w: "brick" },
     },
     {
       id: "r3",
@@ -617,6 +629,17 @@ let floor: T.FloorPlan = {
       h: 4,
       floor: "first",
       walls: { n: "drywall", e: "wood" },
+    },
+  ],
+  doors: [
+    {
+      id: "door1",
+      room: "r1",
+      side: "e",
+      at: 1.55,
+      width: 0.9,
+      kind: "doorway",
+      floor: "ground",
     },
   ],
   placements: [
@@ -2154,46 +2177,191 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
   return res ? shapeDemo(path.split("?")[0], method, res) : res;
 }
 
-// A demo stand-in for GET /api/floor-plan/reach (UX10c): the same shape the server sends, with a
-// shorter reach behind the brick and concrete sides so the drawing is visibly wall-aware.
+// A demo stand-in for GET /api/floor-plan/reach (UX10c, M5): mirrors cmd/openmanage/reach.go
+// over the active floor's walls and doors so a doorway in a brick wall visibly leaks signal.
 function demoReach(path: string): T.ReachView {
   const q = new URLSearchParams(path.split("?")[1] ?? ""),
     band: "5" | "2.4" = q.get("band") === "2.4" ? "2.4" : "5",
     first = floor.floors?.[0]?.id ?? "",
     shown = q.get("floor") ?? first,
-    onFloor = floor.placements.filter((p) => (p.floor || first) === shown);
-  const base =
+    rooms = floor.rooms.filter((r) => (r.floor || first) === shown),
+    onFloor = floor.placements.filter((p) => (p.floor || first) === shown),
+    roomFloor = new Map(floor.rooms.map((r) => [r.id, r.floor || first])),
+    doors = (floor.doors ?? []).filter(
+      (d) => (d.floor || roomFloor.get(d.room) || first) === shown,
+    );
+  const p0 = band === "5" ? -40 : -35;
+  const nLoss = 2.2;
+  const floors = { strong: -60, usable: -67, weak: -75 };
+  const wallDb: Record<string, number> =
     band === "5"
-      ? { strong: 4.1, usable: 6.2, weak: 9.2 }
-      : { strong: 5.5, usable: 8.5, weak: 12.5 };
-  const toward = (deg: number, to: number, spread: number, min: number) => {
-    const raw = Math.abs(deg - to);
-    const d = Math.min(raw, 360 - raw);
-    return d < spread ? min + (1 - min) * (d / spread) : 1;
+      ? { open: 0, glass: 3, drywall: 5, wood: 6, brick: 10, concrete: 16 }
+      : { open: 0, glass: 2, drywall: 3, wood: 4, brick: 6, concrete: 10 };
+  const doorDb: Record<string, number> =
+    band === "5" ? { doorway: 0, door: 4, glass: 3 } : { doorway: 0, door: 3, glass: 2 };
+  const eps = 0.01;
+  type Seg = { x1: number; y1: number; x2: number; y2: number; loss: number };
+  const segs: Seg[] = [];
+  const dSegs = doors
+    .map((d) => {
+      const r = rooms.find((x) => x.id === d.room);
+      if (!r) return null;
+      const horiz = d.side === "n" || d.side === "s";
+      const coord =
+        d.side === "n" ? r.y : d.side === "s" ? r.y + r.h : d.side === "w" ? r.x : r.x + r.w;
+      const lo = (horiz ? r.x : r.y) + d.at;
+      return { horiz, coord, lo, hi: lo + d.width, loss: doorDb[d.kind] ?? 3 };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+  const sub = (list: [number, number][], lo: number, hi: number): [number, number][] =>
+    list.flatMap(([a, b]) =>
+      hi <= a + eps || lo >= b - eps
+        ? [[a, b]]
+        : [
+            ...(lo - a > eps ? ([[a, lo]] as [number, number][]) : []),
+            ...(b - hi > eps ? ([[hi, b]] as [number, number][]) : []),
+          ],
+    );
+  const emit = (horiz: boolean, coord: number, lo: number, hi: number, loss: number) => {
+    let rem: [number, number][] = [[lo, hi]];
+    for (const d of dSegs) {
+      if (d.horiz !== horiz || Math.abs(d.coord - coord) > eps) continue;
+      const a = Math.max(lo, d.lo),
+        b = Math.min(hi, d.hi);
+      if (b - a <= eps) continue;
+      rem = sub(rem, a, b);
+      segs.push(
+        horiz
+          ? { x1: a, y1: coord, x2: b, y2: coord, loss: d.loss }
+          : { x1: coord, y1: a, x2: coord, y2: b, loss: d.loss },
+      );
+    }
+    for (const [a, b] of rem)
+      segs.push(
+        horiz
+          ? { x1: a, y1: coord, x2: b, y2: coord, loss }
+          : { x1: coord, y1: a, x2: coord, y2: b, loss },
+      );
   };
-  const factor = (id: string, angle: number) => {
-    const deg = ((((angle * 180) / Math.PI) % 360) + 360) % 360;
-    if (id === "d2") return Math.min(toward(deg, 180, 25, 0.75), toward(deg, 0, 65, 0.35));
-    if (id === "d1") return toward(deg, 0, 75, 0.38);
-    return 1;
+  const rem = rooms.map((r) => ({
+    n: [[r.x, r.x + r.w]] as [number, number][],
+    e: [[r.y, r.y + r.h]] as [number, number][],
+    s: [[r.x, r.x + r.w]] as [number, number][],
+    w: [[r.y, r.y + r.h]] as [number, number][],
+  }));
+  const ov = (a1: number, a2: number, b1: number, b2: number): [number, number] | null => {
+    const lo = Math.max(a1, b1),
+      hi = Math.min(a2, b2);
+    return hi - lo > eps ? [lo, hi] : null;
   };
-  const rays = (id: string, r: number) =>
+  for (let i = 0; i < rooms.length; i++)
+    for (let j = i + 1; j < rooms.length; j++) {
+      const a = rooms[i],
+        b = rooms[j];
+      let m: {
+        sA: "n" | "e" | "s" | "w";
+        sB: "n" | "e" | "s" | "w";
+        horiz: boolean;
+        coord: number;
+        span: [number, number];
+      } | null = null;
+      if (Math.abs(a.x + a.w - b.x) <= eps) {
+        const s = ov(a.y, a.y + a.h, b.y, b.y + b.h);
+        if (s) m = { sA: "e", sB: "w", horiz: false, coord: a.x + a.w, span: s };
+      } else if (Math.abs(b.x + b.w - a.x) <= eps) {
+        const s = ov(a.y, a.y + a.h, b.y, b.y + b.h);
+        if (s) m = { sA: "w", sB: "e", horiz: false, coord: a.x, span: s };
+      } else if (Math.abs(a.y + a.h - b.y) <= eps) {
+        const s = ov(a.x, a.x + a.w, b.x, b.x + b.w);
+        if (s) m = { sA: "s", sB: "n", horiz: true, coord: a.y + a.h, span: s };
+      } else if (Math.abs(b.y + b.h - a.y) <= eps) {
+        const s = ov(a.x, a.x + a.w, b.x, b.x + b.w);
+        if (s) m = { sA: "n", sB: "s", horiz: true, coord: a.y, span: s };
+      }
+      if (!m) continue;
+      rem[i][m.sA] = sub(rem[i][m.sA], m.span[0], m.span[1]);
+      rem[j][m.sB] = sub(rem[j][m.sB], m.span[0], m.span[1]);
+      if (a.group && b.group && a.group === b.group) continue;
+      const loss = Math.max(
+        wallDb[a.walls?.[m.sA] ?? "drywall"] ?? 5,
+        wallDb[b.walls?.[m.sB] ?? "drywall"] ?? 5,
+      );
+      emit(m.horiz, m.coord, m.span[0], m.span[1], loss);
+    }
+  rooms.forEach((r, i) => {
+    for (const s of ["n", "e", "s", "w"] as const) {
+      const horiz = s === "n" || s === "s";
+      const coord = s === "n" ? r.y : s === "s" ? r.y + r.h : s === "w" ? r.x : r.x + r.w;
+      const loss = wallDb[r.walls?.[s] ?? "drywall"] ?? 5;
+      for (const [lo, hi] of rem[i][s]) emit(horiz, coord, lo, hi, loss);
+    }
+  });
+  const cap = Math.min(
+    40,
+    Math.max(
+      1,
+      ...rooms.map((r) => Math.max(r.x + r.w, r.y + r.h)),
+      ...onFloor.map((p) => Math.max(p.x, p.y)),
+    ),
+  );
+  const rayDist = (ax: number, ay: number, angle: number, targetFloor: number) => {
+    const dx = Math.cos(angle),
+      dy = Math.sin(angle);
+    const hits: { d: number; loss: number; sx: number; sy: number }[] = [];
+    for (const s of segs) {
+      const sx = s.x2 - s.x1,
+        sy = s.y2 - s.y1,
+        qx = s.x1 - ax,
+        qy = s.y1 - ay;
+      const den = dx * sy - dy * sx;
+      if (Math.abs(den) < 1e-12) continue;
+      const t = (qx * sy - qy * sx) / den,
+        u = (qx * dy - qy * dx) / den;
+      if (t > 0 && t < cap && u >= -1e-9 && u <= 1 + 1e-9)
+        hits.push({ d: t, loss: s.loss, sx, sy });
+    }
+    hits.sort((a, b) => a.d - b.d);
+    const merged: typeof hits = [];
+    for (const h of hits) {
+      const m = merged.find(
+        (x) => Math.abs(x.d - h.d) < 1e-6 && Math.abs(x.sx * h.sy - x.sy * h.sx) < 1e-9,
+      );
+      if (m) m.loss = Math.max(m.loss, h.loss);
+      else merged.push({ ...h });
+    }
+    let loss = 0,
+      prev = 0;
+    const root = (d0: number, d1: number) => {
+      const lo = Math.max(0.5, d0);
+      if (d1 <= lo) return null;
+      const d = Math.pow(10, (p0 - loss - targetFloor) / (10 * nLoss));
+      return d < d1 ? Math.max(lo, d) : null;
+    };
+    for (const h of merged) {
+      const r = root(prev, h.d);
+      if (r !== null) return r;
+      loss += h.loss;
+      prev = h.d;
+    }
+    return root(prev, cap) ?? cap;
+  };
+  const raysFor = (x: number, y: number, target: number) =>
     Array.from(
       { length: 72 },
-      (_, i) => Math.round(r * factor(id, (Math.PI * 2 * i) / 72) * 100) / 100,
+      (_, k) => Math.round(rayDist(x, y, (Math.PI * 2 * k) / 72, target) * 100) / 100,
     );
   return {
     band,
-    floors: { strong: -60, usable: -67, weak: -75 },
+    floors,
     note: "Estimate, not a measurement",
     aps: onFloor.map((p) => ({
       device_id: p.device_id,
-      p0_used: band === "5" ? -40 : -35,
+      p0_used: p0,
       adjusted_by: p.device_id === "d2" ? 3 : 0,
       rays: {
-        strong: rays(p.device_id, base.strong),
-        usable: rays(p.device_id, base.usable),
-        weak: rays(p.device_id, base.weak),
+        strong: raysFor(p.x, p.y, floors.strong),
+        usable: raysFor(p.x, p.y, floors.usable),
+        weak: raysFor(p.x, p.y, floors.weak),
       },
     })),
   };
@@ -3696,7 +3864,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     ];
   if (p === "/api/floor-plan") {
     if (method === "PUT") {
-      floor = { ...floor, ...body, default_wall: body.default_wall };
+      floor = { ...floor, ...body, default_wall: body.default_wall, doors: body.doors };
     }
     return [200, floor];
   }
