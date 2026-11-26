@@ -581,7 +581,6 @@ func (a *app) recordFields(ctx context.Context, deviceID, category, entity, key 
 
 func parseFloat(s string) float64 { v, _ := strconv.ParseFloat(s, 64); return v }
 func atoi(s string) int           { v, _ := strconv.Atoi(s); return v }
-func atoi64(s string) int64       { v, _ := strconv.ParseInt(s, 10, 64); return v }
 
 func (a *app) getSQM(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "get_sqm") {

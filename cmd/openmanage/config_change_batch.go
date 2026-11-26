@@ -738,7 +738,7 @@ func (a *app) executeConfigChangeBatchWithSecrets(ctx context.Context, deviceID 
 		return batch, status, msg
 	}
 	runCtx, cancelRun := detachedApplyContextFor(ctx, batchApplyLimit(batch.Changes))
-	outcome, detail := a.runConfigChangeBatchSecrets(runCtx, &batch, versions, userID, secrets)
+	outcome, detail := a.runConfigChangeBatchWithSecrets(runCtx, &batch, versions, userID, secrets)
 	cancelRun()
 	saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
