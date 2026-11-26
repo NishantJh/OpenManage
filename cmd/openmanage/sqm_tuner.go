@@ -501,11 +501,12 @@ func (a *app) runDueSQMTests(ctx context.Context) {
 		if err != nil || state.Speed == nil {
 			continue
 		}
+		// Read the previous sample before the live probe replaces it.
+		storedAt, stored := a.storedSQMStats(ctx, id)
 		live, err := a.probeSQM(ctx, id)
 		if err != nil {
 			continue
 		}
-		storedAt, stored := a.storedSQMStats(ctx, id)
 		// Idle means no new bytes since a sample at least five minutes old.
 		wanIdle := live.Stats.Known && stored.Known && live.Stats.SentBytes == stored.SentBytes &&
 			!storedAt.IsZero() && time.Since(storedAt) >= sqmTunerIdleFor
