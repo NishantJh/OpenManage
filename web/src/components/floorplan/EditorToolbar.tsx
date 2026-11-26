@@ -1,4 +1,12 @@
-import { Image as ImageIcon, MousePointer2, Redo2, Square, Undo2, Wifi } from "lucide-react";
+import {
+  DoorOpen,
+  Image as ImageIcon,
+  MousePointer2,
+  Redo2,
+  Square,
+  Undo2,
+  Wifi,
+} from "lucide-react";
 import { Button, Menu, Segmented } from "../ui";
 import type { Device } from "../../types";
 import type { SaveStatus } from "./usePlan";
@@ -67,6 +75,16 @@ export default function EditorToolbar({
           icon={<Square size={15} />}
         >
           Draw room
+        </Button>
+        <Button
+          variant="secondary"
+          active={tool === "door"}
+          ariaPressed={tool === "door"}
+          title="Click a wall to place a door (D)"
+          onClick={() => setTool("door")}
+          icon={<DoorOpen size={15} />}
+        >
+          Door
         </Button>
         <Menu
           label="Add access point"

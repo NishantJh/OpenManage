@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import type { FloorPlan as Plan } from "../../types";
-import { MAX, MAX_SIZE, MIN_SIZE, clamp, isFree } from "./geometry";
+import { MAX, MAX_SIZE, MIN_SIZE, clamp, clampDoorsForRoom, isFree, roomSideLen } from "./geometry";
 import type { Sel, Tool } from "./useDragEdit";
 
-// Keys while editing: V select, R draw, Ctrl+Z / Ctrl+Shift+Z undo and redo, Delete, arrows (Shift: 1 m, Alt: resize).
+// Keys while editing: V select, R draw, D door, Ctrl+Z / Ctrl+Shift+Z undo and redo, Delete, arrows (Shift: 1 m, Alt: resize).
 export function useEditorKeys({
   editing,
   sel,
@@ -15,6 +15,7 @@ export function useEditorKeys({
   setSel,
   deleteRoom,
   removeAp,
+  deleteDoor,
 }: {
   editing: boolean;
   sel: Sel;
@@ -26,6 +27,7 @@ export function useEditorKeys({
   setSel: (s: Sel) => void;
   deleteRoom: (id: string) => void;
   removeAp: (id: string) => void;
+  deleteDoor: (id: string) => void;
 }) {
   const nudge = (k: string, big: boolean, resize: boolean) => {
     if (!sel) return;
@@ -41,6 +43,20 @@ export function useEditorKeys({
       });
       return;
     }
+    if (sel.kind === "door") {
+      const door = (plan.doors ?? []).find((d) => d.id === sel.id);
+      const room = door ? plan.rooms.find((r) => r.id === door.room) : undefined;
+      if (!door || !room) return;
+      const sideLen = roomSideLen(room, door.side);
+      const delta = door.side === "n" || door.side === "s" ? dx : dy;
+      if (delta === 0) return;
+      const at = Math.min(Math.max(0, door.at + delta), Math.max(0, sideLen - door.width));
+      change({
+        ...plan,
+        doors: (plan.doors ?? []).map((d) => (d.id === door.id ? { ...d, at } : d)),
+      });
+      return;
+    }
     const cur = plan.rooms.find((r) => r.id === sel.id);
     if (!cur) return;
     const next = resize
@@ -51,7 +67,11 @@ export function useEditorKeys({
         }
       : { ...cur, x: clamp(cur.x + dx, MAX - cur.w), y: clamp(cur.y + dy, MAX - cur.h) };
     if (isFree(next, plan.rooms))
-      change({ ...plan, rooms: plan.rooms.map((r) => (r.id === cur.id ? next : r)) });
+      change({
+        ...plan,
+        rooms: plan.rooms.map((r) => (r.id === cur.id ? next : r)),
+        ...(resize && plan.doors?.length ? { doors: clampDoorsForRoom(plan.doors, next) } : {}),
+      });
   };
 
   useEffect(() => {
@@ -79,12 +99,14 @@ export function useEditorKeys({
       if (mod || (e.altKey && !k.startsWith("arrow"))) return;
       if (k === "v") setTool("select");
       else if (k === "r") setTool("draw");
+      else if (k === "d") setTool("door");
       else if (k === "escape") {
         setSel(null);
         setTool("select");
       } else if ((k === "delete" || k === "backspace") && sel) {
         e.preventDefault();
         if (sel.kind === "room") deleteRoom(sel.id);
+        else if (sel.kind === "door") deleteDoor(sel.id);
         else removeAp(sel.id);
       } else if (k.startsWith("arrow") && sel) {
         e.preventDefault();

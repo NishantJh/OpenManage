@@ -1,4 +1,6 @@
 import type {
+  DoorKind,
+  FloorDoor,
   FloorPlacement,
   FloorPlan as Plan,
   FloorRoom,
@@ -22,7 +24,8 @@ export type WiredFocus = {
   // "Behind <switch>, port unknown".
   attachment?: string;
 };
-export type DragKind = "room" | "ap" | "rhandle" | "draw" | "image" | "imgsize" | "cropa" | "cropb";
+export type DragKind =
+  "room" | "ap" | "door" | "rhandle" | "draw" | "image" | "imgsize" | "cropa" | "cropb";
 export type Drag = {
   kind: DragKind;
   key: string;
@@ -213,35 +216,217 @@ function subtractInterval(list: Interval[], lo: number, hi: number): Interval[] 
   return out;
 }
 
+export const DOOR_MIN_W = 0.3,
+  DOOR_MAX_W = 5,
+  DOOR_DEFAULT_W = 0.9;
+export const doorChoices: { value: DoorKind; label: string }[] = [
+  { value: "doorway", label: "Open doorway" },
+  { value: "door", label: "Wood door" },
+  { value: "glass", label: "Glass door" },
+];
+
+export type DoorGeom = {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  cx: number;
+  cy: number;
+  nx: number;
+  ny: number;
+  horiz: boolean;
+  sideLen: number;
+};
+
+export function roomSideLen(room: FloorRoom, side: WallSide): number {
+  return side === "n" || side === "s" ? room.w : room.h;
+}
+
+// World coordinates of a door along its host room's wall plus inward normal (nx, ny).
+export function doorGeometry(door: FloorDoor, rooms: FloorRoom[]): DoorGeom | null {
+  const r = rooms.find((x) => x.id === door.room);
+  if (!r) return null;
+  const sideLen = roomSideLen(r, door.side);
+  const w = Math.min(Math.max(DOOR_MIN_W, door.width), sideLen);
+  const at = Math.min(Math.max(0, door.at), Math.max(0, sideLen - w));
+  let x1 = r.x,
+    y1 = r.y,
+    x2 = r.x,
+    y2 = r.y,
+    nx = 0,
+    ny = 0;
+  const horiz = door.side === "n" || door.side === "s";
+  if (door.side === "n") {
+    x1 = r.x + at;
+    x2 = x1 + w;
+    y1 = y2 = r.y;
+    ny = 1;
+  } else if (door.side === "s") {
+    x1 = r.x + at;
+    x2 = x1 + w;
+    y1 = y2 = r.y + r.h;
+    ny = -1;
+  } else if (door.side === "w") {
+    x1 = x2 = r.x;
+    y1 = r.y + at;
+    y2 = y1 + w;
+    nx = 1;
+  } else {
+    x1 = x2 = r.x + r.w;
+    y1 = r.y + at;
+    y2 = y1 + w;
+    nx = -1;
+  }
+  return { x1, y1, x2, y2, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, nx, ny, horiz, sideLen };
+}
+
+export function doorAtFromPoint(
+  room: FloorRoom,
+  side: WallSide,
+  x: number,
+  y: number,
+  width: number,
+  snap = true,
+): number {
+  const sideLen = roomSideLen(room, side);
+  const w = Math.min(width, sideLen);
+  const offset = side === "n" || side === "s" ? x - room.x : y - room.y;
+  const raw = offset - w / 2;
+  const snapped = snap ? Math.round(raw * 20) / 20 : raw;
+  return Math.min(Math.max(0, snapped), Math.max(0, sideLen - w));
+}
+
+// Finds the closest room wall within `maxDist` metres of `(x, y)` for placing a door.
+export function hitWallForDoor(
+  rooms: FloorRoom[],
+  x: number,
+  y: number,
+  maxDist = 0.5,
+): { room: FloorRoom; side: WallSide; offset: number; sideLen: number } | null {
+  let best: { room: FloorRoom; side: WallSide; offset: number; sideLen: number; d: number } | null =
+    null;
+  const clampRange = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+  for (const r of rooms) {
+    const candidates: {
+      side: WallSide;
+      cx: number;
+      cy: number;
+      offset: number;
+      sideLen: number;
+    }[] = [
+      {
+        side: "n",
+        cx: clampRange(x, r.x, r.x + r.w),
+        cy: r.y,
+        offset: clampRange(x, r.x, r.x + r.w) - r.x,
+        sideLen: r.w,
+      },
+      {
+        side: "s",
+        cx: clampRange(x, r.x, r.x + r.w),
+        cy: r.y + r.h,
+        offset: clampRange(x, r.x, r.x + r.w) - r.x,
+        sideLen: r.w,
+      },
+      {
+        side: "w",
+        cx: r.x,
+        cy: clampRange(y, r.y, r.y + r.h),
+        offset: clampRange(y, r.y, r.y + r.h) - r.y,
+        sideLen: r.h,
+      },
+      {
+        side: "e",
+        cx: r.x + r.w,
+        cy: clampRange(y, r.y, r.y + r.h),
+        offset: clampRange(y, r.y, r.y + r.h) - r.y,
+        sideLen: r.h,
+      },
+    ];
+    for (const c of candidates) {
+      if (c.sideLen < DOOR_MIN_W) continue;
+      const d = Math.hypot(x - c.cx, y - c.cy);
+      if (d <= maxDist && (!best || d < best.d)) best = { ...c, room: r, d };
+    }
+  }
+  return best
+    ? { room: best.room, side: best.side, offset: best.offset, sideLen: best.sideLen }
+    : null;
+}
+
+// Clamps doors attached to `room` after it is resized; drops any door whose wall is now < 0.3 m.
+export function clampDoorsForRoom(doors: FloorDoor[], room: FloorRoom): FloorDoor[] {
+  return doors.flatMap((d) => {
+    if (d.room !== room.id) return [d];
+    const sideLen = roomSideLen(room, d.side);
+    if (sideLen < DOOR_MIN_W) return [];
+    const width = Math.min(Math.max(DOOR_MIN_W, d.width), sideLen);
+    const at = Math.min(Math.max(0, d.at), Math.max(0, sideLen - width));
+    return [{ ...d, width, at }];
+  });
+}
+
 // Every wall segment once: unshared parts in `own` and touching overlaps once in `shared` with
-// the stronger material, matching Go reachRoomWalls.
-export function wallLines(rooms: FloorRoom[]): { own: WallLine[]; shared: SharedWall[] } {
+// the stronger material, matching Go reachRoomWalls. Doors cut gaps in both own and shared lines.
+export function wallLines(
+  rooms: FloorRoom[],
+  doors: FloorDoor[] = [],
+): { own: WallLine[]; shared: SharedWall[] } {
   const rem = rooms.map((r): Record<WallSide, Interval[]> => ({
     n: [[r.x, r.x + r.w]],
     e: [[r.y, r.y + r.h]],
     s: [[r.x, r.x + r.w]],
     w: [[r.y, r.y + r.h]],
   }));
+  const doorBoxes = doors
+    .map((d) => doorGeometry(d, rooms))
+    .filter((g): g is DoorGeom => g !== null)
+    .map((g) => ({
+      horiz: g.horiz,
+      coord: g.horiz ? g.y1 : g.x1,
+      lo: g.horiz ? g.x1 : g.y1,
+      hi: g.horiz ? g.x2 : g.y2,
+    }));
+  const cutDoors = (horiz: boolean, coord: number, lo: number, hi: number): Interval[] => {
+    let spans: Interval[] = [[lo, hi]];
+    for (const db of doorBoxes) {
+      if (db.horiz !== horiz || Math.abs(db.coord - coord) > EPS) continue;
+      spans = subtractInterval(spans, db.lo, db.hi);
+    }
+    return spans;
+  };
   const shared: SharedWall[] = [];
   for (let i = 0; i < rooms.length; i++)
     for (let j = i + 1; j < rooms.length; j++) {
       const w = sharedWall(rooms[i], rooms[j]);
       if (!w) continue;
-      const lo = w.sideA === "n" || w.sideA === "s" ? w.x1 : w.y1;
-      const hi = w.sideA === "n" || w.sideA === "s" ? w.x2 : w.y2;
+      const horiz = w.sideA === "n" || w.sideA === "s";
+      const lo = horiz ? w.x1 : w.y1;
+      const hi = horiz ? w.x2 : w.y2;
+      const coord = horiz ? w.y1 : w.x1;
       rem[i][w.sideA] = subtractInterval(rem[i][w.sideA], lo, hi);
       rem[j][w.sideB] = subtractInterval(rem[j][w.sideB], lo, hi);
-      shared.push(w);
+      for (const [s0, s1] of cutDoors(horiz, coord, lo, hi)) {
+        shared.push({
+          ...w,
+          x1: horiz ? s0 : coord,
+          y1: horiz ? coord : s0,
+          x2: horiz ? s1 : coord,
+          y2: horiz ? coord : s1,
+        });
+      }
     }
   const own: WallLine[] = [];
   rooms.forEach((r, i) => {
     for (const side of WALL_SIDES) {
       const material = wallMaterial(r, side);
+      const horiz = side === "n" || side === "s";
+      const coord = side === "n" ? r.y : side === "s" ? r.y + r.h : side === "w" ? r.x : r.x + r.w;
       for (const [lo, hi] of rem[i][side]) {
-        if (side === "n") own.push({ x1: lo, y1: r.y, x2: hi, y2: r.y, material });
-        else if (side === "e") own.push({ x1: r.x + r.w, y1: lo, x2: r.x + r.w, y2: hi, material });
-        else if (side === "s") own.push({ x1: lo, y1: r.y + r.h, x2: hi, y2: r.y + r.h, material });
-        else own.push({ x1: r.x, y1: lo, x2: r.x, y2: hi, material });
+        for (const [s0, s1] of cutDoors(horiz, coord, lo, hi)) {
+          if (horiz) own.push({ x1: s0, y1: coord, x2: s1, y2: coord, material });
+          else own.push({ x1: coord, y1: s0, x2: coord, y2: s1, material });
+        }
       }
     }
   });

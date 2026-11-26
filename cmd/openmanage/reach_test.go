@@ -108,6 +108,59 @@ func TestReachRoomWallsAgreement(t *testing.T) {
 	}
 }
 
+func TestEstimateReachDoorsInBothBands(t *testing.T) {
+	// AP sits at (2, 5) in room A (west of brick wall x=4), facing a doorway/door/glass at y in [4.55, 5.45]
+	// and solid brick beside it (e.g. y=2 -> angle -pi/4).
+	baseRooms := []floorRoom{
+		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 10, Walls: &floorWalls{N: "open", E: "brick", S: "open", W: "open"}},
+		{ID: "b", Name: "B", X: 4, Y: 0, W: 16, H: 10, Walls: &floorWalls{N: "open", E: "open", S: "open", W: "brick"}},
+	}
+	ap := reachAPInput{ID: "ap", X: 2, Y: 5}
+	for _, band := range []int{24, 5} {
+		p0 := reachP0Five
+		brickLoss := 10.0
+		woodLoss := 4.0
+		glassLoss := 3.0
+		if band == 24 {
+			p0 = reachP0TwoFour
+			brickLoss = 6.0
+			woodLoss = 3.0
+			glassLoss = 2.0
+		}
+		wantOpen := math.Pow(10, (p0-coverageGoodDBM)/(10*reachPathLossN))
+		wantWood := math.Pow(10, (p0-woodLoss-coverageGoodDBM)/(10*reachPathLossN))
+		wantGlass := math.Pow(10, (p0-glassLoss-coverageGoodDBM)/(10*reachPathLossN))
+		wantBrick := math.Pow(10, (p0-brickLoss-coverageGoodDBM)/(10*reachPathLossN))
+
+		// Doorway (0 dB): east ray (k=0) through doorway reaches as far as open air, while ray
+		// k=9 (45° SE, crossing x=4 at y=7 beside the doorway) takes full brick loss.
+		withDoorway := floorLayout{
+			Rooms: baseRooms,
+			Doors: []floorDoor{{ID: "d1", Room: "a", Side: "e", At: 4.55, Width: 0.9, Kind: "doorway"}},
+		}
+		res := estimateReach(withDoorway, []reachAPInput{ap}, band, nil)
+		reachRayNear(t, res.APs[0].Rays["strong"][0], wantOpen, 0.03, "doorway east band "+strconv.Itoa(band))
+		reachRayNear(t, res.APs[0].Rays["strong"][9], wantBrick, 0.03, "beside doorway band "+strconv.Itoa(band))
+
+		// Wood door placed on room B's west wall (shared edge applies to both rooms):
+		withDoor := floorLayout{
+			Rooms: baseRooms,
+			Doors: []floorDoor{{ID: "d1", Room: "b", Side: "w", At: 4.55, Width: 0.9, Kind: "door"}},
+		}
+		resDoor := estimateReach(withDoor, []reachAPInput{ap}, band, nil)
+		reachRayNear(t, resDoor.APs[0].Rays["strong"][0], wantWood, 0.03, "wood door east band "+strconv.Itoa(band))
+		reachRayNear(t, resDoor.APs[0].Rays["strong"][9], wantBrick, 0.03, "beside wood door band "+strconv.Itoa(band))
+
+		// Glass door:
+		withGlass := floorLayout{
+			Rooms: baseRooms,
+			Doors: []floorDoor{{ID: "d1", Room: "a", Side: "e", At: 4.55, Width: 0.9, Kind: "glass"}},
+		}
+		resGlass := estimateReach(withGlass, []reachAPInput{ap}, band, nil)
+		reachRayNear(t, resGlass.APs[0].Rays["strong"][0], wantGlass, 0.03, "glass door east band "+strconv.Itoa(band))
+	}
+}
+
 func TestEstimateReachAPOutsideEveryRoom(t *testing.T) {
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 30, H: 30}}}
 	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 100, Y: 100}}, 5, nil)

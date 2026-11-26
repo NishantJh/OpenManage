@@ -1,13 +1,18 @@
 import type { RefObject } from "react";
 import { Trash2 } from "lucide-react";
 import { Button, Field, Select, TextInput } from "../ui";
-import type { FloorPlan as Plan, FloorRoom, WallMaterial } from "../../types";
+import type { DoorKind, FloorDoor, FloorPlan as Plan, FloorRoom, WallMaterial } from "../../types";
 import PictureControls from "./PictureControls";
 import SizeInput from "./SizeInput";
 import {
+  DOOR_MAX_W,
+  DOOR_MIN_W,
+  doorChoices,
   effectiveWallMaterial,
   inRoom,
   latch,
+  roomSideLen,
+  sharedNeighbours,
   wallChoices,
   wallSideName,
   WALL_SIDES,
@@ -19,7 +24,7 @@ import type { Unit } from "./units";
 
 type Pic = Parameters<typeof PictureControls>[0];
 
-// The panel beside the map while editing: the selected room or access point, or the plan picture when nothing is selected.
+// The panel beside the map while editing: the selected room, door, or access point, or the plan picture when nothing is selected.
 export default function Inspector({
   card,
   plan,
@@ -31,6 +36,8 @@ export default function Inspector({
   patchRoom,
   onSetWall,
   deleteRoom,
+  patchDoor,
+  deleteDoor,
   removeAp,
   onTemplate,
   pic,
@@ -45,11 +52,15 @@ export default function Inspector({
   patchRoom: (id: string, p: Partial<FloorRoom>) => void;
   onSetWall: (id: string, side: WallSide, value: WallMaterial) => void;
   deleteRoom: (id: string) => void;
+  patchDoor: (id: string, p: Partial<FloorDoor>) => void;
+  deleteDoor: (id: string) => void;
   removeAp: (id: string) => void;
   onTemplate: () => void;
   pic: Omit<Pic, "unit" | "plan" | "latch">;
 }) {
   const room = sel?.kind === "room" ? plan.rooms.find((r) => r.id === sel.id) : undefined,
+    door = sel?.kind === "door" ? (plan.doors ?? []).find((d) => d.id === sel.id) : undefined,
+    doorRoom = door ? plan.rooms.find((r) => r.id === door.room) : undefined,
     ap = sel?.kind === "ap" ? plan.placements.find((a) => a.device_id === sel.id) : undefined;
   return (
     <div ref={card} className="fp-card fp-inspector">
@@ -123,6 +134,44 @@ export default function Inspector({
           </div>
           <Button variant="ghost" onClick={() => deleteRoom(room.id)} icon={<Trash2 size={14} />}>
             Delete room
+          </Button>
+        </>
+      ) : door && doorRoom ? (
+        <>
+          <h3>Door</h3>
+          <p className="fp-note">
+            {wallSideName[door.side]} wall of <b>{doorRoom.name}</b>
+            {(() => {
+              const nbs = sharedNeighbours(doorRoom, door.side, floorRooms, firstFloor);
+              return nbs.length ? ` · shared with ${nbs.map((n) => n.room.name).join(", ")}` : "";
+            })()}
+          </p>
+          <Field label="Type">
+            <Select<DoorKind>
+              value={door.kind}
+              onChange={(kind) => patchDoor(door.id, { kind })}
+              options={doorChoices}
+              ariaLabel="Door type"
+            />
+          </Field>
+          <Field label={"Width (" + unit + ")"}>
+            <SizeInput
+              unit={unit}
+              label="Door width"
+              minM={DOOR_MIN_W}
+              maxM={Math.min(DOOR_MAX_W, roomSideLen(doorRoom, door.side))}
+              value={door.width}
+              onCommit={(width) => {
+                const maxAt = Math.max(0, roomSideLen(doorRoom, door.side) - width);
+                patchDoor(door.id, { width, at: Math.min(door.at, maxAt) });
+              }}
+            />
+          </Field>
+          <p className="fp-note">
+            Drag along the wall to move, arrow keys nudge, Delete removes it.
+          </p>
+          <Button variant="ghost" onClick={() => deleteDoor(door.id)} icon={<Trash2 size={14} />}>
+            Delete door
           </Button>
         </>
       ) : ap ? (

@@ -4,6 +4,7 @@ import (
 	"math"
 	"net/http"
 	"sort"
+	"strings"
 )
 
 // UX10c: where each access point's signal reaches, estimated from the wall types on the floor
@@ -42,8 +43,13 @@ type reachResult struct {
 	Note   string             `json:"note"`
 }
 
-// wallLoss is the typical loss in dB of one wall of that material for the band (24 = 2.4 GHz).
+// wallLoss is the typical loss in dB of one wall or door of that material for the band (24 = 2.4 GHz).
 func wallLoss(material string, band int) float64 {
+	if strings.HasPrefix(material, "door:") {
+		if loss, ok := doorLoss(strings.TrimPrefix(material, "door:"), band); ok {
+			return loss
+		}
+	}
 	for _, m := range wallMaterials {
 		if m.Name == material {
 			if band == 24 {
@@ -143,8 +149,78 @@ func sharedRoomEdge(a, b floorRoom) (sharedEdgeMatch, bool) {
 	return sharedEdgeMatch{}, false
 }
 
+type worldDoor struct {
+	horiz  bool
+	coord  float64
+	lo, hi float64
+	mat    string
+}
+
+func worldDoors(l floorLayout) []worldDoor {
+	if len(l.Doors) == 0 {
+		return nil
+	}
+	byID := make(map[string]floorRoom, len(l.Rooms))
+	for _, r := range l.Rooms {
+		byID[r.ID] = r
+	}
+	var out []worldDoor
+	for _, d := range l.Doors {
+		r, ok := byID[d.Room]
+		if !ok {
+			continue
+		}
+		mat := "door:" + d.Kind
+		switch d.Side {
+		case "n":
+			out = append(out, worldDoor{true, r.Y, r.X + d.At, r.X + d.At + d.Width, mat})
+		case "s":
+			out = append(out, worldDoor{true, r.Y + r.H, r.X + d.At, r.X + d.At + d.Width, mat})
+		case "w":
+			out = append(out, worldDoor{false, r.X, r.Y + d.At, r.Y + d.At + d.Width, mat})
+		case "e":
+			out = append(out, worldDoor{false, r.X + r.W, r.Y + d.At, r.Y + d.At + d.Width, mat})
+		}
+	}
+	return out
+}
+
+// appendWallWithDoors splits one straight wall segment against any doors lying on that same line
+// (including doors on either side of a shared edge) so a ray through a door sees the door's loss.
+func appendWallWithDoors(out []reachWall, horiz bool, coord, segLo, segHi float64, wallMat string, doors []worldDoor) []reachWall {
+	if segHi-segLo <= reachWallEPS {
+		return out
+	}
+	rem := []wallSpan{{segLo, segHi}}
+	for _, d := range doors {
+		if d.horiz != horiz || math.Abs(d.coord-coord) > reachWallEPS {
+			continue
+		}
+		lo := math.Max(segLo, d.lo)
+		hi := math.Min(segHi, d.hi)
+		if hi-lo <= reachWallEPS {
+			continue
+		}
+		rem = subtractWallSpan(rem, lo, hi)
+		if horiz {
+			out = append(out, reachWall{lo, coord, hi, coord, d.mat})
+		} else {
+			out = append(out, reachWall{coord, lo, coord, hi, d.mat})
+		}
+	}
+	for _, sp := range rem {
+		if horiz {
+			out = append(out, reachWall{sp.lo, coord, sp.hi, coord, wallMat})
+		} else {
+			out = append(out, reachWall{coord, sp.lo, coord, sp.hi, wallMat})
+		}
+	}
+	return out
+}
+
 // reachRoomWalls lists every wall segment once: a shared edge between two touching rooms on the
-// same floor is emitted once with the stronger material, and partial contacts split cleanly.
+// same floor is emitted once with the stronger material, partial contacts split cleanly, and any
+// door span overrides the wall material along that opening.
 func reachRoomWalls(l floorLayout) []reachWall {
 	sideIdx := func(side string) int {
 		switch side {
@@ -166,6 +242,7 @@ func reachRoomWalls(l floorLayout) []reachWall {
 		rem[i][2] = []wallSpan{{r.X, r.X + r.W}}
 		rem[i][3] = []wallSpan{{r.Y, r.Y + r.H}}
 	}
+	doors := worldDoors(l)
 	var out []reachWall
 	for i := range l.Rooms {
 		for j := i + 1; j < len(l.Rooms); j++ {
@@ -180,23 +257,29 @@ func reachRoomWalls(l floorLayout) []reachWall {
 			rem[i][ia] = subtractWallSpan(rem[i][ia], m.lo, m.hi)
 			rem[j][ib] = subtractWallSpan(rem[j][ib], m.lo, m.hi)
 			mat := strongerWallMaterial(l.Rooms[i].Walls.material(m.sideA), l.Rooms[j].Walls.material(m.sideB))
-			out = append(out, reachWall{m.x1, m.y1, m.x2, m.y2, mat})
+			horiz := m.sideA == "n" || m.sideA == "s"
+			coord := m.y1
+			if !horiz {
+				coord = m.x1
+			}
+			out = appendWallWithDoors(out, horiz, coord, m.lo, m.hi, mat, doors)
 		}
 	}
 	for i, r := range l.Rooms {
 		for sIdx, side := range sideNames {
 			mat := r.Walls.material(side)
+			horiz := side == "n" || side == "s"
+			coord := r.Y
+			switch side {
+			case "e":
+				coord = r.X + r.W
+			case "s":
+				coord = r.Y + r.H
+			case "w":
+				coord = r.X
+			}
 			for _, sp := range rem[i][sIdx] {
-				switch side {
-				case "n":
-					out = append(out, reachWall{sp.lo, r.Y, sp.hi, r.Y, mat})
-				case "e":
-					out = append(out, reachWall{r.X + r.W, sp.lo, r.X + r.W, sp.hi, mat})
-				case "s":
-					out = append(out, reachWall{sp.lo, r.Y + r.H, sp.hi, r.Y + r.H, mat})
-				case "w":
-					out = append(out, reachWall{r.X, sp.lo, r.X, sp.hi, mat})
-				}
+				out = appendWallWithDoors(out, horiz, coord, sp.lo, sp.hi, mat, doors)
 			}
 		}
 	}

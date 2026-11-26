@@ -14,6 +14,7 @@ import {
   clusterDots,
   confidenceOpacity,
   confidenceText,
+  doorGeometry,
   fitRoomName,
   placedAt,
   wallLines,
@@ -205,7 +206,7 @@ export default function PlanCanvas({
         viewBox={`${pz.vx} ${pz.vy} ${pz.vw} ${pz.vh}`}
         className={
           "fp-svg" +
-          (editing && tool === "draw" ? " drawing" : "") +
+          (editing && (tool === "draw" || tool === "door") ? " drawing" : "") +
           (pz.k > 1 ? " zoomed" : "") +
           (!editing && pz.k === 1 ? " fp-touch-pan" : "") +
           (plan.image ? " has-image" : "") +
@@ -219,7 +220,7 @@ export default function PlanCanvas({
           if (
             editing &&
             tool === "select" &&
-            !(e.target as Element).closest(".fp-room,.fp-room-name,.fp-ap-g,.fp-handle")
+            !(e.target as Element).closest(".fp-room,.fp-room-name,.fp-ap-g,.fp-handle,.fp-door-g")
           )
             select(null);
         }}
@@ -381,7 +382,7 @@ export default function PlanCanvas({
         {(editing || wallsOn) && (
           <g className="fp-walls" pointerEvents="none">
             {(() => {
-              const { own, shared } = wallLines(plan.rooms);
+              const { own, shared } = wallLines(plan.rooms, plan.doors ?? []);
               return (
                 <>
                   {own.map((w, i) => (
@@ -503,6 +504,109 @@ export default function PlanCanvas({
             />
           ))}
         </g>
+        {(plan.doors ?? []).map((d) => {
+          const g = doorGeometry(d, plan.rooms);
+          if (!g) return null;
+          const len = Math.hypot(g.x2 - g.x1, g.y2 - g.y1);
+          const lx = g.x1 + g.nx * len;
+          const ly = g.y1 + g.ny * len;
+          const sweep = g.nx * (g.y2 - g.y1) - g.ny * (g.x2 - g.x1) > 0 ? 1 : 0;
+          const tick = P(3);
+          const isSel = sel?.kind === "door" && sel.id === d.id;
+          const focusable = editing && tool === "select";
+          const kindLabel =
+            d.kind === "doorway" ? "Open doorway" : d.kind === "glass" ? "Glass door" : "Wood door";
+          return (
+            <g
+              key={d.id}
+              data-door={d.id}
+              className={"fp-door-g" + (editing ? " editing" : "") + (isSel ? " sel" : "")}
+              tabIndex={focusable ? 0 : undefined}
+              role={focusable ? "button" : undefined}
+              aria-label={
+                focusable ? `${kindLabel}. Press Enter to select, Delete to remove` : undefined
+              }
+              aria-pressed={focusable ? isSel : undefined}
+              onPointerDown={(e) => {
+                if (!editing || tool !== "select") return;
+                e.stopPropagation();
+                ed.start(e, "door", d.id, g.cx, g.cy);
+              }}
+              onKeyDown={
+                focusable
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        select({ kind: "door", id: d.id });
+                      }
+                    }
+                  : undefined
+              }
+            >
+              <title>{kindLabel}</title>
+              <line
+                x1={g.x1}
+                y1={g.y1}
+                x2={g.x2}
+                y2={g.y2}
+                className="fp-door-gap"
+                pointerEvents="none"
+              />
+              <line
+                x1={g.x1 - g.nx * tick}
+                y1={g.y1 - g.ny * tick}
+                x2={g.x1 + g.nx * tick}
+                y2={g.y1 + g.ny * tick}
+                className="fp-door-jamb"
+                pointerEvents="none"
+              />
+              <line
+                x1={g.x2 - g.nx * tick}
+                y1={g.y2 - g.ny * tick}
+                x2={g.x2 + g.nx * tick}
+                y2={g.y2 + g.ny * tick}
+                className="fp-door-jamb"
+                pointerEvents="none"
+              />
+              {d.kind === "door" && (
+                <>
+                  <line
+                    x1={g.x1}
+                    y1={g.y1}
+                    x2={lx}
+                    y2={ly}
+                    className="fp-door-leaf"
+                    pointerEvents="none"
+                  />
+                  <path
+                    d={`M${lx},${ly} A${len},${len} 0 0 ${sweep} ${g.x2},${g.y2}`}
+                    className="fp-door-arc"
+                    pointerEvents="none"
+                  />
+                </>
+              )}
+              {d.kind === "glass" && (
+                <line
+                  x1={g.x1}
+                  y1={g.y1}
+                  x2={g.x2}
+                  y2={g.y2}
+                  className="fp-door-glass"
+                  pointerEvents="none"
+                />
+              )}
+              <line
+                x1={g.x1}
+                y1={g.y1}
+                x2={g.x2}
+                y2={g.y2}
+                stroke="transparent"
+                strokeWidth={P(16)}
+                pointerEvents={editing ? "stroke" : "none"}
+              />
+            </g>
+          );
+        })}
         {plan.rooms.map((r, ri) => {
           const clipId = "fp-room-" + ri,
             wpx = r.w / px,

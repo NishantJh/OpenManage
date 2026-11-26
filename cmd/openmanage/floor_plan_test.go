@@ -238,3 +238,100 @@ func TestFloorLayoutImageValidate(t *testing.T) {
 		}
 	}
 }
+
+func TestFloorLayoutDoorsValidate(t *testing.T) {
+	good := floorLayout{
+		Floors: []floor{{ID: "g", Name: "Ground"}, {ID: "f", Name: "First"}},
+		Rooms: []floorRoom{
+			{ID: "r1", Name: "Living", X: 0, Y: 0, W: 6, H: 4, Floor: "g"},
+			{ID: "r2", Name: "Bed", X: 0, Y: 0, W: 4, H: 4, Floor: "f"},
+		},
+		Doors: []floorDoor{
+			{ID: "d1", Room: "r1", Side: "e", At: 1.5, Width: 0.9, Kind: "doorway", Floor: "g"},
+			{ID: "d2", Room: "r1", Side: "n", At: 0, Width: 1.2, Kind: "glass"},
+			{ID: "d3", Room: "r2", Side: "s", At: 1, Width: 0.9, Kind: "door", Floor: "f"},
+		},
+	}
+	if err := good.validate(); err != nil {
+		t.Fatalf("valid doors rejected: %v", err)
+	}
+	ground, err := good.onFloor("g")
+	if err != nil || len(ground.Doors) != 2 {
+		t.Fatalf("ground doors = %+v, err=%v", ground.Doors, err)
+	}
+	first, err := good.onFloor("f")
+	if err != nil || len(first.Doors) != 1 || first.Doors[0].ID != "d3" {
+		t.Fatalf("first doors = %+v, err=%v", first.Doors, err)
+	}
+
+	bad := map[string]floorLayout{
+		"bad id": {
+			Rooms: []floorRoom{{ID: "r1", Name: "A", W: 4, H: 4}},
+			Doors: []floorDoor{{ID: "bad id", Room: "r1", Side: "e", At: 1, Width: 0.9, Kind: "door"}},
+		},
+		"dup id": {
+			Rooms: []floorRoom{{ID: "r1", Name: "A", W: 4, H: 4}},
+			Doors: []floorDoor{
+				{ID: "d1", Room: "r1", Side: "e", At: 0, Width: 0.9, Kind: "door"},
+				{ID: "d1", Room: "r1", Side: "w", At: 0, Width: 0.9, Kind: "door"},
+			},
+		},
+		"unknown room": {
+			Rooms: []floorRoom{{ID: "r1", Name: "A", W: 4, H: 4}},
+			Doors: []floorDoor{{ID: "d1", Room: "nope", Side: "e", At: 1, Width: 0.9, Kind: "door"}},
+		},
+		"bad side": {
+			Rooms: []floorRoom{{ID: "r1", Name: "A", W: 4, H: 4}},
+			Doors: []floorDoor{{ID: "d1", Room: "r1", Side: "top", At: 1, Width: 0.9, Kind: "door"}},
+		},
+		"bad kind": {
+			Rooms: []floorRoom{{ID: "r1", Name: "A", W: 4, H: 4}},
+			Doors: []floorDoor{{ID: "d1", Room: "r1", Side: "e", At: 1, Width: 0.9, Kind: "steel"}},
+		},
+		"floor mismatch": {
+			Floors: []floor{{ID: "g", Name: "Ground"}, {ID: "f", Name: "First"}},
+			Rooms:  []floorRoom{{ID: "r1", Name: "A", W: 4, H: 4, Floor: "g"}},
+			Doors:  []floorDoor{{ID: "d1", Room: "r1", Side: "e", At: 1, Width: 0.9, Kind: "door", Floor: "f"}},
+		},
+		"unknown floor": {
+			Floors: []floor{{ID: "g", Name: "Ground"}},
+			Rooms:  []floorRoom{{ID: "r1", Name: "A", W: 4, H: 4, Floor: "g"}},
+			Doors:  []floorDoor{{ID: "d1", Room: "r1", Side: "e", At: 1, Width: 0.9, Kind: "door", Floor: "nope"}},
+		},
+		"negative at": {
+			Rooms: []floorRoom{{ID: "r1", Name: "A", W: 4, H: 4}},
+			Doors: []floorDoor{{ID: "d1", Room: "r1", Side: "e", At: -0.1, Width: 0.9, Kind: "door"}},
+		},
+		"too narrow": {
+			Rooms: []floorRoom{{ID: "r1", Name: "A", W: 4, H: 4}},
+			Doors: []floorDoor{{ID: "d1", Room: "r1", Side: "e", At: 1, Width: 0.1, Kind: "door"}},
+		},
+		"past wall end": {
+			Rooms: []floorRoom{{ID: "r1", Name: "A", W: 4, H: 4}},
+			Doors: []floorDoor{{ID: "d1", Room: "r1", Side: "e", At: 3.5, Width: 0.9, Kind: "door"}},
+		},
+	}
+	for name, l := range bad {
+		if err := l.validate(); err == nil {
+			t.Errorf("%s: expected error", name)
+		}
+	}
+}
+
+func TestFloorLayoutOldJSONKeepsDoorsAbsent(t *testing.T) {
+	const old = `{"rooms":[{"id":"a","name":"A","x":0,"y":0,"w":4,"h":3}],"placements":[]}`
+	var l floorLayout
+	if err := json.Unmarshal([]byte(old), &l); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.validate(); err != nil {
+		t.Fatal(err)
+	}
+	out, err := json.Marshal(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), "doors") {
+		t.Fatalf("old plan gained a doors field: %s", out)
+	}
+}

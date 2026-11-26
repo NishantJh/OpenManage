@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
-import type { FloorRoom, WifiClient } from "../../types";
+import type { FloorDoor, FloorRoom, WifiClient } from "../../types";
 import {
   applyBulkWallChange,
   bars,
   clamp,
+  clampDoorsForRoom,
   clusterDots,
+  doorAtFromPoint,
+  doorGeometry,
   edgeSnap,
   effectiveWallMaterial,
   fitRoomName,
   guessedRoom,
   handlePos,
+  hitWallForDoor,
   inRoom,
   innerSides,
   isFree,
@@ -157,6 +161,40 @@ describe("walls", () => {
     expect(synced[1].walls?.w).toBe("glass");
     expect(synced[2].walls?.w).toBe("concrete");
     expect(effectiveWallMaterial(synced[0], "e", synced, "ground").differs).toBe(false);
+  });
+  it("doors cut openings in own and shared walls, hit-test walls, and clamp on resize", () => {
+    const a = { ...A, walls: { e: "brick", n: "brick" } } as FloorRoom;
+    const b = { ...B, walls: { w: "brick" } } as FloorRoom;
+    const dShared: FloorDoor = {
+      id: "d1",
+      room: "a",
+      side: "e",
+      at: 1.5,
+      width: 1,
+      kind: "doorway",
+    };
+    const dOuter: FloorDoor = { id: "d2", room: "a", side: "n", at: 1, width: 1, kind: "door" };
+    const { own, shared } = wallLines([a, b], [dShared, dOuter]);
+    // Shared edge [0..4] split around [1.5..2.5] -> two shared brick segments.
+    expect(shared).toHaveLength(2);
+    expect(shared.map((s) => [s.y1, s.y2])).toEqual([
+      [0, 1.5],
+      [2.5, 4],
+    ]);
+    // Outer north edge [0..4] split around [1..2] -> two north segments in own.
+    const north = own.filter((w) => w.y1 === 0 && w.y2 === 0 && w.x2 <= 4);
+    expect(north.map((w) => [w.x1, w.x2])).toEqual([
+      [0, 1],
+      [2, 4],
+    ]);
+    // Geometry & hit test:
+    expect(doorGeometry(dShared, [a, b])).toMatchObject({ x1: 4, y1: 1.5, x2: 4, y2: 2.5, nx: -1 });
+    expect(hitWallForDoor([a, b], 2, 0.2)).toMatchObject({ room: a, side: "n" });
+    expect(hitWallForDoor([a, b], 2, 2)).toBeNull();
+    expect(doorAtFromPoint(a, "n", 0.1, 0, 0.9)).toBe(0);
+    // Clamping after shrinking room height to 2m:
+    const clamped = clampDoorsForRoom([dShared, dOuter], { ...a, h: 2 });
+    expect(clamped[0]).toMatchObject({ at: 1, width: 1 });
   });
   it("outerSides and innerSides classify full, partial, corner-only, and cross-floor neighbours", () => {
     expect(innerSides(A, [A])).toEqual([]);

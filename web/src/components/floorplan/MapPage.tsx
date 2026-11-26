@@ -18,6 +18,7 @@ import type { ReactNode } from "react";
 import type {
   CoverageRoom,
   Device,
+  FloorDoor,
   FloorPlan as Plan,
   FloorRoom,
   ImageCrop,
@@ -58,6 +59,7 @@ import type { ReachBand } from "../coverage/useReach";
 import type { Sel, Tool } from "./useDragEdit";
 import TrackingSettings from "./TrackingSettings";
 import {
+  DOOR_DEFAULT_W,
   EPS,
   FT,
   FULL_CROP,
@@ -65,8 +67,11 @@ import {
   PAD,
   REFRESH_MS,
   applyBulkWallChange,
+  clampDoorsForRoom,
+  doorAtFromPoint,
   foreignRouterCanvasPos,
   guessedRoom,
+  hitWallForDoor,
   imageView,
   inRoom,
   isFree,
@@ -186,10 +191,14 @@ export default function MapPage({
   const firstFloor = plan.floors?.[0]?.id ?? "";
   const floors: MapFloor[] = plan.floors?.length ? plan.floors : [{ id: "", name: "Ground" }];
   const activeFloor = floors.some((f) => f.id === floorId) ? floorId : floors[0].id;
+  const roomFloor = new Map(plan.rooms.map((r) => [r.id, r.floor || firstFloor]));
   const view: Plan = {
     ...plan,
     rooms: plan.rooms.filter((r) => (r.floor || firstFloor) === activeFloor),
     placements: plan.placements.filter((a) => (a.floor || firstFloor) === activeFloor),
+    doors: (plan.doors ?? []).filter(
+      (d) => (d.floor || roomFloor.get(d.room) || firstFloor) === activeFloor,
+    ),
   };
   const zoomedRoom = view.rooms.find((r) => r.id === zoomRoom),
     zoomWasOn = useRef(false);
@@ -391,6 +400,7 @@ export default function MapPage({
       floors: list,
       rooms: plan.rooms.map(onGround),
       placements: plan.placements.map(onGround),
+      ...(plan.doors?.length ? { doors: plan.doors.map(onGround) } : {}),
     });
     selectFloor(id);
     setMessage({ tone: "notice", text: "Floor added. Draw its rooms with Edit map." });
@@ -430,6 +440,7 @@ export default function MapPage({
       floors: list.filter((f) => f.id !== id),
       rooms: plan.rooms.map(move),
       placements: plan.placements.map(move),
+      ...(plan.doors?.length ? { doors: plan.doors.map(move) } : {}),
     });
     if (activeFloor === id) selectFloor(target.id);
   }
@@ -593,7 +604,7 @@ export default function MapPage({
         cropping ||
         (canEdit &&
           t instanceof Element &&
-          Boolean(t.closest(".fp-room,.fp-room-name,.fp-ap-g,.fp-handle"))),
+          Boolean(t.closest(".fp-room,.fp-room-name,.fp-ap-g,.fp-handle,.fp-door-g"))),
     ),
     px = pz.vw / Math.max(width, 200),
     P = (n: number) => n * px; // P(n): n screen pixels in plan units
@@ -622,6 +633,7 @@ export default function MapPage({
     draft,
     setDraft,
     addRoom,
+    addDoor,
   });
   // Camera focus: one room fills the canvas while the others fade back. The URL remembers the room so
   // Back and shared links work; Escape, the breadcrumb and Fit animate home.
@@ -816,7 +828,19 @@ export default function MapPage({
       setDraft(null);
     }
   }
-  useEditorKeys({ editing, sel, plan, change, undo, redo, setTool, setSel, deleteRoom, removeAp });
+  useEditorKeys({
+    editing,
+    sel,
+    plan,
+    change,
+    undo,
+    redo,
+    setTool,
+    setSel,
+    deleteRoom,
+    removeAp,
+    deleteDoor,
+  });
   // The map is view-only on a phone. "Edit anyway" is a deliberate exception that lasts until the
   // viewport changes or the editor is closed.
   useEffect(() => {
@@ -865,7 +889,46 @@ export default function MapPage({
     if (cal.next) setCalRoom(cal.next.id);
   });
   function deleteRoom(id: string) {
-    change({ ...plan, rooms: plan.rooms.filter((r) => r.id !== id) });
+    const doors = (plan.doors ?? []).filter((d) => d.room !== id);
+    change({
+      ...plan,
+      rooms: plan.rooms.filter((r) => r.id !== id),
+      doors: doors.length ? doors : undefined,
+    });
+    setSel(null);
+  }
+  function addDoor(x: number, y: number) {
+    const hit = hitWallForDoor(view.rooms, x, y);
+    if (!hit) {
+      setMessage({ tone: "notice", text: "Click on a room wall to place a door." });
+      return;
+    }
+    const width = Math.min(DOOR_DEFAULT_W, hit.sideLen);
+    const at = doorAtFromPoint(hit.room, hit.side, x, y, width);
+    const id = "d" + Date.now().toString(36);
+    const doorFloor = hit.room.floor || activeFloor;
+    const next: FloorDoor = {
+      id,
+      room: hit.room.id,
+      side: hit.side,
+      at,
+      width,
+      kind: "door",
+      ...(doorFloor ? { floor: doorFloor } : {}),
+    };
+    change({ ...plan, doors: [...(plan.doors ?? []), next] });
+    setTool("select");
+    setSel({ kind: "door", id });
+  }
+  function patchDoor(id: string, p: Partial<FloorDoor>) {
+    change({
+      ...plan,
+      doors: (plan.doors ?? []).map((d) => (d.id === id ? { ...d, ...p } : d)),
+    });
+  }
+  function deleteDoor(id: string) {
+    const doors = (plan.doors ?? []).filter((d) => d.id !== id);
+    change({ ...plan, doors: doors.length ? doors : undefined });
     setSel(null);
   }
   function removeAp(id: string) {
@@ -881,7 +944,10 @@ export default function MapPage({
       });
       return;
     }
-    change({ ...plan, rooms: next });
+    const updated = next.find((r) => r.id === id);
+    const doors =
+      updated && plan.doors?.length ? clampDoorsForRoom(plan.doors, updated) : plan.doors;
+    change({ ...plan, rooms: next, ...(doors ? { doors } : {}) });
   }
   function setWall(id: string, side: WallSide, material: WallMaterial) {
     change({ ...plan, rooms: setSharedWall(plan.rooms, id, side, material, firstFloor) });
@@ -1360,6 +1426,8 @@ export default function MapPage({
               patchRoom,
               onSetWall: setWall,
               deleteRoom,
+              patchDoor,
+              deleteDoor,
               removeAp,
               onTemplate: () => setWizard(true),
             }}

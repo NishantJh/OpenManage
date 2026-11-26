@@ -7,6 +7,8 @@ import {
   MAX_SIZE,
   MIN_SIZE,
   clamp,
+  clampDoorsForRoom,
+  doorAtFromPoint,
   edgeSnap,
   isFree,
   snapQ,
@@ -16,8 +18,8 @@ import {
 import type { Drag, DragKind, Guides, Handle, ImgView } from "./geometry";
 import type { PanZoom } from "./usePanZoom";
 
-export type Tool = "select" | "draw";
-export type Sel = { kind: "room" | "ap"; id: string } | null;
+export type Tool = "select" | "draw" | "door";
+export type Sel = { kind: "room" | "ap" | "door"; id: string } | null;
 export type Draft = { x: number; y: number; w: number; h: number; ok: boolean };
 type A = {
   svg: RefObject<SVGSVGElement | null>;
@@ -36,6 +38,7 @@ type A = {
   draft: ImageCrop | null;
   setDraft: (d: ImageCrop | null) => void;
   addRoom: (r: Omit<FloorRoom, "id" | "name">) => void;
+  addDoor: (x: number, y: number) => void;
 };
 
 // Pointer logic of the map editor: move and resize rooms (snapping to other walls), drag access points and
@@ -57,6 +60,7 @@ export function useDragEdit({
   draft,
   setDraft,
   addRoom,
+  addDoor,
 }: A) {
   const [guides, setGuides] = useState<Guides>({}),
     [draw, setDraw] = useState<Draft | null>(null);
@@ -71,15 +75,21 @@ export function useDragEdit({
     if (!editing || e.button === 1) return;
     const p = toPlan(e);
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    if (kind === "room" || kind === "ap") select({ kind, id: key.split("|")[0] });
+    if (kind === "room" || kind === "ap" || kind === "door")
+      select({ kind, id: key.split("|")[0] });
     begin();
     setDrag({ kind, key, dx: p.x - ox, dy: p.y - oy, extent: fit });
   }
-  // Pointer down on empty canvas: begin drawing a room in the Draw tool.
+  // Pointer down on empty canvas: begin drawing a room in Draw tool, or place a door in Door tool.
   function down(e: PointerEvent<SVGSVGElement>) {
-    if (!editing || tool !== "draw" || e.button !== 0 || drag) return;
-    const p = toPlan(e),
-      sx = Math.max(0, snapQ(p.x)),
+    if (!editing || e.button !== 0 || drag) return;
+    const p = toPlan(e);
+    if (tool === "door") {
+      addDoor(p.x, p.y);
+      return;
+    }
+    if (tool !== "draw") return;
+    const sx = Math.max(0, snapQ(p.x)),
       sy = Math.max(0, snapQ(p.y));
     e.currentTarget.setPointerCapture(e.pointerId);
     setDrag({ kind: "draw", key: "", dx: sx, dy: sy, extent: fit });
@@ -181,7 +191,11 @@ export function useDragEdit({
       };
       setGuides({ x: gx, y: gy });
       if (isFree(next, plan.rooms) && next.x + next.w <= MAX && next.y + next.h <= MAX)
-        change({ ...plan, rooms: plan.rooms.map((r) => (r.id === id ? next : r)) });
+        change({
+          ...plan,
+          rooms: plan.rooms.map((r) => (r.id === id ? next : r)),
+          ...(plan.doors?.length ? { doors: clampDoorsForRoom(plan.doors, next) } : {}),
+        });
     } else if (drag.kind === "room") {
       const cur = plan.rooms.find((r) => r.id === drag.key);
       if (!cur) return;
@@ -218,6 +232,22 @@ export function useDragEdit({
       change({
         ...plan,
         placements: plan.placements.map((a) => (a.device_id === drag.key ? { ...a, ...pos } : a)),
+      });
+    } else if (drag.kind === "door") {
+      const door = (plan.doors ?? []).find((d) => d.id === drag.key);
+      const room = door ? plan.rooms.find((r) => r.id === door.room) : undefined;
+      if (!door || !room) return;
+      const at = doorAtFromPoint(
+        room,
+        door.side,
+        p.x - drag.dx,
+        p.y - drag.dy,
+        door.width,
+        !e.shiftKey,
+      );
+      change({
+        ...plan,
+        doors: (plan.doors ?? []).map((d) => (d.id === door.id ? { ...d, at } : d)),
       });
     }
   }

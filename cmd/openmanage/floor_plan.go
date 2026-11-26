@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"regexp"
 	"strings"
@@ -15,8 +16,10 @@ import (
 const (
 	floorPlanBodyLimit = 64 * 1024
 	floorPlanMaxRooms  = 60
+	floorPlanMaxDoors  = 200
 	floorPlanMaxFloors = 6
 	floorPlanMaxExtent = 500.0
+	floorDoorMinWidth  = 0.3
 )
 
 var roomIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
@@ -118,10 +121,54 @@ type floorPlacement struct {
 	Floor    string  `json:"floor,omitempty"`
 }
 
+// floorDoor is an opening in one room wall: doorway (0 dB), wood door (~3 dB), or glass (~2 dB).
+// At is the start offset in metres along that side (left->right on n/s, top->bottom on e/w).
+type floorDoor struct {
+	ID    string  `json:"id"`
+	Room  string  `json:"room"`
+	Side  string  `json:"side"`
+	At    float64 `json:"at"`
+	Width float64 `json:"width"`
+	Kind  string  `json:"kind"`
+	Floor string  `json:"floor,omitempty"`
+}
+
+var doorMaterials = []struct {
+	Name   string
+	Loss24 float64
+	Loss5  float64
+}{
+	{"doorway", 0, 0},
+	{"door", 3, 4},
+	{"glass", 2, 3},
+}
+
+func doorKindKnown(name string) bool {
+	for _, m := range doorMaterials {
+		if m.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+func doorLoss(kind string, band int) (float64, bool) {
+	for _, m := range doorMaterials {
+		if m.Name == kind {
+			if band == 24 {
+				return m.Loss24, true
+			}
+			return m.Loss5, true
+		}
+	}
+	return 0, false
+}
+
 type floorLayout struct {
 	Floors      []floor          `json:"floors,omitempty"`
 	Rooms       []floorRoom      `json:"rooms"`
 	Placements  []floorPlacement `json:"placements"`
+	Doors       []floorDoor      `json:"doors,omitempty"`
 	Image       *floorImage      `json:"image,omitempty"`
 	DefaultWall string           `json:"default_wall,omitempty"`
 }
@@ -165,7 +212,10 @@ func (l floorLayout) onFloor(id string) (floorLayout, error) {
 	out := l
 	out.Rooms = []floorRoom{}
 	out.Placements = []floorPlacement{}
+	out.Doors = nil
+	roomFloor := make(map[string]string, len(l.Rooms))
 	for _, r := range l.Rooms {
+		roomFloor[r.ID] = r.Floor
 		if l.floorOf(r.Floor) == id {
 			out.Rooms = append(out.Rooms, r)
 		}
@@ -173,6 +223,15 @@ func (l floorLayout) onFloor(id string) (floorLayout, error) {
 	for _, p := range l.Placements {
 		if l.floorOf(p.Floor) == id {
 			out.Placements = append(out.Placements, p)
+		}
+	}
+	for _, d := range l.Doors {
+		df := d.Floor
+		if df == "" {
+			df = roomFloor[d.Room]
+		}
+		if l.floorOf(df) == id {
+			out.Doors = append(out.Doors, d)
 		}
 	}
 	return out, nil
@@ -270,6 +329,50 @@ func (l *floorLayout) validate() error {
 		}
 		if p.Floor != "" && !floorIDs[p.Floor] {
 			return errors.New("placement refers to an unknown floor")
+		}
+	}
+	if len(l.Doors) > floorPlanMaxDoors {
+		return fmt.Errorf("at most %d doors", floorPlanMaxDoors)
+	}
+	if len(l.Doors) == 0 {
+		l.Doors = nil
+	} else {
+		roomByID := make(map[string]floorRoom, len(l.Rooms))
+		for _, r := range l.Rooms {
+			roomByID[r.ID] = r
+		}
+		doorIDs := map[string]bool{}
+		for _, d := range l.Doors {
+			if !roomIDPattern.MatchString(d.ID) || doorIDs[d.ID] {
+				return errors.New("door IDs must be unique short identifiers")
+			}
+			doorIDs[d.ID] = true
+			room, ok := roomByID[d.Room]
+			if !ok {
+				return errors.New("door refers to an unknown room")
+			}
+			if d.Side != "n" && d.Side != "e" && d.Side != "s" && d.Side != "w" {
+				return errors.New("door side must be n, e, s, or w")
+			}
+			if !doorKindKnown(d.Kind) {
+				return errors.New("unknown door kind")
+			}
+			if d.Floor != "" {
+				if !floorIDs[d.Floor] {
+					return errors.New("door refers to an unknown floor")
+				}
+				if l.floorOf(d.Floor) != l.floorOf(room.Floor) {
+					return errors.New("door floor must match its room's floor")
+				}
+			}
+			sideLen := room.W
+			if d.Side == "e" || d.Side == "w" {
+				sideLen = room.H
+			}
+			if math.IsNaN(d.At) || math.IsInf(d.At, 0) || math.IsNaN(d.Width) || math.IsInf(d.Width, 0) ||
+				d.Width < floorDoorMinWidth || d.At < 0 || d.At+d.Width > sideLen+1e-6 {
+				return errors.New("door position or width is out of range")
+			}
 		}
 	}
 	return nil
