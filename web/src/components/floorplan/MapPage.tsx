@@ -60,6 +60,7 @@ import type { Sel, Tool } from "./useDragEdit";
 import TrackingSettings from "./TrackingSettings";
 import {
   DOOR_DEFAULT_W,
+  DOOR_MIN_W,
   EPS,
   FT,
   FULL_CROP,
@@ -69,18 +70,27 @@ import {
   applyBulkWallChange,
   clampDoorsForRoom,
   doorAtFromPoint,
+  exposedWallIntervals,
   foreignRouterCanvasPos,
+  groupParts,
   guessedRoom,
   hitWallForDoor,
   imageView,
   inRoom,
   isFree,
+  isGroupConnected,
+  joinRooms,
   latch,
   placeDots,
   placedAt,
   planBulkWallChange,
+  roomGroups,
   roomWallsForDefault,
+  sameGroup,
+  sanitizeGroupDoors,
   setSharedWall,
+  sharedWall,
+  splitRoom,
   wallChoices,
   type ForeignRouterMapNode,
 } from "./geometry";
@@ -133,6 +143,7 @@ export default function MapPage({
     [editing, setEditing] = useState(false),
     [tool, setTool] = useState<Tool>("select"),
     [sel, setSel] = useState<Sel>(null),
+    [joinTargetId, setJoinTargetId] = useState(""),
     [wizard, setWizard] = useState(false);
   const [settings, setSettings] = useState<MonitoringSettings | null>(null),
     [clients, setClients] = useState<WifiClient[]>([]),
@@ -200,7 +211,12 @@ export default function MapPage({
       (d) => (d.floor || roomFloor.get(d.room) || firstFloor) === activeFloor,
     ),
   };
-  const zoomedRoom = view.rooms.find((r) => r.id === zoomRoom),
+  const logicalGroups = roomGroups(view.rooms, firstFloor);
+  const logicalRooms = logicalGroups.map((g) => g.primary);
+  const zoomedGroup = zoomRoom
+    ? logicalGroups.find((g) => g.parts.some((p) => p.id === zoomRoom))
+    : undefined;
+  const zoomedRoom = zoomedGroup?.primary,
     zoomWasOn = useRef(false);
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const reach = useReach(reachOn && !editing, band, activeFloor);
@@ -218,7 +234,11 @@ export default function MapPage({
       : undefined;
   const activeFloorName = floors.find((f) => f.id === activeFloor)?.name ?? "Ground";
   const defaultWall: WallMaterial = plan.default_wall ?? "drywall";
-  const roomCount = (id: string) => plan.rooms.filter((r) => (r.floor || firstFloor) === id).length;
+  const roomCount = (id: string) =>
+    roomGroups(
+      plan.rooms.filter((r) => (r.floor || firstFloor) === id),
+      firstFloor,
+    ).length;
   // The legend's "Set wall types" opens the Walls tab with that room selected.
   function openWalls(roomID?: string) {
     setSideTab("walls");
@@ -604,7 +624,9 @@ export default function MapPage({
         cropping ||
         (canEdit &&
           t instanceof Element &&
-          Boolean(t.closest(".fp-room,.fp-room-name,.fp-ap-g,.fp-handle,.fp-door-g"))),
+          Boolean(
+            t.closest(".fp-room,.fp-room-part,.fp-room-name,.fp-ap-g,.fp-handle,.fp-door-g"),
+          )),
     ),
     px = pz.vw / Math.max(width, 200),
     P = (n: number) => n * px; // P(n): n screen pixels in plan units
@@ -615,11 +637,12 @@ export default function MapPage({
       saveUnit(u);
     };
   const scaleLen = scaleChoices(unit).find((f) => toMetres(f, unit) / px <= 150) ?? 1;
-  const cal = useCalibration(view.rooms, canEdit);
+  const cal = useCalibration(logicalRooms, canEdit);
   const ed = useDragEdit({
     svg,
     pz,
     plan,
+    firstFloor,
     change,
     begin,
     end,
@@ -672,9 +695,9 @@ export default function MapPage({
   }
   useEffect(() => {
     if (!planReady) return;
-    if (zoomedRoom) {
+    if (zoomedGroup) {
       zoomWasOn.current = true;
-      pz.flyTo({ x: zoomedRoom.x, y: zoomedRoom.y, w: zoomedRoom.w, h: zoomedRoom.h });
+      pz.flyTo(zoomedGroup.bounds);
     } else if (zoomWasOn.current) {
       zoomWasOn.current = false;
       pz.home();
@@ -684,14 +707,15 @@ export default function MapPage({
     if (editing && zoomRef.current) clearRoom();
   }, [editing]);
   useEffect(() => {
+    if (!editing || sel?.kind !== "room") setJoinTargetId("");
+  }, [editing, sel?.kind, sel?.id]);
+  useEffect(() => {
     if (zoomRoom && document.activeElement === document.body)
       document.querySelector<HTMLButtonElement>(".fp-crumb")?.focus();
   }, [zoomRoom]);
   useEffect(() => {
     if (zoomRoom || !focusBackTo.current) return;
-    const el = document.querySelector<SVGRectElement>(
-      'rect[data-room="' + focusBackTo.current + '"]',
-    );
+    const el = document.querySelector<SVGElement>('[data-room="' + focusBackTo.current + '"]');
     focusBackTo.current = "";
     el?.focus();
   }, [zoomRoom, view.rooms.length]);
@@ -782,7 +806,7 @@ export default function MapPage({
     setFocusRoom(id);
   }
   async function applyAllWalls(scope: WallScope, material: WallMaterial) {
-    const preview = planBulkWallChange(view.rooms, scope, material);
+    const preview = planBulkWallChange(view.rooms, scope, material, firstFloor);
     if (preview.walls === 0) return;
     const wWord = preview.walls === 1 ? "wall" : "walls";
     const rWord = preview.rooms === 1 ? "room" : "rooms";
@@ -832,6 +856,7 @@ export default function MapPage({
     editing,
     sel,
     plan,
+    firstFloor,
     change,
     undo,
     redo,
@@ -889,22 +914,56 @@ export default function MapPage({
     if (cal.next) setCalRoom(cal.next.id);
   });
   function deleteRoom(id: string) {
-    const doors = (plan.doors ?? []).filter((d) => d.room !== id);
-    change({
-      ...plan,
-      rooms: plan.rooms.filter((r) => r.id !== id),
-      doors: doors.length ? doors : undefined,
+    const remaining = plan.rooms.filter((r) => r.id !== id);
+    const clearIds = new Set<string>();
+    const byKey = new Map<string, FloorRoom[]>();
+    for (const r of remaining) {
+      if (!r.group) continue;
+      const k = (r.floor || firstFloor) + "\0" + r.group;
+      const list = byKey.get(k) ?? [];
+      list.push(r);
+      byKey.set(k, list);
+    }
+    for (const parts of byKey.values()) {
+      if (parts.length <= 1 || !isGroupConnected(parts, firstFloor)) {
+        parts.forEach((p) => clearIds.add(p.id));
+      }
+    }
+    const rooms = remaining.map((r) => {
+      if (!clearIds.has(r.id)) return r;
+      const { group: _g, ...plain } = r;
+      return plain;
     });
+    const rawDoors = (plan.doors ?? []).filter((d) => d.room !== id);
+    const doors = sanitizeGroupDoors(rawDoors, rooms, firstFloor);
+    change({ ...plan, rooms, doors });
+    setJoinTargetId("");
     setSel(null);
   }
   function addDoor(x: number, y: number) {
-    const hit = hitWallForDoor(view.rooms, x, y);
+    const hit = hitWallForDoor(view.rooms, x, y, 0.5, firstFloor);
     if (!hit) {
       setMessage({ tone: "notice", text: "Click on a room wall to place a door." });
       return;
     }
-    const width = Math.min(DOOR_DEFAULT_W, hit.sideLen);
-    const at = doorAtFromPoint(hit.room, hit.side, x, y, width);
+    const exposed = exposedWallIntervals(hit.room, hit.side, view.rooms, firstFloor);
+    const origin = hit.side === "n" || hit.side === "s" ? hit.room.x : hit.room.y;
+    const targetSpan =
+      exposed.find(
+        ([lo, hi]) => origin + hit.offset >= lo - EPS && origin + hit.offset <= hi + EPS,
+      ) ?? exposed[0];
+    const spanLen = targetSpan ? targetSpan[1] - targetSpan[0] : hit.sideLen;
+    if (spanLen < DOOR_MIN_W) {
+      setMessage({ tone: "notice", text: "This exposed wall segment is too short for a door." });
+      return;
+    }
+    const width = Math.min(DOOR_DEFAULT_W, spanLen);
+    let at = doorAtFromPoint(hit.room, hit.side, x, y, width);
+    if (targetSpan) {
+      const minAt = Math.max(0, targetSpan[0] - origin);
+      const maxAt = Math.max(minAt, targetSpan[1] - origin - width);
+      at = Math.min(Math.max(at, minAt), maxAt);
+    }
     const id = "d" + Date.now().toString(36);
     const doorFloor = hit.room.floor || activeFloor;
     const next: FloorDoor = {
@@ -936,7 +995,14 @@ export default function MapPage({
     setSel(null);
   }
   function patchRoom(id: string, p: Partial<FloorRoom>) {
-    const next = plan.rooms.map((r) => (r.id === id ? { ...r, ...p } : r));
+    const cur = plan.rooms.find((r) => r.id === id);
+    if (!cur) return;
+    const syncName = p.name !== undefined && Boolean(cur.group);
+    const next = plan.rooms.map((r) => {
+      if (r.id === id) return { ...r, ...p };
+      if (syncName && sameGroup(r, cur, firstFloor)) return { ...r, name: p.name! };
+      return r;
+    });
     if (!next.every((r) => isFree(r, next))) {
       setMessage({
         tone: "error",
@@ -945,9 +1011,53 @@ export default function MapPage({
       return;
     }
     const updated = next.find((r) => r.id === id);
-    const doors =
+    if (updated?.group && !isGroupConnected(groupParts(next, updated, firstFloor), firstFloor)) {
+      setMessage({
+        tone: "error",
+        text: "Joined room parts must keep touching along a shared edge.",
+      });
+      return;
+    }
+    const clamped =
       updated && plan.doors?.length ? clampDoorsForRoom(plan.doors, updated) : plan.doors;
-    change({ ...plan, rooms: next, ...(doors ? { doors } : {}) });
+    const doors = sanitizeGroupDoors(clamped, next, firstFloor);
+    change({ ...plan, rooms: next, doors });
+  }
+  function handleJoinPick(pickedId: string) {
+    if (sel?.kind !== "room") return;
+    const cur = view.rooms.find((r) => r.id === sel.id);
+    const cand = view.rooms.find((r) => r.id === pickedId);
+    if (!cur || !cand || cur.id === cand.id) return;
+    if (sameGroup(cur, cand, firstFloor)) {
+      setSel({ kind: "room", id: cand.id });
+      setJoinTargetId("");
+      return;
+    }
+    if (
+      !sharedWall(
+        { ...cur, floor: cur.floor || firstFloor },
+        { ...cand, floor: cand.floor || firstFloor },
+      )
+    ) {
+      setMessage({ tone: "notice", text: "Only rooms that share an edge can join into one room." });
+      return;
+    }
+    setJoinTargetId(pickedId);
+  }
+  function handleJoinRooms(idA: string, idB: string) {
+    const next = joinRooms(plan, idA, idB, firstFloor);
+    if (!next) {
+      setMessage({ tone: "notice", text: "Pick two touching rooms on this floor to join." });
+      return;
+    }
+    change(next);
+    setJoinTargetId("");
+  }
+  function handleSplitRoom(id: string) {
+    const next = splitRoom(plan, id, firstFloor);
+    if (!next) return;
+    change(next);
+    setJoinTargetId("");
   }
   function setWall(id: string, side: WallSide, material: WallMaterial) {
     change({ ...plan, rooms: setSharedWall(plan.rooms, id, side, material, firstFloor) });
@@ -1063,6 +1173,7 @@ export default function MapPage({
       view.rooms,
       onMap.map((c) => ({ id: c.id, ap: dotAnchor(c)!, room: roomFor(c)?.id })),
       P(16),
+      firstFloor,
     ),
     dots = onMap.map((c) => ({ c, ...placed.get(c.id)! }));
   // A wired device sits in the room of the device it is plugged into; usagePages resolve the
@@ -1072,7 +1183,9 @@ export default function MapPage({
     : undefined;
   const wiredPos =
     wiredFocus && wiredAnchor
-      ? placeDots(view.rooms, [{ id: wiredFocus.id, ap: wiredAnchor }], P(16)).get(wiredFocus.id)
+      ? placeDots(view.rooms, [{ id: wiredFocus.id, ap: wiredAnchor }], P(16), firstFloor).get(
+          wiredFocus.id,
+        )
       : undefined;
   const wiredDot = wiredFocus && wiredPos ? { ...wiredFocus, ...wiredPos } : undefined;
   const focusWiredName = wiredFocus ? wiredFocus.name || wiredFocus.macHint : undefined;
@@ -1332,6 +1445,9 @@ export default function MapPage({
               zoomRoom={zoomRoom}
               zoom={zoomToRoom}
               onRoomPick={sideTab === "walls" ? setWallRoom : undefined}
+              firstFloor={firstFloor}
+              joinTargetId={joinTargetId}
+              onJoinPick={handleJoinPick}
               wallsOn={wallsOn}
               reach={reachOn && reachData ? { view: reachData, animate: reachAnimate } : null}
               readoutAt={reachOn ? readoutAt : undefined}
@@ -1367,9 +1483,9 @@ export default function MapPage({
               </Button>
             </Callout>
           )}
-          {canEdit && !editing && view.rooms.length > 0 && (
+          {canEdit && !editing && logicalRooms.length > 0 && (
             <RoomsBar
-              rooms={view.rooms}
+              rooms={logicalRooms}
               ready={cal.readyIds}
               calibrate={setCalRoom}
               reset={resetCal}
@@ -1426,6 +1542,9 @@ export default function MapPage({
               patchRoom,
               onSetWall: setWall,
               deleteRoom,
+              joinTargetId,
+              onJoinRooms: handleJoinRooms,
+              onSplitRoom: handleSplitRoom,
               patchDoor,
               deleteDoor,
               removeAp,
@@ -1482,26 +1601,30 @@ export default function MapPage({
                   zoomToRoom(id);
                 }}
               />
-            ) : zoomedRoom ? (
+            ) : zoomedGroup ? (
               <RoomDetail
-                room={zoomedRoom}
+                room={zoomedGroup.primary}
                 rooms={view.rooms}
+                memberIds={zoomedGroup.parts.map((p) => p.id)}
+                totalArea={zoomedGroup.area}
                 firstFloor={firstFloor}
                 unit={unit}
                 aps={view.placements
-                  .filter((a) => inRoom(zoomedRoom, a.x, a.y, EPS))
+                  .filter((a) => zoomedGroup.parts.some((p) => inRoom(p, a.x, a.y, EPS)))
                   .map((a) => ({ id: a.device_id, name: nameOf(a.device_id) }))}
                 devices={dots
-                  .filter((d) => inRoom(zoomedRoom, d.x, d.y, EPS))
+                  .filter((d) => zoomedGroup.parts.some((p) => inRoom(p, d.x, d.y, EPS)))
                   .map((d) => ({
                     id: d.c.id,
                     name: d.c.label || d.c.name || "Unknown device",
                     connected: d.c.connected,
                   }))}
-                presenceHint={plan?.room_hints?.find((h) => h.room_id === zoomedRoom.id)}
+                presenceHint={plan?.room_hints?.find((h) =>
+                  zoomedGroup.parts.some((p) => p.id === h.room_id),
+                )}
                 canEdit={canEdit}
-                onCalibrate={() => setCalRoom(zoomedRoom.id)}
-                onEditWalls={() => openWalls(zoomedRoom.id)}
+                onCalibrate={() => setCalRoom(zoomedGroup.primary.id)}
+                onEditWalls={() => openWalls(zoomedGroup.primary.id)}
               />
             ) : (
               <DevicesPanel
@@ -1510,6 +1633,7 @@ export default function MapPage({
                   events,
                   devices,
                   plan: view,
+                  firstFloor,
                   tracking,
                   isAdmin,
                   canEdit,
@@ -1519,7 +1643,7 @@ export default function MapPage({
                   clearClients,
                 }}
                 phone={phone}
-                calibrated={{ done: cal.readyCount, total: view.rooms.length }}
+                calibrated={{ done: cal.readyCount, total: logicalRooms.length }}
                 calibrateNext={cal.next ? () => setCalRoom(cal.next!.id) : undefined}
                 reach={reachOn && reachData ? { view: reachData, unit } : null}
               />
@@ -1533,7 +1657,7 @@ export default function MapPage({
           devices={devices}
           unit={unit}
           hasRooms={plan.rooms.length > 0}
-          onApply={(p) => change({ ...plan, ...p })}
+          onApply={(p) => change({ ...plan, ...p, doors: undefined })}
           onPicture={() => {
             setWizard(false);
             setEditing(true);

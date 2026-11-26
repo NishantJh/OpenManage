@@ -4,7 +4,9 @@ import type { FloorRoom, WallMaterial } from "../../types";
 import {
   WALL_SIDES,
   effectiveWallMaterial,
+  groupParts,
   planBulkWallChange,
+  sideJoinState,
   wallChoices,
   wallScopeChoices,
   wallSideName,
@@ -42,7 +44,7 @@ export default function WallsTab({
 }) {
   const [bulkWall, setBulkWall] = useState<WallMaterial>("drywall");
   const [scope, setScope] = useState<WallScope>("outside");
-  const preview = planBulkWallChange(rooms, scope, bulkWall);
+  const preview = planBulkWallChange(rooms, scope, bulkWall, firstFloor);
   const room = rooms.find((r) => r.id === roomId) ?? rooms[0];
   return (
     <aside className="fp-card fp-side fp-walls-tab" aria-label="Wall types">
@@ -122,28 +124,52 @@ export default function WallsTab({
             <Select
               value={room.id}
               onChange={onPick}
-              options={rooms.map((r) => ({ value: r.id, label: r.name }))}
+              options={rooms.map((r) => {
+                const parts = groupParts(rooms, r, firstFloor);
+                const idx = parts.findIndex((p) => p.id === r.id);
+                return {
+                  value: r.id,
+                  label: parts.length > 1 ? `${r.name} (part ${idx + 1})` : r.name,
+                };
+              })}
               ariaLabel="Room to set wall types for"
             />
           </Field>
           <div className="fp-wall-grid">
             {WALL_SIDES.map((side) => {
+              const joinState = sideJoinState(room, side, rooms, firstFloor);
+              if (joinState === "open") {
+                return (
+                  <Field key={side} label={wallSideName[side]}>
+                    <span className="fp-wall-choice">
+                      <span className="fp-wall-swatch fp-wall-open" aria-hidden="true" />
+                      <span className="fp-note">Open (joined)</span>
+                    </span>
+                  </Field>
+                );
+              }
               const { material, differs, neighbours } = effectiveWallMaterial(
                 room,
                 side,
                 rooms,
                 firstFloor,
               );
-              const sharedNames = neighbours.map((n) => n.room.name).join(", ");
+              const sharedNames = Array.from(new Set(neighbours.map((n) => n.room.name))).join(
+                ", ",
+              );
               const label = sharedNames
                 ? `${wallSideName[side]}: shared with ${sharedNames}`
                 : wallSideName[side];
+              const help =
+                joinState === "partial"
+                  ? differs
+                    ? "Sides differ, fixed on next edit · applies outside the join"
+                    : "Applies outside the join"
+                  : differs
+                    ? "Sides differ, fixed on next edit"
+                    : undefined;
               return (
-                <Field
-                  key={side}
-                  label={label}
-                  help={differs ? "Sides differ, fixed on next edit" : undefined}
-                >
+                <Field key={side} label={label} help={help}>
                   <span className="fp-wall-choice">
                     <span className={"fp-wall-swatch fp-wall-" + material} aria-hidden="true" />
                     <Select<WallMaterial>

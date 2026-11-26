@@ -596,7 +596,19 @@ let floor: T.FloorPlan = {
       w: 6,
       h: 4,
       floor: "ground",
+      group: "living",
       walls: { n: "glass", e: "brick", s: "drywall", w: "brick" },
+    },
+    {
+      id: "r1b",
+      name: "Living room",
+      x: 0,
+      y: 4,
+      w: 3.5,
+      h: 3,
+      floor: "ground",
+      group: "living",
+      walls: { n: "drywall", e: "drywall", s: "drywall", w: "brick" },
     },
     {
       id: "r2",
@@ -2269,6 +2281,7 @@ function demoReach(path: string): T.ReachView {
       if (!m) continue;
       rem[i][m.sA] = sub(rem[i][m.sA], m.span[0], m.span[1]);
       rem[j][m.sB] = sub(rem[j][m.sB], m.span[0], m.span[1]);
+      if (a.group && b.group && a.group === b.group) continue;
       const loss = Math.max(
         wallDb[a.walls?.[m.sA] ?? "drywall"] ?? 5,
         wallDb[b.walls?.[m.sB] ?? "drywall"] ?? 5,

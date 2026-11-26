@@ -1,4 +1,5 @@
 import type { CoverageRoom, CoverageView, FloorRoom } from "../../types";
+import { roomGroups, unionOutlinePath } from "../floorplan/geometry";
 
 const verdictText: Record<CoverageRoom["verdict"], string> = {
   good: "Good",
@@ -36,6 +37,7 @@ export function CoverageLegend({ view }: { view: CoverageView }) {
 
 export default function CoverageLayer({
   rooms,
+  firstFloor = "",
   view,
   P,
   selected,
@@ -43,6 +45,7 @@ export default function CoverageLayer({
   onZoom,
 }: {
   rooms: FloorRoom[];
+  firstFloor?: string;
   view: CoverageView;
   P: (n: number) => number;
   selected?: string;
@@ -50,21 +53,24 @@ export default function CoverageLayer({
   onZoom: (id: string) => void;
 }) {
   const byID = new Map(view.rooms.map((room) => [room.id, room]));
+  const groups = roomGroups(rooms, firstFloor);
   return (
     <g className="fp-coverage-layer">
-      {rooms.map((room) => {
-        const coverage = byID.get(room.id);
+      {groups.map((g) => {
+        const room = g.primary;
+        const coverage =
+          byID.get(room.id) ?? g.parts.map((p) => byID.get(p.id)).find((c) => c !== undefined);
         if (!coverage) return null;
         const label = verdictText[coverage.verdict];
         return (
           <g
-            key={room.id}
+            key={g.key}
             role="button"
             tabIndex={0}
-            aria-label={`${room.name}: ${label} coverage`}
-            className={selected === room.id ? "sel" : undefined}
+            aria-label={`${g.name}: ${label} coverage`}
+            className={selected === coverage.id ? "sel" : undefined}
             onClick={() => onPick(coverage)}
-            onDoubleClick={() => onZoom(room.id)}
+            onDoubleClick={() => onZoom(coverage.id)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
@@ -73,17 +79,25 @@ export default function CoverageLayer({
             }}
           >
             <title>
-              {room.name}: {label}
+              {g.name}: {label}
               {coverage.samples ? ` · ${coverage.samples} samples` : ""}
             </title>
-            <rect
-              x={room.x}
-              y={room.y}
-              width={room.w}
-              height={room.h}
-              rx={P(6)}
-              className={"fp-cov fp-cov-" + coverage.verdict}
-            />
+            {g.parts.length === 1 ? (
+              <rect
+                x={room.x}
+                y={room.y}
+                width={room.w}
+                height={room.h}
+                rx={P(6)}
+                className={"fp-cov fp-cov-" + coverage.verdict}
+              />
+            ) : (
+              <path
+                d={unionOutlinePath(g.parts)}
+                fillRule="evenodd"
+                className={"fp-cov fp-cov-" + coverage.verdict}
+              />
+            )}
             <text
               x={room.x + room.w - P(10)}
               y={room.y + room.h - P(10)}

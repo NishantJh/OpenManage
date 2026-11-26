@@ -4325,6 +4325,37 @@ td:nth-child(4) {
   stroke: var(--primary);
   stroke-width: 2px;
 }
+.fp-room-part {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.fp-room-part:focus {
+  outline: none;
+}
+.fp-room-part:focus-visible {
+  stroke: var(--primary);
+  stroke-width: 2.5px;
+}
+.fp-room-part.editing {
+  cursor: move;
+}
+.fp-room-part.editing:hover {
+  stroke: var(--primary);
+  stroke-dasharray: 4 3;
+}
+.fp-room-part.sel {
+  stroke: var(--primary);
+  stroke-dasharray: 4 3;
+  stroke-width: 2px;
+}
+.fp-room.join-sel,
+.fp-room-part.join-sel {
+  stroke: var(--teal);
+  stroke-width: 2.5px;
+  stroke-dasharray: 5 3;
+}
 .fp-room-name-chip {
   fill: var(--primary-a0080);
   stroke: var(--primary);
@@ -4788,7 +4819,7 @@ td:nth-child(4) {
   cursor: grab;
 }
 .fp-door-gap {
-  stroke: var(--white);
+  stroke: var(--surface);
   stroke-width: 6px;
   vector-effect: non-scaling-stroke;
 }
@@ -4820,7 +4851,8 @@ td:nth-child(4) {
 .fp-door-g.sel .fp-door-leaf,
 .fp-door-g.sel .fp-door-glass,
 .fp-door-g:focus-visible .fp-door-jamb,
-.fp-door-g:focus-visible .fp-door-leaf {
+.fp-door-g:focus-visible .fp-door-leaf,
+.fp-door-g:focus-visible .fp-door-glass {
   stroke: var(--primary);
   stroke-width: 3px;
 }

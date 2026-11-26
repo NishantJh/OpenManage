@@ -256,6 +256,10 @@ func reachRoomWalls(l floorLayout) []reachWall {
 			ia, ib := sideIdx(m.sideA), sideIdx(m.sideB)
 			rem[i][ia] = subtractWallSpan(rem[i][ia], m.lo, m.hi)
 			rem[j][ib] = subtractWallSpan(rem[j][ib], m.lo, m.hi)
+			// Parts of one grouped (e.g. L-shaped) room join openly: no wall line, no attenuation.
+			if l.Rooms[i].Group != "" && l.Rooms[i].Group == l.Rooms[j].Group {
+				continue
+			}
 			mat := strongerWallMaterial(l.Rooms[i].Walls.material(m.sideA), l.Rooms[j].Walls.material(m.sideB))
 			horiz := m.sideA == "n" || m.sideA == "s"
 			coord := m.y1

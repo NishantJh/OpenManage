@@ -10,10 +10,15 @@ import {
   clampDoorsForRoom,
   doorAtFromPoint,
   edgeSnap,
+  groupParts,
   isFree,
+  isGroupConnected,
+  isGroupFree,
+  sanitizeGroupDoors,
   snapQ,
   snapToWall,
   wallsOf,
+  wallsOutsideGroup,
 } from "./geometry";
 import type { Drag, DragKind, Guides, Handle, ImgView } from "./geometry";
 import type { PanZoom } from "./usePanZoom";
@@ -25,6 +30,7 @@ type A = {
   svg: RefObject<SVGSVGElement | null>;
   pz: PanZoom;
   plan: Plan;
+  firstFloor?: string;
   change: (p: Plan) => void;
   begin: () => void;
   end: () => void;
@@ -47,6 +53,7 @@ export function useDragEdit({
   svg,
   pz,
   plan,
+  firstFloor = "",
   change,
   begin,
   end,
@@ -190,39 +197,71 @@ export function useDragEdit({
         h: Math.min(MAX_SIZE, y2 - y1),
       };
       setGuides({ x: gx, y: gy });
-      if (isFree(next, plan.rooms) && next.x + next.w <= MAX && next.y + next.h <= MAX)
+      const nextRooms = plan.rooms.map((r) => (r.id === id ? next : r));
+      const groupOk =
+        !cur.group || isGroupConnected(groupParts(nextRooms, next, firstFloor), firstFloor);
+      if (isFree(next, plan.rooms) && next.x + next.w <= MAX && next.y + next.h <= MAX && groupOk) {
+        const clampedDoors = plan.doors?.length ? clampDoorsForRoom(plan.doors, next) : undefined;
+        const doors = sanitizeGroupDoors(clampedDoors, nextRooms, firstFloor);
         change({
           ...plan,
-          rooms: plan.rooms.map((r) => (r.id === id ? next : r)),
-          ...(plan.doors?.length ? { doors: clampDoorsForRoom(plan.doors, next) } : {}),
+          rooms: nextRooms,
+          doors,
         });
+      }
     } else if (drag.kind === "room") {
       const cur = plan.rooms.find((r) => r.id === drag.key);
       if (!cur) return;
-      let x = clamp(snap(p.x - drag.dx), MAX - cur.w),
-        y = clamp(snap(p.y - drag.dy), MAX - cur.h),
+      const members = groupParts(plan.rooms, cur, firstFloor);
+      const memberIds = new Set(members.map((m) => m.id));
+      const minX = Math.min(...members.map((m) => m.x));
+      const minY = Math.min(...members.map((m) => m.y));
+      const maxX = Math.max(...members.map((m) => m.x + m.w));
+      const maxY = Math.max(...members.map((m) => m.y + m.h));
+      let ddx = Math.min(Math.max(snap(p.x - drag.dx) - cur.x, -minX), MAX - maxX),
+        ddy = Math.min(Math.max(snap(p.y - drag.dy) - cur.y, -minY), MAX - maxY),
         gx: number | undefined,
         gy: number | undefined;
       if (!e.shiftKey) {
-        const w = wallsOf(plan.rooms, cur.id),
-          sx = edgeSnap([x, x + cur.w], w.xs),
-          sy = edgeSnap([y, y + cur.h], w.ys);
+        const w = wallsOutsideGroup(plan.rooms, memberIds),
+          sx = edgeSnap([cur.x + ddx, cur.x + cur.w + ddx], w.xs),
+          sy = edgeSnap([cur.y + ddy, cur.y + cur.h + ddy], w.ys);
         if (sx) {
-          x += sx.d;
-          gx = sx.at;
+          const snapped = ddx + sx.d;
+          if (snapped >= -minX && snapped <= MAX - maxX) {
+            ddx = snapped;
+            gx = sx.at;
+          }
         }
         if (sy) {
-          y += sy.d;
-          gy = sy.at;
+          const snapped = ddy + sy.d;
+          if (snapped >= -minY && snapped <= MAX - maxY) {
+            ddy = snapped;
+            gy = sy.at;
+          }
         }
       }
-      // The full move is tried first, then each axis alone so a room slides along a neighbour's wall.
-      const ok = ([{ x, y }, { x }, { y }] as Partial<FloorRoom>[]).find((t) =>
-        isFree({ ...cur, ...t }, plan.rooms),
+      // Try the full move first, then each axis alone so a room or joined group slides cleanly.
+      const ok = [
+        { dx: ddx, dy: ddy },
+        { dx: ddx, dy: 0 },
+        { dx: 0, dy: ddy },
+      ].find((t) =>
+        isGroupFree(
+          members.map((m) => ({ ...m, x: m.x + t.dx, y: m.y + t.dy })),
+          plan.rooms,
+          firstFloor,
+        ),
       );
       setGuides({ x: gx, y: gy });
-      if (ok)
-        change({ ...plan, rooms: plan.rooms.map((r) => (r.id === cur.id ? { ...r, ...ok } : r)) });
+      if (ok) {
+        change({
+          ...plan,
+          rooms: plan.rooms.map((r) =>
+            memberIds.has(r.id) ? { ...r, x: r.x + ok.dx, y: r.y + ok.dy } : r,
+          ),
+        });
+      }
     } else if (drag.kind === "ap") {
       const pos = snapToWall(
         plan.rooms,
@@ -244,6 +283,8 @@ export function useDragEdit({
         p.y - drag.dy,
         door.width,
         !e.shiftKey,
+        plan.rooms,
+        firstFloor,
       );
       change({
         ...plan,

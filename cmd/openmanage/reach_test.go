@@ -161,6 +161,33 @@ func TestEstimateReachDoorsInBothBands(t *testing.T) {
 	}
 }
 
+func TestEstimateReachGroupedRoomHasNoJoinLoss(t *testing.T) {
+	// L-shaped Living room: top (0,0,6,4) + lower wing (0,4,3.5,12). Even with brick walls stored
+	// on the touching sides, the shared join [0..3.5] at y=4 is open (0 dB), while [3.5..6] stays brick.
+	layout := floorLayout{Rooms: []floorRoom{
+		{ID: "r1", Name: "Living room", X: 0, Y: 0, W: 6, H: 4, Group: "living",
+			Walls: &floorWalls{N: "open", E: "open", S: "brick", W: "open"}},
+		{ID: "r1b", Name: "Living room", X: 0, Y: 4, W: 3.5, H: 12, Group: "living",
+			Walls: &floorWalls{N: "brick", E: "open", S: "open", W: "open"}},
+	}}
+	ap := reachAPInput{ID: "ap", X: 2, Y: 2}
+	for _, band := range []int{24, 5} {
+		p0 := reachP0Five
+		brick := 10.0
+		if band == 24 {
+			p0 = reachP0TwoFour
+			brick = 6.0
+		}
+		res := estimateReach(layout, []reachAPInput{ap}, band, nil)
+		// Ray k=18 (90° south, x=2 crosses y=4 inside [0..3.5] join): zero wall loss.
+		wantOpen := math.Pow(10, (p0-coverageGoodDBM)/(10*reachPathLossN))
+		reachRayNear(t, res.APs[0].Rays["strong"][18], wantOpen, 0.03, "south through join band "+strconv.Itoa(band))
+		// Ray k=9 (45° SE, crosses y=4 at x=4 inside [3.5..6] exposed outer brick): full brick loss.
+		wantBrick := math.Pow(10, (p0-brick-coverageGoodDBM)/(10*reachPathLossN))
+		reachRayNear(t, res.APs[0].Rays["strong"][9], wantBrick, 0.03, "SE through exposed outer brick band "+strconv.Itoa(band))
+	}
+}
+
 func TestEstimateReachAPOutsideEveryRoom(t *testing.T) {
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 30, H: 30}}}
 	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 100, Y: 100}}, 5, nil)

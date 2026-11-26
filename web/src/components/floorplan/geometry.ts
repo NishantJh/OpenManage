@@ -162,8 +162,8 @@ const span = (a1: number, a2: number, b1: number, b2: number): [number, number] 
 
 // The edge two touching rooms on the same floor share, as one segment with the stronger of their
 // two materials. Partial contacts (one wall longer than the other) give only the overlapping part.
-export function sharedWall(a: FloorRoom, b: FloorRoom): SharedWall | null {
-  if ((a.floor ?? "") !== (b.floor ?? "")) return null;
+export function sharedWall(a: FloorRoom, b: FloorRoom, firstFloor = ""): SharedWall | null {
+  if ((a.floor || firstFloor) !== (b.floor || firstFloor)) return null;
   const make = (
     sideA: WallSide,
     sideB: WallSide,
@@ -280,6 +280,55 @@ export function doorGeometry(door: FloorDoor, rooms: FloorRoom[]): DoorGeom | nu
   return { x1, y1, x2, y2, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, nx, ny, horiz, sideLen };
 }
 
+// Returns the enclosing exposed [lo, hi] interval along `side` of `room` (in room-local metres)
+// outside open same-group joins, falling back to [0, sideLen] when no exposed span exists.
+export function doorExposedBounds(
+  room: FloorRoom,
+  side: WallSide,
+  at: number,
+  width: number,
+  rooms: FloorRoom[],
+  firstFloor = "",
+): { lo: number; hi: number } {
+  const sideLen = roomSideLen(room, side);
+  if (!room.group || !rooms.length) return { lo: 0, hi: sideLen };
+  const exposed = exposedWallIntervals(room, side, rooms, firstFloor);
+  if (!exposed.length) return { lo: 0, hi: sideLen };
+  const origin = side === "n" || side === "s" ? room.x : room.y;
+  const spans = exposed
+    .map(([e0, e1]): Interval => [Math.max(0, e0 - origin), Math.min(sideLen, e1 - origin)])
+    .filter(([a, b]) => b - a > EPS);
+  if (!spans.length) return { lo: 0, hi: sideLen };
+  const mid = at + width / 2;
+  const hit =
+    spans.find(([a, b]) => mid >= a - EPS && mid <= b + EPS) ??
+    spans.reduce((best, s) => {
+      const distS = mid < s[0] ? s[0] - mid : mid > s[1] ? mid - s[1] : 0;
+      const distB = mid < best[0] ? best[0] - mid : mid > best[1] ? mid - best[1] : 0;
+      return distS < distB ? s : best;
+    });
+  return { lo: hit[0], hi: hit[1] };
+}
+
+// Clamps a door's width and offset into the enclosing exposed wall segment on a partially-joined wall.
+export function clampDoorToExposed(
+  room: FloorRoom,
+  side: WallSide,
+  at: number,
+  width: number,
+  rooms: FloorRoom[],
+  firstFloor = "",
+): { at: number; width: number } {
+  const sideLen = roomSideLen(room, side);
+  const { lo, hi } = doorExposedBounds(room, side, at, width, rooms, firstFloor);
+  const spanLen = hi - lo;
+  const maxW = spanLen >= DOOR_MIN_W ? Math.min(sideLen, spanLen) : sideLen;
+  const w = Math.min(Math.max(DOOR_MIN_W, width), maxW);
+  const minAt = spanLen >= DOOR_MIN_W ? lo : 0;
+  const maxAt = spanLen >= DOOR_MIN_W ? Math.max(lo, hi - w) : Math.max(0, sideLen - w);
+  return { at: Math.min(Math.max(minAt, at), maxAt), width: w };
+}
+
 export function doorAtFromPoint(
   room: FloorRoom,
   side: WallSide,
@@ -287,21 +336,372 @@ export function doorAtFromPoint(
   y: number,
   width: number,
   snap = true,
+  rooms: FloorRoom[] = [],
+  firstFloor = "",
 ): number {
   const sideLen = roomSideLen(room, side);
-  const w = Math.min(width, sideLen);
   const offset = side === "n" || side === "s" ? x - room.x : y - room.y;
+  const { lo, hi } = doorExposedBounds(room, side, offset - width / 2, width, rooms, firstFloor);
+  const spanLen = hi - lo;
+  const w = Math.min(width, spanLen >= DOOR_MIN_W ? spanLen : sideLen);
   const raw = offset - w / 2;
   const snapped = snap ? Math.round(raw * 20) / 20 : raw;
-  return Math.min(Math.max(0, snapped), Math.max(0, sideLen - w));
+  const minAt = spanLen >= DOOR_MIN_W ? lo : 0;
+  const maxAt = spanLen >= DOOR_MIN_W ? Math.max(lo, hi - w) : Math.max(0, sideLen - w);
+  return Math.min(Math.max(minAt, snapped), maxAt);
 }
 
-// Finds the closest room wall within `maxDist` metres of `(x, y)` for placing a door.
+export type Pt = { x: number; y: number };
+
+// True when two rooms belong to the same joined L-shaped group on the same floor.
+export function sameGroup(a: FloorRoom, b: FloorRoom, firstFloor = ""): boolean {
+  return Boolean(
+    a.group &&
+    b.group &&
+    a.group === b.group &&
+    (a.floor || firstFloor) === (b.floor || firstFloor),
+  );
+}
+
+export type RoomGroup = {
+  key: string;
+  id: string;
+  name: string;
+  primary: FloorRoom;
+  parts: FloorRoom[];
+  area: number;
+  bounds: { x: number; y: number; w: number; h: number };
+};
+
+// Returns all parts belonging to `room`'s joined group on the same floor, or `[room]` if ungrouped.
+export function groupParts(rooms: FloorRoom[], room: FloorRoom, firstFloor = ""): FloorRoom[] {
+  if (!room.group) return [room];
+  const fl = room.floor || firstFloor;
+  return rooms.filter((r) => r.group === room.group && (r.floor || firstFloor) === fl);
+}
+
+// Collapses joined room parts sharing a non-empty `group` on the same floor into one logical
+// room, picking the largest-area part (tie-breaking by slice order) as primary to match Go.
+export function roomGroups(rooms: FloorRoom[], firstFloor = ""): RoomGroup[] {
+  const groups: RoomGroup[] = [];
+  const byGroup = new Map<string, number>();
+  for (const r of rooms) {
+    if (!r.group) {
+      groups.push({
+        key: "room:" + r.id,
+        id: r.id,
+        name: r.name,
+        primary: r,
+        parts: [r],
+        area: r.w * r.h,
+        bounds: { x: r.x, y: r.y, w: r.w, h: r.h },
+      });
+      continue;
+    }
+    const key = (r.floor || firstFloor) + "\0" + r.group;
+    const idx = byGroup.get(key);
+    if (idx === undefined) {
+      byGroup.set(key, groups.length);
+      groups.push({
+        key,
+        id: r.id,
+        name: r.name,
+        primary: r,
+        parts: [r],
+        area: r.w * r.h,
+        bounds: { x: r.x, y: r.y, w: r.w, h: r.h },
+      });
+      continue;
+    }
+    const g = groups[idx];
+    g.parts.push(r);
+    g.area += r.w * r.h;
+    const x1 = Math.min(g.bounds.x, r.x);
+    const y1 = Math.min(g.bounds.y, r.y);
+    const x2 = Math.max(g.bounds.x + g.bounds.w, r.x + r.w);
+    const y2 = Math.max(g.bounds.y + g.bounds.h, r.y + r.h);
+    g.bounds = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    if (r.w * r.h > g.primary.w * g.primary.h) {
+      g.primary = r;
+      g.id = r.id;
+      g.name = r.name;
+    }
+  }
+  return groups;
+}
+
+export function canonicalRoom(
+  roomId: string,
+  rooms: FloorRoom[],
+  firstFloor = "",
+): FloorRoom | undefined {
+  for (const g of roomGroups(rooms, firstFloor)) {
+    if (g.parts.some((p) => p.id === roomId)) return g.primary;
+  }
+  return undefined;
+}
+
+function clusterCoords(vals: number[]): number[] {
+  const sorted = [...vals].sort((a, b) => a - b);
+  const out: number[] = [];
+  let start = -Infinity;
+  for (const v of sorted) {
+    if (out.length === 0 || v - start > EPS) {
+      start = v;
+      out.push(Math.round(v * 1e4) / 1e4);
+    }
+  }
+  return out;
+}
+
+function coordIndex(coords: number[], v: number): number {
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < coords.length; i++) {
+    const d = Math.abs(coords[i] - v);
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  return best;
+}
+
+// Rectilinear union boundary loops for a set of touching rectangular parts, cancelling shared
+// internal edges (within EPS = 1 cm) and simplifying collinear vertices.
+export function unionOutlineLoops(parts: FloorRoom[]): Pt[][] {
+  if (!parts.length) return [];
+  const xs = clusterCoords(parts.flatMap((p) => [p.x, p.x + p.w]));
+  const ys = clusterCoords(parts.flatMap((p) => [p.y, p.y + p.h]));
+  const nx = xs.length - 1;
+  const ny = ys.length - 1;
+  if (nx <= 0 || ny <= 0) return [];
+  const filled: boolean[][] = Array.from({ length: ny }, () => Array(nx).fill(false));
+  for (const p of parts) {
+    const ix0 = coordIndex(xs, p.x);
+    const ix1 = coordIndex(xs, p.x + p.w);
+    const iy0 = coordIndex(ys, p.y);
+    const iy1 = coordIndex(ys, p.y + p.h);
+    for (let iy = iy0; iy < iy1; iy++) {
+      for (let ix = ix0; ix < ix1; ix++) filled[iy][ix] = true;
+    }
+  }
+  const has = (ix: number, iy: number) =>
+    ix >= 0 && ix < nx && iy >= 0 && iy < ny && filled[iy][ix];
+  // Directions in SVG +y-down coordinates keep filled interior on the right: 0=E, 1=S, 2=W, 3=N.
+  type GridEdge = { x1: number; y1: number; x2: number; y2: number; dir: number };
+  const edges: GridEdge[] = [];
+  for (let iy = 0; iy < ny; iy++) {
+    for (let ix = 0; ix < nx; ix++) {
+      if (!filled[iy][ix]) continue;
+      if (!has(ix, iy - 1)) edges.push({ x1: ix, y1: iy, x2: ix + 1, y2: iy, dir: 0 });
+      if (!has(ix + 1, iy)) edges.push({ x1: ix + 1, y1: iy, x2: ix + 1, y2: iy + 1, dir: 1 });
+      if (!has(ix, iy + 1)) edges.push({ x1: ix + 1, y1: iy + 1, x2: ix, y2: iy + 1, dir: 2 });
+      if (!has(ix - 1, iy)) edges.push({ x1: ix, y1: iy + 1, x2: ix, y2: iy, dir: 3 });
+    }
+  }
+  const byStart = new Map<string, number[]>();
+  edges.forEach((e, idx) => {
+    const k = `${e.x1},${e.y1}`;
+    const list = byStart.get(k);
+    if (list) list.push(idx);
+    else byStart.set(k, [idx]);
+  });
+  const used = Array(edges.length).fill(false);
+  const loops: Pt[][] = [];
+  for (let startIdx = 0; startIdx < edges.length; startIdx++) {
+    if (used[startIdx]) continue;
+    const raw: Pt[] = [];
+    let curIdx = startIdx;
+    while (true) {
+      used[curIdx] = true;
+      const e = edges[curIdx];
+      raw.push({ x: xs[e.x1], y: ys[e.y1] });
+      const candidates = byStart.get(`${e.x2},${e.y2}`) ?? [];
+      const order = [(e.dir + 1) % 4, e.dir, (e.dir + 3) % 4, (e.dir + 2) % 4];
+      let nextIdx = -1;
+      for (const wantDir of order) {
+        const match = candidates.find(
+          (idx) => (idx === startIdx || !used[idx]) && edges[idx].dir === wantDir,
+        );
+        if (match !== undefined) {
+          nextIdx = match;
+          break;
+        }
+      }
+      if (nextIdx === -1 || nextIdx === startIdx) break;
+      curIdx = nextIdx;
+    }
+    const simplified: Pt[] = [];
+    for (let i = 0; i < raw.length; i++) {
+      const prev = raw[(i - 1 + raw.length) % raw.length];
+      const cur = raw[i];
+      const next = raw[(i + 1) % raw.length];
+      const sameX = Math.abs(prev.x - cur.x) < 1e-6 && Math.abs(cur.x - next.x) < 1e-6;
+      const sameY = Math.abs(prev.y - cur.y) < 1e-6 && Math.abs(cur.y - next.y) < 1e-6;
+      if (!sameX && !sameY) simplified.push(cur);
+    }
+    if (simplified.length >= 3) loops.push(simplified);
+  }
+  return loops;
+}
+
+export function unionOutlinePath(parts: FloorRoom[]): string {
+  return unionOutlineLoops(parts)
+    .map((loop) => loop.map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x} ${pt.y}`).join(" ") + " Z")
+    .join(" ");
+}
+
+// Portions along `side` of `room` that are NOT covered by an open join to a same-group neighbour.
+export function exposedWallIntervals(
+  room: FloorRoom,
+  side: WallSide,
+  rooms: FloorRoom[],
+  firstFloor = "",
+): Interval[] {
+  const horiz = side === "n" || side === "s";
+  let rem: Interval[] = horiz ? [[room.x, room.x + room.w]] : [[room.y, room.y + room.h]];
+  const rf = room.floor || firstFloor;
+  const normRoom = { ...room, floor: rf };
+  for (const o of rooms) {
+    if (o.id === room.id || !sameGroup(room, o, firstFloor)) continue;
+    const s = sharedWall(normRoom, { ...o, floor: o.floor || firstFloor });
+    if (!s || s.sideA !== side) continue;
+    rem = subtractInterval(rem, horiz ? s.x1 : s.y1, horiz ? s.x2 : s.y2);
+  }
+  return rem;
+}
+
+export function sideJoinState(
+  room: FloorRoom,
+  side: WallSide,
+  rooms: FloorRoom[],
+  firstFloor = "",
+): "none" | "partial" | "open" {
+  if (!room.group) return "none";
+  const exposed = exposedWallIntervals(room, side, rooms, firstFloor);
+  if (exposed.length === 0) return "open";
+  const totalExposed = exposed.reduce((s, [a, b]) => s + (b - a), 0);
+  return totalExposed < roomSideLen(room, side) - EPS ? "partial" : "none";
+}
+
+// True when `parts` all share a floor and form one edge-connected component.
+export function isGroupConnected(parts: FloorRoom[], firstFloor = ""): boolean {
+  if (parts.length <= 1) return true;
+  const fl = parts[0].floor || firstFloor;
+  const norm = parts.map((p) => ({ ...p, floor: p.floor || firstFloor }));
+  if (norm.some((p) => p.floor !== fl)) return false;
+  const seen = new Set<number>([0]);
+  const queue = [0];
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    for (let i = 0; i < norm.length; i++) {
+      if (seen.has(i)) continue;
+      if (sharedWall(norm[cur], norm[i])) {
+        seen.add(i);
+        queue.push(i);
+      }
+    }
+  }
+  return seen.size === norm.length;
+}
+
+// Neighbouring rooms on the same floor that touch `room` along a shared edge and are not already joined to it.
+export function touchingJoinCandidates(
+  room: FloorRoom,
+  rooms: FloorRoom[],
+  firstFloor = "",
+): FloorRoom[] {
+  const rf = room.floor || firstFloor;
+  const normRoom = { ...room, floor: rf };
+  return rooms.filter(
+    (o) =>
+      o.id !== room.id &&
+      (o.floor || firstFloor) === rf &&
+      !sameGroup(room, o, firstFloor) &&
+      sharedWall(normRoom, { ...o, floor: rf }) !== null,
+  );
+}
+
+// Removes any doors that lie entirely on an open same-group join (where no wall exists).
+export function sanitizeGroupDoors(
+  doors: FloorDoor[] | undefined,
+  rooms: FloorRoom[],
+  firstFloor = "",
+): FloorDoor[] | undefined {
+  if (!doors?.length) return undefined;
+  const byId = new Map(rooms.map((r) => [r.id, r]));
+  const kept = doors.filter((d) => {
+    const r = byId.get(d.room);
+    if (!r) return false;
+    if (!r.group) return true;
+    const exposed = exposedWallIntervals(r, d.side, rooms, firstFloor);
+    const origin = d.side === "n" || d.side === "s" ? r.x : r.y;
+    const dLo = origin + d.at;
+    const dHi = dLo + d.width;
+    return exposed.some(([e0, e1]) => Math.min(e1, dHi) - Math.max(e0, dLo) > EPS);
+  });
+  return kept.length ? kept : undefined;
+}
+
+// Joins two touching rooms (or their existing groups) into one logical room in a single step,
+// picking a shared canonical name and removing doors caught inside the now-open inner join.
+export function joinRooms(plan: Plan, idA: string, idB: string, firstFloor = ""): Plan | null {
+  const a = plan.rooms.find((r) => r.id === idA);
+  const b = plan.rooms.find((r) => r.id === idB);
+  if (!a || !b || a.id === b.id) return null;
+  const fl = a.floor || firstFloor;
+  if ((b.floor || firstFloor) !== fl || sameGroup(a, b, firstFloor)) return null;
+  if (!sharedWall({ ...a, floor: fl }, { ...b, floor: fl })) return null;
+  const partsA = groupParts(plan.rooms, a, firstFloor);
+  const partsB = groupParts(plan.rooms, b, firstFloor);
+  const moveIds = new Set([...partsA.map((p) => p.id), ...partsB.map((p) => p.id)]);
+  const usedGroups = new Set(plan.rooms.map((r) => r.group).filter(Boolean));
+  let groupId = a.group || b.group || `g_${a.id.slice(0, 34)}`;
+  if (!a.group && !b.group && usedGroups.has(groupId)) {
+    let n = 1;
+    const base = groupId.slice(0, 34);
+    while (usedGroups.has(`${base}_${n}`)) n++;
+    groupId = `${base}_${n}`;
+  }
+  const mergedParts = [...partsA, ...partsB];
+  const largest = mergedParts.reduce((best, p) => (p.w * p.h > best.w * best.h ? p : best), a);
+  const canonicalName = largest.name;
+  const rooms = plan.rooms.map((r) =>
+    moveIds.has(r.id) ? { ...r, group: groupId, name: canonicalName } : r,
+  );
+  const doors = sanitizeGroupDoors(plan.doors, rooms, firstFloor);
+  return { ...plan, rooms, doors };
+}
+
+// Removes `roomId` from its joined group (dissolving singleton groups and disconnected remnants).
+export function splitRoom(plan: Plan, roomId: string, firstFloor = ""): Plan | null {
+  const target = plan.rooms.find((r) => r.id === roomId);
+  if (!target?.group) return null;
+  const members = groupParts(plan.rooms, target, firstFloor);
+  const rest = members.filter((m) => m.id !== target.id);
+  const dissolveAll = rest.length <= 1 || !isGroupConnected(rest, firstFloor);
+  const clearIds = new Set(dissolveAll ? members.map((m) => m.id) : [target.id]);
+  const baseName = target.name;
+  const rooms = plan.rooms.map((r) => {
+    if (!clearIds.has(r.id)) return r;
+    const { group: _g, ...plain } = r;
+    if (r.id === target.id && members.some((m) => m.id !== target.id && m.name === baseName)) {
+      return { ...plain, name: `${baseName} (part)`.slice(0, 60) };
+    }
+    return plain;
+  });
+  return { ...plan, rooms };
+}
+
+// Finds the closest exposed room wall within `maxDist` metres of `(x, y)` for placing a door,
+// skipping edges fully covered by open same-group joins.
 export function hitWallForDoor(
   rooms: FloorRoom[],
   x: number,
   y: number,
   maxDist = 0.5,
+  firstFloor = "",
 ): { room: FloorRoom; side: WallSide; offset: number; sideLen: number } | null {
   let best: { room: FloorRoom; side: WallSide; offset: number; sideLen: number; d: number } | null =
     null;
@@ -345,6 +745,11 @@ export function hitWallForDoor(
     ];
     for (const c of candidates) {
       if (c.sideLen < DOOR_MIN_W) continue;
+      const exposed = exposedWallIntervals(r, c.side, rooms, firstFloor);
+      if (exposed.length === 0) continue;
+      const origin = c.side === "n" || c.side === "s" ? r.x : r.y;
+      const coord = origin + c.offset;
+      if (!exposed.some(([lo, hi]) => coord >= lo - EPS && coord <= hi + EPS)) continue;
       const d = Math.hypot(x - c.cx, y - c.cy);
       if (d <= maxDist && (!best || d < best.d)) best = { ...c, room: r, d };
     }
@@ -371,6 +776,7 @@ export function clampDoorsForRoom(doors: FloorDoor[], room: FloorRoom): FloorDoo
 export function wallLines(
   rooms: FloorRoom[],
   doors: FloorDoor[] = [],
+  firstFloor = "",
 ): { own: WallLine[]; shared: SharedWall[] } {
   const rem = rooms.map((r): Record<WallSide, Interval[]> => ({
     n: [[r.x, r.x + r.w]],
@@ -398,7 +804,7 @@ export function wallLines(
   const shared: SharedWall[] = [];
   for (let i = 0; i < rooms.length; i++)
     for (let j = i + 1; j < rooms.length; j++) {
-      const w = sharedWall(rooms[i], rooms[j]);
+      const w = sharedWall(rooms[i], rooms[j], firstFloor);
       if (!w) continue;
       const horiz = w.sideA === "n" || w.sideA === "s";
       const lo = horiz ? w.x1 : w.y1;
@@ -406,6 +812,7 @@ export function wallLines(
       const coord = horiz ? w.y1 : w.x1;
       rem[i][w.sideA] = subtractInterval(rem[i][w.sideA], lo, hi);
       rem[j][w.sideB] = subtractInterval(rem[j][w.sideB], lo, hi);
+      if (sameGroup(rooms[i], rooms[j], firstFloor)) continue;
       for (const [s0, s1] of cutDoors(horiz, coord, lo, hi)) {
         shared.push({
           ...w,
@@ -446,7 +853,7 @@ export function sharedNeighbours(
   const normRoom = { ...room, floor: rf };
   const out: SharedNeighbour[] = [];
   for (const o of rooms) {
-    if (o.id === room.id) continue;
+    if (o.id === room.id || sameGroup(room, o, firstFloor)) continue;
     const ofloor = o.floor || firstFloor;
     if (ofloor !== rf) continue;
     const s = sharedWall(normRoom, { ...o, floor: ofloor });
@@ -505,27 +912,40 @@ export const wallScopeChoices: { value: WallScope; label: string }[] = [
   { value: "all", label: "All walls" },
 ];
 
-// Sides of `room` that touch any other room on the same floor (including partial contacts).
-export function innerSides(room: FloorRoom, rooms: FloorRoom[]): WallSide[] {
+// Sides of `room` that touch any room outside its own group on the same floor.
+// Sides 100% covered by an internal join to the same group are neither inner nor outer walls.
+export function innerSides(room: FloorRoom, rooms: FloorRoom[], firstFloor = ""): WallSide[] {
   const inner = new Set<WallSide>();
+  const rf = room.floor || firstFloor;
   for (const o of rooms) {
-    if (o.id === room.id || (o.floor ?? "") !== (room.floor ?? "")) continue;
-    const s = sharedWall(room, o);
-    if (s) inner.add(s.sideA);
+    if (o.id === room.id || (o.floor || firstFloor) !== rf || sameGroup(room, o, firstFloor)) {
+      continue;
+    }
+    const s = sharedWall(room, o, firstFloor);
+    if (s && exposedWallIntervals(room, s.sideA, rooms, firstFloor).length > 0) inner.add(s.sideA);
   }
   return WALL_SIDES.filter((side) => inner.has(side));
 }
 
-// Sides of `room` with no touching neighbour on the same floor.
-export function outerSides(room: FloorRoom, rooms: FloorRoom[]): WallSide[] {
-  const inner = new Set(innerSides(room, rooms));
-  return WALL_SIDES.filter((side) => !inner.has(side));
+// Sides of `room` with exposed wall and no touching neighbour outside its own group.
+export function outerSides(room: FloorRoom, rooms: FloorRoom[], firstFloor = ""): WallSide[] {
+  const inner = new Set(innerSides(room, rooms, firstFloor));
+  return WALL_SIDES.filter(
+    (side) => !inner.has(side) && exposedWallIntervals(room, side, rooms, firstFloor).length > 0,
+  );
 }
 
-export function targetedSides(room: FloorRoom, rooms: FloorRoom[], scope: WallScope): WallSide[] {
-  if (scope === "outside") return outerSides(room, rooms);
-  if (scope === "inside") return innerSides(room, rooms);
-  return [...WALL_SIDES];
+export function targetedSides(
+  room: FloorRoom,
+  rooms: FloorRoom[],
+  scope: WallScope,
+  firstFloor = "",
+): WallSide[] {
+  if (scope === "outside") return outerSides(room, rooms, firstFloor);
+  if (scope === "inside") return innerSides(room, rooms, firstFloor);
+  return WALL_SIDES.filter(
+    (side) => exposedWallIntervals(room, side, rooms, firstFloor).length > 0,
+  );
 }
 
 // Counts how many room sides and distinct rooms on the floor change when setting `scope` to `material`.
@@ -533,11 +953,14 @@ export function planBulkWallChange(
   rooms: FloorRoom[],
   scope: WallScope,
   material: WallMaterial,
+  firstFloor = "",
 ): { walls: number; rooms: number } {
   let walls = 0,
     changedRooms = 0;
   for (const r of rooms) {
-    const diff = targetedSides(r, rooms, scope).filter((s) => wallMaterial(r, s) !== material);
+    const diff = targetedSides(r, rooms, scope, firstFloor).filter(
+      (s) => wallMaterial(r, s) !== material,
+    );
     if (diff.length > 0) {
       walls += diff.length;
       changedRooms++;
@@ -557,7 +980,7 @@ export function applyBulkWallChange(
   const floorRooms = allRooms.filter((r) => (r.floor || firstFloorId) === floorId);
   return allRooms.map((r) => {
     if ((r.floor || firstFloorId) !== floorId) return r;
-    const sides = targetedSides(r, floorRooms, scope).filter(
+    const sides = targetedSides(r, floorRooms, scope, firstFloorId).filter(
       (s) => wallMaterial(r, s) !== material,
     );
     if (sides.length === 0) return r;
@@ -642,28 +1065,45 @@ const hash = (s: string) => {
 const frac = (v: number) => v - Math.floor(v);
 // A client's dot goes in the room that holds the AP it is associated with (the nearest room if
 // the AP sits outside every room). An AP on a wall shared by two rooms serves both, so its clients
-// are spread over those rooms instead of all landing in the first one. Each device gets its own stable spot inside that room, nudged
-// apart so dots (minD plan units) do not overlap. Not a measured position.
+// are spread over those rooms instead of all landing in the first one. Joined room parts count as
+// one logical room. Each device gets its own stable spot inside that room, nudged apart so dots
+// (minD plan units) do not overlap. Not a measured position.
 export function placeDots(
   rooms: FloorRoom[],
   items: { id: string; ap: { x: number; y: number }; room?: string }[],
   minD: number,
+  firstFloor = "",
 ) {
   const out = new Map<string, { x: number; y: number; room: string }>(),
     taken = new Map<string, { x: number; y: number }[]>();
+  const groups = roomGroups(rooms, firstFloor);
+  const byPartId = new Map<string, RoomGroup>();
+  for (const g of groups) for (const p of g.parts) byPartId.set(p.id, g);
   for (const it of [...items].sort((a, b) => (a.id < b.id ? -1 : 1))) {
-    const touching = rooms.filter((r) => inRoom(r, it.ap.x, it.ap.y, EPS)),
-      forced = it.room ? rooms.find((r) => r.id === it.room) : undefined,
-      room =
-        forced ??
-        (touching.length
-          ? touching[hash(it.id) % touching.length]
-          : [...rooms].sort(
-              (a, b) =>
-                Math.hypot(a.x + a.w / 2 - it.ap.x, a.y + a.h / 2 - it.ap.y) -
-                Math.hypot(b.x + b.w / 2 - it.ap.x, b.y + b.h / 2 - it.ap.y),
-            )[0]);
-    if (!room) {
+    const touchingGroups: RoomGroup[] = [];
+    const seenKeys = new Set<string>();
+    for (const r of rooms) {
+      if (!inRoom(r, it.ap.x, it.ap.y, EPS)) continue;
+      const g = byPartId.get(r.id);
+      if (g && !seenKeys.has(g.key)) {
+        seenKeys.add(g.key);
+        touchingGroups.push(g);
+      }
+    }
+    const forced = it.room ? byPartId.get(it.room) : undefined;
+    const nearestPart = [...rooms].sort(
+      (a, b) =>
+        Math.hypot(a.x + a.w / 2 - it.ap.x, a.y + a.h / 2 - it.ap.y) -
+        Math.hypot(b.x + b.w / 2 - it.ap.x, b.y + b.h / 2 - it.ap.y),
+    )[0];
+    const group =
+      forced ??
+      (touchingGroups.length
+        ? touchingGroups[hash(it.id) % touchingGroups.length]
+        : nearestPart
+          ? byPartId.get(nearestPart.id)
+          : undefined);
+    if (!group) {
       out.set(it.id, {
         x: it.ap.x + (frac(hash(it.id) / 4294967296) - 0.5) * 2,
         y: it.ap.y + 0.3 + 0.6 * frac(hash(it.id + "y") / 4294967296),
@@ -671,15 +1111,19 @@ export function placeDots(
       });
       continue;
     }
-    const used = taken.get(room.id) ?? [],
-      m = Math.min(0.4, room.w / 4, room.h / 4),
+    const used = taken.get(group.key) ?? [],
       h1 = hash(it.id) / 4294967296,
       h2 = hash(it.id + "y") / 4294967296;
-    let best = { x: room.x + room.w / 2, y: room.y + room.h / 2 },
+    let best = {
+        x: group.primary.x + group.primary.w / 2,
+        y: group.primary.y + group.primary.h / 2,
+      },
       bestD = -1;
     for (let k = 0; k < 40; k++) {
-      const x = room.x + m + frac(h1 + k * 0.6180339887) * (room.w - 2 * m),
-        y = room.y + m + frac(h2 + k * 0.7548776662) * (room.h - 2 * m);
+      const part = group.parts[k % group.parts.length];
+      const m = Math.min(0.4, part.w / 4, part.h / 4);
+      const x = part.x + m + frac(h1 + k * 0.6180339887) * (part.w - 2 * m),
+        y = part.y + m + frac(h2 + k * 0.7548776662) * (part.h - 2 * m);
       const d = used.length ? Math.min(...used.map((u) => Math.hypot(u.x - x, u.y - y))) : Infinity;
       if (d > bestD) {
         best = { x, y };
@@ -688,8 +1132,8 @@ export function placeDots(
       if (d >= minD) break;
     }
     used.push(best);
-    taken.set(room.id, used);
-    out.set(it.id, { ...best, room: room.name });
+    taken.set(group.key, used);
+    out.set(it.id, { ...best, room: group.name });
   }
   return out;
 }
@@ -803,4 +1247,27 @@ export function foreignRouterCanvasPos(
   const y = maxY + 1.1;
   while (placements.some((p) => Math.hypot(p.x - x, p.y - y) < 1.3)) x += 2.4;
   return { x, y };
+}
+
+export function wallsOutsideGroup(rooms: FloorRoom[], skipIds: Set<string>) {
+  const o = rooms.filter((r) => !skipIds.has(r.id));
+  return { xs: o.flatMap((r) => [r.x, r.x + r.w]), ys: o.flatMap((r) => [r.y, r.y + r.h]) };
+}
+
+// Free check when moving all parts of a joined group together: parts stay inside [0, MAX]
+// and never overlap any room outside their own group on the same floor.
+export function isGroupFree(
+  movedParts: FloorRoom[],
+  allRooms: FloorRoom[],
+  firstFloor = "",
+): boolean {
+  const ids = new Set(movedParts.map((p) => p.id));
+  for (const m of movedParts) {
+    if (m.x < 0 || m.y < 0 || m.x + m.w > MAX || m.y + m.h > MAX) return false;
+    const fl = m.floor || firstFloor;
+    if (allRooms.some((o) => !ids.has(o.id) && (o.floor || firstFloor) === fl && overlaps(m, o))) {
+      return false;
+    }
+  }
+  return true;
 }

@@ -1,5 +1,6 @@
+import { useState } from "react";
 import type { RefObject } from "react";
-import { Trash2 } from "lucide-react";
+import { Combine, Split, Trash2 } from "lucide-react";
 import { Button, Field, Select, TextInput } from "../ui";
 import type { DoorKind, FloorDoor, FloorPlan as Plan, FloorRoom, WallMaterial } from "../../types";
 import PictureControls from "./PictureControls";
@@ -7,12 +8,18 @@ import SizeInput from "./SizeInput";
 import {
   DOOR_MAX_W,
   DOOR_MIN_W,
+  canonicalRoom,
+  clampDoorToExposed,
   doorChoices,
+  doorExposedBounds,
   effectiveWallMaterial,
+  groupParts,
   inRoom,
   latch,
-  roomSideLen,
+  roomGroups,
   sharedNeighbours,
+  sideJoinState,
+  touchingJoinCandidates,
   wallChoices,
   wallSideName,
   WALL_SIDES,
@@ -36,6 +43,9 @@ export default function Inspector({
   patchRoom,
   onSetWall,
   deleteRoom,
+  joinTargetId = "",
+  onJoinRooms,
+  onSplitRoom,
   patchDoor,
   deleteDoor,
   removeAp,
@@ -52,16 +62,29 @@ export default function Inspector({
   patchRoom: (id: string, p: Partial<FloorRoom>) => void;
   onSetWall: (id: string, side: WallSide, value: WallMaterial) => void;
   deleteRoom: (id: string) => void;
+  joinTargetId?: string;
+  onJoinRooms?: (idA: string, idB: string) => void;
+  onSplitRoom?: (id: string) => void;
   patchDoor: (id: string, p: Partial<FloorDoor>) => void;
   deleteDoor: (id: string) => void;
   removeAp: (id: string) => void;
   onTemplate: () => void;
   pic: Omit<Pic, "unit" | "plan" | "latch">;
 }) {
+  const [pickedJoin, setPickedJoin] = useState("");
   const room = sel?.kind === "room" ? plan.rooms.find((r) => r.id === sel.id) : undefined,
     door = sel?.kind === "door" ? (plan.doors ?? []).find((d) => d.id === sel.id) : undefined,
     doorRoom = door ? plan.rooms.find((r) => r.id === door.room) : undefined,
     ap = sel?.kind === "ap" ? plan.placements.find((a) => a.device_id === sel.id) : undefined;
+  const members = room ? groupParts(floorRooms, room, firstFloor) : [];
+  const totalArea = members.reduce((s, m) => s + m.w * m.h, 0);
+  const candidates = room ? touchingJoinCandidates(room, floorRooms, firstFloor) : [];
+  const joinChoice =
+    candidates.find((c) => c.id === joinTargetId)?.id ??
+    candidates.find((c) => c.id === pickedJoin)?.id ??
+    candidates[0]?.id ??
+    "";
+  const logicalGroups = roomGroups(plan.rooms, firstFloor);
   return (
     <div ref={card} className="fp-card fp-inspector">
       {room ? (
@@ -94,9 +117,60 @@ export default function Inspector({
             </Field>
           </div>
           <p className="fp-note">
-            Area <b>{areaText(room.w, room.h, unit)}</b> · Arrow keys move the room, Alt+arrows
-            resize it, Delete removes it.
+            {members.length > 1 ? (
+              <>
+                Total area <b>{areaText(totalArea, 1, unit)}</b> ({members.length} joined parts) ·
+                Part <b>{areaText(room.w, room.h, unit)}</b>
+              </>
+            ) : (
+              <>
+                Area <b>{areaText(room.w, room.h, unit)}</b>
+              </>
+            )}{" "}
+            · Arrow keys move, Alt+arrows resize, Delete removes.
           </p>
+          {(candidates.length > 0 || members.length > 1) && (
+            <div className="fp-walls-editor">
+              <b>Joined shape</b>
+              <p className="fp-note">
+                {candidates.length > 0
+                  ? candidates.length === 1
+                    ? `Touches ${candidates[0].name}. Join to open the wall between them.`
+                    : "Pick a touching neighbour or Shift+click it on the map."
+                  : "Part of one joined room. Split separates this part back out."}
+              </p>
+              {candidates.length > 1 && (
+                <Field label="Join with">
+                  <Select
+                    value={joinChoice}
+                    onChange={setPickedJoin}
+                    options={candidates.map((c) => ({ value: c.id, label: c.name }))}
+                    ariaLabel="Touching room to join"
+                  />
+                </Field>
+              )}
+              <div className="tools">
+                {candidates.length > 0 && onJoinRooms && joinChoice && (
+                  <Button
+                    variant="secondary"
+                    icon={<Combine size={14} />}
+                    onClick={() => onJoinRooms(room.id, joinChoice)}
+                  >
+                    Join into one room
+                  </Button>
+                )}
+                {members.length > 1 && onSplitRoom && (
+                  <Button
+                    variant="secondary"
+                    icon={<Split size={14} />}
+                    onClick={() => onSplitRoom(room.id)}
+                  >
+                    Split
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
           <div className="fp-walls-editor">
             <b>Walls</b>
             <p className="fp-note">
@@ -105,22 +179,39 @@ export default function Inspector({
             </p>
             <div className="fp-wall-grid">
               {WALL_SIDES.map((side) => {
+                const joinState = sideJoinState(room, side, floorRooms, firstFloor);
+                if (joinState === "open") {
+                  return (
+                    <Field key={side} label={wallSideName[side]}>
+                      <span className="fp-wall-choice">
+                        <span className="fp-wall-swatch fp-wall-open" aria-hidden="true" />
+                        <span className="fp-note">Open (joined)</span>
+                      </span>
+                    </Field>
+                  );
+                }
                 const { material, differs, neighbours } = effectiveWallMaterial(
                   room,
                   side,
                   floorRooms,
                   firstFloor,
                 );
-                const sharedNames = neighbours.map((n) => n.room.name).join(", ");
+                const sharedNames = Array.from(new Set(neighbours.map((n) => n.room.name))).join(
+                  ", ",
+                );
                 const label = sharedNames
                   ? `${wallSideName[side]}: shared with ${sharedNames}`
                   : wallSideName[side];
+                const help =
+                  joinState === "partial"
+                    ? differs
+                      ? "Sides differ, fixed on next edit · applies outside the join"
+                      : "Applies outside the join"
+                    : differs
+                      ? "Sides differ, fixed on next edit"
+                      : undefined;
                 return (
-                  <Field
-                    key={side}
-                    label={label}
-                    help={differs ? "Sides differ, fixed on next edit" : undefined}
-                  >
+                  <Field key={side} label={label} help={help}>
                     <Select
                       value={material}
                       onChange={(value) => onSetWall(room.id, side, value)}
@@ -143,7 +234,8 @@ export default function Inspector({
             {wallSideName[door.side]} wall of <b>{doorRoom.name}</b>
             {(() => {
               const nbs = sharedNeighbours(doorRoom, door.side, floorRooms, firstFloor);
-              return nbs.length ? ` · shared with ${nbs.map((n) => n.room.name).join(", ")}` : "";
+              const names = Array.from(new Set(nbs.map((n) => n.room.name)));
+              return names.length ? ` · shared with ${names.join(", ")}` : "";
             })()}
           </p>
           <Field label="Type">
@@ -154,19 +246,40 @@ export default function Inspector({
               ariaLabel="Door type"
             />
           </Field>
-          <Field label={"Width (" + unit + ")"}>
-            <SizeInput
-              unit={unit}
-              label="Door width"
-              minM={DOOR_MIN_W}
-              maxM={Math.min(DOOR_MAX_W, roomSideLen(doorRoom, door.side))}
-              value={door.width}
-              onCommit={(width) => {
-                const maxAt = Math.max(0, roomSideLen(doorRoom, door.side) - width);
-                patchDoor(door.id, { width, at: Math.min(door.at, maxAt) });
-              }}
-            />
-          </Field>
+          {(() => {
+            const { lo, hi } = doorExposedBounds(
+              doorRoom,
+              door.side,
+              door.at,
+              door.width,
+              floorRooms,
+              firstFloor,
+            );
+            return (
+              <Field label={"Width (" + unit + ")"}>
+                <SizeInput
+                  unit={unit}
+                  label="Door width"
+                  minM={DOOR_MIN_W}
+                  maxM={Math.min(DOOR_MAX_W, Math.max(DOOR_MIN_W, hi - lo))}
+                  value={door.width}
+                  onCommit={(width) =>
+                    patchDoor(
+                      door.id,
+                      clampDoorToExposed(
+                        doorRoom,
+                        door.side,
+                        door.at,
+                        width,
+                        floorRooms,
+                        firstFloor,
+                      ),
+                    )
+                  }
+                />
+              </Field>
+            );
+          })()}
           <p className="fp-note">
             Drag along the wall to move, arrow keys nudge, Delete removes it.
           </p>
@@ -183,7 +296,8 @@ export default function Inspector({
           <p className="fp-note">
             {(() => {
               const r = plan.rooms.find((r) => inRoom(r, ap.x, ap.y, 0.01));
-              return r ? "In " + r.name + ". " : "Not inside a room. ";
+              const canon = r ? (canonicalRoom(r.id, plan.rooms, firstFloor) ?? r) : undefined;
+              return canon ? "In " + canon.name + ". " : "Not inside a room. ";
             })()}
             Drag it to a wall to move it.
           </p>
@@ -201,8 +315,8 @@ export default function Inspector({
         <>
           <h3>Plan</h3>
           <p className="fp-note">
-            {plan.rooms.length
-              ? `${plan.rooms.length} room${plan.rooms.length === 1 ? "" : "s"}, ${areaText(
+            {logicalGroups.length
+              ? `${logicalGroups.length} room${logicalGroups.length === 1 ? "" : "s"}, ${areaText(
                   plan.rooms.reduce((a, r) => a + r.w * r.h, 0),
                   1,
                   unit,

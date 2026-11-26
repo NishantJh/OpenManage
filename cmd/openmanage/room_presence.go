@@ -78,9 +78,18 @@ func roomForAP(l floorLayout, deviceID, clientID string) (roomRef, bool) {
 	}
 	const eps = 0.01
 	var touching []floorRoom
+	seenGroup := map[string]bool{}
 	for _, r := range l.Rooms {
 		if p.X >= r.X-eps && p.X <= r.X+r.W+eps && p.Y >= r.Y-eps && p.Y <= r.Y+r.H+eps {
-			touching = append(touching, r)
+			canon, ok := l.canonicalRoom(r.ID)
+			if !ok {
+				canon = r
+			}
+			if seenGroup[canon.ID] {
+				continue
+			}
+			seenGroup[canon.ID] = true
+			touching = append(touching, canon)
 		}
 	}
 	var room floorRoom
@@ -93,6 +102,9 @@ func roomForAP(l floorLayout, deviceID, clientID string) (roomRef, bool) {
 				best, room = d, r
 			}
 		}
+		if canon, ok := l.canonicalRoom(room.ID); ok {
+			room = canon
+		}
 	}
 	return roomRef{ID: room.ID, Name: room.Name}, true
 }
@@ -104,14 +116,14 @@ func roomForAP(l floorLayout, deviceID, clientID string) (roomRef, bool) {
 // suggests ("br1" -> Bedroom 1, as the map does), else that of its estimated AP, or of the AP it
 // is associated with when the estimated one is not on the plan.
 func roomForClient(l floorLayout, clientID, haRoom, estimatedDevice, associatedDevice, calibratedRoom, pinnedRoom, clientName string) (roomRef, bool) {
-	if name, ok := layoutRoomName(l, haRoom); ok && haRoom != "" {
-		return roomRef{ID: haRoom, Name: name}, true
+	if r, ok := l.canonicalRoom(haRoom); ok && haRoom != "" {
+		return roomRef{ID: r.ID, Name: r.Name}, true
 	}
-	if name, ok := layoutRoomName(l, pinnedRoom); ok && pinnedRoom != "" {
-		return roomRef{ID: pinnedRoom, Name: name}, true
+	if r, ok := l.canonicalRoom(pinnedRoom); ok && pinnedRoom != "" {
+		return roomRef{ID: r.ID, Name: r.Name}, true
 	}
-	if name, ok := layoutRoomName(l, calibratedRoom); ok && calibratedRoom != "" {
-		return roomRef{ID: calibratedRoom, Name: name}, true
+	if r, ok := l.canonicalRoom(calibratedRoom); ok && calibratedRoom != "" {
+		return roomRef{ID: r.ID, Name: r.Name}, true
 	}
 	if r, ok := roomByName(l, clientName); ok {
 		return r, true
@@ -132,9 +144,9 @@ func roomByName(l floorLayout, name string) (roomRef, bool) {
 		return roomRef{}, false
 	}
 	want := map[string]bool{"bedroom" + m[1]: true, "br" + m[1]: true}
-	for _, r := range l.Rooms {
-		if want[roomKey(r.Name)] {
-			return roomRef{ID: r.ID, Name: r.Name}, true
+	for _, lr := range l.logicalRooms() {
+		if want[roomKey(lr.Canonical.Name)] {
+			return roomRef{ID: lr.Canonical.ID, Name: lr.Canonical.Name}, true
 		}
 	}
 	return roomRef{}, false

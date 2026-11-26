@@ -230,14 +230,19 @@ func haDiscoveryPayload(s haSettings, room roomRef) []byte {
 // roomOccupancy counts the connected clients placed in each room of the layout. Every room
 // has an entry, 0 included. It is the only per-client information that leaves the app.
 func roomOccupancy(layout floorLayout, clients []presenceClient) map[string]int {
-	counts := make(map[string]int, len(layout.Rooms))
-	for _, r := range layout.Rooms {
-		counts[r.ID] = 0
+	logical := layout.logicalRooms()
+	counts := make(map[string]int, len(logical))
+	memberToCanon := make(map[string]string, len(layout.Rooms))
+	for _, lr := range logical {
+		counts[lr.Canonical.ID] = 0
+		for _, m := range lr.Members {
+			memberToCanon[m.ID] = lr.Canonical.ID
+		}
 	}
 	for _, c := range clients {
 		if c.Connected && c.HaveRoom {
-			if _, ok := counts[c.Room.ID]; ok {
-				counts[c.Room.ID]++
+			if cid, ok := memberToCanon[c.Room.ID]; ok {
+				counts[cid]++
 			}
 		}
 	}
@@ -389,10 +394,12 @@ func (a *app) publishRoomPresence(ctx context.Context, pollInterval time.Duratio
 	if err != nil {
 		return
 	}
-	rooms := make([]roomRef, 0, len(layout.Rooms))
-	ids := make([]string, 0, len(layout.Rooms))
+	logical := layout.logicalRooms()
+	rooms := make([]roomRef, 0, len(logical))
+	ids := make([]string, 0, len(logical))
 	current := map[string]bool{}
-	for _, r := range layout.Rooms {
+	for _, lr := range logical {
+		r := lr.Canonical
 		rooms = append(rooms, roomRef{ID: r.ID, Name: r.Name})
 		ids = append(ids, r.ID)
 		current[r.ID] = true
