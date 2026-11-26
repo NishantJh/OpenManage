@@ -514,6 +514,10 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("DELETE /api/bot-chats/{destination}/{chat}", a.deleteBotChatRole)
 	handle("GET /api/guest-bot", a.getGuestBot)
 	handle("PUT /api/guest-bot", a.putGuestBot)
+	if guestBotCreateUnlocked {
+		handle("GET /api/guest-bot/devices", a.listGuestBotDevices)
+		handle("PUT /api/guest-bot/devices", a.putGuestBotDevice)
+	}
 	handle("GET /api/network/topology", a.getNetworkTopology)
 	handle("POST /api/network/topology/refresh", a.refreshNetworkTopology)
 	handleLong("POST /api/network/probe", 2*time.Minute, a.runPortProbe)

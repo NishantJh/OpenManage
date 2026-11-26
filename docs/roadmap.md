@@ -50,7 +50,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 - Rules: wpad installs are explicit per-device operations; usteer installs happen only after the opt-in switch, on every Wi-Fi device and new APs, with a fail/partial card; usteer steering only by opt-in per network (suggest on a card; Auto-tune off by default, small logged steps) (observe by default, hard kick a separate opt-in); no AP-side signal kicks by default; MACs keyed-hashed and masked; client data off by default, kept 30 days.
 
 **5. Guest Wi-Fi**
-- E4: bot command creates a guest network. Needs Section 9 secret writes; a separate guest zone is router only until VLANs, a shared one (E5) works anywhere. Per-device opt-in, create-only, cap 2 per device, expiry (4 h unused, 24 h max), kill switch. Spec: [docs/guest-wifi.md](guest-wifi.md).
+- E4: bot command creates a guest network (built dark behind `guestBotCreateUnlocked`). Needs Section 9 secret writes; a separate guest zone is router only until VLANs, a shared one (E5) works anywhere. Per-device opt-in, create-only, cap 2 per device, expiry (4 h unused, 24 h max), kill switch. Spec: [docs/guest-wifi.md](guest-wifi.md).
 - On-times and "Pause guest Wi-Fi now" come from Wi-Fi R10 (any network).
 - E3c create stays API/bot only; list and remove UI is hidden while the flag is off.
 - Guest passphrase lost on flash (firmware review item 10) blocks E3c/E3d use after a flash: [docs/reviews.md](reviews.md).
