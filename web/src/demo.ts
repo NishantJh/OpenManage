@@ -1786,6 +1786,7 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
     if (p === "/api/usage" && d.interfaces) return [200, { ...d, enabled: false, interfaces: [] }];
     if (p === "/api/usage/devices") return [200, { ...d, devices: [], wan_bytes: 0 }];
     if (p === "/api/usage/clients") return [200, { ...d, clients: [] }];
+    if (p === "/api/usage/flows") return [200, { ...d, total_connections: 0, devices: [] }];
     if (p === "/api/floor-plan") return [200, { rooms: [], placements: [], room_hints: [] }];
     if (p === "/api/home-assistant/api")
       return [200, { ...d, areas: [], anchors: [], zigbee_hints: [] }];
@@ -1903,6 +1904,35 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
         ],
       },
     ];
+  if (p === "/api/usage/flows" && d.available) {
+    const noAcct = !d.accounting;
+    const extra: T.UsageFlowDevice[] = stressClients.slice(0, 2).map((c, i) => ({
+      name: c.name,
+      ip: "192.168.1." + (60 + i),
+      connections: 6 - i,
+      up_bytes: noAcct ? 0 : (18 - i * 4) * 100_000,
+      down_bytes: noAcct ? 0 : (142 - i * 30) * 100_000,
+      top: [
+        {
+          dst: i === 0 ? "2606:4700:4700::1111" : "198.51.100.88",
+          port: 443,
+          proto: "tcp",
+          service: "HTTPS",
+          up_bytes: noAcct ? 0 : 900_000,
+          down_bytes: noAcct ? 0 : 11_000_000,
+          offloaded: false,
+        },
+      ],
+    }));
+    return [
+      200,
+      {
+        ...d,
+        total_connections: (d.total_connections ?? 0) + 11,
+        devices: [...(d.devices ?? []), ...extra],
+      },
+    ];
+  }
   if (p === "/api/wifi/roaming-check" && d.networks?.length) {
     const n0 = d.networks[0];
     const more = ["d5", "d6"].map((id, i) => ({
@@ -4318,6 +4348,175 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ],
       } satisfies T.ClientUsageView,
     ];
+  if (p === "/api/usage/flows" && method === "GET") {
+    if (demoHas("flows-unavailable")) {
+      return [
+        200,
+        {
+          available: false,
+          accounting: false,
+          total_connections: 0,
+          read_at: ago(0),
+          devices: [],
+        } satisfies T.UsageFlowsView,
+      ];
+    }
+    const noAcct = demoHas("flows-no-acct");
+    const baseDevices: T.UsageFlowDevice[] = [
+      {
+        name: "Laptop",
+        ip: "192.168.1.41",
+        connections: 42,
+        up_bytes: noAcct ? 0 : 84_000_000,
+        down_bytes: noAcct ? 0 : 1_120_000_000,
+        top: [
+          {
+            dst: "151.101.1.69",
+            port: 443,
+            proto: "tcp",
+            service: "HTTPS",
+            up_bytes: noAcct ? 0 : 32_000_000,
+            down_bytes: noAcct ? 0 : 780_000_000,
+            offloaded: true,
+          },
+          {
+            dst: "140.82.121.4",
+            port: 22,
+            proto: "tcp",
+            service: "SSH",
+            up_bytes: noAcct ? 0 : 14_000_000,
+            down_bytes: noAcct ? 0 : 92_000_000,
+            offloaded: false,
+          },
+          {
+            dst: "1.1.1.1",
+            port: 53,
+            proto: "udp",
+            service: "DNS",
+            up_bytes: noAcct ? 0 : 420_000,
+            down_bytes: noAcct ? 0 : 1_200_000,
+            offloaded: false,
+          },
+          {
+            dst: "172.64.155.12",
+            port: 443,
+            proto: "udp",
+            service: "HTTPS",
+            up_bytes: noAcct ? 0 : 8_100_000,
+            down_bytes: noAcct ? 0 : 64_000_000,
+            offloaded: false,
+          },
+          {
+            dst: "198.51.100.24",
+            port: 51820,
+            proto: "udp",
+            service: "WireGuard",
+            up_bytes: noAcct ? 0 : 12_000_000,
+            down_bytes: noAcct ? 0 : 51_000_000,
+            offloaded: false,
+          },
+          {
+            dst: "203.0.113.45",
+            port: 8443,
+            proto: "tcp",
+            service: "HTTPS",
+            up_bytes: noAcct ? 0 : 4_200_000,
+            down_bytes: noAcct ? 0 : 38_000_000,
+            offloaded: false,
+          },
+          {
+            dst: "192.0.2.80",
+            port: 8080,
+            proto: "tcp",
+            service: "HTTP",
+            up_bytes: noAcct ? 0 : 3_100_000,
+            down_bytes: noAcct ? 0 : 29_000_000,
+            offloaded: false,
+          },
+          {
+            dst: "198.51.100.77",
+            port: 993,
+            proto: "tcp",
+            service: "IMAPS",
+            up_bytes: noAcct ? 0 : 1_900_000,
+            down_bytes: noAcct ? 0 : 19_000_000,
+            offloaded: false,
+          },
+          {
+            dst: "203.0.113.12",
+            port: 123,
+            proto: "udp",
+            service: "Time",
+            up_bytes: noAcct ? 0 : 18_000,
+            down_bytes: noAcct ? 0 : 18_000,
+            offloaded: false,
+          },
+          {
+            dst: "192.0.2.99",
+            port: 9001,
+            proto: "tcp",
+            up_bytes: noAcct ? 0 : 1_200_000,
+            down_bytes: noAcct ? 0 : 12_500_000,
+            offloaded: false,
+          },
+        ],
+      },
+      {
+        name: "Desk PC",
+        ip: "192.168.1.30",
+        connections: 19,
+        up_bytes: noAcct ? 0 : 41_000_000,
+        down_bytes: noAcct ? 0 : 410_000_000,
+        top: [
+          {
+            dst: "93.184.216.34",
+            port: 443,
+            proto: "tcp",
+            service: "HTTPS",
+            up_bytes: noAcct ? 0 : 21_000_000,
+            down_bytes: noAcct ? 0 : 310_000_000,
+            offloaded: false,
+          },
+          {
+            dst: "8.8.8.8",
+            port: 53,
+            proto: "udp",
+            service: "DNS",
+            up_bytes: noAcct ? 0 : 180_000,
+            down_bytes: noAcct ? 0 : 420_000,
+            offloaded: false,
+          },
+        ],
+      },
+      {
+        name: "192.168.1.99",
+        ip: "192.168.1.99",
+        connections: 4,
+        up_bytes: noAcct ? 0 : 512_000,
+        down_bytes: noAcct ? 0 : 2_400_000,
+        top: [
+          {
+            dst: "2001:db8::1",
+            port: 0,
+            proto: "icmpv6",
+            up_bytes: noAcct ? 0 : 4_800,
+            down_bytes: noAcct ? 0 : 4_800,
+            offloaded: false,
+          },
+        ],
+      },
+    ];
+    return [
+      200,
+      {
+        available: true,
+        accounting: !noAcct,
+        total_connections: 65,
+        read_at: ago(1),
+        devices: baseDevices,
+      } satisfies T.UsageFlowsView,
+    ];
+  }
   if ((p === "/api/usage" || p.startsWith("/api/usage?")) && method === "GET") {
     const hrs = Number(new URLSearchParams(path.split("?")[1] ?? "").get("hours")) || 24;
     const endT = Math.floor(Date.now() / 3600000) * 3600000;
@@ -4332,6 +4531,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       {
         enabled: true,
         hours: hrs,
+        live_connections_enabled:
+          demoHas("live-flows") || demoHas("flows-unavailable") || demoHas("flows-no-acct"),
         interfaces: [
           {
             device_id: "d1",
