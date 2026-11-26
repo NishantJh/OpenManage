@@ -27,8 +27,9 @@ import (
 
 type setupApplyRequest struct {
 	setupAnswers
-	Skip                  []string `json:"skip"`       // plan keys the person unticked
-	Passphrase            string   `json:"passphrase"` // optional; empty means generate one
+	Skip                  []string `json:"skip"`         // plan keys the person unticked
+	Passphrase            string   `json:"passphrase"`   // optional; empty means generate one
+	WANPassword           string   `json:"wan_password"` // router PPPoE login; sealed, never stored
 	ConfirmName           string   `json:"confirm_name"`
 	AcknowledgeDisruption bool     `json:"acknowledge_disruption"`
 }
@@ -70,18 +71,19 @@ func splitPlanKey(key string) (config, section, option string) {
 
 // setupStages is the plan split into what each stage writes.
 type setupStages struct {
-	Device   []setupItem       // stage 1
-	Networks []setupItem       // stage 2, non-secret options
-	Secrets  map[string]string // stage 2, wifi-iface section -> "set" (the value is added at run time)
-	Address  []setupItem       // stage 3
-	Dropped  []string          // networks left alone because their password was unticked
+	Device         []setupItem       // stage 1
+	Networks       []setupItem       // stage 2, non-secret options
+	Secrets        map[string]string // stage 2, wifi-iface section -> "set" (the value is added at run time)
+	NetworkSecrets map[string]string // stage 3, network interface section -> "set" (PPPoE login)
+	Address        []setupItem       // stage 3
+	Dropped        []string          // networks left alone because their password was unticked
 }
 
 // splitSetupPlan sorts the ticked plan items into stages. A network is written only with its
 // password: when the password item is unticked, the network's other items are dropped too, so
 // nothing is ever switched on open.
 func splitSetupPlan(cfg uciConfig, items []setupItem, skip map[string]bool) setupStages {
-	out := setupStages{Secrets: map[string]string{}}
+	out := setupStages{Secrets: map[string]string{}, NetworkSecrets: map[string]string{}}
 	skippedKey := map[string]bool{}
 	for _, it := range items {
 		if config, section, option := splitPlanKey(it.Key); config == "wireless" && option == "key" && cfg["wireless."+section] == "wifi-iface" && skip[it.Key] {
@@ -102,6 +104,8 @@ func splitSetupPlan(cfg uciConfig, items []setupItem, skip map[string]bool) setu
 				continue
 			}
 			out.Networks = append(out.Networks, it)
+		case config == "network" && option == "password" && cfg["network."+section] == "interface":
+			out.NetworkSecrets[section] = "set"
 		case config == "network":
 			out.Address = append(out.Address, it)
 		default:
@@ -113,11 +117,11 @@ func splitSetupPlan(cfg uciConfig, items []setupItem, skip map[string]bool) setu
 
 // setupBatchItems turns plan items into batch items against the live configuration. Items that
 // already hold their value are dropped. Anything the engine would not accept is an error.
-func setupBatchItems(cfg uciConfig, items []setupItem) ([]configBatchItem, string) {
+func setupBatchItems(cfg uciConfig, items []setupItem, role string) ([]configBatchItem, string) {
 	var out []configBatchItem
 	for _, it := range items {
 		f, ok := settingsField(setupSettingKey(it.Key))
-		if !ok || (!batchEditableField(f) && !addressEditableField(f)) {
+		if !ok || (!batchEditableField(f) && !addressEditableField(f) && !(role == setupRoleRouter && setupRouterField(f))) {
 			return nil, "setup cannot change " + it.Label + " on this device"
 		}
 		current, exists := readSettingFromConfig(cfg, f)
@@ -137,7 +141,7 @@ func setupBatchItems(cfg uciConfig, items []setupItem) ([]configBatchItem, strin
 			}
 		}
 		out = append(out, configBatchItem{Setting: f.Key, Label: f.Label, OldValue: current, NewValue: it.After,
-			UnlockExisting: requiresExistingValueUnlock(f, current)})
+			UnlockExisting: requiresExistingValueUnlock(f, current), Setup: role == setupRoleRouter && setupRouterField(f)})
 	}
 	return out, ""
 }
@@ -165,7 +169,12 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "device not found")
 		return
 	}
-	if setupRoleOf(deviceRole) != setupRoleAP {
+	role := setupRoleOf(deviceRole)
+	if role == "" {
+		writeError(w, http.StatusConflict, "give this device the role access point or router first")
+		return
+	}
+	if role == setupRoleRouter && !routerSetupUnlocked {
 		writeError(w, http.StatusConflict, "applying setup works for access points; routers come in a later step")
 		return
 	}
@@ -201,7 +210,7 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 	if in.GatewayDNS == "" {
 		in.GatewayDNS = a.routerAddress(ctx, cfg)
 	}
-	plan := buildSetupPlan(setupRoleAP, cfg, users, in.setupAnswers)
+	plan := buildSetupPlan(role, cfg, users, in.setupAnswers)
 	if len(plan.Blocked) > 0 {
 		writeError(w, http.StatusConflict, plan.Blocked[0])
 		return
@@ -210,22 +219,36 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "still needed: "+strings.Join(plan.Needs, ", "))
 		return
 	}
+	if role == setupRoleRouter {
+		if blockers := routerSetupBlockers(role, plan.Mode == setupFresh, a.hasVerifiedBackup(ctx, id), in.ConfirmName, name); len(blockers) > 0 {
+			writeError(w, http.StatusConflict, blockers[0])
+			return
+		}
+	}
 	skip := map[string]bool{}
 	for _, k := range in.Skip {
 		skip[k] = true
 	}
 	stages := splitSetupPlan(cfg, plan.Items, skip)
-	if len(stages.Device)+len(stages.Networks)+len(stages.Address)+len(stages.Secrets) == 0 {
+	changes := len(stages.Device) + len(stages.Networks) + len(stages.Address) + len(stages.Secrets) + len(stages.NetworkSecrets)
+	devicePassword := ""
+	if role == setupRoleRouter && plan.Mode == setupFresh {
+		if devicePassword, err = generateDevicePassword(); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not generate a device password")
+			return
+		}
+	}
+	if changes == 0 && devicePassword == "" {
 		writeError(w, http.StatusConflict, "nothing to change: the device already matches the plan")
 		return
 	}
 	for _, list := range [][]setupItem{stages.Device, stages.Networks, stages.Address} {
-		if _, msg := setupBatchItems(cfg, list); msg != "" {
+		if _, msg := setupBatchItems(cfg, list, role); msg != "" {
 			writeError(w, http.StatusBadRequest, msg)
 			return
 		}
 	}
-	if len(stages.Address) > 0 && in.ConfirmName != target.Name {
+	if role == setupRoleAP && len(stages.Address) > 0 && in.ConfirmName != target.Name {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm the address change")
 		return
 	}
@@ -243,13 +266,23 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if len(stages.NetworkSecrets) > 0 && !validSecretValue("network", "password", in.WANPassword) {
+		writeError(w, http.StatusBadRequest, "enter the internet login password your provider gave you")
+		return
+	}
 	names := []string{"Device and radios", "Wi-Fi networks", "Network address", "Check"}
+	if role == setupRoleRouter {
+		names = []string{"Device and radios", "Wi-Fi networks", "Internet and home network", "Check"}
+		if devicePassword != "" {
+			names = append(names, "Device password")
+		}
+	}
 	run := make([]setupStage, len(names))
 	for i, n := range names {
 		run[i] = setupStage{Name: n, Status: "waiting"}
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	rec, err := a.insertSetupRun(r.Context(), id, user.ID, run, len(stages.Device)+len(stages.Networks)+len(stages.Address)+len(stages.Secrets))
+	rec, err := a.insertSetupRun(r.Context(), id, user.ID, run, changes)
 	if err != nil {
 		if pgErr := (*pgconn.PgError)(nil); errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			writeError(w, http.StatusConflict, "a setup is already running on this device")
@@ -258,14 +291,20 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the setup")
 		return
 	}
-	secrets := map[string]string{}
+	secrets := batchSecrets{Wifi: map[string]string{}, Network: map[string]string{}}
 	for section := range stages.Secrets {
-		secrets[section] = passphrase
+		secrets.Wifi[section] = passphrase
 	}
-	go a.runSetupApply(context.WithoutCancel(r.Context()), rec.ID, user.ID, id, in, stages, secrets, skip)
+	for section := range stages.NetworkSecrets {
+		secrets.Network[section] = in.WANPassword
+	}
+	go a.runSetupApply(context.WithoutCancel(r.Context()), rec.ID, user.ID, id, role, in, stages, secrets, skip, devicePassword)
 	resp := map[string]any{"run": rec}
 	if generated {
 		resp["passphrase"] = passphrase
+	}
+	if devicePassword != "" {
+		resp["device_password"] = devicePassword
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusAccepted, resp)
@@ -300,12 +339,19 @@ func (a *app) saveSetupRun(runID int64, status, detail string, stages []setupSta
 	_, _ = a.db.Exec(ctx, `UPDATE setup_runs SET stages=$2 WHERE id=$1`, runID, raw)
 }
 
-// runSetupApply runs the stages in order. The password never leaves this function except
-// through executeConfigChangeBatchSecrets.
-func (a *app) runSetupApply(ctx context.Context, runID int64, userID, deviceID string, in setupApplyRequest, stages setupStages, secrets map[string]string, skip map[string]bool) {
-	run := []setupStage{{Name: "Device and radios"}, {Name: "Wi-Fi networks"}, {Name: "Network address"}, {Name: "Check"}}
-	for i := range run {
-		run[i].Status = "waiting"
+// runSetupApply runs the stages in order. The passwords never leave this function except
+// through executeConfigChangeBatchWithSecrets.
+func (a *app) runSetupApply(ctx context.Context, runID int64, userID, deviceID, role string, in setupApplyRequest, stages setupStages, secrets batchSecrets, skip map[string]bool, devicePassword string) {
+	names := []string{"Device and radios", "Wi-Fi networks", "Network address", "Check"}
+	if role == setupRoleRouter {
+		names = []string{"Device and radios", "Wi-Fi networks", "Internet and home network", "Check"}
+	}
+	if devicePassword != "" {
+		names = append(names, "Device password")
+	}
+	run := make([]setupStage, len(names))
+	for i, n := range names {
+		run[i] = setupStage{Name: n, Status: "waiting"}
 	}
 	failed := false
 	finish := func(status, detail string) {
@@ -323,17 +369,18 @@ func (a *app) runSetupApply(ctx context.Context, runID int64, userID, deviceID s
 		}
 	}
 	// runBatch applies items as one or more batches. It returns "" when everything applied.
-	runBatch := func(i int, items []setupItem, extra map[string]string) string {
+	runBatch := func(i int, items []setupItem, extra batchSecrets) string {
 		run[i].Status = "applying"
 		a.saveSetupRun(runID, "applying", "", run, false)
-		for len(items) > 0 || extra != nil {
+		hasSecrets := len(extra.Wifi) > 0 || len(extra.Network) > 0
+		for len(items) > 0 || hasSecrets {
 			chunk := items
 			if len(chunk) > setupChunkItems {
 				chunk = items[:setupChunkItems]
 			}
 			items = items[len(chunk):]
-			status, detail, changeID := a.runSetupBatch(ctx, userID, deviceID, chunk, extra)
-			extra = nil
+			status, detail, changeID := a.runSetupBatch(ctx, userID, deviceID, chunk, extra, role)
+			extra, hasSecrets = batchSecrets{}, false
 			if changeID != 0 {
 				run[i].ChangeID = changeID
 			}
@@ -347,15 +394,15 @@ func (a *app) runSetupApply(ctx context.Context, runID int64, userID, deviceID s
 		return ""
 	}
 	if len(stages.Device) > 0 {
-		if msg := runBatch(0, stages.Device, nil); msg != "" {
+		if msg := runBatch(0, stages.Device, batchSecrets{}); msg != "" {
 			failed = true
 		}
 	} else {
 		run[0].Status, run[0].Detail = "skipped", "nothing to change"
 	}
 	if !failed {
-		if len(stages.Networks) > 0 || len(secrets) > 0 {
-			if msg := runBatch(1, stages.Networks, secrets); msg != "" {
+		if len(stages.Networks) > 0 || len(secrets.Wifi) > 0 {
+			if msg := runBatch(1, stages.Networks, batchSecrets{Wifi: secrets.Wifi}); msg != "" {
 				failed = true
 			}
 		} else {
@@ -363,8 +410,8 @@ func (a *app) runSetupApply(ctx context.Context, runID int64, userID, deviceID s
 		}
 	}
 	if !failed {
-		if len(stages.Address) > 0 {
-			if msg := runBatch(2, stages.Address, nil); msg != "" {
+		if len(stages.Address) > 0 || len(secrets.Network) > 0 {
+			if msg := runBatch(2, stages.Address, batchSecrets{Network: secrets.Network}); msg != "" {
 				failed = true
 			}
 		} else {
@@ -377,7 +424,7 @@ func (a *app) runSetupApply(ctx context.Context, runID int64, userID, deviceID s
 	}
 	run[3].Status = "applying"
 	a.saveSetupRun(runID, "applying", "", run, false)
-	left, msg := a.setupLeftovers(ctx, deviceID, in, skip)
+	left, msg := a.setupLeftovers(ctx, deviceID, role, in, skip)
 	switch {
 	case msg != "":
 		run[3].Status, run[3].Detail = "failed", msg
@@ -387,13 +434,28 @@ func (a *app) runSetupApply(ctx context.Context, runID int64, userID, deviceID s
 		finish("partial", "Applied, but the device does not match the plan yet: "+strings.Join(left, ", "))
 	default:
 		run[3].Status, run[3].Detail = "applied", "The device matches the plan."
-		finish("done", "The access point is set up.")
+		if devicePassword == "" {
+			finish("done", "The access point is set up.")
+			return
+		}
+	}
+	if devicePassword != "" {
+		run[len(run)-1].Status = "applying"
+		a.saveSetupRun(runID, "applying", "", run, false)
+		detail, err := a.setRouterDevicePassword(ctx, deviceID, devicePassword)
+		if err != nil {
+			run[len(run)-1].Status, run[len(run)-1].Detail = "failed", "The device password was not set; set one in LuCI."
+			finish("partial", "The router is set up, but the device password was not set. Set one in LuCI.")
+			return
+		}
+		run[len(run)-1].Status, run[len(run)-1].Detail = "applied", detail
+		finish("done", "The router is set up. The device password was shown once.")
 	}
 }
 
 // runSetupBatch records and applies one batch of plan items (plus Wi-Fi passwords when given)
 // through the settings engine. It re-reads the device first, so every old value is current.
-func (a *app) runSetupBatch(ctx context.Context, userID, deviceID string, plan []setupItem, secrets map[string]string) (status, detail string, changeID int64) {
+func (a *app) runSetupBatch(ctx context.Context, userID, deviceID string, plan []setupItem, secrets batchSecrets, role string) (status, detail string, changeID int64) {
 	key, err := encryptionKey()
 	if err != nil {
 		return "failed", "server encryption key is not configured", 0
@@ -402,11 +464,11 @@ func (a *app) runSetupBatch(ctx context.Context, userID, deviceID string, plan [
 	if err != nil {
 		return "failed", "could not read the device before applying", 0
 	}
-	items, msg := setupBatchItems(cfg, plan)
+	items, msg := setupBatchItems(cfg, plan, role)
 	if msg != "" {
 		return "failed", msg, 0
 	}
-	if len(items) == 0 && len(secrets) == 0 {
+	if len(items) == 0 && len(secrets.Wifi) == 0 && len(secrets.Network) == 0 {
 		return "applied", "already as planned", 0
 	}
 	if len(items) == 0 {
@@ -450,7 +512,7 @@ func (a *app) runSetupBatch(ctx context.Context, userID, deviceID string, plan [
 	if err != nil {
 		return "failed", "could not record the settings preview", 0
 	}
-	batch, code, errMsg := a.executeConfigChangeBatchSecrets(ctx, deviceID, rec.ID, userID, secrets)
+	batch, code, errMsg := a.executeConfigChangeBatchWithSecrets(ctx, deviceID, rec.ID, userID, secrets)
 	if code != 0 {
 		return "failed", errMsg, rec.ID
 	}
@@ -465,7 +527,7 @@ func (a *app) runSetupBatch(ctx context.Context, userID, deviceID string, plan [
 
 // setupLeftovers rebuilds the plan from a fresh read and lists what is still different, ignoring
 // what the person unticked and the sealed password items (the engine already read those back).
-func (a *app) setupLeftovers(ctx context.Context, deviceID string, in setupApplyRequest, skip map[string]bool) ([]string, string) {
+func (a *app) setupLeftovers(ctx context.Context, deviceID, role string, in setupApplyRequest, skip map[string]bool) ([]string, string) {
 	_, cfg, err := readDeviceUCIExport(ctx, a, deviceID)
 	if err != nil {
 		return nil, "could not read the device"
@@ -479,7 +541,7 @@ func (a *app) setupLeftovers(ctx context.Context, deviceID string, in setupApply
 		in.GatewayDNS = a.routerAddress(ctx, cfg)
 	}
 	// After a successful run the device is no longer "fresh"; judge the same items, not a new mode.
-	plan := buildSetupPlan(setupRoleAP, cfg, users, in.setupAnswers)
+	plan := buildSetupPlan(role, cfg, users, in.setupAnswers)
 	var left []string
 	for _, it := range plan.Items {
 		if it.Sealed || skip[it.Key] {

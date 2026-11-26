@@ -244,6 +244,7 @@ func (a *app) monitorLoop(ctx context.Context) {
 	ticker := time.NewTicker(monitorPollInterval)
 	defer ticker.Stop()
 	lastPrune := time.Time{}
+	lastSQMTuner := time.Time{}
 	log.Printf("persistent monitoring scheduler started")
 	go a.trackingLoop(ctx)
 	for {
@@ -255,6 +256,10 @@ func (a *app) monitorLoop(ctx context.Context) {
 			if lastPrune.IsZero() || time.Since(lastPrune) >= 24*time.Hour {
 				a.pruneMonitoringHistory(ctx)
 				lastPrune = time.Now()
+			}
+			if lastSQMTuner.IsZero() || time.Since(lastSQMTuner) >= time.Hour {
+				a.runDueSQMTests(ctx)
+				lastSQMTuner = time.Now()
 			}
 			a.runDueMonitoringChecks(ctx)
 		}

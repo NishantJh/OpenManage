@@ -50,6 +50,16 @@ type meshView struct {
 	Warnings      []string       `json:"warnings"`
 	Wpad          meshWpadResult `json:"wpad"`
 	Nodes         []meshNodeView `json:"nodes"`
+	LinkHealth    meshLinkHealth `json:"link_health"`
+}
+
+// meshLinkHealth is the one card's data: is the link up, how strong is it, and how many
+// peers does it see. It is derived from stored probes, never a live read.
+type meshLinkHealth struct {
+	Status    string `json:"status"` // ok, weak, down, unknown
+	SignalDBm *int   `json:"signal_dbm,omitempty"`
+	Peers     int    `json:"peers"`
+	Detail    string `json:"detail"`
 }
 
 type meshApplyRequest struct {
@@ -335,7 +345,35 @@ func (a *app) buildMeshView(ctx context.Context) (meshView, error) {
 	}
 	out.MeshID = meshIDSeen
 	out.Ready = len(out.Blockers) == 0 && len(out.Nodes) >= 2 && wpad.Ready
+	out.LinkHealth = meshLinkHealthFor(out.Nodes, minSignal)
 	return out, nil
+}
+
+// meshLinkHealthFor turns the stored peer count and signal into the one link-health card.
+func meshLinkHealthFor(nodes []meshNodeView, minSignal *int) meshLinkHealth {
+	h := meshLinkHealth{Status: "unknown", Detail: "No Wi-Fi link has been set up yet."}
+	peers := 0
+	for _, n := range nodes {
+		if n.MeshPeers > peers {
+			peers = n.MeshPeers
+		}
+	}
+	h.Peers = peers
+	if minSignal != nil {
+		s := *minSignal
+		h.SignalDBm = &s
+	}
+	switch {
+	case peers == 0 && minSignal == nil:
+		return h
+	case peers == 0:
+		h.Status, h.Detail = "down", "The link is not up; the wired configuration is still in place."
+	case minSignal != nil && *minSignal < meshSignalMinDBm:
+		h.Status, h.Detail = "weak", "The link is up but the signal is weak; move the access point closer or add a cable."
+	default:
+		h.Status, h.Detail = "ok", "The link is up and stable."
+	}
+	return h
 }
 
 func (a *app) getNetworkMesh(w http.ResponseWriter, r *http.Request) {
@@ -468,6 +506,23 @@ func (a *app) applyNetworkMesh(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
+// meshApplyOutcome maps the staged apply result to the unplug prompt. A failed or rolled
+// back change leaves the wired configuration in place; an applied change is only safe to
+// unplug when the peer is up and frames crossed the link.
+func meshApplyOutcome(status string, probe meshPeerProbe) (bool, string) {
+	switch status {
+	case "applied":
+		if probe.Peers > 0 && probe.FramesSeen > 0 {
+			return true, "The link is up and stable. Unplug the cable now."
+		}
+		return false, "The link did not come up; the wired configuration is still in place."
+	case "rolled_back":
+		return false, "The change was rolled back; the wired configuration is in place."
+	default:
+		return false, "The change did not apply; the wired configuration is in place."
+	}
+}
+
 func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID, band, channel, meshID, passphrase string) meshApplyNodeResult {
 	out := meshApplyNodeResult{DeviceID: deviceID, Name: name, Status: "failed"}
 	dctx, cancel := context.WithTimeout(ctx, time.Duration(meshRollbackSeconds+90)*time.Second)
@@ -587,7 +642,10 @@ func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID,
 	out.Detail = detail
 	out.MeshPeers = probe.Peers
 	out.FramesSeen = probe.FramesSeen
-	out.UnplugReady = status == "applied" && probe.Peers > 0 && probe.FramesSeen > 0
+	out.UnplugReady, detail = meshApplyOutcome(status, probe)
+	if status == "applied" && !out.UnplugReady {
+		out.Detail = detail
+	}
 	if status == "applied" {
 		if exp := session.run(withTimeout(10*time.Second, settingsExportOperation)); exp.Status == "ok" {
 			a.ingestLiveExport(dctx, ingestSourceApply, deviceID, userID, true, exp.Output)
