@@ -624,6 +624,7 @@ export function Modal({
   children,
   onClose,
   wide = false,
+  confirm = false,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -631,12 +632,14 @@ export function Modal({
   children: ReactNode;
   onClose?: () => void;
   wide?: boolean;
+  // Confirm prompts open on top of any other dialog, wizard or sheet.
+  confirm?: boolean;
 }) {
   const titleId = useId();
   const ref = useDialog<HTMLDivElement>(onClose ?? (() => {}));
   return (
     <div
-      className="ui-modal-overlay"
+      className={`ui-modal-overlay${confirm ? " ui-modal-overlay-confirm" : ""}`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}

@@ -109,6 +109,8 @@ Device page tabs (Expert; Status and Tools built 2026-11-24): Overview · Settin
 
 ### 1.4 Where each planned feature goes
 
+Dialog layers (2026-11-26): confirm prompts (`Modal confirm`, `--z-confirm` 65) always sit above wizards and sheets (60), below toasts (70); fixes the password prompt hiding behind Add device ([ui.md](ui.md)).
+
 CSS layering (W5, 2026-11-25): `styles.css` is the base and `theme.css` the later visual layer; of 48 selectors in both files, 3 SAFE were merged and 45 RISK stay as intentional duplicates ([ui.md](ui.md) dead-CSS section).
 
 | Planned                                                                                                                                                                                                         | Place                                                                                                                                                                                                                                                                                                                                                                                                                                                     |

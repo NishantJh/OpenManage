@@ -75,6 +75,9 @@
   --z-search: 40;
   --z-popover: 40;
   --z-coach: 22;
+  --z-modal: 50;
+  --z-sheet: 60;
+  --z-confirm: 65; /* above wizards and sheets, below toasts (70) */
   /* v3 foundation (docs/ui-redesign.md 3.2, 3.5): hero, glass, depth, device art, density, motion. */
   --hero-a: #2f48e8;
   --hero-b: #6a4cf5;
