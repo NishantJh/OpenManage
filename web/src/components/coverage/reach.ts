@@ -100,19 +100,22 @@ export function reachRadius(rays: number[]): number {
   return rays.reduce((s, d) => s + d, 0) / rays.length;
 }
 
-// Worst band of a room's centre and four corners, using reachAt across active placements.
-export function roomReachBand(
+// Worst band across a room's (or joined room group's) centres and corners.
+export function groupReachBand(
   view: ReachView,
   placements: FloorPlacement[],
-  room: FloorRoom,
+  parts: FloorRoom[],
 ): { label: ReachBandLabel; key: ReachBandKey; dbm: number } | null {
-  const pts: [number, number][] = [
-    [room.x + room.w / 2, room.y + room.h / 2],
-    [room.x, room.y],
-    [room.x + room.w, room.y],
-    [room.x, room.y + room.h],
-    [room.x + room.w, room.y + room.h],
-  ];
+  const pts: [number, number][] = [];
+  for (const room of parts) {
+    pts.push(
+      [room.x + room.w / 2, room.y + room.h / 2],
+      [room.x, room.y],
+      [room.x + room.w, room.y],
+      [room.x, room.y + room.h],
+      [room.x + room.w, room.y + room.h],
+    );
+  }
   let worst: { label: ReachBandLabel; dbm: number } | null = null;
   for (const [x, y] of pts) {
     const hit = reachAt(view, placements, x, y);
@@ -127,6 +130,14 @@ export function roomReachBand(
   }
   if (!worst) return null;
   return { ...worst, key: bandKeyForLabel(worst.label) };
+}
+
+export function roomReachBand(
+  view: ReachView,
+  placements: FloorPlacement[],
+  room: FloorRoom,
+): { label: ReachBandLabel; key: ReachBandKey; dbm: number } | null {
+  return groupReachBand(view, placements, [room]);
 }
 
 const intersects = (a: RectBox, b: RectBox) =>

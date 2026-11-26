@@ -243,3 +243,29 @@ func TestStaysFollowPlacementHysteresis(t *testing.T) {
 		t.Fatalf("a second AP in the same room is one stay: opened=%v closed=%d", opened, closed)
 	}
 }
+
+func TestRoomForClientTreatsGroupedRoomAsOneRoom(t *testing.T) {
+	l := floorLayout{
+		Rooms: []floorRoom{
+			{ID: "r1", Name: "Living room", X: 0, Y: 0, W: 6, H: 4, Group: "living"},
+			{ID: "r1b", Name: "Living room", X: 0, Y: 4, W: 3.5, H: 3, Group: "living"},
+			{ID: "r2", Name: "Kitchen", X: 6, Y: 0, W: 4, H: 4},
+		},
+		Placements: []floorPlacement{
+			{DeviceID: "ap-join", X: 2, Y: 4}, // sits right on the open join between r1 and r1b
+			{DeviceID: "ap-wing", X: 1, Y: 5}, // sits inside the smaller wing r1b
+		},
+	}
+	// Both APs and pins/calibrations on r1b resolve to the single canonical room r1.
+	for _, cid := range []string{"c1", "c2", "c3", "c4"} {
+		if r, ok := roomForAP(l, "ap-join", cid); !ok || r.ID != "r1" || r.Name != "Living room" {
+			t.Fatalf("ap-join %s = %+v %v", cid, r, ok)
+		}
+		if r, ok := roomForAP(l, "ap-wing", cid); !ok || r.ID != "r1" {
+			t.Fatalf("ap-wing %s = %+v %v", cid, r, ok)
+		}
+	}
+	if r, ok := roomForClient(l, "c1", "", "ap-wing", "ap-wing", "", "r1b", ""); !ok || r.ID != "r1" {
+		t.Fatalf("pinned wing room = %+v %v", r, ok)
+	}
+}

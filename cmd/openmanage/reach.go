@@ -4,6 +4,7 @@ import (
 	"math"
 	"net/http"
 	"sort"
+	"strings"
 )
 
 // UX10c: where each access point's signal reaches, estimated from the wall types on the floor
@@ -42,8 +43,13 @@ type reachResult struct {
 	Note   string             `json:"note"`
 }
 
-// wallLoss is the typical loss in dB of one wall of that material for the band (24 = 2.4 GHz).
+// wallLoss is the typical loss in dB of one wall or door of that material for the band (24 = 2.4 GHz).
 func wallLoss(material string, band int) float64 {
+	if strings.HasPrefix(material, "door:") {
+		if loss, ok := doorLoss(strings.TrimPrefix(material, "door:"), band); ok {
+			return loss
+		}
+	}
 	for _, m := range wallMaterials {
 		if m.Name == material {
 			if band == 24 {
@@ -60,17 +66,226 @@ type reachWall struct {
 	Material       string
 }
 
-// reachRoomWalls lists the four sides of every room with the material of that side. A shared
-// edge is listed by both rooms; wallCrossings counts it once with the stronger material.
-func reachRoomWalls(l floorLayout) []reachWall {
-	var out []reachWall
+const reachWallEPS = 0.01
+
+type wallSpan struct {
+	lo, hi float64
+}
+
+func wallRank(name string) int {
+	for i, m := range wallMaterials {
+		if m.Name == name {
+			return i
+		}
+	}
+	return 2 // drywall
+}
+
+func strongerWallMaterial(a, b string) string {
+	if wallRank(a) >= wallRank(b) {
+		return a
+	}
+	return b
+}
+
+func overlapWallSpan(a1, a2, b1, b2 float64) (float64, float64, bool) {
+	lo := math.Max(a1, b1)
+	hi := math.Min(a2, b2)
+	if hi-lo <= reachWallEPS {
+		return 0, 0, false
+	}
+	return lo, hi, true
+}
+
+func subtractWallSpan(spans []wallSpan, lo, hi float64) []wallSpan {
+	out := make([]wallSpan, 0, len(spans))
+	for _, s := range spans {
+		if hi <= s.lo+reachWallEPS || lo >= s.hi-reachWallEPS {
+			out = append(out, s)
+			continue
+		}
+		if lo-s.lo > reachWallEPS {
+			out = append(out, wallSpan{s.lo, lo})
+		}
+		if s.hi-hi > reachWallEPS {
+			out = append(out, wallSpan{hi, s.hi})
+		}
+	}
+	return out
+}
+
+type sharedEdgeMatch struct {
+	sideA, sideB   string
+	x1, y1, x2, y2 float64
+	lo, hi         float64
+}
+
+// sharedRoomEdge finds the touching segment between two rooms on the same floor using the same
+// 1 cm edge tolerance as the UI's sharedWall helper.
+func sharedRoomEdge(a, b floorRoom) (sharedEdgeMatch, bool) {
+	near := func(u, v float64) bool { return math.Abs(u-v) <= reachWallEPS }
+	if near(a.X+a.W, b.X) {
+		if lo, hi, ok := overlapWallSpan(a.Y, a.Y+a.H, b.Y, b.Y+b.H); ok {
+			x := a.X + a.W
+			return sharedEdgeMatch{"e", "w", x, lo, x, hi, lo, hi}, true
+		}
+	}
+	if near(b.X+b.W, a.X) {
+		if lo, hi, ok := overlapWallSpan(a.Y, a.Y+a.H, b.Y, b.Y+b.H); ok {
+			return sharedEdgeMatch{"w", "e", a.X, lo, a.X, hi, lo, hi}, true
+		}
+	}
+	if near(a.Y+a.H, b.Y) {
+		if lo, hi, ok := overlapWallSpan(a.X, a.X+a.W, b.X, b.X+b.W); ok {
+			y := a.Y + a.H
+			return sharedEdgeMatch{"s", "n", lo, y, hi, y, lo, hi}, true
+		}
+	}
+	if near(b.Y+b.H, a.Y) {
+		if lo, hi, ok := overlapWallSpan(a.X, a.X+a.W, b.X, b.X+b.W); ok {
+			return sharedEdgeMatch{"n", "s", lo, a.Y, hi, a.Y, lo, hi}, true
+		}
+	}
+	return sharedEdgeMatch{}, false
+}
+
+type worldDoor struct {
+	horiz  bool
+	coord  float64
+	lo, hi float64
+	mat    string
+}
+
+func worldDoors(l floorLayout) []worldDoor {
+	if len(l.Doors) == 0 {
+		return nil
+	}
+	byID := make(map[string]floorRoom, len(l.Rooms))
 	for _, r := range l.Rooms {
-		out = append(out,
-			reachWall{r.X, r.Y, r.X + r.W, r.Y, r.Walls.material("n")},
-			reachWall{r.X + r.W, r.Y, r.X + r.W, r.Y + r.H, r.Walls.material("e")},
-			reachWall{r.X, r.Y + r.H, r.X + r.W, r.Y + r.H, r.Walls.material("s")},
-			reachWall{r.X, r.Y, r.X, r.Y + r.H, r.Walls.material("w")},
-		)
+		byID[r.ID] = r
+	}
+	var out []worldDoor
+	for _, d := range l.Doors {
+		r, ok := byID[d.Room]
+		if !ok {
+			continue
+		}
+		mat := "door:" + d.Kind
+		switch d.Side {
+		case "n":
+			out = append(out, worldDoor{true, r.Y, r.X + d.At, r.X + d.At + d.Width, mat})
+		case "s":
+			out = append(out, worldDoor{true, r.Y + r.H, r.X + d.At, r.X + d.At + d.Width, mat})
+		case "w":
+			out = append(out, worldDoor{false, r.X, r.Y + d.At, r.Y + d.At + d.Width, mat})
+		case "e":
+			out = append(out, worldDoor{false, r.X + r.W, r.Y + d.At, r.Y + d.At + d.Width, mat})
+		}
+	}
+	return out
+}
+
+// appendWallWithDoors splits one straight wall segment against any doors lying on that same line
+// (including doors on either side of a shared edge) so a ray through a door sees the door's loss.
+func appendWallWithDoors(out []reachWall, horiz bool, coord, segLo, segHi float64, wallMat string, doors []worldDoor) []reachWall {
+	if segHi-segLo <= reachWallEPS {
+		return out
+	}
+	rem := []wallSpan{{segLo, segHi}}
+	for _, d := range doors {
+		if d.horiz != horiz || math.Abs(d.coord-coord) > reachWallEPS {
+			continue
+		}
+		lo := math.Max(segLo, d.lo)
+		hi := math.Min(segHi, d.hi)
+		if hi-lo <= reachWallEPS {
+			continue
+		}
+		rem = subtractWallSpan(rem, lo, hi)
+		if horiz {
+			out = append(out, reachWall{lo, coord, hi, coord, d.mat})
+		} else {
+			out = append(out, reachWall{coord, lo, coord, hi, d.mat})
+		}
+	}
+	for _, sp := range rem {
+		if horiz {
+			out = append(out, reachWall{sp.lo, coord, sp.hi, coord, wallMat})
+		} else {
+			out = append(out, reachWall{coord, sp.lo, coord, sp.hi, wallMat})
+		}
+	}
+	return out
+}
+
+// reachRoomWalls lists every wall segment once: a shared edge between two touching rooms on the
+// same floor is emitted once with the stronger material, partial contacts split cleanly, and any
+// door span overrides the wall material along that opening.
+func reachRoomWalls(l floorLayout) []reachWall {
+	sideIdx := func(side string) int {
+		switch side {
+		case "n":
+			return 0
+		case "e":
+			return 1
+		case "s":
+			return 2
+		default:
+			return 3
+		}
+	}
+	sideNames := [4]string{"n", "e", "s", "w"}
+	rem := make([][4][]wallSpan, len(l.Rooms))
+	for i, r := range l.Rooms {
+		rem[i][0] = []wallSpan{{r.X, r.X + r.W}}
+		rem[i][1] = []wallSpan{{r.Y, r.Y + r.H}}
+		rem[i][2] = []wallSpan{{r.X, r.X + r.W}}
+		rem[i][3] = []wallSpan{{r.Y, r.Y + r.H}}
+	}
+	doors := worldDoors(l)
+	var out []reachWall
+	for i := range l.Rooms {
+		for j := i + 1; j < len(l.Rooms); j++ {
+			if l.floorOf(l.Rooms[i].Floor) != l.floorOf(l.Rooms[j].Floor) {
+				continue
+			}
+			m, ok := sharedRoomEdge(l.Rooms[i], l.Rooms[j])
+			if !ok {
+				continue
+			}
+			ia, ib := sideIdx(m.sideA), sideIdx(m.sideB)
+			rem[i][ia] = subtractWallSpan(rem[i][ia], m.lo, m.hi)
+			rem[j][ib] = subtractWallSpan(rem[j][ib], m.lo, m.hi)
+			// Parts of one grouped (e.g. L-shaped) room join openly: no wall line, no attenuation.
+			if l.Rooms[i].Group != "" && l.Rooms[i].Group == l.Rooms[j].Group {
+				continue
+			}
+			mat := strongerWallMaterial(l.Rooms[i].Walls.material(m.sideA), l.Rooms[j].Walls.material(m.sideB))
+			horiz := m.sideA == "n" || m.sideA == "s"
+			coord := m.y1
+			if !horiz {
+				coord = m.x1
+			}
+			out = appendWallWithDoors(out, horiz, coord, m.lo, m.hi, mat, doors)
+		}
+	}
+	for i, r := range l.Rooms {
+		for sIdx, side := range sideNames {
+			mat := r.Walls.material(side)
+			horiz := side == "n" || side == "s"
+			coord := r.Y
+			switch side {
+			case "e":
+				coord = r.X + r.W
+			case "s":
+				coord = r.Y + r.H
+			case "w":
+				coord = r.X
+			}
+			for _, sp := range rem[i][sIdx] {
+				out = appendWallWithDoors(out, horiz, coord, sp.lo, sp.hi, mat, doors)
+			}
+		}
 	}
 	return out
 }

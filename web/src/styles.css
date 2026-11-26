@@ -4325,6 +4325,37 @@ td:nth-child(4) {
   stroke: var(--primary);
   stroke-width: 2px;
 }
+.fp-room-part {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.fp-room-part:focus {
+  outline: none;
+}
+.fp-room-part:focus-visible {
+  stroke: var(--primary);
+  stroke-width: 2.5px;
+}
+.fp-room-part.editing {
+  cursor: move;
+}
+.fp-room-part.editing:hover {
+  stroke: var(--primary);
+  stroke-dasharray: 4 3;
+}
+.fp-room-part.sel {
+  stroke: var(--primary);
+  stroke-dasharray: 4 3;
+  stroke-width: 2px;
+}
+.fp-room.join-sel,
+.fp-room-part.join-sel {
+  stroke: var(--teal);
+  stroke-width: 2.5px;
+  stroke-dasharray: 5 3;
+}
 .fp-room-name-chip {
   fill: var(--primary-a0080);
   stroke: var(--primary);
@@ -4783,6 +4814,53 @@ td:nth-child(4) {
 }
 .fp-wall-shared.fp-wall-concrete {
   stroke-width: 7px;
+}
+.fp-door-g.editing {
+  cursor: grab;
+}
+.fp-door-gap {
+  stroke: var(--surface);
+  stroke-width: 6px;
+  vector-effect: non-scaling-stroke;
+}
+.fp-door-jamb {
+  stroke: var(--text-2);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.fp-door-leaf {
+  stroke: var(--text-2);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.fp-door-arc {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.25px;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+.fp-door-glass {
+  stroke: var(--info);
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+}
+.fp-door-g.sel .fp-door-jamb,
+.fp-door-g.sel .fp-door-leaf,
+.fp-door-g.sel .fp-door-glass,
+.fp-door-g:focus-visible .fp-door-jamb,
+.fp-door-g:focus-visible .fp-door-leaf,
+.fp-door-g:focus-visible .fp-door-glass {
+  stroke: var(--primary);
+  stroke-width: 3px;
+}
+.fp-door-g.sel .fp-door-arc {
+  stroke: var(--primary);
+}
+.fp-door-g:focus {
+  outline: none;
 }
 .fp-walls-editor {
   display: grid;

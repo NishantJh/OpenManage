@@ -1,13 +1,26 @@
 import { useEffect } from "react";
 import type { FloorPlan as Plan } from "../../types";
-import { MAX, MAX_SIZE, MIN_SIZE, clamp, isFree } from "./geometry";
+import {
+  MAX,
+  MAX_SIZE,
+  MIN_SIZE,
+  clamp,
+  clampDoorToExposed,
+  clampDoorsForRoom,
+  groupParts,
+  isFree,
+  isGroupConnected,
+  isGroupFree,
+  sanitizeGroupDoors,
+} from "./geometry";
 import type { Sel, Tool } from "./useDragEdit";
 
-// Keys while editing: V select, R draw, Ctrl+Z / Ctrl+Shift+Z undo and redo, Delete, arrows (Shift: 1 m, Alt: resize).
+// Keys while editing: V select, R draw, D door, Ctrl+Z / Ctrl+Shift+Z undo and redo, Delete, arrows (Shift: 1 m, Alt: resize).
 export function useEditorKeys({
   editing,
   sel,
   plan,
+  firstFloor = "",
   change,
   undo,
   redo,
@@ -15,10 +28,12 @@ export function useEditorKeys({
   setSel,
   deleteRoom,
   removeAp,
+  deleteDoor,
 }: {
   editing: boolean;
   sel: Sel;
   plan: Plan;
+  firstFloor?: string;
   change: (p: Plan) => void;
   undo: () => void;
   redo: () => void;
@@ -26,6 +41,7 @@ export function useEditorKeys({
   setSel: (s: Sel) => void;
   deleteRoom: (id: string) => void;
   removeAp: (id: string) => void;
+  deleteDoor: (id: string) => void;
 }) {
   const nudge = (k: string, big: boolean, resize: boolean) => {
     if (!sel) return;
@@ -41,17 +57,58 @@ export function useEditorKeys({
       });
       return;
     }
+    if (sel.kind === "door") {
+      const door = (plan.doors ?? []).find((d) => d.id === sel.id);
+      const room = door ? plan.rooms.find((r) => r.id === door.room) : undefined;
+      if (!door || !room) return;
+      const delta = door.side === "n" || door.side === "s" ? dx : dy;
+      if (delta === 0) return;
+      const { at } = clampDoorToExposed(
+        room,
+        door.side,
+        door.at + delta,
+        door.width,
+        plan.rooms,
+        firstFloor,
+      );
+      change({
+        ...plan,
+        doors: (plan.doors ?? []).map((d) => (d.id === door.id ? { ...d, at } : d)),
+      });
+      return;
+    }
     const cur = plan.rooms.find((r) => r.id === sel.id);
     if (!cur) return;
-    const next = resize
-      ? {
-          ...cur,
-          w: Math.min(MAX_SIZE, Math.max(MIN_SIZE, cur.w + dx)),
-          h: Math.min(MAX_SIZE, Math.max(MIN_SIZE, cur.h + dy)),
-        }
-      : { ...cur, x: clamp(cur.x + dx, MAX - cur.w), y: clamp(cur.y + dy, MAX - cur.h) };
-    if (isFree(next, plan.rooms))
-      change({ ...plan, rooms: plan.rooms.map((r) => (r.id === cur.id ? next : r)) });
+    if (resize) {
+      const next = {
+        ...cur,
+        w: Math.min(MAX_SIZE, Math.max(MIN_SIZE, cur.w + dx)),
+        h: Math.min(MAX_SIZE, Math.max(MIN_SIZE, cur.h + dy)),
+      };
+      const nextRooms = plan.rooms.map((r) => (r.id === cur.id ? next : r));
+      const groupOk =
+        !cur.group || isGroupConnected(groupParts(nextRooms, next, firstFloor), firstFloor);
+      if (isFree(next, plan.rooms) && next.x + next.w <= MAX && next.y + next.h <= MAX && groupOk) {
+        const clamped = plan.doors?.length ? clampDoorsForRoom(plan.doors, next) : undefined;
+        change({
+          ...plan,
+          rooms: nextRooms,
+          doors: sanitizeGroupDoors(clamped, nextRooms, firstFloor),
+        });
+      }
+      return;
+    }
+    const members = groupParts(plan.rooms, cur, firstFloor);
+    const memberIds = new Set(members.map((m) => m.id));
+    const moved = members.map((m) => ({ ...m, x: m.x + dx, y: m.y + dy }));
+    if (isGroupFree(moved, plan.rooms, firstFloor)) {
+      change({
+        ...plan,
+        rooms: plan.rooms.map((r) =>
+          memberIds.has(r.id) ? { ...r, x: r.x + dx, y: r.y + dy } : r,
+        ),
+      });
+    }
   };
 
   useEffect(() => {
@@ -79,12 +136,14 @@ export function useEditorKeys({
       if (mod || (e.altKey && !k.startsWith("arrow"))) return;
       if (k === "v") setTool("select");
       else if (k === "r") setTool("draw");
+      else if (k === "d") setTool("door");
       else if (k === "escape") {
         setSel(null);
         setTool("select");
       } else if ((k === "delete" || k === "backspace") && sel) {
         e.preventDefault();
         if (sel.kind === "room") deleteRoom(sel.id);
+        else if (sel.kind === "door") deleteDoor(sel.id);
         else removeAp(sel.id);
       } else if (k.startsWith("arrow") && sel) {
         e.preventDefault();

@@ -12,12 +12,14 @@ export default function SizeInput({
   onCommit,
   unit,
   minM = MIN_SIZE,
+  maxM = MAX_SIZE,
 }: {
   label: string;
   value: number;
   onCommit: (v: number) => void;
   unit: Unit;
   minM?: number;
+  maxM?: number;
 }) {
   const show = (m: number) => String(round1(fromMetres(m, unit)));
   const [text, setText] = useState(show(value)),
@@ -31,7 +33,7 @@ export default function SizeInput({
       type="number"
       inputMode="decimal"
       min={round1(fromMetres(minM, unit))}
-      max={round1(fromMetres(MAX_SIZE, unit))}
+      max={round1(fromMetres(maxM, unit))}
       step={unit === "ft" ? 0.25 : 0.1}
       size="sm"
       value={text}
@@ -41,7 +43,7 @@ export default function SizeInput({
         setText(v);
         const n = Number(v),
           m = toMetres(n, unit);
-        if (v !== "" && m >= minM - 1e-6 && m <= MAX_SIZE + 1e-6) onCommit(m);
+        if (v !== "" && m >= minM - 1e-6 && m <= maxM + 1e-6) onCommit(m);
       }}
     />
   );

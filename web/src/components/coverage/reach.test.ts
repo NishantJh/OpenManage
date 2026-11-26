@@ -3,8 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { FloorRoom, ReachView } from "../../types";
 import ReachLayer, { ReachLegend } from "./ReachLayer";
+import CoverageLayer from "./CoverageLayer";
 import {
   buildReachZones,
+  groupReachBand,
   pointDBM,
   rayAt,
   reachAt,
@@ -148,6 +150,13 @@ describe("roomReachBand and chip layout", () => {
       key: "weak",
     });
     expect(roomReachBand(view(), [], smallStrongRoom)).toBeNull();
+    // Joined L-shaped room checks every part so the weaker leg governs the single group chip.
+    const legA: FloorRoom = { id: "la", name: "Living", x: 0, y: 0, w: 3, h: 3, group: "liv" };
+    const legB: FloorRoom = { id: "lb", name: "Living", x: 3, y: 0, w: 6, h: 3, group: "liv" };
+    expect(groupReachBand(view(), placements, [legA, legB])).toMatchObject({
+      label: "Good",
+      key: "usable",
+    });
   });
 
   it("shows chip in spacious rooms, hides in small rooms, and avoids AP obstacles", () => {
@@ -205,5 +214,49 @@ describe("ReachLayer and ReachLegend markup", () => {
     expect(html).toContain("Estimated from wall types, not measured.");
     expect(html).toContain('title="About -60 dBm or better"');
     expect(html).not.toContain("<small>about -60 dBm");
+  });
+
+  it("renders union path for joined L-shaped rooms in ReachLayer clip mask and CoverageLayer", () => {
+    const joined: FloorRoom[] = [
+      { id: "r1", name: "Living room", x: 0, y: 0, w: 6, h: 4, floor: "ground", group: "living" },
+      { id: "r1b", name: "Living room", x: 0, y: 4, w: 3.5, h: 3, group: "living" },
+    ];
+    const reachHtml = renderToStaticMarkup(
+      createElement(ReachLayer, {
+        view: view(),
+        placements: [{ device_id: "ap1", x: 3, y: 2 }],
+        rooms: joined,
+        firstFloor: "ground",
+        P: (n: number) => n * 0.02,
+        animate: false,
+        bounds: { x: -1, y: -1, w: 10, h: 10 },
+      }),
+    );
+    expect(reachHtml).toContain("M0 0 L6 0 L6 4 L3.5 4 L3.5 7 L0 7 Z");
+    const covHtml = renderToStaticMarkup(
+      createElement(CoverageLayer, {
+        rooms: joined,
+        firstFloor: "ground",
+        view: {
+          source: "model",
+          hints: [],
+          rooms: [
+            {
+              id: "r1",
+              name: "Living room",
+              verdict: "good",
+              aps: [],
+              samples: 5,
+              stale: false,
+            },
+          ],
+        },
+        P: (n: number) => n * 0.02,
+        onPick: () => {},
+        onZoom: () => {},
+      }),
+    );
+    expect(covHtml).toContain("M0 0 L6 0 L6 4 L3.5 4 L3.5 7 L0 7 Z");
+    expect(covHtml).toContain("Living room: Good coverage");
   });
 });
