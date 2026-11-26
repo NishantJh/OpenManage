@@ -366,7 +366,13 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/config-schema", a.getConfigSchema)
 	handle("GET /api/devices/{id}/nrsyncd", a.nrsyncdStatusHandler)
 	handle("GET /api/network/mesh", a.getNetworkMesh)
+	// The apply ships on main and the Link by Wi-Fi card uses it; only the new pre-check
+	// and preview routes are dark until the two-device lab run.
 	handleLong("POST /api/network/mesh/apply", time.Duration(meshRollbackSeconds+120)*time.Second, a.applyNetworkMesh)
+	if wifiLinkUnlocked {
+		handle("POST /api/network/mesh/precheck", a.precheckNetworkMesh)
+		handle("POST /api/network/mesh/preview", a.previewNetworkMesh)
+	}
 	handle("GET /api/devices/{id}/status", a.getDeviceStatus)
 	handle("POST /api/devices/{id}/status/read", a.readDeviceStatus)
 	handle("POST /api/devices/{id}/status/logs", a.readDeviceLogs)
@@ -468,6 +474,21 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/devices/{id}/setup-plan", a.previewSetupPlan)
 	handle("POST /api/devices/{id}/setup-apply", a.startSetupApply)
 	handle("GET /api/devices/{id}/setup-runs", a.listSetupRuns)
+	if routerSetupUnlocked {
+		handle("POST /api/devices/{id}/router-setup-probe", a.routerSetupProbeHandler)
+	}
+	if sqmUnlocked {
+		handle("GET /api/devices/{id}/sqm", a.getSQM)
+		handle("POST /api/devices/{id}/sqm/check", a.checkSQM)
+		handle("POST /api/devices/{id}/sqm/speedtest", a.runSQMSpeedTest)
+		handle("POST /api/devices/{id}/sqm/not-now", a.notNowSQM)
+		handle("POST /api/devices/{id}/sqm/preview", a.previewSQM)
+		handle("POST /api/devices/{id}/sqm/apply", a.applySQM)
+		handle("GET /api/devices/{id}/sqm/tuner", a.getSQMTuner)
+		handle("PUT /api/devices/{id}/sqm/tuner", a.putSQMTuner)
+		handle("POST /api/devices/{id}/sqm/tuner/run", a.runSQMTuner)
+		handle("POST /api/devices/{id}/sqm/tuner/apply", a.applySQMTuner)
+	}
 	handle("POST /api/first-contact/plan", a.firstContactPlanHandler)
 	handle("POST /api/first-contact/check", a.firstContactCheckHandler)
 	handle("POST /api/devices/{id}/template", a.applyDeviceTemplate)

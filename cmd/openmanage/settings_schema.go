@@ -19,18 +19,44 @@ func (a *app) getConfigSchema(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	pages := make([]settingsPage, len(settingsPages))
-	for i, page := range settingsPages {
-		pages[i] = page
-		pages[i].Fields = append([]settingField(nil), page.Fields...)
-		for j := range pages[i].Fields {
-			pages[i].Fields[j].Editable = canDo(user.Role, "edit_settings_fields") && batchEditableField(pages[i].Fields[j])
+	pages := make([]settingsPage, 0, len(settingsPages))
+	for _, page := range settingsPages {
+		if !settingsPageVisible(page) {
+			continue
 		}
+		p := page
+		p.Fields = nil
+		for _, f := range page.Fields {
+			if !settingsFieldVisible(f) {
+				continue
+			}
+			f.Editable = canDo(user.Role, "edit_settings_fields") && batchEditableField(f)
+			p.Fields = append(p.Fields, f)
+		}
+		pages = append(pages, p)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"pages":    pages,
 		"sections": settingscatalog.Sections(),
 	})
+}
+
+// settingsPageVisible hides a page from the settings editor while its feature is dark.
+// The catalog still resolves its fields, so the guided flows can write them.
+func settingsPageVisible(p settingsPage) bool {
+	return p.Key != "sqm" || sqmUnlocked
+}
+
+// settingsFieldVisible hides the fields added for the dark guided flows from the editor.
+// settingsField still finds them for the batch engine.
+func settingsFieldVisible(f settingField) bool {
+	switch f.Key {
+	case "network.globals.packet_steering":
+		return routerSetupUnlocked
+	case "firewall.@defaults[0].flow_offloading", "firewall.@defaults[0].flow_offloading_hw":
+		return sqmUnlocked
+	}
+	return true
 }
 
 // batchEditableField is deliberately narrower than the read-only schema. Secret
