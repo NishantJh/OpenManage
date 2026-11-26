@@ -264,6 +264,15 @@ func (a *app) guestSSIDInUse(ctx context.Context, deviceID string, ifnames []str
 // 4 hours with no connected guest. force removes every live one (the kill switch). A
 // device that cannot be reached keeps its row for the next pass.
 func (a *app) expireBotGuestNetworks(ctx context.Context, force bool) int {
+	// The kill switch must hold on the per-minute loop too, not only on the request that
+	// set it: a row left behind by a slow or unreachable device is removed on the next
+	// pass. An unreadable setting keeps the normal expiry rules (fail closed).
+	if !force {
+		var killed bool
+		if err := a.db.QueryRow(ctx, `SELECT killed FROM guest_bot_settings WHERE id=TRUE`).Scan(&killed); err == nil && killed {
+			force = true
+		}
+	}
 	rows, err := a.db.Query(ctx, `SELECT id, run_id, device_id::text, ssid, expires_at, last_seen_at
 		FROM guest_bot_networks WHERE removed_at IS NULL ORDER BY id LIMIT `+strconv.Itoa(guestBotCreateSweepLimit))
 	if err != nil {

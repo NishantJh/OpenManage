@@ -237,6 +237,39 @@ func TestExpireBotGuestNetworks(t *testing.T) {
 	}
 }
 
+func TestExpireBotGuestNetworksHonorsKillSwitch(t *testing.T) {
+	a, deviceID, _, _ := dbGuestBotApp(t)
+	ctx := context.Background()
+	var runID int64
+	if err := a.db.QueryRow(ctx, `INSERT INTO guest_network_runs(status,ssid,entries) VALUES('undone','Guest','[]') RETURNING id`).Scan(&runID); err != nil {
+		t.Fatal(err)
+	}
+	// Live: not past 24 hours and seen a moment ago, so only the kill switch can remove it.
+	var id int64
+	if err := a.db.QueryRow(ctx, `INSERT INTO guest_bot_networks(run_id,device_id,ssid,expires_at,last_seen_at)
+		VALUES($1,$2,'Live',NOW()+INTERVAL '20 hours',NOW()) RETURNING id`, runID, deviceID).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	// The kill switch is off: the loop must leave the live network alone.
+	if n := a.expireBotGuestNetworks(ctx, false); n != 0 {
+		t.Fatalf("removed = %d with the kill switch off, want 0", n)
+	}
+	if _, err := a.db.Exec(ctx, `UPDATE guest_bot_settings SET killed=TRUE WHERE id=TRUE`); err != nil {
+		t.Fatal(err)
+	}
+	// The per-minute loop calls with force=false; it must still honour the kill switch.
+	if n := a.expireBotGuestNetworks(ctx, false); n != 1 {
+		t.Fatalf("removed = %d with the kill switch on, want 1", n)
+	}
+	var at *time.Time
+	if err := a.db.QueryRow(ctx, `SELECT removed_at FROM guest_bot_networks WHERE id=$1`, id).Scan(&at); err != nil {
+		t.Fatal(err)
+	}
+	if at == nil {
+		t.Fatal("the kill switch left a live network behind")
+	}
+}
+
 func TestGuestBotCreateRoutesAreDarkWhileLocked(t *testing.T) {
 	if guestBotCreateUnlocked {
 		t.Skip("gate is unlocked; the routes are expected")
