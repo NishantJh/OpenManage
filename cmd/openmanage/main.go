@@ -491,6 +491,10 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	}
 	handle("POST /api/first-contact/plan", a.firstContactPlanHandler)
 	handle("POST /api/first-contact/check", a.firstContactCheckHandler)
+	if apOnlyUnlocked {
+		handle("POST /api/first-contact/find", a.firstContactFindHandler)
+		handle("POST /api/first-contact/adopt", a.firstContactAdoptHandler)
+	}
 	handle("POST /api/devices/{id}/template", a.applyDeviceTemplate)
 	handle("GET /api/devices/{id}/template/runs", a.listDeviceTemplateRuns)
 	handle("POST /api/devices/{id}/template/runs/{run}/release-backup", a.releaseTemplateBackup)
