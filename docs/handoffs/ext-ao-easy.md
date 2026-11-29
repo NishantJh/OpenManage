@@ -19,11 +19,11 @@ What goes away: subnet / gateway / free-address questions, the "is it free" prob
 - Ruled out: IPv6 link-local SSH (needs the PC interface name and the AP's MAC; too hard for newbies); `/32` host route to `192.168.1.1` (needs admin, and breaks the PC's internet when the ISP box is `192.168.1.1`); ARP or broadcast from the app (Docker without host networking cannot); Wi-Fi first contact (fresh device radio is off). First-boot image (path C) stays "later".
 - Dark by design: discovery needs a login-free way to know "this host is mine". Chosen: the command installs OpenManage's **public** setup key; the app tries that one key. No password, no guess.
 
-## OPEN DECISION (Nishant): address mode. Recommended default = follow
+## DECIDED 2026-11-29 (Nishant): default address mode = follow
 [ap-only-mode 9, decision 8](../ap-only-mode.md) (2026-11-17) said: static AP address, no DHCP-client mode in v1, because OpenManage must follow an AP whose address moves. This handoff reverses it. Build **both**, one setting `ap_address_mode` per setup run:
 - `follow` (recommended default): AP stays a DHCP client. OpenManage keys the device by **MAC and host key**, not IP; address is a cached fact. AE3 re-finds it when it moves.
 - `static`: today's behaviour (planned address, copy block "reserve this", probe). Kept for users who want it, and as the fallback when discovery cannot reach the subnet.
-If Nishant picks `static` as default, only the UI default and copy change; no slice is dropped.
+Decision 8 in ap-only-mode.md is replaced: update it in place in the AE1 PR (follow default, static optional).
 
 ## Hard rules
 1. SSIDs, passwords and clients are never touched. The command changes only LAN address mode, DHCP server and IPv6 handout, and installs the public key.
