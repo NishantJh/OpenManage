@@ -178,7 +178,7 @@ func parseSideTables(preamble string) sideTables {
 	section := ""
 	for _, line := range strings.Split(preamble, "\n") {
 		switch line = strings.TrimSpace(line); line {
-		case "##leases", "##leaseips", "##hosts", "##neigh", "##usteer":
+		case "##leases", "##leaseips", "##hosts", "##neigh", "##stations", "##usteer":
 			section = line
 			continue
 		}

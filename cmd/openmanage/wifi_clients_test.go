@@ -284,3 +284,11 @@ func TestIfaceLabels(t *testing.T) {
 		t.Fatalf("empty read kept a stale label: %q", got)
 	}
 }
+
+// The "##stations" block must end the "##neigh" section so station lines never read as table rows.
+func TestParseSideTablesStopsAtStations(t *testing.T) {
+	out := "##neigh\n192.168.2.10 aa:bb:cc:dd:ee:01\n##stations\nStation aa:bb:cc:dd:ee:02 (on wlan0)\n\tauthorized: yes\n"
+	if got := parseSideTables(out); len(got.Neigh) != 0 {
+		t.Fatalf("neigh = %v, want none", got.Neigh)
+	}
+}
