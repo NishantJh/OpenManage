@@ -5855,3 +5855,174 @@ td:nth-child(4) {
     text-align: left;
   }
 }
+
+/* OB4 SQM offer card and FlowShell views (tokens only). */
+.sqm-offer-card.sqm-offer-devices {
+  margin-bottom: var(--space-4);
+}
+.sqm-offer-copy {
+  margin: 0 0 var(--space-3);
+}
+.sqm-offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sqm-offer-explain {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.sqm-offer-explain > p {
+  margin: 0;
+}
+.sqm-details-intro {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+.sqm-details-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--fs-small);
+  color: var(--text-soft);
+}
+.sqm-step-body {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  container-type: inline-size;
+}
+.sqm-step-body > h3 {
+  margin: 0;
+  font-size: var(--fs-h3);
+  line-height: var(--lh-tight);
+}
+.sqm-step-body > p {
+  margin: 0;
+}
+.sqm-plan-box {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.sqm-plan-box > b {
+  font-size: var(--fs-small);
+}
+.sqm-plan-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--fs-small);
+  color: var(--text-soft);
+}
+.sqm-inline-warn {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--warn-ink);
+}
+.sqm-details-grid {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-small);
+}
+.sqm-details-grid > div {
+  display: grid;
+  gap: var(--space-1);
+}
+.sqm-details-grid dt {
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  color: var(--muted);
+}
+.sqm-details-grid dd {
+  margin: 0;
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+}
+.sqm-details-items {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
+  font-size: var(--fs-label);
+  color: var(--text-soft);
+}
+.sqm-ack-row {
+  padding-top: var(--space-1);
+}
+progress.sqm-progress {
+  appearance: none;
+  border: 0 solid;
+  display: block;
+  width: 100%;
+  height: var(--space-3);
+  border-radius: var(--r-pill);
+  overflow: clip;
+  background-color: var(--surface-3);
+  color: var(--primary);
+  container-type: inline-size;
+}
+progress.sqm-progress::-webkit-progress-bar {
+  background-color: var(--surface-3);
+  border-radius: var(--r-pill);
+}
+progress.sqm-progress::-webkit-progress-value {
+  background-color: var(--primary);
+  border-radius: var(--r-pill);
+  transition: inline-size var(--dur-2) var(--ease-out);
+}
+progress.sqm-progress::-moz-progress-bar {
+  background-color: var(--primary);
+  border-radius: var(--r-pill);
+  transition: inline-size var(--dur-2) var(--ease-out);
+}
+.sqm-progress-status {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+.sqm-grades {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.sqm-grade-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.sqm-grade-label {
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  color: var(--muted);
+}
+.sqm-grade-badge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sqm-grade-detail {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-soft);
+}
+@container (width < 420px) {
+  .sqm-grades {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

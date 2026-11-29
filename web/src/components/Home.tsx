@@ -52,6 +52,7 @@ import {
 import ClaimCheckCard from "./ClaimCheckCard";
 import FinishSetupCard from "./FinishSetupCard";
 import HomeApOnlyCard from "./HomeApOnlyCard";
+import SqmOfferCard from "./sqm/SqmOfferCard";
 import TidyUpCard from "./TidyUpCard";
 import WelcomeFlow from "./WelcomeFlow";
 import { WELCOME_KEY, shouldShowWelcome } from "../welcome";
@@ -314,6 +315,7 @@ export default function Home({
               onAddRouter={onAddRouter ?? (() => navigate("/devices"))}
             />
           )}
+          <SqmOfferCard role={role} devices={devices} networkState={networkState} variant="home" />
           <div className={cardClass("home-needs home-o-needs", "needs")}>
             <div className="home-needs-main">
               {simple && !showAll && heroItems.length > 0 ? (
