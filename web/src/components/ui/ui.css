@@ -3024,3 +3024,48 @@ details.table-card > .ui-table-wrap {
     transition: none;
   }
 }
+
+/* Chat destinations: on a phone each row stacks into a card, so no sideways scroll. */
+@media (max-width: 760px) {
+  .chat-destinations .ui-table {
+    min-width: 0;
+  }
+  .chat-destinations .ui-table thead {
+    display: none;
+  }
+  .chat-destinations .ui-table,
+  .chat-destinations .ui-table tbody,
+  .chat-destinations .ui-table tr,
+  .chat-destinations .ui-table td {
+    display: block;
+    width: 100%;
+  }
+  .chat-destinations .ui-table tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 12px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .chat-destinations .ui-table tr:last-child {
+    border-bottom: 0;
+  }
+  .chat-destinations .ui-table td {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .chat-destinations .ui-table td:first-child {
+    flex: 1 1 100%;
+    padding-right: 48px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .chat-destinations .ui-table td:last-child {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+}
