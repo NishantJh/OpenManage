@@ -21,9 +21,14 @@ import (
 
 const (
 	firstContactScanWindow = 90 * time.Second
-	firstContactScanPace   = 50 * time.Millisecond // 20 hosts/s
-	firstContactScanMax    = 510                   // a /23
+	firstContactScanMax    = 510 // a /23
 	firstContactProbePort  = "22"
+)
+
+// Vars so a test can pace the scan without waiting a real minute.
+var (
+	firstContactScanPace     = 50 * time.Millisecond // 20 hosts/s
+	firstContactProbeTimeout = 300 * time.Millisecond
 )
 
 type firstContactFindRequest struct {
@@ -205,14 +210,18 @@ func firstContactProbe(ctx context.Context, address string, privatePEM []byte, e
 	var lastErr error
 	for _, algorithms := range hostKeyAlgorithmFamilies {
 		var observed string
+		// Discovery learns the host key; adopt and AE3 pin the exact fingerprint.
+		callback := func(_ string, _ net.Addr, key ssh.PublicKey) error {
+			observed = ssh.FingerprintSHA256(key)
+			return nil
+		}
+		if expectedFingerprint != "" {
+			callback = pinnedHostKeyCallback(expectedFingerprint, &observed)
+		}
 		config := &ssh.ClientConfig{
-			User: "root",
-			Auth: []ssh.AuthMethod{ssh.PublicKeys(signer)},
-			// Discovery learns the host key; the person pins it by tapping "Add it".
-			HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
-				observed = ssh.FingerprintSHA256(key)
-				return nil
-			},
+			User:              "root",
+			Auth:              []ssh.AuthMethod{ssh.PublicKeys(signer)},
+			HostKeyCallback:   callback,
 			HostKeyAlgorithms: algorithms,
 			Timeout:           5 * time.Second,
 		}
@@ -285,7 +294,7 @@ func (a *app) firstContactFindHandler(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		scanned++
-		if probeTCP(ctx, host, firstContactProbePort, 300*time.Millisecond) == nil {
+		if probeTCP(ctx, host, firstContactProbePort, firstContactProbeTimeout) == nil {
 			if f, err := firstContactProbe(ctx, host, privatePEM, ""); err == nil && f.MAC != "" {
 				found = append(found, f)
 			}
@@ -400,6 +409,9 @@ func (a *app) firstContactAdoptHandler(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "the key could not be saved")
 		return
+	}
+	if run.AddressMode == "follow" {
+		_, _ = a.db.Exec(ctx, `UPDATE devices SET address_mode='follow',follow_misses=0 WHERE id=$1`, d.ID)
 	}
 	// The normal key works now; take the setup key back off the device.
 	_ = firstContactRemoveKey(ctx, hostPort, privatePEM, found.HostKeyFingerprint, run.PublicKey)

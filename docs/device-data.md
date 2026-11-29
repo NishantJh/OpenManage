@@ -88,6 +88,7 @@ One owner per fact. Every page and feature reads through `devicestate` accessors
 | Config (UCI)                                                 | `config_snapshots` (history; newest row = current)                        | same table, more writers                                |
 | Facts (model, release, board, MACs, radios, ports, packages) | `device_records` (model, release, board, radios, packages); `device_facts.mac` (C9); `device_port_counts` | `devices`, `firmware_inventories`, `device_port_counts` |
 | Status                                                       | `devices.status`, `last_seen_at`                                          | same                                                    |
+| Address mode                                                 | `devices.address_mode`, `follow_misses`                                   | same; AE3 follow-mode AP is re-found after 3 misses     |
 | Clients                                                      | `wifi_client_state`                                                       | same                                                    |
 | Addresses (leases, neighbours)                               | `device_observations` (new, persisted `ipamObs`)                          | memory                                                  |
 | Links                                                        | `network_links` ([connections](connections.md) C1-C3)                     | `device_uplinks` + per-feature guesses                  |
