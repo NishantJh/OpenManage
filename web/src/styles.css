@@ -5855,3 +5855,74 @@ td:nth-child(4) {
     text-align: left;
   }
 }
+
+/* OB5 SQM tuner card (dark behind sqmUnlocked). Tokens only. */
+.sqm-tuner-card {
+  margin-bottom: var(--space-4);
+}
+.sqm-tuner-section {
+  display: grid;
+  gap: var(--space-3);
+}
+.sqm-tuner-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.sqm-tuner-mode-note {
+  font-size: var(--fs-small);
+}
+.sqm-tuner-rule,
+.sqm-tuner-reason {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+.sqm-tuner-heading {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  color: var(--text);
+}
+.sqm-tuner-field-wrap {
+  flex: 1 1 200px;
+  min-width: min(200px, 100%);
+  display: grid;
+  gap: 6px;
+}
+.sqm-tuner-field-error {
+  margin: 0;
+  font-size: var(--fs-label);
+  color: var(--bad-ink);
+}
+.sqm-tuner-details {
+  display: grid;
+  gap: var(--space-3);
+}
+.sqm-tuner-details > p {
+  margin: 0;
+}
+.sqm-tuner-dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+.sqm-tuner-dl dt {
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+.sqm-tuner-dl dd {
+  margin: 2px 0 0;
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.sqm-tuner-history {
+  margin: var(--space-2) 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--fs-label);
+}

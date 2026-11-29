@@ -1227,6 +1227,80 @@ const settingFields = [
     option: "enabled",
   },
 ];
+let demoSqmTunerState = {
+  mode: "ask" as T.SqmTunerMode,
+  scheduled_tests: false,
+  currentDownKbps: 100000,
+  currentUpKbps: 20000,
+  bestDownKbps: 122000,
+  updated_at: ago(60),
+};
+
+function demoSqmTunerResponse(): T.SqmTunerState {
+  const minKbps = Math.round(demoSqmTunerState.bestDownKbps * 0.5);
+  const maxKbps = Math.round(demoSqmTunerState.bestDownKbps * 0.95);
+  const forceLower = demoHas("ob5-tuner=lower");
+  const cur = demoSqmTunerState.currentDownKbps;
+  let action: T.SqmTunerSuggestion["action"] = "";
+  let rec = 0;
+  let reason = "The set rate matches the measured speed.";
+  if (forceLower && cur > minKbps) {
+    action = "lower";
+    rec = Math.max(minKbps, Math.round(cur * 0.95));
+    reason =
+      "Calls and games still lag under load, so a slightly lower rate keeps the queue on the router.";
+  } else if (!forceLower && cur < 108900) {
+    action = "raise";
+    rec = Math.min(maxKbps, 108900);
+    reason = "The internet is faster than the limit we set, so a higher rate uses more of it.";
+  }
+  return {
+    settings: {
+      mode: demoSqmTunerState.mode,
+      scheduled_tests: demoSqmTunerState.scheduled_tests,
+      updated_at: demoSqmTunerState.updated_at,
+    },
+    suggestion: {
+      action,
+      current_kbps: cur,
+      recommended_kbps: rec,
+      min_kbps: minKbps,
+      max_kbps: maxKbps,
+      reason,
+      bounds: "Between 50% and 95% of the best measured speed.",
+    },
+    history: [
+      {
+        down_mbps: 120,
+        up_mbps: 24,
+        idle_ms: 10,
+        loaded_ms: forceLower ? 48 : 20,
+        host: "Cloudflare",
+        metered: false,
+        tested_at: ago(180),
+      },
+      {
+        down_mbps: 121,
+        up_mbps: 25,
+        idle_ms: 10,
+        loaded_ms: forceLower ? 52 : 22,
+        host: "Cloudflare",
+        metered: false,
+        tested_at: ago(120),
+      },
+      {
+        down_mbps: 122,
+        up_mbps: 25,
+        idle_ms: 10,
+        loaded_ms: forceLower ? 50 : 21,
+        host: "Cloudflare",
+        metered: false,
+        tested_at: ago(60),
+      },
+    ],
+  };
+}
+
 const demoSettingsCache = new Map<string, T.DeviceSettings>();
 const demoBatchesCache = new Map<string, T.ConfigChangeBatchRecord[]>();
 let demoBatchNextId = 1;
@@ -1455,6 +1529,37 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
           },
         ],
       },
+      ...(demoHas("ob5-tuner") && d?.role === "router"
+        ? {
+            sqm: {
+              version: "1",
+              sections: [
+                {
+                  name: "@queue[0]",
+                  type: "queue",
+                  options: [
+                    { name: "enabled", value: "1", secret: false },
+                    { name: "interface", value: "eth0", secret: false },
+                    {
+                      name: "download",
+                      value: String(demoSqmTunerState.currentDownKbps),
+                      secret: false,
+                    },
+                    {
+                      name: "upload",
+                      value: String(demoSqmTunerState.currentUpKbps),
+                      secret: false,
+                    },
+                    { name: "qdisc", value: "cake", secret: false },
+                    { name: "script", value: "piece_of_cake.qos", secret: false },
+                    { name: "linklayer", value: "ethernet", secret: false },
+                    { name: "overhead", value: "44", secret: false },
+                  ],
+                },
+              ],
+            },
+          }
+        : {}),
     },
     fields: ["radio0", "radio1"].flatMap((radio, i) => [
       {
@@ -2579,6 +2684,100 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         summary: "Install trusted certificate for router.example.com with pinned backup.",
       } satisfies T.HTTPSCertPreview,
     ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/tuner$/);
+  if (m) {
+    if (!demoHas("ob5-tuner")) return [404, { error: "Not found" }];
+    if (method === "GET") return [200, demoSqmTunerResponse()];
+    if (method === "PUT") {
+      const mode = body?.mode;
+      const scheduled = Boolean(body?.scheduled_tests);
+      const ack = Boolean(body?.acknowledge_disconnect);
+      if (mode !== "ask" && mode !== "auto") {
+        return [400, { error: "mode must be ask or auto" }];
+      }
+      if (mode === "auto" && !ack) {
+        return [
+          400,
+          {
+            error:
+              "tick the confirmation: Auto changes the SQM rate on its own and the internet pauses for a few seconds",
+          },
+        ];
+      }
+      demoSqmTunerState = {
+        ...demoSqmTunerState,
+        mode,
+        scheduled_tests: scheduled,
+        updated_at: now(),
+      };
+      return [200, { mode, scheduled_tests: scheduled }];
+    }
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/tuner\/run$/);
+  if (m && method === "POST") {
+    if (!demoHas("ob5-tuner")) return [404, { error: "Not found" }];
+    const cur = demoSqmTunerResponse();
+    if (cur.settings.mode !== "auto" || !cur.suggestion.action) {
+      return [200, { mode: cur.settings.mode, suggestion: cur.suggestion, applied: false }];
+    }
+    const nextDown = cur.suggestion.recommended_kbps;
+    const nextUp = Math.max(
+      1,
+      Math.round((demoSqmTunerState.currentUpKbps * nextDown) / demoSqmTunerState.currentDownKbps),
+    );
+    demoSqmTunerState = {
+      ...demoSqmTunerState,
+      currentDownKbps: nextDown,
+      currentUpKbps: nextUp,
+    };
+    demoSettingsCache.delete(m[1]);
+    return [
+      200,
+      {
+        mode: cur.settings.mode,
+        suggestion: cur.suggestion,
+        applied: true,
+        status: "applied",
+        detail: "Applied via settings batch (demo).",
+      },
+    ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/tuner\/apply$/);
+  if (m && method === "POST") {
+    if (!demoHas("ob5-tuner")) return [404, { error: "Not found" }];
+    const down = Number(body?.download_kbps ?? 0);
+    if (!Number.isFinite(down) || down <= 0) {
+      return [400, { error: "a positive download rate is required" }];
+    }
+    if (!body?.acknowledge_disconnect) {
+      return [
+        400,
+        {
+          error:
+            "tick the confirmation: applying SQM restarts the shaper and the internet pauses for a few seconds",
+        },
+      ];
+    }
+    const cur = demoSqmTunerResponse();
+    const clamped = Math.min(cur.suggestion.max_kbps, Math.max(cur.suggestion.min_kbps, down));
+    const nextUp = Math.max(
+      1,
+      Math.round((demoSqmTunerState.currentUpKbps * clamped) / demoSqmTunerState.currentDownKbps),
+    );
+    demoSqmTunerState = {
+      ...demoSqmTunerState,
+      currentDownKbps: clamped,
+      currentUpKbps: nextUp,
+    };
+    demoSettingsCache.delete(m[1]);
+    return [
+      200,
+      {
+        status: "applied",
+        detail: "Verified over a fresh SSH connection and confirmed (demo).",
+      },
+    ];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/offload$/);
   if (m && method === "GET") return [200, demoOffloadFor(m[1])];
   if (m && method === "POST") {
@@ -3025,6 +3224,136 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             packages: ["firewall"],
             fields: [],
           },
+          ...(demoHas("ob5-tuner")
+            ? [
+                {
+                  key: "sqm",
+                  label: "Smart queue (SQM)",
+                  group: "Network",
+                  packages: ["sqm"],
+                  fields: [
+                    {
+                      key: "sqm.@queue[0].enabled",
+                      label: "SQM on",
+                      kind: "bool",
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "disruptive",
+                      help: "Shape internet traffic so one busy download cannot make calls lag.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "enabled",
+                    },
+                    {
+                      key: "sqm.@queue[0].interface",
+                      label: "Internet interface",
+                      kind: "string",
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "disruptive",
+                      help: "The network interface that carries the internet traffic; on PPPoE use the pppoe-wan device.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "interface",
+                    },
+                    {
+                      key: "sqm.@queue[0].download",
+                      label: "Download speed (kbit/s)",
+                      kind: "int",
+                      min: 0,
+                      max: 10000000,
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "disruptive",
+                      help: "The shaped download rate; about 90% of the measured speed.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "download",
+                    },
+                    {
+                      key: "sqm.@queue[0].upload",
+                      label: "Upload speed (kbit/s)",
+                      kind: "int",
+                      min: 0,
+                      max: 10000000,
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "disruptive",
+                      help: "The shaped upload rate; about 90% of the measured speed.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "upload",
+                    },
+                    {
+                      key: "sqm.@queue[0].qdisc",
+                      label: "Queue type",
+                      kind: "enum",
+                      options: ["cake", "fq_codel", "htb", "hfsc", "sfq", "pfifo"],
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "safe",
+                      help: "The queue discipline. cake is the simple, robust choice.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "qdisc",
+                    },
+                    {
+                      key: "sqm.@queue[0].script",
+                      label: "Shaping script",
+                      kind: "enum",
+                      options: [
+                        "piece_of_cake.qos",
+                        "simple.qos",
+                        "simplest.qos",
+                        "layer_cake.qos",
+                      ],
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "safe",
+                      help: "The SQM script. piece_of_cake.qos is the simple, robust choice.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "script",
+                    },
+                    {
+                      key: "sqm.@queue[0].linklayer",
+                      label: "Link layer",
+                      kind: "enum",
+                      options: ["ethernet", "atm", "none"],
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "safe",
+                      help: "The link layer overhead model. ethernet is safe for most links.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "linklayer",
+                    },
+                    {
+                      key: "sqm.@queue[0].overhead",
+                      label: "Overhead (bytes)",
+                      kind: "int",
+                      min: 0,
+                      max: 100,
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "safe",
+                      help: "Per-packet overhead; 44 bytes is safe for most links.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "overhead",
+                    },
+                  ],
+                },
+              ]
+            : []),
           { key: "software", label: "Software", group: "Software", packages: [], fields: [] },
           { key: "advanced", label: "Raw UCI", group: "Advanced", packages: [], fields: [] },
         ],

@@ -2452,3 +2452,52 @@ export type ApplyOffloadResponse = {
   detail: string;
   state: DeviceOffloadState;
 };
+
+export type SqmSpeedTestResult = {
+  down_mbps: number;
+  up_mbps: number;
+  idle_ms: number;
+  loaded_ms: number;
+  host: string;
+  metered: boolean;
+  tested_at: string;
+  varies?: boolean;
+};
+
+export type SqmTunerMode = "ask" | "auto";
+
+export type SqmTunerSettings = {
+  mode: SqmTunerMode;
+  scheduled_tests: boolean;
+  updated_at: string;
+};
+
+export type SqmTunerSuggestion = {
+  action: "raise" | "lower" | "";
+  current_kbps: number;
+  recommended_kbps: number;
+  min_kbps: number;
+  max_kbps: number;
+  reason: string;
+  bounds: string;
+};
+
+export type SqmTunerState = {
+  settings: SqmTunerSettings;
+  suggestion: SqmTunerSuggestion;
+  history: SqmSpeedTestResult[] | null;
+};
+
+export type SqmTunerRunResult = {
+  mode: SqmTunerMode;
+  applied: boolean;
+  busy?: boolean;
+  suggestion?: SqmTunerSuggestion;
+  status?: string;
+  detail?: string;
+};
+
+export type SqmTunerApplyResult = {
+  status: string;
+  detail: string;
+};

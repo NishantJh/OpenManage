@@ -20,6 +20,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { activityKind, activityParts } from "../activity";
+import { apiJSON } from "../api";
 import { activityKindIcon } from "./AuditLog";
 import { navigate } from "../nav";
 import { isApOnlyMode, routerKindOf } from "../networkMode";
@@ -28,8 +29,10 @@ import type {
   AttentionItem,
   AuditEvent,
   Device,
+  DeviceSettingsSchema,
   MonitoringCheck,
   Role,
+  SqmTunerState,
   WifiClient,
 } from "../types";
 import { bytesText, wanHours } from "./Usage";
@@ -60,6 +63,8 @@ import type { useAttention } from "./attention/useAttention";
 import RunbooksCard from "./runbooks/RunbooksCard";
 import HomeHero from "./HomeHero";
 import { useUIPrefsContext } from "../useUIPrefs";
+import SqmTunerCard, { type AppliedTunerChange } from "./sqm/SqmTunerCard";
+import { hasActionableSuggestion, isSqmGateOpen } from "./sqm/sqmTunerHelpers";
 
 const HOME_CARDS = [
   { id: "needs", label: "Needs you" },
@@ -114,6 +119,7 @@ export default function Home({
   simple,
   attention,
   onReviewChanges,
+  sqmTunerPreview,
 }: {
   username: string;
   role: Role;
@@ -129,10 +135,60 @@ export default function Home({
   simple?: boolean;
   attention: ReturnType<typeof useAttention>;
   onReviewChanges: (d: Device) => void;
+  sqmTunerPreview?: {
+    gateOpen: boolean;
+    state: SqmTunerState | null;
+    lastApplied?: AppliedTunerChange | null;
+  };
 }) {
   const networkState = useNetworkState().state;
   const apOnly = isApOnlyMode(networkState);
   const routerKind = routerKindOf(networkState);
+  const routerDevice = devices.find((d) => d.role === "router" && d.has_key);
+  const [tunerGateOpen, setTunerGateOpen] = useState(sqmTunerPreview?.gateOpen ?? false);
+  const [tunerState, setTunerState] = useState<SqmTunerState | null>(
+    sqmTunerPreview?.state ?? null,
+  );
+  const [homeLastApplied, setHomeLastApplied] = useState<AppliedTunerChange | null>(
+    sqmTunerPreview?.lastApplied ?? null,
+  );
+  useEffect(() => {
+    if (sqmTunerPreview !== undefined) return;
+    if (role !== "admin" || apOnly || !routerDevice) {
+      setTunerGateOpen(false);
+      setTunerState(null);
+      return;
+    }
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const schema = await apiJSON<DeviceSettingsSchema>(
+          "/api/config-schema",
+          "GET",
+          undefined,
+          "Could not load settings menu",
+          { signal: controller.signal },
+        );
+        if (!isSqmGateOpen(schema)) {
+          setTunerGateOpen(false);
+          setTunerState(null);
+          return;
+        }
+        setTunerGateOpen(true);
+        const tuner = await apiJSON<SqmTunerState>(
+          `/api/devices/${encodeURIComponent(routerDevice.id)}/sqm/tuner`,
+          "GET",
+          undefined,
+          "Could not load tuner suggestion",
+          { signal: controller.signal },
+        );
+        setTunerState(tuner);
+      } catch {
+        /* dark gate or optional suggestion read never breaks Home */
+      }
+    })();
+    return () => controller.abort();
+  }, [role, apOnly, routerDevice?.id, sqmTunerPreview]);
   // Clients come from the shared snapshot (N6); null until it has loaded.
   const clients: WifiClient[] | null = networkState?.clients ?? null;
   const usage = useSharedUsage();
@@ -314,6 +370,26 @@ export default function Home({
               onAddRouter={onAddRouter ?? (() => navigate("/devices"))}
             />
           )}
+          {tunerGateOpen &&
+            role === "admin" &&
+            routerDevice &&
+            (hasActionableSuggestion(tunerState?.suggestion) || Boolean(homeLastApplied)) && (
+              <WidgetBoundary name="Smooth internet limit">
+                <SqmTunerCard
+                  device={routerDevice}
+                  role={role}
+                  variant="home"
+                  sqmUnlocked={tunerGateOpen}
+                  initialState={tunerState}
+                  initialLastApplied={homeLastApplied}
+                  onStateChange={setTunerState}
+                  onLastAppliedChange={setHomeLastApplied}
+                  onOpenSettings={() =>
+                    navigate(`/settings/${encodeURIComponent(routerDevice.id)}?page=sqm`)
+                  }
+                />
+              </WidgetBoundary>
+            )}
           <div className={cardClass("home-needs home-o-needs", "needs")}>
             <div className="home-needs-main">
               {simple && !showAll && heroItems.length > 0 ? (
