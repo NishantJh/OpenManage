@@ -100,6 +100,17 @@ func TestRouterSetupIPAMSuggestion(t *testing.T) {
 	if a, _, _, _ := routerSetupIPAMSuggestion(ipamView{}); a != "" {
 		t.Fatalf("an empty view must not invent an address, got %q", a)
 	}
+
+	// OpenWrt DHCP start is an offset from the subnet base, not the last octet.
+	// 192.168.1.100 is offset 356 in 192.168.0.0/23.
+	v = ipamView{Subnets: []ipamSubnet{{
+		Router: "192.168.1.1", CIDR: "192.168.0.0/23",
+		PoolStart: "192.168.1.100", PoolEnd: "192.168.1.149",
+	}}}
+	addr, mask, start, limit = routerSetupIPAMSuggestion(v)
+	if addr != "192.168.1.1" || mask != "255.255.254.0" || start != "356" || limit != "50" {
+		t.Fatalf("/23 suggestion = %q %q %q %q", addr, mask, start, limit)
+	}
 }
 
 func TestSplitSetupPlanSealsPPPoELogin(t *testing.T) {

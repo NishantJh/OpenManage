@@ -35,6 +35,36 @@ const (
 	scoreWeightRetries   = 10
 )
 
+// QS2 (docs/guided-care.md): the speed and retries parts come from `iw station dump`. A link
+// rate at or above scoreSpeedFullMbps scores 100, at or below scoreSpeedZeroMbps scores 0. A
+// retry-and-fail share at or above scoreRetryFullPct scores 0, at 0% scores 100. The cut-offs
+// for a good/fair/poor word are still not set: the owner reviews a week of data first.
+const (
+	scoreSpeedFullMbps = 400.0
+	scoreSpeedZeroMbps = 10.0
+	scoreRetryFullPct  = 20.0
+)
+
+func scoreSpeed(rateMbps float64) float64 {
+	if rateMbps <= scoreSpeedZeroMbps {
+		return 0
+	}
+	if rateMbps >= scoreSpeedFullMbps {
+		return 100
+	}
+	return (rateMbps - scoreSpeedZeroMbps) / (scoreSpeedFullMbps - scoreSpeedZeroMbps) * 100
+}
+
+func scoreRetries(retryPct float64) float64 {
+	if retryPct <= 0 {
+		return 100
+	}
+	if retryPct >= scoreRetryFullPct {
+		return 0
+	}
+	return 100 - retryPct/scoreRetryFullPct*100
+}
+
 type dayScore struct {
 	Day            time.Time `json:"day"`
 	ClientHours    float64   `json:"client_hours"`
@@ -50,8 +80,8 @@ type dayScore struct {
 	Speed     *float64 `json:"speed,omitempty"`
 	Retries   *float64 `json:"retries,omitempty"`
 	Quality   float64  `json:"quality"`
-	// Partial is true when any part has no data. Today it is always true because speed and
-	// retries need the QS2 client poll; the card must say "based on coverage and stability".
+	// Partial is true when any part has no data. Speed and retries need the QS2 client poll and
+	// a device with `iw`; without them the card says "based on coverage and stability".
 	Partial bool `json:"partial"`
 	// Weakest names the lowest part and Cause says it in plain words, using the same cause
 	// words as the client quality word. Both are empty when every measured part is 100.
@@ -99,6 +129,10 @@ func scoreOverall(parts []scorePart, dropsPer100, pingPongPer100 float64) (quali
 		} else {
 			cause = "Some devices moved back and forth between access points."
 		}
+	case "speed":
+		cause = "Some devices connected at a low link rate."
+	case "retries":
+		cause = "Some devices had to resend many frames."
 	}
 	return quality, partial, weakest, cause
 }
@@ -108,6 +142,12 @@ type scoreHour struct {
 	Hour      time.Time
 	Connected int
 	Median    float64
+	// QS2: the latest `iw station dump` sample in this client-hour. Nil when the device has no
+	// `iw` or the field was absent, so the part is left out instead of counted as zero.
+	LinkRateMbps *int
+	TxPackets    *int64
+	TxRetries    *int64
+	TxFailed     *int64
 }
 
 type scoreEvent struct {
@@ -162,14 +202,46 @@ func buildDailyScores(hours []scoreHour, events []scoreEvent, from, to time.Time
 			continue
 		}
 		key := clientHour{client: h.ClientID, hour: h.Hour.UTC()}
-		if cur, ok := best[key]; !ok || h.Connected > cur.Connected {
+		cur, ok := best[key]
+		if !ok {
 			best[key] = h
+			continue
+		}
+		// Keep the station sample even when another AP's row has more connected samples.
+		if h.LinkRateMbps == nil && h.TxPackets == nil {
+			h.LinkRateMbps, h.TxPackets, h.TxRetries, h.TxFailed = cur.LinkRateMbps, cur.TxPackets, cur.TxRetries, cur.TxFailed
+		}
+		if h.Connected > cur.Connected {
+			best[key] = h
+		} else if cur.LinkRateMbps == nil && cur.TxPackets == nil {
+			cur.LinkRateMbps, cur.TxPackets, cur.TxRetries, cur.TxFailed = h.LinkRateMbps, h.TxPackets, h.TxRetries, h.TxFailed
+			best[key] = cur
 		}
 	}
 
 	byDay := map[time.Time]*dayScore{}
 	for day := start; !day.After(end); day = day.AddDate(0, 0, 1) {
 		byDay[day] = &dayScore{Day: day}
+	}
+	// QS2: one station sample per client per day, the latest hour. The counters are cumulative
+	// since association, so summing hours would count the same frames again.
+	latestStation := map[time.Time]map[string]scoreHour{}
+	for _, h := range best {
+		if h.LinkRateMbps == nil && h.TxPackets == nil {
+			continue
+		}
+		day := scoreDay(h.Hour)
+		if _, ok := byDay[day]; !ok {
+			continue
+		}
+		m := latestStation[day]
+		if m == nil {
+			m = map[string]scoreHour{}
+			latestStation[day] = m
+		}
+		if cur, ok := m[h.ClientID]; !ok || h.Hour.After(cur.Hour) {
+			m[h.ClientID] = h
+		}
 	}
 	counts := map[time.Time]struct {
 		bad, pingPong, drops int
@@ -239,11 +311,39 @@ func buildDailyScores(hours []scoreHour, events []scoreEvent, from, to time.Time
 				stability = 0
 			}
 			d.Coverage, d.Stability = &coverage, &stability
+			var rateSum float64
+			var rateN int
+			var packets, retries, failed int64
+			for _, h := range latestStation[day] {
+				if h.LinkRateMbps != nil {
+					rateSum += float64(*h.LinkRateMbps)
+					rateN++
+				}
+				if h.TxPackets != nil {
+					packets += *h.TxPackets
+					if h.TxRetries != nil {
+						retries += *h.TxRetries
+					}
+					if h.TxFailed != nil {
+						failed += *h.TxFailed
+					}
+				}
+			}
+			speedPart := scorePart{Name: "speed", Weight: scoreWeightSpeed}
+			if rateN > 0 {
+				v := scoreRound(scoreSpeed(rateSum / float64(rateN)))
+				d.Speed, speedPart.Score, speedPart.HasData = &v, v, true
+			}
+			retriesPart := scorePart{Name: "retries", Weight: scoreWeightRetries}
+			if packets > 0 {
+				v := scoreRound(scoreRetries(float64(retries+failed) / float64(packets) * 100))
+				d.Retries, retriesPart.Score, retriesPart.HasData = &v, v, true
+			}
 			d.Quality, d.Partial, d.Weakest, d.Cause = scoreOverall([]scorePart{
 				{Name: "coverage", Score: coverage, Weight: scoreWeightCoverage, HasData: true},
 				{Name: "stability", Score: stability, Weight: scoreWeightStability, HasData: true},
-				{Name: "speed", Weight: scoreWeightSpeed},
-				{Name: "retries", Weight: scoreWeightRetries},
+				speedPart,
+				retriesPart,
 			}, d.DropsPer100, d.PingPongPer100)
 		} else {
 			d.Partial = true
@@ -274,7 +374,7 @@ func (a *app) wifiScore(w http.ResponseWriter, r *http.Request) {
 	until := scoreDay(now).AddDate(0, 0, 1)
 
 	rows, err := a.db.Query(r.Context(), `SELECT encode(client_key,'hex'), hour, connected_samples,
-			samples, min_dbm, max_dbm, histogram
+			samples, min_dbm, max_dbm, histogram, link_rate_mbps, tx_packets, tx_retries, tx_failed
 		FROM wifi_signal_hourly WHERE hour >= $1 AND hour < $2 ORDER BY hour`, from, until)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the signal history")
@@ -287,7 +387,10 @@ func (a *app) wifiScore(w http.ResponseWriter, r *http.Request) {
 		var connected int
 		var st signalStats
 		var hist []int32
-		if err := rows.Scan(&clientID, &hour, &connected, &st.Samples, &st.Min, &st.Max, &hist); err != nil {
+		var linkRate *int
+		var txPackets, txRetries, txFailed *int64
+		if err := rows.Scan(&clientID, &hour, &connected, &st.Samples, &st.Min, &st.Max, &hist,
+			&linkRate, &txPackets, &txRetries, &txFailed); err != nil {
 			rows.Close()
 			writeError(w, http.StatusInternalServerError, "could not read the signal history")
 			return
@@ -296,7 +399,8 @@ func (a *app) wifiScore(w http.ResponseWriter, r *http.Request) {
 		for i := 0; i < len(hist) && i < signalBins; i++ {
 			st.Hist[i] = int(hist[i])
 		}
-		hours = append(hours, scoreHour{ClientID: clientID, Hour: hour, Connected: connected, Median: st.median()})
+		hours = append(hours, scoreHour{ClientID: clientID, Hour: hour, Connected: connected, Median: st.median(),
+			LinkRateMbps: linkRate, TxPackets: txPackets, TxRetries: txRetries, TxFailed: txFailed})
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
