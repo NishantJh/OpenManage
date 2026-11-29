@@ -13,7 +13,6 @@ import (
 // Pages now read the snapshot instead of deriving their own view, so it has to carry the same
 // devices and canonical clients the per-entity endpoints serve.
 func TestNetworkStateSnapshot(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	if err := a.applyClientPoll(ctx, ids["AP1"], []polledClient{phone(1)}); err != nil {
@@ -74,7 +73,6 @@ func TestNetworkStateSnapshot(t *testing.T) {
 
 // Callers that arrive together must share one build, not each run the same queries.
 func TestNetworkStateServesOneBuild(t *testing.T) {
-	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	const callers = 8
 	type result struct {
@@ -112,7 +110,6 @@ func TestNetworkStateServesOneBuild(t *testing.T) {
 }
 
 func TestNetworkStateRequiresSignIn(t *testing.T) {
-	t.Parallel()
 	a := &app{}
 	rec := httptest.NewRecorder()
 	a.getNetworkState(rec, httptest.NewRequest(http.MethodGet, "/api/network-state", nil))
@@ -124,7 +121,6 @@ func TestNetworkStateRequiresSignIn(t *testing.T) {
 // Store review R3: a status change and a client connect, roam or disconnect move the state
 // version, so open pages re-read; an unchanged poll does not.
 func TestStatusAndClientChangesMoveStateVersion(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	version := func() (v int64) {
@@ -186,7 +182,6 @@ func TestStatusAndClientChangesMoveStateVersion(t *testing.T) {
 // N3: the snapshot carries 24 h of usage for roles that may see traffic; a readonly user gets
 // the same cached snapshot with usage removed, and never sees interface data.
 func TestNetworkStateUsageIsRoleGated(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `INSERT INTO usage_hourly(device_id,iface,hour,rx_bytes,tx_bytes) VALUES($1,'br-lan',date_trunc('hour',NOW()),10,20)`, ids["AP1"]); err != nil {

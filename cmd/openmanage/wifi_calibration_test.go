@@ -23,7 +23,6 @@ func liveReadings(now time.Time, a, b float64) []apReading {
 }
 
 func TestMatchCalibratedRoom(t *testing.T) {
-	t.Parallel()
 	now := time.Now()
 	hall := samples("hall", map[string]float64{"A": -45, "B": -70}, map[string]float64{"A": -48, "B": -72}, map[string]float64{"A": -44, "B": -69})
 	bed := samples("bed", map[string]float64{"A": -62, "B": -52}, map[string]float64{"A": -60, "B": -50}, map[string]float64{"A": -64, "B": -54})
@@ -75,7 +74,6 @@ func calReq(method, target string, body any, role string) *http.Request {
 // Calibrate two rooms with a phone, then a phone connected to the hall AP whose signals match
 // the bedroom is placed in the bedroom; a pinned room is a manual override and always wins.
 func TestCalibrationEndToEnd(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	putTestLayout(t, a, ids)
 	ctx := context.Background()

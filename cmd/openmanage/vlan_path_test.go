@@ -10,7 +10,6 @@ import (
 )
 
 func TestBuildVLANPathPreview(t *testing.T) {
-	t.Parallel()
 	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	test, plan, msg := buildVLANPathPreview(vlanPlanTestInputs(), 20, "", now)
 	if msg != "" {
@@ -58,7 +57,6 @@ func TestBuildVLANPathPreview(t *testing.T) {
 }
 
 func TestBuildVLANPathPreviewBlockers(t *testing.T) {
-	t.Parallel()
 	inUse := vlanPlanTestInputs()
 	inUse[0].Cfg["network.vlan20"] = "bridge-vlan"
 	inUse[0].Cfg["network.vlan20.device"] = "br-lan"
@@ -89,7 +87,6 @@ func TestBuildVLANPathPreviewBlockers(t *testing.T) {
 // A fresh device has no explicit VLAN 1. The test adds it itself (untagged/PVID on every
 // bridge port, additively) instead of blocking, so V3 can pass before V4.
 func TestBuildVLANPathPreviewAddsVLAN1OnFreshDevices(t *testing.T) {
-	t.Parallel()
 	devices := vlanPlanTestInputs()
 	for _, i := range []int{0, 1} {
 		cfg := uciConfig{}
@@ -161,7 +158,6 @@ func TestBuildVLANPathPreviewAddsVLAN1OnFreshDevices(t *testing.T) {
 // bridge-vlan on br-lan still toggles filtering, so the test must move the address and
 // require the LAN-drop acknowledgement even though the device already has VLANs.
 func TestBuildVLANPathPreviewDetectsFilteringPerBridge(t *testing.T) {
-	t.Parallel()
 	devices := vlanPlanTestInputs()
 	cfg, err := parseUCIExport(`package network
 
@@ -213,7 +209,6 @@ config interface 'wan'
 
 // An existing but incomplete VLAN 1 section is never edited by the test: it stays a blocker.
 func TestBuildVLANPathPreviewKeepsIncompleteVLAN1Blocker(t *testing.T) {
-	t.Parallel()
 	devices := vlanPlanTestInputs()
 	sec := uciSections(devices[0].Cfg, "network", "bridge-vlan")[0]
 	delete(devices[0].Cfg, "network."+sec+".ports")
@@ -238,7 +233,6 @@ func hasCode(findings []vlanPlanFinding, code string) bool {
 // loop must never race the router's rollback timer. This was the cause of a real false
 // "no traffic over VLAN" failure in the lab when the router used the same 60 s timer.
 func TestVLANPathRollbackWindows(t *testing.T) {
-	t.Parallel()
 	if vlanPathRouterRollbackSeconds <= vlanPathAPRollbackSeconds {
 		t.Fatalf("router window %d must exceed AP window %d", vlanPathRouterRollbackSeconds, vlanPathAPRollbackSeconds)
 	}
@@ -264,7 +258,6 @@ func TestVLANPathRollbackWindows(t *testing.T) {
 }
 
 func TestVLANPathPingDeadline(t *testing.T) {
-	t.Parallel()
 	if vlanPathMinimumPingWindow >= vlanPathPingWindow {
 		t.Fatalf("minimum ping window %v must be below the full window", vlanPathMinimumPingWindow)
 	}
@@ -292,7 +285,6 @@ func TestVLANPathPingDeadline(t *testing.T) {
 }
 
 func TestVLANChangeBusySeesRunningPathTest(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `INSERT INTO vlan_path_tests
@@ -312,7 +304,6 @@ func TestVLANChangeBusySeesRunningPathTest(t *testing.T) {
 }
 
 func TestUCIpackageDigest(t *testing.T) {
-	t.Parallel()
 	a := uciConfig{"network.lan": "interface", "network.lan.proto": "static", "firewall.z": "zone"}
 	b := uciConfig{"firewall.z": "zone", "network.lan.proto": "static", "network.lan": "interface"}
 	if uciPackageDigest(a, "network") != uciPackageDigest(b, "network") {
@@ -328,7 +319,6 @@ func TestUCIpackageDigest(t *testing.T) {
 }
 
 func TestVLANPathPingOperationIsReadOnly(t *testing.T) {
-	t.Parallel()
 	op := vlanPathPingOperation
 	if op.Class != operationRead || op.Audit != auditBestEffort || op.Timeout <= 0 || op.OutputLimit <= 0 {
 		t.Fatalf("bad operation %#v", op)
@@ -344,7 +334,6 @@ func TestVLANPathPingOperationIsReadOnly(t *testing.T) {
 }
 
 func TestVLANPathHandlersRequireAdmin(t *testing.T) {
-	t.Parallel()
 	for _, role := range []string{"operator", "readonly"} {
 		for name, handler := range map[string]http.HandlerFunc{
 			"preview": (&app{}).previewVLANPathTest,
@@ -362,7 +351,6 @@ func TestVLANPathHandlersRequireAdmin(t *testing.T) {
 }
 
 func TestVLANPathResultStored(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	var id int64
@@ -406,7 +394,6 @@ func TestVLANPathResultStored(t *testing.T) {
 }
 
 func TestVLANPathEvidenceOperationIsReadOnly(t *testing.T) {
-	t.Parallel()
 	op := vlanPathEvidenceOperation
 	if op.Class != operationRead || op.Timeout <= 0 || op.OutputLimit <= 0 {
 		t.Fatalf("bad operation %#v", op)
@@ -426,7 +413,6 @@ func TestVLANPathEvidenceOperationIsReadOnly(t *testing.T) {
 // Live bridge members the config never names (Wi-Fi interfaces, extra ports) lose untagged
 // traffic when filtering turns on, so the test's VLAN 1 section must list them too.
 func TestVLANPathVLAN1CoversLiveBridgeMembers(t *testing.T) {
-	t.Parallel()
 	in := vlanPlanTestInputs()[1]
 	in.Obs.MemberBridge["phy0-ap0"] = in.Net.Bridge
 	in.Obs.MemberBridge["phy1-ap0"] = in.Net.Bridge

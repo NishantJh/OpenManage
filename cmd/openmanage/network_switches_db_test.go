@@ -13,7 +13,6 @@ import (
 // the inventory is refused, so a typo cannot create a phantom switch.
 
 func TestSwitchUplinkWritesThroughSetLinkAndRejectsTypos(t *testing.T) {
-	t.Parallel()
 	a, _ := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
 	var hall, garage string
@@ -91,7 +90,6 @@ func TestSwitchUplinkWritesThroughSetLinkAndRejectsTypos(t *testing.T) {
 
 // A notes-only edit must not touch the switch's link, and must not promote a resolver row.
 func TestSwitchNotesOnlyEditLeavesLink(t *testing.T) {
-	t.Parallel()
 	a, ids := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
 	var confirmed, inferred string
@@ -144,7 +142,6 @@ func TestSwitchNotesOnlyEditLeavesLink(t *testing.T) {
 
 // Names are unique case-insensitively, so a name always names one switch.
 func TestSwitchNameIsUnique(t *testing.T) {
-	t.Parallel()
 	a, _ := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
 	create := func(body string) int {
@@ -174,7 +171,6 @@ func TestSwitchNameIsUnique(t *testing.T) {
 
 // Putting a switch under its own child is refused on the switch form too.
 func TestSwitchPatchRefusesLoop(t *testing.T) {
-	t.Parallel()
 	a, _ := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
 	var aSwitch, bSwitch string

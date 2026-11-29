@@ -14,7 +14,6 @@ import (
 // router's stored snapshot is decrypted for subnets and reservations, the in-memory poll adds
 // a lease, full MACs never appear, and read-only users get no hostnames.
 func TestListIPAMFromSnapshotAndPoll(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	router := ids["AP1"]
@@ -134,7 +133,6 @@ config host
 // unnamed reservation becomes a DHCP card for administrators only, and read-only users still get
 // the endpoint without a full MAC.
 func TestListIPAMQueueFromSnapshot(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	router := ids["AP1"]
@@ -285,7 +283,6 @@ config host
 
 // P3: Skip and Later are per user and survive a restart; Later comes back after its time.
 func TestIPAMQueueDismissalsPersist(t *testing.T) {
-	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
 	var uid string
@@ -372,7 +369,6 @@ func TestIPAMQueueDismissalsPersist(t *testing.T) {
 // The dismiss and restore handlers refuse malformed bodies and ids before touching the store,
 // and restoring an item that is not hidden is a no-op.
 func TestIPAMQueueDismissHandlersRejectBadInput(t *testing.T) {
-	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
 	var uid string

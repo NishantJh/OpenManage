@@ -15,7 +15,6 @@ func scoreTestDay(y int, m time.Month, d int) time.Time {
 }
 
 func TestBuildDailyScoresCountsAndDedupes(t *testing.T) {
-	t.Parallel()
 	from := scoreTestDay(2026, 11, 10)
 	to := from.AddDate(0, 0, 1)
 	var hours []scoreHour
@@ -83,7 +82,6 @@ func TestBuildDailyScoresCountsAndDedupes(t *testing.T) {
 }
 
 func TestBuildDailyScoresEmptyDays(t *testing.T) {
-	t.Parallel()
 	from := scoreTestDay(2026, 11, 10)
 	to := from.AddDate(0, 0, 2)
 	got := buildDailyScores(nil, nil, from, to)
@@ -115,7 +113,6 @@ func TestBuildDailyScoresEmptyDays(t *testing.T) {
 // The weighted mean leaves out parts with no data and names the weakest one with a plain
 // cause. Cut-offs for a good/fair/poor word are not set yet, so no word is returned.
 func TestScoreOverallParts(t *testing.T) {
-	t.Parallel()
 	parts := func(coverage, stability float64) []scorePart {
 		return []scorePart{
 			{Name: "coverage", Score: coverage, Weight: scoreWeightCoverage, HasData: true},
@@ -147,7 +144,6 @@ func TestScoreOverallParts(t *testing.T) {
 }
 
 func TestBuildDailyScoresIgnoresOutsideRange(t *testing.T) {
-	t.Parallel()
 	from := scoreTestDay(2026, 11, 10)
 	to := from
 	got := buildDailyScores([]scoreHour{
@@ -160,7 +156,6 @@ func TestBuildDailyScoresIgnoresOutsideRange(t *testing.T) {
 }
 
 func TestWifiScoreHandlerReadsStoredHours(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	clientKey := []byte("score-test-client-key-000000000")

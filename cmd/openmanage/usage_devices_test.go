@@ -11,7 +11,6 @@ import (
 )
 
 func TestNlbwOperationIsReadOnly(t *testing.T) {
-	t.Parallel()
 	op := nlbwOperation
 	if op.Class != operationRead || op.Timeout <= 0 || op.OutputLimit < 256<<10 {
 		t.Fatalf("bad operation: %#v", op)
@@ -24,7 +23,6 @@ func TestNlbwOperationIsReadOnly(t *testing.T) {
 }
 
 func TestParseNlbw(t *testing.T) {
-	t.Parallel()
 	raw, err := os.ReadFile("testdata/nlbw-mac.json")
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +49,6 @@ func TestParseNlbw(t *testing.T) {
 }
 
 func TestParseNlbwCapsRows(t *testing.T) {
-	t.Parallel()
 	var b strings.Builder
 	b.WriteString(`{"columns":["mac","rx_bytes","tx_bytes"],"data":[`)
 	for i := 0; i < usageDeviceMaxRows+20; i++ {
@@ -69,7 +66,6 @@ func TestParseNlbwCapsRows(t *testing.T) {
 func hex2(n int) string { return string("0123456789abcdef"[n/16]) + string("0123456789abcdef"[n%16]) }
 
 func TestDeviceUsageStoreAndAPI(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	id := ids["AP1"]
@@ -163,7 +159,6 @@ func TestDeviceUsageStoreAndAPI(t *testing.T) {
 }
 
 func TestDeviceUsageNotAvailable(t *testing.T) {
-	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/usage/devices", nil)

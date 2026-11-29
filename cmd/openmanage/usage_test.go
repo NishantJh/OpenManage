@@ -11,7 +11,6 @@ import (
 )
 
 func TestUsageOperationIsReadOnly(t *testing.T) {
-	t.Parallel()
 	op := usageOperation
 	if op.Class != operationRead || op.Audit != auditBestEffort || op.Timeout <= 0 || op.OutputLimit <= 0 {
 		t.Fatalf("bad operation: %#v", op)
@@ -24,7 +23,6 @@ func TestUsageOperationIsReadOnly(t *testing.T) {
 }
 
 func TestParseUsage(t *testing.T) {
-	t.Parallel()
 	out := "wan eth1\nif eth0 100 200\nif eth1 5 6\nif phy0-ap0 7 8\nif bad name 1 2\nif x -1 2\nif y abc 2\ngarbage\nif ../etc 1 2\n"
 	wan, c := parseUsage(out)
 	if wan != "eth1" || len(c) != 3 || c[0] != (ifaceCounter{"eth0", 100, 200}) || c[2].Name != "phy0-ap0" {
@@ -36,7 +34,6 @@ func TestParseUsage(t *testing.T) {
 }
 
 func TestParseUsageCapsInterfaces(t *testing.T) {
-	t.Parallel()
 	var b strings.Builder
 	for i := 0; i < usageMaxInterfaces+20; i++ {
 		b.WriteString("if v" + strings.Repeat("a", i%5) + string(rune('a'+i%26)) + " 1 1\n")
@@ -47,7 +44,6 @@ func TestParseUsageCapsInterfaces(t *testing.T) {
 }
 
 func TestCounterDelta(t *testing.T) {
-	t.Parallel()
 	cases := []struct{ last, cur, want int64 }{{10, 25, 15}, {10, 10, 0}, {1000, 30, 30}, {0, 0, 0}}
 	for _, c := range cases {
 		if got := counterDelta(c.last, c.cur); got != c.want {
@@ -57,7 +53,6 @@ func TestCounterDelta(t *testing.T) {
 }
 
 func TestUsageKind(t *testing.T) {
-	t.Parallel()
 	for name, want := range map[string]string{"eth1": "wan", "phy0-ap0": "wifi", "wlan0": "wifi", "br-lan": "bridge", "eth0": "port"} {
 		if got := usageKind(name, name == "eth1"); got != want {
 			t.Errorf("%s: %s want %s", name, got, want)
@@ -68,7 +63,6 @@ func TestUsageKind(t *testing.T) {
 // Virtual interfaces (PPPoE, IFB, tunnels) repeat traffic that a physical port already reports.
 // The WAN device itself is kept even when it is a PPPoE interface.
 func TestParseUsageSkipsVirtualInterfaces(t *testing.T) {
-	t.Parallel()
 	_, counters := parseUsage(`wan pppoe-wan
 if pppoe-wan 100 200
 if ifb4pppoe-100 10 20
@@ -93,7 +87,6 @@ if docker0 7 8`)
 }
 
 func TestUsageStoreAndAPI(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	id := ids["AP1"]
@@ -157,7 +150,6 @@ func TestUsageStoreAndAPI(t *testing.T) {
 }
 
 func TestUsagePortClientsKeepTheMapClientID(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	// A router's ports are all local; the poll stores the client's place in network_links (C8).
@@ -194,7 +186,6 @@ func TestUsagePortClientsKeepTheMapClientID(t *testing.T) {
 }
 
 func TestUsagePollTrackerOrdersOldestFirst(t *testing.T) {
-	t.Parallel()
 	var tr pollTracker
 	now := time.Now()
 	tr.mark("b", now.Add(-time.Minute))
@@ -205,7 +196,6 @@ func TestUsagePollTrackerOrdersOldestFirst(t *testing.T) {
 }
 
 func TestDropConduits(t *testing.T) {
-	t.Parallel()
 	out := "conduit eth0\nif eth0 9 9\nif lan4 5 6\nif phy1-ap0 1 2\nconduit bad name\n"
 	_, c := parseUsage(out)
 	cond := parseConduits(out)
@@ -223,7 +213,6 @@ func TestDropConduits(t *testing.T) {
 }
 
 func TestParsePortClients(t *testing.T) {
-	t.Parallel()
 	out := "brport br-lan lan4 1\nbrport br-lan phy1-ap0 5\n" +
 		"fdb br-lan aa:bb:cc:00:00:01 01 00\n" + // port 1 -> lan4
 		"fdb br-lan aa:bb:cc:00:00:01 01 00\n" + // duplicate
@@ -238,7 +227,6 @@ func TestParsePortClients(t *testing.T) {
 }
 
 func TestPortClientsScriptReadOnly(t *testing.T) {
-	t.Parallel()
 	for _, bad := range []string{"rm ", "reboot", "uci set", "> /"} {
 		if strings.Contains(portClientsScript, bad) {
 			t.Errorf("script must stay read-only, found %q", bad)
@@ -247,14 +235,12 @@ func TestPortClientsScriptReadOnly(t *testing.T) {
 }
 
 func TestUsageOutputFitsForwardingRows(t *testing.T) {
-	t.Parallel()
 	if usageOperation.OutputLimit < 32<<10 {
 		t.Fatalf("limit %d too small for forwarding rows", usageOperation.OutputLimit)
 	}
 }
 
 func TestParseWANPhysAndOffload(t *testing.T) {
-	t.Parallel()
 	out := "wan pppoe-wan\nwanphys eth0\noffload 1 0\nif pppoe-wan 100 200\nif eth0 1 2\n"
 	if got := parseWANPhys(out); got != "eth0" {
 		t.Fatalf("phys=%q", got)

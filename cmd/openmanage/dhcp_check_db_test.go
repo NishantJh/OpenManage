@@ -11,7 +11,6 @@ import (
 )
 
 func TestMACsSeenRecordAndLoad(t *testing.T) {
-	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second)
@@ -37,7 +36,6 @@ func TestMACsSeenRecordAndLoad(t *testing.T) {
 }
 
 func TestDHCPCheckHandler(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	router := ids["AP1"]

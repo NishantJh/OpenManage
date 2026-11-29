@@ -9,7 +9,6 @@ import (
 )
 
 func TestClassifyRouter(t *testing.T) {
-	t.Parallel()
 	cases := []struct {
 		name string
 		in   routerProbeResult
@@ -36,7 +35,6 @@ func TestClassifyRouter(t *testing.T) {
 }
 
 func TestCheckRouterRefusesPublicAddress(t *testing.T) {
-	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	called := false
 	a.routerProbe = func(context.Context, string) routerProbeResult {
@@ -56,7 +54,6 @@ func TestCheckRouterRefusesPublicAddress(t *testing.T) {
 }
 
 func TestCheckRouterStoresVerdict(t *testing.T) {
-	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	a.routerProbe = func(context.Context, string) routerProbeResult {
 		return routerProbeResult{HTTPStatus: 200, HTTPBody: `<title>LuCI</title>`}
@@ -76,7 +73,6 @@ func TestCheckRouterStoresVerdict(t *testing.T) {
 }
 
 func TestProbeRouterSendsNoCredentials(t *testing.T) {
-	t.Parallel()
 	var method, auth, cookie, userAgent string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		method, auth, cookie, userAgent = r.Method, r.Header.Get("Authorization"), r.Header.Get("Cookie"), r.Header.Get("User-Agent")

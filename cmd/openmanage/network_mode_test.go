@@ -10,7 +10,6 @@ import (
 )
 
 func TestDeriveNetworkMode(t *testing.T) {
-	t.Parallel()
 	ap := networkModeDevice{ID: "a", Role: "access_point"}
 	router := networkModeDevice{ID: "r", Role: "router"}
 	wan := uciConfig{"network.wan": "interface"}
@@ -44,7 +43,6 @@ func TestDeriveNetworkMode(t *testing.T) {
 }
 
 func TestRouterCapabilityAllowed(t *testing.T) {
-	t.Parallel()
 	routerCap := routerCapability{Action: "x", Requires: "router"}
 	dhcpCap := routerCapability{Action: "y", Requires: "dhcp"}
 	if !routerCapabilityAllowed(routerCap, "router", false) {
@@ -64,7 +62,6 @@ func TestRouterCapabilityAllowed(t *testing.T) {
 // Every handler that calls requireRouter must have a capability row, and every row must
 // be used, like the permission table's guard test.
 func TestRouterCapabilitiesCoverEveryGuard(t *testing.T) {
-	t.Parallel()
 	files, _ := filepath.Glob("*.go")
 	use := regexp.MustCompile(`requireRouter\(w, r, "(\w+)"`)
 	used := map[string]bool{}
@@ -91,7 +88,6 @@ func TestRouterCapabilitiesCoverEveryGuard(t *testing.T) {
 }
 
 func TestNetworkStateCarriesMode(t *testing.T) {
-	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	rec := httptest.NewRecorder()
 	a.getNetworkState(rec, attentionTestRequest("GET", "/api/network-state", "", "admin", ""))
@@ -104,7 +100,6 @@ func TestNetworkStateCarriesMode(t *testing.T) {
 }
 
 func TestRouterKindClaim(t *testing.T) {
-	t.Parallel()
 	if got := routerKindClaim("openwrt", "other"); !strings.Contains(got, "does not look like it") {
 		t.Fatalf("openwrt vs other: %q", got)
 	}

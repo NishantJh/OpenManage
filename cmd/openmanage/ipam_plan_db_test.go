@@ -13,7 +13,6 @@ import (
 // TestIPAMPlanEndToEnd covers roles, tagging by live address and the proposal list against
 // PostgreSQL, including that a full MAC is never stored or returned.
 func TestIPAMPlanEndToEnd(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	router := ids["AP1"]

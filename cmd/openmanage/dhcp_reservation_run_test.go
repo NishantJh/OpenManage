@@ -237,7 +237,6 @@ func readFake(t *testing.T, f *fakeRouter) []dhcpHost {
 var reservationRunKey = []byte("0123456789abcdef0123456789abcdef")
 
 func TestReservationApplyAddEditRemoveOverSSH(t *testing.T) {
-	t.Parallel()
 	fastApplyTiming(t)
 	f := newFakeRouter()
 	open := startFakeRouterSSH(t, f)
@@ -305,7 +304,6 @@ func TestReservationApplyAddEditRemoveOverSSH(t *testing.T) {
 }
 
 func TestUndoRequestRemovesAnAppliedAddOverSSH(t *testing.T) {
-	t.Parallel()
 	fastApplyTiming(t)
 	f := newFakeRouter()
 	deps := reservationDeps{open: startFakeRouterSSH(t, f), snapshot: func(bool) string { return "" }}
@@ -328,7 +326,6 @@ func TestUndoRequestRemovesAnAppliedAddOverSSH(t *testing.T) {
 }
 
 func TestReservationVerifyFailureRollsBack(t *testing.T) {
-	t.Parallel()
 	fastApplyTiming(t)
 	f := newFakeRouter()
 	f.lieAfterApply = true // the fresh session cannot see the new section
@@ -348,7 +345,6 @@ func TestReservationVerifyFailureRollsBack(t *testing.T) {
 }
 
 func TestReservationStaleStopsBeforeStaging(t *testing.T) {
-	t.Parallel()
 	f := newFakeRouter()
 	open := startFakeRouterSSH(t, f)
 	old := dhcpHostValues{Name: "printer", IP: "192.168.1.20", MACs: []string{"aa:bb:cc:00:00:01"}}
@@ -375,7 +371,6 @@ func TestReservationStaleStopsBeforeStaging(t *testing.T) {
 }
 
 func TestReservationSnapshotFailureStopsEverything(t *testing.T) {
-	t.Parallel()
 	f := newFakeRouter()
 	open := startFakeRouterSSH(t, f)
 	rm := reservationPlan{Op: "remove", Section: "cfg0a1b2c", Old: &dhcpHostValues{Name: "printer", IP: "192.168.1.20", MACs: []string{"aa:bb:cc:00:00:01"}}}
@@ -386,7 +381,6 @@ func TestReservationSnapshotFailureStopsEverything(t *testing.T) {
 }
 
 func TestReservationApplyRevalidatesLANSubnet(t *testing.T) {
-	t.Parallel()
 	fastApplyTiming(t)
 	plan := reservationPlan{Op: "add", Section: "om_0011223344", New: &dhcpHostValues{IP: "192.168.1.30", MACs: []string{"aa:bb:cc:00:00:09"}}}
 	run := func(f *fakeRouter) (string, string) {

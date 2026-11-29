@@ -10,7 +10,6 @@ import (
 )
 
 func TestParseLeaseImportOpenWrt(t *testing.T) {
-	t.Parallel()
 	text := `# comment
 1700000000 aa:bb:cc:00:00:01 192.168.1.50 phone *
 1700000000 aa:bb:cc:00:00:02 192.168.1.51 * 01:aa:bb:cc:00:00:02
@@ -38,7 +37,6 @@ short line
 }
 
 func TestParseLeaseImportISC(t *testing.T) {
-	t.Parallel()
 	text := `lease 192.168.1.60 {
   starts 1 2026/11/25 10:00:00;
   ends 2 2026/11/26 10:00:00;
@@ -68,7 +66,6 @@ lease 192.168.1.62 {
 }
 
 func TestParseLeaseImportLimits(t *testing.T) {
-	t.Parallel()
 	if _, _, _, msg := parseLeaseImport(strings.Repeat("x", leaseImportMaxBytes+1), "openwrt"); msg == "" {
 		t.Fatal("an oversized file was accepted")
 	}
@@ -85,7 +82,6 @@ func TestParseLeaseImportLimits(t *testing.T) {
 }
 
 func TestImportLeasesStoresNoFullMAC(t *testing.T) {
-	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
 	const mac = "aa:bb:cc:00:00:01"
@@ -114,7 +110,6 @@ func TestImportLeasesStoresNoFullMAC(t *testing.T) {
 }
 
 func TestParseLeaseImportDetectsFormat(t *testing.T) {
-	t.Parallel()
 	if _, _, format, _ := parseLeaseImport("1700000000 aa:bb:cc:00:00:01 192.168.1.50 phone\n", ""); format != "openwrt" {
 		t.Fatalf("detected = %q, want openwrt", format)
 	}
@@ -124,7 +119,6 @@ func TestParseLeaseImportDetectsFormat(t *testing.T) {
 }
 
 func TestBuildIPAMViewUsesImportedNames(t *testing.T) {
-	t.Parallel()
 	in := ipamInputs{
 		NetworkMode:   "ap_only",
 		ImportedNames: map[string]string{"192.168.1.50": "Phone"},
@@ -154,7 +148,6 @@ func TestBuildIPAMViewUsesImportedNames(t *testing.T) {
 }
 
 func TestLeaseImportRoutesAreDarkWhileLocked(t *testing.T) {
-	t.Parallel()
 	if apOnlyUnlocked {
 		t.Skip("gate is unlocked; the routes are expected")
 	}

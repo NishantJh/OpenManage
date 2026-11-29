@@ -9,7 +9,6 @@ import (
 // Every job type that can run on a device must make the gate answer "busy", so a start of
 // any other job type gets a 409 (B1). Each case starts from an idle device.
 func TestDeviceGateSeesEveryJobType(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	dev, other := ids["AP1"], ids["AP2"]
@@ -58,7 +57,6 @@ func TestDeviceGateSeesEveryJobType(t *testing.T) {
 
 // A package-batch step and a firmware flash skip only their own kind.
 func TestDeviceGateSkipsOwnKind(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	tx, err := a.db.Begin(ctx)
@@ -79,7 +77,6 @@ func TestDeviceGateSkipsOwnKind(t *testing.T) {
 
 // Settings safety L0a: "busy" and "stale" are judged from the claim time with one age limit.
 func TestStuckApplyingRowsStopBlockingAfterFiveMinutes(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	dev := ids["AP1"]

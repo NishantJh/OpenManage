@@ -13,7 +13,6 @@ import (
 // Each poll adds one sample to the client's hourly row per AP; min, max, count and the
 // histogram median follow, and a client that is not tracked gets no row.
 func TestSignalHourlyAggregation(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	p := phone(21)
@@ -75,7 +74,6 @@ func TestSignalHourlyAggregation(t *testing.T) {
 
 // Rows older than 30 days are purged with the roaming history; newer ones stay.
 func TestSignalHourlyRetention(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	p := phone(22)
@@ -98,7 +96,6 @@ func TestSignalHourlyRetention(t *testing.T) {
 // The advisor endpoint, end to end: a sticky client, a ping-pong pair and a channel clash from a
 // stored snapshot-free input; the JSON carries masked hints and AP names, never a MAC.
 func TestWifiAdvisorEndpoint(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	p := phone(23)
@@ -157,7 +154,6 @@ func TestWifiAdvisorEndpoint(t *testing.T) {
 
 // With the row caps reached, the newest rows are analysed and the report says it was cut.
 func TestWifiAdvisorKeepsNewestWhenTruncated(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	p := phone(24)

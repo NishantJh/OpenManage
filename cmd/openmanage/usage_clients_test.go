@@ -10,7 +10,6 @@ import (
 )
 
 func TestParseWifiClientsBytes(t *testing.T) {
-	t.Parallel()
 	out := "@@ hostapd.phy0-ap0\n" + `{"clients":{
 "aa:bb:cc:00:00:01":{"assoc":true,"signal":-50,"bytes":{"rx":100,"tx":900}},
 "aa:bb:cc:00:00:02":{"assoc":true,"signal":-50},
@@ -28,7 +27,6 @@ func TestParseWifiClientsBytes(t *testing.T) {
 }
 
 func TestClientUsageStoreAndAPI(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	id := ids["AP1"]
@@ -102,7 +100,6 @@ func TestClientUsageStoreAndAPI(t *testing.T) {
 }
 
 func TestPruneUsageRemovesExpiredClientRows(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	up, down := int64(1), int64(1)

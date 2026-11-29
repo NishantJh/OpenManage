@@ -11,7 +11,6 @@ import (
 )
 
 func TestConnectionTableOperationIsReadOnly(t *testing.T) {
-	t.Parallel()
 	op := connectionTableOperation
 	if op.Class != operationRead || op.Timeout <= 0 || op.OutputLimit < 256<<10 {
 		t.Fatalf("bad operation: %#v", op)
@@ -24,7 +23,6 @@ func TestConnectionTableOperationIsReadOnly(t *testing.T) {
 }
 
 func TestParseConnectionTable(t *testing.T) {
-	t.Parallel()
 	out := strings.Join([]string{
 		"acct 1",
 		"flow tcp 192.168.1.50 1.1.1.1 443 1000 5000 0",
@@ -63,7 +61,6 @@ func TestParseConnectionTable(t *testing.T) {
 }
 
 func TestParseConnectionTableMissingAndNoAccounting(t *testing.T) {
-	t.Parallel()
 	if available, _, _, _ := parseConnectionTable("missing\n"); available {
 		t.Fatal("a missing table must not be available")
 	}
@@ -74,7 +71,6 @@ func TestParseConnectionTableMissingAndNoAccounting(t *testing.T) {
 }
 
 func TestParseConnectionTableCapsRows(t *testing.T) {
-	t.Parallel()
 	var b strings.Builder
 	b.WriteString("acct 1\n")
 	for i := 0; i < usageFlowsMaxRows+20; i++ {
@@ -87,7 +83,6 @@ func TestParseConnectionTableCapsRows(t *testing.T) {
 }
 
 func TestBuildUsageFlowsNamesAndCaps(t *testing.T) {
-	t.Parallel()
 	a := &app{}
 	a.leaseNames.set("d1", map[string]string{"aa:bb:cc:00:00:01": "Laptop"})
 	a.clientIPs.set("d1", map[string]string{"aa:bb:cc:00:00:01": "192.168.1.50"})
@@ -115,7 +110,6 @@ func TestBuildUsageFlowsNamesAndCaps(t *testing.T) {
 }
 
 func TestUsageFlowsHandlerRoleAndCache(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `INSERT INTO usage_counters(device_id,iface,rx_bytes,tx_bytes,read_at,is_wan) VALUES($1,'eth0',0,0,NOW(),TRUE)`, ids["AP1"]); err != nil {
@@ -167,7 +161,6 @@ func TestUsageFlowsHandlerRoleAndCache(t *testing.T) {
 }
 
 func TestUsageFlowsNoWANRouter(t *testing.T) {
-	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/usage/flows", nil)
@@ -179,7 +172,6 @@ func TestUsageFlowsNoWANRouter(t *testing.T) {
 }
 
 func TestUsageFlowsRoutesAreDarkWhileLocked(t *testing.T) {
-	t.Parallel()
 	if liveFlowsUnlocked {
 		t.Skip("gate is unlocked; the route is expected")
 	}

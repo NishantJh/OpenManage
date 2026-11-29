@@ -24,7 +24,6 @@ config wifi-iface 'default_radio0'
 `
 
 func TestVLANSSIDPlan(t *testing.T) {
-	t.Parallel()
 	cfg, err := parseUCIExport(vlanSSIDWirelessConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +64,6 @@ func TestVLANSSIDPlan(t *testing.T) {
 }
 
 func TestVLANSSIDSecretHandling(t *testing.T) {
-	t.Parallel()
 	cfg, err := parseUCIExport(vlanSSIDWirelessConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +95,6 @@ func TestVLANSSIDSecretHandling(t *testing.T) {
 }
 
 func TestVLANSSIDDigestIgnoresKey(t *testing.T) {
-	t.Parallel()
 	a := uciConfig{"wireless.sec": "wifi-iface", "wireless.sec.ssid": "Guest", "wireless.sec.key": "one"}
 	b := uciConfig{"wireless.sec": "wifi-iface", "wireless.sec.ssid": "Guest", "wireless.sec.key": "two"}
 	if vlanApplySectionDigest(a, "wireless", "sec") != vlanApplySectionDigest(b, "wireless", "sec") {
@@ -110,7 +107,6 @@ func TestVLANSSIDDigestIgnoresKey(t *testing.T) {
 }
 
 func TestVLANSSIDAdminOnly(t *testing.T) {
-	t.Parallel()
 	for _, role := range []string{"operator", "readonly"} {
 		for name, handler := range map[string]http.HandlerFunc{
 			"preview": (&app{}).previewVLANSSID,
@@ -128,7 +124,6 @@ func TestVLANSSIDAdminOnly(t *testing.T) {
 }
 
 func TestVLANSSIDRunStoredAndWiped(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	var apRun int64

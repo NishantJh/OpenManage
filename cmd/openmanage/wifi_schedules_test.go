@@ -11,7 +11,6 @@ import (
 )
 
 func TestWifiScheduleValidationAndCrontab(t *testing.T) {
-	t.Parallel()
 	if _, msg := normalizeScheduleWindows([]wifiScheduleWindow{{Days: []int{1, 2, 1}, Start: "07:00", End: "22:30"}}); msg != "" {
 		t.Fatalf("valid window failed: %q", msg)
 	}
@@ -97,7 +96,6 @@ func TestWifiScheduleValidationAndCrontab(t *testing.T) {
 }
 
 func TestWifiScheduleRBAC(t *testing.T) {
-	t.Parallel()
 	if !canDo("readonly", "get_wifi_schedules") {
 		t.Fatal("readonly should be allowed to list schedules")
 	}
@@ -131,7 +129,6 @@ func TestWifiScheduleRBAC(t *testing.T) {
 }
 
 func TestScheduleClockWarningFromCfg(t *testing.T) {
-	t.Parallel()
 	if w := scheduleClockWarningFromCfg(uciConfig{"system.@system[0].zonename": "UTC", "system.ntp.enabled": "1"}); w != "" {
 		t.Fatalf("expected no clock warning with NTP + zonename, got %q", w)
 	}
@@ -142,7 +139,6 @@ func TestScheduleClockWarningFromCfg(t *testing.T) {
 }
 
 func TestScheduledWifiToggleNotFlaggedAsDrift(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	apID := ids["AP1"]

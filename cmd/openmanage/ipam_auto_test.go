@@ -46,7 +46,6 @@ func autoObs(now time.Time, leases []ipamLease, neigh ...ipamNeighbour) *ipamObs
 }
 
 func TestFindAutoCandidates(t *testing.T) {
-	t.Parallel()
 	now := time.Now()
 	lease := func(mac, ip string) ipamLease { return ipamLease{MAC: mac, IP: ip} }
 	cases := []struct {
@@ -121,7 +120,6 @@ func autoPoolConfig(t *testing.T, start, limit string, ignore bool) (uciConfig, 
 }
 
 func TestPlanPoolExclusion(t *testing.T) {
-	t.Parallel()
 	cases := []struct {
 		name         string
 		start, limit string
@@ -173,7 +171,6 @@ func TestPlanPoolExclusion(t *testing.T) {
 }
 
 func TestUndoPlanFor(t *testing.T) {
-	t.Parallel()
 	st := reservationStored{Op: reservationOpAdd, Section: "om_0011223344"}
 	sec := reservationSecret{New: &dhcpHostValues{IP: autoFixedIP, MACs: []string{autoFixedMAC}}}
 	plan, ok := undoPlanFor(st, sec)
@@ -199,7 +196,6 @@ func newPoolFakeRouter() *fakeRouter {
 }
 
 func TestPoolChangeOverSSH(t *testing.T) {
-	t.Parallel()
 	fastApplyTiming(t)
 	deps := func(f *fakeRouter) reservationDeps {
 		return reservationDeps{open: startFakeRouterSSH(t, f), snapshot: func(bool) string { return "" }}
@@ -279,7 +275,6 @@ func TestPoolChangeOverSSH(t *testing.T) {
 // dnsmasq range off the interface subnet, an unreadable start or limit has no known effect,
 // and two dhcp sections for one interface leave it unclear which one dnsmasq uses.
 func TestPlanPoolExclusionRefusesUnusualPools(t *testing.T) {
-	t.Parallel()
 	out := `{"values":{"lan":{".type":"dhcp","interface":"lan","start":"100","limit":"50","netmask":"255.255.255.128"},` +
 		`"guest":{".type":"dhcp","interface":"guest","start":"x1","limit":"50"},"iot":{".type":"dhcp","interface":"iot","start":"100","limit":"50"}}}`
 	pools, err := parseDHCPPools(out)
@@ -306,7 +301,6 @@ func TestPlanPoolExclusionRefusesUnusualPools(t *testing.T) {
 }
 
 func TestOtherDHCPHostsFresh(t *testing.T) {
-	t.Parallel()
 	now := time.Now()
 	self := ipamRouterInput{DeviceID: "r1"} // its own freshness is checked by findAutoCandidates
 	other := ipamRouterInput{DeviceID: "r2", Obs: autoObs(now, nil)}
@@ -324,7 +318,6 @@ func TestOtherDHCPHostsFresh(t *testing.T) {
 }
 
 func TestAutomaticIPAMRequiresCompleteClientObservations(t *testing.T) {
-	t.Parallel()
 	short := []ipamObsInput{{Obs: ipamObservation{
 		Leases: make([]ipamLease, ipamObsMax-1),
 		Neigh:  make([]ipamNeighbour, ipamObsMax-1),

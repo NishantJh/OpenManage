@@ -12,7 +12,6 @@ import (
 // TestIPAMPlanAutoEndToEnd covers the Auto-mode setting API against PostgreSQL: role checks,
 // the DHCP-host requirement and the read-back. No device is contacted by the setting itself.
 func TestIPAMPlanAutoEndToEnd(t *testing.T) {
-	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	router := ids["AP1"]

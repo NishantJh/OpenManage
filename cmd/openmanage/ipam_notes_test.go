@@ -10,7 +10,6 @@ import (
 )
 
 func TestBuildIPAMViewLabelsAndNotes(t *testing.T) {
-	t.Parallel()
 	v := buildIPAMView(ipamInputs{
 		Managed: []ipamManagedInput{{DeviceID: "d1", Name: "AP1", Address: "192.168.1.2"}},
 		Notes: map[string]ipamNoteRequest{
@@ -31,7 +30,6 @@ func TestBuildIPAMViewLabelsAndNotes(t *testing.T) {
 }
 
 func TestCleanNoteText(t *testing.T) {
-	t.Parallel()
 	if s, ok := cleanNoteText("  hi  ", 60, false); !ok || s != "hi" {
 		t.Fatalf("got %q %v", s, ok)
 	}
@@ -50,7 +48,6 @@ func TestCleanNoteText(t *testing.T) {
 }
 
 func TestPutIPAMNote(t *testing.T) {
-	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
 	var uid string
@@ -115,7 +112,6 @@ func TestPutIPAMNote(t *testing.T) {
 }
 
 func TestNoteOnlyRowsDoNotAffectChecks(t *testing.T) {
-	t.Parallel()
 	cfg, err := parseUCIExport("package network\n\nconfig interface 'lan'\n\toption proto 'static'\n\toption ipaddr '192.168.1.1'\n\toption netmask '255.255.255.0'\n")
 	if err != nil {
 		t.Fatal(err)
