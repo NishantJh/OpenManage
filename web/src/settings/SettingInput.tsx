@@ -2,6 +2,7 @@ import type { SettingField } from "../types";
 import TimezoneInput from "../components/TimezoneInput";
 import { Select, TextInput } from "../components/ui";
 import { boolOptionLabels, nice, niceLabel } from "./settingsHelpers";
+import ChannelPicker from "./ChannelPicker";
 
 export default function SettingInput({
   field,
@@ -10,6 +11,10 @@ export default function SettingInput({
   onChange,
   inputId,
   describedBy,
+  band = "",
+  simple = false,
+  dfsUnlocked = false,
+  dfsAllowed = false,
 }: {
   field: SettingField;
   value: string;
@@ -17,6 +22,10 @@ export default function SettingInput({
   onChange: (value: string) => void;
   inputId?: string;
   describedBy?: string;
+  band?: string;
+  simple?: boolean;
+  dfsUnlocked?: boolean;
+  dfsAllowed?: boolean;
 }) {
   if (field.key === "system.timezone")
     return <TimezoneInput value={value} onChange={onChange} disabled={disabled} />;
@@ -75,7 +84,7 @@ export default function SettingInput({
         onChange={(e) => onChange(e.target.value)}
       />
     );
-  return (
+  const input = (
     <TextInput
       ariaLabel={niceLabel(field.label)}
       id={inputId}
@@ -91,4 +100,20 @@ export default function SettingInput({
       onChange={onChange}
     />
   );
+  if (field.config === "wireless" && field.option === "channel")
+    return (
+      <>
+        {input}
+        <ChannelPicker
+          band={band}
+          value={value}
+          disabled={disabled}
+          simple={simple}
+          dfsUnlocked={dfsUnlocked}
+          dfsAllowed={dfsAllowed}
+          onChange={onChange}
+        />
+      </>
+    );
+  return input;
 }

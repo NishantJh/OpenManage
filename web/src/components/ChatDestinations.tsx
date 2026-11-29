@@ -616,15 +616,26 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
   const botDest = openBot ? items.find((d) => d.id === openBot) : undefined;
   return (
     <div className="table-card chat-destinations">
+      <header className="ui-card-head">
+        <span className="ui-tile ui-tile-amber">
+          <Bell size={16} aria-hidden="true" />
+        </span>
+        <div className="ui-card-title">
+          <h2>Notifications</h2>
+          <p>Device alerts and the chats a guest Wi-Fi QR can be sent to.</p>
+        </div>
+        <div className="ui-card-action">
+          <Button variant="secondary" onClick={() => setShowAdd(true)}>
+            <Plus size={14} /> Add destination
+          </Button>
+        </div>
+      </header>
       <div className="table-meta">
         <span>
           Telegram and Discord chats a guest Wi-Fi QR can be sent to, and ntfy or Gotify for device
           alerts. A Telegram destination can also answer <code>/guestqr</code> for allowlisted
           chats.
         </span>
-        <Button variant="secondary" onClick={() => setShowAdd(true)}>
-          <Plus size={14} /> Add destination
-        </Button>
       </div>
       {mon && (
         <Field
@@ -649,7 +660,9 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
           />
         </Field>
       )}
-      {bot && (
+      {error ? (
+        <Callout tone="error">{error}</Callout>
+      ) : bot ? (
         <Callout tone={bot.killed ? "error" : "info"} icon={<Bot size={14} />}>
           <span>
             {bot.killed ? "Bot commands are stopped." : "Bot commands are allowed."}{" "}
@@ -661,8 +674,7 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
             {bot.killed ? "Resume bot commands" : "Stop all bot commands"}
           </Button>
         </Callout>
-      )}
-      {error && <Callout tone="error">{error}</Callout>}
+      ) : null}
       {loading ? (
         <small>Loading...</small>
       ) : items.length === 0 ? (

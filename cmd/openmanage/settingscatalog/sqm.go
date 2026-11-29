@@ -1,0 +1,34 @@
+package settingscatalog
+
+import "regexp"
+
+// SQM (smart queue) is the one settings-full slice allowed with the launch work: the SQM
+// offer (OB4) and the SQM settings page (L21) must write the same options through the same
+// owner. The page is shown only when the package is installed; the offer installs it first.
+var sqmInterfacePattern = regexp.MustCompile(`^[A-Za-z0-9_.:@-]{1,32}$`)
+
+func sqmInterfaceField(key, label, section, option string) Field {
+	return NewField(key, label, "sqm", section, option, KindString, RiskDisruptive,
+		"The network interface that carries the internet traffic; on PPPoE use the pppoe-wan device.",
+		func(v string) string {
+			if !sqmInterfacePattern.MatchString(v) {
+				return label + " must be a network interface name"
+			}
+			return ""
+		})
+}
+
+// SQMPage is the SQM settings page. The offer and the page share these fields.
+var SQMPage = Page{
+	Key: "sqm", Label: "Smart queue (SQM)", Group: "Network", Packages: []string{"sqm"},
+	Fields: []Field{
+		BoolField("sqm.@queue[0].enabled", "SQM on", "sqm", "@queue[0]", "enabled", RiskDisruptive, "Shape internet traffic so one busy download cannot make calls lag."),
+		sqmInterfaceField("sqm.@queue[0].interface", "Internet interface", "@queue[0]", "interface"),
+		IntField("sqm.@queue[0].download", "Download speed (kbit/s)", "sqm", "@queue[0]", "download", 0, 10000000, RiskDisruptive, "The shaped download rate; about 90% of the measured speed."),
+		IntField("sqm.@queue[0].upload", "Upload speed (kbit/s)", "sqm", "@queue[0]", "upload", 0, 10000000, RiskDisruptive, "The shaped upload rate; about 90% of the measured speed."),
+		EnumField("sqm.@queue[0].qdisc", "Queue type", "sqm", "@queue[0]", "qdisc", RiskSafe, "The queue discipline. cake is the simple, robust choice.", "cake", "fq_codel", "htb", "hfsc", "sfq", "pfifo"),
+		EnumField("sqm.@queue[0].script", "Shaping script", "sqm", "@queue[0]", "script", RiskSafe, "The SQM script. piece_of_cake.qos is the simple, robust choice.", "piece_of_cake.qos", "simple.qos", "simplest.qos", "layer_cake.qos"),
+		EnumField("sqm.@queue[0].linklayer", "Link layer", "sqm", "@queue[0]", "linklayer", RiskSafe, "The link layer overhead model. ethernet is safe for most links.", "ethernet", "atm", "none"),
+		IntField("sqm.@queue[0].overhead", "Overhead (bytes)", "sqm", "@queue[0]", "overhead", 0, 100, RiskSafe, "Per-packet overhead; 44 bytes is safe for most links."),
+	},
+}

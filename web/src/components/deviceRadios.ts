@@ -38,6 +38,14 @@ function widthOf(htmode: string | undefined): string {
   return m ? m[1] : "";
 }
 
+// sectionBand reads the band of one live radio section from the stored settings, using the same
+// rules as the device page: an explicit band, else the channel number.
+export function sectionBand(settings: DeviceSettings | null | undefined, section: string): string {
+  const s = settings?.packages?.wireless?.sections.find((x) => x.name === section);
+  if (!s) return "";
+  return bandOf(new Map(s.options.map((o) => [o.name, o.value ?? ""])));
+}
+
 export function deviceRadios(settings?: DeviceSettings | null): DeviceRadio[] {
   const sections = settings?.packages?.wireless?.sections ?? [];
   const radios = sections

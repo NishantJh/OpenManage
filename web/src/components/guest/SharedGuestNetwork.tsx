@@ -126,30 +126,25 @@ export default function SharedGuestNetwork({ devices, role }: { devices: Device[
 
   return (
     <section className="audit-section">
-      <div className="section-head">
-        <div>
-          <h2>Shared guest network</h2>
-          <p>
-            Guests share your home network and can reach your devices and the router's page. For a
-            separate guest network, use VLANs.
-          </p>
-        </div>
-      </div>
-      {error && <Callout tone="error">{error}</Callout>}
-      {notice && (
+      {error ? (
+        <Callout tone="error">{error}</Callout>
+      ) : notice ? (
         <Callout tone={notice.tone === "error" ? "error" : "ok"}>
-          {notice.text}
+          <span>{notice.text}</span>
           <Button variant="secondary" size="sm" onClick={() => setNotice(null)}>
             Dismiss
           </Button>
         </Callout>
-      )}
+      ) : null}
       {inEffect ? (
         <Card
           icon={<Wifi size={17} />}
           tone="teal"
-          title={"The guest network " + inEffect.ssid + " is on"}
-          subtitle={inEffect.summary || "Live"}
+          title={"Shared guest network: " + inEffect.ssid + " is on"}
+          subtitle={
+            (inEffect.summary || "Live") +
+            " · Guests share your home network; use VLANs for a separate network."
+          }
           action={
             <Button
               variant="danger"
@@ -180,7 +175,12 @@ export default function SharedGuestNetwork({ devices, role }: { devices: Device[
           )}
         </Card>
       ) : canWrite ? (
-        <Card icon={<Home size={17} />} tone="blue" title="Create a shared guest network">
+        <Card
+          icon={<Home size={17} />}
+          tone="blue"
+          title="Shared guest network"
+          subtitle="Guests share your home network and can reach your devices and the router's page. For a separate guest network, use VLANs."
+        >
           <div className="shared-guest-form">
             <Field label="Network name">
               <TextInput
@@ -222,11 +222,11 @@ export default function SharedGuestNetwork({ devices, role }: { devices: Device[
               ))}
           </div>
           <Button
-            variant="primary"
+            variant={preview ? "secondary" : "primary"}
             disabled={busy || !ssid || passphrase.length < 8 || selected.size === 0}
             onClick={() => void doPreview()}
           >
-            Plan the network
+            {preview ? "Update plan" : "Plan the network"}
           </Button>
           {preview && (
             <div className="shared-guest-preview">
@@ -267,9 +267,23 @@ export default function SharedGuestNetwork({ devices, role }: { devices: Device[
           )}
         </Card>
       ) : loading ? (
-        <div className="fp-note">Loading the shared guest network…</div>
+        <Card
+          icon={<Home size={17} />}
+          tone="blue"
+          title="Shared guest network"
+          subtitle="Guests share your home network and can reach your devices and the router's page. For a separate guest network, use VLANs."
+        >
+          <p className="muted">Loading the shared guest network…</p>
+        </Card>
       ) : (
-        <EmptyState icon={<Home size={22} />} title="The shared guest network was removed." />
+        <Card
+          icon={<Home size={17} />}
+          tone="blue"
+          title="Shared guest network"
+          subtitle="Guests share your home network and can reach your devices and the router's page. For a separate guest network, use VLANs."
+        >
+          <EmptyState icon={<Home size={22} />} title="The shared guest network was removed." />
+        </Card>
       )}
     </section>
   );

@@ -32,6 +32,9 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
+// loginFailureSleep is the delay after a failed login attempt. Injectable for tests.
+var loginFailureSleep = 300 * time.Millisecond
+
 //go:embed all:web/dist
 var webFS embed.FS
 
@@ -48,12 +51,16 @@ type app struct {
 	clientPolls pollTracker
 	// usagePolls remembers when each device's interface counters were last read.
 	usagePolls pollTracker
-	// portClients holds the MACs each wired port last saw (in memory only).
-	portClients portClientCache
 	// usageOffload holds each device's flow offload flags (in memory only).
 	usageOffload usageOffloadCache
 	// usageNlbw remembers which routers have nlbwmon (memory only).
 	usageNlbw usageNlbwCache
+	// flowsCache holds the last live-connections answer for ten seconds (B3a, memory only).
+	flowsCache usageFlowsCache
+	// usageFlowsRead replaces the router read in tests; nil means a real SSH session.
+	usageFlowsRead func(ctx context.Context, deviceID string) (string, string)
+	// routerProbe replaces the read-only router fingerprint in tests; nil means the real one.
+	routerProbe func(ctx context.Context, address string) routerProbeResult
 	// leaseNames holds DHCP hostnames per device so any router's leases can name a client.
 	leaseNames leaseCache
 	// wifiLabels names each AP's wireless interfaces from its last client poll.
@@ -93,6 +100,8 @@ type app struct {
 	vlanApplyLocks keyedMutex
 	// vlanAPApplyLocks serialises access-point applies and undos (V5).
 	vlanAPApplyLocks keyedMutex
+	// offloadLocks serialises faster-routing offload changes per device (NO3).
+	offloadLocks keyedMutex
 	// triageRuns keeps runbook progress in memory only (S7c); a run expires after ten minutes.
 	triageRuns triageRegistry
 	// triageLocks allows one runbook per device at a time.
@@ -120,6 +129,11 @@ type app struct {
 	haState haAPIState
 	// radius is nil unless OPENMANAGE_RADIUS_LISTEN is set.
 	radius *radiusServer
+	// probeDeps replaces the device-side port probe; tests set it.
+	probeDeps *portProbeDeps
+	// probeMu and probeLast keep the port probe to one run per five minutes.
+	probeMu   sync.Mutex
+	probeLast time.Time
 }
 
 type contextKey string
@@ -351,6 +365,22 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/firmware/hardware-qualifications", a.createFirmwareHardwareQualification)
 	handle("GET /api/config-schema", a.getConfigSchema)
 	handle("GET /api/devices/{id}/nrsyncd", a.nrsyncdStatusHandler)
+	handle("GET /api/network/mesh", a.getNetworkMesh)
+	// The apply ships on main and the Link by Wi-Fi card uses it; only the new pre-check
+	// and preview routes are dark until the two-device lab run.
+	handleLong("POST /api/network/mesh/apply", time.Duration(meshRollbackSeconds+120)*time.Second, a.applyNetworkMesh)
+	if wifiLinkUnlocked {
+		handle("POST /api/network/mesh/precheck", a.precheckNetworkMesh)
+		handle("POST /api/network/mesh/preview", a.previewNetworkMesh)
+	}
+	handle("GET /api/devices/{id}/status", a.getDeviceStatus)
+	handle("POST /api/devices/{id}/status/read", a.readDeviceStatus)
+	handle("POST /api/devices/{id}/status/logs", a.readDeviceLogs)
+	handle("GET /api/status/settings", a.getStatusSettings)
+	handle("PUT /api/status/settings", a.updateStatusSettings)
+	handle("GET /api/devices/{id}/capabilities", a.deviceCapabilitiesHandler)
+	handleLong("POST /api/devices/{id}/tools", 45*time.Second, a.runDeviceTool)
+	handleLong("POST /api/devices/{id}/locate", 45*time.Second, a.locateDevice)
 	handle("GET /api/wifi/roaming-check", a.roamingCheck)
 	handle("POST /api/wifi/roaming-check/refresh", a.refreshRoamingCheck)
 	handle("GET /api/settings/best-practice", a.practiceCheck)
@@ -378,6 +408,10 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/tidy-up/answer", a.answerTidyUp)
 	handle("GET /api/network-state", a.getNetworkState)
 	handle("GET /api/network-state/version", a.getNetworkStateVersion)
+	if apOnlyUnlocked {
+		handle("POST /api/router/check", a.checkRouter)
+		handle("GET /api/router/prefill", a.getRouterPrefill)
+	}
 	handleLong("POST /api/network-state/refresh", refreshFleetTimeout+10*time.Second, a.refreshNetworkHandler)
 	handleLong("POST /api/devices/{id}/refresh", refreshFleetTimeout+10*time.Second, a.refreshDeviceHandler)
 	handle("GET /api/triage/runbooks", a.listTriageRunbooks)
@@ -440,6 +474,21 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/devices/{id}/setup-plan", a.previewSetupPlan)
 	handle("POST /api/devices/{id}/setup-apply", a.startSetupApply)
 	handle("GET /api/devices/{id}/setup-runs", a.listSetupRuns)
+	if routerSetupUnlocked {
+		handle("POST /api/devices/{id}/router-setup-probe", a.routerSetupProbeHandler)
+	}
+	if sqmUnlocked {
+		handle("GET /api/devices/{id}/sqm", a.getSQM)
+		handle("POST /api/devices/{id}/sqm/check", a.checkSQM)
+		handle("POST /api/devices/{id}/sqm/speedtest", a.runSQMSpeedTest)
+		handle("POST /api/devices/{id}/sqm/not-now", a.notNowSQM)
+		handle("POST /api/devices/{id}/sqm/preview", a.previewSQM)
+		handle("POST /api/devices/{id}/sqm/apply", a.applySQM)
+		handle("GET /api/devices/{id}/sqm/tuner", a.getSQMTuner)
+		handle("PUT /api/devices/{id}/sqm/tuner", a.putSQMTuner)
+		handle("POST /api/devices/{id}/sqm/tuner/run", a.runSQMTuner)
+		handle("POST /api/devices/{id}/sqm/tuner/apply", a.applySQMTuner)
+	}
 	handle("POST /api/first-contact/plan", a.firstContactPlanHandler)
 	handle("POST /api/first-contact/check", a.firstContactCheckHandler)
 	handle("POST /api/devices/{id}/template", a.applyDeviceTemplate)
@@ -465,9 +514,18 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("DELETE /api/bot-chats/{destination}/{chat}", a.deleteBotChatRole)
 	handle("GET /api/guest-bot", a.getGuestBot)
 	handle("PUT /api/guest-bot", a.putGuestBot)
+	if guestBotCreateUnlocked {
+		handle("GET /api/guest-bot/devices", a.listGuestBotDevices)
+		handle("PUT /api/guest-bot/devices", a.putGuestBotDevice)
+	}
 	handle("GET /api/network/topology", a.getNetworkTopology)
 	handle("POST /api/network/topology/refresh", a.refreshNetworkTopology)
+	handleLong("POST /api/network/probe", 2*time.Minute, a.runPortProbe)
 	handle("GET /api/network/links", a.listNetworkLinks)
+	handle("GET /api/connections/asks", a.listConnectionAsks)
+	handle("POST /api/connections/asks/{key}/answer", a.answerConnectionAsk)
+	handle("PUT /api/network/links", a.putNetworkLink)
+	handle("DELETE /api/network/links/{kind}/{id}", a.deleteNetworkLink)
 	handle("GET /api/network/switches", a.listNetworkSwitches)
 	handle("POST /api/network/switches", a.createNetworkSwitch)
 	handle("PATCH /api/network/switches/{id}", a.updateNetworkSwitch)
@@ -489,7 +547,19 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/network/vlan-ssid-applies/{id}/apply", a.applyVLANSSID)
 	handle("POST /api/network/vlan-ssid-applies/{id}/undo", a.undoVLANSSID)
 	handle("GET /api/network/vlan-ssid-applies", a.listVLANSSID)
+	if vlan2Unlocked {
+		handle("POST /api/network/vlan2/mdns/preview", a.previewVLAN2MDNS)
+		handle("POST /api/network/vlan2/ap-guest/preview", a.previewVLAN2APGuest)
+		handle("POST /api/network/vlan2/runs/{id}/apply", a.applyVLAN2)
+		handle("POST /api/network/vlan2/runs/{id}/undo", a.undoVLAN2)
+		handle("GET /api/network/vlan2/runs", a.listVLAN2)
+	}
 	handle("GET /api/ipam", a.listIPAM)
+	if apOnlyUnlocked {
+		handle("POST /api/ipam/sweep", a.runIPAMSweep)
+		handle("POST /api/ipam/leases/import", a.importLeasesHandler)
+		handle("GET /api/ipam/leases/import", a.getImportedLeases)
+	}
 	handle("GET /api/ipam/free", a.ipamFreeAddressHandler)
 	handle("GET /api/ipam/pool-suggestions", a.listPoolSuggestions)
 	handle("GET /api/ipam/queue", a.listIPAMQueue)
@@ -515,10 +585,25 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/ipam/auto-changes/{id}/undo", a.undoAutoChange)
 	handle("POST /api/ipam/auto-changes/{id}/rearm", a.rearmAutoChange)
 	handle("GET /api/devices/{id}/settings", a.getDeviceSettings)
+	handle("GET /api/devices/{id}/watchcat", a.getDeviceWatchcat)
+	handle("POST /api/devices/{id}/watchcat/preview", a.previewDeviceWatchcat)
+	handleLong("POST /api/devices/{id}/watchcat/apply", configBatchApplyTimeout, a.applyDeviceWatchcat)
+	handleLong("POST /api/devices/{id}/watchcat/undo", configBatchApplyTimeout, a.undoDeviceWatchcat)
+	handle("GET /api/devices/{id}/igmp-snooping", a.getDeviceIGMPSnooping)
+	handle("POST /api/devices/{id}/igmp-snooping/preview", a.previewDeviceIGMPSnooping)
+	handleLong("POST /api/devices/{id}/igmp-snooping/apply", configBatchApplyTimeout, a.applyDeviceIGMPSnooping)
+	handleLong("POST /api/devices/{id}/igmp-snooping/undo", configBatchApplyTimeout, a.undoDeviceIGMPSnooping)
+	handle("GET /api/devices/{id}/https-cert", a.getDeviceHTTPSCert)
+	handle("POST /api/devices/{id}/https-cert/preview", a.previewDeviceHTTPSCert)
+	handleLong("POST /api/devices/{id}/https-cert/apply", configBatchApplyTimeout, a.applyDeviceHTTPSCert)
+	handleLong("POST /api/devices/{id}/https-cert/acme", configBatchApplyTimeout, a.applyDeviceHTTPSACME)
+	handleLong("POST /api/devices/{id}/https-cert/redirect", configBatchApplyTimeout, a.applyDeviceHTTPSRedirect)
 	handle("GET /api/devices/{id}/config-change-batches", a.listConfigChangeBatches)
 	handle("POST /api/devices/{id}/config-change-batches", a.previewConfigChangeBatch)
 	handleLong("POST /api/devices/{id}/config-change-batches/{change}/apply", configBatchApplyTimeout, a.applyConfigChangeBatch)
 	handle("POST /api/devices/{id}/config-change-batches/{change}/undo", a.undoBatchPreview)
+	handle("GET /api/devices/{id}/offload", a.getDeviceOffload)
+	handleLong("POST /api/devices/{id}/offload", configBatchApplyTimeout, a.applyDeviceOffload)
 	handle("POST /api/auth/password", a.changeOwnPassword)
 	handle("GET /api/users", a.listUsers)
 	handle("POST /api/users", a.createUser)
@@ -564,10 +649,16 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/usage", a.getUsage)
 	handle("GET /api/usage/clients", a.getClientUsage)
 	handle("GET /api/usage/devices", a.getDeviceUsage)
+	if liveFlowsUnlocked {
+		handle("GET /api/usage/flows", a.getUsageFlows)
+	}
 	handle("DELETE /api/usage", a.clearUsage)
 }
 
 func main() {
+	if handled, code := runKeyRotationCommand(os.Args[1:], os.Stdout, os.Stderr); handled {
+		os.Exit(code)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -807,7 +898,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	if bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(in.Password)) != nil || err != nil {
 		loginAttempts.recordFailure(clientIP, time.Now())
 		loginAttempts.recordFailure(nameKey, time.Now())
-		time.Sleep(300 * time.Millisecond)
+		time.Sleep(loginFailureSleep)
 		writeError(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}
@@ -819,7 +910,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		if !a.checkSecondFactor(r.Context(), user.ID, in.Code) {
 			loginAttempts.recordFailure(clientIP, time.Now())
 			loginAttempts.recordFailure(nameKey, time.Now())
-			time.Sleep(300 * time.Millisecond)
+			time.Sleep(loginFailureSleep)
 			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "that two-step code is not valid", "totp_required": true})
 			return
 		}
@@ -1145,7 +1236,6 @@ func (a *app) forgetDevice(id string) {
 	a.usagePolls.forget(id)
 	a.snapshotRetry.forget(id)
 	a.backupRetry.forget(id)
-	a.portClients.forget(id)
 	a.usageOffload.forget(id)
 	a.usageNlbw.forget(id)
 	a.leaseNames.forget(id)
@@ -1311,6 +1401,8 @@ func securityHeadersWith(next http.Handler, hsts bool) http.Handler {
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			w.Header().Set("Cache-Control", "no-store")
+		} else if r.URL.Path == "/sw.js" {
+			w.Header().Set("Cache-Control", "no-cache")
 		}
 		next.ServeHTTP(w, r)
 	})

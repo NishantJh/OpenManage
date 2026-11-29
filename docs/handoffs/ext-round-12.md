@@ -53,7 +53,7 @@ Round 9 ([ext-cleanup-ui-finish-round9](ext-cleanup-ui-finish-round9.md)) merged
 
 - G1. C4 steps 2-3: shared Wi-Fi, template, optimize on `cmd/openmanage/fleet_run.go`, `shared_wifi.go`, `device_template.go`, `wifi_optimize_apply.go`. Move repeated reap, undo, finish and list helpers onto `fleet_run.go`. No route or JSON diff. Done when: one copy of each helper, tests unchanged, `go vet` clean.
 - G2. Auto channel preview as a background run: `cmd/openmanage/auto_channel_run.go` (`previewAutoChannel` ~:729, `runAutoChannelCycle` ~:252), `handleLong` in `main.go`. POST returns run id at once; page polls. Dry run only. Done when: request under 1 s; Go test for start, poll, failed device; `api.md` updated; Vitest for the poll hook.
-- G4. W5: 65 duplicate selectors in `web/src/theme.css` and `styles.css`. Done when: `node scripts/ui-dead-css.mjs` clean; before and after screenshots pixel-equal on Home, Devices, Wi-Fi, Map, Settings at 1440 and 390, light and dark.
+- G4. W5: DONE, decided option (c) (branch `ext/css-dedupe`). 48 selectors appear in both `theme.css` and `styles.css` (earlier counts 65 and 36 were stale): 3 SAFE merged, 45 RISK kept on purpose (`theme.css` is the later visual layer). `ui-dead-css.mjs` now scans `theme.css` and `settings.css` and skips `scripts/ui-dead-css.allow` (motion kit). Pixel and computed-style gate: zero CSS/DOM differences.
 
 Agent: run `gh pr list --state all` style checks (or GitHub search) and skip any item already merged; say so in the PR body.
 

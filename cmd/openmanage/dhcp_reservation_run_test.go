@@ -237,6 +237,7 @@ func readFake(t *testing.T, f *fakeRouter) []dhcpHost {
 var reservationRunKey = []byte("0123456789abcdef0123456789abcdef")
 
 func TestReservationApplyAddEditRemoveOverSSH(t *testing.T) {
+	fastApplyTiming(t)
 	f := newFakeRouter()
 	open := startFakeRouterSSH(t, f)
 	snaps := 0
@@ -302,7 +303,30 @@ func TestReservationApplyAddEditRemoveOverSSH(t *testing.T) {
 	}
 }
 
+func TestUndoRequestRemovesAnAppliedAddOverSSH(t *testing.T) {
+	fastApplyTiming(t)
+	f := newFakeRouter()
+	deps := reservationDeps{open: startFakeRouterSSH(t, f), snapshot: func(bool) string { return "" }}
+	added := dhcpHostValues{Name: "cam", IP: "192.168.1.30", MACs: []string{"aa:bb:cc:00:00:09"}}
+	add := reservationPlan{Op: reservationOpAdd, Section: "om_0011223344", New: &added}
+	if outcome, detail := runReservationOnDevice(deps, reservationRunKey, add, dhcpHostListDigest(reservationRunKey, readFake(t, f))); outcome != "applied" {
+		t.Fatalf("add: %s %s", outcome, detail)
+	}
+	req, _, why := reservationUndoRequestFor(reservationStored{Op: reservationOpAdd, Section: "om_0011223344"}, reservationSecret{New: &added})
+	if why != "" || req.Op != reservationOpRemove || req.Section != "om_0011223344" {
+		t.Fatalf("undo request = %+v %q", req, why)
+	}
+	f.confirmed, f.applied = false, false
+	if outcome, detail := runReservationOnDevice(deps, reservationRunKey, reservationPlan{Op: req.Op, Section: req.Section, Old: &added}, ""); outcome != "applied" {
+		t.Fatalf("undo remove: %s %s", outcome, detail)
+	}
+	if hosts := readFake(t, f); len(hosts) != 1 || hosts[0].Section != "cfg0a1b2c" {
+		t.Fatalf("hosts after undo = %+v", hosts)
+	}
+}
+
 func TestReservationVerifyFailureRollsBack(t *testing.T) {
+	fastApplyTiming(t)
 	f := newFakeRouter()
 	f.lieAfterApply = true // the fresh session cannot see the new section
 	open := startFakeRouterSSH(t, f)
@@ -357,6 +381,7 @@ func TestReservationSnapshotFailureStopsEverything(t *testing.T) {
 }
 
 func TestReservationApplyRevalidatesLANSubnet(t *testing.T) {
+	fastApplyTiming(t)
 	plan := reservationPlan{Op: "add", Section: "om_0011223344", New: &dhcpHostValues{IP: "192.168.1.30", MACs: []string{"aa:bb:cc:00:00:09"}}}
 	run := func(f *fakeRouter) (string, string) {
 		digest := dhcpHostListDigest(reservationRunKey, readFake(t, f))

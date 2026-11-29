@@ -1,7 +1,7 @@
 import { Button, Callout, Checkbox, Field, TextInput, shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Send } from "lucide-react";
+import { Plug, Send } from "lucide-react";
 import { apiJSON } from "../api";
 import type { HomeAssistantSettings as Settings } from "../types";
 
@@ -122,6 +122,15 @@ export default function HomeAssistantSettings({ onChanged }: { onChanged: () => 
   const configured = Boolean(s?.host);
   return (
     <form className="table-card settings-form" onSubmit={(e) => void save(e)}>
+      <header className="ui-card-head">
+        <span className="ui-tile ui-tile-blue">
+          <Plug size={16} aria-hidden="true" />
+        </span>
+        <div className="ui-card-title">
+          <h2>Home Assistant</h2>
+          <p>Publish room counts over MQTT. Counts only; nothing is written to Home Assistant.</p>
+        </div>
+      </header>
       <details
         key={s ? "loaded" : "loading"}
         className="ha-guide"
@@ -173,8 +182,11 @@ export default function HomeAssistantSettings({ onChanged }: { onChanged: () => 
           device tracking turned on. Save before you press Send test.
         </span>
       </div>
-      {error && <Callout tone="error">{error}</Callout>}
-      {notice && <Callout tone="info">{notice}</Callout>}
+      {error ? (
+        <Callout tone="error">{error}</Callout>
+      ) : notice ? (
+        <Callout tone="info">{notice}</Callout>
+      ) : null}
       {s && s.status !== "" && (
         <Callout tone={s.status === "ok" ? "ok" : "error"}>
           {s.status === "ok" ? "Last attempt worked" : "Last attempt failed"}: {s.message}{" "}
@@ -273,7 +285,6 @@ export default function HomeAssistantSettings({ onChanged }: { onChanged: () => 
         <Button
           variant="secondary"
           type="button"
-          className="secondary"
           disabled={busy !== "" || !s?.host}
           onClick={() => void sendTest()}
         >

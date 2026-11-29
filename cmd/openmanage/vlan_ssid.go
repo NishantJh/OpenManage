@@ -30,35 +30,38 @@ const (
 )
 
 type vlanSSIDRun struct {
-	ID           int64          `json:"id"`
-	APApplyID    int64          `json:"ap_apply_id"`
-	APDeviceID   string         `json:"ap_device_id"`
-	APName       string         `json:"ap_name"`
-	VLANID       int            `json:"vlan_id"`
-	Name         string         `json:"name"`
-	SSID         string         `json:"ssid"`
-	Generated    bool           `json:"generated"`
-	Status       string         `json:"status"`
-	Detail       string         `json:"detail,omitempty"`
-	Ops          []vlanApplyOp  `json:"ops"`
-	UndoOps      []vlanApplyOp  `json:"undo_ops,omitempty"`
-	Changes      []configChange `json:"changes"`
-	CreatedAt    time.Time      `json:"created_at"`
-	ExpiresAt    time.Time      `json:"expires_at"`
-	StartedAt    *time.Time     `json:"started_at,omitempty"`
-	FinishedAt   *time.Time     `json:"finished_at,omitempty"`
-	UndoneAt     *time.Time     `json:"undone_at,omitempty"`
-	guards       map[string]string
-	appliedGuard map[string]string
+	ID              int64          `json:"id"`
+	APApplyID       int64          `json:"ap_apply_id,omitempty"`
+	RouterApplyID   int64          `json:"router_apply_id,omitempty"`
+	APDeviceID      string         `json:"ap_device_id"`
+	APName          string         `json:"ap_name"`
+	VLANID          int            `json:"vlan_id"`
+	Name            string         `json:"name"`
+	SSID            string         `json:"ssid"`
+	Generated       bool           `json:"generated"`
+	Mode            string         `json:"mode,omitempty"`
+	ExistingSection string         `json:"existing_section,omitempty"`
+	Status          string         `json:"status"`
+	Detail          string         `json:"detail,omitempty"`
+	Ops             []vlanApplyOp  `json:"ops"`
+	UndoOps         []vlanApplyOp  `json:"undo_ops,omitempty"`
+	Changes         []configChange `json:"changes"`
+	CreatedAt       time.Time      `json:"created_at"`
+	ExpiresAt       time.Time      `json:"expires_at"`
+	StartedAt       *time.Time     `json:"started_at,omitempty"`
+	FinishedAt      *time.Time     `json:"finished_at,omitempty"`
+	UndoneAt        *time.Time     `json:"undone_at,omitempty"`
+	guards          map[string]string
+	appliedGuard    map[string]string
 }
 
-const vlanSSIDColumns = `id,ap_apply_id,ap_device_id::text,ap_name,vlan_id,name,ssid,generated,status,detail,
+const vlanSSIDColumns = `id,COALESCE(ap_apply_id,0),COALESCE(router_apply_id,0),ap_device_id::text,ap_name,vlan_id,name,ssid,generated,mode,existing_section,status,detail,
 	guards,applied_guards,ops,undo_ops,changes,created_at,expires_at,started_at,finished_at,undone_at`
 
 func scanVLANSSIDRun(row pgx.Row) (vlanSSIDRun, error) {
 	var r vlanSSIDRun
 	var guards, appliedGuards, ops, undoOps, changes []byte
-	err := row.Scan(&r.ID, &r.APApplyID, &r.APDeviceID, &r.APName, &r.VLANID, &r.Name, &r.SSID, &r.Generated,
+	err := row.Scan(&r.ID, &r.APApplyID, &r.RouterApplyID, &r.APDeviceID, &r.APName, &r.VLANID, &r.Name, &r.SSID, &r.Generated, &r.Mode, &r.ExistingSection,
 		&r.Status, &r.Detail, &guards, &appliedGuards, &ops, &undoOps, &changes,
 		&r.CreatedAt, &r.ExpiresAt, &r.StartedAt, &r.FinishedAt, &r.UndoneAt)
 	if err != nil {
@@ -99,30 +102,82 @@ func vlanSSIDSlug(ssid string) string {
 	return b.String()
 }
 
+func vlanSSIDEncryptionFor(info wifiPackageInfo) string {
+	if info.Variant == variantBasic || info.Variant == variantMini {
+		return "psk2"
+	}
+	return vlanSSIDEncryption
+}
+
+func vlanRADIUSConfigured(cfg uciConfig, sec string) bool {
+	base := "wireless." + sec + "."
+	for _, opt := range []string{"auth_server", "acct_server", "dae_server", "auth_secret", "acct_secret"} {
+		if strings.TrimSpace(cfg[base+opt]) != "" {
+			return true
+		}
+	}
+	enc := strings.ToLower(strings.TrimSpace(cfg[base+"encryption"]))
+	switch enc {
+	case "wpa", "wpa2", "wpa3", "wpa-mixed", "wpa3-mixed", "wpa3-192":
+		return true
+	}
+	return strings.Contains(enc, "eap")
+}
+
+// checkVLANSSIDSafety enforces V5b/V7 Wi-Fi guards before generating ops: fail closed on
+// unknown wpad variant, refuse DFS channels (52-144), and keep RADIUS disabled.
+func checkVLANSSIDSafety(cfg uciConfig, info wifiPackageInfo, mode, existingSec string) string {
+	if info.Variant == variantUnknown {
+		return "cannot tell which Wi-Fi package (wpad) is installed on this device; run an inventory check on Updates first"
+	}
+	for _, radio := range uciSections(cfg, "wireless", "wifi-device") {
+		band := strings.ToLower(strings.TrimSpace(cfg["wireless."+radio+".band"]))
+		if band == "2g" || band == "6g" {
+			continue
+		}
+		rawCh := strings.TrimSpace(cfg["wireless."+radio+".channel"])
+		if ch, err := strconv.Atoi(rawCh); err == nil && advisorDFSChannel("5g", ch) {
+			return fmt.Sprintf("radio %s is on DFS channel %d (52-144); move it to a non-DFS channel first", radio, ch)
+		}
+	}
+	if mode == "move" {
+		if !uciSectionPattern.MatchString(existingSec) || cfg["wireless."+existingSec] != "wifi-iface" {
+			return "choose an existing Wi-Fi SSID section on this device"
+		}
+		if vlanRADIUSConfigured(cfg, existingSec) {
+			return "RADIUS/enterprise authentication is off and is not supported here"
+		}
+	}
+	return ""
+}
+
 // vlanSSIDPlan builds the sections and operations. The key is a placeholder; the real
 // passphrase is supplied only when staging.
-func vlanSSIDPlan(cfg uciConfig, name, ssid, slug string, isolate bool) ([]vlanApplyOp, []vlanApplyOp, []configChange, string) {
+func vlanSSIDPlan(cfg uciConfig, name, ssid, slug string, isolate bool, encryption string) ([]vlanApplyOp, []vlanApplyOp, []configChange, string) {
+	if encryption == "" {
+		encryption = vlanSSIDEncryption
+	}
 	radios := uciSections(cfg, "wireless", "wifi-device")
 	if len(radios) == 0 {
-		return nil, nil, nil, "the access point reports no radios"
+		return nil, nil, nil, "the device reports no Wi-Fi radios"
 	}
 	if len(radios) > 8 {
-		return nil, nil, nil, "the access point reports too many radios"
+		return nil, nil, nil, "the device reports too many radios"
 	}
 	for _, sec := range uciSections(cfg, "wireless", "wifi-iface") {
 		if cfg["wireless."+sec+".ssid"] == ssid {
-			return nil, nil, nil, "this SSID already exists on the access point"
+			return nil, nil, nil, "this SSID already exists on the device"
 		}
 	}
 	var ops, undo []vlanApplyOp
 	var changes []configChange
 	for _, radio := range radios {
 		if !uciSectionPattern.MatchString(radio) {
-			return nil, nil, nil, "an unexpected radio name was returned by the access point"
+			return nil, nil, nil, "an unexpected radio name was returned by the device"
 		}
 		section := freeSectionName(cfg, "wireless", "omv_"+slug+"_"+radio)
 		if sectionExists(cfg, "wireless", section) {
-			return nil, nil, nil, "a Wi-Fi section named " + section + " already exists on the access point"
+			return nil, nil, nil, "a Wi-Fi section named " + section + " already exists on the device"
 		}
 		ops = append(ops, vlanApplyOp{Kind: "add_section", Config: "wireless", Section: section, Type: "wifi-iface"})
 		changes = append(changes, configChange{Path: "wireless." + section, Kind: "added", New: "wifi-iface"})
@@ -131,7 +186,7 @@ func vlanSSIDPlan(cfg uciConfig, name, ssid, slug string, isolate bool) ([]vlanA
 			{"mode", "ap"},
 			{"ssid", ssid},
 			{"network", name},
-			{"encryption", vlanSSIDEncryption},
+			{"encryption", encryption},
 		}
 		if isolate {
 			options = append(options, struct{ key, value string }{"isolate", "1"})
@@ -148,10 +203,55 @@ func vlanSSIDPlan(cfg uciConfig, name, ssid, slug string, isolate bool) ([]vlanA
 	return ops, undo, changes, ""
 }
 
+// vlanSSIDMovePlan implements V7: reassign an existing wifi-iface section's network to
+// targetNetwork without altering its SSID or passphrase.
+func vlanSSIDMovePlan(cfg uciConfig, targetNetwork, existingSec string) (string, []vlanApplyOp, []vlanApplyOp, []configChange, string) {
+	if !uciSectionPattern.MatchString(existingSec) || cfg["wireless."+existingSec] != "wifi-iface" {
+		return "", nil, nil, nil, "choose an existing Wi-Fi section on this device"
+	}
+	if mode := strings.TrimSpace(cfg["wireless."+existingSec+".mode"]); mode != "" && mode != "ap" {
+		return "", nil, nil, nil, "only AP Wi-Fi sections can be moved to a VLAN"
+	}
+	if vlanRADIUSConfigured(cfg, existingSec) {
+		return "", nil, nil, nil, "RADIUS/enterprise authentication is off and is not supported here"
+	}
+	oldNet := cfg["wireless."+existingSec+".network"]
+	if oldNet == targetNetwork {
+		return "", nil, nil, nil, "this SSID already points to " + targetNetwork
+	}
+	ssid := strings.TrimSpace(cfg["wireless."+existingSec+".ssid"])
+	if ssid == "" {
+		ssid = existingSec
+	}
+	ops := []vlanApplyOp{{
+		Kind: "set_option", Config: "wireless", Section: existingSec,
+		Option: "network", Value: targetNetwork,
+	}}
+	var undo []vlanApplyOp
+	changeKind := "changed"
+	if oldNet == "" {
+		changeKind = "added"
+		undo = []vlanApplyOp{{Kind: "delete_option", Config: "wireless", Section: existingSec, Option: "network"}}
+	} else {
+		undo = []vlanApplyOp{{Kind: "set_option", Config: "wireless", Section: existingSec, Option: "network", Value: oldNet}}
+	}
+	changes := []configChange{{
+		Path: "wireless." + existingSec + ".network",
+		Kind: changeKind,
+		Old:  oldNet,
+		New:  targetNetwork,
+	}}
+	return ssid, ops, undo, changes, ""
+}
+
 type vlanSSIDPreviewRequest struct {
-	APApplyID  int64  `json:"ap_apply_id"`
-	SSID       string `json:"ssid"`
-	Passphrase string `json:"passphrase,omitempty"`
+	APApplyID            int64  `json:"ap_apply_id,omitempty"`
+	RouterApplyID        int64  `json:"router_apply_id,omitempty"`
+	Mode                 string `json:"mode,omitempty"` // "" / "new", or "move" (V7)
+	ExistingSection      string `json:"existing_section,omitempty"`
+	SSID                 string `json:"ssid,omitempty"`
+	Passphrase           string `json:"passphrase,omitempty"`
+	AcknowledgeReconnect bool   `json:"acknowledge_reconnect,omitempty"`
 }
 
 type vlanSSIDPreview struct {
@@ -165,62 +265,131 @@ func (a *app) previewVLANSSID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in vlanSSIDPreviewRequest
-	if err := decodeJSONBody(w, r, vlanSSIDBodyLimit, &in); err != nil || in.APApplyID <= 0 {
+	if err := decodeJSONBody(w, r, vlanSSIDBodyLimit, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid Wi-Fi mapping request")
 		return
 	}
-	if !validSSID(strings.TrimSpace(in.SSID)) {
-		writeError(w, http.StatusBadRequest, "the SSID must be 1 to 32 printable characters")
+	if (in.APApplyID <= 0 && in.RouterApplyID <= 0) || (in.APApplyID > 0 && in.RouterApplyID > 0) {
+		writeError(w, http.StatusBadRequest, "choose either an applied AP run or a router VLAN apply run")
 		return
 	}
-	ssid := strings.TrimSpace(in.SSID)
-	apRun, err := scanVLANAPApplyRun(a.db.QueryRow(r.Context(), `SELECT `+vlanAPApplyColumns+` FROM vlan_ap_apply_runs WHERE id=$1`, in.APApplyID))
-	if err == pgx.ErrNoRows {
-		writeError(w, http.StatusNotFound, "AP apply not found")
+	mode := strings.TrimSpace(in.Mode)
+	if mode == "" {
+		mode = "new"
+	}
+	if mode != "new" && mode != "move" {
+		writeError(w, http.StatusBadRequest, "mode must be new or move")
 		return
 	}
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not load the AP apply")
+	if mode == "move" && !in.AcknowledgeReconnect {
+		writeError(w, http.StatusBadRequest, "acknowledge that moving an existing SSID makes its clients reconnect")
 		return
 	}
-	if apRun.Status != "applied" {
-		writeError(w, http.StatusConflict, "apply the VLAN on this access point first")
-		return
+
+	var targetDeviceID, targetDeviceName, netName, preset string
+	var vlanID int
+	var apApplyID, routerApplyID int64
+	if in.APApplyID > 0 {
+		apRun, err := scanVLANAPApplyRun(a.db.QueryRow(r.Context(), `SELECT `+vlanAPApplyColumns+` FROM vlan_ap_apply_runs WHERE id=$1`, in.APApplyID))
+		if err == pgx.ErrNoRows {
+			writeError(w, http.StatusNotFound, "AP apply not found")
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not load the AP apply")
+			return
+		}
+		if apRun.Status != "applied" {
+			writeError(w, http.StatusConflict, "apply the VLAN on this access point first")
+			return
+		}
+		apApplyID = apRun.ID
+		targetDeviceID, targetDeviceName, vlanID, netName, preset = apRun.APDeviceID, apRun.APName, apRun.VLANID, apRun.Name, apRun.Preset
+	} else {
+		rRun, err := scanVLANApplyRun(a.db.QueryRow(r.Context(), `SELECT `+vlanApplyRunColumns+` FROM vlan_apply_runs WHERE id=$1`, in.RouterApplyID))
+		if err == pgx.ErrNoRows {
+			writeError(w, http.StatusNotFound, "router VLAN apply not found")
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not load the router VLAN apply")
+			return
+		}
+		if rRun.Status != "applied" {
+			writeError(w, http.StatusConflict, "apply the VLAN on the router first")
+			return
+		}
+		routerApplyID = rRun.ID
+		targetDeviceID, targetDeviceName, vlanID, netName, preset = rRun.RouterDeviceID, rRun.RouterName, rRun.VLANID, rRun.Name, rRun.Preset
 	}
-	cfg, msg := a.readVLANApplyConfig(r.Context(), apRun.APDeviceID)
+
+	cfg, msg := a.readVLANApplyConfig(r.Context(), targetDeviceID)
 	if msg != "" {
 		writeError(w, http.StatusConflict, msg)
 		return
 	}
 	netInfo := parseNetworkConfig(cfg)
-	iface, ok := findInterface(cfg, apRun.Name)
-	wantDevice := netInfo.Bridge + "." + strconv.Itoa(apRun.VLANID)
-	if !ok || cfg["network."+iface+".device"] != wantDevice {
-		writeError(w, http.StatusConflict, "the access point does not carry this VLAN interface; apply V5a first")
+	iface, ok := findInterface(cfg, netName)
+	wantBridgeVLAN := netInfo.Bridge + "." + strconv.Itoa(vlanID)
+	wantRouterBridge := "br-" + netName
+	devOpt := cfg["network."+iface+".device"]
+	if !ok || (in.APApplyID > 0 && devOpt != wantBridgeVLAN) || (in.RouterApplyID > 0 && devOpt != wantBridgeVLAN && devOpt != wantRouterBridge) {
+		writeError(w, http.StatusConflict, "the device does not carry this VLAN interface yet; apply the VLAN first")
 		return
 	}
-	generated := in.Passphrase == ""
-	passphrase := in.Passphrase
-	if generated {
-		if passphrase, err = generateWifiPassphrase(); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not generate a passphrase")
+
+	pkgInfo := a.deviceWifiPackageInfo(r.Context(), targetDeviceID)
+	if safetyMsg := checkVLANSSIDSafety(cfg, pkgInfo, mode, strings.TrimSpace(in.ExistingSection)); safetyMsg != "" {
+		writeError(w, http.StatusConflict, safetyMsg)
+		return
+	}
+
+	var ssid string
+	var generated bool
+	var passphrase string
+	var ops, undo []vlanApplyOp
+	var changes []configChange
+	if mode == "move" {
+		existingSec := strings.TrimSpace(in.ExistingSection)
+		ssid, ops, undo, changes, msg = vlanSSIDMovePlan(cfg, netName, existingSec)
+		if msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
 			return
 		}
-	} else if !validWifiPassphrase(passphrase) {
-		writeError(w, http.StatusBadRequest, "the passphrase must be 8 to 63 printable characters")
-		return
+	} else {
+		ssid = strings.TrimSpace(in.SSID)
+		if !validSSID(ssid) {
+			writeError(w, http.StatusBadRequest, "the SSID must be 1 to 32 printable characters")
+			return
+		}
+		generated = in.Passphrase == ""
+		passphrase = in.Passphrase
+		if generated {
+			var err error
+			if passphrase, err = generateWifiPassphrase(); err != nil {
+				writeError(w, http.StatusInternalServerError, "could not generate a passphrase")
+				return
+			}
+		} else if !validWifiPassphrase(passphrase) {
+			writeError(w, http.StatusBadRequest, "the passphrase must be 8 to 63 printable characters")
+			return
+		}
+		isolate := preset == "guest"
+		ops, undo, changes, msg = vlanSSIDPlan(cfg, netName, ssid, vlanSSIDSlug(ssid), isolate, vlanSSIDEncryptionFor(pkgInfo))
+		if msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
 	}
-	isolate := apRun.Preset == "guest"
-	ops, undo, changes, msg := vlanSSIDPlan(cfg, apRun.Name, ssid, vlanSSIDSlug(ssid), isolate)
-	if msg != "" {
-		writeError(w, http.StatusBadRequest, msg)
-		return
-	}
+
 	guards := vlanApplyGuards(cfg, ops)
-	key, err := encryptionKey()
-	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "Wi-Fi passphrases are disabled: server encryption key is not configured")
-		return
+	var key []byte
+	if mode == "new" {
+		var err error
+		if key, err = encryptionKey(); err != nil {
+			writeError(w, http.StatusServiceUnavailable, "Wi-Fi passphrases are disabled: server encryption key is not configured")
+			return
+		}
 	}
 	user := r.Context().Value(userContextKey).(authUser)
 	now := time.Now().UTC()
@@ -228,36 +397,37 @@ func (a *app) previewVLANSSID(w http.ResponseWriter, r *http.Request) {
 	opsJSON, _ := json.Marshal(ops)
 	undoJSON, _ := json.Marshal(undo)
 	guardsJSON, _ := json.Marshal(guards)
-	// A newer preview for this AP replaces older unused previews and wipes their secret.
 	if _, err := a.db.Exec(r.Context(), `UPDATE vlan_ssid_runs SET status='expired', detail='replaced by a newer preview',
-		secret_ciphertext=NULL, finished_at=NOW() WHERE ap_device_id=$1 AND status='previewed'`, apRun.APDeviceID); err != nil {
+		secret_ciphertext=NULL, finished_at=NOW() WHERE ap_device_id=$1 AND status='previewed'`, targetDeviceID); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the Wi-Fi mapping preview")
 		return
 	}
 	var id int64
-	err = a.db.QueryRow(r.Context(), `INSERT INTO vlan_ssid_runs
-		(ap_apply_id,ap_device_id,ap_name,vlan_id,name,ssid,generated,status,guards,ops,undo_ops,changes,created_by,expires_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,'previewed',$8,$9,$10,$11,$12,$13) RETURNING id`,
-		apRun.ID, apRun.APDeviceID, apRun.APName, apRun.VLANID, apRun.Name, ssid, generated,
+	err := a.db.QueryRow(r.Context(), `INSERT INTO vlan_ssid_runs
+		(ap_apply_id,router_apply_id,ap_device_id,ap_name,vlan_id,name,ssid,generated,mode,existing_section,status,guards,ops,undo_ops,changes,created_by,expires_at)
+		VALUES (NULLIF($1,0),NULLIF($2,0),$3,$4,$5,$6,$7,$8,$9,$10,'previewed',$11,$12,$13,$14,$15,$16) RETURNING id`,
+		apApplyID, routerApplyID, targetDeviceID, targetDeviceName, vlanID, netName, ssid, generated, mode, strings.TrimSpace(in.ExistingSection),
 		string(guardsJSON), string(opsJSON), string(undoJSON), string(changesJSON), user.ID, now.Add(vlanSSIDPreviewTTL)).Scan(&id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the Wi-Fi mapping preview")
 		return
 	}
-	ciphertext, err := sealSecret(key, []byte(passphrase), vlanSSIDAAD(id, apRun.APDeviceID))
-	if err != nil {
-		_, _ = a.db.Exec(r.Context(), `DELETE FROM vlan_ssid_runs WHERE id=$1`, id)
-		writeError(w, http.StatusInternalServerError, "could not seal the passphrase")
-		return
+	if mode == "new" {
+		ciphertext, err := sealSecret(key, []byte(passphrase), vlanSSIDAAD(id, targetDeviceID))
+		if err != nil {
+			_, _ = a.db.Exec(r.Context(), `DELETE FROM vlan_ssid_runs WHERE id=$1`, id)
+			writeError(w, http.StatusInternalServerError, "could not seal the passphrase")
+			return
+		}
+		if _, err := a.db.Exec(r.Context(), `UPDATE vlan_ssid_runs SET secret_ciphertext=$2 WHERE id=$1`, id, ciphertext); err != nil {
+			_, _ = a.db.Exec(r.Context(), `DELETE FROM vlan_ssid_runs WHERE id=$1`, id)
+			writeError(w, http.StatusInternalServerError, "could not save the Wi-Fi mapping preview")
+			return
+		}
 	}
-	if _, err := a.db.Exec(r.Context(), `UPDATE vlan_ssid_runs SET secret_ciphertext=$2 WHERE id=$1`, id, ciphertext); err != nil {
-		_, _ = a.db.Exec(r.Context(), `DELETE FROM vlan_ssid_runs WHERE id=$1`, id)
-		writeError(w, http.StatusInternalServerError, "could not save the Wi-Fi mapping preview")
-		return
-	}
-	run := vlanSSIDRun{ID: id, APApplyID: apRun.ID, APDeviceID: apRun.APDeviceID, APName: apRun.APName,
-		VLANID: apRun.VLANID, Name: apRun.Name, SSID: ssid, Generated: generated, Status: "previewed",
-		Ops: ops, UndoOps: undo, Changes: changes, CreatedAt: now, ExpiresAt: now.Add(vlanSSIDPreviewTTL), guards: guards}
+	run := vlanSSIDRun{ID: id, APApplyID: apApplyID, RouterApplyID: routerApplyID, APDeviceID: targetDeviceID, APName: targetDeviceName,
+		VLANID: vlanID, Name: netName, SSID: ssid, Generated: generated, Mode: mode, ExistingSection: strings.TrimSpace(in.ExistingSection),
+		Status: "previewed", Ops: ops, UndoOps: undo, Changes: changes, CreatedAt: now, ExpiresAt: now.Add(vlanSSIDPreviewTTL), guards: guards}
 	out := vlanSSIDPreview{vlanSSIDRun: run}
 	if generated {
 		out.Passphrase = passphrase
@@ -277,12 +447,29 @@ func (a *app) undoVLANSSID(w http.ResponseWriter, r *http.Request) {
 	a.startVLANSSID(w, r, true)
 }
 
-// vlanSSIDAPReady re-checks the V5a precondition at apply time: the AP run is still
-// applied and the AP still carries the VLAN interface.
+// vlanSSIDAPReady re-checks the V5a/V4 precondition at apply time: the underlying VLAN
+// run is still applied and the target device still carries the VLAN interface.
 func (a *app) vlanSSIDAPReady(ctx context.Context, run vlanSSIDRun) string {
-	apRun, err := scanVLANAPApplyRun(a.db.QueryRow(ctx, `SELECT `+vlanAPApplyColumns+` FROM vlan_ap_apply_runs WHERE id=$1`, run.APApplyID))
-	if err != nil || apRun.Status != "applied" {
-		return "the access point VLAN run is no longer applied; apply V5a again"
+	if run.APApplyID > 0 {
+		apRun, err := scanVLANAPApplyRun(a.db.QueryRow(ctx, `SELECT `+vlanAPApplyColumns+` FROM vlan_ap_apply_runs WHERE id=$1`, run.APApplyID))
+		if err != nil || apRun.Status != "applied" {
+			return "the access point VLAN run is no longer applied; apply V5a again"
+		}
+		cfg, msg := a.readVLANApplyConfig(ctx, run.APDeviceID)
+		if msg != "" {
+			return msg
+		}
+		netInfo := parseNetworkConfig(cfg)
+		iface, ok := findInterface(cfg, run.Name)
+		want := netInfo.Bridge + "." + strconv.Itoa(run.VLANID)
+		if !ok || cfg["network."+iface+".device"] != want {
+			return "the access point no longer carries the VLAN interface; apply V5a again"
+		}
+		return ""
+	}
+	rRun, err := scanVLANApplyRun(a.db.QueryRow(ctx, `SELECT `+vlanApplyRunColumns+` FROM vlan_apply_runs WHERE id=$1`, run.RouterApplyID))
+	if err != nil || rRun.Status != "applied" {
+		return "the router VLAN run is no longer applied; apply the router change again"
 	}
 	cfg, msg := a.readVLANApplyConfig(ctx, run.APDeviceID)
 	if msg != "" {
@@ -290,9 +477,11 @@ func (a *app) vlanSSIDAPReady(ctx context.Context, run vlanSSIDRun) string {
 	}
 	netInfo := parseNetworkConfig(cfg)
 	iface, ok := findInterface(cfg, run.Name)
-	want := netInfo.Bridge + "." + strconv.Itoa(run.VLANID)
-	if !ok || cfg["network."+iface+".device"] != want {
-		return "the access point no longer carries the VLAN interface; apply V5a again"
+	wantBridgeVLAN := netInfo.Bridge + "." + strconv.Itoa(run.VLANID)
+	wantRouterBridge := "br-" + run.Name
+	devOpt := cfg["network."+iface+".device"]
+	if !ok || (devOpt != wantBridgeVLAN && devOpt != wantRouterBridge) {
+		return "the router no longer carries this VLAN interface; apply the router change again"
 	}
 	return ""
 }
@@ -365,7 +554,7 @@ func (a *app) startVLANSSID(w http.ResponseWriter, r *http.Request, undo bool) {
 		return
 	}
 	var passphrase string
-	if !undo {
+	if !undo && run.Mode != "move" {
 		key, err := encryptionKey()
 		if err != nil {
 			writeError(w, http.StatusServiceUnavailable, "Wi-Fi passphrases are disabled: server encryption key is not configured")

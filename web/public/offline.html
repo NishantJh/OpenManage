@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Offline — OpenManage</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f2f4fb;
+        --surface: #ffffff;
+        --line: #e7eaf0;
+        --text: #101828;
+        --text-soft: #344054;
+        --muted: #667085;
+        --primary: #3b5bfd;
+        --primary-hover: #2f4be0;
+        --primary-ink: #ffffff;
+        --primary-soft: #eef1ff;
+        --primary-text: #2f4be0;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a0f1e;
+          --surface: #121930;
+          --line: #232e52;
+          --text: #e9f0f8;
+          --text-soft: #c2cedc;
+          --muted: #8e9db1;
+          --primary: #2dd4bf;
+          --primary-hover: #22c8b5;
+          --primary-ink: #04211d;
+          --primary-soft: rgba(45, 212, 191, 0.12);
+          --primary-text: #5eead4;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+      }
+
+      body {
+        display: grid;
+        place-items: center;
+        padding: 24px 16px;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        font-size: 14px;
+        line-height: 1.55;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 420px;
+        padding: 28px 24px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        text-align: center;
+      }
+
+      .badge {
+        display: inline-grid;
+        place-items: center;
+        width: 52px;
+        height: 52px;
+        margin-bottom: 16px;
+        border-radius: 14px;
+        background: var(--primary-soft);
+        color: var(--primary-text);
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 22px;
+        font-weight: 700;
+        line-height: 1.25;
+        letter-spacing: -0.02em;
+      }
+
+      p {
+        margin: 0 0 22px;
+        color: var(--text-soft);
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: center;
+      }
+
+      a.btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 132px;
+        min-height: 44px;
+        padding: 10px 20px;
+        border-radius: 11px;
+        background: var(--primary);
+        color: var(--primary-ink);
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      a.btn:hover {
+        background: var(--primary-hover);
+      }
+
+      a.link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 10px 16px;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        color: var(--text);
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      a.btn:focus-visible,
+      a.link:focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+      }
+
+      @media (forced-colors: active) {
+        .card {
+          border-color: CanvasText;
+        }
+        a.btn,
+        a.link {
+          border: 1px solid ButtonText;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="badge" aria-hidden="true">
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 20h.01" />
+          <path d="M8.5 16.429a5 5 0 0 1 7 0" />
+          <path d="M5 12.859a10 10 0 0 1 5.17-2.69" />
+          <path d="M19 12.859a10 10 0 0 0-2.007-1.523" />
+          <path d="M2 8.82a15 15 0 0 1 4.177-2.643" />
+          <path d="M22 8.82a15 15 0 0 0-11.288-3.764" />
+          <path d="m2 2 20 20" />
+        </svg>
+      </div>
+      <h1>You are offline</h1>
+      <p>
+        OpenManage cannot reach your server right now. Check your network connection and try again.
+      </p>
+      <div class="actions">
+        <a class="btn" href="">Try again</a>
+        <a class="link" href="/">Open Home</a>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,7 +1,7 @@
 import { Button, Callout, Checkbox, Field, Select, StatusPill, TextInput, shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, SlidersHorizontal } from "lucide-react";
 import { apiJSON } from "../api";
 import type { HAPlacement } from "../types";
 
@@ -129,6 +129,15 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
   const areaName = new Map((s?.areas ?? []).map((a) => [a.area_id, a.name]));
   return (
     <form className="table-card settings-form" onSubmit={save}>
+      <header className="ui-card-head">
+        <span className="ui-tile ui-tile-teal">
+          <SlidersHorizontal size={16} aria-hidden="true" />
+        </span>
+        <div className="ui-card-title">
+          <h2>Home Assistant room hints</h2>
+          <p>Read-only. Home Assistant devices with a room train the room map.</p>
+        </div>
+      </header>
       <details
         key={s ? "loaded" : "loading"}
         className="ha-guide"
@@ -249,7 +258,6 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
         <Button
           variant="secondary"
           type="button"
-          className="secondary"
           disabled={busy !== "" || !s?.url || !s?.token_set}
           onClick={sync}
         >

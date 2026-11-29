@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Cable, Network, Pencil, Plus, RefreshCw, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
+import { fetchConnectionLinks } from "../connectionsApi";
+import { isApOnlyMode, routerKindOf } from "../networkMode";
 import { useNetworkState, useSharedUsage } from "../networkState";
 import { navigate } from "../nav";
+import { connectionLook, linkLookWord } from "../topologyGraph";
 import type {
+  ConnectionLink,
   NetworkPort,
   NetworkSwitch,
   NetworkTopology,
@@ -19,12 +23,14 @@ import {
   Disclosure,
   EmptyState,
   Field,
+  Select,
   StatusPill,
   TextInput,
   timeAgo,
   useConfirm,
 } from "./ui";
 import NetworkTopologyGraph from "./NetworkTopologyGraph";
+import ConnectionAskCard from "./ConnectionAskCard";
 
 const statusTone = { ready: "ok", unsupported: "warn", unreadable: "bad" } as const;
 const statusText = {
@@ -50,7 +56,16 @@ const linkText: Record<string, string> = {
   unknown: "Unknown",
 };
 
-const emptySwitchForm = { id: "", name: "", address: "", port_count: "", notes: "" };
+const emptySwitchForm = {
+  id: "",
+  name: "",
+  address: "",
+  port_count: "",
+  notes: "",
+  uplink_kind: "auto",
+  uplink_name: "",
+  uplink_port: "",
+};
 const portNotePattern = /^[A-Za-z0-9_.@:-]{1,32}$/;
 
 function vlanText(vlans?: NetworkPort["vlans"]) {
@@ -171,7 +186,14 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   const [switches, setSwitches] = useState<NetworkSwitch[]>([]);
   const [clients, setClients] = useState<WifiClient[]>([]);
   const [clientWarning, setClientWarning] = useState("");
-  const { refresh: refreshState } = useNetworkState();
+  // null means the connections endpoint could not be read; [] means it answered with no rows.
+  const [connectionLinks, setConnectionLinks] = useState<ConnectionLink[] | null>(null);
+  const networkState = useNetworkState();
+  const refreshState = networkState.refresh;
+  const apOnly = isApOnlyMode(networkState.state);
+  const routerKind = routerKindOf(networkState.state);
+  // C3 also puts the same rows in the shared snapshot; use them when the endpoint is missing.
+  const sharedLinks = networkState.state?.links;
   const usage: UsageInterface[] = useSharedUsage()?.interfaces ?? [];
   const [switchError, setSwitchError] = useState("");
   const [switchBusy, setSwitchBusy] = useState(false);
@@ -186,7 +208,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
     setError("");
     setClientWarning("");
     try {
-      const [t, c] = await Promise.all([
+      const [t, c, l] = await Promise.all([
         apiJSON<NetworkTopology>(
           live ? "/api/network/topology/refresh" : "/api/network/topology",
           live ? "POST" : "GET",
@@ -201,10 +223,14 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
           undefined,
           "Could not load Wi-Fi clients",
         ).catch(() => null),
+        // The connections feed is optional while C3 lands: no answer means the graph keeps
+        // today's wiring/FDB drawing instead of showing an error for the whole page.
+        fetchConnectionLinks(),
       ]);
       if (seq !== loadSeq.current) return;
       setTopology(t);
       setClients(c ?? []);
+      setConnectionLinks(l);
       if (live) void refreshState(); // a live read changes the wired clients too
       setClientWarning(
         c === null
@@ -217,6 +243,14 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
     } finally {
       if (seq === loadSeq.current) setLoading(false);
     }
+  }
+  // One read of the saved links, used after a fix or its undo. A new switch arrives with the
+  // fix ("Add a switch here"), so the inventory is re-read too. A failure keeps the last drawing.
+  async function loadLinks() {
+    setConnectionLinks(await fetchConnectionLinks());
+  }
+  async function refreshLinks() {
+    await Promise.all([loadLinks(), loadSwitches()]);
   }
   async function loadSwitches() {
     try {
@@ -245,6 +279,9 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       address: switchForm.address.trim(),
       port_count: Number(switchForm.port_count) || 0,
       notes: switchForm.notes.trim(),
+      uplink_kind: switchForm.uplink_kind || "auto",
+      uplink_name: switchForm.uplink_kind === "switch" ? switchForm.uplink_name : "",
+      uplink_port: switchForm.uplink_kind === "auto" ? "" : switchForm.uplink_port.trim(),
     };
     try {
       if (switchForm.id)
@@ -301,6 +338,9 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
       address: s.address,
       port_count: String(s.port_count),
       notes: s.notes,
+      uplink_kind: s.uplink_kind || "auto",
+      uplink_name: s.uplink_name || "",
+      uplink_port: s.uplink_port || "",
     });
   }
   // Update one port's note in place; a reload would ask every device again.
@@ -330,6 +370,31 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
 
   const devices = topology?.devices ?? [];
   const links = topology?.links ?? [];
+  const storeLinks = connectionLinks ?? sharedLinks ?? [];
+  const hasLinkFeed = connectionLinks !== null || sharedLinks !== undefined;
+  // The table reads the same store rows as the map when the feed answered, so the two cannot
+  // disagree about a device's parent. Rows for nodes missing from this read are left out too,
+  // so the table never lists a box the map does not draw. The older seen-behind table stays as
+  // the fallback.
+  const topologyDeviceIDs = new Set(devices.map((d) => d.device_id));
+  const topologySwitchIDs = new Set(switches.map((s) => s.id));
+  const savedLinks = storeLinks.filter((l) =>
+    l.child_kind === "device"
+      ? topologyDeviceIDs.has(l.child_id)
+      : l.child_kind === "switch"
+        ? topologySwitchIDs.has(l.child_id)
+        : false,
+  );
+  // C3's rows carry ids only; the names come from the devices and switches already on the page.
+  const deviceNameByID = new Map(devices.map((d) => [d.device_id, d.device_name]));
+  const switchNameByID = new Map(switches.map((s) => [s.id, s.name]));
+  const linkNodeName = (kind: string, id: string) =>
+    kind === "internet"
+      ? "The internet"
+      : kind === "device"
+        ? deviceNameByID.get(id)
+        : switchNameByID.get(id);
+  const showSavedLinks = hasLinkFeed && savedLinks.length > 0;
   const ready = devices.filter((d) => d.status === "ready").length;
   const switchGroups = new Map<string, { name: string; devices: typeof devices }>();
   for (const d of devices) {
@@ -355,6 +420,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   }
   return (
     <div className="network-topology">
+      <ConnectionAskCard role={role} />
       {!isAdmin && (
         <div className="notice">
           Live ports and VLANs are administrator-only. The switch inventory below is visible to any
@@ -417,12 +483,19 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
               switches={switches}
               clients={clients}
               usage={usage}
+              connectionLinks={storeLinks}
+              hasLinkFeed={hasLinkFeed}
+              canEdit={isAdmin}
+              apOnly={apOnly}
+              routerKind={routerKind}
+              onLinksChanged={refreshLinks}
             />
           )}
           {topology && devices.length > 0 && (
             <p className="muted">
-              {ready} of {devices.length} device{devices.length === 1 ? "" : "s"} ready for VLAN
-              planning. Management stays on the untagged default VLAN; a new VLAN is only added.
+              {apOnly
+                ? "Showing your access points behind your unmanaged main router. Add an OpenWrt router to plan VLANs."
+                : `${ready} of ${devices.length} device${devices.length === 1 ? "" : "s"} ready for VLAN planning. Management stays on the untagged default VLAN; a new VLAN is only added.`}
             </p>
           )}
         </Card>
@@ -582,6 +655,63 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
                   onChange={(v) => setSwitchForm({ ...switchForm, notes: v })}
                 />
               </Field>
+              <Field
+                label="Plugged into"
+                help="Optional. Pick from the list so a typo cannot invent a switch."
+              >
+                <Select
+                  value={
+                    switchForm.uplink_kind === "switch"
+                      ? "switch:" + switchForm.uplink_name
+                      : switchForm.uplink_kind
+                  }
+                  onChange={(v) =>
+                    setSwitchForm(
+                      v.startsWith("switch:")
+                        ? {
+                            ...switchForm,
+                            uplink_kind: "switch",
+                            uplink_name: v.slice("switch:".length),
+                          }
+                        : { ...switchForm, uplink_kind: v, uplink_name: "" },
+                    )
+                  }
+                  options={[
+                    { value: "auto", label: "Not set" },
+                    { value: "router", label: "The router" },
+                    ...switches
+                      .filter((s) => s.id !== switchForm.id)
+                      .map((s) => ({ value: "switch:" + s.name, label: s.name })),
+                    ...(switchForm.uplink_kind === "switch" &&
+                    switchForm.uplink_name &&
+                    !switches.some(
+                      (s) => s.id !== switchForm.id && s.name === switchForm.uplink_name,
+                    )
+                      ? [
+                          {
+                            value: "switch:" + switchForm.uplink_name,
+                            label: switchForm.uplink_name + " (not in the list)",
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              </Field>
+              {switchForm.uplink_kind !== "auto" && (
+                <Field
+                  label={
+                    switchForm.uplink_kind === "router" ? "Router port" : "Port on that switch"
+                  }
+                  help="Optional."
+                >
+                  <TextInput
+                    value={switchForm.uplink_port}
+                    maxLength={64}
+                    placeholder="e.g. eth1 or 4"
+                    onChange={(v) => setSwitchForm({ ...switchForm, uplink_port: v })}
+                  />
+                </Field>
+              )}
             </div>
             <div className="row-actions">
               <Button
@@ -607,56 +737,113 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
         )}
       </Card>
 
-      {isAdmin && topology && links.length > 0 && (
+      {isAdmin && topology && (showSavedLinks || links.length > 0) && (
         <Card
           icon={<Wifi size={18} />}
           title="Connections"
           tone="blue"
-          subtitle="Which port each device was last seen behind. Routers have no uplink."
+          subtitle={
+            showSavedLinks
+              ? "Where each device and switch is plugged in, with both ports. Fix a line on the map above."
+              : "Which port each device was last seen behind. Routers have no uplink."
+          }
         >
-          <DataTable
-            columns={[
-              { key: "device", label: "DEVICE", render: (l) => <b>{l.device_name}</b> },
-              {
-                key: "link",
-                label: "LINK",
-                render: (l) => (
-                  <StatusPill
-                    tone={l.kind === "wired" ? "ok" : l.kind === "wifi" ? "warn" : "mute"}
-                  >
-                    {linkText[l.kind] ?? l.kind}
-                  </StatusPill>
-                ),
-              },
-              {
-                key: "behind",
-                label: "CONNECTED TO",
-                render: (l) =>
-                  l.behind_device_name ? (
+          {showSavedLinks ? (
+            <DataTable
+              columns={[
+                {
+                  key: "device",
+                  label: "DEVICE",
+                  render: (l) => <b>{linkNodeName(l.child_kind, l.child_id) ?? "Unknown"}</b>,
+                },
+                {
+                  key: "link",
+                  label: "LINK",
+                  render: (l) => (
+                    <StatusPill tone={l.medium === "cable" ? "ok" : "warn"}>
+                      {l.medium === "cable" ? "Wired cable" : "Wireless backhaul"}
+                    </StatusPill>
+                  ),
+                },
+                {
+                  key: "parent",
+                  label: "PLUGGED INTO",
+                  render: (l) => (
                     <>
-                      {l.behind_device_name}
-                      {l.port && (
+                      {linkNodeName(l.parent_kind, l.parent_id) ?? "Unknown"}
+                      {(l.child_port || l.parent_port) && (
                         <>
                           {" "}
-                          · port <code>{l.port}</code>
+                          · <code>{l.child_port || "?"}</code> → <code>{l.parent_port || "?"}</code>
                         </>
                       )}
                     </>
-                  ) : (
-                    <span className="muted">{l.note}</span>
                   ),
-              },
-              {
-                key: "mac",
-                label: "SEEN AS",
-                render: (l) =>
-                  l.mac_hint ? <code>{l.mac_hint}</code> : <span className="muted">—</span>,
-              },
-            ]}
-            rows={links}
-            rowKey={(l) => l.device_id}
-            empty="No connections seen."
-          />
+                },
+                {
+                  key: "sure",
+                  label: "HOW SURE",
+                  render: (l) => {
+                    const look = connectionLook(l);
+                    return (
+                      <StatusPill
+                        tone={look === "unsure" ? "warn" : look === "guess" ? "info" : "ok"}
+                      >
+                        {linkLookWord[look]}
+                      </StatusPill>
+                    );
+                  },
+                },
+              ]}
+              rows={savedLinks}
+              rowKey={(l) => l.child_kind + ":" + l.child_id}
+              empty="No connections saved."
+            />
+          ) : (
+            <DataTable
+              columns={[
+                { key: "device", label: "DEVICE", render: (l) => <b>{l.device_name}</b> },
+                {
+                  key: "link",
+                  label: "LINK",
+                  render: (l) => (
+                    <StatusPill
+                      tone={l.kind === "wired" ? "ok" : l.kind === "wifi" ? "warn" : "mute"}
+                    >
+                      {linkText[l.kind] ?? l.kind}
+                    </StatusPill>
+                  ),
+                },
+                {
+                  key: "behind",
+                  label: "CONNECTED TO",
+                  render: (l) =>
+                    l.behind_device_name ? (
+                      <>
+                        {l.behind_device_name}
+                        {l.port && (
+                          <>
+                            {" "}
+                            · port <code>{l.port}</code>
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      <span className="muted">{l.note}</span>
+                    ),
+                },
+                {
+                  key: "mac",
+                  label: "SEEN AS",
+                  render: (l) =>
+                    l.mac_hint ? <code>{l.mac_hint}</code> : <span className="muted">—</span>,
+                },
+              ]}
+              rows={links}
+              rowKey={(l) => l.device_id}
+              empty="No connections seen."
+            />
+          )}
         </Card>
       )}
 

@@ -187,6 +187,7 @@ type deviceUsage struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	MACHint string `json:"mac_hint"`
+	MAC     string `json:"mac,omitempty"` // administrators only
 	IP      string `json:"ip,omitempty"`
 	WiFi    bool   `json:"wifi"`
 	Down    int64  `json:"down_bytes"`
@@ -287,6 +288,12 @@ func (a *app) getDeviceUsage(w http.ResponseWriter, r *http.Request) {
 	sort.SliceStable(out.Devices, func(i, j int) bool {
 		return out.Devices[i].Down+out.Devices[i].Up > out.Devices[j].Down+out.Devices[j].Up
 	})
+	if user, ok := r.Context().Value(userContextKey).(authUser); ok && canDo(user.Role, "see_client_macs") {
+		macs := a.clientMACsByID(r.Context())
+		for i := range out.Devices {
+			out.Devices[i].MAC = macs[out.Devices[i].ID]
+		}
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 

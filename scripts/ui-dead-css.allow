@@ -1,0 +1,5 @@
+# Classes ui-dead-css.mjs must not report: documented API with no string in web/src/**/*.{ts,tsx}.
+# Format: name reason
+m-press   motion kit (docs/ui.md): press feedback class for any control
+m-lift    motion kit (docs/ui.md): hover lift class for any card
+m-shimmer motion kit (docs/ui.md): loading shimmer class for any placeholder

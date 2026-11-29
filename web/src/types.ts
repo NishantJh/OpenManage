@@ -13,6 +13,44 @@ export type Device = {
   has_key: boolean;
   wifi_absent: boolean;
 };
+export type DeviceStatusRoute = {
+  family: string;
+  target: string;
+  gateway?: string;
+  device?: string;
+  metric?: number;
+  line: string;
+};
+export type DeviceStatusSnapshot = {
+  read_at: string;
+  routes: DeviceStatusRoute[];
+  connections: { used: number; max: number };
+  counters: string[];
+  processes: { total: number; rows: string[] };
+};
+export type DeviceLogLine = { text: string };
+export type DeviceLogs = {
+  kind: string;
+  lines: DeviceLogLine[];
+  truncated: boolean;
+  read_at: string;
+};
+export type StatusSettings = { logs_for_operators: boolean };
+export type DeviceCapabilities = {
+  bands: string[];
+  full_wpad: boolean;
+  wpad_known: boolean;
+  hostapd_utils: boolean;
+  switch_known: boolean;
+  switch_kind?: string;
+  locate_led?: string;
+};
+export type DeviceToolResult = {
+  tool: string;
+  target: string;
+  output: string;
+  ran_at: string;
+};
 export type AuditEvent = {
   id: number;
   username: string;
@@ -198,7 +236,7 @@ export type DeviceSettingsSchema = {
 };
 export type PendingSectionOp = {
   id: string;
-  op: "add_section" | "delete_section" | "reorder";
+  op: "add_section" | "delete_section" | "edit_section" | "reorder";
   config: string;
   section?: string;
   section_type: string;
@@ -211,14 +249,18 @@ export type ConfigBatchItem = {
   label: string;
   old_value: string;
   new_value: string;
-  op?: "set" | "unset" | "add_section" | "delete_section" | "reorder";
+  op?: "set" | "unset" | "add_section" | "delete_section" | "edit_section" | "reorder";
   config?: string;
   section?: string;
   section_type?: string;
   values?: Record<string, string>;
+  old_values?: Record<string, string>;
   order?: string[];
   old_order?: string[];
   created_section?: string;
+  default_route?: boolean;
+  management?: boolean;
+  address_change?: boolean;
 };
 export type ConfigChangeBatchRecord = ConfigChangeRecord & {
   changes: ConfigBatchItem[];
@@ -280,6 +322,16 @@ export type RadiusStatus = {
 };
 export type WallMaterial = "open" | "glass" | "drywall" | "wood" | "brick" | "concrete";
 export type FloorWalls = { n?: WallMaterial; e?: WallMaterial; s?: WallMaterial; w?: WallMaterial };
+export type DoorKind = "doorway" | "door" | "glass";
+export type FloorDoor = {
+  id: string;
+  room: string;
+  side: "n" | "e" | "s" | "w";
+  at: number;
+  width: number;
+  kind: DoorKind;
+  floor?: string;
+};
 // A storey in the floor plan document. A plan with no floors list reads as one Ground floor.
 export type MapFloor = { id: string; name: string };
 export type FloorRoom = {
@@ -291,6 +343,8 @@ export type FloorRoom = {
   h: number;
   // Missing means the first floor (docs/device-data.md 9.1).
   floor?: string;
+  // Rooms with the same group ID form one joined (e.g. L-shaped) room (docs/device-data.md 9.1).
+  group?: string;
   // Wall material per room side; a missing side is drywall (docs/device-data.md 9.1).
   walls?: FloorWalls;
 };
@@ -316,7 +370,9 @@ export type FloorPlan = {
   floors?: MapFloor[];
   rooms: FloorRoom[];
   placements: FloorPlacement[];
+  doors?: FloorDoor[];
   image?: FloorImage;
+  default_wall?: WallMaterial;
   room_hints?: RoomPresenceHint[];
   updated_at?: string;
 };
@@ -325,6 +381,8 @@ export type WifiClient = {
   label: string;
   name: string;
   mac_hint: string;
+  /** Full MAC, admins only. Show with `mac ?? mac_hint`; keep mac_hint as the join key. */
+  mac?: string;
   hidden: boolean;
   device_id: string;
   interface: string;
@@ -340,6 +398,26 @@ export type WifiClient = {
   room_source?: "" | "calibrated" | "pin" | "home_assistant";
   pinned_room_id?: string;
 };
+export type NetworkMode = "router" | "ap_only";
+export type RouterKind = "openwrt" | "other" | "unknown";
+export type RouterCapabilityAction =
+  | "preview_vlan_apply"
+  | "start_vlan_apply"
+  | "preview_vlan_path_test"
+  | "run_vlan_path_test"
+  | "preview_guest_wizard"
+  | "preview_dhcp_reservation"
+  | "apply_dhcp_reservation"
+  | "apply_device_offload";
+export type RouterFingerprint = {
+  kind: RouterKind;
+  label?: string;
+  address: string;
+  checked_at: string;
+  luci: boolean;
+  dropbear: boolean;
+};
+
 // NetworkState is the canonical snapshot pages read (plan.md Section 18). generated_at is when
 // the server built it, so a page can show how fresh the facts are.
 // state_version moves whenever stored device state changes; pages poll it instead of the whole
@@ -356,6 +434,13 @@ export type NetworkState = {
   // Last 24 h of interface traffic with each interface's clients (N3). Null for roles that may
   // not see traffic and when the server could not read it.
   usage?: UsageView | null;
+  // C3 puts the connections store in the shared snapshot; the topology graph uses it when the
+  // standalone endpoint is unavailable.
+  links?: ConnectionLink[];
+  // Derived on the server from managed device roles (AP-only mode, AO0/AO2).
+  network_mode?: NetworkMode;
+  router_kind?: RouterKind;
+  router_kind_claim?: string;
 };
 export type CalibrationRoom = {
   room_id: string;
@@ -786,6 +871,7 @@ export type IpamAddress = {
   macs?: string[];
   device_guess?: string;
   name_suggestion?: string;
+  attachment?: string;
 };
 export type IpamFixOption = {
   key: string;
@@ -959,6 +1045,7 @@ export type IpamRouter = {
   has_leases: boolean;
 };
 export type IpamView = {
+  network_mode?: NetworkMode;
   subnets: IpamSubnet[];
   addresses: IpamAddress[];
   routers: IpamRouter[];
@@ -1041,7 +1128,7 @@ export type AdvisorSuggestion = {
     from: string;
     to: string;
     client_count: number;
-    clients: { id: string; label: string; mac_hint: string }[];
+    clients: { id: string; label: string; mac_hint: string; mac?: string }[];
     figures: AdvisorFigure[];
   };
 };
@@ -1119,6 +1206,7 @@ export type UsteerDeviceSetup = {
   usteer_running: boolean;
   nrsyncd_installed: boolean;
   nrsyncd_running: boolean;
+  umdns_running?: boolean;
   config_applied: boolean;
   detail: string;
   checked_at: string | null;
@@ -1274,6 +1362,7 @@ export type RoomStayClient = {
   id: string;
   label: string;
   mac_hint: string;
+  mac?: string;
   entries: number;
   seconds: number;
   rooms: { room_id: string; room_name: string; entries: number; seconds: number }[];
@@ -1573,6 +1662,9 @@ export type AutoChannelStatus = {
   changes: AutoChannelChange[];
   radar?: AutoChannelRadar[];
   paused: string;
+  // Compile-time DFS gate from the server (docs/handoffs/ext-dfs.md). While false the page is
+  // exactly as before and no DFS channel is offered anywhere.
+  dfs_unlocked: boolean;
 };
 export type AutoChannelRadar = {
   device_id: string;
@@ -1639,19 +1731,53 @@ export type UsageInterface = {
   uplink_local_port: string;
   label: string;
   series: UsagePoint[];
-  clients: { id?: string; name: string; mac_hint: string; ip?: string }[];
+  clients: {
+    id?: string;
+    name: string;
+    mac_hint: string;
+    mac?: string;
+    ip?: string;
+    attachment?: string;
+  }[];
 };
 export type UsageView = {
   enabled: boolean;
   hours: number;
   interfaces: UsageInterface[];
+  collecting?: boolean;
   offload_software?: boolean;
   offload_hardware?: boolean;
+  live_connections_enabled?: boolean;
+};
+export type UsageFlowTop = {
+  dst: string;
+  port: number;
+  proto: string;
+  service?: string;
+  up_bytes: number;
+  down_bytes: number;
+  offloaded: boolean;
+};
+export type UsageFlowDevice = {
+  name: string;
+  ip: string;
+  connections: number;
+  up_bytes: number;
+  down_bytes: number;
+  top: UsageFlowTop[];
+};
+export type UsageFlowsView = {
+  available: boolean;
+  accounting: boolean;
+  total_connections: number;
+  read_at: string;
+  devices: UsageFlowDevice[];
 };
 export type ClientUsage = {
   id: string;
   name: string;
   mac_hint: string;
+  mac?: string;
   ip?: string;
   up_bytes: number;
   down_bytes: number;
@@ -1661,6 +1787,7 @@ export type DeviceUsage = {
   id: string;
   name: string;
   mac_hint: string;
+  mac?: string;
   ip?: string;
   wifi: boolean;
   up_bytes: number;
@@ -1698,6 +1825,10 @@ export type NetworkSwitch = {
   notes: string;
   created_at: string;
   updated_at: string;
+  uplink_kind?: "auto" | "router" | "switch";
+  uplink_name?: string;
+  uplink_port?: string;
+  uplink_local_port?: string;
 };
 export type NetworkDevice = {
   device_id: string;
@@ -1737,6 +1868,24 @@ export type NetworkTopology = {
   links: NetworkLink[];
   warnings?: string[];
 };
+// ConnectionLink is one uplink row from the connections store (docs/connections.md section 2):
+// the child sits behind the parent port, and the pair of ports plus state is all the graph needs.
+// C3's API returns ids only; pages resolve names from the device and switch lists they already have.
+export type ConnectionLink = {
+  child_kind: "device" | "switch" | "client";
+  child_id: string;
+  child_port: string;
+  parent_kind: "device" | "switch" | "internet";
+  parent_id: string;
+  parent_port: string;
+  medium: "cable" | "wifi_backhaul" | "wifi";
+  state: "confirmed" | "inferred" | "conflict" | "unknown";
+  confidence: number;
+  source: string;
+  first_seen?: string;
+  last_seen?: string;
+};
+export type ConnectionLinksResponse = { links: ConnectionLink[] };
 export type NetworkPlanFinding = {
   severity: "blocker" | "warning" | "note";
   code: string;
@@ -1763,6 +1912,14 @@ export type NetworkSwitchInstruction = {
   vlan_id: number;
   steps: string[];
 };
+export type NetworkSwitchRecipe = {
+  name: string;
+  address?: string;
+  model_hint: string;
+  untested: boolean;
+  warning: string;
+  steps: string[];
+};
 export type NetworkPlan = {
   preset: string;
   name: string;
@@ -1776,6 +1933,7 @@ export type NetworkPlan = {
   findings: NetworkPlanFinding[];
   devices: NetworkPlanDevice[];
   switches: NetworkSwitchInstruction[];
+  switch_recipe?: NetworkSwitchRecipe[];
 };
 export type NetworkPathTest = {
   id: number;
@@ -1828,13 +1986,16 @@ export type VlanApplyRun = {
 };
 export type VlanSSIDRun = {
   id: number;
-  ap_apply_id: number;
+  ap_apply_id?: number;
+  router_apply_id?: number;
   ap_device_id: string;
   ap_name: string;
   vlan_id: number;
   name: string;
   ssid: string;
   generated: boolean;
+  mode?: "new" | "move";
+  existing_section?: string;
   status: "previewed" | "applying" | "applied" | "failed" | "undoing" | "undone" | "expired";
   detail?: string;
   ops: VlanApplyOp[];
@@ -1866,6 +2027,31 @@ export type VlanAPApplyRun = {
   finished_at?: string | null;
   undone_at?: string | null;
 };
+export type WatchcatStatus = {
+  device_id: string;
+  device_name: string;
+  role: string;
+  installed: boolean;
+  has_wan: boolean;
+  default_ping_host?: string;
+  enabled: boolean;
+  section?: string;
+  ping_host: string;
+  period_minutes: number;
+  ping_period_minutes: number;
+  force_delay_seconds: number;
+  restarts_24h: number;
+  tripped: boolean;
+  busy_reason?: string;
+  block_reason?: string;
+};
+export type WatchcatPlan = {
+  ops: VlanApplyOp[];
+  undo_ops: VlanApplyOp[];
+  changes: ConfigChange[];
+  guards: Record<string, string>;
+  summary: string;
+};
 export type AttentionSeverity = "problem" | "warning" | "note";
 export type AttentionItem = {
   key: string;
@@ -1882,7 +2068,29 @@ export type AttentionItem = {
   action: { kind: "navigate" | "preview"; path: string; label?: string };
   since: string;
   dismissible: boolean;
+  ask?: ConnectionAsk;
 };
+export type ConnectionAskSubject = { kind: "device" | "switch"; id: string; name: string };
+export type ConnectionAskOption = {
+  id: string;
+  label: string;
+  parent_kind?: "device" | "switch" | "internet";
+  parent_id?: string;
+  parent_port?: string;
+  new_switch?: string;
+  ports?: number;
+};
+export type ConnectionAsk = {
+  key: string;
+  kind: "device_where" | "switch_where" | "shared_switch" | "switch_port" | "moved";
+  title: string;
+  detail: string;
+  subject: ConnectionAskSubject;
+  recommended: string;
+  options: ConnectionAskOption[];
+  since: string;
+};
+export type ConnectionAsksView = { ask: ConnectionAsk | null; total: number };
 export type AttentionView = {
   items: AttentionItem[];
   dismissed: (AttentionItem & { dismissed_until: string })[];
@@ -1980,6 +2188,51 @@ export type MeshWpad = {
   target?: string;
   target_build?: string;
   target_choices?: string[];
+};
+export type MeshNodeView = {
+  device_id: string;
+  name: string;
+  role: string;
+  radio_5g?: string;
+  radio_2g?: string;
+  channel_5g?: string;
+  mesh_section?: string;
+  mesh_id?: string;
+  encryption?: string;
+  mesh_fwding: boolean;
+  stp: boolean;
+  signal_dbm?: number;
+  mesh_peers: number;
+  wpad_package?: string;
+  wpad_variant: string;
+};
+export type MeshView = {
+  ready: boolean;
+  mesh_id: string;
+  shared_channel: string;
+  suggested_band: "5g" | "2g";
+  blockers: string[];
+  warnings: string[];
+  wpad: MeshWpad;
+  nodes: MeshNodeView[];
+};
+export type MeshApplyNodeResult = {
+  device_id: string;
+  name: string;
+  status: string;
+  detail: string;
+  mesh_peers: number;
+  frames_seen: number;
+  unplug_ready: boolean;
+};
+export type MeshApplyResponse = {
+  status: string;
+  mesh_id: string;
+  channel: string;
+  band: string;
+  unplug_ready: boolean;
+  passphrase?: string;
+  nodes: MeshApplyNodeResult[];
 };
 export type ReachView = {
   band: "5" | "2.4";
@@ -2084,4 +2337,118 @@ export type TidyItem = {
   title: string;
   detail: string;
   remove_label: string;
+};
+export type IGMPBridgeState = {
+  section: string;
+  name: string;
+  igmp_snooping: boolean;
+  multicast_querier: boolean;
+  is_management: boolean;
+};
+export type IGMPSnoopingStatus = {
+  device_id: string;
+  device_name: string;
+  role: string;
+  bridges: IGMPBridgeState[];
+  querier_name?: string;
+  has_querier: boolean;
+  mdns_clients: string[];
+  recommended: boolean;
+  recommend_reason?: string;
+  prefer_m2u_note: string;
+  known_issues: string[];
+  busy_reason?: string;
+};
+export type IGMPSnoopingPlan = {
+  section: string;
+  bridge_name: string;
+  enabled: boolean;
+  multicast_querier: boolean;
+  ops: VlanApplyOp[];
+  undo_ops: VlanApplyOp[];
+  changes: ConfigChange[];
+  guards: Record<string, string>;
+  summary: string;
+};
+export type HTTPSCertStatus = {
+  device_id: string;
+  device_name: string;
+  address: string;
+  hostname?: string;
+  acme_installed: boolean;
+  acme_enabled: boolean;
+  acme_domain?: string;
+  acme_method?: string;
+  redirect_https: boolean;
+  https_verified: boolean;
+  cert_path: string;
+  key_path: string;
+  source: string;
+  subject?: string;
+  issuer?: string;
+  not_after?: string | null;
+  fingerprint?: string;
+  expiring_soon: boolean;
+  expired: boolean;
+  busy_reason?: string;
+  redirect_block_msg?: string;
+};
+export type HTTPSCertPreview = {
+  subject: string;
+  issuer: string;
+  not_before: string;
+  not_after: string;
+  fingerprint: string;
+  cert_path: string;
+  key_path: string;
+  summary: string;
+};
+
+export type OffloadRecommendKind = "recommend_on" | "recommend_off" | "not_available";
+
+export type OffloadRecord = {
+  known: boolean;
+  chip: string;
+  engines_present: string[];
+  engine_active: string[];
+  build_supports: string[];
+  flow_offloading: boolean;
+  flow_offloading_hw: boolean;
+  wifi_offload: boolean;
+  sqm_active: boolean;
+  read_at?: string;
+};
+
+export type OffloadRecommendation = {
+  wired: OffloadRecommendKind;
+  wifi: OffloadRecommendKind;
+  reason: string;
+  wifi_reason?: string;
+  tradeoffs: string[];
+  unsupported_reason?: string;
+};
+
+export type DeviceOffloadUserOptIn = {
+  updated_at: string;
+  updated_by?: string;
+};
+
+export type DeviceOffloadState = {
+  device_id: string;
+  device_name: string;
+  role: "router" | "access_point";
+  offload: OffloadRecord;
+  recommendation: OffloadRecommendation;
+  supports_wired_software: boolean;
+  supports_wired_hardware: boolean;
+  supports_wifi_hardware: boolean;
+  sqm_config_enabled: boolean;
+  usage_tracking_enabled: boolean;
+  user_opt_in?: DeviceOffloadUserOptIn;
+};
+
+export type ApplyOffloadResponse = {
+  status: "applied" | "rolled_back" | "failed";
+  detail: string;
+  state: DeviceOffloadState;
 };

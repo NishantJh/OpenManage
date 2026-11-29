@@ -50,6 +50,17 @@ func (f *settleFake) steps(second bool) settleSteps {
 	return s
 }
 
+// fastApplyTiming drops the real settle waits for tests that run the apply workflow against
+// a fake router. The shipped defaults stay unchanged; the test restores them when it ends.
+func fastApplyTiming(t *testing.T) {
+	t.Helper()
+	holdOff, secondVerify, healthPoll := applyHoldOff, applySecondVerifyAfter, applyHealthPoll
+	applyHoldOff, applySecondVerifyAfter, applyHealthPoll = 0, 0, 0
+	t.Cleanup(func() {
+		applyHoldOff, applySecondVerifyAfter, applyHealthPoll = holdOff, secondVerify, healthPoll
+	})
+}
+
 func TestSettleWaitsHoldOffAndVerifiesTwice(t *testing.T) {
 	f := &settleFake{t: time.Unix(1000, 0)}
 	sess, reason := f.steps(true).run()

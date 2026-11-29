@@ -13,6 +13,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// packageReinstallRetrySleep is the base backoff between retries recording a batch result.
+var packageReinstallRetrySleep = 3 * time.Second
+
 // One-click reinstall (docs/firmware.md, "Reinstalling everything that is missing").
 // An administrator asks for it from the app, after a flash, by typing the device name and
 // acknowledging that install scripts run as root. The server then installs the confirmed
@@ -207,7 +210,7 @@ func (a *app) finishPackageReinstallBatch(id int64, status, detail string) {
 			return
 		}
 		log.Printf("package reinstall batch %d: could not record the result; retrying", id)
-		time.Sleep(time.Duration(attempt+1) * 3 * time.Second)
+		time.Sleep(time.Duration(attempt+1) * packageReinstallRetrySleep)
 	}
 	log.Printf("package reinstall batch %d: gave up recording the result; a restart ends it", id)
 }

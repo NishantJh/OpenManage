@@ -56,6 +56,7 @@ type usteerDeviceSetup struct {
 	UsteerRunning    bool       `json:"usteer_running"`
 	NrsyncdInstalled bool       `json:"nrsyncd_installed"`
 	NrsyncdRunning   bool       `json:"nrsyncd_running"`
+	UmdnsRunning     bool       `json:"umdns_running,omitempty"`
 	ConfigApplied    bool       `json:"config_applied"`
 	Detail           string     `json:"detail"`
 	CheckedAt        *time.Time `json:"checked_at"`
@@ -346,11 +347,17 @@ func usteerSetupOperation(vals map[string]string) operation {
 		"  /etc/init.d/nrsyncd enable >/dev/null 2>&1 || true\n" +
 		"  /etc/init.d/nrsyncd restart >/dev/null 2>&1 || true\n" +
 		"fi\n" +
+		"if [ -f /etc/init.d/umdns ]; then\n" +
+		"  /etc/init.d/umdns enable >/dev/null 2>&1 || true\n" +
+		"  /etc/init.d/umdns restart >/dev/null 2>&1 || true\n" +
+		"fi\n" +
 		"u_inst=0; [ -f /etc/init.d/usteer ] && u_inst=1\n" +
 		"n_inst=0; [ -f /etc/init.d/nrsyncd ] && n_inst=1\n" +
-		"u_run=0; ubus call usteer local_info >/dev/null 2>&1 && u_run=1\n" +
+		"u_run=0; ubus call usteer get_clients >/dev/null 2>&1 && u_run=1\n" +
+		"[ \"$u_run\" = 1 ] || (ubus call usteer local_info >/dev/null 2>&1 && u_run=1)\n" +
 		"n_run=0; ubus call nrsyncd status >/dev/null 2>&1 && n_run=1\n" +
-		"echo usteer_installed=$u_inst usteer_running=$u_run nrsyncd_installed=$n_inst nrsyncd_running=$n_run config_applied=$cfg_ok\n" +
+		"m_run=0; ubus call service list '{\"name\":\"umdns\"}' 2>/dev/null | grep -q '\"running\": true' && m_run=1\n" +
+		"echo usteer_installed=$u_inst usteer_running=$u_run nrsyncd_installed=$n_inst nrsyncd_running=$n_run umdns_running=$m_run config_applied=$cfg_ok\n" +
 		"'"
 	return operation{
 		Name: "opUsteerSetup", Label: "Configure usteer and 802.11k neighbour sync",
@@ -383,6 +390,8 @@ func parseUsteerSetupOutput(out string) usteerDeviceSetup {
 			res.NrsyncdInstalled = on
 		case "nrsyncd_running":
 			res.NrsyncdRunning = on
+		case "umdns_running":
+			res.UmdnsRunning = on
 		case "config_applied":
 			res.ConfigApplied = on
 		}
@@ -402,7 +411,7 @@ func parseUsteerSetupOutput(out string) usteerDeviceSetup {
 			missing = append(missing, "usteer")
 		}
 		if !res.NrsyncdInstalled || !res.NrsyncdRunning {
-			missing = append(missing, "nrsyncd (802.11k sync)")
+			missing = append(missing, "nrsyncd (802.11k sync; not in stock 25.12 feed until a custom source or package is added)")
 		}
 		if !res.ConfigApplied {
 			missing = append(missing, "UCI config")
@@ -413,4 +422,29 @@ func parseUsteerSetupOutput(out string) usteerDeviceSetup {
 		res.Detail = "Could not install or start usteer and nrsyncd on this device." + errSuffix
 	}
 	return res
+}
+
+// build11kWirelessItems builds opt-in 802.11k/v UCI edits for active AP sections without
+// altering existing SSIDs or passwords. On limited or unknown wpad builds (#786), it NEVER
+// writes bss_transition (neither =1 nor =0) and explains why 802.11v was skipped.
+func build11kWirelessItems(cfg uciConfig, wpad hostapdVariant) ([]configBatchInput, []string) {
+	var items []configBatchInput
+	var notes []string
+	skippedV := false
+	for _, sec := range apNetworks(cfg) {
+		if cfg["wireless."+sec+".ieee80211k"] != "1" {
+			items = append(items, configBatchInput{Setting: "wireless." + sec + ".ieee80211k", Value: "1"})
+		}
+		if wpad == variantFull {
+			if cfg["wireless."+sec+".bss_transition"] != "1" {
+				items = append(items, configBatchInput{Setting: "wireless." + sec + ".bss_transition", Value: "1"})
+			}
+		} else {
+			skippedV = true
+		}
+	}
+	if skippedV {
+		notes = append(notes, "802.11k neighbour reports enabled; 802.11v (bss_transition) was left untouched because this device does not run a confirmed full wpad package.")
+	}
+	return items, notes
 }

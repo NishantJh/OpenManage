@@ -3,7 +3,7 @@ import { MoreHorizontal } from "lucide-react";
 import { Button, Menu, Select, TextInput, timeAgo } from "../ui";
 import type { FloorRoom, WifiClient } from "../../types";
 import PlacementDetail from "./PlacementDetail";
-import { bars } from "./geometry";
+import { bars, canonicalRoom, roomGroups } from "./geometry";
 
 type Change = { label?: string; hidden?: boolean; pinned_room_id?: string };
 
@@ -12,6 +12,7 @@ type Change = { label?: string; hidden?: boolean; pinned_room_id?: string };
 export default function DeviceRow({
   c,
   rooms,
+  firstFloor = "",
   canEdit,
   apName,
   namedRoom,
@@ -19,6 +20,7 @@ export default function DeviceRow({
 }: {
   c: WifiClient;
   rooms: FloorRoom[];
+  firstFloor?: string;
   canEdit: boolean;
   apName: string;
   namedRoom: FloorRoom | undefined;
@@ -27,7 +29,17 @@ export default function DeviceRow({
   const [mode, setMode] = useState<"view" | "name" | "room">("view"),
     [draft, setDraft] = useState("");
   const shown = c.label || c.name || "Unknown device";
-  const room = rooms.find((r) => r.id === (c.pinned_room_id || c.room_id)) ?? namedRoom;
+  const logicalRooms = roomGroups(rooms, firstFloor).map((g) => g.primary);
+  const rawRoomId = c.pinned_room_id || c.room_id || "";
+  const room =
+    (rawRoomId ? canonicalRoom(rawRoomId, rooms, firstFloor) : undefined) ??
+    (namedRoom ? (canonicalRoom(namedRoom.id, rooms, firstFloor) ?? namedRoom) : undefined);
+  const pinTargetId =
+    (c.pinned_room_id ? canonicalRoom(c.pinned_room_id, rooms, firstFloor)?.id : undefined) ||
+    (namedRoom
+      ? (canonicalRoom(namedRoom.id, rooms, firstFloor)?.id ?? namedRoom.id)
+      : undefined) ||
+    "";
   const commitName = () => {
     setMode("view");
     const t = draft.trim();
@@ -63,7 +75,7 @@ export default function DeviceRow({
         )}
         <small>
           {c.connected ? apName : "Last on " + apName}
-          {room ? " · " + room.name : ""} · {c.mac_hint}
+          {room ? " · " + room.name : ""} · {c.mac ?? c.mac_hint}
         </small>
       </div>
       <div className="fp-device-meta">
@@ -113,14 +125,14 @@ export default function DeviceRow({
           <Select
             size="sm"
             ariaLabel={"Room for " + shown}
-            value={c.pinned_room_id || namedRoom?.id || ""}
+            value={pinTargetId}
             onChange={(v) => {
               setMode("view");
               void patchClient(c, { pinned_room_id: v });
             }}
             options={[
               { value: "", label: "no room" },
-              ...rooms.map((r) => ({ value: r.id, label: r.name })),
+              ...logicalRooms.map((r) => ({ value: r.id, label: r.name })),
             ]}
           />
           <Button size="sm" variant="ghost" onClick={() => setMode("view")}>

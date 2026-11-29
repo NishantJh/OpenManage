@@ -36,7 +36,8 @@ type configBatchInput struct {
 	// Remove deletes the option instead of setting it; Value must be empty. Only
 	// fields marked Removable accept it.
 	Remove bool `json:"remove,omitempty"`
-	// L3 section operations: Op is ""/"set", "unset", "add_section", "delete_section", or "reorder".
+	// L3 section operations: Op is ""/"set", "unset", "add_section", "delete_section",
+	// "edit_section", or "reorder".
 	// Section and Order always use real UCI section IDs (cfgXXXXXX or named IDs), never @type[n].
 	Op          string            `json:"op,omitempty"`
 	Config      string            `json:"config,omitempty"`
@@ -70,15 +71,27 @@ type configBatchItem struct {
 	// the engine verifies a reconnect at the new address and disables the generic undo.
 	AddressChange bool `json:"address_change,omitempty"`
 	Management    bool `json:"management,omitempty"`
+	// Setup marks a router-setup item that the guided flow may write although the settings
+	// editor keeps it read-only (the WAN protocol). It is set by the server only.
+	Setup bool `json:"setup,omitempty"`
 	// L3 section-operation fields (empty for ordinary field edits).
-	Op             string            `json:"op,omitempty"`
-	Config         string            `json:"config,omitempty"`
-	Section        string            `json:"section,omitempty"`
-	SectionType    string            `json:"section_type,omitempty"`
-	Values         map[string]string `json:"values,omitempty"`
+	Op          string            `json:"op,omitempty"`
+	Config      string            `json:"config,omitempty"`
+	Section     string            `json:"section,omitempty"`
+	SectionType string            `json:"section_type,omitempty"`
+	Values      map[string]string `json:"values,omitempty"`
+	// OldValues holds the section's values before an edit_section, so Undo can put
+	// each one back without a second read.
+	OldValues      map[string]string `json:"old_values,omitempty"`
 	Order          []string          `json:"order,omitempty"`
 	OldOrder       []string          `json:"old_order,omitempty"`
 	CreatedSection string            `json:"created_section,omitempty"`
+	// Note is a plain preview line for a DFS channel change (radio, connected-device count,
+	// radar wait). It is set only when the DFS gate is open.
+	Note string `json:"note,omitempty"`
+	// DefaultRoute marks a route or rule that replaces the default route; applying it
+	// needs the typed device name.
+	DefaultRoute bool `json:"default_route,omitempty"`
 }
 
 type configChangeBatch struct {
@@ -117,10 +130,12 @@ func validateConfigBatchLimits(in configBatchRequest, maxItems, maxGroups int) (
 			typeKey := change.Config + "\x00" + change.SectionType
 			switch change.Op {
 			case "delete_section":
-				dupKey = "delete:" + change.Config + "." + change.Section
+				dupKey = "section:" + change.Config + "." + change.Section
 				if change.SectionType != "" {
 					addDelTypes[typeKey] = true
 				}
+			case "edit_section":
+				dupKey = "section:" + change.Config + "." + change.Section
 			case "reorder":
 				dupKey = "reorder:" + change.Config + "." + change.SectionType
 				groupKey = change.Config + "\x00@order:" + change.SectionType
@@ -376,15 +391,32 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	if msg := sectionGuardMessage(target.Address, items); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
 	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, deviceID).Variant, cfg, items); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	if msg := dfsChannelGuard(cfg, items); msg != "" {
-		writeError(w, http.StatusBadRequest, msg)
-		return
+	// While the DFS gate is closed the refusal is exactly today's and needs no device read.
+	// With it open, radioListMessage judges the DFS channel against the same live list.
+	if !dfsUnlocked {
+		if msg := dfsChannelGuard(cfg, items, dfsGuard{}); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
 	}
-	if msg := a.radioListMessage(ctx, deviceID, target, cfg, items); msg != "" {
+	allowDFS := false
+	if dfsUnlocked {
+		set, err := a.loadACSettings(ctx)
+		if err != nil {
+			writeError(w, http.StatusServiceUnavailable, "could not read the DFS setting")
+			return
+		}
+		allowDFS = set.AllowDFS
+	}
+	if msg := a.radioListMessage(ctx, deviceID, target, cfg, items, allowDFS, true); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
@@ -422,6 +454,11 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		items[i].Management = true
 		needsName = true
 	}
+	// Replacing the default route can cut every other device's internet, so it carries
+	// the same typed-name confirmation as a management address change.
+	if anyDefaultRoute(items) {
+		needsName = true
+	}
 	if needsName {
 		newAddr, newMask, section := "", "", ""
 		for _, item := range items {
@@ -451,12 +488,12 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if routerMoveNeedsAck(role, dhcpHost, needsName) && !in.AcknowledgeRouterMove {
+	if routerMoveNeedsAck(role, dhcpHost, anyAddressChange(items)) && !in.AcknowledgeRouterMove {
 		writeError(w, http.StatusBadRequest, routerMoveMessage)
 		return
 	}
 	if needsName && in.ConfirmName != target.Name {
-		writeError(w, http.StatusBadRequest, "type the device name to confirm network address changes")
+		writeError(w, http.StatusBadRequest, "type the device name to confirm this network change")
 		return
 	}
 	management := hasManagementChanges(items)
@@ -642,7 +679,7 @@ func (a *app) applyConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 	}
 	needsName, deviceName, found := a.batchTypedNameRequirement(r.Context(), deviceID, changeID)
 	if found && needsName && in.ConfirmName != deviceName {
-		writeError(w, http.StatusBadRequest, "type the device name to confirm network address changes")
+		writeError(w, http.StatusBadRequest, "type the device name to confirm this network change")
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
@@ -668,7 +705,7 @@ func (a *app) batchTypedNameRequirement(ctx context.Context, deviceID string, ch
 	if len(raw) > 0 {
 		_ = json.Unmarshal(raw, &items)
 	}
-	return anyAddressChange(items), deviceName, true
+	return anyAddressChange(items) || anyDefaultRoute(items), deviceName, true
 }
 
 // executeConfigChangeBatch claims a previewed batch, applies it with the rollback timer,
@@ -684,12 +721,24 @@ func (a *app) executeConfigChangeBatch(ctx context.Context, deviceID string, cha
 // memory only (never in the batch row, audit or logs) and are written and read back as the
 // section's key option. One-button setup uses it so a new network never comes up open.
 func (a *app) executeConfigChangeBatchSecrets(ctx context.Context, deviceID string, changeID int64, userID string, secrets map[string]string) (configChangeBatch, int, string) {
+	return a.executeConfigChangeBatchWithSecrets(ctx, deviceID, changeID, userID, batchSecrets{Wifi: secrets})
+}
+
+// batchSecrets carries the values that are staged in the same apply but never stored in the
+// batch row: Wi-Fi passphrases (wifi-iface section -> passphrase) and the PPPoE login
+// password (network interface section -> password).
+type batchSecrets struct {
+	Wifi    map[string]string
+	Network map[string]string
+}
+
+func (a *app) executeConfigChangeBatchWithSecrets(ctx context.Context, deviceID string, changeID int64, userID string, secrets batchSecrets) (configChangeBatch, int, string) {
 	batch, versions, status, msg := a.claimConfigChangeBatch(ctx, deviceID, changeID, userID)
 	if status != 0 {
 		return batch, status, msg
 	}
-	runCtx, cancelRun := detachedApplyContext(ctx)
-	outcome, detail := a.runConfigChangeBatchSecrets(runCtx, &batch, versions, userID, secrets)
+	runCtx, cancelRun := detachedApplyContextFor(ctx, batchApplyLimit(batch.Changes))
+	outcome, detail := a.runConfigChangeBatchWithSecrets(runCtx, &batch, versions, userID, secrets)
 	cancelRun()
 	saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -736,7 +785,41 @@ func (a *app) executeConfigChangeBatchSecrets(ctx context.Context, deviceID stri
 // caller goes away (a closed browser tab), because stopping half way leaves the device to roll
 // back a change that was fine. It keeps the caller's values and its own time limit.
 func detachedApplyContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), configBatchApplyTimeout)
+	return detachedApplyContextFor(ctx, configBatchApplyTimeout)
+}
+
+// detachedApplyContextFor is detachedApplyContext with an explicit time limit.
+func detachedApplyContextFor(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), limit)
+}
+
+// batchApplyLimit is how long the detached run may take. A DFS batch waits for the radar
+// check inside its own rollback window, so the normal 90 s response limit would cut the run
+// short and leave the device to roll back a change that was fine.
+func batchApplyLimit(items []configBatchItem) time.Duration {
+	if batchWantsDFSWindow(items, dfsUnlocked) {
+		return time.Duration(dfsRollbackSeconds)*time.Second + dfsConfirmMargin
+	}
+	return configBatchApplyTimeout
+}
+
+// batchWantsDFSWindow reports whether the stored batch moves a radio to a DFS channel while
+// the gate is open. It is deliberately conservative: the live band is not read here, and a
+// 2.4 GHz channel 52-144 is invalid anyway.
+func batchWantsDFSWindow(items []configBatchItem, unlocked bool) bool {
+	if !unlocked {
+		return false
+	}
+	for _, item := range items {
+		f, ok := settingsField(item.Setting)
+		if !ok || f.Config != "wireless" || f.Option != "channel" || item.Remove {
+			continue
+		}
+		if ch, err := strconv.Atoi(item.NewValue); err == nil && ch >= 52 && ch <= 144 {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, changeID int64, userID string) (configChangeBatch, map[string]string, int, string) {
@@ -801,7 +884,7 @@ func (a *app) claimConfigChangeBatch(ctx context.Context, deviceID string, chang
 	return batch, versions, 0, ""
 }
 
-func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChangeBatch, versions map[string]string, userID string, secrets map[string]string) (string, string) {
+func (a *app) runConfigChangeBatchWithSecrets(ctx context.Context, batch *configChangeBatch, versions map[string]string, userID string, secrets batchSecrets) (string, string) {
 	key, err := encryptionKey()
 	if err != nil {
 		return "failed", "server encryption key is not configured"
@@ -830,7 +913,7 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 			continue
 		}
 		f, ok := settingsField(item.Setting)
-		if !ok || (!batchEditableField(f) && !(item.Management && addressEditableField(f))) {
+		if !ok || (!batchEditableField(f) && !(item.Management && addressEditableField(f)) && !(item.Setup && setupRouterField(f))) {
 			return "failed", "a setting is no longer allowed; nothing was applied"
 		}
 		needsDisruptionAck = needsDisruptionAck || f.Risk == riskDisruptive
@@ -861,10 +944,23 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 	if msg := settingsGuardMessage(role, dhcpHost, cfg, batch.Changes); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
+	if msg := sectionGuardMessage(target.Address, batch.Changes); msg != "" {
+		return "failed", msg + "; nothing was applied"
+	}
 	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, batch.DeviceID).Variant, cfg, batch.Changes); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
-	if msg := a.radioListMessage(ctx, batch.DeviceID, target, cfg, batch.Changes); msg != "" {
+	// Re-check the DFS switch at apply time when the gate is open: a DFS channel accepted at
+	// preview must still be allowed now, against a fresh live channel list.
+	allowDFS := false
+	if dfsUnlocked {
+		set, err := a.loadACSettings(ctx)
+		if err != nil {
+			return "failed", "could not read the DFS setting; nothing was applied"
+		}
+		allowDFS = set.AllowDFS
+	}
+	if msg := a.radioListMessage(ctx, batch.DeviceID, target, cfg, batch.Changes, allowDFS, false); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
 	// Meshing may only be switched off while the cable to the router is proven, and the
@@ -893,13 +989,24 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 		return "failed", "could not open a verified SSH session to the device"
 	}
 	defer session.Close()
+	// A DFS channel (the editor with the gate open, or auto channel with DFS on) keeps the
+	// radio off for the radar check. While the gate is closed the old no-health rule stands;
+	// with it open the health step waits for the radar check on that radio only.
+	var radarMoves []string
+	dfsTargets := dfsApplyTargets(cfg, batch.Changes, dfsUnlocked)
+	for i := range dfsTargets {
+		radio := dfsTargets[i].Radio
+		dfsTargets[i].Moved = func(channel int) {
+			radarMoves = append(radarMoves, "radar moved radio "+radio+" to channel "+strconv.Itoa(channel))
+		}
+	}
 	spec := stagedApplySpec{
 		Target: target, Session: session,
-		Grants:  batchAllGrantObjects(fields, batch.Changes),
-		Touched: batchAllConfigs(fields, batch.Changes),
-		// A DFS channel (auto channel with DFS on) keeps the radio off for the radar check,
-		// longer than the confirm deadline: do not judge the radios by "up" for it.
-		NoHealth:     batchHasDFSChannel(cfg, batch.Changes),
+		Grants:       batchAllGrantObjects(fields, batch.Changes),
+		Touched:      batchAllConfigs(fields, batch.Changes),
+		NoHealth:     dfsNoHealth(cfg, batch.Changes, dfsUnlocked),
+		DFS:          dfsTargets,
+		Rollback:     dfsRollback(dfsTargets),
 		GrantFailMsg: "could not grant access to the selected settings",
 		// After an address move the old connection is gone; rpcd expires the session on its own.
 		NoDestroy: move != nil,
@@ -923,10 +1030,16 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 					return "could not stage the selected settings"
 				}
 			}
-			for section, pass := range secrets {
+			for section, pass := range secrets.Wifi {
 				if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": "wireless",
 					"section": section, "values": map[string]string{"key": pass}}); res.Status != "ok" {
 					return "could not stage the Wi-Fi password"
+				}
+			}
+			for section, pass := range secrets.Network {
+				if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": "network",
+					"section": section, "values": map[string]string{"password": pass}}); res.Status != "ok" {
+					return "could not stage the internet password"
 				}
 			}
 			return ""
@@ -994,9 +1107,14 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 					return msg
 				}
 			}
-			for section, pass := range secrets {
+			for section, pass := range secrets.Wifi {
 				if verifiedConfig["wireless."+section+".key"] != pass {
 					return "the Wi-Fi password did not read back"
+				}
+			}
+			for section, pass := range secrets.Network {
+				if verifiedConfig["network."+section+".password"] != pass {
+					return "the internet password did not read back"
 				}
 			}
 			if move != nil && time.Since(appliedAt) > (changeRollbackSeconds-10)*time.Second {
@@ -1012,6 +1130,12 @@ func (a *app) runConfigChangeBatchSecrets(ctx context.Context, batch *configChan
 	status, detail := runStagedApply(spec)
 	if status != "applied" {
 		return status, detail
+	}
+	if len(radarMoves) > 0 {
+		a.recordRadarAfterApply(ctx, batch.DeviceID, target)
+		for _, move := range radarMoves {
+			detail += "; " + move
+		}
 	}
 	if move != nil {
 		if err := a.finishAddressMove(ctx, userID, batch.DeviceID, move.From, move.To, "confirmed"); err != nil {

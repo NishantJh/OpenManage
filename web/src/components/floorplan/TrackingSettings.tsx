@@ -25,6 +25,7 @@ export default function TrackingSettings({
       <Menu
         label="Tracking settings"
         icon={<Settings size={14} />}
+        align="start"
         items={[]}
         footer={
           <div className="fp-track-pop">

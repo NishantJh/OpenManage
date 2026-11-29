@@ -32,6 +32,14 @@
   fill: var(--muted);
   opacity: 0.5;
 }
+.ui-art-unmanaged {
+  opacity: 0.65;
+}
+.ui-art-unmanaged .ui-art-body,
+.ui-art-unmanaged .ui-art-line,
+.ui-art-unmanaged .ui-art-port {
+  stroke: var(--muted);
+}
 @keyframes art-pulse {
   50% {
     opacity: 0.35;
@@ -119,11 +127,6 @@
 .ui-signal i.on {
   background: var(--ok);
 }
-.ui-signal-text {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 
 .ui-guided {
   background: var(--surface);
@@ -136,6 +139,20 @@
 .ui-guided-warm {
   border: 1px solid var(--attention-line);
   background: linear-gradient(100deg, var(--attention-soft), var(--surface) 72%);
+}
+.ui-guided-muted {
+  border-color: var(--line-strong);
+  border-left: 4px solid var(--muted);
+  background: var(--surface-2);
+}
+.ui-guided-muted .ui-guided-label {
+  color: var(--text-2);
+}
+.ui-guided-muted .ui-guided-label i {
+  background: var(--muted);
+}
+.ui-guided-muted .ui-guided-art {
+  opacity: 0.72;
 }
 .ui-guided-top {
   display: flex;
@@ -391,6 +408,13 @@
 .ui-toast button:focus-visible {
   outline: var(--focus-outline);
 }
+.ui-toast .ui-toast-action {
+  color: var(--primary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 2px 4px;
+}
 
 .ui-basket {
   position: fixed;
@@ -487,7 +511,7 @@
   overflow-wrap: anywhere;
 }
 .ui-fieldrow-err {
-  color: var(--bad);
+  color: var(--bad-ink);
   font-size: var(--fs-small);
 }
 .ui-fieldrow-mark {
@@ -516,7 +540,7 @@
   min-width: 140px;
 }
 .ui-fieldrow-error .ui-fieldrow-label {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 @media (max-width: 760px) {
   .ui-fieldrow {

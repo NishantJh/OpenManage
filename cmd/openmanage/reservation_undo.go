@@ -106,8 +106,8 @@ func (a *app) undoDHCPReservation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in reservationUndoRequest
-	if err := decodeJSONBody(w, r, reservationBodyLimit, &in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request")
+	if err := decodeJSONBody(w, r, reservationBodyLimit, &in, allowEmpty); err != nil {
+		writeError(w, http.StatusBadRequest, "this endpoint takes no body; send only acknowledge_client_impact when the preview asks for it")
 		return
 	}
 	key, err := encryptionKey()

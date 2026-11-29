@@ -252,7 +252,7 @@ export default function WifiPage({
               desc="Share 802.11k neighbour reports across access points (nrsyncd) and guide roaming with usteer. Observe-only and soft hints by default; hard disconnect is opt-in."
             >
               <WidgetBoundary name="Steering and 802.11k neighbour sharing">
-                <WifiUsteerCard role={role} onChanged={onChanged} />
+                <WifiUsteerCard role={role} simple={simple} onChanged={onChanged} />
               </WidgetBoundary>
             </Section>
             <Section

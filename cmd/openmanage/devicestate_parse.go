@@ -11,7 +11,7 @@ import (
 // recordsVersion names the rules that turn a UCI export into typed records. Bump it whenever
 // recordClass, recordKey, buildDeviceRecords or the secret test changes what is stored: every
 // device's records are then rebuilt from its newest snapshot at startup and on the next read.
-const recordsVersion = 3
+const recordsVersion = 4
 
 // deviceRecord is one typed fact read from a device: category / entity / key, plus fields.
 // Design: docs/device-data.md section 10. Secret options, and all options of "other / uci
@@ -43,6 +43,8 @@ func recordClass(pkg, typ string) (category, entity string) {
 		return "network", "VLAN"
 	case "network/route", "network/route6":
 		return "network", "route"
+	case "network/rule", "network/rule6":
+		return "network", "policy rule"
 	case "dhcp/dhcp":
 		return "addresses", "subnet"
 	case "dhcp/host":
@@ -73,6 +75,10 @@ func recordClass(pkg, typ string) (category, entity string) {
 		return "firewall", "defaults"
 	case "firewall/ipset":
 		return "firewall", "ipset"
+	case "watchcat/watchcat":
+		return "services", "watchcat"
+	case "acme/acme", "acme/cert":
+		return "services", "acme"
 	}
 	return "other", "uci section"
 }

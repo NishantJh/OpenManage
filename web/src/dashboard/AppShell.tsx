@@ -1,12 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Search, LogOut, KeyRound, Moon, Sun, Bell, ChevronDown, Menu } from "lucide-react";
-import type { Device, Role } from "../types";
+import type { Device, NetworkState, Role } from "../types";
 import { adminOnlyPages, navigate, pages, pathOf, sectionOf, sections, usePage } from "../nav";
+import { isApOnlyMode } from "../networkMode";
+import { useOptionalNetworkState } from "../networkState";
 import { shortcutFor } from "../shortcuts";
 import Sidebar, { sectionIcons } from "../components/Sidebar";
 import SupportLinks from "../components/SupportLinks";
-import { BottomSheet, Button, CommandPalette, ModeSwitch, ShortcutSheet } from "../components/ui";
+import {
+  APPEARANCE_EVENT,
+  BottomSheet,
+  Button,
+  CommandPalette,
+  ModeSwitch,
+  ShortcutSheet,
+  readAppearancePrefs,
+  roleLabel,
+  saveAppearancePrefs,
+} from "../components/ui";
 import type { PaletteItem } from "../components/ui";
 
 // Top bar, sidebar, phone navigation, theme and account menu. Page content goes in children;
@@ -25,6 +37,8 @@ export default function AppShell({
   onTwoStep,
   onApiTokens,
   onAddDevice,
+  onAddRouter,
+  networkState: networkStateProp,
   children,
   overlays,
 }: {
@@ -41,9 +55,15 @@ export default function AppShell({
   onTwoStep: () => void;
   onApiTokens: () => void;
   onAddDevice: () => void;
+  onAddRouter?: () => void;
+  networkState?: NetworkState | null;
   children: ReactNode;
   overlays: ReactNode;
 }) {
+  const networkCtx = useOptionalNetworkState();
+  const apOnly = isApOnlyMode(
+    networkStateProp !== undefined ? networkStateProp : networkCtx?.state,
+  );
   const [theme, setTheme] = useState<"light" | "dark">(() =>
     document.documentElement.dataset.theme === "dark" ? "dark" : "light",
   );
@@ -94,19 +114,14 @@ export default function AppShell({
   const accountRef = useRef<HTMLDivElement>(null);
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    try {
-      localStorage.setItem("om_theme", next);
-    } catch {
-      /* storage may be unavailable */
-    }
+    saveAppearancePrefs({ theme: next });
     setTheme(next);
   }
   useEffect(() => {
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", theme === "dark" ? "#080c12" : "#f4f6fb");
-  }, [theme]);
+    const onAppearance = () => setTheme(readAppearancePrefs().theme);
+    window.addEventListener(APPEARANCE_EVENT, onAppearance);
+    return () => window.removeEventListener(APPEARANCE_EVENT, onAppearance);
+  }, []);
   useEffect(() => {
     const on = (e: PointerEvent) => {
       if (!accountRef.current?.contains(e.target as Node)) setAccountOpen(false);
@@ -169,10 +184,40 @@ export default function AppShell({
       hint: "?",
       run: () => setHelpOpen(true),
     },
+    ...(apOnly
+      ? [
+          ...(role !== "readonly" && onAddRouter
+            ? [
+                {
+                  id: "act-add-router",
+                  group: "Actions" as const,
+                  label: "Add an OpenWrt router",
+                  keywords: "gateway router ap-only setup",
+                  run: onAddRouter,
+                },
+              ]
+            : []),
+          {
+            id: "act-aponly-router-settings",
+            group: "Actions" as const,
+            label: "Open a port (needs OpenWrt router)",
+            hint: "Firewall / DNS",
+            keywords: "port forward nat dns firewall router",
+            run: () => navigate("/"),
+          },
+          {
+            id: "act-aponly-dhcp",
+            group: "Actions" as const,
+            label: "DHCP reservations (not managed)",
+            hint: "Copy list",
+            keywords: "dhcp reservations router copy",
+            run: () => navigate("/addresses?tab=reservations"),
+          },
+        ]
+      : []),
   ];
   const initials = username.slice(0, 2).toUpperCase();
-  const roleText =
-    role === "admin" ? "Administrator" : role === "operator" ? "Operator" : "Read-only";
+  const roleText = roleLabel(role);
   // Bottom bar order from the mockup: Home, Devices, Wi-Fi, Map, then More.
   const phoneKeys = ["home", "devices", "wifi", "map"];
   const phoneSections = phoneKeys.flatMap((k) => sections.filter((x) => x.key === k));

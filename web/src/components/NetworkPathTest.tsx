@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { isApOnlyMode } from "../networkMode";
 import { useNetworkState } from "../networkState";
 import { startPoll } from "../useApi";
 import { AlertTriangle, Cable, CheckCircle2, Play, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, NetworkPathTest as PathTest, Role } from "../types";
+import RouterRequiredCard from "./RouterRequiredCard";
 import {
   Button,
   Callout,
@@ -39,9 +41,19 @@ function statusTone(s: string) {
 
 // Tagged-path test, phase V3 (pillar 8). Writes a temporary VLAN interface on the router
 // and one wired AP, pings across, then rolls both back within 60 seconds. Admin only.
-export default function NetworkPathTest({ role }: { role: Role }) {
+export default function NetworkPathTest({
+  role,
+  simple = false,
+  onAddRouter,
+}: {
+  role: Role;
+  simple?: boolean;
+  onAddRouter?: () => void;
+}) {
   const isAdmin = role === "admin";
-  const devices: Device[] = useNetworkState().state?.devices ?? [];
+  const netState = useNetworkState().state;
+  const apOnly = isApOnlyMode(netState);
+  const devices: Device[] = netState?.devices ?? [];
   const [vlanID, setVLANID] = useState("");
   const [apID, setAPID] = useState("");
   const [preview, setPreview] = useState<PathTest | null>(null);
@@ -54,7 +66,7 @@ export default function NetworkPathTest({ role }: { role: Role }) {
   const poll = useRef<(() => void) | null>(null);
 
   async function load() {
-    if (!isAdmin) return;
+    if (!isAdmin || apOnly) return;
     try {
       const [list] = await Promise.all([
         apiJSON<PathTest[]>(
@@ -71,7 +83,7 @@ export default function NetworkPathTest({ role }: { role: Role }) {
   }
   useEffect(() => {
     void load();
-  }, [isAdmin]);
+  }, [isAdmin, apOnly]);
   useEffect(
     () => () => {
       if (poll.current) poll.current?.();
@@ -167,6 +179,18 @@ export default function NetworkPathTest({ role }: { role: Role }) {
     }
   }
 
+  if (apOnly) {
+    return (
+      <div className="network-path-test">
+        <RouterRequiredCard
+          action="preview_vlan_path_test"
+          role={role}
+          simple={simple}
+          onAddRouter={onAddRouter}
+        />
+      </div>
+    );
+  }
   if (!isAdmin)
     return <div className="notice">Only administrators can run a tagged-path test.</div>;
 

@@ -61,6 +61,9 @@ type attentionItem struct {
 	// severe items are ordered by it.
 	Since       time.Time `json:"since"`
 	Dismissible bool      `json:"dismissible"`
+	// Ask carries the connection question for source "connections" so the feed can offer its
+	// answers in place. Other sources leave it nil.
+	Ask *connectionAsk `json:"ask,omitempty"`
 	// detailNoValues replaces Detail for every role but Admin when Detail quotes setting values.
 	detailNoValues string
 }
@@ -121,6 +124,18 @@ func (a *app) listAttention(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not build the attention list")
 		return
 	}
+	// Connection questions depend on this user's snoozes, so they are added after the shared
+	// cache instead of being cached with it. Copy the cached slice first: append must never
+	// write into the array another request is reading. They are notes: they never hide a problem.
+	askItem, askHidden, askErr := a.connectionAskAttention(r.Context(), dismissed)
+	if askErr != nil {
+		unavailable = append(append(make([]string, 0, len(unavailable)+1), unavailable...), "connections")
+	} else if askItem != nil {
+		merged := make([]attentionItem, 0, len(items)+1)
+		merged = append(merged, items...)
+		merged = append(merged, *askItem)
+		items = sortAttention(merged)
+	}
 	visible := make([]attentionItem, 0, len(items))
 	hidden := make([]attentionDismissed, 0)
 	for _, item := range items {
@@ -145,6 +160,7 @@ func (a *app) listAttention(w http.ResponseWriter, r *http.Request) {
 		}
 		visible = append(visible, item)
 	}
+	hidden = append(hidden, askHidden...)
 	writeJSON(w, http.StatusOK, attentionResponse{Items: visible, Dismissed: hidden, Unavailable: unavailable, GeneratedAt: at})
 }
 
@@ -331,6 +347,9 @@ func (a *app) buildAttention(ctx context.Context) ([]attentionItem, []string, er
 		{"backups", a.attentionBackupItems},
 		{"guest_keys", a.attentionGuestKeyItems},
 		{"setup", a.attentionSetupItems},
+		{"watchcat", a.attentionWatchcatItems},
+		{"igmp", a.attentionIGMPItems},
+		{"https_cert", a.attentionHTTPSCertItems},
 	}
 	for _, source := range sources {
 		more, err := source.run(ctx, now)

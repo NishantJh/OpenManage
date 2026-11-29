@@ -60,6 +60,9 @@ const pages = [
 ];
 // P18 / 5.3: every other route and in-page tab, and `?empty` on the key pages. To keep CI time
 // flat these run at 390 + 1440, light only, both modes; routes and tabs with stress data only.
+// The Status and Tools device tabs are not walked: their only 390 px findings are the shared
+// device header's known small targets, and re-keying those per route would add baseline lines.
+// `ui-click-audit.mjs` and `ui-nav-test.mjs` cover both tabs and their content.
 const extraPages = [
   ["usage", "/usage"],
   ["guest", "/guest-wifi"],
@@ -83,6 +86,8 @@ const extraPages = [
   ["addr-plan", "/addresses?tab=plan"],
   ["addr-auto", "/addresses?tab=auto"],
   ["device-settings", "/settings/d2"],
+  ["device-settings-routes", "/settings/d2?page=routes"],
+  ["device-settings-firewall", "/settings/d2?page=firewall"],
   ["device-backups", "/devices/d2/backups"],
   ["device-firmware", "/devices/d2/updates"],
   ["settings-schedules", "/preferences?tab=schedules"],

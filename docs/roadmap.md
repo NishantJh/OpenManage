@@ -50,7 +50,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 - Rules: wpad installs are explicit per-device operations; usteer installs happen only after the opt-in switch, on every Wi-Fi device and new APs, with a fail/partial card; usteer steering only by opt-in per network (suggest on a card; Auto-tune off by default, small logged steps) (observe by default, hard kick a separate opt-in); no AP-side signal kicks by default; MACs keyed-hashed and masked; client data off by default, kept 30 days.
 
 **5. Guest Wi-Fi**
-- E4: bot command creates a guest network. Needs Section 9 secret writes; a separate guest zone is router only until VLANs, a shared one (E5) works anywhere. Per-device opt-in, create-only, cap 2 per device, expiry (4 h unused, 24 h max), kill switch. Spec: [docs/guest-wifi.md](guest-wifi.md).
+- E4: bot command creates a guest network (built dark behind `guestBotCreateUnlocked`). Needs Section 9 secret writes; a separate guest zone is router only until VLANs, a shared one (E5) works anywhere. Per-device opt-in, create-only, cap 2 per device, expiry (4 h unused, 24 h max), kill switch. Spec: [docs/guest-wifi.md](guest-wifi.md).
 - On-times and "Pause guest Wi-Fi now" come from Wi-Fi R10 (any network).
 - E3c create stays API/bot only; list and remove UI is hidden while the flag is off.
 - Guest passphrase lost on flash (firmware review item 10) blocks E3c/E3d use after a flash: [docs/reviews.md](reviews.md).
@@ -75,7 +75,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 
 **8. VLANs**
 - Pick-and-choose firewall editor (spec in [docs/vlans.md](vlans.md)): uses checklist, Ask before any block, locked rows, advanced rule view.
-- V6 access ports (opt-in); V7 move an existing SSID to a VLAN (opt-in); V8 swconfig support (needs a swconfig lab device); V9 IoT extras (opt-in mDNS reflector); V10 AP-local guest zone for wireless-backhaul APs; V11 batman-adv mesh carrying VLANs (advanced, opt-in). Mesh security (SAE only, wpad-mesh check) is OB6a in [one-button-setup](one-button-setup.md) 8.4.
+- V6 access ports (opt-in); V7 move an existing SSID to a VLAN (opt-in); V8 swconfig support (built dark behind `swconfigUnlocked`, needs a swconfig lab device); V9 IoT extras (opt-in mDNS reflector, built dark behind `vlan2Unlocked`); V10 AP-local guest zone for wireless-backhaul APs (built dark, same gate); V11 batman-adv mesh carrying VLANs (advanced, opt-in). Mesh security (SAE only, wpad-mesh check) is OB6a in [one-button-setup](one-button-setup.md) 8.4.
 - Later: per-passphrase VLAN (`wpa_psk_file` with `vlanid`); RADIUS dynamic VLAN; dnsmasq DNS split policy.
 - Never suggest switch changes without a tested recipe.
 
@@ -89,7 +89,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 
 **13. Connections (C1–C9, C3p — held).** One `network_links` store + pure resolver replacing ad-hoc topology/FDB guesses; C0 done ([docs/connections.md](connections.md)).
 
-**14. AP-only mode (AO0–AO7 — held).** Derived mode when main router not OpenWrt; capability gate, greyed UI, foreign-router checks, AP-only Addresses ([docs/ap-only-mode.md](ap-only-mode.md)).
+**14. AP-only mode (AO0-AO7 - held).** Derived mode when main router not OpenWrt; capability gate, greyed UI, foreign-router checks, AP-only Addresses ([docs/ap-only-mode.md](ap-only-mode.md)). AO0, AO2, AO3, AO6 and AO7 built dark behind `apOnlyUnlocked`; AO1, AO4 and AO5 remain.
 
 #### Held-item design plans (build held until lab proves basics)
 
@@ -197,6 +197,6 @@ From the [docs structure audit, 2026-11-21](reviews/docs-structure-audit-2026-11
 
 - [x] Fix broken links (12 found by a local check, all fixed); `reviews/ui-mockup-diff-2026-11-21.md` in the review index: open.
 - [x] Add `device-data`, `connections` and `ap-only-mode` to the docs map; process folders: open. Ownership rules added to the docs map: a feature doc owns design and as-built, `api.md` owns payloads, `ui.md` owns the current pages, `ui-redesign.md` owns slice history, `plan.md` summarizes and this file holds detail.
-- [ ] Label `reviews/error-strings.md` as generated: open; no generator exists, it is a hand audit, so label it as such instead.
+- [x] Label `reviews/error-strings.md` as a hand audit, not generated: labeled 2026-11-24 (no generator exists).
 - [x] Link `ideas/forum-ideas.md` from the docs map; mockup note: open.
-- [ ] Move the durable outside-agent rules into `AGENTS.md` or `development.md`, then delete the finished briefs (`glm-tasks`, round 3, round 4) once rounds 5-8 merge.
+- [x] Move the durable outside-agent rules into `development.md`, then delete the finished briefs once their items are merged or closed: done 2026-11-24 for `glm-tasks` (round 3 and round 4 briefs were already gone).

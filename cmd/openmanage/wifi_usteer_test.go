@@ -157,17 +157,47 @@ func TestUsteerSetupOperationAndOutputParser(t *testing.T) {
 		t.Fatalf("opkg update must run whenever either package is missing: %s", op.command)
 	}
 
-	ok := parseUsteerSetupOutput("usteer_installed=1 usteer_running=1 nrsyncd_installed=1 nrsyncd_running=1 config_applied=1")
-	if ok.Status != "ok" || !ok.UsteerRunning || !ok.NrsyncdRunning || !ok.ConfigApplied {
+	ok := parseUsteerSetupOutput("usteer_installed=1 usteer_running=1 nrsyncd_installed=1 nrsyncd_running=1 umdns_running=1 config_applied=1")
+	if ok.Status != "ok" || !ok.UsteerRunning || !ok.NrsyncdRunning || !ok.UmdnsRunning || !ok.ConfigApplied {
 		t.Fatalf("expected ok, got %+v", ok)
 	}
 	partial := parseUsteerSetupOutput("INSTALL_ERR:nrsyncd\nusteer_installed=1 usteer_running=1 nrsyncd_installed=0 nrsyncd_running=0 config_applied=1")
-	if partial.Status != "partial" || !strings.Contains(partial.Detail, "nrsyncd") || !strings.Contains(partial.Detail, "Package install errors: nrsyncd") {
-		t.Fatalf("expected partial with package install error, got %+v", partial)
+	if partial.Status != "partial" || !strings.Contains(partial.Detail, "25.12") || !strings.Contains(partial.Detail, "Package install errors: nrsyncd") {
+		t.Fatalf("expected partial with 25.12 feed warning + package install error, got %+v", partial)
 	}
 	failed := parseUsteerSetupOutput("usteer_installed=0 usteer_running=0 nrsyncd_installed=0 nrsyncd_running=0 config_applied=0")
 	if failed.Status != "failed" {
 		t.Fatalf("expected failed, got %+v", failed)
+	}
+}
+
+func TestBuild11kWirelessItemsAndOptInGuard(t *testing.T) {
+	cfg := uciConfig{
+		"wireless.w0":      "wifi-iface",
+		"wireless.w0.mode": "ap",
+		"wireless.w0.ssid": "Home",
+	}
+	itemsFull, notesFull := build11kWirelessItems(cfg, variantFull)
+	if len(itemsFull) != 2 || len(notesFull) != 0 {
+		t.Fatalf("full wpad should stage ieee80211k+bss_transition, got %+v, notes=%v", itemsFull, notesFull)
+	}
+	for _, v := range []hostapdVariant{variantBasic, variantMini, variantUnknown} {
+		items, notes := build11kWirelessItems(cfg, v)
+		if len(items) != 1 || items[0].Setting != "wireless.w0.ieee80211k" || items[0].Value != "1" {
+			t.Fatalf("%s must write ONLY ieee80211k=1, got %+v", v, items)
+		}
+		if len(notes) == 0 {
+			t.Fatalf("%s must include note explaining bss_transition was skipped", v)
+		}
+	}
+
+	a := &app{}
+	req := httptest.NewRequest(http.MethodPost, "/api/wifi/usteer/setup", strings.NewReader(`{"apply_wireless_11k":true,"acknowledge_wireless_opt_in":false}`))
+	req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u1", Role: "admin"}))
+	rec := httptest.NewRecorder()
+	a.setupWifiUsteer(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("apply_wireless_11k without opt-in ack returned %d, want 400", rec.Code)
 	}
 }
 

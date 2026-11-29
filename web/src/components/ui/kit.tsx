@@ -1,10 +1,11 @@
 import { Fragment, useId, useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { RefreshCw } from "lucide-react";
 import { useDialog } from "./dialog";
 import { readDevicesNow } from "../../stateRefresh";
 import { focusAttr } from "../../focus";
 import { DeviceArt, artKind } from "./DeviceArt";
+import type { DeviceArtState } from "./DeviceArt";
 import { Illustration } from "./Illustration";
 import type { IllustrationName } from "./Illustration";
 
@@ -47,6 +48,7 @@ export function Button({
   mobileOnly = false,
   id,
   linkTone = "inherit",
+  buttonRef,
 }: {
   children?: ReactNode;
   variant?: "primary" | "secondary" | "ghost" | "danger" | "link" | "nav" | "icon" | "tile";
@@ -67,9 +69,11 @@ export function Button({
   mobileOnly?: boolean;
   id?: string;
   linkTone?: "inherit" | "primary";
+  buttonRef?: Ref<HTMLButtonElement>;
 }) {
   return (
     <button
+      ref={buttonRef}
       id={id}
       type={type}
       className={`ui-btn ui-btn-${variant}${linkTone === "primary" ? " ui-btn-link-primary" : ""}${size === "sm" ? " ui-btn-sm" : ""}${active ? " active" : ""}${mobileOnly ? " ui-btn-mobile-only" : ""}${className ? " " + className : ""}`}
@@ -490,9 +494,10 @@ export function DevicePicker({
     // Devices list extras (UX5); the pickers leave them unset.
     statusLabel?: string;
     statusTone?: StatusTone;
-    artState?: "online" | "attention" | "offline";
+    artState?: DeviceArtState;
     connected?: string;
     firmwarePill?: { label: string; tone: StatusTone };
+    unmanaged?: boolean;
   }[];
   onPick: (id: string) => void;
 }) {
@@ -501,21 +506,23 @@ export function DevicePicker({
       {devices.map((device) => {
         const status = device.status ?? "unknown";
         const kindLabel = device.role === "router" ? "Router" : "Access point";
-        return (
-          <button
-            key={device.id}
-            type="button"
-            className={"ui-device-card" + (status === "offline" ? " is-offline" : "")}
-            onClick={() => onPick(device.id)}
-          >
-            <span className="ui-device-art" aria-hidden="true">
+        const cardInner = (
+          <>
+            <span className="ui-device-art" aria-hidden={device.unmanaged ? undefined : true}>
               <DeviceArt
                 kind={artKind(device.role, device.model)}
                 state={
                   device.artState ??
-                  (status === "offline" ? "offline" : status === "online" ? "online" : "attention")
+                  (device.unmanaged
+                    ? "unmanaged"
+                    : status === "offline"
+                      ? "offline"
+                      : status === "online"
+                        ? "online"
+                        : "attention")
                 }
                 size={84}
+                label={device.unmanaged ? device.name : undefined}
               />
             </span>
             <span className="ui-device-head">
@@ -533,17 +540,20 @@ export function DevicePicker({
                         ? "warn"
                         : "mute")
                 }
+                dot={!device.unmanaged}
               >
                 {device.statusLabel ??
-                  (status === "online"
-                    ? "Online"
-                    : status === "offline"
-                      ? "Offline"
-                      : status === "degraded"
-                        ? "Degraded"
-                        : status === "unknown"
-                          ? "Not checked yet"
-                          : status)}
+                  (device.unmanaged
+                    ? "Not managed"
+                    : status === "online"
+                      ? "Online"
+                      : status === "offline"
+                        ? "Offline"
+                        : status === "degraded"
+                          ? "Degraded"
+                          : status === "unknown"
+                            ? "Not checked yet"
+                            : status)}
               </StatusPill>
             </span>
             <span className="ui-device-model">
@@ -579,6 +589,27 @@ export function DevicePicker({
                 )}
               </span>
             )}
+          </>
+        );
+        if (device.unmanaged) {
+          return (
+            <article
+              key={device.id}
+              className="ui-device-card is-unmanaged"
+              aria-label={device.name}
+            >
+              {cardInner}
+            </article>
+          );
+        }
+        return (
+          <button
+            key={device.id}
+            type="button"
+            className={"ui-device-card" + (status === "offline" ? " is-offline" : "")}
+            onClick={() => onPick(device.id)}
+          >
+            {cardInner}
           </button>
         );
       })}
@@ -593,6 +624,7 @@ export function Modal({
   children,
   onClose,
   wide = false,
+  confirm = false,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -600,12 +632,14 @@ export function Modal({
   children: ReactNode;
   onClose?: () => void;
   wide?: boolean;
+  // Confirm prompts open on top of any other dialog, wizard or sheet.
+  confirm?: boolean;
 }) {
   const titleId = useId();
   const ref = useDialog<HTMLDivElement>(onClose ?? (() => {}));
   return (
     <div
-      className="ui-modal-overlay"
+      className={`ui-modal-overlay${confirm ? " ui-modal-overlay-confirm" : ""}`}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
@@ -653,7 +687,7 @@ export function TableSortButton({
   return (
     <button
       type="button"
-      className={"th-sort" + (active ? " on" : "")}
+      className={"ui-th-sort th-sort" + (active ? " on" : "")}
       title={title}
       onClick={onClick}
     >
@@ -830,7 +864,7 @@ export function RefreshButton({
   return (
     <button
       type="button"
-      className={`secondary ui-refresh${className ? " " + className : ""}`}
+      className={`ui-btn ui-btn-secondary ui-refresh${className ? " " + className : ""}`}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       onClick={() => void run()}

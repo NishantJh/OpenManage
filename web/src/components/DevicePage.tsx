@@ -2,6 +2,7 @@ import ChangesCard from "./ChangesCard";
 import SetupPreview from "./SetupPreview";
 import { useEffect, useState } from "react";
 import {
+  Activity,
   ArrowLeft,
   ChevronDown,
   CircleCheck,
@@ -16,6 +17,7 @@ import {
   MoreHorizontal,
   ShieldCheck,
   Stethoscope,
+  Terminal,
   Trash2,
   Users,
 } from "lucide-react";
@@ -42,6 +44,8 @@ import DeviceFirmware from "./DeviceFirmware";
 import DeviceHealthCard from "./DeviceHealthCard";
 import DeviceRadiosCard from "./DeviceRadiosCard";
 import DeviceSettings from "./DeviceSettings";
+import StatusTab from "./devices/StatusTab";
+import ToolsTab from "./devices/ToolsTab";
 import MaintenanceCard from "./MaintenanceCard";
 import DevicePortsCard from "./DevicePortsCard";
 import WifiPackageUpgrade from "./WifiPackageUpgrade";
@@ -66,6 +70,8 @@ import { showWifiAbsentCard } from "./wifiAbsent";
 const tabs: { key: DeviceTab; label: string; icon: ReactNode }[] = [
   { key: "overview", label: "Overview", icon: <LayoutDashboard size={16} /> },
   { key: "settings", label: "Settings", icon: <SlidersHorizontal size={16} /> },
+  { key: "status", label: "Status", icon: <Activity size={16} /> },
+  { key: "tools", label: "Tools", icon: <Terminal size={16} /> },
   { key: "backups", label: "Backups", icon: <DatabaseBackup size={16} /> },
   { key: "updates", label: "Firmware", icon: <Download size={16} /> },
 ];
@@ -105,6 +111,7 @@ type Props = {
   onRemove: (d: Device) => void;
   onReviewChanges: (d: Device) => void;
   onSetWifiAbsent: (d: Device, absent: boolean) => void;
+  onAddRouter?: () => void;
   onChanged: () => void;
 };
 
@@ -124,6 +131,7 @@ export default function DevicePage({
   onRemove,
   onReviewChanges,
   onSetWifiAbsent,
+  onAddRouter,
   onChanged,
 }: Props) {
   const snapshotClients = useNetworkState().state?.clients;
@@ -507,12 +515,14 @@ export default function DevicePage({
           label="Device pages"
           value={tab}
           onChange={(k) => navigate(deviceTabPath(device.id, k))}
-          items={tabs.map((t) => ({
-            key: t.key,
-            label: t.label,
-            icon: t.icon,
-            href: deviceTabPath(device.id, t.key),
-          }))}
+          items={(simple ? tabs.filter((t) => t.key !== "status" && t.key !== "tools") : tabs).map(
+            (t) => ({
+              key: t.key,
+              label: t.label,
+              icon: t.icon,
+              href: deviceTabPath(device.id, t.key),
+            }),
+          )}
         />
       </div>
 
@@ -688,10 +698,18 @@ export default function DevicePage({
 
       {tab === "settings" &&
         (role === "admin" ? (
-          <DeviceSettings devices={devices} role={role} simple={simple} onRead={setSettingsRead} />
+          <DeviceSettings
+            devices={devices}
+            role={role}
+            simple={simple}
+            onAddRouter={onAddRouter}
+            onRead={setSettingsRead}
+          />
         ) : (
           <div className="notice">Device settings are available to administrators.</div>
         ))}
+      {tab === "status" && <StatusTab deviceId={device.id} role={role} />}
+      {tab === "tools" && <ToolsTab deviceId={device.id} />}
       {tab === "backups" && (
         <DeviceBackups
           devices={single}

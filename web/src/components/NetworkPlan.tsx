@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useNetworkState } from "../networkState";
+import { isApOnlyMode } from "../networkMode";
+import { useOptionalNetworkState } from "../networkState";
+import { useUIPrefsContext } from "../useUIPrefs";
 import { startPoll } from "../useApi";
 import {
   AlertTriangle,
@@ -16,6 +18,7 @@ import type {
   Device,
   NetworkPlan as Plan,
   NetworkPlanFinding,
+  NetworkState,
   Role,
   VlanAPApplyRun,
   VlanApplyRun,
@@ -32,9 +35,15 @@ import {
   Select,
   StatusPill,
   TextInput,
+  WidgetBoundary,
   timeAgo,
 } from "./ui";
 import ConfigDiff from "./ConfigDiff";
+import HoracoSwitchRecipe from "./vlan/HoracoSwitchRecipe";
+import VlanWizard from "./vlan/VlanWizard";
+import { buildSsidPreviewPayload } from "./vlan/vlanWizardHelpers";
+import LinkByWifiCard from "./mesh/LinkByWifiCard";
+import RouterRequiredCard from "./RouterRequiredCard";
 
 const presets = [
   {
@@ -90,8 +99,23 @@ function serviceTargets(text: string) {
 
 // VLAN plan, phase V2 (pillar 8). Read-only: reads every device and shows the exact
 // UCI changes, blockers and the switch checklist. Nothing is applied or stored.
-export default function NetworkPlan({ role }: { role: Role }) {
+export default function NetworkPlan({
+  role,
+  onAddRouter,
+  networkState: networkStateProp,
+  simple: simpleProp,
+}: {
+  role: Role;
+  onAddRouter?: () => void;
+  networkState?: NetworkState | null;
+  simple?: boolean;
+}) {
   const isAdmin = role === "admin";
+  const uiSimple = useUIPrefsContext().simple;
+  const simple = simpleProp ?? uiSimple;
+  const netCtx = useOptionalNetworkState();
+  const netState = networkStateProp !== undefined ? networkStateProp : netCtx?.state;
+  const apOnly = isApOnlyMode(netState);
   const [preset, setPreset] = useState<string>("guest");
   const [name, setName] = useState("");
   const [vlanID, setVLANID] = useState("");
@@ -105,6 +129,8 @@ export default function NetworkPlan({ role }: { role: Role }) {
   const [dnsServers, setDNSServers] = useState("");
   const [ntpServers, setNTPServers] = useState("");
   const [dhcpServers, setDHCPServers] = useState("");
+  const [accessPortsText, setAccessPortsText] = useState("");
+  const [ackDisconnect, setAckDisconnect] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -116,7 +142,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
   const [applying, setApplying] = useState(false);
   const [apTarget, setAPTarget] = useState("");
   const [routerRunID, setRouterRunID] = useState("");
-  const devices: Device[] = useNetworkState().state?.devices ?? [];
+  const devices: Device[] = netState?.devices ?? [];
   const [apApply, setAPApply] = useState<VlanAPApplyRun | null>(null);
   const [apApplies, setAPApplies] = useState<VlanAPApplyRun[]>([]);
   const [apAck, setAPAck] = useState(false);
@@ -125,6 +151,8 @@ export default function NetworkPlan({ role }: { role: Role }) {
   const [apNotice, setAPNotice] = useState("");
   const apPoll = useRef<(() => void) | null>(null);
   const [ssidSource, setSSIDSource] = useState("");
+  const [ssidMode, setSSIDMode] = useState<"new" | "move">("new");
+  const [existingSection, setExistingSection] = useState("");
   const [ssid, setSSID] = useState("");
   const [passphrase, setPassphrase] = useState("");
   const [ssidApply, setSSIDApply] = useState<VlanSSIDRun | null>(null);
@@ -138,7 +166,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
   const poll = useRef<(() => void) | null>(null);
 
   async function loadApplies() {
-    if (!isAdmin) return;
+    if (!isAdmin || apOnly) return;
     try {
       const [router, ap, ssids] = await Promise.all([
         apiJSON<VlanApplyRun[]>(
@@ -169,7 +197,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
   }
   useEffect(() => {
     void loadApplies();
-  }, [isAdmin]);
+  }, [isAdmin, apOnly]);
   useEffect(
     () => () => {
       if (poll.current) poll.current?.();
@@ -220,6 +248,14 @@ export default function NetworkPlan({ role }: { role: Role }) {
     if (serviceTargets(dnsServers).length) body.dns_servers = serviceTargets(dnsServers);
     if (serviceTargets(ntpServers).length) body.ntp_servers = serviceTargets(ntpServers);
     if (serviceTargets(dhcpServers).length) body.dhcp_servers = serviceTargets(dhcpServers);
+    const accessPorts = accessPortsText
+      .split(/[,\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (accessPorts.length > 0) {
+      body.access_ports = accessPorts;
+      body.acknowledge_disconnect = ackDisconnect;
+    }
     if (preset !== "guest") {
       body.internet = internet;
       body.lan_reach = lanReach;
@@ -345,18 +381,31 @@ export default function NetworkPlan({ role }: { role: Role }) {
 
   const appliedAPRuns = apApplies.filter((a) => a.status === "applied");
   async function prepareSSID() {
-    if (!ssidSource || !ssid.trim()) return;
+    if (!ssidSource) return;
+    const [kind, rawID] = ssidSource.includes(":") ? ssidSource.split(":", 2) : ["ap", ssidSource];
+    const built = buildSsidPreviewPayload({
+      targetKind: kind === "router" ? "router" : "ap",
+      apApplyID: kind === "router" ? "" : rawID,
+      routerApplyID: kind === "router" ? rawID : "",
+      mode: ssidMode,
+      existingSection,
+      ssid,
+      passphrase,
+      acknowledgeReconnect: ssidAck,
+    });
+    if (!built.ok) {
+      setError(built.error);
+      return;
+    }
     setLoading(true);
     setError("");
     setSSIDNotice("");
-    const body: Record<string, unknown> = { ap_apply_id: Number(ssidSource), ssid: ssid.trim() };
-    if (passphrase) body.passphrase = passphrase;
     try {
       setSSIDApply(
         await apiJSON<VlanSSIDRun>(
           "/api/network/vlan-ssid-applies/preview",
           "POST",
-          body,
+          built.body,
           "Could not preview the Wi-Fi mapping",
         ),
       );
@@ -450,6 +499,22 @@ export default function NetworkPlan({ role }: { role: Role }) {
     }
   }
 
+  if (apOnly) {
+    return (
+      <div className="network-plan">
+        <RouterRequiredCard
+          action="preview_vlan_apply"
+          role={role}
+          simple={simple}
+          onAddRouter={onAddRouter}
+        />
+        <WidgetBoundary name="Link by Wi-Fi">
+          <LinkByWifiCard role={role} simple={simple} />
+        </WidgetBoundary>
+      </div>
+    );
+  }
+  if (simple) return <VlanWizard isAdmin={isAdmin} />;
   if (!isAdmin) return <div className="notice">Only administrators can build a VLAN plan.</div>;
 
   const apDevices = devices.filter((d) => d.role === "access_point");
@@ -594,7 +659,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
             <Field label="Name (optional)" help="Up to 12 characters.">
               <TextInput value={name} maxLength={12} placeholder="guest" onChange={setName} />
             </Field>
-            <Field label="VLAN id (optional)" help="Suggested when left empty.">
+            <Field label="VLAN id (optional)" help="Leave empty for a suggested ID.">
               <TextInput
                 value={vlanID}
                 inputMode="numeric"
@@ -602,7 +667,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
                 onChange={(v) => setVLANID(v.replace(/\D/g, "").slice(0, 4))}
               />
             </Field>
-            <Field label="Subnet (optional)" help="Suggested when left empty.">
+            <Field label="Subnet (optional)" help="Leave empty for a suggested subnet.">
               <TextInput
                 value={subnet}
                 placeholder="suggested, e.g. 192.168.20.0/24"
@@ -635,19 +700,40 @@ export default function NetworkPlan({ role }: { role: Role }) {
               </Field>
             </div>
           )}
+          <Disclosure title="Advanced: wired access ports on this VLAN (V6, opt-in)">
+            <div className="ui-controls-row">
+              <Field
+                label="Router ports to move (optional)"
+                help="Comma or space separated port names (e.g. lan2, lan3). Management and uplink ports are refused."
+              >
+                <TextInput
+                  value={accessPortsText}
+                  placeholder="lan3"
+                  onChange={setAccessPortsText}
+                />
+              </Field>
+            </div>
+            {accessPortsText.trim() !== "" && (
+              <Checkbox
+                checked={ackDisconnect}
+                onChange={setAckDisconnect}
+                label="I understand moving these wired ports to another VLAN disconnects anything plugged into them now."
+              />
+            )}
+          </Disclosure>
           <Disclosure title="Advanced: servers for this VLAN">
             <div className="ui-controls-row">
-              <Field label="DNS servers (optional)" help="The router is the default.">
+              <Field label="DNS servers (optional)" help="Router answers DNS by default.">
                 <TextInput
                   value={dnsServers}
                   placeholder="192.168.1.53, 192.168.1.53:5353"
                   onChange={setDNSServers}
                 />
               </Field>
-              <Field label="NTP servers (optional)" help="The router is the default.">
+              <Field label="NTP servers (optional)" help="Router provides time by default.">
                 <TextInput value={ntpServers} placeholder="192.168.1.53" onChange={setNTPServers} />
               </Field>
-              <Field label="DHCP servers (optional)" help="The router is the default.">
+              <Field label="DHCP servers (optional)" help="Router assigns leases by default.">
                 <TextInput
                   value={dhcpServers}
                   placeholder="192.168.1.54"
@@ -730,25 +816,7 @@ export default function NetworkPlan({ role }: { role: Role }) {
             )}
           </Card>
 
-          {plan.switches.length > 0 && (
-            <Card
-              icon={<ListChecks size={18} />}
-              title="Switch checklist"
-              tone="amber"
-              subtitle="OpenManage never configures a switch. Set these by hand, then run the tagged-path test (V3)."
-            >
-              {plan.switches.map((s) => (
-                <div key={s.device_id} className="network-plan-switch">
-                  <b>{s.device_name}</b>
-                  <ol>
-                    {s.steps.map((step) => (
-                      <li key={step}>{step}</li>
-                    ))}
-                  </ol>
-                </div>
-              ))}
-            </Card>
-          )}
+          <HoracoSwitchRecipe recipes={plan.switch_recipe} switches={plan.switches} />
 
           <Card
             icon={<Network size={18} />}
@@ -1103,45 +1171,83 @@ export default function NetworkPlan({ role }: { role: Role }) {
             </Card>
           )}
 
-          {appliedAPRuns.length > 0 && (
+          {(appliedAPRuns.length > 0 || appliedRouterRuns.length > 0) && (
             <Card
               icon={<Network size={18} />}
-              title="Wi-Fi for this AP"
+              title="Wi-Fi for this VLAN (AP or router)"
               tone="green"
-              subtitle="Adds a new SSID to the VLAN that the applied access-point run created. Same SSID and passphrase on every AP is what lets phones roam; apply one AP at a time."
+              subtitle="Add a new SSID (V5b) or move an existing one without changing its password (V7). Apply one device at a time."
             >
               {ssidNotice && <div className="notice">{ssidNotice}</div>}
               {!ssidApply && (
                 <>
                   <div className="ui-controls-row">
                     <Select
-                      label="Applied AP run"
+                      label="Target run"
                       value={ssidSource}
                       onChange={setSSIDSource}
                       options={[
-                        { value: "", label: "Choose an applied AP run" },
+                        { value: "", label: "Choose an applied AP or router run" },
                         ...appliedAPRuns.map((a) => ({
-                          value: String(a.id),
-                          label: "#" + a.id + " · " + a.ap_name + " · VLAN " + a.vlan_id,
+                          value: "ap:" + a.id,
+                          label: "AP #" + a.id + " · " + a.ap_name + " · VLAN " + a.vlan_id,
+                        })),
+                        ...appliedRouterRuns.map((r) => ({
+                          value: "router:" + r.id,
+                          label: "Router #" + r.id + " · " + r.router_name + " · VLAN " + r.vlan_id,
                         })),
                       ]}
                     />
-                    <Field label="SSID">
-                      <TextInput
-                        value={ssid}
-                        maxLength={32}
-                        placeholder="for example Guest Wi-Fi"
-                        onChange={setSSID}
-                      />
-                    </Field>
-                    <Field label="Passphrase" help="Leave blank to generate one.">
-                      <TextInput value={passphrase} maxLength={63} onChange={setPassphrase} />
-                    </Field>
+                    <Select
+                      label="Action"
+                      value={ssidMode}
+                      onChange={(v) => setSSIDMode(v === "move" ? "move" : "new")}
+                      options={[
+                        { value: "new", label: "New SSID (V5b)" },
+                        { value: "move", label: "Move existing SSID (V7)" },
+                      ]}
+                    />
                   </div>
+                  {ssidMode === "new" ? (
+                    <div className="ui-controls-row">
+                      <Field label="SSID">
+                        <TextInput
+                          value={ssid}
+                          maxLength={32}
+                          placeholder="for example Guest Wi-Fi"
+                          onChange={setSSID}
+                        />
+                      </Field>
+                      <Field label="Passphrase" help="Leave blank to generate one.">
+                        <TextInput value={passphrase} maxLength={63} onChange={setPassphrase} />
+                      </Field>
+                    </div>
+                  ) : (
+                    <>
+                      <Field
+                        label="Existing Wi-Fi section"
+                        help="Changes only wireless.<section>.network; SSID and password stay unchanged."
+                      >
+                        <TextInput
+                          value={existingSection}
+                          placeholder="default_radio0"
+                          onChange={setExistingSection}
+                        />
+                      </Field>
+                      <Checkbox
+                        checked={ssidAck}
+                        onChange={setSSIDAck}
+                        label="I understand moving an existing SSID makes its clients reconnect, with a 60 second automatic rollback."
+                      />
+                    </>
+                  )}
                   <Button
                     variant="secondary"
                     icon={<Play size={15} />}
-                    disabled={!ssidSource || !ssid.trim()}
+                    disabled={
+                      !ssidSource ||
+                      (ssidMode === "new" ? !ssid.trim() : !existingSection.trim() || !ssidAck)
+                    }
                     busy={loading}
                     onClick={() => void prepareSSID()}
                   >
@@ -1320,6 +1426,10 @@ export default function NetworkPlan({ role }: { role: Role }) {
           </Callout>
         </>
       )}
+
+      <WidgetBoundary name="Link by Wi-Fi">
+        <LinkByWifiCard role={role} simple={simple} />
+      </WidgetBoundary>
     </div>
   );
 }

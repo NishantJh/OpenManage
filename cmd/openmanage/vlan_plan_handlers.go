@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"sync"
 	"time"
@@ -73,8 +74,9 @@ func (a *app) readVLANPlanDevice(ctx context.Context, in vlanPlanInput) vlanPlan
 // loadVLANPlanInputs lists enrolled devices with a credential. The caller reads them
 // live. Returned status is 0 on success.
 func (a *app) loadVLANPlanInputs(ctx context.Context) ([]vlanPlanInput, int, string) {
-	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.address, d.role
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.address, d.role, COALESCE(df.mac,'')
 		FROM devices d JOIN device_credentials c ON c.device_id=d.id
+		LEFT JOIN device_facts df ON df.device_id=d.id
 		ORDER BY d.name`)
 	if err != nil {
 		return nil, http.StatusInternalServerError, "could not load devices"
@@ -83,7 +85,7 @@ func (a *app) loadVLANPlanInputs(ctx context.Context) ([]vlanPlanInput, int, str
 	var devices []vlanPlanInput
 	for rows.Next() {
 		var d vlanPlanInput
-		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Role); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Role, &d.MAC); err != nil {
 			return nil, http.StatusInternalServerError, "could not read devices"
 		}
 		devices = append(devices, d)
@@ -97,8 +99,107 @@ func (a *app) loadVLANPlanInputs(ctx context.Context) ([]vlanPlanInput, int, str
 	return devices, 0, ""
 }
 
-// postVLANPlan serves POST /api/network/vlan-plan. Admin only: it reads the full UCI
-// export, which can contain WireGuard and Wi-Fi keys. Nothing is stored or written.
+// fillVLANPlanInputsFromStoreData populates plan inputs from stored snapshots, stored
+// port observations, and board capabilities (no live SSH), and collects extra IPAM
+// subnets across stored configurations.
+func fillVLANPlanInputsFromStoreData(devices []vlanPlanInput, configs map[string]stateConfig, obsBy map[string]vlanObservation, capsBy map[string]deviceCapabilities) ([]vlanPlanInput, []string) {
+	out := append([]vlanPlanInput(nil), devices...)
+	var extraSubnets []string
+	seenSubnet := map[string]bool{}
+	for _, sc := range configs {
+		for _, sub := range ipamSubnets(sc.Cfg) {
+			if sub.CIDR != "" && !seenSubnet[sub.CIDR] {
+				seenSubnet[sub.CIDR] = true
+				extraSubnets = append(extraSubnets, sub.CIDR)
+			}
+		}
+	}
+	for i := range out {
+		d := &out[i]
+		if c, ok := capsBy[d.ID]; ok {
+			d.SwitchHint = c.SwitchKind
+		}
+		sc, haveCfg := configs[d.ID]
+		obs, haveObs := obsBy[d.ID]
+		if !haveCfg || !haveObs {
+			d.Reachable = false
+			d.Reason = "no stored snapshot or port reading yet; run Refresh on Connections first"
+			continue
+		}
+		d.Reachable = true
+		d.Cfg = sc.Cfg
+		d.Obs = obs
+		d.Net = parseNetworkConfig(sc.Cfg)
+		d.Firewall = parseFirewallConfig(sc.Cfg)
+	}
+	return out, extraSubnets
+}
+
+func (a *app) loadPlanSwitchHints(ctx context.Context) []vlanManualSwitchInfo {
+	if a == nil || a.db == nil {
+		return nil
+	}
+	apBySwitch := map[string][]string{}
+	if rows, err := a.db.Query(ctx, `SELECT u.uplink_name, d.name
+		FROM device_uplinks u JOIN devices d ON d.id=u.device_id
+		WHERE u.uplink_kind='switch' AND u.uplink_name <> '' ORDER BY d.name`); err == nil {
+		for rows.Next() {
+			var swName, apName string
+			if rows.Scan(&swName, &apName) == nil {
+				apBySwitch[swName] = append(apBySwitch[swName], apName)
+			}
+		}
+		rows.Close()
+	}
+	rows, err := a.db.Query(ctx, `SELECT name, address, port_count FROM network_switches ORDER BY lower(name), id`)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	var out []vlanManualSwitchInfo
+	for rows.Next() {
+		var s vlanManualSwitchInfo
+		if rows.Scan(&s.Name, &s.Address, &s.PortCount) == nil {
+			s.APNames = apBySwitch[s.Name]
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func (a *app) loadVLANPlanInputsFromStore(ctx context.Context) ([]vlanPlanInput, []string, []vlanManualSwitchInfo, int, string) {
+	devices, status, msg := a.loadVLANPlanInputs(ctx)
+	if status != 0 {
+		return nil, nil, nil, status, msg
+	}
+	ids := make([]string, len(devices))
+	for i := range devices {
+		ids[i] = devices[i].ID
+	}
+	configs, err := a.stateConfigs(ctx, ids)
+	if err != nil {
+		if errors.Is(err, errEncryptionKeyMissing) {
+			return nil, nil, nil, http.StatusServiceUnavailable, "stored configurations cannot be opened: server encryption key is not configured"
+		}
+		return nil, nil, nil, http.StatusInternalServerError, "could not load stored configurations"
+	}
+	obsBy, _, err := a.loadPortObservations(ctx, ids)
+	if err != nil {
+		return nil, nil, nil, http.StatusInternalServerError, "could not load stored port observations"
+	}
+	capsBy := make(map[string]deviceCapabilities, len(ids))
+	for _, id := range ids {
+		if caps, err := a.loadCapabilities(ctx, id); err == nil {
+			capsBy[id] = caps
+		}
+	}
+	filled, extraSubnets := fillVLANPlanInputsFromStoreData(devices, configs, obsBy, capsBy)
+	return filled, extraSubnets, a.loadPlanSwitchHints(ctx), 0, ""
+}
+
+// postVLANPlan serves POST /api/network/vlan-plan. Admin only and read-only: reads stored
+// snapshots, port observations, board capabilities, manual switches, and IPAM subnets without
+// opening SSH to any device.
 func (a *app) postVLANPlan(w http.ResponseWriter, r *http.Request) {
 	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, settingsExportOperation}) {
 		return
@@ -108,14 +209,13 @@ func (a *app) postVLANPlan(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid plan request")
 		return
 	}
-	devices, status, msg := a.loadVLANPlanInputs(r.Context())
+	devices, extraSubnets, manualSwitches, status, msg := a.loadVLANPlanInputsFromStore(r.Context())
 	if status != 0 {
 		writeError(w, status, msg)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), vlanPlanTimeout)
-	defer cancel()
-	devices = a.readVLANPlanDevices(ctx, devices)
+	in.ExtraSubnets = append(in.ExtraSubnets, extraSubnets...)
+	in.ManualSwitches = append(in.ManualSwitches, manualSwitches...)
 	plan, msg := buildVLANPlan(devices, in, time.Now().UTC())
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)

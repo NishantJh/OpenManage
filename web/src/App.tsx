@@ -3,6 +3,7 @@ import { Router } from "lucide-react";
 import { apiFetch, onUnauthorized } from "./api";
 import { AppBoundary } from "./components/AppBoundary";
 import Dashboard from "./components/Dashboard";
+import { ToastProvider } from "./components/ui";
 import { NetworkStateProvider } from "./networkState";
 import Login from "./components/Login";
 import Setup from "./components/Setup";
@@ -105,8 +106,10 @@ function AppRoot() {
       />
     );
   return (
-    <NetworkStateProvider>
-      <Dashboard username={username} role={role ?? "readonly"} onLogout={logout} />
-    </NetworkStateProvider>
+    <ToastProvider>
+      <NetworkStateProvider>
+        <Dashboard username={username} role={role ?? "readonly"} onLogout={logout} />
+      </NetworkStateProvider>
+    </ToastProvider>
   );
 }

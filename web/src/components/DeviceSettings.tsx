@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { apiJSON } from "../api";
 import type {
+  AutoChannelStatus,
   ConfigChangeBatchRecord,
   Device,
   DeviceSettings,
@@ -22,6 +23,10 @@ import type {
 } from "../types";
 import { deviceTabPath, navigate } from "../nav";
 import TemplateCopy from "./TemplateCopy";
+import WatchcatCard from "./WatchcatCard";
+import IGMPSnoopingCard from "./IGMPSnoopingCard";
+import TrustedCertCard from "./TrustedCertCard";
+import FasterRoutingCard from "./FasterRoutingCard";
 import {
   BasketBar,
   Button,
@@ -46,9 +51,11 @@ import {
 } from "./deviceSettingsCatalog";
 import SettingInput from "../settings/SettingInput";
 import SectionList from "../settings/SectionList";
+import OpenPortCard from "../settings/OpenPortCard";
 import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
 import SettingsHistory from "../settings/SettingsHistory";
-import { matchesSectionQuery } from "../settings/sectionUtils";
+import { sectionBand } from "./deviceRadios";
+import { matchesSectionQuery, replacesDefaultRoute } from "../settings/sectionUtils";
 import {
   deviceFromPath,
   fieldValue,
@@ -81,11 +88,13 @@ export default function DeviceSettings({
   devices,
   role,
   simple = false,
+  onAddRouter,
   onRead,
 }: {
   devices: Device[];
   role: string;
   simple?: boolean;
+  onAddRouter?: () => void;
   onRead?: (read: { at: string; source: string } | null) => void;
 }) {
   const [deviceId, setDeviceId] = useState(deviceFromPath),
@@ -105,6 +114,26 @@ export default function DeviceSettings({
     [preview, setPreview] = useState<ConfigChangeBatchRecord | null>(null),
     [history, setHistory] = useState<ConfigChangeBatchRecord[]>([]);
   const [unlockedFields, setUnlockedFields] = useState<Record<string, boolean>>({});
+  // The DFS gate and the one admin switch, read once for the channel pickers. A failed read
+  // keeps today's field: no picker and no DFS channel.
+  const [dfs, setDfs] = useState({ unlocked: false, allowed: false });
+  useEffect(() => {
+    if (role !== "admin") return;
+    let alive = true;
+    void apiJSON<AutoChannelStatus>(
+      "/api/wifi/auto-channel",
+      "GET",
+      undefined,
+      "Could not load channel options",
+    )
+      .then((s) => {
+        if (alive) setDfs({ unlocked: s.dfs_unlocked, allowed: s.settings.allow_dfs });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [role]);
   const [ackDisruption, setAckDisruption] = useState(false),
     [ackRouterMove, setAckRouterMove] = useState(false),
     [busy, setBusy] = useState(false),
@@ -248,8 +277,11 @@ export default function DeviceSettings({
   const rawPages = schema?.pages ?? [];
   const allCatalogSections = schema?.sections ?? [];
   const allPages = orderCatalog(rawPages);
-  // Simple mode hides the Raw UCI menu entry; a direct ?page=advanced link still opens it.
-  const pages = simple ? allPages.filter((p) => p.key !== "advanced") : allPages;
+  // Simple mode hides the Raw UCI menu entry and the routes page (L16 is Advanced only);
+  // a direct ?page=advanced link still opens it.
+  const pages = simple
+    ? allPages.filter((p) => p.key !== "advanced" && p.key !== "routes")
+    : allPages;
   const current = allPages.find((p) => p.key === pageKey) ?? pages[0];
   const selectedDevice = devices.find((d) => d.id === deviceId);
   const packageNames =
@@ -259,7 +291,9 @@ export default function DeviceSettings({
     (s) =>
       s.page === current?.key &&
       (!query.trim() || matchesSectionQuery(query, s)) &&
-      (!simple || !s.owner_link),
+      (!simple || !s.owner_link) &&
+      // Port forwards are the Simple card (L18); the full list is Advanced only.
+      (!simple || s.type !== "redirect"),
   );
   const pendingFor = (key: string, packages: string[] = [], fallback?: typeof pageFields) =>
     (settings
@@ -288,6 +322,11 @@ export default function DeviceSettings({
   const totalBasketCount = changedFields.length + sectionOps.length;
   const hasDisruptiveChange = changedFields.some((f) => f.risk === "disruptive");
   const hasAddressChange = changedFields.some((f) => f.risk === "management");
+  const defaultRouteChange = sectionOps.some(
+    (op) =>
+      (op.op === "add_section" || op.op === "edit_section") &&
+      replacesDefaultRoute(op.section_type, op.values ?? {}),
+  );
   const hasManagementMove = changedFields.some((f) => f.management);
   const needsRouterMoveAck =
     hasAddressChange && (selectedDevice?.role === "router" || Boolean(selectedDevice?.dhcp_host));
@@ -796,7 +835,43 @@ export default function DeviceSettings({
                 {current?.key === "wireless" && settings.wifi_capabilities?.wpad_reason && (
                   <Callout tone="info">{settings.wifi_capabilities.wpad_reason}</Callout>
                 )}
+                {!simple && role === "admin" && current?.key === "system" && (
+                  <>
+                    <WatchcatCard deviceId={deviceId} />
+                    <TrustedCertCard deviceId={deviceId} />
+                  </>
+                )}
+                {!simple && role === "admin" && current?.key === "interfaces" && (
+                  <IGMPSnoopingCard deviceId={deviceId} />
+                )}
                 {securityWarning && <Callout tone="warn">{securityWarning}</Callout>}
+                {current?.key === "firewall" && selectedDevice && (
+                  <FasterRoutingCard
+                    device={selectedDevice}
+                    role={role}
+                    simple={simple}
+                    onAddRouter={onAddRouter}
+                    onApplied={() => void refreshSettings()}
+                  />
+                )}
+                {simple &&
+                  current?.key === "firewall" &&
+                  selectedDevice?.role === "router" &&
+                  (() => {
+                    const redirect = allCatalogSections.find(
+                      (s) => s.package === "firewall" && s.type === "redirect",
+                    );
+                    return redirect ? (
+                      <OpenPortCard
+                        section={redirect}
+                        deviceId={deviceId}
+                        settings={settings}
+                        role={role}
+                        busy={busy}
+                        onQueueOp={queueSectionOp}
+                      />
+                    ) : null;
+                  })()}
                 {pageFields.length > 0 && (
                   <div className="settings-fields">
                     {visiblePageFields.map((f, i) => {
@@ -853,6 +928,10 @@ export default function DeviceSettings({
                                     disabled={busy || locked}
                                     inputId={labelId}
                                     describedBy={describedBy}
+                                    band={sectionBand(settings, f.section)}
+                                    simple={simple}
+                                    dfsUnlocked={dfs.unlocked}
+                                    dfsAllowed={dfs.allowed}
                                     onChange={(value) => {
                                       setDrafts((d) => ({ ...d, [f.key]: value }));
                                       setPreview(null);
@@ -1015,6 +1094,7 @@ export default function DeviceSettings({
         onAckRouterMoveChange={setAckRouterMove}
         hasAddressChange={hasAddressChange}
         addressChange={addressChange}
+        defaultRouteChange={defaultRouteChange}
         managementChange={managementChange}
         typedName={typedName}
         onTypedNameChange={setTypedName}

@@ -197,3 +197,63 @@ func TestTemplateBatchLimitsAcceptSafeOnlyBatch(t *testing.T) {
 		t.Fatalf("disruptive=%v msg=%q; a safe timezone batch must be valid", disruptive, msg)
 	}
 }
+
+func TestTemplateReapScopedAndListRuns(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	a := &app{db: db}
+	ctx := context.Background()
+	devA, userID := seedDeviceAndUser(t, db)
+	var devB string
+	if err := db.QueryRow(ctx, "INSERT INTO devices(name,address) VALUES('test-ap','192.168.1.2') RETURNING id").Scan(&devB); err != nil {
+		t.Fatal(err)
+	}
+
+	planA, _ := json.Marshal(templatePlan{SourceID: devB, TargetID: devA, Settings: []templateSetting{{Key: "system.timezone", After: "UTC"}}})
+	var runA, runB int64
+	if err := db.QueryRow(ctx, `INSERT INTO template_runs(source_id,target_id,status,plan,created_by,started_at)
+		VALUES($1,$2,'applying',$3,$4,NOW() - INTERVAL '2 hours') RETURNING id`, devB, devA, planA, userID).Scan(&runA); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `INSERT INTO template_runs(source_id,target_id,status,created_by,started_at)
+		VALUES($1,$2,'applying',$3,NOW() - INTERVAL '2 hours') RETURNING id`, devA, devB, userID).Scan(&runB); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := reapTemplateRuns(ctx, db, devA); err != nil {
+		t.Fatal(err)
+	}
+	var statusA, statusB string
+	if err := db.QueryRow(ctx, `SELECT status FROM template_runs WHERE id=$1`, runA).Scan(&statusA); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `SELECT status FROM template_runs WHERE id=$1`, runB).Scan(&statusB); err != nil {
+		t.Fatal(err)
+	}
+	if statusA != "failed" || statusB != "applying" {
+		t.Fatalf("scoped reap = (devA=%s, devB=%s), want (failed, applying)", statusA, statusB)
+	}
+
+	list := func(deviceID string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/devices/"+deviceID+"/template/runs", nil)
+		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: userID, Role: "admin"}))
+		req.SetPathValue("id", deviceID)
+		rec := httptest.NewRecorder()
+		a.listDeviceTemplateRuns(rec, req)
+		return rec
+	}
+	rec := list(devA)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list devA code = %d: %s", rec.Code, rec.Body.String())
+	}
+	var runs []templateRun
+	if err := json.Unmarshal(rec.Body.Bytes(), &runs); err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != 1 || runs[0].ID != runA || runs[0].Status != "failed" || len(runs[0].Plan.Settings) != 1 {
+		t.Fatalf("list devA = %+v", runs)
+	}
+	emptyRec := list("00000000-0000-0000-0000-000000000001")
+	if emptyRec.Code != http.StatusOK || strings.TrimSpace(emptyRec.Body.String()) != "[]" {
+		t.Fatalf("empty list = (%d, %q), want (200, [])", emptyRec.Code, emptyRec.Body.String())
+	}
+}

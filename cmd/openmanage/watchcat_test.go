@@ -1,0 +1,137 @@
+package main
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+const watchcatRouterCfg = `package network
+
+config interface 'wan'
+	option proto 'dhcp'
+	option device 'eth1'
+
+config interface 'lan'
+	option proto 'static'
+	option ipaddr '192.168.1.1'
+`
+
+const watchcatAPCfg = `package network
+
+config interface 'lan'
+	option proto 'static'
+	option ipaddr '192.168.1.10'
+	option gateway '192.168.1.1'
+`
+
+func TestWatchcatRecordClass(t *testing.T) {
+	cat, ent := recordClass("watchcat", "watchcat")
+	if cat != "services" || ent != "watchcat" {
+		t.Fatalf("recordClass(watchcat/watchcat) = (%q, %q), want (services, watchcat)", cat, ent)
+	}
+}
+
+func TestPlanWatchcatGuardsAndUndo(t *testing.T) {
+	rCfg, err := parseUCIExport(watchcatRouterCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apCfg, err := parseUCIExport(watchcatAPCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Missing package refused.
+	if _, msg := planWatchcat(rCfg, "router", false, 0, watchcatRequest{Enabled: true}); !strings.Contains(msg, "package") {
+		t.Fatalf("expected missing-package refusal, got %q", msg)
+	}
+
+	// 3-restart/24h breaker tripped refuses re-enable.
+	if _, msg := planWatchcat(rCfg, "router", true, 3, watchcatRequest{Enabled: true}); !strings.Contains(msg, "3 restarts") {
+		t.Fatalf("expected 3-restart breaker refusal, got %q", msg)
+	}
+
+	// Minimum 10 min wait enforced.
+	if _, msg := planWatchcat(rCfg, "router", true, 0, watchcatRequest{
+		Enabled: true, PingHost: "1.1.1.1", PeriodMinutes: 5,
+	}); !strings.Contains(msg, "10 and 1440") {
+		t.Fatalf("expected period min 10 refusal, got %q", msg)
+	}
+
+	// Invalid / injection ping host refused.
+	for _, bad := range []string{"1.1.1.1; reboot", "127.0.0.1", "localhost", "0.0.0.0"} {
+		if _, msg := planWatchcat(rCfg, "router", true, 0, watchcatRequest{
+			Enabled: true, PingHost: bad, PeriodMinutes: 30,
+		}); msg == "" {
+			t.Errorf("bad ping_host %q must be refused", bad)
+		}
+	}
+
+	// AP-only device with no WAN must ping local router IP, not 1.1.1.1.
+	if _, msg := planWatchcat(apCfg, "access_point", true, 0, watchcatRequest{
+		Enabled: true, PingHost: "1.1.1.1", PeriodMinutes: 30,
+	}); !strings.Contains(msg, "local router") {
+		t.Fatalf("AP-only public ping host must be refused, got %q", msg)
+	}
+	if _, msg := planWatchcat(apCfg, "access_point", true, 0, watchcatRequest{
+		Enabled: true, PingHost: "192.168.1.1", PeriodMinutes: 30,
+	}); msg != "" {
+		t.Fatalf("AP-only pinging router 192.168.1.1 should succeed, got %q", msg)
+	}
+
+	// Valid enable builds forward ops + inverse delete, and disabling removes it cleanly.
+	plan, msg := planWatchcat(rCfg, "router", true, 1, watchcatRequest{
+		Enabled: true, PingHost: "9.9.9.9", PeriodMinutes: 20, PingPeriodMinutes: 2, ForceDelaySeconds: 45,
+	})
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	cfg := cloneUCI(rCfg)
+	before := cloneUCI(cfg)
+	applyOpsForTest(cfg, plan.Ops)
+	if cfg["watchcat.om_watchcat.pinghosts"] != "9.9.9.9" || cfg["watchcat.om_watchcat.period"] != "20m" || cfg["watchcat.om_watchcat.mode"] != "ping_reboot" {
+		t.Fatalf("unexpected applied watchcat config: %#v", cfg)
+	}
+	offPlan, msg := planWatchcat(cfg, "router", true, 0, watchcatRequest{Enabled: false})
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	applyOpsForTest(cfg, offPlan.Ops)
+	if len(cfg) != len(before) {
+		t.Fatalf("disable did not restore original key count: got %#v want %#v", cfg, before)
+	}
+}
+
+func TestWatchcatAdminOnlyAndAttention(t *testing.T) {
+	id := "00000000-0000-4000-8000-000000000001"
+	for _, role := range []string{"operator", "readonly"} {
+		for name, h := range map[string]http.HandlerFunc{
+			"get":     (&app{}).getDeviceWatchcat,
+			"preview": (&app{}).previewDeviceWatchcat,
+			"apply":   (&app{}).applyDeviceWatchcat,
+			"undo":    (&app{}).undoDeviceWatchcat,
+		} {
+			req := httptest.NewRequest("POST", "/api/devices/"+id+"/watchcat/preview", strings.NewReader(`{}`))
+			req.SetPathValue("id", id)
+			req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: role}))
+			rec := httptest.NewRecorder()
+			h(rec, req)
+			if rec.Code != http.StatusForbidden {
+				t.Errorf("%s/%s: status %d", name, role, rec.Code)
+			}
+		}
+	}
+
+	warn := watchcatAttentionItem(id, "Router", 2, time.Now())
+	if warn.Severity != "warning" {
+		t.Fatalf("2 restarts severity = %q, want warning", warn.Severity)
+	}
+	prob := watchcatAttentionItem(id, "Router", 3, time.Now())
+	if prob.Severity != "problem" || !strings.Contains(prob.Title, "paused") {
+		t.Fatalf("3 restarts attention = %#v", prob)
+	}
+}

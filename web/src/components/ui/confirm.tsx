@@ -18,7 +18,7 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmOptions & { onConfirm: () => void; onCancel: () => void }) {
   return (
-    <Modal title={title} onClose={onCancel}>
+    <Modal confirm title={title} onClose={onCancel}>
       <div className="ui-stack">
         <p>{body}</p>
         <div className="ui-confirm-actions">

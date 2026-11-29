@@ -21,6 +21,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+// firmwareCancelSettleSleep is how long cancellation waits for a preparing worker to settle.
+var firmwareCancelSettleSleep = 250 * time.Millisecond
+
 // Preparing a firmware upgrade (docs/firmware.md, "Flash and verify design").
 // Preparation builds the image through the build server, checks its hash, takes and pins
 // a backup, stages the image on the device and runs sysupgrade -T. The only device write
@@ -894,7 +897,7 @@ func (a *app) cancelFirmwareUpgrade(w http.ResponseWriter, r *http.Request) {
 			if err := a.db.QueryRow(r.Context(), `SELECT status FROM firmware_upgrades WHERE id=$1`, id).Scan(&status); err != nil || status != "preparing" {
 				break
 			}
-			time.Sleep(250 * time.Millisecond)
+			time.Sleep(firmwareCancelSettleSleep)
 		}
 		if status == "ready" {
 			a.endReadyUpgrade(r.Context(), id, "cancelled", user.ID)

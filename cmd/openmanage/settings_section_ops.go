@@ -41,7 +41,7 @@ var sectionOpAllowedTypes = map[string]bool{
 }
 
 func isSectionOpKind(op string) bool {
-	return op == "add_section" || op == "delete_section" || op == "reorder"
+	return op == "add_section" || op == "delete_section" || op == "edit_section" || op == "reorder"
 }
 
 func isSectionOpInput(ch configBatchInput) bool {
@@ -91,6 +91,26 @@ func sectionOpPackagesFromItems(items []configBatchItem) []string {
 	return pkgs
 }
 
+// validateSectionValuesInput applies the shared typed-value rules to every option a
+// section operation would write, whether the section is new or edited.
+func validateSectionValuesInput(values map[string]string) string {
+	for k, v := range values {
+		if !uciSectionPattern.MatchString(k) {
+			return "invalid option name in section"
+		}
+		if ucicfg.SecretOptionName(k) || ucicfg.HasURLCredentials(v) {
+			return "secret options must use the sealed secret path"
+		}
+		if k == "auth_server" || k == "acct_server" || k == "auth_port" || k == "acct_port" || k == "nasid" {
+			return "RADIUS options remain disabled"
+		}
+		if strings.ContainsAny(v, "\r\n\x00") {
+			return "option values cannot contain newlines or control characters"
+		}
+	}
+	return ""
+}
+
 func validateSectionOpInput(ch configBatchInput) string {
 	if ch.Remove || ch.Value != "" {
 		return "section operations cannot set Setting/Remove/Value fields directly"
@@ -109,22 +129,32 @@ func validateSectionOpInput(ch configBatchInput) string {
 		if !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
 			return "this UCI section type cannot be added through batch section operations"
 		}
-		for k, v := range ch.Values {
-			if !uciSectionPattern.MatchString(k) {
-				return "invalid option name in new section"
-			}
-			if ucicfg.SecretOptionName(k) || ucicfg.HasURLCredentials(v) {
-				return "secret options must use the sealed secret path"
-			}
-			if k == "auth_server" || k == "acct_server" || k == "auth_port" || k == "acct_port" || k == "nasid" {
-				return "RADIUS options remain disabled"
-			}
-			if strings.ContainsAny(v, "\r\n\x00") {
-				return "option values cannot contain newlines or control characters"
-			}
+		if msg := validateSectionValuesInput(ch.Values); msg != "" {
+			return msg
 		}
 		if sec, ok := settingscatalog.LookupSection(ch.Config, ch.SectionType); ok {
 			if msg := settingscatalog.ValidateSectionValues(sec, ch.Values); msg != "" {
+				return msg
+			}
+		}
+		return ""
+	case "edit_section":
+		if !validRealSectionID(ch.Section) {
+			return "edit_section requires a valid real section ID"
+		}
+		if !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
+			return "this UCI section type cannot be edited through batch section operations"
+		}
+		if len(ch.Values) == 0 {
+			return "edit_section requires at least one option value"
+		}
+		if msg := validateSectionValuesInput(ch.Values); msg != "" {
+			return msg
+		}
+		// An empty value means "remove this option"; the merged section is validated when
+		// it is built, against the live values, so a partial edit may omit required options.
+		if sec, ok := settingscatalog.LookupSection(ch.Config, ch.SectionType); ok {
+			if msg := settingscatalog.ValidateSectionOptionValues(sec, ch.Values); msg != "" {
 				return msg
 			}
 		}
@@ -289,6 +319,21 @@ func sectionValuesForStorage(raw map[string]any) (map[string]string, error) {
 	return out, nil
 }
 
+// splitSectionEditValues separates the options an edit sets from those it clears; an empty
+// value in an edit means "remove this option".
+func splitSectionEditValues(vals map[string]string) (set map[string]string, remove []string) {
+	set = make(map[string]string, len(vals))
+	for k, v := range vals {
+		if v == "" {
+			remove = append(remove, k)
+			continue
+		}
+		set[k] = v
+	}
+	sort.Strings(remove)
+	return set, remove
+}
+
 func sectionValuesToUCI(vals map[string]string) map[string]any {
 	out := make(map[string]any, len(vals))
 	for k, v := range vals {
@@ -335,14 +380,15 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 			vals[k] = v
 		}
 		return configBatchItem{
-			Setting:     setting,
-			Label:       "Add " + ch.Config + " " + ch.SectionType,
-			NewValue:    formatValuesSummary(vals),
-			Op:          "add_section",
-			Config:      ch.Config,
-			Section:     ch.Section,
-			SectionType: ch.SectionType,
-			Values:      vals,
+			Setting:      setting,
+			Label:        "Add " + ch.Config + " " + ch.SectionType,
+			NewValue:     formatValuesSummary(vals),
+			Op:           "add_section",
+			Config:       ch.Config,
+			Section:      ch.Section,
+			SectionType:  ch.SectionType,
+			Values:       vals,
+			DefaultRoute: routeReplacesDefault(ch.SectionType, vals),
 		}, 0, ""
 
 	case "delete_section":
@@ -366,6 +412,65 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 			Section:     sec.ID,
 			SectionType: sec.Type,
 			Values:      storedVals,
+		}, 0, ""
+
+	case "edit_section":
+		sec, ok := findUCISection(secs, ch.Section)
+		if !ok {
+			return configBatchItem{}, http.StatusConflict, "the selected section no longer exists on this device; refresh and try again"
+		}
+		if !sectionOpAllowedTypes[ch.Config+"/"+sec.Type] || (ch.SectionType != "" && sec.Type != ch.SectionType) {
+			return configBatchItem{}, http.StatusBadRequest, "the target section type cannot be edited here"
+		}
+		oldVals, err := sectionValuesForStorage(sec.Values)
+		if err != nil {
+			return configBatchItem{}, http.StatusBadRequest, err.Error()
+		}
+		vals := make(map[string]string, len(ch.Values))
+		merged := make(map[string]string, len(oldVals)+len(ch.Values))
+		for k, v := range oldVals {
+			merged[k] = v
+		}
+		changed := false
+		for k, v := range ch.Values {
+			vals[k] = v
+			old, existed := merged[k]
+			if v == "" {
+				// An empty value means "remove this option", which is how a route's
+				// gateway or a forward's device port is cleared.
+				if existed {
+					changed = true
+				}
+				delete(merged, k)
+				continue
+			}
+			if !existed || old != v {
+				changed = true
+			}
+			merged[k] = v
+		}
+		if !changed {
+			return configBatchItem{}, http.StatusConflict, "the section already has these values"
+		}
+		// Validate what the section will look like, not just the submitted subset, so a
+		// partial edit cannot drop a required option or keep an invalid leftover.
+		if secDef, ok := settingscatalog.LookupSection(ch.Config, sec.Type); ok {
+			if msg := settingscatalog.ValidateSectionValues(secDef, merged); msg != "" {
+				return configBatchItem{}, http.StatusBadRequest, msg
+			}
+		}
+		return configBatchItem{
+			Setting:      ch.Config + "." + sec.ID,
+			Label:        "Edit " + ch.Config + " " + sec.Type + " (" + sec.ID + ")",
+			OldValue:     formatValuesSummary(oldVals),
+			NewValue:     formatValuesSummary(merged),
+			Op:           "edit_section",
+			Config:       ch.Config,
+			Section:      sec.ID,
+			SectionType:  sec.Type,
+			Values:       vals,
+			OldValues:    oldVals,
+			DefaultRoute: routeReplacesDefault(sec.Type, merged),
 		}, 0, ""
 
 	case "reorder":
@@ -409,7 +514,7 @@ func sectionBatchItemMatchesLive(live map[string][]uciConfigSection, it configBa
 				return "a section with this ID already exists"
 			}
 		}
-	case "delete_section":
+	case "delete_section", "edit_section":
 		sec, ok := findUCISection(secs, it.Section)
 		if !ok || sec.Type != it.SectionType {
 			return "the selected section changed after preview"
@@ -467,6 +572,31 @@ func stageSectionBatchItem(sess *deviceSession, rpcID string, it *configBatchIte
 			return "could not stage section deletion"
 		}
 		return ""
+	case "edit_section":
+		set, remove := splitSectionEditValues(it.Values)
+		if len(set) > 0 {
+			res := sess.runWrite(opUCISet, map[string]any{
+				"ubus_rpc_session": rpcID,
+				"config":           it.Config,
+				"section":          it.Section,
+				"values":           sectionValuesToUCI(set),
+			})
+			if res.Status != "ok" {
+				return "could not stage section changes"
+			}
+		}
+		for _, option := range remove {
+			res := sess.runWrite(opUCIDelete, map[string]any{
+				"ubus_rpc_session": rpcID,
+				"config":           it.Config,
+				"section":          it.Section,
+				"option":           option,
+			})
+			if res.Status != "ok" {
+				return "could not stage clearing the " + option + " option"
+			}
+		}
+		return ""
 	case "reorder":
 		res := sess.runWrite(opUCIOrder, map[string]any{
 			"ubus_rpc_session": rpcID,
@@ -509,6 +639,26 @@ func verifySectionBatchItems(live map[string][]uciConfigSection, items []configB
 		case "delete_section":
 			if _, ok := findUCISection(secs, it.Section); ok {
 				return "the deleted section was still present after applying"
+			}
+		case "edit_section":
+			sec, ok := findUCISection(secs, it.Section)
+			if !ok || sec.Type != it.SectionType {
+				return "the edited section did not read back after applying"
+			}
+			gotVals, err := sectionValuesForStorage(sec.Values)
+			if err != nil {
+				return "the edited section values could not be verified"
+			}
+			for k, want := range it.Values {
+				if want == "" {
+					if _, still := gotVals[k]; still {
+						return "a cleared section option was still present after applying"
+					}
+					continue
+				}
+				if gotVals[k] != want {
+					return "the edited section option values did not read back"
+				}
 			}
 		case "reorder":
 			gotOrder := sectionIDsForType(secs, it.SectionType)
@@ -553,6 +703,27 @@ func invertSectionBatchItem(it configBatchItem) (configBatchInput, error) {
 			Op:          "add_section",
 			Config:      it.Config,
 			Section:     secName,
+			SectionType: it.SectionType,
+			Values:      vals,
+		}, nil
+	case "edit_section":
+		if !validRealSectionID(it.Section) || len(it.OldValues) == 0 {
+			return configBatchInput{}, fmt.Errorf("cannot undo a section edit without its section ID and prior values")
+		}
+		vals := make(map[string]string, len(it.OldValues))
+		for k, v := range it.OldValues {
+			vals[k] = v
+		}
+		// Options the edit added must be removed again, not just left at their new value.
+		for k := range it.Values {
+			if _, existed := it.OldValues[k]; !existed {
+				vals[k] = ""
+			}
+		}
+		return configBatchInput{
+			Op:          "edit_section",
+			Config:      it.Config,
+			Section:     it.Section,
 			SectionType: it.SectionType,
 			Values:      vals,
 		}, nil

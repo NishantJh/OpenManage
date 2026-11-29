@@ -150,8 +150,8 @@ jobs:
           # The source label links the package to this public repository so it takes its visibility.
           labels: org.opencontainers.image.source=https://github.com/NishantJh/OpenManage
           tags: ${{ steps.tags.outputs.list }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=min
+          cache-from: type=registry,ref=ghcr.io/nishantjh/openmanage:buildcache
+          cache-to: type=registry,ref=ghcr.io/nishantjh/openmanage:buildcache,mode=min
           provenance: mode=max
       # Keyless signature on the digest, bound to this workflow run (verify command: README).
       - name: Sign the image

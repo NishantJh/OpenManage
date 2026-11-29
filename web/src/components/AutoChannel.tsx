@@ -131,6 +131,7 @@ export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
       </div>
     );
   const on = st.settings.enabled;
+  const unlocked = st.dfs_unlocked;
   const preview = checkState.preview;
   return (
     <div className="table-card wifi-roaming">
@@ -139,7 +140,8 @@ export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
           Every hour OpenManage checks how busy each 5 GHz and 6 GHz channel is and, only when
           another channel is clearly better, moves the radio to it. Access points that can hear each
           other are given different channels. The main router's own Wi-Fi radios are included,
-          always after the access points; every change has the same 60 second automatic rollback.
+          always after the access points; every change has the same{" "}
+          {unlocked && dfs ? "3 minute" : "60 second"} automatic rollback.
         </span>
       </div>
       {(error || checkState.error) && <div className="error">{error || checkState.error}</div>}
@@ -162,8 +164,18 @@ export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
           checked={dfs}
           onChange={setDfs}
           disabled={busy}
-          label="Allow DFS channels (5 GHz radar channels; the radio is silent for about a minute while it checks for radar)"
+          label={
+            unlocked
+              ? "Allow DFS channels (5 GHz radar channels; also lets the device Settings tab pick them; the radio is silent for about a minute while it checks for radar)"
+              : "Allow DFS channels (5 GHz radar channels; the radio is silent for about a minute while it checks for radar)"
+          }
         />
+        {unlocked && (
+          <small>
+            This switch also decides whether the device Settings tab offers DFS channels. A channel
+            the device reports unavailable is refused there.
+          </small>
+        )}
         <Checkbox
           checked={quiet}
           onChange={setQuiet}

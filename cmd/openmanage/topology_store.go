@@ -199,9 +199,11 @@ func (a *app) fillVLANInputsFromStore(ctx context.Context, devices []vlanDeviceI
 func (a *app) loadVLANTopologyDevices(ctx context.Context) ([]vlanDeviceInput, int, string) {
 	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.address, d.role, d.status,
 			COALESCE(ul.kind,'auto'), COALESCE(ul.name,''), COALESCE(ul.port,''), COALESCE(ul.local_port,''),
+			COALESCE(df.mac,''),
 			COALESCE((SELECT jsonb_object_agg(pl.port,pl.label) FROM device_port_labels pl WHERE pl.device_id=d.id),'{}'::jsonb)
 		FROM devices d JOIN device_credentials c ON c.device_id=d.id
 		LEFT JOIN device_uplinks ul ON ul.device_id=d.id
+		LEFT JOIN device_facts df ON df.device_id=d.id
 		ORDER BY d.name`)
 	if err != nil {
 		return nil, http.StatusInternalServerError, "could not load devices"
@@ -212,7 +214,7 @@ func (a *app) loadVLANTopologyDevices(ctx context.Context) ([]vlanDeviceInput, i
 		var d vlanDeviceInput
 		var status string
 		var labels []byte
-		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Role, &status, &d.UplinkKind, &d.UplinkName, &d.UplinkPort, &d.UplinkLocalPort, &labels); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.Address, &d.Role, &status, &d.UplinkKind, &d.UplinkName, &d.UplinkPort, &d.UplinkLocalPort, &d.MAC, &labels); err != nil {
 			return nil, http.StatusInternalServerError, "could not read devices"
 		}
 		d.Offline = status == "offline"

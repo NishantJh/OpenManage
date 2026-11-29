@@ -83,8 +83,9 @@ type Decision struct {
 
 // Weather: the 5 GHz weather-radar channels (120 to 128) have a long availability check
 // and are never used.
-// StaticDFS is the fixed DFS range (5 GHz 52-144), the same list the settings editor refuses.
-// The device's own radar flag can be missing for a regulatory domain, so both are checked.
+// StaticDFS is the one DFS channel list: 5 GHz 52-144. The advisor and the settings
+// editor call it, and auto channel checks it as well. The device's own radar flag can be
+// missing for a regulatory domain, so both are checked.
 func StaticDFS(band string, ch int) bool { return band == "5g" && ch >= 52 && ch <= 144 }
 
 func Weather(ch int) bool { return ch >= 120 && ch <= 128 }

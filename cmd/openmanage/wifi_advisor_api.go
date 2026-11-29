@@ -33,6 +33,15 @@ func (a *app) wifiAdvisor(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not build roaming suggestions")
 		return
 	}
+	if user, ok := r.Context().Value(userContextKey).(authUser); ok && canDo(user.Role, "see_client_macs") {
+		macs := a.clientMACsByID(r.Context())
+		for i := range rep.Suggestions {
+			cl := rep.Suggestions[i].Evidence.Clients
+			for j := range cl {
+				cl[j].MAC = macs[cl[j].ID]
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, rep)
 }
 

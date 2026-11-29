@@ -1,6 +1,6 @@
 # Connections: one source of truth for what is plugged into what
 
-Design review, 2026-11-15. Status: C0-C3 built; C4 onward proposed. Build slices in [section 5](#5-slices).
+Design review, 2026-11-15. Status: C0-C6, C8 and C9 built; C7 proposed. Build slices in [section 5](#5-slices).
 
 Contents: [1. Why topology is wrong](#1-why-topology-is-wrong) · [2. Connections module](#2-connections-module) · [3. Confidence and ask cards](#3-confidence-and-ask-cards) · [4. Other scattered data](#4-other-scattered-data) · [5. Slices](#5-slices) · [6. Discover first, then ask](#6-discover-first-then-ask) · [7. Data sources](#7-data-sources-and-who-adds-what) · [8. Port probe](#8-active-port-probe)
 
@@ -39,7 +39,8 @@ One module owns "what is plugged into what". Everything else reads it; only list
 
 - `cmd/openmanage/connections/` (pure sub-package, fits D5): `Resolve(inputs) []Link`. No DB, no SSH, table tests.
 - `connections_store.go` (main package): load and save links and evidence, one writer function `setLink(ctx, tx, link, user)` with audit.
-- `GET /api/network/links` and a `links` field in `/api/network-state`.
+- `connections_resolver.go` (C3): builds the resolver input, writes inferred/unknown/conflict rows, and serves `GET /api/network/links`; the same list is in `/api/network-state` as `links`.
+- `connections_api.go` (C4): `PUT /api/network/links` (one user answer through `setLink`) and `DELETE /api/network/links/{kind}/{id}` (clear a user answer through `clearLink`). C5's answers use the same writer. No browser call sets state or confidence, and there is one read endpoint only.
 
 ### Resolver rules
 
@@ -68,14 +69,12 @@ One module owns "what is plugged into what". Everything else reads it; only list
 | Wi-Fi best practice (mesh) | AP uplink medium | evidence (its live probe) |
 | Roaming | AP uplink medium (backhaul warning) | – |
 
-### C1 as built
+### C1, C5 and C6 as built
 
 - Migration `098_network_links.sql` (number may move at merge): `network_links` (primary key `child_kind`, `child_id`; `child_id` and `parent_id` are TEXT because clients are keyed by hash) and `network_link_evidence`. Delete triggers on `devices` and `network_switches` remove links and evidence that name the deleted node. A switch row can be a child, so a switch can have an uplink.
 - Backfill from `device_uplinks`, in the migration: kind `router` links to the oldest router device (the router itself gets none); kind `switch` links to the switch of that name (case-insensitive). A name with no inventory row gets a switch row, so the link has a real parent. Kind `auto` gets no link. All rows are `confirmed`, confidence 100, source `wiring`. Safe to run twice.
 - `connections_store.go`: `setLink` (the only writer of a user-set link; validates, refuses a cycle, writes the `wiring` user fact, bumps `state_version`), `clearLink`, `loadLinks`, `addLinkEvidence`, `pruneLinkEvidence` (7 days, with the other history prune), `syncWiringLink`.
 - Wiring PUT still writes `device_uplinks` (GET unchanged, same values) and now mirrors the link in the same transaction. A switch name that is not in the inventory saves no link and creates no switch (no more phantom switch from a typo; C6 replaces the free text with a picker).
-- Not yet: no page reads `network_links` yet (C3 adds `/api/network/links`), no polls write evidence (C3). No UI change.
-
 ### C2 as built
 
 - `cmd/openmanage/connections/` is the pure resolver: `Resolve(Input) []Link`, no DB, no SSH, no hidden clock. Input is one observation per device (port kinds, forwarding table, management MAC, read time) and the user-set confirmed links (a declared switch arrives as a confirmed switch row); `Now` and `StaleAfter` exist for the stale-evidence test.
@@ -89,6 +88,29 @@ One module owns "what is plugged into what". Everything else reads it; only list
 - Device MACs still come from router-first stored ARP. C9 (`device_facts`) will own the MAC; when that table exists this reader should prefer `device_facts.mac` and keep the ARP walk as the fallback until every device has facts. Until then removing the ARP walk would break this slice.
 - `GET /api/network/links` returns the store as a bare JSON array (any signed-in role; also allowed for read-only API tokens, the same visibility model as devices and clients in `/api/network-state`, and no secrets) and `/api/network-state` now carries the same list as `links`. Links survive a restart because they are rows, not memory.
 - Database test `connections_feed_db_test.go` needs `OPENMANAGE_TEST_DATABASE_URL`: it stores two observations, checks the inferred row and its evidence, the API and snapshot shape, the evidence repeat window and read time, stale-observation retention, a client row surviving a resolver pass, a cleared/ghost confirmed row not being re-inserted, a conflict row cleared by `clearLink`, a simulated restart, and a confirmed link turning into `conflict` without losing the user's port.
+
+- C5 (`connections_asks.go`): `loadConnectionAsks` derives one question list from `network_links` and the newest evidence: `device_where`, `switch_where`, `shared_switch`, `switch_port` and `moved` (confirmed link contradicted by newer evidence, or a `conflict` row). `GET /api/connections/asks` returns the first question not snoozed for the caller and the total. `POST /api/connections/asks/{key}/answer` writes one answer through `setLink` and audits `connections.ask.answer` with the kind, subject and option; `dont_know` (and "keep mine") writes a seven-day per-user row in `attention_dismissals` and audits `connections.ask.snooze`. The Attention feed adds only the first question as a note (source `connections`, with its answers inline); snoozed questions appear under Hidden with Restore. No migration: the dismissal table already exists.
+- C6: the wiring card picks a switch from `/api/network/switches` (no free text; a legacy name is shown but not typed). The switch form has "Plugged into" (router or another listed switch) and writes the switch's own link through `setLink`; an unknown or self name is refused. Switch names are unique case-insensitively (migration `099_network_switch_names_unique.sql` renames old duplicates with an id suffix), so one name always names one switch. The Add-AP wizard has an optional "Where is it plugged in?" step that saves through the existing wiring PUT. `GET /api/network/switches` gains `uplink_kind`, `uplink_name`, `uplink_port` and `uplink_local_port` (additive, confirmed links only). Create/update audits record the uplink fields; a notes-only edit never touches the link.
+
+### C8 as built
+
+- The usage poll already reads each bridge's forwarding table; it now stores each client's place as an inferred `network_links` row (`child_kind` `client`, `child_id` the keyed client hash, `parent_kind` `device`, `parent_port` the port, source `fdb`) in the same transaction as its counters (`connections_wired.go`). Every observation also writes `network_link_evidence`. C3's resolver writes device rows and its delete pass is scoped to `child_kind='device'`, so client rows stay with C8; it reuses the same `linkSourceFDB` source and never writes a confirmed row. The in-memory `portClients` cache and its owner map are gone; a restart keeps every row.
+- Owner rules live in the store and run under a per-client advisory lock, so two polls cannot flip the owner: an AP's uplink port still claims nothing, a confirmed row always wins and is never overwritten (its `last_seen` is refreshed), and an AP's own local port keeps a client while it is fresh (15 minutes) instead of the router's uplink claim. A client whose record shows a switch on the same device port reads "Behind <switch>, port unknown"; anything else reads "Plugged into <device>, port <port>". A client connected over Wi-Fi is left out. Inferred rows older than 30 minutes are not shown, and the daily prune removes inferred client rows unseen for 30 days; confirmed rows never expire.
+- A wired-only client has no `wifi_clients` row, so its name comes from the latest stored lease and its masked MAC from the stored address rows (lease or ARP), keeping Usage and the Map useful after a restart.
+- Usage shows "Behind <switch>, port unknown" next to the client and the full place as the client's hover text; IPAM shows the phrase on the Addresses row; the Map focus line uses it. Nothing is sent to a device, so no client is disconnected.
+
+### C9 as built
+
+- Migration `100_device_facts.sql` adds `device_facts` (one row per device, deleted with the device) with only `mac`, `source`, `read_at` and `updated_at`. Model, release, radios and port counts stay in `device_records` and `device_port_counts`, their existing owners; this table does not copy them. It backfills a MAC from the ARP rows the topology read already saved; running it twice is safe.
+- One writer, `storeDeviceFacts` (`device_facts.go`), called by the status poll and Refresh. Both read `/sys/class/net/br-lan/address` in the SSH session they already hold (`bridge_mac`, one line). That read is best effort and not a health operation: a device without `br-lan` keeps its health and stores no MAC. The raw answer is not added to the health response.
+- Readers use the stored MAC: the topology page (`loadVLANTopologyDevices` joins `device_facts`), the VLAN plan (`loadVLANPlanInputs`) and the path test and AP apply (`vlanAddressMACs`). `fdbParent` now compares stored MACs; a device with no stored MAC shows "No MAC is stored for this device yet" instead of reading an ARP table on page load.
+
+### C4 as built
+
+- The topology graph reads C3's `GET /api/network/links` or the same `links` list in the shared snapshot, and falls back to today's wiring/FDB drawing when neither answers. Each row is one hop, so a switch chain draws one row per hop instead of every switch under the router. There is no second read endpoint: this slice adds only the two writers below.
+- Line labels name the port at both ends (`lan1 → port 4`, `?` when unknown). The four words map to line styles: You set this and Seen solid, Best guess dashed, Not sure dashed grey with a `?` badge. Wi-Fi backhaul is violet; the label says so when no port is known.
+- Click a device, switch or line to open "Change where this is plugged in": parent, both ports, cable/Wi-Fi, pre-filled with the current row. "Add a switch here" creates an unmanaged switch (inventory only) and moves the child under it; "Not plugged in like this" clears the user link. Every save goes through `setLink` as confirmed and is audited; the toast offers Undo. Undo restores a previous user-set row; a guess it replaced comes back from the resolver on the next poll, not from the browser.
+- `PUT /api/network/links` and `DELETE /api/network/links/{kind}/{id}` are the HTTP forms of `setLink`/`clearLink`; C5's ask-card answers use the same writer. No device is contacted and no switch is configured.
 
 ## 3. Confidence and ask cards
 
@@ -111,12 +133,14 @@ Ask cards: one at a time, recommended answer pre-filled, "I don't know" always o
 
 VLAN apply only trusts links that are "You set this" or "Seen"; a "Not sure" hop blocks with the matching card.
 
+C5 as built: the five card kinds are derived from stored links only (`connections_asks.go`). One card at a time, the recommended option is the primary button (or the prefilled port), "I don't know" snoozes seven days per user, every other answer writes one confirmed link through `setLink` and is audited. The Attention feed shows the first question with its answers; the Connections page shows the same card at the top. A wrong or loop-making answer is refused; it never writes a partial change.
+
 ## 4. Other scattered data
 
 | Data | Today (all places) | Proposal |
 |---|---|---|
-| Device MAC | recomputed per request from ARP: `vlan_discovery.go:462-480`, `vlan_path.go:451`, `vlan_ap_apply.go:92-102` | store in `device_facts`, written by the inventory poll |
-| Device facts (model, release, radios, port count) | `inventory.go:19-44`, `firmware_inventory.go:130-218`, VLAN observation release `vlan_discovery.go:111-112`, `device_port_counts` | one `device_facts` row per device, one writer (inventory poll), `read_at`; others read |
+| Device MAC | used to be recomputed per request from ARP: `vlan_discovery.go`, `vlan_path.go`, `vlan_ap_apply.go` | stored in `device_facts.mac` (C9, built), written by the status poll and Refresh from the bridge's own address; readers use it |
+| Device facts (model, release, radios, port count) | `inventory.go:19-44`, `firmware_inventory.go:130-218`, VLAN observation release `vlan_discovery.go:111-112`, `device_port_counts` | stay in `device_records` and `device_port_counts`, their existing owners; `device_facts` holds only the MAC (C9) |
 | Client name | `wifi_clients.label` (user), static DHCP host + lease name `wifi_clients.go:616`, rDNS `:582`, reservation name `dhcp_reservations.go:397`, vendor guess `ipam_device_guess.go`, People owner `network_users.go`; Usage re-resolves in `usage_ports.go:183+` | one `clientName(key)` resolver with source; same item as "one name everywhere" in [addresses](addresses.md). Build it once there, not twice |
 | Client key | `wifi_clients.client_key` (BYTEA), `ipam_mac_seen.mac_key` (TEXT) | one keyed-hash format; `ipam_mac_seen` moves to `client_key` |
 | Client presence | `wifi_client_state`, `ipam_mac_seen`, `usage_client_*`, in-memory `portClients` | one `last_seen` per client key; wired attachment via connections |
@@ -134,13 +158,13 @@ Small, one PR each, Sonnet. C0 can ship alone now. No overlap with W1-W9 (web cl
 | C1 store (**built**, see below) | Migration `network_links` + `network_link_evidence`; backfill from `device_uplinks`; switch rows can have an uplink. | Migration + backfill DB tests; old wiring GET returns the same values. |
 | C2 resolver (**built**, see below) | Pure `connections` package, rules 1-7. | Table tests: the C0 fixtures, daisy chain, wifi backhaul, shared segment without switch, conflict vs confirmed, stale evidence. |
 | C3 feed + API (**built**, see below; section 7 new reads deferred) | Polls write evidence; resolver runs after polls; `/api/network/links`; `links` in network-state. The own-bridge-MAC, default-route-port and wireless-BSSID reads stay for a later slice so this one adds no SSH read. | Restart keeps links; API test; no extra SSH reads (reuse existing polls). |
-| C3p port probe | Active probe, section 8: each enrolled device sends one frame from its own bridge MAC, then every other enrolled device's FDB is read for that MAC. Writes `probe` evidence. User-triggered or on topology refresh. Parser built (`swconfig_arl.go`), not wired. | Fixture tests per FDB output shape (`bridge fdb`, `brctl showmacs`, swconfig ARL); probe skipped cleanly when no sender tool; no client disconnected; audit line per run. |
-| C4 topology UI | Graph reads links: switch chains, ports at both ends, four confidence styles; fix in place (section 6). | Screenshots 1440 + 390, light + dark; fixtures draw as wired; real-network check on a test network. |
-| C5 ask cards | Attention source + Network page card, texts from section 3, answers call `setLink`. | One card at a time; "I don't know" snoozes; answer audited; e2e test per card type. |
-| C6 writers | Wiring card picks a switch from a list (no free text); switch form gets "plugged into"; Add-AP wizard optional plug-in step. | Typo phantom switch impossible; all three write through `setLink`. |
+| C3p port probe | Active probe, section 8: each enrolled device sends one frame from its own bridge MAC, then every other enrolled device's FDB is read for that MAC. Writes `probe` evidence. User-triggered or on topology refresh. **Built 2026-11-25:** `POST /api/network/probe` runs one frame per enrolled device, reads `bridge fdb` / `brctl showmacs` / swconfig ARL, writes `source=probe` evidence and resolves links in one transaction; one audit line, one run per five minutes, refused while any selected device is busy. | Fixture tests per FDB output shape (`bridge fdb`, `brctl showmacs`, swconfig ARL); probe skipped cleanly when no sender tool; no client disconnected; audit line per run. |
+| C4 topology UI (**built**, see section 2) | Graph reads links: switch chains, ports at both ends, four confidence styles; fix in place (section 6). | Screenshots 1440 + 390, light + dark; fixtures draw as wired; real-network check on a test network. |
+| C5 ask cards (**built**, see section 2) | Attention source + Network page card, texts from section 3, answers call `setLink`. | One card at a time; "I don't know" snoozes; answer audited; e2e test per card type. |
+| C6 writers (**built**, see section 2) | Wiring card picks a switch from a list (no free text); switch form gets "plugged into"; Add-AP wizard optional plug-in step. | Typo phantom switch impossible; all three write through `setLink`. |
 | C7a-d readers | Usage, VLAN plan/path/AP apply, mesh check, roaming read the module; delete their private rules. One PR each. | `grep` finds no FDB uplink inference outside `connections/`; feature tests unchanged. |
-| C8 wired clients | Persist wired attachment; Map, IPAM, Usage show "plugged into" / "behind switch, port unknown". | `portClients` owner logic gone; survives restart. |
-| C9 device facts | `device_facts` table + MAC; readers move over. | No per-request ARP MAC lookups left. |
+| C8 wired clients (**built**, see below) | Persist wired attachment; Map, IPAM, Usage show "plugged into" / "behind switch, port unknown". | `portClients` owner logic gone; survives restart. |
+| C9 device facts (**built**, see below) | `device_facts` table + MAC; readers move over. | No per-request ARP MAC lookups left. |
 | Later | LLDP evidence (opt-in `lldpd`), if the switches send LLDP; peers matched by known MACs, not chassis ID (section 7). | – |
 
 Test on device: after C3 and C3p, compare `/api/network/links` with the real wiring before C4 ships.
@@ -154,7 +178,7 @@ Works the same on any network; nothing is tuned to one home.
 3. **Fix in place.** On the topology page, click any device, switch or line → "Change where this is plugged in". The same small form as the ask card (parent ▾, port ▾, cable/Wi-Fi), pre-filled with the current guess. Also "Add a switch here" on a line, and "Not plugged in like this" to clear a wrong guess. Saves through `setLink` as You set this, audited, undo from the toast.
 4. **Keep checking.** A user-set link that discovery later contradicts raises one "did it move?" card; never silently changed.
 
-Slice C5 builds the cards, C4 adds fix-in-place (form shared with C5).
+Slice C5 builds the cards, C6 the writers (wiring picker, switch "plugged into", Add-AP step). C4 adds fix-in-place (form shared with C5). Built: `components/ConnectionFix.tsx` holds the form, `connectionsApi.ts` the request shapes, and the toast's Undo is the only extra UI state.
 
 ## 7. Data sources and who adds what
 
@@ -168,7 +192,7 @@ Checked against the device operations in code (2026-11-15). "Read today" = alrea
 | Who is behind which port | `bridge fdb` / `brctl showmacs` | Read today (`usage_ports.go`, `portClientsScript`) | device or client behind a port, shared segments |
 | IP to MAC | `/proc/net/arp`, `ip neigh` | Read today | device MACs |
 | Default route and gateway | `ip route` | Read today for routes; gateway port only in the mesh probe (`best_practice_mesh.go:60-100`) | **which port is the uplink** on every device, without asking |
-| Own bridge MAC | `/sys/class/net/br-lan/address` | **New read**; today MACs are guessed from other devices' ARP | reliable device MAC |
+| Own bridge MAC | `/sys/class/net/br-lan/address` | Read today (C9, status poll) | reliable device MAC |
 | Wi-Fi clients per AP and radio | `ubus hostapd.* get_clients`, `network.wireless status` | Read today (`wifi_clients.go:60-68`) | client to AP, signal, SSID |
 | Roam hints | `ubus usteer get_clients` | Read today if installed | roaming, steering |
 | Wireless uplink of an AP (it is a Wi-Fi client of another AP) | `uci export wireless` (mode `sta`/`mesh`), `iw dev <if> link` for the parent BSSID | Config read today (`wifi_consistency.go:344`); **BSSID read is new** | exact wireless backhaul parent |
@@ -200,7 +224,7 @@ Rule: everything the user adds is stored once as a "You set this" link (section 
 
 ## 8. Active port probe
 
-Slice C3p. Passive FDB reads only show what the network happened to say lately; an entry can be old (aging 300 s) or missing. The probe makes the evidence fresh and direct. Works on any network with 2+ enrolled devices.
+Slice C3p (built 2026-11-25; the Expert button is slice N3). Passive FDB reads only show what the network happened to say lately; an entry can be old (aging 300 s) or missing. The probe makes the evidence fresh and direct. Works on any network with 2+ enrolled devices.
 
 **Why not broadcast pings.** A broadcast is flooded out of every port, so "who received it" says nothing. The useful direction is the reverse: one sender, then ask everyone else which port learned the sender.
 
