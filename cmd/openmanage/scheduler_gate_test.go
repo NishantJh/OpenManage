@@ -8,6 +8,7 @@ import (
 
 // Scheduled snapshots, backups and polls skip a device that has a change running (B5).
 func TestScheduledWorkSkipsBusyDevice(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	dev := ids["AP1"]

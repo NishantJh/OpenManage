@@ -27,6 +27,7 @@ func planRouterChanges(t *testing.T) []configChange {
 }
 
 func TestBuildVLANApplyOps(t *testing.T) {
+	t.Parallel()
 	changes := planRouterChanges(t)
 	forward, inverse, msg := buildVLANApplyOps(changes)
 	if msg != "" {
@@ -64,6 +65,7 @@ func TestBuildVLANApplyOps(t *testing.T) {
 }
 
 func TestBuildVLANApplyOpsInverseRestores(t *testing.T) {
+	t.Parallel()
 	changes := planRouterChanges(t)
 	changes = append(changes, configChange{Path: "network.lan.ipaddr", Kind: "changed", Old: "192.168.1.1", New: "192.168.99.1"})
 	forward, inverse, msg := buildVLANApplyOps(changes)
@@ -106,6 +108,7 @@ func applyOpsForTest(cfg uciConfig, ops []vlanApplyOp) {
 }
 
 func TestBuildVLANApplyOpsRejectsSecrets(t *testing.T) {
+	t.Parallel()
 	_, _, msg := buildVLANApplyOps([]configChange{{Path: "network.wg.private_key", Kind: "added", New: "x"}})
 	if msg == "" {
 		t.Fatal("a secret option must be refused")
@@ -113,6 +116,7 @@ func TestBuildVLANApplyOpsRejectsSecrets(t *testing.T) {
 }
 
 func TestBuildVLANApplyOpsRejectsUnsupported(t *testing.T) {
+	t.Parallel()
 	for _, change := range []configChange{
 		{Path: "network.lan", Kind: "changed", Old: "interface", New: "device"},
 		{Path: "network.lan.ipaddr.extra", Kind: "added", New: "x"},
@@ -128,6 +132,7 @@ func TestBuildVLANApplyOpsRejectsUnsupported(t *testing.T) {
 }
 
 func TestVLANApplyGuardsIgnoreUnrelatedSections(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(vlanPlanRouterConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -148,6 +153,7 @@ func TestVLANApplyGuardsIgnoreUnrelatedSections(t *testing.T) {
 }
 
 func TestVLANApplyAdminOnly(t *testing.T) {
+	t.Parallel()
 	for _, role := range []string{"operator", "readonly"} {
 		for name, handler := range map[string]http.HandlerFunc{
 			"preview": (&app{}).previewVLANApply,
@@ -165,6 +171,7 @@ func TestVLANApplyAdminOnly(t *testing.T) {
 }
 
 func TestVLANApplyRunStored(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	ops, err := json.Marshal([]vlanApplyOp{{Kind: "add_section", Config: "network", Section: "guest", Type: "interface"}})

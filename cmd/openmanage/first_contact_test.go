@@ -10,6 +10,7 @@ import (
 )
 
 func TestLuciClickPathsCoverEverySupportedVersion(t *testing.T) {
+	t.Parallel()
 	have := map[string]bool{}
 	for _, p := range luciClickPaths {
 		if len(p.Steps) < 4 {
@@ -33,6 +34,7 @@ func fcView() ipamView {
 }
 
 func TestFirstContactAPUsesFreeAddressAndKeepsOrder(t *testing.T) {
+	t.Parallel()
 	p, st, msg := firstContactFromView(fcView(), firstContactRequest{Role: "ap"})
 	if st != 0 {
 		t.Fatal(st, msg)
@@ -68,6 +70,7 @@ func TestFirstContactAPUsesFreeAddressAndKeepsOrder(t *testing.T) {
 }
 
 func TestFirstContactAPAddressChecks(t *testing.T) {
+	t.Parallel()
 	for _, bad := range []string{"192.168.1.2", "192.168.1.1", "10.0.0.5", "x; reboot", "192.168.1.3'; reboot #"} {
 		if _, st, _ := firstContactFromView(fcView(), firstContactRequest{Role: "ap", Address: bad}); st == 0 {
 			t.Errorf("address %q must be refused", bad)
@@ -79,6 +82,7 @@ func TestFirstContactAPAddressChecks(t *testing.T) {
 }
 
 func TestFirstContactNoStoredNetworkNeedsTypedAnswers(t *testing.T) {
+	t.Parallel()
 	if _, st, _ := firstContactFromView(ipamView{}, firstContactRequest{Role: "ap"}); st == 0 {
 		t.Error("with no stored network and no typed answers the plan must ask")
 	}
@@ -95,6 +99,7 @@ func TestFirstContactNoStoredNetworkNeedsTypedAnswers(t *testing.T) {
 }
 
 func TestFirstContactRouterKeepsAddressNeedsNoCommand(t *testing.T) {
+	t.Parallel()
 	p, st, msg := firstContactFromView(ipamView{}, firstContactRequest{Role: "router"})
 	if st != 0 {
 		t.Fatal(msg)
@@ -109,6 +114,7 @@ func TestFirstContactRouterKeepsAddressNeedsNoCommand(t *testing.T) {
 }
 
 func TestFirstContactTargetAndProbe(t *testing.T) {
+	t.Parallel()
 	for _, bad := range []string{"8.8.8.8", "127.0.0.1", "::1", "host.example", "", "192.168.1.1; id"} {
 		if _, err := firstContactTarget(bad); err == nil {
 			t.Errorf("%q must be refused", bad)
@@ -133,6 +139,7 @@ func TestFirstContactTargetAndProbe(t *testing.T) {
 }
 
 func TestFirstContactCheckNamesFailedStep(t *testing.T) {
+	t.Parallel()
 	old := firstContactPort
 	firstContactPort = "1"
 	defer func() { firstContactPort = old }()

@@ -13,6 +13,7 @@ import (
 )
 
 func TestHAWSURL(t *testing.T) {
+	t.Parallel()
 	good := map[string]string{
 		"http://homeassistant.local:8123": "ws://homeassistant.local:8123/api/websocket",
 		"https://ha.example.com/":         "wss://ha.example.com/api/websocket",
@@ -31,6 +32,7 @@ func TestHAWSURL(t *testing.T) {
 }
 
 func TestAnchorsFromRegistry(t *testing.T) {
+	t.Parallel()
 	key := []byte("0123456789abcdef0123456789abcdef")
 	off := "user"
 	reg := haRegistry{
@@ -57,6 +59,7 @@ func TestAnchorsFromRegistry(t *testing.T) {
 }
 
 func TestHAWSFetcherProtocol(t *testing.T) {
+	t.Parallel()
 	up := websocket.Upgrader{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, err := up.Upgrade(w, r, nil)
@@ -127,6 +130,7 @@ func haAPIReq(method, target, role, body string) *http.Request {
 }
 
 func TestHAPlacementAnchorsEndToEnd(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	putTestLayout(t, a, ids)
 	ctx := context.Background()
@@ -266,6 +270,7 @@ func TestHAPlacementAnchorsEndToEnd(t *testing.T) {
 
 // A device that moves to a new area while its old area vanishes must lose its old fingerprint.
 func TestHAStoreDropsFingerprintsOfVanishedAreas(t *testing.T) {
+	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
 	k := []byte("k1-0123456789abcdef0123456789abc")
@@ -286,6 +291,7 @@ func TestHAStoreDropsFingerprintsOfVanishedAreas(t *testing.T) {
 }
 
 func TestHACAMustHoldOnlyCertificates(t *testing.T) {
+	t.Parallel()
 	// A self-signed certificate plus a (fake) private key block must be refused.
 	cert := "-----BEGIN CERTIFICATE-----\nMIIBhTCCASugAwIBAgIQIRi6zePL6mKjOipn+dNuaTAKBggqhkjOPQQDAjASMRAw\nDgYDVQQKEwdBY21lIENvMB4XDTE3MTAyMDE5NDMwNloXDTE4MTAyMDE5NDMwNlow\nEjEQMA4GA1UEChMHQWNtZSBDbzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABD0d\n7VNhbWvZLWPuj/RtHFjvtJBEwOkhbN/BnnE8rnZR8+sbwnc/KhCk3FhnpHZnQz7B\n5aETbbIgmuvewdjvSBSjYzBhMA4GA1UdDwEB/wQEAwICpDATBgNVHSUEDDAKBggr\nBgEFBQcDATAPBgNVHRMBAf8EBTADAQH/MCkGA1UdEQQiMCCCDmxvY2FsaG9zdDo1\nNDUzgg4xMjcuMC4wLjE6NTQ1MzAKBggqhkjOPQQDAgNIADBFAiEA2zpJEPQyz6/l\nWf86aX6PepsntZv2GYlA5UpabfT2EZICICpJ5h/iI+i341gBmLiAFQOyTDT+/wQc\n6MF9+Yw1Yy0t\n-----END CERTIFICATE-----\n"
 	key := "-----BEGIN PRIVATE KEY-----\nMEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCBfake\n-----END PRIVATE KEY-----\n"
@@ -298,6 +304,7 @@ func TestHACAMustHoldOnlyCertificates(t *testing.T) {
 }
 
 func TestHAFetcherRejectsNullRegistry(t *testing.T) {
+	t.Parallel()
 	up := websocket.Upgrader{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, err := up.Upgrade(w, r, nil)
@@ -326,6 +333,7 @@ func TestHAFetcherRejectsNullRegistry(t *testing.T) {
 }
 
 func TestZigbeeHintsFromRegistry(t *testing.T) {
+	t.Parallel()
 	off := "user"
 	stAttr := haStateEntry{EntityID: "binary_sensor.hall_presence", State: "on", LastChanged: "2026-11-23T05:30:00Z"}
 	stAttr.Attributes.DeviceClass = "presence"
@@ -443,6 +451,7 @@ func TestZigbeeHintsFromRegistry(t *testing.T) {
 }
 
 func TestHAZigbeeHintsEndToEnd(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	putTestLayout(t, a, ids)
 	ctx := context.Background()

@@ -23,6 +23,7 @@ func testSigner(t *testing.T) ssh.Signer {
 }
 
 func TestArchiveAuthorizesKey(t *testing.T) {
+	t.Parallel()
 	ours, other := testSigner(t), testSigner(t)
 	line := func(s ssh.Signer, comment string) string {
 		return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(s.PublicKey()))) + " " + comment + "\n"
@@ -46,6 +47,7 @@ func TestArchiveAuthorizesKey(t *testing.T) {
 }
 
 func TestRestorePreflight(t *testing.T) {
+	t.Parallel()
 	signer := testSigner(t)
 	target := deviceTarget{Fingerprint: "SHA256:pinned", signer: signer}
 	keys := ssh.MarshalAuthorizedKey(signer.PublicKey())
@@ -84,6 +86,7 @@ func TestRestorePreflight(t *testing.T) {
 }
 
 func TestRestoreCommandsAreFixedAdminOnlyWrites(t *testing.T) {
+	t.Parallel()
 	for _, op := range restoreOperations {
 		if op.Class != operationWrite || op.allows("operator") || op.allows("readonly") || !op.allows("admin") {
 			t.Fatalf("%s must be an admin-only write", op.Name)
@@ -98,6 +101,7 @@ func TestRestoreCommandsAreFixedAdminOnlyWrites(t *testing.T) {
 }
 
 func TestRestoreEndpointRequiresAdminAndConfirmation(t *testing.T) {
+	t.Parallel()
 	dev, backup := "550e8400-e29b-41d4-a716-446655440000", "650e8400-e29b-41d4-a716-446655440000"
 	call := func(role, body string) int {
 		req := httptest.NewRequest(http.MethodPost, "/api/devices/"+dev+"/backups/"+backup+"/restore", strings.NewReader(body))
@@ -129,6 +133,7 @@ func TestRestoreEndpointRequiresAdminAndConfirmation(t *testing.T) {
 // Missing identity metadata must fail closed. Empty values must not compare equal and
 // accidentally bypass the board/release confirmation gates.
 func TestRestorePreflightRejectsUnknownIdentity(t *testing.T) {
+	t.Parallel()
 	signer := testSigner(t)
 	target := deviceTarget{Fingerprint: "SHA256:pinned", signer: signer}
 	keys := ssh.MarshalAuthorizedKey(signer.PublicKey())
@@ -156,6 +161,7 @@ func TestRestorePreflightRejectsUnknownIdentity(t *testing.T) {
 }
 
 func TestRestorePreflightRequiresConfirmationWhenBackupHardwareIsMissing(t *testing.T) {
+	t.Parallel()
 	signer := testSigner(t)
 	target := deviceTarget{Fingerprint: "SHA256:pinned", signer: signer}
 	good := archiveInfo{

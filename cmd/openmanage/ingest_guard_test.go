@@ -102,6 +102,7 @@ func deviceReaders(t *testing.T) (readers map[string]bool, all map[string]bool) 
 }
 
 func TestDeviceReadersEndInIngest(t *testing.T) {
+	t.Parallel()
 	readers, _ := deviceReaders(t)
 	var names []string
 	for k := range readers {
@@ -118,6 +119,7 @@ func TestDeviceReadersEndInIngest(t *testing.T) {
 }
 
 func TestIngestReaderAllowListEntriesExist(t *testing.T) {
+	t.Parallel()
 	_, all := deviceReaders(t)
 	for name := range ingestReaderNotStored {
 		if !all[name] {
@@ -220,6 +222,7 @@ func exportReadCounts(t *testing.T) map[string][2]int {
 }
 
 func TestEveryFullConfigReadIsStored(t *testing.T) {
+	t.Parallel()
 	counts := exportReadCounts(t)
 	var names []string
 	for k := range counts {
@@ -341,6 +344,7 @@ func operationName(e ast.Expr) string {
 }
 
 func TestEveryReadOperationHasABucket(t *testing.T) {
+	t.Parallel()
 	entries, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)

@@ -16,6 +16,7 @@ import (
 const staleMAC, staleIP = "aa:bb:cc:00:00:01", "192.168.1.20"
 
 func TestFindStaleCandidates(t *testing.T) {
+	t.Parallel()
 	key := []byte("0123456789abcdef0123456789abcdef")
 	now := time.Now()
 	cfg, err := parseUCIExport(autoTestExport)
@@ -49,6 +50,7 @@ func TestFindStaleCandidates(t *testing.T) {
 }
 
 func TestStaleCandidateMACsAreSorted(t *testing.T) {
+	t.Parallel()
 	key := []byte("0123456789abcdef0123456789abcdef")
 	now := time.Now()
 	cfg, err := parseUCIExport(`package network
@@ -81,6 +83,7 @@ config host
 }
 
 func TestSideTablesTruncated(t *testing.T) {
+	t.Parallel()
 	lease := "##leases\n" + strings.Repeat("aa:bb:cc:00:00:01 host\n", ipamObsMax)
 	if !sideTablesTruncated(lease) {
 		t.Fatal("a lease list at the cap must count as truncated")
@@ -96,6 +99,7 @@ func TestSideTablesTruncated(t *testing.T) {
 }
 
 func TestObservationsTruncated(t *testing.T) {
+	t.Parallel()
 	if observationsTruncated([]ipamObsInput{{Obs: ipamObservation{Leases: make([]ipamLease, ipamObsMax-1)}}}) {
 		t.Fatal("a short observation must not count as truncated")
 	}
@@ -105,6 +109,7 @@ func TestObservationsTruncated(t *testing.T) {
 }
 
 func TestUndoPlanForRemoveReAdds(t *testing.T) {
+	t.Parallel()
 	old := dhcpHostValues{Name: "printer", IP: staleIP, MACs: []string{staleMAC}}
 	plan, ok := undoPlanFor(reservationStored{Op: reservationOpRemove, Section: "s1"}, reservationSecret{Old: &old})
 	if !ok || plan.Op != reservationOpAdd || plan.Section != "s1" || plan.New == nil || plan.New.IP != staleIP {
@@ -143,6 +148,7 @@ func (e *autoEnv) track(lastSeen time.Duration) {
 func (e *autoEnv) evalStale() { e.a.evaluateStaleRule(context.Background(), e.routerID, time.Now()) }
 
 func TestStaleRuleRemovesAfterGraceAndUndoRestores(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	adminID := e.adminUser()
 	e.track(90 * 24 * time.Hour)
@@ -202,6 +208,7 @@ func TestStaleRuleRemovesAfterGraceAndUndoRestores(t *testing.T) {
 }
 
 func TestStaleUndoNeedsClientImpactAck(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	adminID := e.adminUser()
 	e.setStaleRule(true, 60)
@@ -238,6 +245,7 @@ func TestStaleUndoNeedsClientImpactAck(t *testing.T) {
 }
 
 func TestStaleRuleLeavesReturningDeviceAlone(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	e.setStaleRule(true, 60)
 	e.track(90 * 24 * time.Hour)
@@ -255,6 +263,7 @@ func TestStaleRuleLeavesReturningDeviceAlone(t *testing.T) {
 }
 
 func TestStaleRuleSettlesWhenTheLiveReservationIsGone(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	e.setStaleRule(true, 60)
 	e.track(90 * 24 * time.Hour)
@@ -282,6 +291,7 @@ func TestStaleRuleSettlesWhenTheLiveReservationIsGone(t *testing.T) {
 }
 
 func TestStaleRuleNeedsLiveTrackingAndFreshPolls(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	e.setStaleRule(true, 60)
 	e.track(90 * 24 * time.Hour)
@@ -302,6 +312,7 @@ func TestStaleRuleNeedsLiveTrackingAndFreshPolls(t *testing.T) {
 }
 
 func TestStaleRuleSettings(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	adminID := e.adminUser()
 	put := func(role, body string) *httptest.ResponseRecorder {

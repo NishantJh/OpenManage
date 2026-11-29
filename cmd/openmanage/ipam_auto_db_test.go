@@ -208,6 +208,7 @@ func captureLog(t *testing.T) *bytes.Buffer {
 }
 
 func TestAutoRuleOffDoesNothing(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	for round, setup := range []func(){func() {}, func() { e.setRule(false, autoRuleReservation, "") }} {
 		setup()
@@ -226,6 +227,7 @@ func TestAutoRuleOffDoesNothing(t *testing.T) {
 }
 
 func TestAutoRuleIgnoresStaleOrMissingPolls(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	e.setRule(true, autoRuleReservation, "")
 	e.eval() // never polled
@@ -238,6 +240,7 @@ func TestAutoRuleIgnoresStaleOrMissingPolls(t *testing.T) {
 }
 
 func TestAutoReservationForFixedIPInPool(t *testing.T) {
+	t.Parallel()
 	logs := captureLog(t)
 	e := newAutoEnv(t)
 	e.setRule(true, autoRuleReservation, "")
@@ -298,6 +301,7 @@ func TestAutoReservationForFixedIPInPool(t *testing.T) {
 }
 
 func TestAutoLiveLeaseWaitsAndNotifies(t *testing.T) {
+	t.Parallel()
 	logs := captureLog(t)
 	e := newAutoEnv(t)
 	var mu sync.Mutex
@@ -378,6 +382,7 @@ func TestAutoLiveLeaseWaitsAndNotifies(t *testing.T) {
 }
 
 func TestAutoWaitsWhenImpactIsNotZero(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	e.setRule(true, autoRuleReservation, "")
 	// The cached poll shows one device, but the fresh read shows a second one on the address.
@@ -395,6 +400,7 @@ func TestAutoWaitsWhenImpactIsNotZero(t *testing.T) {
 }
 
 func TestAutoPoolExclusionAtTheEdge(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	e.setRule(true, autoRulePoolExclusion, "")
 	edge := autoNeigh{autoFixedMAC, "192.168.1.100"}
@@ -422,6 +428,7 @@ func TestAutoPoolExclusionAtTheEdge(t *testing.T) {
 }
 
 func TestAutoPoolExclusionRefusedInTheMiddle(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	e.setRule(true, autoRulePoolExclusion, "")
 	for i := 0; i < 3; i++ {
@@ -438,6 +445,7 @@ func TestAutoPoolExclusionRefusedInTheMiddle(t *testing.T) {
 }
 
 func TestAutoRollbackIsNotRetried(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	e.setRule(true, autoRuleReservation, "")
 	e.f.lieAfterApply = true
@@ -460,6 +468,7 @@ func TestAutoRollbackIsNotRetried(t *testing.T) {
 }
 
 func TestAutoAtMostOneChangePerPassAndDailyCap(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	e.setRule(true, autoRuleReservation, "")
 	second := autoNeigh{"de:ad:be:ef:00:09", "192.168.1.121"}
@@ -504,6 +513,7 @@ func TestAutoAtMostOneChangePerPassAndDailyCap(t *testing.T) {
 }
 
 func TestAutoRestartSafety(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	e.setRule(true, autoRuleReservation, "")
 	e.poll(nil, nil, fixedNeigh())
@@ -545,6 +555,7 @@ func asRole(req *http.Request, role string) *http.Request {
 }
 
 func TestAutoUndoRestoresAndIsNotRetried(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	adminID := e.adminUser()
 	e.setRule(true, autoRuleReservation, "")
@@ -638,6 +649,7 @@ func TestAutoUndoRestoresAndIsNotRetried(t *testing.T) {
 }
 
 func TestAutoUndoRestoresPool(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	adminID := e.adminUser()
 	e.setRule(true, autoRulePoolExclusion, "")
@@ -663,6 +675,7 @@ func TestAutoUndoRestoresPool(t *testing.T) {
 }
 
 func TestAutoUndoRefusedWhenRouterDiffers(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	adminID := e.adminUser()
 	e.setRule(true, autoRuleReservation, "")
@@ -697,6 +710,7 @@ func (e *autoEnv) adminUser() string {
 }
 
 func TestAutoRuleSettingsAndRoles(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	adminID := e.adminUser()
 	put := func(role, id, body string) *httptest.ResponseRecorder {
@@ -786,6 +800,7 @@ func TestAutoRuleSettingsAndRoles(t *testing.T) {
 
 // Another DHCP host whose leases are unknown makes the client impact unknown: nothing happens.
 func TestAutoWaitsForEveryDHCPHostsLeases(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	e.setRule(true, autoRuleReservation, "")
 	other := ""
@@ -812,6 +827,7 @@ func TestAutoWaitsForEveryDHCPHostsLeases(t *testing.T) {
 // A change that ran but whose config_changes row could not be finished still settles the item,
 // so a rolled back change is never tried again.
 func TestAutoUnrecordedRollbackIsNotRetried(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	e.setRule(true, autoRuleReservation, "")
 	e.f.lieAfterApply = true
@@ -841,6 +857,7 @@ func TestAutoUnrecordedRollbackIsNotRetried(t *testing.T) {
 }
 
 func TestAutoRearmKeepsTheDailyCount(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	adminID := e.adminUser()
 	e.setRule(true, autoRuleReservation, "")
@@ -874,6 +891,7 @@ func TestAutoRearmKeepsTheDailyCount(t *testing.T) {
 }
 
 func TestAutoReservationNeedsTheAddressInTheLivePool(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	e.setRule(true, autoRuleReservation, "")
 	e.f.pools["lan"]["start"] = "200" // the pool moved since the saved snapshot
@@ -887,6 +905,7 @@ func TestAutoReservationNeedsTheAddressInTheLivePool(t *testing.T) {
 }
 
 func TestAutoTruncatedLeaseListWaits(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	e.setRule(true, autoRuleReservation, "")
 	for i := 0; i < 2; i++ {

@@ -19,6 +19,7 @@ func meshAP() uciConfig {
 }
 
 func TestMeshFindingAndFix(t *testing.T) {
+	t.Parallel()
 	cfg := meshAP()
 	got := practiceCodes(practiceChecks(practiceDevice{ID: "1", Name: "a", Role: "access_point", Cfg: cfg}))
 	if !strings.Contains(got, "mesh_on_ap:m0") || !strings.Contains(got, "mesh_on_ap:w1") {
@@ -52,6 +53,7 @@ func TestMeshFindingAndFix(t *testing.T) {
 }
 
 func TestMeshUplinkProof(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name  string
 		lines []string
@@ -76,6 +78,7 @@ func TestMeshUplinkProof(t *testing.T) {
 }
 
 func TestMeshOffAllowedOnlyForDisabled(t *testing.T) {
+	t.Parallel()
 	cfg := meshAP()
 	if f, _ := settingsField("wireless.m0.disabled"); true {
 		if _, ok := readSettingFromConfig(cfg, f); !ok {
@@ -89,6 +92,7 @@ func TestMeshOffAllowedOnlyForDisabled(t *testing.T) {
 }
 
 func TestMeshProofNeedsPeerCounts(t *testing.T) {
+	t.Parallel()
 	for _, lines := range [][]string{
 		{"default br-lan bridge", "gwport lan1 wired"},
 		{"default br-lan bridge", "gwport lan1 wired", "meshpeers 0"},
@@ -141,6 +145,7 @@ func runMeshProbe(t *testing.T, stubs map[string]string) []string {
 }
 
 func TestMeshProbeScriptFailsClosedAndFallsBack(t *testing.T) {
+	t.Parallel()
 	brctl := `echo 'port no	mac addr		is local?	ageing timer'; echo '  2	aa:bb:cc:dd:ee:ff	no		   1.00'; echo '  1	11:22:33:44:55:66	yes		   0.00'`
 	iwOK := `case "$*" in dev) printf 'phy#0\n\tInterface mesh0\n';; *info*) echo 'type mesh point';; *station*) :;; esac`
 
@@ -174,6 +179,7 @@ func TestMeshProbeScriptFailsClosedAndFallsBack(t *testing.T) {
 }
 
 func TestMeshGateBlocksUnprovenMeshOff(t *testing.T) {
+	t.Parallel()
 	good := func() (meshUplink, bool) {
 		return parseMeshUplink([]string{"default br-lan bridge", "gwport lan1 wired", "meshpeers 0", "wdspeers 0"}), true
 	}

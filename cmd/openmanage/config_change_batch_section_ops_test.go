@@ -11,6 +11,7 @@ import (
 )
 
 func TestValidateSectionBatchInputsAndRefusals(t *testing.T) {
+	t.Parallel()
 	versions := map[string]string{"firewall": "v1"}
 	badCases := []struct {
 		name string
@@ -37,6 +38,7 @@ func TestValidateSectionBatchInputsAndRefusals(t *testing.T) {
 }
 
 func TestSectionBatchMiddleDeleteAndInverse(t *testing.T) {
+	t.Parallel()
 	live := map[string][]uciConfigSection{
 		"firewall": {
 			{ID: "cfg111111", Type: "rule", Anonymous: true, Index: 0, Values: map[string]any{"name": "first", "proto": "tcp"}},
@@ -105,6 +107,7 @@ func TestSectionBatchMiddleDeleteAndInverse(t *testing.T) {
 }
 
 func TestSectionOpsFakeRouterAddMiddleDeleteAndUndo(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	nextSeq := 4
 	secs := []uciConfigSection{

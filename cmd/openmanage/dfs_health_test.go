@@ -32,6 +32,7 @@ func dfsHealthFixture(state string, channel int) string {
 }
 
 func TestParseApplyHealthDFSFields(t *testing.T) {
+	t.Parallel()
 	h := parseApplyHealth(dfsHealthFixture("DFS", 100))
 	if got := h.RadioIfaces["radio1"]; len(got) != 1 || got[0] != "phy1-ap0" {
 		t.Fatalf("radio1 interfaces: %v", got)
@@ -53,6 +54,7 @@ func TestParseApplyHealthDFSFields(t *testing.T) {
 }
 
 func TestDFSApplyCheck(t *testing.T) {
+	t.Parallel()
 	ifaces := []string{"phy1-ap0"}
 	dfs := dfsApply{Radio: "radio1", Channel: 100}
 	if msg := dfs.check(parseApplyHealth(dfsHealthFixture("DFS", 100)), ifaces); !strings.Contains(msg, "did not come up on channel 100") {
@@ -84,6 +86,7 @@ func TestDFSApplyCheck(t *testing.T) {
 }
 
 func TestDFSApplyCheckSlowReload(t *testing.T) {
+	t.Parallel()
 	ifaces := []string{"phy1-ap0"}
 	// A slow reload still shows the old channel as ENABLED. That is not a radar move.
 	slow := dfsApply{Radio: "radio1", Channel: 100, FromChannel: 36}
@@ -111,6 +114,7 @@ func TestDFSApplyCheckSlowReload(t *testing.T) {
 }
 
 func TestDFSApplyOtherRadiosStayUp(t *testing.T) {
+	t.Parallel()
 	before := parseApplyHealth(dfsHealthFixture("ENABLED", 36))
 	skipRadios := map[string]bool{"radio1": true}
 	skipIfaces := map[string]bool{"hostapd.phy1-ap0": true}
@@ -132,6 +136,7 @@ func TestDFSApplyOtherRadiosStayUp(t *testing.T) {
 }
 
 func TestDFSHealthCheck(t *testing.T) {
+	t.Parallel()
 	before := parseApplyHealth(dfsHealthFixture("ENABLED", 36))
 	targets := []dfsApply{{Radio: "radio1", Channel: 100}}
 	if msg := dfsHealthCheck(before, parseApplyHealth(dfsHealthFixture("DFS", 36)), targets, true, true); !strings.Contains(msg, "did not come up on channel 100") {
@@ -153,6 +158,7 @@ func TestDFSHealthCheck(t *testing.T) {
 }
 
 func TestDFSSettleWaitsForRadarCheck(t *testing.T) {
+	t.Parallel()
 	f := &settleFake{t: time.Unix(1000, 0), health: []string{"checking", "checking", "checking", ""}}
 	s := f.steps(true)
 	s.poll = dfsHealthPoll
@@ -166,6 +172,7 @@ func TestDFSSettleWaitsForRadarCheck(t *testing.T) {
 }
 
 func TestDFSSettleGivesUpAtDeadline(t *testing.T) {
+	t.Parallel()
 	f := &settleFake{t: time.Unix(1000, 0)}
 	s := f.steps(true)
 	s.poll = dfsHealthPoll
@@ -181,6 +188,7 @@ func TestDFSSettleGivesUpAtDeadline(t *testing.T) {
 }
 
 func TestDFSSettleLosesSSH(t *testing.T) {
+	t.Parallel()
 	// A DFS change whose fresh connection fails rolls back exactly like any other change:
 	// the health step never runs, so it cannot confirm a radio it never checked.
 	f := &settleFake{t: time.Unix(1000, 0), openErr: map[int]bool{1: true}, health: []string{""}}
@@ -190,6 +198,7 @@ func TestDFSSettleLosesSSH(t *testing.T) {
 }
 
 func TestDFSApplyTargetsGate(t *testing.T) {
+	t.Parallel()
 	cfg := healthRadioCfg()
 	cfg["wireless.radio1.channel"] = "36"
 	items := []configBatchItem{{Setting: "wireless.radio1.channel", NewValue: "100"}}
@@ -216,6 +225,7 @@ func TestDFSApplyTargetsGate(t *testing.T) {
 }
 
 func TestDFSHealthRefusal(t *testing.T) {
+	t.Parallel()
 	targets := []dfsApply{{Radio: "radio1", Channel: 100}}
 	if msg := dfsHealthRefusal(true, targets); msg != "" {
 		t.Fatalf("readable before state refused: %q", msg)
@@ -229,6 +239,7 @@ func TestDFSHealthRefusal(t *testing.T) {
 }
 
 func TestDFSWidthGuard(t *testing.T) {
+	t.Parallel()
 	cfg := healthRadioCfg()
 	cfg["wireless.radio1.channel"] = "100"
 	cfg["wireless.radio1.htmode"] = "VHT20"
@@ -268,6 +279,7 @@ func TestDFSWidthGuard(t *testing.T) {
 }
 
 func TestBatchApplyLimit(t *testing.T) {
+	t.Parallel()
 	dfs := []configBatchItem{{Setting: "wireless.radio1.channel", NewValue: "100"}}
 	if !batchWantsDFSWindow(dfs, true) || batchWantsDFSWindow(dfs, false) {
 		t.Fatal("DFS window gate")
@@ -282,6 +294,7 @@ func TestBatchApplyLimit(t *testing.T) {
 }
 
 func TestDFSUplinkGuard(t *testing.T) {
+	t.Parallel()
 	cfg := healthRadioCfg()
 	cfg["wireless.wifinet1"] = "wifi-iface"
 	cfg["wireless.wifinet1.device"] = "radio1"

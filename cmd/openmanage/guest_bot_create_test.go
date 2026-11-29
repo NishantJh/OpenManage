@@ -10,6 +10,7 @@ import (
 )
 
 func TestParseGuestBotCreateCommand(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		text string
 		ok   bool
@@ -33,6 +34,7 @@ func TestParseGuestBotCreateCommand(t *testing.T) {
 }
 
 func TestGuestBotCreateRoleDenied(t *testing.T) {
+	t.Parallel()
 	var replies int32
 	srv, client := tlsChatServer(t, func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&replies, 1)
@@ -52,6 +54,7 @@ func TestGuestBotCreateRoleDenied(t *testing.T) {
 }
 
 func TestGuestBotCreateKillSwitch(t *testing.T) {
+	t.Parallel()
 	a, _, _, _ := dbGuestBotApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `INSERT INTO guest_bot_settings(id,killed) VALUES(TRUE,TRUE)
@@ -73,6 +76,7 @@ func TestGuestBotCreateKillSwitch(t *testing.T) {
 }
 
 func TestGuestBotCreateNoOptIn(t *testing.T) {
+	t.Parallel()
 	a, _, _, _ := dbGuestBotApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `INSERT INTO guest_bot_settings(id,killed) VALUES(TRUE,FALSE)
@@ -92,6 +96,7 @@ func TestGuestBotCreateNoOptIn(t *testing.T) {
 }
 
 func TestGuestBotCreateCap(t *testing.T) {
+	t.Parallel()
 	a, deviceID, _, _ := dbGuestBotApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `INSERT INTO guest_bot_settings(id,killed) VALUES(TRUE,FALSE)
@@ -125,6 +130,7 @@ func TestGuestBotCreateCap(t *testing.T) {
 }
 
 func TestGuestBotCreateSecretSealed(t *testing.T) {
+	t.Parallel()
 	a, deviceID, _, _ := dbGuestBotApp(t)
 	ctx := context.Background()
 	key, err := encryptionKey()
@@ -166,6 +172,7 @@ func TestGuestBotCreateSecretSealed(t *testing.T) {
 }
 
 func TestExpireBotGuestNetworks(t *testing.T) {
+	t.Parallel()
 	a, deviceID, _, _ := dbGuestBotApp(t)
 	ctx := context.Background()
 	insertRun := func(status string) int64 {
@@ -238,6 +245,7 @@ func TestExpireBotGuestNetworks(t *testing.T) {
 }
 
 func TestExpireBotGuestNetworksHonorsKillSwitch(t *testing.T) {
+	t.Parallel()
 	a, deviceID, _, _ := dbGuestBotApp(t)
 	ctx := context.Background()
 	var runID int64
@@ -271,6 +279,7 @@ func TestExpireBotGuestNetworksHonorsKillSwitch(t *testing.T) {
 }
 
 func TestGuestBotCreateRoutesAreDarkWhileLocked(t *testing.T) {
+	t.Parallel()
 	if guestBotCreateUnlocked {
 		t.Skip("gate is unlocked; the routes are expected")
 	}
@@ -286,6 +295,7 @@ func TestGuestBotCreateRoutesAreDarkWhileLocked(t *testing.T) {
 }
 
 func TestGuestBotCreateCommandIgnoredWhileLocked(t *testing.T) {
+	t.Parallel()
 	if guestBotCreateUnlocked {
 		t.Skip("gate is unlocked; the command is expected")
 	}

@@ -6,6 +6,7 @@ import (
 )
 
 func TestResolveMACsFromIPPrefixed(t *testing.T) {
+	t.Parallel()
 	obs := &ipamObservation{
 		Leases: []ipamLease{{MAC: "dc:a6:32:00:00:01", IP: "192.168.1.222"}, {MAC: "dc:a6:32:00:00:02", IP: "192.168.1.222"}, {MAC: "46:11:22:00:00:03", IP: "192.168.1.222"}},
 	}
@@ -26,6 +27,7 @@ func TestResolveMACsFromIPPrefixed(t *testing.T) {
 }
 
 func TestReservationRequestPrefixes(t *testing.T) {
+	t.Parallel()
 	ok := dhcpReservationRequest{Op: "add", IP: "192.168.1.5", FromIP: "192.168.1.5", FromIPPrefixes: []string{" DC:A6:32 "}}
 	in, msg := validateReservationRequest(ok)
 	if msg != "" || in.FromIPPrefixes[0] != "dc:a6:32" {

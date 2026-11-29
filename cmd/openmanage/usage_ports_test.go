@@ -5,6 +5,7 @@ import "testing"
 // An AP's uplink port learns every address behind the router. Only ports that are known not to be
 // the uplink may attribute clients to the AP.
 func TestPortClientsAreLocal(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		role   string
@@ -29,6 +30,7 @@ func TestPortClientsAreLocal(t *testing.T) {
 // are matched by netdev, with a fallback to the friendly "SSID · band" label; hidden clients and
 // wired rows are left alone.
 func TestAttachWifiClients(t *testing.T) {
+	t.Parallel()
 	list := []usageInterface{
 		{DeviceID: "d1", Name: "phy0-ap0", Kind: "wifi", Label: "Home · 5 GHz"},
 		{DeviceID: "d1", Name: "phy1-ap0", Kind: "wifi", Label: "Home · 2.4 GHz"},

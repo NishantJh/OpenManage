@@ -6,6 +6,7 @@ import (
 )
 
 func TestParseUCIExportRealOpenWrt(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("testdata/openwrt-24.10-uci-export.txt")
 	if err != nil {
 		t.Fatal(err)
@@ -30,6 +31,7 @@ func TestParseUCIExportRealOpenWrt(t *testing.T) {
 }
 
 func TestParseUCIExportQuoting(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport("package system\n\nconfig system\n\toption description 'it'\\''s a \\ test'\n\toption note \"say \\\"hi\\\"\" # comment\n\toption bare plain\n")
 	if err != nil {
 		t.Fatal(err)
@@ -46,6 +48,7 @@ func TestParseUCIExportQuoting(t *testing.T) {
 }
 
 func TestParseUCIExportRejectsNonUCI(t *testing.T) {
+	t.Parallel()
 	for _, text := range []string{"", "ash: uci: not found", "option x 'y'", "package p\nconfig a b c d", "package p\nconfig t\n\toption k 'unterminated"} {
 		if _, err := parseUCIExport(text); err == nil {
 			t.Errorf("accepted %q", text)
@@ -54,6 +57,7 @@ func TestParseUCIExportRejectsNonUCI(t *testing.T) {
 }
 
 func TestDiffUCIReportsAndRedacts(t *testing.T) {
+	t.Parallel()
 	before := uciConfig{
 		"wireless.@wifi-iface[0]":      "wifi-iface",
 		"wireless.@wifi-iface[0].ssid": "home",
@@ -89,6 +93,7 @@ func TestDiffUCIReportsAndRedacts(t *testing.T) {
 }
 
 func TestSecretOptionNamesAreRedacted(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"key", "key1", "password", "passwd", "auth_secret", "acct_secret", "sae_password", "psk", "private_key", "token", "credentials", "RootPasswordAuth"} {
 		if !secretOption.MatchString(name) {
 			t.Errorf("%q must be treated as secret", name)
@@ -103,6 +108,7 @@ func TestSecretOptionNamesAreRedacted(t *testing.T) {
 
 // UCI numbers @type[n] across every section of the type, named ones included.
 func TestAnonymousSectionIndexCountsNamedSections(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport("package wireless\nconfig wifi-iface 'home'\n\toption ssid 'Home'\nconfig wifi-iface\n\toption ssid 'Guest'\n")
 	if err != nil {
 		t.Fatal(err)

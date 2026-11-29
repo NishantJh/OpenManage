@@ -37,6 +37,7 @@ config interface 'lan'
 `
 
 func TestDetectMDNSAndIPTVClients(t *testing.T) {
+	t.Parallel()
 	mdns, iptv := detectMDNSAndIPTVClients([]string{"Living Room Apple TV", "Brother Printer", "IPTV Box 1", "Laptop"})
 	if len(mdns) != 2 {
 		t.Fatalf("mdns = %v, want 2 items", mdns)
@@ -51,6 +52,7 @@ func TestDetectMDNSAndIPTVClients(t *testing.T) {
 }
 
 func TestPlanIGMPSnoopingGuardsAndUndo(t *testing.T) {
+	t.Parallel()
 	rCfg, err := parseUCIExport(igmpRouterCfg)
 	if err != nil {
 		t.Fatal(err)
@@ -100,6 +102,7 @@ func TestPlanIGMPSnoopingGuardsAndUndo(t *testing.T) {
 }
 
 func TestIGMPSnoopingAdminOnlyAndAttention(t *testing.T) {
+	t.Parallel()
 	id := "00000000-0000-4000-8000-000000000002"
 	for _, role := range []string{"operator", "readonly"} {
 		for name, h := range map[string]http.HandlerFunc{

@@ -13,6 +13,7 @@ import (
 )
 
 func TestParseTCStats(t *testing.T) {
+	t.Parallel()
 	cake := `qdisc cake 8001: root refcnt 2 bandwidth 100Mbit besteffort triple-isolate nonat wash no-split-gso linklayer ethernet overhead 44
  Sent 12345678 bytes 9876 pkt (dropped 12, overlimits 34 requeues 5)
  backlog 4096b 7p requeues 0
@@ -41,6 +42,7 @@ func TestParseTCStats(t *testing.T) {
 }
 
 func TestBuildSQMPlanPerWANType(t *testing.T) {
+	t.Parallel()
 	speed := speedTestResult{DownMbps: 100, UpMbps: 20, IdleMs: 10, LoadedMs: 40}
 	for _, tc := range []struct {
 		name string
@@ -75,6 +77,7 @@ func TestBuildSQMPlanPerWANType(t *testing.T) {
 }
 
 func TestBuildSQMPlanVariesAndCPUCeiling(t *testing.T) {
+	t.Parallel()
 	cfg := mustCfg(t, freshRouter)
 	cfg["network.wan.device"] = "eth0"
 	speed := speedTestResult{DownMbps: 900, UpMbps: 100, Varies: true}
@@ -92,6 +95,7 @@ func TestBuildSQMPlanVariesAndCPUCeiling(t *testing.T) {
 }
 
 func TestBuildSQMPlanNeedsAMeasurement(t *testing.T) {
+	t.Parallel()
 	cfg := mustCfg(t, freshRouter)
 	p := buildSQMPlan(cfg, speedTestResult{}, sqmCPU{}, map[string]bool{})
 	if len(p.Items) != 0 || len(p.Warnings) == 0 {
@@ -100,6 +104,7 @@ func TestBuildSQMPlanNeedsAMeasurement(t *testing.T) {
 }
 
 func TestSQMPlanUsesCatalogFields(t *testing.T) {
+	t.Parallel()
 	cfg := mustCfg(t, freshRouter)
 	cfg["network.wan.device"] = "eth0"
 	p := buildSQMPlan(cfg, speedTestResult{DownMbps: 100, UpMbps: 20}, sqmCPU{Cores: 4}, map[string]bool{sqmPackageScripts: true, sqmPackageCake: true})
@@ -115,6 +120,7 @@ func TestSQMPlanUsesCatalogFields(t *testing.T) {
 }
 
 func TestGradeSQM(t *testing.T) {
+	t.Parallel()
 	before := speedTestResult{LoadedMs: 20}
 	for _, tc := range []struct {
 		after int
@@ -149,6 +155,7 @@ func (f fakeSpeedClient) Latency(context.Context, string) (time.Duration, error)
 }
 
 func TestRunSpeedTestFallsBackToTheNextHost(t *testing.T) {
+	t.Parallel()
 	hosts := []speedTestHost{
 		{Name: "first", Down: "https://first/%d", Ping: "https://first/ping"},
 		{Name: "second", Down: "https://second/%d", Up: "https://second/up", Ping: "https://second/ping"},
@@ -188,6 +195,7 @@ func (s speedClientWithDownload) Latency(ctx context.Context, url string) (time.
 }
 
 func TestRunSpeedTestMeteredCapsAndNoLoadedPass(t *testing.T) {
+	t.Parallel()
 	hosts := []speedTestHost{{Name: "only", Down: "https://only/%d", Up: "https://only/up", Ping: "https://only/ping"}}
 	var gotLimit int64
 	client := speedClientFunc(func(_ context.Context, _ string, limit int64) (int64, time.Duration, error) {
@@ -207,6 +215,7 @@ func TestRunSpeedTestMeteredCapsAndNoLoadedPass(t *testing.T) {
 }
 
 func TestParseSQMProbe(t *testing.T) {
+	t.Parallel()
 	out := `@@cpu
 4
 model name	: ARMv8 Processor rev 1
@@ -230,6 +239,7 @@ qdisc cake 8001: root refcnt 2
 }
 
 func TestSQMProbeCommandUsesOnlyStockTools(t *testing.T) {
+	t.Parallel()
 	allowed := map[string]bool{
 		"echo": true, "cpu": true, "grep": true, "c": true, "processor": true, "proc": true,
 		"cpuinfo": true, "m1": true, "model": true, "name": true, "cut": true, "d": true, "f2": true, "f2-": true,
@@ -245,6 +255,7 @@ func TestSQMProbeCommandUsesOnlyStockTools(t *testing.T) {
 }
 
 func TestSettingsSchemaHidesDarkGuidedFields(t *testing.T) {
+	t.Parallel()
 	req := httptest.NewRequest(http.MethodGet, "/api/config/schema", nil)
 	req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u1", Role: "admin"}))
 	rec := httptest.NewRecorder()
@@ -271,6 +282,7 @@ func TestSettingsSchemaHidesDarkGuidedFields(t *testing.T) {
 }
 
 func TestSQMRoutesAreDarkWhileLocked(t *testing.T) {
+	t.Parallel()
 	if sqmUnlocked {
 		t.Skip("gate is unlocked; the SQM routes are expected")
 	}

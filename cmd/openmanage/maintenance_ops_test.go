@@ -8,6 +8,7 @@ import (
 )
 
 func TestMaintenanceOpsAreFixedAndWriteClass(t *testing.T) {
+	t.Parallel()
 	seen := map[string]bool{}
 	for _, m := range maintenanceOps {
 		if seen[m.Name] || m.op.Name != m.Name || m.op.Class != operationWrite || m.op.command == "" {
@@ -21,6 +22,7 @@ func TestMaintenanceOpsAreFixedAndWriteClass(t *testing.T) {
 }
 
 func TestCheckMaintenanceRequest(t *testing.T) {
+	t.Parallel()
 	reboot, _ := findMaintenanceOp("reboot")
 	wifi, _ := findMaintenanceOp("restart_wifi")
 	dns, _ := findMaintenanceOp("restart_dnsmasq")
@@ -46,6 +48,7 @@ func TestCheckMaintenanceRequest(t *testing.T) {
 }
 
 func TestMaintenanceOpsFollowRunningServices(t *testing.T) {
+	t.Parallel()
 	services := parseMaintenanceServices("svc firewall up\nsvc wifi up\n")
 	names := map[string]bool{}
 	for _, m := range maintenanceOpsFor("operator", services) {
@@ -79,6 +82,7 @@ func TestMaintenanceOpsFollowRunningServices(t *testing.T) {
 }
 
 func TestMaintenanceOpRunsFixedCommand(t *testing.T) {
+	t.Parallel()
 	m, _ := findMaintenanceOp("reload_firewall")
 	s := testSession(t, context.Background(), map[string]fakeCommand{m.op.command: {output: ""}})
 	if got := s.runWriteFixed(m.op); got.Status != "ok" {
@@ -87,6 +91,7 @@ func TestMaintenanceOpRunsFixedCommand(t *testing.T) {
 }
 
 func TestFirewallReloadNeedsConfirmation(t *testing.T) {
+	t.Parallel()
 	m, _ := findMaintenanceOp("reload_firewall")
 	if got, _ := checkMaintenanceRequest(m, "operator", "ap1", maintenanceRequest{}); got != http.StatusBadRequest {
 		t.Fatalf("got %d", got)
@@ -94,6 +99,7 @@ func TestFirewallReloadNeedsConfirmation(t *testing.T) {
 }
 
 func TestMaintenanceServiceProbeNeedsLoadedFirewall(t *testing.T) {
+	t.Parallel()
 	cmd := maintenanceServiceOperation.command
 	if !strings.Contains(cmd, "nft list table inet fw4") {
 		t.Fatal("firewall must count as up only when its rules are loaded")

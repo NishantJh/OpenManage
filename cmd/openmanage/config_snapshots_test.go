@@ -9,6 +9,7 @@ import (
 )
 
 func TestConfigSnapshotCiphertextIsBoundToDevice(t *testing.T) {
+	t.Parallel()
 	key := bytes.Repeat([]byte{7}, 32)
 	a, b := "550e8400-e29b-41d4-a716-446655440000", "550e8400-e29b-41d4-a716-446655440001"
 	ct, err := sealSecret(key, []byte("package system"), configSnapshotAAD(a))
@@ -27,6 +28,7 @@ func TestConfigSnapshotCiphertextIsBoundToDevice(t *testing.T) {
 }
 
 func TestConfigDigestIsKeyedAndStable(t *testing.T) {
+	t.Parallel()
 	k1, k2 := bytes.Repeat([]byte{1}, 32), bytes.Repeat([]byte{2}, 32)
 	d1, d2 := configDigest(k1, "x"), configDigest(k1, "x")
 	if d1 != d2 {
@@ -38,6 +40,7 @@ func TestConfigDigestIsKeyedAndStable(t *testing.T) {
 }
 
 func TestConfigSnapshotEndpointsRequireAdmin(t *testing.T) {
+	t.Parallel()
 	id := "550e8400-e29b-41d4-a716-446655440000"
 	for _, tc := range []struct {
 		name    string

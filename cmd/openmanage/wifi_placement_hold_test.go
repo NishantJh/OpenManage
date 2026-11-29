@@ -10,6 +10,7 @@ import (
 
 // Remote nodes sort before "hostapd.*" names; they must not use up the per-client node cap.
 func TestParseUsteerNodeCapAppliesToLocalNodesOnly(t *testing.T) {
+	t.Parallel()
 	var b strings.Builder
 	b.WriteString(`##usteer` + "\n" + `{"02:00:00:00:00:01":{`)
 	for i := 0; i < 40; i++ {
@@ -24,6 +25,7 @@ func TestParseUsteerNodeCapAppliesToLocalNodesOnly(t *testing.T) {
 
 // One measurement seen by several rounds is one poll, not several.
 func TestEstimatePlacementCountsDistinctMeasurements(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	readings := func(at time.Time) []apReading {
 		return []apReading{
@@ -50,6 +52,7 @@ func TestEstimatePlacementCountsDistinctMeasurements(t *testing.T) {
 }
 
 func TestWifiClientsOperationOutputHeadroom(t *testing.T) {
+	t.Parallel()
 	if wifiClientsOperation.OutputLimit < usteerOutputCap+1<<20 {
 		t.Fatalf("output limit %d must leave 1 MiB for hostapd after a full usteer table", wifiClientsOperation.OutputLimit)
 	}
@@ -57,6 +60,7 @@ func TestWifiClientsOperationOutputHeadroom(t *testing.T) {
 
 // Every recent client is re-estimated, however many pages that takes.
 func TestWifiEstimateAllPages(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	old := placementPageSize

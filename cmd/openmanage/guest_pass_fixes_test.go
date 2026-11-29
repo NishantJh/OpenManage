@@ -8,6 +8,7 @@ import (
 )
 
 func TestGuestPassTargetWaitsForRadio(t *testing.T) {
+	t.Parallel()
 	old1, old2 := guestIfaceAttempts, guestIfaceWait
 	guestIfaceAttempts, guestIfaceWait = 5, time.Millisecond
 	t.Cleanup(func() { guestIfaceAttempts, guestIfaceWait = old1, old2 })
@@ -35,6 +36,7 @@ func TestGuestPassTargetWaitsForRadio(t *testing.T) {
 }
 
 func TestGuestPassTargetGivesUpWithPlainMessage(t *testing.T) {
+	t.Parallel()
 	old1, old2 := guestIfaceAttempts, guestIfaceWait
 	guestIfaceAttempts, guestIfaceWait = 3, time.Millisecond
 	t.Cleanup(func() { guestIfaceAttempts, guestIfaceWait = old1, old2 })
@@ -55,6 +57,7 @@ func TestGuestPassTargetGivesUpWithPlainMessage(t *testing.T) {
 }
 
 func TestGuestHostapdCLICheck(t *testing.T) {
+	t.Parallel()
 	for _, installed := range []bool{true, false} {
 		open := startFakeSSH(t, func(cmd string, _ []byte) (string, uint32) {
 			if cmd == opGuestHostapdCli.command && !installed {
@@ -77,6 +80,7 @@ func TestGuestHostapdCLICheck(t *testing.T) {
 }
 
 func TestGuestWizardRefusesExistingNetworkAndOffersName(t *testing.T) {
+	t.Parallel()
 	in := vlanPlanTestInputs()
 	cfg := in[0].Cfg
 	cfg["network.guest"] = "interface"

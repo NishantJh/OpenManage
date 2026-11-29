@@ -46,6 +46,7 @@ func signedAccessRequest(t *testing.T, secret []byte, withMA bool) []byte {
 }
 
 func TestValidMessageAuthenticator(t *testing.T) {
+	t.Parallel()
 	good := signedAccessRequest(t, testRADIUSSecret, true)
 	if !validMessageAuthenticator(good, testRADIUSSecret) {
 		t.Fatal("valid Message-Authenticator rejected")
@@ -75,6 +76,7 @@ func TestValidMessageAuthenticator(t *testing.T) {
 }
 
 func TestEncodeRADIUSReplyIsSigned(t *testing.T) {
+	t.Parallel()
 	raw := signedAccessRequest(t, testRADIUSSecret, true)
 	request, err := radius.Parse(raw, testRADIUSSecret)
 	if err != nil {
@@ -106,6 +108,7 @@ func TestEncodeRADIUSReplyIsSigned(t *testing.T) {
 }
 
 func TestRADIUSHandleDropsNonAccessRequests(t *testing.T) {
+	t.Parallel()
 	s := newRADIUSServer(nil, nil, "", tls.Certificate{})
 	addr := &net.UDPAddr{IP: net.ParseIP("192.168.1.2"), Port: 4000}
 	raw := signedAccessRequest(t, testRADIUSSecret, true)
@@ -121,6 +124,7 @@ func TestRADIUSHandleDropsNonAccessRequests(t *testing.T) {
 }
 
 func TestRADIUSReplayCache(t *testing.T) {
+	t.Parallel()
 	s := newRADIUSServer(nil, nil, "", tls.Certificate{})
 	if _, seen := s.replayLookup("k"); seen {
 		t.Fatal("first lookup reported a duplicate")
@@ -139,6 +143,7 @@ func TestRADIUSReplayCache(t *testing.T) {
 }
 
 func TestRADIUSSecretAADBindsDevice(t *testing.T) {
+	t.Parallel()
 	key := make([]byte, 32)
 	sealed, err := sealSecret(key, testRADIUSSecret, radiusSecretAAD("device-a"))
 	if err != nil {
@@ -150,6 +155,7 @@ func TestRADIUSSecretAADBindsDevice(t *testing.T) {
 }
 
 func TestRADIUSEndpointsRequireAdmin(t *testing.T) {
+	t.Parallel()
 	a := &app{}
 	for _, tc := range []struct {
 		method, path, body string
@@ -176,6 +182,7 @@ func TestRADIUSEndpointsRequireAdmin(t *testing.T) {
 }
 
 func TestRADIUSClearUserFailures(t *testing.T) {
+	t.Parallel()
 	var none *radiusServer
 	none.clearUserFailures("alice")
 	s := newRADIUSServer(nil, nil, "", tls.Certificate{})

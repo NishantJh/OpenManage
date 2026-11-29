@@ -7,6 +7,7 @@ import (
 )
 
 func TestBoundedBufferAllowsOutputWithinLimit(t *testing.T) {
+	t.Parallel()
 	buffer := &boundedBuffer{limit: 8}
 	n, err := buffer.Write([]byte("openwrt"))
 	if err != nil {
@@ -18,6 +19,7 @@ func TestBoundedBufferAllowsOutputWithinLimit(t *testing.T) {
 }
 
 func TestBoundedBufferRejectsExcessOutput(t *testing.T) {
+	t.Parallel()
 	buffer := &boundedBuffer{limit: 5}
 	n, err := buffer.Write([]byte("12345678"))
 	if err == nil || n != 5 || buffer.String() != "12345" {
@@ -29,6 +31,7 @@ func TestBoundedBufferRejectsExcessOutput(t *testing.T) {
 }
 
 func TestBoundedBufferLimitHoldsThroughIOCopy(t *testing.T) {
+	t.Parallel()
 	buffer := &boundedBuffer{limit: 5}
 	if _, err := io.Copy(buffer, strings.NewReader("12345678")); err == nil {
 		t.Fatal("io.Copy must fail once the limit is exceeded")
@@ -39,6 +42,7 @@ func TestBoundedBufferLimitHoldsThroughIOCopy(t *testing.T) {
 }
 
 func TestHealthOperationsAreNamedReadOnlyAllowlist(t *testing.T) {
+	t.Parallel()
 	if len(healthOperations) < 3 {
 		t.Fatalf("expected multiple health operations, got %d", len(healthOperations))
 	}

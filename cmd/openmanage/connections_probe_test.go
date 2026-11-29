@@ -13,6 +13,7 @@ import (
 )
 
 func TestParsePortProbeSend(t *testing.T) {
+	t.Parallel()
 	cases := map[string]probeSend{
 		"sent arping AA:BB:CC:00:00:01": {mac: "aa:bb:cc:00:00:01", method: "arping"},
 		"sent ping aa:bb:cc:00:00:02":   {mac: "aa:bb:cc:00:00:02", method: "ping"},
@@ -31,6 +32,7 @@ func TestParsePortProbeSend(t *testing.T) {
 }
 
 func TestParsePortProbeFDBShapes(t *testing.T) {
+	t.Parallel()
 	out := parsePortProbeFDB(`@@bridge br-lan
 aa:bb:cc:00:00:01 dev lan1 master br-lan
 aa:bb:cc:00:00:02 dev wlan0 self
@@ -107,6 +109,7 @@ func probeRequest(a *app, userID string) *httptest.ResponseRecorder {
 }
 
 func TestPortProbeWritesProbeEvidenceLinksAndAudit(t *testing.T) {
+	t.Parallel()
 	a, userID, ids := probeFixture(t)
 	rec := probeRequest(a, userID)
 	if rec.Code != http.StatusOK {
@@ -149,6 +152,7 @@ func TestPortProbeWritesProbeEvidenceLinksAndAudit(t *testing.T) {
 // A probe is evidence, never a user answer: a confirmed link stays exactly as the user set it,
 // and a contradiction only changes its state to conflict for the existing ask card.
 func TestPortProbeKeepsConfirmedAndMarksConflict(t *testing.T) {
+	t.Parallel()
 	a, userID, ids := probeFixture(t)
 	if _, err := a.db.Exec(context.Background(), `INSERT INTO network_links
 		(child_kind,child_id,child_port,parent_kind,parent_id,parent_port,medium,state,confidence,source)
@@ -170,6 +174,7 @@ func TestPortProbeKeepsConfirmedAndMarksConflict(t *testing.T) {
 }
 
 func TestPortProbeSkipsWithoutSender(t *testing.T) {
+	t.Parallel()
 	a, userID, _ := probeFixture(t)
 	a.probeDeps.send = func(context.Context, deviceTarget) (string, string, string) {
 		return "", "", "arping and ping are both missing"
@@ -199,6 +204,7 @@ func TestPortProbeSkipsWithoutSender(t *testing.T) {
 }
 
 func TestPortProbeRefusesBusyDevice(t *testing.T) {
+	t.Parallel()
 	a, userID, ids := probeFixture(t)
 	if _, err := a.db.Exec(context.Background(), `INSERT INTO config_changes(device_id,setting,old_value,new_value,status)
 		VALUES($1,'system.hostname','a','b','applying')`, ids["AP1"]); err != nil {

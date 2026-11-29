@@ -8,6 +8,7 @@ import (
 )
 
 func TestTargetError(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name       string
 		err        error
@@ -34,6 +35,7 @@ func TestTargetError(t *testing.T) {
 }
 
 func TestSettingsReadError(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		err  error

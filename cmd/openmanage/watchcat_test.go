@@ -29,6 +29,7 @@ config interface 'lan'
 `
 
 func TestWatchcatRecordClass(t *testing.T) {
+	t.Parallel()
 	cat, ent := recordClass("watchcat", "watchcat")
 	if cat != "services" || ent != "watchcat" {
 		t.Fatalf("recordClass(watchcat/watchcat) = (%q, %q), want (services, watchcat)", cat, ent)
@@ -36,6 +37,7 @@ func TestWatchcatRecordClass(t *testing.T) {
 }
 
 func TestPlanWatchcatGuardsAndUndo(t *testing.T) {
+	t.Parallel()
 	rCfg, err := parseUCIExport(watchcatRouterCfg)
 	if err != nil {
 		t.Fatal(err)
@@ -107,6 +109,7 @@ func TestPlanWatchcatGuardsAndUndo(t *testing.T) {
 }
 
 func TestWatchcatAdminOnlyAndAttention(t *testing.T) {
+	t.Parallel()
 	id := "00000000-0000-4000-8000-000000000001"
 	for _, role := range []string{"operator", "readonly"} {
 		for name, h := range map[string]http.HandlerFunc{

@@ -17,6 +17,7 @@ var (
 // TestAPIDocListsEveryRoute fails when a registered route has no mention in docs/api.md.
 // Parameter names are ignored, so {id} and {deviceId} match each other.
 func TestAPIDocListsEveryRoute(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("../../docs/api.md")
 	if err != nil {
 		t.Fatal(err)

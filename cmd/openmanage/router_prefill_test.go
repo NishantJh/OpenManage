@@ -9,6 +9,7 @@ import (
 )
 
 func TestBuildRouterPrefill(t *testing.T) {
+	t.Parallel()
 	out := buildRouterPrefill(routerPrefillInput{
 		LANSubnet:    "192.168.1.0/24",
 		Gateway:      "192.168.1.1",
@@ -37,6 +38,7 @@ func TestBuildRouterPrefill(t *testing.T) {
 }
 
 func TestBuildRouterPrefillDoubleRouter(t *testing.T) {
+	t.Parallel()
 	out := buildRouterPrefill(routerPrefillInput{
 		WANAddresses: []string{"192.168.1.1", "100.64.0.1", "192.168.1.1"},
 	}, time.Now())
@@ -55,6 +57,7 @@ func TestBuildRouterPrefillDoubleRouter(t *testing.T) {
 }
 
 func TestBuildRouterPrefillSortsRows(t *testing.T) {
+	t.Parallel()
 	out := buildRouterPrefill(routerPrefillInput{
 		Reservations: []routerPrefillReservation{
 			{IP: "192.168.1.30", Name: "Zed"},
@@ -71,6 +74,7 @@ func TestBuildRouterPrefillSortsRows(t *testing.T) {
 }
 
 func TestGetRouterPrefill(t *testing.T) {
+	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	rec := httptest.NewRecorder()
 	a.getRouterPrefill(rec, attentionTestRequest("GET", "/api/router/prefill", "", "admin", ""))
@@ -80,6 +84,7 @@ func TestGetRouterPrefill(t *testing.T) {
 }
 
 func TestRouterPrefillRoutesAreDarkWhileLocked(t *testing.T) {
+	t.Parallel()
 	if apOnlyUnlocked {
 		t.Skip("gate is unlocked; the route is expected")
 	}

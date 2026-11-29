@@ -9,6 +9,7 @@ import (
 )
 
 func TestValidateMeshApplyGuards(t *testing.T) {
+	t.Parallel()
 	readyWpad := meshWpadResult{Ready: true}
 	mixedWpad := meshWpadResult{Ready: false, Message: "Both access points must run the same full mesh Wi-Fi package."}
 	cfgs := map[string]uciConfig{
@@ -66,6 +67,7 @@ func TestValidateMeshApplyGuards(t *testing.T) {
 }
 
 func TestParseMeshPeerProbeAndRBAC(t *testing.T) {
+	t.Parallel()
 	probe := parseMeshPeerProbe("@@mesh\niface mesh0\npeer aa:bb:cc:dd:ee:01\nrx 42\ntx 19\n")
 	if probe.Iface != "mesh0" || probe.Peers != 1 || probe.FramesSeen != 61 {
 		t.Fatalf("unexpected mesh peer probe parse: %+v", probe)

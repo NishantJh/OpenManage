@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestLinkFromInput(t *testing.T) {
+	t.Parallel()
 	l, err := linkFromInput(connectionLinkInput{
 		ChildKind: " device ", ChildID: "d2", ChildPort: " lan1 ",
 		ParentKind: "switch", ParentID: "s1", ParentPort: " port 4 ",

@@ -7,6 +7,7 @@ import (
 )
 
 func TestApplyDesiredPackageSet(t *testing.T) {
+	t.Parallel()
 	plan := firmwarePlan{
 		Packages:        []string{"curl", "-ppp"},
 		RemovedDefaults: []string{"ppp"},
@@ -36,6 +37,7 @@ func TestApplyDesiredPackageSet(t *testing.T) {
 }
 
 func TestApplyDesiredPackageSetOnlyRemovesTargetDefaults(t *testing.T) {
+	t.Parallel()
 	plan := firmwarePlan{Packages: []string{"busybox"}, stock: []string{"busybox"}, available: map[string]bool{"busybox": true}}
 	applyDesiredPackageSet(&plan, packageSetRevision{Revision: 2, RemovedDefaults: []string{"not-a-default"}})
 	if !slices.Equal(plan.Packages, []string{"busybox"}) || len(plan.RemovedDefaults) != 0 {
@@ -47,6 +49,7 @@ func TestApplyDesiredPackageSetOnlyRemovesTargetDefaults(t *testing.T) {
 }
 
 func TestApplyDesiredPackageSetBlocksAccessCriticalRemoval(t *testing.T) {
+	t.Parallel()
 	plan := firmwarePlan{Packages: []string{"dropbear", "ppp"}, stock: []string{"dropbear", "ppp"}, available: map[string]bool{}}
 	applyDesiredPackageSet(&plan, packageSetRevision{Revision: 3, RemovedDefaults: []string{"dropbear", "ppp"}})
 	if len(plan.Blockers) != 1 || !strings.Contains(plan.Blockers[0], "dropbear") {
@@ -58,6 +61,7 @@ func TestApplyDesiredPackageSetBlocksAccessCriticalRemoval(t *testing.T) {
 }
 
 func TestPackageSetRequestRejectsAccessCriticalRemoval(t *testing.T) {
+	t.Parallel()
 	if _, err := normalizePackageSetRequest(packageSetRequest{RemovedDefaults: []string{"dropbear"}}); err == nil {
 		t.Fatal("removing dropbear must be rejected")
 	}

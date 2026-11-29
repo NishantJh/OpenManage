@@ -62,6 +62,7 @@ func fastApplyTiming(t *testing.T) {
 }
 
 func TestSettleWaitsHoldOffAndVerifiesTwice(t *testing.T) {
+	t.Parallel()
 	f := &settleFake{t: time.Unix(1000, 0)}
 	sess, reason := f.steps(true).run()
 	if reason != "" || sess == nil {
@@ -76,6 +77,7 @@ func TestSettleWaitsHoldOffAndVerifiesTwice(t *testing.T) {
 }
 
 func TestSettleSkipsSecondVerifyForNonNetwork(t *testing.T) {
+	t.Parallel()
 	f := &settleFake{t: time.Unix(1000, 0)}
 	if _, reason := f.steps(false).run(); reason != "" {
 		t.Fatal(reason)
@@ -86,6 +88,7 @@ func TestSettleSkipsSecondVerifyForNonNetwork(t *testing.T) {
 }
 
 func TestSettleFailures(t *testing.T) {
+	t.Parallel()
 	cases := map[string]*settleFake{
 		"reconnect failed": {openErr: map[int]bool{1: true}},
 		"first":            {verifyAt: map[int]string{1: "first"}},
@@ -109,6 +112,7 @@ func TestSettleFailures(t *testing.T) {
 }
 
 func TestSettleHealthPollsThenPasses(t *testing.T) {
+	t.Parallel()
 	f := &settleFake{t: time.Unix(1000, 0), health: []string{"dnsmasq down", "dnsmasq down", ""}}
 	if _, reason := f.steps(true).run(); reason != "" {
 		t.Fatal(reason)
@@ -116,6 +120,7 @@ func TestSettleHealthPollsThenPasses(t *testing.T) {
 }
 
 func TestSettleHealthGivesUpAtDeadline(t *testing.T) {
+	t.Parallel()
 	f := &settleFake{t: time.Unix(1000, 0), health: make([]string, 0)}
 	s := f.steps(true)
 	s.health = func(*deviceSession) string { return "radio down" }
@@ -129,6 +134,7 @@ func TestSettleHealthGivesUpAtDeadline(t *testing.T) {
 }
 
 func TestSettleNoConfirmPastDeadline(t *testing.T) {
+	t.Parallel()
 	f := &settleFake{t: time.Unix(1000, 0)}
 	s := f.steps(false)
 	s.verify = func(*deviceSession, time.Time) string { f.t = f.t.Add(50 * time.Second); return "" }
@@ -138,6 +144,7 @@ func TestSettleNoConfirmPastDeadline(t *testing.T) {
 }
 
 func TestTouchesNetwork(t *testing.T) {
+	t.Parallel()
 	for touched, want := range map[string]bool{"": true, "system": false, "dhcp": false, "firewall": true, "wireless": true} {
 		var in []string
 		if touched != "" {

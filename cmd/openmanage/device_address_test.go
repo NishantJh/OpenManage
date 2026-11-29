@@ -9,6 +9,7 @@ import (
 )
 
 func TestCreateDeviceSameAddressConcurrently(t *testing.T) {
+	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `INSERT INTO users(id,username,password_hash,role) VALUES($1,'admin','x','admin')`, testUserID); err != nil {

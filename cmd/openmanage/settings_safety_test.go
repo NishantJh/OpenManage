@@ -9,6 +9,7 @@ import (
 
 // Zones are found by type and labelled by name, whatever their order on the device.
 func TestFirewallFieldsFollowZoneNames(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"firewall.@defaults[0]":       "defaults",
 		"firewall.@defaults[0].input": "REJECT",
@@ -57,6 +58,7 @@ func TestFirewallFieldsFollowZoneNames(t *testing.T) {
 }
 
 func TestRoamingKeysPinsAndCommunityAreRedacted(t *testing.T) {
+	t.Parallel()
 	secret := []string{"r0kh", "r1kh", "wps_pin", "ap_pin", "pincode", "community"}
 	before, after := uciConfig{"x.s": "t"}, uciConfig{"x.s": "t"}
 	for _, name := range secret {
@@ -89,6 +91,7 @@ func TestRoamingKeysPinsAndCommunityAreRedacted(t *testing.T) {
 
 // Moving an interface's address is checked against its unchanged DHCP pool.
 func TestAddressMoveIsCheckedAgainstThePool(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"dhcp.lan":            "dhcp",
 		"dhcp.lan.interface":  "lan",
@@ -118,6 +121,7 @@ func TestAddressMoveIsCheckedAgainstThePool(t *testing.T) {
 }
 
 func TestRouterMoveNeedsItsOwnAcknowledgement(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		role     string
 		dhcpHost bool
@@ -140,6 +144,7 @@ func TestRouterMoveNeedsItsOwnAcknowledgement(t *testing.T) {
 
 // A claimed batch keeps running when the request that started it is gone.
 func TestApplyOutlivesTheRequest(t *testing.T) {
+	t.Parallel()
 	type k struct{}
 	parent, cancel := context.WithCancel(context.WithValue(context.Background(), k{}, "kept"))
 	ctx, stop := detachedApplyContext(parent)

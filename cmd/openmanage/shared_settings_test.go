@@ -25,6 +25,7 @@ func sharedCfg(tz, zone string, ntpOn bool, servers string) uciConfig {
 }
 
 func TestResolveSharedNarrowestScopeWins(t *testing.T) {
+	t.Parallel()
 	p := []sharedSetting{
 		{Key: "system.timezone", ScopeKind: scopeAll, Value: "UTC"},
 		{Key: "system.timezone", ScopeKind: scopeRole, ScopeRef: "router", Value: "IST-5:30"},
@@ -46,6 +47,7 @@ func TestResolveSharedNarrowestScopeWins(t *testing.T) {
 }
 
 func TestResolveSharedDetailExplainsScope(t *testing.T) {
+	t.Parallel()
 	p := []sharedSetting{
 		{Key: "system.timezone", ScopeKind: scopeAll, Value: "UTC"},
 		{Key: "system.timezone", ScopeKind: scopeRole, ScopeRef: "router", Value: "IST-5:30"},
@@ -61,6 +63,7 @@ func TestResolveSharedDetailExplainsScope(t *testing.T) {
 }
 
 func TestSharedScopeLabelIncludesWifiKeys(t *testing.T) {
+	t.Parallel()
 	key := wifiSharedKeyFor("Home", "5g", "ieee80211w")
 	if got := sharedScopeLabel(key); got != "Home (5g) ieee80211w" {
 		t.Fatalf("label = %q", got)
@@ -71,6 +74,7 @@ func TestSharedScopeLabelIncludesWifiKeys(t *testing.T) {
 }
 
 func TestValidateSharedSetting(t *testing.T) {
+	t.Parallel()
 	ok := sharedSetting{Key: "system.timezone", ScopeKind: scopeAll, Value: "UTC"}
 	if msg := validateSharedSetting(ok); msg != "" {
 		t.Fatal(msg)
@@ -98,6 +102,7 @@ func TestValidateSharedSetting(t *testing.T) {
 }
 
 func TestPlanSharedDevice(t *testing.T) {
+	t.Parallel()
 	profile := []sharedSetting{
 		{Key: "system.timezone", ScopeKind: scopeAll, Value: "IST-5:30"},
 		{Key: "system.zonename", ScopeKind: scopeAll, Value: "Asia/Kolkata"},
@@ -131,6 +136,7 @@ func TestPlanSharedDevice(t *testing.T) {
 }
 
 func TestWifiSharedKeyAnd80211wPlan(t *testing.T) {
+	t.Parallel()
 	key := wifiSharedKeyFor("Home Wi-Fi", "5g", "ieee80211w")
 	wk, ok := parseWifiSharedKey(key)
 	if !ok || wk.SSID != "Home Wi-Fi" || wk.Band != "5g" || wk.Option != "ieee80211w" {
@@ -159,6 +165,7 @@ func TestWifiSharedKeyAnd80211wPlan(t *testing.T) {
 }
 
 func TestWifiSharedCountryAndWidthPlan(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g",
 		"wireless.default_radio0": "wifi-iface", "wireless.default_radio0.mode": "ap",
@@ -188,6 +195,7 @@ func TestWifiSharedCountryAndWidthPlan(t *testing.T) {
 }
 
 func TestSharedRoamingKeepsDomainAndWarns(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g",
 		"wireless.default_radio0": "wifi-iface", "wireless.default_radio0.mode": "ap",
@@ -216,6 +224,7 @@ func TestSharedRoamingKeepsDomainAndWarns(t *testing.T) {
 }
 
 func TestSharedRoamingCanBeDisabledOnMini(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g",
 		"wireless.default_radio0": "wifi-iface", "wireless.default_radio0.mode": "ap",
@@ -231,6 +240,7 @@ func TestSharedRoamingCanBeDisabledOnMini(t *testing.T) {
 }
 
 func TestSharedRadioWideSettingIsDeduplicated(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g",
 		"wireless.a": "wifi-iface", "wireless.a.mode": "ap", "wireless.a.device": "radio0", "wireless.a.ssid": "One",
@@ -258,6 +268,7 @@ func TestSharedRadioWideSettingIsDeduplicated(t *testing.T) {
 }
 
 func TestSharedMobilityDomainsPicksOneForThePreview(t *testing.T) {
+	t.Parallel()
 	byID := map[string]roamingLive{
 		"a": {ID: "a", Cfg: uciConfig{"wireless.a": "wifi-iface", "wireless.a.ssid": "Home", "wireless.a.mobility_domain": "aaaa"}},
 		"b": {ID: "b", Cfg: uciConfig{"wireless.b": "wifi-iface", "wireless.b.ssid": "Home", "wireless.b.mobility_domain": "aaaa"}},
@@ -269,6 +280,7 @@ func TestSharedMobilityDomainsPicksOneForThePreview(t *testing.T) {
 }
 
 func TestWifiSharedRoamingPlan(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g",
 		"wireless.default_radio0": "wifi-iface", "wireless.default_radio0.mode": "ap",
@@ -292,6 +304,7 @@ func TestWifiSharedRoamingPlan(t *testing.T) {
 }
 
 func TestSharedDNSKeysMapAnonymousSection(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"dhcp.@dnsmasq[0]":        "dnsmasq",
 		"dhcp.@dnsmasq[0].domain": "old.lan",
@@ -328,6 +341,7 @@ func TestSharedDNSKeysMapAnonymousSection(t *testing.T) {
 }
 
 func TestPlanSharedDrift(t *testing.T) {
+	t.Parallel()
 	profile := []sharedSetting{{Key: "system.timezone", ScopeKind: scopeAll, Value: "IST-5:30"}}
 	d := sharedDevice{ID: "a", Name: "ap1", Role: "access_point"}
 	e := planSharedDrift(d, sharedCfg("UTC", "", true, ""), profile)
@@ -345,6 +359,7 @@ func TestPlanSharedDrift(t *testing.T) {
 }
 
 func TestPlanSharedUndoRestoresAndRemoves(t *testing.T) {
+	t.Parallel()
 	applied := roamingEntry{DeviceName: "ap1", Items: []sharedItem{
 		{Setting: "system.timezone", Label: "Timezone", Before: strPtr("UTC"), After: strPtr("IST-5:30")},
 		{Setting: "system.zonename", Label: "Zone name", Before: nil, After: strPtr("Asia/Kolkata")},
@@ -371,6 +386,7 @@ func TestPlanSharedUndoRestoresAndRemoves(t *testing.T) {
 }
 
 func TestSharedItemsPassBatchValidation(t *testing.T) {
+	t.Parallel()
 	items := []sharedItem{
 		{Setting: "system.timezone", After: strPtr("UTC")},
 		{Setting: "system.zonename", After: nil},
@@ -384,6 +400,7 @@ func TestSharedItemsPassBatchValidation(t *testing.T) {
 }
 
 func TestSortSharedEntriesRouterLast(t *testing.T) {
+	t.Parallel()
 	e := []roamingEntry{{DeviceID: "r", DeviceName: "a-router"}, {DeviceID: "2", DeviceName: "z-ap"}, {DeviceID: "1", DeviceName: "b-ap"}}
 	sortSharedEntries(e, map[string]string{"r": "router", "1": "access_point", "2": "access_point"})
 	if e[0].DeviceName != "b-ap" || e[1].DeviceName != "z-ap" || e[2].DeviceName != "a-router" {
@@ -392,6 +409,7 @@ func TestSortSharedEntriesRouterLast(t *testing.T) {
 }
 
 func TestSharedSummaryAndAnnotate(t *testing.T) {
+	t.Parallel()
 	es := []roamingEntry{{Status: entryReady}, {Status: entryReady}, {Status: entryReady}, {Status: entryUnchanged}}
 	if got := sharedSummary(es); got != "3 devices change, 1 already matches" {
 		t.Errorf("summary = %q", got)
@@ -410,6 +428,7 @@ func TestSharedSummaryAndAnnotate(t *testing.T) {
 }
 
 func TestPlanSharedDeviceOutOfScopeAndUnrestorable(t *testing.T) {
+	t.Parallel()
 	d := sharedDevice{ID: "a", Name: "ap1", Role: "access_point"}
 	routerOnly := []sharedSetting{{Key: "system.timezone", ScopeKind: scopeRole, ScopeRef: "router", Value: "UTC"}}
 	e := planSharedDevice(d, sharedCfg("EST5EDT", "", true, ""), routerOnly)
@@ -425,6 +444,7 @@ func TestPlanSharedDeviceOutOfScopeAndUnrestorable(t *testing.T) {
 }
 
 func TestNormalizeSharedScopeAndReapedRunUndo(t *testing.T) {
+	t.Parallel()
 	if got := normalizeSharedScope(scopeDevice, "ABCDEF00-0000-0000-0000-00000000000A"); got != "abcdef00-0000-0000-0000-00000000000a" {
 		t.Errorf("device ref = %q", got)
 	}

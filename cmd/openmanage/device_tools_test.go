@@ -7,6 +7,7 @@ import (
 )
 
 func TestValidToolTarget(t *testing.T) {
+	t.Parallel()
 	valid := []string{"1.1.1.1", "192.168.1.1", "2606:4700:4700::1111", "one.one.one.one", "router.lan", "a-b_c"}
 	for _, target := range valid {
 		if !validToolTarget(target) {
@@ -22,6 +23,7 @@ func TestValidToolTarget(t *testing.T) {
 }
 
 func TestToolRateLimitIsPerUser(t *testing.T) {
+	t.Parallel()
 	toolRuns = newSendRateLimiter(2, time.Minute)
 	now := time.Now()
 	if ok, _ := toolRuns.allow("user-a", now); !ok {
@@ -40,6 +42,7 @@ func TestToolRateLimitIsPerUser(t *testing.T) {
 }
 
 func TestToolCommandsKeepTheTargetOnStdin(t *testing.T) {
+	t.Parallel()
 	for name, op := range deviceToolOperations {
 		if !strings.Contains(op.command, `case "$t"`) || !strings.Contains(op.command, `"$t"`) {
 			t.Errorf("%s: command must gate and quote $t", name)
@@ -54,6 +57,7 @@ func TestToolCommandsKeepTheTargetOnStdin(t *testing.T) {
 }
 
 func TestParseLocatePrevious(t *testing.T) {
+	t.Parallel()
 	if got := parseLocatePrevious("noise\nprevious=timer\n"); got != "timer" {
 		t.Fatalf("previous = %q", got)
 	}

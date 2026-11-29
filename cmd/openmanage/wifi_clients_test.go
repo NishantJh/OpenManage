@@ -18,6 +18,7 @@ this is not json
 `
 
 func TestParseWifiClients(t *testing.T) {
+	t.Parallel()
 	got := parseWifiClients(sampleClients)
 	byMAC := map[string]polledClient{}
 	for _, c := range got {
@@ -39,6 +40,7 @@ func TestParseWifiClients(t *testing.T) {
 }
 
 func TestParseWifiClientsBounds(t *testing.T) {
+	t.Parallel()
 	var b strings.Builder
 	for i := 0; i < clientMaxInterfaces+4; i++ {
 		b.WriteString("@@ hostapd.wlan" + string(rune('a'+i)) + "\n{\"clients\":{\"02:00:00:00:00:" + string("0123456789abcdef"[i%16]) + string("0123456789abcdef"[i/16]) + "\":{\"assoc\":true,\"signal\":40}}}\n")
@@ -53,6 +55,7 @@ func TestParseWifiClientsBounds(t *testing.T) {
 }
 
 func TestClassifyAssociation(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		prev *clientState
@@ -72,6 +75,7 @@ func TestClassifyAssociation(t *testing.T) {
 }
 
 func TestClientKeyAndMask(t *testing.T) {
+	t.Parallel()
 	k1, k2 := make([]byte, 32), make([]byte, 32)
 	k2[0] = 1
 	mac := "aa:bb:cc:11:22:33"
@@ -94,6 +98,7 @@ func TestClientKeyAndMask(t *testing.T) {
 }
 
 func TestPollTracker(t *testing.T) {
+	t.Parallel()
 	var p pollTracker
 	now := time.Now()
 	if !p.due("a", now, time.Minute) {
@@ -106,6 +111,7 @@ func TestPollTracker(t *testing.T) {
 }
 
 func TestParsePreamble(t *testing.T) {
+	t.Parallel()
 	out := "##leases\nAA:BB:CC:11:22:33 nishants-iphone\nde:ad:be:ef:00:01 <script>\n" +
 		"##neigh\naa:bb:cc:11:22:33 192.168.1.50\nde:ad:be:ef:00:01 not-an-ip\nde:ad:be:ef:00:02 fe80::1\n" + sampleClients
 	leases, neigh := parsePreamble(leaseSection(out))
@@ -126,6 +132,7 @@ func TestParsePreamble(t *testing.T) {
 }
 
 func TestLeaseCacheNamesAcrossDevices(t *testing.T) {
+	t.Parallel()
 	var c leaseCache
 	c.set("router", map[string]string{"aa:bb:cc:11:22:33": "nishants-iphone"})
 	c.set("ap", nil)
@@ -144,6 +151,7 @@ func TestLeaseCacheNamesAcrossDevices(t *testing.T) {
 // A busy AP's get_clients output is long (hostapd prints capabilities and counters per client);
 // it must fit the operation's output limit and still parse every client.
 func TestWifiClientsBusyAPFitsLimit(t *testing.T) {
+	t.Parallel()
 	var b strings.Builder
 	b.WriteString("@@ hostapd.phy0-ap0\n{\n\t\"clients\": {\n")
 	var pad strings.Builder // about 2 KB of per-client detail
@@ -167,6 +175,7 @@ func TestWifiClientsBusyAPFitsLimit(t *testing.T) {
 }
 
 func TestPollTrackerStatus(t *testing.T) {
+	t.Parallel()
 	var p pollTracker
 	p.setStatus("b", true, "", 3)
 	p.setStatus("a", false, strings.Repeat("x", 500), 0)
@@ -177,6 +186,7 @@ func TestPollTrackerStatus(t *testing.T) {
 }
 
 func TestParsePreambleLeaseIPs(t *testing.T) {
+	t.Parallel()
 	out := "##leases\naa:bb:cc:11:22:33 phone\n##leaseips\naa:bb:cc:11:22:33 192.168.1.50\nde:ad:be:ef:00:01 192.168.1.51\nbad 1.2.3.4\n##neigh\nde:ad:be:ef:00:01 192.168.1.99\n@@ hostapd.x\n{}"
 	leases, ips := parsePreamble(leaseSection(out))
 	if leases["aa:bb:cc:11:22:33"] != "phone" || len(leases) != 1 {
@@ -188,6 +198,7 @@ func TestParsePreambleLeaseIPs(t *testing.T) {
 }
 
 func TestParseStaticHosts(t *testing.T) {
+	t.Parallel()
 	out := "##leases\naa:bb:cc:11:22:33 old-name\n##hosts\n" +
 		"dhcp.lan=dhcp\ndhcp.@host[0]=host\ndhcp.@host[0].name='nas'\ndhcp.@host[0].mac='AA:BB:CC:11:22:33 de:ad:be:ef:00:01'\n" +
 		"dhcp.@domain[0]=domain\ndhcp.@domain[0].name='ignored'\ndhcp.@domain[0].mac='aa:aa:aa:aa:aa:aa'\n" +
@@ -206,6 +217,7 @@ func TestParseStaticHosts(t *testing.T) {
 
 // The wireless status appended after the hostapd sections must not become a fake AP section.
 func TestParseWifiClientsIgnoresWirelessStatus(t *testing.T) {
+	t.Parallel()
 	out := sampleClients + "\n@@ wifi\n{\"radio0\":{\"config\":{\"band\":\"5g\"},\"interfaces\":[{\"ifname\":\"phy0-ap0\",\"config\":{\"ssid\":\"HomeWiFi\"}}]}}"
 	got := parseWifiClients(out)
 	if len(got) != len(parseWifiClients(sampleClients)) {
@@ -217,6 +229,7 @@ func TestParseWifiClientsIgnoresWirelessStatus(t *testing.T) {
 }
 
 func TestIfaceLabels(t *testing.T) {
+	t.Parallel()
 	var c ifaceLabels
 	c.set("ap1", nil) // a failed read must not erase a working label table
 	if got := c.get("ap1", "phy0-ap0"); got != "" {

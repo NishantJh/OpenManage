@@ -11,6 +11,7 @@ import (
 )
 
 func TestVLANAPApplyPlanIsNetworkOnly(t *testing.T) {
+	t.Parallel()
 	inputs := vlanPlanTestInputs()
 	router := &inputs[0]
 	ap := &inputs[1]
@@ -45,6 +46,7 @@ func TestVLANAPApplyPlanIsNetworkOnly(t *testing.T) {
 }
 
 func TestVLANAPApplyRefusesExistingVLAN(t *testing.T) {
+	t.Parallel()
 	inputs := vlanPlanTestInputs()
 	router := &inputs[0]
 	ap := &inputs[1]
@@ -62,6 +64,7 @@ func TestVLANAPApplyRefusesExistingVLAN(t *testing.T) {
 }
 
 func TestVLANAPApplyAdminOnly(t *testing.T) {
+	t.Parallel()
 	for _, role := range []string{"operator", "readonly"} {
 		for name, handler := range map[string]http.HandlerFunc{
 			"preview": (&app{}).previewVLANAPApply,
@@ -79,6 +82,7 @@ func TestVLANAPApplyAdminOnly(t *testing.T) {
 }
 
 func TestVLANAPApplyRunStored(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	ops, err := json.Marshal([]vlanApplyOp{{Kind: "add_section", Config: "network", Section: "vlan20", Type: "bridge-vlan"}})
@@ -117,6 +121,7 @@ func TestVLANAPApplyRunStored(t *testing.T) {
 }
 
 func TestVLANAPUndoBlockedByLiveSSID(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	var apID int64

@@ -51,6 +51,7 @@ BSS aa:bb:cc:dd:ee:ff(on phy1-ap0)
 `
 
 func TestParseACScan(t *testing.T) {
+	t.Parallel()
 	d := parseACScan(acFixture)
 	if got := d.RadioIfaces["radio1"]; len(got) != 1 || got[0] != "phy1-ap0" {
 		t.Fatalf("radio ifaces %v", d.RadioIfaces)
@@ -81,6 +82,7 @@ func TestParseACScan(t *testing.T) {
 }
 
 func TestParseACScanRejectsBadNames(t *testing.T) {
+	t.Parallel()
 	d := parseACScan("@@if bad;rm\nInterface x\n@@scan $(x)\nBSS 11:22:33:44:55:66\n\tfreq: 5180\n\tsignal: -40 dBm\n")
 	if len(d.Ifaces) != 0 || len(d.Scan) != 0 {
 		t.Fatalf("%+v", d)
@@ -88,6 +90,7 @@ func TestParseACScanRejectsBadNames(t *testing.T) {
 }
 
 func TestCoveredChannels(t *testing.T) {
+	t.Parallel()
 	if got := autochannel.Covered("5g", 44, 80); len(got) != 4 || got[0] != 36 {
 		t.Fatal(got)
 	}
@@ -117,6 +120,7 @@ func busyRadio(id string, cur int) autochannel.Radio {
 }
 
 func TestPlanMovesAfterTwoCycles(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
 	r := busyRadio("d1", 36)
 	d := autochannel.Plan([]autochannel.Radio{r}, nil, now, autochannel.Settings{})[0]
@@ -134,6 +138,7 @@ func TestPlanMovesAfterTwoCycles(t *testing.T) {
 }
 
 func TestPlanKeepsWhenNotCongestedOrSmallGain(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	r := busyRadio("d1", 36)
 	r.Neighbours = []autochannel.Neighbour{{BSSID: "aa:aa:aa:aa:aa:01", Channel: 36, Signal: -92}}
@@ -152,6 +157,7 @@ func TestPlanKeepsWhenNotCongestedOrSmallGain(t *testing.T) {
 }
 
 func TestPlanCooldownAndDefer(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
 	r := busyRadio("d1", 36)
 	prop := autochannel.Plan([]autochannel.Radio{r}, nil, now, autochannel.Settings{})[0].Proposed
@@ -176,6 +182,7 @@ func TestPlanCooldownAndDefer(t *testing.T) {
 }
 
 func TestPlanDFSAndWeather(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	r := busyRadio("d1", 36)
 	r.Allowed = chans(36, 52, 124)
@@ -190,6 +197,7 @@ func TestPlanDFSAndWeather(t *testing.T) {
 }
 
 func TestPlanWidthMustFit(t *testing.T) {
+	t.Parallel()
 	r := busyRadio("d1", 36)
 	r.WidthMHz = 80
 	r.Allowed = chans(36, 40, 44, 48, 149, 153) // 149 block incomplete
@@ -200,6 +208,7 @@ func TestPlanWidthMustFit(t *testing.T) {
 }
 
 func TestPlanFleetAvoidsEachOther(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	mk := func(id string, other string) autochannel.Radio {
 		r := busyRadio(id, 36)
@@ -232,6 +241,7 @@ func TestPlanFleetAvoidsEachOther(t *testing.T) {
 }
 
 func TestPlanIgnoresWaitingRadioForCoordination(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	a := busyRadio("1", 36)
 	b := busyRadio("2", 36)
@@ -249,6 +259,7 @@ func TestPlanIgnoresWaitingRadioForCoordination(t *testing.T) {
 }
 
 func TestDFSNonOccupancyAndUnknownState(t *testing.T) {
+	t.Parallel()
 	phy := func(dfs string) string {
 		return `@@phy phy1
 	* 5180.0 MHz [36] (23.0 dBm)
@@ -292,6 +303,7 @@ func TestDFSNonOccupancyAndUnknownState(t *testing.T) {
 }
 
 func TestScanWidthLineWithSpaceIndent(t *testing.T) {
+	t.Parallel()
 	out := "@@scan x\nBSS 11:22:33:44:55:66(on x)\n\tfreq: 5180\n\tsignal: -50.00 dBm\n\t\t * channel width: 1 (80 MHz)\n"
 	n := parseACScan(out).Scan["x"]
 	if len(n) != 1 || n[0].Width != 80 {
@@ -304,6 +316,7 @@ func TestScanWidthLineWithSpaceIndent(t *testing.T) {
 }
 
 func TestFreshInterfaceMappingMissingHoldsChange(t *testing.T) {
+	t.Parallel()
 	// revalidateACDecisions needs a live session, so check the rule on the parsed data it uses:
 	// a radio with no mapped interface has nothing to count and must not be treated as empty.
 	d := parseACScan("@@wireless\nnot json\n@@if phy1-ap0\n\twiphy 1\n@@clients phy1-ap0\n0\n")
@@ -313,6 +326,7 @@ func TestFreshInterfaceMappingMissingHoldsChange(t *testing.T) {
 }
 
 func TestBuildACRadios(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"wireless.radio1": "wifi-device", "wireless.radio1.band": "5g", "wireless.radio1.channel": "auto", "wireless.radio1.htmode": "VHT80",
 		"wireless.radio0": "wifi-device", "wireless.radio0.band": "2g",
@@ -339,6 +353,7 @@ func TestBuildACRadios(t *testing.T) {
 }
 
 func TestBuildACFleetOwner(t *testing.T) {
+	t.Parallel()
 	cfgFor := func() uciConfig {
 		return uciConfig{
 			"wireless.radio1": "wifi-device", "wireless.radio1.band": "5g", "wireless.radio1.channel": "36", "wireless.radio1.htmode": "VHT20",
@@ -382,6 +397,7 @@ BSS 52:aa:bb:cc:dd:07(on phy1-ap0)
 }
 
 func TestQuietHours(t *testing.T) {
+	t.Parallel()
 	at := func(h, m int) time.Time { return time.Date(2026, 11, 5, h, m, 0, 0, time.UTC) }
 	if !autochannel.InQuietHours(at(23, 30), "22:00", "06:00") || !autochannel.InQuietHours(at(5, 59), "22:00", "06:00") || autochannel.InQuietHours(at(6, 0), "22:00", "06:00") {
 		t.Fatal("window across midnight")
@@ -395,6 +411,7 @@ func TestQuietHours(t *testing.T) {
 }
 
 func TestACValidateRequiresDropAck(t *testing.T) {
+	t.Parallel()
 	in := acSettingsInput{Enabled: true, QuietStart: "00:00", QuietEnd: "06:00"}
 	if acValidate(in, false) == "" {
 		t.Fatal("enabling without the acknowledgement must be refused")
@@ -414,6 +431,7 @@ func TestACValidateRequiresDropAck(t *testing.T) {
 }
 
 func TestACPreflight(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 5, 3, 0, 0, 0, time.UTC)
 	by, at := "u", now
 	s := acSettingsRow{Enabled: true, AcknowledgedBy: &by, AcknowledgedAt: &at, QuietEnabled: true, QuietStart: "00:00", QuietEnd: "06:00"}
@@ -434,6 +452,7 @@ func TestACPreflight(t *testing.T) {
 }
 
 func TestPlanNeighbourWidthOverlaps(t *testing.T) {
+	t.Parallel()
 	r := busyRadio("d1", 36)
 	r.Neighbours = []autochannel.Neighbour{
 		{BSSID: "aa:aa:aa:aa:aa:01", Channel: 36, Signal: -45},
@@ -450,6 +469,7 @@ func TestPlanNeighbourWidthOverlaps(t *testing.T) {
 }
 
 func TestPlanDoesNotCoordinateAgainstHeldBackRadio(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	a := busyRadio("1", 36)
 	b := busyRadio("2", 36)
@@ -469,6 +489,7 @@ func TestPlanDoesNotCoordinateAgainstHeldBackRadio(t *testing.T) {
 }
 
 func TestParseACScanWidths(t *testing.T) {
+	t.Parallel()
 	out := "@@scan x\nBSS 11:22:33:44:55:66(on x)\n\tfreq: 5180\n\tsignal: -50.00 dBm\n\t\t * secondary channel offset: above\n\t\t * channel width: 1 (80 MHz)\nBSS 11:22:33:44:55:67(on x)\n\tfreq: 5200\n\tsignal: -50.00 dBm\n"
 	n := parseACScan(out).Scan["x"]
 	if len(n) != 2 || n[0].Width != 80 || n[1].Width != 20 {
@@ -477,6 +498,7 @@ func TestParseACScanWidths(t *testing.T) {
 }
 
 func TestBuildACRadiosScanGating(t *testing.T) {
+	t.Parallel()
 	info := `@@wireless
 {"radio1":{"interfaces":[{"ifname":"phy1-ap0"}]}}
 @@if phy1-ap0
@@ -519,6 +541,7 @@ func TestBuildACRadiosScanGating(t *testing.T) {
 }
 
 func TestRouterWithoutUsableWifiIsLeftOutQuietly(t *testing.T) {
+	t.Parallel()
 	// No wireless config at all (a router with no Wi-Fi hardware).
 	bare := uciConfig{"network.lan": "interface", "network.lan.proto": "static"}
 	if acHasWifi(bare) {
@@ -548,6 +571,7 @@ func TestRouterWithoutUsableWifiIsLeftOutQuietly(t *testing.T) {
 }
 
 func TestUnknownClientCountAndFailedScan(t *testing.T) {
+	t.Parallel()
 	info := `@@wireless
 {"radio1":{"interfaces":[{"ifname":"phy1-ap0"}]}}
 @@if phy1-ap0
@@ -591,6 +615,7 @@ func TestUnknownClientCountAndFailedScan(t *testing.T) {
 // The lab AX23 reported channel 52 without a radar flag; the editor still refuses it, so the
 // planner must not pick it either while DFS is off, and may when DFS is allowed.
 func TestPlanSkipsStaticDFSWhenDeviceFlagMissing(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
 	r := autochannel.Radio{DeviceID: "d1", Radio: "radio1", Band: "5g", Channel: 48, WidthMHz: 20,
 		Allowed:    map[int]autochannel.Channel{48: {}, 52: {}},

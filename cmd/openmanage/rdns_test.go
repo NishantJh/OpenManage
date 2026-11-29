@@ -8,6 +8,7 @@ import (
 )
 
 func TestReverseDNS(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	r := &reverseDNS{lookup: func(_ context.Context, ip string) ([]string, error) {
 		calls++
@@ -43,6 +44,7 @@ func TestReverseDNS(t *testing.T) {
 }
 
 func TestResolverForOnlyUsesPrivateIPv4(t *testing.T) {
+	t.Parallel()
 	for _, bad := range []string{"", "dns.example.com", "8.8.8.8", "::1", "fd00::1"} {
 		if resolverFor(bad) != net.DefaultResolver {
 			t.Fatalf("%q must fall back to the default resolver", bad)

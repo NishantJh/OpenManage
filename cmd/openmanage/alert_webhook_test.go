@@ -10,6 +10,7 @@ import (
 )
 
 func TestValidPushURL(t *testing.T) {
+	t.Parallel()
 	for raw, want := range map[string]bool{
 		"https://ntfy.sh/mytopic":   true,
 		"http://192.168.1.5:8080/t": true,
@@ -28,6 +29,7 @@ func TestValidPushURL(t *testing.T) {
 }
 
 func TestPushDestinationProblem(t *testing.T) {
+	t.Parallel()
 	for raw, blocked := range map[string]bool{
 		"http://127.0.0.1:8080/t":     true,
 		"http://[::1]/t":              true,
@@ -48,6 +50,7 @@ func TestPushDestinationProblem(t *testing.T) {
 }
 
 func TestValidateChatSecretPush(t *testing.T) {
+	t.Parallel()
 	if s, m := validateChatSecret(chatKindNtfy, "", "", "https://ntfy.sh/t", ""); m != "" || s.Token != "" {
 		t.Errorf("ntfy without token: %q", m)
 	}
@@ -66,6 +69,7 @@ func TestValidateChatSecretPush(t *testing.T) {
 }
 
 func TestSendPushText(t *testing.T) {
+	t.Parallel()
 	oldCheck := pushDestinationCheck
 	pushDestinationCheck = func(string) string { return "" }
 	t.Cleanup(func() { pushDestinationCheck = oldCheck })
@@ -99,6 +103,7 @@ func TestSendPushText(t *testing.T) {
 }
 
 func TestAlertDeviceStatusSendsOnChange(t *testing.T) {
+	t.Parallel()
 	// The test server is on loopback, which the real client refuses; use a plain transport and
 	// skip the save-time local check for this one test.
 	oldTransport := chatTransport

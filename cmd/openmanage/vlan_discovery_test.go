@@ -10,6 +10,7 @@ import (
 )
 
 func TestNetworkTopologyIsAdminOnly(t *testing.T) {
+	t.Parallel()
 	for role, want := range map[string]int{"operator": http.StatusForbidden, "readonly": http.StatusForbidden} {
 		req := httptest.NewRequest("GET", "/api/network/topology", nil)
 		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: role}))
@@ -27,6 +28,7 @@ func TestNetworkTopologyIsAdminOnly(t *testing.T) {
 }
 
 func TestVLANOperationsAreReadOnly(t *testing.T) {
+	t.Parallel()
 	for _, op := range []operation{vlanObservationOperation, settingsExportOperation} {
 		if op.Class != operationRead || op.Audit != auditBestEffort || op.Timeout <= 0 || op.OutputLimit <= 0 {
 			t.Fatalf("%s: bad operation: %#v", op.Name, op)
@@ -69,6 +71,7 @@ garbage
 `
 
 func TestParseVLANObservation(t *testing.T) {
+	t.Parallel()
 	obs := parseVLANObservation(vlanRouterOutput)
 	if obs.Release != "25.12.6" {
 		t.Fatalf("release %q", obs.Release)
@@ -103,6 +106,7 @@ func TestParseVLANObservation(t *testing.T) {
 }
 
 func TestParseVLANObservationRejectsOddNames(t *testing.T) {
+	t.Parallel()
 	obs := parseVLANObservation("release bad release with spaces\nkind ../etc wifi\nlink ../../x up 10\nneigh not-an-ip aa:bb:cc:dd:ee:ff\nfdb notabridge AA:BB:CC:DD:EE:FF 01 00\n")
 	if obs.Release != "" || len(obs.Kinds) != 0 || len(obs.Links) != 0 || len(obs.Neighbours) != 0 || len(obs.FDB) != 0 {
 		t.Fatalf("unexpected parse: %#v", obs)
@@ -150,6 +154,7 @@ config interface 'guest'
 `
 
 func TestParseNetworkConfigDSA(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(vlanRouterConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -188,6 +193,7 @@ func TestParseNetworkConfigDSA(t *testing.T) {
 }
 
 func TestParseNetworkConfigSwconfig(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(`package network
 
 config switch
@@ -228,6 +234,7 @@ config interface 'lan'
 }
 
 func TestVersionSupportsVLAN(t *testing.T) {
+	t.Parallel()
 	cases := map[string]bool{
 		"25.12.6": true, "24.10.0": true, "23.05.5": true, "23.5": true,
 		"22.03.7": false, "21.02.0": false, "SNAPSHOT": true, "": true, "unreadable": true,
@@ -240,6 +247,7 @@ func TestVersionSupportsVLAN(t *testing.T) {
 }
 
 func TestParseNetworkConfigPicksLANBridge(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(`package network
 
 config device
@@ -275,6 +283,7 @@ config bridge-vlan
 }
 
 func TestCheckManagementVLAN(t *testing.T) {
+	t.Parallel()
 	base, err := parseUCIExport(vlanRouterConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -345,6 +354,7 @@ config interface 'lan'
 }
 
 func TestBuildVLANTopology(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	top := buildVLANTopology(vlanTestInputs(), now)
 	if len(top.Devices) != 3 || len(top.Links) != 2 {
@@ -407,6 +417,7 @@ func TestBuildVLANTopology(t *testing.T) {
 }
 
 func TestBuildVLANTopologyWirelessBackhaulAndUnknownLink(t *testing.T) {
+	t.Parallel()
 	inputs := []vlanDeviceInput{
 		{
 			ID: "r", Name: "Router", Address: "192.168.1.1", Role: "router", Reachable: true,
@@ -438,6 +449,7 @@ fdb br-lan AA:BB:CC:00:00:30 03 00
 }
 
 func TestBuildVLANTopologyUnsupportedDevices(t *testing.T) {
+	t.Parallel()
 	swcfg, _ := parseUCIExport(`package network
 
 config switch
@@ -489,6 +501,7 @@ config device
 }
 
 func TestBuildVLANTopologyWarnsWhenNoVLAN1(t *testing.T) {
+	t.Parallel()
 	cfg, _ := parseUCIExport(`package network
 
 config device
@@ -514,6 +527,7 @@ config bridge-vlan
 
 // With bridge-vlan sections, an addressed interface left on the bare bridge is flagged.
 func TestCheckManagementVLANIgnoresVLANsOnOtherBridges(t *testing.T) {
+	t.Parallel()
 	// Filtering is per bridge: a VLAN on br-guest does not mean br-lan filters, so an
 	// address on the bare br-lan is not the lockout shape and must not be flagged as one.
 	cfg, err := parseUCIExport(`package network
@@ -548,6 +562,7 @@ config interface 'lan'
 }
 
 func TestCheckManagementVLANFlagsBareBridgeAddress(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(strings.Replace(vlanRouterConfig, "option device 'br-lan.1'", "option device 'br-lan'", 1))
 	if err != nil {
 		t.Fatal(err)

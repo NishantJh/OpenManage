@@ -18,6 +18,7 @@ func deleteDeviceCall(a *app, id, role, body string) *httptest.ResponseRecorder 
 }
 
 func TestDeleteDeviceGuards(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	id := ids["AP1"]

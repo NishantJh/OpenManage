@@ -39,6 +39,7 @@ func findCode(rep advisorReport, code string) []advisorSuggestion {
 }
 
 func TestSignalStatsMedianMinMaxAndMerge(t *testing.T) {
+	t.Parallel()
 	var s signalStats
 	for _, v := range []int{-70, -60, -62, -90, -61} {
 		s.add(v, v == -70)
@@ -82,6 +83,7 @@ func TestSignalStatsMedianMinMaxAndMerge(t *testing.T) {
 }
 
 func TestAdvisorEmptyHistory(t *testing.T) {
+	t.Parallel()
 	rep := analyzeAdvisor(advInput(nil), advBase)
 	if len(rep.Suggestions) != 0 || len(rep.Notes) != 1 || rep.Suggestions == nil || rep.Notes == nil {
 		t.Fatalf("empty: %+v", rep)
@@ -89,6 +91,7 @@ func TestAdvisorEmptyHistory(t *testing.T) {
 }
 
 func TestAdvisorStickyClients(t *testing.T) {
+	t.Parallel()
 	var hours []advisorHour
 	for h := 1; h <= 3; h++ { // three hours: connected to Hall at -80, Bedroom hears -60
 		hours = append(hours, hourRow("c1", "ap1", h, -80, true), hourRow("c1", "ap2", h, -60, false))
@@ -122,6 +125,7 @@ func TestAdvisorStickyClients(t *testing.T) {
 }
 
 func TestAdvisorStickyIgnoresThinHours(t *testing.T) {
+	t.Parallel()
 	var hours []advisorHour
 	for h := 1; h <= 5; h++ {
 		cur := advisorHour{ClientID: "c1", DeviceID: "ap1", Hour: advBase.Add(-time.Duration(h) * time.Hour), Stats: statsOf(-85, 1, true).summary()}
@@ -133,6 +137,7 @@ func TestAdvisorStickyIgnoresThinHours(t *testing.T) {
 }
 
 func TestAdvisorWeakCoverage(t *testing.T) {
+	t.Parallel()
 	var hours []advisorHour
 	for h := 1; h <= 8; h++ { // Bedroom's AP is the best AP for this client and is always weak
 		hours = append(hours, hourRow("c1", "ap2", h, -80, true), hourRow("c1", "ap1", h, -90, false))
@@ -173,6 +178,7 @@ func TestAdvisorWeakCoverage(t *testing.T) {
 }
 
 func TestAdvisorApOverlap(t *testing.T) {
+	t.Parallel()
 	var hours []advisorHour
 	for h := 1; h <= 12; h++ { // both strong, 3 dB apart
 		hours = append(hours, hourRow("c1", "ap1", h, -55, true), hourRow("c1", "ap2", h, -58, false))
@@ -201,6 +207,7 @@ func roam(client, from, to string, min int) advisorRoam {
 }
 
 func TestAdvisorPingPong(t *testing.T) {
+	t.Parallel()
 	in := advInput(nil)
 	// c1 bounces Hall -> Bedroom -> Hall -> Bedroom -> Hall: 3 bounces in 4 roams within 15 min each.
 	in.Roams = []advisorRoam{roam("c1", "ap1", "ap2", 0), roam("c1", "ap2", "ap1", 5), roam("c1", "ap1", "ap2", 10), roam("c1", "ap2", "ap1", 15),
@@ -231,6 +238,7 @@ func TestAdvisorPingPong(t *testing.T) {
 }
 
 func TestAdvisorPingPongUsesTheRoamingChecklist(t *testing.T) {
+	t.Parallel()
 	in := advInput(nil)
 	in.Devices = []roamingDevice{
 		{ID: "ap1", Name: "Hall", Cfg: uciConfig{
@@ -270,6 +278,7 @@ func TestAdvisorPingPongUsesTheRoamingChecklist(t *testing.T) {
 }
 
 func TestChannelsOverlap(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		band string
 		a, b int
@@ -286,6 +295,7 @@ func TestChannelsOverlap(t *testing.T) {
 }
 
 func TestAdvisorChannelClash(t *testing.T) {
+	t.Parallel()
 	cap := advBase.Add(-24 * time.Hour)
 	in := advInput(nil)
 	in.Radios = []advisorRadio{
@@ -309,6 +319,7 @@ func TestAdvisorChannelClash(t *testing.T) {
 }
 
 func TestAdvisorRadiosFromSnapshots(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(`package wireless
 config wifi-device 'radio0'
 	option band '2g'
@@ -335,6 +346,7 @@ config wifi-iface 'b'
 }
 
 func TestAdvisorOrdersWarningsFirstAndHasNoMAC(t *testing.T) {
+	t.Parallel()
 	in := advInput(nil)
 	in.Radios = []advisorRadio{{DeviceID: "ap1", Band: "5g", Channel: 36}, {DeviceID: "ap2", Band: "5g", Channel: 36}}
 	in.Roams = []advisorRoam{roam("c1", "ap1", "ap2", 0), roam("c1", "ap2", "ap1", 5), roam("c1", "ap1", "ap2", 10), roam("c1", "ap2", "ap1", 15)}
@@ -345,6 +357,7 @@ func TestAdvisorOrdersWarningsFirstAndHasNoMAC(t *testing.T) {
 }
 
 func TestAdvisorRadiosSkipDisabledRadio(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(`package wireless
 config wifi-device 'radio0'
 	option band '2g'
@@ -374,6 +387,7 @@ config wifi-iface 'b'
 // A suggestion built without evidence must still serialize arrays, not null: the web page calls
 // .length on them, and a null blanked the whole Roaming tab.
 func TestAdvisorSuggestionsNeverHaveNullArrays(t *testing.T) {
+	t.Parallel()
 	cfg := func() uciConfig {
 		return uciConfig{"wireless.a": "wifi-iface", "wireless.a.ssid": "Home", "wireless.a.mode": "ap", "wireless.a.ieee80211k": "1"}
 	}
@@ -401,6 +415,7 @@ func TestAdvisorSuggestionsNeverHaveNullArrays(t *testing.T) {
 }
 
 func TestAdvisorDFSRadarHits(t *testing.T) {
+	t.Parallel()
 	in := advInput(nil)
 	in.Radios = []advisorRadio{
 		{DeviceID: "ap1", Radio: "radio1", Band: "5g", Channel: 52, CapturedAt: advBase},
@@ -453,6 +468,7 @@ func TestAdvisorDFSRadarHits(t *testing.T) {
 }
 
 func TestSmartHomeTuningAdvice(t *testing.T) {
+	t.Parallel()
 	in := advisorInput{
 		ClientTypes: map[string]string{"c1": clientTypeSmart},
 		Devices: []roamingDevice{{

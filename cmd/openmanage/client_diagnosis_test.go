@@ -10,6 +10,7 @@ func diagTestHour(at time.Time, device string, connected int, median float64) di
 }
 
 func TestDiagnoseClientRules(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	hour := now.Add(-2 * time.Hour)
 
@@ -61,6 +62,7 @@ func diagHasCode(v []diagVerdict, code string) bool {
 }
 
 func TestCountDrops(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	events := []diagEvent{
 		{Kind: "disconnect", At: now.Add(-10 * time.Minute)},

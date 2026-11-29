@@ -7,6 +7,7 @@ import (
 
 // L22: log text is scrubbed before it leaves the server.
 func TestScrubStatusText(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		`daemon.info hostapd: wpa-psk=supersecret value`: `daemon.info hostapd: wpa-psk=[redacted] value`,
 		`api_key: abc123def`:                             `api_key: [redacted]`,
@@ -25,6 +26,7 @@ func TestScrubStatusText(t *testing.T) {
 
 // The P4 rule: Admin always, Operator only when an administrator opened logs.
 func TestLogsAllowed(t *testing.T) {
+	t.Parallel()
 	if !logsAllowed(roleAdmin, false) {
 		t.Fatal("admin must read logs with the setting off")
 	}
@@ -40,6 +42,7 @@ func TestLogsAllowed(t *testing.T) {
 }
 
 func TestParseStatusRoutes(t *testing.T) {
+	t.Parallel()
 	out := `default via 192.168.1.1 dev br-lan proto static 
 192.168.1.0/24 dev br-lan proto kernel scope link src 192.168.1.2 metric 10 
 @@6
@@ -61,6 +64,7 @@ default via fe80::1 dev br-lan proto static metric 1024
 }
 
 func TestParseStatusConnections(t *testing.T) {
+	t.Parallel()
 	c := parseStatusConnections("42\n65536\n")
 	if c.Used != 42 || c.Max != 65536 {
 		t.Fatalf("connections = %+v", c)
@@ -71,6 +75,7 @@ func TestParseStatusConnections(t *testing.T) {
 }
 
 func TestParseStatusProcesses(t *testing.T) {
+	t.Parallel()
 	out := "  PID USER       TIME COMMAND\n" +
 		"    1 root      00:00:01 /sbin/init\n" +
 		"  120 root      00:02:30 /usr/sbin/hostapd\n" +
@@ -86,6 +91,7 @@ func TestParseStatusProcesses(t *testing.T) {
 
 // Search and level are applied in Go so the device command stays fixed.
 func TestFilterStatusLog(t *testing.T) {
+	t.Parallel()
 	text := "Mon Nov 24 12:00:00 2026 daemon.err hostapd[1]: radar\n" +
 		"Mon Nov 24 12:00:01 2026 daemon.info dnsmasq[2]: started\n" +
 		"Mon Nov 24 12:00:02 2026 kern.warning kernel: [1] link down\n"
@@ -109,6 +115,7 @@ func TestFilterStatusLog(t *testing.T) {
 
 // JSON-shaped and env-style secrets are the shapes a failing script writes to syslog.
 func TestScrubStatusTextJSONAndEnv(t *testing.T) {
+	t.Parallel()
 	for _, in := range []string{
 		`{"password":"hunter2"}`,
 		`{"api_key": "abc123","user":"bob"}`,
@@ -125,6 +132,7 @@ func TestScrubStatusTextJSONAndEnv(t *testing.T) {
 
 // BusyBox prints days as d-hh:mm:ss; the first field must still rank by uptime.
 func TestPsTimeDays(t *testing.T) {
+	t.Parallel()
 	if got := psTime("  120 root      1-02:03:04 hostapd"); got != 86400+2*3600+3*60+4 {
 		t.Fatalf("days form = %d", got)
 	}
@@ -135,6 +143,7 @@ func TestPsTimeDays(t *testing.T) {
 
 // Two default routes, a type-prefixed route and a host route must all be kept and stay unique.
 func TestParseStatusRoutesDuplicates(t *testing.T) {
+	t.Parallel()
 	out := "default via 192.168.1.1 dev br-lan metric 10 \n" +
 		"default via 10.0.0.1 dev wg0 metric 20 \n" +
 		"unreachable 10.9.0.0/16 \n" +
@@ -158,6 +167,7 @@ func TestParseStatusRoutesDuplicates(t *testing.T) {
 
 // Quoted multi-word values and command-line flags are the two shapes a real syslog line has.
 func TestScrubStatusTextQuotedAndFlags(t *testing.T) {
+	t.Parallel()
 	for _, in := range []string{
 		`{"password": "hunter two words"}`,
 		`password="hunter two words"`,
@@ -176,6 +186,7 @@ func TestScrubStatusTextQuotedAndFlags(t *testing.T) {
 
 // Counters prefer nft and fall back to iptables when nft printed nothing.
 func TestParseStatusCountersFallback(t *testing.T) {
+	t.Parallel()
 	if got := parseStatusCounters("chain x { packets 1 }\n@@IPT\n"); len(got) != 1 || !strings.Contains(got[0], "chain x") {
 		t.Fatalf("nft block = %+v", got)
 	}
@@ -189,6 +200,7 @@ func TestParseStatusCountersFallback(t *testing.T) {
 
 // A section that did not read writes no record, so the store keeps what it had.
 func TestStatusRecordsOnlyOnOkSections(t *testing.T) {
+	t.Parallel()
 	recs := statusRecords(statusSnapshot{Routes: []statusRoute{{Target: "default"}}}, statusSections{})
 	if len(recs) != 0 {
 		t.Fatalf("no section read must write nothing, got %d records", len(recs))

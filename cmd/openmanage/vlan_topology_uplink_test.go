@@ -50,6 +50,7 @@ func behindOf(top vlanTopology, id string) string {
 // Router -> switch -> three APs. Every AP learns every LAN MAC on its single uplink port, so the old
 // "first device that knows the MAC" rule put APs behind sibling APs.
 func TestTopologyApsNotBehindSiblingAps(t *testing.T) {
+	t.Parallel()
 	arp := map[string]string{"192.168.1.1": macR, "192.168.1.2": macS, "192.168.1.11": macA1, "192.168.1.12": macA2, "192.168.1.13": macA3}
 	apFDB := map[string]string{macR: "lan1", macS: "lan1", macA1: "lan1", macA2: "lan1", macA3: "lan1"}
 	inputs := []vlanDeviceInput{
@@ -74,6 +75,7 @@ func TestTopologyApsNotBehindSiblingAps(t *testing.T) {
 
 // A device that is cabled straight to a router port, and a daisy chain, resolve to the nearest parent.
 func TestTopologyDirectAndDaisyChain(t *testing.T) {
+	t.Parallel()
 	arp := map[string]string{"192.168.1.1": macR, "192.168.1.11": macA1, "192.168.1.12": macA2, "192.168.1.14": macD}
 	inputs := []vlanDeviceInput{
 		topoDev("router", "192.168.1.1", "router", []string{"lan1", "lan2"}, arp,
@@ -102,6 +104,7 @@ func TestTopologyDirectAndDaisyChain(t *testing.T) {
 
 // What the user wired wins over forwarding tables, including a switch OpenManage does not manage.
 func TestTopologyUserWiringWins(t *testing.T) {
+	t.Parallel()
 	arp := map[string]string{"192.168.1.1": macR, "192.168.1.11": macA1, "192.168.1.12": macA2}
 	a1 := topoDev("a1", "192.168.1.11", "access_point", []string{"lan1"}, arp, map[string]string{macR: "lan1", macA2: "lan1"})
 	a2 := topoDev("a2", "192.168.1.12", "access_point", []string{"lan1"}, arp, map[string]string{macR: "lan1"})

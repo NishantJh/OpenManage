@@ -10,6 +10,7 @@ func coverageSample(room string, at time.Time, signals map[string]float64) roomS
 }
 
 func TestBuildCoverageThresholds(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	layout := floorLayout{Rooms: []floorRoom{
 		{ID: "good", Name: "Living room"}, {ID: "fair", Name: "Kitchen"},
@@ -48,6 +49,7 @@ func TestBuildCoverageThresholds(t *testing.T) {
 }
 
 func TestBuildCoverageStaleAndMoveHint(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	layout := floorLayout{Rooms: []floorRoom{
 		{ID: "a", Name: "A"}, {ID: "b", Name: "B"}, {ID: "c", Name: "C"}, {ID: "d", Name: "D"}, {ID: "e", Name: "E"},
@@ -75,6 +77,7 @@ func TestBuildCoverageStaleAndMoveHint(t *testing.T) {
 }
 
 func TestBuildCoverageTreatsGroupedRoomAsOneRoom(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	layout := floorLayout{Rooms: []floorRoom{
 		{ID: "r1", Name: "Living room", X: 0, Y: 0, W: 6, H: 4, Group: "living"},
