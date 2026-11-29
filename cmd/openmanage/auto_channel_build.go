@@ -44,6 +44,22 @@ func acHasWifi(cfg uciConfig) bool {
 	return false
 }
 
+// withoutDFSChannels copies a radio's allowed-channel map and marks every DFS channel
+// unavailable, so the planner never picks one even when the administrator allowed DFS.
+func withoutDFSChannels(band string, allowed map[int]autochannel.Channel) map[int]autochannel.Channel {
+	if len(allowed) == 0 {
+		return allowed
+	}
+	out := make(map[int]autochannel.Channel, len(allowed))
+	for ch, info := range allowed {
+		if info.DFS || autochannel.StaticDFS(band, ch) {
+			info.Unavailable = true
+		}
+		out[ch] = info
+	}
+	return out
+}
+
 // buildACRadios lists the 5 GHz and 6 GHz radios of the given devices that auto channel
 // may consider, with reasons for the ones it must leave alone.
 func buildACRadios(devs []acDevice) []autochannel.Radio {
@@ -126,6 +142,15 @@ func buildACRadios(devs []acDevice) []autochannel.Radio {
 				r.Skip = "The configured channel value is not auto or a channel number, so it was left alone."
 			}
 			r.Allowed = d.Scan.Phy[phyName]
+			if reg := d.Scan.regFor(phyName); dfsRegionBlocks(reg.DFS, dfsUnlocked) {
+				// The country has no radar rules, so a DFS channel cannot start. Mark them
+				// unavailable so the planner skips them even when the admin allowed DFS, and
+				// keep a plain line for the Channels card.
+				r.Allowed = withoutDFSChannels(r.Band, r.Allowed)
+				r.DFSRegion, r.Country, r.DFSNote = reg.DFS, reg.Country, dfsRegionNote(reg)
+			} else {
+				r.DFSRegion, r.Country = reg.DFS, reg.Country
+			}
 			if r.Skip == "" && (r.Channel == 0 || len(r.Allowed) == 0) {
 				r.Skip = "The device did not report this radio's channel or allowed channels."
 			}

@@ -1640,6 +1640,11 @@ export type AutoChannelRadio = {
   reason: string;
   clients?: number;
   checked_at?: string;
+  // Radar region from `iw reg get` (docs/dfs-india.md IN1). UNSET or unknown means the
+  // country has no radar rules, so DFS channels cannot start.
+  dfs_region?: string;
+  country?: string;
+  dfs_note?: string;
 };
 export type AutoChannelChange = {
   id: number;

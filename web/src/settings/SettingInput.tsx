@@ -15,6 +15,8 @@ export default function SettingInput({
   simple = false,
   dfsUnlocked = false,
   dfsAllowed = false,
+  dfsRegion = "",
+  dfsNote = "",
 }: {
   field: SettingField;
   value: string;
@@ -26,6 +28,8 @@ export default function SettingInput({
   simple?: boolean;
   dfsUnlocked?: boolean;
   dfsAllowed?: boolean;
+  dfsRegion?: string;
+  dfsNote?: string;
 }) {
   if (field.key === "system.timezone")
     return <TimezoneInput value={value} onChange={onChange} disabled={disabled} />;
@@ -111,6 +115,8 @@ export default function SettingInput({
           simple={simple}
           dfsUnlocked={dfsUnlocked}
           dfsAllowed={dfsAllowed}
+          dfsRegion={dfsRegion}
+          dfsNote={dfsNote}
           onChange={onChange}
         />
       </>

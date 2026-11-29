@@ -713,6 +713,45 @@ func dfsUplinkMessage(cfg uciConfig, radio string) string {
 	return ""
 }
 
+// dfsRegionBlocks reports whether the regulatory database has no radar rules for this radio,
+// so a DFS channel cannot start. UNSET is the kernel's word for "no DFS region"; unknown means
+// the read failed. Both fail closed. Only while the DFS gate is open.
+func dfsRegionBlocks(region string, unlocked bool) bool {
+	if !unlocked {
+		return false
+	}
+	return region == "" || region == "UNSET" || region == "unknown"
+}
+
+// dfsRegionRefusal is the plain reason a DFS channel cannot start on a radio whose country has
+// no radar rules. The country is named when the device reported it.
+func dfsRegionRefusal(reg acRegDomain) string {
+	if reg.DFS == "" || reg.DFS == "unknown" {
+		return "OpenManage could not read this device's radar rules, so DFS channels cannot start; pick a channel from 36 to 48 or 149 to 165"
+	}
+	if reg.Country == "" || reg.Country == "00" {
+		return "this device's country has no radar rules in its regulatory database, so DFS channels cannot start; pick a channel from 36 to 48 or 149 to 165"
+	}
+	return "this device's country (" + reg.Country + ") has no radar rules in its regulatory database, so DFS channels cannot start; pick a channel from 36 to 48 or 149 to 165"
+}
+
+// dfsRegionNote is the Channels card line for a radio whose country has no radar rules.
+func dfsRegionNote(reg acRegDomain) string {
+	if reg.DFS == "" {
+		return ""
+	}
+	if reg.DFS == "unknown" {
+		return "OpenManage could not read this device's radar rules, so DFS channels cannot be used."
+	}
+	if reg.DFS != "UNSET" {
+		return ""
+	}
+	if reg.Country == "" || reg.Country == "00" {
+		return "This device's country has no radar rules in its regulatory database, so DFS channels cannot be used."
+	}
+	return "This device's country (" + reg.Country + ") has no radar rules in its regulatory database, so DFS channels cannot be used."
+}
+
 // dfsUsableMessage explains why the live channel list does not accept a DFS channel, or ""
 // when it does. autochannel.Usable makes the decision; the checks here only name the reason.
 // The width is the one the batch sets for that radio, not the old one.
@@ -728,6 +767,9 @@ func dfsUsableMessage(cfg uciConfig, items []configBatchItem, item configBatchIt
 	allowed := scan.Phy[phy]
 	if phy == "" || len(allowed) == 0 {
 		return "could not read " + radio + "'s channel list; the DFS channel was not used"
+	}
+	if reg := scan.regFor(phy); dfsRegionBlocks(reg.DFS, true) {
+		return dfsRegionRefusal(reg)
 	}
 	width := autochannel.Width(batchOptionValue(cfg, items, radio, "htmode"))
 	r := autochannel.Radio{Band: "5g", WidthMHz: width, Allowed: allowed}

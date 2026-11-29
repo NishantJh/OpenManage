@@ -34,6 +34,7 @@ function RadioRow({ r, radar }: { r: AutoChannelRadio; radar?: AutoChannelRadar[
         </span>
       </div>
       {r.reason && <small>{r.reason}</small>}
+      {r.dfs_note && <small>{r.dfs_note}</small>}
       {radar?.map((ev) => (
         <small key={ev.channel}>{radarLine(ev)}</small>
       ))}
@@ -42,7 +43,13 @@ function RadioRow({ r, radar }: { r: AutoChannelRadio; radar?: AutoChannelRadar[
 }
 
 // Admin-only. Optional, off by default: re-picks 5 GHz and 6 GHz channels every hour by congestion.
-export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
+export default function AutoChannel({
+  onChanged,
+  simple = false,
+}: {
+  onChanged?: () => void;
+  simple?: boolean;
+}) {
   const [st, setSt] = useState<AutoChannelStatus | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -132,6 +139,9 @@ export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
     );
   const on = st.settings.enabled;
   const unlocked = st.dfs_unlocked;
+  // A radio whose country has no radar rules cannot start a DFS channel. The switch then has
+  // no effect for that radio; Simple says so in one calm line, Expert names the fact.
+  const noRules = st.radios.find((r) => r.dfs_region === "UNSET" || r.dfs_region === "unknown");
   const preview = checkState.preview;
   return (
     <div className="table-card wifi-roaming">
@@ -160,17 +170,27 @@ export default function AutoChannel({ onChanged }: { onChanged?: () => void }) {
         </div>
       )}
       <div className="roaming-network">
-        <Checkbox
-          checked={dfs}
-          onChange={setDfs}
-          disabled={busy}
-          label={
-            unlocked
-              ? "Allow DFS channels (5 GHz radar channels; also lets the device Settings tab pick them; the radio is silent for about a minute while it checks for radar)"
-              : "Allow DFS channels (5 GHz radar channels; the radio is silent for about a minute while it checks for radar)"
-          }
-        />
-        {unlocked && (
+        {!(unlocked && noRules && simple) && (
+          <Checkbox
+            checked={dfs}
+            onChange={setDfs}
+            disabled={busy}
+            label={
+              unlocked
+                ? "Allow DFS channels (5 GHz radar channels; also lets the device Settings tab pick them; the radio is silent for about a minute while it checks for radar)"
+                : "Allow DFS channels (5 GHz radar channels; the radio is silent for about a minute while it checks for radar)"
+            }
+          />
+        )}
+        {unlocked && noRules && (
+          <small>
+            {simple
+              ? "DFS is not available with your country setting. A fix is planned."
+              : noRules.dfs_note +
+                (noRules.dfs_region === "UNSET" ? " The device reports DFS-UNSET." : "")}
+          </small>
+        )}
+        {unlocked && !noRules && (
           <small>
             This switch also decides whether the device Settings tab offers DFS channels. A channel
             the device reports unavailable is refused there.
