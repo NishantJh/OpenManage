@@ -59,6 +59,7 @@ import AttentionCard from "./attention/AttentionCard";
 import type { useAttention } from "./attention/useAttention";
 import RunbooksCard from "./runbooks/RunbooksCard";
 import HomeHero from "./HomeHero";
+import RouterSetupHomeCard from "./setup/RouterSetupHomeCard";
 import { useUIPrefsContext } from "../useUIPrefs";
 
 const HOME_CARDS = [
@@ -114,6 +115,8 @@ export default function Home({
   simple,
   attention,
   onReviewChanges,
+  routerSetupUnlocked = false,
+  onSetupRouter,
 }: {
   username: string;
   role: Role;
@@ -129,6 +132,8 @@ export default function Home({
   simple?: boolean;
   attention: ReturnType<typeof useAttention>;
   onReviewChanges: (d: Device) => void;
+  routerSetupUnlocked?: boolean;
+  onSetupRouter?: (d: Device | null) => void;
 }) {
   const networkState = useNetworkState().state;
   const apOnly = isApOnlyMode(networkState);
@@ -275,6 +280,11 @@ export default function Home({
                 Brand-new device out of the box? Prepare it first
               </Button>
             )}
+            {role === "admin" && routerSetupUnlocked && onSetupRouter && (
+              <Button variant="secondary" onClick={() => onSetupRouter(null)}>
+                Set up this router
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -313,6 +323,18 @@ export default function Home({
               devices={devices}
               onAddRouter={onAddRouter ?? (() => navigate("/devices"))}
             />
+          )}
+          {role === "admin" && routerSetupUnlocked && onSetupRouter && (
+            <WidgetBoundary name="Router setup">
+              <div className="home-widget">
+                <RouterSetupHomeCard
+                  role={role}
+                  unlocked={routerSetupUnlocked}
+                  devices={devices}
+                  onStart={onSetupRouter}
+                />
+              </div>
+            </WidgetBoundary>
           )}
           <div className={cardClass("home-needs home-o-needs", "needs")}>
             <div className="home-needs-main">

@@ -20,6 +20,7 @@ import {
   Terminal,
   Trash2,
   Users,
+  Wand2,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { apiJSON } from "../api";
@@ -112,6 +113,8 @@ type Props = {
   onReviewChanges: (d: Device) => void;
   onSetWifiAbsent: (d: Device, absent: boolean) => void;
   onAddRouter?: () => void;
+  routerSetupUnlocked?: boolean;
+  onSetupRouter?: (d: Device) => void;
   onChanged: () => void;
 };
 
@@ -132,6 +135,8 @@ export default function DevicePage({
   onReviewChanges,
   onSetWifiAbsent,
   onAddRouter,
+  routerSetupUnlocked = false,
+  onSetupRouter,
   onChanged,
 }: Props) {
   const snapshotClients = useNetworkState().state?.clients;
@@ -672,7 +677,25 @@ export default function DevicePage({
                 onRun={() => onHealthCheck(device)}
               />
               <ChangesCard deviceId={device.id} role={role} limit={4} />
-              {role === "admin" && device.has_key && <SetupPreview device={device} compact />}
+              {role === "admin" &&
+                device.has_key &&
+                (routerSetupUnlocked && device.role === "router" && onSetupRouter ? (
+                  <Card
+                    icon={<Wand2 size={17} />}
+                    tone="violet"
+                    title="Set up this router"
+                    subtitle="Guided internet, home address range, Wi-Fi and device password."
+                    action={
+                      <Button size="sm" onClick={() => onSetupRouter(device)}>
+                        Set up this router
+                      </Button>
+                    }
+                  >
+                    <p className="muted">Nothing changes until you confirm the preview.</p>
+                  </Card>
+                ) : (
+                  <SetupPreview device={device} compact />
+                ))}
               {canWrite && <MaintenanceCard device={device} />}
             </div>
           </div>
