@@ -16,9 +16,11 @@ var (
 	webTemplateRe = regexp.MustCompile(`\$\{[^}]*\}`)
 	// Dark-gated routes are omitted from registerRoutes until their gate flips to true.
 	darkGatedRoutes = map[string]bool{
-		"/api/usage/flows":       !liveFlowsUnlocked,
-		"/api/router/check":      !apOnlyUnlocked,
-		"/api/guest-wifi/wizard": true, // demo-only until backend lands
+		"/api/usage/flows":           !liveFlowsUnlocked,
+		"/api/router/check":          !apOnlyUnlocked,
+		"/api/guest-wifi/wizard":     true, // demo-only until backend lands
+		"/api/network/mesh/precheck": !wifiLinkUnlocked,
+		"/api/network/mesh/preview":  !wifiLinkUnlocked,
 	}
 )
 

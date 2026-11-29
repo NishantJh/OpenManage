@@ -2206,6 +2206,12 @@ export type MeshNodeView = {
   wpad_package?: string;
   wpad_variant: string;
 };
+export type MeshLinkHealth = {
+  status: "ok" | "weak" | "down" | "unknown";
+  signal_dbm?: number;
+  peers: number;
+  detail: string;
+};
 export type MeshView = {
   ready: boolean;
   mesh_id: string;
@@ -2215,6 +2221,19 @@ export type MeshView = {
   warnings: string[];
   wpad: MeshWpad;
   nodes: MeshNodeView[];
+  link_health?: MeshLinkHealth;
+  wifi_link_enabled?: boolean;
+};
+export type MeshPreview = {
+  band: "5g" | "2g" | string;
+  channel: string;
+  mesh_id: string;
+  nodes: MeshNodeView[];
+  blockers: string[];
+  warnings: string[];
+  rollback_seconds: number;
+  unplug_required: boolean;
+  notes: string[];
 };
 export type MeshApplyNodeResult = {
   device_id: string;
