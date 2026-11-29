@@ -41,10 +41,12 @@ const (
 	// The usteer table (usteerOutputCap) and the wireless status (wifiStatusCap) are printed too,
 	// so the limit adds them on top of the hostapd budget; otherwise a large section could make
 	// the whole poll, associated clients included, fail.
-	clientOutputLimit = 1<<20 + usteerOutputCap + wifiStatusCap
+	clientOutputLimit = 1<<20 + usteerOutputCap + wifiStatusCap + stationOutputCap
 	wifiStatusCap     = 64 << 10
-	pollErrorMax      = 120
-	noKeyPollError    = "no SSH key is stored. Set one up with the key icon on the Devices page"
+	// `iw station dump` prints one block per associated station; cap it like the usteer table.
+	stationOutputCap = 256 << 10
+	pollErrorMax     = 120
+	noKeyPollError   = "no SSH key is stored. Set one up with the key icon on the Devices page"
 )
 
 // wifiClientsOperation reads the hostapd association tables, plus two small side tables
@@ -61,6 +63,7 @@ var wifiClientsOperation = operation{
 		`echo "##leaseips"; awk 'NF>=3 {print $2, $3}' /tmp/dhcp.leases 2>/dev/null | head -n 256; ` +
 		`echo "##hosts"; uci -q show dhcp 2>/dev/null | grep -E '^dhcp[.][^.]+(=host|[.](name|mac)=)' | head -n 512; ` +
 		`echo "##neigh"; ip -4 neigh show 2>/dev/null | awk '$4=="lladdr" {print $5, $1}' | head -n 256; ` +
+		`echo "##stations"; for i in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}'); do iw dev "$i" station dump 2>/dev/null; done | head -c ` + strconv.Itoa(stationOutputCap) + `; ` +
 		`echo "##usteer"; ubus call usteer get_clients 2>/dev/null | head -c 524288; ` +
 		`for n in $(ubus list 'hostapd.*'); do echo "@@ $n"; ubus call "$n" get_clients; done; ` +
 		`echo "@@ wifi"; ubus call network.wireless status 2>/dev/null | head -c ` + strconv.Itoa(wifiStatusCap) + `; true`,
@@ -76,6 +79,21 @@ type polledClient struct {
 	// Up and Down are the station's byte counters since it associated (up = sent by the client),
 	// nil when this hostapd does not report them.
 	Up, Down *int64
+	// QS2 (docs/guided-care.md): the negotiated link rate and the station's cumulative retry
+	// counters from `iw station dump`. Nil when the device has no `iw` or the field is absent.
+	LinkRateMbps *int
+	TxPackets    *int64
+	TxRetries    *int64
+	TxFailed     *int64
+}
+
+// stationSample is one `iw station dump` block, keyed by MAC. Pointers keep "not reported"
+// apart from a real zero.
+type stationSample struct {
+	LinkRateMbps *int
+	TxPackets    *int64
+	TxRetries    *int64
+	TxFailed     *int64
 }
 
 var leaseNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$`)
@@ -238,6 +256,111 @@ func parseWifiClients(output string) []polledClient {
 		}
 	}
 	return out
+}
+
+// parseStationDump reads the "##stations" section: `iw dev <if> station dump` for every
+// wireless interface. It returns the negotiated link rate (tx, else rx) and the station's
+// cumulative tx packets, retries and failed frames, keyed by MAC. A device without `iw`
+// prints nothing, so the map is empty and the score reports "no data".
+func parseStationDump(preamble string) map[string]stationSample {
+	out := map[string]stationSample{}
+	in := false
+	var mac string
+	var cur stationSample
+	var txRate, rxRate *int
+	flush := func() {
+		if mac == "" {
+			return
+		}
+		if cur.LinkRateMbps == nil {
+			if txRate != nil {
+				cur.LinkRateMbps = txRate
+			} else if rxRate != nil {
+				cur.LinkRateMbps = rxRate
+			}
+		}
+		out[mac] = cur
+		mac, cur, txRate, rxRate = "", stationSample{}, nil, nil
+	}
+	for _, line := range strings.Split(preamble, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "##") {
+			flush()
+			in = line == "##stations"
+			continue
+		}
+		if !in {
+			continue
+		}
+		if strings.HasPrefix(line, "Station ") {
+			flush()
+			if f := strings.Fields(line); len(f) >= 2 {
+				if m, ok := normalizeMAC(f[1]); ok {
+					mac = m
+				}
+			}
+			continue
+		}
+		if mac == "" {
+			continue
+		}
+		key, value, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		value = strings.TrimSpace(value)
+		switch strings.TrimSpace(key) {
+		case "tx bitrate":
+			if v := parseRateMbps(value); v != nil {
+				txRate = v
+			}
+		case "rx bitrate":
+			if v := parseRateMbps(value); v != nil {
+				rxRate = v
+			}
+		case "tx packets":
+			if v, ok := parseCounter(value); ok {
+				cur.TxPackets = &v
+			}
+		case "tx retries":
+			if v, ok := parseCounter(value); ok {
+				cur.TxRetries = &v
+			}
+		case "tx failed":
+			if v, ok := parseCounter(value); ok {
+				cur.TxFailed = &v
+			}
+		}
+	}
+	flush()
+	return out
+}
+
+// parseRateMbps reads the number in "866.7 MBit/s VHT-MCS ..." and rounds it to whole Mbps.
+// Anything outside 0..100000 is dropped rather than stored as a wild value.
+func parseRateMbps(value string) *int {
+	f := strings.Fields(value)
+	if len(f) == 0 {
+		return nil
+	}
+	rate, err := strconv.ParseFloat(f[0], 64)
+	if err != nil || rate < 0 || rate > 100000 {
+		return nil
+	}
+	v := int(rate + 0.5)
+	return &v
+}
+
+func parseCounter(value string) (int64, bool) {
+	f := strings.Fields(value)
+	if len(f) == 0 {
+		return 0, false
+	}
+	v, err := strconv.ParseInt(f[0], 10, 64)
+	if err != nil || v < 0 {
+		return 0, false
+	}
+	return v, true
 }
 
 func normalizeMAC(raw string) (string, bool) {
@@ -536,6 +659,16 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 		a.wifiLabels.set(deviceID, labels)
 	}
 	clients := parseWifiClients(result.Output)
+	// QS2: attach the link rate and retry counters `iw station dump` reported for each station.
+	stations := parseStationDump(leaseSection(result.Output))
+	for i := range clients {
+		if s, ok := stations[clients[i].MAC]; ok {
+			clients[i].LinkRateMbps = s.LinkRateMbps
+			clients[i].TxPackets = s.TxPackets
+			clients[i].TxRetries = s.TxRetries
+			clients[i].TxFailed = s.TxFailed
+		}
+	}
 	if strings.Contains(result.Output, "@@ hostapd.") {
 		a.clientPolls.setStatus(deviceID, true, "", len(clients))
 	} else {

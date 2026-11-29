@@ -98,6 +98,46 @@ func TestWifiClientsShowWirelessInterfaceLabel(t *testing.T) {
 	}
 }
 
+// QS2: the client poll stores the link rate and retry counters from `iw station dump`; a
+// usteer-only observation has no station data and must not overwrite them with NULL.
+func TestApplySignalPollStoresStationRates(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	p := phone(9)
+	if err := a.applyClientPoll(ctx, ids["AP1"], []polledClient{p}); err != nil {
+		t.Fatal(err)
+	}
+	rate := 866
+	packets, retries, failed := int64(1000), int64(12), int64(3)
+	now := time.Now()
+	if err := a.applySignalPoll(ctx, ids["AP1"], []signalObs{{MAC: p.MAC, Signal: -55, Connected: true, Source: "hostapd",
+		LinkRateMbps: &rate, TxPackets: &packets, TxRetries: &retries, TxFailed: &failed}}, now); err != nil {
+		t.Fatal(err)
+	}
+	read := func() (*int, *int64, *int64, *int64) {
+		t.Helper()
+		var gotRate *int
+		var gotPackets, gotRetries, gotFailed *int64
+		if err := a.db.QueryRow(ctx, `SELECT link_rate_mbps, tx_packets, tx_retries, tx_failed
+			FROM wifi_signal_hourly WHERE device_id=$1`, ids["AP1"]).Scan(&gotRate, &gotPackets, &gotRetries, &gotFailed); err != nil {
+			t.Fatal(err)
+		}
+		return gotRate, gotPackets, gotRetries, gotFailed
+	}
+	gotRate, gotPackets, gotRetries, gotFailed := read()
+	if gotRate == nil || *gotRate != 866 || gotPackets == nil || *gotPackets != 1000 ||
+		gotRetries == nil || *gotRetries != 12 || gotFailed == nil || *gotFailed != 3 {
+		t.Fatalf("stored station rates = %v %v %v %v", gotRate, gotPackets, gotRetries, gotFailed)
+	}
+	if err := a.applySignalPoll(ctx, ids["AP1"], []signalObs{{MAC: p.MAC, Signal: -60, Connected: false, Source: "usteer"}}, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	gotRate, gotPackets, _, _ = read()
+	if gotRate == nil || *gotRate != 866 || gotPackets == nil || *gotPackets != 1000 {
+		t.Fatalf("a usteer observation overwrote the station rates: %v %v", gotRate, gotPackets)
+	}
+}
+
 // The status list names the AP that is never read, so the red devices above are explained.
 func TestWifiPollStatusNamesAPWithoutKey(t *testing.T) {
 	a, ids := newWifiTestApp(t)
