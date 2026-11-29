@@ -52,6 +52,9 @@ type firstContactRequest struct {
 	Address string `json:"address"` // wanted address; empty = first free one from the address plan
 	Gateway string `json:"gateway"` // only with no stored subnet
 	Prefix  int    `json:"prefix"`  // only with no stored subnet; default 24
+	// AE1: "follow" (default when apOnlyUnlocked) leaves the AP a DHCP client; "static" keeps
+	// today's planned address. Ignored while the gate is off.
+	AddressMode string `json:"address_mode,omitempty"`
 }
 
 type firstContactPlan struct {
@@ -68,6 +71,12 @@ type firstContactPlan struct {
 	LuciPaths    []luciPath `json:"luci_paths"`
 	PCWarning    bool       `json:"pc_warning"` // home network overlaps the fresh device's range
 	Notes        []string   `json:"notes"`
+	// AE1 follow mode. All are omitted while the gate is off, so the locked response is
+	// byte-identical to today.
+	AddressMode       string `json:"address_mode,omitempty"`
+	SetupRunID        string `json:"setup_run_id,omitempty"`
+	ExpiresAt         string `json:"expires_at,omitempty"`
+	PCNeedsDisconnect string `json:"pc_needs_disconnect,omitempty"` // "yes", "no" or "unknown"
 }
 
 func prefixNetmask(bits int) string {
@@ -150,6 +159,65 @@ func buildFirstContactPlan(role string, address, gateway netip.Addr, bits int, s
 	return p
 }
 
+var freshDevicePrefix = netip.MustParsePrefix("192.168.1.0/24")
+
+func subnetOverlapsFreshDevice(cidr string) bool {
+	p, err := netip.ParsePrefix(cidr)
+	return err == nil && p.Overlaps(freshDevicePrefix)
+}
+
+// pcNeedsDisconnectHint uses the stored AP subnets first, then the PC's own /24 from the
+// request source, and says "unknown" when neither is available. The UI turns "unknown" into
+// one yes/no question.
+func pcNeedsDisconnectHint(apSubnets []string, remoteAddr string) string {
+	if len(apSubnets) > 0 {
+		for _, s := range apSubnets {
+			if subnetOverlapsFreshDevice(s) {
+				return "yes"
+			}
+		}
+		return "no"
+	}
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		host = remoteAddr
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil || !ip.Is4() {
+		return "unknown"
+	}
+	pfx, err := ip.Prefix(24)
+	if err != nil {
+		return "unknown"
+	}
+	if pfx.Overlaps(freshDevicePrefix) {
+		return "yes"
+	}
+	return "no"
+}
+
+// buildFirstContactFollowPlan is the AE1 follow mode: no address, gateway or subnet, so it
+// works with zero managed devices. The run's public key is the only credential in the text.
+func buildFirstContactFollowPlan(run firstContactRun, pcNeedsDisconnect string) firstContactPlan {
+	hostname := firstContactRunHostname(run.ID)
+	lines := firstContactFollowLines(run.PublicKey, hostname)
+	return firstContactPlan{
+		Role: "ap", AddressMode: "follow", SetupRunID: run.ID,
+		ExpiresAt:         run.ExpiresAt.UTC().Format(time.RFC3339),
+		PCNeedsDisconnect: pcNeedsDisconnect,
+		NeedsCommand:      true,
+		SSHCommand:        sshWrap(freshDeviceAddress, lines),
+		Block:             strings.Join(lines, "\n"),
+		UndoCommand:       sshWrap(freshDeviceAddress, firstContactFollowUndoLines(run.PublicKey)),
+		LuciPaths:         luciClickPaths,
+		Subnets:           []string{},
+		Notes: []string{
+			"The new device will get its address from your router. No reservation is needed.",
+			"Plug it into a LAN port, not the Internet (WAN) port.",
+		},
+	}
+}
+
 // POST /api/first-contact/plan (admin): reads the address plan, writes nothing.
 func (a *app) firstContactPlanHandler(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "first_contact_plan") {
@@ -163,6 +231,33 @@ func (a *app) firstContactPlanHandler(w http.ResponseWriter, r *http.Request) {
 	if in.Role != setupRoleAP && in.Role != setupRoleRouter {
 		writeError(w, http.StatusBadRequest, "role must be ap or router")
 		return
+	}
+	// AE1: while the gate is off this block is skipped and the response is exactly today's.
+	if apOnlyUnlocked && in.Role == setupRoleAP {
+		mode := in.AddressMode
+		if mode == "" {
+			mode = "follow"
+		}
+		if mode != "follow" && mode != "static" {
+			writeError(w, http.StatusBadRequest, "address_mode must be follow or static")
+			return
+		}
+		if mode == "follow" {
+			var apSubnets []string
+			if in2, status, _ := a.loadIPAMInputs(r.Context()); status == 0 {
+				for _, s := range in2.APSubnets {
+					apSubnets = append(apSubnets, s.CIDR)
+				}
+			}
+			run, err := a.createFirstContactRun(r.Context(), "follow")
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, "could not prepare the setup key")
+				return
+			}
+			writeJSON(w, http.StatusOK, buildFirstContactFollowPlan(run, pcNeedsDisconnectHint(apSubnets, r.RemoteAddr)))
+			return
+		}
+		in.AddressMode = "static"
 	}
 	var v ipamView
 	if in.Role == setupRoleAP || in.Subnet != "" {
@@ -178,6 +273,9 @@ func (a *app) firstContactPlanHandler(w http.ResponseWriter, r *http.Request) {
 	if status != 0 {
 		writeError(w, status, msg)
 		return
+	}
+	if apOnlyUnlocked && in.Role == setupRoleAP {
+		plan.AddressMode = "static"
 	}
 	writeJSON(w, http.StatusOK, plan)
 }

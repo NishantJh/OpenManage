@@ -25,3 +25,5 @@ swconfigPortsToken # V8 helper of the planner above
 swconfigValidate # V8 helper of the planner above
 swconfigChipCheck # V8 helper of the planner above
 swconfigFreeIndex # V8 helper of the planner above
+loadFirstContactRun # AE1, used by AE2 discovery
+deleteFirstContactRun # AE1, used by AE2 adopt
