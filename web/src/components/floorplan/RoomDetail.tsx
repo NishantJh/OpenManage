@@ -1,7 +1,7 @@
 import { Wifi } from "lucide-react";
 import { Button, StatusPill } from "../ui";
 import type { FloorRoom, RoomPresenceHint } from "../../types";
-import { wallMaterial, wallSideName, WALL_SIDES } from "./geometry";
+import { effectiveWallMaterial, sideJoinState, wallSideName, WALL_SIDES } from "./geometry";
 import { areaText } from "./units";
 import type { Unit } from "./units";
 
@@ -9,6 +9,10 @@ import type { Unit } from "./units";
 // offers the two actions that belong to a room (calibration and wall types) without leaving the map.
 export default function RoomDetail({
   room,
+  rooms,
+  memberIds,
+  totalArea,
+  firstFloor = "",
   unit,
   aps,
   devices,
@@ -18,6 +22,10 @@ export default function RoomDetail({
   onEditWalls,
 }: {
   room: FloorRoom;
+  rooms?: FloorRoom[];
+  memberIds?: string[];
+  totalArea?: number;
+  firstFloor?: string;
   unit: Unit;
   aps: { id: string; name: string }[];
   devices: { id: string; name: string; connected: boolean }[];
@@ -26,13 +34,30 @@ export default function RoomDetail({
   onCalibrate: () => void;
   onEditWalls: () => void;
 }) {
+  const allRooms = rooms ?? [room];
+  const parts =
+    memberIds && memberIds.length > 1 ? allRooms.filter((r) => memberIds.includes(r.id)) : [room];
+  const wallRows = parts.flatMap((part, pi) =>
+    WALL_SIDES.filter((side) => sideJoinState(part, side, allRooms, firstFloor) !== "open").map(
+      (side) => ({
+        key: `${part.id}-${side}`,
+        pi,
+        side,
+        ...effectiveWallMaterial(part, side, allRooms, firstFloor),
+      }),
+    ),
+  );
+  const sideCounts = wallRows.reduce<Record<string, number>>(
+    (m, row) => ({ ...m, [row.side]: (m[row.side] ?? 0) + 1 }),
+    {},
+  );
   return (
     <aside className="fp-card fp-side fp-room-detail">
       <div className="fp-room-detail-head">
         <div>
           <small>Room</small>
           <h3>{room.name}</h3>
-          <span>{areaText(room.w, room.h, unit)}</span>
+          <span>{areaText(totalArea ?? room.w * room.h, 1, unit)}</span>
         </div>
       </div>
       <div className="fp-detail-block">
@@ -89,16 +114,17 @@ export default function RoomDetail({
       <div className="fp-detail-block">
         <b>Wall types</b>
         <ul className="fp-wall-list">
-          {WALL_SIDES.map((side) => {
-            const material = wallMaterial(room, side);
-            return (
-              <li key={side}>
-                <span>{wallSideName[side]}</span>
-                <span className={"fp-wall-swatch fp-wall-" + material} aria-hidden="true" />
-                <span className="fp-wall-name">{material}</span>
-              </li>
-            );
-          })}
+          {wallRows.map((row) => (
+            <li key={row.key}>
+              <span>
+                {sideCounts[row.side] > 1
+                  ? `${wallSideName[row.side]} (part ${row.pi + 1})`
+                  : wallSideName[row.side]}
+              </span>
+              <span className={"fp-wall-swatch fp-wall-" + row.material} aria-hidden="true" />
+              <span className="fp-wall-name">{row.material}</span>
+            </li>
+          ))}
         </ul>
         <p className="fp-detail-empty">
           Used only to estimate Wi-Fi reach. Estimates are a guide, not a measurement.

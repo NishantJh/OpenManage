@@ -1,6 +1,6 @@
 # Tasks for an outside agent, round 4: UI leftovers
 
-Written 2026-11-21 against `main`. Nine tasks in **three PRs** (Nishant's rule 2026-11-19: one PR per area, one commit per task): PR A = K1-K4 Map leftovers (branch `ext/map-reach-leftovers`), PR B = W1-W3 welcome flow and empty-state pictures (branch `ext/welcome-empty-states`), PR C = L1-L2 later-list cleanup (branch `ext/ui-later-list`). Inside a PR, one commit per task, in order. Each commit builds and passes tests alone. Per-task docs sync, side-by-side images and "Differs from mockup" list go in the PR body, one heading per task. Open PR B and PR C only after PR A is merged if they touch the same file. Format and rules follow [glm-tasks.md](glm-tasks.md) ("Global rules") and [ext-audit-leftovers-map-coverage.md](ext-audit-leftovers-map-coverage.md) ("Rule changes for this round", rules 1-8 there apply here too). Rules below only add or change.
+Written 2026-11-21 against `main`. Nine tasks in **three PRs** (Nishant's rule 2026-11-19: one PR per area, one commit per task): PR A = K1-K4 Map leftovers (branch `ext/map-reach-leftovers`), PR B = W1-W3 welcome flow and empty-state pictures (branch `ext/welcome-empty-states`), PR C = L1-L2 later-list cleanup (branch `ext/ui-later-list`). Inside a PR, one commit per task, in order. Each commit builds and passes tests alone. Per-task docs sync, side-by-side images and "Differs from mockup" list go in the PR body, one heading per task. Open PR B and PR C only after PR A is merged if they touch the same file. Format and rules follow [development.md](../development.md#outside-agents-handoff-briefs) and [ext-audit-leftovers-map-coverage.md](ext-audit-leftovers-map-coverage.md) ("Rule changes for this round", rules 1-8 there apply here too). Rules below only add or change.
 
 Sources: [ui.md](../ui.md) section 11 items 1-4 and 9; [ui-redesign](../ui-redesign.md) UX10d and UX13; mockups `docs/mockups/ui-v3/` (`map-light-1440.png`, `home-*`, `html/`).
 
@@ -17,7 +17,7 @@ Run `gh pr list --state all --limit 40`. Stop if an open PR touches the same fil
 5. Docs in place, same PR, never appended at file end: [ui-redesign](../ui-redesign.md) slice rows, [ui.md](../ui.md) page paragraphs and section 11 item status, [device-data.md](../device-data.md) (only K1 changes stored data; others write "device-data: no change"). `plan.md`: one line inside the existing UI redesign bullet, no new bullet.
 6. No GPL code (LuCI, untangled, openUF). No CDN, no new dependency, no raster images; pictures are token-built SVG (under 3 KB each). Words: "device", not "router", in generic text; plain words.
 7. Tests: Vitest for every new pure helper; a list or picture that draws N items gets a test for 1..max items with long names. Go: `gofmt -l`, `go vet ./...`, `go test ./...`.
-8. PR body starts with the two attribution lines from glm-tasks rule 11. Report format (terse): `K1-K4: PR link, checks green/red, notes`.
+8. PR body starts with the two attribution lines ([development.md](../development.md#outside-agents-handoff-briefs)). Report format (terse): `K1-K4: PR link, checks green/red, notes`.
 
 ## PR A. Map leftovers (ui.md section 11 item 9, UX10d follow-ups)
 
@@ -84,7 +84,7 @@ Read first: ui.md section 11 items 1-4 and the "v3 shell (UX2)" paragraph: Addre
 
 ## Review before merge (Claude)
 
-Same as glm-tasks plus: K1 diff touches no migration and only the Go files named; K1-K4 images show both themes and the reduced-motion state; W1 lists every empty state; no new colour hex, px font or z-index literals; docs rows updated in place and `plan.md` one line; "Differs from mockup" empty or Nishant asked.
+Same as the general brief rules plus: K1 diff touches no migration and only the Go files named; K1-K4 images show both themes and the reduced-motion state; W1 lists every empty state; no new colour hex, px font or z-index literals; docs rows updated in place and `plan.md` one line; "Differs from mockup" empty or Nishant asked.
 
 ## NOT for this agent
 

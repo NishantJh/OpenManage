@@ -1,5 +1,6 @@
 import { Globe, Router, Wifi, WifiOff } from "lucide-react";
-import type { Device } from "../types";
+import { FOREIGN_ROUTER_ID } from "../networkMode";
+import type { Device, RouterKind } from "../types";
 
 // The picture of the network on the Home hero: glass tiles for the internet, the main router and
 // the access points. Each access point shows its name, how many Wi-Fi clients it has and a status
@@ -15,10 +16,11 @@ export type PictureNode = {
   x: number; // tile centre
   y: number; // tile centre
   down: boolean;
+  unmanaged?: boolean;
   clients?: number;
   sub: string;
 };
-export type PictureLink = { from: string; to: string; down: boolean };
+export type PictureLink = { from: string; to: string; down: boolean; unmanaged?: boolean };
 
 const MAX_APS = 5;
 const STEP = 76;
@@ -28,8 +30,10 @@ const NODE_X = { internet: 46, router: 226, ap: 420 };
 export function pictureLayout(
   devices: Pick<Device, "id" | "name" | "role" | "status">[],
   clientsBy: Record<string, number>,
+  opts?: { apOnly?: boolean; routerKind?: RouterKind },
 ): { nodes: PictureNode[]; links: PictureLink[]; more: number; height: number } {
   const router = devices.find((d) => d.role === "router");
+  const showForeign = !router && Boolean(opts?.apOnly);
   const aps = devices.filter((d) => d.role !== "router");
   const shown = aps.slice(0, MAX_APS);
   const count = Math.max(1, shown.length);
@@ -49,7 +53,7 @@ export function pictureLayout(
     },
   ];
   const links: PictureLink[] = [];
-  const routerId = router?.id ?? "router";
+  const routerId = router?.id ?? (showForeign ? FOREIGN_ROUTER_ID : "router");
   if (router) {
     nodes.push({
       id: routerId,
@@ -61,7 +65,20 @@ export function pictureLayout(
       sub: routerDown ? "Not answering" : wired + (wired === 1 ? " device" : " devices"),
     });
     links.push({ from: "internet", to: routerId, down: !!routerDown });
+  } else if (showForeign) {
+    nodes.push({
+      id: routerId,
+      name: "Your router",
+      role: "router",
+      x: NODE_X.router,
+      y: mid,
+      down: false,
+      unmanaged: true,
+      sub: opts?.routerKind === "openwrt" ? "Not added yet" : "Not managed",
+    });
+    links.push({ from: "internet", to: routerId, down: false, unmanaged: true });
   }
+  const hasRouterNode = Boolean(router || showForeign);
   shown.forEach((d, i) => {
     const down = d.status === "offline";
     const clients = clientsBy[d.id] ?? 0;
@@ -75,7 +92,7 @@ export function pictureLayout(
       clients,
       sub: down ? "Not answering" : clients + " connected",
     });
-    links.push({ from: router ? routerId : "internet", to: d.id, down });
+    links.push({ from: hasRouterNode ? routerId : "internet", to: d.id, down });
   });
   return { nodes, links, more: aps.length - shown.length, height };
 }
@@ -86,11 +103,15 @@ const HALF = { internet: 28, router: 34, ap: 28 };
 export function NetworkPicture({
   devices,
   clientsBy,
+  apOnly = false,
+  routerKind = "unknown",
 }: {
   devices: Pick<Device, "id" | "name" | "role" | "status">[];
   clientsBy: Record<string, number>;
+  apOnly?: boolean;
+  routerKind?: RouterKind;
 }) {
-  const { nodes, links, more, height } = pictureLayout(devices, clientsBy);
+  const { nodes, links, more, height } = pictureLayout(devices, clientsBy, { apOnly, routerKind });
   const at = (id: string) => nodes.find((n) => n.id === id);
   const h = height + (more > 0 ? 16 : 0);
   const offline = devices.filter((d) => d.status === "offline").length;
@@ -111,8 +132,11 @@ export function NetworkPicture({
         const d = `M${x1} ${a.y} C ${mx} ${a.y}, ${mx} ${b.y}, ${x2} ${b.y}`;
         return (
           <g key={l.from + l.to}>
-            <path className={"net-link" + (l.down ? " down" : "")} d={d} />
-            {!l.down && (
+            <path
+              className={"net-link" + (l.down ? " down" : "") + (l.unmanaged ? " unmanaged" : "")}
+              d={d}
+            />
+            {!l.down && !l.unmanaged && (
               <circle className="net-dot" r="3">
                 <animateMotion dur="2.8s" repeatCount="indefinite" path={d} />
               </circle>
@@ -127,7 +151,12 @@ export function NetworkPicture({
         const labelRight = n.role === "ap";
         const lx = labelRight ? n.x + half + 12 : n.x;
         return (
-          <g key={n.id} className={"net-node " + n.role + (n.down ? " down" : "")}>
+          <g
+            key={n.id}
+            className={
+              "net-node " + n.role + (n.down ? " down" : "") + (n.unmanaged ? " unmanaged" : "")
+            }
+          >
             <rect
               x={n.x - half}
               y={n.y - half}

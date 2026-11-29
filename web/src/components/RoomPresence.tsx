@@ -1,4 +1,4 @@
-import { Button, Callout, DataTable, Field, Select, shortTime } from "./ui";
+import { Button, Callout, Card, DataTable, Select, shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import { Clock, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
@@ -55,31 +55,37 @@ export default function RoomPresence() {
   }, [range, client]);
   const picked = data?.clients.find((c) => c.id === client);
   return (
-    <div className="table-card room-presence">
-      <div className="table-meta">
-        <span>
-          Time spent in each room, from where the floor plan places each device. Times add up across
-          devices, so a room can exceed the range. History is kept 30 days.
-        </span>
-        <Field label="Range">
+    <Card
+      className="room-presence"
+      icon={<Clock size={16} />}
+      tone="teal"
+      title="Time in rooms"
+      subtitle="How long each tracked device stayed in each room over the selected period, from its room calibration and the access points that heard it. Read-only."
+      action={
+        <div className="tools">
           <Select
             ariaLabel="Range"
             value={range}
             onChange={setRange}
             options={RANGES.map((r) => ({ value: r[0], label: r[1] }))}
           />
-        </Field>
-        <Button variant="secondary" onClick={() => void load()} disabled={loading}>
-          <RefreshCw size={14} /> Refresh
-        </Button>
-      </div>
-      {error && <Callout tone="error">{error}</Callout>}
-      {data && data.rooms.length === 0 && !loading && (
+          <Button variant="secondary" onClick={() => void load()} disabled={loading}>
+            <RefreshCw size={14} /> Refresh
+          </Button>
+        </div>
+      }
+    >
+      <p className="muted">
+        Times add up across devices, so a room can exceed the range. History is kept 30 days.
+      </p>
+      {error ? (
+        <Callout tone="error">{error}</Callout>
+      ) : data && data.rooms.length === 0 && !loading ? (
         <Callout tone="info" icon={<Clock size={14} />}>
           No room history in this range yet. Turn on device tracking and draw rooms with access
           points on the floor plan.
         </Callout>
-      )}
+      ) : null}
       {data && data.rooms.length > 0 && (
         <DataTable<(typeof data.rooms)[number]>
           ariaLabel="Time spent per room"
@@ -104,7 +110,7 @@ export default function RoomPresence() {
               label: "Device",
               render: (c) => (
                 <>
-                  {c.label || "Unknown device"} <small>{c.mac_hint}</small>
+                  {c.label || "Unknown device"} <small>{c.mac ?? c.mac_hint}</small>
                 </>
               ),
             },
@@ -150,6 +156,6 @@ export default function RoomPresence() {
           )}
         </div>
       )}
-    </div>
+    </Card>
   );
 }

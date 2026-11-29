@@ -27,6 +27,7 @@ var Pages = []Page{
 				return ""
 			}),
 			EnumField("network.wan.proto", "WAN protocol", "network", "wan", "proto", RiskManagement, "How the WAN interface gets its address.", "static", "dhcp", "pppoe"),
+			BoolField("network.globals.packet_steering", "Packet steering", "network", "globals", "packet_steering", RiskSafe, "Spread network work over CPU cores on multi-core routers."),
 		},
 	},
 	{
@@ -58,10 +59,20 @@ var Pages = []Page{
 		},
 	},
 	{
-		// Zone fields are built from the live zones by name (firewallFields).
-		Key: "firewall", Label: "Firewall", Group: "Network", Packages: []string{"firewall"},
+		// Static routes and routing rules are edited as typed catalog sections (L16).
+		Key: "routes", Label: "Routes", Group: "Network", Packages: []string{"network"},
 		Fields: []Field{},
 	},
+	{
+		// Zone fields are built from the live zones by name (firewallFields). Port forwards
+		// are a typed catalog section (L18).
+		Key: "firewall", Label: "Firewall", Group: "Network", Packages: []string{"firewall"},
+		Fields: []Field{
+			BoolField("firewall.@defaults[0].flow_offloading", "Flow offloading", "firewall", "@defaults[0]", "flow_offloading", RiskDisruptive, "Faster routing when no speed shaper is used."),
+			BoolField("firewall.@defaults[0].flow_offloading_hw", "Hardware flow offloading", "firewall", "@defaults[0]", "flow_offloading_hw", RiskDisruptive, "Hardware fast path; it bypasses the speed shaper."),
+		},
+	},
+	SQMPage,
 	{
 		Key: "software", Label: "Software", Group: "Software", Packages: []string{},
 		Fields: []Field{},

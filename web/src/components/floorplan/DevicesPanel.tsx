@@ -26,6 +26,7 @@ export default function DevicesPanel({
   events,
   devices,
   plan,
+  firstFloor = "",
   tracking,
   isAdmin,
   canEdit,
@@ -42,6 +43,7 @@ export default function DevicesPanel({
   events: WifiClientEvent[];
   devices: Device[];
   plan: Plan;
+  firstFloor?: string;
   tracking: boolean;
   isAdmin: boolean;
   canEdit: boolean;
@@ -162,6 +164,7 @@ export default function DevicesPanel({
                 key={c.id}
                 c={c}
                 rooms={plan.rooms}
+                firstFloor={firstFloor}
                 canEdit={canEdit}
                 apName={nameOf(c.device_id)}
                 namedRoom={namedRoom(c)}

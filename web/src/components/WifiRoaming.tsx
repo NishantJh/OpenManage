@@ -83,6 +83,12 @@ export default function WifiRoaming({
             : "Take a snapshot of each access point first."}
         </Callout>
       )}
+      {report && report.networks.length > 0 && (
+        <p className="fp-note">
+          Use "Never add roaming" on networks with older or smart-home devices that disconnect when
+          roaming is enabled. Current Wi-Fi settings stay untouched and can be changed back anytime.
+        </p>
+      )}
       {report?.networks.map((n) => (
         <div className="roaming-network" key={n.ssid}>
           <div className="roaming-head">
@@ -105,8 +111,7 @@ export default function WifiRoaming({
             checked={!!n.excluded}
             onChange={(next) => onExclude(n.ssid, next)}
             disabled={loading}
-            label="Never add roaming to this network"
-            help="Use this for a network with older or smart-home (IoT) devices that fail when roaming is on. It will not be suggested or changed. Your Wi-Fi settings stay as they are, and you can untick this any time."
+            label={`Never add roaming to ${n.ssid}`}
           />
           {(n.issues ?? []).map((i) => (
             <Callout
@@ -123,7 +128,7 @@ export default function WifiRoaming({
             </Callout>
           ))}
           <details className="roaming-details">
-            <summary>Per-access-point details (advanced)</summary>
+            <summary>{`Per-access-point details for ${n.ssid} (advanced)`}</summary>
             <small>
               {(n.members ?? [])
                 .map(

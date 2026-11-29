@@ -152,12 +152,21 @@ func TestUsageStoreAndAPI(t *testing.T) {
 func TestUsagePortClientsKeepTheMapClientID(t *testing.T) {
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
-	// A router's ports are all local; an access point with no uplink on record reports none.
+	// A router's ports are all local; the poll stores the client's place in network_links (C8).
 	if _, err := a.db.Exec(ctx, `UPDATE devices SET role='router' WHERE id=$1`, ids["AP1"]); err != nil {
 		t.Fatal(err)
 	}
 	const mac = "aa:bb:cc:dd:ee:ff"
-	a.portClients.set(ids["AP1"], portMACs{"lan1": []string{mac}})
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := storeWiredClientLinks(ctx, tx, ids["AP1"], "router", "", portMACs{"lan1": []string{mac}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
 	list := []usageInterface{{DeviceID: ids["AP1"], DeviceName: "AP1", Name: "lan1", Kind: "port"}}
 	a.fillPortClients(ctx, list)
 	if len(list[0].Clients) != 1 {
@@ -170,6 +179,9 @@ func TestUsagePortClientsKeepTheMapClientID(t *testing.T) {
 	want := hex.EncodeToString(clientKey(key, mac))
 	if got := list[0].Clients[0].ID; got != want {
 		t.Fatalf("wired client id %q, want the map client id %q", got, want)
+	}
+	if !strings.Contains(strings.ToLower(list[0].Clients[0].Attachment), "plugged into ap1") {
+		t.Fatalf("attachment = %q, want the plugged-into phrase", list[0].Clients[0].Attachment)
 	}
 }
 

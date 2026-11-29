@@ -25,6 +25,7 @@ import (
 
 const (
 	usageEvery         = 5 * time.Minute
+	usageSecondReadGap = time.Minute
 	usageMaxInterfaces = 64
 	// usageBatchLimit caps the polls started per scheduler pass, so unreachable devices (up to
 	// ~20 s each, three at a time) cannot hold the monitoring lock for long. Devices wait in
@@ -273,7 +274,7 @@ func (a *app) runUsageBatch(ctx context.Context, lockConn *pgxpool.Conn) {
 	now := time.Now()
 	var due []string
 	for _, id := range ids {
-		if a.usagePolls.due(id, now, usageEvery) {
+		if a.usageDue(id, now) {
 			due = append(due, id)
 		}
 	}
@@ -283,6 +284,17 @@ func (a *app) runUsageBatch(ctx context.Context, lockConn *pgxpool.Conn) {
 	}
 	runBounded(ctx, due, a.pollUsage)
 	a.pruneUsage(ctx)
+}
+
+// usageDue schedules the second read a minute after the first one, so a fresh device gets an
+// hourly row quickly; after two reads the normal five-minute cadence applies. A device that has
+// never been read successfully waits the normal interval, so failures do not retry every minute.
+func (a *app) usageDue(id string, now time.Time) bool {
+	every := usageEvery
+	if a.usagePolls.readCount(id) == 1 {
+		every = usageSecondReadGap
+	}
+	return a.usagePolls.due(id, now, every)
 }
 
 func (a *app) pollUsage(parent context.Context, deviceID string) {
@@ -332,13 +344,18 @@ func (a *app) pollUsage(parent context.Context, deviceID string) {
 	// each byte twice. Hide it, unless it is the Internet port itself.
 	conduits := parseConduits(result.Output)
 	counters = dropConduits(counters, conduits, wan)
-	a.portClients.set(deviceID, parsePortClients(result.Output))
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
 		return
 	}
 	defer tx.Rollback(ctx)
-	err = applyUsage(ctx, tx, deviceID, wan, counters, parseWifiLabels(result.Output), time.Now())
+	// Store where the wired clients are (C8): the same transaction as the counters, so Usage,
+	// IPAM and the Map read one answer and a restart keeps it. A failed role/uplink read skips
+	// only the client links; the traffic counters still land.
+	err = a.storePolledWiredClients(ctx, tx, deviceID, result.Output)
+	if err == nil {
+		err = applyUsage(ctx, tx, deviceID, wan, counters, parseWifiLabels(result.Output), time.Now())
+	}
 	if err == nil {
 		err = deleteVirtualUsage(ctx, tx, deviceID, wan)
 	}
@@ -352,7 +369,9 @@ func (a *app) pollUsage(parent context.Context, deviceID string) {
 	}
 	if err != nil {
 		log.Printf("usage tracking could not store counters for device %s", deviceID)
+		return
 	}
+	a.usagePolls.addRead(deviceID)
 }
 
 func (a *app) pruneUsage(parent context.Context) {
@@ -399,9 +418,14 @@ type usageView struct {
 	Enabled    bool             `json:"enabled"`
 	Hours      int              `json:"hours"`
 	Interfaces []usageInterface `json:"interfaces"`
+	// Collecting says a baseline counter read exists but no hourly row has been written yet,
+	// so the page can explain the short wait instead of looking broken.
+	Collecting bool `json:"collecting"`
 	// OffloadSoftware/Hardware: any device with flow offloading on (from the last read).
 	OffloadSoftware bool `json:"offload_software"`
 	OffloadHardware bool `json:"offload_hardware"`
+	// LiveConnectionsEnabled says whether the admin-only live connections view is on.
+	LiveConnectionsEnabled bool `json:"live_connections_enabled"`
 }
 
 // usageOffloadCache keeps each device's last offload flags (memory only).
@@ -448,6 +472,9 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read usage")
 		return
 	}
+	if user, ok := r.Context().Value(userContextKey).(authUser); ok {
+		out = a.withUsageMACs(r.Context(), user.Role, out)
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -455,6 +482,7 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 // network state snapshot (N3), so the two cannot drift.
 func (a *app) loadUsageView(ctx context.Context, hours int) (usageView, error) {
 	out := usageView{Hours: hours, Interfaces: []usageInterface{}}
+	out.LiveConnectionsEnabled = liveFlowsUnlocked
 	out.OffloadSoftware, out.OffloadHardware = a.usageOffload.any()
 	if err := a.db.QueryRow(ctx, `SELECT usage_tracking_enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&out.Enabled); err != nil {
 		return usageView{}, err
@@ -493,6 +521,11 @@ func (a *app) loadUsageView(ctx context.Context, hours int) (usageView, error) {
 	}
 	if err := rows.Err(); err != nil {
 		return usageView{}, err
+	}
+	if len(out.Interfaces) == 0 {
+		if err := a.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM usage_counters)`).Scan(&out.Collecting); err != nil {
+			return usageView{}, err
+		}
 	}
 	a.fillPortClients(ctx, out.Interfaces)
 	a.fillWifiClients(ctx, out.Interfaces)

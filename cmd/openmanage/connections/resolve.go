@@ -40,6 +40,9 @@ const (
 	// SourceFDB is the resolver's own evidence. A confirmed row keeps its user source.
 	SourceFDB    = "fdb"
 	SourceWiring = "wiring"
+	// SourceProbe is a forwarding table read right after an active port probe (C3p). It is
+	// fresh, direct evidence, but it is still an inferring source, never a user answer.
+	SourceProbe = "probe"
 )
 
 // DefaultStaleAfter keeps a device's forwarding table usable for as long as evidence rows
@@ -72,6 +75,9 @@ type Device struct {
 	FDB map[string]string
 	// ReadAt is when this observation was read. Zero means "just read" (tests, live reads).
 	ReadAt time.Time
+	// Source is where the forwarding rows came from: "fdb" for a passive poll (the default)
+	// or "probe" after an active port probe. It never overrides a user-set link.
+	Source string
 }
 
 // Client is an enrolled wired client (keyed hash as ID). Wi-Fi clients stay in
@@ -255,7 +261,7 @@ func Resolve(in Input) []Link {
 			out = append(out, Link{
 				ChildKind: KindDevice, ChildID: x.ID, ChildPort: uplink[x.ID],
 				ParentKind: KindDevice, ParentID: router.ID, Medium: medium,
-				State: StateInferred, Confidence: ConfidenceBestGuess, Source: SourceFDB,
+				State: StateInferred, Confidence: ConfidenceBestGuess, Source: evidenceSource(x),
 			})
 			continue
 		}
@@ -265,7 +271,7 @@ func Resolve(in Input) []Link {
 			out = append(out, Link{
 				ChildKind: KindDevice, ChildID: x.ID, ChildPort: uplink[x.ID],
 				ParentKind: KindSwitch, ParentID: switchAt[k], ParentPort: "", Medium: MediumCable,
-				State: StateInferred, Confidence: ConfidenceSwitchPortUnknown, Source: SourceFDB,
+				State: StateInferred, Confidence: ConfidenceSwitchPortUnknown, Source: evidenceSource(o.parent),
 			})
 		case portDevices[k] >= 2:
 			// Several enrolled devices on one port: a switch is certainly there, but nobody
@@ -273,7 +279,7 @@ func Resolve(in Input) []Link {
 			out = append(out, Link{
 				ChildKind: KindDevice, ChildID: x.ID, ChildPort: uplink[x.ID],
 				ParentKind: KindDevice, ParentID: o.parent.ID, ParentPort: o.port, Medium: MediumCable,
-				State: StateUnknown, Confidence: ConfidenceSharedPortNoSwitch, Source: SourceFDB,
+				State: StateUnknown, Confidence: ConfidenceSharedPortNoSwitch, Source: evidenceSource(o.parent),
 			})
 		default:
 			medium, confidence := MediumCable, ConfidenceOneSide
@@ -286,7 +292,7 @@ func Resolve(in Input) []Link {
 			out = append(out, Link{
 				ChildKind: KindDevice, ChildID: x.ID, ChildPort: uplink[x.ID],
 				ParentKind: KindDevice, ParentID: o.parent.ID, ParentPort: o.port, Medium: medium,
-				State: StateInferred, Confidence: confidence, Source: SourceFDB,
+				State: StateInferred, Confidence: confidence, Source: evidenceSource(o.parent),
 			})
 		}
 	}
@@ -339,13 +345,13 @@ func Resolve(in Input) []Link {
 			out = append(out, Link{
 				ChildKind: KindClient, ChildID: id,
 				ParentKind: KindSwitch, ParentID: switchAt[k], ParentPort: "", Medium: MediumCable,
-				State: StateInferred, Confidence: ConfidenceSwitchPortUnknown, Source: SourceFDB,
+				State: StateInferred, Confidence: ConfidenceSwitchPortUnknown, Source: evidenceSource(o.parent),
 			})
 		case portDevices[k]+clientPorts[k] >= 2:
 			out = append(out, Link{
 				ChildKind: KindClient, ChildID: id,
 				ParentKind: KindDevice, ParentID: o.parent.ID, ParentPort: o.port, Medium: MediumCable,
-				State: StateUnknown, Confidence: ConfidenceSharedPortNoSwitch, Source: SourceFDB,
+				State: StateUnknown, Confidence: ConfidenceSharedPortNoSwitch, Source: evidenceSource(o.parent),
 			})
 		default:
 			medium := MediumCable
@@ -355,7 +361,7 @@ func Resolve(in Input) []Link {
 			out = append(out, Link{
 				ChildKind: KindClient, ChildID: id,
 				ParentKind: KindDevice, ParentID: o.parent.ID, ParentPort: o.port, Medium: medium,
-				State: StateInferred, Confidence: ConfidenceClient, Source: SourceFDB,
+				State: StateInferred, Confidence: ConfidenceClient, Source: evidenceSource(o.parent),
 			})
 		}
 	}
@@ -388,6 +394,15 @@ func Resolve(in Input) []Link {
 		return out[i].ChildID < out[j].ChildID
 	})
 	return out
+}
+
+// evidenceSource names where an observation came from. A poll leaves Source empty and is
+// "fdb"; the active port probe sets "probe".
+func evidenceSource(d Device) string {
+	if d.Source == "" {
+		return SourceFDB
+	}
+	return d.Source
 }
 
 // normalizeDevice lower-cases MAC keys so forwarding rows and neighbour tables compare

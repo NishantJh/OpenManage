@@ -648,7 +648,7 @@ func (a *app) refreshAnchorSamples(ctx context.Context) {
 	}
 	rows.Close()
 	for _, t := range targets {
-		name, ok := layoutRoomName(layout, t.room)
+		canon, ok := layout.canonicalRoom(t.room)
 		if !ok {
 			continue
 		}
@@ -661,11 +661,11 @@ func (a *app) refreshAnchorSamples(ctx context.Context) {
 		// anchor, unmapped its area or turned the feature off since the targets were read.
 		if _, err := a.db.Exec(ctx, `INSERT INTO wifi_room_samples(room_id,room_name,signals,anchor_key)
 			SELECT $1,$2,$3,n.mac_key FROM ha_anchors n JOIN ha_areas ar USING (area_id) CROSS JOIN ha_api_settings st
-			WHERE n.mac_key=$4 AND NOT n.excluded AND ar.room_id=$1 AND st.enabled
+			WHERE n.mac_key=$4 AND NOT n.excluded AND ar.room_id=$6 AND st.enabled
 			ON CONFLICT (anchor_key) WHERE anchor_key IS NOT NULL DO UPDATE
 			SET room_id=EXCLUDED.room_id, room_name=EXCLUDED.room_name, signals=EXCLUDED.signals, created_at=NOW()
 			WHERE wifi_room_samples.created_at < NOW() - $5::int * INTERVAL '1 second' OR wifi_room_samples.room_id <> EXCLUDED.room_id`,
-			t.room, name, raw, t.key, int(haAnchorRefresh.Seconds())); err != nil {
+			canon.ID, canon.Name, raw, t.key, int(haAnchorRefresh.Seconds()), t.room); err != nil {
 			log.Printf("home assistant anchor fingerprint could not be stored")
 		}
 	}
@@ -737,10 +737,12 @@ func (a *app) haAPIView(ctx context.Context) (haAPIView, error) {
 	if err != nil {
 		return v, err
 	}
-	known := map[string]bool{}
-	for _, r := range layout.Rooms {
-		v.Rooms = append(v.Rooms, haRoomView{ID: r.ID, Name: r.Name})
-		known[r.ID] = true
+	canonOf := map[string]string{}
+	for _, lr := range layout.logicalRooms() {
+		v.Rooms = append(v.Rooms, haRoomView{ID: lr.Canonical.ID, Name: lr.Canonical.Name})
+		for _, m := range lr.Members {
+			canonOf[m.ID] = lr.Canonical.ID
+		}
 	}
 	rows, err := a.db.Query(ctx, `SELECT ar.area_id, ar.name, ar.room_id, count(n.mac_key)::int
 		FROM ha_areas ar LEFT JOIN ha_anchors n USING (area_id) GROUP BY ar.area_id ORDER BY lower(ar.name), ar.area_id`)
@@ -753,8 +755,12 @@ func (a *app) haAPIView(ctx context.Context) (haAPIView, error) {
 			rows.Close()
 			return v, err
 		}
-		if ar.RoomID != nil && !known[*ar.RoomID] {
-			ar.RoomID = nil // the room left the floor plan
+		if ar.RoomID != nil {
+			if cid, ok := canonOf[*ar.RoomID]; ok {
+				ar.RoomID = &cid
+			} else {
+				ar.RoomID = nil // the room left the floor plan
+			}
 		}
 		v.Areas = append(v.Areas, ar)
 	}
@@ -790,8 +796,12 @@ func (a *app) haAPIView(ctx context.Context) (haAPIView, error) {
 		if err := zrows.Scan(&zh.EntityID, &zh.DeviceName, &zh.AreaID, &zh.RoomID, &zh.SensorKind, &zh.Occupied, &zh.LastChanged); err != nil {
 			return v, err
 		}
-		if zh.RoomID != nil && !known[*zh.RoomID] {
-			zh.RoomID = nil
+		if zh.RoomID != nil {
+			if cid, ok := canonOf[*zh.RoomID]; ok {
+				zh.RoomID = &cid
+			} else {
+				zh.RoomID = nil
+			}
 		}
 		v.ZigbeeHints = append(v.ZigbeeHints, zh)
 	}
@@ -805,9 +815,11 @@ func (a *app) loadRoomPresenceHints(ctx context.Context, layout floorLayout) ([]
 	if err != nil || !s.Enabled || len(layout.Rooms) == 0 {
 		return nil, nil
 	}
-	known := map[string]bool{}
-	for _, r := range layout.Rooms {
-		known[r.ID] = true
+	canonOf := map[string]string{}
+	for _, lr := range layout.logicalRooms() {
+		for _, m := range lr.Members {
+			canonOf[m.ID] = lr.Canonical.ID
+		}
 	}
 	rows, err := a.db.Query(ctx, `SELECT ar.room_id, h.device_name, h.occupied, h.last_changed
 		FROM ha_zigbee_hints h
@@ -822,13 +834,14 @@ func (a *app) loadRoomPresenceHints(ctx context.Context, layout floorLayout) ([]
 	seenActive := map[string]map[string]bool{}
 	var order []string
 	for rows.Next() {
-		var roomID, devName string
+		var rawRoomID, devName string
 		var occ bool
 		var changed *time.Time
-		if err := rows.Scan(&roomID, &devName, &occ, &changed); err != nil {
+		if err := rows.Scan(&rawRoomID, &devName, &occ, &changed); err != nil {
 			return nil, err
 		}
-		if !known[roomID] {
+		roomID, ok := canonOf[rawRoomID]
+		if !ok {
 			continue
 		}
 		rp := byRoom[roomID]
@@ -1016,16 +1029,19 @@ func (a *app) putHAAPIArea(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	area := r.PathValue("id")
+	roomID := ""
 	if in.RoomID != "" {
 		layout, err := a.loadFloorLayout(r.Context())
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "could not save the mapping")
 			return
 		}
-		if _, ok := layoutRoomName(layout, in.RoomID); !ok {
+		canon, ok := layout.canonicalRoom(in.RoomID)
+		if !ok {
 			writeError(w, http.StatusNotFound, "room not found")
 			return
 		}
+		roomID = canon.ID
 	}
 	actor := r.Context().Value(userContextKey).(authUser)
 	tx, err := a.db.Begin(r.Context())
@@ -1035,8 +1051,8 @@ func (a *app) putHAAPIArea(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	var room any
-	if in.RoomID != "" {
-		room = in.RoomID
+	if roomID != "" {
+		room = roomID
 	}
 	tag, err := tx.Exec(r.Context(), `UPDATE ha_areas SET room_id=$2 WHERE area_id=$1`, area, room)
 	if err == nil && tag.RowsAffected() == 0 {
@@ -1052,7 +1068,7 @@ func (a *app) putHAAPIArea(w http.ResponseWriter, r *http.Request) {
 	}
 	defer a.invalidateNetworkState()
 	if err == nil {
-		err = insertAuditEvent(r.Context(), tx, actor.ID, "home_assistant_api.map_area", "home_assistant", area, map[string]any{"room_id": in.RoomID})
+		err = insertAuditEvent(r.Context(), tx, actor.ID, "home_assistant_api.map_area", "home_assistant", area, map[string]any{"room_id": roomID})
 	}
 	if err == nil {
 		err = tx.Commit(r.Context())

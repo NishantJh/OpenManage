@@ -65,6 +65,129 @@ func TestEstimateReachSharedEdgeUsesStrongerMaterial(t *testing.T) {
 	}
 }
 
+func TestReachRoomWallsAgreement(t *testing.T) {
+	// Equal walls on shared edge: emitted once, not duplicated.
+	equal := floorLayout{Rooms: []floorRoom{
+		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 4, Walls: &floorWalls{E: "brick"}},
+		{ID: "b", Name: "B", X: 4, Y: 0, W: 4, H: 4, Walls: &floorWalls{W: "brick"}},
+	}}
+	if walls := reachRoomWalls(equal); len(walls) != 7 {
+		t.Fatalf("equal shared edge emitted %d segments, want 7: %+v", len(walls), walls)
+	}
+
+	// Unequal materials with a 5 mm gap (inside 1 cm tolerance): still one wall with the stronger material.
+	unequal := floorLayout{Rooms: []floorRoom{
+		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 4, Walls: &floorWalls{N: "open", E: "open", S: "open", W: "open"}},
+		{ID: "b", Name: "B", X: 4.005, Y: 0, W: 4, H: 4, Walls: &floorWalls{N: "open", E: "open", S: "open", W: "brick"}},
+	}}
+	res := estimateReach(unequal, []reachAPInput{{ID: "ap", X: 2, Y: 2}}, 24, nil)
+	wantBrick := math.Pow(10, (reachP0TwoFour-6-coverageGoodDBM)/(10*reachPathLossN))
+	reachRayNear(t, res.APs[0].Rays["strong"][0], wantBrick, 0.03, "unequal shared wall within 1 cm")
+
+	// Partial contact: A(0..8) touches B(2..4) on x=4. Only [2..4] uses brick; [0..2] and [4..8] keep A's drywall.
+	partial := floorLayout{Rooms: []floorRoom{
+		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 8, Walls: &floorWalls{N: "open", E: "drywall", S: "open", W: "open"}},
+		{ID: "b", Name: "B", X: 4, Y: 2, W: 4, H: 2, Walls: &floorWalls{N: "open", E: "open", S: "open", W: "brick"}},
+	}}
+	walls := reachRoomWalls(partial)
+	var atX4 []reachWall
+	for _, w := range walls {
+		if math.Abs(w.X1-4) < 1e-6 && math.Abs(w.X2-4) < 1e-6 {
+			atX4 = append(atX4, w)
+		}
+	}
+	if len(atX4) != 3 {
+		t.Fatalf("partial contact x=4 segments = %+v, want 3", atX4)
+	}
+	// Ray through y=1 crosses only drywall (3 dB at 2.4 GHz); ray through y=3 crosses brick (6 dB).
+	lossTop := pathLoss(2, 1, 6, 1, walls, 24)
+	lossMid := pathLoss(2, 3, 6, 3, walls, 24)
+	lossBot := pathLoss(2, 6, 6, 6, walls, 24)
+	if lossTop != 3 || lossMid != 6 || lossBot != 3 {
+		t.Fatalf("partial contact losses = (top=%.0f mid=%.0f bot=%.0f), want (3, 6, 3)", lossTop, lossMid, lossBot)
+	}
+}
+
+func TestEstimateReachDoorsInBothBands(t *testing.T) {
+	// AP sits at (2, 5) in room A (west of brick wall x=4), facing a doorway/door/glass at y in [4.55, 5.45]
+	// and solid brick beside it (e.g. y=2 -> angle -pi/4).
+	baseRooms := []floorRoom{
+		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 10, Walls: &floorWalls{N: "open", E: "brick", S: "open", W: "open"}},
+		{ID: "b", Name: "B", X: 4, Y: 0, W: 16, H: 10, Walls: &floorWalls{N: "open", E: "open", S: "open", W: "brick"}},
+	}
+	ap := reachAPInput{ID: "ap", X: 2, Y: 5}
+	for _, band := range []int{24, 5} {
+		p0 := reachP0Five
+		brickLoss := 10.0
+		woodLoss := 4.0
+		glassLoss := 3.0
+		if band == 24 {
+			p0 = reachP0TwoFour
+			brickLoss = 6.0
+			woodLoss = 3.0
+			glassLoss = 2.0
+		}
+		wantOpen := math.Pow(10, (p0-coverageGoodDBM)/(10*reachPathLossN))
+		wantWood := math.Pow(10, (p0-woodLoss-coverageGoodDBM)/(10*reachPathLossN))
+		wantGlass := math.Pow(10, (p0-glassLoss-coverageGoodDBM)/(10*reachPathLossN))
+		wantBrick := math.Pow(10, (p0-brickLoss-coverageGoodDBM)/(10*reachPathLossN))
+
+		// Doorway (0 dB): east ray (k=0) through doorway reaches as far as open air, while ray
+		// k=9 (45° SE, crossing x=4 at y=7 beside the doorway) takes full brick loss.
+		withDoorway := floorLayout{
+			Rooms: baseRooms,
+			Doors: []floorDoor{{ID: "d1", Room: "a", Side: "e", At: 4.55, Width: 0.9, Kind: "doorway"}},
+		}
+		res := estimateReach(withDoorway, []reachAPInput{ap}, band, nil)
+		reachRayNear(t, res.APs[0].Rays["strong"][0], wantOpen, 0.03, "doorway east band "+strconv.Itoa(band))
+		reachRayNear(t, res.APs[0].Rays["strong"][9], wantBrick, 0.03, "beside doorway band "+strconv.Itoa(band))
+
+		// Wood door placed on room B's west wall (shared edge applies to both rooms):
+		withDoor := floorLayout{
+			Rooms: baseRooms,
+			Doors: []floorDoor{{ID: "d1", Room: "b", Side: "w", At: 4.55, Width: 0.9, Kind: "door"}},
+		}
+		resDoor := estimateReach(withDoor, []reachAPInput{ap}, band, nil)
+		reachRayNear(t, resDoor.APs[0].Rays["strong"][0], wantWood, 0.03, "wood door east band "+strconv.Itoa(band))
+		reachRayNear(t, resDoor.APs[0].Rays["strong"][9], wantBrick, 0.03, "beside wood door band "+strconv.Itoa(band))
+
+		// Glass door:
+		withGlass := floorLayout{
+			Rooms: baseRooms,
+			Doors: []floorDoor{{ID: "d1", Room: "a", Side: "e", At: 4.55, Width: 0.9, Kind: "glass"}},
+		}
+		resGlass := estimateReach(withGlass, []reachAPInput{ap}, band, nil)
+		reachRayNear(t, resGlass.APs[0].Rays["strong"][0], wantGlass, 0.03, "glass door east band "+strconv.Itoa(band))
+	}
+}
+
+func TestEstimateReachGroupedRoomHasNoJoinLoss(t *testing.T) {
+	// L-shaped Living room: top (0,0,6,4) + lower wing (0,4,3.5,12). Even with brick walls stored
+	// on the touching sides, the shared join [0..3.5] at y=4 is open (0 dB), while [3.5..6] stays brick.
+	layout := floorLayout{Rooms: []floorRoom{
+		{ID: "r1", Name: "Living room", X: 0, Y: 0, W: 6, H: 4, Group: "living",
+			Walls: &floorWalls{N: "open", E: "open", S: "brick", W: "open"}},
+		{ID: "r1b", Name: "Living room", X: 0, Y: 4, W: 3.5, H: 12, Group: "living",
+			Walls: &floorWalls{N: "brick", E: "open", S: "open", W: "open"}},
+	}}
+	ap := reachAPInput{ID: "ap", X: 2, Y: 2}
+	for _, band := range []int{24, 5} {
+		p0 := reachP0Five
+		brick := 10.0
+		if band == 24 {
+			p0 = reachP0TwoFour
+			brick = 6.0
+		}
+		res := estimateReach(layout, []reachAPInput{ap}, band, nil)
+		// Ray k=18 (90° south, x=2 crosses y=4 inside [0..3.5] join): zero wall loss.
+		wantOpen := math.Pow(10, (p0-coverageGoodDBM)/(10*reachPathLossN))
+		reachRayNear(t, res.APs[0].Rays["strong"][18], wantOpen, 0.03, "south through join band "+strconv.Itoa(band))
+		// Ray k=9 (45° SE, crosses y=4 at x=4 inside [3.5..6] exposed outer brick): full brick loss.
+		wantBrick := math.Pow(10, (p0-brick-coverageGoodDBM)/(10*reachPathLossN))
+		reachRayNear(t, res.APs[0].Rays["strong"][9], wantBrick, 0.03, "SE through exposed outer brick band "+strconv.Itoa(band))
+	}
+}
+
 func TestEstimateReachAPOutsideEveryRoom(t *testing.T) {
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 30, H: 30}}}
 	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 100, Y: 100}}, 5, nil)

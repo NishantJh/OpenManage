@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"regexp"
 	"strings"
@@ -15,8 +16,10 @@ import (
 const (
 	floorPlanBodyLimit = 64 * 1024
 	floorPlanMaxRooms  = 60
+	floorPlanMaxDoors  = 200
 	floorPlanMaxFloors = 6
 	floorPlanMaxExtent = 500.0
+	floorDoorMinWidth  = 0.3
 )
 
 var roomIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
@@ -36,6 +39,7 @@ type floorRoom struct {
 	W     float64     `json:"w"`
 	H     float64     `json:"h"`
 	Floor string      `json:"floor,omitempty"`
+	Group string      `json:"group,omitempty"`
 	Walls *floorWalls `json:"walls,omitempty"`
 }
 
@@ -118,11 +122,56 @@ type floorPlacement struct {
 	Floor    string  `json:"floor,omitempty"`
 }
 
+// floorDoor is an opening in one room wall: doorway (0 dB), wood door (~3 dB), or glass (~2 dB).
+// At is the start offset in metres along that side (left->right on n/s, top->bottom on e/w).
+type floorDoor struct {
+	ID    string  `json:"id"`
+	Room  string  `json:"room"`
+	Side  string  `json:"side"`
+	At    float64 `json:"at"`
+	Width float64 `json:"width"`
+	Kind  string  `json:"kind"`
+	Floor string  `json:"floor,omitempty"`
+}
+
+var doorMaterials = []struct {
+	Name   string
+	Loss24 float64
+	Loss5  float64
+}{
+	{"doorway", 0, 0},
+	{"door", 3, 4},
+	{"glass", 2, 3},
+}
+
+func doorKindKnown(name string) bool {
+	for _, m := range doorMaterials {
+		if m.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+func doorLoss(kind string, band int) (float64, bool) {
+	for _, m := range doorMaterials {
+		if m.Name == kind {
+			if band == 24 {
+				return m.Loss24, true
+			}
+			return m.Loss5, true
+		}
+	}
+	return 0, false
+}
+
 type floorLayout struct {
-	Floors     []floor          `json:"floors,omitempty"`
-	Rooms      []floorRoom      `json:"rooms"`
-	Placements []floorPlacement `json:"placements"`
-	Image      *floorImage      `json:"image,omitempty"`
+	Floors      []floor          `json:"floors,omitempty"`
+	Rooms       []floorRoom      `json:"rooms"`
+	Placements  []floorPlacement `json:"placements"`
+	Doors       []floorDoor      `json:"doors,omitempty"`
+	Image       *floorImage      `json:"image,omitempty"`
+	DefaultWall string           `json:"default_wall,omitempty"`
 }
 
 // firstFloorID is the floor a room or placement with no floor belongs to. An old plan with no
@@ -164,7 +213,10 @@ func (l floorLayout) onFloor(id string) (floorLayout, error) {
 	out := l
 	out.Rooms = []floorRoom{}
 	out.Placements = []floorPlacement{}
+	out.Doors = nil
+	roomFloor := make(map[string]string, len(l.Rooms))
 	for _, r := range l.Rooms {
+		roomFloor[r.ID] = r.Floor
 		if l.floorOf(r.Floor) == id {
 			out.Rooms = append(out.Rooms, r)
 		}
@@ -174,7 +226,58 @@ func (l floorLayout) onFloor(id string) (floorLayout, error) {
 			out.Placements = append(out.Placements, p)
 		}
 	}
+	for _, d := range l.Doors {
+		df := d.Floor
+		if df == "" {
+			df = roomFloor[d.Room]
+		}
+		if l.floorOf(df) == id {
+			out.Doors = append(out.Doors, d)
+		}
+	}
 	return out, nil
+}
+
+// logicalRoom collapses rooms sharing a non-empty Group into one logical room, using the
+// largest part (by area, tie-breaking by slice order) as the canonical ID and name.
+type logicalRoom struct {
+	Canonical floorRoom
+	Members   []floorRoom
+}
+
+func (l floorLayout) logicalRooms() []logicalRoom {
+	var out []logicalRoom
+	byGroup := map[string]int{}
+	for _, r := range l.Rooms {
+		if r.Group == "" {
+			out = append(out, logicalRoom{Canonical: r, Members: []floorRoom{r}})
+			continue
+		}
+		key := l.floorOf(r.Floor) + "\x00" + r.Group
+		idx, ok := byGroup[key]
+		if !ok {
+			byGroup[key] = len(out)
+			out = append(out, logicalRoom{Canonical: r, Members: []floorRoom{r}})
+			continue
+		}
+		g := &out[idx]
+		g.Members = append(g.Members, r)
+		if r.W*r.H > g.Canonical.W*g.Canonical.H {
+			g.Canonical = r
+		}
+	}
+	return out
+}
+
+func (l floorLayout) canonicalRoom(id string) (floorRoom, bool) {
+	for _, lr := range l.logicalRooms() {
+		for _, m := range lr.Members {
+			if m.ID == id {
+				return lr.Canonical, true
+			}
+		}
+	}
+	return floorRoom{}, false
 }
 
 // overlaps reports whether two rooms share floor area; rooms that only touch are fine.
@@ -196,6 +299,9 @@ func (l *floorLayout) validate() error {
 		if err := l.Image.validate(); err != nil {
 			return err
 		}
+	}
+	if l.DefaultWall != "" && !wallMaterialKnown(l.DefaultWall) {
+		return errors.New("unknown default wall material")
 	}
 	if len(l.Floors) > floorPlanMaxFloors {
 		return fmt.Errorf("at most %d floors", floorPlanMaxFloors)
@@ -232,6 +338,9 @@ func (l *floorLayout) validate() error {
 		if r.Floor != "" && !floorIDs[r.Floor] {
 			return errors.New("room refers to an unknown floor")
 		}
+		if r.Group != "" && !roomIDPattern.MatchString(r.Group) {
+			return errors.New("room group IDs must be short identifiers")
+		}
 		if !inExtent(r.X) || !inExtent(r.Y) || r.W < 0.5 || r.H < 0.5 || r.W > floorPlanMaxExtent || r.H > floorPlanMaxExtent {
 			return errors.New("room position or size is out of range")
 		}
@@ -252,6 +361,46 @@ func (l *floorLayout) validate() error {
 			}
 		}
 	}
+	// Grouped rooms must be on the same floor and form a single edge-connected component.
+	groupIdx := map[string][]int{}
+	for i := range l.Rooms {
+		if g := l.Rooms[i].Group; g != "" {
+			groupIdx[g] = append(groupIdx[g], i)
+		}
+	}
+	for _, idxs := range groupIdx {
+		if len(idxs) == 1 {
+			l.Rooms[idxs[0]].Group = ""
+			continue
+		}
+		fl := l.floorOf(l.Rooms[idxs[0]].Floor)
+		for _, idx := range idxs[1:] {
+			if l.floorOf(l.Rooms[idx].Floor) != fl {
+				return errors.New("grouped rooms must be on the same floor")
+			}
+		}
+		seenPart := make([]bool, len(idxs))
+		queue := []int{0}
+		seenPart[0] = true
+		visited := 0
+		for len(queue) > 0 {
+			cur := queue[0]
+			queue = queue[1:]
+			visited++
+			for next := range idxs {
+				if seenPart[next] {
+					continue
+				}
+				if _, ok := sharedRoomEdge(l.Rooms[idxs[cur]], l.Rooms[idxs[next]]); ok {
+					seenPart[next] = true
+					queue = append(queue, next)
+				}
+			}
+		}
+		if visited != len(idxs) {
+			return errors.New("grouped rooms must touch along a shared edge")
+		}
+	}
 	if len(l.Placements) > 200 {
 		return errors.New("too many placements")
 	}
@@ -266,6 +415,69 @@ func (l *floorLayout) validate() error {
 		}
 		if p.Floor != "" && !floorIDs[p.Floor] {
 			return errors.New("placement refers to an unknown floor")
+		}
+	}
+	if len(l.Doors) > floorPlanMaxDoors {
+		return fmt.Errorf("at most %d doors", floorPlanMaxDoors)
+	}
+	if len(l.Doors) == 0 {
+		l.Doors = nil
+	} else {
+		roomByID := make(map[string]floorRoom, len(l.Rooms))
+		for _, r := range l.Rooms {
+			roomByID[r.ID] = r
+		}
+		doorIDs := map[string]bool{}
+		for _, d := range l.Doors {
+			if !roomIDPattern.MatchString(d.ID) || doorIDs[d.ID] {
+				return errors.New("door IDs must be unique short identifiers")
+			}
+			doorIDs[d.ID] = true
+			room, ok := roomByID[d.Room]
+			if !ok {
+				return errors.New("door refers to an unknown room")
+			}
+			if d.Side != "n" && d.Side != "e" && d.Side != "s" && d.Side != "w" {
+				return errors.New("door side must be n, e, s, or w")
+			}
+			if !doorKindKnown(d.Kind) {
+				return errors.New("unknown door kind")
+			}
+			if d.Floor != "" {
+				if !floorIDs[d.Floor] {
+					return errors.New("door refers to an unknown floor")
+				}
+				if l.floorOf(d.Floor) != l.floorOf(room.Floor) {
+					return errors.New("door floor must match its room's floor")
+				}
+			}
+			sideLen := room.W
+			if d.Side == "e" || d.Side == "w" {
+				sideLen = room.H
+			}
+			if math.IsNaN(d.At) || math.IsInf(d.At, 0) || math.IsNaN(d.Width) || math.IsInf(d.Width, 0) ||
+				d.Width < floorDoorMinWidth || d.At < 0 || d.At+d.Width > sideLen+1e-6 {
+				return errors.New("door position or width is out of range")
+			}
+			// Reject a door that sits entirely inside an open same-group join (where there is no wall).
+			if room.Group != "" {
+				dLo := room.X + d.At
+				if d.Side == "e" || d.Side == "w" {
+					dLo = room.Y + d.At
+				}
+				rem := []wallSpan{{dLo, dLo + d.Width}}
+				for _, other := range l.Rooms {
+					if other.ID == room.ID || other.Group != room.Group || l.floorOf(other.Floor) != l.floorOf(room.Floor) {
+						continue
+					}
+					if m, ok := sharedRoomEdge(room, other); ok && m.sideA == d.Side {
+						rem = subtractWallSpan(rem, m.lo, m.hi)
+					}
+				}
+				if len(rem) == 0 {
+					return errors.New("door cannot sit inside an open join between grouped rooms")
+				}
+			}
 		}
 	}
 	return nil

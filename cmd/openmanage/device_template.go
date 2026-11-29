@@ -22,8 +22,10 @@ import (
 // Nothing secret enters the plan JSON, audit details or the change history.
 
 const (
-	templateMaxItems  = 48
-	templateMaxGroups = 24
+	templateMaxItems     = 48
+	templateMaxGroups    = 24
+	templateRunListLimit = 20
+	templateRunColumns   = `id,status,detail,backup_id::text,created_at,started_at,finished_at,backup_released_at,plan`
 )
 
 type templateSetting struct {
@@ -501,9 +503,7 @@ func (a *app) applyDeviceTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	busy, err := claimDevice(r.Context(), tx, targetID, func() error {
-		_, e := tx.Exec(r.Context(), `UPDATE template_runs SET status='failed', detail='interrupted before it finished', finished_at=NOW()
-			WHERE target_id=$1 AND status='applying' AND started_at < NOW() - INTERVAL '1 hour'`, targetID)
-		return e
+		return reapTemplateRuns(r.Context(), tx, targetID)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "target device not found")
@@ -881,6 +881,15 @@ func templateSectionExists(cfg uciConfig, section string) bool {
 	return ok
 }
 
+func scanTemplateRun(row pgx.Row, run *templateRun) error {
+	var plan []byte
+	if err := row.Scan(&run.ID, &run.Status, &run.Detail, &run.BackupID, &run.CreatedAt, &run.StartedAt, &run.Finished, &run.BackupReleased, &plan); err != nil {
+		return err
+	}
+	_ = json.Unmarshal(plan, &run.Plan)
+	return nil
+}
+
 func (a *app) listDeviceTemplateRuns(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "list_device_template_runs") {
 		return
@@ -890,23 +899,11 @@ func (a *app) listDeviceTemplateRuns(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT id,status,detail,backup_id::text,created_at,started_at,finished_at,backup_released_at,plan
-		FROM template_runs WHERE target_id=$1 ORDER BY created_at DESC, id DESC LIMIT 20`, targetID)
+	out, err := loadFleetRunsWhere(r.Context(), a.db, "template_runs", templateRunColumns,
+		"target_id=$1", []any{targetID}, templateRunListLimit, scanTemplateRun)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load template history")
 		return
-	}
-	defer rows.Close()
-	out := []templateRun{}
-	for rows.Next() {
-		var run templateRun
-		var plan []byte
-		if err := rows.Scan(&run.ID, &run.Status, &run.Detail, &run.BackupID, &run.CreatedAt, &run.StartedAt, &run.Finished, &run.BackupReleased, &plan); err != nil {
-			writeError(w, http.StatusInternalServerError, "could not load template history")
-			return
-		}
-		_ = json.Unmarshal(plan, &run.Plan)
-		out = append(out, run)
 	}
 	writeJSON(w, http.StatusOK, out)
 }

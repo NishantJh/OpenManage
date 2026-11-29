@@ -29,6 +29,9 @@ var userWriteNotUser = map[string]string{
 	"storeHARegistry":          "discovery: Home Assistant registry sync",
 	"pinRoom":                  "helper: its caller (updateWifiClient) calls setUserFact",
 	"applyClientPoll":          "discovery: first-seen client rows",
+	"storeWiredClientLinks":    "discovery: forwarding-table read, inferred client links; a user's confirmed row goes through setLink",
+	"claimWiredClient":         "helper: storeWiredClientLinks writes the inferred client link; a user's confirmed row goes through setLink",
+	"pruneClientLinks":         "housekeeping: inferred client rows unseen for 30 days; confirmed rows are never touched",
 	"applyLeaseNames":          "discovery: DHCP names",
 	"pruneWifiClients":         "housekeeping: unlabelled clients unseen for 30 days",
 	"maybeRunAutoChannel":      "housekeeping: last run time",
@@ -36,6 +39,7 @@ var userWriteNotUser = map[string]string{
 	"storeGuestNetworkPreview": "helper: the guest label fact is set by setGuestLabels after the device apply; this stores only the run row and the sealed passphrase",
 	"finishGuestNetworkUndo":   "helper: the guest label removal is set by setGuestLabels; this clears the run and the sealed passphrase",
 	"saveResolvedLinks":        "resolver: inferred/unknown rows are poll evidence, never a user edit; a confirmed row is only moved between confirmed and conflict",
+	"saveResolvedLinksTx":      "resolver helper inside a caller's transaction: inferred/unknown rows are poll evidence, never a user edit; a confirmed row is only moved between confirmed and conflict",
 }
 
 func TestUserEditsGoThroughSetUserFact(t *testing.T) {

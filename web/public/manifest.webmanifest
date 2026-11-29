@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "OpenManage",
   "short_name": "OpenManage",
   "description": "Lightweight OpenWrt fleet management.",

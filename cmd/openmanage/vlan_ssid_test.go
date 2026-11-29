@@ -28,7 +28,7 @@ func TestVLANSSIDPlan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ops, undo, changes, msg := vlanSSIDPlan(cfg, "guest", "Guest Wi-Fi", "guestwi", true)
+	ops, undo, changes, msg := vlanSSIDPlan(cfg, "guest", "Guest Wi-Fi", "guestwi", true, vlanSSIDEncryption)
 	if msg != "" {
 		t.Fatal(msg)
 	}
@@ -58,7 +58,7 @@ func TestVLANSSIDPlan(t *testing.T) {
 			t.Fatalf("key change must be redacted: %#v", c)
 		}
 	}
-	if _, _, _, msg := vlanSSIDPlan(cfg, "guest", "Main", "main", false); msg == "" {
+	if _, _, _, msg := vlanSSIDPlan(cfg, "guest", "Main", "main", false, vlanSSIDEncryption); msg == "" {
 		t.Fatal("a duplicate SSID must be refused")
 	}
 }
@@ -68,7 +68,7 @@ func TestVLANSSIDSecretHandling(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ops, _, _, msg := vlanSSIDPlan(cfg, "guest", "Guest", "guest", false)
+	ops, _, _, msg := vlanSSIDPlan(cfg, "guest", "Guest", "guest", false, vlanSSIDEncryption)
 	if msg != "" {
 		t.Fatal(msg)
 	}

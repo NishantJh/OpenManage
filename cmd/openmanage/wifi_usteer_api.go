@@ -353,6 +353,7 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 				"usteer_running":    strconv.FormatBool(setup.UsteerRunning),
 				"nrsyncd_installed": strconv.FormatBool(setup.NrsyncdInstalled),
 				"nrsyncd_running":   strconv.FormatBool(setup.NrsyncdRunning),
+				"umdns_running":     strconv.FormatBool(setup.UmdnsRunning),
 				"config_applied":    strconv.FormatBool(setup.ConfigApplied),
 			},
 		}},
@@ -386,18 +387,64 @@ func (a *app) pushUsteerConfigToDevices(ctx context.Context, source, userID stri
 	return ""
 }
 
+func (a *app) apply11kWirelessOptIn(ctx context.Context, deviceID, userID string) (string, error) {
+	key, err := encryptionKey()
+	if err != nil {
+		return "", nil
+	}
+	_, cfg, err := readDeviceUCIExport(ctx, a, deviceID)
+	if err != nil {
+		return "", err
+	}
+	wpad := a.deviceWifiPackageInfo(ctx, deviceID).Variant
+	inputs, notes := build11kWirelessItems(cfg, wpad)
+	if len(inputs) == 0 {
+		return strings.Join(notes, " "), nil
+	}
+	items, _, msg := buildConfigBatchItemsWithSections(cfg, nil, inputs)
+	if msg != "" || len(items) == 0 {
+		return strings.Join(notes, " "), nil
+	}
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback(ctx)
+	rec, err := insertConfigBatchPreview(ctx, tx, userID, deviceID, items, settingsVersionMap(cfg, key), true)
+	if err != nil {
+		return "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", err
+	}
+	batch, code, errMsg := a.executeConfigChangeBatchSecrets(ctx, deviceID, rec.ID, userID, nil)
+	if code != 0 {
+		return "", errors.New(errMsg)
+	}
+	if batch.Status != "applied" {
+		return "", errors.New(batch.Detail)
+	}
+	return strings.Join(notes, " "), nil
+}
+
 func (a *app) setupWifiUsteer(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "setup_wifi_usteer") {
 		return
 	}
 	var in struct {
-		DeviceID string `json:"device_id"`
+		DeviceID                 string `json:"device_id"`
+		ApplyWireless11k         bool   `json:"apply_wireless_11k"`
+		AcknowledgeWirelessOptIn bool   `json:"acknowledge_wireless_opt_in"`
 	}
 	if r.ContentLength > 0 {
 		if err := decodeJSONBody(w, r, 4*1024, &in); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid request")
 			return
 		}
+	}
+	if in.ApplyWireless11k && !in.AcknowledgeWirelessOptIn {
+		writeError(w, http.StatusBadRequest, "confirm the opt-in acknowledgement before updating 802.11k/v on wireless interfaces")
+		return
 	}
 	if in.DeviceID != "" && !validUUID(in.DeviceID) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
@@ -462,14 +509,24 @@ func (a *app) setupWifiUsteer(w http.ResponseWriter, r *http.Request) {
 
 	user := r.Context().Value(userContextKey).(authUser)
 	var failed []string
+	var notes []string
 	for _, d := range targets {
 		if _, err := a.setupOneUsteerDevice(r.Context(), d.ID, d.Name, ingestSourceManual, user.ID, set); err != nil {
 			failed = append(failed, d.Name)
+			continue
+		}
+		if in.ApplyWireless11k {
+			note, err := a.apply11kWirelessOptIn(r.Context(), d.ID, user.ID)
+			if err != nil {
+				failed = append(failed, d.Name)
+			} else if note != "" {
+				notes = append(notes, d.Name+": "+note)
+			}
 		}
 	}
 	if tx, err := a.db.Begin(r.Context()); err == nil {
 		_ = insertAuditEvent(r.Context(), tx, user.ID, "wifi.usteer.setup", "wifi_usteer", "setup", map[string]any{
-			"devices": len(targets), "device_id": in.DeviceID, "failed": failed,
+			"devices": len(targets), "device_id": in.DeviceID, "apply_wireless_11k": in.ApplyWireless11k, "failed": failed,
 		})
 		_ = tx.Commit(r.Context())
 	}
@@ -480,6 +537,8 @@ func (a *app) setupWifiUsteer(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(failed) > 0 {
 		resp.Warning = "Setup incomplete on: " + strings.Join(failed, ", ") + "."
+	} else if len(notes) > 0 {
+		resp.Warning = strings.Join(notes, " ")
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

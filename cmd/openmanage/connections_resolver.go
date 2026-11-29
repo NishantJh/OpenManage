@@ -75,6 +75,13 @@ func (a *app) linkNetworkInput(ctx context.Context) (connections.Input, []linkEv
 		return connections.Input{}, nil, err
 	}
 	macByDevice := linkDeviceMACs(devices, obsBy)
+	// C9 (device_facts) owns the device MAC. The ARP walk above stays as the fallback for a
+	// device that has not reported facts yet.
+	if factMACs, ferr := a.deviceFactMACs(ctx, ids); ferr == nil {
+		for id, mac := range factMACs {
+			macByDevice[id] = mac
+		}
+	}
 
 	in := connections.Input{
 		Devices:   make([]connections.Device, 0, len(devices)),
@@ -104,10 +111,9 @@ func (a *app) linkNetworkInput(ctx context.Context) (connections.Input, []linkEv
 }
 
 // linkDeviceMACs resolves each device's management MAC from stored neighbour tables, router
-// first so its ARP table wins over a stale entry elsewhere (rule 1). C9 (device_facts) will own
-// the device MAC; when that table exists this reader should prefer device_facts.mac and keep
-// the ARP walk as the fallback for devices that have not reported facts yet. Until then the
-// stack here is the only source, so C9 must not remove it without moving this reader first.
+// first so its ARP table wins over a stale entry elsewhere (rule 1). The caller overlays
+// device_facts.mac (C9) when present; this walk remains the fallback for a device that has not
+// reported facts yet.
 func linkDeviceMACs(devices []linkDeviceRow, obsBy map[string]vlanObservation) map[string]string {
 	order := append([]linkDeviceRow(nil), devices...)
 	sort.SliceStable(order, func(i, j int) bool {
@@ -296,6 +302,19 @@ func (a *app) saveResolvedLinks(ctx context.Context, links []connections.Link, a
 		return 0, err
 	}
 	defer tx.Rollback(ctx)
+	changed, err := a.saveResolvedLinksTx(ctx, tx, links, allowDelete)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return changed, nil
+}
+
+// saveResolvedLinksTx is the body of saveResolvedLinks inside a caller's transaction, so the
+// port probe can write its evidence, links and audit line in one commit.
+func (a *app) saveResolvedLinksTx(ctx context.Context, tx pgx.Tx, links []connections.Link, allowDelete bool) (int, error) {
 	changed := 0
 	deviceIDs := []string{}
 	for _, l := range links {
@@ -309,6 +328,11 @@ func (a *app) saveResolvedLinks(ctx context.Context, links []connections.Link, a
 		}
 		if err := row.validate(); err != nil {
 			return 0, err
+		}
+		// Client rows belong to C8 (the usage poll), never to the resolver. Even if a future
+		// input names a client, the resolver must not delete or overwrite that place.
+		if row.ChildKind == linkClient {
+			continue
 		}
 		if row.State == linkConfirmed || row.State == linkConflict {
 			// Update only; never insert a user row the resolver did not originate, and never
@@ -347,9 +371,6 @@ func (a *app) saveResolvedLinks(ctx context.Context, links []connections.Link, a
 		if err := bumpStateVersion(ctx, tx); err != nil {
 			return 0, err
 		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return 0, err
 	}
 	return changed, nil
 }

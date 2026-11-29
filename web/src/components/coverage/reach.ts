@@ -1,9 +1,29 @@
-import type { FloorPlacement, ReachAP, ReachView } from "../../types";
+import type { FloorPlacement, FloorRoom, ReachAP, ReachView } from "../../types";
 
-// Pure helpers for the reach layer (UX10d). The server sends 72 rays per band and access point,
+// Pure helpers for the reach layer (UX10d, M3). The server sends 72 rays per band and access point,
 // each ending where the signal falls to that band's floor; everything here reads those numbers
 // and never models walls in the browser.
 const TAU = Math.PI * 2;
+
+export type ReachBandLabel = "Strong" | "Good" | "Weak";
+export type ReachBandKey = "strong" | "usable" | "weak";
+export type RectBox = { x: number; y: number; w: number; h: number };
+
+const bandRank: Record<ReachBandLabel, number> = {
+  Weak: 0,
+  Good: 1,
+  Strong: 2,
+};
+
+export function bandKeyForLabel(label: ReachBandLabel): ReachBandKey {
+  return label === "Good" ? "usable" : label === "Strong" ? "strong" : "weak";
+}
+
+export function reachBandForDBm(dbm: number, floors: ReachView["floors"]): ReachBandLabel {
+  if (dbm >= floors.strong) return "Strong";
+  if (dbm >= floors.usable) return "Good";
+  return "Weak";
+}
 
 // A closed polygon for one band, relative to the access point at (0, 0).
 export function reachPolygon(rays: number[]): string {
@@ -62,7 +82,7 @@ export function reachAt(
   placements: FloorPlacement[],
   x: number,
   y: number,
-): { dbm: number; label: "Strong" | "Good" | "Weak"; device_id: string } | null {
+): { dbm: number; label: ReachBandLabel; device_id: string } | null {
   let best: { dbm: number; device_id: string } | null = null;
   for (const ap of view.aps) {
     const at = placements.find((p) => p.device_id === ap.device_id);
@@ -71,9 +91,7 @@ export function reachAt(
     if (!best || dbm > best.dbm) best = { dbm, device_id: ap.device_id };
   }
   if (!best) return null;
-  const label =
-    best.dbm >= view.floors.strong ? "Strong" : best.dbm >= view.floors.usable ? "Good" : "Weak";
-  return { ...best, label };
+  return { ...best, label: reachBandForDBm(best.dbm, view.floors) };
 }
 
 // Mean reach of one band, for the per-access-point readout.
@@ -82,33 +100,319 @@ export function reachRadius(rays: number[]): number {
   return rays.reduce((s, d) => s + d, 0) / rays.length;
 }
 
-export type HeatStop = { offset: number; opacity: number };
-
-// Stops for one access point's heat: the band colour is strongest at the access point and fades
-// toward the wall-shaped edge, so neighbouring access points overlap without a hard seam.
-export function heatStops(band: "strong" | "usable" | "weak"): HeatStop[] {
-  switch (band) {
-    case "strong":
-      return [
-        { offset: 0, opacity: 1 },
-        { offset: 0.6, opacity: 0.72 },
-        { offset: 1, opacity: 0 },
-      ];
-    case "usable":
-      return [
-        { offset: 0, opacity: 1 },
-        { offset: 0.6, opacity: 0.62 },
-        { offset: 1, opacity: 0 },
-      ];
-    default:
-      return [
-        { offset: 0, opacity: 1 },
-        { offset: 0.6, opacity: 0.55 },
-        { offset: 1, opacity: 0 },
-      ];
+// Worst band across a room's (or joined room group's) centres and corners.
+export function groupReachBand(
+  view: ReachView,
+  placements: FloorPlacement[],
+  parts: FloorRoom[],
+): { label: ReachBandLabel; key: ReachBandKey; dbm: number } | null {
+  const pts: [number, number][] = [];
+  for (const room of parts) {
+    pts.push(
+      [room.x + room.w / 2, room.y + room.h / 2],
+      [room.x, room.y],
+      [room.x + room.w, room.y],
+      [room.x, room.y + room.h],
+      [room.x + room.w, room.y + room.h],
+    );
   }
+  let worst: { label: ReachBandLabel; dbm: number } | null = null;
+  for (const [x, y] of pts) {
+    const hit = reachAt(view, placements, x, y);
+    if (!hit) return null;
+    if (
+      !worst ||
+      bandRank[hit.label] < bandRank[worst.label] ||
+      (bandRank[hit.label] === bandRank[worst.label] && hit.dbm < worst.dbm)
+    ) {
+      worst = { label: hit.label, dbm: hit.dbm };
+    }
+  }
+  if (!worst) return null;
+  return { ...worst, key: bandKeyForLabel(worst.label) };
 }
 
-// Radial gradient id for one access point and band. UUID hyphens are safe in an SVG id.
-export const heatID = (deviceID: string, band: "strong" | "usable" | "weak") =>
-  "fp-reach-heat-" + deviceID + "-" + band;
+export function roomReachBand(
+  view: ReachView,
+  placements: FloorPlacement[],
+  room: FloorRoom,
+): { label: ReachBandLabel; key: ReachBandKey; dbm: number } | null {
+  return groupReachBand(view, placements, [room]);
+}
+
+const intersects = (a: RectBox, b: RectBox) =>
+  a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+export type RoomChipLayout = {
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+};
+
+// Places a room's band chip near its centre, avoiding the room's title/area header and any AP
+// marker or label pill. Returns null when the room is too small or crowded to fit cleanly.
+export function reachChipLayout(
+  room: FloorRoom,
+  label: ReachBandLabel,
+  px: number,
+  topUsedPx: number,
+  apObstacles: RectBox[],
+): RoomChipLayout | null {
+  const wpx = room.w / px;
+  const hpx = room.h / px;
+  const chipWpx = Math.max(46, label.length * 7 + 16);
+  const chipHpx = 21;
+  const padPx = 8;
+  if (wpx < chipWpx + padPx * 2 || hpx < topUsedPx + chipHpx + padPx * 2) return null;
+  const w = chipWpx * px;
+  const h = chipHpx * px;
+  const pad = padPx * px;
+  const margin = 4 * px;
+  const minY = room.y + topUsedPx * px + pad + h / 2;
+  const maxY = room.y + room.h - pad - h / 2;
+  if (minY > maxY + 1e-6) return null;
+  const clampY = (y: number) => Math.min(Math.max(y, minY), maxY);
+  const midY = clampY(room.y + room.h / 2);
+  const midX = room.x + room.w / 2;
+  const minX = room.x + pad + w / 2;
+  const maxX = room.x + room.w - pad - w / 2;
+  const candidates: [number, number][] = [
+    [midX, midY],
+    [midX, maxY],
+    [midX, minY],
+    [minX, midY],
+    [maxX, midY],
+    [minX, maxY],
+    [maxX, maxY],
+  ];
+  for (const [cx, cy] of candidates) {
+    const box: RectBox = {
+      x: cx - w / 2 - margin,
+      y: cy - h / 2 - margin,
+      w: w + margin * 2,
+      h: h + margin * 2,
+    };
+    if (!apObstacles.some((o) => intersects(box, o))) {
+      return { cx, cy, w, h };
+    }
+  }
+  return null;
+}
+
+export type ReachZones = {
+  strongPath: string;
+  usablePath: string;
+  weakPath: string;
+  weakClipPath: string;
+};
+
+type EdgeRef = { key: string; x: number; y: number };
+
+const interp = (a: number, b: number, t: number) => {
+  const d = b - a;
+  if (Math.abs(d) < 1e-9) return 0.5;
+  return Math.min(1, Math.max(0, (t - a) / d));
+};
+
+// Extracts closed iso-contours (>= threshold) from a regular vertex grid using Marching Squares.
+// Assumes the outer ring of vertices sits strictly below `threshold` so all loops close cleanly.
+function traceContours(
+  vals: Float64Array,
+  cols: number,
+  rows: number,
+  gx0: number,
+  gy0: number,
+  step: number,
+  threshold: number,
+): string {
+  const segs: [EdgeRef, EdgeRef][] = [];
+  const w = cols + 1;
+  const hEdge = (cx: number, cy: number, a: number, b: number): EdgeRef => ({
+    key: `H:${cx},${cy}`,
+    x: gx0 + (cx + interp(a, b, threshold)) * step,
+    y: gy0 + cy * step,
+  });
+  const vEdge = (cx: number, cy: number, a: number, b: number): EdgeRef => ({
+    key: `V:${cx},${cy}`,
+    x: gx0 + cx * step,
+    y: gy0 + (cy + interp(a, b, threshold)) * step,
+  });
+
+  for (let cy = 0; cy < rows; cy++) {
+    const row0 = cy * w;
+    const row1 = (cy + 1) * w;
+    for (let cx = 0; cx < cols; cx++) {
+      const v0 = vals[row0 + cx];
+      const v1 = vals[row0 + cx + 1];
+      const v2 = vals[row1 + cx + 1];
+      const v3 = vals[row1 + cx];
+      const mask =
+        (v0 >= threshold ? 8 : 0) |
+        (v1 >= threshold ? 4 : 0) |
+        (v2 >= threshold ? 2 : 0) |
+        (v3 >= threshold ? 1 : 0);
+      if (mask === 0 || mask === 15) continue;
+      const top = () => hEdge(cx, cy, v0, v1);
+      const right = () => vEdge(cx + 1, cy, v1, v2);
+      const bottom = () => hEdge(cx, cy + 1, v3, v2);
+      const left = () => vEdge(cx, cy, v0, v3);
+      switch (mask) {
+        case 1:
+          segs.push([bottom(), left()]);
+          break;
+        case 2:
+          segs.push([right(), bottom()]);
+          break;
+        case 3:
+          segs.push([right(), left()]);
+          break;
+        case 4:
+          segs.push([top(), right()]);
+          break;
+        case 5: {
+          const avg = (v0 + v1 + v2 + v3) * 0.25;
+          if (avg >= threshold) {
+            segs.push([top(), left()], [bottom(), right()]);
+          } else {
+            segs.push([top(), right()], [bottom(), left()]);
+          }
+          break;
+        }
+        case 6:
+          segs.push([top(), bottom()]);
+          break;
+        case 7:
+          segs.push([top(), left()]);
+          break;
+        case 8:
+          segs.push([left(), top()]);
+          break;
+        case 9:
+          segs.push([bottom(), top()]);
+          break;
+        case 10: {
+          const avg = (v0 + v1 + v2 + v3) * 0.25;
+          if (avg >= threshold) {
+            segs.push([left(), bottom()], [right(), top()]);
+          } else {
+            segs.push([left(), top()], [right(), bottom()]);
+          }
+          break;
+        }
+        case 11:
+          segs.push([right(), top()]);
+          break;
+        case 12:
+          segs.push([left(), right()]);
+          break;
+        case 13:
+          segs.push([bottom(), right()]);
+          break;
+        case 14:
+          segs.push([left(), bottom()]);
+          break;
+      }
+    }
+  }
+
+  if (!segs.length) return "";
+  const byStart = new Map<string, number[]>();
+  for (let i = 0; i < segs.length; i++) {
+    const k = segs[i][0].key;
+    const list = byStart.get(k);
+    if (list) list.push(i);
+    else byStart.set(k, [i]);
+  }
+  const used = new Uint8Array(segs.length);
+  const paths: string[] = [];
+  for (let i = 0; i < segs.length; i++) {
+    if (used[i]) continue;
+    used[i] = 1;
+    const pts: EdgeRef[] = [segs[i][0]];
+    const startKey = segs[i][0].key;
+    let cur = segs[i][1];
+    while (cur.key !== startKey) {
+      pts.push(cur);
+      const nextList = byStart.get(cur.key);
+      let nextIdx = -1;
+      if (nextList) {
+        for (const candidate of nextList) {
+          if (!used[candidate]) {
+            nextIdx = candidate;
+            break;
+          }
+        }
+      }
+      if (nextIdx < 0) break;
+      used[nextIdx] = 1;
+      cur = segs[nextIdx][1];
+    }
+    if (pts.length >= 3) {
+      const cmds = pts.map(
+        (p, idx) => `${idx === 0 ? "M" : "L"}${p.x.toFixed(2)},${p.y.toFixed(2)}`,
+      );
+      paths.push(cmds.join("") + "Z");
+    }
+  }
+  return paths.join(" ");
+}
+
+// Samples the combined reach field over a ~0.25 m grid and returns three non-overlapping SVG path
+// layers (`fill-rule="evenodd"`) plus the weak-reach contour for clipping outside rooms.
+export function buildReachZones(
+  view: ReachView,
+  placements: FloorPlacement[],
+  bounds: RectBox,
+  cellSize = 0.25,
+): ReachZones {
+  const active = view.aps
+    .map((ap) => {
+      const at = placements.find((p) => p.device_id === ap.device_id);
+      return at ? { ap, at } : null;
+    })
+    .filter((x): x is { ap: ReachAP; at: FloorPlacement } => x !== null);
+  if (!active.length || bounds.w <= 0 || bounds.h <= 0) {
+    return { strongPath: "", usablePath: "", weakPath: "", weakClipPath: "" };
+  }
+  const step = Math.max(cellSize, Math.ceil((Math.max(bounds.w, bounds.h) / 140) * 4) / 4);
+  const pad = step * 2;
+  const gx0 = bounds.x - pad;
+  const gy0 = bounds.y - pad;
+  const cols = Math.max(3, Math.ceil((bounds.w + pad * 2) / step) + 1);
+  const rows = Math.max(3, Math.ceil((bounds.h + pad * 2) / step) + 1);
+  const vals = new Float64Array((cols + 1) * (rows + 1));
+  const w = cols + 1;
+  for (let iy = 0; iy <= rows; iy++) {
+    const y = gy0 + iy * step;
+    for (let ix = 0; ix <= cols; ix++) {
+      if (ix === 0 || iy === 0 || ix === cols || iy === rows) {
+        vals[iy * w + ix] = -999;
+        continue;
+      }
+      const x = gx0 + ix * step;
+      let best = -999;
+      for (const { ap, at } of active) {
+        const dbm = pointDBM(ap, at, x, y, view.floors);
+        if (dbm > best) best = dbm;
+      }
+      vals[iy * w + ix] = best;
+    }
+  }
+
+  const strongContour = traceContours(vals, cols, rows, gx0, gy0, step, view.floors.strong);
+  const usableContour = traceContours(vals, cols, rows, gx0, gy0, step, view.floors.usable);
+  const weakContour = traceContours(vals, cols, rows, gx0, gy0, step, view.floors.weak);
+  const boundsRect = `M${bounds.x.toFixed(2)},${bounds.y.toFixed(2)}h${bounds.w.toFixed(2)}v${bounds.h.toFixed(2)}h${(-bounds.w).toFixed(2)}Z`;
+
+  return {
+    strongPath: strongContour,
+    usablePath: usableContour
+      ? strongContour
+        ? usableContour + " " + strongContour
+        : usableContour
+      : "",
+    weakPath: usableContour ? boundsRect + " " + usableContour : boundsRect,
+    weakClipPath: weakContour,
+  };
+}

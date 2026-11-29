@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Cable, Check, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
-import type { Device } from "../types";
+import type { Device, NetworkSwitch } from "../types";
 import { useSharedUsage } from "../networkState";
 import { Button, Callout, Card, Field, Select, TextInput, useAutoClear } from "./ui";
 
@@ -34,6 +34,7 @@ export default function DeviceWiringCard({
     local_port: "",
   });
   const [ports, setPorts] = useState<string[]>([]),
+    [switches, setSwitches] = useState<NetworkSwitch[]>([]),
     [otherPort, setOtherPort] = useState(false);
   const [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
@@ -64,6 +65,24 @@ export default function DeviceWiringCard({
     };
   }, [device.id]);
   const sharedUsage = useSharedUsage();
+  useEffect(() => {
+    let live = true;
+    apiJSON<NetworkSwitch[]>(
+      "/api/network/switches",
+      "GET",
+      undefined,
+      "Could not load the switch list",
+    )
+      .then((list) => {
+        if (live) setSwitches(list);
+      })
+      .catch(() => {
+        // The switch list is a convenience for the picker; a read failure keeps the wiring usable.
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
   useEffect(() => {
     if (!sharedUsage) return;
     setPorts(
@@ -109,6 +128,10 @@ export default function DeviceWiringCard({
     </Field>
   );
   async function save() {
+    if (device.role !== "router" && wiring.uplink_kind === "switch" && !wiring.uplink_name.trim()) {
+      setError("Pick a switch from the list, or add one on Connections first.");
+      return;
+    }
     setBusy(true);
     setError("");
     setMessage("");
@@ -193,13 +216,30 @@ export default function DeviceWiringCard({
                 </Field>
                 {portField("LAN uplink port", "Optional. Leave unset to use the LAN bridge.")}
                 {wiring.uplink_kind === "switch" && (
-                  <Field label="Switch name">
-                    <TextInput
+                  <Field
+                    label="Switch"
+                    help="Only switches you recorded on Connections appear here, so a typo cannot invent one."
+                  >
+                    <Select
                       value={wiring.uplink_name}
-                      maxLength={64}
-                      placeholder="e.g. garage switch"
                       disabled={busy}
                       onChange={(v) => setWiring((w) => ({ ...w, uplink_name: v }))}
+                      options={[
+                        {
+                          value: "",
+                          label: switches.length ? "Pick a switch…" : "No switches recorded yet",
+                        },
+                        ...switches.map((s) => ({ value: s.name, label: s.name })),
+                        ...(wiring.uplink_name &&
+                        !switches.some((s) => s.name === wiring.uplink_name)
+                          ? [
+                              {
+                                value: wiring.uplink_name,
+                                label: wiring.uplink_name + " (not in the list)",
+                              },
+                            ]
+                          : []),
+                      ]}
                     />
                   </Field>
                 )}

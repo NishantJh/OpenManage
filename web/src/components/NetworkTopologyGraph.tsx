@@ -1,17 +1,34 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { apiJSON } from "../api";
+import { clearConnectionLink, saveConnectionLink, toLinkInput } from "../connectionsApi";
 import { navigate } from "../nav";
 import type {
+  ConnectionLink,
   NetworkDevice,
   NetworkLink,
   NetworkSwitch,
+  RouterKind,
   UsageInterface,
   WifiClient,
 } from "../types";
+import { foreignRouterNode } from "../networkMode";
+import {
+  buildConnectionEdges,
+  linkLookWord,
+  resolveDepths,
+  switchNodeID,
+  topologyRootParent,
+  type ConnectionEdge,
+  type LinkLook,
+} from "../topologyGraph";
+import { AddSwitchForm, ConnectionFixForm, type FixChild } from "./ConnectionFix";
+import { Button, StatusPill, useToast } from "./ui";
 
-// Read-only tiered network map: Internet -> router -> switches/access points, with the clients
-// that sit directly on each device. Wired clients come from the usage reader, which already
-// attributes a MAC to the one device that owns the port; an access point's uplink port is not
-// counted. Nothing here changes a device, and the layout is computed on every render.
+// Tiered network map: Internet -> router -> switches/access points, with the clients that sit
+// directly on each device. The uplinks come from the connections store when it is available
+// (docs/connections.md sections 2 and 3): one chain row per real hop, both ports on the label,
+// and four confidence styles. Without the store the older wiring/FDB rule still draws the map.
+// Nothing here changes a device.
 
 type ClientKind = "wired" | "wifi";
 type GraphClient = { key: string; label: string; sub: string; detail: string; kind: ClientKind };
@@ -22,6 +39,9 @@ type Node = {
   sub: string;
   x: number;
   y: number;
+  unmanaged?: boolean;
+  detailTitle?: string;
+  detailText?: string;
   device?: NetworkDevice;
   sw?: NetworkSwitch;
 };
@@ -35,6 +55,12 @@ const roleText = (d: NetworkDevice) =>
   d.role === "router" ? "Router" : d.role === "access_point" ? "Access point" : "No role";
 const clip = (text: string, max: number) =>
   text.length > max ? text.slice(0, max - 1) + "…" : text;
+const lookTone: Record<LinkLook, "ok" | "info" | "warn"> = {
+  confirmed: "ok",
+  seen: "ok",
+  guess: "info",
+  unsure: "warn",
+};
 
 // Geometry. Node and client sizes are fixed so the SVG viewBox can grow with the content.
 const NW = 190,
@@ -51,22 +77,43 @@ export default function NetworkTopologyGraph({
   switches,
   clients,
   usage,
+  connectionLinks,
+  hasLinkFeed,
+  canEdit,
+  apOnly = false,
+  routerKind = "unknown",
+  onLinksChanged,
 }: {
   devices: NetworkDevice[];
   links: NetworkLink[];
   switches: NetworkSwitch[];
   clients: WifiClient[];
   usage: UsageInterface[];
+  connectionLinks: ConnectionLink[];
+  hasLinkFeed: boolean;
+  canEdit: boolean;
+  apOnly?: boolean;
+  routerKind?: RouterKind;
+  onLinksChanged: () => void | Promise<void>;
 }) {
   const idPrefix = useId();
+  const toast = useToast();
   const [picked, setPicked] = useState<string | null>(null);
+  const [fix, setFix] = useState<"change" | "switch" | null>(null);
   const router = devices.find((d) => d.role === "router");
+  const foreign =
+    !router && apOnly
+      ? foreignRouterNode({ network_mode: "ap_only", router_kind: routerKind }, [])
+      : null;
+  const topRouterId = router?.device_id ?? foreign?.id ?? null;
+  const rootParent = topologyRootParent(router?.device_id, foreign);
   const others = devices.filter((d) => d !== router);
   const linkOf = new Map(links.map((l) => [l.device_id, l]));
   const enrolledIPs = new Set(devices.map((d) => d.address).filter(Boolean));
   const enrolledHints = new Set(
     links.map((l) => l.mac_hint).filter((h): h is string => Boolean(h)),
   );
+
   const clientsByDevice = new Map<string, GraphClient[]>();
   const addClient = (deviceID: string, c: GraphClient) => {
     clientsByDevice.set(deviceID, [...(clientsByDevice.get(deviceID) ?? []), c]);
@@ -117,13 +164,17 @@ export default function NetworkTopologyGraph({
     const key = d.uplink_name.trim().toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    declared.push({ id: "sw-" + key, name: d.uplink_name.trim(), sw: switchByName.get(key) });
+    declared.push({
+      id: switchNodeID(d.uplink_name),
+      name: d.uplink_name.trim(),
+      sw: switchByName.get(key),
+    });
   }
   for (const s of switches) {
     const key = s.name.trim().toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    declared.push({ id: "sw-" + key, name: s.name, sw: s });
+    declared.push({ id: switchNodeID(s.name), name: s.name, sw: s });
   }
   const items: {
     id: string;
@@ -149,6 +200,74 @@ export default function NetworkTopologyGraph({
     })),
   ];
 
+  // Parents: the store first. When the feed answered but has no row for a node, show what the
+  // devices last reported, not the older wiring field (a cleared link must stay cleared). With
+  // no feed at all, keep the pre-C4 rule so the map still works on an older server.
+  const known = new Set<string>([
+    "internet",
+    ...(topRouterId ? [topRouterId] : []),
+    ...items.map((it) => it.id),
+  ]);
+  const connectionByChild = buildConnectionEdges(
+    connectionLinks,
+    new Set(devices.map((d) => d.device_id)),
+    switches,
+  );
+  const legacyParent = (it: (typeof items)[number]) => {
+    const d = it.device;
+    const l = d ? linkOf.get(d.device_id) : undefined;
+    if (d?.uplink_kind === "router") return rootParent;
+    if (d?.uplink_kind === "switch" && d.uplink_name.trim()) {
+      const managed = l?.behind_device_id;
+      if (managed && known.has(managed)) return managed;
+      return switchNodeID(d.uplink_name);
+    }
+    if (d && l?.behind_device_id && known.has(l.behind_device_id)) return l.behind_device_id;
+    return rootParent;
+  };
+  const fdbParent = (it: (typeof items)[number]) => {
+    const l = it.device ? linkOf.get(it.device.device_id) : undefined;
+    if (l?.behind_device_id && known.has(l.behind_device_id)) return l.behind_device_id;
+    return rootParent;
+  };
+  const parentOf = new Map<string, string>();
+  for (const it of items) {
+    const edge = connectionByChild.get(it.id);
+    if (edge && known.has(edge.parent)) parentOf.set(it.id, edge.parent);
+    else parentOf.set(it.id, hasLinkFeed ? fdbParent(it) : legacyParent(it));
+  }
+
+  const depthParents = new Map(parentOf);
+  const depthIDs = items.map((it) => it.id);
+  if (topRouterId) {
+    depthParents.set(topRouterId, "internet");
+    depthIDs.push(topRouterId);
+  }
+  const depths = resolveDepths(depthParents, depthIDs, "internet", 2);
+  for (const it of items) depths.set(it.id, Math.max(2, depths.get(it.id) ?? 2));
+
+  // Order each row by its parent's place in the row above, so a switch chain reads downwards
+  // without crossing lines.
+  const levels = [...new Set(items.map((it) => depths.get(it.id) ?? 2))].sort((a, b) => a - b);
+  const order = new Map<string, number>([
+    ["internet", 0],
+    ...(topRouterId ? ([[topRouterId, 1]] as [string, number][]) : []),
+  ]);
+  let orderN = 2;
+  const ordered: typeof items = [];
+  for (const level of levels) {
+    const list = items.filter((it) => (depths.get(it.id) ?? 2) === level);
+    list.sort(
+      (a, b) =>
+        (order.get(parentOf.get(a.id) ?? "") ?? 0) - (order.get(parentOf.get(b.id) ?? "") ?? 0) ||
+        a.label.localeCompare(b.label),
+    );
+    for (const it of list) {
+      order.set(it.id, orderN++);
+      ordered.push(it);
+    }
+  }
+
   // Router flanks: its direct clients sit on both sides so the links to the tier below stay clear.
   const routerClients = router ? (clientsByDevice.get(router.device_id) ?? []) : [];
   const flank = 3;
@@ -165,18 +284,20 @@ export default function NetworkTopologyGraph({
     cx = W / 2;
   const infraTop = routerY + Math.max(NH, flankRows * (CH + CGAP)) + 46;
 
-  const chunks: (typeof items)[] = [];
-  for (let i = 0; i < items.length; i += PER_ROW) chunks.push(items.slice(i, i + PER_ROW));
   const slotCount = (it: (typeof items)[number]) => {
     const n = it.device ? (clientsByDevice.get(it.device.device_id)?.length ?? 0) : 0;
     return Math.min(n, 4) + (n > 4 ? 1 : 0);
   };
-  const rowYs: number[] = [];
+  const chunks: { level: number; items: typeof items; y: number }[] = [];
   let nextY = infraTop;
-  for (const chunk of chunks) {
-    rowYs.push(nextY);
-    const slots = Math.max(0, ...chunk.map(slotCount));
-    nextY += NH + 10 + slots * (CH + CGAP) + 28;
+  for (const level of levels) {
+    const list = ordered.filter((it) => (depths.get(it.id) ?? 2) === level);
+    for (let i = 0; i < list.length; i += PER_ROW) {
+      const slice = list.slice(i, i + PER_ROW);
+      chunks.push({ level, items: slice, y: nextY });
+      const slots = Math.max(0, ...slice.map(slotCount));
+      nextY += NH + 10 + slots * (CH + CGAP) + 28;
+    }
   }
   const H = Math.max(infraTop + 60, nextY);
 
@@ -190,7 +311,7 @@ export default function NetworkTopologyGraph({
       y: internetY,
     },
   ];
-  if (router)
+  if (router) {
     nodes.push({
       id: router.device_id,
       kind: "router",
@@ -200,53 +321,62 @@ export default function NetworkTopologyGraph({
       y: routerY,
       device: router,
     });
-  chunks.forEach((chunk, r) => {
-    chunk.forEach((it, i) => {
-      const x = cx - ((chunk.length - 1) * (NW + COL_GAP)) / 2 - NW / 2 + i * (NW + COL_GAP);
+  } else if (foreign) {
+    nodes.push({
+      id: foreign.id,
+      kind: "router",
+      unmanaged: true,
+      label: foreign.shortName,
+      sub: foreign.sub,
+      detailTitle: foreign.name,
+      detailText: foreign.detail,
+      x: cx - NW / 2,
+      y: routerY,
+    });
+  }
+  for (const chunk of chunks) {
+    chunk.items.forEach((it, i) => {
+      const x = cx - ((chunk.items.length - 1) * (NW + COL_GAP)) / 2 - NW / 2 + i * (NW + COL_GAP);
       nodes.push({
         id: it.id,
         kind: it.kind,
         label: it.label,
         sub: it.sub,
         x,
-        y: rowYs[r],
+        y: chunk.y,
         device: it.device,
         sw: it.sw,
       });
     });
-  });
+  }
   const byId = new Map(nodes.map((n) => [n.id, n]));
 
-  const parentOf = (it: (typeof items)[number]) => {
-    const d = it.device;
-    const l = d ? linkOf.get(d.device_id) : undefined;
-    // What the user wired wins over what the forwarding tables suggest.
-    if (d?.uplink_kind === "router") return router?.device_id ?? "internet";
-    if (d?.uplink_kind === "switch" && d.uplink_name.trim()) {
-      const managed = l?.behind_device_id;
-      if (managed && byId.has(managed)) return managed;
-      return "sw-" + d.uplink_name.trim().toLowerCase();
-    }
-    if (d && l?.behind_device_id && byId.has(l.behind_device_id)) return l.behind_device_id;
-    return router?.device_id ?? "internet";
-  };
-  const edges = router
+  const graphEdges = topRouterId
     ? [
         {
           from: "internet",
-          to: router.device_id,
-          label: router.uplink_local_port ? router.uplink_local_port + " · WAN" : "WAN",
-          wifi: false,
+          to: topRouterId,
+          label: router?.uplink_local_port ? router.uplink_local_port + " · WAN" : "WAN",
+          look: (foreign ? "guess" : "confirmed") as LinkLook,
+          medium: "cable" as ConnectionLink["medium"],
         },
         ...items.map((it) => {
-          const d = it.device;
-          const l = d ? linkOf.get(d.device_id) : undefined;
-          return {
-            from: parentOf(it),
-            to: it.id,
-            label: l?.kind === "wifi" ? "Wi-Fi backhaul" : d?.uplink_local_port || l?.port || "LAN",
-            wifi: l?.kind === "wifi",
-          };
+          const connection = connectionByChild.get(it.id);
+          const from = parentOf.get(it.id) ?? topRouterId;
+          const reported = it.device ? linkOf.get(it.device.device_id) : undefined;
+          const saved = connection && connection.parent === from;
+          const medium = saved
+            ? connection.medium
+            : reported?.kind === "wifi"
+              ? "wifi_backhaul"
+              : "cable";
+          const look: LinkLook = saved ? connection.look : "confirmed";
+          const label = saved
+            ? connection.label
+            : reported?.kind === "wifi"
+              ? "Wi-Fi backhaul"
+              : it.device?.uplink_local_port || reported?.port || "LAN";
+          return { from, to: it.id, label, look, medium };
         }),
       ].filter((e) => byId.has(e.from) && byId.has(e.to))
     : [];
@@ -268,6 +398,132 @@ export default function NetworkTopologyGraph({
   const selectedClients = selected?.device
     ? (clientsByDevice.get(selected.device.device_id) ?? [])
     : [];
+  const selectedEdge = selected ? connectionByChild.get(selected.id) : undefined;
+  const selectedLine = selected ? graphEdges.find((e) => e.to === selected.id) : undefined;
+  const selectedChild: FixChild | null = selected?.device
+    ? selected.device.role === "router"
+      ? null
+      : { kind: "device", id: selected.device.device_id, name: selected.device.device_name }
+    : selected?.sw
+      ? { kind: "switch", id: selected.sw.id, name: selected.sw.name }
+      : null;
+  const childPorts = selectedChild
+    ? selected?.device
+      ? selected.device.ports.map((p) => p.name)
+      : selected?.sw
+        ? Array.from({ length: selected.sw.port_count }, (_, i) => "port " + (i + 1))
+        : []
+    : [];
+  useEffect(() => {
+    setFix(null);
+  }, [picked]);
+
+  function afterFix(child: FixChild, previous: ConnectionLink | null) {
+    setFix(null);
+    void onLinksChanged();
+    toast("Saved. You set this.", "ok", {
+      label: "Undo",
+      run: async () => {
+        try {
+          if (previous) await saveConnectionLink(toLinkInput(previous));
+          else await clearConnectionLink(child.kind, child.id);
+          void onLinksChanged();
+        } catch (e) {
+          toast(e instanceof Error ? e.message : "Could not undo the change", "bad");
+        }
+      },
+    });
+  }
+
+  async function notPluggedIn(child: FixChild, previous: ConnectionLink | null) {
+    setFix(null);
+    try {
+      await clearConnectionLink(child.kind, child.id);
+      void onLinksChanged();
+      const undo =
+        previous === null
+          ? undefined
+          : {
+              label: "Undo",
+              run: async () => {
+                try {
+                  await saveConnectionLink(toLinkInput(previous));
+                  void onLinksChanged();
+                } catch (e) {
+                  toast(e instanceof Error ? e.message : "Could not undo the change", "bad");
+                }
+              },
+            };
+      toast("Cleared. The graph shows what the devices report.", "ok", undo);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not clear the connection", "bad");
+    }
+  }
+
+  async function addSwitchHere(child: FixChild, edge: ConnectionEdge, name: string, ports: number) {
+    let created: NetworkSwitch;
+    try {
+      created = await apiJSON<NetworkSwitch>(
+        "/api/network/switches",
+        "POST",
+        { name, address: "", port_count: ports, notes: "" },
+        "Could not add the switch",
+      );
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not add the switch", "bad");
+      return;
+    }
+    const old = edge.link;
+    try {
+      await saveConnectionLink({
+        child_kind: child.kind,
+        child_id: child.id,
+        child_port: old.child_port,
+        parent_kind: "switch",
+        parent_id: created.id,
+        parent_port: "",
+        medium: "cable",
+      });
+      await saveConnectionLink({
+        child_kind: "switch",
+        child_id: created.id,
+        child_port: "",
+        parent_kind: old.parent_kind,
+        parent_id: old.parent_id,
+        parent_port: old.parent_port,
+        medium: old.medium,
+      });
+    } catch (e) {
+      await apiJSON<unknown>(
+        `/api/network/switches/${created.id}`,
+        "DELETE",
+        undefined,
+        "Could not remove the switch",
+      ).catch(() => undefined);
+      toast(e instanceof Error ? e.message : "Could not add the switch", "bad");
+      return;
+    }
+    void onLinksChanged();
+    setFix(null);
+    toast(`Added ${created.name}.`, "ok", {
+      label: "Undo",
+      run: async () => {
+        try {
+          if (old.state === "confirmed") await saveConnectionLink(toLinkInput(old));
+          else await clearConnectionLink(child.kind, child.id);
+          await apiJSON<unknown>(
+            `/api/network/switches/${created.id}`,
+            "DELETE",
+            undefined,
+            "Could not remove the switch",
+          );
+          void onLinksChanged();
+        } catch (e) {
+          toast(e instanceof Error ? e.message : "Could not undo the change", "bad");
+        }
+      },
+    });
+  }
 
   const clientChip = (c: GraphClient | null, x: number, y: number, more = 0) => {
     const tone = c ? (c.kind === "wired" ? "var(--cyan)" : "var(--violet)") : "var(--muted)";
@@ -362,28 +618,115 @@ export default function NetworkTopologyGraph({
             />,
           ];
         })}
-        {edges.map((e) => {
+        {graphEdges.map((e) => {
           const a = byId.get(e.from)!,
             b = byId.get(e.to)!;
+          const d = edgePath(a, b);
+          const wifi = e.medium !== "cable";
+          const dashed = e.look === "guess" || e.look === "unsure";
+          const stroke =
+            e.look === "unsure" ? "var(--muted)" : wifi ? "var(--violet)" : "var(--faint)";
+          // Keep the port label off a node and its client chips: walk points along the drawn
+          // line and use the middle-most free one. Long diagonals then label near a real gap
+          // instead of over a box.
+          const blocked = (x: number, y: number) =>
+            nodes.some((n) => {
+              const clients = n.device ? (clientsByDevice.get(n.device.device_id)?.length ?? 0) : 0;
+              const extra = (Math.min(clients, 4) + (clients > 4 ? 1 : 0)) * (CH + CGAP);
+              return x > n.x - 30 && x < n.x + NW + 30 && y > n.y - 14 && y < n.y + NH + 6 + extra;
+            });
+          const pointAt = (t: number) => {
+            if (b.y < a.y + NH + 8) {
+              const x1 = a.x < b.x ? a.x + NW : a.x,
+                x2 = a.x < b.x ? b.x : b.x + NW,
+                y = Math.min(a.y, b.y) + NH / 2;
+              return { x: x1 + (x2 - x1) * t, y };
+            }
+            const x1 = a.x + NW / 2,
+              y1 = a.y + NH,
+              x2 = b.x + NW / 2,
+              y2 = b.y,
+              mt = 1 - t;
+            return {
+              x: mt ** 3 * x1 + 3 * mt * mt * t * x1 + 3 * mt * t * t * x2 + t ** 3 * x2,
+              y:
+                mt ** 3 * y1 +
+                3 * mt * mt * t * (y1 + 24) +
+                3 * mt * t * t * (y2 - 24) +
+                t ** 3 * y2,
+            };
+          };
+          const labelAt =
+            [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9]
+              .map(pointAt)
+              .find((p) => !blocked(p.x, p.y)) ?? pointAt(0.5);
+          const mx = labelAt.x,
+            labelY = labelAt.y;
+          const selectable = e.to !== router?.device_id && e.to !== foreign?.id;
           return (
-            <g key={e.from + "-" + e.to}>
+            <g
+              key={e.from + "-" + e.to}
+              className={"topo-edge" + (selectable ? "" : " fixed")}
+              role={selectable ? "button" : undefined}
+              tabIndex={selectable ? 0 : undefined}
+              aria-label={selectable ? `Show ${b.label} and where it is plugged in` : undefined}
+              onClick={selectable ? () => setPicked(e.to) : undefined}
+              onKeyDown={
+                selectable
+                  ? (ev) => {
+                      if (ev.key === "Enter" || ev.key === " ") {
+                        ev.preventDefault();
+                        setPicked(e.to);
+                      }
+                    }
+                  : undefined
+              }
+            >
+              <title>
+                {linkLookWord[e.look]} · {e.label}
+              </title>
+              {selectable && (
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="transparent"
+                  strokeWidth="12"
+                  pointerEvents="stroke"
+                />
+              )}
               <path
-                d={edgePath(a, b)}
+                d={d}
                 fill="none"
-                stroke={e.wifi ? "var(--violet)" : "var(--faint)"}
+                stroke={stroke}
                 strokeWidth="1.5"
-                strokeDasharray={e.wifi ? "5 4" : undefined}
+                strokeDasharray={dashed ? "5 4" : undefined}
               />
               {e.label && (
                 <text
-                  x={(a.x + NW / 2 + b.x + NW / 2) / 2}
-                  y={(a.y + NH + b.y) / 2}
+                  x={mx}
+                  y={labelY - 9}
                   fill="var(--muted)"
                   fontSize="8.5"
                   textAnchor="middle"
+                  pointerEvents="none"
                 >
                   {e.label}
                 </text>
+              )}
+              {e.look === "unsure" && (
+                <g pointerEvents="none">
+                  <circle cx={mx} cy={labelY} r={6.5} fill="var(--surface)" stroke="var(--muted)" />
+                  <text
+                    x={mx}
+                    y={labelY + 3}
+                    fill="var(--muted)"
+                    fontSize="9"
+                    fontWeight="700"
+                    textAnchor="middle"
+                  >
+                    ?
+                  </text>
+                </g>
               )}
             </g>
           );
@@ -414,8 +757,9 @@ export default function NetworkTopologyGraph({
         })}
         {nodes.map((n, idx) => {
           const count = n.device ? (clientsByDevice.get(n.device.device_id)?.length ?? 0) : 0;
-          const tone =
-            n.kind === "internet"
+          const tone = n.unmanaged
+            ? "var(--muted)"
+            : n.kind === "internet"
               ? "var(--cyan)"
               : n.kind === "router"
                 ? "var(--primary)"
@@ -423,7 +767,7 @@ export default function NetworkTopologyGraph({
           return (
             <g
               key={n.id}
-              className="topo-node"
+              className={"topo-node" + (n.unmanaged ? " unmanaged" : "")}
               role="button"
               tabIndex={0}
               aria-label={`${clip(n.label, 18)}${clip(n.sub, 30)}${count > 0 ? `${count} cl` : ""}`}
@@ -445,14 +789,17 @@ export default function NetworkTopologyGraph({
                 width={NW}
                 height={NH}
                 rx={10}
-                fill="var(--surface-3)"
+                fill={n.unmanaged ? "var(--surface-2)" : "var(--surface-3)"}
                 stroke={
                   picked === n.id
                     ? "var(--primary)"
                     : n.kind === "internet"
                       ? "var(--cyan)"
-                      : "var(--faint)"
+                      : n.unmanaged
+                        ? "var(--muted)"
+                        : "var(--faint)"
                 }
+                strokeDasharray={n.unmanaged ? "5 4" : undefined}
                 strokeWidth={picked === n.id ? 2 : 1.2}
               />
               <circle
@@ -542,41 +889,112 @@ export default function NetworkTopologyGraph({
       </svg>
       <div className="topo-legend">
         <span>
-          <i className="topo-line" />
-          Wired
+          <i className="topo-line confirmed" />
+          You set this
+        </span>
+        <span>
+          <i className="topo-line seen" />
+          Seen
+        </span>
+        <span>
+          <i className="topo-line guess" />
+          Best guess
+        </span>
+        <span>
+          <i className="topo-line unsure" />
+          Not sure <b aria-hidden="true">?</b>
         </span>
         <span>
           <i className="topo-line wifi" />
           Wi-Fi backhaul
         </span>
-        <span>
-          <i className="topo-dot wired" />
-          Wired client
-        </span>
-        <span>
-          <i className="topo-dot wifi" />
-          Wi-Fi client
-        </span>
-        <span>
-          <i className="topo-dot" />
-          Warning
-        </span>
-        <span className="muted">Read-only; click a device for all clients.</span>
+        <span className="muted">Click a device or a line to fix where it is plugged in.</span>
       </div>
       {selected && (
         <div className="topo-detail" aria-live="polite">
           <div>
-            <b>{selected.label}</b>
+            <b>{selected.detailTitle ?? selected.label}</b>
             <small>
               {selected.device
                 ? `${roleText(selected.device)} · ${selected.device.address} · ${statusText[selected.device.status]}${selected.device.release ? " · OpenWrt " + selected.device.release : ""}`
-                : selected.sw
-                  ? `Unmanaged switch${selected.sw.port_count ? " · " + selected.sw.port_count + " ports" : ""}${selected.sw.address ? " · " + selected.sw.address : ""}${selected.sw.notes ? " · " + selected.sw.notes : ""}`
-                  : "Unmanaged switch"}
+                : selected.unmanaged
+                  ? (selected.detailText ?? "Not managed by OpenManage. Read-only gateway node.")
+                  : selected.sw
+                    ? `Unmanaged switch${selected.sw.port_count ? " · " + selected.sw.port_count + " ports" : ""}${selected.sw.address ? " · " + selected.sw.address : ""}${selected.sw.notes ? " · " + selected.sw.notes : ""}`
+                    : selected.kind === "internet"
+                      ? "Internet uplink"
+                      : "Unmanaged switch"}
             </small>
+            {selectedEdge && (
+              <small className="topo-link-line">
+                Plugged into <b>{byId.get(selectedEdge.parent)?.label ?? "unknown"}</b> ·{" "}
+                {selectedEdge.label}{" "}
+                <StatusPill tone={lookTone[selectedEdge.look]}>
+                  {linkLookWord[selectedEdge.look]}
+                </StatusPill>
+              </small>
+            )}
+            {!selectedEdge && selected.device?.role === "router" && (
+              <small>This router is the top of your network. Its WAN goes to the internet.</small>
+            )}
+            {!selectedEdge && selected.unmanaged && (
+              <small>
+                Gateway upstream of your access points. OpenManage never logs in or changes it.
+              </small>
+            )}
+            {!selectedEdge &&
+              selected.kind !== "internet" &&
+              !selected.unmanaged &&
+              selected.device?.role !== "router" && (
+                <small>
+                  No saved connection. The line shows what the devices last reported
+                  {selectedLine
+                    ? `: ${byId.get(selectedLine.from)?.label ?? "unknown"} · ${selectedLine.label}`
+                    : "."}
+                </small>
+              )}
             {selected.device?.reason && <small>{selected.device.reason}</small>}
+            {canEdit && selectedChild && (
+              <div className="row-actions topo-fix-actions">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setFix(fix === "change" ? null : "change")}
+                >
+                  Change where this is plugged in
+                </Button>
+                {selectedEdge && selectedEdge.medium === "cable" && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setFix(fix === "switch" ? null : "switch")}
+                  >
+                    Add a switch here
+                  </Button>
+                )}
+                {selectedEdge && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void notPluggedIn(selectedChild, selectedEdge.link)}
+                  >
+                    Not plugged in like this
+                  </Button>
+                )}
+              </div>
+            )}
+            {canEdit && selected?.sw === undefined && selected.kind === "switch" && (
+              <small className="muted">
+                This switch is only named on a device's Wiring card. Add it to the switch list to
+                change its own uplink.
+              </small>
+            )}
           </div>
-          {selected.sw ? (
+          {selected.unmanaged ? (
+            <small className="muted">
+              Unmanaged gateway. No device page, credentials, or edit actions.
+            </small>
+          ) : selected.sw ? (
             <small className="muted">
               Shown as one box. OpenManage does not read this switch's ports or clients.
             </small>
@@ -607,6 +1025,24 @@ export default function NetworkTopologyGraph({
             </button>
           )}
         </div>
+      )}
+      {selected && selectedChild && fix === "change" && (
+        <ConnectionFixForm
+          child={selectedChild}
+          childPorts={childPorts}
+          devices={devices}
+          switches={switches}
+          current={selectedEdge?.link ?? null}
+          onCancel={() => setFix(null)}
+          onSaved={(previous) => afterFix(selectedChild, previous)}
+        />
+      )}
+      {selected && selectedChild && selectedEdge && fix === "switch" && (
+        <AddSwitchForm
+          childName={selectedChild.name}
+          onCancel={() => setFix(null)}
+          onAdd={(name, ports) => void addSwitchHere(selectedChild, selectedEdge, name, ports)}
+        />
       )}
       {selected?.device && selectedClients.length > 0 && (
         <p className="topo-hint">

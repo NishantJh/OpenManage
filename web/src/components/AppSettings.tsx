@@ -1,9 +1,20 @@
 import { useEffect, useState } from "react";
-import { Bell, Clock, Plug, SlidersHorizontal, Users } from "lucide-react";
+import { Bell, Clock, Palette, Plug, SlidersHorizontal, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Device, MonitoringSettings, Role } from "../types";
 import { advancedPages, navigate, pages, pathOf } from "../nav";
-import { Disclosure, Tabs } from "./ui";
+import {
+  APPEARANCE_EVENT,
+  Card,
+  Disclosure,
+  Field,
+  Segmented,
+  Tabs,
+  Toggle,
+  appearanceLabels,
+  readAppearancePrefs,
+  saveAppearancePrefs,
+} from "./ui";
 import FleetSettings from "./FleetSettings";
 import SharedWifiSettings from "./SharedWifiSettings";
 import MonitoringScheduleCard from "./MonitoringScheduleCard";
@@ -14,6 +25,7 @@ import ChatDestinations from "./ChatDestinations";
 import HomeAssistantSettings from "./HomeAssistantSettings";
 import HomeAssistantPlacement from "./HomeAssistantPlacement";
 import UsersSection from "./UsersSection";
+import StatusLogsCard from "./devices/StatusLogsCard";
 import type { SettingsTab } from "./SettingsLink";
 
 const tabs: { key: SettingsTab; label: string; icon: ReactNode }[] = [
@@ -21,6 +33,7 @@ const tabs: { key: SettingsTab; label: string; icon: ReactNode }[] = [
   { key: "schedules", label: "Schedules", icon: <Clock size={15} /> },
   { key: "notifications", label: "Notifications", icon: <Bell size={15} /> },
   { key: "integrations", label: "Integrations", icon: <Plug size={15} /> },
+  { key: "appearance", label: "Appearance", icon: <Palette size={15} /> },
   { key: "people", label: "People", icon: <Users size={15} /> },
 ];
 const validTabs = new Set<SettingsTab>(tabs.map((t) => t.key));
@@ -28,6 +41,59 @@ const validTabs = new Set<SettingsTab>(tabs.map((t) => t.key));
 function tabFromURL(): SettingsTab {
   const t = new URLSearchParams(window.location.search).get("tab") as SettingsTab | null;
   return t && validTabs.has(t) ? t : "general";
+}
+
+function AppearanceCard() {
+  const [prefs, setPrefs] = useState(readAppearancePrefs);
+  useEffect(() => {
+    const sync = () => setPrefs(readAppearancePrefs());
+    window.addEventListener(APPEARANCE_EVENT, sync);
+    return () => window.removeEventListener(APPEARANCE_EVENT, sync);
+  }, []);
+  return (
+    <Card
+      icon={<Palette size={16} aria-hidden="true" />}
+      tone="violet"
+      title={appearanceLabels.heading}
+      subtitle={appearanceLabels.subtitle}
+    >
+      <div className="ui-stack">
+        <Field label={appearanceLabels.themeLabel} help={appearanceLabels.themeHelp}>
+          <Segmented
+            label={appearanceLabels.themeLabel}
+            value={prefs.theme}
+            onChange={(theme) => setPrefs(saveAppearancePrefs({ theme }))}
+            options={[
+              { value: "light", label: appearanceLabels.themeLight },
+              { value: "dark", label: appearanceLabels.themeDark },
+            ]}
+          />
+        </Field>
+        <Field label={appearanceLabels.densityLabel} help={appearanceLabels.densityHelp}>
+          <Segmented
+            label={appearanceLabels.densityLabel}
+            value={prefs.density}
+            onChange={(density) => setPrefs(saveAppearancePrefs({ density }))}
+            options={[
+              { value: "comfortable", label: appearanceLabels.densityComfortable },
+              { value: "compact", label: appearanceLabels.densityCompact },
+            ]}
+          />
+        </Field>
+        <Toggle
+          label={appearanceLabels.motionLabel}
+          checked={prefs.motion === "reduce"}
+          stateText={
+            (prefs.motion === "reduce" ? "On" : "Off") + " · " + appearanceLabels.motionHelp
+          }
+          onChange={(on) => setPrefs(saveAppearancePrefs({ motion: on ? "reduce" : "standard" }))}
+        />
+        <p className="field-help">
+          <b>{appearanceLabels.depthLabel}:</b> {appearanceLabels.depthNote}
+        </p>
+      </div>
+    </Card>
+  );
 }
 
 // One home for app-wide settings (F1): fleet time/NTP, schedules, notifications and
@@ -94,6 +160,7 @@ export default function AppSettings({
   if (role !== "admin")
     return (
       <div className="settings-page">
+        <AppearanceCard />
         <AdvancedPages />
         <div className="notice">Only administrators can change the other app settings.</div>
       </div>
@@ -115,24 +182,13 @@ export default function AppSettings({
         <>
           <AdvancedPages />
           <section className="audit-section">
-            <div className="section-head">
-              <div className="settings-lead">
-                <span className="ui-tile ui-tile-violet">
-                  <Clock size={16} />
-                </span>
-                <div>
-                  <h2>Time and NTP for all devices</h2>
-                  <p>
-                    Set it once for every device. A single device overrides its role, which
-                    overrides all devices.
-                  </p>
-                </div>
-              </div>
-            </div>
             <FleetSettings devices={devices} onChanged={onChanged} />
           </section>
           <section className="audit-section">
             <SharedWifiSettings devices={devices} onChanged={onChanged} />
+          </section>
+          <section className="audit-section">
+            <StatusLogsCard />
           </section>
         </>
       )}
@@ -146,68 +202,22 @@ export default function AppSettings({
       )}
       {tab === "notifications" && (
         <section className="audit-section">
-          <div className="section-head">
-            <div className="settings-lead">
-              <span className="ui-tile ui-tile-amber">
-                <Bell size={16} />
-              </span>
-              <div>
-                <h2>Notifications</h2>
-                <p>Device alerts and the chats a guest Wi-Fi QR can be sent to.</p>
-              </div>
-            </div>
-          </div>
           <ChatDestinations onChanged={onChanged} />
         </section>
       )}
       {tab === "integrations" && (
         <div className="settings-stack">
           <section className="audit-section">
-            <div className="section-head">
-              <div className="settings-lead">
-                <span className="ui-tile ui-tile-blue">
-                  <Plug size={16} />
-                </span>
-                <div>
-                  <h2>Home Assistant</h2>
-                  <p>
-                    Publish room counts over MQTT. Counts only; nothing is written to Home
-                    Assistant.
-                  </p>
-                </div>
-              </div>
-            </div>
             <HomeAssistantSettings onChanged={onChanged} />
           </section>
           <section className="audit-section">
-            <div className="section-head">
-              <div className="settings-lead">
-                <span className="ui-tile ui-tile-teal">
-                  <SlidersHorizontal size={16} />
-                </span>
-                <div>
-                  <h2>Home Assistant room hints</h2>
-                  <p>Read-only. Home Assistant devices with a room train the room map.</p>
-                </div>
-              </div>
-            </div>
             <HomeAssistantPlacement onChanged={onChanged} />
           </section>
         </div>
       )}
+      {tab === "appearance" && <AppearanceCard />}
       {tab === "people" && (
         <section className="audit-section">
-          <div className="section-head">
-            <div className="settings-lead">
-              <span className="ui-tile ui-tile-pink">
-                <Users size={16} />
-              </span>
-              <div>
-                <h2>People</h2>
-                <p>Who can sign in to OpenManage, and what they can do.</p>
-              </div>
-            </div>
-          </div>
           <UsersSection currentUsername={username} onChanged={onChanged} />
         </section>
       )}

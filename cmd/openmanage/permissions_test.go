@@ -38,3 +38,14 @@ func TestPermissionTableMatchesCode(t *testing.T) {
 		}
 	}
 }
+
+func TestSeeClientMACsAdminOnly(t *testing.T) {
+	if !canDo(roleAdmin, "see_client_macs") {
+		t.Fatal("admin must see full client MACs")
+	}
+	for _, r := range []string{"operator", "viewer", ""} {
+		if canDo(r, "see_client_macs") {
+			t.Fatalf("role %q must not see full client MACs", r)
+		}
+	}
+}

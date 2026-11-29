@@ -610,7 +610,7 @@ func (a *app) autoChannelStatus(w http.ResponseWriter, r *http.Request) {
 		rows.Close()
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"settings": set, "radios": radios, "changes": changes,
-		"radar": a.loadACRadar(ctx), "paused": acPreflight(set, time.Now(), false)})
+		"radar": a.loadACRadar(ctx), "paused": acPreflight(set, time.Now(), false), "dfs_unlocked": dfsUnlocked})
 }
 
 // acRadarEvent is one stored radar detection as the Wi-Fi page shows it: a count per channel,

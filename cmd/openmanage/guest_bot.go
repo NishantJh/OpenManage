@@ -422,18 +422,35 @@ func (a *app) handleGuestBotUpdate(ctx context.Context, destinationID, token str
 	if !ok {
 		return
 	}
-	args, ok := parseGuestBotCommand(msg.Text)
-	if !ok {
-		return
-	}
 	if a.guestBot == nil {
 		return
+	}
+	// E4 is dark: while the gate is false the command is ignored like any unknown text,
+	// so the bot behaves exactly as before.
+	createArgs, isCreate := []string(nil), false
+	if guestBotCreateUnlocked {
+		createArgs, isCreate = parseGuestBotCreateCommand(msg.Text)
+	}
+	var args []string
+	if !isCreate {
+		var ok bool
+		args, ok = parseGuestBotCommand(msg.Text)
+		if !ok {
+			return
+		}
 	}
 	if ok, _ := a.guestBot.rate.allow(destinationID+"|"+chatID, time.Now()); !ok {
 		return
 	}
+	if isCreate {
+		result, lifetimeSeconds := a.runGuestBotCreate(ctx, destinationID, token, msg.Chat.ID, role, keyText, client, createArgs)
+		if err := a.auditGuestBotCommand(ctx, destinationID, chatID, "/guestnetwork", result, lifetimeSeconds); err != nil {
+			log.Printf("guest bot: could not record a command for destination %s", destinationID)
+		}
+		return
+	}
 	result, lifetimeSeconds := a.runGuestBotCommand(ctx, destinationID, token, msg.Chat.ID, role, keyText, client, args)
-	if err := a.auditGuestBotCommand(ctx, destinationID, chatID, result, lifetimeSeconds); err != nil {
+	if err := a.auditGuestBotCommand(ctx, destinationID, chatID, "/guestqr", result, lifetimeSeconds); err != nil {
 		log.Printf("guest bot: could not record a command for destination %s", destinationID)
 	}
 }
@@ -678,7 +695,7 @@ func (a *app) runGuestBotCommand(ctx context.Context, destinationID, token strin
 
 // auditGuestBotCommand records the command name, result and requested lifetime. It never
 // records message text, the token, a temporary key or the standing passphrase.
-func (a *app) auditGuestBotCommand(ctx context.Context, destinationID, chatID, result string, lifetimeSeconds int) error {
+func (a *app) auditGuestBotCommand(ctx context.Context, destinationID, chatID, command, result string, lifetimeSeconds int) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	tx, err := a.db.Begin(ctx)
@@ -686,7 +703,7 @@ func (a *app) auditGuestBotCommand(ctx context.Context, destinationID, chatID, r
 		return err
 	}
 	defer tx.Rollback(ctx)
-	details := map[string]any{"chat_id": chatID, "command": "/guestqr", "result": result}
+	details := map[string]any{"chat_id": chatID, "command": command, "result": result}
 	if lifetimeSeconds > 0 {
 		details["lifetime_seconds"] = lifetimeSeconds
 	}
@@ -1040,6 +1057,9 @@ func (a *app) putGuestBot(w http.ResponseWriter, r *http.Request) {
 		// request forever; any row left behind is still selected by the expiry loop.
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
 		expired = a.expireBotGuestKeys(ctx)
+		if guestBotCreateUnlocked {
+			a.expireBotGuestNetworks(ctx, true)
+		}
 		cancel()
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"killed": *in.Killed, "expired_bot_keys": expired})

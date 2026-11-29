@@ -658,3 +658,122 @@ func (a *app) attentionSetupItems(ctx context.Context, now time.Time) ([]attenti
 	}
 	return out, nil
 }
+
+func (a *app) attentionIGMPItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	_, iptv, _, _ := a.loadIGMPContextFromStore(ctx)
+	if len(iptv) == 0 {
+		return nil, nil
+	}
+	rows, err := a.db.Query(ctx, `SELECT id::text, name FROM devices WHERE role='router' ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []attentionItem{}
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		if cfgs, err := a.stateConfigs(ctx, []string{id}); err == nil {
+			if sc, ok := cfgs[id]; ok {
+				enabled := false
+				for _, b := range listBridgeStates(sc.Cfg) {
+					if b.IGMPSnooping {
+						enabled = true
+						break
+					}
+				}
+				if enabled {
+					continue
+				}
+			}
+		}
+		out = append(out, igmpAttentionItem(id, name, fmt.Sprintf("Multicast/IPTV traffic detected (%s).", strings.Join(iptv, ", ")), now))
+	}
+	return out, rows.Err()
+}
+
+const watchcatRestartBreakerLimit = 3
+
+func (a *app) attentionWatchcatItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	rows, err := a.db.Query(ctx, `SELECT dc.device_id::text, d.name, COUNT(*), MAX(dc.created_at)
+		FROM device_changes dc
+		JOIN devices d ON d.id = dc.device_id
+		WHERE dc.source = 'watchcat' AND dc.created_at >= $1
+		GROUP BY dc.device_id, d.name
+		ORDER BY d.name, dc.device_id`, now.Add(-24*time.Hour))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []attentionItem{}
+	for rows.Next() {
+		var id, name string
+		var restarts int
+		var last time.Time
+		if err := rows.Scan(&id, &name, &restarts, &last); err != nil {
+			return nil, err
+		}
+		if restarts <= 0 {
+			continue
+		}
+		out = append(out, watchcatAttentionItem(id, name, restarts, last))
+	}
+	return out, rows.Err()
+}
+
+func watchcatAttentionItem(deviceID, deviceName string, restarts int, since time.Time) attentionItem {
+	sev := "warning"
+	title := fmt.Sprintf("%s restarted automatically after losing its connection", deviceName)
+	detail := fmt.Sprintf("Watchcat recorded %d automatic restart%s in the last 24 hours.", restarts, attentionPlural(restarts))
+	if restarts >= watchcatRestartBreakerLimit {
+		sev = "problem"
+		title = fmt.Sprintf("Watchcat paused on %s after %d restarts", deviceName, restarts)
+		detail = "The 24-hour restart limit (3) stopped automatic restarts to prevent a reboot loop. Check the upstream connection before re-enabling."
+	}
+	return attentionItem{
+		Key:         "watchcat:" + deviceID,
+		Severity:    sev,
+		Source:      "watchcat",
+		Devices:     []attentionDevice{{ID: deviceID, Name: deviceName}},
+		Title:       title,
+		Detail:      detail,
+		Action:      attentionAction{Kind: "navigate", Path: "/settings/" + deviceID + "?page=system", Label: "Open settings"},
+		Since:       since,
+		Dismissible: false,
+	}
+}
+
+func (a *app) attentionHTTPSCertItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	rows, err := a.db.Query(ctx, `SELECT dr.device_id::text, d.name, dr.fields
+		FROM device_records dr
+		JOIN devices d ON d.id = dr.device_id
+		WHERE dr.category='system' AND dr.entity=$1
+		ORDER BY d.name, dr.device_id`, httpsCertEntity)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []attentionItem{}
+	cutoff := now.Add(httpsCertExpiryWarnDays * 24 * time.Hour)
+	for rows.Next() {
+		var id, name string
+		var fields map[string]string
+		if err := rows.Scan(&id, &name, &fields); err != nil {
+			return nil, err
+		}
+		notAfter, err := time.Parse(time.RFC3339, fields["not_after"])
+		if err != nil {
+			continue
+		}
+		if notAfter.Before(cutoff) {
+			subj := fields["subject"]
+			if subj == "" {
+				subj = name
+			}
+			out = append(out, httpsCertExpiryAttentionItem(id, name, subj, notAfter, now))
+		}
+	}
+	return out, rows.Err()
+}

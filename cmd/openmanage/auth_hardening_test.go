@@ -65,6 +65,9 @@ func TestLoginLimitsPerUserAndCSRFBinding(t *testing.T) {
 	saved := loginAttempts
 	loginAttempts = newLoginRateLimiter(3, time.Minute, time.Minute, 100)
 	defer func() { loginAttempts = saved }()
+	savedSleep := loginFailureSleep
+	loginFailureSleep = 0
+	defer func() { loginFailureSleep = savedSleep }()
 	hash, _ := bcrypt.GenerateFromPassword([]byte("right-password-12"), bcrypt.MinCost)
 	for _, n := range []string{"alice", "bob"} {
 		if _, err := db.Exec(ctx, `INSERT INTO users(username,password_hash,role) VALUES($1,$2,'admin')`, n, string(hash)); err != nil {

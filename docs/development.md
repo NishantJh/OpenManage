@@ -91,6 +91,7 @@ The dedicated Ubuntu VM is the persistent runner for trusted main-branch CI, sch
 ### Security rules
 
 - The repository is private and PRs come only from the owner, so PR jobs may use self-hosted runners via `CI_RUNNER`. If it ever becomes public, set `CI_RUNNER` back to nothing or restore `ubuntu-latest` for `pull_request` jobs: a PR can edit its own workflow files.
+- No GitHub Actions artifacts or caches for sharing (the free 0.5 GB storage fills). Failed layout-guard screenshots stay on the runner at `~/ci-out/layout-guard/<run>-<attempt>` (pruned after 7 days); agents re-run `scripts/ui-layout-guard.mjs --serve` locally. Docker build cache lives in GHCR (`:buildcache` tag). Only `dependency-metadata` (1 day, tiny, job-to-job) remains.
 - Self-hosted workflows execute only trusted code from `main`. Any `workflow_dispatch` job targeting this runner must reject refs other than `refs/heads/main`.
 - Do not use `pull_request_target` to check out or execute PR code.
 - Keep runner service accounts unprivileged. Do not grant blanket passwordless sudo, membership in the `sudo` group, or passwordless access to general-purpose `ip`, `iptables`, `sysctl`, `chmod`, or shell commands.
@@ -218,6 +219,16 @@ Before deleting, `--apply` writes local backup refs under `refs/backup/prune-<st
 `--prune-runs=N` deletes completed workflow runs older than N days (default 7). It works on its own, with or without branch deletions, and keeps runs whose branch has an open pull request. Deleting runs also deletes their logs and artifacts, so this cannot be undone. Without `--apply` it only prints how many runs would go.
 
 Repository settings already delete branches on merge, so this covers work pushed outside that flow: agent branches, rebases, and direct pushes. It does not prune workflow files, because every file in `.github/workflows/` is part of the CI contract in [AGENTS.md](../AGENTS.md). The script reads at most 2000 pull requests; past that, older merged branches are kept rather than deleted.
+
+## Outside agents (handoff briefs)
+
+Handoff briefs for outside agents sit in `docs/handoffs/`. A brief is deleted once every item in it is merged or closed, and only the durable rules move here; the history stays in git.
+
+- Branch `ext/<function>` from the latest `main`. Never put a tool name (`claude`, `glm`, `ai`) in a branch.
+- Draft pull request titled `[ext] ...`, one task per pull request, one commit per task, and each commit builds and passes tests alone. An item that turns out to be done already is skipped and named in the pull request body, with the pull request or commit that closed it.
+- Before starting, check open pull requests and those merged in the last few days. Stop if an open pull request touches the same files.
+- Never self-merge. The owner or a reviewer merges after the checks on the exact head are green, as [AGENTS.md](../AGENTS.md) requires.
+- A UI brief's pull request body carries the side-by-side images and an empty "Differs from mockup" list. When a tool adds a hidden attribution comment naming the requesting account, it goes first in the body.
 
 ## Static analysis (gosec + Semgrep)
 

@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Eye, RefreshCw, ShieldCheck, Undo2 } from "lucide-react";
+import { Eye, Info, RefreshCw, ShieldCheck, Undo2 } from "lucide-react";
 import type {
   ConfigChangeBatchRecord,
   Device,
@@ -7,6 +8,7 @@ import type {
   PendingSectionOp,
   SettingField,
 } from "../types";
+import { DFS_CHECK_SECONDS, dfsApplyText, isDFSChannel } from "../dfsChannels";
 import {
   Button,
   Callout,
@@ -25,6 +27,22 @@ import {
   type ApplyPhase,
 } from "./settingsHelpers";
 
+// DfsApplyCountdown counts the radar check in plain seconds while a DFS batch applies. The
+// server may need longer than the check; after 0 s the line says the radio stays off until the
+// check finishes instead of claiming success.
+function DfsApplyCountdown() {
+  const [left, setLeft] = useState(DFS_CHECK_SECONDS);
+  useEffect(() => {
+    const id = window.setInterval(() => setLeft((s) => (s > 0 ? s - 1 : 0)), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <div className="notice" role="status">
+      <Info size={14} /> {dfsApplyText(left)}
+    </div>
+  );
+}
+
 export default function SettingsReviewDrawer({
   open,
   onClose,
@@ -41,6 +59,7 @@ export default function SettingsReviewDrawer({
   onAckRouterMoveChange,
   hasAddressChange,
   addressChange,
+  defaultRouteChange,
   managementChange,
   typedName,
   onTypedNameChange,
@@ -76,6 +95,7 @@ export default function SettingsReviewDrawer({
   onAckRouterMoveChange: (v: boolean) => void;
   hasAddressChange: boolean;
   addressChange: boolean;
+  defaultRouteChange: boolean;
   managementChange: boolean;
   typedName: string;
   onTypedNameChange: (v: string) => void;
@@ -99,6 +119,17 @@ export default function SettingsReviewDrawer({
   if (!open) return null;
 
   const totalCount = changedFields.length + sectionOps.length;
+  // The stored preview knows what the server will ask for, including an undo preview whose
+  // items are not in the local basket at all.
+  const previewNeedsName = Boolean(
+    preview?.changes.some((c) => c.management || c.address_change || c.default_route),
+  );
+  const typedNameRequired = hasAddressChange || defaultRouteChange || previewNeedsName;
+  // A DFS batch waits for the radar check; the apply card then shows its own countdown and a
+  // longer rollback window (docs/settings-full.md 5.6).
+  const hasDfsChange = Boolean(
+    preview?.changes.some((c) => c.setting.endsWith(".channel") && isDFSChannel(c.new_value)),
+  );
   const title =
     applyPhase === "applying"
       ? "Applying changes"
@@ -139,6 +170,7 @@ export default function SettingsReviewDrawer({
         {noticeMessage && applyPhase !== "applied" && <div className="notice">{noticeMessage}</div>}
 
         {applyPhase !== "idle" && <SubSteps steps={applyProgressSteps(applyPhase)} />}
+        {applyPhase === "applying" && hasDfsChange && <DfsApplyCountdown />}
 
         {applyPhase === "applied" && applyResult && (
           <Callout
@@ -212,10 +244,12 @@ export default function SettingsReviewDrawer({
                     {c.op ? (
                       <span className="config-value">
                         {c.op === "add_section"
-                          ? `Add ${c.section_type ?? "section"}`
+                          ? `Add ${c.section_type ?? "section"}: ${nice(c.new_value || "(empty)")}`
                           : c.op === "delete_section"
                             ? `Delete ${c.section}`
-                            : `Reorder ${c.section_type ?? "sections"} (${c.order?.length ?? 0})`}
+                            : c.op === "edit_section"
+                              ? `Edit ${c.section}: ${nice(c.old_value || "(empty)")} → ${nice(c.new_value || "(empty)")}`
+                              : `Reorder ${c.section_type ?? "sections"} (${c.order?.length ?? 0})`}
                       </span>
                     ) : (
                       <>
@@ -227,8 +261,10 @@ export default function SettingsReviewDrawer({
                 ))}
               </div>
               <small className="field-help">
-                Expires {shortTime(preview.expires_at)}. Applying arms a 60-second OpenWrt rollback
-                and verifies over a fresh connection.
+                Expires {shortTime(preview.expires_at)}. Applying arms a{" "}
+                {hasDfsChange ? "3-minute" : "60-second"} OpenWrt rollback and verifies over a fresh
+                connection.
+                {hasDfsChange && " The radio is checked for radar before the change is kept."}
               </small>
               {managementChange && (
                 <div className="notice">
@@ -237,9 +273,15 @@ export default function SettingsReviewDrawer({
                   undone from history.
                 </div>
               )}
-              {(hasAddressChange || addressChange) && (
+              {(defaultRouteChange || preview?.changes.some((c) => c.default_route)) && (
+                <div className="notice">
+                  This replaces the default route, which can cut internet access for every device.
+                  Type the device name to confirm.
+                </div>
+              )}
+              {(typedNameRequired || addressChange) && (
                 <TextInput
-                  label={`Type ${device?.name || "the device name"} to confirm the network address change`}
+                  label={`Type ${device?.name || "the device name"} to confirm the network change`}
                   ariaLabel="Type the device name"
                   autoComplete="off"
                   value={typedName}
@@ -251,7 +293,7 @@ export default function SettingsReviewDrawer({
               variant="primary"
               type="button"
               icon={<ShieldCheck size={15} />}
-              disabled={busy || (addressChange && typedName !== (device?.name ?? ""))}
+              disabled={busy || (typedNameRequired && typedName !== (device?.name ?? ""))}
               onClick={onApply}
             >
               {busy ? "Applying…" : "Apply with rollback"}
@@ -303,9 +345,9 @@ export default function SettingsReviewDrawer({
                 label="I understand this device is the router or hands out addresses: every device on the network loses internet until it reconnects."
               />
             )}
-            {(hasAddressChange || addressChange) && (
+            {(hasAddressChange || defaultRouteChange) && (
               <TextInput
-                label={`Type ${device?.name || "the device name"} to confirm the network address change`}
+                label={`Type ${device?.name || "the device name"} to confirm the network change`}
                 ariaLabel="Type the device name"
                 autoComplete="off"
                 value={typedName}
@@ -321,7 +363,7 @@ export default function SettingsReviewDrawer({
                 totalCount === 0 ||
                 (hasDisruptiveChange && !ackDisruption) ||
                 (needsRouterMoveAck && !ackRouterMove) ||
-                (hasAddressChange && typedName !== (device?.name ?? ""))
+                ((hasAddressChange || defaultRouteChange) && typedName !== (device?.name ?? ""))
               }
             >
               Preview {totalCount || ""} change

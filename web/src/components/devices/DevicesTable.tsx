@@ -9,11 +9,13 @@ import {
   Wifi,
 } from "lucide-react";
 import { navigate } from "../../nav";
-import type { Device } from "../../types";
+import { hasManagedRouter, routerKindWords } from "../../networkMode";
+import type { Device, RouterKind } from "../../types";
 import StateFreshness from "../StateFreshness";
 import { filterByChip, needsYou, statusText, statusTone, type DeviceChip } from "./deviceFilters";
 import {
   Button,
+  Callout,
   Card,
   Checkbox,
   Chips,
@@ -40,10 +42,13 @@ export default function DevicesTable({
   onChip,
   onRefresh,
   onAdd,
+  onAddRouter,
   onQuery,
   columns,
   onColumns,
   expert = false,
+  apOnly = false,
+  routerKind = "unknown",
 }: {
   devices: Device[];
   filtered: Device[];
@@ -54,10 +59,13 @@ export default function DevicesTable({
   onChip: (chip: DeviceChip) => void;
   onRefresh?: () => void;
   onAdd: () => void;
+  onAddRouter?: () => void;
   onQuery: (query: string) => void;
   columns?: string[];
   onColumns?: (columns: string[]) => void;
   expert?: boolean;
+  apOnly?: boolean;
+  routerKind?: RouterKind;
 }) {
   const allKeys = ["device", "role", "status", "address", "firmware", "seen", "open"];
   const columnLabels: Record<string, string> = {
@@ -165,6 +173,21 @@ export default function DevicesTable({
               </div>
             </Disclosure>
           </div>
+        )}
+        {apOnly && !hasManagedRouter(devices) && roleFilter !== "access_point" && (
+          <Callout tone="info" className="devices-unmanaged-note">
+            <div className="devices-unmanaged-note-row">
+              <span>
+                Main router, not managed ({routerKindWords(routerKind)}). OpenManage tracks your
+                access points only.
+              </span>
+              {onAddRouter && (
+                <Button size="sm" variant="secondary" onClick={onAddRouter}>
+                  Add an OpenWrt router
+                </Button>
+              )}
+            </div>
+          </Callout>
         )}
         <DataTable
           rows={visible}

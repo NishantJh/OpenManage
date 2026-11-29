@@ -29,6 +29,7 @@ const (
 	entityDevice      = "device"
 	entityPackage     = "package"
 	entityResources   = "resources"
+	entityOffload     = "offload"
 	entityRadioUp     = "radio state"
 	entityUsteerSetup = "usteer setup"
 	entityLease       = "lease"
@@ -39,12 +40,16 @@ const (
 func recordDomain(category, entity string) string {
 	switch {
 	case category == "device",
+		category == "system" && entity == entityOffload,
 		category == "services" && entity == entityUsteerSetup,
 		category == "wifi" && (entity == entityRadioUp || entity == entityMeshUplink || entity == entityNeighSync ||
 			entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel):
 		return "facts"
 	case category == "addresses" && (entity == entityLease || entity == entityNeigh), isPortObservation(category, entity):
 		return "observations"
+	case category == "network" && (entity == entityStatusRoute || entity == entityStatusConnCount || entity == entityStatusCounter),
+		category == "device" && entity == entityStatusProcessSum:
+		return "facts"
 	}
 	return "config"
 }
@@ -56,6 +61,7 @@ func isConfigRecord(category, entity string) bool { return recordDomain(category
 func volatileRecord(category, entity string) bool {
 	return entity == entityLED || entity == entityResources || entity == entityRadioUp || entity == entityHealthDetail || entity == entityUsteerSetup ||
 		entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
+		entity == entityStatusRoute || entity == entityStatusConnCount || entity == entityStatusCounter || entity == entityStatusProcessSum ||
 		(isPortObservation(category, entity) && entity != entityLiveRoute && entity != entityPortSum)
 }
 
@@ -251,6 +257,13 @@ func syncDeviceFacts(ctx context.Context, tx pgx.Tx, deviceID string) error {
 func (a *app) ingestFactsAs(ctx context.Context, source, deviceID string, inv deviceInventory) {
 	if inv.Layout != nil {
 		a.ingestBoardFacts(ctx, source, deviceID, *inv.Layout)
+	}
+	if inv.MAC != "" {
+		a.ingestDeviceMAC(ctx, source, deviceID, inv.MAC)
+	}
+	if inv.Offload != nil {
+		a.ingestOffloadFacts(ctx, source, deviceID, *inv.Offload)
+		a.usageOffload.set(deviceID, inv.Offload.FlowOffloading, inv.Offload.FlowOffloadingHW)
 	}
 	recs := factsFromInventory(inv)
 	if len(recs) == 0 {

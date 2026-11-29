@@ -1,6 +1,6 @@
 import { useFocusTarget } from "../focus";
 import type { Dispatch, SetStateAction } from "react";
-import { Plus, RefreshCw, AlertTriangle, Info } from "lucide-react";
+import { Plus, RefreshCw, AlertTriangle, Info, Clock } from "lucide-react";
 import type {
   Device,
   AuditEvent,
@@ -36,7 +36,7 @@ import NetworkPathTest from "../components/NetworkPathTest";
 import Home from "../components/Home";
 import FloorPlan from "../components/floorplan/MapPage";
 import AppSettings from "../components/AppSettings";
-import { Button, Callout, CoachMark, PageHeader } from "../components/ui";
+import { Button, Callout, Card, CoachMark, PageHeader } from "../components/ui";
 
 const headings: Record<PageKey, [string, string]> = {
   home: ["Home", "What is running, and what needs you."],
@@ -113,6 +113,7 @@ export default function PageRouter({
   onRetryLoad,
   onRefreshDevices,
   onAdd,
+  onAddRouter,
   onPrepare,
   onEnroll,
   onHealthCheck,
@@ -147,6 +148,7 @@ export default function PageRouter({
   onRetryLoad: () => void;
   onRefreshDevices: () => Promise<void>;
   onAdd: () => void;
+  onAddRouter: (address?: string) => void;
   onPrepare: () => void;
   onEnroll: (d: Device) => void;
   onHealthCheck: (d: Device) => void;
@@ -179,6 +181,33 @@ export default function PageRouter({
           .filter((id): id is string => Boolean(id))
       : [],
   );
+  const showAdvancedCallout = simple && advancedPages.includes(page);
+  const topBanner = error ? (
+    <Callout tone="error" icon={<AlertTriangle size={15} />}>
+      <span>{error}</span>
+      <Button variant="secondary" size="sm" onClick={onRetryLoad}>
+        <RefreshCw size={15} /> Retry
+      </Button>
+    </Callout>
+  ) : page === "checks" && monitorError ? (
+    <Callout tone="error" icon={<AlertTriangle size={15} />}>
+      <span>{monitorError}</span>
+      <Button variant="secondary" size="sm" onClick={onReloadMonitoring}>
+        <RefreshCw size={15} /> Retry
+      </Button>
+    </Callout>
+  ) : notice ? (
+    <Callout tone="ok">
+      <span>{notice}</span>
+      <Button variant="secondary" size="sm" onClick={onDismissNotice}>
+        Dismiss
+      </Button>
+    </Callout>
+  ) : showAdvancedCallout ? (
+    <Callout tone="info" icon={<Info size={15} />}>
+      This is an advanced page. Simple mode hides it from the menu, but you can keep using it here.
+    </Callout>
+  ) : null;
   return (
     <section className="content" id="main-content" tabIndex={-1}>
       {!deviceRoute && page !== "home" && (
@@ -196,50 +225,21 @@ export default function PageRouter({
           }
         />
       )}
-      {simple && advancedPages.includes(page) && (
-        <Callout tone="info" icon={<Info size={15} />}>
-          This is an advanced page. Simple mode hides it from the menu, but you can keep using it
-          here.
-        </Callout>
-      )}
       <SectionTabs role={role} simple={simple} />
-      {notice && (
-        <div className="notice">
-          {notice}
-          <button onClick={onDismissNotice}>Dismiss</button>
-        </div>
-      )}
-      {error && (
-        <div className="error">
-          <AlertTriangle size={17} />
-          {error}
-          <button onClick={onRetryLoad}>
-            <RefreshCw size={15} /> Retry
-          </button>
-        </div>
-      )}
+      {topBanner}
       {page === "checks" && (
-        <div className="section-head">
-          <div>
-            <h2>Scheduled checks</h2>
-            <p>OpenManage keeps checking your devices even when this page is closed.</p>
-          </div>
-        </div>
-      )}
-      {page === "checks" &&
-        (can("update_monitoring_settings") ? (
-          <SettingsLink tab="schedules">The check interval and automatic checks</SettingsLink>
-        ) : (
-          <div className="notice">
-            An administrator sets the check interval and automatic checks.
-          </div>
-        ))}
-      {page === "checks" && monitorError && (
-        <div className="error">
-          <AlertTriangle size={17} />
-          {monitorError}
-          <button onClick={onReloadMonitoring}>Retry</button>
-        </div>
+        <Card
+          icon={<Clock size={16} />}
+          tone="indigo"
+          title="Scheduled checks"
+          subtitle="OpenManage keeps checking your devices even when this page is closed."
+        >
+          {can("update_monitoring_settings") ? (
+            <SettingsLink tab="schedules">The check interval and automatic checks</SettingsLink>
+          ) : (
+            <p className="muted">An administrator sets the check interval and automatic checks.</p>
+          )}
+        </Card>
       )}
       {page === "checks" && (
         <MonitoringHistory monitorHistory={monitorHistory} onRefresh={onReloadMonitoring} />
@@ -261,6 +261,7 @@ export default function PageRouter({
           onRemove={onRemove}
           onReviewChanges={onReviewChanges}
           onSetWifiAbsent={onSetWifiAbsent}
+          onAddRouter={onAddRouter}
           onChanged={onChanged}
         />
       )}
@@ -278,6 +279,7 @@ export default function PageRouter({
           error={error}
           onRefresh={onRefreshDevices}
           onAdd={onAdd}
+          onAddRouter={role === "readonly" ? undefined : onAddRouter}
           onQuery={onQuery}
         />
       )}
@@ -286,7 +288,9 @@ export default function PageRouter({
         (can("edit_settings_fields") ? (
           <DevicePickerPage kind="settings" devices={devices} />
         ) : (
-          <div className="notice">Device settings are available to administrators.</div>
+          <Card icon={<Info size={16} />} tone="gray" title="Device settings">
+            <p className="muted">Device settings are available to administrators.</p>
+          </Card>
         ))}
       {page === "appSettings" && (
         <AppSettings
@@ -301,32 +305,25 @@ export default function PageRouter({
       {page === "wifi" && (
         <WifiPage devices={devices} role={role} simple={simple} onChanged={onChanged} />
       )}
-      {page === "guestWifi" && <GuestWifiPage devices={devices} role={role} />}
-      {page === "ipam" && <Ipam role={role} simple={simple} />}
-      {page === "usage" && <Usage role={role} devices={devices} />}
+      {page === "guestWifi" && (
+        <GuestWifiPage devices={devices} role={role} simple={simple} onAddRouter={onAddRouter} />
+      )}
+      {page === "ipam" && <Ipam role={role} simple={simple} onAddRouter={onAddRouter} />}
+      {page === "usage" && (
+        <Usage role={role} devices={devices} simple={simple} onAddRouter={onAddRouter} />
+      )}
       {page === "network" && <NetworkTopology role={role} />}
-      {page === "networkPlan" && <NetworkPlan role={role} />}
-      {page === "networkPathTest" && <NetworkPathTest role={role} />}
+      {page === "networkPlan" && <NetworkPlan role={role} onAddRouter={onAddRouter} />}
+      {page === "networkPathTest" && (
+        <NetworkPathTest role={role} simple={simple} onAddRouter={onAddRouter} />
+      )}
       {page === "floorplan" && (
         <FloorPlan
           devices={devices}
           role={role}
           onChanged={onChanged}
           simple={simple}
-          presence={
-            <div className="audit-section">
-              <div className="section-head">
-                <div>
-                  <h2>Time in rooms</h2>
-                  <p>
-                    How long each tracked device stayed in each room over the selected period, from
-                    its room calibration and the access points that heard it. Read-only.
-                  </p>
-                </div>
-              </div>
-              <RoomPresence />
-            </div>
-          }
+          presence={<RoomPresence />}
         />
       )}
       {page === "activity" && (
@@ -350,6 +347,7 @@ export default function PageRouter({
           loading={loading}
           loadError={error}
           onAdd={onAdd}
+          onAddRouter={onAddRouter}
           onPrepare={onPrepare}
           simple={simple}
           attention={attention}
@@ -375,9 +373,6 @@ export default function PageRouter({
       {page === "backups" && <DevicePickerPage kind="backups" devices={devices} />}
       {page === "backups" && (
         <SettingsLink tab="schedules">The backup and snapshot schedules</SettingsLink>
-      )}
-      {page === "wifi" && role !== "admin" && (
-        <div className="notice">Only administrators can change network configuration.</div>
       )}
       {coach[page] && (
         <CoachMark page={page} text={coach[page]} enabled={simple && devices.length > 0} />

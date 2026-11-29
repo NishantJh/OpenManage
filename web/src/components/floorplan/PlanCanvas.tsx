@@ -5,16 +5,22 @@ import type { FloorPlan as Plan, ImageCrop } from "../../types";
 import type { CoverageRoom, CoverageView, ReachView } from "../../types";
 import CoverageLayer from "../coverage/CoverageLayer";
 import ReachLayer from "../coverage/ReachLayer";
-import { Check, Wifi } from "lucide-react";
+import { groupReachBand, reachChipLayout } from "../coverage/reach";
+import { Check, Router, Wifi } from "lucide-react";
 import {
   HANDLES,
+  PAD,
   handlePos,
   clusterDots,
   confidenceOpacity,
   confidenceText,
+  doorGeometry,
   fitRoomName,
   placedAt,
+  roomGroups,
+  unionOutlinePath,
   wallLines,
+  type ForeignRouterMapNode,
 } from "./geometry";
 import { areaText, lenText } from "./units";
 import ScaleBar from "./ScaleBar";
@@ -77,10 +83,14 @@ export default function PlanCanvas({
   zoomRoom,
   zoom,
   onRoomPick,
+  firstFloor = "",
+  joinTargetId = "",
+  onJoinPick,
   wallsOn = false,
   reach = null,
   readoutAt,
   coverage,
+  foreignRouter = null,
 }: {
   svg: RefObject<SVGSVGElement | null>;
   plan: Plan;
@@ -120,6 +130,9 @@ export default function PlanCanvas({
   zoom: (id: string) => void;
   // While the Walls tab is open a room click selects that room instead of zooming to it.
   onRoomPick?: (id: string) => void;
+  firstFloor?: string;
+  joinTargetId?: string;
+  onJoinPick?: (id: string) => void;
   wallsOn?: boolean;
   reach?: { view: ReachView; animate: boolean } | null;
   readoutAt?: (x: number, y: number) => string | null;
@@ -129,6 +142,7 @@ export default function PlanCanvas({
     onPick: (room: CoverageRoom) => void;
     onZoom: (id: string) => void;
   } | null;
+  foreignRouter?: ForeignRouterMapNode | null;
 }) {
   const downAt = useRef<{ x: number; y: number } | null>(null);
   const [read, setRead] = useState<{ fx: number; fy: number; text: string } | null>(null);
@@ -161,6 +175,47 @@ export default function PlanCanvas({
     if (onRoomPick) onRoomPick(id);
     else if (!coverage) zoom(id);
   };
+  const groups = roomGroups(plan.rooms, firstFloor);
+  const zoomedGroup = zoomRoom
+    ? groups.find((g) => g.parts.some((p) => p.id === zoomRoom))
+    : undefined;
+  const selGroup =
+    sel?.kind === "room" ? groups.find((g) => g.parts.some((p) => p.id === sel.id)) : undefined;
+  const hoverGroup = hoverRoom
+    ? groups.find((g) => g.parts.some((p) => p.id === hoverRoom))
+    : undefined;
+  const onlinePlacements = plan.placements.filter((a) => online(a.device_id));
+  const reachBounds = {
+    x: -PAD,
+    y: -PAD,
+    w:
+      Math.max(...plan.rooms.map((r) => r.x + r.w), ...plan.placements.map((a) => a.x), 4) +
+      PAD * 2,
+    h:
+      Math.max(...plan.rooms.map((r) => r.y + r.h), ...plan.placements.map((a) => a.y), 4) +
+      PAD * 2,
+  };
+  const apItems = (() => {
+    const labels: { x0: number; x1: number; y: number }[] = [];
+    const obstacles: { x: number; y: number; w: number; h: number }[] = [];
+    const list = plan.placements.map((a) => {
+      const name = nameOf(a.device_id),
+        w = P(name.length * 6.6 + 16),
+        on = online(a.device_id);
+      let ly = a.y + P(22);
+      while (
+        labels.some((l) => Math.abs(l.y - ly) < P(18) && a.x - w / 2 < l.x1 && a.x + w / 2 > l.x0)
+      )
+        ly += P(14);
+      labels.push({ x0: a.x - w / 2, x1: a.x + w / 2, y: ly });
+      obstacles.push(
+        { x: a.x - P(14), y: a.y - P(14), w: P(28), h: P(28) },
+        { x: a.x - w / 2, y: ly - P(9), w, h: P(18) },
+      );
+      return { a, name, w, ly, on };
+    });
+    return { list, obstacles };
+  })();
   return (
     <>
       <svg
@@ -168,10 +223,11 @@ export default function PlanCanvas({
         viewBox={`${pz.vx} ${pz.vy} ${pz.vw} ${pz.vh}`}
         className={
           "fp-svg" +
-          (editing && tool === "draw" ? " drawing" : "") +
+          (editing && (tool === "draw" || tool === "door") ? " drawing" : "") +
           (pz.k > 1 ? " zoomed" : "") +
           (!editing && pz.k === 1 ? " fp-touch-pan" : "") +
           (plan.image ? " has-image" : "") +
+          (reach ? " has-reach" : "") +
           ((adjust || cropping) && img ? " adjusting" : "")
         }
         onPointerDown={(e) => {
@@ -181,7 +237,9 @@ export default function PlanCanvas({
           if (
             editing &&
             tool === "select" &&
-            !(e.target as Element).closest(".fp-room,.fp-room-name,.fp-ap-g,.fp-handle")
+            !(e.target as Element).closest(
+              ".fp-room,.fp-room-part,.fp-room-name,.fp-ap-g,.fp-handle,.fp-door-g",
+            )
           )
             select(null);
         }}
@@ -343,7 +401,7 @@ export default function PlanCanvas({
         {(editing || wallsOn) && (
           <g className="fp-walls" pointerEvents="none">
             {(() => {
-              const { own, shared } = wallLines(plan.rooms);
+              const { own, shared } = wallLines(plan.rooms, plan.doors ?? [], firstFloor);
               return (
                 <>
                   {own.map((w, i) => (
@@ -371,69 +429,175 @@ export default function PlanCanvas({
             })()}
           </g>
         )}
-        {plan.rooms.map((r, ri) => {
-          const clipId = "fp-room-" + ri,
-            isSel = sel?.kind === "room" && sel.id === r.id,
-            focusable = editing ? tool === "select" : !coverage;
+        {groups.map((g, gi) => {
+          const r = g.primary,
+            isMulti = g.parts.length > 1,
+            clipId = "fp-room-" + gi,
+            isGroupSel = selGroup?.key === g.key,
+            isGroupZoom = zoomedGroup?.key === g.key,
+            focusable = editing ? tool === "select" : !coverage,
+            partPointerDown =
+              (partId: string, px0: number, py0: number) => (e: React.PointerEvent) => {
+                if (tool !== "select") return;
+                if (
+                  e.shiftKey &&
+                  editing &&
+                  sel?.kind === "room" &&
+                  sel.id !== partId &&
+                  onJoinPick
+                ) {
+                  e.stopPropagation();
+                  onJoinPick(partId);
+                  return;
+                }
+                ed.start(e, "room", partId, px0, py0);
+              };
           return (
             <g
-              key={r.id}
-              className={"fp-room-g" + (zoomRoom ? (r.id === zoomRoom ? " zoom" : " dim") : "")}
+              key={g.key}
+              className={"fp-room-g" + (zoomedGroup ? (isGroupZoom ? " zoom" : " dim") : "")}
               onPointerEnter={() => setHoverRoom(r.id)}
               onPointerLeave={() => setHoverRoom("")}
             >
               <clipPath id={clipId}>
                 <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={P(6)} />
               </clipPath>
-              <rect
-                x={r.x}
-                y={r.y}
-                width={r.w}
-                height={r.h}
-                rx={P(6)}
-                className={
-                  "fp-room" +
-                  (editing ? " editing" : coverage ? "" : " click") +
-                  (isSel ? " sel" : "")
-                }
-                data-tint={ri % 6}
-                onPointerDown={(e) => tool === "select" && ed.start(e, "room", r.id, r.x, r.y)}
-                onClick={roomClick(r.id)}
-                onDoubleClick={editing || onRoomPick ? undefined : () => zoom(r.id)}
-                data-room={r.id}
-                tabIndex={focusable ? 0 : undefined}
-                role={focusable ? "button" : undefined}
-                aria-label={
-                  focusable
-                    ? editing
-                      ? r.name + ", room. Press Enter to select"
-                      : onRoomPick
-                        ? r.name + ", room. Press Enter to set its wall types"
-                        : r.name + ", room. Press Enter to zoom in"
-                    : undefined
-                }
-                aria-pressed={editing ? isSel : zoomRoom === r.id}
-                onKeyDown={
-                  focusable
-                    ? (e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          if (editing) select({ kind: "room", id: r.id });
-                          else if (onRoomPick) onRoomPick(r.id);
-                          else zoom(r.id);
+              {isMulti ? (
+                <>
+                  <path
+                    d={unionOutlinePath(g.parts)}
+                    fillRule="evenodd"
+                    className={
+                      "fp-room" +
+                      (editing ? " editing" : coverage ? "" : " click") +
+                      (isGroupSel ? " sel" : "")
+                    }
+                    data-tint={reach ? undefined : gi % 6}
+                    pointerEvents={editing ? "none" : "auto"}
+                    onClick={roomClick(r.id)}
+                    onDoubleClick={editing || onRoomPick ? undefined : () => zoom(r.id)}
+                    data-room={editing ? undefined : r.id}
+                    tabIndex={!editing && focusable ? 0 : undefined}
+                    role={!editing && focusable ? "button" : undefined}
+                    aria-label={
+                      !editing && focusable
+                        ? onRoomPick
+                          ? g.name + ", room. Press Enter to set its wall types"
+                          : g.name + ", room. Press Enter to zoom in"
+                        : undefined
+                    }
+                    aria-pressed={!editing ? isGroupZoom : undefined}
+                    onKeyDown={
+                      !editing && focusable
+                        ? (e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              if (onRoomPick) onRoomPick(r.id);
+                              else zoom(r.id);
+                            }
+                          }
+                        : undefined
+                    }
+                  >
+                    <title>{g.name}</title>
+                  </path>
+                  {editing &&
+                    g.parts.map((p) => {
+                      const isPartSel = sel?.kind === "room" && sel.id === p.id;
+                      return (
+                        <rect
+                          key={p.id}
+                          x={p.x}
+                          y={p.y}
+                          width={p.w}
+                          height={p.h}
+                          rx={P(4)}
+                          data-room={p.id}
+                          className={
+                            "fp-room-part" +
+                            (tool === "select" ? " editing" : "") +
+                            (isPartSel ? " sel" : "") +
+                            (joinTargetId === p.id ? " join-sel" : "")
+                          }
+                          pointerEvents={tool === "select" ? "auto" : "none"}
+                          tabIndex={tool === "select" ? 0 : undefined}
+                          role={tool === "select" ? "button" : undefined}
+                          aria-label={
+                            tool === "select"
+                              ? `${g.name}, joined part. Press Enter to select`
+                              : undefined
+                          }
+                          aria-pressed={tool === "select" ? isPartSel : undefined}
+                          onPointerDown={partPointerDown(p.id, p.x, p.y)}
+                          onKeyDown={
+                            tool === "select"
+                              ? (e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    select({ kind: "room", id: p.id });
+                                  }
+                                }
+                              : undefined
+                          }
+                        >
+                          <title>{g.name}</title>
+                        </rect>
+                      );
+                    })}
+                </>
+              ) : (
+                <rect
+                  x={r.x}
+                  y={r.y}
+                  width={r.w}
+                  height={r.h}
+                  rx={P(6)}
+                  className={
+                    "fp-room" +
+                    (editing ? " editing" : coverage ? "" : " click") +
+                    (isGroupSel ? " sel" : "") +
+                    (joinTargetId === r.id ? " join-sel" : "")
+                  }
+                  data-tint={reach ? undefined : gi % 6}
+                  onPointerDown={partPointerDown(r.id, r.x, r.y)}
+                  onClick={roomClick(r.id)}
+                  onDoubleClick={editing || onRoomPick ? undefined : () => zoom(r.id)}
+                  data-room={r.id}
+                  tabIndex={focusable ? 0 : undefined}
+                  role={focusable ? "button" : undefined}
+                  aria-label={
+                    focusable
+                      ? editing
+                        ? r.name + ", room. Press Enter to select"
+                        : onRoomPick
+                          ? r.name + ", room. Press Enter to set its wall types"
+                          : r.name + ", room. Press Enter to zoom in"
+                      : undefined
+                  }
+                  aria-pressed={editing ? isGroupSel : isGroupZoom}
+                  onKeyDown={
+                    focusable
+                      ? (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            if (editing) select({ kind: "room", id: r.id });
+                            else if (onRoomPick) onRoomPick(r.id);
+                            else zoom(r.id);
+                          }
                         }
-                      }
-                    : undefined
-                }
-              >
-                <title>{r.name}</title>
-              </rect>
+                      : undefined
+                  }
+                >
+                  <title>{r.name}</title>
+                </rect>
+              )}
             </g>
           );
         })}
         {coverage && (
           <CoverageLayer
             rooms={plan.rooms}
+            firstFloor={firstFloor}
             view={coverage.view}
             P={P}
             selected={coverage.selected}
@@ -444,58 +608,168 @@ export default function PlanCanvas({
         {reach && (
           <ReachLayer
             view={reach.view}
-            placements={plan.placements}
-            online={online}
+            placements={onlinePlacements}
+            rooms={plan.rooms}
+            firstFloor={firstFloor}
+            P={P}
             animate={reach.animate}
-            clip={{
-              w: Math.max(
-                ...plan.rooms.map((r) => r.x + r.w),
-                ...plan.placements.map((a) => a.x),
-                1,
-              ),
-              h: Math.max(
-                ...plan.rooms.map((r) => r.y + r.h),
-                ...plan.placements.map((a) => a.y),
-                1,
-              ),
-            }}
+            bounds={reachBounds}
           />
         )}
         {/* Room outlines above the reach heat, so walls and labels stay readable. */}
         <g pointerEvents="none">
-          {plan.rooms.map((r) => (
-            <rect
-              key={"outline-" + r.id}
-              x={r.x}
-              y={r.y}
-              width={r.w}
-              height={r.h}
-              rx={P(6)}
-              className="fp-room-outline"
-            />
-          ))}
+          {groups.map((g) =>
+            g.parts.length === 1 ? (
+              <rect
+                key={"outline-" + g.primary.id}
+                x={g.primary.x}
+                y={g.primary.y}
+                width={g.primary.w}
+                height={g.primary.h}
+                rx={P(6)}
+                className="fp-room-outline"
+              />
+            ) : (
+              <path
+                key={"outline-" + g.key}
+                d={unionOutlinePath(g.parts)}
+                fill="none"
+                className="fp-room-outline"
+              />
+            ),
+          )}
         </g>
-        {plan.rooms.map((r, ri) => {
-          const clipId = "fp-room-" + ri,
+        {(plan.doors ?? []).map((d) => {
+          const g = doorGeometry(d, plan.rooms);
+          if (!g) return null;
+          const len = Math.hypot(g.x2 - g.x1, g.y2 - g.y1);
+          const lx = g.x1 + g.nx * len;
+          const ly = g.y1 + g.ny * len;
+          const sweep = g.nx * (g.y2 - g.y1) - g.ny * (g.x2 - g.x1) > 0 ? 1 : 0;
+          const tick = P(3);
+          const isSel = sel?.kind === "door" && sel.id === d.id;
+          const focusable = editing && tool === "select";
+          const kindLabel =
+            d.kind === "doorway" ? "Open doorway" : d.kind === "glass" ? "Glass door" : "Wood door";
+          return (
+            <g
+              key={d.id}
+              data-door={d.id}
+              className={"fp-door-g" + (editing ? " editing" : "") + (isSel ? " sel" : "")}
+              tabIndex={focusable ? 0 : undefined}
+              role={focusable ? "button" : undefined}
+              aria-label={
+                focusable ? `${kindLabel}. Press Enter to select, Delete to remove` : undefined
+              }
+              aria-pressed={focusable ? isSel : undefined}
+              onPointerDown={(e) => {
+                if (!editing || tool !== "select") return;
+                e.stopPropagation();
+                ed.start(e, "door", d.id, g.cx, g.cy);
+              }}
+              onKeyDown={
+                focusable
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        select({ kind: "door", id: d.id });
+                      }
+                    }
+                  : undefined
+              }
+            >
+              <title>{kindLabel}</title>
+              <line
+                x1={g.x1}
+                y1={g.y1}
+                x2={g.x2}
+                y2={g.y2}
+                className="fp-door-gap"
+                pointerEvents="none"
+              />
+              <line
+                x1={g.x1 - g.nx * tick}
+                y1={g.y1 - g.ny * tick}
+                x2={g.x1 + g.nx * tick}
+                y2={g.y1 + g.ny * tick}
+                className="fp-door-jamb"
+                pointerEvents="none"
+              />
+              <line
+                x1={g.x2 - g.nx * tick}
+                y1={g.y2 - g.ny * tick}
+                x2={g.x2 + g.nx * tick}
+                y2={g.y2 + g.ny * tick}
+                className="fp-door-jamb"
+                pointerEvents="none"
+              />
+              {d.kind === "door" && (
+                <>
+                  <line
+                    x1={g.x1}
+                    y1={g.y1}
+                    x2={lx}
+                    y2={ly}
+                    className="fp-door-leaf"
+                    pointerEvents="none"
+                  />
+                  <path
+                    d={`M${lx},${ly} A${len},${len} 0 0 ${sweep} ${g.x2},${g.y2}`}
+                    className="fp-door-arc"
+                    pointerEvents="none"
+                  />
+                </>
+              )}
+              {d.kind === "glass" && (
+                <line
+                  x1={g.x1}
+                  y1={g.y1}
+                  x2={g.x2}
+                  y2={g.y2}
+                  className="fp-door-glass"
+                  pointerEvents="none"
+                />
+              )}
+              <line
+                x1={g.x1}
+                y1={g.y1}
+                x2={g.x2}
+                y2={g.y2}
+                stroke="transparent"
+                strokeWidth={P(16)}
+                pointerEvents={editing ? "stroke" : "none"}
+              />
+            </g>
+          );
+        })}
+        {groups.map((g, gi) => {
+          const r = g.primary,
+            clipId = "fp-room-" + gi,
             wpx = r.w / px,
             hpx = r.h / px,
-            showName = wpx >= 50 || (!editing && hoverRoom === r.id),
+            showName = wpx >= 50 || (!editing && hoverGroup?.key === g.key),
             showArea = wpx >= 90 && hpx >= 44,
-            { fontPx, lines } = fitRoomName(r.name, Math.max(18, wpx - 16)),
+            { fontPx, lines } = fitRoomName(g.name, Math.max(18, wpx - 16)),
             cx = r.x + r.w / 2,
             half = ((lines.length - 1) * P(fontPx * 1.25)) / 2,
             y0 = r.y + P(14) + P(fontPx * 0.6),
-            isZoom = zoomRoom === r.id,
-            isSelLabel = sel?.kind === "room" && sel.id === r.id,
+            isZoom = zoomedGroup?.key === g.key,
+            isSelLabel = selGroup?.key === g.key,
+            isCal = g.parts.some((p) => calibrated.has(p.id)),
             chipW = Math.min(
               r.w,
               P(Math.max(1, ...lines.map((l) => l.length)) * fontPx * 0.62 + 14),
             ),
-            chipH = P(fontPx * 1.45);
+            chipH = P(fontPx * 1.45),
+            topUsedPx = showName ? 14 + lines.length * fontPx * 1.25 + (showArea ? 18 : 4) : 8,
+            band = reach ? groupReachBand(reach.view, onlinePlacements, g.parts) : null,
+            bandChip = band
+              ? reachChipLayout(r, band.label, px, topUsedPx, apItems.obstacles)
+              : null;
           return (
             <g
-              key={"labels-" + r.id}
-              className={"fp-room-labels" + (zoomRoom ? (isZoom ? " zoom" : " dim") : "")}
+              key={"labels-" + g.key}
+              className={"fp-room-labels" + (zoomedGroup ? (isZoom ? " zoom" : " dim") : "")}
               onPointerEnter={() => setHoverRoom(r.id)}
               onPointerLeave={() => setHoverRoom("")}
             >
@@ -525,7 +799,7 @@ export default function PlanCanvas({
                   onDoubleClick={() => editing && renameRoom(r.id)}
                 >
                   {editing && <title>Double-click to rename</title>}
-                  {!editing && <title>Show {r.name}</title>}
+                  {!editing && <title>Show {g.name}</title>}
                   {lines.map((line, i) => (
                     <tspan key={i} x={cx} dy={i === 0 ? 0 : P(fontPx * 1.25)}>
                       {line}
@@ -533,7 +807,7 @@ export default function PlanCanvas({
                   ))}
                 </text>
               )}
-              {calibrated.has(r.id) && wpx >= 40 && (
+              {isCal && wpx >= 40 && (
                 <g className="fp-cal-badge" pointerEvents="none">
                   <circle cx={r.x + r.w - P(12)} cy={r.y + P(12)} r={P(8)} />
                   <Check x={r.x + r.w - P(17)} y={r.y + P(7)} width={P(10)} height={P(10)} />
@@ -549,73 +823,109 @@ export default function PlanCanvas({
                   style={{ fontSize: P(11) }}
                   clipPath={"url(#" + clipId + ")"}
                 >
-                  {areaText(r.w, r.h, unit)}
+                  {areaText(g.area, 1, unit)}
                 </text>
+              )}
+              {band && bandChip && (
+                <g className="fp-reach-chip-g" pointerEvents="none">
+                  <rect
+                    x={bandChip.cx - bandChip.w / 2}
+                    y={bandChip.cy - bandChip.h / 2}
+                    width={bandChip.w}
+                    height={bandChip.h}
+                    rx={P(10)}
+                    className={`fp-reach-chip fp-reach-chip-${band.key}`}
+                  />
+                  <text
+                    x={bandChip.cx}
+                    y={bandChip.cy + P(4)}
+                    textAnchor="middle"
+                    fontSize={P(11)}
+                    className={`fp-reach-chip-text fp-reach-chip-text-${band.key}`}
+                  >
+                    {band.label}
+                  </text>
+                </g>
               )}
             </g>
           );
         })}
-        {(() => {
-          const labels: { x0: number; x1: number; y: number }[] = [];
-          return plan.placements.map((a) => {
-            const name = nameOf(a.device_id),
-              w = P(name.length * 6.6 + 16),
-              on = online(a.device_id);
-            let ly = a.y + P(22);
-            while (
-              labels.some(
-                (l) => Math.abs(l.y - ly) < P(18) && a.x - w / 2 < l.x1 && a.x + w / 2 > l.x0,
-              )
-            )
-              ly += P(14);
-            labels.push({ x0: a.x - w / 2, x1: a.x + w / 2, y: ly });
-            return (
-              <g
-                key={a.device_id}
-                className={
-                  "fp-ap-g" +
-                  (editing ? " editing" : "") +
-                  (sel?.kind === "ap" && sel.id === a.device_id ? " sel" : "")
-                }
-                onPointerDown={(e) => tool === "select" && ed.start(e, "ap", a.device_id, a.x, a.y)}
-              >
-                <circle
-                  cx={a.x}
-                  cy={a.y}
-                  r={P(14)}
-                  className={on ? "fp-ap online" : "fp-ap offline"}
-                />
-                <Wifi
-                  x={a.x - P(7)}
-                  y={a.y - P(7)}
-                  width={P(14)}
-                  height={P(14)}
-                  className={on ? "fp-ap-icon" : "fp-ap-icon off"}
-                  pointerEvents="none"
-                />
-                <rect
-                  x={a.x - w / 2}
-                  y={ly - P(9)}
-                  width={w}
-                  height={P(18)}
-                  rx={P(9)}
-                  className="fp-ap-pill"
-                  pointerEvents="none"
-                />
-                <text
-                  x={a.x}
-                  y={ly + P(4)}
-                  textAnchor="middle"
-                  className="fp-ap-name"
-                  style={{ fontSize: P(12) }}
-                  pointerEvents="none"
-                >
-                  {name}
-                </text>
-              </g>
-            );
-          });
-        })()}
+        {apItems.list.map(({ a, name, w, ly, on }) => (
+          <g
+            key={a.device_id}
+            className={
+              "fp-ap-g" +
+              (editing ? " editing" : "") +
+              (sel?.kind === "ap" && sel.id === a.device_id ? " sel" : "")
+            }
+            onPointerDown={(e) => tool === "select" && ed.start(e, "ap", a.device_id, a.x, a.y)}
+          >
+            <circle cx={a.x} cy={a.y} r={P(14)} className={on ? "fp-ap online" : "fp-ap offline"} />
+            <Wifi
+              x={a.x - P(7)}
+              y={a.y - P(7)}
+              width={P(14)}
+              height={P(14)}
+              className={on ? "fp-ap-icon" : "fp-ap-icon off"}
+              pointerEvents="none"
+            />
+            <rect
+              x={a.x - w / 2}
+              y={ly - P(9)}
+              width={w}
+              height={P(18)}
+              rx={P(9)}
+              className="fp-ap-pill"
+              pointerEvents="none"
+            />
+            <text
+              x={a.x}
+              y={ly + P(4)}
+              textAnchor="middle"
+              className="fp-ap-name"
+              style={{ fontSize: P(12) }}
+              pointerEvents="none"
+            >
+              {name}
+            </text>
+          </g>
+        ))}
+        {foreignRouter && (
+          <g className="fp-foreign-router" aria-label={foreignRouter.name} pointerEvents="none">
+            <title>{foreignRouter.detail}</title>
+            <circle
+              cx={foreignRouter.x}
+              cy={foreignRouter.y}
+              r={P(14)}
+              className="fp-router-unmanaged"
+            />
+            <Router
+              x={foreignRouter.x - P(7)}
+              y={foreignRouter.y - P(7)}
+              width={P(14)}
+              height={P(14)}
+              className="fp-router-icon"
+              pointerEvents="none"
+            />
+            <rect
+              x={foreignRouter.x - P(foreignRouter.name.length * 6.5 + 18) / 2}
+              y={foreignRouter.y + P(14)}
+              width={P(foreignRouter.name.length * 6.5 + 18)}
+              height={P(18)}
+              rx={P(9)}
+              className="fp-router-pill"
+            />
+            <text
+              x={foreignRouter.x}
+              y={foreignRouter.y + P(27)}
+              textAnchor="middle"
+              className="fp-router-name"
+              fontSize={P(12)}
+            >
+              {foreignRouter.name}
+            </text>
+          </g>
+        )}
         {(() => {
           const { singles, clusters } = clusterDots(dots, P(12), focusId);
           return (
@@ -796,7 +1106,8 @@ export default function PlanCanvas({
               {c.connected && c.signal_dbm !== null ? " · " + c.signal_dbm + " dBm" : ""}
             </span>
             <small>
-              {c.mac_hint} · {c.connected ? "connected" : "last seen " + timeAgo(c.last_seen)} ·{" "}
+              {c.mac ?? c.mac_hint} ·{" "}
+              {c.connected ? "connected" : "last seen " + timeAgo(c.last_seen)} ·{" "}
               {confidenceText[c.placement_confidence] ?? ""}
             </small>
           </Tip>

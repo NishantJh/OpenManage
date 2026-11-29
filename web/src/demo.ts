@@ -3,6 +3,150 @@
 import type * as T from "./types";
 const now = () => new Date().toISOString();
 const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
+const demoOffloadStates: Record<string, T.DeviceOffloadState> = {
+  d1: {
+    device_id: "d1",
+    device_name: "Main router",
+    role: "router",
+    offload: {
+      known: true,
+      chip: "mediatek,mt7986a",
+      engines_present: ["flow_offload", "mtk_ppe", "mtk_wed"],
+      engine_active: [],
+      build_supports: ["flow_offload", "mtk_ppe", "mtk_wed"],
+      flow_offloading: false,
+      flow_offloading_hw: false,
+      wifi_offload: false,
+      sqm_active: false,
+      read_at: ago(3),
+    },
+    recommendation: {
+      wired: "recommend_on",
+      wifi: "recommend_on",
+      reason: "This chip can route wired traffic in hardware.",
+      wifi_reason: "This chip can offload Wi-Fi traffic in hardware.",
+      tradeoffs: [
+        "Smart queue (SQM) stops shaping offloaded traffic.",
+        "Per-device traffic counters read low because offloaded packets bypass software counters.",
+        "Wi-Fi offload may disable per-radio features (some roaming helpers or monitor mode) and briefly re-attach wireless clients.",
+        "Applying or changing offload causes a brief forwarding pause (a few seconds).",
+      ],
+    },
+    supports_wired_software: true,
+    supports_wired_hardware: true,
+    supports_wifi_hardware: true,
+    sqm_config_enabled: false,
+    usage_tracking_enabled: false,
+  },
+  d2: {
+    device_id: "d2",
+    device_name: "Living room AP",
+    role: "access_point",
+    offload: {
+      known: true,
+      chip: "qca,qca9558",
+      engines_present: [],
+      engine_active: [],
+      build_supports: [],
+      flow_offloading: false,
+      flow_offloading_hw: false,
+      wifi_offload: false,
+      sqm_active: false,
+      read_at: ago(4),
+    },
+    recommendation: {
+      wired: "not_available",
+      wifi: "not_available",
+      reason:
+        "Wired routing offload applies to routers only; this access point has no supported Wi-Fi offload.",
+      wifi_reason: "Wi-Fi offload is not supported on this board or firmware build.",
+      unsupported_reason:
+        "This board or firmware build does not support hardware/NSS offload; nothing was changed.",
+      tradeoffs: [
+        "Smart queue (SQM) stops shaping offloaded traffic.",
+        "Per-device traffic counters read low because offloaded packets bypass software counters.",
+        "Applying or changing offload causes a brief forwarding pause (a few seconds).",
+      ],
+    },
+    supports_wired_software: false,
+    supports_wired_hardware: false,
+    supports_wifi_hardware: false,
+    sqm_config_enabled: false,
+    usage_tracking_enabled: false,
+  },
+  d3: {
+    device_id: "d3",
+    device_name: "Upstairs AP",
+    role: "access_point",
+    offload: {
+      known: true,
+      chip: "mediatek,mt7981",
+      engines_present: ["flow_offload", "mtk_ppe", "mtk_wed"],
+      engine_active: [],
+      build_supports: ["flow_offload", "mtk_ppe", "mtk_wed"],
+      flow_offloading: false,
+      flow_offloading_hw: false,
+      wifi_offload: false,
+      sqm_active: true,
+      read_at: ago(2),
+    },
+    recommendation: {
+      wired: "not_available",
+      wifi: "recommend_off",
+      reason: "Smart queue (SQM) is active and needs to see every packet.",
+      wifi_reason: "Smart queue (SQM) is active and needs to see every packet.",
+      tradeoffs: [
+        "Smart queue (SQM) stops shaping offloaded traffic.",
+        "Per-device traffic counters read low because offloaded packets bypass software counters.",
+        "Wi-Fi offload may disable per-radio features (some roaming helpers or monitor mode) and briefly re-attach wireless clients.",
+        "Applying or changing offload causes a brief forwarding pause (a few seconds).",
+      ],
+    },
+    supports_wired_software: false,
+    supports_wired_hardware: false,
+    supports_wifi_hardware: true,
+    sqm_config_enabled: true,
+    usage_tracking_enabled: false,
+  },
+};
+
+function demoOffloadFor(id: string): T.DeviceOffloadState {
+  const query = typeof location !== "undefined" ? location.search : "";
+  if (id === "d1" && query.includes("offload=sqm")) {
+    return {
+      ...demoOffloadStates.d1,
+      offload: { ...demoOffloadStates.d1.offload, sqm_active: true },
+      sqm_config_enabled: true,
+      recommendation: {
+        ...demoOffloadStates.d1.recommendation,
+        wired: "recommend_off",
+        wifi: "recommend_off",
+        reason: "Smart queue (SQM) and per-device numbers need to see every packet.",
+      },
+    };
+  }
+  if (id === "d1" && query.includes("offload=unsupported")) {
+    return {
+      ...demoOffloadStates.d2,
+      device_id: "d1",
+      device_name: "Main router",
+      role: "router",
+      recommendation: {
+        ...demoOffloadStates.d2.recommendation,
+        reason: "Nothing to speed up here.",
+      },
+    };
+  }
+  const dev = devices.find((d) => d.id === id);
+  if (demoOffloadStates[id]) return demoOffloadStates[id];
+  return {
+    ...demoOffloadStates.d2,
+    device_id: id,
+    device_name: dev?.name ?? "Device",
+    role: dev?.role ?? "access_point",
+  };
+}
+
 let usteerDemoState: T.UsteerState = {
   settings: {
     enabled: true,
@@ -232,6 +376,7 @@ const clients = [
   label,
   name: label,
   mac_hint: "…:" + String(id).padStart(2, "0") + ":ab",
+  mac: "a4:83:e7:12:" + String(id).padStart(2, "0") + ":ab",
   hidden: false,
   device_id: dev,
   interface: "phy0-ap0",
@@ -254,12 +399,53 @@ const clients = [
 }));
 let autoChannel: T.AutoChannelSettings = {
   enabled: false,
-  allow_dfs: false,
+  allow_dfs: true,
   quiet_enabled: false,
   quiet_start: "00:00",
   quiet_end: "06:00",
 };
 let roamingApplied = false;
+let demoStatusSettings: T.StatusSettings = { logs_for_operators: false };
+let demoStatus: T.DeviceStatusSnapshot = {
+  read_at: now(),
+  routes: [
+    {
+      family: "ipv4",
+      target: "default",
+      gateway: "192.168.1.1",
+      device: "wan",
+      metric: 0,
+      line: "default via 192.168.1.1 dev wan",
+    },
+    {
+      family: "ipv4",
+      target: "192.168.1.0/24",
+      device: "br-lan",
+      metric: 0,
+      line: "192.168.1.0/24 dev br-lan scope link",
+    },
+    {
+      family: "ipv6",
+      target: "2001:db8::/64",
+      device: "br-lan",
+      metric: 256,
+      line: "2001:db8::/64 dev br-lan proto static metric 256",
+    },
+  ],
+  connections: { used: 412, max: 65536 },
+  counters: [
+    "chain input { packets 8210 bytes 1.2m }",
+    "chain forward { packets 44120 bytes 12.8m }",
+  ],
+  processes: {
+    total: 87,
+    rows: [
+      "  812 root     0:04:31 /usr/sbin/hostapd -s",
+      "  640 root     0:02:10 /usr/sbin/dnsmasq -C /var/etc/dnsmasq.conf",
+      "  355 root     0:01:22 /sbin/ubusd",
+    ],
+  },
+};
 let networkSwitches: T.NetworkSwitch[] = [
   {
     id: "s1",
@@ -269,6 +455,131 @@ let networkSwitches: T.NetworkSwitch[] = [
     notes: "Unmanaged 8-port switch.",
     created_at: ago(9000),
     updated_at: ago(9000),
+  },
+  {
+    id: "s2",
+    name: "Hall switch",
+    address: "",
+    port_count: 5,
+    notes: "Unmanaged 5-port switch.",
+    created_at: ago(8000),
+    updated_at: ago(8000),
+  },
+];
+// C4 fixtures: a switch chain with one link of each confidence style, so the demo draws all
+// four words (You set this, Seen, Best guess, Not sure) without a live network.
+let demoConnectionLinks: T.ConnectionLink[] = [
+  {
+    child_kind: "switch",
+    child_id: "s1",
+    child_port: "port 1",
+    parent_kind: "device",
+    parent_id: "d1",
+    parent_port: "lan1",
+    medium: "cable",
+    state: "inferred",
+    confidence: 85,
+    source: "poll",
+    first_seen: ago(9000),
+    last_seen: ago(1),
+  },
+  {
+    child_kind: "device",
+    child_id: "d2",
+    child_port: "lan1",
+    parent_kind: "switch",
+    parent_id: "s1",
+    parent_port: "port 4",
+    medium: "cable",
+    state: "confirmed",
+    confidence: 100,
+    source: "wiring",
+    first_seen: ago(9000),
+    last_seen: ago(1),
+  },
+  {
+    child_kind: "switch",
+    child_id: "s2",
+    child_port: "port 1",
+    parent_kind: "switch",
+    parent_id: "s1",
+    parent_port: "port 7",
+    medium: "cable",
+    state: "inferred",
+    confidence: 80,
+    source: "poll",
+    first_seen: ago(600),
+    last_seen: ago(2),
+  },
+  {
+    child_kind: "device",
+    child_id: "d3",
+    child_port: "lan1",
+    parent_kind: "switch",
+    parent_id: "s2",
+    parent_port: "port 2",
+    medium: "cable",
+    state: "inferred",
+    confidence: 75,
+    source: "poll",
+    first_seen: ago(600),
+    last_seen: ago(2),
+  },
+  {
+    child_kind: "device",
+    child_id: "d4",
+    child_port: "lan1",
+    parent_kind: "switch",
+    parent_id: "s2",
+    parent_port: "port 3",
+    medium: "cable",
+    state: "inferred",
+    confidence: 35,
+    source: "poll",
+    first_seen: ago(300),
+    last_seen: ago(4),
+  },
+  {
+    child_kind: "device",
+    child_id: "d7",
+    child_port: "lan1",
+    parent_kind: "switch",
+    parent_id: "s2",
+    parent_port: "port 5",
+    medium: "cable",
+    state: "conflict",
+    confidence: 40,
+    source: "poll",
+    first_seen: ago(200),
+    last_seen: ago(3),
+  },
+  {
+    child_kind: "device",
+    child_id: "d5",
+    child_port: "lan1",
+    parent_kind: "switch",
+    parent_id: "s2",
+    parent_port: "port 4",
+    medium: "cable",
+    state: "inferred",
+    confidence: 65,
+    source: "poll",
+    first_seen: ago(120),
+    last_seen: ago(1),
+  },
+  {
+    child_kind: "device",
+    child_id: "d6",
+    child_port: "",
+    parent_kind: "device",
+    parent_id: "d2",
+    parent_port: "",
+    medium: "wifi_backhaul",
+    state: "inferred",
+    confidence: 45,
+    source: "poll",
+    first_seen: ago(90),
+    last_seen: ago(1),
   },
 ];
 let floor: T.FloorPlan = {
@@ -285,7 +596,19 @@ let floor: T.FloorPlan = {
       w: 6,
       h: 4,
       floor: "ground",
-      walls: { n: "glass", e: "drywall", s: "drywall", w: "brick" },
+      group: "living",
+      walls: { n: "glass", e: "brick", s: "drywall", w: "brick" },
+    },
+    {
+      id: "r1b",
+      name: "Living room",
+      x: 0,
+      y: 4,
+      w: 3.5,
+      h: 3,
+      floor: "ground",
+      group: "living",
+      walls: { n: "drywall", e: "drywall", s: "drywall", w: "brick" },
     },
     {
       id: "r2",
@@ -295,7 +618,7 @@ let floor: T.FloorPlan = {
       w: 4,
       h: 4,
       floor: "ground",
-      walls: { n: "glass", e: "concrete", s: "drywall", w: "drywall" },
+      walls: { n: "glass", e: "concrete", s: "drywall", w: "brick" },
     },
     {
       id: "r3",
@@ -306,6 +629,17 @@ let floor: T.FloorPlan = {
       h: 4,
       floor: "first",
       walls: { n: "drywall", e: "wood" },
+    },
+  ],
+  doors: [
+    {
+      id: "door1",
+      room: "r1",
+      side: "e",
+      at: 1.55,
+      width: 0.9,
+      kind: "doorway",
+      floor: "ground",
     },
   ],
   placements: [
@@ -966,6 +1300,44 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
               { name: "ipaddr", value: "192.168.2.1", secret: false },
             ],
           },
+          {
+            name: "cfg020001",
+            type: "route",
+            options: [
+              { name: "interface", value: "lan", secret: false },
+              { name: "target", value: "10.20.0.0/16", secret: false },
+              { name: "gateway", value: "192.168.1.2", secret: false },
+              { name: "metric", value: "0", secret: false },
+            ],
+          },
+          {
+            name: "cfg020002",
+            type: "route",
+            options: [
+              { name: "interface", value: "lan", secret: false },
+              { name: "target", value: "10.30.0.0/16", secret: false },
+              { name: "gateway", value: "192.168.1.3", secret: false },
+              { name: "metric", value: "10", secret: false },
+            ],
+          },
+          {
+            name: "cfg020003",
+            type: "route6",
+            options: [
+              { name: "interface", value: "lan", secret: false },
+              { name: "target", value: "2001:db8:2::/64", secret: false },
+              { name: "gateway", value: "fe80::1", secret: false },
+            ],
+          },
+          {
+            name: "cfg020004",
+            type: "rule",
+            options: [
+              { name: "src", value: "192.168.1.0/24", secret: false },
+              { name: "lookup", value: "main", secret: false },
+              { name: "priority", value: "1000", secret: false },
+            ],
+          },
         ],
       },
       dhcp: {
@@ -1065,6 +1437,20 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
               { name: "src", value: "wan", secret: false },
               { name: "proto", value: "icmp", secret: false },
               { name: "target", value: "ACCEPT", secret: false },
+            ],
+          },
+          {
+            name: "cfg030001",
+            type: "redirect",
+            options: [
+              { name: "name", value: "Game server", secret: false },
+              { name: "proto", value: "tcp", secret: false },
+              { name: "src", value: "wan", secret: false },
+              { name: "src_dport", value: "25565", secret: false },
+              { name: "dest", value: "lan", secret: false },
+              { name: "dest_ip", value: "192.168.1.50", secret: false },
+              { name: "dest_port", value: "25565", secret: false },
+              { name: "enabled", value: "1", secret: false },
             ],
           },
         ],
@@ -1329,6 +1715,41 @@ const attentionDemoItems: T.AttentionItem[] = [
   },
 ];
 let attentionDismissed: Record<string, string> = {};
+// One demo connection question so the Connections page and the feed show C5 without a server.
+const connectionDemoAsk: T.ConnectionAsk = {
+  key: "connection:switch_port:d4",
+  kind: "switch_port",
+  title: "Which port of Hall switch goes to Garage AP?",
+  detail: "The switch port is not known yet. Pick the port the cable is in.",
+  subject: { kind: "device", id: "d4", name: "Garage AP" },
+  recommended: "port",
+  options: [
+    {
+      id: "port",
+      label: "Save the port",
+      parent_kind: "switch",
+      parent_id: "s1",
+      ports: 8,
+      parent_port: "1",
+    },
+    { id: "dont_know", label: "I don't know" },
+  ],
+  since: ago(120),
+};
+const connectionDemoItem: T.AttentionItem = {
+  key: connectionDemoAsk.key,
+  severity: "note",
+  source: "connections",
+  title: connectionDemoAsk.title,
+  detail: connectionDemoAsk.detail,
+  devices: [{ id: "d4", name: "Garage AP" }],
+  evidence: { from: connectionDemoAsk.since },
+  action: { kind: "navigate", path: "/network?focus=" + connectionDemoAsk.key, label: "Answer" },
+  since: connectionDemoAsk.since,
+  dismissible: true,
+  ask: connectionDemoAsk,
+};
+let connectionDemoSnoozed = false;
 // New users start in Simple mode; ?expert opens the demo in Expert mode.
 let uiPrefs: {
   simple_mode: boolean;
@@ -1377,17 +1798,108 @@ const stressClients = Array.from({ length: 8 }, (_, i) => {
     signals: [{ device_name: stressNames[i % 2], smoothed_dbm: -55 - i * 3, connected: true }],
   };
 });
+function applyApOnlyShape(p: string, d: any): any {
+  if (p === "/api/network-state") {
+    return {
+      ...d,
+      network_mode: "ap_only" as const,
+      router_kind: "other" as const,
+      devices: (d.devices ?? []).filter((x: T.Device) => x.role !== "router"),
+    };
+  }
+  if (p === "/api/ipam") {
+    return {
+      ...d,
+      network_mode: "ap_only" as const,
+      routers: [],
+      subnets: [
+        {
+          device_id: "d2",
+          device_name: "Living room AP",
+          interface: "lan",
+          router_address: "192.168.1.1",
+          cidr: "192.168.1.0/24",
+        },
+      ],
+      addresses: (d.addresses ?? [])
+        .filter((a: T.IpamAddress) => a.ip !== "192.168.1.1")
+        .map((a: T.IpamAddress) => ({
+          ...a,
+          fixed_ip: false,
+          in_pool: false,
+          reservation_device_id: undefined,
+          sources: a.sources.includes("managed_device") ? ["managed_device"] : ["neighbour"],
+          seen_on: ["Living room AP"],
+        })),
+      conflicts: [],
+      notes: ["Seen on the network from your access points (main router is not managed)."],
+    };
+  }
+  if (p === "/api/ipam/queue") {
+    return { items: [], count: 0 };
+  }
+  if (p === "/api/network/topology") {
+    return {
+      ...d,
+      devices: (d.devices ?? []).filter((x: T.NetworkDevice) => x.role !== "router"),
+      links: (d.links ?? []).filter((l: T.NetworkLink) => l.behind_device_id !== "d1"),
+    };
+  }
+  if (p === "/api/network/links" && Array.isArray(d)) {
+    return d.filter(
+      (l: T.ConnectionLink) =>
+        !(l.child_kind === "device" && l.child_id === "d1") &&
+        !(l.parent_kind === "device" && l.parent_id === "d1"),
+    );
+  }
+  if (p === "/api/floor-plan") {
+    return {
+      ...d,
+      placements: (d.placements ?? []).filter((x: T.FloorPlacement) => x.device_id !== "d1"),
+    };
+  }
+  if (p === "/api/usage" && d.interfaces) {
+    return {
+      ...d,
+      interfaces: d.interfaces.filter((x: T.UsageInterface) => x.device_id !== "d1"),
+    };
+  }
+  if (p === "/api/usage/devices") {
+    return { ...d, available: false, devices: [] };
+  }
+  if (p === "/api/guest-wifi" && d.groups) {
+    return {
+      groups: d.groups.map((g: any) => ({
+        ...g,
+        devices: (g.devices ?? []).filter((x: any) => x.device_id !== "d1"),
+        qr_device_id: "d2",
+      })),
+    };
+  }
+  if (p === "/api/attention") {
+    return {
+      ...d,
+      items: (d.items ?? []).filter(
+        (i: T.AttentionItem) => !(i.devices ?? []).every((dev) => dev.id === "d1"),
+      ),
+    };
+  }
+  return d;
+}
+
 function shapeDemo(p: string, method: string, res: [number, unknown]): [number, unknown] {
   if (method !== "GET" || res[0] !== 200) return res;
-  const d: any = res[1];
+  let d: any = res[1];
   const empty = demoHas("empty");
   const stress = demoHas("stress");
+  const apOnly = demoHas("ap_only");
   if (empty) {
     if (Array.isArray(d) && p !== "/api/users") return [200, []];
     if (p === "/api/network-state") return [200, { ...d, devices: [], clients: [] }];
     if (p === "/api/usage" && d.interfaces) return [200, { ...d, enabled: false, interfaces: [] }];
     if (p === "/api/usage/devices") return [200, { ...d, devices: [], wan_bytes: 0 }];
     if (p === "/api/usage/clients") return [200, { ...d, clients: [] }];
+    if (p === "/api/usage/flows") return [200, { ...d, total_connections: 0, devices: [] }];
     if (p === "/api/floor-plan") return [200, { rooms: [], placements: [], room_hints: [] }];
     if (p === "/api/home-assistant/api")
       return [200, { ...d, areas: [], anchors: [], zigbee_hints: [] }];
@@ -1403,7 +1915,8 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
       return [200, { networks: [], snapshot_captured_at: null }];
     return res;
   }
-  if (!stress) return res;
+  if (apOnly) d = applyApOnlyShape(p, d);
+  if (!stress) return [200, d];
   if (p === "/api/wifi/usteer") {
     const extra: T.UsteerDeviceSetup[] = [
       {
@@ -1505,6 +2018,35 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
         ],
       },
     ];
+  if (p === "/api/usage/flows" && d.available) {
+    const noAcct = !d.accounting;
+    const extra: T.UsageFlowDevice[] = stressClients.slice(0, 2).map((c, i) => ({
+      name: c.name,
+      ip: "192.168.1." + (60 + i),
+      connections: 6 - i,
+      up_bytes: noAcct ? 0 : (18 - i * 4) * 100_000,
+      down_bytes: noAcct ? 0 : (142 - i * 30) * 100_000,
+      top: [
+        {
+          dst: i === 0 ? "2606:4700:4700::1111" : "198.51.100.88",
+          port: 443,
+          proto: "tcp",
+          service: "HTTPS",
+          up_bytes: noAcct ? 0 : 900_000,
+          down_bytes: noAcct ? 0 : 11_000_000,
+          offloaded: false,
+        },
+      ],
+    }));
+    return [
+      200,
+      {
+        ...d,
+        total_connections: (d.total_connections ?? 0) + 11,
+        devices: [...(d.devices ?? []), ...extra],
+      },
+    ];
+  }
   if (p === "/api/wifi/roaming-check" && d.networks?.length) {
     const n0 = d.networks[0];
     const more = ["d5", "d6"].map((id, i) => ({
@@ -1598,6 +2140,10 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
             device_id: id,
             device_name: stressNames[i],
             address: "192.168.1." + (5 + i),
+            // Distinct uplinks, so the two stress devices do not repeat one sentence twice.
+            uplink_kind: i === 0 ? "switch" : "auto",
+            uplink_name: i === 0 ? "Hall switch" : "",
+            uplink_port: i === 0 ? "port 4" : "",
           })),
         ],
         links: [
@@ -1631,44 +2177,191 @@ function route(path: string, method: string, body: any): [number, unknown] | nul
   return res ? shapeDemo(path.split("?")[0], method, res) : res;
 }
 
-// A demo stand-in for GET /api/floor-plan/reach (UX10c): the same shape the server sends, with a
-// shorter reach behind the brick and concrete sides so the drawing is visibly wall-aware.
+// A demo stand-in for GET /api/floor-plan/reach (UX10c, M5): mirrors cmd/openmanage/reach.go
+// over the active floor's walls and doors so a doorway in a brick wall visibly leaks signal.
 function demoReach(path: string): T.ReachView {
   const q = new URLSearchParams(path.split("?")[1] ?? ""),
     band: "5" | "2.4" = q.get("band") === "2.4" ? "2.4" : "5",
     first = floor.floors?.[0]?.id ?? "",
     shown = q.get("floor") ?? first,
-    onFloor = floor.placements.filter((p) => (p.floor || first) === shown);
-  const base =
-    band === "5" ? { strong: 7, usable: 11.5, weak: 16 } : { strong: 10, usable: 15.5, weak: 21 };
-  const toward = (deg: number, to: number, spread: number, min: number) => {
-    const raw = Math.abs(deg - to);
-    const d = Math.min(raw, 360 - raw);
-    return d < spread ? min + (1 - min) * (d / spread) : 1;
+    rooms = floor.rooms.filter((r) => (r.floor || first) === shown),
+    onFloor = floor.placements.filter((p) => (p.floor || first) === shown),
+    roomFloor = new Map(floor.rooms.map((r) => [r.id, r.floor || first])),
+    doors = (floor.doors ?? []).filter(
+      (d) => (d.floor || roomFloor.get(d.room) || first) === shown,
+    );
+  const p0 = band === "5" ? -40 : -35;
+  const nLoss = 2.2;
+  const floors = { strong: -60, usable: -67, weak: -75 };
+  const wallDb: Record<string, number> =
+    band === "5"
+      ? { open: 0, glass: 3, drywall: 5, wood: 6, brick: 10, concrete: 16 }
+      : { open: 0, glass: 2, drywall: 3, wood: 4, brick: 6, concrete: 10 };
+  const doorDb: Record<string, number> =
+    band === "5" ? { doorway: 0, door: 4, glass: 3 } : { doorway: 0, door: 3, glass: 2 };
+  const eps = 0.01;
+  type Seg = { x1: number; y1: number; x2: number; y2: number; loss: number };
+  const segs: Seg[] = [];
+  const dSegs = doors
+    .map((d) => {
+      const r = rooms.find((x) => x.id === d.room);
+      if (!r) return null;
+      const horiz = d.side === "n" || d.side === "s";
+      const coord =
+        d.side === "n" ? r.y : d.side === "s" ? r.y + r.h : d.side === "w" ? r.x : r.x + r.w;
+      const lo = (horiz ? r.x : r.y) + d.at;
+      return { horiz, coord, lo, hi: lo + d.width, loss: doorDb[d.kind] ?? 3 };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+  const sub = (list: [number, number][], lo: number, hi: number): [number, number][] =>
+    list.flatMap(([a, b]) =>
+      hi <= a + eps || lo >= b - eps
+        ? [[a, b]]
+        : [
+            ...(lo - a > eps ? ([[a, lo]] as [number, number][]) : []),
+            ...(b - hi > eps ? ([[hi, b]] as [number, number][]) : []),
+          ],
+    );
+  const emit = (horiz: boolean, coord: number, lo: number, hi: number, loss: number) => {
+    let rem: [number, number][] = [[lo, hi]];
+    for (const d of dSegs) {
+      if (d.horiz !== horiz || Math.abs(d.coord - coord) > eps) continue;
+      const a = Math.max(lo, d.lo),
+        b = Math.min(hi, d.hi);
+      if (b - a <= eps) continue;
+      rem = sub(rem, a, b);
+      segs.push(
+        horiz
+          ? { x1: a, y1: coord, x2: b, y2: coord, loss: d.loss }
+          : { x1: coord, y1: a, x2: coord, y2: b, loss: d.loss },
+      );
+    }
+    for (const [a, b] of rem)
+      segs.push(
+        horiz
+          ? { x1: a, y1: coord, x2: b, y2: coord, loss }
+          : { x1: coord, y1: a, x2: coord, y2: b, loss },
+      );
   };
-  const factor = (id: string, angle: number) => {
-    const deg = ((((angle * 180) / Math.PI) % 360) + 360) % 360;
-    if (id === "d2") return Math.min(toward(deg, 180, 70, 0.45), toward(deg, 90, 50, 0.85));
-    if (id === "d1") return toward(deg, 0, 80, 0.5);
-    return 1;
+  const rem = rooms.map((r) => ({
+    n: [[r.x, r.x + r.w]] as [number, number][],
+    e: [[r.y, r.y + r.h]] as [number, number][],
+    s: [[r.x, r.x + r.w]] as [number, number][],
+    w: [[r.y, r.y + r.h]] as [number, number][],
+  }));
+  const ov = (a1: number, a2: number, b1: number, b2: number): [number, number] | null => {
+    const lo = Math.max(a1, b1),
+      hi = Math.min(a2, b2);
+    return hi - lo > eps ? [lo, hi] : null;
   };
-  const rays = (id: string, r: number) =>
+  for (let i = 0; i < rooms.length; i++)
+    for (let j = i + 1; j < rooms.length; j++) {
+      const a = rooms[i],
+        b = rooms[j];
+      let m: {
+        sA: "n" | "e" | "s" | "w";
+        sB: "n" | "e" | "s" | "w";
+        horiz: boolean;
+        coord: number;
+        span: [number, number];
+      } | null = null;
+      if (Math.abs(a.x + a.w - b.x) <= eps) {
+        const s = ov(a.y, a.y + a.h, b.y, b.y + b.h);
+        if (s) m = { sA: "e", sB: "w", horiz: false, coord: a.x + a.w, span: s };
+      } else if (Math.abs(b.x + b.w - a.x) <= eps) {
+        const s = ov(a.y, a.y + a.h, b.y, b.y + b.h);
+        if (s) m = { sA: "w", sB: "e", horiz: false, coord: a.x, span: s };
+      } else if (Math.abs(a.y + a.h - b.y) <= eps) {
+        const s = ov(a.x, a.x + a.w, b.x, b.x + b.w);
+        if (s) m = { sA: "s", sB: "n", horiz: true, coord: a.y + a.h, span: s };
+      } else if (Math.abs(b.y + b.h - a.y) <= eps) {
+        const s = ov(a.x, a.x + a.w, b.x, b.x + b.w);
+        if (s) m = { sA: "n", sB: "s", horiz: true, coord: a.y, span: s };
+      }
+      if (!m) continue;
+      rem[i][m.sA] = sub(rem[i][m.sA], m.span[0], m.span[1]);
+      rem[j][m.sB] = sub(rem[j][m.sB], m.span[0], m.span[1]);
+      if (a.group && b.group && a.group === b.group) continue;
+      const loss = Math.max(
+        wallDb[a.walls?.[m.sA] ?? "drywall"] ?? 5,
+        wallDb[b.walls?.[m.sB] ?? "drywall"] ?? 5,
+      );
+      emit(m.horiz, m.coord, m.span[0], m.span[1], loss);
+    }
+  rooms.forEach((r, i) => {
+    for (const s of ["n", "e", "s", "w"] as const) {
+      const horiz = s === "n" || s === "s";
+      const coord = s === "n" ? r.y : s === "s" ? r.y + r.h : s === "w" ? r.x : r.x + r.w;
+      const loss = wallDb[r.walls?.[s] ?? "drywall"] ?? 5;
+      for (const [lo, hi] of rem[i][s]) emit(horiz, coord, lo, hi, loss);
+    }
+  });
+  const cap = Math.min(
+    40,
+    Math.max(
+      1,
+      ...rooms.map((r) => Math.max(r.x + r.w, r.y + r.h)),
+      ...onFloor.map((p) => Math.max(p.x, p.y)),
+    ),
+  );
+  const rayDist = (ax: number, ay: number, angle: number, targetFloor: number) => {
+    const dx = Math.cos(angle),
+      dy = Math.sin(angle);
+    const hits: { d: number; loss: number; sx: number; sy: number }[] = [];
+    for (const s of segs) {
+      const sx = s.x2 - s.x1,
+        sy = s.y2 - s.y1,
+        qx = s.x1 - ax,
+        qy = s.y1 - ay;
+      const den = dx * sy - dy * sx;
+      if (Math.abs(den) < 1e-12) continue;
+      const t = (qx * sy - qy * sx) / den,
+        u = (qx * dy - qy * dx) / den;
+      if (t > 0 && t < cap && u >= -1e-9 && u <= 1 + 1e-9)
+        hits.push({ d: t, loss: s.loss, sx, sy });
+    }
+    hits.sort((a, b) => a.d - b.d);
+    const merged: typeof hits = [];
+    for (const h of hits) {
+      const m = merged.find(
+        (x) => Math.abs(x.d - h.d) < 1e-6 && Math.abs(x.sx * h.sy - x.sy * h.sx) < 1e-9,
+      );
+      if (m) m.loss = Math.max(m.loss, h.loss);
+      else merged.push({ ...h });
+    }
+    let loss = 0,
+      prev = 0;
+    const root = (d0: number, d1: number) => {
+      const lo = Math.max(0.5, d0);
+      if (d1 <= lo) return null;
+      const d = Math.pow(10, (p0 - loss - targetFloor) / (10 * nLoss));
+      return d < d1 ? Math.max(lo, d) : null;
+    };
+    for (const h of merged) {
+      const r = root(prev, h.d);
+      if (r !== null) return r;
+      loss += h.loss;
+      prev = h.d;
+    }
+    return root(prev, cap) ?? cap;
+  };
+  const raysFor = (x: number, y: number, target: number) =>
     Array.from(
       { length: 72 },
-      (_, i) => Math.round(r * factor(id, (Math.PI * 2 * i) / 72) * 100) / 100,
+      (_, k) => Math.round(rayDist(x, y, (Math.PI * 2 * k) / 72, target) * 100) / 100,
     );
   return {
     band,
-    floors: { strong: -60, usable: -67, weak: -75 },
+    floors,
     note: "Estimate, not a measurement",
     aps: onFloor.map((p) => ({
       device_id: p.device_id,
-      p0_used: band === "5" ? -40 : -35,
+      p0_used: p0,
       adjusted_by: p.device_id === "d2" ? 3 : 0,
       rays: {
-        strong: rays(p.device_id, base.strong),
-        usable: rays(p.device_id, base.usable),
-        weak: rays(p.device_id, base.weak),
+        strong: raysFor(p.x, p.y, floors.strong),
+        usable: raysFor(p.x, p.y, floors.usable),
+        weak: raysFor(p.x, p.y, floors.weak),
       },
     })),
   };
@@ -1705,7 +2398,23 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     }
     // /?empty in demo mode previews the first-run Home (UX13, OB0b).
     if (typeof location !== "undefined" && location.search.includes("empty")) return [200, []];
+    if (demoHas("ap_only")) return [200, devices.filter((d) => d.role !== "router")];
     return [200, devices];
+  }
+  if (p === "/api/router/check" && method === "POST") {
+    const address = String(body?.address ?? "").trim() || "192.168.1.1";
+    const openwrt = address.endsWith(".10");
+    return [
+      200,
+      {
+        kind: openwrt ? "openwrt" : "other",
+        label: openwrt ? "OpenWrt LuCI" : "ISP gateway (not OpenWrt)",
+        address,
+        checked_at: now(),
+        luci: openwrt,
+        dropbear: false,
+      } satisfies T.RouterFingerprint,
+    ];
   }
   let m = p.match(/^\/api\/devices\/([^/]+)$/);
   if (m && method === "DELETE") {
@@ -1720,6 +2429,234 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/settings$/);
   if (m && method === "GET") return [200, getDemoDeviceSettings(m[1])];
+  m = p.match(/^\/api\/devices\/([^/]+)\/watchcat$/);
+  if (m && method === "GET") {
+    const id = m[1];
+    const dev = devices.find((d) => d.id === id);
+    return [
+      200,
+      {
+        device_id: id,
+        device_name: dev?.name ?? "Router",
+        role: dev?.role ?? "router",
+        installed: true,
+        has_wan: (dev?.role ?? "router") === "router",
+        default_ping_host: "1.1.1.1",
+        enabled: false,
+        ping_host: "1.1.1.1",
+        period_minutes: 30,
+        ping_period_minutes: 1,
+        force_delay_seconds: 60,
+        restarts_24h: 0,
+        tripped: false,
+      } satisfies T.WatchcatStatus,
+    ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/watchcat\/preview$/);
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        ops: [
+          {
+            kind: "add_section",
+            config: "watchcat",
+            section: "om_watchcat",
+            type: "watchcat",
+          },
+        ],
+        undo_ops: [{ kind: "delete_section", config: "watchcat", section: "om_watchcat" }],
+        changes: [
+          { path: "watchcat.om_watchcat", kind: "added", new: "watchcat" },
+          { path: "watchcat.om_watchcat.mode", kind: "added", new: "ping_reboot" },
+        ],
+        guards: {},
+        summary: "Restart if 1.1.1.1 does not answer for 30 minutes (check every 1 min).",
+      } satisfies T.WatchcatPlan,
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/igmp-snooping$/);
+  if (m && method === "GET") {
+    const id = m[1];
+    const dev = devices.find((d) => d.id === id);
+    return [
+      200,
+      {
+        device_id: id,
+        device_name: dev?.name ?? "Router",
+        role: dev?.role ?? "router",
+        bridges: [
+          {
+            section: "br_lan_dev",
+            name: "br-lan",
+            igmp_snooping: false,
+            multicast_querier: false,
+            is_management: true,
+          },
+        ],
+        has_querier: false,
+        mdns_clients: [],
+        recommended: false,
+        prefer_m2u_note:
+          "If only Wi-Fi air congestion is the issue, turn on Wi-Fi multicast-to-unicast first.",
+        known_issues: [
+          "One device per network must act as IGMP querier.",
+          "mDNS/AirPlay/Chromecast devices may stop discovering without joins or override.",
+        ],
+      } satisfies T.IGMPSnoopingStatus,
+    ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/igmp-snooping\/preview$/);
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        section: "br_lan_dev",
+        bridge_name: "br-lan",
+        enabled: true,
+        multicast_querier: true,
+        ops: [
+          {
+            kind: "set_option",
+            config: "network",
+            section: "br_lan_dev",
+            option: "igmp_snooping",
+            value: "1",
+          },
+        ],
+        undo_ops: [
+          {
+            kind: "delete_option",
+            config: "network",
+            section: "br_lan_dev",
+            option: "igmp_snooping",
+          },
+        ],
+        changes: [
+          { path: "network.br_lan_dev.igmp_snooping", kind: "added", new: "1" },
+          { path: "network.br_lan_dev.multicast_querier", kind: "added", new: "1" },
+        ],
+        guards: {},
+        summary: "Enable IGMP snooping on bridge br-lan (querier=true).",
+      } satisfies T.IGMPSnoopingPlan,
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/https-cert$/);
+  if (m && method === "GET") {
+    const id = m[1];
+    const dev = devices.find((d) => d.id === id);
+    return [
+      200,
+      {
+        device_id: id,
+        device_name: dev?.name ?? "Router",
+        address: dev?.address ?? "192.168.1.1",
+        hostname: "openwrt",
+        acme_installed: true,
+        acme_enabled: false,
+        redirect_https: false,
+        https_verified: false,
+        cert_path: "/etc/uhttpd.crt",
+        key_path: "/etc/uhttpd.key",
+        source: "self_signed",
+        expiring_soon: false,
+        expired: false,
+        redirect_block_msg:
+          "Verify HTTPS access first (install a trusted certificate or test port 443) before enabling HTTPS only.",
+      } satisfies T.HTTPSCertStatus,
+    ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/https-cert\/preview$/);
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        subject: "router.example.com",
+        issuer: "Let's Encrypt",
+        not_before: ago(60),
+        not_after: new Date(Date.now() + 90 * 86400 * 1000).toISOString(),
+        fingerprint: "a1b2c3d4",
+        cert_path: "/etc/uhttpd.crt",
+        key_path: "/etc/uhttpd.key",
+        summary: "Install trusted certificate for router.example.com with pinned backup.",
+      } satisfies T.HTTPSCertPreview,
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/offload$/);
+  if (m && method === "GET") return [200, demoOffloadFor(m[1])];
+  if (m && method === "POST") {
+    if (demoHas("ap_only")) {
+      return [
+        409,
+        {
+          error:
+            "Faster routing needs your main router to run OpenWrt. Add an OpenWrt router to use it.",
+          code: "router_required",
+        },
+      ];
+    }
+    const cur = demoOffloadFor(m[1]);
+    const wired = Boolean(body?.wired);
+    const wifi = Boolean(body?.wifi);
+    const ack = Boolean(body?.acknowledge_disconnect);
+    if (wifi && !ack) {
+      return [
+        400,
+        {
+          error: "Acknowledge that Wi-Fi offload may disconnect wireless clients before applying.",
+        },
+      ];
+    }
+    if ((wired || wifi) && (cur.offload.sqm_active || cur.sqm_config_enabled)) {
+      return [
+        409,
+        {
+          error:
+            "Smart queue (SQM) is active on this device. Turn off SQM before enabling faster routing.",
+        },
+      ];
+    }
+    if (wired && !cur.supports_wired_software && !cur.supports_wired_hardware) {
+      return [
+        409,
+        {
+          error:
+            "This board or firmware build does not support hardware/NSS offload; nothing was changed.",
+        },
+      ];
+    }
+    if (wifi && !cur.supports_wifi_hardware) {
+      return [
+        409,
+        {
+          error:
+            "This board or firmware build does not support hardware/NSS Wi-Fi offload; nothing was changed.",
+        },
+      ];
+    }
+    const next: T.DeviceOffloadState = {
+      ...cur,
+      offload: {
+        ...cur.offload,
+        flow_offloading: wired,
+        flow_offloading_hw: wired && cur.supports_wired_hardware,
+        wifi_offload: wifi,
+        engine_active: [
+          ...(wired && cur.supports_wired_hardware ? ["mtk_ppe"] : []),
+          ...(wired ? ["flow_offload"] : []),
+          ...(wifi ? ["mtk_wed"] : []),
+        ],
+        read_at: now(),
+      },
+      user_opt_in: wired || wifi ? { updated_at: now(), updated_by: "demo" } : undefined,
+    };
+    demoOffloadStates[m[1]] = next;
+    return [
+      200,
+      {
+        status: "applied",
+        detail: "applied, verified over a new connection, and confirmed",
+        state: next,
+      } satisfies T.ApplyOffloadResponse,
+    ];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/package-set$/);
   if (m && method === "GET") return [200, { device_id: m[1], current_revision: 0, revisions: [] }];
   m = p.match(/^\/api\/devices\/([^/]+)\/activity$/);
@@ -2075,6 +3012,13 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             fields: settingFields,
           },
           {
+            key: "routes",
+            label: "Routes",
+            group: "Network",
+            packages: ["network"],
+            fields: [],
+          },
+          {
             key: "firewall",
             label: "Firewall",
             group: "Network",
@@ -2232,6 +3176,288 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
               help: "Configure VLANs and port mappings under Connections.",
             },
             options: [],
+          },
+          {
+            page: "routes",
+            package: "network",
+            type: "route",
+            label: "Static IPv4 routes",
+            singular: "route",
+            help: "Send traffic for one network to a specific gateway. Routes are tried in order.",
+            can_add: true,
+            can_delete: true,
+            ordered: true,
+            title_from: "target",
+            level: "advanced",
+            options: [
+              {
+                name: "interface",
+                label: "Interface",
+                help: "Interface this route uses.",
+                kind: "enum",
+                ref: "network/interface",
+                required: true,
+                level: "advanced",
+              },
+              {
+                name: "target",
+                label: "Target network",
+                help: "Destination address or network, for example 192.168.2.0/24 or a single address.",
+                kind: "string",
+                required: true,
+                placeholder: "192.168.2.0/24",
+                level: "advanced",
+              },
+              {
+                name: "netmask",
+                label: "Netmask",
+                help: "Old-style netmask, used only when the target has no /prefix.",
+                kind: "ipv4",
+                level: "advanced",
+              },
+              {
+                name: "gateway",
+                label: "Gateway",
+                help: "Next hop address. Leave empty for a directly connected network.",
+                kind: "ipv4",
+                level: "advanced",
+              },
+              {
+                name: "metric",
+                label: "Metric",
+                help: "Lower numbers are tried first.",
+                kind: "int",
+                default: "0",
+                level: "advanced",
+              },
+              {
+                name: "disabled",
+                label: "Disabled",
+                help: "Keep the route but stop using it.",
+                kind: "bool",
+                default: "0",
+                options: ["0", "1"],
+                words: { "0": "No", "1": "Yes" },
+                level: "advanced",
+              },
+            ],
+          },
+          {
+            page: "routes",
+            package: "network",
+            type: "route6",
+            label: "Static IPv6 routes",
+            singular: "route",
+            help: "Send IPv6 traffic for one network to a specific gateway.",
+            can_add: true,
+            can_delete: true,
+            ordered: true,
+            title_from: "target",
+            level: "advanced",
+            options: [
+              {
+                name: "interface",
+                label: "Interface",
+                help: "Interface this route uses.",
+                kind: "enum",
+                ref: "network/interface",
+                required: true,
+                level: "advanced",
+              },
+              {
+                name: "target",
+                label: "Target network",
+                help: "Destination IPv6 network.",
+                kind: "string",
+                required: true,
+                placeholder: "2001:db8:1::/64",
+                level: "advanced",
+              },
+              {
+                name: "gateway",
+                label: "Gateway",
+                help: "Next hop IPv6 address.",
+                kind: "ipv6",
+                level: "advanced",
+              },
+              {
+                name: "metric",
+                label: "Metric",
+                help: "Lower numbers are tried first.",
+                kind: "int",
+                default: "0",
+                level: "advanced",
+              },
+              {
+                name: "disabled",
+                label: "Disabled",
+                help: "Keep the route but stop using it.",
+                kind: "bool",
+                default: "0",
+                options: ["0", "1"],
+                words: { "0": "No", "1": "Yes" },
+                level: "advanced",
+              },
+            ],
+          },
+          {
+            page: "routes",
+            package: "network",
+            type: "rule",
+            label: "IPv4 routing rules",
+            singular: "rule",
+            help: "Choose which routing table a packet uses.",
+            can_add: true,
+            can_delete: true,
+            ordered: true,
+            title_from: "lookup",
+            level: "advanced",
+            options: [
+              {
+                name: "in",
+                label: "From interface",
+                help: "Packets arriving on this interface.",
+                kind: "enum",
+                ref: "network/interface",
+                level: "advanced",
+              },
+              {
+                name: "out",
+                label: "To interface",
+                help: "Packets leaving on this interface.",
+                kind: "enum",
+                ref: "network/interface",
+                level: "advanced",
+              },
+              {
+                name: "src",
+                label: "Source address",
+                help: "Source address or network to match.",
+                kind: "string",
+                level: "advanced",
+              },
+              {
+                name: "dest",
+                label: "Destination address",
+                help: "Destination address or network to match.",
+                kind: "string",
+                level: "advanced",
+              },
+              {
+                name: "lookup",
+                label: "Routing table",
+                help: "Table to use, for example main.",
+                kind: "string",
+                required: true,
+                default: "main",
+                level: "advanced",
+              },
+              {
+                name: "priority",
+                label: "Priority",
+                help: "Lower numbers are checked first.",
+                kind: "int",
+                default: "1000",
+                level: "advanced",
+              },
+              {
+                name: "disabled",
+                label: "Disabled",
+                help: "Keep the rule but stop using it.",
+                kind: "bool",
+                default: "0",
+                options: ["0", "1"],
+                words: { "0": "No", "1": "Yes" },
+                level: "advanced",
+              },
+            ],
+          },
+          {
+            page: "firewall",
+            package: "firewall",
+            type: "redirect",
+            label: "Port forwards",
+            singular: "port forward",
+            help: "Send a port from the internet to a device on your network.",
+            can_add: true,
+            can_delete: true,
+            ordered: true,
+            title_from: "name",
+            level: "advanced",
+            options: [
+              {
+                name: "name",
+                label: "Name",
+                help: "Short plain name, for example Game server.",
+                kind: "string",
+                required: true,
+                placeholder: "Game server",
+                level: "advanced",
+              },
+              {
+                name: "proto",
+                label: "Protocol",
+                help: "Protocol this forward accepts.",
+                kind: "enum",
+                default: "tcp",
+                options: ["tcp", "udp", "tcp udp"],
+                words: { tcp: "TCP", udp: "UDP", "tcp udp": "TCP and UDP" },
+                level: "advanced",
+              },
+              {
+                name: "src",
+                label: "From zone",
+                help: "Zone the traffic arrives from, usually wan.",
+                kind: "enum",
+                ref: "firewall/zone",
+                default: "wan",
+                level: "advanced",
+              },
+              {
+                name: "src_dport",
+                label: "External port",
+                help: "Port on the internet side: one port (25565) or a range (8000-8010).",
+                kind: "portRange",
+                required: true,
+                placeholder: "25565",
+                level: "advanced",
+              },
+              {
+                name: "dest",
+                label: "To zone",
+                help: "Zone of the device inside your network, usually lan.",
+                kind: "enum",
+                ref: "firewall/zone",
+                default: "lan",
+                level: "advanced",
+              },
+              {
+                name: "dest_ip",
+                label: "Device address",
+                help: "IPv4 address of the device that receives the traffic.",
+                kind: "ipv4",
+                required: true,
+                placeholder: "192.168.1.50",
+                level: "advanced",
+              },
+              {
+                name: "dest_port",
+                label: "Device port",
+                help: "Port on the device. Leave empty to use the external port.",
+                kind: "portRange",
+                level: "advanced",
+              },
+              {
+                name: "enabled",
+                label: "Enabled",
+                help: "Turn the forward off without deleting it.",
+                kind: "bool",
+                default: "1",
+                options: ["0", "1"],
+                words: { "0": "Off", "1": "On" },
+                level: "advanced",
+              },
+            ],
           },
         ],
       } satisfies T.DeviceSettingsSchema,
@@ -2528,6 +3754,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         state_version: 1,
         read_at: new Date(Date.now() - 2 * 60000).toISOString(),
         read_source: "refresh",
+        network_mode: "router",
+        router_kind: "unknown",
         devices,
         clients,
         user_facts: [],
@@ -2636,7 +3864,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     ];
   if (p === "/api/floor-plan") {
     if (method === "PUT") {
-      floor = { ...floor, ...body };
+      floor = { ...floor, ...body, default_wall: body.default_wall, doors: body.doors };
     }
     return [200, floor];
   }
@@ -3054,13 +4282,32 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [200, uiPrefs];
   }
   if (p === "/api/attention") {
-    const items = attentionDemoItems.filter(
-      (i) => !(i.key in attentionDismissed && i.severity === "note"),
-    );
-    const dismissed = attentionDemoItems
+    const base = [...attentionDemoItems, connectionDemoItem];
+    const items = base.filter((i) => !(i.key in attentionDismissed && i.severity === "note"));
+    const dismissed = base
       .filter((i) => i.key in attentionDismissed && i.severity === "note")
       .map((i) => ({ ...i, dismissed_until: attentionDismissed[i.key] }));
     return [200, { items, dismissed, generated_at: now() } satisfies T.AttentionView];
+  }
+  if (p === "/api/connections/asks") {
+    return [
+      200,
+      {
+        ask: connectionDemoSnoozed ? null : connectionDemoAsk,
+        total: connectionDemoSnoozed ? 0 : 1,
+      } satisfies T.ConnectionAsksView,
+    ];
+  }
+  m = p.match(/^\/api\/connections\/asks\/([^/]+)\/answer$/);
+  if (m && method === "POST") {
+    if (body?.option === "dont_know") {
+      connectionDemoSnoozed = true;
+      attentionDismissed[connectionDemoAsk.key] = new Date(Date.now() + 7 * 86400000).toISOString();
+    } else if (body?.option === "port") {
+      connectionDemoSnoozed = false;
+      delete attentionDismissed[connectionDemoAsk.key];
+    }
+    return [200, { ok: true }];
   }
   m = p.match(/^\/api\/attention\/([^/]+)\/dismiss$/);
   if (m && method === "POST") {
@@ -3068,12 +4315,14 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     const days = Number(body?.days) || 7;
     const until = new Date(Date.now() + days * 86400000).toISOString();
     attentionDismissed[key] = until;
+    if (key === connectionDemoAsk.key) connectionDemoSnoozed = true;
     return [200, { dismissed: true, dismissed_until: until }];
   }
   m = p.match(/^\/api\/attention\/([^/]+)$/);
   if (m && method === "DELETE") {
     const key = decodeURIComponent(m[1]);
     delete attentionDismissed[key];
+    if (key === connectionDemoAsk.key) connectionDemoSnoozed = false;
     return [200, { dismissed: false }];
   }
   if (p === "/api/wifi/advisor")
@@ -3386,6 +4635,175 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ],
       } satisfies T.ClientUsageView,
     ];
+  if (p === "/api/usage/flows" && method === "GET") {
+    if (demoHas("flows-unavailable")) {
+      return [
+        200,
+        {
+          available: false,
+          accounting: false,
+          total_connections: 0,
+          read_at: ago(0),
+          devices: [],
+        } satisfies T.UsageFlowsView,
+      ];
+    }
+    const noAcct = demoHas("flows-no-acct");
+    const baseDevices: T.UsageFlowDevice[] = [
+      {
+        name: "Laptop",
+        ip: "192.168.1.41",
+        connections: 42,
+        up_bytes: noAcct ? 0 : 84_000_000,
+        down_bytes: noAcct ? 0 : 1_120_000_000,
+        top: [
+          {
+            dst: "151.101.1.69",
+            port: 443,
+            proto: "tcp",
+            service: "HTTPS",
+            up_bytes: noAcct ? 0 : 32_000_000,
+            down_bytes: noAcct ? 0 : 780_000_000,
+            offloaded: true,
+          },
+          {
+            dst: "140.82.121.4",
+            port: 22,
+            proto: "tcp",
+            service: "SSH",
+            up_bytes: noAcct ? 0 : 14_000_000,
+            down_bytes: noAcct ? 0 : 92_000_000,
+            offloaded: false,
+          },
+          {
+            dst: "1.1.1.1",
+            port: 53,
+            proto: "udp",
+            service: "DNS",
+            up_bytes: noAcct ? 0 : 420_000,
+            down_bytes: noAcct ? 0 : 1_200_000,
+            offloaded: false,
+          },
+          {
+            dst: "172.64.155.12",
+            port: 443,
+            proto: "udp",
+            service: "HTTPS",
+            up_bytes: noAcct ? 0 : 8_100_000,
+            down_bytes: noAcct ? 0 : 64_000_000,
+            offloaded: false,
+          },
+          {
+            dst: "198.51.100.24",
+            port: 51820,
+            proto: "udp",
+            service: "WireGuard",
+            up_bytes: noAcct ? 0 : 12_000_000,
+            down_bytes: noAcct ? 0 : 51_000_000,
+            offloaded: false,
+          },
+          {
+            dst: "203.0.113.45",
+            port: 8443,
+            proto: "tcp",
+            service: "HTTPS",
+            up_bytes: noAcct ? 0 : 4_200_000,
+            down_bytes: noAcct ? 0 : 38_000_000,
+            offloaded: false,
+          },
+          {
+            dst: "192.0.2.80",
+            port: 8080,
+            proto: "tcp",
+            service: "HTTP",
+            up_bytes: noAcct ? 0 : 3_100_000,
+            down_bytes: noAcct ? 0 : 29_000_000,
+            offloaded: false,
+          },
+          {
+            dst: "198.51.100.77",
+            port: 993,
+            proto: "tcp",
+            service: "IMAPS",
+            up_bytes: noAcct ? 0 : 1_900_000,
+            down_bytes: noAcct ? 0 : 19_000_000,
+            offloaded: false,
+          },
+          {
+            dst: "203.0.113.12",
+            port: 123,
+            proto: "udp",
+            service: "Time",
+            up_bytes: noAcct ? 0 : 18_000,
+            down_bytes: noAcct ? 0 : 18_000,
+            offloaded: false,
+          },
+          {
+            dst: "192.0.2.99",
+            port: 9001,
+            proto: "tcp",
+            up_bytes: noAcct ? 0 : 1_200_000,
+            down_bytes: noAcct ? 0 : 12_500_000,
+            offloaded: false,
+          },
+        ],
+      },
+      {
+        name: "Desk PC",
+        ip: "192.168.1.30",
+        connections: 19,
+        up_bytes: noAcct ? 0 : 41_000_000,
+        down_bytes: noAcct ? 0 : 410_000_000,
+        top: [
+          {
+            dst: "93.184.216.34",
+            port: 443,
+            proto: "tcp",
+            service: "HTTPS",
+            up_bytes: noAcct ? 0 : 21_000_000,
+            down_bytes: noAcct ? 0 : 310_000_000,
+            offloaded: false,
+          },
+          {
+            dst: "8.8.8.8",
+            port: 53,
+            proto: "udp",
+            service: "DNS",
+            up_bytes: noAcct ? 0 : 180_000,
+            down_bytes: noAcct ? 0 : 420_000,
+            offloaded: false,
+          },
+        ],
+      },
+      {
+        name: "192.168.1.99",
+        ip: "192.168.1.99",
+        connections: 4,
+        up_bytes: noAcct ? 0 : 512_000,
+        down_bytes: noAcct ? 0 : 2_400_000,
+        top: [
+          {
+            dst: "2001:db8::1",
+            port: 0,
+            proto: "icmpv6",
+            up_bytes: noAcct ? 0 : 4_800,
+            down_bytes: noAcct ? 0 : 4_800,
+            offloaded: false,
+          },
+        ],
+      },
+    ];
+    return [
+      200,
+      {
+        available: true,
+        accounting: !noAcct,
+        total_connections: 65,
+        read_at: ago(1),
+        devices: baseDevices,
+      } satisfies T.UsageFlowsView,
+    ];
+  }
   if ((p === "/api/usage" || p.startsWith("/api/usage?")) && method === "GET") {
     const hrs = Number(new URLSearchParams(path.split("?")[1] ?? "").get("hours")) || 24;
     const endT = Math.floor(Date.now() / 3600000) * 3600000;
@@ -3400,6 +4818,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       {
         enabled: true,
         hours: hrs,
+        live_connections_enabled:
+          demoHas("live-flows") || demoHas("flows-unavailable") || demoHas("flows-no-acct"),
         interfaces: [
           {
             device_id: "d1",
@@ -3619,10 +5039,32 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.UsageView,
     ];
   }
-  if (/^\/api\/devices\/[^/]+\/dhcp-reservations\/preview$/.test(p) && method === "POST")
+  if (/^\/api\/devices\/[^/]+\/dhcp-reservations\/preview$/.test(p) && method === "POST") {
+    if (demoHas("ap_only")) {
+      return [
+        409,
+        {
+          error:
+            "Reservations need a managed DHCP server. Your router's DHCP is handled elsewhere.",
+          code: "router_required",
+        },
+      ];
+    }
     return demoReservationPreview(body);
-  if (/^\/api\/dhcp-reservation-changes\/[0-9]+\/apply$/.test(p) && method === "POST")
+  }
+  if (/^\/api\/dhcp-reservation-changes\/[0-9]+\/apply$/.test(p) && method === "POST") {
+    if (demoHas("ap_only")) {
+      return [
+        409,
+        {
+          error:
+            "Reservations need a managed DHCP server. Your router's DHCP is handled elsewhere.",
+          code: "router_required",
+        },
+      ];
+    }
     return demoReservationApply();
+  }
   if (p === "/api/ipam") return [200, { ...ipam }];
   if (p === "/api/ipam/plan")
     return [
@@ -4020,6 +5462,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
               } satisfies T.AutoChannelRadar,
             ],
             paused: "",
+            dfs_unlocked: true,
           },
     ];
   }
@@ -4085,6 +5528,71 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ];
   m = p.match(/^\/api\/devices\/([^/]+)\/maintenance-ops$/);
   if (m) return [200, []];
+  if (p === "/api/status/settings") {
+    if (method === "PUT" && typeof body?.logs_for_operators === "boolean") {
+      demoStatusSettings = { logs_for_operators: body.logs_for_operators };
+    }
+    return [200, demoStatusSettings];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/status$/);
+  if (m) return [200, demoStatus];
+  m = p.match(/^\/api\/devices\/([^/]+)\/status\/read$/);
+  if (m && method === "POST") {
+    demoStatus = { ...demoStatus, read_at: now() };
+    return [200, demoStatus];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/status\/logs$/);
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        kind: body?.kind === "kernel" ? "kernel" : "system",
+        lines: [
+          {
+            text: "Mon Nov 24 21:10:01 2026 daemon.info dnsmasq[640]: reply example.org is 93.184.216.34",
+          },
+          { text: "Mon Nov 24 21:09:44 2026 daemon.notice hostapd: wlan1: AP-STA-CONNECTED" },
+          {
+            text: "Mon Nov 24 21:08:12 2026 kern.warn kernel: [  812.441] br-lan: port 4 entered forwarding",
+          },
+        ],
+        truncated: false,
+        read_at: now(),
+      } satisfies T.DeviceLogs,
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/capabilities$/);
+  if (m)
+    return [
+      200,
+      {
+        bands: ["2g", "5g"],
+        full_wpad: true,
+        wpad_known: true,
+        hostapd_utils: true,
+        switch_known: true,
+        switch_kind: "dsa",
+        locate_led: m[1] === "d1" ? "status" : undefined,
+      } satisfies T.DeviceCapabilities,
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/tools$/);
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        tool: body?.tool ?? "ping",
+        target: body?.target ?? "",
+        output:
+          body?.tool === "traceroute"
+            ? " 1  192.168.1.1  1.2 ms\n 2  10.0.0.1  8.4 ms\n 3  1.1.1.1  12.1 ms"
+            : body?.tool === "host"
+              ? "Name:      openwrt.org\nAddress 1: 64.226.122.113"
+              : "PING 1.1.1.1 (1.1.1.1): 56 data bytes\n64 bytes from 1.1.1.1: seq=0 ttl=56 time=9.8 ms\n64 bytes from 1.1.1.1: seq=1 ttl=56 time=9.4 ms",
+        ran_at: now(),
+      } satisfies T.DeviceToolResult,
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/locate$/);
+  if (m && method === "POST")
+    return [200, body?.stop ? { led: "status", stopped: true } : { led: "status", seconds: 30 }];
   m = p.match(/^\/api\/devices\/([^/]+)\/config-change-batches$/);
   if (m) {
     const devId = m[1];
@@ -4155,6 +5663,15 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ];
       } else if (ch.op === "delete_section" && ch.section) {
         pkg.sections = pkg.sections.filter((s) => s.name !== ch.section);
+      } else if (ch.op === "edit_section" && ch.section) {
+        const sec = pkg.sections.find((s) => s.name === ch.section);
+        if (sec) {
+          for (const [name, value] of Object.entries(ch.values ?? {})) {
+            const opt = sec.options.find((o) => o.name === name);
+            if (opt) opt.value = value;
+            else sec.options.push({ name, value, secret: false });
+          }
+        }
       } else if (ch.op === "reorder" && ch.section_type && ch.order) {
         const others = pkg.sections.filter((s) => s.type !== ch.section_type);
         const byName = new Map(
@@ -4187,6 +5704,34 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     );
     return [200, applied];
   }
+  if (p === "/api/network/links") {
+    if (method === "PUT") {
+      const row: T.ConnectionLink = {
+        ...body,
+        state: "confirmed",
+        confidence: 100,
+        source: "topology",
+        first_seen: now(),
+        last_seen: now(),
+      };
+      demoConnectionLinks = [
+        ...demoConnectionLinks.filter(
+          (l) => !(l.child_kind === row.child_kind && l.child_id === row.child_id),
+        ),
+        row,
+      ];
+      return [200, { ok: true }];
+    }
+    return [200, demoConnectionLinks];
+  }
+  m = p.match(/^\/api\/network\/links\/([^/]+)\/([^/]+)$/);
+  if (m && method === "DELETE") {
+    demoConnectionLinks = demoConnectionLinks.filter(
+      (l) =>
+        !(l.child_kind === decodeURIComponent(m![1]) && l.child_id === decodeURIComponent(m![2])),
+    );
+    return [200, { ok: true }];
+  }
   if (p === "/api/network/switches") {
     if (method === "POST") {
       const s = {
@@ -4195,6 +5740,10 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         address: body?.address || "",
         port_count: body?.port_count ?? 0,
         notes: body?.notes || "",
+        uplink_kind: body?.uplink_kind || "auto",
+        uplink_name: body?.uplink_name || "",
+        uplink_port: body?.uplink_port || "",
+        uplink_local_port: body?.uplink_local_port || "",
         created_at: now(),
         updated_at: now(),
       };
@@ -4264,7 +5813,55 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             uplink_kind: "switch",
             uplink_name: "Garage switch",
             uplink_port: "port 4",
-            uplink_local_port: "",
+            uplink_local_port: "lan1",
+          },
+          {
+            device_id: "d3",
+            device_name: "Upstairs AP",
+            address: "192.168.1.3",
+            role: "access_point",
+            status: "ready",
+            release: "24.10.2",
+            switch: "dsa",
+            ports: [{ name: "lan1", kind: "ethernet", present: true, up: true, speed_mbps: 1000 }],
+            vlans: [],
+            networks: [],
+            uplink_kind: "switch",
+            uplink_name: "Hall switch",
+            uplink_port: "port 2",
+            uplink_local_port: "lan1",
+          },
+          {
+            device_id: "d4",
+            device_name: "Garage AP",
+            address: "192.168.1.4",
+            role: "access_point",
+            status: "ready",
+            release: "23.05.5",
+            switch: "swconfig",
+            ports: [{ name: "lan1", kind: "ethernet", present: true, up: true, speed_mbps: 1000 }],
+            vlans: [],
+            networks: [],
+            uplink_kind: "switch",
+            uplink_name: "Hall switch",
+            uplink_port: "port 3",
+            uplink_local_port: "lan1",
+          },
+          {
+            device_id: "d7",
+            device_name: "Garden AP",
+            address: "192.168.1.7",
+            role: "access_point",
+            status: "ready",
+            release: "24.10.4",
+            switch: "dsa",
+            ports: [{ name: "lan1", kind: "ethernet", present: true, up: true, speed_mbps: 1000 }],
+            vlans: [],
+            networks: [],
+            uplink_kind: "switch",
+            uplink_name: "Hall switch",
+            uplink_port: "port 5",
+            uplink_local_port: "lan1",
           },
         ],
         links: [
@@ -4280,16 +5877,183 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.NetworkTopology,
     ];
   if (
+    demoHas("ap_only") &&
+    method === "POST" &&
+    (p === "/api/network/vlan-applies/preview" ||
+      p === "/api/network/vlan-path-tests/preview" ||
+      p === "/api/guest-wifi/wizard")
+  )
+    return [
+      409,
+      {
+        error: "Needs your main router to run OpenWrt. Add an OpenWrt router to use this.",
+        code: "router_required",
+      },
+    ];
+  if (
     p === "/api/network/vlan-applies" ||
     p === "/api/network/vlan-ap-applies" ||
     p === "/api/network/vlan-ssid-applies" ||
     p === "/api/network/vlan-path-tests"
   )
     return [200, []];
-  if (p === "/api/network/vlan-plan")
+  if (p === "/api/network/vlan-plan") {
+    const preset = String(body?.preset ?? "guest");
+    const vlanID = Number(
+      body?.vlan_id ?? (preset === "iot" ? 30 : preset === "cameras" ? 40 : 20),
+    );
+    const name = String(body?.name ?? preset);
+    const subnet = String(body?.subnet ?? `192.168.${vlanID}.0/24`);
     return [
       200,
-      { request: body, generated_at: now(), findings: [], devices: [], warnings: [], notes: [] },
+      {
+        preset,
+        name,
+        vlan_id: vlanID,
+        subnet,
+        gateway: subnet.replace(/\.0\/\d+$/, ".1"),
+        auto_id: !body?.vlan_id,
+        auto_subnet: !body?.subnet,
+        read_only: true,
+        checked_at: now(),
+        findings: [
+          {
+            severity: "note",
+            code: "store_plan",
+            text: "Built from stored device snapshots without opening SSH.",
+          },
+        ],
+        devices: [
+          {
+            device_id: "d1",
+            device_name: "Hallway router",
+            role: "router",
+            status: "ready",
+            summary: [
+              `Add bridge VLAN ${vlanID} tagged on lan1.`,
+              `Add interface ${name} at ${subnet.replace(/\.0\/\d+$/, ".1")}/24.`,
+            ],
+            changes: [
+              {
+                path: `network.vlan${vlanID}`,
+                kind: "added",
+                new: "bridge-vlan",
+              },
+              {
+                path: `network.${name}.proto`,
+                kind: "added",
+                new: "static",
+              },
+            ],
+          },
+        ],
+        switches: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            router_device_id: "d1",
+            router_name: "Hallway router",
+            router_port: "lan1",
+            ap_port: "lan1",
+            vlan_id: vlanID,
+            steps: [
+              `Keep VLAN 1 untagged and add VLAN ${vlanID} tagged between Hallway router and Living room AP.`,
+            ],
+          },
+        ],
+        switch_recipe: [
+          {
+            name: "Managed switch (Horaco / SST-WTG4E2S)",
+            address: "192.168.1.250",
+            model_hint: "Horaco / SST-WTG4E2S (untested recipe)",
+            untested: true,
+            warning:
+              "Untested recipe: OpenManage never writes to managed switches, and this recipe has NOT been verified on real Horaco / SST-WTG4E2S hardware. Do NOT press Save in the switch web UI until Path test (V3) passes.",
+            steps: [
+              `Create VLAN ${vlanID} in 802.1Q VLAN settings.`,
+              `Keep PVID 1 and VLAN 1 untagged on the router and AP ports, and tag VLAN ${vlanID}.`,
+              "Do NOT press Save until the Path test passes cleanly.",
+            ],
+          },
+        ],
+      } satisfies T.NetworkPlan,
+    ];
+  }
+  if (p === "/api/network/mesh")
+    return [
+      200,
+      {
+        ready: true,
+        mesh_id: "om-mesh",
+        shared_channel: "36",
+        suggested_band: "5g",
+        blockers: [],
+        warnings: [],
+        wpad: {
+          ready: true,
+          message: "All nodes run matching full wpad-mesh-mbedtls builds.",
+          target: "wpad-mesh-mbedtls",
+          nodes: [
+            {
+              device_id: "d2",
+              name: "Living room AP",
+              state: "ok",
+              detail: "wpad-mesh-mbedtls 2024",
+            },
+            { device_id: "d3", name: "Hallway AP", state: "ok", detail: "wpad-mesh-mbedtls 2024" },
+          ],
+        },
+        nodes: [
+          {
+            device_id: "d2",
+            name: "Living room AP",
+            role: "ap",
+            radio_5g: "radio1",
+            channel_5g: "36",
+            mesh_fwding: true,
+            stp: true,
+            signal_dbm: -58,
+            mesh_peers: 1,
+            wpad_package: "wpad-mesh-mbedtls",
+            wpad_variant: "full",
+          },
+          {
+            device_id: "d3",
+            name: "Hallway AP",
+            role: "ap",
+            radio_5g: "radio1",
+            channel_5g: "36",
+            mesh_fwding: true,
+            stp: true,
+            signal_dbm: -61,
+            mesh_peers: 1,
+            wpad_package: "wpad-mesh-mbedtls",
+            wpad_variant: "full",
+          },
+        ],
+      } satisfies T.MeshView,
+    ];
+  if (p === "/api/network/mesh/apply" && method === "POST")
+    return [
+      200,
+      {
+        status: "applied",
+        mesh_id: typeof body?.mesh_id === "string" ? body.mesh_id : "om-mesh",
+        channel: typeof body?.channel === "string" ? body.channel : "36",
+        band: typeof body?.band === "string" ? body.band : "5g",
+        unplug_ready: true,
+        nodes: [
+          {
+            device_id: "d2",
+            name: "Living room AP",
+            status: "applied",
+            detail: "WPA3 SAE mesh applied with 5-minute rollback protection and read back.",
+            mesh_peers: 1,
+            frames_seen: 42,
+            unplug_ready: true,
+          },
+        ],
+      } satisfies T.MeshApplyResponse,
     ];
   if (p === "/api/triage/runbooks")
     return [

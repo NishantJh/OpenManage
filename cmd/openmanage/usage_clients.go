@@ -76,7 +76,8 @@ type clientUsage struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	MACHint string `json:"mac_hint"`
-	IP      string `json:"ip,omitempty"` // from the routers' latest leases/neighbours; empty if unknown
+	MAC     string `json:"mac,omitempty"` // administrators only
+	IP      string `json:"ip,omitempty"`  // from the routers' latest leases/neighbours; empty if unknown
 	Up      int64  `json:"up_bytes"`
 	Down    int64  `json:"down_bytes"`
 }
@@ -135,6 +136,12 @@ func (a *app) getClientUsage(w http.ResponseWriter, r *http.Request) {
 	if rows.Err() != nil {
 		writeError(w, http.StatusInternalServerError, "could not read client usage")
 		return
+	}
+	if user, ok := r.Context().Value(userContextKey).(authUser); ok && canDo(user.Role, "see_client_macs") {
+		macs := a.clientMACsByID(r.Context())
+		for i := range out.Clients {
+			out.Clients[i].MAC = macs[out.Clients[i].ID]
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

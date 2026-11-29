@@ -2,7 +2,15 @@ import "./software.css";
 import { startPoll } from "../useApi";
 import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useRef, useState } from "react";
-import { Download, FileCheck2, PackageCheck, PackagePlus, RotateCcw, Trash2 } from "lucide-react";
+import {
+  Cpu,
+  Download,
+  FileCheck2,
+  PackageCheck,
+  PackagePlus,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import ReloadOnStateChange from "./ReloadOnStateChange";
 import { apiJSON, csrfToken } from "../api";
 import type {
@@ -25,6 +33,7 @@ import {
   RefreshButton,
   Select,
   TextInput,
+  installStatusLabel,
   shortTime,
   useAutoClear,
   useConfirm,
@@ -285,16 +294,15 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
         Packages that are not in the official feeds, such as LuCI themes. Nothing is installed until
         an administrator confirms the file and types the device name.
       </p>
-      {error && (
+      {error ? (
         <Callout tone="error" className="backup-message">
           {error}
         </Callout>
-      )}
-      {notice && (
+      ) : notice ? (
         <Callout tone="info" className="backup-message">
           {notice}
         </Callout>
-      )}
+      ) : null}
       {admin && (
         <Card
           icon={<PackagePlus size={16} aria-hidden="true" />}
@@ -403,7 +411,6 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
             <Button
               variant="secondary"
               key={s.id}
-              className="secondary"
               onClick={() => {
                 setReview(s);
                 setTypedHash("");
@@ -502,25 +509,45 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
           />
         )}
       </Card>
-      <div className="section-head software-gap">
-        <div>
-          <h2>On a device</h2>
-          <p>
-            Installs from the sources above, and third-party packages that need reinstalling after a
-            flash.
+      <Card
+        className="software-gap"
+        icon={<Cpu size={16} aria-hidden="true" />}
+        tone="blue"
+        title="On a device"
+        subtitle="Installs from the sources above, and third-party packages that need reinstalling after a flash."
+        action={
+          <div className="tools">
+            <Select
+              ariaLabel="Device"
+              value={deviceId}
+              onChange={setDeviceId}
+              disabled={!enrolled.length}
+              options={enrolled.map((d) => ({ value: d.id, label: d.name }))}
+            />
+            <RefreshButton onRefresh={loadDevice} disabled={!deviceId} />
+          </div>
+        }
+      >
+        {lastBatch ? (
+          <p className="empty-line">
+            <b>Last reinstall:</b>{" "}
+            <span
+              className={"job-" + (lastBatch.status === "stopped" ? "failed" : lastBatch.status)}
+            >
+              {installStatusLabel(lastBatch.status)}
+            </span>{" "}
+            · {lastBatch.completed} of {lastBatch.source_ids.length} installed ·{" "}
+            {shortTime(lastBatch.created_at)}
+            {lastBatch.detail && " · " + lastBatch.detail}
           </p>
-        </div>
-        <div className="tools">
-          <Select
-            ariaLabel="Device"
-            value={deviceId}
-            onChange={setDeviceId}
-            disabled={!enrolled.length}
-            options={enrolled.map((d) => ({ value: d.id, label: d.name }))}
-          />
-          <RefreshButton onRefresh={loadDevice} disabled={!deviceId} />
-        </div>
-      </div>
+        ) : (
+          <p className="empty-line">
+            {device
+              ? "Showing installs and reinstalls for " + device.name + "."
+              : "Enroll a device to manage extra packages on it."}
+          </p>
+        )}
+      </Card>
       {pick && device && (
         <Card
           icon={<Download size={16} aria-hidden="true" />}
@@ -612,18 +639,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
           </div>
         </Card>
       )}
-      {lastBatch && (
-        <p className="empty-line">
-          <b>Last reinstall:</b>{" "}
-          <span className={"job-" + (lastBatch.status === "stopped" ? "failed" : lastBatch.status)}>
-            {lastBatch.status.toUpperCase()}
-          </span>{" "}
-          · {lastBatch.completed} of {lastBatch.source_ids.length} installed ·{" "}
-          {shortTime(lastBatch.created_at)}
-          {lastBatch.detail && " · " + lastBatch.detail}
-        </p>
-      )}
-      {reinstalls.length > 0 && (
+      {pick && device && (
         <Card
           icon={<RotateCcw size={16} aria-hidden="true" />}
           tone="amber"
@@ -706,11 +722,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
                     {i.name} {i.version}
                   </b>{" "}
                   ·{" "}
-                  <span className={"job-" + i.status}>
-                    {i.status === "running"
-                      ? (i.step || "working").toUpperCase()
-                      : i.status.toUpperCase()}
-                  </span>{" "}
+                  <span className={"job-" + i.status}>{installStatusLabel(i.status, i.step)}</span>{" "}
                   · {shortTime(i.created_at)}
                   {i.detail && " · " + i.detail}
                 </p>
@@ -719,7 +731,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
                     {i.checks.map((c) => (
                       <li key={c.name}>
                         <span className={"drift-tag check-" + c.status}>
-                          {c.status.toUpperCase()}
+                          {installStatusLabel(c.status)}
                         </span>{" "}
                         <b>{c.name}</b> {c.detail}
                       </li>

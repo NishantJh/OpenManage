@@ -1,23 +1,46 @@
 import { describe, expect, it } from "vitest";
-import type { FloorRoom, WifiClient } from "../../types";
+import type { FloorDoor, FloorRoom, WifiClient } from "../../types";
 import {
+  applyBulkWallChange,
   bars,
+  canonicalRoom,
   clamp,
+  clampDoorToExposed,
+  clampDoorsForRoom,
   clusterDots,
+  doorAtFromPoint,
+  doorGeometry,
   edgeSnap,
+  effectiveWallMaterial,
+  exposedWallIntervals,
   fitRoomName,
   guessedRoom,
   handlePos,
+  hitWallForDoor,
   inRoom,
+  innerSides,
   isFree,
+  isGroupConnected,
+  joinRooms,
   nameRoomToken,
+  outerSides,
   overlaps,
   placeDots,
+  planBulkWallChange,
+  roomGroups,
   roomKey,
+  roomWallsForDefault,
+  setSharedWall,
+  sharedNeighbours,
   sharedWall,
+  sideJoinState,
   snapToWall,
+  splitRoom,
   strongerWall,
   toFt,
+  touchingJoinCandidates,
+  unionOutlineLoops,
+  unionOutlinePath,
   wallLines,
   wallMaterial,
   wallsOf,
@@ -104,11 +127,305 @@ describe("walls", () => {
       w = sharedWall(long, short)!;
     expect([w.y1, w.y2]).toEqual([2, 4]);
   });
-  it("wallLines lists four sides per room and one shared edge per touching pair", () => {
-    const { own, shared } = wallLines([A, B]);
-    expect(own).toHaveLength(8);
+  it("wallLines emits unshared wall parts in own and each shared edge once with stronger material", () => {
+    // Equal touching rooms: 6 unshared edges in own, 1 shared edge.
+    const eq = wallLines([
+      { ...A, walls: { e: "brick" } },
+      { ...B, walls: { w: "brick" } },
+    ]);
+    expect(eq.own).toHaveLength(6);
+    expect(eq.shared).toHaveLength(1);
+    expect(eq.shared[0].material).toBe("brick");
+
+    // Unequal within 1 cm tolerance: still one shared edge using stronger material.
+    const un = wallLines([
+      { ...A, walls: { e: "open" } },
+      { ...room("b", 4.005, 0, 4, 4), walls: { w: "brick" } },
+    ]);
+    expect(un.own).toHaveLength(6);
+    expect(un.shared).toHaveLength(1);
+    expect(un.shared[0].material).toBe("brick");
+
+    // Partial contact: A(0..8) touches B(2..4) on x=4 -> A.e splits into [0..2], [4..8] plus shared [2..4].
+    const partial = wallLines([
+      { ...room("a", 0, 0, 4, 8), walls: { e: "drywall" } },
+      { ...room("b", 4, 2, 4, 2), walls: { w: "brick" } },
+    ]);
+    const atX4Own = partial.own.filter((w) => w.x1 === 4 && w.x2 === 4);
+    expect(atX4Own).toHaveLength(2);
+    expect(partial.shared).toHaveLength(1);
+    expect(partial.shared[0]).toMatchObject({ x1: 4, y1: 2, y2: 4, material: "brick" });
+  });
+  it("sharedNeighbours, effectiveWallMaterial, and setSharedWall keep touching sides in sync", () => {
+    const a = { ...A, floor: "ground", walls: { e: "open" } } as FloorRoom;
+    const b = { ...B, floor: "ground", walls: { w: "brick" } } as FloorRoom;
+    const upstairs = { ...B, id: "u", floor: "first", walls: { w: "concrete" } } as FloorRoom;
+    expect(sharedNeighbours(a, "e", [a, b, upstairs], "ground").map((n) => n.room.id)).toEqual([
+      "b",
+    ]);
+    expect(effectiveWallMaterial(a, "e", [a, b, upstairs], "ground")).toMatchObject({
+      material: "brick",
+      differs: true,
+    });
+    const synced = setSharedWall([a, b, upstairs], "a", "e", "glass", "ground");
+    expect(synced[0].walls?.e).toBe("glass");
+    expect(synced[1].walls?.w).toBe("glass");
+    expect(synced[2].walls?.w).toBe("concrete");
+    expect(effectiveWallMaterial(synced[0], "e", synced, "ground").differs).toBe(false);
+  });
+  it("doors cut openings in own and shared walls, hit-test walls, and clamp on resize", () => {
+    const a = { ...A, walls: { e: "brick", n: "brick" } } as FloorRoom;
+    const b = { ...B, walls: { w: "brick" } } as FloorRoom;
+    const dShared: FloorDoor = {
+      id: "d1",
+      room: "a",
+      side: "e",
+      at: 1.5,
+      width: 1,
+      kind: "doorway",
+    };
+    const dOuter: FloorDoor = { id: "d2", room: "a", side: "n", at: 1, width: 1, kind: "door" };
+    const { own, shared } = wallLines([a, b], [dShared, dOuter]);
+    // Shared edge [0..4] split around [1.5..2.5] -> two shared brick segments.
+    expect(shared).toHaveLength(2);
+    expect(shared.map((s) => [s.y1, s.y2])).toEqual([
+      [0, 1.5],
+      [2.5, 4],
+    ]);
+    // Outer north edge [0..4] split around [1..2] -> two north segments in own.
+    const north = own.filter((w) => w.y1 === 0 && w.y2 === 0 && w.x2 <= 4);
+    expect(north.map((w) => [w.x1, w.x2])).toEqual([
+      [0, 1],
+      [2, 4],
+    ]);
+    // Geometry & hit test:
+    expect(doorGeometry(dShared, [a, b])).toMatchObject({ x1: 4, y1: 1.5, x2: 4, y2: 2.5, nx: -1 });
+    expect(hitWallForDoor([a, b], 2, 0.2)).toMatchObject({ room: a, side: "n" });
+    expect(hitWallForDoor([a, b], 2, 2)).toBeNull();
+    expect(doorAtFromPoint(a, "n", 0.1, 0, 0.9)).toBe(0);
+    // Clamping after shrinking room height to 2m:
+    const clamped = clampDoorsForRoom([dShared, dOuter], { ...a, h: 2 });
+    expect(clamped[0]).toMatchObject({ at: 1, width: 1 });
+  });
+  it("outerSides and innerSides classify full, partial, corner-only, and cross-floor neighbours", () => {
+    expect(innerSides(A, [A])).toEqual([]);
+    expect(outerSides(A, [A])).toEqual(["n", "e", "s", "w"]);
+    expect(innerSides(A, [A, B])).toEqual(["e"]);
+    expect(outerSides(A, [A, B])).toEqual(["n", "s", "w"]);
+    // Corner-only contact (4,4) does not count as inner.
+    const diag = room("d", 4, 4, 4, 4);
+    expect(innerSides(A, [A, diag])).toEqual([]);
+    expect(outerSides(A, [A, diag])).toEqual(["n", "e", "s", "w"]);
+    // Partial edge overlap counts as inner on that side.
+    const partialNorth = room("pn", 1, -2, 2, 2);
+    expect(innerSides(A, [A, partialNorth])).toEqual(["n"]);
+    // Room on a different floor does not make a side inner.
+    const upperB = { ...B, id: "ub", floor: "first" };
+    expect(innerSides(A, [A, upperB])).toEqual([]);
+    // Interior cell in a 3x3 grid has 4 inner sides and 0 outer sides.
+    const grid = [0, 1, 2].flatMap((gx) =>
+      [0, 1, 2].map((gy) => room(`g${gx}${gy}`, gx * 2, gy * 2, 2, 2)),
+    );
+    const center = grid.find((r) => r.id === "g11")!;
+    expect(innerSides(center, grid)).toEqual(["n", "e", "s", "w"]);
+    expect(outerSides(center, grid)).toEqual([]);
+    // 9-room 3x3 grid: 12 outer edges in 8 perimeter rooms, 24 shared edges across all 9 rooms.
+    expect(planBulkWallChange(grid, "outside", "brick")).toEqual({ walls: 12, rooms: 8 });
+    expect(planBulkWallChange(grid, "inside", "open")).toEqual({ walls: 24, rooms: 9 });
+    const brickOut = applyBulkWallChange(grid, "", "", "outside", "brick");
+    expect(
+      innerSides(center, brickOut).every((s) => wallMaterial(brickOut[4], s) === "drywall"),
+    ).toBe(true);
+    const openIn = applyBulkWallChange(grid, "", "", "inside", "open");
+    expect(sharedWall(openIn[0], openIn[3])?.material).toBe("open");
+  });
+  it("planBulkWallChange and applyBulkWallChange update only the targeted floor and sides", () => {
+    const first = { ...A, id: "a1", floor: "ground", walls: { n: "brick" } } as FloorRoom;
+    const second = { ...B, id: "b1", floor: "ground" } as FloorRoom;
+    const upper = { ...A, id: "u1", floor: "first" } as FloorRoom;
+    expect(planBulkWallChange([first, second], "outside", "concrete")).toEqual({
+      walls: 6,
+      rooms: 2,
+    });
+    expect(planBulkWallChange([first, second], "inside", "glass")).toEqual({
+      walls: 2,
+      rooms: 2,
+    });
+    expect(planBulkWallChange([first, second], "outside", "brick")).toEqual({
+      walls: 5,
+      rooms: 2,
+    });
+    const out = applyBulkWallChange([first, second, upper], "ground", "ground", "outside", "brick");
+    expect(out[0].walls).toEqual({ n: "brick", s: "brick", w: "brick" });
+    expect(out[1].walls).toEqual({ n: "brick", e: "brick", s: "brick" });
+    expect(out[2]).toBe(upper);
+    expect(roomWallsForDefault()).toBeUndefined();
+    expect(roomWallsForDefault("drywall")).toBeUndefined();
+    expect(roomWallsForDefault("concrete")).toEqual({
+      n: "concrete",
+      e: "concrete",
+      s: "concrete",
+      w: "concrete",
+    });
+  });
+
+  it("handles joined L-shaped groups across outlines, walls, doors, join/split, and dot placement", () => {
+    const leg1: FloorRoom = {
+      id: "r1",
+      name: "Living room",
+      x: 0,
+      y: 0,
+      w: 6,
+      h: 4,
+      floor: "ground",
+      group: "living",
+      walls: { n: "glass", e: "brick", s: "drywall", w: "brick" },
+    };
+    const leg2: FloorRoom = {
+      id: "r1b",
+      name: "Living room",
+      x: 0,
+      y: 4,
+      w: 3.5,
+      h: 3,
+      floor: "ground",
+      group: "living",
+      walls: { n: "brick", e: "drywall", s: "drywall", w: "brick" },
+    };
+    const kitchen: FloorRoom = {
+      id: "r2",
+      name: "Kitchen",
+      x: 6,
+      y: 0,
+      w: 4,
+      h: 4,
+      floor: "ground",
+      walls: { w: "brick" },
+    };
+    const groups = roomGroups([leg2, leg1, kitchen], "ground");
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toMatchObject({ id: "r1", name: "Living room", area: 34.5 });
+    expect(groups[0].bounds).toEqual({ x: 0, y: 0, w: 6, h: 7 });
+    expect(canonicalRoom("r1b", [leg1, leg2, kitchen], "ground")?.id).toBe("r1");
+
+    // Union outline cancels the shared x:0..3.5, y=4 edge and produces one 6-vertex L loop.
+    const loops = unionOutlineLoops([leg1, leg2]);
+    expect(loops).toHaveLength(1);
+    expect(loops[0]).toEqual([
+      { x: 0, y: 0 },
+      { x: 6, y: 0 },
+      { x: 6, y: 4 },
+      { x: 3.5, y: 4 },
+      { x: 3.5, y: 7 },
+      { x: 0, y: 7 },
+    ]);
+    expect(unionOutlinePath([leg1, leg2])).toBe("M0 0 L6 0 L6 4 L3.5 4 L3.5 7 L0 7 Z");
+    // 1 cm edge tolerance cancels slightly offset internal edges too.
+    const snapped = unionOutlineLoops([
+      { ...room("s1", 0, 0, 4, 4), group: "g" },
+      { ...room("s2", 4.005, 0, 4, 4), group: "g" },
+    ]);
+    expect(snapped[0]).toEqual([
+      { x: 0, y: 0 },
+      { x: 8.005, y: 0 },
+      { x: 8.005, y: 4 },
+      { x: 0, y: 4 },
+    ]);
+
+    // Open internal join emits no shared wall line and marks r1b.n open, r1.s partial.
+    const { own, shared } = wallLines([leg1, leg2, kitchen]);
     expect(shared).toHaveLength(1);
-    expect(shared[0].material).toBe("drywall");
+    expect(shared[0]).toMatchObject({ x1: 6, x2: 6, roomA: "r1", roomB: "r2" });
+    expect(own.some((w) => w.y1 === 4 && w.y2 === 4 && w.x1 < 3.5)).toBe(false);
+    expect(sideJoinState(leg2, "n", [leg1, leg2], "ground")).toBe("open");
+    expect(sideJoinState(leg1, "s", [leg1, leg2], "ground")).toBe("partial");
+    expect(exposedWallIntervals(leg1, "s", [leg1, leg2], "ground")).toEqual([[3.5, 6]]);
+    expect(innerSides(leg2, [leg1, leg2])).toEqual([]);
+    expect(outerSides(leg2, [leg1, leg2])).toEqual(["e", "s", "w"]);
+
+    // Door hit-testing ignores open same-group join line (x=1.5, y=4), but hits exposed part (x=4.5, y=4).
+    expect(hitWallForDoor([leg1, leg2], 1.5, 4, 0.2, "ground")).toBeNull();
+    expect(hitWallForDoor([leg1, leg2], 4.5, 4, 0.2, "ground")).toMatchObject({
+      room: leg1,
+      side: "s",
+    });
+    // Clamping drag/nudge/widening on partially-joined r1.s stays inside [3.5, 6].
+    expect(clampDoorToExposed(leg1, "s", 1.0, 0.9, [leg1, leg2], "ground")).toEqual({
+      at: 3.5,
+      width: 0.9,
+    });
+    expect(clampDoorToExposed(leg1, "s", 4.0, 4.0, [leg1, leg2], "ground")).toEqual({
+      at: 3.5,
+      width: 2.5,
+    });
+
+    // Mixed omitted floor + explicit firstFloor ("ground") shares walls and joins symmetrically.
+    const implicitFloor = { ...room("im", 0, 0, 4, 4), group: "mix" };
+    const explicitFloor = { ...room("ex", 4, 0, 4, 4), floor: "ground", group: "mix" };
+    expect(sharedWall(implicitFloor, explicitFloor, "ground")).not.toBeNull();
+    expect(wallLines([implicitFloor, explicitFloor], [], "ground").shared).toHaveLength(0);
+    expect(innerSides(implicitFloor, [implicitFloor, explicitFloor], "ground")).toEqual([]);
+
+    // 40-char room IDs keep generated group ID <= 40 chars; 3-part bridge split dissolves safely.
+    const longIdA = "r".repeat(40);
+    const longJoined = joinRooms(
+      {
+        rooms: [room(longIdA, 0, 0, 4, 4, "A"), room("b40", 4, 0, 4, 4, "B")],
+        placements: [],
+      },
+      longIdA,
+      "b40",
+    )!;
+    expect(longJoined.rooms[0].group!.length).toBeLessThanOrEqual(40);
+    const bridgeSplit = splitRoom(
+      {
+        rooms: [
+          { ...room("u1", 0, 0, 4, 2, "U"), group: "ug" },
+          { ...room("u2", 4, 0, 2, 2, "U"), group: "ug" },
+          { ...room("u3", 6, 0, 4, 2, "U"), group: "ug" },
+        ],
+        placements: [],
+      },
+      "u2",
+    )!;
+    expect(bridgeSplit.rooms.every((r) => !r.group)).toBe(true);
+
+    // Connectivity, joinRooms (drops door on the open join), and splitRoom.
+    expect(isGroupConnected([leg1, leg2], "ground")).toBe(true);
+    expect(isGroupConnected([leg2, kitchen], "ground")).toBe(false);
+    const touching = touchingJoinCandidates(leg1, [leg1, leg2, kitchen], "ground");
+    expect(touching.map((r) => r.id)).toEqual(["r2"]);
+    const preJoinPlan = {
+      rooms: [
+        { ...room("a", 0, 0, 4, 4, "Hall"), walls: { e: "brick" as const } },
+        { ...room("b", 4, 0, 3, 4, "Study"), walls: { w: "brick" as const } },
+      ],
+      placements: [],
+      doors: [
+        { id: "d-inner", room: "a", side: "e" as const, at: 1, width: 0.9, kind: "door" as const },
+        { id: "d-outer", room: "a", side: "n" as const, at: 1, width: 0.9, kind: "door" as const },
+      ],
+    };
+    const joined = joinRooms(preJoinPlan, "a", "b")!;
+    expect(joined.rooms.every((r) => r.group && r.name === "Hall")).toBe(true);
+    expect(joined.doors?.map((d) => d.id)).toEqual(["d-outer"]);
+    const split = splitRoom(joined, "b")!;
+    expect(split.rooms.every((r) => !r.group)).toBe(true);
+
+    // Client dots forced into second leg still resolve under the group's name and place inside its parts.
+    const dots = placeDots([leg1, leg2], [{ id: "c1", ap: { x: 1, y: 1 }, room: "r1b" }], 0.5);
+    const pt = dots.get("c1")!;
+    expect(pt.room).toBe("Living room");
+    expect(inRoom(leg1, pt.x, pt.y) || inRoom(leg2, pt.x, pt.y)).toBe(true);
+  });
+
+  it("reads legacy plans with no doors or group cleanly", () => {
+    const legacy = {
+      rooms: [{ id: "r1", name: "Hall", x: 0, y: 0, w: 4, h: 4 }],
+      placements: [{ device_id: "ap1", x: 2, y: 2 }],
+    };
+    expect(roomGroups(legacy.rooms)).toHaveLength(1);
+    expect(wallLines(legacy.rooms, []).own).toHaveLength(4);
   });
 });
 

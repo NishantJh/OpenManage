@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
+import { isApOnlyMode } from "../networkMode";
+import { useOptionalNetworkState } from "../networkState";
 import type {
   ClientUsage,
   ClientUsageView,
@@ -9,12 +11,17 @@ import type {
   DeviceUsage,
   DeviceUsageView,
   MonitoringSettings,
+  NetworkState,
   Role,
   UsageInterface,
   UsageView,
 } from "../types";
+import RouterRequiredCard from "./RouterRequiredCard";
 import { physicalPorts } from "./PortTiles";
 import PortGrid from "./ports/PortGrid";
+import { usageOffloadNote } from "./fasterRoutingHelpers";
+import { usageEmptyTitle } from "./usageEmpty";
+import LiveConnectionsCard from "./LiveConnectionsCard";
 import { bytesText } from "./ui/format";
 import {
   Button,
@@ -181,7 +188,8 @@ export function wanHours(list: UsageInterface[], hours: number, now = Date.now()
 }
 
 // Devices last seen behind a wired port: names first, then the count of the rest.
-// A client with an ID opens on the floor plan like a Wi-Fi device does.
+// A client with an ID opens on the floor plan like a Wi-Fi device does. The stored place is the
+// title, and a client behind a switch says so, because its own switch port is unknown (C8).
 export function portClients(i: UsageInterface, openMap: (id: string) => void) {
   const c = i.clients ?? [];
   if (c.length === 0) return "";
@@ -197,12 +205,19 @@ export function portClients(i: UsageInterface, openMap: (id: string) => void) {
               variant="link"
               className="ui-btn-link-nowrap"
               onClick={() => openMap(x.id!)}
-              title={"Show " + (x.name || x.mac_hint) + " on the map"}
+              title={
+                x.attachment
+                  ? x.attachment + ". Show " + (x.name || x.mac || x.mac_hint) + " on the map"
+                  : "Show " + (x.name || x.mac || x.mac_hint) + " on the map"
+              }
             >
-              {x.name || x.mac_hint}
+              {x.name || x.mac || x.mac_hint}
             </Button>
           ) : (
-            x.name || x.mac_hint
+            x.name || x.mac || x.mac_hint
+          )}
+          {x.attachment?.toLowerCase().startsWith("behind") && (
+            <span className="muted"> ({x.attachment})</span>
           )}
           {x.ip ? " (" + x.ip + ")" : ""}
         </span>
@@ -369,7 +384,21 @@ function DeviceUsageCard({
 }
 
 // Opt-in traffic totals from the devices' interface counters and per-client Wi-Fi byte counters. View only.
-export default function Usage({ role, devices }: { role: Role; devices: Device[] }) {
+export default function Usage({
+  role,
+  devices,
+  simple = true,
+  onAddRouter,
+  networkState: networkStateProp,
+}: {
+  role: Role;
+  devices: Device[];
+  simple?: boolean;
+  onAddRouter?: () => void;
+  networkState?: NetworkState | null;
+}) {
+  const netCtx = useOptionalNetworkState();
+  const apOnly = isApOnlyMode(networkStateProp !== undefined ? networkStateProp : netCtx?.state);
   const [hours, setHours] = useState(24),
     [usage, setUsage] = useState<UsageView | null>(null),
     [clients, setClients] = useState<ClientUsageView | null>(null),
@@ -531,11 +560,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
         <EmptyState
           picture="usage"
           tone="cyan"
-          title={
-            enabled
-              ? "No readings yet. The first reading only sets a starting point, so numbers appear after the second."
-              : "Usage tracking is off. Turn it on to count bytes per port and per Wi-Fi device."
-          }
+          title={usageEmptyTitle(enabled, Boolean(usage?.collecting))}
           action={
             enabled ? (
               <RefreshButton
@@ -549,6 +574,11 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
               </Button>
             ) : undefined
           }
+        />
+        <LiveConnectionsCard
+          role={role}
+          enabled={usage.live_connections_enabled}
+          className="usage-section"
         />
       </div>
     );
@@ -597,7 +627,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
           <h2>Internet traffic</h2>
           <p>
             Download and upload on the Internet (WAN) port, per {hours <= 24 ? "hour" : "day"}.
-            {usage?.offload_hardware ? " Hardware offload is on, so counters may read low." : ""}
+            {usageOffloadNote(usage, devUsage?.available ? devUsage.matched_percent : undefined)}
             {devUsage?.available && devUsage.matched_percent !== undefined
               ? " " +
                 Math.round(devUsage.matched_percent) +
@@ -634,6 +664,17 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
             </span>
           </div>
         </div>
+      ) : apOnly ? (
+        <RouterRequiredCard
+          action="apply_device_offload"
+          title="Whole-home Internet (WAN) usage"
+          reason="Internet gateway totals need an OpenWrt router. Per-AP and Wi-Fi device counters keep running below."
+          excludeReasonId="usage_wan"
+          role={role}
+          simple={simple}
+          primaryVariant="secondary"
+          onAddRouter={onAddRouter}
+        />
       ) : (
         <EmptyState
           picture="usage"
@@ -732,7 +773,9 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
       </div>
       {devUsage && !devUsage.available ? (
         <div className="notice">
-          To see wired devices too, add the nlbwmon package on the main router.
+          {apOnly
+            ? "Whole-home wired breakdown needs an OpenWrt router; Wi-Fi device totals are listed below."
+            : "To see wired devices too, add the nlbwmon package on the main router."}
         </div>
       ) : (
         <div className="table-card table-scroll">
@@ -821,7 +864,7 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
                 </td>
                 <td>{c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}</td>
                 <td>
-                  <code>{c.mac_hint}</code>
+                  <code>{c.mac ?? c.mac_hint}</code>
                 </td>
                 <td>{bytesText(c.down_bytes)}</td>
                 <td>{bytesText(c.up_bytes)}</td>
@@ -838,6 +881,11 @@ export default function Usage({ role, devices }: { role: Role; devices: Device[]
           </tbody>
         </Table>
       </div>
+      <LiveConnectionsCard
+        role={role}
+        enabled={usage?.live_connections_enabled}
+        className="usage-section"
+      />
       {dialog}
     </div>
   );
