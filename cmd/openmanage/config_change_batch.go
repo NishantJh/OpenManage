@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -768,6 +769,17 @@ func (a *app) executeConfigChangeBatchAsyncFor(ctx context.Context, deviceID str
 	}
 	go func() {
 		defer cancelRun()
+		defer func() {
+			// A panic in a detached apply must not take the server down or leave the row
+			// stuck in "applying" until the stale-apply sweep.
+			if rec := recover(); rec != nil {
+				log.Printf("config batch %d panicked: %v", batch.ID, rec)
+				c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				_, _ = a.db.Exec(c, `UPDATE config_changes SET status='failed',detail=$2,finished_at=NOW() WHERE id=$1 AND status='applying'`,
+					batch.ID, "the apply stopped unexpectedly; check the device")
+			}
+		}()
 		_, _, _ = a.finishConfigChangeBatch(runCtx, batch, versions, userID, batchSecrets{})
 	}()
 	return batch, http.StatusAccepted, ""

@@ -141,7 +141,11 @@ export default function AutoChannel({
   const unlocked = st.dfs_unlocked;
   // A radio whose country has no radar rules cannot start a DFS channel. The switch then has
   // no effect for that radio; Simple says so in one calm line, Expert names the fact.
-  const noRules = st.radios.find((r) => r.dfs_region === "UNSET" || r.dfs_region === "unknown");
+  const noRulesRadios = st.radios.filter(
+    (r) => r.dfs_region === "UNSET" || r.dfs_region === "unknown",
+  );
+  const noRules = noRulesRadios[0];
+  const noRulesNames = [...new Set(noRulesRadios.map((r) => r.device_name))].join(", ");
   const preview = checkState.preview;
   return (
     <div className="table-card wifi-roaming">
@@ -170,23 +174,22 @@ export default function AutoChannel({
         </div>
       )}
       <div className="roaming-network">
-        {!(unlocked && noRules && simple) && (
-          <Checkbox
-            checked={dfs}
-            onChange={setDfs}
-            disabled={busy}
-            label={
-              unlocked
-                ? "Allow DFS channels (5 GHz radar channels; also lets the device Settings tab pick them; the radio is silent for about a minute while it checks for radar)"
-                : "Allow DFS channels (5 GHz radar channels; the radio is silent for about a minute while it checks for radar)"
-            }
-          />
-        )}
+        <Checkbox
+          checked={dfs}
+          onChange={setDfs}
+          disabled={busy}
+          label={
+            unlocked
+              ? "Allow DFS channels (5 GHz radar channels; also lets the device Settings tab pick them; the radio is silent for about a minute while it checks for radar)"
+              : "Allow DFS channels (5 GHz radar channels; the radio is silent for about a minute while it checks for radar)"
+          }
+        />
         {unlocked && noRules && (
           <small>
             {simple
-              ? "DFS is not available with your country setting. A fix is planned."
-              : noRules.dfs_note +
+              ? `DFS is not available on ${noRulesNames} with its country setting. A fix is planned.`
+              : `${noRulesNames}: ` +
+                noRules.dfs_note +
                 (noRules.dfs_region === "UNSET" ? " The device reports DFS-UNSET." : "")}
           </small>
         )}

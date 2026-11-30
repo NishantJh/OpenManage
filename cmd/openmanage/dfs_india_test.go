@@ -44,6 +44,11 @@ func TestParseACScanRegDomain(t *testing.T) {
 	if reg := parseACScan(both).regFor("phy1"); reg.Country != "IN" || reg.DFS != "UNSET" {
 		t.Fatalf("per-phy block ignored: %+v", reg)
 	}
+	// Self-managed phys print "phy#N (self-managed)"; their block must still win.
+	self := "@@reg\nglobal\ncountry DE: DFS-ETSI\nphy#1 (self-managed)\ncountry IN: DFS-UNSET\n"
+	if reg := parseACScan(self).regFor("phy1"); reg.Country != "IN" || reg.DFS != "UNSET" {
+		t.Fatalf("self-managed phy block ignored: %+v", reg)
+	}
 }
 
 func TestDFSRegionBlocksGate(t *testing.T) {

@@ -83,7 +83,7 @@ var (
 	acWidthLine = regexp.MustCompile(`^\* channel width: ([0-9]+)( \()?`)
 	acDFSFreq   = regexp.MustCompile(`^\* [0-9.]+ MHz \[([0-9]+)\]`)
 	acDFSState  = regexp.MustCompile(`^DFS state: ([A-Za-z]+)`)
-	acRegPhy    = regexp.MustCompile(`^phy#([0-9]+)$`)
+	acRegPhy    = regexp.MustCompile(`^phy#([0-9]+)( \(.*\))?$`)
 	acRegLine   = regexp.MustCompile(`^country ([A-Z0-9]{2}): DFS-([A-Za-z]+)$`)
 	acNumber    = regexp.MustCompile(`-?[0-9]+(?:\.[0-9]+)?`)
 )

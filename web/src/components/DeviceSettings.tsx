@@ -134,7 +134,8 @@ export default function DeviceSettings({
         if (!alive) return;
         const regions: Record<string, { region: string; note: string }> = {};
         for (const r of s.radios) {
-          if (r.dfs_region) regions[r.radio] = { region: r.dfs_region, note: r.dfs_note ?? "" };
+          if (r.device_id === deviceId && r.dfs_region)
+            regions[r.radio] = { region: r.dfs_region, note: r.dfs_note ?? "" };
         }
         setDfs({ unlocked: s.dfs_unlocked, allowed: s.settings.allow_dfs, regions });
       })
@@ -142,7 +143,7 @@ export default function DeviceSettings({
     return () => {
       alive = false;
     };
-  }, [role]);
+  }, [role, deviceId]);
   const [ackDisruption, setAckDisruption] = useState(false),
     [ackRouterMove, setAckRouterMove] = useState(false),
     [busy, setBusy] = useState(false),
