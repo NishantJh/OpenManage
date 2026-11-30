@@ -2118,6 +2118,97 @@ function applyApOnlyShape(p: string, d: any): any {
   return d;
 }
 
+function buildDemoMeshView(): T.MeshView {
+  const ob6 = demoHas("ob6-link");
+  const ob62g = demoHas("ob6-link=2g");
+  const ob6TooFar = demoHas("ob6-link=toofar");
+  const ob6Weak = demoHas("ob6-link=weak");
+  const ob6Down = demoHas("ob6-link=down");
+  const sigD3 = ob6TooFar ? -82 : ob6Weak ? -78 : ob62g ? -68 : -61;
+  return {
+    ready: !ob6TooFar,
+    mesh_id: "om-mesh",
+    shared_channel: ob62g ? "1" : "36",
+    suggested_band: ob62g ? "2g" : "5g",
+    blockers: ob6TooFar
+      ? ["Signal between nodes is too weak (-82 dBm; need at least -75 dBm)."]
+      : [],
+    warnings: ob62g
+      ? ["5 GHz signal is weak (-68 dBm); 2.4 GHz mesh backhaul is recommended for reliability."]
+      : [],
+    wpad: {
+      ready: true,
+      message: "All nodes run matching full wpad-mesh-mbedtls builds.",
+      target: "wpad-mesh-mbedtls",
+      nodes: [
+        {
+          device_id: "d2",
+          name: "Living room AP",
+          state: "ok",
+          detail: "wpad-mesh-mbedtls 2024",
+        },
+        { device_id: "d3", name: "Upstairs AP", state: "ok", detail: "wpad-mesh-mbedtls 2024" },
+      ],
+    },
+    nodes: [
+      {
+        device_id: "d2",
+        name: "Living room AP",
+        role: "ap",
+        radio_5g: "radio1",
+        radio_2g: "radio0",
+        channel_5g: "36",
+        mesh_fwding: true,
+        stp: true,
+        signal_dbm: -58,
+        mesh_peers: 1,
+        wpad_package: "wpad-mesh-mbedtls",
+        wpad_variant: "full",
+      },
+      {
+        device_id: "d3",
+        name: "Upstairs AP",
+        role: "ap",
+        radio_5g: "radio1",
+        radio_2g: "radio0",
+        channel_5g: "44",
+        mesh_fwding: true,
+        stp: true,
+        signal_dbm: sigD3,
+        mesh_peers: ob6Down ? 0 : 1,
+        wpad_package: "wpad-mesh-mbedtls",
+        wpad_variant: "full",
+      },
+    ],
+    ...(ob6
+      ? {
+          wifi_link_enabled: true,
+          link_health: ob6Down
+            ? {
+                status: "down" as const,
+                signal_dbm: -64,
+                peers: 0,
+                detail: "The link is not up; the wired configuration is still in place.",
+              }
+            : ob6Weak || ob6TooFar
+              ? {
+                  status: "weak" as const,
+                  signal_dbm: ob6TooFar ? -82 : -78,
+                  peers: 1,
+                  detail:
+                    "The link is up but the signal is weak; move the access point closer or add a cable.",
+                }
+              : {
+                  status: "ok" as const,
+                  signal_dbm: ob62g ? -68 : -61,
+                  peers: 1,
+                  detail: "The link is up and stable.",
+                },
+        }
+      : {}),
+  };
+}
+
 function shapeDemo(p: string, method: string, res: [number, unknown]): [number, unknown] {
   if (method !== "GET" || res[0] !== 200) return res;
   let d: any = res[1];
@@ -2147,6 +2238,12 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
     return res;
   }
   if (apOnly) d = applyApOnlyShape(p, d);
+  if (p === "/api/network-state" && demoHas("ob6-link") && Array.isArray(d?.links)) {
+    d = {
+      ...d,
+      links: d.links.filter((l: T.ConnectionLink) => l.child_id !== "d3"),
+    };
+  }
   if (!stress) return [200, d];
   if (p === "/api/wifi/usteer") {
     const extra: T.UsteerDeviceSetup[] = [
@@ -6445,61 +6542,63 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.NetworkPlan,
     ];
   }
-  if (p === "/api/network/mesh")
+  if (p === "/api/network/mesh") return [200, buildDemoMeshView()];
+  if (p === "/api/network/mesh/precheck" && method === "POST") {
+    if (!demoHas("ob6-link")) return [404, { error: "Not available in the demo" }];
+    return [200, buildDemoMeshView()];
+  }
+  if (p === "/api/network/mesh/preview" && method === "POST") {
+    if (!demoHas("ob6-link")) return [404, { error: "Not available in the demo" }];
+    const mv = buildDemoMeshView();
+    const band = body?.band === "2g" ? "2g" : mv.suggested_band;
+    const channel =
+      typeof body?.channel === "string" && body.channel
+        ? body.channel
+        : band === "2g"
+          ? "1"
+          : mv.shared_channel;
     return [
       200,
       {
-        ready: true,
-        mesh_id: "om-mesh",
-        shared_channel: "36",
-        suggested_band: "5g",
-        blockers: [],
-        warnings: [],
-        wpad: {
-          ready: true,
-          message: "All nodes run matching full wpad-mesh-mbedtls builds.",
-          target: "wpad-mesh-mbedtls",
+        band,
+        channel,
+        mesh_id: typeof body?.mesh_id === "string" && body.mesh_id ? body.mesh_id : mv.mesh_id,
+        nodes: mv.nodes,
+        blockers: mv.blockers,
+        warnings: mv.warnings,
+        rollback_seconds: 300,
+        unplug_required: true,
+        notes: [
+          "The mesh key is generated at apply and never shown.",
+          "Keep the cable plugged in until the app says the link is stable.",
+        ],
+      } satisfies T.MeshPreview,
+    ];
+  }
+  if (p === "/api/network/mesh/apply" && method === "POST") {
+    if (demoHas("ob6-link=restore")) {
+      return [
+        200,
+        {
+          status: "failed",
+          mesh_id: typeof body?.mesh_id === "string" ? body.mesh_id : "om-mesh",
+          channel: typeof body?.channel === "string" ? body.channel : "36",
+          band: typeof body?.band === "string" ? body.band : "5g",
+          unplug_ready: false,
           nodes: [
             {
-              device_id: "d2",
-              name: "Living room AP",
-              state: "ok",
-              detail: "wpad-mesh-mbedtls 2024",
+              device_id: "d3",
+              name: "Upstairs AP",
+              status: "rolled_back",
+              detail: "The change was rolled back; the wired configuration is in place.",
+              mesh_peers: 0,
+              frames_seen: 0,
+              unplug_ready: false,
             },
-            { device_id: "d3", name: "Hallway AP", state: "ok", detail: "wpad-mesh-mbedtls 2024" },
           ],
-        },
-        nodes: [
-          {
-            device_id: "d2",
-            name: "Living room AP",
-            role: "ap",
-            radio_5g: "radio1",
-            channel_5g: "36",
-            mesh_fwding: true,
-            stp: true,
-            signal_dbm: -58,
-            mesh_peers: 1,
-            wpad_package: "wpad-mesh-mbedtls",
-            wpad_variant: "full",
-          },
-          {
-            device_id: "d3",
-            name: "Hallway AP",
-            role: "ap",
-            radio_5g: "radio1",
-            channel_5g: "36",
-            mesh_fwding: true,
-            stp: true,
-            signal_dbm: -61,
-            mesh_peers: 1,
-            wpad_package: "wpad-mesh-mbedtls",
-            wpad_variant: "full",
-          },
-        ],
-      } satisfies T.MeshView,
-    ];
-  if (p === "/api/network/mesh/apply" && method === "POST")
+        } satisfies T.MeshApplyResponse,
+      ];
+    }
     return [
       200,
       {
@@ -6521,6 +6620,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ],
       } satisfies T.MeshApplyResponse,
     ];
+  }
   if (p === "/api/triage/runbooks")
     return [
       200,

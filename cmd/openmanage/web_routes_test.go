@@ -28,6 +28,8 @@ var (
 		"/api/devices/{x}/sqm/tuner":       !sqmUnlocked,
 		"/api/devices/{x}/sqm/tuner/run":   !sqmUnlocked,
 		"/api/devices/{x}/sqm/tuner/apply": !sqmUnlocked,
+		"/api/network/mesh/precheck":       !wifiLinkUnlocked,
+		"/api/network/mesh/preview":        !wifiLinkUnlocked,
 	}
 )
 

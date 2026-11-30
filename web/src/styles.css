@@ -6094,4 +6094,76 @@ progress.sqm-progress::-moz-progress-bar {
   gap: 4px;
   color: var(--muted);
   font-size: var(--fs-label);
+/* OB6 "Link by Wi-Fi" guided flow & link health card */
+.wifi-link-step-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  color: var(--text);
+}
+.wifi-link-step-title:focus {
+  outline: none;
+}
+.wifi-link-parents {
+  display: grid;
+  gap: var(--space-2);
+}
+.wifi-link-parent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.wifi-link-parent.is-selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.wifi-link-parent > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.wifi-link-signal {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.wifi-link-health-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+}
+.wifi-link-health-stat {
+  display: grid;
+  gap: 2px;
+}
+.wifi-link-timer {
+  display: grid;
+  gap: var(--space-2);
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.wifi-link-timer-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.wifi-link-countdown {
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-bold);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.wifi-link-progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--primary);
+  border-radius: var(--r-pill);
 }
