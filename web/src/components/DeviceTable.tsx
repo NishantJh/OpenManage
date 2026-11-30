@@ -29,6 +29,9 @@ export default function DeviceTable({
   onAdd,
   onAddRouter,
   onQuery,
+  role = "readonly",
+  routerSetupUnlocked = false,
+  onSetupRouter,
 }: {
   devices: Device[];
   filtered: Device[];
@@ -41,6 +44,9 @@ export default function DeviceTable({
   onAdd: () => void;
   onAddRouter?: () => void;
   onQuery: (query: string) => void;
+  role?: Role;
+  routerSetupUnlocked?: boolean;
+  onSetupRouter?: (device: Device | null) => void;
 }) {
   const ui = useUIPrefsContext();
   const [status, setStatus] = useState<DeviceChip>("all");
@@ -117,6 +123,9 @@ export default function DeviceTable({
           onShowAll={() => setStatus("all")}
           apOnly={apOnly}
           routerKind={routerKind}
+          role={role}
+          routerSetupUnlocked={routerSetupUnlocked}
+          onSetupRouter={onSetupRouter}
         />
       ) : (
         <DevicesTable
@@ -136,6 +145,9 @@ export default function DeviceTable({
           expert={!ui.simple}
           apOnly={apOnly}
           routerKind={routerKind}
+          role={role}
+          routerSetupUnlocked={routerSetupUnlocked}
+          onSetupRouter={onSetupRouter}
         />
       )}
       {error && <div className="error">{error}</div>}

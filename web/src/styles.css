@@ -6114,6 +6114,18 @@ progress.sqm-progress::-moz-progress-bar {
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
   padding: 12px 14px;
+/* Router setup flow (OB3, dark behind network.globals.packet_steering). */
+.router-setup-step {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.router-setup-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+  padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: var(--r-ctl);
   background: var(--surface-2);
@@ -6145,6 +6157,53 @@ progress.sqm-progress::-moz-progress-bar {
   display: grid;
   gap: var(--space-2);
   padding: 14px;
+.router-setup-facts dt {
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
+.router-setup-facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.router-setup-box,
+.router-confirm-box {
+  display: grid;
+  gap: var(--space-3);
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.router-setup-box h3 {
+  margin: 0;
+  font-size: var(--fs-h3);
+}
+.router-setup-box p {
+  margin: 0;
+}
+.router-setup-mode-row,
+.router-setup-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.router-probe-list,
+.router-diff-list,
+.router-uci-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.router-probe-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
   border: 1px solid var(--line);
   border-radius: var(--r-ctl);
   background: var(--surface-2);
@@ -6166,4 +6225,65 @@ progress.sqm-progress::-moz-progress-bar {
   height: 8px;
   accent-color: var(--primary);
   border-radius: var(--r-pill);
+.router-probe-list li p {
+  margin: 2px 0 0;
+  font-size: var(--fs-small);
+}
+.router-probe-list li.ok svg {
+  color: var(--ok-ink);
+  flex: none;
+  margin-top: 2px;
+}
+.router-probe-list li.warn svg {
+  color: var(--warn-ink);
+  flex: none;
+  margin-top: 2px;
+}
+.router-probe-list li.bad {
+  border-color: var(--bad);
+}
+.router-probe-list li.bad svg {
+  color: var(--bad-ink);
+  flex: none;
+  margin-top: 2px;
+}
+.router-diff-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+.router-diff-list li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.router-diff-val {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.router-choice-list {
+  display: grid;
+  gap: 10px;
+}
+.router-uci-list {
+  font-size: var(--fs-small);
+}
+.router-kept-list {
+  margin-top: 10px;
+  display: grid;
+  gap: 4px;
+}
+.router-kept-list p {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+@media (max-width: 760px) {
+  .router-setup-entry-btn,
+  .router-setup-step .modal-actions .ui-btn {
+    min-height: 44px;
+  }
 }

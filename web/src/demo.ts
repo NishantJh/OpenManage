@@ -1432,6 +1432,11 @@ const demoBatchesCache = new Map<string, T.ConfigChangeBatchRecord[]>();
 let demoBatchNextId = 1;
 let demoSectionNextId = 3;
 
+const demoRouterSetupRuns = new Map<string, T.SetupRunRecord[]>();
+let demoRouterSetupNextId = 10;
+let demoRouterBackupVerified = false;
+const demoRouterBackups = new Map<string, T.DeviceBackup[]>();
+
 function getDemoDeviceSettings(id: string): T.DeviceSettings {
   let cached = demoSettingsCache.get(id);
   if (!cached) {
@@ -1463,7 +1468,14 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
             name: "system",
             type: "system",
             options: [
-              { name: "hostname", value: d?.name ?? "OpenWrt", secret: false },
+              {
+                name: "hostname",
+                value:
+                  id === "d1" && demoHas("ob3-router") && !demoHas("ob3-router=replace")
+                    ? "OpenWrt"
+                    : (d?.name ?? "OpenWrt"),
+                secret: false,
+              },
               { name: "timezone", value: "UTC", secret: false },
             ],
           },
@@ -1556,7 +1568,11 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
             name: "lan",
             type: "dhcp",
             options: [
-              { name: "ignore", value: "0", secret: false },
+              {
+                name: "ignore",
+                value: id === "d1" && demoHas("ob3-router") ? "1" : "0",
+                secret: false,
+              },
               { name: "start", value: "100", secret: false },
               { name: "limit", value: "150", secret: false },
               { name: "leasetime", value: "12h", secret: false },
@@ -1567,30 +1583,33 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
       // The two radios the Overview card shows, with the channels and widths the mockup uses.
       wireless: {
         version: "1",
-        sections: [
-          {
-            name: "radio0",
-            type: "wifi-device",
-            options: [
-              { name: "band", value: "5g", secret: false },
-              { name: "channel", value: "36", secret: false },
-              { name: "htmode", value: "HE80", secret: false },
-              { name: "disabled", value: "0", secret: false },
-              { name: "txpower", value: "20", secret: false },
-            ],
-          },
-          {
-            name: "radio1",
-            type: "wifi-device",
-            options: [
-              { name: "band", value: "2g", secret: false },
-              { name: "channel", value: "6", secret: false },
-              { name: "htmode", value: "HT20", secret: false },
-              { name: "disabled", value: "0", secret: false },
-              { name: "txpower", value: "20", secret: false },
-            ],
-          },
-        ],
+        sections:
+          id === "d1" && demoHas("ob3-router=no-radios")
+            ? []
+            : [
+                {
+                  name: "radio0",
+                  type: "wifi-device",
+                  options: [
+                    { name: "band", value: "5g", secret: false },
+                    { name: "channel", value: "36", secret: false },
+                    { name: "htmode", value: "HE80", secret: false },
+                    { name: "disabled", value: "0", secret: false },
+                    { name: "txpower", value: "20", secret: false },
+                  ],
+                },
+                {
+                  name: "radio1",
+                  type: "wifi-device",
+                  options: [
+                    { name: "band", value: "2g", secret: false },
+                    { name: "channel", value: "6", secret: false },
+                    { name: "htmode", value: "HT20", secret: false },
+                    { name: "disabled", value: "0", secret: false },
+                    { name: "txpower", value: "20", secret: false },
+                  ],
+                },
+              ],
       },
       firewall: {
         version: "1",
@@ -3392,6 +3411,70 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.HealthResponse,
     ];
   }
+  m = p.match(/^\/api\/devices\/([^/]+)\/backups$/);
+  if (m && demoHas("ob3-router")) {
+    const devId = m[1];
+    if (method === "POST") {
+      demoRouterBackupVerified = true;
+      const b: T.DeviceBackup = {
+        id: "bkp-demo-" + Date.now(),
+        device_id: devId,
+        captured_at: now(),
+        last_verified_at: now(),
+        scheduled: false,
+        pinned: false,
+        size_bytes: 24576,
+        file_count: 18,
+        board_name: "glinet,gl-mt6000",
+        target: "mediatek/filogic",
+        release: "OpenWrt 24.10.4",
+        hardware_id: "hw-demo",
+        host_key_fingerprint: "SHA256:DemoHostKeyFingerprint",
+      };
+      demoRouterBackups.set(devId, [b, ...(demoRouterBackups.get(devId) ?? [])]);
+      return [201, { backup: b, unchanged: false } satisfies T.BackupResult];
+    }
+    const existing = demoRouterBackups.get(devId) ?? [];
+    if (existing.length === 0 && !demoHas("ob3-router=replace")) {
+      return [
+        200,
+        [
+          {
+            id: "bkp-demo-initial",
+            device_id: devId,
+            captured_at: ago(20),
+            last_verified_at: ago(20),
+            scheduled: true,
+            pinned: false,
+            size_bytes: 24576,
+            file_count: 18,
+            board_name: "glinet,gl-mt6000",
+            target: "mediatek/filogic",
+            release: "OpenWrt 24.10.4",
+            hardware_id: "hw-demo",
+            host_key_fingerprint: "SHA256:DemoHostKeyFingerprint",
+          },
+        ] satisfies T.DeviceBackup[],
+      ];
+    }
+    return [200, existing];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/backups\/([^/]+)\/restore$/);
+  if (m && method === "POST" && demoHas("ob3-router")) {
+    return [
+      202,
+      {
+        id: "restore-demo-1",
+        device_id: m[1],
+        backup_id: m[2],
+        status: "running",
+        step: "sending backup",
+        detail: "Restoring configuration",
+        created_at: now(),
+        finished_at: null,
+      },
+    ];
+  }
   if (
     /^\/api\/devices\/[^/]+\/(backups|restores|config-change-batches|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(
       p,
@@ -3416,7 +3499,23 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             label: "Interfaces",
             group: "Network",
             packages: ["network"],
-            fields: [],
+            fields: demoHas("ob3-router")
+              ? [
+                  {
+                    key: "network.globals.packet_steering",
+                    label: "Packet steering",
+                    kind: "bool",
+                    editable: true,
+                    unlock_required: false,
+                    secret: false,
+                    risk: "safe",
+                    help: "Spread network work over CPU cores on multi-core routers.",
+                    config: "network",
+                    section: "globals",
+                    option: "packet_steering",
+                  },
+                ]
+              : [],
           },
           { key: "dhcp", label: "DHCP and DNS", group: "Network", packages: ["dhcp"], fields: [] },
           {
@@ -4144,7 +4243,78 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   }
   if (p === "/api/ipam/free")
     return [200, { ip: null, reason: "No free address in the demo." } satisfies T.IpamFree];
-  if (/^\/api\/devices\/[^/]+\/setup-apply$/.test(p) && method === "POST")
+  m = p.match(/^\/api\/devices\/([^/]+)\/router-setup-probe$/);
+  if (m && method === "POST" && demoHas("ob3-router")) {
+    const dev = devices.find((x) => x.id === m![1]);
+    const replace = demoHas("ob3-router=replace");
+    const probeFail = demoHas("ob3-router=probe-fail");
+    const wan = demoHas("ob3-router=wan-down") ? "pppoe" : "dhcp";
+    const backupOk = !replace || demoRouterBackupVerified;
+    const blocked: string[] = [];
+    if (replace && !backupOk) {
+      blocked.push("Take a verified backup before replacing a router that is already in use.");
+    }
+    return [
+      200,
+      {
+        role: "router",
+        mode: replace ? "adopt" : "fresh",
+        wan_type: wan,
+        wan_username: wan === "pppoe" ? "home@provider.example" : undefined,
+        lan_address: dev?.address ?? "192.168.1.1",
+        lan_netmask: "255.255.255.0",
+        dhcp_start: "100",
+        dhcp_limit: "150",
+        suggested_address: "192.168.1.1",
+        suggested_netmask: "255.255.255.0",
+        suggested_dhcp_start: "100",
+        suggested_dhcp_limit: "100",
+        backup_verified: backupOk,
+        first_contact: !probeFail,
+        first_contact_detail: probeFail
+          ? `The device did not answer at ${dev?.address ?? "192.168.1.1"}. Check that it is plugged in and reachable.`
+          : undefined,
+        blocked,
+        notes: [],
+      } satisfies T.RouterSetupProbe,
+    ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/setup-apply$/);
+  if (m && method === "POST") {
+    const dev = devices.find((x) => x.id === m![1]);
+    if (dev?.role === "router" && demoHas("ob3-router")) {
+      const id = m[1];
+      const run: T.SetupRunRecord = {
+        id: demoRouterSetupNextId++,
+        device_id: id,
+        status: "done",
+        detail: "The router is set up. The device password was shown once.",
+        stages: [
+          { name: "Device and radios", status: "applied", detail: "" },
+          { name: "Wi-Fi networks", status: "applied", detail: "" },
+          { name: "Internet and home network", status: "applied", detail: "" },
+          { name: "Check", status: "applied", detail: "The device matches the plan." },
+          {
+            name: "Device password",
+            status: "applied",
+            detail: "The device password is set. It is shown once and never stored.",
+          },
+        ],
+        created_at: now(),
+        finished_at: now(),
+      };
+      demoRouterSetupRuns.set(id, [run, ...(demoRouterSetupRuns.get(id) ?? [])]);
+      const hasPass = Boolean(body?.passphrase);
+      return [
+        202,
+        {
+          run,
+          passphrase:
+            demoHas("ob3-router=no-radios") || hasPass ? undefined : "DemoRouterWifiKey73X",
+          device_password: demoHas("ob3-router=replace") ? undefined : "Rm9kQp7Tx3VnL2Wb8Yz4",
+        } satisfies T.RouterSetupApplyResponse,
+      ];
+    }
     return [
       202,
       {
@@ -4162,8 +4332,180 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         passphrase: "Demo7Wifi2PassKeyXy3",
       },
     ];
-  if (/^\/api\/devices\/[^/]+\/setup-runs$/.test(p)) return [200, []];
-  if (/^\/api\/devices\/[^/]+\/setup-plan$/.test(p) && method === "POST")
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/setup-runs$/);
+  if (m) {
+    if (demoHas("ob3-router=applying")) {
+      return [
+        200,
+        [
+          {
+            id: 99,
+            device_id: m[1],
+            status: "applying",
+            detail: "",
+            stages: [
+              { name: "Device and radios", status: "applied", detail: "" },
+              { name: "Wi-Fi networks", status: "applying", detail: "Applying settings" },
+              { name: "Internet and home network", status: "waiting", detail: "" },
+              { name: "Check", status: "waiting", detail: "" },
+            ],
+          },
+        ] satisfies T.SetupRunRecord[],
+      ];
+    }
+    return [200, demoRouterSetupRuns.get(m[1]) ?? []];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/setup-plan$/);
+  if (m && method === "POST") {
+    const id = m[1];
+    const dev = devices.find((x) => x.id === id);
+    if (dev?.role === "router" && demoHas("ob3-router")) {
+      const replace = demoHas("ob3-router=replace");
+      const noRadios = demoHas("ob3-router=no-radios");
+      const wanType = body?.wan_type ?? "dhcp";
+      const items = [
+        ...(wanType === "pppoe"
+          ? [
+              {
+                key: "network.wan.proto",
+                group: "Internet",
+                label: "Internet type",
+                before: "dhcp",
+                after: "pppoe",
+                reason: "Your provider uses a login.",
+              },
+              ...(body?.wan_username
+                ? [
+                    {
+                      key: "network.wan.username",
+                      group: "Internet",
+                      label: "Login name",
+                      before: "",
+                      after: String(body.wan_username),
+                      reason: "From your provider.",
+                    },
+                  ]
+                : []),
+              {
+                key: "network.wan.password",
+                group: "Internet",
+                label: "Login password",
+                before: "",
+                after: "set from the sealed path when you apply",
+                reason: "From your provider; never kept in the plan.",
+                sealed: true,
+              },
+            ]
+          : wanType === "static"
+            ? []
+            : [
+                {
+                  key: "network.wan.proto",
+                  group: "Internet",
+                  label: "Internet type",
+                  before: "dhcp",
+                  after: "dhcp",
+                  reason: "Automatic: the provider hands out the address.",
+                },
+              ]),
+        {
+          key: "network.lan.ipaddr",
+          group: "Home network",
+          label: "Router address",
+          before: dev.address,
+          after: String(body?.address || dev.address),
+          reason: "From your address plan.",
+        },
+        {
+          key: "dhcp.lan.limit",
+          group: "Home network",
+          label: "Addresses handed out",
+          before: "150",
+          after: String(body?.dhcp_limit || "100"),
+          reason: "From the address pool suggestion.",
+        },
+        {
+          key: "network.globals.packet_steering",
+          group: "Speed",
+          label: "Spread network work over cores",
+          before: "0",
+          after: "1",
+          reason: "Faster routing on devices with more than one core.",
+        },
+        ...(!noRadios
+          ? [
+              {
+                key: "wireless.radio0.channel",
+                group: "Wi-Fi radio radio0",
+                label: "Channel",
+                before: "0",
+                after: "36",
+                reason: "A channel without radar rules (no DFS), so clients are not dropped.",
+              },
+              {
+                key: "wireless.default_radio0.ssid",
+                group: "Wi-Fi network default_radio0",
+                label: "Network name",
+                before: "OpenWrt",
+                after: String(body?.ssid || "HomeWiFi"),
+                reason: "The name your devices will see.",
+              },
+              {
+                key: "wireless.default_radio0.key",
+                group: "Wi-Fi network default_radio0",
+                label: "Password",
+                before: "",
+                after: "set from the sealed path when you apply",
+                reason: "Generated and shown once, or typed by you; never kept in the plan.",
+                sealed: true,
+              },
+            ]
+          : []),
+        {
+          key: "system.@system[0].hostname",
+          group: "System",
+          label: "Device name",
+          before: "OpenWrt",
+          after: String(body?.name || dev.name),
+          reason: "Becomes the host name and the room label.",
+        },
+      ];
+      const needs = [
+        ...(wanType === "static" ? ["static_wan"] : []),
+        ...(wanType === "pppoe" && !body?.wan_username ? ["pppoe_username"] : []),
+      ];
+      return [
+        200,
+        {
+          plan: {
+            role: "router",
+            mode: replace ? "adopt" : "fresh",
+            items,
+            skipped: noRadios
+              ? [{ label: "Wi-Fi radios", reason: "This device has no Wi-Fi radio." }]
+              : [],
+            needs,
+            blocked: [],
+            notes: [
+              "The device password is made at apply time and shown once.",
+              ...(wanType === "static"
+                ? [
+                    "Fixed address: ask for the address, mask, gateway and DNS before this can be planned.",
+                  ]
+                : []),
+            ],
+            kept: [
+              {
+                label: "Firewall defaults and SSH on the home network only",
+                reason: "Nothing is opened to the internet.",
+              },
+            ],
+          },
+          conflicts: [],
+        },
+      ];
+    }
     return [
       200,
       {
@@ -4223,25 +4565,37 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         profile: { SSIDs: ["Home"], Country: "GB", Encryption: "psk2", Roaming11r: false },
       },
     ];
+  }
   if (p === "/api/first-contact/plan" && method === "POST") {
-    const lines = [
-      "uci set dhcp.lan.ignore='1'",
-      "uci set network.lan.gateway='192.168.1.1'",
-      "uci set network.lan.ipaddr='192.168.1.20'",
-      "uci commit network",
-    ];
+    const isRouter = body?.role === "router";
+    const lines = isRouter
+      ? [
+          "uci set network.lan.netmask='255.255.255.0'",
+          "uci set network.lan.ipaddr='192.168.10.1'",
+          "uci commit network",
+        ]
+      : [
+          "uci set dhcp.lan.ignore='1'",
+          "uci set network.lan.gateway='192.168.1.1'",
+          "uci set network.lan.ipaddr='192.168.1.20'",
+          "uci commit network",
+        ];
+    const targetAddr = isRouter
+      ? String(body?.address || (demoHas("ob3-router=prep-cmd") ? "192.168.10.1" : "192.168.1.1"))
+      : "192.168.1.20";
+    const needsCommand = !isRouter || targetAddr !== "192.168.1.1";
     return [
       200,
       {
-        role: "ap",
-        address: "192.168.1.20",
+        role: isRouter ? "router" : "ap",
+        address: targetAddr,
         netmask: "255.255.255.0",
-        gateway: "192.168.1.1",
-        subnet: "192.168.1.0/24",
+        gateway: isRouter ? undefined : "192.168.1.1",
+        subnet: isRouter && targetAddr === "192.168.10.1" ? "192.168.10.0/24" : "192.168.1.0/24",
         subnets: ["192.168.1.0/24"],
-        needs_command: true,
-        ssh_command: "ssh root@192.168.1.1 '" + lines.join("; ") + "'",
-        block: lines.join("\n"),
+        needs_command: needsCommand,
+        ssh_command: needsCommand ? "ssh root@192.168.1.1 '" + lines.join("; ") + "'" : undefined,
+        block: needsCommand ? lines.join("\n") : undefined,
         undo_command:
           "ssh root@192.168.1.1 'uci set network.lan.ipaddr=192.168.1.1; uci commit network'",
         luci_paths: ["23.05", "24.10", "25.12"].map((version) => ({
@@ -4252,8 +4606,10 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             "Click System, then Startup, then Local Startup.",
           ],
         })),
-        pc_warning: true,
-        notes: [],
+        pc_warning: needsCommand,
+        notes: needsCommand
+          ? []
+          : ["This device can stay at 192.168.1.1. No command is needed; add it as it is."],
       },
     ];
   }
@@ -6128,7 +6484,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [
       200,
       {
-        bands: ["2g", "5g"],
+        bands: m[1] === "d1" && demoHas("ob3-router=no-radios") ? [] : ["2g", "5g"],
         full_wpad: true,
         wpad_known: true,
         hostapd_utils: true,
@@ -6675,6 +7031,33 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   if (p === "/api/triage/runs/triage-demo" && method === "GET" && triageRun) {
     triagePolls++;
     if (triagePolls < 3) return [200, triageRun];
+    if (triageRun.runbook === "internet_down" && demoHas("ob3-router=wan-down")) {
+      return [
+        200,
+        {
+          ...triageRun,
+          status: "done",
+          steps: triageRun.steps.map((s: any, idx: number) => ({
+            ...s,
+            status: idx === 0 ? "ok" : "failed",
+            detail:
+              idx === 0 ? "Route present on wan." : "The router could not reach a public address.",
+          })),
+          verdict: {
+            code: "no_internet",
+            severity: "warning",
+            text: "The router cannot reach the internet yet. Check your PPPoE login or cable.",
+            evidence: {
+              figures: [
+                { label: "Public address reached", value: 0 },
+                { label: "Name looked up", value: 0 },
+              ],
+            },
+            action: { kind: "navigate", path: "/devices", label: "Open devices" },
+          },
+        } satisfies T.TriageRun,
+      ];
+    }
     return [
       200,
       {

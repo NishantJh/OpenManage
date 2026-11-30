@@ -2592,4 +2592,61 @@ export type SqmTunerRunResult = {
 export type SqmTunerApplyResult = {
   status: string;
   detail: string;
+export type RouterSetupProbe = {
+  role: string;
+  mode: "fresh" | "adopt";
+  wan_type: "" | "dhcp" | "pppoe" | "static";
+  wan_username?: string;
+  lan_address: string;
+  lan_netmask: string;
+  dhcp_start?: string;
+  dhcp_limit?: string;
+  suggested_address?: string;
+  suggested_netmask?: string;
+  suggested_dhcp_start?: string;
+  suggested_dhcp_limit?: string;
+  backup_verified: boolean;
+  first_contact: boolean;
+  first_contact_detail?: string;
+  blocked: string[];
+  notes: string[];
+};
+
+export type RouterSetupAnswers = {
+  wan_type: "dhcp" | "pppoe" | "static";
+  wan_username?: string;
+  address: string;
+  lan_netmask: string;
+  dhcp_start: string;
+  dhcp_limit: string;
+  name: string;
+  country?: string;
+  ssid?: string;
+  timezone: string;
+  zone_name: string;
+  cpu_cores?: number;
+  sqm_chosen?: boolean;
+};
+
+export type SetupStageRecord = {
+  name: string;
+  status: string;
+  detail: string;
+  change_id?: number;
+};
+
+export type SetupRunRecord = {
+  id: number;
+  device_id?: string;
+  status: "applying" | "done" | "partial" | "failed";
+  detail: string;
+  stages: SetupStageRecord[];
+  created_at?: string;
+  finished_at?: string | null;
+};
+
+export type RouterSetupApplyResponse = {
+  run: SetupRunRecord;
+  passphrase?: string;
+  device_password?: string;
 };

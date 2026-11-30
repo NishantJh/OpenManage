@@ -133,6 +133,8 @@ export default function PageRouter({
   auditLoading,
   auditError,
   onChanged,
+  routerSetupUnlocked = false,
+  onSetupRouter,
 }: {
   username: string;
   role: Role;
@@ -168,6 +170,8 @@ export default function PageRouter({
   auditLoading: boolean;
   auditError: string;
   onChanged: () => void;
+  routerSetupUnlocked?: boolean;
+  onSetupRouter?: (d: Device | null) => void;
 }) {
   const page = usePage();
   const deviceRoute = useDeviceRoute();
@@ -262,6 +266,8 @@ export default function PageRouter({
           onReviewChanges={onReviewChanges}
           onSetWifiAbsent={onSetWifiAbsent}
           onAddRouter={onAddRouter}
+          routerSetupUnlocked={routerSetupUnlocked}
+          onSetupRouter={onSetupRouter}
           onChanged={onChanged}
         />
       )}
@@ -282,6 +288,9 @@ export default function PageRouter({
           onAdd={onAdd}
           onAddRouter={role === "readonly" ? undefined : onAddRouter}
           onQuery={onQuery}
+          role={role}
+          routerSetupUnlocked={routerSetupUnlocked}
+          onSetupRouter={onSetupRouter}
         />
       )}
       {page === "deviceSettings" &&
@@ -353,6 +362,8 @@ export default function PageRouter({
           simple={simple}
           attention={attention}
           onReviewChanges={onReviewChanges}
+          routerSetupUnlocked={routerSetupUnlocked}
+          onSetupRouter={onSetupRouter}
         />
       )}
       {page === "firmware" && (

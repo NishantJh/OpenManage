@@ -63,6 +63,7 @@ import AttentionCard from "./attention/AttentionCard";
 import type { useAttention } from "./attention/useAttention";
 import RunbooksCard from "./runbooks/RunbooksCard";
 import HomeHero from "./HomeHero";
+import RouterSetupHomeCard from "./setup/RouterSetupHomeCard";
 import { useUIPrefsContext } from "../useUIPrefs";
 import SqmTunerCard, { type AppliedTunerChange } from "./sqm/SqmTunerCard";
 import { hasActionableSuggestion, isSqmGateOpen } from "./sqm/sqmTunerHelpers";
@@ -121,6 +122,8 @@ export default function Home({
   attention,
   onReviewChanges,
   sqmTunerPreview,
+  routerSetupUnlocked = false,
+  onSetupRouter,
 }: {
   username: string;
   role: Role;
@@ -141,6 +144,8 @@ export default function Home({
     state: SqmTunerState | null;
     lastApplied?: AppliedTunerChange | null;
   };
+  routerSetupUnlocked?: boolean;
+  onSetupRouter?: (d: Device | null) => void;
 }) {
   const networkState = useNetworkState().state;
   const apOnly = isApOnlyMode(networkState);
@@ -332,6 +337,11 @@ export default function Home({
                 Brand-new device out of the box? Prepare it first
               </Button>
             )}
+            {role === "admin" && routerSetupUnlocked && onSetupRouter && (
+              <Button variant="secondary" onClick={() => onSetupRouter(null)}>
+                Set up this router
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -392,6 +402,18 @@ export default function Home({
                 />
               </WidgetBoundary>
             )}
+          {role === "admin" && routerSetupUnlocked && onSetupRouter && (
+            <WidgetBoundary name="Router setup">
+              <div className="home-widget">
+                <RouterSetupHomeCard
+                  role={role}
+                  unlocked={routerSetupUnlocked}
+                  devices={devices}
+                  onStart={onSetupRouter}
+                />
+              </div>
+            </WidgetBoundary>
+          )}
           <div className={cardClass("home-needs home-o-needs", "needs")}>
             <div className="home-needs-main">
               {simple && !showAll && heroItems.length > 0 ? (
