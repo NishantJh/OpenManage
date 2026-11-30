@@ -147,6 +147,132 @@ function demoOffloadFor(id: string): T.DeviceOffloadState {
   };
 }
 
+const demoSqmStore: Record<
+  string,
+  {
+    notNow: boolean;
+    applied: boolean;
+    installed: boolean;
+    speed?: T.SqmSpeedTest;
+    beforeSpeed?: T.SqmSpeedTest;
+  }
+> = {};
+
+function buildDemoSqmPlan(installed: boolean, applied: boolean, speed?: T.SqmSpeedTest): T.SqmPlan {
+  const ratio = speed?.varies ? 0.85 : 0.9;
+  const downKbps = speed ? Math.round(speed.down_mbps * ratio * 1000) : 0;
+  const upKbps = speed ? Math.round(speed.up_mbps * ratio * 1000) : 0;
+  const needsPackages = installed ? [] : ["sqm-scripts", "kmod-sched-cake"];
+  return {
+    interface: "eth1",
+    download_kbps: downKbps,
+    upload_kbps: upKbps,
+    qdisc: "cake",
+    script: "piece_of_cake.qos",
+    overhead: 44,
+    link_layer: "ethernet",
+    needs_packages: needsPackages,
+    warnings: [],
+    notes: [
+      "Applying restarts SQM: the internet pauses for a few seconds and Wi-Fi stays connected.",
+    ],
+    items: speed
+      ? [
+          {
+            key: "sqm.@queue[0].enabled",
+            group: "Smart queue",
+            label: "SQM on",
+            before: applied ? "1" : "0",
+            after: "1",
+            reason: "Keeps lag low when someone downloads a lot.",
+          },
+          {
+            key: "sqm.@queue[0].interface",
+            group: "Smart queue",
+            label: "Internet interface",
+            before: "",
+            after: "eth1",
+            reason: "Shape the traffic on the interface that carries it.",
+          },
+          {
+            key: "sqm.@queue[0].download",
+            group: "Smart queue",
+            label: "Download speed",
+            before: "",
+            after: String(downKbps),
+            reason:
+              "About 90% of the measured speed leaves headroom so the queue stays on the router.",
+          },
+          {
+            key: "sqm.@queue[0].upload",
+            group: "Smart queue",
+            label: "Upload speed",
+            before: "",
+            after: String(upKbps),
+            reason: "About 90% of the measured speed.",
+          },
+          {
+            key: "firewall.@defaults[0].flow_offloading",
+            group: "Speed",
+            label: "Flow offloading",
+            before: applied ? "0" : "1",
+            after: "0",
+            reason: "Offloading bypasses the shaper; this is the trade-off of smooth internet.",
+          },
+          {
+            key: "firewall.@defaults[0].flow_offloading_hw",
+            group: "Speed",
+            label: "Hardware flow offloading",
+            before: applied ? "0" : "1",
+            after: "0",
+            reason: "Hardware offloading also bypasses the shaper.",
+          },
+        ]
+      : [],
+  };
+}
+
+function demoSqmStateFor(id: string): T.SqmOfferState {
+  const entry = (demoSqmStore[id] ??= { notNow: false, applied: false, installed: false });
+  const before = entry.beforeSpeed;
+  const cur = entry.speed;
+  const grade: T.SqmGrade =
+    before && cur && cur.loaded_ms > 0
+      ? {
+          letter: cur.loaded_ms - cur.idle_ms <= 5 ? "A" : "B",
+          increase_ms: Math.max(0, cur.loaded_ms - cur.idle_ms),
+          detail: "Calls and games stay smooth under load.",
+        }
+      : {
+          letter: "",
+          increase_ms: 0,
+          detail: "Run a speed test before and after to see the grade.",
+        };
+  return {
+    enabled: true,
+    installed: entry.installed,
+    packages: entry.installed ? ["sqm-scripts", "kmod-sched-cake"] : [],
+    speed: entry.speed,
+    cpu: { cores: 4, model: "ARMv8 Processor rev 4 (mt7986)" },
+    stats: {
+      known: entry.applied,
+      interface: entry.applied ? "eth1" : undefined,
+      sent_bytes: 0,
+      sent_packets: 0,
+      dropped: 0,
+      overlimits: 0,
+      requeues: 0,
+      backlog_bytes: 0,
+      backlog_packets: 0,
+    },
+    plan: buildDemoSqmPlan(entry.installed, entry.applied, entry.speed),
+    grade,
+    not_now: entry.notNow,
+    offload_on: !entry.applied,
+    warnings: [],
+  };
+}
+
 let usteerDemoState: T.UsteerState = {
   settings: {
     enabled: true,
@@ -3027,6 +3153,17 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           },
           { key: "software", label: "Software", group: "Software", packages: [], fields: [] },
           { key: "advanced", label: "Raw UCI", group: "Advanced", packages: [], fields: [] },
+          ...(demoHas("ob4-sqm")
+            ? [
+                {
+                  key: "sqm",
+                  label: "Smart queue (SQM)",
+                  group: "Network",
+                  packages: ["sqm"],
+                  fields: [],
+                },
+              ]
+            : []),
         ],
         sections: [
           {
@@ -6118,6 +6255,81 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         verdict: runbookCopy[triageRun.runbook].verdict,
       } satisfies T.TriageRun,
     ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/sqm(\/(check|not-now|speedtest|preview|apply))?$/);
+  if (m) {
+    if (!demoHas("ob4-sqm")) return [404, { error: "Not available in the demo" }];
+    const id = m[1];
+    const sub = m[3] ?? "";
+    const entry = (demoSqmStore[id] ??= { notNow: false, applied: false, installed: false });
+    if (sub === "" && method === "GET") return [200, demoSqmStateFor(id)];
+    if ((sub === "check" || sub === "preview") && method === "POST") {
+      return [200, demoSqmStateFor(id)];
+    }
+    if (sub === "not-now" && method === "POST") {
+      entry.notNow = true;
+      return [200, { not_now: true }];
+    }
+    if (sub === "speedtest" && method === "POST") {
+      const metered = Boolean(body?.metered);
+      const result: T.SqmSpeedTest = entry.applied
+        ? {
+            down_mbps: 193.8,
+            up_mbps: 37.9,
+            idle_ms: 14,
+            loaded_ms: 17,
+            host: "Cloudflare",
+            metered,
+            tested_at: now(),
+            varies: false,
+          }
+        : metered
+          ? {
+              down_mbps: 184.2,
+              up_mbps: 38.4,
+              idle_ms: 14,
+              loaded_ms: 0,
+              host: "Cloudflare",
+              metered: true,
+              tested_at: now(),
+              varies: false,
+            }
+          : {
+              down_mbps: 215.4,
+              up_mbps: 42.1,
+              idle_ms: 14,
+              loaded_ms: 68,
+              host: "Cloudflare",
+              metered: false,
+              tested_at: now(),
+              varies: false,
+            };
+      if (!entry.applied) entry.beforeSpeed = result;
+      entry.speed = result;
+      return [200, { speed: result, state: demoSqmStateFor(id) } satisfies T.SqmSpeedTestResponse];
+    }
+    if (sub === "apply" && method === "POST") {
+      if (!body?.acknowledge_disconnect) {
+        return [
+          400,
+          {
+            error:
+              "tick the confirmation: applying SQM restarts the shaper and the internet pauses for a few seconds",
+          },
+        ];
+      }
+      entry.installed = true;
+      entry.applied = true;
+      return [
+        200,
+        {
+          status: "applied",
+          detail: "SQM settings applied.",
+          change_id: 901,
+        } satisfies T.SqmApplyResponse,
+      ];
+    }
+    return [404, { error: "Not available in the demo" }];
   }
   if (method === "GET") return [200, {}];
   return [200, { ok: true, demo: true, error: undefined }];

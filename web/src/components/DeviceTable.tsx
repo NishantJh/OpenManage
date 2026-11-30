@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { navigate } from "../nav";
 import { useUIPrefsContext } from "../useUIPrefs";
-import type { Device } from "../types";
+import type { Device, Role } from "../types";
 import { isApOnlyMode, routerKindOf } from "../networkMode";
 import { useNetworkState } from "../networkState";
 import DeviceCards from "./devices/DeviceCards";
 import DevicesTable from "./devices/DevicesTable";
+import SqmOfferCard from "./sqm/SqmOfferCard";
 import {
   chipCounts,
   deviceChips,
@@ -22,6 +23,7 @@ export default function DeviceTable({
   loading,
   query,
   updateReady,
+  role = "readonly",
   error,
   onRefresh,
   onAdd,
@@ -33,6 +35,7 @@ export default function DeviceTable({
   loading: boolean;
   query: string;
   updateReady: Set<string>;
+  role?: Role;
   error?: string;
   onRefresh?: () => void;
   onAdd: () => void;
@@ -91,6 +94,14 @@ export default function DeviceTable({
           ]}
         />
       </div>
+
+      <SqmOfferCard
+        role={role}
+        devices={devices}
+        networkState={networkState}
+        variant="devices"
+        onApplied={onRefresh}
+      />
 
       {view === "cards" ? (
         <DeviceCards

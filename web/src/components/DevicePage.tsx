@@ -1,5 +1,6 @@
 import ChangesCard from "./ChangesCard";
 import SetupPreview from "./SetupPreview";
+import SqmOfferCard from "./sqm/SqmOfferCard";
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -134,7 +135,8 @@ export default function DevicePage({
   onAddRouter,
   onChanged,
 }: Props) {
-  const snapshotClients = useNetworkState().state?.clients;
+  const networkState = useNetworkState().state;
+  const snapshotClients = networkState?.clients;
   const clients = (snapshotClients ?? []).filter((c) => c.device_id === device?.id && c.connected);
   const sharedUsage = useSharedUsage();
   const usage = (sharedUsage?.interfaces ?? []).filter((i) => i.device_id === device?.id);
@@ -672,6 +674,16 @@ export default function DevicePage({
                 onRun={() => onHealthCheck(device)}
               />
               <ChangesCard deviceId={device.id} role={role} limit={4} />
+              {device.role === "router" && (
+                <SqmOfferCard
+                  role={role}
+                  devices={devices}
+                  device={device}
+                  networkState={networkState}
+                  variant="device"
+                  onApplied={onChanged}
+                />
+              )}
               {role === "admin" && device.has_key && <SetupPreview device={device} compact />}
               {canWrite && <MaintenanceCard device={device} />}
             </div>

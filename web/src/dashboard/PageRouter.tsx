@@ -271,6 +271,7 @@ export default function PageRouter({
           filtered={filtered}
           loading={loading}
           query={query}
+          role={role}
           updateReady={
             attention.state.phase === "ready"
               ? updateReadyIds(attention.state.data.items)

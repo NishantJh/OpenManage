@@ -2452,3 +2452,87 @@ export type ApplyOffloadResponse = {
   detail: string;
   state: DeviceOffloadState;
 };
+
+export type SqmCpu = {
+  cores: number;
+  model: string;
+};
+
+export type SqmSpeedTest = {
+  down_mbps: number;
+  up_mbps: number;
+  idle_ms: number;
+  loaded_ms: number;
+  host: string;
+  metered: boolean;
+  tested_at: string;
+  varies: boolean;
+};
+
+export type SqmTcStats = {
+  known: boolean;
+  interface?: string;
+  sent_bytes: number;
+  sent_packets: number;
+  dropped: number;
+  overlimits: number;
+  requeues: number;
+  backlog_bytes: number;
+  backlog_packets: number;
+  peak_delay_ms?: number;
+};
+
+export type SqmPlanItem = {
+  key: string;
+  group: string;
+  label: string;
+  before: string;
+  after: string;
+  reason: string;
+  sealed?: boolean;
+};
+
+export type SqmPlan = {
+  interface: string;
+  download_kbps: number;
+  upload_kbps: number;
+  qdisc: string;
+  script: string;
+  overhead: number;
+  link_layer: string;
+  needs_packages: string[];
+  warnings: string[];
+  notes: string[];
+  items: SqmPlanItem[];
+};
+
+export type SqmGrade = {
+  letter: string;
+  increase_ms: number;
+  detail: string;
+};
+
+export type SqmOfferState = {
+  enabled: boolean;
+  installed: boolean;
+  packages: string[];
+  speed?: SqmSpeedTest;
+  cpu: SqmCpu;
+  stats: SqmTcStats;
+  plan: SqmPlan;
+  grade: SqmGrade;
+  not_now: boolean;
+  offload_on: boolean;
+  warnings: string[];
+};
+
+export type SqmSpeedTestResponse = {
+  speed: SqmSpeedTest;
+  state: SqmOfferState;
+};
+
+export type SqmApplyResponse = {
+  status: string;
+  detail: string;
+  change_id: number;
+};
