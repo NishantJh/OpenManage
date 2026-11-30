@@ -1,11 +1,6 @@
 import { useEffect, useState } from "react";
 import { RefreshCw, Undo2 } from "lucide-react";
-import type {
-  SqmSpeedTestResult,
-  SqmTunerMode,
-  SqmTunerSettings,
-  SqmTunerSuggestion,
-} from "../../types";
+import type { SqmSpeedTest, SqmTunerMode, SqmTunerSettings, SqmTunerSuggestion } from "../../types";
 import { Button, Callout, Checkbox, Disclosure, Segmented, shortTime } from "../ui";
 import { canSaveTunerSettings, formatMbps, modeDescription } from "./sqmTunerHelpers";
 import type { AppliedTunerChange } from "./useSqmTuner";
@@ -158,7 +153,7 @@ export function SqmTunerUndoBanner({ lastApplied, busyKind, onUndo }: UndoBanner
 type DetailsProps = {
   settings: SqmTunerSettings;
   suggestion: SqmTunerSuggestion;
-  history: SqmSpeedTestResult[];
+  history: SqmSpeedTest[];
 };
 
 export function SqmTunerDetails({ settings, suggestion, history }: DetailsProps) {

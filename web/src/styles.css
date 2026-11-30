@@ -6025,6 +6025,8 @@ progress.sqm-progress::-moz-progress-bar {
   .sqm-grades {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
 /* OB5 SQM tuner card (dark behind sqmUnlocked). Tokens only. */
 .sqm-tuner-card {
   margin-bottom: var(--space-4);
@@ -6094,6 +6096,8 @@ progress.sqm-progress::-moz-progress-bar {
   gap: 4px;
   color: var(--muted);
   font-size: var(--fs-label);
+}
+
 /* OB6 "Link by Wi-Fi" guided flow & link health card */
 .wifi-link-step-title {
   margin: 0;
@@ -6114,18 +6118,6 @@ progress.sqm-progress::-moz-progress-bar {
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
   padding: 12px 14px;
-/* Router setup flow (OB3, dark behind network.globals.packet_steering). */
-.router-setup-step {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-.router-setup-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px 16px;
-  margin: 0;
-  padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: var(--r-ctl);
   background: var(--surface-2);
@@ -6157,6 +6149,45 @@ progress.sqm-progress::-moz-progress-bar {
   display: grid;
   gap: var(--space-2);
   padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.wifi-link-timer-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.wifi-link-countdown {
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-bold);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.wifi-link-progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--primary);
+  border-radius: var(--r-pill);
+}
+
+/* Router setup flow (OB3, dark behind network.globals.packet_steering). */
+.router-setup-step {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.router-setup-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
 .router-setup-facts dt {
   font-size: var(--fs-label);
   color: var(--muted);
@@ -6208,23 +6239,6 @@ progress.sqm-progress::-moz-progress-bar {
   border-radius: var(--r-ctl);
   background: var(--surface-2);
 }
-.wifi-link-timer-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.wifi-link-countdown {
-  font-size: var(--fs-h2);
-  font-weight: var(--fw-bold);
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-.wifi-link-progress {
-  width: 100%;
-  height: 8px;
-  accent-color: var(--primary);
-  border-radius: var(--r-pill);
 .router-probe-list li p {
   margin: 2px 0 0;
   font-size: var(--fs-small);

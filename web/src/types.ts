@@ -2485,7 +2485,7 @@ export type SqmSpeedTest = {
   host: string;
   metered: boolean;
   tested_at: string;
-  varies: boolean;
+  varies?: boolean;
 };
 
 export type SqmTcStats = {
@@ -2592,6 +2592,8 @@ export type SqmTunerRunResult = {
 export type SqmTunerApplyResult = {
   status: string;
   detail: string;
+};
+
 export type RouterSetupProbe = {
   role: string;
   mode: "fresh" | "adopt";

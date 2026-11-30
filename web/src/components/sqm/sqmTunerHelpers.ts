@@ -1,7 +1,7 @@
 import type {
   DeviceSettings,
   DeviceSettingsSchema,
-  SqmSpeedTestResult,
+  SqmSpeedTest,
   SqmTunerMode,
   SqmTunerSuggestion,
 } from "../../types";
@@ -41,7 +41,7 @@ export function currentUploadFromSettings(settings: DeviceSettings | null | unde
 export function recommendedUploadKbps(
   suggestion: SqmTunerSuggestion,
   currentUploadKbps?: number,
-  history?: SqmSpeedTestResult[] | null,
+  history?: SqmSpeedTest[] | null,
 ): number {
   if (suggestion.recommended_kbps <= 0) return 0;
   if (currentUploadKbps && currentUploadKbps > 0 && suggestion.current_kbps > 0) {

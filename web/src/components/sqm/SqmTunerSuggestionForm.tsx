@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { SqmSpeedTestResult, SqmTunerSuggestion } from "../../types";
+import type { SqmSpeedTest, SqmTunerSuggestion } from "../../types";
 import { Button, Checkbox, Field, TextInput } from "../ui";
 import {
   clampDownloadKbps,
@@ -14,7 +14,7 @@ import {
 
 type SuggestionFormProps = {
   suggestion: SqmTunerSuggestion;
-  history: SqmSpeedTestResult[];
+  history: SqmSpeedTest[];
   currentUploadKbps?: number;
   variant: "settings" | "home";
   busyKind: string;

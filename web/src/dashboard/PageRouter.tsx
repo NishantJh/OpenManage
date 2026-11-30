@@ -288,7 +288,6 @@ export default function PageRouter({
           onAdd={onAdd}
           onAddRouter={role === "readonly" ? undefined : onAddRouter}
           onQuery={onQuery}
-          role={role}
           routerSetupUnlocked={routerSetupUnlocked}
           onSetupRouter={onSetupRouter}
         />

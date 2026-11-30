@@ -29,7 +29,6 @@ export default function DeviceTable({
   onAdd,
   onAddRouter,
   onQuery,
-  role = "readonly",
   routerSetupUnlocked = false,
   onSetupRouter,
 }: {
@@ -44,7 +43,6 @@ export default function DeviceTable({
   onAdd: () => void;
   onAddRouter?: () => void;
   onQuery: (query: string) => void;
-  role?: Role;
   routerSetupUnlocked?: boolean;
   onSetupRouter?: (device: Device | null) => void;
 }) {
