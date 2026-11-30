@@ -54,6 +54,56 @@ func TestParseWifiClientsBounds(t *testing.T) {
 	}
 }
 
+func TestParseStationDump(t *testing.T) {
+	out := "##neigh\naa:bb:cc:11:22:33 192.168.1.50\n" +
+		"##stations\n" +
+		"Station aa:bb:cc:11:22:33 (on wlan0)\n" +
+		"\tinactive time:\t120 ms\n" +
+		"\ttx bitrate:\t866.7 MBit/s VHT-MCS 9 80MHz short GI VHT-NSS 2\n" +
+		"\trx bitrate:\t780.0 MBit/s VHT-MCS 8\n" +
+		"\ttx packets:\t1000\n" +
+		"\ttx retries:\t12\n" +
+		"\ttx failed:\t3\n" +
+		"Station de:ad:be:ef:00:01 (on wlan1)\n" +
+		"\trx bitrate:\t144.4 MBit/s MCS 15\n" +
+		"\ttx packets:\t50\n" +
+		"Station not-a-mac (on wlan0)\n" +
+		"\ttx bitrate:\t10.0 MBit/s\n" +
+		"##usteer\n" +
+		"Station 02:00:00:00:00:99 (on wlan0)\n" +
+		"\ttx bitrate:\t999.0 MBit/s\n"
+	got := parseStationDump(out)
+	if len(got) != 2 {
+		t.Fatalf("stations = %+v", got)
+	}
+	a := got["aa:bb:cc:11:22:33"]
+	if a.LinkRateMbps == nil || *a.LinkRateMbps != 867 || a.TxPackets == nil || *a.TxPackets != 1000 ||
+		a.TxRetries == nil || *a.TxRetries != 12 || a.TxFailed == nil || *a.TxFailed != 3 {
+		t.Fatalf("station a = %+v", a)
+	}
+	// No tx bitrate: the rx rate is the negotiated link rate. Missing counters stay nil.
+	b := got["de:ad:be:ef:00:01"]
+	if b.LinkRateMbps == nil || *b.LinkRateMbps != 144 || b.TxPackets == nil || *b.TxPackets != 50 ||
+		b.TxRetries != nil || b.TxFailed != nil {
+		t.Fatalf("station b = %+v", b)
+	}
+	// A device without `iw` prints nothing: no data, not zero.
+	if len(parseStationDump("##neigh\naa:bb:cc:11:22:33 192.168.1.50\n")) != 0 {
+		t.Fatal("a device without iw must report no stations")
+	}
+}
+
+func TestWifiClientsOperationReadsStationsInTheSameCall(t *testing.T) {
+	if !strings.Contains(wifiClientsOperation.command, "##stations") ||
+		!strings.Contains(wifiClientsOperation.command, "iw dev") ||
+		!strings.Contains(wifiClientsOperation.command, "station dump") {
+		t.Fatal("the client poll must read iw station dump in its one command")
+	}
+	if wifiClientsOperation.OutputLimit < 1<<20+stationOutputCap {
+		t.Fatalf("output limit %d does not leave room for the station dump", wifiClientsOperation.OutputLimit)
+	}
+}
+
 func TestClassifyAssociation(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -245,5 +295,13 @@ func TestIfaceLabels(t *testing.T) {
 	c.set("ap1", map[string]string{}) // a successful read with no interfaces clears stale names
 	if got := c.get("ap1", "phy0-ap0"); got != "" {
 		t.Fatalf("empty read kept a stale label: %q", got)
+	}
+}
+
+// The "##stations" block must end the "##neigh" section so station lines never read as table rows.
+func TestParseSideTablesStopsAtStations(t *testing.T) {
+	out := "##neigh\n192.168.2.10 aa:bb:cc:dd:ee:01\n##stations\nStation aa:bb:cc:dd:ee:02 (on wlan0)\n\tauthorized: yes\n"
+	if got := parseSideTables(out); len(got.Neigh) != 0 {
+		t.Fatalf("neigh = %v, want none", got.Neigh)
 	}
 }
