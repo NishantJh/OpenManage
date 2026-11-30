@@ -167,6 +167,12 @@ type signalObs struct {
 	Signal    int
 	Connected bool
 	Source    string
+	// QS2: carried from the associated client's `iw station dump` block; nil for usteer-only
+	// observations and for devices without `iw`.
+	LinkRateMbps *int
+	TxPackets    *int64
+	TxRetries    *int64
+	TxFailed     *int64
 }
 
 // mergeSignalObs combines the hostapd association list with usteer's view of the same AP. For
@@ -183,7 +189,8 @@ func mergeSignalObs(assoc []polledClient, heard []usteerObs) []signalObs {
 			sig = signalFloorDBM
 		}
 		have[c.MAC] = true
-		out = append(out, signalObs{MAC: c.MAC, Signal: sig, Connected: true, Source: "hostapd"})
+		out = append(out, signalObs{MAC: c.MAC, Signal: sig, Connected: true, Source: "hostapd",
+			LinkRateMbps: c.LinkRateMbps, TxPackets: c.TxPackets, TxRetries: c.TxRetries, TxFailed: c.TxFailed})
 	}
 	for _, h := range heard {
 		if !have[h.MAC] {
@@ -376,7 +383,8 @@ func (a *app) applySignalPoll(ctx context.Context, deviceID string, obs []signal
 			k, deviceID, o.Signal, float32(sm), o.Connected, o.Source, now); err != nil {
 			return err
 		}
-		if err := recordSignalHour(ctx, tx, k, deviceID, o.Signal, o.Connected, now); err != nil {
+		if err := recordSignalHour(ctx, tx, k, deviceID, o.Signal, o.Connected, now,
+			o.LinkRateMbps, o.TxPackets, o.TxRetries, o.TxFailed); err != nil {
 			return err
 		}
 	}
