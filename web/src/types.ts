@@ -2536,3 +2536,41 @@ export type SqmApplyResponse = {
   detail: string;
   change_id: number;
 };
+
+export type SqmTunerMode = "ask" | "auto";
+
+export type SqmTunerSettings = {
+  mode: SqmTunerMode;
+  scheduled_tests: boolean;
+  updated_at: string;
+};
+
+export type SqmTunerSuggestion = {
+  action: "raise" | "lower" | "";
+  current_kbps: number;
+  recommended_kbps: number;
+  min_kbps: number;
+  max_kbps: number;
+  reason: string;
+  bounds: string;
+};
+
+export type SqmTunerState = {
+  settings: SqmTunerSettings;
+  suggestion: SqmTunerSuggestion;
+  history: SqmSpeedTest[] | null;
+};
+
+export type SqmTunerRunResult = {
+  mode: SqmTunerMode;
+  applied: boolean;
+  busy?: boolean;
+  suggestion?: SqmTunerSuggestion;
+  status?: string;
+  detail?: string;
+};
+
+export type SqmTunerApplyResult = {
+  status: string;
+  detail: string;
+};
