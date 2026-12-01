@@ -627,6 +627,22 @@ func (a *app) applyNetworkMesh(w http.ResponseWriter, r *http.Request) {
 			markMeshNodesRolledBack(results, []string{id}, undoStatus, detail)
 		}
 	}
+	if allOK && len(results) == len(req.DeviceIDs) {
+		// L12-3: node 1 is verified before its peer exists, so its own result is not ready.
+		// Re-probe every node once now that all are up and compute the unplug prompt from that.
+		probes := a.reprobeMeshNodes(r.Context(), req.DeviceIDs)
+		allUnplugReady = meshUnplugReady(probes, req.DeviceIDs)
+		for i := range results {
+			p := probes[results[i].DeviceID]
+			results[i].MeshPeers = p.Peers
+			results[i].FramesSeen = p.FramesSeen
+			ready, detail := meshApplyOutcome("applied", p)
+			results[i].UnplugReady = ready
+			if !ready {
+				results[i].Detail = detail
+			}
+		}
+	}
 	sort.Slice(results, func(i, j int) bool { return results[i].Name < results[j].Name })
 	status := "applied"
 	if !allOK {
@@ -870,10 +886,7 @@ func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID,
 			}
 			if res := verify.run(meshPeerProbeOperation); res.Status == "ok" {
 				probe = parseMeshPeerProbe(res.Output)
-				a.ingestMeshUplink(dctx, ingestSourceApply, deviceID, meshUplink{
-					MeshPeers: probe.Peers,
-					MeshSeen:  true,
-				})
+				a.ingestMeshPeerProbe(dctx, ingestSourceApply, deviceID, probe)
 			}
 			return ""
 		},
@@ -895,6 +908,49 @@ func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID,
 		_, _ = a.captureSnapshot(dctx, deviceID, userID, true)
 	}
 	return out, undo
+}
+
+// meshUnplugReady reports whether every node's re-probe saw a peer and frames. A missing probe
+// (unreadable node) keeps the unplug prompt off.
+func meshUnplugReady(probes map[string]meshPeerProbe, ids []string) bool {
+	if len(ids) == 0 {
+		return false
+	}
+	for _, id := range ids {
+		p, ok := probes[id]
+		if !ok || p.Peers == 0 || p.FramesSeen == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// reprobeMeshNodes reads the mesh peer count on every node once, after all nodes applied. It
+// stores the peer count (merged, so the uplink fields are kept) and returns the probes. A node
+// that cannot be read is absent, which keeps the unplug prompt off.
+func (a *app) reprobeMeshNodes(ctx context.Context, ids []string) map[string]meshPeerProbe {
+	out := map[string]meshPeerProbe{}
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	for _, id := range ids {
+		target, err := a.loadDeviceTarget(rctx, id)
+		if err != nil {
+			continue
+		}
+		session, err := openDeviceSession(rctx, target, changeStepTimeout)
+		if err != nil {
+			continue
+		}
+		res := session.run(meshPeerProbeOperation)
+		session.Close()
+		if res.Status != "ok" {
+			continue
+		}
+		probe := parseMeshPeerProbe(res.Output)
+		out[id] = probe
+		a.ingestMeshPeerProbe(rctx, ingestSourceApply, id, probe)
+	}
+	return out
 }
 
 // undoMeshSAEOneDevice restores one earlier node after a later node failed (L12-2). It stages
