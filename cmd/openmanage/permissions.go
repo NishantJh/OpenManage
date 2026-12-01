@@ -204,6 +204,8 @@ var permissions = map[string][]string{
 	"apply_sqm_tuner":                           rolesAdmin,
 	"first_contact_plan":                        rolesAdmin,
 	"first_contact_check":                       rolesAdmin,
+	"first_contact_find":                        rolesAdmin,
+	"first_contact_adopt":                       rolesAdmin,
 	"preview_firmware_rollout":                  rolesAdmin,
 	"preview_roaming_profile":                   rolesAdmin,
 	"preview_secret_change":                     rolesAdmin,
