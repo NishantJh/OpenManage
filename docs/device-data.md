@@ -91,6 +91,7 @@ One owner per fact. Every page and feature reads through `devicestate` accessors
 | Clients                                                      | `wifi_client_state`                                                       | same                                                    |
 | Addresses (leases, neighbours)                               | `device_observations` (new, persisted `ipamObs`)                          | memory                                                  |
 | Links                                                        | `network_links` ([connections](connections.md) C1-C3)                     | `device_uplinks` + per-feature guesses                  |
+| Mesh groups (MJ1, planned, dark) | `mesh_groups`, `mesh_group_members` (device, backhaul wired or wifi, parent); derived read-only from roaming profile and `network_links` mesh evidence on first run, written only by the user's commit | user choice in Add wizard; link health from `link_health` |
 | Usage                                                        | `usage_counters` / `usage_hourly`                                         | same (time series, not "state")                         |
 
 Each domain row carries `read_at` and `source` (poll, backup, refresh, apply, rollback, restore, flash, preview, outside_change).
