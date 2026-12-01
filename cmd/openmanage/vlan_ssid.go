@@ -244,6 +244,36 @@ func vlanSSIDMovePlan(cfg uciConfig, targetNetwork, existingSec string) (string,
 	return ssid, ops, undo, changes, ""
 }
 
+// readWifiPackageInfoLive reads the installed package list from the device when no stored
+// inventory names the Wi-Fi package. The SSID preview needs the variant to choose the
+// encryption, so a missing inventory must not block it. The read is the same read-only
+// inventory the Updates page uses, and it is stored for the pages that read the store.
+func (a *app) readWifiPackageInfoLive(ctx context.Context, deviceID string) wifiPackageInfo {
+	target, err := a.loadDeviceTarget(ctx, deviceID)
+	if err != nil {
+		return wifiPackageInfo{Variant: variantUnknown}
+	}
+	session, err := openDeviceSession(ctx, target, changeStepTimeout)
+	if err != nil {
+		return wifiPackageInfo{Variant: variantUnknown}
+	}
+	defer session.Close()
+	res := session.run(firmwareInventoryOperation)
+	if res.Status != "ok" {
+		return wifiPackageInfo{Variant: variantUnknown}
+	}
+	a.ingestInventoryOutput(ctx, ingestSourceRefresh, deviceID, res.Output)
+	manifest, err := parseFirmwareInventory(res.Output)
+	if err != nil {
+		return wifiPackageInfo{Variant: variantUnknown}
+	}
+	names := make([]string, 0, len(manifest.Packages))
+	for _, p := range manifest.Packages {
+		names = append(names, p.Name)
+	}
+	return classifyHostapd(names)
+}
+
 type vlanSSIDPreviewRequest struct {
 	APApplyID            int64  `json:"ap_apply_id,omitempty"`
 	RouterApplyID        int64  `json:"router_apply_id,omitempty"`
@@ -339,6 +369,9 @@ func (a *app) previewVLANSSID(w http.ResponseWriter, r *http.Request) {
 	}
 
 	pkgInfo := a.deviceWifiPackageInfo(r.Context(), targetDeviceID)
+	if pkgInfo.Variant == variantUnknown {
+		pkgInfo = a.readWifiPackageInfoLive(r.Context(), targetDeviceID)
+	}
 	if safetyMsg := checkVLANSSIDSafety(cfg, pkgInfo, mode, strings.TrimSpace(in.ExistingSection)); safetyMsg != "" {
 		writeError(w, http.StatusConflict, safetyMsg)
 		return
