@@ -82,13 +82,18 @@ func routerSetupIPAMSuggestion(v ipamView) (address, netmask, dhcpStart, dhcpLim
 		if _, pfx, err := net.ParseCIDR(s.CIDR); err == nil {
 			ones, _ := pfx.Mask.Size()
 			netmask = prefixNetmask(ones)
-		}
-		if s.PoolStart != "" && s.PoolEnd != "" {
-			start, ok1 := ip4Uint(net.ParseIP(s.PoolStart))
-			end, ok2 := ip4Uint(net.ParseIP(s.PoolEnd))
-			if ok1 && ok2 && end >= start {
-				dhcpStart = strconv.FormatUint(uint64(start&0xff), 10)
-				dhcpLimit = strconv.FormatUint(uint64(end-start+1), 10)
+			if s.PoolStart != "" && s.PoolEnd != "" {
+				startIP, endIP := net.ParseIP(s.PoolStart), net.ParseIP(s.PoolEnd)
+				start, ok1 := ip4Uint(startIP)
+				end, ok2 := ip4Uint(endIP)
+				network, ok3 := ip4Uint(pfx.IP)
+				if ok1 && ok2 && ok3 && pfx.Contains(startIP) && pfx.Contains(endIP) && end >= start && start >= network {
+					// OpenWrt's dhcp.lan.start is an offset from the subnet's network
+					// address, not the final octet. This matters for pools in /23, /22,
+					// and larger networks.
+					dhcpStart = strconv.FormatUint(uint64(start-network), 10)
+					dhcpLimit = strconv.FormatUint(uint64(end-start+1), 10)
+				}
 			}
 		}
 		return
