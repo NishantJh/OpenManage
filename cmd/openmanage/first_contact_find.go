@@ -39,6 +39,9 @@ var removeSetupKeyActivity = operation{Label: "Remove temporary setup key", Clas
 var (
 	firstContactScanPace     = 50 * time.Millisecond // 20 hosts/s
 	firstContactProbeTimeout = 300 * time.Millisecond
+	// firstContactScanRetryGap stops a new pass from starting on the same poll that saw the
+	// previous pass finish. A test sets it to zero.
+	firstContactScanRetryGap = 5 * time.Second
 )
 
 type firstContactFindRequest struct {
@@ -234,6 +237,7 @@ type firstContactRunState struct {
 	subnet     string
 	running    bool
 	done       bool
+	doneAt     time.Time // last pass finish, for the retry gap
 	scanned    int
 	fallback   string
 	found      []firstContactFound
@@ -317,8 +321,17 @@ func (m *firstContactScanManager) beginScan(runID, subnet string, expiresAt, now
 		if st.running {
 			return firstContactFindResponse{Found: cloneFirstContactFound(st.found), Scanned: st.scanned, Done: false}, nil, false
 		}
-		if st.done && st.subnet == subnet && !(len(st.found) == 0 && now.Sub(st.firstStart) < firstContactRescanWindow) {
-			return firstContactFindResponse{Found: cloneFirstContactFound(st.found), Scanned: st.scanned, Done: true, Fallback: st.fallback}, nil, false
+		if st.done {
+			withinWindow := st.firstStart.IsZero() || now.Sub(st.firstStart) < firstContactRescanWindow
+			// A pass that found nothing starts again inside the window, so a device that
+			// gets its lease after the scanner passed its address is still found. A pass
+			// that found something stays cached; a different subnet is a new search.
+			retryEmpty := st.subnet == subnet && len(st.found) == 0 && withinWindow &&
+				(st.doneAt.IsZero() || now.Sub(st.doneAt) >= firstContactScanRetryGap)
+			newSubnet := st.subnet != subnet && withinWindow
+			if !retryEmpty && !newSubnet {
+				return firstContactFindResponse{Found: cloneFirstContactFound(st.found), Scanned: st.scanned, Done: true, Fallback: st.fallback}, nil, false
+			}
 		}
 	} else {
 		st = &firstContactRunState{triedHosts: map[string]bool{}, firstStart: now}
@@ -377,7 +390,7 @@ func (m *firstContactScanManager) addFound(runID string, f firstContactFound) {
 	st.found = append(st.found, f)
 }
 
-func (m *firstContactScanManager) finish(runID string) (scanned, foundCount int, canceled bool) {
+func (m *firstContactScanManager) finish(runID string, now time.Time) (scanned, foundCount int, canceled bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	defer m.wg.Done()
@@ -391,6 +404,7 @@ func (m *firstContactScanManager) finish(runID string) (scanned, foundCount int,
 	}
 	st.running = false
 	st.done = true
+	st.doneAt = now
 	if len(st.found) == 0 {
 		st.fallback = "type_address"
 	} else {
@@ -794,7 +808,7 @@ func (a *app) runFirstContactScan(ctx context.Context, runID, userID string, hos
 			break
 		}
 	}
-	scanned, foundCount, canceled := a.firstContactScans.finish(runID)
+	scanned, foundCount, canceled := a.firstContactScans.finish(runID, a.fcNow())
 	if !canceled {
 		actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()

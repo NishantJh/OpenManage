@@ -110,7 +110,6 @@ func (a *app) previewCleanupLoop(ctx context.Context) {
 			return
 		case <-t.C:
 			a.expireStalePreviews(ctx)
-			a.pruneExpiredFirstContactRuns(ctx)
 			for name, reap := range map[string]func(context.Context, runResultExec) error{
 				"roaming runs":  func(c context.Context, q runResultExec) error { return reapRoamingRuns(c, q) },
 				"shared runs":   func(c context.Context, q runResultExec) error { return reapSharedRuns(c, q) },

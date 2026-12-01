@@ -566,6 +566,9 @@ func TestFirstContactFindTwoMatchesAndAdoptChosen(t *testing.T) {
 
 func TestFirstContactFindWrongKeySingleTryPasswordAndManagedSkipped(t *testing.T) {
 	const runID = "44444444-4444-4444-8444-444444444444"
+	oldGap := firstContactScanRetryGap
+	firstContactScanRetryGap = time.Hour // this test checks the cached result, not the retry
+	t.Cleanup(func() { firstContactScanRetryGap = oldGap })
 	privPEM, pubLine, err := generateManagementKey()
 	if err != nil {
 		t.Fatal(err)
@@ -644,6 +647,80 @@ func TestFirstContactFindWrongKeySingleTryPasswordAndManagedSkipped(t *testing.T
 	a.firstContactScans.wait()
 	if wrongKeyMultiHost.authAttempts.Load() != 1 {
 		t.Fatalf("same host retried in same run: authAttempts = %d, want 1", wrongKeyMultiHost.authAttempts.Load())
+	}
+}
+
+func TestFirstContactFindRetriesEmptyPassAndFindsLateDevice(t *testing.T) {
+	const runID = "88888888-8888-4888-8888-888888888888"
+	privPEM, pubLine, err := generateManagementKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, otherPubLine, err := generateManagementKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	late := newFakeFCHost(t, "##mac\naa:bb:cc:00:00:37\n", pubLine)
+	wrongKey := newFakeFCHostWithOpts(t, "##mac\naa:bb:cc:00:00:38\n", true, false, "", otherPubLine)
+
+	var lateCalls atomic.Int32
+	zeroPace := time.Duration(0)
+	oldGap := firstContactScanRetryGap
+	firstContactScanRetryGap = 0
+	t.Cleanup(func() { firstContactScanRetryGap = oldGap })
+
+	a := &app{
+		firstContactDeps: &firstContactDeps{
+			scanPace: &zeroPace,
+			targetAddr: func(ip string) (string, bool) {
+				switch ip {
+				case "192.168.1.37":
+					if lateCalls.Add(1) == 1 {
+						return "", false // not plugged in during the first pass
+					}
+					return late.addr, true
+				case "192.168.1.38":
+					return wrongKey.addr, true
+				default:
+					return "", false
+				}
+			},
+			loadRun: func(_ context.Context, id string) (firstContactRun, []byte, error) {
+				return firstContactRun{ID: id, AddressMode: "follow", PublicKey: pubLine, ExpiresAt: time.Now().Add(time.Hour)}, append([]byte(nil), privPEM...), nil
+			},
+		},
+	}
+
+	find := func() firstContactFindResponse {
+		rec := httptest.NewRecorder()
+		a.firstContactFindHandler(rec, attentionTestRequest(http.MethodPost, "/api/first-contact/find", "u1", roleAdmin, `{"setup_run_id":"`+runID+`","subnet":"192.168.1.0/24"}`))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+		}
+		var resp firstContactFindResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+
+	if resp := find(); resp.Done {
+		t.Fatalf("first pass must be running: %+v", resp)
+	}
+	a.firstContactScans.wait()
+	if resp := find(); resp.Done || len(resp.Found) != 0 {
+		t.Fatalf("second pass must start after an empty pass: %+v", resp)
+	}
+	a.firstContactScans.wait()
+	resp := find()
+	if !resp.Done || len(resp.Found) != 1 || resp.Found[0].MAC != "aa:bb:cc:00:00:37" {
+		t.Fatalf("late device not found: %+v", resp)
+	}
+	if lateCalls.Load() != 2 {
+		t.Fatalf("late host target calls = %d, want 2", lateCalls.Load())
+	}
+	if wrongKey.authAttempts.Load() != 1 {
+		t.Fatalf("wrong-key host authAttempts = %d, want 1", wrongKey.authAttempts.Load())
 	}
 }
 
@@ -731,7 +808,7 @@ func TestFirstContactFindExpiredRunPruned(t *testing.T) {
 	if !started {
 		t.Fatal("expected start")
 	}
-	m.finish(expiredID)
+	m.finish(expiredID, now)
 	m.pruneExpired(now)
 	if _, ok := m.byID[expiredID]; ok {
 		t.Fatal("expired run state must be pruned from memory")
@@ -1028,7 +1105,7 @@ func TestFirstContactScanRescansUntilFoundOrWindowEnds(t *testing.T) {
 		t.Fatal("first pass must start")
 	}
 	m.markTried(id, "192.168.1.9")
-	m.finish(id)
+	m.finish(id, t0)
 	// Nothing found, still inside the window: a new pass starts, tried hosts are kept.
 	if _, _, started := m.beginScan(id, "192.168.1.0/24", exp, t0.Add(10*time.Second)); !started {
 		t.Fatal("a second pass must start while nothing is found")
@@ -1037,7 +1114,7 @@ func TestFirstContactScanRescansUntilFoundOrWindowEnds(t *testing.T) {
 		t.Fatal("a tried host must not get a second login attempt")
 	}
 	m.addFound(id, firstContactFound{MAC: "aa:bb:cc:11:22:33", Address: "192.168.1.37"})
-	m.finish(id)
+	m.finish(id, t0.Add(10*time.Second))
 	// Found: the result is returned, no new pass.
 	if resp, _, started := m.beginScan(id, "192.168.1.0/24", exp, t0.Add(20*time.Second)); started || !resp.Done || len(resp.Found) != 1 {
 		t.Fatalf("found result must be returned as is: started=%v resp=%+v", started, resp)
@@ -1046,7 +1123,7 @@ func TestFirstContactScanRescansUntilFoundOrWindowEnds(t *testing.T) {
 	if _, _, started := m.beginScan(id2, "192.168.1.0/24", exp, t0); !started {
 		t.Fatal("first pass must start")
 	}
-	m.finish(id2)
+	m.finish(id2, t0)
 	if _, _, started := m.beginScan(id2, "192.168.1.0/24", exp, t0.Add(firstContactRescanWindow+time.Second)); started {
 		t.Fatal("no new pass after the rescan window")
 	}

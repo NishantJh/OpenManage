@@ -802,6 +802,30 @@ func main() {
 	case <-monitorWait.Done():
 		log.Printf("RADIUS listener did not stop before timeout")
 	}
+	scanWait, cancelScan := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelScan()
+	if !waitGroupDone(&a.firstContactScans.wg, scanWait) {
+		log.Printf("first-contact scans did not stop before timeout")
+	}
+	if !waitGroupDone(&a.followWG, scanWait) {
+		log.Printf("follow scans did not stop before timeout")
+	}
+}
+
+// waitGroupDone waits for wg until ctx ends. The scans use their own 90 s context, so a
+// shutdown must not block on them forever.
+func waitGroupDone(wg *sync.WaitGroup, ctx context.Context) bool {
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }
 
 func bootstrapAdmin(ctx context.Context, db *pgxpool.Pool) error {
