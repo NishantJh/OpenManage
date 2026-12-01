@@ -148,7 +148,6 @@ func (e *autoEnv) track(lastSeen time.Duration) {
 func (e *autoEnv) evalStale() { e.a.evaluateStaleRule(context.Background(), e.routerID, time.Now()) }
 
 func TestStaleRuleRemovesAfterGraceAndUndoRestores(t *testing.T) {
-	t.Parallel()
 	e := newAutoEnv(t)
 	adminID := e.adminUser()
 	e.track(90 * 24 * time.Hour)
@@ -208,7 +207,6 @@ func TestStaleRuleRemovesAfterGraceAndUndoRestores(t *testing.T) {
 }
 
 func TestStaleUndoNeedsClientImpactAck(t *testing.T) {
-	t.Parallel()
 	e := newAutoEnv(t)
 	adminID := e.adminUser()
 	e.setStaleRule(true, 60)
@@ -245,7 +243,6 @@ func TestStaleUndoNeedsClientImpactAck(t *testing.T) {
 }
 
 func TestStaleRuleLeavesReturningDeviceAlone(t *testing.T) {
-	t.Parallel()
 	e := newAutoEnv(t)
 	e.setStaleRule(true, 60)
 	e.track(90 * 24 * time.Hour)
@@ -263,7 +260,6 @@ func TestStaleRuleLeavesReturningDeviceAlone(t *testing.T) {
 }
 
 func TestStaleRuleSettlesWhenTheLiveReservationIsGone(t *testing.T) {
-	t.Parallel()
 	e := newAutoEnv(t)
 	e.setStaleRule(true, 60)
 	e.track(90 * 24 * time.Hour)
@@ -291,7 +287,6 @@ func TestStaleRuleSettlesWhenTheLiveReservationIsGone(t *testing.T) {
 }
 
 func TestStaleRuleNeedsLiveTrackingAndFreshPolls(t *testing.T) {
-	t.Parallel()
 	e := newAutoEnv(t)
 	e.setStaleRule(true, 60)
 	e.track(90 * 24 * time.Hour)
@@ -312,7 +307,6 @@ func TestStaleRuleNeedsLiveTrackingAndFreshPolls(t *testing.T) {
 }
 
 func TestStaleRuleSettings(t *testing.T) {
-	t.Parallel()
 	e := newAutoEnv(t)
 	adminID := e.adminUser()
 	put := func(role, body string) *httptest.ResponseRecorder {
