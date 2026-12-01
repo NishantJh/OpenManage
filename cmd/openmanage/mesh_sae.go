@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"regexp"
 	"sort"
@@ -19,6 +20,12 @@ const (
 	meshSignalMinDBm    = -75
 	meshSignalPrefer2G  = -65
 	meshBackhaulSection = "mesh_backhaul"
+	// meshSTPRollbackSeconds covers the netifd bridge rebuild (about 30 s on the lab AX23)
+	// plus the read-back and confirm. meshSTPHoldOff waits past the first rebuild before the
+	// fresh connection; meshSTPOpenRetry keeps retrying until the bridge is back.
+	meshSTPRollbackSeconds = 90
+	meshSTPHoldOff         = 30 * time.Second
+	meshSTPOpenRetry       = 60 * time.Second
 )
 
 var validMeshIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{3,32}$`)
@@ -125,6 +132,59 @@ func bridgeSTPSection(cfg uciConfig) (pkgSection, key string, enabled bool) {
 		return "lan", "network.lan.stp", cfg["network.lan.stp"] == "1"
 	}
 	return "lan", "network.lan.stp", false
+}
+
+// meshBridgeHealthOperation reads the LAN bridge after STP is enabled. netifd rebuilds the
+// bridge for about 30 s; the fresh connection is only accepted once a port is forwarding.
+var meshBridgeHealthOperation = operation{
+	Name: "mesh_bridge_health", Label: "LAN bridge health", Class: operationRead, Roles: rolesAdmin,
+	Timeout: changeStepTimeout, OutputLimit: 16 * 1024, Audit: auditBestEffort,
+	command: `echo "@@bridge"; if command -v bridge >/dev/null 2>&1; then bridge link show 2>/dev/null; fi; ` +
+		`echo "@@brctl"; if command -v brctl >/dev/null 2>&1; then brctl show br-lan 2>/dev/null; fi; true`,
+}
+
+// parseMeshBridgeHealth reports whether the bridge state was readable and whether at least one
+// port is forwarding. `bridge link show` wins; `brctl show br-lan` is the stock fallback.
+func parseMeshBridgeHealth(out string) (known, up bool) {
+	sections := splitInventorySections(out)
+	for _, line := range sections["bridge"] {
+		if !strings.Contains(line, "master br-lan") {
+			continue
+		}
+		known = true
+		if strings.Contains(line, "state forwarding") || strings.Contains(line, "state up") {
+			up = true
+		}
+	}
+	if known {
+		return known, up
+	}
+	lines := sections["brctl"]
+	if len(lines) == 0 {
+		return false, false
+	}
+	known = true
+	for i, line := range lines {
+		if i == 0 {
+			continue // header
+		}
+		f := strings.Fields(line)
+		// A bridge line with an interface has four fields; extra ports continue on their own
+		// line with one field. A bridge with no ports has three fields and no port line.
+		if len(f) >= 4 || (len(f) == 1 && f[0] != "") {
+			up = true
+		}
+	}
+	return known, up
+}
+
+// meshApplySteps lists the staged steps for one node. STP comes first when it is off, so the
+// bridge rebuild finishes before the mesh apply starts (L12-1).
+func meshApplySteps(stpOn bool) []string {
+	if stpOn {
+		return []string{"mesh"}
+	}
+	return []string{"stp", "mesh"}
 }
 
 func allowedMeshChannel(band, ch string) bool {
@@ -523,6 +583,86 @@ func meshApplyOutcome(status string, probe meshPeerProbe) (bool, string) {
 	}
 }
 
+// applyMeshSTP enables bridge spanning-tree protection as its own staged step. netifd rebuilds
+// br-lan for about 30 s, so the fresh connection is held off and retried until a port is
+// forwarding; the mesh apply then starts on a device that is already back. The rollback uses a
+// plain connection so a still rebuilding bridge does not block the undo.
+func (a *app) applyMeshSTP(ctx context.Context, target deviceTarget, deviceID, name, userID, stpSec string) (string, string) {
+	dctx, cancel := context.WithTimeout(ctx, time.Duration(meshSTPRollbackSeconds+90)*time.Second)
+	defer cancel()
+	if _, fail := a.captureSnapshot(dctx, deviceID, userID, false); fail != nil {
+		return "failed", "could not take a baseline configuration snapshot"
+	}
+	session, err := openDeviceSession(dctx, target, changeStepTimeout)
+	if err != nil {
+		return "failed", "could not open a verified SSH session to " + name
+	}
+	defer session.Close()
+	openPlain := func() (*deviceSession, error) {
+		return openDeviceSession(dctx, target, changeStepTimeout)
+	}
+	spec := stagedApplySpec{
+		Target:         target,
+		Session:        session,
+		Grants:         [][]string{{"network", "read"}, {"network", "write"}},
+		Touched:        []string{"network"},
+		Rollback:       meshSTPRollbackSeconds,
+		SessionTimeout: meshSTPRollbackSeconds * 2,
+		HoldOff:        meshSTPHoldOff,
+		OpenRetryFor:   meshSTPOpenRetry,
+		AppliedDetail:  "Bridge spanning-tree protection applied and the LAN bridge came back.",
+		Stage: func(rpcID string) string {
+			if res := session.runWrite(opUCISet, map[string]any{
+				"ubus_rpc_session": rpcID,
+				"config":           "network",
+				"section":          stpSec,
+				"values":           map[string]string{"stp": "1"},
+			}); res.Status != "ok" {
+				return "could not stage bridge spanning-tree protection (stp=1)"
+			}
+			return ""
+		},
+		Verify: func(verify *deviceSession, _ time.Time) string {
+			vcfg, err := readInsideRollbackWindow(verify)
+			if err != nil {
+				return "could not read configuration after enabling STP"
+			}
+			if vcfg["network."+stpSec+".stp"] != "1" {
+				return "bridge spanning-tree protection did not read back"
+			}
+			return ""
+		},
+		Open: func() (*deviceSession, error) {
+			sess, err := openPlain()
+			if err != nil {
+				return nil, err
+			}
+			res := sess.run(meshBridgeHealthOperation)
+			if res.Status != "ok" {
+				sess.Close()
+				return nil, errMeshBridgeNotReady
+			}
+			known, up := parseMeshBridgeHealth(res.Output)
+			if !known || !up {
+				sess.Close()
+				return nil, errMeshBridgeNotReady
+			}
+			return sess, nil
+		},
+		RollbackOpen: openPlain,
+	}
+	status, detail := runStagedApply(spec)
+	if status == "applied" {
+		if exp := session.run(withTimeout(10*time.Second, settingsExportOperation)); exp.Status == "ok" {
+			a.ingestLiveExport(dctx, ingestSourceApply, deviceID, userID, true, exp.Output)
+		}
+		_, _ = a.captureSnapshot(dctx, deviceID, userID, true)
+	}
+	return status, detail
+}
+
+var errMeshBridgeNotReady = errors.New("LAN bridge is not back yet")
+
 func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID, band, channel, meshID, passphrase string) meshApplyNodeResult {
 	out := meshApplyNodeResult{DeviceID: deviceID, Name: name, Status: "failed"}
 	dctx, cancel := context.WithTimeout(ctx, time.Duration(meshRollbackSeconds+90)*time.Second)
@@ -543,7 +683,18 @@ func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID,
 	if !hasExistingMesh {
 		meshSec = meshBackhaulSection
 	}
-	stpSec, _, _ := bridgeSTPSection(liveCfg)
+	stpSec, _, stpOn := bridgeSTPSection(liveCfg)
+	for _, step := range meshApplySteps(stpOn) {
+		if step != "stp" {
+			continue
+		}
+		status, detail := a.applyMeshSTP(dctx, target, deviceID, name, userID, stpSec)
+		if status != "applied" {
+			out.Status = status
+			out.Detail = "could not enable bridge spanning-tree protection: " + detail
+			return out
+		}
+	}
 
 	if _, fail := a.captureSnapshot(dctx, deviceID, userID, false); fail != nil {
 		out.Detail = "could not take a baseline configuration snapshot"
@@ -603,14 +754,6 @@ func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID,
 				}); res.Status != "ok" {
 					return "could not stage the new SAE mesh interface"
 				}
-			}
-			if res := session.runWrite(opUCISet, map[string]any{
-				"ubus_rpc_session": rpcID,
-				"config":           "network",
-				"section":          stpSec,
-				"values":           map[string]string{"stp": "1"},
-			}); res.Status != "ok" {
-				return "could not stage bridge spanning-tree protection (stp=1)"
 			}
 			return ""
 		},
