@@ -84,12 +84,9 @@ func (a *app) refreshDeviceWith(ctx context.Context, deviceID string, read func(
 	got, err := read(rctx, deviceID)
 	if err != nil {
 		res.Error = err.Error()
-		// AE3: a follow-mode AP may have moved. After three misses, one bounded re-find.
-		fctx, fcancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
-		defer fcancel()
-		if moved, ok := a.followDeviceAddress(fctx, deviceID); ok {
-			res.Error = "the device moved to " + moved + "; its address was updated"
-		}
+		// AE3: a follow-mode AP may have moved. Launch one bounded re-find per device in the
+		// background with a full 90 s window so refreshDeviceWith returns immediately.
+		a.startFollowDeviceAddress(deviceID)
 		return res
 	}
 	_, fail := a.ingestConfigRead(context.WithoutCancel(ctx), configRead{Source: ingestSourceRefresh, DeviceID: deviceID, Text: got.ConfigText, StartedAt: got.ReadAt})
@@ -99,6 +96,7 @@ func (a *app) refreshDeviceWith(ctx context.Context, deviceID string, read func(
 		return res
 	}
 	a.ingestFactsAs(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, got.Inventory)
+	a.clearFollowMisses(context.WithoutCancel(ctx), deviceID)
 	now := time.Now().UTC()
 	res.OK, res.ReadAt = true, &now
 	return res

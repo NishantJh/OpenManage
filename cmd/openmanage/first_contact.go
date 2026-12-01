@@ -166,34 +166,32 @@ func subnetOverlapsFreshDevice(cidr string) bool {
 	return err == nil && p.Overlaps(freshDevicePrefix)
 }
 
-// pcNeedsDisconnectHint uses the stored AP subnets first, then the PC's own /24 from the
-// request source, and says "unknown" when neither is available. The UI turns "unknown" into
-// one yes/no question.
-func pcNeedsDisconnectHint(apSubnets []string, remoteAddr string) string {
-	if len(apSubnets) > 0 {
-		for _, s := range apSubnets {
-			if subnetOverlapsFreshDevice(s) {
-				return "yes"
-			}
+func subnetsOverlapFreshDevice(subnets []string) string {
+	for _, s := range subnets {
+		if subnetOverlapsFreshDevice(s) {
+			return "yes"
 		}
-		return "no"
-	}
-	host, _, err := net.SplitHostPort(remoteAddr)
-	if err != nil {
-		host = remoteAddr
-	}
-	ip, err := netip.ParseAddr(host)
-	if err != nil || !ip.Is4() {
-		return "unknown"
-	}
-	pfx, err := ip.Prefix(24)
-	if err != nil {
-		return "unknown"
-	}
-	if pfx.Overlaps(freshDevicePrefix) {
-		return "yes"
 	}
 	return "no"
+}
+
+// pcNeedsDisconnectHint uses stored AP subnets first, then managed device addresses' /24,
+// and says "unknown" when neither is available. It never inspects r.RemoteAddr (proxy/Docker
+// addresses are untrusted). The UI turns "unknown" into one yes/no question.
+func pcNeedsDisconnectHint(apSubnets, deviceAddresses []string) string {
+	if len(apSubnets) > 0 {
+		return subnetsOverlapFreshDevice(apSubnets)
+	}
+	var devSubnets []string
+	for _, addr := range deviceAddresses {
+		if sub := firstContactSubnetOf(addr); sub != "" {
+			devSubnets = append(devSubnets, sub)
+		}
+	}
+	if len(devSubnets) > 0 {
+		return subnetsOverlapFreshDevice(devSubnets)
+	}
+	return "unknown"
 }
 
 // buildFirstContactFollowPlan is the AE1 follow mode: no address, gateway or subnet, so it
@@ -243,18 +241,14 @@ func (a *app) firstContactPlanHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if mode == "follow" {
-			var apSubnets []string
-			if in2, status, _ := a.loadIPAMInputs(r.Context()); status == 0 {
-				for _, s := range in2.APSubnets {
-					apSubnets = append(apSubnets, s.CIDR)
-				}
-			}
-			run, err := a.createFirstContactRun(r.Context(), "follow")
+			user, _ := r.Context().Value(userContextKey).(authUser)
+			apSubnets, deviceAddrs := a.fcNetworkHints(r.Context())
+			run, err := a.fcGetOrCreateRun(r.Context(), user.ID, in.Role, "follow")
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, "could not prepare the setup key")
 				return
 			}
-			writeJSON(w, http.StatusOK, buildFirstContactFollowPlan(run, pcNeedsDisconnectHint(apSubnets, r.RemoteAddr)))
+			writeJSON(w, http.StatusOK, buildFirstContactFollowPlan(run, pcNeedsDisconnectHint(apSubnets, deviceAddrs)))
 			return
 		}
 		in.AddressMode = "static"
@@ -396,8 +390,12 @@ func firstContactTarget(s string) (netip.Addr, error) {
 }
 
 func probeTCP(ctx context.Context, addr, port string, timeout time.Duration) error {
+	return probeTCPAddr(ctx, net.JoinHostPort(addr, port), timeout)
+}
+
+func probeTCPAddr(ctx context.Context, hostPort string, timeout time.Duration) error {
 	d := net.Dialer{Timeout: timeout}
-	c, err := d.DialContext(ctx, "tcp", net.JoinHostPort(addr, port))
+	c, err := d.DialContext(ctx, "tcp", hostPort)
 	if err != nil {
 		return err
 	}

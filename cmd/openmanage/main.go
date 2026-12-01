@@ -134,6 +134,14 @@ type app struct {
 	// probeMu and probeLast keep the port probe to one run per five minutes.
 	probeMu   sync.Mutex
 	probeLast time.Time
+	// firstContactScans holds async AE2 discovery progress and tried-host sets per run.
+	firstContactScans firstContactScanManager
+	// firstContactDeps replaces DB/network hooks in non-DB tests; nil in production.
+	firstContactDeps *firstContactDeps
+	// followMu and followInFlight enforce at most one background AE3 re-find per device.
+	followMu       sync.Mutex
+	followInFlight map[string]bool
+	followWG       sync.WaitGroup
 }
 
 type contextKey string
