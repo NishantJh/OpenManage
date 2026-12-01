@@ -22,8 +22,12 @@ import (
 
 const (
 	firstContactScanWindow = 90 * time.Second
-	firstContactScanMax    = 510 // a /23
-	firstContactProbePort  = "22"
+	// The person plugs the AP in after the find starts, so while nothing is found a finished
+	// pass is followed by a new one for this long. The tried-host set still allows one login
+	// attempt per host per run.
+	firstContactRescanWindow = 5 * time.Minute
+	firstContactScanMax      = 510 // a /23
+	firstContactProbePort    = "22"
 
 	readAuthorizedKeysCommand = "head -c 65536 /etc/dropbear/authorized_keys"
 	setupKeyRemovalWarning    = "The device was added, but OpenManage could not confirm the temporary setup key was removed from /etc/dropbear/authorized_keys."
@@ -226,6 +230,7 @@ func (a *app) fcRecordHostKeyWarning(ctx context.Context, d followDevice, cand f
 
 type firstContactRunState struct {
 	expiresAt  time.Time
+	firstStart time.Time // first pass of this run; new passes stop firstContactRescanWindow later
 	subnet     string
 	running    bool
 	done       bool
@@ -312,11 +317,11 @@ func (m *firstContactScanManager) beginScan(runID, subnet string, expiresAt, now
 		if st.running {
 			return firstContactFindResponse{Found: cloneFirstContactFound(st.found), Scanned: st.scanned, Done: false}, nil, false
 		}
-		if st.done && st.subnet == subnet {
+		if st.done && st.subnet == subnet && !(len(st.found) == 0 && now.Sub(st.firstStart) < firstContactRescanWindow) {
 			return firstContactFindResponse{Found: cloneFirstContactFound(st.found), Scanned: st.scanned, Done: true, Fallback: st.fallback}, nil, false
 		}
 	} else {
-		st = &firstContactRunState{triedHosts: map[string]bool{}}
+		st = &firstContactRunState{triedHosts: map[string]bool{}, firstStart: now}
 		m.byID[runID] = st
 	}
 	scanCtx, cancel := context.WithTimeout(context.Background(), firstContactScanWindow)

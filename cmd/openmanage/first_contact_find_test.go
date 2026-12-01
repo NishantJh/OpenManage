@@ -614,6 +614,10 @@ func TestFirstContactFindWrongKeySingleTryPasswordAndManagedSkipped(t *testing.T
 		t.Fatalf("status=%d", rec.Code)
 	}
 	a.firstContactScans.wait()
+	// Pretend the rescan window is over so the finished pass is returned as is.
+	a.firstContactScans.mu.Lock()
+	a.firstContactScans.byID[runID].firstStart = time.Now().Add(-2 * firstContactRescanWindow)
+	a.firstContactScans.mu.Unlock()
 
 	rec = httptest.NewRecorder()
 	a.firstContactFindHandler(rec, attentionTestRequest(http.MethodPost, "/api/first-contact/find", "u1", roleAdmin, `{"setup_run_id":"`+runID+`","subnet":"192.168.1.0/24"}`))
@@ -1010,5 +1014,40 @@ func TestFirstContactAdoptDBUpsertsMACAndRefusesDuplicate(t *testing.T) {
 	a.firstContactAdoptHandler(rec, attentionTestRequest(http.MethodPost, "/api/first-contact/adopt", userID, roleAdmin, `{"setup_run_id":"`+run2.ID+`","mac":"aa:bb:cc:99:88:77"}`))
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"device_exists"`) {
 		t.Fatalf("duplicate MAC status=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+// A finished pass with nothing found starts another one while the person is still plugging
+// the AP in, keeps the tried-host set, and stops after the rescan window.
+func TestFirstContactScanRescansUntilFoundOrWindowEnds(t *testing.T) {
+	const id = "77777777-7777-4777-8777-777777777777"
+	var m firstContactScanManager
+	t0 := time.Unix(5000, 0)
+	exp := t0.Add(time.Hour)
+	if _, _, started := m.beginScan(id, "192.168.1.0/24", exp, t0); !started {
+		t.Fatal("first pass must start")
+	}
+	m.markTried(id, "192.168.1.9")
+	m.finish(id)
+	// Nothing found, still inside the window: a new pass starts, tried hosts are kept.
+	if _, _, started := m.beginScan(id, "192.168.1.0/24", exp, t0.Add(10*time.Second)); !started {
+		t.Fatal("a second pass must start while nothing is found")
+	}
+	if m.markTried(id, "192.168.1.9") {
+		t.Fatal("a tried host must not get a second login attempt")
+	}
+	m.addFound(id, firstContactFound{MAC: "aa:bb:cc:11:22:33", Address: "192.168.1.37"})
+	m.finish(id)
+	// Found: the result is returned, no new pass.
+	if resp, _, started := m.beginScan(id, "192.168.1.0/24", exp, t0.Add(20*time.Second)); started || !resp.Done || len(resp.Found) != 1 {
+		t.Fatalf("found result must be returned as is: started=%v resp=%+v", started, resp)
+	}
+	const id2 = "88888888-8888-4888-8888-888888888888"
+	if _, _, started := m.beginScan(id2, "192.168.1.0/24", exp, t0); !started {
+		t.Fatal("first pass must start")
+	}
+	m.finish(id2)
+	if _, _, started := m.beginScan(id2, "192.168.1.0/24", exp, t0.Add(firstContactRescanWindow+time.Second)); started {
+		t.Fatal("no new pass after the rescan window")
 	}
 }
