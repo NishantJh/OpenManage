@@ -177,6 +177,7 @@ func TestFirstContactFollowLines(t *testing.T) {
 	undo := strings.Join(firstContactFollowUndoLines(testSetupPublicKey), "\n")
 	if !strings.Contains(undo, "network.lan.proto='static'") ||
 		!strings.Contains(undo, "network.lan.ipaddr='192.168.1.1'") ||
+		!strings.Contains(undo, "network.lan.ip6assign='60'") ||
 		!strings.Contains(undo, "delete network.lan.hostname") ||
 		!strings.Contains(undo, testSetupPublicKey) {
 		t.Errorf("undo must restore the defaults and remove the setup key:\n%s", undo)
@@ -221,20 +222,34 @@ func TestFirstContactLockedPlanHasNoNewFields(t *testing.T) {
 
 func TestPCNeedsDisconnectHint(t *testing.T) {
 	cases := []struct {
-		apSubnets []string
-		remote    string
-		want      string
+		apSubnets   []string
+		deviceAddrs []string
+		want        string
 	}{
-		{[]string{"192.168.1.0/24"}, "10.0.0.5:1234", "yes"},
-		{[]string{"10.0.0.0/24"}, "192.168.1.5:1234", "no"},
-		{nil, "192.168.1.5:1234", "yes"},
-		{nil, "10.0.0.5:1234", "no"},
-		{nil, "not-an-address", "unknown"},
+		{[]string{"192.168.1.0/24"}, []string{"10.0.0.5"}, "yes"},
+		{[]string{"10.0.0.0/24"}, []string{"192.168.1.5"}, "no"},
+		{nil, []string{"192.168.1.5"}, "yes"},
+		{nil, []string{"10.0.0.5"}, "no"},
+		{nil, []string{"not-an-address", "8.8.8.8"}, "unknown"},
+		{nil, nil, "unknown"},
 	}
 	for _, c := range cases {
-		if got := pcNeedsDisconnectHint(c.apSubnets, c.remote); got != c.want {
-			t.Errorf("%v %q = %q, want %q", c.apSubnets, c.remote, got, c.want)
+		if got := pcNeedsDisconnectHint(c.apSubnets, c.deviceAddrs); got != c.want {
+			t.Errorf("%v %v = %q, want %q", c.apSubnets, c.deviceAddrs, got, c.want)
 		}
+	}
+}
+
+func TestFirstContactPlanAndHintIgnoreRemoteAddr(t *testing.T) {
+	// Even when the server sees a Docker/proxy RemoteAddr (172.17.0.1:54321 or 192.168.1.50:54321),
+	// pcNeedsDisconnectHint never reads RemoteAddr and yields "unknown" when no stored subnet exists.
+	if got := pcNeedsDisconnectHint(nil, nil); got != "unknown" {
+		t.Fatalf("empty stored hints = %q, want unknown", got)
+	}
+	a := &app{}
+	apSubnets, devAddrs := a.fcNetworkHints(context.Background())
+	if got := pcNeedsDisconnectHint(apSubnets, devAddrs); got != "unknown" {
+		t.Fatalf("nil-db hints = %q, want unknown", got)
 	}
 }
 
@@ -247,7 +262,7 @@ func TestFirstContactRunHostname(t *testing.T) {
 func TestFirstContactRunSealsAndExpires(t *testing.T) {
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
-	run, err := a.createFirstContactRun(ctx, "follow")
+	run, err := a.getOrCreateFirstContactRun(ctx, "", setupRoleAP, "follow")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,8 +297,67 @@ func TestFirstContactRunSealsAndExpires(t *testing.T) {
 	if _, _, err := a.loadFirstContactRun(ctx, run.ID); err == nil {
 		t.Fatal("an expired run must be refused")
 	}
+	var remaining int
+	if err := a.db.QueryRow(ctx, `SELECT count(*) FROM first_contact_runs WHERE id=$1`, run.ID).Scan(&remaining); err != nil {
+		t.Fatal(err)
+	}
+	if remaining != 0 {
+		t.Fatalf("expired run row and sealed key were not purged on load: count=%d", remaining)
+	}
+	// Also test create and periodic cleanup purge expired rows and sealed private keys.
+	expired2, err := a.getOrCreateFirstContactRun(ctx, "", setupRoleAP, "follow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.db.Exec(ctx, `UPDATE first_contact_runs SET expires_at=NOW()-INTERVAL '1 minute' WHERE id=$1`, expired2.ID); err != nil {
+		t.Fatal(err)
+	}
+	a.pruneExpiredFirstContactRuns(ctx)
+	if err := a.db.QueryRow(ctx, `SELECT count(*) FROM first_contact_runs WHERE id=$1`, expired2.ID).Scan(&remaining); err != nil {
+		t.Fatal(err)
+	}
+	if remaining != 0 {
+		t.Fatalf("expired run row was not purged by cleanup: count=%d", remaining)
+	}
 	a.deleteFirstContactRun(ctx, run.ID)
 	if _, _, err := a.loadFirstContactRun(ctx, run.ID); err == nil {
 		t.Fatal("a deleted run must be refused")
+	}
+}
+
+func TestFirstContactPlanReusesOpenRun(t *testing.T) {
+	a, _ := newWifiTestApp(t)
+	ctx := context.Background()
+	var user1, user2 string
+	if err := a.db.QueryRow(ctx, `INSERT INTO users(username,password_hash,role) VALUES('fc1','x','admin') RETURNING id::text`).Scan(&user1); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.db.QueryRow(ctx, `INSERT INTO users(username,password_hash,role) VALUES('fc2','x','admin') RETURNING id::text`).Scan(&user2); err != nil {
+		t.Fatal(err)
+	}
+	r1, err := a.getOrCreateFirstContactRun(ctx, user1, "ap", "follow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r2, err := a.getOrCreateFirstContactRun(ctx, user1, "ap", "follow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r1.ID != r2.ID || r1.PublicKey != r2.PublicKey {
+		t.Fatalf("same user/role/mode should reuse open run: %q vs %q", r1.ID, r2.ID)
+	}
+	rOtherMode, err := a.getOrCreateFirstContactRun(ctx, user1, "ap", "static")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rOtherMode.ID == r1.ID {
+		t.Fatal("different address_mode must create a new run")
+	}
+	rOtherUser, err := a.getOrCreateFirstContactRun(ctx, user2, "ap", "follow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rOtherUser.ID == r1.ID {
+		t.Fatal("different user must create a new run")
 	}
 }

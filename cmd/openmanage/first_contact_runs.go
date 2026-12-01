@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // AE1 (docs/handoffs/ext-ao-easy.md): a "prepare a fresh device" run owns one ed25519 key
@@ -30,17 +32,47 @@ var firstContactPublicKeyPattern = regexp.MustCompile(`^ssh-ed25519 [A-Za-z0-9+/
 
 func firstContactRunAAD(id string) string { return "openmanage:first-contact-run:v1:" + id }
 
-// createFirstContactRun generates the key pair, seals the private half with the run id as AAD
-// and stores the row. The public line is returned for the command.
-func (a *app) createFirstContactRun(ctx context.Context, mode string) (firstContactRun, error) {
+// pruneExpiredFirstContactRuns deletes expired setup runs (including their sealed private keys)
+// from the database and drops their in-memory scan state.
+func (a *app) pruneExpiredFirstContactRuns(ctx context.Context) {
+	if a.db != nil {
+		_, _ = a.db.Exec(ctx, `DELETE FROM first_contact_runs WHERE expires_at < NOW()`)
+	}
+	a.firstContactScans.pruneExpired(a.fcNow())
+}
+
+// getOrCreateFirstContactRun prunes expired runs, reuses the newest open unexpired run for the
+// same user, role and address mode when present, or generates a new ed25519 setup key pair
+// and seals the private half with the run id as AAD.
+func (a *app) getOrCreateFirstContactRun(ctx context.Context, userID, role, mode string) (firstContactRun, error) {
+	a.pruneExpiredFirstContactRuns(ctx)
 	key, err := encryptionKey()
 	if err != nil {
 		return firstContactRun{}, err
+	}
+	if role == "" {
+		role = setupRoleAP
+	}
+	if validUUID(userID) {
+		var existing firstContactRun
+		var sealed []byte
+		err := a.db.QueryRow(ctx, `SELECT id::text,address_mode,public_key,private_key_ciphertext,expires_at,adopted_at
+			FROM first_contact_runs
+			WHERE user_id=$1 AND role=$2 AND address_mode=$3 AND adopted_at IS NULL AND expires_at > NOW()
+			ORDER BY created_at DESC LIMIT 1`, userID, role, mode).
+			Scan(&existing.ID, &existing.AddressMode, &existing.PublicKey, &sealed, &existing.ExpiresAt, &existing.AdoptedAt)
+		if err == nil {
+			if plain, oerr := openSecret(key, sealed, firstContactRunAAD(existing.ID)); oerr == nil {
+				zeroBytes(plain)
+				return existing, nil
+			}
+		}
 	}
 	privatePEM, publicLine, err := generateManagementKey()
 	if err != nil {
 		return firstContactRun{}, err
 	}
+	defer zeroBytes(privatePEM)
 	if !firstContactPublicKeyPattern.MatchString(publicLine) {
 		return firstContactRun{}, fmt.Errorf("generated setup key is not a plain ed25519 line")
 	}
@@ -50,8 +82,12 @@ func (a *app) createFirstContactRun(ctx context.Context, mode string) (firstCont
 		return firstContactRun{}, err
 	}
 	defer tx.Rollback(ctx)
-	if err := tx.QueryRow(ctx, `INSERT INTO first_contact_runs(address_mode,public_key,private_key_ciphertext,expires_at)
-		VALUES($1,$2,'\x00',$3) RETURNING id::text`, mode, publicLine, run.ExpiresAt).Scan(&run.ID); err != nil {
+	var uidParam any
+	if validUUID(userID) {
+		uidParam = userID
+	}
+	if err := tx.QueryRow(ctx, `INSERT INTO first_contact_runs(user_id,role,address_mode,public_key,private_key_ciphertext,expires_at)
+		VALUES($1,$2,$3,$4,'\x00',$5) RETURNING id::text`, uidParam, role, mode, publicLine, run.ExpiresAt).Scan(&run.ID); err != nil {
 		return firstContactRun{}, err
 	}
 	sealed, err := sealSecret(key, privatePEM, firstContactRunAAD(run.ID))
@@ -67,18 +103,23 @@ func (a *app) createFirstContactRun(ctx context.Context, mode string) (firstCont
 	return run, nil
 }
 
-// loadFirstContactRun opens the sealed private key for AE2. An expired or adopted run is
-// refused; the caller never sees a key it may not use.
+// loadFirstContactRun prunes expired runs and opens the sealed private key for AE2. An expired
+// or adopted run is refused; the caller never sees a key it may not use.
 func (a *app) loadFirstContactRun(ctx context.Context, id string) (firstContactRun, []byte, error) {
+	a.pruneExpiredFirstContactRuns(ctx)
 	var run firstContactRun
 	var sealed []byte
 	err := a.db.QueryRow(ctx, `SELECT id::text,address_mode,public_key,private_key_ciphertext,expires_at,adopted_at
 		FROM first_contact_runs WHERE id=$1`, id).
 		Scan(&run.ID, &run.AddressMode, &run.PublicKey, &sealed, &run.ExpiresAt, &run.AdoptedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return firstContactRun{}, nil, errFirstContactRunExpired
+	}
 	if err != nil {
 		return firstContactRun{}, nil, err
 	}
 	if run.AdoptedAt != nil || time.Now().After(run.ExpiresAt) {
+		a.deleteFirstContactRun(ctx, run.ID)
 		return firstContactRun{}, nil, errFirstContactRunExpired
 	}
 	key, err := encryptionKey()
@@ -93,7 +134,10 @@ func (a *app) loadFirstContactRun(ctx context.Context, id string) (firstContactR
 }
 
 func (a *app) deleteFirstContactRun(ctx context.Context, id string) {
-	_, _ = a.db.Exec(ctx, `DELETE FROM first_contact_runs WHERE id=$1`, id)
+	a.firstContactScans.delete(id)
+	if a.db != nil {
+		_, _ = a.db.Exec(ctx, `DELETE FROM first_contact_runs WHERE id=$1`, id)
+	}
 }
 
 // firstContactRunHostname is the name the person can look for in the router's device list.
@@ -139,6 +183,7 @@ func firstContactFollowUndoLines(publicLine string) []string {
 		"uci set network.lan.proto='static'",
 		"uci set network.lan.ipaddr='" + freshDeviceAddress + "'",
 		"uci set network.lan.netmask='255.255.255.0'",
+		"uci set network.lan.ip6assign='60'",
 		"uci -q delete network.lan.hostname",
 		"uci -q delete dhcp.lan.ignore",
 		"uci -q delete dhcp.lan.dhcpv6",

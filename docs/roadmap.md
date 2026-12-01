@@ -45,7 +45,7 @@ Per pillar. Long built-feature descriptions live in the topic docs (linked).
 - R1b apk: swap and rollback proven on lab AX23 2026-11-21.
 - "Fix automatically" button for roaming (#341).
 - Not built: Zigbee presence hints (R7); usteer threshold changes.
-- **Wi-Fi quality score** (planned, slices QS1-QS4 in [guided-care](guided-care.md)): one word for the whole Wi-Fi on Home (good, fair, poor) with the main reason. Coverage and stability from the S3a score; speed (link rate) and retries need `iw station dump` in the client poll (QS2).
+- **Wi-Fi quality score** (slices QS1-QS4 in [guided-care](guided-care.md)): one word for the whole Wi-Fi on Home (good, fair, poor) with the main reason. Coverage and stability from the S3a score; speed (link rate) and retries from `iw station dump` in the client poll (QS2). QS1 built 2026-11-25; QS2 built 2026-11-29; QS3-QS4 planned.
 - R10 on-times per Wi-Fi network and "Pause now" (crontab block on the device; needs L14, L20); R11 smart-home network preset and tuning advice (needs L14, L5); R12 radar events and DFS channel state, read-only (store first; editor DFS refusal unchanged). From the [openUF review](ideas/openuf-ideas.md); design in [docs/wifi.md](wifi.md).
 - Rules: wpad installs are explicit per-device operations; usteer installs happen only after the opt-in switch, on every Wi-Fi device and new APs, with a fail/partial card; usteer steering only by opt-in per network (suggest on a card; Auto-tune off by default, small logged steps) (observe by default, hard kick a separate opt-in); no AP-side signal kicks by default; MACs keyed-hashed and masked; client data off by default, kept 30 days.
 

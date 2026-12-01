@@ -134,6 +134,14 @@ type app struct {
 	// probeMu and probeLast keep the port probe to one run per five minutes.
 	probeMu   sync.Mutex
 	probeLast time.Time
+	// firstContactScans holds async AE2 discovery progress and tried-host sets per run.
+	firstContactScans firstContactScanManager
+	// firstContactDeps replaces DB/network hooks in non-DB tests; nil in production.
+	firstContactDeps *firstContactDeps
+	// followMu and followInFlight enforce at most one background AE3 re-find per device.
+	followMu       sync.Mutex
+	followInFlight map[string]bool
+	followWG       sync.WaitGroup
 }
 
 type contextKey string
@@ -793,6 +801,30 @@ func main() {
 	case <-radiusDone:
 	case <-monitorWait.Done():
 		log.Printf("RADIUS listener did not stop before timeout")
+	}
+	scanWait, cancelScan := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelScan()
+	if !waitGroupDone(&a.firstContactScans.wg, scanWait) {
+		log.Printf("first-contact scans did not stop before timeout")
+	}
+	if !waitGroupDone(&a.followWG, scanWait) {
+		log.Printf("follow scans did not stop before timeout")
+	}
+}
+
+// waitGroupDone waits for wg until ctx ends. The scans use their own 90 s context, so a
+// shutdown must not block on them forever.
+func waitGroupDone(wg *sync.WaitGroup, ctx context.Context) bool {
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return true
+	case <-ctx.Done():
+		return false
 	}
 }
 

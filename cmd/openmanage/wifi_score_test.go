@@ -70,7 +70,7 @@ func TestBuildDailyScoresCountsAndDedupes(t *testing.T) {
 		t.Fatalf("day 1 quality = %+v", d1)
 	}
 	if d1.Speed != nil || d1.Retries != nil {
-		t.Fatalf("speed and retries must have no data before QS2: %+v", d1)
+		t.Fatalf("this fixture has no station data, so speed and retries must be left out: %+v", d1)
 	}
 	if d2.ClientHours != 20 || d2.Enough || d2.Score != 0 {
 		t.Fatalf("day 2 = %+v", d2)
@@ -110,6 +110,45 @@ func TestBuildDailyScoresEmptyDays(t *testing.T) {
 	}
 }
 
+func TestBuildDailyScoresStationParts(t *testing.T) {
+	from := scoreTestDay(2026, 11, 10)
+	rate := 300
+	packets, retries, failed := int64(1000), int64(20), int64(10)
+	hours := []scoreHour{
+		{ClientID: "a", Hour: from.Add(time.Hour), Connected: 1, Median: -60,
+			LinkRateMbps: &rate, TxPackets: &packets, TxRetries: &retries, TxFailed: &failed},
+		{ClientID: "b", Hour: from.Add(2 * time.Hour), Connected: 1, Median: -60,
+			LinkRateMbps: &rate, TxPackets: &packets, TxRetries: &retries, TxFailed: &failed},
+	}
+	d := buildDailyScores(hours, nil, from, from)[0]
+	if d.Speed == nil || d.Retries == nil {
+		t.Fatalf("station parts missing: %+v", d)
+	}
+	// 300 Mbps is (300-10)/(400-10)*100 = 74.36; a 3% retry-and-fail share is 85.
+	if *d.Speed != 74.36 || *d.Retries != 85 {
+		t.Fatalf("speed = %v, retries = %v", *d.Speed, *d.Retries)
+	}
+	if d.Partial {
+		t.Fatalf("all four parts have data: %+v", d)
+	}
+	if d.Weakest != "speed" || d.Cause != "Some devices connected at a low link rate." {
+		t.Fatalf("weakest = %q, cause = %q", d.Weakest, d.Cause)
+	}
+	// The latest hour per client wins, so a reassociation reset is not summed twice.
+	low, high := 100, 500
+	hours = append(hours,
+		scoreHour{ClientID: "a", Hour: from.Add(3 * time.Hour), Connected: 1, Median: -60,
+			LinkRateMbps: &high, TxPackets: &packets, TxRetries: &retries, TxFailed: &failed},
+		scoreHour{ClientID: "a", Hour: from.Add(4 * time.Hour), Connected: 1, Median: -60,
+			LinkRateMbps: &low, TxPackets: &packets, TxRetries: &retries, TxFailed: &failed},
+	)
+	d = buildDailyScores(hours, nil, from, from)[0]
+	// Client a's latest hour is 100 Mbps, client b's is 300: the mean is 200 Mbps -> 48.72.
+	if d.Speed == nil || *d.Speed != 48.72 {
+		t.Fatalf("latest-hour speed = %v", d.Speed)
+	}
+}
+
 // The weighted mean leaves out parts with no data and names the weakest one with a plain
 // cause. Cut-offs for a good/fair/poor word are not set yet, so no word is returned.
 func TestScoreOverallParts(t *testing.T) {
@@ -140,6 +179,24 @@ func TestScoreOverallParts(t *testing.T) {
 	quality, partial, weakest, cause = scoreOverall([]scorePart{{Name: "coverage", Weight: 40}}, 0, 0)
 	if quality != 0 || !partial || weakest != "" || cause != "" {
 		t.Fatalf("no data = %v %v %q %q", quality, partial, weakest, cause)
+	}
+}
+
+func TestScoreOverallSpeedAndRetriesCauses(t *testing.T) {
+	parts := []scorePart{
+		{Name: "coverage", Score: 100, Weight: scoreWeightCoverage, HasData: true},
+		{Name: "stability", Score: 100, Weight: scoreWeightStability, HasData: true},
+		{Name: "speed", Score: 50, Weight: scoreWeightSpeed, HasData: true},
+		{Name: "retries", Score: 100, Weight: scoreWeightRetries, HasData: true},
+	}
+	_, partial, weakest, cause := scoreOverall(parts, 0, 0)
+	if partial || weakest != "speed" || cause != "Some devices connected at a low link rate." {
+		t.Fatalf("speed weakest = %v %q %q", partial, weakest, cause)
+	}
+	parts[2].Score, parts[3].Score = 100, 40
+	_, _, weakest, cause = scoreOverall(parts, 0, 0)
+	if weakest != "retries" || cause != "Some devices had to resend many frames." {
+		t.Fatalf("retries weakest = %q %q", weakest, cause)
 	}
 }
 
