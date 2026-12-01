@@ -1,6 +1,34 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { apiJSON } from "../api";
+import { isApOnlyMode } from "../networkMode";
+import { useOptionalNetworkState } from "../networkState";
+import type {
+  Device,
+  FirstContactAddressMode,
+  FirstContactAdoptResult,
+  FirstContactFindFallback,
+  FirstContactFindResult,
+  FirstContactFoundDevice,
+  FirstContactPlan,
+  NetworkState,
+} from "../types";
+import { startPoll } from "../useApi";
+import { useOptionalUIPrefs } from "../useUIPrefs";
+import EasyApStep1, { AddressModeChoice } from "./EasyApStep1";
+import EasyApStep2 from "./EasyApStep2";
+import EasyApStep3 from "./EasyApStep3";
+import EasyApStep4, { type CheckStep } from "./EasyApStep4";
+import {
+  EASY_STEPS,
+  FIND_POLL_INTERVAL_MS,
+  FIND_TIMEOUT_SEC,
+  classifyFindResult,
+  computeDisconnectPlan,
+  type FindPollDisposition,
+  filterVisibleFound,
+  isEasyApUnlocked,
+} from "./firstContactHelpers";
 import {
   Button,
   Callout,
@@ -9,32 +37,18 @@ import {
   FlowShell,
   Segmented,
   Select,
+  Skeleton,
   Tabs,
   TextInput,
 } from "./ui";
 import { DeviceArt } from "./ui/DeviceArt";
 
-// "Prepare a new device" (OB0b, docs/one-button-setup.md 6.1 path A). A brand-new OpenWrt device
-// must get its own address before it joins the live network. OpenManage cannot log in yet, so the
-// person runs one line, or pastes lines in the device web page. This flow only shows text the
-// server built and then asks the device to answer; it writes to nothing.
+// "Prepare a new device" (OB0b, docs/one-button-setup.md 6.1 path A) and the AP-only 4-step
+// easy flow (AE4, docs/ap-only-mode.md section 6). While the server gate is off (no
+// setup_run_id / address_mode, or network_mode !== "ap_only"), it keeps today's 3-step UI
+// byte-for-byte.
 
-export type FirstContactPlan = {
-  role: string;
-  address: string;
-  netmask: string;
-  gateway?: string;
-  subnet: string;
-  subnets: string[];
-  needs_command: boolean;
-  ssh_command?: string;
-  block?: string;
-  undo_command: string;
-  luci_paths: { version: string; steps: string[]; verified: boolean }[];
-  pc_warning: boolean;
-  notes: string[];
-};
-type CheckStep = { key: string; label: string; ok: boolean; reason?: string };
+export type { FirstContactPlan };
 
 export function CopyBlock({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -59,16 +73,48 @@ export function CopyBlock({ text, label }: { text: string; label: string }) {
 export default function PrepareDevice({
   onClose,
   onReady,
+  onAdopted,
+  networkState: networkStateProp,
+  simple: simpleProp,
+  initialStep,
+  initialPlan,
+  initialFindResult,
+  initialElapsedSec,
+  initialOverlapAnswer,
+  initialSecondPortOk,
+  initialAddressMode,
+  initialFallback,
+  initialFindDone,
+  initialAdopted,
 }: {
   onClose: () => void;
   onReady: (address: string, role: "access_point" | "router") => void;
+  onAdopted?: (device: Device) => void;
+  networkState?: NetworkState | null;
+  simple?: boolean;
+  initialStep?: number;
+  initialPlan?: FirstContactPlan | null;
+  initialFindResult?: FirstContactFindResult | null;
+  initialElapsedSec?: number;
+  initialOverlapAnswer?: "yes" | "no" | null;
+  initialSecondPortOk?: boolean;
+  initialAddressMode?: FirstContactAddressMode;
+  initialFallback?: FirstContactFindFallback | null;
+  initialFindDone?: boolean;
+  initialAdopted?: { device: Device; found?: FirstContactFoundDevice; warning?: string } | null;
 }) {
-  const [step, setStep] = useState(1);
+  const netCtx = useOptionalNetworkState();
+  const uiPrefs = useOptionalUIPrefs();
+  const networkState = networkStateProp !== undefined ? networkStateProp : netCtx?.state;
+  const apOnly = isApOnlyMode(networkState);
+  const simple = simpleProp !== undefined ? simpleProp : (uiPrefs?.simple ?? true);
+
+  const [step, setStep] = useState(initialStep ?? 1);
   const [role, setRole] = useState<"ap" | "router">("ap");
-  const [address, setAddress] = useState("");
-  const [gateway, setGateway] = useState("");
-  const [subnet, setSubnet] = useState("");
-  const [plan, setPlan] = useState<FirstContactPlan | null>(null);
+  const [address, setAddress] = useState(initialPlan?.address ?? "");
+  const [gateway, setGateway] = useState(initialPlan?.gateway ?? "");
+  const [subnet, setSubnet] = useState(initialPlan?.subnet ?? "");
+  const [plan, setPlan] = useState<FirstContactPlan | null>(initialPlan ?? null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [way, setWay] = useState<"command" | "web">("command");
@@ -76,23 +122,61 @@ export default function PrepareDevice({
   const [check, setCheck] = useState<{ ok: boolean; steps: CheckStep[] } | null>(null);
   const [asked, setAsked] = useState(false);
 
+  // Easy AP-only 4-step state (AE4).
+  const [addressMode, setAddressMode] = useState<FirstContactAddressMode>(
+    initialAddressMode ?? initialPlan?.address_mode ?? "follow",
+  );
+  const [overlapAnswer, setOverlapAnswer] = useState<"yes" | "no" | null>(
+    initialOverlapAnswer ?? null,
+  );
+  const [secondPortOk, setSecondPortOk] = useState(initialSecondPortOk ?? false);
+  const [findResult, setFindResult] = useState<FirstContactFindResult | null>(
+    initialFindResult ?? null,
+  );
+  const [ignoredMacs, setIgnoredMacs] = useState<string[]>([]);
+  const [selectedMac, setSelectedMac] = useState("");
+  const [elapsedSec, setElapsedSec] = useState(initialElapsedSec ?? 0);
+  const [findBusy, setFindBusy] = useState(false);
+  const [findDone, setFindDone] = useState(initialFindDone ?? Boolean(initialFindResult?.done));
+  const [lastScanned, setLastScanned] = useState<number | null>(
+    initialFindResult ? initialFindResult.scanned : null,
+  );
+  const [fallbackMode, setFallbackMode] = useState<FirstContactFindFallback | null>(
+    initialFallback ?? initialFindResult?.fallback ?? null,
+  );
+  const [subnetPrompt, setSubnetPrompt] = useState("");
+  const [manualAddress, setManualAddress] = useState("");
+  const [adoptBusy, setAdoptBusy] = useState(false);
+  const [adopted, setAdopted] = useState<{
+    device: Device;
+    found?: FirstContactFoundDevice;
+    warning?: string;
+  } | null>(initialAdopted ?? null);
+
+  const findInFlight = useRef(false);
+  const searchStartedAt = useRef(Date.now() - (initialElapsedSec ?? 0) * 1000);
+  const hasInitialPlan = useRef(initialPlan !== undefined);
+
   function post<T>(path: string, body: unknown): Promise<T> {
     return apiJSON<T>(path, "POST", body, "Something went wrong. Try again.");
   }
 
-  async function build() {
+  async function build(overrideMode?: FirstContactAddressMode) {
     setBusy(true);
     setError("");
+    const wantMode = overrideMode ?? addressMode;
     try {
       const p = await post<FirstContactPlan>("/api/first-contact/plan", {
         role,
         subnet: subnet || undefined,
         address: address || undefined,
         gateway: gateway || undefined,
+        ...(apOnly && role === "ap" ? { address_mode: wantMode } : {}),
       });
       setPlan(p);
       setAddress(p.address);
       if (!subnet && p.subnet) setSubnet(p.subnet);
+      if (p.address_mode) setAddressMode(p.address_mode);
       return p;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not build the steps.");
@@ -101,18 +185,27 @@ export default function PrepareDevice({
       setBusy(false);
     }
   }
-  // Fill the address as soon as the role is known.
+
+  // Fill the address (or follow-mode setup run) as soon as the role is known.
   useEffect(() => {
+    if (hasInitialPlan.current) {
+      hasInitialPlan.current = false;
+      return;
+    }
     setPlan(null);
     setAddress("");
     void (async () => {
       setBusy(true);
       setError("");
       try {
-        const p = await post<FirstContactPlan>("/api/first-contact/plan", { role });
+        const p = await post<FirstContactPlan>("/api/first-contact/plan", {
+          role,
+          ...(apOnly && role === "ap" ? { address_mode: addressMode } : {}),
+        });
         setPlan(p);
         setAddress(p.address);
         setSubnet(p.subnet);
+        if (p.address_mode) setAddressMode(p.address_mode);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Could not build the steps.");
       } finally {
@@ -123,16 +216,377 @@ export default function PrepareDevice({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
 
-  async function runCheck() {
+  async function switchAddressMode(nextMode: FirstContactAddressMode) {
+    setAddressMode(nextMode);
+    setStep(1);
+    setError("");
+    setCheck(null);
+    setAsked(false);
+    setFindResult(null);
+    setFindDone(false);
+    setFallbackMode(null);
+    setSubnetPrompt("");
+    setAdopted(null);
+    setBusy(true);
+    try {
+      const p = await post<FirstContactPlan>("/api/first-contact/plan", {
+        role: "ap",
+        address_mode: nextMode,
+        ...(nextMode === "static"
+          ? {
+              subnet: subnet || undefined,
+              address: address || undefined,
+              gateway: gateway || undefined,
+            }
+          : {}),
+      });
+      setPlan(p);
+      setAddress(p.address);
+      if (p.subnet) setSubnet(p.subnet);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not update the plan.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runCheck(targetAddress?: string) {
     setBusy(true);
     setError("");
     try {
-      setCheck(await post("/api/first-contact/check", { address: plan?.address ?? address }));
+      setCheck(
+        await post("/api/first-contact/check", {
+          address: targetAddress ?? plan?.address ?? address,
+        }),
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not check.");
     } finally {
       setBusy(false);
     }
+  }
+
+  const easyUnlocked = isEasyApUnlocked(networkState, plan);
+  const easyFollowActive = easyUnlocked && role === "ap" && addressMode === "follow";
+  const step3TimedOut = elapsedSec >= FIND_TIMEOUT_SEC;
+
+  const runFind = useCallback(
+    async (overrideSubnet?: string): Promise<FindPollDisposition | null> => {
+      if (!plan?.setup_run_id || findInFlight.current) return null;
+      findInFlight.current = true;
+      setFindBusy(true);
+      setError("");
+      const reqSubnet = (overrideSubnet ?? subnet) || plan.subnet || undefined;
+      try {
+        const res = await apiJSON<FirstContactFindResult>(
+          "/api/first-contact/find",
+          "POST",
+          {
+            setup_run_id: plan.setup_run_id,
+            ...(reqSubnet ? { subnet: reqSubnet } : {}),
+          },
+          "Could not look for the new device.",
+        );
+        setLastScanned(res.scanned);
+        const { disposition } = classifyFindResult(res, ignoredMacs);
+        if (disposition === "found") {
+          setFindResult(res);
+          setFallbackMode(null);
+          setFindDone(false);
+          setSelectedMac("");
+          setStep(4);
+        } else if (disposition === "need_subnet") {
+          setFindResult(res);
+          setFallbackMode("need_subnet");
+          setFindDone(true);
+          if (overrideSubnet) {
+            setError(
+              "Could not search that network range. Enter a private IPv4 subnet such as 192.168.1.0/24.",
+            );
+          }
+          setStep(4);
+        } else if (disposition === "type_address") {
+          setFindResult(res);
+          setFallbackMode("type_address");
+          setFindDone(true);
+          setStep(4);
+        } else if (disposition === "done_empty") {
+          setFindResult(res);
+          setFallbackMode(null);
+          setFindDone(true);
+        } else {
+          setFindResult(null);
+          setFallbackMode(null);
+          setFindDone(false);
+        }
+        return disposition;
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Could not look for the new device.");
+        return null;
+      } finally {
+        findInFlight.current = false;
+        setFindBusy(false);
+      }
+    },
+    [plan?.setup_run_id, plan?.subnet, subnet, ignoredMacs],
+  );
+
+  useEffect(() => {
+    if (
+      !easyFollowActive ||
+      step !== 3 ||
+      step3TimedOut ||
+      findDone ||
+      fallbackMode ||
+      findResult ||
+      adopted
+    )
+      return;
+    searchStartedAt.current = Date.now() - elapsedSec * 1000;
+    void runFind();
+    const stopTick = startPoll(() => {
+      const next = Math.floor((Date.now() - searchStartedAt.current) / 1000);
+      setElapsedSec(next);
+    }, 1000);
+    const stopFind = startPoll(() => {
+      const sec = Math.floor((Date.now() - searchStartedAt.current) / 1000);
+      if (sec < FIND_TIMEOUT_SEC) void runFind();
+    }, FIND_POLL_INTERVAL_MS);
+    return () => {
+      stopTick();
+      stopFind();
+    };
+    // Intentionally reset timers when entering/restarting active Step 3 polling.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [easyFollowActive, step, step3TimedOut, findDone, fallbackMode, findResult, adopted, runFind]);
+
+  async function adoptDevice(foundDevice: FirstContactFoundDevice) {
+    if (!plan?.setup_run_id) return;
+    setAdoptBusy(true);
+    setError("");
+    try {
+      const dev = await post<FirstContactAdoptResult>("/api/first-contact/adopt", {
+        setup_run_id: plan.setup_run_id,
+        mac: foundDevice.mac,
+      });
+      if (simple && !dev.warning) {
+        if (onAdopted) onAdopted(dev);
+        else onReady(dev.address, "access_point");
+      } else {
+        setAdopted({ device: dev, found: foundDevice, warning: dev.warning });
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not add the device.");
+    } finally {
+      setAdoptBusy(false);
+    }
+  }
+
+  function finishAdopted() {
+    if (!adopted) return;
+    if (onAdopted) onAdopted(adopted.device);
+    else onReady(adopted.device.address, "access_point");
+  }
+
+  function handleClose() {
+    if (adopted) {
+      finishAdopted();
+      return;
+    }
+    onClose();
+  }
+
+  // When AP-only mode is active and the initial plan is still loading, wait before choosing
+  // between the 4-step easy flow and the classic 3-step cards so the form never flashes.
+  if (apOnly && !plan) {
+    return (
+      <FlowShell
+        eyebrow="NEW ACCESS POINT"
+        title="Add a new access point"
+        subtitle="Checking your network setup."
+        art={<DeviceArt kind="ap-desk" size={72} />}
+        steps={[...EASY_STEPS]}
+        step={1}
+        onClose={onClose}
+      >
+        {error ? (
+          <>
+            <Callout tone="warn">{error}</Callout>
+            <div className="modal-actions">
+              <Button onClick={onClose}>Cancel</Button>
+              <Button variant="primary" busy={busy} onClick={() => void build()}>
+                Try again
+              </Button>
+            </div>
+          </>
+        ) : (
+          <Skeleton rows={4} label="Loading setup steps" />
+        )}
+      </FlowShell>
+    );
+  }
+
+  if (easyFollowActive && plan) {
+    const disconnect = computeDisconnectPlan(plan.pc_needs_disconnect, overlapAnswer, secondPortOk);
+    const visibleFound = filterVisibleFound(findResult?.found ?? [], ignoredMacs);
+    const activeFallback = fallbackMode ?? findResult?.fallback ?? null;
+
+    return (
+      <FlowShell
+        eyebrow="NEW ACCESS POINT"
+        title="Add a new access point"
+        subtitle="Prepare a brand-new OpenWrt device in four steps, then plug it into your router."
+        art={<DeviceArt kind="ap-desk" size={72} />}
+        steps={[...EASY_STEPS]}
+        step={step}
+        dirty={step > 1 && !adopted}
+        footer="OpenManage only prepares the new device's address so your router can adopt it safely."
+        onClose={handleClose}
+      >
+        {step === 1 && (
+          <EasyApStep1
+            plan={plan}
+            simple={simple}
+            addressMode={addressMode}
+            onAddressModeChange={(m) => void switchAddressMode(m)}
+            disconnect={disconnect}
+            overlapAnswer={overlapAnswer}
+            onOverlapAnswer={setOverlapAnswer}
+            secondPortOk={secondPortOk}
+            onSecondPortChange={setSecondPortOk}
+            version={version}
+            onVersionChange={setVersion}
+            onWayChange={setWay}
+            busy={busy}
+            error={error}
+            onClose={onClose}
+            onNext={() => {
+              setError("");
+              setStep(2);
+            }}
+          />
+        )}
+        {step === 2 && (
+          <EasyApStep2
+            disconnect={disconnect}
+            secondPortOk={secondPortOk}
+            way={way}
+            onBack={() => setStep(1)}
+            onNext={() => {
+              setError("");
+              setFindResult(null);
+              setFindDone(false);
+              setFallbackMode(null);
+              setElapsedSec(0);
+              searchStartedAt.current = Date.now();
+              setStep(3);
+            }}
+          />
+        )}
+        {step === 3 && (
+          <EasyApStep3
+            plan={plan}
+            disconnect={disconnect}
+            elapsedSec={elapsedSec}
+            findBusy={findBusy}
+            findDone={findDone}
+            lastScanned={lastScanned}
+            error={error}
+            onBack={() => setStep(2)}
+            onCheckNow={() => void runFind()}
+            onRetrySearch={() => {
+              setError("");
+              setFindResult(null);
+              setFindDone(false);
+              setFallbackMode(null);
+              setElapsedSec(0);
+              searchStartedAt.current = Date.now();
+            }}
+            onFallbackManual={() => {
+              setError("");
+              setFallbackMode("type_address");
+              setStep(4);
+            }}
+          />
+        )}
+        {step === 4 && (
+          <EasyApStep4
+            plan={plan}
+            simple={simple}
+            found={visibleFound}
+            selectedMac={selectedMac}
+            onSelectMac={setSelectedMac}
+            fallbackMode={activeFallback}
+            subnetInput={subnetPrompt}
+            onSubnetInputChange={setSubnetPrompt}
+            onSubmitSubnet={async () => {
+              const trimmed = subnetPrompt.trim();
+              if (!trimmed) return;
+              setSubnet(trimmed);
+              setFindResult(null);
+              setFindDone(false);
+              setFallbackMode(null);
+              setElapsedSec(0);
+              searchStartedAt.current = Date.now();
+              const disposition = await runFind(trimmed);
+              if (disposition === "poll" || disposition === "done_empty") {
+                setStep(3);
+              }
+            }}
+            onSwitchToTypeAddress={() => {
+              setError("");
+              setFallbackMode("type_address");
+            }}
+            findBusy={findBusy}
+            adopted={adopted}
+            adoptBusy={adoptBusy}
+            manualAddress={manualAddress}
+            onManualAddressChange={setManualAddress}
+            manualAsked={asked}
+            check={check}
+            checkBusy={busy}
+            error={error}
+            onAdopt={(d) => void adoptDevice(d)}
+            onRejectOne={(mac) => {
+              setIgnoredMacs((prev) => [...prev, mac]);
+              setFindResult(null);
+              setFindDone(false);
+              setFallbackMode(null);
+              setError("");
+              setElapsedSec(0);
+              searchStartedAt.current = Date.now();
+              setStep(3);
+            }}
+            onRejectAll={(macs) => {
+              setIgnoredMacs((prev) => [...prev, ...macs]);
+              setFindResult(null);
+              setFindDone(false);
+              setFallbackMode(null);
+              setSelectedMac("");
+              setError("");
+              setElapsedSec(0);
+              searchStartedAt.current = Date.now();
+              setStep(3);
+            }}
+            onManualCheck={() => {
+              setAsked(true);
+              void runCheck(manualAddress.trim());
+            }}
+            onManualReady={() => onReady(manualAddress.trim(), "access_point")}
+            onBackToSearch={() => {
+              setError("");
+              setFindResult(null);
+              setFindDone(false);
+              setFallbackMode(null);
+              setElapsedSec(0);
+              searchStartedAt.current = Date.now();
+              setStep(3);
+            }}
+            onFinishAdopted={finishAdopted}
+          />
+        )}
+      </FlowShell>
+    );
   }
 
   const luci = plan?.luci_paths.find((p) => p.version === version) ?? plan?.luci_paths[0];
@@ -151,6 +605,13 @@ export default function PrepareDevice({
     >
       {step === 1 && (
         <>
+          {easyUnlocked && !simple && (
+            <AddressModeChoice
+              addressMode={addressMode}
+              busy={busy}
+              onChange={(m) => void switchAddressMode(m)}
+            />
+          )}
           <Field label="What is it?">
             <Segmented
               label="Device kind"
@@ -287,7 +748,7 @@ export default function PrepareDevice({
           </div>
         </>
       )}
-      {step === 3 && (
+      {step === 3 && plan && (
         <>
           {skip ? (
             <Callout tone="info" title="Nothing to run">

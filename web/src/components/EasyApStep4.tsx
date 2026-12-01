@@ -1,0 +1,318 @@
+import type {
+  Device,
+  FirstContactFindFallback,
+  FirstContactFoundDevice,
+  FirstContactPlan,
+} from "../types";
+import {
+  extractOmApHostname,
+  formatFoundSentence,
+  formatKeepAddressLine,
+} from "./firstContactHelpers";
+import { Button, Callout, CopyBlock, Field, TextInput } from "./ui";
+import { DeviceArt, artKind } from "./ui/DeviceArt";
+
+export type CheckStep = { key: string; label: string; ok: boolean; reason?: string };
+
+export default function EasyApStep4({
+  plan,
+  simple,
+  found,
+  selectedMac,
+  onSelectMac,
+  fallbackMode,
+  subnetInput = "",
+  onSubnetInputChange,
+  onSubmitSubnet,
+  onSwitchToTypeAddress,
+  findBusy = false,
+  adopted,
+  adoptBusy,
+  manualAddress,
+  onManualAddressChange,
+  manualAsked,
+  check,
+  checkBusy,
+  error,
+  onAdopt,
+  onRejectOne,
+  onRejectAll,
+  onManualCheck,
+  onManualReady,
+  onBackToSearch,
+  onFinishAdopted,
+}: {
+  plan: FirstContactPlan;
+  simple: boolean;
+  found: FirstContactFoundDevice[];
+  selectedMac: string;
+  onSelectMac: (mac: string) => void;
+  fallbackMode: FirstContactFindFallback | null;
+  subnetInput?: string;
+  onSubnetInputChange?: (subnet: string) => void;
+  onSubmitSubnet?: () => void;
+  onSwitchToTypeAddress?: () => void;
+  findBusy?: boolean;
+  adopted: { device: Device; found?: FirstContactFoundDevice; warning?: string } | null;
+  adoptBusy: boolean;
+  manualAddress: string;
+  onManualAddressChange: (addr: string) => void;
+  manualAsked: boolean;
+  check: { ok: boolean; steps: CheckStep[] } | null;
+  checkBusy: boolean;
+  error: string;
+  onAdopt: (d: FirstContactFoundDevice) => void;
+  onRejectOne: (mac: string) => void;
+  onRejectAll: (macs: string[]) => void;
+  onManualCheck: () => void;
+  onManualReady: () => void;
+  onBackToSearch: () => void;
+  onFinishAdopted: () => void;
+}) {
+  if (adopted) {
+    const keepLine = formatKeepAddressLine(adopted.device, adopted.found);
+    return (
+      <div className="ui-stack">
+        <h3 className="easy-step-title">Access point added</h3>
+        <Callout tone="ok" title={adopted.device.name}>
+          {adopted.device.name} at <code>{adopted.device.address}</code> is enrolled and ready for
+          access point setup.
+        </Callout>
+
+        {adopted.warning && (
+          <Callout tone="warn" title="Setup key check">
+            {adopted.warning}
+          </Callout>
+        )}
+
+        {!simple && (
+          <div className="easy-keep-address">
+            <h4>Keep this address</h4>
+            <p className="muted">
+              Optional: reserve this MAC in your main router's DHCP settings so it keeps the same IP
+              address.
+            </p>
+            <CopyBlock tabs={[{ key: "keep", label: "Keep this address", text: keepLine }]} />
+          </div>
+        )}
+
+        <div className="modal-actions">
+          <Button variant="primary" onClick={onFinishAdopted}>
+            Continue to AP setup
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (fallbackMode === "need_subnet") {
+    return (
+      <>
+        <h3 className="easy-step-title">Tell us your network range</h3>
+        <Field
+          label="What network range does your router use? (for example, 192.168.1.0/24)"
+          help="OpenManage could not detect your router's address range automatically."
+        >
+          <TextInput
+            value={subnetInput}
+            onChange={(v) => onSubnetInputChange?.(v)}
+            placeholder="192.168.1.0/24"
+            maxLength={32}
+          />
+        </Field>
+        {onSwitchToTypeAddress && (
+          <div className="easy-subnet-alt">
+            <Button variant="link" linkTone="primary" onClick={onSwitchToTypeAddress}>
+              Type the device's address instead
+            </Button>
+          </div>
+        )}
+        {error && <Callout tone="warn">{error}</Callout>}
+        <div className="modal-actions">
+          <Button onClick={onBackToSearch}>Back</Button>
+          <Button
+            variant="primary"
+            busy={findBusy}
+            disabled={!subnetInput.trim()}
+            onClick={() => onSubmitSubnet?.()}
+          >
+            Search that network
+          </Button>
+        </div>
+      </>
+    );
+  }
+
+  if (fallbackMode === "type_address") {
+    const apHostname = extractOmApHostname(plan);
+    return (
+      <>
+        <h3 className="easy-step-title">Find it in your router's list</h3>
+        <p>
+          Find it by name <code>{apHostname}</code> in your router's device list, then type its
+          address.
+        </p>
+        <Field
+          label="Access point address"
+          help="Enter the IPv4 address your router gave this device."
+        >
+          <TextInput
+            value={manualAddress}
+            onChange={onManualAddressChange}
+            placeholder="192.168.1.37"
+            maxLength={45}
+          />
+        </Field>
+        {check && (
+          <ul className="prep-check">
+            {check.steps.map((s) => (
+              <li key={s.key} className={s.ok ? "ok" : "bad"}>
+                <b>{s.ok ? "Done: " : "Not yet: "}</b>
+                {s.label}
+                {!s.ok && s.reason && <div>{s.reason}</div>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {error && <Callout tone="warn">{error}</Callout>}
+        <div className="modal-actions">
+          <Button onClick={onBackToSearch}>Back</Button>
+          <Button
+            variant="secondary"
+            busy={checkBusy}
+            disabled={!manualAddress.trim()}
+            onClick={onManualCheck}
+          >
+            {manualAsked ? "Check again" : "Check"}
+          </Button>
+          <Button variant="primary" disabled={!check?.ok} onClick={onManualReady}>
+            Add this device
+          </Button>
+        </div>
+      </>
+    );
+  }
+
+  if (found.length === 1) {
+    const d = found[0];
+    return (
+      <>
+        <h3 className="easy-step-title">Found a new device</h3>
+        <p className="easy-found-lead">{formatFoundSentence(d)}</p>
+        <div className="easy-found-card">
+          <DeviceArt kind={artKind("access_point", d.model)} state="online" size={56} />
+          <dl className="ui-dl">
+            <div>
+              <dt>Model</dt>
+              <dd>{d.model || "OpenWrt access point"}</dd>
+            </div>
+            <div>
+              <dt>Name</dt>
+              <dd>
+                <code>{d.hostname || "OpenWrt"}</code>
+              </dd>
+            </div>
+            <div>
+              <dt>Address</dt>
+              <dd>
+                <code>{d.address}</code>
+              </dd>
+            </div>
+            <div>
+              <dt>MAC</dt>
+              <dd>
+                <code>{d.mac}</code>
+              </dd>
+            </div>
+            {!simple && d.host_key_fingerprint && (
+              <div>
+                <dt>Host key</dt>
+                <dd>
+                  <code>{d.host_key_fingerprint}</code>
+                </dd>
+              </div>
+            )}
+          </dl>
+        </div>
+        {error && <Callout tone="warn">{error}</Callout>}
+        <div className="modal-actions">
+          <Button disabled={adoptBusy} onClick={() => onRejectOne(d.mac)}>
+            This is not mine
+          </Button>
+          <Button variant="primary" busy={adoptBusy} onClick={() => onAdopt(d)}>
+            Add it
+          </Button>
+        </div>
+      </>
+    );
+  }
+
+  if (found.length > 1) {
+    return (
+      <>
+        <h3 className="easy-step-title">Choose your new access point</h3>
+        <p className="muted">
+          More than one prepared device answered. Pick yours, then tap Add it.
+        </p>
+        <div className="easy-found-list">
+          {found.map((d) => {
+            const picked = selectedMac === d.mac;
+            return (
+              <div key={d.mac} className={"easy-found-card" + (picked ? " selected" : "")}>
+                <DeviceArt kind={artKind("access_point", d.model)} state="online" size={48} />
+                <div className="easy-found-meta">
+                  <b>{d.model || "OpenWrt access point"}</b>
+                  <span className="muted">
+                    {d.hostname || "OpenWrt"} · <code>{d.address}</code> · <code>{d.mac}</code>
+                  </span>
+                  {!simple && d.host_key_fingerprint && (
+                    <small className="muted">
+                      <code>{d.host_key_fingerprint}</code>
+                    </small>
+                  )}
+                </div>
+                {picked ? (
+                  <Button
+                    variant="primary"
+                    busy={adoptBusy}
+                    ariaLabel={`Add it: ${d.hostname || d.address} (${d.mac})`}
+                    onClick={() => onAdopt(d)}
+                  >
+                    Add it
+                  </Button>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    disabled={adoptBusy}
+                    ariaLabel={`Choose ${d.hostname || d.address} (${d.mac})`}
+                    onClick={() => onSelectMac(d.mac)}
+                  >
+                    Choose
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {error && <Callout tone="warn">{error}</Callout>}
+        <div className="modal-actions">
+          <Button disabled={adoptBusy} onClick={() => onRejectAll(found.map((d) => d.mac))}>
+            None of these are mine
+          </Button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <h3 className="easy-step-title">No device selected</h3>
+      <p className="muted">Return to the search step to look for your access point again.</p>
+      <div className="modal-actions">
+        <Button variant="primary" onClick={onBackToSearch}>
+          Back to search
+        </Button>
+      </div>
+    </>
+  );
+}

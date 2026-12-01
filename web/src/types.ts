@@ -2452,3 +2452,48 @@ export type ApplyOffloadResponse = {
   detail: string;
   state: DeviceOffloadState;
 };
+
+export type FirstContactAddressMode = "follow" | "static";
+export type FirstContactDisconnect = "yes" | "no" | "unknown";
+
+export type FirstContactPlan = {
+  role: string;
+  address: string;
+  netmask: string;
+  gateway?: string;
+  subnet: string;
+  subnets: string[];
+  needs_command: boolean;
+  ssh_command?: string;
+  block?: string;
+  undo_command: string;
+  luci_paths: { version: string; steps: string[]; verified: boolean }[];
+  pc_warning: boolean;
+  notes: string[];
+  // AE1 fields (omitted while apOnlyUnlocked is false on the server).
+  address_mode?: FirstContactAddressMode;
+  setup_run_id?: string;
+  expires_at?: string;
+  pc_needs_disconnect?: FirstContactDisconnect;
+};
+
+export type FirstContactFoundDevice = {
+  address: string;
+  mac: string;
+  hostname: string;
+  model: string;
+  host_key_fingerprint: string;
+};
+
+export type FirstContactFindFallback = "type_address" | "need_subnet";
+
+export type FirstContactFindResult = {
+  found: FirstContactFoundDevice[];
+  scanned: number;
+  done: boolean;
+  fallback?: FirstContactFindFallback;
+};
+
+export type FirstContactAdoptResult = Device & {
+  warning?: string;
+};

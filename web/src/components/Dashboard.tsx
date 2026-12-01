@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { navigate } from "../nav";
 import type { Device, Role } from "../types";
 import AppShell from "../dashboard/AppShell";
 import PageRouter from "../dashboard/PageRouter";
@@ -207,6 +208,10 @@ export default function Dashboard({
                 existing={wizardDevice}
                 defaultRole={wizardRole}
                 defaultAddress={wizardAddress}
+                onPrepareAp={() => {
+                  setShowWizard(false);
+                  setShowPrepare(true);
+                }}
                 onClose={() => setShowWizard(false)}
                 onAdvanced={() => {
                   setShowWizard(false);
@@ -256,6 +261,20 @@ export default function Dashboard({
             {showPrepare && (
               <PrepareDevice
                 onClose={() => setShowPrepare(false)}
+                onAdopted={(d) => {
+                  setShowPrepare(false);
+                  setDevices((prev) =>
+                    prev.some((x) => x.id === d.id)
+                      ? prev.map((x) => (x.id === d.id ? d : x))
+                      : [d, ...prev],
+                  );
+                  void loadAudit();
+                  void runHealthCheck(d);
+                  navigate("/devices/" + d.id);
+                  setNotice(
+                    "Added " + d.name + ". Key installed and ready for access point setup.",
+                  );
+                }}
                 onReady={(address, role) => {
                   setShowPrepare(false);
                   addDevice.setForm({ ...addDevice.form, address, role });
