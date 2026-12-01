@@ -2,7 +2,7 @@
 
 Design, 2026-11-16. Status: proposed, not built. Planning only; no feature code. Slices in [section 9](#9-slices). Reviewed 2026-11-16 against the store, [settings-full](settings-full.md) and the UI v3 plan (`ui-redesign.md`, PR #617): findings in [section 11](#11-design-review-2026-11-16), already folded into the text.
 
-Contents: [1. Goal](#1-goal-and-verdict) · [2. Rules](#2-rules-that-hold-everywhere) · [3. Engine](#3-engine-reuse-do-not-rebuild) · [4. First AP](#4-first-ap) · [5. Next AP](#5-next-ap-copy-the-network) · [6. Fresh router](#6-fresh-router) · [7. SQM](#7-sqm-newbie-offer-and-tuner) · [8. Wi-Fi link (mesh, security in 8.4)](#8-wi-fi-link-between-aps) · [9. Slices](#9-slices) · [10. Questions](#10-questions-all-answered-2026-11-17) · [11. Review](#11-design-review-2026-11-16)
+Contents: [1. Goal](#1-goal-and-verdict) · [2. Rules](#2-rules-that-hold-everywhere) · [3. Engine](#3-engine-reuse-do-not-rebuild) · [4. First AP](#4-first-ap) · [5. Next AP](#5-next-ap-copy-the-network) · [6. Fresh router](#6-fresh-router) · [7. SQM](#7-sqm-newbie-offer-and-tuner) · [8. Wi-Fi link (mesh, security in 8.4)](#8-wi-fi-link-between-aps) · [9. Slices](#9-slices) · [10. Questions](#10-questions-all-answered-2026-11-17) · [11. Review](#11-design-review-2026-11-16) · [12. Mesh choice in Add wizard](#12-mesh-choice-when-adding-a-device)
 
 ## 1. Goal and verdict
 
@@ -306,3 +306,8 @@ Checked this design against [device-data](device-data.md) and the [store review]
 | F18 | Slice table out of order; no prerequisites | OB0b listed after OB2 | ordered, "Needs first" column | 9 |
 
 Still open (need a lab): empty-password SSH login on 24.10 and 25.12; whether a staged batch can create the sections a fresh AP lacks; CPU limits for cake per chip; 802.11s forwarding choice.
+
+## 12. Mesh choice when adding a device
+
+Asked 2026-12-01. In the Add access point wizard the user may join an existing mesh group or start a new one, with wired or wireless backhaul. A group is a named set of APs that act as one Wi-Fi network: wired members use sections 4-5 and the roaming profile, wireless members use section 8. The wizard only records the choice and hands off to those flows (cable first, always); it writes no Wi-Fi setting. Dark behind `meshJoinUnlocked`. Slices MJ1 (group record and plan, backend), MJ2 (wizard step), MJ3 (group view). Handoff: [ext-add-device-mesh](handoffs/ext-add-device-mesh.md).
+
