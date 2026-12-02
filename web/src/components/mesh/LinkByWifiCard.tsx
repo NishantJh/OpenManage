@@ -105,6 +105,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
 
   return (
     <Card
+      collapsible={{ id: "mesh-link" }}
       icon={<Wifi size={16} aria-hidden="true" />}
       title="Link by Wi-Fi (WPA3 SAE mesh)"
       subtitle="Connect access points wirelessly using encrypted 802.11s SAE backhaul with a 5-minute safety rollback."

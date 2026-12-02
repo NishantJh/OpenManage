@@ -135,6 +135,7 @@ export default function WifiFleetSettings({
   }
   return (
     <Card
+      collapsible={{ id: "wifi-fleet" }}
       icon={<Wifi size={16} />}
       tone="violet"
       title="Wi-Fi shared settings"

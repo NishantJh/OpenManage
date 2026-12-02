@@ -125,6 +125,7 @@ export function Card({
   children,
   className = "",
   focusId,
+  collapsible,
 }: {
   icon?: ReactNode;
   title: ReactNode;
@@ -134,18 +135,71 @@ export function Card({
   children: ReactNode;
   className?: string;
   focusId?: string;
+  /** Optional choices the user may not want to make now: the card starts folded to its
+   *  header (title, one-line subtitle, chevron chip) and remembers the user's choice on
+   *  this browser under `id`. */
+  collapsible?: { id: string; defaultOpen?: boolean };
 }) {
+  const bodyId = useId();
+  const [open, setOpen] = useState(() => {
+    if (!collapsible) return true;
+    try {
+      const v = localStorage.getItem("om_card_" + collapsible.id);
+      if (v === "1" || v === "0") return v === "1";
+    } catch {
+      // storage blocked: fall back to the default
+    }
+    return collapsible.defaultOpen ?? false;
+  });
+  function toggle() {
+    const next = !open;
+    setOpen(next);
+    if (!collapsible) return;
+    try {
+      localStorage.setItem("om_card_" + collapsible.id, next ? "1" : "0");
+    } catch {
+      // not remembered; still toggles
+    }
+  }
+  const head = (
+    <>
+      {icon && <span className={`ui-tile ${toneClass("ui-tile", tone)}`}>{icon}</span>}
+      <div className="ui-card-title">
+        <h2>{title}</h2>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+    </>
+  );
   return (
-    <section className={`ui-card${className ? " " + className : ""}`} {...focusAttr(focusId)}>
-      <header className="ui-card-head">
-        {icon && <span className={`ui-tile ${toneClass("ui-tile", tone)}`}>{icon}</span>}
-        <div className="ui-card-title">
-          <h2>{title}</h2>
-          {subtitle && <p>{subtitle}</p>}
+    <section
+      className={`ui-card${collapsible ? " ui-card-collapsible" : ""}${collapsible && !open ? " is-folded" : ""}${className ? " " + className : ""}`}
+      {...focusAttr(focusId)}
+    >
+      {collapsible ? (
+        <header className="ui-card-head">
+          <button
+            type="button"
+            className="ui-card-fold"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={toggle}
+          >
+            {head}
+            <Chevron open={open} />
+          </button>
+          {action && open && <div className="ui-card-action">{action}</div>}
+        </header>
+      ) : (
+        <header className="ui-card-head">
+          {head}
+          {action && <div className="ui-card-action">{action}</div>}
+        </header>
+      )}
+      {open && (
+        <div className="ui-card-body" id={collapsible ? bodyId : undefined}>
+          {children}
         </div>
-        {action && <div className="ui-card-action">{action}</div>}
-      </header>
-      <div className="ui-card-body">{children}</div>
+      )}
     </section>
   );
 }
@@ -413,6 +467,7 @@ export function Disclosure({
   children,
   open = false,
   onToggle,
+  className = "",
 }: {
   title: ReactNode;
   icon?: ReactNode;
@@ -420,10 +475,11 @@ export function Disclosure({
   children: ReactNode;
   open?: boolean;
   onToggle?: (open: boolean) => void;
+  className?: string;
 }) {
   return (
     <details
-      className="ui-disclosure"
+      className={"ui-disclosure" + (className ? " " + className : "")}
       open={open}
       onToggle={
         onToggle ? (e) => onToggle((e.currentTarget as HTMLDetailsElement).open) : undefined
