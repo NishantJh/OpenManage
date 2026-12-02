@@ -73,7 +73,9 @@ func TestSettleSTPGivesUpAfterRetry(t *testing.T) {
 	if sess != nil || !strings.Contains(reason, "reconnect failed") {
 		t.Fatalf("a device that never came back was not refused: %v %q", sess, reason)
 	}
-	if f.t.Before(s.openRetryUntil) {
-		t.Fatalf("gave up at %v before %v", f.t.Sub(s.appliedAt), meshSTPOpenRetry)
+	// Retrying stops 20 s before the confirm deadline (75 s), so a late try cannot overrun it.
+	capAt := s.deadline.Add(-openRetryDeadlineMargin)
+	if f.t.Before(capAt) || f.t.After(capAt.Add(openRetryEvery)) {
+		t.Fatalf("gave up at %v, want about %v", f.t.Sub(s.appliedAt), capAt.Sub(s.appliedAt))
 	}
 }

@@ -107,9 +107,6 @@ func (a *app) refreshDeviceWith(ctx context.Context, deviceID string, read func(
 	a.ingestFactsAs(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, got.Inventory)
 	if got.Mesh != nil {
 		a.ingestMeshUplink(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, *got.Mesh)
-		if got.Mesh.MeshSeen {
-			a.ingestMeshPeerProbe(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, meshPeerProbe{Peers: got.Mesh.MeshPeers})
-		}
 	}
 	a.clearFollowMisses(context.WithoutCancel(ctx), deviceID)
 	now := time.Now().UTC()

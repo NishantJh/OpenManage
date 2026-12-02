@@ -267,6 +267,8 @@ var (
 	// openRetryEvery is how often a step that waits for a service to come back retries the
 	// fresh connection (STP bridge rebuild).
 	openRetryEvery = 3 * time.Second
+	// openRetryDeadlineMargin stops retrying this long before the confirm deadline.
+	openRetryDeadlineMargin = 20 * time.Second
 	// A DFS radio is off for the channel availability check, so its health step follows the
 	// handoff timings: poll every 4 s and keep a 20 s margin before the rollback fires.
 	dfsHealthPoll    = 4 * time.Second
@@ -323,7 +325,15 @@ func (c settleSteps) openWithRetry() (*deviceSession, error) {
 	if every <= 0 {
 		every = openRetryEvery
 	}
-	for err != nil && c.now().Before(c.openRetryUntil) {
+	// A retry started late can run past the confirm deadline (each try may take 20 s), which
+	// would force a rollback; stop retrying 20 s before it.
+	until := c.openRetryUntil
+	if !c.deadline.IsZero() {
+		if capAt := c.deadline.Add(-openRetryDeadlineMargin); capAt.Before(until) {
+			until = capAt
+		}
+	}
+	for err != nil && c.now().Before(until) {
 		c.sleep(every)
 		sess, err = c.open()
 	}
