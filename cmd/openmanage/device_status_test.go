@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -185,6 +186,33 @@ func TestScrubStatusTextQuotedAndFlags(t *testing.T) {
 }
 
 // Counters prefer nft and fall back to iptables when nft printed nothing.
+// A busy device can hold more than the output limit. The device keeps the newest bytes and
+// the handler reports that older lines were cut instead of failing with a 502.
+func TestTailStatusLogKeepsNewestLines(t *testing.T) {
+	t.Parallel()
+	var b strings.Builder
+	for i := 0; i < 6000; i++ {
+		fmt.Fprintf(&b, "line %04d %s\n", i, strings.Repeat("x", 20))
+	}
+	raw := b.String()
+	if len(raw) <= statusLogTailBytes {
+		t.Fatalf("test log is only %d bytes", len(raw))
+	}
+	tail, cut := tailStatusLog(raw)
+	if !cut || len(tail) > statusLogTailBytes {
+		t.Fatalf("tail = %d bytes, cut = %v", len(tail), cut)
+	}
+	if !strings.Contains(tail, "line 5999") || strings.Contains(tail, "line 0000") {
+		t.Fatal("tail must keep the newest lines and drop the oldest")
+	}
+	if strings.HasPrefix(tail, "ine ") {
+		t.Fatal("tail must drop a partial first line")
+	}
+	if short, cut := tailStatusLog("one line\n"); cut || short != "one line\n" {
+		t.Fatalf("short log = %q, cut = %v", short, cut)
+	}
+}
+
 func TestParseStatusCountersFallback(t *testing.T) {
 	t.Parallel()
 	if got := parseStatusCounters("chain x { packets 1 }\n@@IPT\n"); len(got) != 1 || !strings.Contains(got[0], "chain x") {
