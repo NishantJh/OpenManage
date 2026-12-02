@@ -1,6 +1,6 @@
 # Map reach: door state, more materials, calibrated wall loss
 
-Status: design, not built. Written 2026-12-02. Extends the built reach estimate (UX10c, M4-M6). As-built map items: [ui-redesign.md](../ui-redesign.md) items 5-9. Older calibration idea: project file `designs/ap-range-estimation.md`.
+Status: decided 2026-12-02; WD1-WD3, WD5, WD6 in build (one PR), WD4 waits on AP scanning. Written 2026-12-02. Extends the built reach estimate (UX10c, M4-M6). As-built map items: [ui-redesign.md](../ui-redesign.md) items 5-9. Older calibration idea: project file `designs/ap-range-estimation.md`.
 
 ## 1. Goal
 
@@ -32,7 +32,7 @@ Split the door's `kind` into two fields; keep `kind` readable for old plans.
 | Field | Values | Default | Old plan maps to |
 | --- | --- | --- | --- |
 | `material` | `none` (doorway), `wood`, `solid_wood`, `glass`, `metal` | `wood` | `doorway` -> `none`, `door` -> `wood`, `glass` -> `glass` |
-| `state` | `open`, `closed`, `varies` | `closed` | `doorway` -> `open`, else `closed` |
+| `state` | `open`, `closed` | `open` for a new door; old plans keep their loss (`doorway` -> `open`, else `closed`) | see left |
 
 Loss per crossing (dB, 2.4 / 5 GHz), typical published ranges rounded down to one value:
 
@@ -45,8 +45,8 @@ Loss per crossing (dB, 2.4 / 5 GHz), typical published ranges rounded down to on
 | metal / fire door | 12 / 18 | 0 / 0 |
 
 - `open`: the span is treated as a doorway (0 dB). The door leaf can still shadow a corner; we ignore that (section 6).
-- `varies`: the estimate uses the closed loss (worst case) by default. The map gets one view switch, "Doors: as set / all open / all closed", so the user sees both pictures without editing each door. The switch is a view setting, not saved in the plan.
-- Validation on write rejects an unknown material or state, like `wallMaterialKnown` today. No DB migration: the plan is one JSON document; old `kind` is read and rewritten on the next save.
+- No third "changes" state (owner decision). A door that moves through the day is set to whatever it is now: the user toggles each door open / closed right on the map (click the door in view mode) and the reach redraws at once (the toggle saves the plan and the map reads the estimate again).
+- Validation on write rejects an unknown material or state (a door with only `kind` is converted on write), like `wallMaterialKnown` today. No DB migration: the plan is one JSON document; old `kind` is read and rewritten on the next save.
 
 ### 4.2 More wall materials (gap 3)
 
@@ -96,11 +96,10 @@ Optional `floor_loss` per floor (default concrete slab 15 / 20 dB, wood floor 6 
 
 Simple (default):
 
-- Door tool as today. Inspector for a door: two pickers, "What is it made of?" (Wood, Heavy wood, Glass, Metal or fire door, No door) and "Usually" (Open, Closed, Changes).
-- Door drawing: closed door = solid leaf; open = leaf swung 90 degrees, dashed; changes = half-dashed.
+- Door tool as today. Inspector for a door: two pickers, "What is it made of?" (Wood, Heavy wood, Glass, Metal or fire door, No door) and "Right now" (Open, Closed).
+- Door drawing: closed door = solid leaf across the gap; open = leaf swung 90 degrees, dashed. Click a door on the map (view mode) to flip it open / closed; the range redraws.
 - Walls tab: two new chips, "Tinted glass" and "Metal". Plain hint under each material: "blocks a little / some / a lot".
 - Map legend line: "Estimate from your walls and doors. Checked against N readings." or "Using typical values."
-- One view switch near the band switch: "Doors: as set / all open / all closed".
 
 Expert:
 
@@ -122,8 +121,8 @@ Mockups first per the UI rule: `designs/ui-v3/map-doors/` (1440 + 390, light + d
 
 | Slice | What | Done when |
 | --- | --- | --- |
-| WD1 | Backend: door `material` + `state`, old `kind` mapping, new wall materials, loss table, validation, view param `doors=as_set|open|closed` on `GET /api/floor-plan/reach` | Unit tests: old plan gives same rays; metal door cuts ray; open = doorway; varies uses closed |
-| WD2 | UI: Inspector door pickers, door drawing, wall chips, doors view switch, legend text | Mockup side-by-side, empty "Differs from mockup" list |
+| WD1 | Backend: door `material` + `state`, old `kind` mapping, new wall materials, loss table, validation, view param `cross_floor=1` stays WD6; no doors view param (dropped with `varies`) | Unit tests: old plan gives same rays; metal door cuts ray; open = doorway |
+| WD2 | UI: Inspector door pickers, door drawing, wall chips, click-to-toggle door on the map, legend text | Mockup side-by-side, empty "Differs from mockup" list |
 | WD3 | Fit: least-squares `P0`/`n`/`k` from room samples, bounds, quality text | Synthetic tests recover known `n` and `k` within 10 percent |
 | WD4 | AP-to-AP readings feed the fit (needs the scan or beacon-report work from `ap-range-estimation.md`) | Lab shim canned scan maps BSSIDs and changes the fit |
 | WD5 | Expert loss overrides + free-wall tool | Overrides clamp and reset; free wall blocks rays |
@@ -131,8 +130,8 @@ Mockups first per the UI rule: `designs/ui-v3/map-doors/` (1440 + 390, light + d
 
 WD1-WD3 need no device and can land any time. WD4 waits on AP scanning. Docs to update per slice: `ui-redesign.md` item 7, `ui.md` Map, `device-data.md` section 8 (plan JSON fields).
 
-## 8. Questions
+## 8. Decisions (2026-12-02, owner)
 
-1. Default for a new door: `wood` + `closed` (worst case), or ask on placement?
-2. `varies` doors: show worst case (closed) by default, as proposed?
-3. Build WD5 (free walls, overrides) and WD6 (between floors) for v1, or after launch?
+1. New door: `wood` + `open`.
+2. No `varies`. The user flips each door open / closed on the map; range redraws live.
+3. WD5 (free walls, overrides) and WD6 (between floors) are in v1.
