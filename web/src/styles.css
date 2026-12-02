@@ -1909,6 +1909,7 @@ tr.selected td {
 }
 @media (max-width: 900px) {
   .fp-stage > .fp-reach-legend {
+    padding-right: 60px;
     position: static;
     width: auto;
     max-width: none;
@@ -5020,6 +5021,7 @@ td:nth-child(4) {
   stroke: var(--primary);
 }
 .fp-walls-expert {
+  min-width: 0;
   display: grid;
   gap: 8px;
   padding-top: 12px;
@@ -5028,16 +5030,29 @@ td:nth-child(4) {
 .fp-fit-numbers {
   font-variant-numeric: tabular-nums;
 }
-.fp-loss-table {
+.fp-walls-expert .fp-loss-table {
+  min-width: 0;
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 13px;
 }
 .fp-loss-table th,
 .fp-loss-table td {
-  padding: 4px 6px;
+  padding: 3px 6px;
   text-align: left;
   font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  background: none;
+  border: 0;
+}
+.fp-loss-table .ui-input {
+  min-width: 0;
+  width: 100%;
+  min-height: 30px;
+  height: 30px;
+  padding: 2px 8px;
 }
 .fp-loss-table thead th {
   color: var(--muted);

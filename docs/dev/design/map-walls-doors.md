@@ -1,6 +1,6 @@
 # Map reach: door state, more materials, calibrated wall loss
 
-Status: decided 2026-12-02; WD1-WD3, WD5, WD6 in build (one PR), WD4 waits on AP scanning. Written 2026-12-02. Extends the built reach estimate (UX10c, M4-M6). As-built map items: [ui-redesign.md](../ui-redesign.md) items 5-9. Older calibration idea: project file `designs/ap-range-estimation.md`.
+Status: built 2026-12-02 (one draft PR): WD1, WD2, WD3, WD5, WD6. WD4 waits on AP scanning (no AP-to-AP reading exists in the store yet). Written 2026-12-02. Extends the built reach estimate (UX10c, M4-M6). As-built map items: [ui-redesign.md](../ui-redesign.md) items 5-9. Older calibration idea: project file `designs/ap-range-estimation.md`.
 
 ## 1. Goal
 
@@ -79,7 +79,7 @@ Fit by least squares with bounds: `P0` within +/-8 dB of the default, `n` in 1.8
 | 3-5 | `P0` and `n` |
 | 6+, and at least 2 with walls on the path and 2 without | `P0`, `n` and `k` |
 
-- Store the fit result in the existing `floor_plan` JSON under `reach_fit` (band -> `p0`, `n`, `k`, `points`, `rmse_db`, `fitted_at`) or compute on read; compute on read first (pure, cheap, no new storage).
+- Computed on read (pure, cheap, no new storage); the reach response carries `fit` (`level`, `points`, `rmse_db`, `p0`, `n`, `k`). A point is one access point and one room with readings; the fit is shared by all access points of the band (with 1-2 points, P0 is still tuned per access point).
 - Show quality: "Checked against 7 readings, typical error 5 dB" (Expert shows `n`, `k`, RMSE). Below 3 points: "Using typical values".
 - `k` scales all materials together. Per-material fitting needs many more readings than a home has; not planned.
 - Data points measured with a door in `varies` state are noisy: give them half weight.
@@ -88,9 +88,9 @@ Fit by least squares with bounds: `P0` within +/-8 dB of the default, `n` in 1.8
 
 Add `walls: [{id, floor, x1, y1, x2, y2, material}]` to the plan for lines not on a room edge. The reach code already works on line segments (`reachWall`), so this is a data and editor change only. Doors stay on room sides in this round.
 
-### 4.5 Between floors (gap 6)
+### 4.5 Between floors (gap 6) (built)
 
-Optional `floor_loss` per floor (default concrete slab 15 / 20 dB, wood floor 6 / 9). An AP then also lights the floor above and below with `P0 - floor_loss`, using the horizontal distance only. Off by default ("Show reach from other floors" switch), because floor-to-floor is the least accurate part.
+Optional `slab` per floor (`concrete` default, 15 / 20 dB; `wood`, 6 / 9 dB) describes the floor between that storey and the one above. `GET /api/floor-plan/reach?cross_floor=1` also returns the access points of the floors directly above and below, each starting `slab` dB lower (the lower floor's slab), using horizontal distance only and this floor's walls; they carry `other_floor`, `floor`, `x`, `y`. Off by default ("Show reach from other floors" switch on the map), because floor-to-floor is the least accurate part. Slab type is set in Walls > Expert.
 
 ## 5. UI
 
@@ -107,7 +107,7 @@ Expert:
 - Fit card: `P0`, `n`, `k`, RMSE, points used, with "Use typical values" to ignore the fit.
 - Free-wall tool (`W` key): draw a line, pick a material.
 
-Mockups first per the UI rule: `designs/ui-v3/map-doors/` (1440 + 390, light + dark, Simple + Expert, stress plan with 40 rooms and 30 doors).
+Mockups first per the UI rule: `docs/mockups/ui-v3/html/map-walls.html` (side-by-sides in the Library `designs/ui-v3/map-walls/`) (1440 + 390, light + dark, Simple + Expert, stress plan with 40 rooms and 30 doors).
 
 ## 6. Accuracy limits (say these in the UI and docs)
 

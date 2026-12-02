@@ -440,60 +440,6 @@ export default function PlanCanvas({
             })()}
           </g>
         )}
-        {(plan.walls ?? []).length > 0 && (
-          <g className="fp-free-walls">
-            {(plan.walls ?? []).map((w) => {
-              const isSel = sel?.kind === "wall" && sel.id === w.id;
-              const pickable = editing && tool === "select";
-              return (
-                <g
-                  key={w.id}
-                  data-wall={w.id}
-                  className={"fp-free-wall" + (isSel ? " sel" : "") + (pickable ? " editing" : "")}
-                  tabIndex={pickable ? 0 : undefined}
-                  role={pickable ? "button" : undefined}
-                  aria-label={
-                    pickable ? "Wall. Press Enter to select, Delete to remove" : undefined
-                  }
-                  onPointerDown={(e) => {
-                    if (!pickable) return;
-                    e.stopPropagation();
-                    ed.start(e, "wall", w.id, (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2);
-                  }}
-                  onKeyDown={
-                    pickable
-                      ? (e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            select({ kind: "wall", id: w.id });
-                          }
-                        }
-                      : undefined
-                  }
-                >
-                  <title>{"Wall: " + w.material.replace("_", " ")}</title>
-                  <line
-                    x1={w.x1}
-                    y1={w.y1}
-                    x2={w.x2}
-                    y2={w.y2}
-                    className={"fp-wall fp-wall-shared fp-wall-" + w.material}
-                    pointerEvents="none"
-                  />
-                  <line
-                    x1={w.x1}
-                    y1={w.y1}
-                    x2={w.x2}
-                    y2={w.y2}
-                    stroke="transparent"
-                    strokeWidth={P(14)}
-                    pointerEvents={pickable ? "stroke" : "none"}
-                  />
-                </g>
-              );
-            })}
-          </g>
-        )}
         {groups.map((g, gi) => {
           const r = g.primary,
             isMulti = g.parts.length > 1,
@@ -659,6 +605,60 @@ export default function PlanCanvas({
             </g>
           );
         })}
+        {(plan.walls ?? []).length > 0 && (
+          <g className="fp-free-walls">
+            {(plan.walls ?? []).map((w) => {
+              const isSel = sel?.kind === "wall" && sel.id === w.id;
+              const pickable = editing && tool === "select";
+              return (
+                <g
+                  key={w.id}
+                  data-wall={w.id}
+                  className={"fp-free-wall" + (isSel ? " sel" : "") + (pickable ? " editing" : "")}
+                  tabIndex={pickable ? 0 : undefined}
+                  role={pickable ? "button" : undefined}
+                  aria-label={
+                    pickable ? "Wall. Press Enter to select, Delete to remove" : undefined
+                  }
+                  onPointerDown={(e) => {
+                    if (!pickable) return;
+                    e.stopPropagation();
+                    ed.start(e, "wall", w.id, (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2);
+                  }}
+                  onKeyDown={
+                    pickable
+                      ? (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            select({ kind: "wall", id: w.id });
+                          }
+                        }
+                      : undefined
+                  }
+                >
+                  <title>{"Wall: " + w.material.replace("_", " ")}</title>
+                  <line
+                    x1={w.x1}
+                    y1={w.y1}
+                    x2={w.x2}
+                    y2={w.y2}
+                    className={"fp-wall fp-wall-shared fp-wall-" + w.material}
+                    pointerEvents="none"
+                  />
+                  <line
+                    x1={w.x1}
+                    y1={w.y1}
+                    x2={w.x2}
+                    y2={w.y2}
+                    stroke="transparent"
+                    strokeWidth={P(14)}
+                    pointerEvents={pickable ? "stroke" : "none"}
+                  />
+                </g>
+              );
+            })}
+          </g>
+        )}
         {coverage && (
           <CoverageLayer
             rooms={plan.rooms}
