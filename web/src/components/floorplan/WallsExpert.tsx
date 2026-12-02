@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Field, Select, TextInput } from "../ui";
+import { Button, Field, Select, Table, TextInput } from "../ui";
 import type { LossOverride, MapFloor, ReachFit } from "../../types";
 import { DEFAULT_LOSS, SLAB_LOSS, wallChoices } from "./geometry";
 
@@ -71,7 +71,7 @@ export default function WallsExpert({
         </p>
       )}
       <b>Loss per wall (dB)</b>
-      <table className="fp-loss-table">
+      <Table className="fp-loss-table">
         <thead>
           <tr>
             <th scope="col">Material</th>
@@ -102,7 +102,7 @@ export default function WallsExpert({
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
       {overrides && canEdit && (
         <Button variant="secondary" onClick={() => onOverrides(undefined)}>
           Use typical values
