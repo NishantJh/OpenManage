@@ -1,6 +1,6 @@
 # UI launch polish review (2026-12-02)
 
-Opus review of the final UI gallery (530 shots, `designs/ui-v3/final-review-2026-12-02/` in project files), all pages and dialogs, 1440 light/dark and 390. PR #928 fixes all items below.
+Opus review of the final UI gallery (530 shots, `designs/ui-v3/final-review-2026-12-02/` in project files), all pages and dialogs, 1440 light/dark and 390. PR #928 fixes all items below. Mockup: `docs/mockups/ui-v3/html/launch-polish.html` (views: card folded/open, fold-out, select chip, sidebar footer); mockup|build crops in Library `designs/ui-v3/launch-polish/`.
 
 ## Fixed
 
@@ -27,6 +27,9 @@ Opus review of the final UI gallery (530 shots, `designs/ui-v3/final-review-2026
 | P19 | Addresses Overview | "Networks" and "Check my addresses" were bare sections, unlike other pages. | Both are `Card`s; the queue's start button is the card action. | `Ipam.tsx`, `IpamCheckQueue.tsx` |
 | P20 | Usage | "Tracking", "Internet traffic" and the two top-device tables were bare sections. | `Card`s with the time range and Turn off as card actions. "By device and port" stays a heading over its device cards (no card in card). | `Usage.tsx`, `ui/ui.css` |
 | P21 | Connections (phone) | Switch rows squeezed the name and lines into a narrow column. | Text takes the full width; AP count and edit/remove sit on one row under it. | `styles.css` `.network-switch-row` |
+| P22 | All pages | Gaps between stacked blocks ranged 0-41 px (Home, device tools, Software, Extra packages, Addresses, Guest Wi-Fi, Connections, Usage, Settings pages, Wi-Fi advanced). | One `--page-gap` 20 px (16 phone); page containers own it, children lose their margins; stacked fold-outs in a card 8 px. | `ui/ui.css` page rhythm, `styles.css`, `settings.css` |
+| P23 | Sidebar (Expert) | Boxed Pinned disclosure with a "0" count, boxed support card. | Quiet "Pin to sidebar" row in the footer like "Collapse sidebar"; support unboxed (one line + two buttons); rail hides pinned copies. | `Sidebar.tsx`, `ui/parts.css` |
+| P24 | Home + optional cards | Customize Home and other "decide later" cards were always open. | `Card collapsible` (folded by default, state kept): Customize Home (now last on Home), Wi-Fi fleet settings, Wi-Fi mesh link, Watchcat, HTTPS certificate, IGMP snooping, Shared Wi-Fi settings, AP speed test. | `ui/kit.tsx` `Card`, `ui/ui.css` `.ui-card-fold` |
 
 ## Checked, no change
 

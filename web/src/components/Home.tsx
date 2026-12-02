@@ -349,7 +349,7 @@ export default function Home({
     );
 
   return (
-    <div>
+    <div className="home-page">
       {loadError && (
         <div className="error">
           <TriangleAlert size={16} />

@@ -111,7 +111,7 @@ export default function Sidebar({
                 <a
                   key={"pin-" + s.key}
                   href={to}
-                  className={`tone-${sectionTones[s.key]}${active ? " active" : ""}`}
+                  className={`side-pinned tone-${sectionTones[s.key]}${active ? " active" : ""}`}
                   aria-current={active ? "page" : undefined}
                   onClick={(e) => {
                     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -128,7 +128,7 @@ export default function Sidebar({
               <a
                 key={"pin-dev-" + d.id}
                 href={"/devices/" + d.id}
-                className="tone-indigo"
+                className="side-pinned tone-indigo"
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                   e.preventDefault();
@@ -193,9 +193,14 @@ export default function Sidebar({
           </Fragment>
         ))}
       </nav>
-      {!simple && !rail && (
-        <div className="side-pin-editor">
-          <Disclosure title="Pinned" count={prefs.pins.length} icon={<Pin size={14} />}>
+      <div className="sidebar-bottom">
+        {!simple && !rail && (
+          <Disclosure
+            className="side-pin-editor"
+            title="Pin to sidebar"
+            count={prefs.pins.length || undefined}
+            icon={<Pin size={16} />}
+          >
             <div className="side-pin-list">
               {sections.map((s) => (
                 <Checkbox
@@ -215,9 +220,7 @@ export default function Sidebar({
               ))}
             </div>
           </Disclosure>
-        </div>
-      )}
-      <div className="sidebar-bottom">
+        )}
         {onToggleRail && (
           <Button
             variant="icon"
@@ -232,16 +235,18 @@ export default function Sidebar({
           </Button>
         )}
         <div className="support">
-          <small>Free for personal use</small>
+          <small>
+            Free for personal use ·{" "}
+            <a
+              className="support-license"
+              href="https://github.com/NishantJh/OpenManage/blob/main/COMMERCIAL.md"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Commercial license
+            </a>
+          </small>
           <SupportLinks />
-          <a
-            className="support-license"
-            href="https://github.com/NishantJh/OpenManage/blob/main/COMMERCIAL.md"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Commercial license
-          </a>
         </div>
       </div>
     </aside>

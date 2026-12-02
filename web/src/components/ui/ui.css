@@ -627,6 +627,7 @@
   align-items: flex-start;
   gap: 12px;
   min-width: 0;
+  min-height: 44px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -873,7 +874,7 @@
   background: var(--surface-3);
 }
 .page-tabs {
-  margin: 0 0 var(--space-6);
+  margin: 0 0 var(--page-gap);
 }
 .ui-tabs button,
 .ui-tabs a {
@@ -3278,4 +3279,66 @@ details.table-card > .ui-table-wrap {
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--text-2);
+}
+
+/* Page rhythm (launch polish P22): one gap between stacked page blocks on every page.
+   The page container owns the gap; its direct children add no block margins. */
+:root {
+  --page-gap: 20px;
+}
+@media (max-width: 760px) {
+  :root {
+    --page-gap: 16px;
+  }
+}
+:is(
+  .home-page,
+  .device-page,
+  .desired-package-set,
+  .package-sources,
+  .ipam,
+  .usage,
+  .network-topology,
+  .network-plan,
+  .network-path-test,
+  section.audit-section
+) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+}
+:is(
+    .home-page,
+    .device-page,
+    .desired-package-set,
+    .package-sources,
+    .ipam,
+    .usage,
+    .network-topology,
+    .network-plan,
+    .network-path-test,
+    section.audit-section
+  )
+  > :nth-child(n) {
+  margin-block: 0;
+}
+.settings-content,
+.advanced-body,
+.firmware-grid,
+.settings-grid,
+.ui-device-col,
+.home-col,
+.wifi-nets {
+  gap: var(--page-gap);
+}
+:is(.settings-content, .advanced-body, .firmware-grid, .settings-grid) > :nth-child(n) {
+  margin-block: 0;
+}
+/* Customize Home is an optional choice: it sits last, under every widget. */
+.home-page > .home-customize {
+  order: 99;
+}
+/* Stacked fold-outs inside one card body. */
+.ui-card-body > .ui-disclosure + .ui-disclosure {
+  margin-top: 8px;
 }

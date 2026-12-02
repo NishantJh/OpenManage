@@ -3407,26 +3407,15 @@ td:nth-child(4) {
 .network-interface-list .pill {
   margin: 0 4px 4px 0;
 }
-.network-topology .ui-card + .ui-card,
-.network-topology .ui-callout {
+.network-topology .ui-card-body .ui-callout {
   margin-top: 15px;
 }
-/* One standard gap between the path test's cards, so two cards never touch (audit P12). */
-.network-path-test > .ui-card + .ui-card,
-.network-path-test > .ui-callout {
-  margin-top: 15px;
-}
+/* Gaps between the network pages' cards come from the page rhythm (ui.css P22). */
 .network-path-test .ui-card-body > .ui-callout {
   margin-bottom: 12px;
 }
 /* The plan form spans the whole card (audit P12): the row children wrap at their 200 px
    minimum instead of shrinking; the old 760 px cap left a third of the card empty. */
-/* One standard gap between the VLAN plan's cards, so two cards never touch (audit P12). */
-.network-plan > .ui-card + .ui-card,
-.network-plan > .ui-callout,
-.network-plan > .error {
-  margin-top: 15px;
-}
 .network-plan-form {
   display: grid;
   gap: 12px;
@@ -5732,10 +5721,6 @@ td:nth-child(4) {
 .home-dev-meta {
   color: var(--muted);
   font-size: var(--fs-label);
-}
-/* The kept usage chart sits under the two Home columns. */
-.home-usage {
-  margin-top: 20px;
 }
 .ui-feed-avatar svg {
   flex: none;
