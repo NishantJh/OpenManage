@@ -27,7 +27,7 @@ const (
 	entityStatusProcessSum = "process summary"
 
 	statusLogOutputLimit = 128 * 1024 // per read, both logs
-	statusLogTailBytes   = 120 * 1024 // the device keeps only this tail, under the limit
+	statusLogTailBytes   = 120000     // the device keeps only this tail (tail -c), under the limit
 	statusLogLineCap     = 500
 	statusProcessRows    = 10
 	statusReadTimeout    = 25 * time.Second
@@ -276,7 +276,8 @@ func filterStatusLog(text, search, level string, max int) ([]statusLogLine, bool
 // tailStatusLog keeps the newest bytes a device returned. A cut that starts mid-line drops
 // the partial first line, so the caller never shows half a timestamp.
 func tailStatusLog(raw string) (string, bool) {
-	if len(raw) <= statusLogTailBytes {
+	// The device already cut to statusLogTailBytes, so a full-size answer means older lines were lost.
+	if len(raw) < statusLogTailBytes {
 		return raw, false
 	}
 	raw = raw[len(raw)-statusLogTailBytes:]
