@@ -2717,7 +2717,8 @@ function demoReach(path: string): T.ReachView {
 function routeBase(path: string, method: string, body: any): [number, unknown] | null {
   const p = path.split("?")[0];
   // /?setup in demo mode previews first-run setup (N1a).
-  const demoSetup = typeof location !== "undefined" && location.search.includes("setup");
+  const demoSetup =
+    typeof location !== "undefined" && new URLSearchParams(location.search).has("setup");
   if (p === "/api/setup/status") return [200, { needs_setup: demoSetup }];
   if (p === "/api/setup")
     return body?.code === "demo-code"
@@ -3678,7 +3679,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             : []),
           { key: "software", label: "Software", group: "Software", packages: [], fields: [] },
           { key: "advanced", label: "Raw UCI", group: "Advanced", packages: [], fields: [] },
-          ...(demoHas("ob4-sqm")
+          ...(demoHas("ob4-sqm") && !demoHas("ob5-tuner")
             ? [
                 {
                   key: "sqm",
@@ -5984,7 +5985,28 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     }
     return demoReservationApply();
   }
-  if (p === "/api/ipam") return [200, { ...ipam }];
+  if (p === "/api/ipam") {
+    if (demoHas("ob3-router=prep-cmd")) {
+      return [
+        200,
+        {
+          ...ipam,
+          subnets: ipam.subnets.map((s, i) =>
+            i === 0
+              ? {
+                  ...s,
+                  router_address: "192.168.10.1",
+                  cidr: "192.168.10.0/24",
+                  pool_start: "192.168.10.100",
+                  pool_end: "192.168.10.249",
+                }
+              : s,
+          ),
+        },
+      ];
+    }
+    return [200, { ...ipam }];
+  }
   if (p === "/api/ipam/plan")
     return [
       200,

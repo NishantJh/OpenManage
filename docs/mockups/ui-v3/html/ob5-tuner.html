@@ -53,14 +53,19 @@
       <main class="content">
         <section class="home-hero">
           <div>
-            <div class="home-hero-eye">Good afternoon, demo</div>
+            <div class="home-hero-eye" style="display:flex;align-items:center;gap:6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg> Good morning, demo</div>
             <h2>Your network is up.<br>5 things need you.</h2>
             <p>3 of 4 devices online, 5 phones and laptops connected</p>
             <div class="home-hero-actions"><span class="hero-btn-primary">Fix the first one</span><span class="hero-btn-glass">Something&apos;s wrong?</span></div>
           </div>
           <div class="hero-pic">
-            <div class="hero-node"><div class="hero-tile"></div><b>Internet</b><span style="color:rgba(255,255,255,.78)">Working</span></div>
-            <div class="hero-node"><div class="hero-tile"><span class="hero-dot"></span></div><b>Main router</b><span style="color:rgba(255,255,255,.78)">3 devices</span></div>
+            <div class="hero-node"><div class="hero-tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></div><b>Internet</b><span style="color:rgba(255,255,255,.78)">Working</span></div>
+            <div class="hero-node"><div class="hero-tile"><span class="hero-dot"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></div><b>Main router</b><span style="color:rgba(255,255,255,.78)">3 devices</span></div>
+            <div style="display:grid;gap:10px">
+              <div style="display:flex;align-items:center;gap:8px;font-size:11px"><div class="hero-tile" style="width:40px;height:40px;border-radius:12px"><span class="hero-dot"></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 20h.01"/><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></div><div><b>Living room AP</b><div style="opacity:.78">3 connected</div></div></div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:11px"><div class="hero-tile" style="width:40px;height:40px;border-radius:12px"><span class="hero-dot"></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 20h.01"/><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></div><div><b>Upstairs AP</b><div style="opacity:.78">2 connected</div></div></div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:11px"><div class="hero-tile" style="width:40px;height:40px;border-radius:12px"><span class="hero-dot" style="background:var(--warn)"></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 20h.01"/><path d="m2 2 20 20"/></svg></div><div><b>Garage AP</b><div style="opacity:.78">Not answering</div></div></div>
+            </div>
           </div>
         </section>
 
@@ -73,7 +78,7 @@
                   <h2>Smooth internet limit</h2>
                   <p>Main router</p>
                 </div>
-                <span class="ui-pill ui-pill-mute"><i></i>Ask · Auto off</span>
+                <div class="ui-card-action"><span class="ui-pill ui-pill-mute"><i></i>Ask · Auto off</span></div>
               </div>
               <div class="ui-card-body">
                 <div class="ui-stack">
@@ -87,7 +92,7 @@
                         <label class="ui-field"><span class="ui-field-label">Download limit (Mbit/s)</span><div class="ui-input">108.9</div><span class="ui-field-help">Between 61 and 115.9 Mbit/s. Values outside are adjusted to fit on apply.</span></label>
                       </div>
                       <div class="sqm-tuner-field-wrap">
-                        <label class="ui-field"><span class="ui-field-label">Upload limit (Mbit/s)</span><div class="ui-input">21.78</div><span class="ui-field-help">Scaled proportionally on the router.</span></label>
+                        <label class="ui-field"><span class="ui-field-label">Upload limit (Mbit/s)</span><div class="ui-input">22.5</div><span class="ui-field-help">Scaled proportionally on the router.</span></label>
                       </div>
                     </div>
                     <div class="ui-check"><span class="ui-check-box"></span><div><b>I understand changing the speed limit pauses the internet for a few seconds (Wi-Fi stays connected).</b></div></div>
@@ -103,8 +108,21 @@
           </div>
           <div class="home-col">
             <div class="ui-home-kpis">
-              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Online</span></div><div class="ui-kpi-value num">3<span class="ui-kpi-sub">/4</span></div><span class="ui-pill ui-pill-bad"><i></i>Garage AP</span></div>
-              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Wi-Fi Clients</span></div><div class="ui-kpi-value num">5</div><span class="muted" style="font-size:12px">3 on 5 GHz · 2 on 2.4 GHz</span></div>
+              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Online</span><span class="ui-tile ui-tile-green"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/></svg></span></div><div class="ui-kpi-value num">3<span class="ui-kpi-sub">/4</span></div><span class="ui-pill ui-pill-bad"><i></i>Garage AP</span></div>
+              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Wi-Fi clients</span><span class="ui-tile ui-tile-indigo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg></span></div><div class="ui-kpi-value num">5</div><span class="muted" style="font-size:12px">3 on 5 GHz · 2 on 2.4 GHz</span></div>
+              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Data today</span><span class="ui-tile ui-tile-teal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></span></div><div class="ui-kpi-value num">200 MB</div><svg width="96" height="22" viewBox="0 0 96 22" fill="none"><path d="M2 20 L 94 3" stroke="var(--primary)" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Updates</span><span class="ui-tile ui-tile-orange"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/></svg></span></div><div class="ui-kpi-value num">1 ready</div><span class="muted" style="font-size:12px">Living room AP</span></div>
+            </div>
+            <div class="ui-card">
+              <div class="ui-card-head"><span class="ui-tile ui-tile-blue"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span><div class="ui-card-title"><h2>Do something</h2></div></div>
+              <div class="ui-card-body">
+                <div class="home-quick-grid">
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-blue" style="width:24px;height:24px;border-radius:7px">+</span>Add a device</span>
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-amber" style="width:24px;height:24px;border-radius:7px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/></svg></span>Share guest Wi-Fi</span>
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-violet" style="width:24px;height:24px;border-radius:7px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></span>Make Wi-Fi better</span>
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-green" style="width:24px;height:24px;border-radius:7px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95"/></svg></span>Back up a device</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -194,7 +212,7 @@
                   <h2>Smooth internet tuner</h2>
                   <p>Adjusts your speed limit based on measured speed and lag.</p>
                 </div>
-                <span class="ui-pill ui-pill-mute"><i></i>Ask · Auto off</span>
+                <div class="ui-card-action"><span class="ui-pill ui-pill-mute"><i></i>Ask · Auto off</span></div>
               </div>
               <div class="ui-card-body">
                 <div class="ui-stack">
@@ -206,7 +224,7 @@
                     <div class="ui-check"><span class="ui-check-box"></span><div><b>Run scheduled speed tests overnight</b><small>Off by default. Only runs off-peak after 5 minutes idle, and never on metered lines.</small></div></div>
                     <div class="ui-cluster">
                       <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" disabled>Save settings</button>
-                      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm">Check now</button>
+                      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Check now</button>
                     </div>
                   </div>
                   <p class="muted sqm-tuner-rule">Speed tests and automatic adjustments never run while the network is busy or another change is in progress.</p>
@@ -254,7 +272,7 @@
                 <h2>Smooth internet tuner</h2>
                 <p>Adjusts your speed limit based on measured speed and lag.</p>
               </div>
-              <span class="ui-pill ui-pill-mute"><i></i>Ask · Auto off</span>
+              <div class="ui-card-action"><span class="ui-pill ui-pill-mute"><i></i>Ask · Auto off</span></div>
             </div>
             <div class="ui-card-body">
               <div class="ui-stack">
@@ -267,7 +285,7 @@
                   <div class="ui-check"><span class="ui-check-box"></span><div><b>Run scheduled speed tests overnight</b><small>Off by default. Only runs off-peak after 5 minutes idle, and never on metered lines.</small></div></div>
                   <div class="ui-cluster">
                     <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" disabled>Save settings</button>
-                    <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm">Check now</button>
+                    <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Check now</button>
                   </div>
                 </div>
                 <p class="muted sqm-tuner-rule">Speed tests and automatic adjustments never run while the network is busy or another change is in progress.</p>
@@ -282,6 +300,7 @@
                   <div class="ui-check"><span class="ui-check-box"></span><div><b>I understand changing the speed limit pauses the internet for a few seconds (Wi-Fi stays connected).</b></div></div>
                   <div class="ui-cluster"><button type="button" class="ui-btn ui-btn-primary" disabled>Lower limit</button></div>
                 </div>
+                <div class="ui-disclosure"><div class="ui-disclosure-head"><span>Details</span><span class="ui-disclosure-action">Show ▾</span></div></div>
               </div>
             </div>
           </section>
@@ -295,63 +314,125 @@
     <aside class="sidebar">
       <div class="brand-link"><div class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></div><div class="brand-text"><b>OpenManage</b><small>YOUR OPENWRT DEVICES</small></div></div>
       <div class="nav-group">OVERVIEW</div>
-      <nav class="side-nav"><a class="side-item"><span class="side-tile ui-tile-blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span>Home</span></a><a class="side-item on"><span class="side-tile ui-tile-indigo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></span><span>Devices</span><span class="count">7</span></a></nav>
+      <nav class="side-nav">
+        <a class="side-item"><span class="side-tile ui-tile-blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span>Home</span></a>
+        <a class="side-item on"><span class="side-tile ui-tile-indigo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></span><span>Devices</span><span class="count">9</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-teal"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="2"/></svg></span><span>Map</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-green"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v16a2 2 0 0 0 2 2h16"/></svg></span><span>Usage</span></a>
+      </nav>
+      <div class="nav-group">NETWORK</div>
+      <nav class="side-nav">
+        <a class="side-item"><span class="side-tile ui-tile-violet"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/></svg></span><span>Wi-Fi</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-amber"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/></svg></span><span>Guest Wi-Fi</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-red"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="9" x2="20" y2="9"/></svg></span><span>Addresses</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-green"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/></svg></span><span>Connections</span></a>
+      </nav>
+      <div class="nav-group">CARE</div>
+      <nav class="side-nav">
+        <a class="side-item"><span class="side-tile ui-tile-orange"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3"/></svg></span><span>Updates</span><span class="count">5</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9"/></svg></span><span>Activity</span></a>
+        <a class="side-item"><span class="side-tile"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/></svg></span><span>Settings</span></a>
+      </nav>
+      <div class="support-card"><span>Free for personal use</span><div class="support-pills"><span class="support-pill">Ko-fi</span><span class="support-pill">PayPal</span></div><span>Commercial license</span></div>
     </aside>
     <div class="main">
       <header class="topbar">
         <span class="topbar-section">Devices</span>
         <div class="global-search"><span>Search devices, settings, actions</span><kbd>Ctrl K</kbd></div>
-        <div class="top-actions"><div class="ui-mode"><span class="on"><span class="ui-mode-label">Simple</span></span><span><span class="ui-mode-label">Expert</span></span></div><span class="icon-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></span><span class="icon-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="badge">5</span></span><span class="acct-pill"><span class="acct-avatar">DE</span><span class="acct-name">demo</span></span></div>
+        <div class="top-actions"><div class="ui-mode"><span class="on"><span class="ui-mode-label">Simple</span></span><span><span class="ui-mode-label">Expert</span></span></div><span class="icon-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></span><span class="icon-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="badge">9</span></span><span class="acct-pill"><span class="acct-avatar">DE</span><span class="acct-name">demo</span></span></div>
       </header>
       <main class="content">
-        <div class="settings-content">
-          <div class="settings-content-head"><h2>Smart queue (SQM)</h2><p>Keep calls and games smooth when your internet is busy.</p></div>
-          <section class="ui-card sqm-tuner-card">
-            <div class="ui-card-head">
-              <span class="ui-tile ui-tile-teal"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span>
-              <div class="ui-card-title"><h2>Smooth internet tuner</h2><p>Adjusts your speed limit based on measured speed and lag.</p></div>
-              <span class="ui-pill ui-pill-mute"><i></i>Ask · Auto off</span>
+        <div class="back-crumb">← All devices</div>
+        <section class="device-header-card">
+          <div class="device-header-left">
+            <svg width="44" height="44" viewBox="0 0 64 64"><rect class="ui-art-body" x="6" y="30" width="52" height="20" rx="6"/><path class="ui-art-line" d="M16 30 14 12M48 30l2-18"/><circle class="ui-art-led ui-art-led-online" cx="16" cy="40" r="2.4"/></svg>
+            <div>
+              <div class="ui-device-name"><h1 style="font-size:18px;margin:0">Main router</h1><span class="ui-pill ui-pill-ok"><i></i>Online</span></div>
+              <p class="ui-device-meta">GL.iNet GL-MT6000 · 192.168.1.1 · Updated just now, from the device</p>
             </div>
-            <div class="ui-card-body">
-              <div class="ui-stack">
-                <p class="muted sqm-tuner-rule">Speed tests and automatic adjustments never run while the network is busy or another change is in progress.</p>
-                <div class="ui-callout ui-callout-ok">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                  <div class="ui-callout-body">
-                    <strong class="ui-callout-title">Speed limit updated</strong>
-                    <p>Changed download limit from 100 Mbit/s to 108.9 Mbit/s. Speed limit updated on the router.</p>
-                    <div class="ui-check" style="margin-top:8px"><span class="ui-check-box"></span><div><b>I understand putting the previous limit back pauses the internet for a few seconds.</b></div></div>
-                    <div class="ui-inline-actions"><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" disabled>Undo</button></div>
+          </div>
+          <span class="undo-pill">Every change can undo itself</span>
+        </section>
+
+        <div class="ui-tabs">
+          <span>Overview</span><span class="on">Settings</span><span>Backups</span><span>Firmware</span>
+        </div>
+
+        <div class="settings-layout">
+          <div class="settings-menu">
+            <div class="ui-input" style="height:34px;color:var(--muted)">Search settings</div>
+            <span class="settings-menu-group">SYSTEM</span>
+            <span class="settings-menu-item">System</span>
+            <span class="settings-menu-item">Software</span>
+            <span class="settings-menu-group">NETWORK</span>
+            <span class="settings-menu-item">Interfaces</span>
+            <span class="settings-menu-item">DHCP and DNS</span>
+            <span class="settings-menu-item">Wireless</span>
+            <span class="settings-menu-item">Firewall</span>
+            <span class="settings-menu-item active">Smart queue (SQM)</span>
+          </div>
+          <div class="settings-content">
+            <div class="settings-content-head">
+              <h2>Smart queue (SQM)</h2>
+              <p>Keep calls and games smooth when your internet is busy.</p>
+              <div class="ui-cluster"><span class="muted" style="font-size:13px">Last read from the device Dec 2, 01:30 (poll)</span><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm">Reload</button></div>
+            </div>
+            <section class="ui-card sqm-tuner-card">
+              <div class="ui-card-head">
+                <span class="ui-tile ui-tile-teal"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span>
+                <div class="ui-card-title"><h2>Smooth internet tuner</h2><p>Adjusts your speed limit based on measured speed and lag.</p></div>
+                <div class="ui-card-action"><span class="ui-pill ui-pill-mute"><i></i>Ask · Auto off</span></div>
+              </div>
+              <div class="ui-card-body">
+                <div class="ui-stack">
+                  <div class="sqm-tuner-section">
+                    <div class="sqm-tuner-mode-row">
+                      <div class="ui-segment"><span class="on">Ask first</span><span>Auto within bounds</span></div>
+                      <span class="muted sqm-tuner-mode-note">Auto is off by default. OpenManage asks before changing limits.</span>
+                    </div>
+                    <div class="ui-check"><span class="ui-check-box"></span><div><b>Run scheduled speed tests overnight</b><small>Off by default. Only runs off-peak after 5 minutes idle, and never on metered lines.</small></div></div>
+                    <div class="ui-cluster">
+                      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" disabled>Save settings</button>
+                      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Check now</button>
+                    </div>
                   </div>
-                </div>
-                <div class="ui-callout ui-callout-info">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-                  <div class="ui-callout-body"><p>The set rate matches the measured speed. Safe bounds: 50% to 95% of your best measured speed (61 Mbit/s to 115.9 Mbit/s). Values outside this range are adjusted to fit.</p></div>
-                </div>
-                <div class="ui-disclosure">
-                  <div class="ui-disclosure-head"><span>Details</span><span class="ui-disclosure-action">Hide ▴</span></div>
-                  <div class="ui-disclosure-body">
-                    <div class="sqm-tuner-details">
-                      <p class="muted">SQM queue shaping uses <code>cake</code> (<code>piece_of_cake.qos</code>) and <code>tc</code> queue counters.</p>
-                      <dl class="sqm-tuner-dl">
-                        <div><dt>Current download</dt><dd>108900 kbps</dd></div>
-                        <div><dt>Bounds (50–95%)</dt><dd>61000–115900 kbps</dd></div>
-                        <div><dt>Tuner mode</dt><dd>ask · scheduled tests off</dd></div>
-                      </dl>
-                      <div>
-                        <b>Recent speed tests</b>
-                        <ul class="sqm-tuner-history">
-                          <li>15:05 · 122.0 / 25.0 Mbps · idle 10 ms, loaded 21 ms (Cloudflare)</li>
-                          <li>14:05 · 121.0 / 25.0 Mbps · idle 10 ms, loaded 22 ms (Cloudflare)</li>
-                          <li>13:05 · 120.0 / 24.0 Mbps · idle 10 ms, loaded 20 ms (Cloudflare)</li>
-                        </ul>
+                  <p class="muted sqm-tuner-rule">Speed tests and automatic adjustments never run while the network is busy or another change is in progress.</p>
+                  <div class="ui-callout ui-callout-ok">
+                    <div class="ui-callout-body">
+                      <strong class="ui-callout-title">Speed limit updated</strong>
+                      <p>Changed download limit from 100 Mbit/s to 108.9 Mbit/s. Verified over a fresh SSH connection and confirmed (demo).</p>
+                      <div class="ui-check" style="margin-top:8px"><span class="ui-check-box"></span><div><b>I understand putting the previous limit back pauses the internet for a few seconds.</b></div></div>
+                      <div class="ui-inline-actions"><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" disabled><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg> Undo</button></div>
+                    </div>
+                  </div>
+                  <div class="ui-callout ui-callout-info">
+                    <div class="ui-callout-body"><p>The set rate matches the measured speed. Safe bounds: 50% to 95% of your best measured speed (61 Mbit/s to 115.9 Mbit/s). Values outside this range are adjusted to fit.</p></div>
+                  </div>
+                  <div class="ui-disclosure">
+                    <div class="ui-disclosure-head"><span>Details</span><span class="ui-disclosure-action">Hide ▴</span></div>
+                    <div class="ui-disclosure-body">
+                      <div class="sqm-tuner-details">
+                        <p class="muted">SQM queue shaping uses <code>cake</code> (<code>piece_of_cake.qos</code>) and <code>tc</code> queue counters.</p>
+                        <dl class="sqm-tuner-dl">
+                          <div><dt>Current download</dt><dd>108900 kbps</dd></div>
+                          <div><dt>Bounds (50–95%)</dt><dd>61000–115900 kbps</dd></div>
+                          <div><dt>Tuner mode</dt><dd>ask · scheduled tests off</dd></div>
+                        </dl>
+                        <div>
+                          <b>Recent speed tests</b>
+                          <ul class="sqm-tuner-history">
+                            <li>Dec 2, 00:30 · 122.0 / 25.0 Mbps · idle 10 ms, loaded 21 ms (Cloudflare)</li>
+                            <li>Dec 1, 23:30 · 121.0 / 25.0 Mbps · idle 10 ms, loaded 22 ms (Cloudflare)</li>
+                            <li>Dec 1, 22:30 · 120.0 / 24.0 Mbps · idle 10 ms, loaded 20 ms (Cloudflare)</li>
+                          </ul>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </section>
+            </section>
+          </div>
         </div>
       </main>
     </div>

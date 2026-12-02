@@ -45,14 +45,46 @@
 
         <div class="ui-tabs"><span class="on">Overview</span><span>Settings</span><span>Backups</span><span>Firmware</span></div>
 
+        <div class="ui-callout ui-callout-warn" style="margin-bottom:20px">
+          <div class="ui-callout-body"><strong class="ui-callout-title">Changed outside OpenManage</strong><p>Its settings differ from the last saved snapshot. Review the diff before the next change, or restore a known backup.</p></div>
+          <button type="button" class="ui-btn ui-btn-primary ui-btn-sm">Review changes</button>
+        </div>
+
         <div class="ui-home-split">
           <div class="ui-device-col">
             <section class="ui-card">
               <div class="ui-card-head"><span class="ui-tile ui-tile-blue"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></span><div class="ui-card-title"><h2>Ports</h2><p>What is plugged in where.</p></div></div>
-              <div class="ui-card-body"><p class="muted">No wired uplink detected on this access point.</p></div>
+              <div class="ui-card-body"><p class="muted">No ports read for this device yet.</p><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm">Open Usage</button></div>
+            </section>
+            <section class="ui-card">
+              <div class="ui-card-head"><span class="ui-tile ui-tile-green"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span><div class="ui-card-title"><h2>Connected now</h2><p>2 on Wi-Fi, 0 by cable</p></div><span class="ui-card-action"><button type="button" class="ui-btn ui-btn-ghost ui-btn-sm">All clients</button></span></div>
+              <div class="ui-card-body">
+                <div class="ui-table-wrap">
+                  <table class="ui-table">
+                    <thead><tr><th>DEVICE</th><th>HOW</th><th>SIGNAL</th><th>TODAY</th></tr></thead>
+                    <tbody>
+                      <tr><td><b>Kids tablet</b></td><td class="muted">2.4 GHz</td><td><span class="ui-signal"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></td><td class="num">88.0 MB</td></tr>
+                      <tr><td><b>Thermostat</b></td><td class="muted">2.4 GHz</td><td><span class="ui-signal"><i class="on"></i><i class="on"></i><i></i><i></i></span></td><td class="muted">—</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </section>
           </div>
           <div class="ui-device-col">
+            <section class="ui-card">
+              <div class="ui-card-head"><span class="ui-tile ui-tile-indigo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></span><div class="ui-card-title"><h2>Wi-Fi radios</h2><p>Band, channel and width, from the stored settings.</p></div></div>
+              <div class="ui-card-body">
+                <div class="ui-stack">
+                  <div class="ui-row-between"><div><b>5 GHz</b><div class="muted" style="font-size:12px">Channel 36 · 80 MHz · 0 clients</div></div><span class="ui-pill ui-pill-ok"><i></i>On</span></div>
+                  <div class="ui-row-between"><div><b>2.4 GHz</b><div class="muted" style="font-size:12px">Channel 6 · 20 MHz · 2 clients</div></div><span class="ui-pill ui-pill-ok"><i></i>On</span></div>
+                </div>
+              </div>
+            </section>
+            <section class="ui-card">
+              <div class="ui-card-head"><span class="ui-tile ui-tile-teal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg></span><div class="ui-card-title"><h2>Health</h2><p>Run a check to read this device.</p></div></div>
+              <div class="ui-card-body"><div class="ui-stack"><p class="muted">Checks, last 24 hours: <b style="color:var(--ok-ink)">1 of 1 passed</b></p><div class="ui-inline-actions"><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm">Run check</button></div></div></div>
+            </section>
             <section class="ui-card">
               <div class="ui-card-head">
                 <span class="ui-tile ui-tile-amber"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.86a10 10 0 0 1 14 0"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/></svg></span>
@@ -74,6 +106,28 @@
                   <div class="ui-disclosure"><div class="ui-disclosure-head"><span>Details</span><span class="ui-disclosure-action">Show ▾</span></div></div>
                 </div>
               </div>
+            </section>
+
+            <section class="ui-card">
+              <div class="ui-card-head">
+                <span class="ui-tile ui-tile-amber"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></span>
+                <div class="ui-card-title"><h2>What changed</h2><p>Settings changes OpenManage has seen on your devices.</p></div>
+              </div>
+              <div class="ui-card-body">
+                <div class="ui-stack">
+                  <div class="ui-row-between"><div><span class="ui-pill ui-pill-warn" style="margin-bottom:4px"><i></i>New</span><div><b>New Wi-Fi network Garden</b></div><small class="muted">Changed outside OpenManage · 20 min ago</small></div><button type="button" class="ui-btn ui-btn-primary ui-btn-sm">Keep it</button></div>
+                  <div style="border-top:1px solid var(--line-soft);padding-top:10px"><div><b>Channel 36 → 44</b></div><small class="muted">Made in OpenManage · 5 h ago</small></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="ui-card">
+              <div class="ui-card-head">
+                <span class="ui-tile ui-tile-violet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 0 0 9 9"/><path d="M12 3v4"/><path d="M3 12h4"/></svg></span>
+                <div class="ui-card-title"><h2>Set up this access point</h2><p>Uses what was already read.</p></div>
+                <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm">See the plan</button>
+              </div>
+              <div class="ui-card-body"><p class="muted">Nothing changes until you press Apply.</p></div>
             </section>
 
             <section class="ui-card">
@@ -108,7 +162,6 @@
         <div class="ui-stack">
           <h3 class="wifi-link-step-title">Check the Wi-Fi signal</h3>
           <div class="ui-callout ui-callout-info">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
             <div class="ui-callout-body"><strong class="ui-callout-title">Use a cable if you can</strong><p>A wired cable is always faster and steadier. Only use a Wi-Fi link if no cable reaches Upstairs AP. Plug a temporary cable in before continuing so any failed change rolls back safely.</p></div>
           </div>
           <div class="wifi-link-parents">
@@ -118,7 +171,6 @@
             </div>
           </div>
           <div class="ui-callout ui-callout-ok">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
             <div class="ui-callout-body"><strong class="ui-callout-title">5 GHz signal looks good</strong><p>Measured -61 dBm (meets -65 dBm or better for 5 GHz).</p></div>
           </div>
           <div class="ui-disclosure"><div class="ui-disclosure-head"><span>Details</span><span class="ui-disclosure-action">Show ▾</span></div></div>
@@ -155,9 +207,10 @@
           </div>
           <div class="ui-callout ui-callout-warn"><div class="ui-callout-body"><strong class="ui-callout-title">Link on 2.4 GHz (slower)</strong><p>5 GHz signal is weak (-68 dBm); 2.4 GHz mesh backhaul is recommended for reliability. Speed behind Upstairs AP will be lower and shared with 2.4 GHz clients. Moving it closer or adding a cable works better.</p></div></div>
           <div class="ui-field"><span class="ui-field-label">Link radio</span><div class="ui-select"><span>Link on 2.4 GHz (slower)</span><span>▾</span></div><span class="ui-field-help">5 GHz is preferred when strong; 2.4 GHz reaches farther at lower speed.</span></div>
+          <div class="ui-disclosure"><div class="ui-disclosure-head"><span>Details</span><span class="ui-disclosure-action">Show ▾</span></div></div>
           <div class="modal-actions"><button type="button" class="ui-btn ui-btn-secondary">Cancel</button><button type="button" class="ui-btn ui-btn-secondary">Check signal</button><button type="button" class="ui-btn ui-btn-primary">Review plan</button></div>
         </div>
-        <p class="ui-flow-foot">Nothing changes until you apply. A 5-minute safety rollback protects your wired connection.</p>
+        <p class="ui-flow-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Nothing changes until you apply. A 5-minute safety rollback protects your wired connection.</p>
       </section>
     </div>
   </div>
@@ -186,7 +239,7 @@
           <div class="ui-disclosure"><div class="ui-disclosure-head"><span>Details</span><span class="ui-disclosure-action">Show ▾</span></div></div>
           <div class="modal-actions"><button type="button" class="ui-btn ui-btn-secondary">Cancel</button><button type="button" class="ui-btn ui-btn-secondary">Check signal</button><button type="button" class="ui-btn ui-btn-primary" disabled>Review plan</button></div>
         </div>
-        <p class="ui-flow-foot">Nothing changes until you apply. A 5-minute safety rollback protects your wired connection.</p>
+        <p class="ui-flow-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Nothing changes until you apply. A 5-minute safety rollback protects your wired connection.</p>
       </section>
     </div>
   </div>
@@ -214,7 +267,6 @@
             <div><dt>Link key</dt><dd>Generated and sealed on OpenManage. Never shown.</dd></div>
           </dl>
           <div class="ui-callout ui-callout-info">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
             <div class="ui-callout-body"><strong class="ui-callout-title">Shared channel notice</strong><p>Both access points will share channel 36. This undoes the automatic channel spread so they can talk directly over Wi-Fi.</p></div>
           </div>
           <div class="ui-controls-row">
@@ -228,6 +280,7 @@
                 <p class="muted">Turns on bridge spanning-tree loop protection (STP) on both Upstairs AP and Living room AP so plugging an Ethernet cable back in later cannot create a network loop.</p>
                 <p class="muted">Protocol: 802.11s with WPA3-SAE encryption (mesh_fwding=1), 300 s safety rollback window.</p>
                 <p class="muted">The mesh key is generated at apply and never shown.</p>
+                <p class="muted">Keep the cable plugged in until the app says the link is stable.</p>
               </div>
             </div>
           </div>
@@ -261,12 +314,11 @@
         <div class="ui-stack">
           <h3 class="wifi-link-step-title">Unplug the cable now</h3>
           <div class="ui-callout ui-callout-info">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
             <div class="ui-callout-body"><strong class="ui-callout-title">Unplug the cable now</strong><p>Unplug the Ethernet cable from Upstairs AP. OpenManage checks the new link when the 5-minute safety window finishes, or as soon as you press Check now.</p></div>
           </div>
           <div class="wifi-link-timer">
             <div class="wifi-link-timer-row"><span>Safety rollback window</span><time class="wifi-link-countdown num">5:00</time></div>
-            <div class="wifi-link-bar"><i style="width:100%"></i></div>
+            <progress class="wifi-link-progress" max="300" value="300" aria-label="Safety rollback countdown"></progress>
             <small class="muted">300 s total before automatic wired rollback.</small>
           </div>
           <div class="modal-actions">
@@ -293,7 +345,6 @@
         <div class="ui-stack">
           <h3 class="wifi-link-step-title">Wired setup restored</h3>
           <div class="ui-callout ui-callout-error">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
             <div class="ui-callout-body"><strong class="ui-callout-title">Wired setup restored</strong><p>The wireless link did not come up with verified peers. The wired setup is restored — plug the cable back in and nothing is lost.</p></div>
           </div>
           <div class="ui-disclosure">
@@ -304,7 +355,7 @@
             <button type="button" class="ui-btn ui-btn-primary">Close</button>
           </div>
         </div>
-        <p class="ui-flow-foot">Do not unplug early until prompted; failed links restore the wired setup automatically.</p>
+        <p class="ui-flow-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Do not unplug early until prompted; failed links restore the wired setup automatically.</p>
       </section>
     </div>
   </div>

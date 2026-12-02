@@ -309,14 +309,14 @@ footer a {
   color: var(--gray-99);
   margin: 0;
 }
-.modal label {
+.modal label:not(.ui-field):not(.ui-check) {
   display: block;
   color: var(--gray-124);
   font-size: 11px;
   font-weight: 600;
   margin-bottom: 15px;
 }
-.modal input {
+.modal input:not(.ui-input):not([type="checkbox"]) {
   display: block;
   width: 100%;
   margin-top: 7px;
@@ -329,7 +329,7 @@ footer a {
   outline: 0;
   font-size: 11px;
 }
-.modal input:focus {
+.modal input:not(.ui-input):not([type="checkbox"]):focus {
   border-color: var(--violet);
 }
 .form-row {
@@ -339,6 +339,7 @@ footer a {
 }
 .modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 9px;
   margin-top: 22px;
@@ -6165,11 +6166,30 @@ progress.sqm-progress::-moz-progress-bar {
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.wifi-link-progress {
+progress.wifi-link-progress {
+  appearance: none;
+  border: 0 solid;
+  display: block;
   width: 100%;
   height: 8px;
-  accent-color: var(--primary);
   border-radius: var(--r-pill);
+  overflow: clip;
+  background-color: var(--surface-3);
+  color: var(--primary);
+}
+progress.wifi-link-progress::-webkit-progress-bar {
+  background-color: var(--surface-3);
+  border-radius: var(--r-pill);
+}
+progress.wifi-link-progress::-webkit-progress-value {
+  background-color: var(--primary);
+  border-radius: var(--r-pill);
+  transition: inline-size var(--dur-2) var(--ease-out);
+}
+progress.wifi-link-progress::-moz-progress-bar {
+  background-color: var(--primary);
+  border-radius: var(--r-pill);
+  transition: inline-size var(--dur-2) var(--ease-out);
 }
 
 /* Router setup flow (OB3, dark behind network.globals.packet_steering). */
@@ -6180,7 +6200,7 @@ progress.sqm-progress::-moz-progress-bar {
 }
 .router-setup-facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 16px;
   margin: 0;
   padding: 14px 16px;
@@ -6294,6 +6314,11 @@ progress.sqm-progress::-moz-progress-bar {
 .router-kept-list p {
   margin: 0;
   font-size: var(--fs-small);
+}
+@media (max-width: 560px) {
+  .router-setup-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 760px) {
   .router-setup-entry-btn,

@@ -526,7 +526,9 @@ export default function RouterSetupFlow({
       footer={
         step < 6
           ? "Nothing is written to your router until you confirm the preview."
-          : "Keep this window open until you have saved any shown-once passwords."
+          : step === 6
+            ? "Keep this window open until you have saved any shown-once passwords."
+            : "Your router settings are saved. You can review or restore them from Backups anytime."
       }
       onClose={mustSaveSecrets ? undefined : closeFlow}
     >

@@ -644,6 +644,12 @@ code {
 .ui-card-body {
   padding: 14px 20px 20px;
 }
+.ui-card-body > p {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
 .ui-tile {
   display: inline-grid;
   place-items: center;
@@ -840,6 +846,9 @@ code {
 .ui-stack {
   display: grid;
   gap: 16px;
+}
+.ui-stack > * {
+  margin-block: 0;
 }
 .ui-cluster {
   display: flex;
@@ -1798,29 +1807,51 @@ code {
   font-size: 18px;
   font-weight: 700;
 }
-.wifi-link-bar {
+progress.wifi-link-progress {
+  appearance: none;
+  border: 0 solid;
+  display: block;
+  width: 100%;
   height: 8px;
   border-radius: var(--r-pill);
-  background: var(--surface-3);
-  overflow: hidden;
+  overflow: clip;
+  background-color: var(--surface-3);
+  color: var(--primary);
 }
-.wifi-link-bar i {
+progress.wifi-link-progress::-webkit-progress-bar {
+  background-color: var(--surface-3);
+  border-radius: var(--r-pill);
+}
+progress.wifi-link-progress::-webkit-progress-value {
+  background-color: var(--primary);
+  border-radius: var(--r-pill);
+}
+progress.wifi-link-progress::-moz-progress-bar {
+  background-color: var(--primary);
+  border-radius: var(--r-pill);
+}
+progress.sqm-progress {
+  appearance: none;
+  border: 0 solid;
   display: block;
-  height: 100%;
+  width: 100%;
+  height: var(--space-3);
   border-radius: var(--r-pill);
-  background: var(--primary);
+  overflow: clip;
+  background-color: var(--surface-3);
+  color: var(--primary);
 }
-.sqm-progress {
-  height: 12px;
+progress.sqm-progress::-webkit-progress-bar {
+  background-color: var(--surface-3);
   border-radius: var(--r-pill);
-  background: var(--surface-3);
-  overflow: hidden;
 }
-.sqm-progress i {
-  display: block;
-  height: 100%;
+progress.sqm-progress::-webkit-progress-value {
+  background-color: var(--primary);
   border-radius: var(--r-pill);
-  background: var(--primary);
+}
+progress.sqm-progress::-moz-progress-bar {
+  background-color: var(--primary);
+  border-radius: var(--r-pill);
 }
 
 /* ---------- Phone 390px layout ---------- */
@@ -1847,7 +1878,17 @@ code {
     display: none;
   }
   .content {
-    padding: 16px 14px 80px;
+    padding: 20px 16px 88px;
+  }
+  .ui-card-head {
+    padding: 16px 16px 0;
+    flex-wrap: wrap;
+  }
+  .ui-card-body {
+    padding: 12px 16px 16px;
+  }
+  .ui-card-action {
+    width: 100%;
   }
   .home-hero {
     grid-template-columns: 1fr;
@@ -1932,6 +1973,38 @@ code {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+}
+.ui-table-wrap {
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.ui-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.ui-table th {
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.ui-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text-2);
+  font-size: 13px;
+  vertical-align: middle;
+}
+.ui-table tr:last-child td {
+  border-bottom: 0;
 }
 .ui-inline-actions {
   display: flex;

@@ -53,14 +53,19 @@
       <main class="content">
         <section class="home-hero">
           <div>
-            <div class="home-hero-eye">Good afternoon, demo</div>
+            <div class="home-hero-eye" style="display:flex;align-items:center;gap:6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg> Good morning, demo</div>
             <h2>Your network is up.<br>5 things need you.</h2>
             <p>3 of 4 devices online, 5 phones and laptops connected</p>
             <div class="home-hero-actions"><span class="hero-btn-primary">Fix the first one</span><span class="hero-btn-glass">Something&apos;s wrong?</span></div>
           </div>
           <div class="hero-pic">
-            <div class="hero-node"><div class="hero-tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"/></svg></div><b>Internet</b><span style="color:rgba(255,255,255,.78)">Working</span></div>
-            <div class="hero-node"><div class="hero-tile"><span class="hero-dot"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect width="20" height="8" x="2" y="14" rx="2"/></svg></div><b>Main router</b><span style="color:rgba(255,255,255,.78)">3 devices</span></div>
+            <div class="hero-node"><div class="hero-tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></div><b>Internet</b><span style="color:rgba(255,255,255,.78)">Working</span></div>
+            <div class="hero-node"><div class="hero-tile"><span class="hero-dot"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></div><b>Main router</b><span style="color:rgba(255,255,255,.78)">3 devices</span></div>
+            <div style="display:grid;gap:10px">
+              <div style="display:flex;align-items:center;gap:8px;font-size:11px"><div class="hero-tile" style="width:40px;height:40px;border-radius:12px"><span class="hero-dot"></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 20h.01"/><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></div><div><b>Living room AP</b><div style="opacity:.78">3 connected</div></div></div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:11px"><div class="hero-tile" style="width:40px;height:40px;border-radius:12px"><span class="hero-dot"></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 20h.01"/><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></div><div><b>Upstairs AP</b><div style="opacity:.78">2 connected</div></div></div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:11px"><div class="hero-tile" style="width:40px;height:40px;border-radius:12px"><span class="hero-dot" style="background:var(--warn)"></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 20h.01"/><path d="m2 2 20 20"/></svg></div><div><b>Garage AP</b><div style="opacity:.78">Not answering</div></div></div>
+            </div>
           </div>
         </section>
 
@@ -94,9 +99,20 @@
           <div class="home-col">
             <div class="ui-home-kpis">
               <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Online</span><span class="ui-tile ui-tile-green"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/></svg></span></div><div class="ui-kpi-value num">3<span class="ui-kpi-sub">/4</span></div><span class="ui-pill ui-pill-bad"><i></i>Garage AP</span></div>
-              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Wi-Fi Clients</span><span class="ui-tile ui-tile-indigo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg></span></div><div class="ui-kpi-value num">5</div><span class="muted" style="font-size:12px">3 on 5 GHz · 2 on 2.4 GHz</span></div>
-              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Data today</span><span class="ui-tile ui-tile-teal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></span></div><div class="ui-kpi-value num">958 MB</div></div>
+              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Wi-Fi clients</span><span class="ui-tile ui-tile-indigo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg></span></div><div class="ui-kpi-value num">5</div><span class="muted" style="font-size:12px">3 on 5 GHz · 2 on 2.4 GHz</span></div>
+              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Data today</span><span class="ui-tile ui-tile-teal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></span></div><div class="ui-kpi-value num">200 MB</div><svg width="96" height="22" viewBox="0 0 96 22" fill="none"><path d="M2 20 L 94 3" stroke="var(--primary)" stroke-width="2" stroke-linecap="round"/></svg></div>
               <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Updates</span><span class="ui-tile ui-tile-orange"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/></svg></span></div><div class="ui-kpi-value num">1 ready</div><span class="muted" style="font-size:12px">Living room AP</span></div>
+            </div>
+            <div class="ui-card">
+              <div class="ui-card-head"><span class="ui-tile ui-tile-blue"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span><div class="ui-card-title"><h2>Do something</h2></div></div>
+              <div class="ui-card-body">
+                <div class="home-quick-grid">
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-blue" style="width:24px;height:24px;border-radius:7px">+</span>Add a device</span>
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-amber" style="width:24px;height:24px;border-radius:7px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/></svg></span>Share guest Wi-Fi</span>
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-violet" style="width:24px;height:24px;border-radius:7px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></span>Make Wi-Fi better</span>
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-green" style="width:24px;height:24px;border-radius:7px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95"/></svg></span>Back up a device</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -184,7 +200,6 @@
             <span class="on">Yes, limited by data</span>
           </div>
           <div class="ui-callout ui-callout-info">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
             <div class="ui-callout-body">Metered connection: one capped run, no schedule. Repeated background tests and heavy loaded checks stay off.</div>
           </div>
           <div class="modal-actions">
@@ -219,8 +234,8 @@
         <div class="sqm-step-body">
           <h3>Running speed test (about 30 seconds)</h3>
           <p class="muted">Measuring speed and lag under load from the OpenManage host. Nothing is installed on your phone or PC.</p>
-          <div class="sqm-progress"><i style="width:52%"></i></div>
-          <p class="sqm-progress-status muted">Testing speed and lag… 16s of about 30s</p>
+          <progress class="sqm-progress" value="10" max="100" aria-label="Speed test progress"></progress>
+          <p class="sqm-progress-status muted">Testing speed and lag… 2s of about 30s</p>
           <div class="modal-actions">
             <button type="button" class="ui-btn ui-btn-secondary">Back</button>
           </div>
@@ -262,7 +277,6 @@
             <div class="ui-check"><span class="ui-check-box checked">✓</span><div><b>Turn off flow offloading while smooth internet runs</b><small>Offloading bypasses the shaper; this is the trade-off of smooth internet. Peak wired routing speed can drop slightly on very fast lines.</small></div></div>
           </div>
           <div class="ui-callout ui-callout-warn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
             <div class="ui-callout-body"><strong class="ui-callout-title">Brief pause while applying</strong><p>Applying restarts traffic management: internet pauses a few seconds, Wi-Fi stays connected.</p></div>
           </div>
           <div class="ui-disclosure">
@@ -280,6 +294,7 @@
                 <li><code>sqm.@queue[0].download</code> = <b>193860</b></li>
                 <li><code>sqm.@queue[0].upload</code> = <b>37890</b></li>
                 <li><code>firewall.@defaults[0].flow_offloading</code> = <b>0</b> (was 1)</li>
+                <li><code>firewall.@defaults[0].flow_offloading_hw</code> = <b>0</b> (was 1)</li>
               </ul>
             </div>
           </div>
@@ -315,7 +330,6 @@
         </div>
         <div class="sqm-step-body">
           <div class="ui-callout ui-callout-ok">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
             <div class="ui-callout-body"><strong class="ui-callout-title">Smooth internet is on for Main router</strong><p>Your router now keeps calls and games responsive when other devices download large files.</p></div>
           </div>
           <div class="sqm-grades">

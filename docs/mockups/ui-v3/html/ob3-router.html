@@ -67,7 +67,7 @@
       <main class="content">
         <section class="home-hero">
           <div>
-            <div class="home-hero-eye">Good afternoon, demo</div>
+            <div class="home-hero-eye" style="display:flex;align-items:center;gap:6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg> Good morning, demo</div>
             <h2>Your network is up.<br>5 things need you.</h2>
             <p>3 of 4 devices online, 5 phones and laptops connected</p>
             <div class="home-hero-actions">
@@ -76,8 +76,13 @@
             </div>
           </div>
           <div class="hero-pic">
-            <div class="hero-node"><div class="hero-tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></div><b>Internet</b><span class="muted" style="color:rgba(255,255,255,.78)">Working</span></div>
+            <div class="hero-node"><div class="hero-tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></div><b>Internet</b><span style="color:rgba(255,255,255,.78)">Working</span></div>
             <div class="hero-node"><div class="hero-tile"><span class="hero-dot"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></div><b>Main router</b><span style="color:rgba(255,255,255,.78)">3 devices</span></div>
+            <div style="display:grid;gap:10px">
+              <div style="display:flex;align-items:center;gap:8px;font-size:11px"><div class="hero-tile" style="width:40px;height:40px;border-radius:12px"><span class="hero-dot"></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 20h.01"/><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></div><div><b>Living room AP</b><div style="opacity:.78">3 connected</div></div></div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:11px"><div class="hero-tile" style="width:40px;height:40px;border-radius:12px"><span class="hero-dot"></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 20h.01"/><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></div><div><b>Upstairs AP</b><div style="opacity:.78">2 connected</div></div></div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:11px"><div class="hero-tile" style="width:40px;height:40px;border-radius:12px"><span class="hero-dot" style="background:var(--warn)"></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 20h.01"/><path d="m2 2 20 20"/></svg></div><div><b>Garage AP</b><div style="opacity:.78">Not answering</div></div></div>
+            </div>
           </div>
         </section>
 
@@ -143,18 +148,18 @@
           <div class="home-col">
             <div class="ui-home-kpis">
               <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Online</span><span class="ui-tile ui-tile-green"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/></svg></span></div><div class="ui-kpi-value num">3<span class="ui-kpi-sub">/4</span></div><span class="ui-pill ui-pill-bad"><i></i>Garage AP</span></div>
-              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Wi-Fi Clients</span><span class="ui-tile ui-tile-indigo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg></span></div><div class="ui-kpi-value num">5</div><span class="muted" style="font-size:12px">3 on 5 GHz · 2 on 2.4 GHz</span></div>
-              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Data today</span><span class="ui-tile ui-tile-teal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></span></div><div class="ui-kpi-value num">958 MB</div></div>
+              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Wi-Fi clients</span><span class="ui-tile ui-tile-indigo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg></span></div><div class="ui-kpi-value num">5</div><span class="muted" style="font-size:12px">3 on 5 GHz · 2 on 2.4 GHz</span></div>
+              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Data today</span><span class="ui-tile ui-tile-teal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></span></div><div class="ui-kpi-value num">200 MB</div><svg width="96" height="22" viewBox="0 0 96 22" fill="none"><path d="M2 20 L 94 3" stroke="var(--primary)" stroke-width="2" stroke-linecap="round"/></svg></div>
               <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Updates</span><span class="ui-tile ui-tile-orange"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/></svg></span></div><div class="ui-kpi-value num">1 ready</div><span class="muted" style="font-size:12px">Living room AP</span></div>
             </div>
             <div class="ui-card">
               <div class="ui-card-head"><span class="ui-tile ui-tile-blue"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span><div class="ui-card-title"><h2>Do something</h2></div></div>
               <div class="ui-card-body">
                 <div class="home-quick-grid">
-                  <span class="home-quick-btn">+ Add a device</span>
-                  <span class="home-quick-btn">Share guest Wi-Fi</span>
-                  <span class="home-quick-btn">Make Wi-Fi better</span>
-                  <span class="home-quick-btn">Back up a device</span>
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-blue" style="width:24px;height:24px;border-radius:7px">+</span>Add a device</span>
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-amber" style="width:24px;height:24px;border-radius:7px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/></svg></span>Share guest Wi-Fi</span>
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-violet" style="width:24px;height:24px;border-radius:7px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></span>Make Wi-Fi better</span>
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-green" style="width:24px;height:24px;border-radius:7px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95"/></svg></span>Back up a device</span>
                 </div>
               </div>
             </div>
@@ -195,7 +200,6 @@
           </dl>
 
           <div class="ui-callout ui-callout-warn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
             <div class="ui-callout-body">
               <strong class="ui-callout-title">Leave your home network while cabling directly</strong>
               <p>Your home network already uses 192.168.1.x. Disconnect Wi-Fi or unplug your home cable on this PC while it is cabled directly to the new router.</p>
@@ -257,7 +261,7 @@
         </div>
         <div class="router-setup-step">
           <div class="router-setup-mode-row">
-            <span class="ui-pill ui-pill-info">Fresh router</span>
+            <span class="ui-pill ui-pill-info"><i></i>Fresh router</span>
             <span class="muted">Target: 192.168.1.1</span>
           </div>
           <ul class="router-probe-list" aria-label="Probe checks">
@@ -265,9 +269,9 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
               <div><b>Failed: Device found at planned address (192.168.1.1)</b><p class="muted">The device did not answer at 192.168.1.1. Check that it is plugged in and reachable.</p></div>
             </li>
-            <li class="bad">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-              <div><b>Failed: DHCP off</b><p class="muted">DHCP is still on. Turn DHCP off or isolate the device before plugging it into an active network.</p></div>
+            <li class="ok">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+              <div><b>Passed: DHCP off</b><p class="muted">DHCP server is off on LAN while preparing.</p></div>
             </li>
             <li class="bad">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
@@ -325,7 +329,6 @@
 
           <div class="router-setup-box">
             <div class="ui-callout ui-callout-info">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
               <div class="ui-callout-body">
                 <strong class="ui-callout-title">Sealed login</strong>
                 <p>Your provider login password travels only in memory to the router at apply time. It is never shown back, stored in your browser, or written to plans and logs.</p>
@@ -435,16 +438,8 @@
         </div>
         <div class="router-setup-step">
           <div class="router-setup-mode-row">
-            <span class="ui-pill ui-pill-warn">Replacing existing router</span>
+            <span class="ui-pill ui-pill-warn"><i></i>Replacing existing router</span>
             <span class="muted">8 of 8 changes selected</span>
-          </div>
-          <div class="ui-callout ui-callout-error">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-            <div class="ui-callout-body">
-              <strong class="ui-callout-title">Verified backup required before replace</strong>
-              <p>Replacing a router that is already in use is refused without a verified backup and typed name confirmation.</p>
-              <div class="ui-inline-actions"><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm">Back up now</button></div>
-            </div>
           </div>
           <section class="router-setup-box">
             <h3>Internet</h3>
@@ -461,6 +456,35 @@
               <li><span>Addresses handed out</span><span class="router-diff-val"><del class="muted">150</del><b>100</b></span></li>
             </ul>
           </section>
+          <section class="router-setup-box">
+            <h3>Speed</h3>
+            <p class="muted">Adjusts packet handling across processor cores and fast routing to match your choices.</p>
+            <ul class="router-diff-list">
+              <li><span>Spread network work over cores</span><span class="router-diff-val"><del class="muted">0</del><b>1</b></span></li>
+            </ul>
+          </section>
+          <section class="router-setup-box">
+            <h3>Wi-Fi radio radio0</h3>
+            <p class="muted">Sets legal country rules, switches the radio on, and chooses quiet non-radar channels.</p>
+            <ul class="router-diff-list">
+              <li><span>Channel</span><span class="router-diff-val"><del class="muted">0</del><b>36</b></span></li>
+            </ul>
+          </section>
+          <section class="router-setup-box">
+            <h3>Wi-Fi network default_radio0</h3>
+            <p class="muted">Turns on your WPA2 Wi-Fi network and protects it with a password shown once at apply time.</p>
+            <ul class="router-diff-list">
+              <li><span>Network name</span><span class="router-diff-val"><del class="muted">OpenWrt</del><b>HomeWiFi</b></span></li>
+              <li><span>Password</span><span class="router-diff-val"><b>Configured securely at apply</b></span></li>
+            </ul>
+          </section>
+          <section class="router-setup-box">
+            <h3>System</h3>
+            <p class="muted">Sets the router&apos;s name and time zone so logs and schedules match your clock.</p>
+            <ul class="router-diff-list">
+              <li><span>Device name</span><span class="router-diff-val"><del class="muted">OpenWrt</del><b>Main router</b></span></li>
+            </ul>
+          </section>
           <div class="ui-disclosure">
             <div class="ui-disclosure-head"><span>More choices</span><span class="ui-disclosure-count">8</span><span class="ui-disclosure-action">Hide ▴</span></div>
             <div class="ui-disclosure-body">
@@ -469,9 +493,15 @@
                 <div class="ui-check"><span class="ui-check-box checked">✓</span><div><span>Router address: <b>192.168.1.1</b></span><small>From your address plan.</small></div></div>
                 <div class="ui-check"><span class="ui-check-box checked">✓</span><div><span>Addresses handed out: <b>100</b></span><small>From the address pool suggestion.</small></div></div>
                 <div class="ui-check"><span class="ui-check-box checked">✓</span><div><span>Spread network work over cores: <b>1</b></span><small>Faster routing on devices with more than one core.</small></div></div>
+                <div class="ui-check"><span class="ui-check-box checked">✓</span><div><span>Channel: <b>36</b></span><small>A channel without radar rules (no DFS), so clients are not dropped.</small></div></div>
+                <div class="ui-check"><span class="ui-check-box checked">✓</span><div><span>Network name: <b>HomeWiFi</b></span><small>The name your devices will see.</small></div></div>
+                <div class="ui-check"><span class="ui-check-box checked">✓</span><div><span>Password: <b>applied securely</b></span><small>Generated and shown once, or typed by you; never kept in the plan.</small></div></div>
+                <div class="ui-check"><span class="ui-check-box checked">✓</span><div><span>Device name: <b>Main router</b></span><small>Becomes the host name and the room label.</small></div></div>
               </div>
             </div>
           </div>
+          <div class="ui-disclosure"><div class="ui-disclosure-head"><span>Details</span><span class="ui-disclosure-action">Show ▾</span></div></div>
+          <p class="muted">The device password is made at apply time and shown once.</p>
           <div class="router-confirm-box">
             <div class="ui-check"><span class="ui-check-box"></span><div><b>I understand the router and Wi-Fi restart and connected devices reconnect</b></div></div>
             <label class="ui-field"><span class="ui-field-label">Type <code>Main router</code> to confirm</span><div class="ui-input" style="color:var(--muted)">Main router</div><span class="ui-field-help">Required together with a verified backup before replacing this router.</span></label>
@@ -510,7 +540,6 @@
         </div>
         <div class="router-setup-step">
           <div class="ui-callout ui-callout-ok">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
             <div class="ui-callout-body">
               <strong class="ui-callout-title">Router settings applied</strong>
               <p>The router is set up. The device password was shown once.</p>
@@ -577,7 +606,6 @@
         </div>
         <div class="router-setup-step">
           <div class="ui-callout ui-callout-warn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
             <div class="ui-callout-body">
               <strong class="ui-callout-title">Internet not up yet</strong>
               <p>The router settings are applied, but Main router is not reaching the internet yet. PPPoE connections can take longer than a minute to connect, or your provider login may need fixing.</p>
@@ -587,9 +615,9 @@
           <div class="router-setup-box">
             <h3>Internet check</h3>
             <ul class="ui-substeps">
-              <li class="ui-substep done"><span class="ui-substep-dot">✓</span><span>Check default route on router — Route present on wan.</span></li>
-              <li class="ui-substep todo"><span class="ui-substep-dot">×</span><span>Reach a public address — The router could not reach a public address.</span></li>
-              <li class="ui-substep todo"><span class="ui-substep-dot">×</span><span>Look up a host name — The router could not reach a public address.</span></li>
+              <li class="ui-substep done"><span class="ui-substep-dot">✓</span><span>Ask the router for its internet route — Route present on wan.</span></li>
+              <li class="ui-substep todo"><span class="ui-substep-dot">2</span><span>Reach a public address — The router could not reach a public address.</span></li>
+              <li class="ui-substep todo"><span class="ui-substep-dot">3</span><span>Look up a name — The router could not reach a public address.</span></li>
             </ul>
           </div>
           <div class="modal-actions">

@@ -168,41 +168,43 @@ export default function RouterSetupStep4Network({
       )}
 
       <Disclosure title="More choices" open={moreOpen} onToggle={setMoreOpen}>
-        <div className="ui-controls-row">
-          <TextInput
-            label="Subnet mask"
-            value={lanNetmask}
-            onChange={onLanNetmaskChange}
-            placeholder="255.255.255.0"
+        <div className="ui-stack">
+          <div className="ui-controls-row">
+            <TextInput
+              label="Subnet mask"
+              value={lanNetmask}
+              onChange={onLanNetmaskChange}
+              placeholder="255.255.255.0"
+            />
+            <TextInput
+              label="First address handed out"
+              value={dhcpStart}
+              onChange={onDhcpStartChange}
+              placeholder="100"
+            />
+            <TextInput
+              label="Addresses handed out"
+              value={dhcpLimit}
+              onChange={onDhcpLimitChange}
+              placeholder="150"
+            />
+          </div>
+          <Select
+            label="Time zone"
+            value={zoneName}
+            onChange={(nextId) => {
+              const match = COMMON_ZONES.find((z) => z.id === nextId);
+              onTimezonePick(nextId, match?.posix ?? "UTC0");
+            }}
+            options={COMMON_ZONES.map((z) => ({ value: z.id, label: `${z.label} (${z.id})` }))}
           />
-          <TextInput
-            label="First address handed out"
-            value={dhcpStart}
-            onChange={onDhcpStartChange}
-            placeholder="100"
-          />
-          <TextInput
-            label="Addresses handed out"
-            value={dhcpLimit}
-            onChange={onDhcpLimitChange}
-            placeholder="150"
+          <Checkbox
+            checked={sqmChosen}
+            onChange={onSqmChosenChange}
+            label="Keep flow offloading off for speed shaping (SQM)"
+            help="Leave unticked for maximum throughput unless you plan to enable Smooth internet later."
           />
         </div>
-        <Select
-          label="Time zone"
-          value={zoneName}
-          onChange={(nextId) => {
-            const match = COMMON_ZONES.find((z) => z.id === nextId);
-            onTimezonePick(nextId, match?.posix ?? "UTC0");
-          }}
-          options={COMMON_ZONES.map((z) => ({ value: z.id, label: `${z.label} (${z.id})` }))}
-        />
-        <Checkbox
-          checked={sqmChosen}
-          onChange={onSqmChosenChange}
-          label="Keep flow offloading off for speed shaping (SQM)"
-          help="Leave unticked for maximum throughput unless you plan to enable Smooth internet later."
-        />
       </Disclosure>
 
       {error && <Callout tone="error">{error}</Callout>}

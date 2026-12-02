@@ -106,8 +106,8 @@ export default function RouterSetupStep1Prepare({
           <h3>Prepare the router</h3>
           <p className="muted">
             {selectedDevice
-              ? "Use these server steps only if the router still needs its planned IPAM address."
-              : "Cable this PC directly to the new router first, then follow one of these server steps."}
+              ? "Use these setup steps only if the router still needs its planned IPAM address."
+              : "Cable this PC directly to the new router first, then follow one of these setup steps."}
           </p>
           {copyTabs.length > 0 && <CopyBlock tabs={copyTabs} />}
           {firstContact.luci_paths && firstContact.luci_paths.length > 0 && (

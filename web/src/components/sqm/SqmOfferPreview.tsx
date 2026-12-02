@@ -80,7 +80,9 @@ export default function SqmOfferPreview({
           label="Turn off flow offloading while smooth internet runs"
           help={
             offloadItem?.reason
-              ? `${offloadItem.reason} Trade-off: peak wired routing speed can drop slightly on very fast lines.`
+              ? /trade-off/i.test(offloadItem.reason)
+                ? `${offloadItem.reason} Peak wired routing speed can drop slightly on very fast lines.`
+                : `${offloadItem.reason} Trade-off: peak wired routing speed can drop slightly on very fast lines.`
               : "Offloading bypasses traffic shaping. Trade-off: peak wired routing speed can drop slightly on very fast lines."
           }
         />

@@ -324,6 +324,9 @@
 }
 .ui-segment {
   display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  justify-self: start;
   gap: 3px;
   padding: 3px;
   border-radius: var(--r-ctl);
