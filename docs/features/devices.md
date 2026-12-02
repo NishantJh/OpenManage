@@ -14,7 +14,7 @@ Without OpenManage: generate SSH keys, copy them to each device, check the finge
 - **Alerts** to your phone with ntfy or Gotify, plus Telegram and Discord for guest QR codes.
 - **Roles and audit.** Who changed what and when, kept 90 days.
 - **Device pictures and a topology view** of what is plugged into what.
-- **Speed test between two devices** (cable or Wi-Fi link). The first time, a small test tool (`iperf3`) is installed on each device that lacks it, after you type its name. It uses the link for about 20 seconds; nobody is disconnected.
+- **Speed test between two devices** (not available yet; it opens after lab testing) (cable or Wi-Fi link). The first time, a small test tool (`iperf3`) is installed on each device that lacks it, after you type its name. It uses the link for about 20 seconds; nobody is disconnected.
 
 ## How to use
 Home -> **Add a device**. Follow the guided steps. Next: [backups and settings](backups-and-settings.md).

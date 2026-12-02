@@ -252,7 +252,7 @@ func (a *app) storeAPSpeedTool(ctx context.Context, deviceID string, installed b
 // installAPSpeed installs iperf3 on one device. First-time test only; the admin types the
 // device name and the install is audited.
 func (a *app) installAPSpeed(w http.ResponseWriter, r *http.Request) {
-	if !require(w, r, "install_ap_speed") {
+	if !require(w, r, "install_ap_speed") || !requireOperationRoles(w, r, apSpeedOperations) {
 		return
 	}
 	deviceID := strings.ToLower(r.PathValue("id"))
@@ -327,7 +327,7 @@ type apSpeedRunRequest struct {
 
 // runAPSpeed tests from device {id} (client) to peer_id (listener), both directions.
 func (a *app) runAPSpeed(w http.ResponseWriter, r *http.Request) {
-	if !require(w, r, "run_ap_speed") {
+	if !require(w, r, "run_ap_speed") || !requireOperationRoles(w, r, apSpeedOperations) {
 		return
 	}
 	clientID := strings.ToLower(r.PathValue("id"))
