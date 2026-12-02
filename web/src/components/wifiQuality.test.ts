@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { NetworkStateContext, type NetworkStateValue } from "../networkState";
-import type { AttentionItem, DayScore, Device, NetworkState } from "../types";
+import type { AttentionItem, DayScore, Device, NetworkState, WifiQualityWord } from "../types";
 import { UIPrefsProvider, type UIPrefsController } from "../useUIPrefs";
 import type { useAttention } from "./attention/useAttention";
 import Home from "./Home";
@@ -47,8 +47,17 @@ function makeDay(overrides: Partial<DayScore> = {}): DayScore {
     quality: 94.9,
     partial: false,
     weakest: "speed",
+    word: "good",
     ...overrides,
   };
+}
+
+// Mirrors the server's provisional word (wifi_score.go) so fixtures read like real rows.
+function serverWord(quality: number): WifiQualityWord {
+  return quality >= 80 ? "good" : quality >= 60 ? "fair" : "poor";
+}
+function makeScoredDay(overrides: Partial<DayScore> & { quality: number }): DayScore {
+  return makeDay({ word: serverWord(overrides.quality), ...overrides });
 }
 
 function renderHome(opts: { simple: boolean; scores: DayScore[] | null; items?: AttentionItem[] }) {
@@ -143,18 +152,13 @@ function renderHome(opts: { simple: boolean; scores: DayScore[] | null; items?: 
 }
 
 describe("wifiQualityWord", () => {
-  it("maps quality cut-offs to good, fair, and poor", () => {
-    expect(wifiQualityWord({ quality: 95 })).toBe("good");
-    expect(wifiQualityWord({ quality: 80 })).toBe("good");
-    expect(wifiQualityWord({ quality: 79.9 })).toBe("fair");
-    expect(wifiQualityWord({ quality: 60 })).toBe("fair");
-    expect(wifiQualityWord({ quality: 59.9 })).toBe("poor");
-    expect(wifiQualityWord({ quality: 25 })).toBe("poor");
+  it("never derives a word from the number", () => {
+    expect(wifiQualityWord({})).toBeNull();
   });
 
   it("prefers server word whenever provided", () => {
-    expect(wifiQualityWord({ quality: 92, word: "fair" })).toBe("fair");
-    expect(wifiQualityWord({ quality: 40, word: "good" })).toBe("good");
+    expect(wifiQualityWord({ word: "fair" })).toBe("fair");
+    expect(wifiQualityWord({ word: "good" })).toBe("good");
     expect(wifiQualityWord({ word: "poor" })).toBe("poor");
   });
 
@@ -165,8 +169,8 @@ describe("wifiQualityWord", () => {
 
 describe("summarizeWifiQuality", () => {
   it("picks the latest qualifying day and ignores days without enough hours", () => {
-    const olderGood = makeDay({ day: "2026-11-30T00:00:00Z", quality: 92 });
-    const latestFair = makeDay({
+    const olderGood = makeScoredDay({ day: "2026-11-30T00:00:00Z", quality: 92 });
+    const latestFair = makeScoredDay({
       day: "2026-12-01T00:00:00Z",
       quality: 71,
       partial: true,
@@ -175,7 +179,7 @@ describe("summarizeWifiQuality", () => {
       weakest: "coverage",
       cause: "Some devices had weak signal for hours.",
     });
-    const todayIncomplete = makeDay({
+    const todayIncomplete = makeScoredDay({
       day: "2026-12-02T00:00:00Z",
       client_hours: 18,
       enough: false,
@@ -196,14 +200,14 @@ describe("summarizeWifiQuality", () => {
     expect(summarizeWifiQuality(null)).toBeNull();
     expect(summarizeWifiQuality([])).toBeNull();
     expect(
-      summarizeWifiQuality([makeDay({ enough: false, client_hours: 12, quality: 50 })]),
+      summarizeWifiQuality([makeScoredDay({ enough: false, client_hours: 12, quality: 50 })]),
     ).toBeNull();
   });
 });
 
 describe("poor-score Needs you deduplication", () => {
   const poorSummary = summarizeWifiQuality([
-    makeDay({
+    makeScoredDay({
       day: "2026-12-01T00:00:00Z",
       quality: 48,
       partial: true,
@@ -273,7 +277,7 @@ describe("Home & HomeHero Wi-Fi quality rendering", () => {
   it("shows no invented word on Home when no day has enough hours", () => {
     const html = renderHome({
       simple: true,
-      scores: [makeDay({ enough: false, client_hours: 10, quality: 40 })],
+      scores: [makeScoredDay({ enough: false, client_hours: 10, quality: 40 })],
     });
     expect(html).not.toContain("Wi-Fi: Good");
     expect(html).not.toContain("Wi-Fi: Fair");
@@ -285,7 +289,7 @@ describe("Home & HomeHero Wi-Fi quality rendering", () => {
     const html = renderHome({
       simple: true,
       scores: [
-        makeDay({
+        makeScoredDay({
           quality: 71,
           partial: true,
           coverage: 68,
@@ -311,7 +315,7 @@ describe("Home & HomeHero Wi-Fi quality rendering", () => {
     const html = renderHome({
       simple: true,
       scores: [
-        makeDay({
+        makeScoredDay({
           quality: 52,
           partial: true,
           speed: undefined,
@@ -330,7 +334,7 @@ describe("Home & HomeHero Wi-Fi quality rendering", () => {
 
   it("shows Why? button in Expert mode and full 4-part details in WifiQualityDrawer", () => {
     const scores = [
-      makeDay({
+      makeScoredDay({
         day: "2026-12-01T00:00:00Z",
         client_hours: 112,
         bad_hours_pct: 56.0,

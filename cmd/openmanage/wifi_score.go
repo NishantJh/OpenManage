@@ -26,8 +26,7 @@ const (
 // QS1 (docs/guided-care.md "QS. Wi-Fi quality score on Home"): weights of the four parts in
 // the overall quality number. They live here, in one file, so no reader or browser invents
 // its own. Speed and retries have no stored input until QS2, so they are left out of the mean
-// and the day is marked partial. The good/fair/poor word and its cut-offs are not set yet:
-// the owner reviews a week of real rows first, so this file returns numbers and a cause only.
+// and the day is marked partial. The good/fair/poor word uses provisional cut-offs (scoreGoodAt).
 const (
 	scoreWeightCoverage  = 40
 	scoreWeightStability = 40
@@ -37,13 +36,30 @@ const (
 
 // QS2 (docs/guided-care.md): the speed and retries parts come from `iw station dump`. A link
 // rate at or above scoreSpeedFullMbps scores 100, at or below scoreSpeedZeroMbps scores 0. A
-// retry-and-fail share at or above scoreRetryFullPct scores 0, at 0% scores 100. The cut-offs
-// for a good/fair/poor word are still not set: the owner reviews a week of data first.
+// retry-and-fail share at or above scoreRetryFullPct scores 0, at 0% scores 100.
 const (
 	scoreSpeedFullMbps = 400.0
 	scoreSpeedZeroMbps = 10.0
 	scoreRetryFullPct  = 20.0
 )
+
+// Provisional cut-offs for the word (owner decision 2026-12-02): quality at or above
+// scoreGoodAt is good, at or above scoreFairAt is fair, else poor. Revisit after the D4 week
+// of real rows. This is the only place the numbers live.
+const (
+	scoreGoodAt = 80.0
+	scoreFairAt = 60.0
+)
+
+func scoreWord(quality float64) string {
+	switch {
+	case quality >= scoreGoodAt:
+		return "good"
+	case quality >= scoreFairAt:
+		return "fair"
+	}
+	return "poor"
+}
 
 func scoreSpeed(rateMbps float64) float64 {
 	if rateMbps <= scoreSpeedZeroMbps {
@@ -87,6 +103,9 @@ type dayScore struct {
 	// words as the client quality word. Both are empty when every measured part is 100.
 	Weakest string `json:"weakest,omitempty"`
 	Cause   string `json:"cause,omitempty"`
+	// Word is good, fair or poor from the provisional cut-offs below. Empty when the day has
+	// no measured part. The browser shows this word and never derives its own.
+	Word string `json:"word,omitempty"`
 }
 
 // scorePart is one input to the weighted mean. HasData is false when the stored rows say
@@ -345,6 +364,9 @@ func buildDailyScores(hours []scoreHour, events []scoreEvent, from, to time.Time
 				speedPart,
 				retriesPart,
 			}, d.DropsPer100, d.PingPongPer100)
+			if d.Coverage != nil || d.Stability != nil || d.Speed != nil || d.Retries != nil {
+				d.Word = scoreWord(d.Quality)
+			}
 		} else {
 			d.Partial = true
 		}

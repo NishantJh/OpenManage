@@ -35,19 +35,9 @@ const WORD_TONES: Record<WifiQualityWord, "ok" | "warn" | "bad"> = {
   poor: "bad",
 };
 
-// Cut-offs used only when the server has not yet attached `word` to a DayScore row
-// (before D4 finalizes server-side cut-offs in cmd/openmanage/wifi_score.go).
-// Always prefers `row.word` when provided by the server; never recalculates `quality`.
-export function wifiQualityWord(row: Pick<DayScore, "word" | "quality">): WifiQualityWord | null {
-  if (row.word === "good" || row.word === "fair" || row.word === "poor") {
-    return row.word;
-  }
-  if (typeof row.quality === "number" && Number.isFinite(row.quality)) {
-    if (row.quality >= 80) return "good";
-    if (row.quality >= 60) return "fair";
-    return "poor";
-  }
-  return null;
+// The server sets the word; the browser never derives one from the number.
+export function wifiQualityWord(row: Pick<DayScore, "word">): WifiQualityWord | null {
+  return row.word === "good" || row.word === "fair" || row.word === "poor" ? row.word : null;
 }
 
 export function wifiQualityLabel(word: WifiQualityWord): "Good" | "Fair" | "Poor" {
