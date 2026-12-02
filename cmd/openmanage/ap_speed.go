@@ -39,11 +39,11 @@ var opAPSpeedInstall = packageOperation("ap_speed_install", "Install iperf3",
 	`(opkg update >/dev/null 2>&1; opkg install `+apSpeedPackage+` 2>&1) || (apk update >/dev/null 2>&1; apk add `+apSpeedPackage+` 2>&1)`,
 	packageInstallTTL)
 
-// The server serves one test (-1) and a background sleep+kill ends it after apSpeedServerTTL
+// The daemonised server takes both directions (up then down) and a background sleep+kill, bound to its PID, ends it after apSpeedServerTTL
 // seconds even if the stop step never runs. No `timeout` applet: stock OpenWrt BusyBox lacks it.
 var opAPSpeedServe = packageOperation("ap_speed_serve", "Start speed test listener",
-	`iperf3 -s -1 -D -p `+strconv.Itoa(apSpeedPort)+` --pidfile `+apSpeedPIDFile+` </dev/null >/dev/null 2>&1; `+
-		`( sleep `+strconv.Itoa(apSpeedServerTTL)+`; [ -f `+apSpeedPIDFile+` ] && kill $(cat `+apSpeedPIDFile+`) 2>/dev/null ) </dev/null >/dev/null 2>&1 & `+
+	`iperf3 -s -D -p `+strconv.Itoa(apSpeedPort)+` --pidfile `+apSpeedPIDFile+` </dev/null >/dev/null 2>&1; `+
+		`p=$(cat `+apSpeedPIDFile+` 2>/dev/null); ( sleep `+strconv.Itoa(apSpeedServerTTL)+`; [ -n "$p" ] && kill $p 2>/dev/null ) </dev/null >/dev/null 2>&1 & `+
 		`sleep 1; echo started`,
 	healthCheckTimeout)
 

@@ -73,7 +73,7 @@ func TestAPSpeedCommandsAvoidTimeoutApplet(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(opAPSpeedServe.command, "iperf3 -s -1 -D") {
-		t.Error("server must be one-off and daemonised")
+	if !strings.Contains(opAPSpeedServe.command, "iperf3 -s -D") {
+		t.Error("server must be daemonised (no -1: up and down are two clients)")
 	}
 }
