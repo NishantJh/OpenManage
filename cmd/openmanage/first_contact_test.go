@@ -146,7 +146,7 @@ func TestFirstContactTargetAndProbe(t *testing.T) {
 }
 
 func TestFirstContactCheckNamesFailedStep(t *testing.T) {
-	t.Parallel()
+	// Serial: the test swaps a package-level variable.
 	old := firstContactPort
 	firstContactPort = "1"
 	defer func() { firstContactPort = old }()

@@ -8,7 +8,7 @@ import (
 )
 
 func TestGuestPassTargetWaitsForRadio(t *testing.T) {
-	t.Parallel()
+	// Serial: the test swaps a package-level variable.
 	old1, old2 := guestIfaceAttempts, guestIfaceWait
 	guestIfaceAttempts, guestIfaceWait = 5, time.Millisecond
 	t.Cleanup(func() { guestIfaceAttempts, guestIfaceWait = old1, old2 })
@@ -36,7 +36,7 @@ func TestGuestPassTargetWaitsForRadio(t *testing.T) {
 }
 
 func TestGuestPassTargetGivesUpWithPlainMessage(t *testing.T) {
-	t.Parallel()
+	// Serial: the test swaps a package-level variable.
 	old1, old2 := guestIfaceAttempts, guestIfaceWait
 	guestIfaceAttempts, guestIfaceWait = 3, time.Millisecond
 	t.Cleanup(func() { guestIfaceAttempts, guestIfaceWait = old1, old2 })
