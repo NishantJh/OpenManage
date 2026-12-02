@@ -359,6 +359,19 @@ if (demoStress) {
     ),
     devices[3],
   ];
+} else if (typeof location !== "undefined" && location.search.includes("mesh-groups")) {
+  devices = [
+    ...devices,
+    mk(
+      "d5",
+      "Hallway AP",
+      "192.168.1.5",
+      "TP-Link Archer AX23",
+      "OpenWrt 24.10.4",
+      "online",
+      "access_point",
+    ),
+  ];
 }
 const history = (): T.MonitoringCheck[] =>
   devices.map((d, i) => ({
@@ -6219,6 +6232,12 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       wifi_absent: false,
     };
     return [201, newDev];
+  }
+  m = p.match(/^\/api\/network\/mesh-groups\/([^/]+)\/members\/([^/]+)$/);
+  if (m && method === "DELETE") {
+    if (!demoHas("mesh-join")) return [404, { error: "Not available in the demo" }];
+    if (demoHas("mesh-leave-unavail")) return [405, { error: "Method not allowed" }];
+    return [204, {}];
   }
   if (p === "/api/triage/runbooks")
     return [

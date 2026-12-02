@@ -292,6 +292,7 @@ var permissions = map[string][]string{
 	"list_mesh_groups":                          rolesAll,
 	"plan_mesh_group":                           rolesAdmin,
 	"commit_mesh_group":                         rolesAdmin,
+	"leave_mesh_group":                          rolesAdmin,
 	"get_wifi_schedules":                        rolesAll,
 	"put_wifi_schedule":                         rolesAdmin,
 	"delete_wifi_schedule":                      rolesAdmin,

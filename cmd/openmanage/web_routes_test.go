@@ -16,12 +16,14 @@ var (
 	webTemplateRe = regexp.MustCompile(`\$\{[^}]*\}`)
 	// Dark-gated routes are omitted from registerRoutes until their gate flips to true.
 	darkGatedRoutes = map[string]bool{
-		"/api/usage/flows":                !liveFlowsUnlocked,
-		"/api/router/check":               !apOnlyUnlocked,
-		"/api/guest-wifi/wizard":          true, // demo-only until backend lands
-		"/api/network/mesh-groups":        !meshJoinUnlocked,
-		"/api/network/mesh-groups/plan":   !meshJoinUnlocked,
-		"/api/network/mesh-groups/commit": !meshJoinUnlocked,
+		"/api/usage/flows":                               !liveFlowsUnlocked,
+		"/api/router/check":                              !apOnlyUnlocked,
+		"/api/guest-wifi/wizard":                         true, // demo-only until backend lands
+		"/api/network/mesh-groups":                       !meshJoinUnlocked,
+		"/api/network/mesh-groups/plan":                  !meshJoinUnlocked,
+		"/api/network/mesh-groups/commit":                !meshJoinUnlocked,
+		"/api/network/mesh-groups/{x}/members/{x}":       !meshJoinUnlocked,
+		"/api/network/mesh-groups/stored%3A1/members/d3": !meshJoinUnlocked,
 	}
 )
 
@@ -117,7 +119,7 @@ func TestWebAPIPathsHaveRoutes(t *testing.T) {
 			checked++
 			found := false
 			if strings.HasSuffix(path, "/") || strings.HasSuffix(path, "{x}") && !strings.Contains(m[1], "/{x}") {
-				found = pathPrefixHasRoute(routes, path)
+				found = pathPrefixHasRoute(routes, path) || darkGatedRoutes[path]
 			} else {
 				found = pathHasRoute(routes, path) || darkGatedRoutes[path]
 			}
