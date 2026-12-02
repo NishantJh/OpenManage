@@ -27,6 +27,8 @@ import WatchcatCard from "./WatchcatCard";
 import IGMPSnoopingCard from "./IGMPSnoopingCard";
 import TrustedCertCard from "./TrustedCertCard";
 import FasterRoutingCard from "./FasterRoutingCard";
+import SqmTunerCard from "./sqm/SqmTunerCard";
+import { currentUploadFromSettings, isSqmGateOpen } from "./sqm/sqmTunerHelpers";
 import {
   BasketBar,
   Button,
@@ -90,16 +92,20 @@ export default function DeviceSettings({
   simple = false,
   onAddRouter,
   onRead,
+  initialSchema,
+  initialSettings,
 }: {
   devices: Device[];
   role: string;
   simple?: boolean;
   onAddRouter?: () => void;
   onRead?: (read: { at: string; source: string } | null) => void;
+  initialSchema?: DeviceSettingsSchema | null;
+  initialSettings?: DeviceSettings | null;
 }) {
   const [deviceId, setDeviceId] = useState(deviceFromPath),
-    [schema, setSchema] = useState<DeviceSettingsSchema | null>(null),
-    [settings, setSettings] = useState<DeviceSettings | null>(null);
+    [schema, setSchema] = useState<DeviceSettingsSchema | null>(initialSchema ?? null),
+    [settings, setSettings] = useState<DeviceSettings | null>(initialSettings ?? null);
   const [pageKey, setPageKey] = useState(() => pageFromQuery() || "interfaces"),
     [sectionKey, setSectionKey] = useState(""),
     [query, setQuery] = useState(""),
@@ -777,11 +783,13 @@ export default function DeviceSettings({
                           ? "The device's name, clock and login access."
                           : current?.key === "firewall"
                             ? "What each firewall zone lets in and out."
-                            : current?.key === "software"
-                              ? "Software and package management are available on the Firmware page."
-                              : current?.key === "advanced"
-                                ? "The full device configuration, for experts. This is view-only; nothing here can be changed."
-                                : "Shown as they are on the device right now. Passwords stay hidden; change Wi-Fi passwords on the Wi-Fi page."}
+                            : current?.key === "sqm"
+                              ? "Keep calls and games smooth when your internet is busy."
+                              : current?.key === "software"
+                                ? "Software and package management are available on the Firmware page."
+                                : current?.key === "advanced"
+                                  ? "The full device configuration, for experts. This is view-only; nothing here can be changed."
+                                  : "Shown as they are on the device right now. Passwords stay hidden; change Wi-Fi passwords on the Wi-Fi page."}
                 </p>
                 {settings && (
                   <div className="settings-read">
@@ -854,6 +862,19 @@ export default function DeviceSettings({
                     onApplied={() => void refreshSettings()}
                   />
                 )}
+                {isSqmGateOpen(schema) &&
+                  role === "admin" &&
+                  current?.key === "sqm" &&
+                  selectedDevice?.role === "router" && (
+                    <SqmTunerCard
+                      device={selectedDevice}
+                      role={role}
+                      variant="settings"
+                      sqmUnlocked={true}
+                      currentUploadKbps={currentUploadFromSettings(settings)}
+                      onApplied={() => void refreshSettings(true)}
+                    />
+                  )}
                 {simple &&
                   current?.key === "firewall" &&
                   selectedDevice?.role === "router" &&

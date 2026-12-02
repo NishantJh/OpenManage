@@ -309,14 +309,14 @@ footer a {
   color: var(--gray-99);
   margin: 0;
 }
-.modal label {
+.modal label:not(.ui-field):not(.ui-check) {
   display: block;
   color: var(--gray-124);
   font-size: 11px;
   font-weight: 600;
   margin-bottom: 15px;
 }
-.modal input {
+.modal input:not(.ui-input):not([type="checkbox"]) {
   display: block;
   width: 100%;
   margin-top: 7px;
@@ -329,7 +329,7 @@ footer a {
   outline: 0;
   font-size: 11px;
 }
-.modal input:focus {
+.modal input:not(.ui-input):not([type="checkbox"]):focus {
   border-color: var(--violet);
 }
 .form-row {
@@ -339,6 +339,7 @@ footer a {
 }
 .modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 9px;
   margin-top: 22px;
@@ -1956,6 +1957,107 @@ tr.selected td {
 }
 .mesh-wpad-list small {
   color: var(--muted);
+}
+.mesh-step-wrap {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.mesh-step-title {
+  margin: 0;
+  font-size: var(--fs-h1);
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.025em;
+  line-height: var(--lh-tight);
+}
+.mesh-step-sub {
+  margin: 0 0 var(--space-1);
+}
+.mesh-step-card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--card-pad);
+}
+.mesh-step-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.mesh-plan-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.mesh-plan-step {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3);
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.mesh-plan-num {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-bold);
+  display: grid;
+  place-items: center;
+}
+.mesh-plan-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.mesh-plan-text span {
+  font-size: var(--fs-small);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.mesh-details-list {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+.mesh-details-list p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mesh-expert-step {
+  display: grid;
+  gap: var(--space-1);
+}
+.mesh-expert-step code {
+  overflow-wrap: anywhere;
+}
+.mesh-reassure {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+.mesh-retry-row {
+  margin-top: var(--space-2);
+}
+.mesh-handoff-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.mesh-handoff-inline {
+  display: grid;
+  gap: var(--space-3);
 }
 .device-firmware .section-head select {
   max-width: 220px;
@@ -5853,5 +5955,647 @@ td:nth-child(4) {
     font-size: var(--fs-label);
     font-weight: 600;
     text-align: left;
+  }
+}
+
+/* MJ3: Mesh groups card (Wi-Fi > Networks) and Home pending setup list. */
+.mesh-groups-list {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.mesh-group-box {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.mesh-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+.mesh-group-ident {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.mesh-group-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.mesh-group-name {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.mesh-group-sub {
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
+.mesh-group-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mesh-member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.mesh-member-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.mesh-member-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+.mesh-member-main {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.mesh-member-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.mesh-member-title b {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+.mesh-member-room {
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
+.mesh-member-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mesh-member-raw {
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
+.mesh-member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mesh-details-list {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--fs-label);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.mesh-pending-multi {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.mesh-pending-multi p {
+  margin: 0;
+}
+.mesh-pending-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.mesh-pending-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  min-width: 0;
+}
+.mesh-pending-info {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.mesh-pending-info b,
+.mesh-pending-info span {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .home-col > [aria-label="Finish setting up mesh"] {
+    order: 0;
+  }
+}
+@media (max-width: 760px) {
+  .mesh-member-actions {
+    width: 100%;
+  }
+  .mesh-groups-card .ui-btn,
+  .mesh-pending-list .ui-btn {
+    min-height: 44px;
+  }
+}
+
+/* OB4 SQM offer card and FlowShell views (tokens only). */
+.sqm-offer-card.sqm-offer-devices {
+  margin-bottom: var(--space-4);
+}
+.sqm-offer-copy {
+  margin: 0 0 var(--space-3);
+}
+.sqm-offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sqm-offer-explain {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.sqm-offer-explain > p {
+  margin: 0;
+}
+.sqm-details-intro {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+.sqm-details-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--fs-small);
+  color: var(--text-soft);
+}
+.sqm-step-body {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  container-type: inline-size;
+}
+.sqm-step-body > h3 {
+  margin: 0;
+  font-size: var(--fs-h3);
+  line-height: var(--lh-tight);
+}
+.sqm-step-body > p {
+  margin: 0;
+}
+.sqm-plan-box {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.sqm-plan-box > b {
+  font-size: var(--fs-small);
+}
+.sqm-plan-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--fs-small);
+  color: var(--text-soft);
+}
+.sqm-inline-warn {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--warn-ink);
+}
+.sqm-details-grid {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-small);
+}
+.sqm-details-grid > div {
+  display: grid;
+  gap: var(--space-1);
+}
+.sqm-details-grid dt {
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  color: var(--muted);
+}
+.sqm-details-grid dd {
+  margin: 0;
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+}
+.sqm-details-items {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
+  font-size: var(--fs-label);
+  color: var(--text-soft);
+}
+.sqm-ack-row {
+  padding-top: var(--space-1);
+}
+progress.sqm-progress {
+  appearance: none;
+  border: 0 solid;
+  display: block;
+  width: 100%;
+  height: var(--space-3);
+  border-radius: var(--r-pill);
+  overflow: clip;
+  background-color: var(--surface-3);
+  color: var(--primary);
+  container-type: inline-size;
+}
+progress.sqm-progress::-webkit-progress-bar {
+  background-color: var(--surface-3);
+  border-radius: var(--r-pill);
+}
+progress.sqm-progress::-webkit-progress-value {
+  background-color: var(--primary);
+  border-radius: var(--r-pill);
+  transition: inline-size var(--dur-2) var(--ease-out);
+}
+progress.sqm-progress::-moz-progress-bar {
+  background-color: var(--primary);
+  border-radius: var(--r-pill);
+  transition: inline-size var(--dur-2) var(--ease-out);
+}
+.sqm-progress-status {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+.sqm-grades {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.sqm-grade-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.sqm-grade-label {
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  color: var(--muted);
+}
+.sqm-grade-badge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sqm-grade-detail {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-soft);
+}
+@container (width < 420px) {
+  .sqm-grades {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* OB5 SQM tuner card (dark behind sqmUnlocked). Tokens only. */
+.sqm-tuner-card {
+  margin-bottom: var(--space-4);
+}
+.sqm-tuner-section {
+  display: grid;
+  gap: var(--space-3);
+}
+.sqm-tuner-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.sqm-tuner-mode-note {
+  font-size: var(--fs-small);
+}
+.sqm-tuner-rule,
+.sqm-tuner-reason {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+.sqm-tuner-heading {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  color: var(--text);
+}
+.sqm-tuner-field-wrap {
+  flex: 1 1 200px;
+  min-width: min(200px, 100%);
+  display: grid;
+  gap: 6px;
+}
+.sqm-tuner-field-error {
+  margin: 0;
+  font-size: var(--fs-label);
+  color: var(--bad-ink);
+}
+.sqm-tuner-details {
+  display: grid;
+  gap: var(--space-3);
+}
+.sqm-tuner-details > p {
+  margin: 0;
+}
+.sqm-tuner-dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+.sqm-tuner-dl dt {
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+.sqm-tuner-dl dd {
+  margin: 2px 0 0;
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.sqm-tuner-history {
+  margin: var(--space-2) 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+
+/* OB6 "Link by Wi-Fi" guided flow & link health card */
+.wifi-link-step-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  color: var(--text);
+}
+.wifi-link-step-title:focus {
+  outline: none;
+}
+.wifi-link-parents {
+  display: grid;
+  gap: var(--space-2);
+}
+.wifi-link-parent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.wifi-link-parent.is-selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.wifi-link-parent > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.wifi-link-signal {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.wifi-link-health-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+}
+.wifi-link-health-stat {
+  display: grid;
+  gap: 2px;
+}
+.wifi-link-timer {
+  display: grid;
+  gap: var(--space-2);
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.wifi-link-timer-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.wifi-link-countdown {
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-bold);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+progress.wifi-link-progress {
+  appearance: none;
+  border: 0 solid;
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: var(--r-pill);
+  overflow: clip;
+  background-color: var(--surface-3);
+  color: var(--primary);
+}
+progress.wifi-link-progress::-webkit-progress-bar {
+  background-color: var(--surface-3);
+  border-radius: var(--r-pill);
+}
+progress.wifi-link-progress::-webkit-progress-value {
+  background-color: var(--primary);
+  border-radius: var(--r-pill);
+  transition: inline-size var(--dur-2) var(--ease-out);
+}
+progress.wifi-link-progress::-moz-progress-bar {
+  background-color: var(--primary);
+  border-radius: var(--r-pill);
+  transition: inline-size var(--dur-2) var(--ease-out);
+}
+
+/* Router setup flow (OB3, dark behind network.globals.packet_steering). */
+.router-setup-step {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.router-setup-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.router-setup-facts dt {
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
+.router-setup-facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.router-setup-box,
+.router-confirm-box {
+  display: grid;
+  gap: var(--space-3);
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.router-setup-box h3 {
+  margin: 0;
+  font-size: var(--fs-h3);
+}
+.router-setup-box p {
+  margin: 0;
+}
+.router-setup-mode-row,
+.router-setup-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.router-probe-list,
+.router-diff-list,
+.router-uci-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.router-probe-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+}
+.router-probe-list li p {
+  margin: 2px 0 0;
+  font-size: var(--fs-small);
+}
+.router-probe-list li.ok svg {
+  color: var(--ok-ink);
+  flex: none;
+  margin-top: 2px;
+}
+.router-probe-list li.warn svg {
+  color: var(--warn-ink);
+  flex: none;
+  margin-top: 2px;
+}
+.router-probe-list li.bad {
+  border-color: var(--bad);
+}
+.router-probe-list li.bad svg {
+  color: var(--bad-ink);
+  flex: none;
+  margin-top: 2px;
+}
+.router-diff-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+.router-diff-list li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.router-diff-val {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.router-choice-list {
+  display: grid;
+  gap: 10px;
+}
+.router-uci-list {
+  font-size: var(--fs-small);
+}
+.router-kept-list {
+  margin-top: 10px;
+  display: grid;
+  gap: 4px;
+}
+.router-kept-list p {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+@media (max-width: 560px) {
+  .router-setup-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .router-setup-entry-btn,
+  .router-setup-step .modal-actions .ui-btn {
+    min-height: 44px;
   }
 }

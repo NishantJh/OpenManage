@@ -1,6 +1,12 @@
 // Demo mode: replaces fetch for /api/* with in-memory mock data so the UI runs on GitHub Pages with no backend.
 // Only imported when VITE_DEMO=1. Nothing here talks to a real device.
 import type * as T from "./types";
+import {
+  stepsForBackhaul,
+  type MeshGroupCommitResponse,
+  type MeshGroupList,
+  type MeshGroupPlan,
+} from "./components/mesh/meshGroupTypes";
 const now = () => new Date().toISOString();
 const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
 const demoOffloadStates: Record<string, T.DeviceOffloadState> = {
@@ -144,6 +150,132 @@ function demoOffloadFor(id: string): T.DeviceOffloadState {
     device_id: id,
     device_name: dev?.name ?? "Device",
     role: dev?.role ?? "access_point",
+  };
+}
+
+const demoSqmStore: Record<
+  string,
+  {
+    notNow: boolean;
+    applied: boolean;
+    installed: boolean;
+    speed?: T.SqmSpeedTest;
+    beforeSpeed?: T.SqmSpeedTest;
+  }
+> = {};
+
+function buildDemoSqmPlan(installed: boolean, applied: boolean, speed?: T.SqmSpeedTest): T.SqmPlan {
+  const ratio = speed?.varies ? 0.85 : 0.9;
+  const downKbps = speed ? Math.round(speed.down_mbps * ratio * 1000) : 0;
+  const upKbps = speed ? Math.round(speed.up_mbps * ratio * 1000) : 0;
+  const needsPackages = installed ? [] : ["sqm-scripts", "kmod-sched-cake"];
+  return {
+    interface: "eth1",
+    download_kbps: downKbps,
+    upload_kbps: upKbps,
+    qdisc: "cake",
+    script: "piece_of_cake.qos",
+    overhead: 44,
+    link_layer: "ethernet",
+    needs_packages: needsPackages,
+    warnings: [],
+    notes: [
+      "Applying restarts SQM: the internet pauses for a few seconds and Wi-Fi stays connected.",
+    ],
+    items: speed
+      ? [
+          {
+            key: "sqm.@queue[0].enabled",
+            group: "Smart queue",
+            label: "SQM on",
+            before: applied ? "1" : "0",
+            after: "1",
+            reason: "Keeps lag low when someone downloads a lot.",
+          },
+          {
+            key: "sqm.@queue[0].interface",
+            group: "Smart queue",
+            label: "Internet interface",
+            before: "",
+            after: "eth1",
+            reason: "Shape the traffic on the interface that carries it.",
+          },
+          {
+            key: "sqm.@queue[0].download",
+            group: "Smart queue",
+            label: "Download speed",
+            before: "",
+            after: String(downKbps),
+            reason:
+              "About 90% of the measured speed leaves headroom so the queue stays on the router.",
+          },
+          {
+            key: "sqm.@queue[0].upload",
+            group: "Smart queue",
+            label: "Upload speed",
+            before: "",
+            after: String(upKbps),
+            reason: "About 90% of the measured speed.",
+          },
+          {
+            key: "firewall.@defaults[0].flow_offloading",
+            group: "Speed",
+            label: "Flow offloading",
+            before: applied ? "0" : "1",
+            after: "0",
+            reason: "Offloading bypasses the shaper; this is the trade-off of smooth internet.",
+          },
+          {
+            key: "firewall.@defaults[0].flow_offloading_hw",
+            group: "Speed",
+            label: "Hardware flow offloading",
+            before: applied ? "0" : "1",
+            after: "0",
+            reason: "Hardware offloading also bypasses the shaper.",
+          },
+        ]
+      : [],
+  };
+}
+
+function demoSqmStateFor(id: string): T.SqmOfferState {
+  const entry = (demoSqmStore[id] ??= { notNow: false, applied: false, installed: false });
+  const before = entry.beforeSpeed;
+  const cur = entry.speed;
+  const grade: T.SqmGrade =
+    before && cur && cur.loaded_ms > 0
+      ? {
+          letter: cur.loaded_ms - cur.idle_ms <= 5 ? "A" : "B",
+          increase_ms: Math.max(0, cur.loaded_ms - cur.idle_ms),
+          detail: "Calls and games stay smooth under load.",
+        }
+      : {
+          letter: "",
+          increase_ms: 0,
+          detail: "Run a speed test before and after to see the grade.",
+        };
+  return {
+    enabled: true,
+    installed: entry.installed,
+    packages: entry.installed ? ["sqm-scripts", "kmod-sched-cake"] : [],
+    speed: entry.speed,
+    cpu: { cores: 4, model: "ARMv8 Processor rev 4 (mt7986)" },
+    stats: {
+      known: entry.applied,
+      interface: entry.applied ? "eth1" : undefined,
+      sent_bytes: 0,
+      sent_packets: 0,
+      dropped: 0,
+      overlimits: 0,
+      requeues: 0,
+      backlog_bytes: 0,
+      backlog_packets: 0,
+    },
+    plan: buildDemoSqmPlan(entry.installed, entry.applied, entry.speed),
+    grade,
+    not_now: entry.notNow,
+    offload_on: !entry.applied,
+    warnings: [],
   };
 }
 
@@ -352,6 +484,19 @@ if (demoStress) {
       "access_point",
     ),
     devices[3],
+  ];
+} else if (typeof location !== "undefined" && location.search.includes("mesh-groups")) {
+  devices = [
+    ...devices,
+    mk(
+      "d5",
+      "Hallway AP",
+      "192.168.1.5",
+      "TP-Link Archer AX23",
+      "OpenWrt 24.10.4",
+      "online",
+      "access_point",
+    ),
   ];
 }
 const history = (): T.MonitoringCheck[] =>
@@ -1227,10 +1372,89 @@ const settingFields = [
     option: "enabled",
   },
 ];
+let demoSqmTunerState = {
+  mode: "ask" as T.SqmTunerMode,
+  scheduled_tests: false,
+  currentDownKbps: 100000,
+  currentUpKbps: 20000,
+  bestDownKbps: 122000,
+  updated_at: ago(60),
+};
+
+function demoSqmTunerResponse(): T.SqmTunerState {
+  const minKbps = Math.round(demoSqmTunerState.bestDownKbps * 0.5);
+  const maxKbps = Math.round(demoSqmTunerState.bestDownKbps * 0.95);
+  const forceLower = demoHas("ob5-tuner=lower");
+  const cur = demoSqmTunerState.currentDownKbps;
+  let action: T.SqmTunerSuggestion["action"] = "";
+  let rec = 0;
+  let reason = "The set rate matches the measured speed.";
+  if (forceLower && cur > minKbps) {
+    action = "lower";
+    rec = Math.max(minKbps, Math.round(cur * 0.95));
+    reason =
+      "Calls and games still lag under load, so a slightly lower rate keeps the queue on the router.";
+  } else if (!forceLower && cur < 108900) {
+    action = "raise";
+    rec = Math.min(maxKbps, 108900);
+    reason = "The internet is faster than the limit we set, so a higher rate uses more of it.";
+  }
+  return {
+    settings: {
+      mode: demoSqmTunerState.mode,
+      scheduled_tests: demoSqmTunerState.scheduled_tests,
+      updated_at: demoSqmTunerState.updated_at,
+    },
+    suggestion: {
+      action,
+      current_kbps: cur,
+      recommended_kbps: rec,
+      min_kbps: minKbps,
+      max_kbps: maxKbps,
+      reason,
+      bounds: "Between 50% and 95% of the best measured speed.",
+    },
+    history: [
+      {
+        down_mbps: 120,
+        up_mbps: 24,
+        idle_ms: 10,
+        loaded_ms: forceLower ? 48 : 20,
+        host: "Cloudflare",
+        metered: false,
+        tested_at: ago(180),
+      },
+      {
+        down_mbps: 121,
+        up_mbps: 25,
+        idle_ms: 10,
+        loaded_ms: forceLower ? 52 : 22,
+        host: "Cloudflare",
+        metered: false,
+        tested_at: ago(120),
+      },
+      {
+        down_mbps: 122,
+        up_mbps: 25,
+        idle_ms: 10,
+        loaded_ms: forceLower ? 50 : 21,
+        host: "Cloudflare",
+        metered: false,
+        tested_at: ago(60),
+      },
+    ],
+  };
+}
+
 const demoSettingsCache = new Map<string, T.DeviceSettings>();
 const demoBatchesCache = new Map<string, T.ConfigChangeBatchRecord[]>();
 let demoBatchNextId = 1;
 let demoSectionNextId = 3;
+
+const demoRouterSetupRuns = new Map<string, T.SetupRunRecord[]>();
+let demoRouterSetupNextId = 10;
+let demoRouterBackupVerified = false;
+const demoRouterBackups = new Map<string, T.DeviceBackup[]>();
 
 function getDemoDeviceSettings(id: string): T.DeviceSettings {
   let cached = demoSettingsCache.get(id);
@@ -1263,7 +1487,14 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
             name: "system",
             type: "system",
             options: [
-              { name: "hostname", value: d?.name ?? "OpenWrt", secret: false },
+              {
+                name: "hostname",
+                value:
+                  id === "d1" && demoHas("ob3-router") && !demoHas("ob3-router=replace")
+                    ? "OpenWrt"
+                    : (d?.name ?? "OpenWrt"),
+                secret: false,
+              },
               { name: "timezone", value: "UTC", secret: false },
             ],
           },
@@ -1356,7 +1587,11 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
             name: "lan",
             type: "dhcp",
             options: [
-              { name: "ignore", value: "0", secret: false },
+              {
+                name: "ignore",
+                value: id === "d1" && demoHas("ob3-router") ? "1" : "0",
+                secret: false,
+              },
               { name: "start", value: "100", secret: false },
               { name: "limit", value: "150", secret: false },
               { name: "leasetime", value: "12h", secret: false },
@@ -1367,30 +1602,33 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
       // The two radios the Overview card shows, with the channels and widths the mockup uses.
       wireless: {
         version: "1",
-        sections: [
-          {
-            name: "radio0",
-            type: "wifi-device",
-            options: [
-              { name: "band", value: "5g", secret: false },
-              { name: "channel", value: "36", secret: false },
-              { name: "htmode", value: "HE80", secret: false },
-              { name: "disabled", value: "0", secret: false },
-              { name: "txpower", value: "20", secret: false },
-            ],
-          },
-          {
-            name: "radio1",
-            type: "wifi-device",
-            options: [
-              { name: "band", value: "2g", secret: false },
-              { name: "channel", value: "6", secret: false },
-              { name: "htmode", value: "HT20", secret: false },
-              { name: "disabled", value: "0", secret: false },
-              { name: "txpower", value: "20", secret: false },
-            ],
-          },
-        ],
+        sections:
+          id === "d1" && demoHas("ob3-router=no-radios")
+            ? []
+            : [
+                {
+                  name: "radio0",
+                  type: "wifi-device",
+                  options: [
+                    { name: "band", value: "5g", secret: false },
+                    { name: "channel", value: "36", secret: false },
+                    { name: "htmode", value: "HE80", secret: false },
+                    { name: "disabled", value: "0", secret: false },
+                    { name: "txpower", value: "20", secret: false },
+                  ],
+                },
+                {
+                  name: "radio1",
+                  type: "wifi-device",
+                  options: [
+                    { name: "band", value: "2g", secret: false },
+                    { name: "channel", value: "6", secret: false },
+                    { name: "htmode", value: "HT20", secret: false },
+                    { name: "disabled", value: "0", secret: false },
+                    { name: "txpower", value: "20", secret: false },
+                  ],
+                },
+              ],
       },
       firewall: {
         version: "1",
@@ -1455,6 +1693,37 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
           },
         ],
       },
+      ...(demoHas("ob5-tuner") && d?.role === "router"
+        ? {
+            sqm: {
+              version: "1",
+              sections: [
+                {
+                  name: "@queue[0]",
+                  type: "queue",
+                  options: [
+                    { name: "enabled", value: "1", secret: false },
+                    { name: "interface", value: "eth0", secret: false },
+                    {
+                      name: "download",
+                      value: String(demoSqmTunerState.currentDownKbps),
+                      secret: false,
+                    },
+                    {
+                      name: "upload",
+                      value: String(demoSqmTunerState.currentUpKbps),
+                      secret: false,
+                    },
+                    { name: "qdisc", value: "cake", secret: false },
+                    { name: "script", value: "piece_of_cake.qos", secret: false },
+                    { name: "linklayer", value: "ethernet", secret: false },
+                    { name: "overhead", value: "44", secret: false },
+                  ],
+                },
+              ],
+            },
+          }
+        : {}),
     },
     fields: ["radio0", "radio1"].flatMap((radio, i) => [
       {
@@ -1887,6 +2156,97 @@ function applyApOnlyShape(p: string, d: any): any {
   return d;
 }
 
+function buildDemoMeshView(): T.MeshView {
+  const ob6 = demoHas("ob6-link");
+  const ob62g = demoHas("ob6-link=2g");
+  const ob6TooFar = demoHas("ob6-link=toofar");
+  const ob6Weak = demoHas("ob6-link=weak");
+  const ob6Down = demoHas("ob6-link=down");
+  const sigD3 = ob6TooFar ? -82 : ob6Weak ? -78 : ob62g ? -68 : -61;
+  return {
+    ready: !ob6TooFar,
+    mesh_id: "om-mesh",
+    shared_channel: ob62g ? "1" : "36",
+    suggested_band: ob62g ? "2g" : "5g",
+    blockers: ob6TooFar
+      ? ["Signal between nodes is too weak (-82 dBm; need at least -75 dBm)."]
+      : [],
+    warnings: ob62g
+      ? ["5 GHz signal is weak (-68 dBm); 2.4 GHz mesh backhaul is recommended for reliability."]
+      : [],
+    wpad: {
+      ready: true,
+      message: "All nodes run matching full wpad-mesh-mbedtls builds.",
+      target: "wpad-mesh-mbedtls",
+      nodes: [
+        {
+          device_id: "d2",
+          name: "Living room AP",
+          state: "ok",
+          detail: "wpad-mesh-mbedtls 2024",
+        },
+        { device_id: "d3", name: "Upstairs AP", state: "ok", detail: "wpad-mesh-mbedtls 2024" },
+      ],
+    },
+    nodes: [
+      {
+        device_id: "d2",
+        name: "Living room AP",
+        role: "ap",
+        radio_5g: "radio1",
+        radio_2g: "radio0",
+        channel_5g: "36",
+        mesh_fwding: true,
+        stp: true,
+        signal_dbm: -58,
+        mesh_peers: 1,
+        wpad_package: "wpad-mesh-mbedtls",
+        wpad_variant: "full",
+      },
+      {
+        device_id: "d3",
+        name: "Upstairs AP",
+        role: "ap",
+        radio_5g: "radio1",
+        radio_2g: "radio0",
+        channel_5g: "44",
+        mesh_fwding: true,
+        stp: true,
+        signal_dbm: sigD3,
+        mesh_peers: ob6Down ? 0 : 1,
+        wpad_package: "wpad-mesh-mbedtls",
+        wpad_variant: "full",
+      },
+    ],
+    ...(ob6
+      ? {
+          wifi_link_enabled: true,
+          link_health: ob6Down
+            ? {
+                status: "down" as const,
+                signal_dbm: -64,
+                peers: 0,
+                detail: "The link is not up; the wired configuration is still in place.",
+              }
+            : ob6Weak || ob6TooFar
+              ? {
+                  status: "weak" as const,
+                  signal_dbm: ob6TooFar ? -82 : -78,
+                  peers: 1,
+                  detail:
+                    "The link is up but the signal is weak; move the access point closer or add a cable.",
+                }
+              : {
+                  status: "ok" as const,
+                  signal_dbm: ob62g ? -68 : -61,
+                  peers: 1,
+                  detail: "The link is up and stable.",
+                },
+        }
+      : {}),
+  };
+}
+
 function shapeDemo(p: string, method: string, res: [number, unknown]): [number, unknown] {
   if (method !== "GET" || res[0] !== 200) return res;
   let d: any = res[1];
@@ -1916,6 +2276,12 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
     return res;
   }
   if (apOnly) d = applyApOnlyShape(p, d);
+  if (p === "/api/network-state" && demoHas("ob6-link") && Array.isArray(d?.links)) {
+    d = {
+      ...d,
+      links: d.links.filter((l: T.ConnectionLink) => l.child_id !== "d3"),
+    };
+  }
   if (!stress) return [200, d];
   if (p === "/api/wifi/usteer") {
     const extra: T.UsteerDeviceSetup[] = [
@@ -2370,7 +2736,8 @@ function demoReach(path: string): T.ReachView {
 function routeBase(path: string, method: string, body: any): [number, unknown] | null {
   const p = path.split("?")[0];
   // /?setup in demo mode previews first-run setup (N1a).
-  const demoSetup = typeof location !== "undefined" && location.search.includes("setup");
+  const demoSetup =
+    typeof location !== "undefined" && new URLSearchParams(location.search).has("setup");
   if (p === "/api/setup/status") return [200, { needs_setup: demoSetup }];
   if (p === "/api/setup")
     return body?.code === "demo-code"
@@ -2579,6 +2946,100 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         summary: "Install trusted certificate for router.example.com with pinned backup.",
       } satisfies T.HTTPSCertPreview,
     ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/tuner$/);
+  if (m) {
+    if (!demoHas("ob5-tuner")) return [404, { error: "Not found" }];
+    if (method === "GET") return [200, demoSqmTunerResponse()];
+    if (method === "PUT") {
+      const mode = body?.mode;
+      const scheduled = Boolean(body?.scheduled_tests);
+      const ack = Boolean(body?.acknowledge_disconnect);
+      if (mode !== "ask" && mode !== "auto") {
+        return [400, { error: "mode must be ask or auto" }];
+      }
+      if (mode === "auto" && !ack) {
+        return [
+          400,
+          {
+            error:
+              "tick the confirmation: Auto changes the SQM rate on its own and the internet pauses for a few seconds",
+          },
+        ];
+      }
+      demoSqmTunerState = {
+        ...demoSqmTunerState,
+        mode,
+        scheduled_tests: scheduled,
+        updated_at: now(),
+      };
+      return [200, { mode, scheduled_tests: scheduled }];
+    }
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/tuner\/run$/);
+  if (m && method === "POST") {
+    if (!demoHas("ob5-tuner")) return [404, { error: "Not found" }];
+    const cur = demoSqmTunerResponse();
+    if (cur.settings.mode !== "auto" || !cur.suggestion.action) {
+      return [200, { mode: cur.settings.mode, suggestion: cur.suggestion, applied: false }];
+    }
+    const nextDown = cur.suggestion.recommended_kbps;
+    const nextUp = Math.max(
+      1,
+      Math.round((demoSqmTunerState.currentUpKbps * nextDown) / demoSqmTunerState.currentDownKbps),
+    );
+    demoSqmTunerState = {
+      ...demoSqmTunerState,
+      currentDownKbps: nextDown,
+      currentUpKbps: nextUp,
+    };
+    demoSettingsCache.delete(m[1]);
+    return [
+      200,
+      {
+        mode: cur.settings.mode,
+        suggestion: cur.suggestion,
+        applied: true,
+        status: "applied",
+        detail: "Applied via settings batch (demo).",
+      },
+    ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/tuner\/apply$/);
+  if (m && method === "POST") {
+    if (!demoHas("ob5-tuner")) return [404, { error: "Not found" }];
+    const down = Number(body?.download_kbps ?? 0);
+    if (!Number.isFinite(down) || down <= 0) {
+      return [400, { error: "a positive download rate is required" }];
+    }
+    if (!body?.acknowledge_disconnect) {
+      return [
+        400,
+        {
+          error:
+            "tick the confirmation: applying SQM restarts the shaper and the internet pauses for a few seconds",
+        },
+      ];
+    }
+    const cur = demoSqmTunerResponse();
+    const clamped = Math.min(cur.suggestion.max_kbps, Math.max(cur.suggestion.min_kbps, down));
+    const nextUp = Math.max(
+      1,
+      Math.round((demoSqmTunerState.currentUpKbps * clamped) / demoSqmTunerState.currentDownKbps),
+    );
+    demoSqmTunerState = {
+      ...demoSqmTunerState,
+      currentDownKbps: clamped,
+      currentUpKbps: nextUp,
+    };
+    demoSettingsCache.delete(m[1]);
+    return [
+      200,
+      {
+        status: "applied",
+        detail: "Verified over a fresh SSH connection and confirmed (demo).",
+      },
+    ];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/offload$/);
   if (m && method === "GET") return [200, demoOffloadFor(m[1])];
   if (m && method === "POST") {
@@ -2970,6 +3431,70 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.HealthResponse,
     ];
   }
+  m = p.match(/^\/api\/devices\/([^/]+)\/backups$/);
+  if (m && demoHas("ob3-router")) {
+    const devId = m[1];
+    if (method === "POST") {
+      demoRouterBackupVerified = true;
+      const b: T.DeviceBackup = {
+        id: "bkp-demo-" + Date.now(),
+        device_id: devId,
+        captured_at: now(),
+        last_verified_at: now(),
+        scheduled: false,
+        pinned: false,
+        size_bytes: 24576,
+        file_count: 18,
+        board_name: "glinet,gl-mt6000",
+        target: "mediatek/filogic",
+        release: "OpenWrt 24.10.4",
+        hardware_id: "hw-demo",
+        host_key_fingerprint: "SHA256:DemoHostKeyFingerprint",
+      };
+      demoRouterBackups.set(devId, [b, ...(demoRouterBackups.get(devId) ?? [])]);
+      return [201, { backup: b, unchanged: false } satisfies T.BackupResult];
+    }
+    const existing = demoRouterBackups.get(devId) ?? [];
+    if (existing.length === 0 && !demoHas("ob3-router=replace")) {
+      return [
+        200,
+        [
+          {
+            id: "bkp-demo-initial",
+            device_id: devId,
+            captured_at: ago(20),
+            last_verified_at: ago(20),
+            scheduled: true,
+            pinned: false,
+            size_bytes: 24576,
+            file_count: 18,
+            board_name: "glinet,gl-mt6000",
+            target: "mediatek/filogic",
+            release: "OpenWrt 24.10.4",
+            hardware_id: "hw-demo",
+            host_key_fingerprint: "SHA256:DemoHostKeyFingerprint",
+          },
+        ] satisfies T.DeviceBackup[],
+      ];
+    }
+    return [200, existing];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/backups\/([^/]+)\/restore$/);
+  if (m && method === "POST" && demoHas("ob3-router")) {
+    return [
+      202,
+      {
+        id: "restore-demo-1",
+        device_id: m[1],
+        backup_id: m[2],
+        status: "running",
+        step: "sending backup",
+        detail: "Restoring configuration",
+        created_at: now(),
+        finished_at: null,
+      },
+    ];
+  }
   if (
     /^\/api\/devices\/[^/]+\/(backups|restores|config-change-batches|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(
       p,
@@ -2994,7 +3519,23 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             label: "Interfaces",
             group: "Network",
             packages: ["network"],
-            fields: [],
+            fields: demoHas("ob3-router")
+              ? [
+                  {
+                    key: "network.globals.packet_steering",
+                    label: "Packet steering",
+                    kind: "bool",
+                    editable: true,
+                    unlock_required: false,
+                    secret: false,
+                    risk: "safe",
+                    help: "Spread network work over CPU cores on multi-core routers.",
+                    config: "network",
+                    section: "globals",
+                    option: "packet_steering",
+                  },
+                ]
+              : [],
           },
           { key: "dhcp", label: "DHCP and DNS", group: "Network", packages: ["dhcp"], fields: [] },
           {
@@ -3025,8 +3566,149 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             packages: ["firewall"],
             fields: [],
           },
+          ...(demoHas("ob5-tuner")
+            ? [
+                {
+                  key: "sqm",
+                  label: "Smart queue (SQM)",
+                  group: "Network",
+                  packages: ["sqm"],
+                  fields: [
+                    {
+                      key: "sqm.@queue[0].enabled",
+                      label: "SQM on",
+                      kind: "bool",
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "disruptive",
+                      help: "Shape internet traffic so one busy download cannot make calls lag.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "enabled",
+                    },
+                    {
+                      key: "sqm.@queue[0].interface",
+                      label: "Internet interface",
+                      kind: "string",
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "disruptive",
+                      help: "The network interface that carries the internet traffic; on PPPoE use the pppoe-wan device.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "interface",
+                    },
+                    {
+                      key: "sqm.@queue[0].download",
+                      label: "Download speed (kbit/s)",
+                      kind: "int",
+                      min: 0,
+                      max: 10000000,
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "disruptive",
+                      help: "The shaped download rate; about 90% of the measured speed.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "download",
+                    },
+                    {
+                      key: "sqm.@queue[0].upload",
+                      label: "Upload speed (kbit/s)",
+                      kind: "int",
+                      min: 0,
+                      max: 10000000,
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "disruptive",
+                      help: "The shaped upload rate; about 90% of the measured speed.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "upload",
+                    },
+                    {
+                      key: "sqm.@queue[0].qdisc",
+                      label: "Queue type",
+                      kind: "enum",
+                      options: ["cake", "fq_codel", "htb", "hfsc", "sfq", "pfifo"],
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "safe",
+                      help: "The queue discipline. cake is the simple, robust choice.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "qdisc",
+                    },
+                    {
+                      key: "sqm.@queue[0].script",
+                      label: "Shaping script",
+                      kind: "enum",
+                      options: [
+                        "piece_of_cake.qos",
+                        "simple.qos",
+                        "simplest.qos",
+                        "layer_cake.qos",
+                      ],
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "safe",
+                      help: "The SQM script. piece_of_cake.qos is the simple, robust choice.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "script",
+                    },
+                    {
+                      key: "sqm.@queue[0].linklayer",
+                      label: "Link layer",
+                      kind: "enum",
+                      options: ["ethernet", "atm", "none"],
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "safe",
+                      help: "The link layer overhead model. ethernet is safe for most links.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "linklayer",
+                    },
+                    {
+                      key: "sqm.@queue[0].overhead",
+                      label: "Overhead (bytes)",
+                      kind: "int",
+                      min: 0,
+                      max: 100,
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "safe",
+                      help: "Per-packet overhead; 44 bytes is safe for most links.",
+                      config: "sqm",
+                      section: "@queue[0]",
+                      option: "overhead",
+                    },
+                  ],
+                },
+              ]
+            : []),
           { key: "software", label: "Software", group: "Software", packages: [], fields: [] },
           { key: "advanced", label: "Raw UCI", group: "Advanced", packages: [], fields: [] },
+          ...(demoHas("ob4-sqm") && !demoHas("ob5-tuner")
+            ? [
+                {
+                  key: "sqm",
+                  label: "Smart queue (SQM)",
+                  group: "Network",
+                  packages: ["sqm"],
+                  fields: [],
+                },
+              ]
+            : []),
         ],
         sections: [
           {
@@ -3581,7 +4263,78 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   }
   if (p === "/api/ipam/free")
     return [200, { ip: null, reason: "No free address in the demo." } satisfies T.IpamFree];
-  if (/^\/api\/devices\/[^/]+\/setup-apply$/.test(p) && method === "POST")
+  m = p.match(/^\/api\/devices\/([^/]+)\/router-setup-probe$/);
+  if (m && method === "POST" && demoHas("ob3-router")) {
+    const dev = devices.find((x) => x.id === m![1]);
+    const replace = demoHas("ob3-router=replace");
+    const probeFail = demoHas("ob3-router=probe-fail");
+    const wan = demoHas("ob3-router=wan-down") ? "pppoe" : "dhcp";
+    const backupOk = !replace || demoRouterBackupVerified;
+    const blocked: string[] = [];
+    if (replace && !backupOk) {
+      blocked.push("Take a verified backup before replacing a router that is already in use.");
+    }
+    return [
+      200,
+      {
+        role: "router",
+        mode: replace ? "adopt" : "fresh",
+        wan_type: wan,
+        wan_username: wan === "pppoe" ? "home@provider.example" : undefined,
+        lan_address: dev?.address ?? "192.168.1.1",
+        lan_netmask: "255.255.255.0",
+        dhcp_start: "100",
+        dhcp_limit: "150",
+        suggested_address: "192.168.1.1",
+        suggested_netmask: "255.255.255.0",
+        suggested_dhcp_start: "100",
+        suggested_dhcp_limit: "100",
+        backup_verified: backupOk,
+        first_contact: !probeFail,
+        first_contact_detail: probeFail
+          ? `The device did not answer at ${dev?.address ?? "192.168.1.1"}. Check that it is plugged in and reachable.`
+          : undefined,
+        blocked,
+        notes: [],
+      } satisfies T.RouterSetupProbe,
+    ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/setup-apply$/);
+  if (m && method === "POST") {
+    const dev = devices.find((x) => x.id === m![1]);
+    if (dev?.role === "router" && demoHas("ob3-router")) {
+      const id = m[1];
+      const run: T.SetupRunRecord = {
+        id: demoRouterSetupNextId++,
+        device_id: id,
+        status: "done",
+        detail: "The router is set up. The device password was shown once.",
+        stages: [
+          { name: "Device and radios", status: "applied", detail: "" },
+          { name: "Wi-Fi networks", status: "applied", detail: "" },
+          { name: "Internet and home network", status: "applied", detail: "" },
+          { name: "Check", status: "applied", detail: "The device matches the plan." },
+          {
+            name: "Device password",
+            status: "applied",
+            detail: "The device password is set. It is shown once and never stored.",
+          },
+        ],
+        created_at: now(),
+        finished_at: now(),
+      };
+      demoRouterSetupRuns.set(id, [run, ...(demoRouterSetupRuns.get(id) ?? [])]);
+      const hasPass = Boolean(body?.passphrase);
+      return [
+        202,
+        {
+          run,
+          passphrase:
+            demoHas("ob3-router=no-radios") || hasPass ? undefined : "DemoRouterWifiKey73X",
+          device_password: demoHas("ob3-router=replace") ? undefined : "Rm9kQp7Tx3VnL2Wb8Yz4",
+        } satisfies T.RouterSetupApplyResponse,
+      ];
+    }
     return [
       202,
       {
@@ -3599,8 +4352,180 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         passphrase: "Demo7Wifi2PassKeyXy3",
       },
     ];
-  if (/^\/api\/devices\/[^/]+\/setup-runs$/.test(p)) return [200, []];
-  if (/^\/api\/devices\/[^/]+\/setup-plan$/.test(p) && method === "POST")
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/setup-runs$/);
+  if (m) {
+    if (demoHas("ob3-router=applying")) {
+      return [
+        200,
+        [
+          {
+            id: 99,
+            device_id: m[1],
+            status: "applying",
+            detail: "",
+            stages: [
+              { name: "Device and radios", status: "applied", detail: "" },
+              { name: "Wi-Fi networks", status: "applying", detail: "Applying settings" },
+              { name: "Internet and home network", status: "waiting", detail: "" },
+              { name: "Check", status: "waiting", detail: "" },
+            ],
+          },
+        ] satisfies T.SetupRunRecord[],
+      ];
+    }
+    return [200, demoRouterSetupRuns.get(m[1]) ?? []];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/setup-plan$/);
+  if (m && method === "POST") {
+    const id = m[1];
+    const dev = devices.find((x) => x.id === id);
+    if (dev?.role === "router" && demoHas("ob3-router")) {
+      const replace = demoHas("ob3-router=replace");
+      const noRadios = demoHas("ob3-router=no-radios");
+      const wanType = body?.wan_type ?? "dhcp";
+      const items = [
+        ...(wanType === "pppoe"
+          ? [
+              {
+                key: "network.wan.proto",
+                group: "Internet",
+                label: "Internet type",
+                before: "dhcp",
+                after: "pppoe",
+                reason: "Your provider uses a login.",
+              },
+              ...(body?.wan_username
+                ? [
+                    {
+                      key: "network.wan.username",
+                      group: "Internet",
+                      label: "Login name",
+                      before: "",
+                      after: String(body.wan_username),
+                      reason: "From your provider.",
+                    },
+                  ]
+                : []),
+              {
+                key: "network.wan.password",
+                group: "Internet",
+                label: "Login password",
+                before: "",
+                after: "set from the sealed path when you apply",
+                reason: "From your provider; never kept in the plan.",
+                sealed: true,
+              },
+            ]
+          : wanType === "static"
+            ? []
+            : [
+                {
+                  key: "network.wan.proto",
+                  group: "Internet",
+                  label: "Internet type",
+                  before: "dhcp",
+                  after: "dhcp",
+                  reason: "Automatic: the provider hands out the address.",
+                },
+              ]),
+        {
+          key: "network.lan.ipaddr",
+          group: "Home network",
+          label: "Router address",
+          before: dev.address,
+          after: String(body?.address || dev.address),
+          reason: "From your address plan.",
+        },
+        {
+          key: "dhcp.lan.limit",
+          group: "Home network",
+          label: "Addresses handed out",
+          before: "150",
+          after: String(body?.dhcp_limit || "100"),
+          reason: "From the address pool suggestion.",
+        },
+        {
+          key: "network.globals.packet_steering",
+          group: "Speed",
+          label: "Spread network work over cores",
+          before: "0",
+          after: "1",
+          reason: "Faster routing on devices with more than one core.",
+        },
+        ...(!noRadios
+          ? [
+              {
+                key: "wireless.radio0.channel",
+                group: "Wi-Fi radio radio0",
+                label: "Channel",
+                before: "0",
+                after: "36",
+                reason: "A channel without radar rules (no DFS), so clients are not dropped.",
+              },
+              {
+                key: "wireless.default_radio0.ssid",
+                group: "Wi-Fi network default_radio0",
+                label: "Network name",
+                before: "OpenWrt",
+                after: String(body?.ssid || "HomeWiFi"),
+                reason: "The name your devices will see.",
+              },
+              {
+                key: "wireless.default_radio0.key",
+                group: "Wi-Fi network default_radio0",
+                label: "Password",
+                before: "",
+                after: "set from the sealed path when you apply",
+                reason: "Generated and shown once, or typed by you; never kept in the plan.",
+                sealed: true,
+              },
+            ]
+          : []),
+        {
+          key: "system.@system[0].hostname",
+          group: "System",
+          label: "Device name",
+          before: "OpenWrt",
+          after: String(body?.name || dev.name),
+          reason: "Becomes the host name and the room label.",
+        },
+      ];
+      const needs = [
+        ...(wanType === "static" ? ["static_wan"] : []),
+        ...(wanType === "pppoe" && !body?.wan_username ? ["pppoe_username"] : []),
+      ];
+      return [
+        200,
+        {
+          plan: {
+            role: "router",
+            mode: replace ? "adopt" : "fresh",
+            items,
+            skipped: noRadios
+              ? [{ label: "Wi-Fi radios", reason: "This device has no Wi-Fi radio." }]
+              : [],
+            needs,
+            blocked: [],
+            notes: [
+              "The device password is made at apply time and shown once.",
+              ...(wanType === "static"
+                ? [
+                    "Fixed address: ask for the address, mask, gateway and DNS before this can be planned.",
+                  ]
+                : []),
+            ],
+            kept: [
+              {
+                label: "Firewall defaults and SSH on the home network only",
+                reason: "Nothing is opened to the internet.",
+              },
+            ],
+          },
+          conflicts: [],
+        },
+      ];
+    }
     return [
       200,
       {
@@ -3660,25 +4585,37 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         profile: { SSIDs: ["Home"], Country: "GB", Encryption: "psk2", Roaming11r: false },
       },
     ];
+  }
   if (p === "/api/first-contact/plan" && method === "POST") {
-    const lines = [
-      "uci set dhcp.lan.ignore='1'",
-      "uci set network.lan.gateway='192.168.1.1'",
-      "uci set network.lan.ipaddr='192.168.1.20'",
-      "uci commit network",
-    ];
+    const isRouter = body?.role === "router";
+    const lines = isRouter
+      ? [
+          "uci set network.lan.netmask='255.255.255.0'",
+          "uci set network.lan.ipaddr='192.168.10.1'",
+          "uci commit network",
+        ]
+      : [
+          "uci set dhcp.lan.ignore='1'",
+          "uci set network.lan.gateway='192.168.1.1'",
+          "uci set network.lan.ipaddr='192.168.1.20'",
+          "uci commit network",
+        ];
+    const targetAddr = isRouter
+      ? String(body?.address || (demoHas("ob3-router=prep-cmd") ? "192.168.10.1" : "192.168.1.1"))
+      : "192.168.1.20";
+    const needsCommand = !isRouter || targetAddr !== "192.168.1.1";
     return [
       200,
       {
-        role: "ap",
-        address: "192.168.1.20",
+        role: isRouter ? "router" : "ap",
+        address: targetAddr,
         netmask: "255.255.255.0",
-        gateway: "192.168.1.1",
-        subnet: "192.168.1.0/24",
+        gateway: isRouter ? undefined : "192.168.1.1",
+        subnet: isRouter && targetAddr === "192.168.10.1" ? "192.168.10.0/24" : "192.168.1.0/24",
         subnets: ["192.168.1.0/24"],
-        needs_command: true,
-        ssh_command: "ssh root@192.168.1.1 '" + lines.join("; ") + "'",
-        block: lines.join("\n"),
+        needs_command: needsCommand,
+        ssh_command: needsCommand ? "ssh root@192.168.1.1 '" + lines.join("; ") + "'" : undefined,
+        block: needsCommand ? lines.join("\n") : undefined,
         undo_command:
           "ssh root@192.168.1.1 'uci set network.lan.ipaddr=192.168.1.1; uci commit network'",
         luci_paths: ["23.05", "24.10", "25.12"].map((version) => ({
@@ -3689,8 +4626,10 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             "Click System, then Startup, then Local Startup.",
           ],
         })),
-        pc_warning: true,
-        notes: [],
+        pc_warning: needsCommand,
+        notes: needsCommand
+          ? []
+          : ["This device can stay at 192.168.1.1. No command is needed; add it as it is."],
       },
     ];
   }
@@ -5065,7 +6004,28 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     }
     return demoReservationApply();
   }
-  if (p === "/api/ipam") return [200, { ...ipam }];
+  if (p === "/api/ipam") {
+    if (demoHas("ob3-router=prep-cmd")) {
+      return [
+        200,
+        {
+          ...ipam,
+          subnets: ipam.subnets.map((s, i) =>
+            i === 0
+              ? {
+                  ...s,
+                  router_address: "192.168.10.1",
+                  cidr: "192.168.10.0/24",
+                  pool_start: "192.168.10.100",
+                  pool_end: "192.168.10.249",
+                }
+              : s,
+          ),
+        },
+      ];
+    }
+    return [200, { ...ipam }];
+  }
   if (p === "/api/ipam/plan")
     return [
       200,
@@ -5565,7 +6525,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [
       200,
       {
-        bands: ["2g", "5g"],
+        bands: m[1] === "d1" && demoHas("ob3-router=no-radios") ? [] : ["2g", "5g"],
         full_wpad: true,
         wpad_known: true,
         hostapd_utils: true,
@@ -5979,61 +6939,63 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.NetworkPlan,
     ];
   }
-  if (p === "/api/network/mesh")
+  if (p === "/api/network/mesh") return [200, buildDemoMeshView()];
+  if (p === "/api/network/mesh/precheck" && method === "POST") {
+    if (!demoHas("ob6-link")) return [404, { error: "Not available in the demo" }];
+    return [200, buildDemoMeshView()];
+  }
+  if (p === "/api/network/mesh/preview" && method === "POST") {
+    if (!demoHas("ob6-link")) return [404, { error: "Not available in the demo" }];
+    const mv = buildDemoMeshView();
+    const band = body?.band === "2g" ? "2g" : mv.suggested_band;
+    const channel =
+      typeof body?.channel === "string" && body.channel
+        ? body.channel
+        : band === "2g"
+          ? "1"
+          : mv.shared_channel;
     return [
       200,
       {
-        ready: true,
-        mesh_id: "om-mesh",
-        shared_channel: "36",
-        suggested_band: "5g",
-        blockers: [],
-        warnings: [],
-        wpad: {
-          ready: true,
-          message: "All nodes run matching full wpad-mesh-mbedtls builds.",
-          target: "wpad-mesh-mbedtls",
+        band,
+        channel,
+        mesh_id: typeof body?.mesh_id === "string" && body.mesh_id ? body.mesh_id : mv.mesh_id,
+        nodes: mv.nodes,
+        blockers: mv.blockers,
+        warnings: mv.warnings,
+        rollback_seconds: 300,
+        unplug_required: true,
+        notes: [
+          "The mesh key is generated at apply and never shown.",
+          "Keep the cable plugged in until the app says the link is stable.",
+        ],
+      } satisfies T.MeshPreview,
+    ];
+  }
+  if (p === "/api/network/mesh/apply" && method === "POST") {
+    if (demoHas("ob6-link=restore")) {
+      return [
+        200,
+        {
+          status: "failed",
+          mesh_id: typeof body?.mesh_id === "string" ? body.mesh_id : "om-mesh",
+          channel: typeof body?.channel === "string" ? body.channel : "36",
+          band: typeof body?.band === "string" ? body.band : "5g",
+          unplug_ready: false,
           nodes: [
             {
-              device_id: "d2",
-              name: "Living room AP",
-              state: "ok",
-              detail: "wpad-mesh-mbedtls 2024",
+              device_id: "d3",
+              name: "Upstairs AP",
+              status: "rolled_back",
+              detail: "The change was rolled back; the wired configuration is in place.",
+              mesh_peers: 0,
+              frames_seen: 0,
+              unplug_ready: false,
             },
-            { device_id: "d3", name: "Hallway AP", state: "ok", detail: "wpad-mesh-mbedtls 2024" },
           ],
-        },
-        nodes: [
-          {
-            device_id: "d2",
-            name: "Living room AP",
-            role: "ap",
-            radio_5g: "radio1",
-            channel_5g: "36",
-            mesh_fwding: true,
-            stp: true,
-            signal_dbm: -58,
-            mesh_peers: 1,
-            wpad_package: "wpad-mesh-mbedtls",
-            wpad_variant: "full",
-          },
-          {
-            device_id: "d3",
-            name: "Hallway AP",
-            role: "ap",
-            radio_5g: "radio1",
-            channel_5g: "36",
-            mesh_fwding: true,
-            stp: true,
-            signal_dbm: -61,
-            mesh_peers: 1,
-            wpad_package: "wpad-mesh-mbedtls",
-            wpad_variant: "full",
-          },
-        ],
-      } satisfies T.MeshView,
-    ];
-  if (p === "/api/network/mesh/apply" && method === "POST")
+        } satisfies T.MeshApplyResponse,
+      ];
+    }
     return [
       200,
       {
@@ -6055,6 +7017,172 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ],
       } satisfies T.MeshApplyResponse,
     ];
+  }
+  if (p === "/api/network/mesh-groups" && method === "GET") {
+    if (!demoHas("mesh-join")) return [404, { error: "Not available in the demo" }];
+    const normalGroups: MeshGroupList["groups"] = [
+      {
+        id: "stored:1",
+        name: "Home Wi-Fi",
+        derived: false,
+        link_health: { state: "ok", summary: "All links healthy" },
+        members: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            backhaul: "wired",
+            status: "ready",
+            link_health: { state: "ok" },
+          },
+          {
+            device_id: "d3",
+            device_name: "Hallway AP",
+            backhaul: "wired",
+            status: "ready",
+            link_health: { state: "ok" },
+          },
+        ],
+      },
+      {
+        id: "derived:a1",
+        name: "Guest Wing",
+        derived: true,
+        link_health: { state: "ok" },
+        members: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            backhaul: "wired",
+            status: "ready",
+            link_health: { state: "ok" },
+          },
+          {
+            device_id: "d4",
+            device_name: "Guest AP",
+            backhaul: "wifi",
+            parent_device_id: "d2",
+            status: "ready",
+            link_health: { state: "ok", signal_dbm: -61, peers: 1 },
+          },
+        ],
+      },
+    ];
+    const stressGroups: MeshGroupList["groups"] = [
+      "Downstairs Studio And Guest Wing Mesh AP",
+      "Upstairs Hallway Extended Wi-Fi Mesh 5GHz",
+      "Garden Office Detached Shed Link Network",
+      "Basement Workshop Concrete Wall Relay Net",
+      "Attic Loft Coverage Expansion Group 5G",
+      "Garage And Driveway Smart Camera Backhaul",
+      "Second Floor Bedroom Roaming Group Alpha",
+      "Kitchen Patio Outdoor Mesh Extension Net",
+    ].map((gName, idx) => ({
+      id: `stored:${idx + 1}`,
+      name: gName,
+      derived: false,
+      link_health: { state: "ok" },
+      members: [
+        {
+          device_id: "d2",
+          device_name: "Living room AP",
+          backhaul: idx % 2 === 0 ? "wired" : "wifi",
+          status: "ready",
+          link_health: { state: "ok" },
+        },
+        {
+          device_id: "d3",
+          device_name: "Hallway AP",
+          backhaul: idx % 2 === 0 ? "wired" : "wifi",
+          status: "ready",
+          link_health: { state: "ok" },
+        },
+      ],
+    }));
+    const list: MeshGroupList = {
+      groups: demoHas("stress") ? stressGroups : normalGroups,
+      can_start_new: !demoHas("mesh-no-new"),
+      default_name: "Home Wi-Fi",
+    };
+    return [200, list];
+  }
+  if (p === "/api/network/mesh-groups/plan" && method === "POST") {
+    if (!demoHas("mesh-join")) return [404, { error: "Not available in the demo" }];
+    const backhaul = body?.backhaul === "wifi" ? "wifi" : "wired";
+    const blocked = demoHas("mesh-blocker");
+    const plan: MeshGroupPlan = {
+      device_id: String(body?.device_id ?? "d-new"),
+      mode: body?.mode === "new" ? "new" : "join",
+      group_id: typeof body?.group_id === "string" ? body.group_id : undefined,
+      group_name:
+        typeof body?.name === "string" && body.name.trim()
+          ? body.name.trim()
+          : demoHas("stress")
+            ? "Downstairs Studio And Guest Wing Mesh AP"
+            : "Home Wi-Fi",
+      backhaul,
+      partner_device_id:
+        typeof body?.partner_device_id === "string" ? body.partner_device_id : "d2",
+      steps: stepsForBackhaul(backhaul),
+      blockers: blocked
+        ? ["Every member needs the same full wpad-mesh package before a Wi-Fi link can be set up."]
+        : [],
+      warnings:
+        backhaul === "wifi"
+          ? [
+              "This adds a second Wi-Fi hop; speed behind this access point is halved again. Use a cable if you can.",
+              "A Wi-Fi mesh uses one shared 5 GHz channel; the current channel spread will be undone.",
+            ]
+          : [],
+      ready: !blocked,
+    };
+    return [200, plan];
+  }
+  if (p === "/api/network/mesh-groups/commit" && method === "POST") {
+    if (!demoHas("mesh-join")) return [404, { error: "Not available in the demo" }];
+    const backhaul = body?.backhaul === "wifi" ? "wifi" : "wired";
+    const out: MeshGroupCommitResponse = {
+      group_id: 1,
+      group_name: typeof body?.group_name === "string" ? body.group_name : "Home Wi-Fi",
+      members: [
+        {
+          device_id: String(body?.device_id ?? "d-new"),
+          device_name: "Hallway AP",
+          backhaul,
+          status: "pending",
+          link_health: {},
+        },
+      ],
+      steps: stepsForBackhaul(backhaul),
+      pending: true,
+    };
+    return [201, out];
+  }
+  if (p === "/api/device-bootstrap/probe" && method === "POST")
+    return [200, { host_key_fingerprint: "SHA256:demoFingerprint1234567890abcdef" }];
+  if (p === "/api/device-bootstrap" && method === "POST") {
+    const newDev: T.Device = {
+      id: "d-new",
+      name: typeof body?.name === "string" && body.name.trim() ? body.name.trim() : "Hallway AP",
+      address: typeof body?.address === "string" ? body.address : "192.168.1.24",
+      model: "TP-Link Archer AX23",
+      firmware: "OpenWrt 24.10.4",
+      status: "online",
+      last_seen_at: now(),
+      enrollable: false,
+      config_drift: false,
+      role: body?.role === "router" ? "router" : "access_point",
+      dhcp_host: Boolean(body?.dhcp_host),
+      has_key: true,
+      wifi_absent: false,
+    };
+    return [201, newDev];
+  }
+  m = p.match(/^\/api\/network\/mesh-groups\/([^/]+)\/members\/([^/]+)$/);
+  if (m && method === "DELETE") {
+    if (!demoHas("mesh-join")) return [404, { error: "Not available in the demo" }];
+    if (demoHas("mesh-leave-unavail")) return [405, { error: "Method not allowed" }];
+    return [204, {}];
+  }
   if (p === "/api/triage/runbooks")
     return [
       200,
@@ -6109,6 +7237,33 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   if (p === "/api/triage/runs/triage-demo" && method === "GET" && triageRun) {
     triagePolls++;
     if (triagePolls < 3) return [200, triageRun];
+    if (triageRun.runbook === "internet_down" && demoHas("ob3-router=wan-down")) {
+      return [
+        200,
+        {
+          ...triageRun,
+          status: "done",
+          steps: triageRun.steps.map((s: any, idx: number) => ({
+            ...s,
+            status: idx === 0 ? "ok" : "failed",
+            detail:
+              idx === 0 ? "Route present on wan." : "The router could not reach a public address.",
+          })),
+          verdict: {
+            code: "no_internet",
+            severity: "warning",
+            text: "The router cannot reach the internet yet. Check your PPPoE login or cable.",
+            evidence: {
+              figures: [
+                { label: "Public address reached", value: 0 },
+                { label: "Name looked up", value: 0 },
+              ],
+            },
+            action: { kind: "navigate", path: "/devices", label: "Open devices" },
+          },
+        } satisfies T.TriageRun,
+      ];
+    }
     return [
       200,
       {
@@ -6118,6 +7273,81 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         verdict: runbookCopy[triageRun.runbook].verdict,
       } satisfies T.TriageRun,
     ];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/sqm(\/(check|not-now|speedtest|preview|apply))?$/);
+  if (m) {
+    if (!demoHas("ob4-sqm")) return [404, { error: "Not available in the demo" }];
+    const id = m[1];
+    const sub = m[3] ?? "";
+    const entry = (demoSqmStore[id] ??= { notNow: false, applied: false, installed: false });
+    if (sub === "" && method === "GET") return [200, demoSqmStateFor(id)];
+    if ((sub === "check" || sub === "preview") && method === "POST") {
+      return [200, demoSqmStateFor(id)];
+    }
+    if (sub === "not-now" && method === "POST") {
+      entry.notNow = true;
+      return [200, { not_now: true }];
+    }
+    if (sub === "speedtest" && method === "POST") {
+      const metered = Boolean(body?.metered);
+      const result: T.SqmSpeedTest = entry.applied
+        ? {
+            down_mbps: 193.8,
+            up_mbps: 37.9,
+            idle_ms: 14,
+            loaded_ms: 17,
+            host: "Cloudflare",
+            metered,
+            tested_at: now(),
+            varies: false,
+          }
+        : metered
+          ? {
+              down_mbps: 184.2,
+              up_mbps: 38.4,
+              idle_ms: 14,
+              loaded_ms: 0,
+              host: "Cloudflare",
+              metered: true,
+              tested_at: now(),
+              varies: false,
+            }
+          : {
+              down_mbps: 215.4,
+              up_mbps: 42.1,
+              idle_ms: 14,
+              loaded_ms: 68,
+              host: "Cloudflare",
+              metered: false,
+              tested_at: now(),
+              varies: false,
+            };
+      if (!entry.applied) entry.beforeSpeed = result;
+      entry.speed = result;
+      return [200, { speed: result, state: demoSqmStateFor(id) } satisfies T.SqmSpeedTestResponse];
+    }
+    if (sub === "apply" && method === "POST") {
+      if (!body?.acknowledge_disconnect) {
+        return [
+          400,
+          {
+            error:
+              "tick the confirmation: applying SQM restarts the shaper and the internet pauses for a few seconds",
+          },
+        ];
+      }
+      entry.installed = true;
+      entry.applied = true;
+      return [
+        200,
+        {
+          status: "applied",
+          detail: "SQM settings applied.",
+          change_id: 901,
+        } satisfies T.SqmApplyResponse,
+      ];
+    }
+    return [404, { error: "Not available in the demo" }];
   }
   if (method === "GET") return [200, {}];
   return [200, { ok: true, demo: true, error: undefined }];
