@@ -38,6 +38,9 @@ type sealedColumn struct {
 	// for reading with the old key; nil means only aad.
 	aad      func(keys []string) string
 	openAADs func(keys []string) []string
+	// write, when set, writes the re-sealed value and any companion column (the backup
+	// digest). It receives the plaintext, the row keys, the new ciphertext and the new key.
+	write func(plain []byte, keys []string, sealed, newKey []byte) (string, []any, error)
 }
 
 // rotateKeyRowHook runs after each rewritten row. Tests use it to force a failure midway; it is
@@ -55,6 +58,17 @@ var sealedColumns = []sealedColumn{
 		updateSQL: `UPDATE device_backups SET ciphertext=$1 WHERE id::text=$2 AND device_id::text=$3`,
 		keyCount:  2, updateKeys: 2,
 		aad: func(k []string) string { return backupAAD(k[1], k[0]) },
+		// The backup digest is keyed with the encryption key, so it must be recomputed
+		// from the archive in the same write. Otherwise every old backup fails the
+		// restore integrity check after a rotation.
+		write: func(plain []byte, keys []string, sealed, newKey []byte) (string, []any, error) {
+			info, err := inspectBackupArchive(plain)
+			if err != nil {
+				return "", nil, errors.New("device_backups.ciphertext: a stored backup could not be read")
+			}
+			return `UPDATE device_backups SET ciphertext=$1, digest=$2 WHERE id::text=$3 AND device_id::text=$4`,
+				[]any{sealed, backupDigest(newKey, info.ContentDigest), keys[0], keys[1]}, nil
+		},
 	},
 	{
 		label: "config_snapshots.ciphertext",
@@ -350,6 +364,8 @@ func countSealedValues(ctx context.Context, db *pgxpool.Pool) (map[string]int, e
 		}
 		out[c.label] = n
 	}
+	// The backup digest is rewritten with the ciphertext, so the dry run lists it too.
+	out["device_backups.digest"] = out["device_backups.ciphertext"]
 	var reservations int
 	if err := db.QueryRow(ctx, `SELECT count(*) FROM config_changes WHERE COALESCE(reservation_change->>'sealed','') <> ''`).Scan(&reservations); err != nil {
 		return nil, err
@@ -386,6 +402,9 @@ func rotateEncryptionKey(ctx context.Context, db *pgxpool.Pool, oldKey, newKey [
 		if err := verifyColumn(ctx, tx, c, newKey); err != nil {
 			return res, err
 		}
+	}
+	if err := verifyBackupDigests(ctx, tx, newKey); err != nil {
+		return res, err
 	}
 	n, err := rotateReservationChanges(ctx, tx, oldKey, newKey)
 	if err != nil {
@@ -495,13 +514,24 @@ func rotateColumn(ctx context.Context, tx pgx.Tx, c sealedColumn, oldKey, newKey
 		if err != nil {
 			return 0, fmt.Errorf("%s: a stored value could not be sealed with the new key", c.label)
 		}
-		args := []any{sealed}
-		for i := 0; i < c.updateKeys; i++ {
-			args = append(args, it.keys[i])
-		}
-		tag, err := tx.Exec(ctx, c.updateSQL, args...)
-		if err != nil || tag.RowsAffected() != 1 {
-			return 0, fmt.Errorf("%s: a stored value could not be written back", c.label)
+		if c.write != nil {
+			sql, args, werr := c.write(plain, it.keys, sealed, newKey)
+			if werr != nil {
+				return 0, werr
+			}
+			tag, err := tx.Exec(ctx, sql, args...)
+			if err != nil || tag.RowsAffected() != 1 {
+				return 0, fmt.Errorf("%s: a stored value could not be written back", c.label)
+			}
+		} else {
+			args := []any{sealed}
+			for i := 0; i < c.updateKeys; i++ {
+				args = append(args, it.keys[i])
+			}
+			tag, err := tx.Exec(ctx, c.updateSQL, args...)
+			if err != nil || tag.RowsAffected() != 1 {
+				return 0, fmt.Errorf("%s: a stored value could not be written back", c.label)
+			}
 		}
 		if rotateKeyRowHook != nil {
 			if err := rotateKeyRowHook(done + 1); err != nil {
@@ -533,6 +563,33 @@ func verifyColumn(ctx context.Context, tx pgx.Tx, c sealedColumn, newKey []byte)
 		}
 		if _, err := openSecret(newKey, ct, c.aad(keys)); err != nil {
 			return fmt.Errorf("%s: a stored value did not open with the new key; nothing was changed", c.label)
+		}
+	}
+	return rows.Err()
+}
+
+// verifyBackupDigests re-opens every backup with the new key and checks the stored digest
+// matches the archive content. The generic column check only proves the ciphertext opens.
+func verifyBackupDigests(ctx context.Context, tx pgx.Tx, newKey []byte) error {
+	rows, err := tx.Query(ctx, `SELECT id::text, device_id::text, digest, ciphertext FROM device_backups
+		WHERE ciphertext IS NOT NULL ORDER BY id`)
+	if err != nil {
+		return errors.New("device_backups.digest: could not be verified")
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, deviceID, digest string
+		var ct []byte
+		if err := rows.Scan(&id, &deviceID, &digest, &ct); err != nil {
+			return errors.New("device_backups.digest: could not be verified")
+		}
+		plain, err := openSecret(newKey, ct, backupAAD(deviceID, id))
+		if err != nil {
+			return errors.New("device_backups.digest: a stored backup did not open with the new key; nothing was changed")
+		}
+		info, err := inspectBackupArchive(plain)
+		if err != nil || backupDigest(newKey, info.ContentDigest) != digest {
+			return errors.New("device_backups.digest: a stored backup digest did not match its archive; nothing was changed")
 		}
 	}
 	return rows.Err()

@@ -20,7 +20,7 @@ Status: **tool built 2026-11-25, tested on PostgreSQL 16; not yet run on product
 
 ## 3. What the tool does not do
 
-- It does not rotate the keyed hashes and digests (`wifi_clients.client_key`, `device_records` secret digests, snapshot digests); a new key computes different values, so old client history stops matching. It does not change device SSH keys; that stays a separate item (roadmap pillar 1).
+- It does not rotate the keyed hashes and digests (`wifi_clients.client_key`, `device_records` secret digests, snapshot digests); a new key computes different values, so old client history stops matching. Backup digests are the exception: the rotation re-opens each archive and rewrites `device_backups.digest` with the new key, so old backups still pass the restore integrity check. It does not change device SSH keys; that stays a separate item (roadmap pillar 1).
 - It does not re-encrypt old database dumps or Proxmox backups. Keep the old key as long as any such dump exists.
 - It does not add a key-version column to every table; the column list and AADs are the map.
 
@@ -41,7 +41,7 @@ Status: **tool built 2026-11-25, tested on PostgreSQL 16; not yet run on product
    - refuses while any device job is still in flight (the same busy list the app uses);
    - opens each sealed row with the old key and its AAD (v1 or v2 for SSH keys);
    - seals it with the new key and the same AAD and writes the row back; any failure rolls the whole transaction back.
-5. Verify: the same transaction opens every sealed row with the new key only. A failure rolls back and the database is unchanged; the command then exits non-zero. A success means the old key no longer opens the rows.
+5. Verify: the same transaction opens every sealed row with the new key only and checks each backup digest against its archive. A failure rolls back and the database is unchanged; the command then exits non-zero. A success means the old key no longer opens the rows.
 6. Switch: set `OPENMANAGE_ENCRYPTION_KEY` to the new value (or replace the key file), start the app, check that a device read, a snapshot and a backup download work.
 7. Clean up: keep the old key in the vault until the new backup is verified, then destroy it. Delete old device backups that hold secrets now being rotated (operations).
 
