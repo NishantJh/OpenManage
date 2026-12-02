@@ -1,41 +1,74 @@
 # OpenManage
 
-![Home page](docs/images/home-light-1440.webp)
+![Home page](docs/images/home-light.webp)
 
-**A lightweight, self-hosted control plane for OpenWrt devices.** Manage your OpenWrt router and access points from one modern web page. **Complicated, multi-step jobs (VLANs, roaming, firmware, backups, rollbacks) become guided clicks with previews and undo, not terminal commands.** No agent on the devices. One app plus PostgreSQL.
+### Your OpenWrt network, managed in clicks. Not in a terminal.
+
+**OpenManage is a free, self-hosted control plane for OpenWrt routers and access points.** Every hard job (add a device, roam between access points, build a VLAN, update firmware, restore a backup) is a **guided wizard** with a preview, a backup and an undo. No SSH knowledge. Nothing installed on your devices. One app plus PostgreSQL.
 
 [![CI](https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml/badge.svg)](https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml)
 
 > **Built with AI.** OpenManage was written with AI assistance under human supervision. It was tested on a real home network: one OpenWrt main router and four OpenWrt access points on different hardware. Safety and security were goals from the start, but it is still young software. **Back up your devices before you change anything.**
 
-## Features
+## Why people switch
 
-Each feature links to its own page with more detail.
+- **New to OpenWrt?** Follow one guided card at a time, in plain words. **Simple** mode hides the jargon.
+- **Already an expert?** **Expert** mode shows every detail, plus a command palette (Ctrl K) and shortcuts.
+- **Safe by design.** Every change shows a preview first, takes a backup, rolls back by itself after 60 s if you lose contact, and has undo.
+- **Light on resources.** One Go binary and one database. Runs on a small server, a Proxmox LXC or a NAS.
 
-- **[Devices](docs/features/devices.md):** add a device in one step with a pinned SSH key, see health, run named maintenance actions, get alerts (ntfy, Gotify), keep an audit trail.
-- **[Backups and settings](docs/features/backups-and-settings.md):** encrypted backups, password-gated restore, per-device and fleet settings. Every change has a preview, a backup, a 60 s automatic rollback and undo.
-- **[Firmware](docs/features/firmware.md):** upgrade plans, checked images, backup before flash, flash confirmed by typing the device name, staged rollouts.
-- **[Addresses](docs/features/addresses.md):** see IP addresses, conflicts and reservations. Clean up DHCP. Get guided fixes.
-- **[Wi-Fi](docs/features/wifi.md):** roaming check, floor-plan map with clients, channel suggestions from your own data (automatic channel updates optional), Home Assistant hints.
-- **[Guest Wi-Fi](docs/features/guest-wifi.md):** share the guest network with a QR code, temporary guest keys.
-- **[VLANs](docs/features/vlans.md):** discover, plan, test the tagged path, apply to router and APs with undo.
-- **[Usage](docs/features/usage.md):** traffic per interface, device and client.
+## Wizards that replace the terminal
+
+| Job | Instead of | With OpenManage |
+|---|---|---|
+| **Add a device** | SSH, key setup, fingerprint check | Type the IP, confirm the fingerprint, sign in once. Your password is never stored. |
+| **Set up an access point** | Many `uci` edits per device | Four steps. It copies country and Wi-Fi from your other access points. Passwords stay the same. |
+| **Fix roaming** | Editing 802.11r/k/v on every access point | One preview, one click, rolled out one access point at a time. |
+| **Build a VLAN** | Bridge, tag and firewall edits on router, switch and APs | Pick a purpose (guest, IoT), check the plan, test the tagged path, apply with undo. |
+| **Update firmware** | Download, check, `sysupgrade` | Upgrade plan, checked image, backup first, confirm by typing the device name. |
+| **Back up and restore** | `sysupgrade -b`, scp, hope | Encrypted backups, password-gated restore. |
+| **Share guest Wi-Fi** | Printing the password | A QR code and temporary guest keys. |
+| **Place devices on a map** | Guessing coverage | Floor-plan wizard, then see clients and Wi-Fi strength room by room. |
+
+![Add a device wizard](docs/images/add-device-wizard-light.webp)
+
+### Coming next (built, switched off until tested on hardware)
+
+These wizards are finished in code. They stay off until they pass a test on real devices, so they do not touch your network early:
+
+- **Easy mesh creation:** join a new access point to your network wired or over a Wi-Fi link (802.11s), in the add-device wizard.
+- **One-button setup:** set up a fresh router or an AP-only network from scratch, with a speed test and optional SQM for the best latency.
+- **VLAN phase 2:** switch configuration.
+- **DFS channels**, including an India fix.
+
+## See it
+
+| Fix roaming in one click | Share and track guests |
+|---|---|
+| ![Roaming advisor](docs/images/wifi-roaming-light.webp) | ![Guest Wi-Fi](docs/images/guest-wifi-light.webp) |
+| **Plan a VLAN** | **Update with confidence** |
+| ![VLAN wizard](docs/images/vlan-wizard-light.webp) | ![Firmware](docs/images/firmware-light.webp) |
+| **Set up an access point** | **Backups you can restore** |
+| ![Easy AP](docs/images/easy-ap-wizard-light.webp) | ![Backups](docs/images/backups-light.webp) |
+
+Phone-friendly, light and dark. Screenshots show demo data.
+
+![Map](docs/images/map-light.webp)
+
+## Everything else
+
+Each feature links to its own page.
+
+- **[Devices](docs/features/devices.md):** health, named maintenance actions, alerts (ntfy, Gotify), audit trail.
+- **[Backups and settings](docs/features/backups-and-settings.md):** per-device and fleet settings with preview, backup and rollback.
+- **[Firmware](docs/features/firmware.md):** staged rollouts with a canary device.
+- **[Addresses](docs/features/addresses.md):** conflicts, reservations, DHCP cleanup.
+- **[Wi-Fi](docs/features/wifi.md):** roaming check, channel suggestions from your own data, Home Assistant hints.
+- **[Guest Wi-Fi](docs/features/guest-wifi.md)**, **[VLANs](docs/features/vlans.md)**, **[Usage](docs/features/usage.md)**.
 - **[Security](docs/features/security.md):** typed operations only, encrypted secrets, roles, optional two-step login.
 - **[RADIUS (optional)](docs/radius.md):** built-in server, off by default.
 
-All docs: [docs/README.md](docs/README.md). Features that are built but still switched off until tested on hardware are listed there.
-
-## Screenshots
-
-These are design mockups of the interface (sample data).
-
-| Map | Wi-Fi |
-|---|---|
-| ![Map](docs/images/map-light-1440.webp) | ![Wi-Fi](docs/images/wifi-light-1440.webp) |
-| **Device** | **Settings (dark)** |
-| ![Device](docs/images/device-light-1440.webp) | ![Settings](docs/images/settings-dark-1440.webp) |
-
-Phone-friendly, light and dark, **Simple** mode for newcomers and **Expert** mode for the details.
+All docs: [docs/README.md](docs/README.md).
 
 ## Install
 

@@ -5,7 +5,7 @@ Part of the [docs](../README.md). Deeper: [operations](../operations.md), [API](
 ## Instead of the terminal
 Without OpenManage: generate SSH keys, copy them to each device, check the fingerprint by hand, edit `/etc/config` files, run `logread` and `ubus` to see health. With OpenManage: click **Add a device**, confirm the fingerprint, done. Health, reboots and alerts are buttons, not commands.
 
-![Devices](../images/devices-light-1440.webp)
+![Devices](../images/add-device-wizard-light.webp)
 
 ## What it does
 - **Add a device in one step.** OpenManage connects over SSH and pins the device's host key, so a swapped device is noticed.

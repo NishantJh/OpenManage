@@ -5,8 +5,8 @@ Part of the [docs](../README.md). Deeper: [wifi design](../dev/design/wifi.md).
 ## Instead of the terminal
 Without OpenManage: install `usteer` and `nrsyncd`, write roaming settings per AP, scan channels, edit radio config. With OpenManage: **Check roaming**, then one button applies a roaming profile; channel advice comes from your own network data; the map shows where clients are.
 
-![Wi-Fi](../images/wifi-light-1440.webp)
-![Map](../images/map-light-1440.webp)
+![Wi-Fi](../images/wifi-roaming-light.webp)
+![Map](../images/map-light.webp)
 
 ## What it does
 - **Roaming check** and a one-click roaming profile (802.11k neighbour sharing, steering).
