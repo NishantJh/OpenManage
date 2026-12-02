@@ -816,6 +816,7 @@ let calibration: T.CalibrationRoom[] = [
 let optimizeRun: T.OptimizeRun | null = null;
 let triageRun: T.TriageRun | null = null;
 let triagePolls = 0;
+let firstContactFindPolls = 0;
 const runbookCopy: Record<
   string,
   { title: string; steps: { key: string; label: string }[]; verdict: T.DiagVerdict }
@@ -4604,6 +4605,94 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       ? String(body?.address || (demoHas("ob3-router=prep-cmd") ? "192.168.10.1" : "192.168.1.1"))
       : "192.168.1.20";
     const needsCommand = !isRouter || targetAddr !== "192.168.1.1";
+    const luciPaths = ["23.05", "24.10", "25.12"].map((version) => ({
+      version,
+      verified: false,
+      steps: [
+        "Open http://192.168.1.1 in a browser.",
+        "Click System, then Startup, then Local Startup.",
+      ],
+    }));
+    if (demoHas("ap_only") && body?.role !== "router") {
+      firstContactFindPolls = 0;
+      const runId = "11111111-2222-3333-4444-555566667777";
+      const wantMode: T.FirstContactAddressMode =
+        body?.address_mode === "static" ? "static" : "follow";
+      const disconnect: T.FirstContactDisconnect = demoHas("ao_disconnect=unknown")
+        ? "unknown"
+        : demoHas("ao_disconnect=no")
+          ? "no"
+          : "yes";
+      if (wantMode === "follow") {
+        const followLines = [
+          "uci set dhcp.lan.ignore='1'",
+          "uci set dhcp.lan.dhcpv6='disabled'",
+          "uci set dhcp.lan.ra='disabled'",
+          "uci set dhcp.lan.ndp='disabled'",
+          'umask 077; f=/etc/dropbear/authorized_keys; mkdir -p /etc/dropbear; touch "$f"; chmod 600 "$f"; grep -qxF "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoSetupKeyOnlyNotReal openmanage" "$f" || printf "%s\\n" "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoSetupKeyOnlyNotReal openmanage" >> "$f"',
+          "uci set network.lan.hostname='OM-AP-111111'",
+          "uci set network.lan.proto='dhcp'",
+          "uci -q delete network.lan.ipaddr",
+          "uci -q delete network.lan.netmask",
+          "uci -q delete network.lan.gateway",
+          "uci -q delete network.lan.dns",
+          "uci -q delete network.lan.ip6assign",
+          "uci commit dhcp",
+          "uci commit network",
+          'echo "Done. Unplug me and plug me into your router."',
+          "(sleep 2; /etc/init.d/odhcpd restart; /etc/init.d/network restart) >/dev/null 2>&1 &",
+        ];
+        return [
+          200,
+          {
+            role: "ap",
+            address: "",
+            netmask: "",
+            gateway: "",
+            subnet: "",
+            subnets: [],
+            needs_command: true,
+            ssh_command: "ssh root@192.168.1.1 '" + followLines.join("; ") + "'",
+            block: followLines.join("\n"),
+            undo_command:
+              "ssh root@192.168.1.1 'uci set network.lan.proto=static; uci set network.lan.ipaddr=192.168.1.1; uci commit network'",
+            luci_paths: luciPaths,
+            pc_warning: disconnect === "yes",
+            notes: [
+              "The new device will get its address from your router. No reservation is needed.",
+              "Plug it into a LAN port, not the Internet (WAN) port.",
+            ],
+            address_mode: "follow",
+            setup_run_id: runId,
+            expires_at: new Date(Date.now() + 3600000).toISOString(),
+            pc_needs_disconnect: disconnect,
+          } satisfies T.FirstContactPlan,
+        ];
+      }
+      return [
+        200,
+        {
+          role: "ap",
+          address: "192.168.1.20",
+          netmask: "255.255.255.0",
+          gateway: "192.168.1.1",
+          subnet: "192.168.1.0/24",
+          subnets: ["192.168.1.0/24"],
+          needs_command: true,
+          ssh_command: "ssh root@192.168.1.1 '" + lines.join("; ") + "'",
+          block: lines.join("\n"),
+          undo_command:
+            "ssh root@192.168.1.1 'uci set network.lan.ipaddr=192.168.1.1; uci commit network'",
+          luci_paths: luciPaths,
+          pc_warning: true,
+          notes: [],
+          address_mode: "static",
+          setup_run_id: runId,
+          expires_at: new Date(Date.now() + 3600000).toISOString(),
+          pc_needs_disconnect: disconnect,
+        } satisfies T.FirstContactPlan,
+      ];
+    }
     return [
       200,
       {
@@ -4618,20 +4707,109 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         block: needsCommand ? lines.join("\n") : undefined,
         undo_command:
           "ssh root@192.168.1.1 'uci set network.lan.ipaddr=192.168.1.1; uci commit network'",
-        luci_paths: ["23.05", "24.10", "25.12"].map((version) => ({
-          version,
-          verified: false,
-          steps: [
-            "Open http://192.168.1.1 in a browser.",
-            "Click System, then Startup, then Local Startup.",
-          ],
-        })),
+        luci_paths: luciPaths,
         pc_warning: needsCommand,
         notes: needsCommand
           ? []
           : ["This device can stay at 192.168.1.1. No command is needed; add it as it is."],
       },
     ];
+  }
+  if (
+    (p === "/api/first-contact/find" || p === "/api/first-contact/adopt") &&
+    !demoHas("ap_only")
+  ) {
+    return [404, { error: "Not available" }];
+  }
+  if (p === "/api/first-contact/find" && method === "POST" && demoHas("ap_only")) {
+    const hit1: T.FirstContactFoundDevice = {
+      address: "192.168.1.37",
+      mac: "d8:47:32:aa:bb:cc",
+      hostname: "OM-AP-111111",
+      model: "TP-Link Archer AX23",
+      host_key_fingerprint: "SHA256:9fK3vX2pLm8qRt4wYz1bN6cD5eH7jM0aQs8uW3xZ2yE",
+    };
+    const hit2: T.FirstContactFoundDevice = {
+      address: "192.168.1.42",
+      mac: "9c:a2:f4:11:22:33",
+      hostname: "OM-AP-222222",
+      model: "GL.iNet GL-MT3000",
+      host_key_fingerprint: "SHA256:4bR8tY1qWn5zKm9vCx3pL7dF2hJ6sA0eGu4iO8wV1kM",
+    };
+    if (demoHas("ao_find=none")) {
+      return [
+        200,
+        {
+          found: [],
+          scanned: 254,
+          done: true,
+          fallback: "type_address",
+        } satisfies T.FirstContactFindResult,
+      ];
+    }
+    if (demoHas("ao_find=need_subnet") && !body?.subnet) {
+      return [
+        200,
+        {
+          found: [],
+          scanned: 0,
+          done: true,
+          fallback: "need_subnet",
+        } satisfies T.FirstContactFindResult,
+      ];
+    }
+    if (demoHas("ao_find=two")) {
+      return [
+        200,
+        {
+          found: [hit1, hit2],
+          scanned: 254,
+          done: true,
+        } satisfies T.FirstContactFindResult,
+      ];
+    }
+    if (demoHas("ao_find=slow")) {
+      firstContactFindPolls++;
+      if (firstContactFindPolls < 2) {
+        return [
+          200,
+          {
+            found: [],
+            scanned: 64,
+            done: false,
+          } satisfies T.FirstContactFindResult,
+        ];
+      }
+    }
+    return [
+      200,
+      {
+        found: [hit1],
+        scanned: 254,
+        done: true,
+      } satisfies T.FirstContactFindResult,
+    ];
+  }
+  if (p === "/api/first-contact/adopt" && method === "POST" && demoHas("ap_only")) {
+    const second = body?.mac === "9c:a2:f4:11:22:33";
+    const dev = mk(
+      second ? "d-ap-new-2" : "d-ap-new",
+      second ? "OM-AP-222222" : "OM-AP-111111",
+      second ? "192.168.1.42" : "192.168.1.37",
+      second ? "GL.iNet GL-MT3000" : "TP-Link Archer AX23",
+      "OpenWrt 24.10.4",
+      "online",
+      "access_point",
+    );
+    if (!devices.some((x) => x.id === dev.id)) devices = [dev, ...devices];
+    const res: T.FirstContactAdoptResult = demoHas("ao_adopt_warn")
+      ? {
+          ...dev,
+          warning:
+            "Could not verify removal of the temporary setup key from /etc/dropbear/authorized_keys.",
+        }
+      : dev;
+    return [201, res];
   }
   if (p === "/api/first-contact/check" && method === "POST")
     return [

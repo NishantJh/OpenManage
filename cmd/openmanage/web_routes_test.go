@@ -36,6 +36,8 @@ var (
 		"/api/network/mesh-groups/commit":                !meshJoinUnlocked,
 		"/api/network/mesh-groups/{x}/members/{x}":       !meshJoinUnlocked,
 		"/api/network/mesh-groups/stored%3A1/members/d3": !meshJoinUnlocked,
+		"/api/first-contact/find":                        !apOnlyUnlocked,
+		"/api/first-contact/adopt":                       !apOnlyUnlocked,
 	}
 )
 

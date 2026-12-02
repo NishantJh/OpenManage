@@ -1,12 +1,15 @@
 import { AlertTriangle, Copy, ShieldCheck, Wifi } from "lucide-react";
-import { Button, Checkbox, Field, FlowShell, Segmented, Select, TextInput } from "./ui";
+import { Button, Callout, Checkbox, Field, FlowShell, Segmented, Select, TextInput } from "./ui";
 import { DeviceArt } from "./ui/DeviceArt";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiFetch, apiJSON } from "../api";
 import { askAdminPassword } from "./AdminPasswordPrompt";
-import type { Device, NetworkSwitch, RadiusStatus, Role } from "../types";
+import { isApOnlyMode } from "../networkMode";
+import { useOptionalNetworkState } from "../networkState";
+import type { Device, NetworkState, NetworkSwitch, RadiusStatus, Role } from "../types";
 import { enrollGuidance } from "../guidance";
+import PrepareDevice from "./PrepareDevice";
 import RadiusSetupSteps from "./RadiusSetupSteps";
 import { shouldFinishOnClose } from "./addApWizardClose";
 import AddWizardMeshStep from "./mesh/AddWizardMeshStep";
@@ -47,6 +50,8 @@ export default function AddApWizard({
   existing,
   defaultRole = "access_point",
   defaultAddress = "",
+  networkState: networkStateProp,
+  onPrepareAp,
   role: userRole = "admin",
   simple = true,
   initialMeshGroups,
@@ -57,6 +62,8 @@ export default function AddApWizard({
   existing?: Device | null;
   defaultRole?: "access_point" | "router";
   defaultAddress?: string;
+  networkState?: NetworkState | null;
+  onPrepareAp?: () => void;
   role?: Role;
   simple?: boolean;
   initialMeshGroups?: MeshGroupList | null;
@@ -64,6 +71,9 @@ export default function AddApWizard({
   onAdded: (d: Device) => void;
   onAdvanced: () => void;
 }) {
+  const netCtx = useOptionalNetworkState();
+  const apOnly = isApOnlyMode(networkStateProp !== undefined ? networkStateProp : netCtx?.state);
+  const [easyOpen, setEasyOpen] = useState(false);
   const [step, setStep] = useState<number>(1),
     [radiusOn, setRadiusOn] = useState(false),
     [hadSecret, setHadSecret] = useState(false),
@@ -300,6 +310,23 @@ export default function AddApWizard({
     }
     onAdded(added);
   }
+  if (easyOpen && apOnly && !existing && isAp) {
+    return (
+      <PrepareDevice
+        networkState={networkStateProp}
+        onClose={() => setEasyOpen(false)}
+        onAdopted={(d) => {
+          setEasyOpen(false);
+          onAdded(d);
+        }}
+        onReady={(nextAddr, nextRole) => {
+          setEasyOpen(false);
+          setAddress(nextAddr);
+          setRole(nextRole);
+        }}
+      />
+    );
+  }
   return (
     <FlowShell
       eyebrow={
@@ -394,6 +421,24 @@ export default function AddApWizard({
       )}
       {step === 1 && (
         <>
+          {apOnly && !existing && isAp && (
+            <Callout
+              tone="info"
+              className="easy-entry-callout"
+              title="Brand-new access point out of the box?"
+            >
+              <p>No password or address needed first. Set it up in four guided steps.</p>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if (onPrepareAp) onPrepareAp();
+                  else setEasyOpen(true);
+                }}
+              >
+                Prepare a brand-new access point
+              </Button>
+            </Callout>
+          )}
           <Field
             label="Device IP address"
             help="Only private IP addresses are accepted (10.x, 172.16–31.x, 192.168.x)."
