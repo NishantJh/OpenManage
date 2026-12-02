@@ -270,6 +270,7 @@ var readOperationBucket = map[string]string{
 	"radarLogOperation":           "wifi / radar event, wifi / DFS channel (ingestRadar)",
 	"meshProbeOperation":          "wifi / mesh uplink (ingestMeshUplink)",
 	"meshPeerProbeOperation":      "wifi / mesh uplink (ingestMeshUplink)",
+	"meshBridgeHealthOperation":   "not stored: LAN bridge port state checked while STP rebuilds before the mesh apply; the outcome is the STP step's status and detail",
 	"nrsyncdStatusOperation":      "wifi / neighbour sync (ingestNeighSync)",
 	"nrsyncdVerifyOperation":      "wifi / neighbour sync (ingestNeighSync)",
 	"nrsyncdNeighborsOperation":   "wifi / neighbour sync (ingestNeighSync)",
