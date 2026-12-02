@@ -227,7 +227,9 @@ export default function Sidebar({
             title={rail ? "Expand the sidebar" : "Collapse the sidebar"}
             onClick={onToggleRail}
             icon={rail ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-          />
+          >
+            {rail ? null : <span className="rail-toggle-label">Collapse sidebar</span>}
+          </Button>
         )}
         <div className="support">
           <small>Free for personal use</small>

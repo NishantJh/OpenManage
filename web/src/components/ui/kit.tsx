@@ -1,6 +1,6 @@
 import { Fragment, useId, useState } from "react";
 import type { ReactNode, Ref } from "react";
-import { RefreshCw } from "lucide-react";
+import { ChevronDown, RefreshCw } from "lucide-react";
 import { useDialog } from "./dialog";
 import { readDevicesNow } from "../../stateRefresh";
 import { focusAttr } from "../../focus";
@@ -23,6 +23,28 @@ export type Tone =
   | "orange"
   | "slate";
 export type StatusTone = "ok" | "warn" | "bad" | "info" | "mute";
+
+/** The one dropdown/fold-out arrow: a chevron in a small round chip that turns when open.
+ *  Open state comes from `open`, or from an ancestor with aria-expanded="true" / details[open]. */
+export function Chevron({
+  open,
+  size = "md",
+  up = false,
+}: {
+  open?: boolean;
+  size?: "sm" | "md";
+  /** Points up while closed (a bottom sheet that opens upward). */
+  up?: boolean;
+}) {
+  return (
+    <span
+      className={`ui-chev ui-chev-${size}${up ? " ui-chev-up" : ""}${open ? " is-open" : ""}`}
+      aria-hidden="true"
+    >
+      <ChevronDown strokeWidth={2.75} />
+    </span>
+  );
+}
 
 function toneClass(prefix: string, tone: Tone | StatusTone) {
   return `${prefix}-${tone}`;
@@ -47,7 +69,7 @@ export function Button({
   active = false,
   mobileOnly = false,
   id,
-  linkTone = "inherit",
+  linkTone = "primary",
   buttonRef,
 }: {
   children?: ReactNode;
@@ -76,7 +98,7 @@ export function Button({
       ref={buttonRef}
       id={id}
       type={type}
-      className={`ui-btn ui-btn-${variant}${linkTone === "primary" ? " ui-btn-link-primary" : ""}${size === "sm" ? " ui-btn-sm" : ""}${active ? " active" : ""}${mobileOnly ? " ui-btn-mobile-only" : ""}${className ? " " + className : ""}`}
+      className={`ui-btn ui-btn-${variant}${variant === "link" && linkTone === "primary" ? " ui-btn-link-primary" : ""}${size === "sm" ? " ui-btn-sm" : ""}${active ? " active" : ""}${mobileOnly ? " ui-btn-mobile-only" : ""}${className ? " " + className : ""}`}
       title={title}
       onClick={onClick}
       disabled={disabled || busy}
@@ -412,8 +434,7 @@ export function Disclosure({
         <span>{title}</span>
         {count !== undefined && <span className="ui-disclosure-count">{count}</span>}
         <span className="ui-disclosure-action">
-          <span className="ui-show">Show ⌄</span>
-          <span className="ui-hide">Hide ⌃</span>
+          <Chevron />
         </span>
       </summary>
       <div className="ui-disclosure-body">{children}</div>

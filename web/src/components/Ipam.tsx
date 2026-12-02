@@ -616,6 +616,7 @@ export default function Ipam({
                 render: (a) => (
                   <Button
                     variant="link"
+                    linkTone="inherit"
                     ariaExpanded={openRow === a.ip}
                     onClick={() => setOpenRow(openRow === a.ip ? "" : a.ip)}
                   >

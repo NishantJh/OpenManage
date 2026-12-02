@@ -203,6 +203,7 @@ export function portClients(i: UsageInterface, openMap: (id: string) => void) {
           {x.id ? (
             <Button
               variant="link"
+              linkTone="inherit"
               className="ui-btn-link-nowrap"
               onClick={() => openMap(x.id!)}
               title={
@@ -796,6 +797,7 @@ export default function Usage({
                   <td>
                     <Button
                       variant="link"
+                      linkTone="inherit"
                       className="ui-btn-link-nowrap"
                       onClick={() => openMap(c.id)}
                       title={"Show " + (c.name || "Unnamed device") + " on the map"}
@@ -855,6 +857,7 @@ export default function Usage({
                 <td>
                   <Button
                     variant="link"
+                    linkTone="inherit"
                     className="ui-btn-link-nowrap"
                     onClick={() => openMap(c.id)}
                     title={"Show " + (c.name || "Unnamed device") + " on the map"}

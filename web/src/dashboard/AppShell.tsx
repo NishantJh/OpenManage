@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Search, LogOut, KeyRound, Moon, Sun, Bell, ChevronDown, Menu } from "lucide-react";
+import { Search, LogOut, KeyRound, Moon, Sun, Bell, Menu } from "lucide-react";
 import type { Device, NetworkState, Role } from "../types";
 import { adminOnlyPages, navigate, pages, pathOf, sectionOf, sections, usePage } from "../nav";
 import { isApOnlyMode } from "../networkMode";
@@ -12,6 +12,7 @@ import {
   APPEARANCE_EVENT,
   BottomSheet,
   Button,
+  Chevron,
   CommandPalette,
   ModeSwitch,
   ShortcutSheet,
@@ -293,7 +294,7 @@ export default function AppShell({
               >
                 <span className="avatar">{initials}</span>
                 <span className="account-name">{username}</span>
-                <ChevronDown size={14} />
+                <Chevron size="sm" open={accountOpen} />
               </button>
               {accountOpen && (
                 <div className="account-menu" role="menu">

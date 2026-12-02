@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { ChevronDown, Search } from "lucide-react";
-import { Button } from "./kit";
+import { Button, Chevron } from "./kit";
 import { chooseMenuPlacement, intersectBounds } from "./menuPosition";
 import type { MenuAlign, MenuPlacement } from "./menuPosition";
 
@@ -76,7 +76,7 @@ export function Select<T extends string>({
           </option>
         ))}
       </select>
-      <ChevronDown size={14} aria-hidden="true" />
+      <ChevronDown aria-hidden="true" />
     </span>
   );
   return label ? (
@@ -508,7 +508,7 @@ export function Menu({
         onClick={() => setOpen((v) => !v)}
       >
         {label}
-        {label ? <ChevronDown size={13} aria-hidden="true" /> : null}
+        {label ? <Chevron size="sm" /> : null}
       </Button>
       {open && (
         <span

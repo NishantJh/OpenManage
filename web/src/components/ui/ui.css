@@ -155,6 +155,18 @@
 /* A row of fields lines up at the top: label, then input. Help text under one input then hangs
    below the row and never lifts that input above its neighbours. A button or bare control in
    the row drops by the label height so it sits level with the inputs. */
+/* Two fields side by side; one column on a phone, with the same gap between fields. */
+.ui-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .ui-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .ui-controls-row {
   --row-label-h: calc(var(--fs-label) * 1.45 + 5px);
   --row-ctl-h: var(--ctl-h-md, 40px);
@@ -266,8 +278,15 @@
 }
 .ui-select-wrap > svg {
   position: absolute;
-  right: 11px;
+  right: 8px;
   top: 50%;
+  box-sizing: content-box;
+  width: 12px;
+  height: 12px;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  stroke-width: 2.75;
   transform: translateY(-50%);
   pointer-events: none;
   color: var(--muted);
@@ -1023,17 +1042,61 @@
 }
 .ui-disclosure-action {
   margin-left: auto;
-  color: var(--primary);
-  font-size: var(--fs-label);
+  display: inline-flex;
 }
-.ui-disclosure .ui-hide {
-  display: none;
+
+/* One dropdown/fold-out arrow everywhere: a chevron in a small round chip that turns when open.
+   Raw <details> summaries draw the same chip with ::after (theme.css). */
+.ui-chev {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+  transition:
+    transform var(--ease),
+    background-color var(--ease),
+    color var(--ease);
 }
-.ui-disclosure[open] .ui-show {
-  display: none;
+.ui-chev svg {
+  width: 12px;
+  height: 12px;
 }
-.ui-disclosure[open] .ui-hide {
-  display: inline;
+.ui-chev-sm {
+  width: 18px;
+  height: 18px;
+}
+.ui-chev-sm svg {
+  width: 11px;
+  height: 11px;
+}
+.ui-chev.is-open,
+[aria-expanded="true"] > .ui-chev,
+[aria-expanded="true"] .ui-chev,
+details[open] > summary .ui-chev {
+  transform: rotate(180deg);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+:where(summary, button, a):hover > .ui-chev,
+:where(summary, button, a):hover .ui-chev {
+  color: var(--text);
+}
+.ui-chev-up {
+  transform: rotate(180deg);
+}
+.ui-chev-up.is-open,
+[aria-expanded="true"] .ui-chev-up {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-chev {
+    transition: none;
+  }
 }
 .ui-disclosure-body {
   min-width: 0;
@@ -1550,10 +1613,20 @@
 }
 .tz-input {
   display: flex;
-  gap: 8px;
-  flex: 1 1 340px;
+  gap: 12px;
+  flex: 2 1 340px;
   min-width: 0;
   flex-wrap: wrap;
+}
+/* The pair is a group of fields, not a button: it sits on the row's label line like its
+   sibling fields instead of taking the button offset. */
+.ui-controls-row:has(> .ui-field) > .tz-input,
+.ui-controls-row > .tz-input {
+  margin-top: 0;
+}
+.tz-input > .ui-field {
+  flex: 1 1 180px;
+  min-width: 0;
 }
 .tz-input select {
   flex: 0 1 180px;
@@ -1915,6 +1988,16 @@
   border-radius: 10px;
   background: var(--surface);
 }
+.guest-pass-preview .roaming-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.guest-pass-preview .roaming-head small {
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
 .guest-pass-preview .roaming-network .notice {
   margin: 0;
 }
@@ -2103,10 +2186,18 @@
   .ui-card-actions .ui-btn {
     flex: 1 1 auto;
   }
+  /* Phone: a short action (link, Refresh, Add) stays on the title row, top right; it only
+     drops to its own full-width row when it holds a search box or the title needs the room. */
   .ui-card-head {
     flex-wrap: wrap;
   }
+  .ui-card-title {
+    flex: 1 1 150px;
+  }
   .ui-card-action {
+    margin-left: auto;
+  }
+  .ui-card-action:has(.search, .ui-search) {
     width: 100%;
   }
   .ui-card-action .search {
@@ -2677,8 +2768,15 @@ details.table-card > .ui-table-wrap {
   font-size: var(--fs-small);
 }
 @media (max-width: 640px) {
+  /* Three short tiles still fit one row on a phone; 2 + 1 left a lone tile. */
   .ui-health-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ui-health-tile {
+    padding: 12px 6px;
+  }
+  .ui-health-tile b {
+    font-size: 22px;
   }
   .ui-firmware-ready {
     flex-wrap: wrap;
@@ -2718,15 +2816,15 @@ details.table-card > .ui-table-wrap {
   color: var(--muted);
   font-size: var(--fs-label);
 }
-/* UX6: page tabs scroll sideways on a phone instead of wrapping to a second row. */
+/* UX6: every tab row scrolls sideways on a phone instead of wrapping to a second row. */
 @media (max-width: 760px) {
-  .page-tabs .ui-tabs {
+  .ui-tabs {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .page-tabs .ui-tabs a,
-  .page-tabs .ui-tabs button {
+  .ui-tabs a,
+  .ui-tabs button {
     flex: none;
   }
 }
@@ -2856,12 +2954,6 @@ details.table-card > .ui-table-wrap {
   padding-top: var(--space-3);
   border-top: 1px solid var(--line);
 }
-.wifi-net-foot .ui-btn svg {
-  transition: transform var(--dur-2) var(--ease-out);
-}
-.wifi-net-foot .ui-btn[aria-expanded="true"] svg {
-  transform: rotate(180deg);
-}
 .wifi-net-details {
   display: grid;
   gap: var(--space-2);
@@ -2873,8 +2965,9 @@ details.table-card > .ui-table-wrap {
   margin: 0;
 }
 @media (max-width: 760px) {
+  /* Two short buttons share one row instead of stacking full width. */
   .wifi-net-actions .ui-btn {
-    width: 100%;
+    flex: 1 1 0;
   }
 }
 .wifi-pass-bare {

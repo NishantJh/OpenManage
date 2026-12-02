@@ -184,7 +184,7 @@ export default function WifiFleetSettings({
             />
             {option === "ieee80211w" ? (
               <Select
-                label="Protected management frames (802.11w)"
+                label="802.11w mode"
                 value={value}
                 onChange={setValue}
                 disabled={busy}

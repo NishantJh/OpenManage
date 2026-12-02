@@ -20,8 +20,20 @@
 .ipam-head-tight {
   margin-bottom: var(--space-2);
 }
+/* Same pill as the other counts (tabs, fold-outs), set off from the title. */
 .ipam-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
   margin-left: var(--space-2);
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 600 var(--fs-label) var(--font);
+  letter-spacing: 0;
+  vertical-align: 3px;
 }
 .ipam-subnets {
   display: grid;

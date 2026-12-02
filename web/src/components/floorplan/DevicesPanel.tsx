@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ChevronUp, Trash2, Wifi } from "lucide-react";
-import { Button, Tabs, timeAgo } from "../ui";
+import { Trash2, Wifi } from "lucide-react";
+import { Button, Chevron, Tabs, timeAgo } from "../ui";
 import ApPollStatus from "../ApPollStatus";
 import type {
   Device,
@@ -207,7 +207,7 @@ export default function DevicesPanel({
           onClick={() => setOpen(!open)}
         >
           <span>{clients.length === 1 ? "1 device" : clients.length + " devices"}</span>
-          <ChevronUp size={16} aria-hidden="true" />
+          <Chevron up />
         </Button>
         <div id="fp-sheet-body" className="fp-sheet-body">
           {body}

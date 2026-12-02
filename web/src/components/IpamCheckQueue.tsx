@@ -131,7 +131,7 @@ export default function IpamCheckQueue({
         <div>
           <h2>
             Check my addresses
-            {count > 0 && <span className="ipam-source ipam-count">{count}</span>}
+            {count > 0 && <span className="ipam-count">{count}</span>}
           </h2>
           <p>
             Conflicts, DHCP settings and pool advice in one list, worst first. One at a time.

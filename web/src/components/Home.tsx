@@ -737,8 +737,8 @@ export default function Home({
               if (!card) return null;
               return (
                 <div className="home-customize-row" key={id}>
-                  <span>{card.label}</span>
-                  <div className="ui-card-actions">
+                  <span className="home-customize-label">{card.label}</span>
+                  <div className="home-customize-actions">
                     <Button
                       variant="icon"
                       size="sm"
