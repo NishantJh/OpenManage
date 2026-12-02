@@ -8,6 +8,7 @@ import (
 )
 
 func TestStateCache(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{"network.lan.proto": "static", "network.lan.ipaddr": "192.168.1.1"}
 
 	t.Run("get on an empty cache is a miss", func(t *testing.T) {
@@ -77,6 +78,7 @@ func TestStateCache(t *testing.T) {
 }
 
 func TestCopyUCIConfig(t *testing.T) {
+	t.Parallel()
 	src := uciConfig{"network.lan.proto": "static", "network.lan.ipaddr": "192.168.1.1"}
 
 	t.Run("the copy equals the source", func(t *testing.T) {
@@ -110,6 +112,7 @@ func TestCopyUCIConfig(t *testing.T) {
 // TestStateCacheConcurrentAccess runs the cache's own operations from several goroutines at
 // once; run with -race (the task asks for it).
 func TestStateCacheConcurrentAccess(t *testing.T) {
+	t.Parallel()
 	var c stateCache
 	var wg sync.WaitGroup
 	for i := 0; i < 8; i++ {

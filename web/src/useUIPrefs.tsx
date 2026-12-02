@@ -151,3 +151,7 @@ export function useUIPrefsContext(): UIPrefsController {
   if (!value) throw new Error("useUIPrefsContext must be used inside UIPrefsProvider");
   return value;
 }
+
+export function useOptionalUIPrefs(): UIPrefsController | null {
+  return useContext(UIPrefsContext);
+}

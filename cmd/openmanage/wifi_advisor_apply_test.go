@@ -22,6 +22,7 @@ func radioCfg(band string, channel int, htmode, txpower string) uciConfig {
 }
 
 func TestAdvisorRadioPlanCombinesPowerAndChannel(t *testing.T) {
+	t.Parallel()
 	devices := []roamingDevice{
 		planTestDevice("d1", "Main router", radioCfg("5g", 36, "VHT80", "20")),
 		planTestDevice("d2", "Living room AP", radioCfg("2g", 6, "HT20", "18")),
@@ -75,6 +76,7 @@ func itemValue(t *testing.T, plan advisorRadioPlan, device, setting string) stri
 }
 
 func TestAdvisorRadioPlanClampsAndSkipsAutomaticPower(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"wireless.radio0": "wifi-device", "wireless.radio0.band": "5g", "wireless.radio0.channel": "36",
 		"wireless.radio0.htmode": "VHT80", "wireless.radio0.txpower": "7",
@@ -103,6 +105,7 @@ func TestAdvisorRadioPlanClampsAndSkipsAutomaticPower(t *testing.T) {
 }
 
 func TestAdvisorRadioPlanSkipsWhenNoChannelFits(t *testing.T) {
+	t.Parallel()
 	cfg := radioCfg("5g", 36, "VHT80", "20")
 	cfg["wireless.radio0.channels"] = "36 40 44 48 52 56 60 64"
 	cfg2 := radioCfg("5g", 36, "VHT80", "20")
@@ -126,6 +129,7 @@ func TestAdvisorRadioPlanSkipsWhenNoChannelFits(t *testing.T) {
 }
 
 func TestAdvisorRadioPlanSkipsMissingSnapshot(t *testing.T) {
+	t.Parallel()
 	rep := advisorReport{Suggestions: []advisorSuggestion{{Code: "sticky_clients", Kind: "setting", DeviceIDs: []string{"d2"}}}}
 	plan := buildAdvisorRadioPlan(rep, []roamingDevice{planTestDevice("d2", "Hall AP", nil)}, map[string]string{"d2": "access_point"}, time.Now())
 	if len(plan.Batches) != 0 || len(plan.Skipped) != 1 || !strings.Contains(plan.Skipped[0].Reason, "no stored configuration snapshot") {
@@ -134,6 +138,7 @@ func TestAdvisorRadioPlanSkipsMissingSnapshot(t *testing.T) {
 }
 
 func TestAdvisorRadioPlanListsPhysical(t *testing.T) {
+	t.Parallel()
 	rep := advisorReport{Suggestions: []advisorSuggestion{
 		{Code: "weak_coverage", Kind: "physical", Title: "Weak Wi-Fi in the bedroom"},
 	}}
@@ -144,6 +149,7 @@ func TestAdvisorRadioPlanListsPhysical(t *testing.T) {
 }
 
 func TestBuildAdvisorRadioPlanDFSRadar(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"wireless.radio1":         "wifi-device",
 		"wireless.radio1.band":    "5g",
@@ -172,6 +178,7 @@ func TestBuildAdvisorRadioPlanDFSRadar(t *testing.T) {
 }
 
 func TestBuildAdvisorRadioPlanTwoDFSMovesStayDistinct(t *testing.T) {
+	t.Parallel()
 	mkCfg := func(ch string) uciConfig {
 		return uciConfig{
 			"wireless.radio1":         "wifi-device",
@@ -210,6 +217,7 @@ func TestBuildAdvisorRadioPlanTwoDFSMovesStayDistinct(t *testing.T) {
 }
 
 func TestBuildAdvisorRadioPlanDFSSkipDeduplicated(t *testing.T) {
+	t.Parallel()
 	rep := advisorReport{
 		Suggestions: []advisorSuggestion{
 			{Code: "dfs_radar", Kind: "setting", Devices: []string{"Unknown AP"}, DeviceIDs: []string{"d9"}},

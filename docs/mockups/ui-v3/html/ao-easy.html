@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AE4 — Easy AP setup, 4 steps (UI v3 mockup)</title>
+  <link rel="stylesheet" href="ob-v3.css">
+  <style>
+    .only-expert{display:none} html[data-mode="expert"] .only-expert{display:block} html[data-mode="expert"] .only-simple{display:none}
+    .easy-step-title{margin:0 0 4px;font-size:18px}
+    .easy-mode-box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface-2);display:none}
+    html[data-mode="expert"] .easy-mode-box{display:block}
+    .easy-mode-notes{margin:8px 0 0;padding-left:18px;font-size:12.5px}
+    .easy-expected-out{display:block;margin-top:4px;font-family:ui-monospace,monospace}
+    .easy-searching{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--surface-2)}
+    .easy-searching-text{display:flex;flex-direction:column;gap:2px}
+    .easy-spinner{width:22px;height:22px;border-radius:50%;background:conic-gradient(var(--primary) 0 90deg,var(--line) 90deg 360deg);-webkit-mask:radial-gradient(circle,transparent 6px,#000 7px);mask:radial-gradient(circle,transparent 6px,#000 7px)}
+    .easy-tips{display:flex;flex-direction:column;gap:10px}
+    .ui-dl .only-expert{display:none!important} html[data-mode="expert"] .ui-dl .only-expert{display:grid!important}
+    .easy-found-meta code{background:none;padding:0}
+    .easy-found-lead{font-weight:400;margin:0 0 10px;font-size:13px}
+    .easy-found-list{display:flex;flex-direction:column;gap:10px}
+    .easy-found-card{display:flex;gap:14px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface)}
+    .easy-found-meta{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+    .easy-found-meta code,.easy-found-card dd code{font-size:12.5px}
+    @media (max-width:640px){.easy-found-card{flex-direction:column;align-items:stretch}}
+</style>
+</head>
+<body>
+
+  <div class="mock-view ui-flow-overlay-full is-active" data-view="step1">
+    <div class="ui-flow ui-flow-full" role="dialog" aria-modal="true">
+      <aside class="ui-flow-rail"><div class="ui-flow-brand"><span class="ui-flow-brand-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-router" aria-hidden="true"><rect width="20" height="8" x="2" y="14" rx="2"></rect><path d="M6.01 18H6"></path><path d="M10.01 18H10"></path><path d="M15 10v4"></path><path d="M17.84 7.17a4 4 0 0 0-5.66 0"></path><path d="M20.66 4.34a8 8 0 0 0-11.31 0"></path></svg></span><b>OpenManage</b></div><div class="ui-flow-art"><svg class="ui-art" width="72" height="72" viewBox="0 0 64 64" role="img" aria-label="ap desk, online"><rect class="ui-art-body" x="12" y="24" width="40" height="26" rx="7"></rect><path class="ui-art-line" d="M22 24V10M42 24V10"></path><circle class="ui-art-led ui-art-led-online" cx="32" cy="38" r="2.6"></circle></svg></div><div class="ui-flow-ident"><h2>Add a new access point</h2><p>Prepare a brand-new OpenWrt device in four steps, then plug it into your router.</p></div><ol class="ui-flow-steps"><li class="ui-flow-step current"><span class="ui-flow-dot">1</span><span>Copy this line</span></li><li class="ui-flow-step todo"><span class="ui-flow-dot">2</span><span>Cable &amp; run it</span></li><li class="ui-flow-step todo"><span class="ui-flow-dot">3</span><span>Plug into router</span></li><li class="ui-flow-step todo"><span class="ui-flow-dot">4</span><span>Add it</span></li></ol></aside>
+      <section class="ui-flow-main">
+        <div class="ui-flow-top"><div class="ui-flow-top-row"><span class="ui-flow-count">Step 1 of 4</span><span class="ui-flow-stop"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg> Stop</span></div><div class="ui-flow-bar"><i style="width:25%"></i></div></div>
+        <h3 class="easy-step-title">Copy this line</h3>
+        <div class="easy-mode-box only-expert"><div class="ui-field-label">Address mode (ap_address_mode)</div><div class="ui-segment"><span class="on">Follow router (recommended)</span><span>Static address</span></div><ul class="easy-mode-notes muted"><li><b>Follow router:</b> gets its address from your router and re-finds it automatically if it moves.</li><li><b>Static address:</b> assigns one fixed address and keeps the classic 3-step manual check.</li></ul></div>
+        <div class="ui-callout ui-callout-warn"><div class="ui-callout-body"><strong class="ui-callout-title">You will leave your home network in the next step</strong><p>Your home network uses 192.168.1.x, the same as a brand-new device. Wait until Step 2 to disconnect so you can copy this line first.</p></div></div>
+        <p class="muted" style="font-size:12.5px">Copy this line now while this page is open. You will paste it into a terminal on this PC in the next step.</p>
+        <div class="ui-copy-block"><div class="ui-copy-row"><pre class="ui-copy-text">ssh root@192.168.1.1 'uci set dhcp.lan.ignore=&quot;1&quot;; uci set dhcp.lan.dhcpv6=&quot;disabled&quot;; uci set dhcp.lan.ra=&quot;disabled&quot;; uci set dhcp.lan.ndp=&quot;disabled&quot;; umask 077; f=/etc/dropbear/authorized_keys; mkdir -p /etc/dropbear; touch &quot;$f&quot;; chmod 600 &quot;$f&quot;; grep -qxF &quot;ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoSetupKeyOnlyNotReal openmanage&quot; &quot;$f&quot; || printf &quot;%s\n&quot; ... ; uci set network.lan.proto=&quot;dhcp&quot;; uci commit dhcp; uci commit network; echo &quot;Done. Unplug me and plug me into your router.&quot;; (sleep 2; /etc/init.d/odhcpd restart; /etc/init.d/network restart) &gt;/dev/null 2&gt;&amp;1 &amp;'</pre><span class="ui-btn ui-btn-secondary"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg> Copy</span></div></div>
+        <div class="ui-disclosure"><div class="ui-disclosure-head"><span>No terminal?</span><span class="ui-disclosure-action">Show ▾</span></div></div><div class="ui-disclosure"><div class="ui-disclosure-head"><span>Details</span><span class="ui-disclosure-action">Show ▾</span></div></div>
+        <div class="modal-actions"><span class="ui-btn ui-btn-secondary">Cancel</span><span class="ui-btn ui-btn-primary">Next</span></div>
+        <p class="ui-flow-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> OpenManage only prepares the new device's address so your router can adopt it safely.</p>
+      </section>
+    </div>
+  </div>
+  <div class="mock-view ui-flow-overlay-full" data-view="step2">
+    <div class="ui-flow ui-flow-full" role="dialog" aria-modal="true">
+      <aside class="ui-flow-rail"><div class="ui-flow-brand"><span class="ui-flow-brand-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-router" aria-hidden="true"><rect width="20" height="8" x="2" y="14" rx="2"></rect><path d="M6.01 18H6"></path><path d="M10.01 18H10"></path><path d="M15 10v4"></path><path d="M17.84 7.17a4 4 0 0 0-5.66 0"></path><path d="M20.66 4.34a8 8 0 0 0-11.31 0"></path></svg></span><b>OpenManage</b></div><div class="ui-flow-art"><svg class="ui-art" width="72" height="72" viewBox="0 0 64 64" role="img" aria-label="ap desk, online"><rect class="ui-art-body" x="12" y="24" width="40" height="26" rx="7"></rect><path class="ui-art-line" d="M22 24V10M42 24V10"></path><circle class="ui-art-led ui-art-led-online" cx="32" cy="38" r="2.6"></circle></svg></div><div class="ui-flow-ident"><h2>Add a new access point</h2><p>Prepare a brand-new OpenWrt device in four steps, then plug it into your router.</p></div><ol class="ui-flow-steps"><li class="ui-flow-step done"><span class="ui-flow-dot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><span>Copy this line</span></li><li class="ui-flow-step current"><span class="ui-flow-dot">2</span><span>Cable &amp; run it</span></li><li class="ui-flow-step todo"><span class="ui-flow-dot">3</span><span>Plug into router</span></li><li class="ui-flow-step todo"><span class="ui-flow-dot">4</span><span>Add it</span></li></ol></aside>
+      <section class="ui-flow-main">
+        <div class="ui-flow-top"><div class="ui-flow-top-row"><span class="ui-flow-count">Step 2 of 4</span><span class="ui-flow-stop"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg> Stop</span></div><div class="ui-flow-bar"><i style="width:50%"></i></div></div>
+        <h3 class="easy-step-title">Cable your PC to the new device and run it</h3>
+        <ol class="prep-steps"><li>Copy the line from the last step if you have not yet.</li><li>Unplug the cable (or leave the Wi-Fi) that connects this PC to your home network.</li><li>Cable this PC directly to the new device.</li><li>Open a terminal on this PC, paste the line and press Enter.</li></ol>
+        <div class="ui-callout ui-callout-ok"><div class="ui-callout-body"><strong class="ui-callout-title">What success looks like</strong><p>Wait until it prints: <code class="easy-expected-out">Done. Unplug me and plug me into your router.</code></p></div></div>
+        <div class="modal-actions"><span class="ui-btn ui-btn-secondary">Back</span><span class="ui-btn ui-btn-primary">I ran it</span></div>
+        <p class="ui-flow-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> OpenManage only prepares the new device's address so your router can adopt it safely.</p>
+      </section>
+    </div>
+  </div>
+  <div class="mock-view ui-flow-overlay-full" data-view="step3">
+    <div class="ui-flow ui-flow-full" role="dialog" aria-modal="true">
+      <aside class="ui-flow-rail"><div class="ui-flow-brand"><span class="ui-flow-brand-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-router" aria-hidden="true"><rect width="20" height="8" x="2" y="14" rx="2"></rect><path d="M6.01 18H6"></path><path d="M10.01 18H10"></path><path d="M15 10v4"></path><path d="M17.84 7.17a4 4 0 0 0-5.66 0"></path><path d="M20.66 4.34a8 8 0 0 0-11.31 0"></path></svg></span><b>OpenManage</b></div><div class="ui-flow-art"><svg class="ui-art" width="72" height="72" viewBox="0 0 64 64" role="img" aria-label="ap desk, online"><rect class="ui-art-body" x="12" y="24" width="40" height="26" rx="7"></rect><path class="ui-art-line" d="M22 24V10M42 24V10"></path><circle class="ui-art-led ui-art-led-online" cx="32" cy="38" r="2.6"></circle></svg></div><div class="ui-flow-ident"><h2>Add a new access point</h2><p>Prepare a brand-new OpenWrt device in four steps, then plug it into your router.</p></div><ol class="ui-flow-steps"><li class="ui-flow-step done"><span class="ui-flow-dot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><span>Copy this line</span></li><li class="ui-flow-step done"><span class="ui-flow-dot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><span>Cable &amp; run it</span></li><li class="ui-flow-step current"><span class="ui-flow-dot">3</span><span>Plug into router</span></li><li class="ui-flow-step todo"><span class="ui-flow-dot">4</span><span>Add it</span></li></ol></aside>
+      <section class="ui-flow-main">
+        <div class="ui-flow-top"><div class="ui-flow-top-row"><span class="ui-flow-count">Step 3 of 4</span><span class="ui-flow-stop"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg> Stop</span></div><div class="ui-flow-bar"><i style="width:75%"></i></div></div>
+        <h3 class="easy-step-title">Plug the new device into a LAN port of your router</h3>
+        <div class="ui-callout ui-callout-info"><div class="ui-callout-body"><strong class="ui-callout-title">Use a LAN port, not the Internet/WAN port</strong><p>Unplug the cable from this PC and plug the new device into <b>a LAN port (not the Internet/WAN port)</b> on your router. Reconnect this PC to your home network so OpenManage can find it.</p></div></div>
+        <div class="easy-searching"><span class="easy-spinner"></span><div class="easy-searching-text"><b>Looking for it</b><span class="muted">Checking every 5 seconds · Elapsed 0:12 · 24 checked</span></div></div>
+        <div class="modal-actions"><span class="ui-btn ui-btn-secondary">Back</span><span class="ui-btn ui-btn-secondary">Check now</span></div>
+        <p class="ui-flow-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> OpenManage only prepares the new device's address so your router can adopt it safely.</p>
+      </section>
+    </div>
+  </div>
+  <div class="mock-view ui-flow-overlay-full" data-view="step4-manual">
+    <div class="ui-flow ui-flow-full" role="dialog" aria-modal="true">
+      <aside class="ui-flow-rail"><div class="ui-flow-brand"><span class="ui-flow-brand-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-router" aria-hidden="true"><rect width="20" height="8" x="2" y="14" rx="2"></rect><path d="M6.01 18H6"></path><path d="M10.01 18H10"></path><path d="M15 10v4"></path><path d="M17.84 7.17a4 4 0 0 0-5.66 0"></path><path d="M20.66 4.34a8 8 0 0 0-11.31 0"></path></svg></span><b>OpenManage</b></div><div class="ui-flow-art"><svg class="ui-art" width="72" height="72" viewBox="0 0 64 64" role="img" aria-label="ap desk, online"><rect class="ui-art-body" x="12" y="24" width="40" height="26" rx="7"></rect><path class="ui-art-line" d="M22 24V10M42 24V10"></path><circle class="ui-art-led ui-art-led-online" cx="32" cy="38" r="2.6"></circle></svg></div><div class="ui-flow-ident"><h2>Add a new access point</h2><p>Prepare a brand-new OpenWrt device in four steps, then plug it into your router.</p></div><ol class="ui-flow-steps"><li class="ui-flow-step done"><span class="ui-flow-dot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><span>Copy this line</span></li><li class="ui-flow-step done"><span class="ui-flow-dot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><span>Cable &amp; run it</span></li><li class="ui-flow-step done"><span class="ui-flow-dot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><span>Plug into router</span></li><li class="ui-flow-step current" aria-current="step"><span class="ui-flow-dot">4</span><span>Add it</span></li></ol></aside>
+      <section class="ui-flow-main">
+        <div class="ui-flow-top"><div class="ui-flow-top-row"><span class="ui-flow-count">Step 4 of 4</span><span class="ui-flow-stop"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg> Stop</span></div><div class="ui-flow-bar"><i style="width:100%"></i></div></div>
+        <h3 class="easy-step-title">Find it in your router's list</h3>
+        <p>Find it by name <code>OM-AP-111111</code> in your router's device list, then type its address.</p>
+        <div class="ui-field"><label class="ui-field-label">Access point address</label><div class="ui-input" style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--muted);background:var(--surface)">192.168.1.37</div><p class="ui-field-help muted" style="font-size:12.5px">Enter the IPv4 address your router gave this device.</p></div>
+        <div class="modal-actions"><span class="ui-btn ui-btn-secondary">Back</span><span class="ui-btn ui-btn-secondary" style="opacity:.5">Check</span><span class="ui-btn ui-btn-primary" style="opacity:.5">Add this device</span></div>
+        <p class="ui-flow-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> OpenManage only prepares the new device's address so your router can adopt it safely.</p>
+      </section>
+    </div>
+  </div>
+  <div class="mock-view ui-flow-overlay-full" data-view="step4-one">
+    <div class="ui-flow ui-flow-full" role="dialog" aria-modal="true">
+      <aside class="ui-flow-rail"><div class="ui-flow-brand"><span class="ui-flow-brand-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-router" aria-hidden="true"><rect width="20" height="8" x="2" y="14" rx="2"></rect><path d="M6.01 18H6"></path><path d="M10.01 18H10"></path><path d="M15 10v4"></path><path d="M17.84 7.17a4 4 0 0 0-5.66 0"></path><path d="M20.66 4.34a8 8 0 0 0-11.31 0"></path></svg></span><b>OpenManage</b></div><div class="ui-flow-art"><svg class="ui-art" width="72" height="72" viewBox="0 0 64 64" role="img" aria-label="ap desk, online"><rect class="ui-art-body" x="12" y="24" width="40" height="26" rx="7"></rect><path class="ui-art-line" d="M22 24V10M42 24V10"></path><circle class="ui-art-led ui-art-led-online" cx="32" cy="38" r="2.6"></circle></svg></div><div class="ui-flow-ident"><h2>Add a new access point</h2><p>Prepare a brand-new OpenWrt device in four steps, then plug it into your router.</p></div><ol class="ui-flow-steps"><li class="ui-flow-step done"><span class="ui-flow-dot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><span>Copy this line</span></li><li class="ui-flow-step done"><span class="ui-flow-dot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><span>Cable &amp; run it</span></li><li class="ui-flow-step done"><span class="ui-flow-dot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><span>Plug into router</span></li><li class="ui-flow-step current"><span class="ui-flow-dot">4</span><span>Add it</span></li></ol></aside>
+      <section class="ui-flow-main">
+        <div class="ui-flow-top"><div class="ui-flow-top-row"><span class="ui-flow-count">Step 4 of 4</span><span class="ui-flow-stop"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg> Stop</span></div><div class="ui-flow-bar"><i style="width:100%"></i></div></div>
+        <h3 class="easy-step-title">Found a new device</h3>
+        <p class="easy-found-lead">Found a new OpenWrt device (MAC d8:47:32:aa:bb:cc) at 192.168.1.37. Add it?</p>
+        <div class="easy-found-card"><svg width="56" height="56" viewBox="0 0 64 64"><rect class="ui-art-body" x="12" y="24" width="40" height="26" rx="7"/><path class="ui-art-line" d="M22 24V10M42 24V10"/><circle class="ui-art-led ui-art-led-online" cx="32" cy="38" r="2.6"/></svg><dl class="ui-dl"><div><dt>Model</dt><dd>TP-Link Archer AX23</dd></div><div><dt>Name</dt><dd><code>OM-AP-111111</code></dd></div><div><dt>Address</dt><dd><code>192.168.1.37</code></dd></div><div><dt>MAC</dt><dd><code>d8:47:32:aa:bb:cc</code></dd></div><div class="only-expert"><dt>Host key</dt><dd><code>SHA256:9fK3vX2pLm8qRt4wYz1bN6cD5eH7jM0aQs8uW3xZ2yE</code></dd></div></dl></div>
+        <div class="modal-actions"><span class="ui-btn ui-btn-secondary">This is not mine</span><span class="ui-btn ui-btn-primary">Add it</span></div>
+        <p class="ui-flow-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> OpenManage only prepares the new device's address so your router can adopt it safely.</p>
+      </section>
+    </div>
+  </div>
+  <div class="mock-view ui-flow-overlay-full" data-view="step4-two">
+    <div class="ui-flow ui-flow-full" role="dialog" aria-modal="true">
+      <aside class="ui-flow-rail"><div class="ui-flow-brand"><span class="ui-flow-brand-icon"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-router" aria-hidden="true"><rect width="20" height="8" x="2" y="14" rx="2"></rect><path d="M6.01 18H6"></path><path d="M10.01 18H10"></path><path d="M15 10v4"></path><path d="M17.84 7.17a4 4 0 0 0-5.66 0"></path><path d="M20.66 4.34a8 8 0 0 0-11.31 0"></path></svg></span><b>OpenManage</b></div><div class="ui-flow-art"><svg class="ui-art" width="72" height="72" viewBox="0 0 64 64" role="img" aria-label="ap desk, online"><rect class="ui-art-body" x="12" y="24" width="40" height="26" rx="7"></rect><path class="ui-art-line" d="M22 24V10M42 24V10"></path><circle class="ui-art-led ui-art-led-online" cx="32" cy="38" r="2.6"></circle></svg></div><div class="ui-flow-ident"><h2>Add a new access point</h2><p>Prepare a brand-new OpenWrt device in four steps, then plug it into your router.</p></div><ol class="ui-flow-steps"><li class="ui-flow-step done"><span class="ui-flow-dot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><span>Copy this line</span></li><li class="ui-flow-step done"><span class="ui-flow-dot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><span>Cable &amp; run it</span></li><li class="ui-flow-step done"><span class="ui-flow-dot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 5 5L20 7"/></svg></span><span>Plug into router</span></li><li class="ui-flow-step current"><span class="ui-flow-dot">4</span><span>Add it</span></li></ol></aside>
+      <section class="ui-flow-main">
+        <div class="ui-flow-top"><div class="ui-flow-top-row"><span class="ui-flow-count">Step 4 of 4</span><span class="ui-flow-stop"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg> Stop</span></div><div class="ui-flow-bar"><i style="width:100%"></i></div></div>
+        <h3 class="easy-step-title">Choose your new access point</h3>
+        <p class="muted" style="font-size:12.5px">More than one prepared device answered. Pick yours, then tap Add it.</p>
+        <div class="easy-found-list"><div class="easy-found-card"><svg width="56" height="56" viewBox="0 0 64 64"><rect class="ui-art-body" x="12" y="24" width="40" height="26" rx="7"/><path class="ui-art-line" d="M22 24V10M42 24V10"/><circle class="ui-art-led ui-art-led-online" cx="32" cy="38" r="2.6"/></svg><div class="easy-found-meta"><b>TP-Link Archer AX23</b><span class="muted">OM-AP-111111 · <code>192.168.1.37</code> · <code>d8:47:32:aa:bb:cc</code></span></div><span class="ui-btn ui-btn-secondary">Choose</span></div><div class="easy-found-card"><svg width="56" height="56" viewBox="0 0 64 64"><rect class="ui-art-body" x="12" y="24" width="40" height="26" rx="7"/><path class="ui-art-line" d="M22 24V10M42 24V10"/><circle class="ui-art-led ui-art-led-online" cx="32" cy="38" r="2.6"/></svg><div class="easy-found-meta"><b>GL.iNet GL-MT3000</b><span class="muted">OM-AP-222222 · <code>192.168.1.42</code> · <code>9c:a2:f4:11:22:33</code></span></div><span class="ui-btn ui-btn-secondary">Choose</span></div></div>
+        <div class="modal-actions"><span class="ui-btn ui-btn-secondary">None of these are mine</span></div>
+        <p class="ui-flow-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> OpenManage only prepares the new device's address so your router can adopt it safely.</p>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var theme = q.get("theme");
+      if (theme === "dark" || theme === "light") {
+        document.documentElement.setAttribute("data-theme", theme);
+      }
+      var mode = q.get("mode");
+      if (mode === "expert" || mode === "simple") {
+        document.documentElement.setAttribute("data-mode", mode);
+      }
+      if (q.get("stress") === "1") {
+        document.documentElement.setAttribute("data-stress", "1");
+      }
+      var view = q.get("view");
+      if (view) {
+        var all = document.querySelectorAll(".mock-view");
+        var matched = false;
+        all.forEach(function (el) {
+          var on = el.getAttribute("data-view") === view;
+          el.classList.toggle("is-active", on);
+          if (on) matched = true;
+        });
+        if (!matched && all[0]) all[0].classList.add("is-active");
+      }
+    })();
+  </script>
+</body>
+</html>

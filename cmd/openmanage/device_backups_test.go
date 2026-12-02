@@ -59,6 +59,7 @@ func buildArchive(t *testing.T, entries ...tarEntry) []byte {
 }
 
 func TestInspectBackupArchiveDigestCoversPermissions(t *testing.T) {
+	t.Parallel()
 	a := buildArchive(t, tarEntry{name: "etc/shadow", body: "x"})
 	modeChanged := func() []byte {
 		var b bytes.Buffer
@@ -87,6 +88,7 @@ func dropbearKeyFile(pub ed25519.PublicKey, priv ed25519.PrivateKey) string {
 }
 
 func TestInspectBackupArchiveReadsHostKeyAndAuthorizedKeys(t *testing.T) {
+	t.Parallel()
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	sshPub, _ := ssh.NewPublicKey(pub)
 	archive := buildArchive(t,
@@ -108,6 +110,7 @@ func TestInspectBackupArchiveReadsHostKeyAndAuthorizedKeys(t *testing.T) {
 }
 
 func TestInspectBackupArchiveAcceptsServiceSymlinks(t *testing.T) {
+	t.Parallel()
 	a := buildArchive(t,
 		tarEntry{name: "etc/config/system", body: "x"},
 		tarEntry{name: "etc/rc.d/S95foo", typeflag: tar.TypeSymlink, link: "../init.d/foo"})
@@ -124,6 +127,7 @@ func TestInspectBackupArchiveAcceptsServiceSymlinks(t *testing.T) {
 }
 
 func TestInspectBackupArchiveDigestIgnoresTimestamps(t *testing.T) {
+	t.Parallel()
 	a := buildArchive(t, tarEntry{name: "etc/config/system", body: "x", mtime: time.Unix(1000, 0)})
 	b := buildArchive(t, tarEntry{name: "etc/config/system", body: "x", mtime: time.Unix(2000, 0)})
 	c := buildArchive(t, tarEntry{name: "etc/config/system", body: "y", mtime: time.Unix(1000, 0)})
@@ -142,6 +146,7 @@ func TestInspectBackupArchiveDigestIgnoresTimestamps(t *testing.T) {
 }
 
 func TestInspectBackupArchiveRejectsUnsafeInput(t *testing.T) {
+	t.Parallel()
 	many := make([]tarEntry, archiveMaxEntries+1)
 	for i := range many {
 		many[i] = tarEntry{name: "etc/f" + strings.Repeat("x", i%5) + string(rune('a'+i%26)) + string(rune('a'+i/26%26)) + string(rune('a'+i/676)), body: "x"}
@@ -179,6 +184,7 @@ func TestInspectBackupArchiveRejectsUnsafeInput(t *testing.T) {
 }
 
 func TestDropbearFingerprintRejectsMalformedKeys(t *testing.T) {
+	t.Parallel()
 	for _, in := range []string{"", "abc", dropbearKeyFile(make([]byte, 31), make(ed25519.PrivateKey, 64)), strings.Repeat("\xff", 40)} {
 		if dropbearEd25519Fingerprint([]byte(in)) != "" {
 			t.Fatalf("malformed key %q must yield no fingerprint", in)
@@ -187,6 +193,7 @@ func TestDropbearFingerprintRejectsMalformedKeys(t *testing.T) {
 }
 
 func TestBackupCiphertextIsBoundToDeviceAndBackup(t *testing.T) {
+	t.Parallel()
 	key := bytes.Repeat([]byte{9}, 32)
 	dev1, dev2 := "550e8400-e29b-41d4-a716-446655440000", "550e8400-e29b-41d4-a716-446655440001"
 	b1, b2 := "650e8400-e29b-41d4-a716-446655440000", "650e8400-e29b-41d4-a716-446655440001"
@@ -208,6 +215,7 @@ func TestBackupCiphertextIsBoundToDeviceAndBackup(t *testing.T) {
 }
 
 func TestBackupDigestIsKeyedAndSeparateFromConfigDigest(t *testing.T) {
+	t.Parallel()
 	k1, k2 := bytes.Repeat([]byte{1}, 32), bytes.Repeat([]byte{2}, 32)
 	d1, d2 := backupDigest(k1, "x"), backupDigest(k1, "x")
 	if d1 != d2 || d1 == backupDigest(k2, "x") {
@@ -219,6 +227,7 @@ func TestBackupDigestIsKeyedAndSeparateFromConfigDigest(t *testing.T) {
 }
 
 func TestNewBackupIDIsValidUUID(t *testing.T) {
+	t.Parallel()
 	a, err := newBackupID()
 	if err != nil || !validUUID(a) {
 		t.Fatalf("id %q err %v", a, err)
@@ -229,6 +238,7 @@ func TestNewBackupIDIsValidUUID(t *testing.T) {
 }
 
 func TestParseBackupBoard(t *testing.T) {
+	t.Parallel()
 	got := parseBackupBoard(`{"board_name":"tplink,archer-c7-v2","release":{"version":"24.10.4","target":"ath79/generic"}}`)
 	if got != (backupBoard{Name: "tplink,archer-c7-v2", Target: "ath79/generic", Release: "24.10.4"}) {
 		t.Fatalf("got %+v", got)
@@ -239,6 +249,7 @@ func TestParseBackupBoard(t *testing.T) {
 }
 
 func TestDeviceJobGuardAllowsOneJobPerDevice(t *testing.T) {
+	t.Parallel()
 	var g deviceJobs
 	if !g.tryStart("a") || g.tryStart("a") || !g.tryStart("b") {
 		t.Fatal("one job per device, independent across devices")
@@ -250,6 +261,7 @@ func TestDeviceJobGuardAllowsOneJobPerDevice(t *testing.T) {
 }
 
 func TestBackupEndpointRoles(t *testing.T) {
+	t.Parallel()
 	dev, backup := "550e8400-e29b-41d4-a716-446655440000", "650e8400-e29b-41d4-a716-446655440000"
 	base := "/api/devices/" + dev + "/backups"
 	for _, tc := range []struct {
@@ -301,6 +313,7 @@ func TestBackupEndpointRoles(t *testing.T) {
 }
 
 func TestBackupOperationIsFixedAndReadOnly(t *testing.T) {
+	t.Parallel()
 	if backupOperation.Class != operationRead || backupOperation.OutputLimit != 4<<20 {
 		t.Fatal("backup is a read operation capped at 4 MiB")
 	}
@@ -313,6 +326,7 @@ func TestBackupOperationIsFixedAndReadOnly(t *testing.T) {
 }
 
 func TestBackupWithoutEd25519HostKeyIsFlaggedCannotRestore(t *testing.T) {
+	t.Parallel()
 	var b deviceBackup
 	b.HostKeyFingerprint = ""
 	if b.CannotRestore != "" {

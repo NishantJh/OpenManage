@@ -35,6 +35,7 @@ func avp(code uint32, flags byte, vendor uint32, value []byte) []byte {
 }
 
 func TestParseInnerPAP(t *testing.T) {
+	t.Parallel()
 	good := append(avp(avpUserName, avpFlagMandator, 0, []byte("alice")),
 		avp(avpUserPassword, avpFlagMandator, 0, []byte("correct horse\x00\x00\x00"))...)
 	user, pass, err := parseInnerPAP(good)
@@ -59,6 +60,7 @@ func TestParseInnerPAP(t *testing.T) {
 }
 
 func TestEAPPacketRoundTrip(t *testing.T) {
+	t.Parallel()
 	p := eapPacket{code: eapCodeRequest, id: 7, typ: eapTypeTTLS, data: []byte{ttlsFlagStart}}
 	got, err := parseEAP(p.encode())
 	if err != nil || got.code != p.code || got.id != 7 || got.typ != eapTypeTTLS || !bytes.Equal(got.data, p.data) {
@@ -77,6 +79,7 @@ func TestEAPPacketRoundTrip(t *testing.T) {
 }
 
 func TestTTLSFragmentation(t *testing.T) {
+	t.Parallel()
 	e := &eapSession{pending: bytes.Repeat([]byte{1}, 2*ttlsFragmentSize+10), lastReqID: 5}
 	first := e.firstFragment()
 	if first.id != 6 || first.data[0] != ttlsFlagLength|ttlsFlagMore || binary.BigEndian.Uint32(first.data[1:5]) != uint32(2*ttlsFragmentSize+10) {
@@ -93,6 +96,7 @@ func TestTTLSFragmentation(t *testing.T) {
 }
 
 func TestMPPEKeyAttrsDecrypt(t *testing.T) {
+	t.Parallel()
 	request := radius.New(radius.CodeAccessRequest, testRADIUSSecret)
 	msk := bytes.Repeat([]byte{0xab}, 32)
 	msk = append(msk, bytes.Repeat([]byte{0xcd}, 32)...)
@@ -120,6 +124,7 @@ func TestMPPEKeyAttrsDecrypt(t *testing.T) {
 // TestTTLSSessionHandshake drives the in-memory TLS server with a real TLS client
 // and checks both sides export the same MSK and the inner data arrives.
 func TestTTLSSessionHandshake(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	caDER, caKey, err := newRADIUSCA(now)
 	if err != nil {
@@ -206,6 +211,7 @@ func FuzzParseInnerPAP(f *testing.F) {
 }
 
 func TestEAPSessionsReplaceAbandoned(t *testing.T) {
+	t.Parallel()
 	var table eapSessions
 	now := time.Now()
 	add := func(device, station string, at time.Time) string {

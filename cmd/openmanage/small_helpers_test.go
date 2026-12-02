@@ -9,6 +9,7 @@ import (
 )
 
 func TestQualificationIDs(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name    string
 		records []firmwareHardwareQualification
@@ -44,6 +45,7 @@ func TestQualificationIDs(t *testing.T) {
 }
 
 func TestD0name(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name      string
 		decisions []autochannel.Decision
@@ -78,6 +80,7 @@ func TestD0name(t *testing.T) {
 }
 
 func TestFloorImageGeometry(t *testing.T) {
+	t.Parallel()
 	crop := &floorCrop{X: 0.1, Y: 0.2, W: 0.5, H: 0.6}
 	cases := []struct {
 		name  string
@@ -105,6 +108,7 @@ func TestFloorImageGeometry(t *testing.T) {
 }
 
 func TestDigestServerTime(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		in   time.Time

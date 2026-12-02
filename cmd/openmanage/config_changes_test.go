@@ -7,6 +7,7 @@ import (
 )
 
 func TestHostnameValidation(t *testing.T) {
+	t.Parallel()
 	f, ok := settingsField("system.hostname")
 	if !ok {
 		t.Fatal("system.hostname missing from settings catalog")
@@ -24,6 +25,7 @@ func TestHostnameValidation(t *testing.T) {
 }
 
 func TestHostnameAcceptedInSettingsBatch(t *testing.T) {
+	t.Parallel()
 	f, ok := settingsField("system.hostname")
 	if !ok {
 		t.Fatal("system.hostname missing from catalog")
@@ -34,6 +36,7 @@ func TestHostnameAcceptedInSettingsBatch(t *testing.T) {
 }
 
 func TestLegacySingleConfigChangeRoutesRemoved(t *testing.T) {
+	t.Parallel()
 	removed := map[string]bool{
 		"GET /api/config-settings":                             true,
 		"GET /api/devices/{id}/config-changes":                 true,
@@ -49,6 +52,7 @@ func TestLegacySingleConfigChangeRoutesRemoved(t *testing.T) {
 }
 
 func TestChangeOperationsAreAdminOnlyWritesWithFixedCommands(t *testing.T) {
+	t.Parallel()
 	for _, op := range changeOperations {
 		if op.Class != operationWrite || len(op.Roles) != 1 || op.Roles[0] != "admin" || op.Audit != auditTransactional {
 			t.Errorf("%s: class %s roles %v audit %s", op.Name, op.Class, op.Roles, op.Audit)
@@ -61,6 +65,7 @@ func TestChangeOperationsAreAdminOnlyWritesWithFixedCommands(t *testing.T) {
 }
 
 func TestRunWriteRefusesReadOperations(t *testing.T) {
+	t.Parallel()
 	res := (&deviceSession{}).runWrite(healthOperations[0], nil)
 	if res.Status != "error" || res.Error != "not a write operation" {
 		t.Fatalf("got %+v", res)

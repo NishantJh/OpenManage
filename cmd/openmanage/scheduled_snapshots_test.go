@@ -6,6 +6,7 @@ import (
 )
 
 func TestRetryTrackerHoldsBackRecentFailuresOnly(t *testing.T) {
+	t.Parallel()
 	var tr retryTracker
 	now := time.Now()
 	if got := tr.waiting(now, time.Minute); len(got) != 0 {

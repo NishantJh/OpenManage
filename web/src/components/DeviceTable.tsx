@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { navigate } from "../nav";
 import { useUIPrefsContext } from "../useUIPrefs";
-import type { Device } from "../types";
+import type { Device, Role } from "../types";
 import { isApOnlyMode, routerKindOf } from "../networkMode";
 import { useNetworkState } from "../networkState";
 import DeviceCards from "./devices/DeviceCards";
 import DevicesTable from "./devices/DevicesTable";
+import SqmOfferCard from "./sqm/SqmOfferCard";
 import {
   chipCounts,
   deviceChips,
@@ -22,22 +23,28 @@ export default function DeviceTable({
   loading,
   query,
   updateReady,
+  role = "readonly",
   error,
   onRefresh,
   onAdd,
   onAddRouter,
   onQuery,
+  routerSetupUnlocked = false,
+  onSetupRouter,
 }: {
   devices: Device[];
   filtered: Device[];
   loading: boolean;
   query: string;
   updateReady: Set<string>;
+  role?: Role;
   error?: string;
   onRefresh?: () => void;
   onAdd: () => void;
   onAddRouter?: () => void;
   onQuery: (query: string) => void;
+  routerSetupUnlocked?: boolean;
+  onSetupRouter?: (device: Device | null) => void;
 }) {
   const ui = useUIPrefsContext();
   const [status, setStatus] = useState<DeviceChip>("all");
@@ -92,6 +99,14 @@ export default function DeviceTable({
         />
       </div>
 
+      <SqmOfferCard
+        role={role}
+        devices={devices}
+        networkState={networkState}
+        variant="devices"
+        onApplied={onRefresh}
+      />
+
       {view === "cards" ? (
         <DeviceCards
           devices={devices}
@@ -106,6 +121,9 @@ export default function DeviceTable({
           onShowAll={() => setStatus("all")}
           apOnly={apOnly}
           routerKind={routerKind}
+          role={role}
+          routerSetupUnlocked={routerSetupUnlocked}
+          onSetupRouter={onSetupRouter}
         />
       ) : (
         <DevicesTable
@@ -125,6 +143,9 @@ export default function DeviceTable({
           expert={!ui.simple}
           apOnly={apOnly}
           routerKind={routerKind}
+          role={role}
+          routerSetupUnlocked={routerSetupUnlocked}
+          onSetupRouter={onSetupRouter}
         />
       )}
       {error && <div className="error">{error}</div>}

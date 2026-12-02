@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestValidDeviceRole(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		role string
@@ -25,6 +26,7 @@ func TestValidDeviceRole(t *testing.T) {
 }
 
 func TestTroublePhrase(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		code string
@@ -47,6 +49,7 @@ func TestTroublePhrase(t *testing.T) {
 }
 
 func TestUIPrefsFromJSON(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		raw  []byte

@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OB4 — SQM offer and setup flow (UI v3 mockup)</title>
+  <link rel="stylesheet" href="ob-v3.css">
+</head>
+<body>
+
+  <!-- View 1: Home SQM offer card (?view=home-offer) -->
+  <div class="mock-view is-active shell" data-view="home-offer">
+    <aside class="sidebar">
+      <div class="brand-link">
+        <div class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></div>
+        <div class="brand-text"><b>OpenManage</b><small>YOUR OPENWRT DEVICES</small></div>
+      </div>
+      <div class="nav-group">OVERVIEW</div>
+      <nav class="side-nav">
+        <a class="side-item on"><span class="side-tile ui-tile-blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span>Home</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-indigo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></span><span>Devices</span><span class="count">5</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-teal"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="2"/><path d="M18 8c0 3.6-3.9 7.4-5.4 8.8a1 1 0 0 1-1.2 0C9.9 15.4 6 11.6 6 8a6 6 0 0 1 12 0"/></svg></span><span>Map</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-green"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/></svg></span><span>Usage</span></a>
+      </nav>
+      <div class="nav-group">NETWORK</div>
+      <nav class="side-nav">
+        <a class="side-item"><span class="side-tile ui-tile-violet"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></span><span>Wi-Fi</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-amber"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></span><span>Guest Wi-Fi</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-red"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/></svg></span><span>Addresses</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-green"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></svg></span><span>Connections</span></a>
+      </nav>
+      <div class="nav-group">CARE</div>
+      <nav class="side-nav">
+        <a class="side-item"><span class="side-tile ui-tile-orange"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/></svg></span><span>Updates</span><span class="count">1</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9"/></svg></span><span>Activity</span></a>
+        <a class="side-item"><span class="side-tile"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/></svg></span><span>Settings</span></a>
+      </nav>
+      <div class="support-card">
+        <span>Free for personal use</span>
+        <div class="support-pills"><span class="support-pill">Ko-fi</span><span class="support-pill">PayPal</span></div>
+        <span>Commercial license</span>
+      </div>
+    </aside>
+    <div class="main">
+      <header class="topbar">
+        <span class="topbar-section">Home</span>
+        <div class="global-search"><span>Search devices, settings, actions</span><kbd>Ctrl K</kbd></div>
+        <div class="top-actions">
+          <div class="ui-mode"><span class="on"><span class="ui-mode-label">Simple</span></span><span><span class="ui-mode-label">Expert</span></span></div>
+          <span class="icon-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span><span class="icon-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="badge">5</span></span><span class="acct-pill"><span class="acct-avatar">DE</span><span class="acct-name">demo</span></span>
+        </div>
+      </header>
+      <main class="content">
+        <section class="home-hero">
+          <div>
+            <div class="home-hero-eye" style="display:flex;align-items:center;gap:6px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg> Good morning, demo</div>
+            <h2>Your network is up.<br>5 things need you.</h2>
+            <p>3 of 4 devices online, 5 phones and laptops connected</p>
+            <div class="home-hero-actions"><span class="hero-btn-primary">Fix the first one</span><span class="hero-btn-glass">Something&apos;s wrong?</span></div>
+          </div>
+          <div class="hero-pic">
+            <div class="hero-node"><div class="hero-tile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></div><b>Internet</b><span style="color:rgba(255,255,255,.78)">Working</span></div>
+            <div class="hero-node"><div class="hero-tile"><span class="hero-dot"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></div><b>Main router</b><span style="color:rgba(255,255,255,.78)">3 devices</span></div>
+            <div style="display:grid;gap:10px">
+              <div style="display:flex;align-items:center;gap:8px;font-size:11px"><div class="hero-tile" style="width:40px;height:40px;border-radius:12px"><span class="hero-dot"></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 20h.01"/><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></div><div><b>Living room AP</b><div style="opacity:.78">3 connected</div></div></div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:11px"><div class="hero-tile" style="width:40px;height:40px;border-radius:12px"><span class="hero-dot"></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 20h.01"/><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></div><div><b>Upstairs AP</b><div style="opacity:.78">2 connected</div></div></div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:11px"><div class="hero-tile" style="width:40px;height:40px;border-radius:12px"><span class="hero-dot" style="background:var(--warn)"></span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 20h.01"/><path d="m2 2 20 20"/></svg></div><div><b>Garage AP</b><div style="opacity:.78">Not answering</div></div></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="home-cols">
+          <div class="home-col">
+            <section class="ui-card sqm-offer-card">
+              <div class="ui-card-head">
+                <span class="ui-tile ui-tile-violet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span>
+                <div class="ui-card-title">
+                  <h2>Keep your internet smooth when it is busy.</h2>
+                  <p>Router · Main router</p>
+                </div>
+              </div>
+              <div class="ui-card-body">
+                <p class="sqm-offer-copy">When someone downloads a lot, video calls and games can lag. This feature keeps lag low. It needs a quick speed test (about 30 seconds, nothing is installed on your phone or PC). It slows the top speed a little (about 10%) in return for steady speed.</p>
+                <div class="sqm-offer-actions">
+                  <button type="button" class="ui-btn ui-btn-primary">Turn on</button>
+                  <button type="button" class="ui-btn ui-btn-secondary">Not now</button>
+                  <button type="button" class="ui-btn ui-btn-ghost">What does this do?</button>
+                </div>
+              </div>
+            </section>
+
+            <article class="ui-guided ui-guided-warm">
+              <div class="ui-guided-top"><span class="ui-guided-label"><i></i> Needs you · 1 of 5</span></div>
+              <div class="ui-guided-row">
+                <div><h3>Garage AP is offline</h3><div class="ui-guided-body"><p>It last answered 3 hours ago. Check its power and network cable.</p></div><div class="ui-guided-actions"><button type="button" class="ui-btn ui-btn-primary">Open device</button><button type="button" class="ui-btn ui-btn-ghost">Later</button></div></div>
+              </div>
+            </article>
+          </div>
+          <div class="home-col">
+            <div class="ui-home-kpis">
+              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Online</span><span class="ui-tile ui-tile-green"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/></svg></span></div><div class="ui-kpi-value num">3<span class="ui-kpi-sub">/4</span></div><span class="ui-pill ui-pill-bad"><i></i>Garage AP</span></div>
+              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Wi-Fi clients</span><span class="ui-tile ui-tile-indigo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg></span></div><div class="ui-kpi-value num">5</div><span class="muted" style="font-size:12px">3 on 5 GHz · 2 on 2.4 GHz</span></div>
+              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Data today</span><span class="ui-tile ui-tile-teal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></span></div><div class="ui-kpi-value num">200 MB</div><svg width="96" height="22" viewBox="0 0 96 22" fill="none"><path d="M2 20 L 94 3" stroke="var(--primary)" stroke-width="2" stroke-linecap="round"/></svg></div>
+              <div class="ui-kpi"><div class="ui-kpi-top"><span class="ui-kpi-label">Updates</span><span class="ui-tile ui-tile-orange"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/></svg></span></div><div class="ui-kpi-value num">1 ready</div><span class="muted" style="font-size:12px">Living room AP</span></div>
+            </div>
+            <div class="ui-card">
+              <div class="ui-card-head"><span class="ui-tile ui-tile-blue"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span><div class="ui-card-title"><h2>Do something</h2></div></div>
+              <div class="ui-card-body">
+                <div class="home-quick-grid">
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-blue" style="width:24px;height:24px;border-radius:7px">+</span>Add a device</span>
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-amber" style="width:24px;height:24px;border-radius:7px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/></svg></span>Share guest Wi-Fi</span>
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-violet" style="width:24px;height:24px;border-radius:7px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></span>Make Wi-Fi better</span>
+                  <span class="home-quick-btn"><span class="ui-tile ui-tile-green" style="width:24px;height:24px;border-radius:7px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95"/></svg></span>Back up a device</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- View 2: Home SQM offer expanded with Details open (?view=home-explain) -->
+  <div class="mock-view shell" data-view="home-explain">
+    <div class="main">
+      <header class="topbar">
+        <span class="topbar-section">Home</span>
+        <div class="global-search"><span>Search</span></div>
+        <div class="top-actions">
+          <div class="ui-mode"><span class="on"><span class="ui-mode-label">Simple</span></span><span><span class="ui-mode-label">Expert</span></span></div>
+          <span class="icon-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></span><span class="icon-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="badge">5</span></span><span class="acct-pill"><span class="acct-avatar">DE</span></span>
+        </div>
+      </header>
+      <main class="content">
+        <div class="home-cols">
+          <div class="home-col">
+            <section class="ui-card sqm-offer-card">
+              <div class="ui-card-head">
+                <span class="ui-tile ui-tile-violet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span>
+                <div class="ui-card-title">
+                  <h2>Keep your internet smooth when it is busy.</h2>
+                  <p>Router · Main router</p>
+                </div>
+              </div>
+              <div class="ui-card-body">
+                <p class="sqm-offer-copy">When someone downloads a lot, video calls and games can lag. This feature keeps lag low. It needs a quick speed test (about 30 seconds, nothing is installed on your phone or PC). It slows the top speed a little (about 10%) in return for steady speed.</p>
+                <div class="sqm-offer-actions">
+                  <button type="button" class="ui-btn ui-btn-primary">Turn on</button>
+                  <button type="button" class="ui-btn ui-btn-secondary">Not now</button>
+                  <button type="button" class="ui-btn ui-btn-ghost">What does this do?</button>
+                </div>
+                <div class="sqm-offer-explain">
+                  <p>Large downloads can fill up your router&apos;s queue, causing video calls to stutter and games to spike in delay. Setting a smooth limit leaves breathing room so smaller interactive traffic goes first.</p>
+                  <p class="muted">Nothing goes onto your phone or PC, and you review every setting before turning it on.</p>
+                  <div class="ui-disclosure">
+                    <div class="ui-disclosure-head"><span>Details</span><span class="ui-disclosure-action">Hide ▴</span></div>
+                    <div class="ui-disclosure-body">
+                      <p class="sqm-details-intro">Technical details (SQM with cake on OpenWrt):</p>
+                      <ul class="sqm-details-list">
+                        <li>Uses SQM with <code>cake</code> (<code>piece_of_cake.qos</code>) on <code>eth1</code>.</li>
+                        <li>Sets download and upload caps at 90% of measured speed (85% when speed test runs vary by more than 10%).</li>
+                        <li>Accounts for 44-byte framing overhead (about 1–3% speed cost) and turns off flow offloading so traffic passes through the shaper.</li>
+                        <li>Installs <code>sqm-scripts</code> and <code>kmod-sched-cake</code> if missing.</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- View 3: Step 1 Metered question (?view=step1-metered) -->
+  <div class="mock-view ui-flow-overlay-full" data-view="step1-metered">
+    <div class="ui-flow ui-flow-full" role="dialog" aria-modal="true">
+      <aside class="ui-flow-rail">
+        <div class="ui-flow-brand"><span class="ui-flow-brand-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></span><b>OpenManage</b></div>
+        <div class="ui-flow-art"><svg width="72" height="72" viewBox="0 0 64 64"><rect class="ui-art-body" x="6" y="30" width="52" height="20" rx="6"/><path class="ui-art-line" d="M16 30 14 12M48 30l2-18"/><circle class="ui-art-led ui-art-led-online" cx="16" cy="40" r="2.4"/><circle class="ui-art-led ui-art-led-offline" cx="24" cy="40" r="2.4"/><rect class="ui-art-port" x="36" y="36" width="5" height="8" rx="1.5"/><rect class="ui-art-port" x="44" y="36" width="5" height="8" rx="1.5"/></svg></div>
+        <div class="ui-flow-ident"><h2>Keep your internet smooth</h2><p>Main router</p></div>
+        <ol class="ui-flow-steps">
+          <li class="ui-flow-step current"><span class="ui-flow-dot">1</span><span>Data check</span></li>
+          <li class="ui-flow-step todo"><span class="ui-flow-dot">2</span><span>Speed test</span></li>
+          <li class="ui-flow-step todo"><span class="ui-flow-dot">3</span><span>Review plan</span></li>
+          <li class="ui-flow-step todo"><span class="ui-flow-dot">4</span><span>Result</span></li>
+        </ol>
+      </aside>
+      <section class="ui-flow-main">
+        <div class="ui-flow-top">
+          <div class="ui-flow-top-row"><span class="ui-flow-count">Step 1 of 4</span><span class="ui-flow-stop">× Stop</span></div>
+          <div class="ui-flow-bar"><i style="width:25%"></i></div>
+        </div>
+        <div class="sqm-step-body">
+          <h3>Is your internet limited by data?</h3>
+          <p class="muted">Make sure this app host connects to Main router by cable, not Wi-Fi. Test traffic uses your router&apos;s public address to reach a public speed server.</p>
+          <div class="ui-segment">
+            <span>No, unlimited</span>
+            <span class="on">Yes, limited by data</span>
+          </div>
+          <div class="ui-callout ui-callout-info">
+            <div class="ui-callout-body">Metered connection: one capped run, no schedule. Repeated background tests and heavy loaded checks stay off.</div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="ui-btn ui-btn-secondary">Cancel</button>
+            <button type="button" class="ui-btn ui-btn-primary">Start speed test</button>
+          </div>
+        </div>
+        <p class="ui-flow-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Nothing on your router changes until you confirm the plan.</p>
+      </section>
+    </div>
+  </div>
+
+  <!-- View 4: Step 2 Speed test progress (?view=step2-progress) -->
+  <div class="mock-view ui-flow-overlay-full" data-view="step2-progress">
+    <div class="ui-flow ui-flow-full" role="dialog" aria-modal="true">
+      <aside class="ui-flow-rail">
+        <div class="ui-flow-brand"><span class="ui-flow-brand-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/></svg></span><b>OpenManage</b></div>
+        <div class="ui-flow-art"><svg width="72" height="72" viewBox="0 0 64 64"><rect class="ui-art-body" x="6" y="30" width="52" height="20" rx="6"/><path class="ui-art-line" d="M16 30 14 12M48 30l2-18"/><circle class="ui-art-led ui-art-led-online" cx="16" cy="40" r="2.4"/></svg></div>
+        <div class="ui-flow-ident"><h2>Keep your internet smooth</h2><p>Main router</p></div>
+        <ol class="ui-flow-steps">
+          <li class="ui-flow-step done"><span class="ui-flow-dot">✓</span><span>Data check</span></li>
+          <li class="ui-flow-step current"><span class="ui-flow-dot">2</span><span>Speed test</span></li>
+          <li class="ui-flow-step todo"><span class="ui-flow-dot">3</span><span>Review plan</span></li>
+          <li class="ui-flow-step todo"><span class="ui-flow-dot">4</span><span>Result</span></li>
+        </ol>
+      </aside>
+      <section class="ui-flow-main">
+        <div class="ui-flow-top">
+          <div class="ui-flow-top-row"><span class="ui-flow-count">Step 2 of 4</span><span class="ui-flow-stop">× Stop</span></div>
+          <div class="ui-flow-bar"><i style="width:50%"></i></div>
+        </div>
+        <div class="sqm-step-body">
+          <h3>Running speed test (about 30 seconds)</h3>
+          <p class="muted">Measuring speed and lag under load from the OpenManage host. Nothing is installed on your phone or PC.</p>
+          <progress class="sqm-progress" value="10" max="100" aria-label="Speed test progress"></progress>
+          <p class="sqm-progress-status muted">Testing speed and lag… 2s of about 30s</p>
+          <div class="modal-actions">
+            <button type="button" class="ui-btn ui-btn-secondary">Back</button>
+          </div>
+        </div>
+        <p class="ui-flow-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Nothing on your router changes until you confirm the plan.</p>
+      </section>
+    </div>
+  </div>
+
+  <!-- View 5: Step 3 Review plan — Expert with Details open (?view=step3-preview) -->
+  <div class="mock-view ui-flow-overlay-full" data-view="step3-preview">
+    <div class="ui-flow ui-flow-full" role="dialog" aria-modal="true">
+      <aside class="ui-flow-rail">
+        <div class="ui-flow-brand"><span class="ui-flow-brand-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/></svg></span><b>OpenManage</b></div>
+        <div class="ui-flow-art"><svg width="72" height="72" viewBox="0 0 64 64"><rect class="ui-art-body" x="6" y="30" width="52" height="20" rx="6"/><path class="ui-art-line" d="M16 30 14 12M48 30l2-18"/><circle class="ui-art-led ui-art-led-online" cx="16" cy="40" r="2.4"/></svg></div>
+        <div class="ui-flow-ident"><h2>Keep your internet smooth</h2><p>Main router</p></div>
+        <ol class="ui-flow-steps">
+          <li class="ui-flow-step done"><span class="ui-flow-dot">✓</span><span>Data check</span></li>
+          <li class="ui-flow-step done"><span class="ui-flow-dot">✓</span><span>Speed test</span></li>
+          <li class="ui-flow-step current"><span class="ui-flow-dot">3</span><span>Review plan</span></li>
+          <li class="ui-flow-step todo"><span class="ui-flow-dot">4</span><span>Result</span></li>
+        </ol>
+      </aside>
+      <section class="ui-flow-main">
+        <div class="ui-flow-top">
+          <div class="ui-flow-top-row"><span class="ui-flow-count">Step 3 of 4</span><span class="ui-flow-stop">× Stop</span></div>
+          <div class="ui-flow-bar"><i style="width:75%"></i></div>
+        </div>
+        <div class="sqm-step-body">
+          <p>OpenManage measured your line and prepared a steady-speed setup for <strong>Main router</strong>.</p>
+          <div class="sqm-plan-box">
+            <b>Changes on Main router</b>
+            <ul class="sqm-plan-list">
+              <li>Packages needed before applying: sqm-scripts, kmod-sched-cake (installed from official router feeds).</li>
+              <li>Sets a steady ceiling on eth1 so downloads leave room for video calls and games.</li>
+            </ul>
+          </div>
+          <div class="sqm-plan-box">
+            <div class="ui-check"><span class="ui-check-box checked">✓</span><div><b>Turn off flow offloading while smooth internet runs</b><small>Offloading bypasses the shaper; this is the trade-off of smooth internet. Peak wired routing speed can drop slightly on very fast lines.</small></div></div>
+          </div>
+          <div class="ui-callout ui-callout-warn">
+            <div class="ui-callout-body"><strong class="ui-callout-title">Brief pause while applying</strong><p>Applying restarts traffic management: internet pauses a few seconds, Wi-Fi stays connected.</p></div>
+          </div>
+          <div class="ui-disclosure">
+            <div class="ui-disclosure-head"><span>Details</span><span class="ui-disclosure-action">Hide ▴</span></div>
+            <div class="ui-disclosure-body">
+              <dl class="sqm-details-grid">
+                <div><dt>Mode</dt><dd>SQM · cake (piece_of_cake.qos)</dd></div>
+                <div><dt>Target limits</dt><dd>193.9 Mbit/s (193860 kbps) down · 37.9 Mbit/s (37890 kbps) up (90% of measured 215.4 Mbit/s / 42.1 Mbit/s)</dd></div>
+                <div><dt>Framing overhead</dt><dd>ethernet, 44 bytes (1–3% speed cost)</dd></div>
+                <div><dt>Router CPU</dt><dd>ARMv8 Processor rev 4 (mt7986) (4 cores)</dd></div>
+              </dl>
+              <ul class="sqm-details-items">
+                <li><code>sqm.@queue[0].enabled</code> = <b>1</b> (was 0)</li>
+                <li><code>sqm.@queue[0].interface</code> = <b>eth1</b></li>
+                <li><code>sqm.@queue[0].download</code> = <b>193860</b></li>
+                <li><code>sqm.@queue[0].upload</code> = <b>37890</b></li>
+                <li><code>firewall.@defaults[0].flow_offloading</code> = <b>0</b> (was 1)</li>
+                <li><code>firewall.@defaults[0].flow_offloading_hw</code> = <b>0</b> (was 1)</li>
+              </ul>
+            </div>
+          </div>
+          <div class="sqm-ack-row"><div class="ui-check"><span class="ui-check-box"></span><div><b>I understand the internet pauses briefly while these settings apply</b></div></div></div>
+          <div class="modal-actions">
+            <button type="button" class="ui-btn ui-btn-secondary">Back</button>
+            <button type="button" class="ui-btn ui-btn-primary" disabled>Apply smooth internet</button>
+          </div>
+        </div>
+        <p class="ui-flow-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Nothing on your router changes until you confirm the plan.</p>
+      </section>
+    </div>
+  </div>
+
+  <!-- View 6: Step 4 Result — Before/After grades (?view=step4-result) -->
+  <div class="mock-view ui-flow-overlay-full" data-view="step4-result">
+    <div class="ui-flow ui-flow-full" role="dialog" aria-modal="true">
+      <aside class="ui-flow-rail">
+        <div class="ui-flow-brand"><span class="ui-flow-brand-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/></svg></span><b>OpenManage</b></div>
+        <div class="ui-flow-art"><svg width="72" height="72" viewBox="0 0 64 64"><rect class="ui-art-body" x="6" y="30" width="52" height="20" rx="6"/><path class="ui-art-line" d="M16 30 14 12M48 30l2-18"/><circle class="ui-art-led ui-art-led-online" cx="16" cy="40" r="2.4"/></svg></div>
+        <div class="ui-flow-ident"><h2>Keep your internet smooth</h2><p>Main router</p></div>
+        <ol class="ui-flow-steps">
+          <li class="ui-flow-step done"><span class="ui-flow-dot">✓</span><span>Data check</span></li>
+          <li class="ui-flow-step done"><span class="ui-flow-dot">✓</span><span>Speed test</span></li>
+          <li class="ui-flow-step done"><span class="ui-flow-dot">✓</span><span>Review plan</span></li>
+          <li class="ui-flow-step current"><span class="ui-flow-dot">4</span><span>Result</span></li>
+        </ol>
+      </aside>
+      <section class="ui-flow-main">
+        <div class="ui-flow-top">
+          <div class="ui-flow-top-row"><span class="ui-flow-count">Step 4 of 4</span><span class="ui-flow-stop">× Stop</span></div>
+          <div class="ui-flow-bar"><i style="width:100%"></i></div>
+        </div>
+        <div class="sqm-step-body">
+          <div class="ui-callout ui-callout-ok">
+            <div class="ui-callout-body"><strong class="ui-callout-title">Smooth internet is on for Main router</strong><p>Your router now keeps calls and games responsive when other devices download large files.</p></div>
+          </div>
+          <div class="sqm-grades">
+            <div class="sqm-grade-card">
+              <span class="sqm-grade-label">Before</span>
+              <div><span class="ui-pill ui-pill-warn"><i></i>Grade D</span></div>
+              <p class="sqm-grade-detail">Noticeable lag under load.</p>
+            </div>
+            <div class="sqm-grade-card">
+              <span class="sqm-grade-label">After</span>
+              <div><span class="ui-pill ui-pill-ok"><i></i>Grade A</span></div>
+              <p class="sqm-grade-detail">Calls and games stay smooth under load.</p>
+            </div>
+          </div>
+          <div class="ui-disclosure">
+            <div class="ui-disclosure-head"><span>Details</span><span class="ui-disclosure-action">Show ▾</span></div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="ui-btn ui-btn-primary">Done</button>
+          </div>
+        </div>
+        <p class="ui-flow-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> You can change these speed limits later in router Settings.</p>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var theme = q.get("theme");
+      if (theme === "dark" || theme === "light") document.documentElement.setAttribute("data-theme", theme);
+      var mode = q.get("mode");
+      if (mode === "expert" || mode === "simple") document.documentElement.setAttribute("data-mode", mode);
+      if (q.get("stress") === "1") document.documentElement.setAttribute("data-stress", "1");
+      var view = q.get("view");
+      if (view) {
+        var all = document.querySelectorAll(".mock-view");
+        var matched = false;
+        all.forEach(function (el) {
+          var on = el.getAttribute("data-view") === view;
+          el.classList.toggle("is-active", on);
+          if (on) matched = true;
+        });
+        if (!matched && all[0]) all[0].classList.add("is-active");
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -7,6 +7,7 @@ import (
 )
 
 func TestBuildCheckQueueOrderAndDedupe(t *testing.T) {
+	t.Parallel()
 	in := queueInput{
 		Conflicts: []ipamConflict{
 			{Kind: "x_note", IP: "192.168.1.9", Severity: severityNote, Message: "note"},
@@ -48,6 +49,7 @@ func TestBuildCheckQueueOrderAndDedupe(t *testing.T) {
 }
 
 func TestBuildCheckQueueEmpty(t *testing.T) {
+	t.Parallel()
 	if got := buildCheckQueue(queueInput{}); got == nil || len(got) != 0 {
 		t.Fatalf("want empty non-nil, got %#v", got)
 	}
@@ -56,6 +58,7 @@ func TestBuildCheckQueueEmpty(t *testing.T) {
 // A dual-MAC pair makes one conflict per MAC with the same kind and first address. The queue id
 // must still tell them apart (keyed MAC digest), so a Skip applies to one card only.
 func TestBuildCheckQueueConflictIDsForDualMACPair(t *testing.T) {
+	t.Parallel()
 	key := []byte("0123456789abcdef0123456789abcdef")
 	macA, macB := "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"
 	conflict := func(mac string) ipamConflict {
@@ -83,6 +86,7 @@ func TestBuildCheckQueueConflictIDsForDualMACPair(t *testing.T) {
 // P10: two cards about identical host entries stay separate queue items, so Skip and the guided
 // fixes apply to the section the person saw, not to whichever duplicate sorted first.
 func TestBuildCheckQueueKeysDHCPCardsBySection(t *testing.T) {
+	t.Parallel()
 	got := buildCheckQueue(queueInput{Cards: []queueCards{{DeviceID: "d1", Cards: []dhcpCheckCard{
 		{Kind: checkNoName, Key: "cfg_a", IP: "192.168.1.30", Title: "no name"},
 		{Kind: checkNoName, Key: "cfg_b", IP: "192.168.1.30", Title: "no name"},
@@ -93,6 +97,7 @@ func TestBuildCheckQueueKeysDHCPCardsBySection(t *testing.T) {
 }
 
 func TestFilterIPAMQueueSkipAndLater(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
 	items := []queueItem{{ID: "a"}, {ID: "b"}, {ID: "c"}}
 	later := now.Add(7 * 24 * time.Hour)

@@ -7,6 +7,7 @@ import (
 )
 
 func TestDiagRoams(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
 	since := t0
 	cases := []struct {

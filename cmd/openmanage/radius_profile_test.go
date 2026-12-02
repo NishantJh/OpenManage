@@ -11,6 +11,7 @@ import (
 )
 
 func TestValidSSID(t *testing.T) {
+	t.Parallel()
 	for ssid, want := range map[string]bool{"Home": true, "Café <5G> & co": true, "": false,
 		strings.Repeat("a", 33): false, "bad\nname": false, "\xff": false} {
 		if got := validSSID(ssid); got != want {
@@ -20,6 +21,7 @@ func TestValidSSID(t *testing.T) {
 }
 
 func TestAppleWiFiProfile(t *testing.T) {
+	t.Parallel()
 	caDER, _, err := newRADIUSCA(time.Now())
 	if err != nil {
 		t.Fatal(err)

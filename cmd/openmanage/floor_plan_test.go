@@ -8,6 +8,7 @@ import (
 )
 
 func TestFloorLayoutValidate(t *testing.T) {
+	t.Parallel()
 	good := floorLayout{
 		Rooms:      []floorRoom{{ID: "bed", Name: " Bedroom ", X: 0, Y: 0, W: 4, H: 3}},
 		Placements: []floorPlacement{{DeviceID: "11111111-1111-4111-8111-111111111111", X: 2, Y: 1}},
@@ -43,6 +44,7 @@ func TestFloorLayoutValidate(t *testing.T) {
 }
 
 func TestFloorWallsValidate(t *testing.T) {
+	t.Parallel()
 	good := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", W: 4, H: 3,
 		Walls: &floorWalls{N: "brick", E: "glass", S: "open", W: "concrete"}}}}
 	if err := good.validate(); err != nil {
@@ -87,6 +89,7 @@ func TestFloorWallsValidate(t *testing.T) {
 }
 
 func TestFloorLayoutOldJSONKeepsWallsAbsent(t *testing.T) {
+	t.Parallel()
 	const old = `{"rooms":[{"id":"a","name":"A","x":0,"y":0,"w":4,"h":3}],"placements":[]}`
 	var l floorLayout
 	if err := json.Unmarshal([]byte(old), &l); err != nil {
@@ -105,6 +108,7 @@ func TestFloorLayoutOldJSONKeepsWallsAbsent(t *testing.T) {
 }
 
 func TestFloorLayoutDefaultWallValidate(t *testing.T) {
+	t.Parallel()
 	for _, m := range wallMaterials {
 		l := floorLayout{DefaultWall: m.Name}
 		if err := l.validate(); err != nil {
@@ -120,6 +124,7 @@ func TestFloorLayoutDefaultWallValidate(t *testing.T) {
 }
 
 func TestFloorLayoutFloors(t *testing.T) {
+	t.Parallel()
 	good := floorLayout{
 		Floors: []floor{{ID: "ground", Name: " Ground "}, {ID: "first", Name: "First"}},
 		Rooms: []floorRoom{
@@ -166,6 +171,7 @@ func TestFloorLayoutFloors(t *testing.T) {
 }
 
 func TestFloorLayoutOnFloor(t *testing.T) {
+	t.Parallel()
 	l := floorLayout{
 		Floors: []floor{{ID: "ground", Name: "Ground"}, {ID: "first", Name: "First"}},
 		Rooms: []floorRoom{
@@ -205,6 +211,7 @@ func TestFloorLayoutOnFloor(t *testing.T) {
 }
 
 func TestFloorLayoutOldJSONKeepsFloorsAbsent(t *testing.T) {
+	t.Parallel()
 	const old = `{"rooms":[{"id":"a","name":"A","x":0,"y":0,"w":4,"h":3}],"placements":[]}`
 	var l floorLayout
 	if err := json.Unmarshal([]byte(old), &l); err != nil {
@@ -223,6 +230,7 @@ func TestFloorLayoutOldJSONKeepsFloorsAbsent(t *testing.T) {
 }
 
 func TestFloorLayoutImageValidate(t *testing.T) {
+	t.Parallel()
 	ok := floorLayout{Image: &floorImage{X: 1, Y: 2, WidthM: 20}}
 	if err := ok.validate(); err != nil {
 		t.Fatalf("valid image placement rejected: %v", err)
@@ -241,6 +249,7 @@ func TestFloorLayoutImageValidate(t *testing.T) {
 }
 
 func TestFloorLayoutDoorsValidate(t *testing.T) {
+	t.Parallel()
 	good := floorLayout{
 		Floors: []floor{{ID: "g", Name: "Ground"}, {ID: "f", Name: "First"}},
 		Rooms: []floorRoom{
@@ -320,6 +329,7 @@ func TestFloorLayoutDoorsValidate(t *testing.T) {
 }
 
 func TestFloorLayoutOldJSONKeepsDoorsAbsent(t *testing.T) {
+	t.Parallel()
 	const old = `{"rooms":[{"id":"a","name":"A","x":0,"y":0,"w":4,"h":3}],"placements":[]}`
 	var l floorLayout
 	if err := json.Unmarshal([]byte(old), &l); err != nil {
@@ -338,6 +348,7 @@ func TestFloorLayoutOldJSONKeepsDoorsAbsent(t *testing.T) {
 }
 
 func TestFloorLayoutGroupsValidate(t *testing.T) {
+	t.Parallel()
 	// Valid L-shaped room (two edge-touching parts on the same floor) and 3-part U-shape:
 	goodL := floorLayout{Rooms: []floorRoom{
 		{ID: "r1", Name: "Living room", X: 0, Y: 0, W: 6, H: 4, Group: "living"},
@@ -402,6 +413,7 @@ func TestFloorLayoutGroupsValidate(t *testing.T) {
 }
 
 func TestFloorLayoutOldJSONKeepsGroupAbsent(t *testing.T) {
+	t.Parallel()
 	const old = `{"rooms":[{"id":"a","name":"A","x":0,"y":0,"w":4,"h":3}],"placements":[]}`
 	var l floorLayout
 	if err := json.Unmarshal([]byte(old), &l); err != nil {
@@ -420,6 +432,7 @@ func TestFloorLayoutOldJSONKeepsGroupAbsent(t *testing.T) {
 }
 
 func TestFloorLayoutDoorBoundsAndGroupLookup(t *testing.T) {
+	t.Parallel()
 	// Door NaN / Inf and > floorPlanMaxDoors rejections.
 	nanDoor := floorLayout{
 		Rooms: []floorRoom{{ID: "r1", Name: "Hall", X: 0, Y: 0, W: 4, H: 4}},

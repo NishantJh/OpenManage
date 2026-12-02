@@ -43,6 +43,7 @@ var userWriteNotUser = map[string]string{
 }
 
 func TestUserEditsGoThroughSetUserFact(t *testing.T) {
+	t.Parallel()
 	entries, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)
@@ -90,6 +91,7 @@ func TestUserEditsGoThroughSetUserFact(t *testing.T) {
 }
 
 func TestUserWriteNotUserEntriesExist(t *testing.T) {
+	t.Parallel()
 	// A stale allow-list entry hides a real writer after a rename, so each name must still exist.
 	fset := token.NewFileSet()
 	entries, _ := os.ReadDir(".")

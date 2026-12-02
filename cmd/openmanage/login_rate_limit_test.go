@@ -8,6 +8,7 @@ import (
 )
 
 func TestLoginRateLimiterBlocksAfterFailureLimitAndExpires(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, time.October, 20, 12, 0, 0, 0, time.UTC)
 	limiter := newLoginRateLimiter(3, 10*time.Minute, 5*time.Minute, 10)
 	for i := 0; i < 2; i++ {
@@ -30,6 +31,7 @@ func TestLoginRateLimiterBlocksAfterFailureLimitAndExpires(t *testing.T) {
 }
 
 func TestLoginRateLimiterResetsAfterSuccessfulLogin(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, time.October, 20, 12, 0, 0, 0, time.UTC)
 	limiter := newLoginRateLimiter(2, time.Minute, time.Minute, 10)
 	limiter.recordFailure("192.0.2.11", now)
@@ -44,6 +46,7 @@ func TestLoginRateLimiterResetsAfterSuccessfulLogin(t *testing.T) {
 }
 
 func TestLoginRateLimiterBoundsMemory(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, time.October, 20, 12, 0, 0, 0, time.UTC)
 	limiter := newLoginRateLimiter(3, time.Minute, time.Minute, 2)
 	limiter.recordFailure("192.0.2.1", now)
@@ -55,6 +58,7 @@ func TestLoginRateLimiterBoundsMemory(t *testing.T) {
 }
 
 func TestLoginClientIPUsesPeerAddress(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		remote string
 		want   string
@@ -70,6 +74,7 @@ func TestLoginClientIPUsesPeerAddress(t *testing.T) {
 }
 
 func TestWriteLoginRateLimitedSetsRetryAfter(t *testing.T) {
+	t.Parallel()
 	rec := httptest.NewRecorder()
 	writeLoginRateLimited(rec, 1500*time.Millisecond)
 	if rec.Code != http.StatusTooManyRequests {

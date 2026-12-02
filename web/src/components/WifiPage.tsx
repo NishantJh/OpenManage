@@ -18,6 +18,7 @@ import WifiSuggestions from "./WifiSuggestions";
 import WifiAccessPoints from "./WifiAccessPoints";
 import WifiScore from "./WifiScore";
 import WifiUsteerCard from "./WifiUsteerCard";
+import MeshGroupsCard from "./mesh/MeshGroupsCard";
 import { Callout, Disclosure, Tabs, WidgetBoundary } from "./ui";
 
 type Tab = "networks" | "clients" | "roaming" | "channels";
@@ -170,6 +171,13 @@ export default function WifiPage({
                   onOpenRoaming={() => changeTab("roaming")}
                   onChanged={onChanged}
                 />
+                <WidgetBoundary name="Mesh">
+                  <MeshGroupsCard
+                    role={role}
+                    simple={simple}
+                    onOpenRoaming={() => changeTab("roaming")}
+                  />
+                </WidgetBoundary>
               </div>
               {isAdmin && (
                 <div className="ui-device-col">
@@ -301,7 +309,7 @@ export default function WifiPage({
             title="Auto channel"
             desc="Optional, off by default. Re-picks 5 GHz and 6 GHz channels every hour by congestion, with a 60 second rollback on every change."
           >
-            <AutoChannel onChanged={onChanged} />
+            <AutoChannel onChanged={onChanged} simple={simple} />
           </Section>
         )}
       </div>

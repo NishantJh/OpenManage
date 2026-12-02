@@ -107,6 +107,7 @@ func testSession(t *testing.T, ctx context.Context, commands map[string]fakeComm
 }
 
 func TestRunOperationResults(t *testing.T) {
+	t.Parallel()
 	s := testSession(t, context.Background(), map[string]fakeCommand{
 		"ok":   {output: " fine \n"},
 		"fail": {output: "partial", exit: 1},
@@ -144,6 +145,7 @@ func TestRunOperationResults(t *testing.T) {
 }
 
 func TestRunOperationRefusesWriteOperations(t *testing.T) {
+	t.Parallel()
 	write := readOperation("commit", "Commit", "uci commit")
 	write.Class = operationWrite
 	write.Audit = auditTransactional
@@ -155,6 +157,7 @@ func TestRunOperationRefusesWriteOperations(t *testing.T) {
 }
 
 func TestDeviceSessionClosesWhenContextEnds(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	s := testSession(t, ctx, map[string]fakeCommand{"slow": {delay: 3 * time.Second}})
@@ -169,6 +172,7 @@ func TestDeviceSessionClosesWhenContextEnds(t *testing.T) {
 }
 
 func TestRequireOperationRoles(t *testing.T) {
+	t.Parallel()
 	ops := []operation{readOperation("a", "A", "uptime")}
 	adminOnly := ops[0]
 	adminOnly.Roles = []string{"admin"}

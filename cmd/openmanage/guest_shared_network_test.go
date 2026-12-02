@@ -13,6 +13,7 @@ func mkCfg(pairs map[string]string) uciConfig {
 }
 
 func TestGuestRadiosEnabledAndOrdered(t *testing.T) {
+	t.Parallel()
 	cfg := mkCfg(map[string]string{
 		"wireless.radio0": "wifi-device", "wireless.radio0.band": "2g",
 		"wireless.radio1": "wifi-device", "wireless.radio1.band": "5g",
@@ -32,6 +33,7 @@ func TestGuestRadiosEnabledAndOrdered(t *testing.T) {
 }
 
 func TestPlanGuestNetworkSkipsWithReasons(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		input  guestDeviceInput
@@ -78,6 +80,7 @@ func TestPlanGuestNetworkSkipsWithReasons(t *testing.T) {
 }
 
 func TestSortGuestDevicesAccessPointsFirst(t *testing.T) {
+	t.Parallel()
 	entries := []guestDevicePlan{
 		{DeviceID: "r", Role: "router"},
 		{DeviceID: "a1", Role: "access_point"},
@@ -90,6 +93,7 @@ func TestSortGuestDevicesAccessPointsFirst(t *testing.T) {
 }
 
 func TestGuestPlanStillFresh(t *testing.T) {
+	t.Parallel()
 	radios := []guestRadioPlan{{Band: "2g", Radio: "radio0", Section: "om_guest_radio0"}}
 	live := mkCfg(map[string]string{"wireless.radio0": "wifi-device"})
 	if got := guestPlanStillFresh(live, "Guests", radios); got != "" {
@@ -113,6 +117,7 @@ func TestGuestPlanStillFresh(t *testing.T) {
 }
 
 func TestValidateGuestSSIDAndPassphrase(t *testing.T) {
+	t.Parallel()
 	if validateGuestSSID("") == "" {
 		t.Fatal("empty ssid accepted")
 	}
@@ -137,18 +142,21 @@ func TestValidateGuestSSIDAndPassphrase(t *testing.T) {
 }
 
 func TestGuestSectionName(t *testing.T) {
+	t.Parallel()
 	if got := guestSectionName("radio0"); got != "om_guest_radio0" {
 		t.Fatalf("got %q", got)
 	}
 }
 
 func TestGuestNetworkFactKey(t *testing.T) {
+	t.Parallel()
 	if got := guestNetworkFactKey("d1", "om_guest_radio0"); got != "d1|om_guest_radio0" {
 		t.Fatalf("got %q", got)
 	}
 }
 
 func TestGuestRunOutcome(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name    string
 		entries []guestDevicePlan
@@ -170,6 +178,7 @@ func TestGuestRunOutcome(t *testing.T) {
 }
 
 func TestGuestNetworkNameHonoursLabel(t *testing.T) {
+	t.Parallel()
 	cfg := mkCfg(map[string]string{
 		"network.lan": "interface",
 		"wireless.g0": "wifi-iface", "wireless.g0.network": "lan",
@@ -184,6 +193,7 @@ func TestGuestNetworkNameHonoursLabel(t *testing.T) {
 }
 
 func TestGuestAccessPointsWithLabel(t *testing.T) {
+	t.Parallel()
 	cfg := mkCfg(map[string]string{
 		"network.lan": "interface",
 		"wireless.g0": "wifi-iface", "wireless.g0.network": "lan",
@@ -206,6 +216,7 @@ func TestGuestAccessPointsWithLabel(t *testing.T) {
 }
 
 func TestGuestValuesMatchWithMetadata(t *testing.T) {
+	t.Parallel()
 	real := `{"values":{".anonymous":false,".type":"wifi-iface",".name":"om_guest_radio0","ssid":"G","network":"lan","isolate":"1","device":"radio0"}}`
 	if !guestValuesMatch(real, "G") {
 		t.Fatal("real ubus output with metadata must match")
@@ -223,6 +234,7 @@ func TestGuestValuesMatchWithMetadata(t *testing.T) {
 }
 
 func TestGuestSectionPresent(t *testing.T) {
+	t.Parallel()
 	if !guestSectionPresent(`{"values":{".anonymous":false,"ssid":"G"}}`) {
 		t.Fatal("section with values is present")
 	}

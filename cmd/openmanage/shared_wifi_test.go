@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestSharedWifiKeyRoundTrip(t *testing.T) {
+	t.Parallel()
 	key := sharedWifiKey("Home Wi-Fi", "5g")
 	ssid, band, ok := parseSharedWifiKey(key)
 	if !ok || ssid != "Home Wi-Fi" || band != "5g" {
@@ -14,6 +15,7 @@ func TestSharedWifiKeyRoundTrip(t *testing.T) {
 }
 
 func TestSharedWifiWinner(t *testing.T) {
+	t.Parallel()
 	profiles := []sharedWifiProfile{
 		{Key: "k", ScopeKind: scopeAll},
 		{Key: "k", ScopeKind: scopeRole, ScopeRef: "ap", Encryption: "sae"},
@@ -31,6 +33,7 @@ func TestSharedWifiWinner(t *testing.T) {
 }
 
 func TestSharedWifiFingerprint(t *testing.T) {
+	t.Parallel()
 	key := []byte("01234567890123456789012345678901")
 	a := sharedWifiFingerprint(key, "correct-horse")
 	if a != sharedWifiFingerprint(key, "correct-horse") {

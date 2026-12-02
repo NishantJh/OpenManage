@@ -8,6 +8,7 @@ import (
 )
 
 func TestParseSwconfigARL(t *testing.T) {
+	t.Parallel()
 	t.Run("header and entries", func(t *testing.T) {
 		text := `Address resolution table
 Port 0: MAC 00:11:22:33:44:55 VID 1
@@ -74,6 +75,7 @@ Port 4: MAC 00:11:22:33:44:04 VID 1
 }
 
 func TestSwconfigHasARL(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		help string
@@ -96,6 +98,7 @@ func TestSwconfigHasARL(t *testing.T) {
 }
 
 func TestSwconfigARLCommand(t *testing.T) {
+	t.Parallel()
 	t.Run("valid names build the command", func(t *testing.T) {
 		for _, name := range []string{"switch0", "eth0.1", "mt7530-1", "_x"} {
 			cmd, ok := swconfigARLCommand(name)
@@ -114,6 +117,7 @@ func TestSwconfigARLCommand(t *testing.T) {
 }
 
 func TestSwconfigARLCommandUsesOnlyStockTools(t *testing.T) {
+	t.Parallel()
 	cmd, ok := swconfigARLCommand("switch0")
 	if !ok {
 		t.Fatal("the tested switch name was refused")

@@ -1640,6 +1640,11 @@ export type AutoChannelRadio = {
   reason: string;
   clients?: number;
   checked_at?: string;
+  // Radar region from `iw reg get` (docs/dfs-india.md IN1). UNSET or unknown means the
+  // country has no radar rules, so DFS channels cannot start.
+  dfs_region?: string;
+  country?: string;
+  dfs_note?: string;
 };
 export type AutoChannelChange = {
   id: number;
@@ -2206,6 +2211,12 @@ export type MeshNodeView = {
   wpad_package?: string;
   wpad_variant: string;
 };
+export type MeshLinkHealth = {
+  status: "ok" | "weak" | "down" | "unknown";
+  signal_dbm?: number;
+  peers: number;
+  detail: string;
+};
 export type MeshView = {
   ready: boolean;
   mesh_id: string;
@@ -2215,6 +2226,19 @@ export type MeshView = {
   warnings: string[];
   wpad: MeshWpad;
   nodes: MeshNodeView[];
+  link_health?: MeshLinkHealth;
+  wifi_link_enabled?: boolean;
+};
+export type MeshPreview = {
+  band: "5g" | "2g" | string;
+  channel: string;
+  mesh_id: string;
+  nodes: MeshNodeView[];
+  blockers: string[];
+  warnings: string[];
+  rollback_seconds: number;
+  unplug_required: boolean;
+  notes: string[];
 };
 export type MeshApplyNodeResult = {
   device_id: string;
@@ -2451,4 +2475,230 @@ export type ApplyOffloadResponse = {
   status: "applied" | "rolled_back" | "failed";
   detail: string;
   state: DeviceOffloadState;
+};
+
+export type FirstContactAddressMode = "follow" | "static";
+export type FirstContactDisconnect = "yes" | "no" | "unknown";
+
+export type FirstContactPlan = {
+  role: string;
+  address: string;
+  netmask: string;
+  gateway?: string;
+  subnet: string;
+  subnets: string[];
+  needs_command: boolean;
+  ssh_command?: string;
+  block?: string;
+  undo_command: string;
+  luci_paths: { version: string; steps: string[]; verified: boolean }[];
+  pc_warning: boolean;
+  notes: string[];
+  // AE1 fields (omitted while apOnlyUnlocked is false on the server).
+  address_mode?: FirstContactAddressMode;
+  setup_run_id?: string;
+  expires_at?: string;
+  pc_needs_disconnect?: FirstContactDisconnect;
+};
+
+export type FirstContactFoundDevice = {
+  address: string;
+  mac: string;
+  hostname: string;
+  model: string;
+  host_key_fingerprint: string;
+};
+
+export type FirstContactFindFallback = "type_address" | "need_subnet";
+
+export type FirstContactFindResult = {
+  found: FirstContactFoundDevice[];
+  scanned: number;
+  done: boolean;
+  fallback?: FirstContactFindFallback;
+};
+
+export type FirstContactAdoptResult = Device & {
+  warning?: string;
+};
+
+export type SqmCpu = {
+  cores: number;
+  model: string;
+};
+
+export type SqmSpeedTest = {
+  down_mbps: number;
+  up_mbps: number;
+  idle_ms: number;
+  loaded_ms: number;
+  host: string;
+  metered: boolean;
+  tested_at: string;
+  varies?: boolean;
+};
+
+export type SqmTcStats = {
+  known: boolean;
+  interface?: string;
+  sent_bytes: number;
+  sent_packets: number;
+  dropped: number;
+  overlimits: number;
+  requeues: number;
+  backlog_bytes: number;
+  backlog_packets: number;
+  peak_delay_ms?: number;
+};
+
+export type SqmPlanItem = {
+  key: string;
+  group: string;
+  label: string;
+  before: string;
+  after: string;
+  reason: string;
+  sealed?: boolean;
+};
+
+export type SqmPlan = {
+  interface: string;
+  download_kbps: number;
+  upload_kbps: number;
+  qdisc: string;
+  script: string;
+  overhead: number;
+  link_layer: string;
+  needs_packages: string[];
+  warnings: string[];
+  notes: string[];
+  items: SqmPlanItem[];
+};
+
+export type SqmGrade = {
+  letter: string;
+  increase_ms: number;
+  detail: string;
+};
+
+export type SqmOfferState = {
+  enabled: boolean;
+  installed: boolean;
+  packages: string[];
+  speed?: SqmSpeedTest;
+  cpu: SqmCpu;
+  stats: SqmTcStats;
+  plan: SqmPlan;
+  grade: SqmGrade;
+  not_now: boolean;
+  offload_on: boolean;
+  warnings: string[];
+};
+
+export type SqmSpeedTestResponse = {
+  speed: SqmSpeedTest;
+  state: SqmOfferState;
+};
+
+export type SqmApplyResponse = {
+  status: string;
+  detail: string;
+  change_id: number;
+};
+
+export type SqmTunerMode = "ask" | "auto";
+
+export type SqmTunerSettings = {
+  mode: SqmTunerMode;
+  scheduled_tests: boolean;
+  updated_at: string;
+};
+
+export type SqmTunerSuggestion = {
+  action: "raise" | "lower" | "";
+  current_kbps: number;
+  recommended_kbps: number;
+  min_kbps: number;
+  max_kbps: number;
+  reason: string;
+  bounds: string;
+};
+
+export type SqmTunerState = {
+  settings: SqmTunerSettings;
+  suggestion: SqmTunerSuggestion;
+  history: SqmSpeedTest[] | null;
+};
+
+export type SqmTunerRunResult = {
+  mode: SqmTunerMode;
+  applied: boolean;
+  busy?: boolean;
+  suggestion?: SqmTunerSuggestion;
+  status?: string;
+  detail?: string;
+};
+
+export type SqmTunerApplyResult = {
+  status: string;
+  detail: string;
+};
+
+export type RouterSetupProbe = {
+  role: string;
+  mode: "fresh" | "adopt";
+  wan_type: "" | "dhcp" | "pppoe" | "static";
+  wan_username?: string;
+  lan_address: string;
+  lan_netmask: string;
+  dhcp_start?: string;
+  dhcp_limit?: string;
+  suggested_address?: string;
+  suggested_netmask?: string;
+  suggested_dhcp_start?: string;
+  suggested_dhcp_limit?: string;
+  backup_verified: boolean;
+  first_contact: boolean;
+  first_contact_detail?: string;
+  blocked: string[];
+  notes: string[];
+};
+
+export type RouterSetupAnswers = {
+  wan_type: "dhcp" | "pppoe" | "static";
+  wan_username?: string;
+  address: string;
+  lan_netmask: string;
+  dhcp_start: string;
+  dhcp_limit: string;
+  name: string;
+  country?: string;
+  ssid?: string;
+  timezone: string;
+  zone_name: string;
+  cpu_cores?: number;
+  sqm_chosen?: boolean;
+};
+
+export type SetupStageRecord = {
+  name: string;
+  status: string;
+  detail: string;
+  change_id?: number;
+};
+
+export type SetupRunRecord = {
+  id: number;
+  device_id?: string;
+  status: "applying" | "done" | "partial" | "failed";
+  detail: string;
+  stages: SetupStageRecord[];
+  created_at?: string;
+  finished_at?: string | null;
+};
+
+export type RouterSetupApplyResponse = {
+  run: SetupRunRecord;
+  passphrase?: string;
+  device_password?: string;
 };

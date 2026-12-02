@@ -18,6 +18,7 @@ func reachRayNear(t *testing.T, got, want, tolerance float64, label string) {
 }
 
 func TestEstimateReachNoWallsIsAnalyticCircle(t *testing.T) {
+	t.Parallel()
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 20, H: 20}}}
 	ap := reachAPInput{ID: "ap", X: 10, Y: 10}
 	res := estimateReach(layout, []reachAPInput{ap}, 5, nil)
@@ -35,6 +36,7 @@ func TestEstimateReachNoWallsIsAnalyticCircle(t *testing.T) {
 }
 
 func TestEstimateReachBrickWallHalvesTheFarSide(t *testing.T) {
+	t.Parallel()
 	// A narrow, deep room with a brick east wall and open other sides: east reach is about half of
 	// west. The depth keeps the plan extent clear of the analytic 13.7 m so nothing is clipped.
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 2, H: 20,
@@ -51,6 +53,7 @@ func TestEstimateReachBrickWallHalvesTheFarSide(t *testing.T) {
 }
 
 func TestEstimateReachSharedEdgeUsesStrongerMaterial(t *testing.T) {
+	t.Parallel()
 	base := floorLayout{Rooms: []floorRoom{
 		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 4, Walls: &floorWalls{E: "drywall"}},
 		{ID: "b", Name: "B", X: 4, Y: 0, W: 4, H: 4, Walls: &floorWalls{W: "brick"}},
@@ -66,6 +69,7 @@ func TestEstimateReachSharedEdgeUsesStrongerMaterial(t *testing.T) {
 }
 
 func TestReachRoomWallsAgreement(t *testing.T) {
+	t.Parallel()
 	// Equal walls on shared edge: emitted once, not duplicated.
 	equal := floorLayout{Rooms: []floorRoom{
 		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 4, Walls: &floorWalls{E: "brick"}},
@@ -109,6 +113,7 @@ func TestReachRoomWallsAgreement(t *testing.T) {
 }
 
 func TestEstimateReachDoorsInBothBands(t *testing.T) {
+	t.Parallel()
 	// AP sits at (2, 5) in room A (west of brick wall x=4), facing a doorway/door/glass at y in [4.55, 5.45]
 	// and solid brick beside it (e.g. y=2 -> angle -pi/4).
 	baseRooms := []floorRoom{
@@ -162,6 +167,7 @@ func TestEstimateReachDoorsInBothBands(t *testing.T) {
 }
 
 func TestEstimateReachGroupedRoomHasNoJoinLoss(t *testing.T) {
+	t.Parallel()
 	// L-shaped Living room: top (0,0,6,4) + lower wing (0,4,3.5,12). Even with brick walls stored
 	// on the touching sides, the shared join [0..3.5] at y=4 is open (0 dB), while [3.5..6] stays brick.
 	layout := floorLayout{Rooms: []floorRoom{
@@ -189,6 +195,7 @@ func TestEstimateReachGroupedRoomHasNoJoinLoss(t *testing.T) {
 }
 
 func TestEstimateReachAPOutsideEveryRoom(t *testing.T) {
+	t.Parallel()
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 30, H: 30}}}
 	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 100, Y: 100}}, 5, nil)
 	want := math.Pow(10, (reachP0Five-coverageGoodDBM)/(10*reachPathLossN))
@@ -198,6 +205,7 @@ func TestEstimateReachAPOutsideEveryRoom(t *testing.T) {
 }
 
 func TestEstimateReachNudgeClamps(t *testing.T) {
+	t.Parallel()
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 8, H: 8}}}
 	samples := []roomSample{{RoomID: "a", Signals: map[string]float64{"ap": -10}}}
 	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 4, Y: 4}}, 24, samples)
@@ -215,6 +223,7 @@ func TestEstimateReachNudgeClamps(t *testing.T) {
 }
 
 func TestEstimateReachStaysOnItsFloor(t *testing.T) {
+	t.Parallel()
 	layout := floorLayout{
 		Floors: []floor{{ID: "ground", Name: "Ground"}, {ID: "first", Name: "First"}},
 		Rooms: []floorRoom{
@@ -246,6 +255,7 @@ func TestEstimateReachStaysOnItsFloor(t *testing.T) {
 }
 
 func TestEstimateReachCapsAtFortyMetres(t *testing.T) {
+	t.Parallel()
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 200, H: 200}}}
 	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 100, Y: 100}}, 24, nil)
 	for _, d := range res.APs[0].Rays["weak"] {
@@ -259,6 +269,7 @@ func TestEstimateReachCapsAtFortyMetres(t *testing.T) {
 }
 
 func TestEstimateReachStaysSmallAndFast(t *testing.T) {
+	t.Parallel()
 	rooms := make([]floorRoom, 60)
 	for i := range rooms {
 		rooms[i] = floorRoom{ID: "r" + strconv.Itoa(i), Name: "Room", X: float64(i%10) * 5, Y: float64(i/10) * 5, W: 5, H: 5}

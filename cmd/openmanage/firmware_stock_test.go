@@ -7,6 +7,7 @@ import (
 )
 
 func TestDiffAgainstStock(t *testing.T) {
+	t.Parallel()
 	m := firmwareManifest{
 		// luci-theme-fluent and wpad-wolfssl were added; dnsmasq and wpad-basic-mbedtls were
 		// replaced; libubox is installed under a dated name; odhcpd is still a stock package.
@@ -32,6 +33,7 @@ func TestDiffAgainstStock(t *testing.T) {
 }
 
 func TestStockDiffAgainstFakeASU(t *testing.T) {
+	t.Parallel()
 	srv, _ := fakeASU(t)
 	m := firmwareManifest{
 		Release: "25.12.2", Target: "mediatek/filogic", BoardName: "cudy,wr3000-v1", PackageManager: "apk", ROMKnown: true,

@@ -42,6 +42,7 @@ func swconfigChange(changes []configChange, path string) (configChange, bool) {
 }
 
 func TestSwconfigGenericAth79GoldenPlan(t *testing.T) {
+	t.Parallel()
 	input := swconfigFixture(t, "swconfig-generic-ath79.txt")
 	if !input.Net.Swconfig || input.Net.Bridge != "br-lan" {
 		t.Fatalf("fixture not read as swconfig: %+v", input.Net)
@@ -91,6 +92,7 @@ func TestSwconfigGenericAth79GoldenPlan(t *testing.T) {
 }
 
 func TestSwconfigMT7620GoldenPlan(t *testing.T) {
+	t.Parallel()
 	input := swconfigFixture(t, "swconfig-mt7620.txt")
 	subnet := swconfigSubnet(t, "192.168.30.0/24")
 	findings := []vlanPlanFinding{}
@@ -113,6 +115,7 @@ func TestSwconfigMT7620GoldenPlan(t *testing.T) {
 }
 
 func TestSwconfigAPPlan(t *testing.T) {
+	t.Parallel()
 	input := swconfigFixture(t, "swconfig-generic-ath79.txt")
 	input.Role = "access_point"
 	findings := []vlanPlanFinding{}
@@ -140,6 +143,7 @@ func TestSwconfigAPPlan(t *testing.T) {
 }
 
 func TestSwconfigRefusals(t *testing.T) {
+	t.Parallel()
 	input := swconfigFixture(t, "swconfig-generic-ath79.txt")
 	subnet := swconfigSubnet(t, "192.168.20.0/24")
 	cases := []struct {
@@ -194,6 +198,7 @@ func TestSwconfigRefusals(t *testing.T) {
 }
 
 func TestSwconfigGateKeepsTopologyUnsupported(t *testing.T) {
+	t.Parallel()
 	if swconfigUnlocked {
 		t.Skip("gate is unlocked; the topology may report ready")
 	}

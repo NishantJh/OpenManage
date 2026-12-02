@@ -7,6 +7,7 @@ import (
 )
 
 func TestHealthDetailAndScanRecords(t *testing.T) {
+	t.Parallel()
 	temp := 51.5
 	recs := healthDetailRecords(&healthDetail{MemTotalKB: 100, MemUsedPct: 40, Load: []float64{0.5, 0.25}, TemperatureC: &temp,
 		Overlay: &healthStorage{SizeKB: 10, UsedKB: 5, UsedPercent: 50}, Services: []healthService{{Name: "dnsmasq", Running: true}}})

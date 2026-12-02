@@ -23,9 +23,10 @@ var acInfoOperation = operation{
 		`for i in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}' | head -n 16); do ` +
 		`echo "@@if $i"; iw dev "$i" info 2>/dev/null | head -n 20; ` +
 		`echo "@@clients $i"; if c=$(iw dev "$i" station dump 2>/dev/null); then echo "$c" | grep -c '^Station '; else echo "?"; fi; done; ` +
-		`for p in $(ls /sys/class/ieee80211 2>/dev/null | head -n 8); do echo "@@phy $p"; ` +
+		`for p in $(ls /sys/class/ieee80211 2>/dev/null | head -n 8); do echo "@@phyidx $p"; cat "/sys/class/ieee80211/$p/index" 2>/dev/null; echo "@@phy $p"; ` +
 		`iw phy "$p" info 2>/dev/null | grep -E '^[[:space:]]*\* [0-9.]+ MHz \[[0-9]+\]' | head -n 200; ` +
-		`echo "@@dfs $p"; iw phy "$p" channels 2>/dev/null | grep -E '^[[:space:]]*\* [0-9.]+ MHz \[[0-9]+\]|DFS state:' | head -n 400; done`,
+		`echo "@@dfs $p"; iw phy "$p" channels 2>/dev/null | grep -E '^[[:space:]]*\* [0-9.]+ MHz \[[0-9]+\]|DFS state:' | head -n 400; done; ` +
+		`echo "@@reg"; iw reg get 2>/dev/null | head -c 16384`,
 }
 
 // acScanOperationFor builds the scan operation for one interface. The name must pass
@@ -53,6 +54,14 @@ type acIface struct {
 	Clients int // -1 until a count was read; a failed count stays -1 (unknown)
 }
 
+// acRegDomain is the regulatory domain `iw reg get` reports for one phy. DFS is the radar
+// region word (ETSI, FCC, JP, UNSET or unknown); a country with no region tag prints UNSET,
+// which means the kernel has no radar rules and a DFS channel cannot start.
+type acRegDomain struct {
+	Country string // two-letter code, "00" for the world domain, "" when unreadable
+	DFS     string // ETSI, FCC, JP, UNSET, unknown
+}
+
 type acScanData struct {
 	RadioIfaces map[string][]string // UCI radio name -> interface names
 	Ifaces      map[string]*acIface
@@ -62,6 +71,7 @@ type acScanData struct {
 	phyBand     map[string]string         // phy -> band ("5g" or "6g")
 	dfsState    map[string]map[int]string // phy -> channel -> DFS state word
 	dfsSeen     map[string]bool
+	Reg         map[string]acRegDomain // phy -> regulatory domain; "" is the global block
 	Truncated   bool
 }
 
@@ -73,6 +83,8 @@ var (
 	acWidthLine = regexp.MustCompile(`^\* channel width: ([0-9]+)( \()?`)
 	acDFSFreq   = regexp.MustCompile(`^\* [0-9.]+ MHz \[([0-9]+)\]`)
 	acDFSState  = regexp.MustCompile(`^DFS state: ([A-Za-z]+)`)
+	acRegPhy    = regexp.MustCompile(`^phy#([0-9]+)( \(.*\))?$`)
+	acRegLine   = regexp.MustCompile(`^country ([A-Z0-9]{2}): DFS-([A-Za-z]+)$`)
 	acNumber    = regexp.MustCompile(`-?[0-9]+(?:\.[0-9]+)?`)
 )
 
@@ -99,12 +111,15 @@ func parseACScan(output string) acScanData {
 		RadioIfaces: map[string][]string{}, Ifaces: map[string]*acIface{},
 		Survey: map[string]map[int]float64{}, Scan: map[string][]autochannel.Neighbour{},
 		Phy: map[string]map[int]autochannel.Channel{}, phyBand: map[string]string{}, dfsState: map[string]map[int]string{}, dfsSeen: map[string]bool{},
+		Reg: map[string]acRegDomain{},
 	}
 	section, name := "", ""
 	var wireless strings.Builder
 	var cur *acIface
 	var scanBSS string
 	dfsCh := 0
+	regKey := ""
+	phyIdx := map[string]string{} // wiphy index ("phy#N" in iw reg get) -> phy name
 	var scanFreq int
 	var scanSig *float64
 	scanWidth := 20
@@ -177,6 +192,9 @@ func parseACScan(output string) acScanData {
 					continue
 				}
 				d.Phy[name] = map[int]autochannel.Channel{}
+			}
+			if section == "reg" {
+				regKey = ""
 			}
 			continue
 		}
@@ -280,6 +298,33 @@ func parseACScan(output string) acScanData {
 					d.phyBand[name] = band
 				}
 			}
+		case "phyidx":
+			if t := strings.TrimSpace(line); t != "" && name != "" && acNumber.FindString(t) == t && acIfaceName.MatchString(name) {
+				phyIdx[t] = name
+			}
+		case "reg":
+			t := strings.TrimSpace(line)
+			switch {
+			case t == "global":
+				regKey = ""
+			case acRegPhy.MatchString(t):
+				if m := acRegPhy.FindStringSubmatch(t); m != nil {
+					regKey = "phy" + m[1]
+					if n, ok := phyIdx[m[1]]; ok {
+						regKey = n // the block names the wiphy index; phys may be renamed
+					}
+				}
+			case acRegLine.MatchString(t):
+				if m := acRegLine.FindStringSubmatch(t); m != nil {
+					dfs := m[2]
+					switch dfs {
+					case "ETSI", "FCC", "JP", "UNSET":
+					default:
+						dfs = "unknown"
+					}
+					d.Reg[regKey] = acRegDomain{Country: m[1], DFS: dfs}
+				}
+			}
 		}
 	}
 	flush()
@@ -312,6 +357,18 @@ func parseACScan(output string) acScanData {
 		}
 	}
 	return d
+}
+
+// regFor returns the regulatory domain of one phy, falling back to the global block when the
+// phy has no block of its own. An unreadable answer is "unknown", which fails closed.
+func (d acScanData) regFor(phy string) acRegDomain {
+	if r, ok := d.Reg[phy]; ok && r.DFS != "" {
+		return r
+	}
+	if r, ok := d.Reg[""]; ok && r.DFS != "" {
+		return r
+	}
+	return acRegDomain{DFS: "unknown"}
 }
 
 func firstNumber(s string) float64 {

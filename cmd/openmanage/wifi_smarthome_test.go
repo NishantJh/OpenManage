@@ -9,6 +9,7 @@ import (
 )
 
 func TestPlanSmartHomePresetAndOperations(t *testing.T) {
+	t.Parallel()
 	cfgMain := uciConfig{
 		"wireless.radio0":                "wifi-device",
 		"wireless.radio0.band":           "2g",
@@ -94,6 +95,7 @@ func TestPlanSmartHomePresetAndOperations(t *testing.T) {
 }
 
 func TestSmartHomeRBACAndAck(t *testing.T) {
+	t.Parallel()
 	if !canDo("admin", "preview_wifi_smarthome") || canDo("operator", "apply_wifi_smarthome") || canDo("readonly", "preview_wifi_smarthome") {
 		t.Fatal("smart-home RBAC mismatch")
 	}
@@ -110,6 +112,7 @@ func TestSmartHomeRBACAndAck(t *testing.T) {
 // wpad-basic and -mini reject the bss_transition key and then fail to start the whole radio
 // (lab item 5), so no smart-home command may write it.
 func TestSmartHomeCommandsNeverWriteBssTransition(t *testing.T) {
+	t.Parallel()
 	for name, cmd := range map[string]string{
 		"create": smartHomeCreateOperation("radio0", "lan").command,
 		"update": smartHomeUpdateOperation([]string{"om_test"}, nil).command,

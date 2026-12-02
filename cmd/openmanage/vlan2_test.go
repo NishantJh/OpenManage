@@ -113,6 +113,7 @@ func vlan2TestInput(cfg uciConfig) vlanPlanInput {
 }
 
 func TestVLAN2MDNSPlanAddsReflectorAndRule(t *testing.T) {
+	t.Parallel()
 	cfg := vlan2TestConfig()
 	input := vlan2TestInput(cfg)
 	findings := []vlanPlanFinding{}
@@ -136,6 +137,7 @@ func TestVLAN2MDNSPlanAddsReflectorAndRule(t *testing.T) {
 }
 
 func TestVLAN2MDNSPlanKeepsExistingNetworkList(t *testing.T) {
+	t.Parallel()
 	cfg := vlan2TestConfig()
 	cfg["avahi-daemon.settings"] = "avahi-daemon"
 	cfg["avahi-daemon.settings.allow_interfaces"] = "br-lan"
@@ -156,6 +158,7 @@ func TestVLAN2MDNSPlanKeepsExistingNetworkList(t *testing.T) {
 }
 
 func TestVLAN2MDNSPlanRefusesMissingNetwork(t *testing.T) {
+	t.Parallel()
 	cfg := vlan2TestConfig()
 	input := vlan2TestInput(cfg)
 	findings := []vlanPlanFinding{}
@@ -166,6 +169,7 @@ func TestVLAN2MDNSPlanRefusesMissingNetwork(t *testing.T) {
 }
 
 func TestVLAN2APGuestPlanBuildsZoneAndSSIDs(t *testing.T) {
+	t.Parallel()
 	cfg := vlan2TestConfig()
 	input := vlan2TestInput(cfg)
 	subnet, msg := vlanplan.ParseSubnet("192.168.99.0/24")
@@ -218,6 +222,7 @@ func TestVLAN2APGuestPlanBuildsZoneAndSSIDs(t *testing.T) {
 }
 
 func TestVLAN2APGuestPlanRefusesWiredUplink(t *testing.T) {
+	t.Parallel()
 	cfg := vlan2TestConfig()
 	input := vlan2TestInput(cfg)
 	subnet, _ := vlanplan.ParseSubnet("192.168.99.0/24")
@@ -231,6 +236,7 @@ func TestVLAN2APGuestPlanRefusesWiredUplink(t *testing.T) {
 }
 
 func TestVLAN2APGuestPlanRefusesSubnetOverlap(t *testing.T) {
+	t.Parallel()
 	cfg := vlan2TestConfig()
 	input := vlan2TestInput(cfg)
 	subnet, _ := vlanplan.ParseSubnet("192.168.1.0/24")
@@ -244,6 +250,7 @@ func TestVLAN2APGuestPlanRefusesSubnetOverlap(t *testing.T) {
 }
 
 func TestVLAN2APGuestPlanRefusesNameAndSSIDClash(t *testing.T) {
+	t.Parallel()
 	cfg := vlan2TestConfig()
 	cfg["network.guest"] = "interface"
 	input := vlan2TestInput(cfg)
@@ -286,6 +293,7 @@ func stageAndVerify(t *testing.T, f *fakeUCI, ops []vlanApplyOp, secret string) 
 }
 
 func TestVLAN2MDNSApplyAndUndoOverFakeRouter(t *testing.T) {
+	t.Parallel()
 	cfg := vlan2TestConfig()
 	input := vlan2TestInput(cfg)
 	findings := []vlanPlanFinding{}
@@ -309,6 +317,7 @@ func TestVLAN2MDNSApplyAndUndoOverFakeRouter(t *testing.T) {
 }
 
 func TestVLAN2APGuestApplyAndUndoOverFakeRouter(t *testing.T) {
+	t.Parallel()
 	cfg := vlan2TestConfig()
 	input := vlan2TestInput(cfg)
 	subnet, _ := vlanplan.ParseSubnet("192.168.99.0/24")
@@ -340,6 +349,7 @@ func TestVLAN2APGuestApplyAndUndoOverFakeRouter(t *testing.T) {
 }
 
 func TestVLAN2RoutesAreDarkWhileLocked(t *testing.T) {
+	t.Parallel()
 	if vlan2Unlocked {
 		t.Skip("gate is unlocked; the routes are expected")
 	}
@@ -355,6 +365,7 @@ func TestVLAN2RoutesAreDarkWhileLocked(t *testing.T) {
 }
 
 func TestVLAN2APGuestUsesRepeaterUplinkZone(t *testing.T) {
+	t.Parallel()
 	cfg := vlan2TestConfig()
 	cfg["network.wwan"] = "interface"
 	cfg["network.wwan.proto"] = "dhcp"
@@ -387,6 +398,7 @@ func TestVLAN2APGuestUsesRepeaterUplinkZone(t *testing.T) {
 }
 
 func TestVLAN2APGuestRefusesMissingServices(t *testing.T) {
+	t.Parallel()
 	subnet, _ := vlanplan.ParseSubnet("192.168.99.0/24")
 	for _, tc := range []struct {
 		name string
@@ -412,6 +424,7 @@ func TestVLAN2APGuestRefusesMissingServices(t *testing.T) {
 }
 
 func TestVLAN2FinalStatusKeepsFailedUndoRetryable(t *testing.T) {
+	t.Parallel()
 	if got := vlan2FinalStatus(false, true); got != "applied" {
 		t.Fatalf("apply ok = %q", got)
 	}
@@ -427,6 +440,7 @@ func TestVLAN2FinalStatusKeepsFailedUndoRetryable(t *testing.T) {
 }
 
 func TestVLAN2APGuestPreviewRequiresReconnectAck(t *testing.T) {
+	t.Parallel()
 	a := &app{}
 	rec := httptest.NewRecorder()
 	a.previewVLAN2APGuest(rec, attentionTestRequest("POST", "/api/network/vlan2/ap-guest/preview", "", "admin",

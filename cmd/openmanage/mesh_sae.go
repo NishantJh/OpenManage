@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"regexp"
 	"sort"
@@ -19,7 +20,24 @@ const (
 	meshSignalMinDBm    = -75
 	meshSignalPrefer2G  = -65
 	meshBackhaulSection = "mesh_backhaul"
+	// meshSTPRollbackSeconds covers the netifd bridge rebuild (about 30 s on the lab AX23)
+	// plus the read-back and confirm. meshSTPHoldOff waits past the first rebuild before the
+	// fresh connection; meshSTPOpenRetry keeps retrying until the bridge is back.
+	meshSTPRollbackSeconds = 90
+	meshSTPHoldOff         = 30 * time.Second
+	meshSTPOpenRetry       = 60 * time.Second
+	// meshMaxNodes caps one apply so the request budget below stays bounded.
+	meshMaxNodes = 3
+	// meshUndoTimeout is the own budget for one earlier-node undo (not tied to the request).
+	meshUndoTimeout = 2 * time.Minute
 )
+
+// meshApplyBudget is the worst-case time of one apply of n nodes: per node the STP step
+// (rollback+90 s) and the mesh step (rollback+90 s), a re-probe, and one undo per earlier node.
+func meshApplyBudget(n int) time.Duration {
+	perNode := time.Duration(meshSTPRollbackSeconds+90+meshRollbackSeconds+90) * time.Second
+	return time.Duration(n)*perNode + time.Duration(n-1)*meshUndoTimeout + 60*time.Second
+}
 
 var validMeshIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{3,32}$`)
 
@@ -83,6 +101,94 @@ type meshApplyNodeResult struct {
 	UnplugReady bool   `json:"unplug_ready"`
 }
 
+// meshNodeUndo is the old state of one node, kept in memory so an earlier applied node can be
+// restored when a later node fails (L12-2). The mesh key is in OldMesh only in memory; it is
+// never stored, logged or put in the response.
+type meshNodeUndo struct {
+	DeviceID   string
+	Name       string
+	Radio      string
+	OldChannel string
+	// OldDisabled/HadDisabled are the radio's old disabled option (apply sets disabled=0).
+	OldDisabled string
+	HadDisabled bool
+	MeshSection string
+	HadMesh     bool
+	OldMesh     map[string]string
+}
+
+// meshUndoOp is one staged write that restores the old mesh state.
+type meshUndoOp struct {
+	Kind    string // set, delete_section, delete_option
+	Config  string
+	Section string
+	Option  string
+	Values  map[string]string
+}
+
+// meshAppliedKeys are the mesh interface options the apply writes.
+var meshAppliedKeys = []string{"device", "mode", "mesh_id", "mesh_fwding", "encryption", "network", "disabled", "key"}
+
+// meshUndoOps is the inverse of the mesh apply: restore the old channel and either restore the
+// old mesh interface or remove the new one. STP is left on (it is the safe state and undoing it
+// would rebuild the bridge again).
+func meshUndoOps(u meshNodeUndo) []meshUndoOp {
+	var ops []meshUndoOp
+	if u.OldChannel == "" {
+		ops = append(ops, meshUndoOp{Kind: "delete_option", Config: "wireless", Section: u.Radio, Option: "channel"})
+	} else {
+		ops = append(ops, meshUndoOp{Kind: "set", Config: "wireless", Section: u.Radio, Values: map[string]string{"channel": u.OldChannel}})
+	}
+	if u.HadDisabled {
+		ops = append(ops, meshUndoOp{Kind: "set", Config: "wireless", Section: u.Radio, Values: map[string]string{"disabled": u.OldDisabled}})
+	} else {
+		ops = append(ops, meshUndoOp{Kind: "delete_option", Config: "wireless", Section: u.Radio, Option: "disabled"})
+	}
+	if u.HadMesh {
+		if len(u.OldMesh) > 0 {
+			ops = append(ops, meshUndoOp{Kind: "set", Config: "wireless", Section: u.MeshSection, Values: u.OldMesh})
+		}
+		// Options the apply writes that did not exist before are removed again, so the new
+		// passphrase (key) and the other new values do not stay behind.
+		for _, k := range meshAppliedKeys {
+			if _, ok := u.OldMesh[k]; !ok {
+				ops = append(ops, meshUndoOp{Kind: "delete_option", Config: "wireless", Section: u.MeshSection, Option: k})
+			}
+		}
+	} else {
+		ops = append(ops, meshUndoOp{Kind: "delete_section", Config: "wireless", Section: u.MeshSection})
+	}
+	return ops
+}
+
+// meshRollbackOrder lists the applied nodes in reverse order, so the last one is undone first.
+func meshRollbackOrder(applied []meshNodeUndo) []string {
+	out := make([]string, 0, len(applied))
+	for i := len(applied) - 1; i >= 0; i-- {
+		out = append(out, applied[i].DeviceID)
+	}
+	return out
+}
+
+// markMeshNodesRolledBack updates the earlier nodes' results after the undo ran.
+func markMeshNodesRolledBack(results []meshApplyNodeResult, ids []string, undoStatus, detail string) {
+	for _, id := range ids {
+		for i := range results {
+			if results[i].DeviceID != id {
+				continue
+			}
+			if undoStatus == "applied" {
+				results[i].Status = "rolled_back"
+				results[i].Detail = "The earlier node was rolled back because a later node failed."
+			} else {
+				results[i].Status = "failed"
+				results[i].Detail = "The earlier node could not be rolled back: " + detail
+			}
+			results[i].UnplugReady = false
+		}
+	}
+}
+
 type meshApplyResponse struct {
 	Status      string                `json:"status"`
 	MeshID      string                `json:"mesh_id"`
@@ -117,7 +223,8 @@ func bridgeSTPSection(cfg uciConfig) (pkgSection, key string, enabled bool) {
 		return "br-lan", "network.br-lan.stp", cfg["network.br-lan.stp"] == "1"
 	}
 	for _, s := range sectionsOfType(cfg, "network", "device") {
-		if cfg["network."+s+".name"] == "br-lan" || cfg["network."+s+".type"] == "bridge" {
+		// Only the LAN bridge: another bridge (guest, IoT) must not get STP by mistake.
+		if cfg["network."+s+".name"] == "br-lan" {
 			return s, "network." + s + ".stp", cfg["network."+s+".stp"] == "1"
 		}
 	}
@@ -125,6 +232,77 @@ func bridgeSTPSection(cfg uciConfig) (pkgSection, key string, enabled bool) {
 		return "lan", "network.lan.stp", cfg["network.lan.stp"] == "1"
 	}
 	return "lan", "network.lan.stp", false
+}
+
+// meshBridgeHealthOperation reads the LAN bridge after STP is enabled. netifd rebuilds the
+// bridge for about 30 s; the fresh connection is only accepted once a port is forwarding.
+var meshBridgeHealthOperation = operation{
+	Name: "mesh_bridge_health", Label: "LAN bridge health", Class: operationRead, Roles: rolesAdmin,
+	Timeout: changeStepTimeout, OutputLimit: 16 * 1024, Audit: auditBestEffort,
+	command: `echo "@@bridge"; if command -v bridge >/dev/null 2>&1; then bridge link show 2>/dev/null; fi; ` +
+		`echo "@@brctl"; if command -v brctl >/dev/null 2>&1; then brctl show br-lan 2>/dev/null; fi; ` +
+		// sysfs always exists, so the check works on stock images without bridge or brctl.
+		// Port state 3 = forwarding.
+		`echo "@@sys"; if [ -d /sys/class/net/br-lan/brif ]; then echo present; ` +
+		`for f in /sys/class/net/br-lan/brif/*/state; do [ -r "$f" ] && cat "$f"; done; fi; true`,
+}
+
+// parseMeshBridgeHealth reports whether the bridge state was readable and whether at least one
+// port is forwarding. `bridge link show` wins; `brctl show br-lan` is the stock fallback.
+func parseMeshBridgeHealth(out string) (known, up bool) {
+	sections := splitInventorySections(out)
+	for _, line := range sections["bridge"] {
+		if !strings.Contains(line, "master br-lan") {
+			continue
+		}
+		known = true
+		if strings.Contains(line, "state forwarding") || strings.Contains(line, "state up") {
+			up = true
+		}
+	}
+	if known {
+		return known, up
+	}
+	lines := sections["brctl"]
+	if len(lines) == 0 {
+		return parseMeshBridgeSys(sections["sys"])
+	}
+	known = true
+	for i, line := range lines {
+		if i == 0 {
+			continue // header
+		}
+		f := strings.Fields(line)
+		// A bridge line with an interface has four fields; extra ports continue on their own
+		// line with one field. A bridge with no ports has three fields and no port line.
+		if len(f) >= 4 || (len(f) == 1 && f[0] != "") {
+			up = true
+		}
+	}
+	return known, up
+}
+
+// parseMeshBridgeSys reads the sysfs fallback: a "present" line, then one state number per
+// bridge port (3 = forwarding).
+func parseMeshBridgeSys(lines []string) (known, up bool) {
+	for _, line := range lines {
+		switch strings.TrimSpace(line) {
+		case "present":
+			known = true
+		case "3":
+			up = true
+		}
+	}
+	return known, up
+}
+
+// meshApplySteps lists the staged steps for one node. STP comes first when it is off, so the
+// bridge rebuild finishes before the mesh apply starts (L12-1).
+func meshApplySteps(stpOn bool) []string {
+	if stpOn {
+		return []string{"mesh"}
+	}
+	return []string{"stp", "mesh"}
 }
 
 func allowedMeshChannel(band, ch string) bool {
@@ -173,6 +351,9 @@ func defaultMeshBandAndChannel(cfgs map[string]uciConfig, minSignal *int) (band,
 func validateMeshApply(req meshApplyRequest, wpad meshWpadResult, cfgs map[string]uciConfig, minSignal *int) (band, ch, meshID, msg string) {
 	if len(req.DeviceIDs) < 2 {
 		return "", "", "", "pick at least two access points to link over Wi-Fi"
+	}
+	if len(req.DeviceIDs) > meshMaxNodes {
+		return "", "", "", "link at most 3 access points over Wi-Fi in one go"
 	}
 	if reason := meshBlockReason(wpad); reason != "" {
 		return "", "", "", reason
@@ -467,18 +648,50 @@ func (a *app) applyNetworkMesh(w http.ResponseWriter, r *http.Request) {
 
 	user := r.Context().Value(userContextKey).(authUser)
 	results := make([]meshApplyNodeResult, 0, len(req.DeviceIDs))
+	var applied []meshNodeUndo
 	allOK := true
 	allUnplugReady := true
 	for _, id := range req.DeviceIDs {
-		nodeRes := a.applyMeshSAEOneDevice(r.Context(), id, names[id], user.ID, band, ch, meshID, passphrase)
+		nodeRes, undo := a.applyMeshSAEOneDevice(r.Context(), id, names[id], user.ID, band, ch, meshID, passphrase)
 		results = append(results, nodeRes)
 		if nodeRes.Status != "applied" {
 			allOK = false
 			allUnplugReady = false
 			break
 		}
+		applied = append(applied, undo)
 		if !nodeRes.UnplugReady {
 			allUnplugReady = false
+		}
+	}
+	if !allOK && len(applied) > 0 {
+		// A later node failed: restore the earlier nodes in reverse order (L12-2).
+		for _, id := range meshRollbackOrder(applied) {
+			var undo meshNodeUndo
+			for _, u := range applied {
+				if u.DeviceID == id {
+					undo = u
+					break
+				}
+			}
+			undoStatus, detail := a.undoMeshSAEOneDevice(context.WithoutCancel(r.Context()), undo, user.ID)
+			markMeshNodesRolledBack(results, []string{id}, undoStatus, detail)
+		}
+	}
+	if allOK && len(results) == len(req.DeviceIDs) {
+		// L12-3: node 1 is verified before its peer exists, so its own result is not ready.
+		// Re-probe every node once now that all are up and compute the unplug prompt from that.
+		probes := a.reprobeMeshNodes(r.Context(), req.DeviceIDs)
+		allUnplugReady = meshUnplugReady(probes, req.DeviceIDs)
+		for i := range results {
+			p := probes[results[i].DeviceID]
+			results[i].MeshPeers = p.Peers
+			results[i].FramesSeen = p.FramesSeen
+			ready, detail := meshApplyOutcome("applied", p)
+			results[i].UnplugReady = ready
+			if !ready {
+				results[i].Detail = detail
+			}
 		}
 	}
 	sort.Slice(results, func(i, j int) bool { return results[i].Name < results[j].Name })
@@ -523,36 +736,141 @@ func meshApplyOutcome(status string, probe meshPeerProbe) (bool, string) {
 	}
 }
 
-func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID, band, channel, meshID, passphrase string) meshApplyNodeResult {
+// applyMeshSTP enables bridge spanning-tree protection as its own staged step. netifd rebuilds
+// br-lan for about 30 s, so the fresh connection is held off and retried until a port is
+// forwarding; the mesh apply then starts on a device that is already back. The rollback uses a
+// plain connection so a still rebuilding bridge does not block the undo.
+func (a *app) applyMeshSTP(ctx context.Context, target deviceTarget, deviceID, name, userID, stpSec string) (string, string) {
+	dctx, cancel := context.WithTimeout(ctx, time.Duration(meshSTPRollbackSeconds+90)*time.Second)
+	defer cancel()
+	if _, fail := a.captureSnapshot(dctx, deviceID, userID, false); fail != nil {
+		return "failed", "could not take a baseline configuration snapshot"
+	}
+	session, err := openDeviceSession(dctx, target, changeStepTimeout)
+	if err != nil {
+		return "failed", "could not open a verified SSH session to " + name
+	}
+	defer session.Close()
+	openPlain := func() (*deviceSession, error) {
+		return openDeviceSession(dctx, target, changeStepTimeout)
+	}
+	spec := stagedApplySpec{
+		Target:         target,
+		Session:        session,
+		Grants:         [][]string{{"network", "read"}, {"network", "write"}},
+		Touched:        []string{"network"},
+		Rollback:       meshSTPRollbackSeconds,
+		SessionTimeout: meshSTPRollbackSeconds * 2,
+		HoldOff:        meshSTPHoldOff,
+		OpenRetryFor:   meshSTPOpenRetry,
+		AppliedDetail:  "Bridge spanning-tree protection applied and the LAN bridge came back.",
+		Stage: func(rpcID string) string {
+			if res := session.runWrite(opUCISet, map[string]any{
+				"ubus_rpc_session": rpcID,
+				"config":           "network",
+				"section":          stpSec,
+				"values":           map[string]string{"stp": "1"},
+			}); res.Status != "ok" {
+				return "could not stage bridge spanning-tree protection (stp=1)"
+			}
+			return ""
+		},
+		Verify: func(verify *deviceSession, _ time.Time) string {
+			vcfg, err := readInsideRollbackWindow(verify)
+			if err != nil {
+				return "could not read configuration after enabling STP"
+			}
+			if vcfg["network."+stpSec+".stp"] != "1" {
+				return "bridge spanning-tree protection did not read back"
+			}
+			return ""
+		},
+		Open: func() (*deviceSession, error) {
+			sess, err := openPlain()
+			if err != nil {
+				return nil, err
+			}
+			res := sess.run(meshBridgeHealthOperation)
+			if res.Status != "ok" {
+				sess.Close()
+				return nil, errMeshBridgeNotReady
+			}
+			known, up := parseMeshBridgeHealth(res.Output)
+			if !known || !up {
+				sess.Close()
+				return nil, errMeshBridgeNotReady
+			}
+			return sess, nil
+		},
+		RollbackOpen: openPlain,
+	}
+	status, detail := runStagedApply(spec)
+	if status == "applied" {
+		if exp := session.run(withTimeout(10*time.Second, settingsExportOperation)); exp.Status == "ok" {
+			a.ingestLiveExport(dctx, ingestSourceApply, deviceID, userID, true, exp.Output)
+		}
+		_, _ = a.captureSnapshot(dctx, deviceID, userID, true)
+	}
+	return status, detail
+}
+
+var errMeshBridgeNotReady = errors.New("LAN bridge is not back yet")
+
+func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID, band, channel, meshID, passphrase string) (meshApplyNodeResult, meshNodeUndo) {
 	out := meshApplyNodeResult{DeviceID: deviceID, Name: name, Status: "failed"}
+	undo := meshNodeUndo{DeviceID: deviceID, Name: name}
 	dctx, cancel := context.WithTimeout(ctx, time.Duration(meshRollbackSeconds+90)*time.Second)
 	defer cancel()
 
 	target, liveCfg, err := readDeviceUCIExport(dctx, a, deviceID)
 	if err != nil {
 		out.Detail = "could not read live settings from " + name
-		return out
+		return out, undo
 	}
 	radio, _ := firstRadioOfBand(liveCfg, band)
 	if radio == "" {
 		out.Detail = name + " has no " + band + " radio"
-		return out
+		return out, undo
 	}
+	undo.Radio = radio
+	undo.OldChannel = liveCfg["wireless."+radio+".channel"]
+	undo.OldDisabled, undo.HadDisabled = liveCfg["wireless."+radio+".disabled"]
 	meshSec, _, _, _ := existingMeshSection(liveCfg)
 	hasExistingMesh := meshSec != ""
 	if !hasExistingMesh {
 		meshSec = meshBackhaulSection
 	}
-	stpSec, _, _ := bridgeSTPSection(liveCfg)
+	undo.MeshSection = meshSec
+	undo.HadMesh = hasExistingMesh
+	if hasExistingMesh {
+		undo.OldMesh = map[string]string{}
+		for _, k := range meshAppliedKeys {
+			if v, ok := liveCfg["wireless."+meshSec+"."+k]; ok {
+				undo.OldMesh[k] = v
+			}
+		}
+	}
+	stpSec, _, stpOn := bridgeSTPSection(liveCfg)
+	for _, step := range meshApplySteps(stpOn) {
+		if step != "stp" {
+			continue
+		}
+		status, detail := a.applyMeshSTP(dctx, target, deviceID, name, userID, stpSec)
+		if status != "applied" {
+			out.Status = status
+			out.Detail = "could not enable bridge spanning-tree protection: " + detail
+			return out, undo
+		}
+	}
 
 	if _, fail := a.captureSnapshot(dctx, deviceID, userID, false); fail != nil {
 		out.Detail = "could not take a baseline configuration snapshot"
-		return out
+		return out, undo
 	}
 	session, err := openDeviceSession(dctx, target, changeStepTimeout)
 	if err != nil {
 		out.Detail = "could not open a verified SSH session to " + name
-		return out
+		return out, undo
 	}
 	defer session.Close()
 
@@ -604,14 +922,6 @@ func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID,
 					return "could not stage the new SAE mesh interface"
 				}
 			}
-			if res := session.runWrite(opUCISet, map[string]any{
-				"ubus_rpc_session": rpcID,
-				"config":           "network",
-				"section":          stpSec,
-				"values":           map[string]string{"stp": "1"},
-			}); res.Status != "ok" {
-				return "could not stage bridge spanning-tree protection (stp=1)"
-			}
 			return ""
 		},
 		Verify: func(verify *deviceSession, _ time.Time) string {
@@ -628,10 +938,7 @@ func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID,
 			}
 			if res := verify.run(meshPeerProbeOperation); res.Status == "ok" {
 				probe = parseMeshPeerProbe(res.Output)
-				a.ingestMeshUplink(dctx, ingestSourceApply, deviceID, meshUplink{
-					MeshPeers: probe.Peers,
-					MeshSeen:  true,
-				})
+				a.ingestMeshPeerProbe(dctx, ingestSourceApply, deviceID, probe)
 			}
 			return ""
 		},
@@ -652,5 +959,134 @@ func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID,
 		}
 		_, _ = a.captureSnapshot(dctx, deviceID, userID, true)
 	}
+	return out, undo
+}
+
+// meshUnplugReady reports whether every node's re-probe saw a peer and frames. A missing probe
+// (unreadable node) keeps the unplug prompt off.
+func meshUnplugReady(probes map[string]meshPeerProbe, ids []string) bool {
+	if len(ids) == 0 {
+		return false
+	}
+	for _, id := range ids {
+		p, ok := probes[id]
+		if !ok || p.Peers == 0 || p.FramesSeen == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// reprobeMeshNodes reads the mesh peer count on every node once, after all nodes applied. It
+// stores the peer count (merged, so the uplink fields are kept) and returns the probes. A node
+// that cannot be read is absent, which keeps the unplug prompt off.
+func (a *app) reprobeMeshNodes(ctx context.Context, ids []string) map[string]meshPeerProbe {
+	out := map[string]meshPeerProbe{}
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	for _, id := range ids {
+		target, err := a.loadDeviceTarget(rctx, id)
+		if err != nil {
+			continue
+		}
+		session, err := openDeviceSession(rctx, target, changeStepTimeout)
+		if err != nil {
+			continue
+		}
+		res := session.run(meshPeerProbeOperation)
+		session.Close()
+		if res.Status != "ok" {
+			continue
+		}
+		probe := parseMeshPeerProbe(res.Output)
+		out[id] = probe
+		a.ingestMeshPeerProbe(rctx, ingestSourceApply, id, probe)
+	}
 	return out
+}
+
+// undoMeshSAEOneDevice restores one earlier node after a later node failed (L12-2). It stages
+// the inverse of the mesh apply (old channel, old mesh interface or remove the new one) with
+// the normal 60 s rollback, read-back and confirm. STP is left on: it is the safe state and
+// undoing it would rebuild the bridge again.
+func (a *app) undoMeshSAEOneDevice(ctx context.Context, u meshNodeUndo, userID string) (string, string) {
+	dctx, cancel := context.WithTimeout(ctx, meshUndoTimeout)
+	defer cancel()
+	target, _, err := readDeviceUCIExport(dctx, a, u.DeviceID)
+	if err != nil {
+		return "failed", "could not read live settings from " + u.Name
+	}
+	if _, fail := a.captureSnapshot(dctx, u.DeviceID, userID, false); fail != nil {
+		return "failed", "could not take a baseline configuration snapshot"
+	}
+	session, err := openDeviceSession(dctx, target, changeStepTimeout)
+	if err != nil {
+		return "failed", "could not open a verified SSH session to " + u.Name
+	}
+	defer session.Close()
+	ops := meshUndoOps(u)
+	spec := stagedApplySpec{
+		Target:         target,
+		Session:        session,
+		Grants:         [][]string{{"wireless", "read"}, {"wireless", "write"}},
+		Touched:        []string{"wireless"},
+		Rollback:       changeRollbackSeconds,
+		SessionTimeout: changeRollbackSeconds * 2,
+		AppliedDetail:  "The earlier mesh node was restored to its previous configuration.",
+		Stage: func(rpcID string) string {
+			for _, op := range ops {
+				params := map[string]any{"ubus_rpc_session": rpcID, "config": op.Config, "section": op.Section}
+				switch op.Kind {
+				case "set":
+					params["values"] = op.Values
+					if res := session.runWrite(opUCISet, params); res.Status != "ok" {
+						return "could not restore the old mesh settings"
+					}
+				case "delete_section":
+					if res := session.runWrite(opUCIDelete, params); res.Status != "ok" {
+						return "could not remove the new mesh interface"
+					}
+				case "delete_option":
+					params["option"] = op.Option
+					if res := session.runWrite(opUCIDelete, params); res.Status != "ok" {
+						return "could not restore the old radio channel"
+					}
+				}
+			}
+			return ""
+		},
+		Verify: func(verify *deviceSession, _ time.Time) string {
+			vcfg, err := readInsideRollbackWindow(verify)
+			if err != nil {
+				return "could not read configuration after restoring the mesh"
+			}
+			for _, op := range ops {
+				switch op.Kind {
+				case "set":
+					for k, v := range op.Values {
+						if vcfg[op.Config+"."+op.Section+"."+k] != v {
+							return "the old mesh setting did not read back"
+						}
+					}
+				case "delete_section":
+					if vcfg[op.Config+"."+op.Section] != "" {
+						return "the new mesh interface is still present"
+					}
+				case "delete_option":
+					if vcfg[op.Config+"."+op.Section+"."+op.Option] != "" {
+						return "the old radio channel did not read back"
+					}
+				}
+			}
+			return ""
+		},
+	}
+	status, detail := runStagedApply(spec)
+	if status == "applied" {
+		if exp := session.run(withTimeout(10*time.Second, settingsExportOperation)); exp.Status == "ok" {
+			a.ingestLiveExport(dctx, ingestSourceApply, u.DeviceID, userID, true, exp.Output)
+		}
+		_, _ = a.captureSnapshot(dctx, u.DeviceID, userID, true)
+	}
+	return status, detail
 }

@@ -11,6 +11,7 @@ import (
 )
 
 func TestValidBuildServerURL(t *testing.T) {
+	t.Parallel()
 	for raw, want := range map[string]string{
 		"https://sysupgrade.openwrt.org/":  "https://sysupgrade.openwrt.org",
 		"https://asu.example.com/sub":      "https://asu.example.com/sub",
@@ -30,6 +31,7 @@ func TestValidBuildServerURL(t *testing.T) {
 }
 
 func TestCompareReleases(t *testing.T) {
+	t.Parallel()
 	ordered := []string{"23.05.5", "24.10.0-rc0", "24.10.0-rc1", "24.10.0", "24.10.4", "24.10-SNAPSHOT", "25.12.0-rc2", "25.12.0", "25.12.10", "SNAPSHOT"}
 	for i := 1; i < len(ordered); i++ {
 		if compareReleases(ordered[i-1], ordered[i]) >= 0 {
@@ -50,6 +52,7 @@ func TestCompareReleases(t *testing.T) {
 }
 
 func TestResolveProfile(t *testing.T) {
+	t.Parallel()
 	p := asuProfiles{Profiles: map[string]asuProfile{"cudy_wr3000-v1": {SupportedDevices: []string{"cudy,wr3000-v1", "cudy,wr3000-v1-alt"}}}}
 	if got, ok := resolveProfile("cudy,wr3000-v1", p); !ok || got != "cudy_wr3000-v1" {
 		t.Fatalf("direct: %q %v", got, ok)
@@ -63,6 +66,7 @@ func TestResolveProfile(t *testing.T) {
 }
 
 func TestPlanPackages(t *testing.T) {
+	t.Parallel()
 	m := firmwareManifest{
 		UserInstalled:   []string{"luci-theme-fluent", "wpad-openssl", "libfoo20240329", "old-dropped", "old-name"},
 		RemovedDefaults: []string{"wpad-basic-mbedtls", "gone-default"},
@@ -125,6 +129,7 @@ func fakeASU(t *testing.T) (*httptest.Server, *atomic.Int32) {
 }
 
 func TestFirmwarePlanAgainstFakeASU(t *testing.T) {
+	t.Parallel()
 	srv, hits := fakeASU(t)
 	ctx := context.Background()
 	ov, err := fetchOverview(ctx, srv.URL)
@@ -179,6 +184,7 @@ func TestFirmwarePlanAgainstFakeASU(t *testing.T) {
 }
 
 func TestBuildServerRefusesCrossHostRedirect(t *testing.T) {
+	t.Parallel()
 	other := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`{}`)) }))
 	defer other.Close()
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -194,6 +200,7 @@ func TestBuildServerRefusesCrossHostRedirect(t *testing.T) {
 }
 
 func TestFirmwareEndpointRoles(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		handler http.HandlerFunc
 		role    string
@@ -212,6 +219,7 @@ func TestFirmwareEndpointRoles(t *testing.T) {
 }
 
 func TestPlanPackagesGatesChangesOnInstalledRevision(t *testing.T) {
+	t.Parallel()
 	m := firmwareManifest{UserInstalled: []string{"old-name"}}
 	available := map[string]bool{"old-name": true, "new-name": true}
 	changes := []asuPackageChange{{Source: "old-name", Target: "new-name", Revision: 100}}
@@ -229,6 +237,7 @@ func TestPlanPackagesGatesChangesOnInstalledRevision(t *testing.T) {
 }
 
 func TestPlanPackagesKeepsRemovedDefaultsRemovedUnderNewName(t *testing.T) {
+	t.Parallel()
 	m := firmwareManifest{RemovedDefaults: []string{"firewall", "odhcpd", "same"}}
 	defaults := map[string]bool{"firewall4": true, "same": true}
 	changes := []asuPackageChange{
@@ -243,6 +252,7 @@ func TestPlanPackagesKeepsRemovedDefaultsRemovedUnderNewName(t *testing.T) {
 }
 
 func TestPlanPackagesRequestsStockImagePackages(t *testing.T) {
+	t.Parallel()
 	m := firmwareManifest{
 		UserInstalled: []string{"luci-theme-fluent"},
 		ImagePackages: []string{"busybox", "luci", "luci-base", "luci-mod-dashboard", "uhttpd", "libfoo20240329", "image-only", "old-dropped"},
@@ -261,6 +271,7 @@ func TestPlanPackagesRequestsStockImagePackages(t *testing.T) {
 }
 
 func TestPlanPackagesUsesWorldNotDependencies(t *testing.T) {
+	t.Parallel()
 	m := firmwareManifest{
 		PackageManager: "opkg",
 		World:          []string{"busybox", "luci", "tcpdump"},
@@ -282,6 +293,7 @@ func TestPlanPackagesUsesWorldNotDependencies(t *testing.T) {
 }
 
 func TestInventoryTruncationBlocksPlanning(t *testing.T) {
+	t.Parallel()
 	blockers := inventoryBlockers(firmwareManifest{Truncated: true})
 	if len(blockers) != 1 || !strings.Contains(blockers[0], "truncated") {
 		t.Fatalf("blockers = %v", blockers)
@@ -293,6 +305,7 @@ func TestInventoryTruncationBlocksPlanning(t *testing.T) {
 
 // The AX23 case: its image was built by ASU/owut, so every extra sits in the ROM world.
 func TestPlanPackagesKeepsAsuBuiltDeviceExtras(t *testing.T) {
+	t.Parallel()
 	extras := []string{"bmx7", "bmx7-uci-config", "usteer", "luci-app-usteer", "watchcat", "luci-app-watchcat", "owut",
 		"attendedsysupgrade-common", "luci-app-attendedsysupgrade", "ethtool", "iwinfo", "luci-compat", "luci-lib-base", "luci-lib-ip",
 		"luci-lib-ipkg", "luci-lib-jsonc", "luci-lib-nixio", "luci-lua-runtime", "luci-mod-dashboard", "rpcd-mod-rpcsys",
@@ -321,6 +334,7 @@ func TestPlanPackagesKeepsAsuBuiltDeviceExtras(t *testing.T) {
 // A default that is new in the release (24.10 -> 25.12) must not be removed just
 // because the device lacks it; only swapped families are.
 func TestPlanPackagesDoesNotRemoveNewReleaseDefaults(t *testing.T) {
+	t.Parallel()
 	m := firmwareManifest{Packages: []firmwarePackage{{Name: "busybox"}, {Name: "wpad-openssl"}, {Name: "dnsmasq-full"}}}
 	defaults := map[string]bool{"busybox": true, "apk-mbedtls": true, "kmod-mt7915e": true, "wpad-basic-mbedtls": true, "dnsmasq": true}
 	avail := map[string]bool{"busybox": true, "wpad-openssl": true, "dnsmasq-full": true}
@@ -335,6 +349,7 @@ func TestPlanPackagesDoesNotRemoveNewReleaseDefaults(t *testing.T) {
 }
 
 func TestPlanPackagesTracksImagePackageRenames(t *testing.T) {
+	t.Parallel()
 	m := firmwareManifest{ImagePackages: []string{"luci-app-old"}}
 	var plan firmwarePlan
 	planPackages(m, nil, map[string]bool{"luci-app-new": true}, []asuPackageChange{{Source: "luci-app-old", Target: "luci-app-new", Revision: 100}}, 0, 500, &plan)
@@ -344,6 +359,7 @@ func TestPlanPackagesTracksImagePackageRenames(t *testing.T) {
 }
 
 func TestPlanPackagesKeepsAccessCriticalRemovedDefaults(t *testing.T) {
+	t.Parallel()
 	defaults := map[string]bool{
 		"dropbear": true, "kmod-mt7915e": true, "apk-mbedtls": true,
 		"base-files": true, "wpad-basic-mbedtls": true,

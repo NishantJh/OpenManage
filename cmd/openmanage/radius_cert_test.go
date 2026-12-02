@@ -8,6 +8,7 @@ import (
 )
 
 func TestRADIUSCertificateChain(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	caDER, caKey, err := newRADIUSCA(now)
 	if err != nil {
@@ -44,6 +45,7 @@ func TestRADIUSCertificateChain(t *testing.T) {
 }
 
 func TestRADIUSKeySealingBindsPurpose(t *testing.T) {
+	t.Parallel()
 	_, caKey, err := newRADIUSCA(time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -63,6 +65,7 @@ func TestRADIUSKeySealingBindsPurpose(t *testing.T) {
 }
 
 func TestCertFingerprintFormat(t *testing.T) {
+	t.Parallel()
 	fp := certFingerprint([]byte("x"))
 	if len(fp) != 95 || strings.Count(fp, ":") != 31 || strings.ToUpper(fp) != fp {
 		t.Fatalf("unexpected fingerprint format %q", fp)

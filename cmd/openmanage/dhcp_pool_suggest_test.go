@@ -22,6 +22,7 @@ func leaseRow(ip string) ipamAddress {
 }
 
 func TestSuggestPoolKeepsFixedBlockLow(t *testing.T) {
+	t.Parallel()
 	sub := poolTestSubnet(t, "20", "30") // .20-.49, with a reservation inside it and one at .120
 	addrs := []ipamAddress{{IP: "192.168.1.120", Sources: []string{ipamSourceReservation}}, {IP: "192.168.1.25", Sources: []string{ipamSourceReservation}}, leaseRow("192.168.1.30")}
 	s := suggestPool(sub, addrs, nil)
@@ -38,6 +39,7 @@ func TestSuggestPoolKeepsFixedBlockLow(t *testing.T) {
 }
 
 func TestSuggestPoolCurrentFine(t *testing.T) {
+	t.Parallel()
 	sub := poolTestSubnet(t, "100", "150")
 	s := suggestPool(sub, []ipamAddress{leaseRow("192.168.1.101"), {IP: "192.168.1.10", Sources: []string{ipamSourceReservation}}}, nil)
 	if s.Status != "ok" || s.Suggested != nil {
@@ -46,6 +48,7 @@ func TestSuggestPoolCurrentFine(t *testing.T) {
 }
 
 func TestSuggestPoolFixedInsideAndRoleRange(t *testing.T) {
+	t.Parallel()
 	sub := poolTestSubnet(t, "100", "150")
 	roles := []planRole{{Name: "servers", lo: ipv4(t, "192.168.1.130"), hi: ipv4(t, "192.168.1.140")}}
 	s := suggestPool(sub, []ipamAddress{{IP: "192.168.1.110", Sources: []string{ipamSourceReservation}, Hostname: "nas"}}, roles)
@@ -59,6 +62,7 @@ func TestSuggestPoolFixedInsideAndRoleRange(t *testing.T) {
 }
 
 func TestSuggestPoolNoRoom(t *testing.T) {
+	t.Parallel()
 	sub := poolTestSubnet(t, "100", "150")
 	roles := []planRole{{Name: "all", lo: ipv4(t, "192.168.1.2"), hi: ipv4(t, "192.168.1.254")}}
 	s := suggestPool(sub, nil, roles)
@@ -77,6 +81,7 @@ func ipv4(t *testing.T, s string) uint32 {
 }
 
 func TestPlanPoolSet(t *testing.T) {
+	t.Parallel()
 	cfg, pools := autoPoolConfig(t, "100", "150", false)
 	obs := &ipamObservation{Leases: []ipamLease{{MAC: "aa:bb:cc:dd:ee:01", IP: "192.168.1.30"}, {MAC: "aa:bb:cc:dd:ee:02", IP: "192.168.1.120"}}}
 	plan, msg := planPoolSet(cfg, pools, "lan", 110, 40, obs)
@@ -106,6 +111,7 @@ func TestPlanPoolSet(t *testing.T) {
 }
 
 func TestValidatePoolRequest(t *testing.T) {
+	t.Parallel()
 	ok := dhcpReservationRequest{Op: "pool", Interface: "lan", PoolStart: 100, PoolLimit: 20}
 	if _, m := validateReservationRequest(ok); m != "" {
 		t.Fatal(m)
@@ -118,6 +124,7 @@ func TestValidatePoolRequest(t *testing.T) {
 }
 
 func TestSuggestPoolTinyNetwork(t *testing.T) {
+	t.Parallel()
 	cfg, _ := autoPoolConfig(t, "1", "4", false)
 	cfg["network.lan.netmask"] = "255.255.255.248" // /29: six usable addresses
 	subs := ipamSubnets(cfg)
@@ -131,6 +138,7 @@ func TestSuggestPoolTinyNetwork(t *testing.T) {
 }
 
 func TestSuggestPoolFullNetworkNearBroadcast(t *testing.T) {
+	t.Parallel()
 	// A saturated /16 at the top of the address space must end in "none", not wrap past the
 	// broadcast address and scan forever.
 	cfg := uciConfig{"network.lan": "interface", "network.lan.proto": "static",
@@ -151,6 +159,7 @@ func TestSuggestPoolFullNetworkNearBroadcast(t *testing.T) {
 }
 
 func TestSuggestPoolRouterConflictWording(t *testing.T) {
+	t.Parallel()
 	cfg, _ := autoPoolConfig(t, "1", "20", false) // the pool covers the router at .1
 	subs := ipamSubnets(cfg)
 	if len(subs) != 1 || !subs[0].hasPool {
@@ -166,6 +175,7 @@ func TestSuggestPoolRouterConflictWording(t *testing.T) {
 }
 
 func TestPoolRouterInRange(t *testing.T) {
+	t.Parallel()
 	cfg, pools := autoPoolConfig(t, "100", "150", false)
 	p := dhcpPoolChange{Section: "lan", Interface: "lan", CIDR: "192.168.1.0/24", New: dhcpPoolValues{Start: 1, Limit: 20}}
 	if !poolRouterInRange(cfg, pools, p) {

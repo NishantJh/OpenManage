@@ -13,6 +13,7 @@ import (
 // Every section type the settings catalog names must have a typed record category, so a catalog
 // page never reads from "other / uci section" (docs/settings-full.md 6.1).
 func TestCatalogSectionTypesHaveCategories(t *testing.T) {
+	t.Parallel()
 	var fields []settingscatalog.Field
 	for _, p := range settingscatalog.Pages {
 		fields = append(fields, p.Fields...)
@@ -78,6 +79,7 @@ config wifi-iface
 
 // The settings view is built from a stored configuration alone: no network, no database.
 func TestBuildDeviceSettingsFromStoredConfig(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(settingsStoreFixture)
 	if err != nil {
 		t.Fatal(err)
@@ -108,6 +110,7 @@ func TestBuildDeviceSettingsFromStoredConfig(t *testing.T) {
 
 // The settings GET must never reach a device: it may not open an SSH session or run an operation.
 func TestGetDeviceSettingsOpensNoSSH(t *testing.T) {
+	t.Parallel()
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, "settings_view.go", nil, 0)
 	if err != nil {

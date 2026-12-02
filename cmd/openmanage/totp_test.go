@@ -7,6 +7,7 @@ import (
 )
 
 func TestTOTPRFC6238Vector(t *testing.T) {
+	t.Parallel()
 	const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" // "12345678901234567890"
 	got, err := totpCodeAt(secret, 1)                 // T=59s
 	if err != nil || got != "287082" {
@@ -24,6 +25,7 @@ func TestTOTPRFC6238Vector(t *testing.T) {
 }
 
 func TestRecoveryCodes(t *testing.T) {
+	t.Parallel()
 	codes, err := newRecoveryCodes()
 	if err != nil || len(codes) != recoveryCodeCount {
 		t.Fatal("bad codes", err)
@@ -34,6 +36,7 @@ func TestRecoveryCodes(t *testing.T) {
 }
 
 func TestAPITokenAllowlist(t *testing.T) {
+	t.Parallel()
 	ok := []string{"/api/devices", "/api/devices/abc/activity", "/api/attention", "/api/ipam/free"}
 	for _, p := range ok {
 		if !apiTokenMayRead(http.MethodGet, p) {

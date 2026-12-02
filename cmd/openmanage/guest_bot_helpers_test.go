@@ -6,6 +6,7 @@ import (
 )
 
 func TestNextGuestBotBackoff(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		in   time.Duration
@@ -29,6 +30,7 @@ func TestNextGuestBotBackoff(t *testing.T) {
 }
 
 func TestFormatGuestLifetime(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		in   time.Duration

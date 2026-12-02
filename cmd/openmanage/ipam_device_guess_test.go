@@ -6,6 +6,7 @@ import (
 )
 
 func TestDeviceGuess(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ mac, guess, name string }{
 		{"00:03:93:11:22:33", "Apple, most likely a phone", "apple-phone"},
 		{"00:1F:29:11:22:33", "HP or Brother, most likely a printer", "hp-brother-printer"},
@@ -26,6 +27,7 @@ func TestDeviceGuess(t *testing.T) {
 
 // Rows without a name get a suggestion nothing else uses; named rows keep theirs.
 func TestIPAMNameSuggestions(t *testing.T) {
+	t.Parallel()
 	obs := ipamObservation{ObservedAt: time.Now(), Leases: []ipamLease{
 		{MAC: "00:03:93:00:00:01", IP: "192.168.1.110"},
 		{MAC: "00:03:93:00:00:02", IP: "192.168.1.111"},

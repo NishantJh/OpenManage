@@ -24,6 +24,7 @@ func readInventoryFixture(t *testing.T, name string) string {
 // The fixtures are the real command output from the OpenWrt rootfs containers the lab
 // uses. Containers have no /rom and no board_name, so ROM comparisons are unknown.
 func TestParseFirmwareInventoryOpkgFixture(t *testing.T) {
+	t.Parallel()
 	m, err := parseFirmwareInventory(readInventoryFixture(t, "firmware-inventory-24.10-opkg.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -50,6 +51,7 @@ func TestParseFirmwareInventoryOpkgFixture(t *testing.T) {
 }
 
 func TestParseFirmwareInventoryApkFixture(t *testing.T) {
+	t.Parallel()
 	m, err := parseFirmwareInventory(readInventoryFixture(t, "firmware-inventory-25.12-apk.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -64,6 +66,7 @@ func TestParseFirmwareInventoryApkFixture(t *testing.T) {
 }
 
 func TestParseFirmwareInventoryComparesWithROM(t *testing.T) {
+	t.Parallel()
 	out := strings.Join([]string{
 		"@@board", `{"board_name":"cudy,wr3000-v1","model":"Cudy WR3000 v1","release":{"version":"24.10.4","revision":"r1","target":"mediatek/filogic"}}`,
 		"@@arch", "aarch64_cortex-a53",
@@ -116,6 +119,7 @@ func TestParseFirmwareInventoryComparesWithROM(t *testing.T) {
 }
 
 func TestParseFirmwareInventoryApkWithROM(t *testing.T) {
+	t.Parallel()
 	out := strings.Join([]string{
 		"@@board", `{"board_name":"x","release":{"version":"25.12.2","target":"t/s"}}`,
 		"@@manager", "apk",
@@ -134,6 +138,7 @@ func TestParseFirmwareInventoryApkWithROM(t *testing.T) {
 }
 
 func TestParseFirmwareInventoryRejectsNonOpenWrt(t *testing.T) {
+	t.Parallel()
 	for name, out := range map[string]string{
 		"empty":      "",
 		"no release": "@@board\n{\"board_name\":\"x\"}\n@@manager\nopkg",
@@ -146,12 +151,14 @@ func TestParseFirmwareInventoryRejectsNonOpenWrt(t *testing.T) {
 }
 
 func TestFstabExtrootIgnoresDisabledMounts(t *testing.T) {
+	t.Parallel()
 	if fstabHasExtroot([]string{"fstab.a.target='/overlay'", "fstab.a.enabled='0'", "fstab.b.target='/mnt/usb'"}) {
 		t.Fatal("a disabled /overlay mount is not extroot")
 	}
 }
 
 func TestFirmwareInventoryOperationIsFixedAndReadOnly(t *testing.T) {
+	t.Parallel()
 	op := firmwareInventoryOperation
 	if op.Class != operationRead || op.allows("readonly") || !op.allows("operator") || !op.allows("admin") {
 		t.Fatal("inventory is a read operation that admins and operators start")
@@ -162,6 +169,7 @@ func TestFirmwareInventoryOperationIsFixedAndReadOnly(t *testing.T) {
 }
 
 func TestFirmwareInventoryEndpointRoles(t *testing.T) {
+	t.Parallel()
 	dev := "550e8400-e29b-41d4-a716-446655440000"
 	req := httptest.NewRequest(http.MethodPost, "/api/devices/"+dev+"/firmware-inventory", nil)
 	req.SetPathValue("id", dev)
@@ -181,6 +189,7 @@ func TestFirmwareInventoryEndpointRoles(t *testing.T) {
 }
 
 func TestFirmwareManifestDigestIgnoresFreeSpaceAndMemory(t *testing.T) {
+	t.Parallel()
 	a := firmwareManifest{Release: "24.10.4", OverlayFreeKB: 10, MemAvailableKB: 20, OverlayTotalKB: 100}
 	b := a
 	b.OverlayFreeKB, b.MemAvailableKB = 11, 21
@@ -198,6 +207,7 @@ func TestFirmwareManifestDigestIgnoresFreeSpaceAndMemory(t *testing.T) {
 // The package listing runs on the device, so run its shell function here against a
 // fake opkg status file that holds a removed package's leftover record.
 func TestFirmwareInventoryListsOnlyInstalledOpkgPackages(t *testing.T) {
+	t.Parallel()
 	start := strings.Index(firmwareInventoryCommand, "pkgs() {")
 	end := strings.Index(firmwareInventoryCommand[start:], "\n")
 	if start < 0 || end < 0 {
@@ -224,6 +234,7 @@ func TestFirmwareInventoryListsOnlyInstalledOpkgPackages(t *testing.T) {
 }
 
 func TestParseFirmwareInventoryWorldAndWireless(t *testing.T) {
+	t.Parallel()
 	out := strings.Join([]string{
 		"@@board", `{"board_name":"x","release":{"version":"24.10.4","target":"t/s"}}`,
 		"@@manager", "opkg",
@@ -244,6 +255,7 @@ func TestParseFirmwareInventoryWorldAndWireless(t *testing.T) {
 }
 
 func TestParseFirmwareInventoryMarksTruncation(t *testing.T) {
+	t.Parallel()
 	var b strings.Builder
 	b.WriteString("@@board\n")
 	b.WriteString(`{"board_name":"x","release":{"version":"24.10.4","target":"t/s"}}` + "\n")
@@ -261,6 +273,7 @@ func TestParseFirmwareInventoryMarksTruncation(t *testing.T) {
 }
 
 func TestParseFirmwareInventoryKeepsStockImagePackages(t *testing.T) {
+	t.Parallel()
 	apk := strings.Join([]string{
 		"@@board", `{"board_name":"x","release":{"version":"25.12.5","target":"t/s"}}`,
 		"@@manager", "apk",

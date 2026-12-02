@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestRefuseLocalDial(t *testing.T) {
+	t.Parallel()
 	for addr, wantErr := range map[string]bool{
 		"127.0.0.1:80": true, "[::1]:80": true, "0.0.0.0:80": true, "169.254.169.254:80": true,
 		"192.168.1.20:80": false, "10.0.0.5:8080": false, "8.8.8.8:443": false,
@@ -14,6 +15,7 @@ func TestRefuseLocalDial(t *testing.T) {
 }
 
 func TestDeviceKeyBoundToDevice(t *testing.T) {
+	t.Parallel()
 	key := make([]byte, 32)
 	devA, devB := "550e8400-e29b-41d4-a716-446655440000", "550e8400-e29b-41d4-a716-446655440001"
 	v1, err := encryptSecret(key, []byte("pem"))
