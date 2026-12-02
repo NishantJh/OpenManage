@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesh groups &amp; Finish setting up — UI v3 Mockup (MJ3)</title>
+<style>
+  :root {
+    --bg: #f2f4fb;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --surface-3: #f1f4f9;
+    --line: #e7eaf0;
+    --line-strong: #d5dae3;
+    --text: #101828;
+    --text-2: #344054;
+    --muted: #667085;
+    --primary: #3b5bfd;
+    --primary-hover: #2f4be0;
+    --primary-text: #2f4be0;
+    --primary-soft: #eef1ff;
+    --primary-ink: #ffffff;
+    --indigo: #4e5ba6;
+    --indigo-soft: #eef2ff;
+    --violet: #7a5af8;
+    --violet-soft: #f2eeff;
+    --ok: #12b76a;
+    --ok-soft: #e8f8ef;
+    --ok-ink: #067647;
+    --warn: #f79009;
+    --warn-soft: #fff4e5;
+    --warn-ink: #b54708;
+    --bad: #f04438;
+    --bad-soft: #feeceb;
+    --bad-ink: #b42318;
+    --info: #2e90fa;
+    --info-soft: #eaf4ff;
+    --info-ink: #175cd3;
+    --attention-soft: #fff8eb;
+    --attention-line: #f9d59b;
+    --r-card: 18px;
+    --r-ctl: 11px;
+    --r-pill: 999px;
+    --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 20px -8px rgba(16, 24, 40, 0.08);
+    --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(15, 23, 42, 0.1);
+    --font: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  }
+  [data-theme="dark"] {
+    --bg: #0a0f1e;
+    --surface: #121930;
+    --surface-2: #172040;
+    --surface-3: #1c274a;
+    --line: #232e52;
+    --line-strong: #32406e;
+    --text: #f3f6ff;
+    --text-2: #d3dcf2;
+    --muted: #98a4c7;
+    --primary: #4f6bff;
+    --primary-hover: #647eff;
+    --primary-text: #8fb0ff;
+    --primary-soft: rgba(79, 107, 255, 0.18);
+    --indigo: #8098f9;
+    --indigo-soft: rgba(128, 152, 249, 0.18);
+    --violet: #9b8afb;
+    --violet-soft: rgba(155, 138, 251, 0.18);
+    --ok-soft: rgba(18, 183, 106, 0.16);
+    --ok-ink: #6ce9a6;
+    --warn-soft: rgba(247, 144, 9, 0.18);
+    --warn-ink: #fec84b;
+    --bad-soft: rgba(240, 68, 56, 0.18);
+    --bad-ink: #fda29b;
+    --info-soft: rgba(46, 144, 250, 0.18);
+    --info-ink: #84caff;
+    --attention-soft: rgba(247, 144, 9, 0.12);
+    --attention-line: rgba(247, 144, 9, 0.35);
+    --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 26px -12px rgba(0, 0, 0, 0.55);
+    --shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 26px -12px rgba(0, 0, 0, 0.55);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); }
+  .shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
+  .aside {
+    background: var(--surface);
+    border-right: 1px solid var(--line);
+    padding: 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; padding: 6px 10px 18px; }
+  .brand-mark { width: 28px; height: 28px; border-radius: 9px; background: linear-gradient(135deg, #2f48e8, #6a4cf5); display: grid; place-items: center; color: #fff; }
+  .nav-group { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding: 12px 10px 4px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; color: var(--text-2); font-size: 13px; font-weight: 500; text-decoration: none; }
+  .nav-item.on { background: var(--primary-soft); color: var(--primary-text); font-weight: 600; }
+  .main-wrap { display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 28px; background: var(--surface); border-bottom: 1px solid var(--line);
+  }
+  .search-pill {
+    display: flex; align-items: center; gap: 8px; padding: 7px 12px; min-width: 240px;
+    border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface-2); color: var(--muted); font-size: 13px;
+  }
+  .top-right { display: flex; align-items: center; gap: 8px; }
+  .mode-pill { display: inline-flex; background: var(--surface-3); padding: 3px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .mode-pill span { padding: 4px 10px; border-radius: 8px; color: var(--muted); }
+  .mode-pill span.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-card); }
+  .content { padding: 24px 28px 40px; max-width: 1140px; width: 100%; }
+
+  .page-head { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+  .tile-lg { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; flex: none; background: var(--violet-soft); color: var(--violet); }
+  .tile-indigo { background: var(--indigo-soft); color: var(--indigo); }
+  .page-head h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  .page-head p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+
+  .tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--surface-3); margin-bottom: 20px; }
+  .tabs span { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .tabs span.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-card); }
+
+  .split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
+  .col { display: grid; gap: 20px; min-width: 0; }
+
+  .card { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); min-width: 0; }
+  .card-head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 0; }
+  .tile { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+  .card-title { flex: 1; min-width: 0; }
+  .card-title h2 { margin: 0; font-size: 16px; font-weight: 700; }
+  .card-title p { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
+  .card-body { padding: 14px 20px 20px; display: grid; gap: 14px; }
+
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: var(--r-pill); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pill-ok { color: var(--ok-ink); background: var(--ok-soft); }
+  .pill-warn { color: var(--warn-ink); background: var(--warn-soft); }
+  .pill-bad { color: var(--bad-ink); background: var(--bad-soft); }
+  .pill-info { color: var(--info-ink); background: var(--info-soft); }
+  .pill-mute { color: var(--text-2); background: var(--surface-3); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 32px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface-2); color: var(--text-2); font: 600 12px var(--font); white-space: nowrap; cursor: pointer;
+  }
+  .btn.primary { border-color: var(--primary); background: var(--primary); color: var(--primary-ink); min-height: 38px; padding: 0 14px; font-size: 13px; border-radius: var(--r-ctl); }
+  .btn.secondary { min-height: 38px; padding: 0 14px; font-size: 13px; border-radius: var(--r-ctl); }
+  .btn.ghost { border-color: transparent; background: transparent; }
+
+  .mesh-groups-list { display: grid; gap: 14px; min-width: 0; }
+  .mesh-group-box {
+    border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2);
+    padding: 14px 16px; display: grid; gap: 12px; min-width: 0;
+  }
+  .mesh-group-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 14px; min-width: 0; }
+  .mesh-group-ident { display: grid; gap: 4px; min-width: 0; flex: 1 1 200px; }
+  .mesh-group-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+  .mesh-group-name { font-size: 15px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+  .mesh-group-sub { font-size: 12px; color: var(--muted); }
+  .mesh-group-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  .mesh-member-list { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--line); }
+  .mesh-member-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); min-width: 0;
+  }
+  .mesh-member-row:last-child { border-bottom: 0; padding-bottom: 2px; }
+  .mesh-member-main { display: grid; gap: 3px; flex: 1 1 200px; min-width: 0; }
+  .mesh-member-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+  .mesh-member-title b { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+  .mesh-member-room { font-size: 12px; color: var(--muted); }
+  .mesh-member-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .mesh-member-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+  .disc { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .disc summary { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; font-size: 12px; font-weight: 600; color: var(--text-2); cursor: pointer; list-style: none; }
+  .disc-body { padding: 0 14px 12px; font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
+
+  .guided {
+    background: linear-gradient(100deg, var(--attention-soft), var(--surface) 72%);
+    border: 1px solid var(--attention-line); border-left: 4px solid var(--warn);
+    border-radius: var(--r-card); box-shadow: var(--shadow-1); padding: 20px;
+  }
+  .guided-label { display: inline-flex; align-items: center; gap: 6px; color: var(--warn-ink); font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+  .guided-label i { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+  .guided-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+  .guided h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+  .guided p { margin: 0; color: var(--text-2); font-size: 14px; overflow-wrap: anywhere; }
+  .guided-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .home-cols { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 20px; align-items: start; }
+  .home-hero {
+    border-radius: 24px; padding: 24px 28px; color: #fff; margin-bottom: 20px;
+    background: linear-gradient(135deg, #2f48e8, #6a4cf5);
+    display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  }
+  .home-hero h1 { margin: 0 0 4px; font-size: 24px; }
+  .home-hero p { margin: 0; opacity: .88; }
+
+  .side-mini { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); padding: 18px 20px; }
+  .side-mini h3 { margin: 0 0 10px; font-size: 15px; }
+  .ap-mini-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .ap-mini-row:last-child { border-bottom: 0; }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(10, 15, 30, 0.56); display: grid; place-items: center; padding: 16px; }
+  .modal-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow-1); max-width: 440px; width: 100%; padding: 22px; display: grid; gap: 12px; }
+  .modal-box h3 { margin: 0; font-size: 17px; }
+  .modal-box p { margin: 0; color: var(--text-2); }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+  @media (max-width: 760px) {
+    .shell { grid-template-columns: 1fr; }
+    .aside { display: none; }
+    .topbar { padding: 10px 14px; }
+    .search-pill { min-width: 0; flex: 1; }
+    .content { padding: 16px 14px 36px; }
+    .split, .home-cols { grid-template-columns: 1fr; }
+    .guided-art { display: none; }
+    .mesh-member-actions { width: 100%; }
+    .mesh-member-actions .btn, .mesh-group-head-actions .btn { min-height: 44px; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="aside">
+    <div class="brand">
+      <span class="brand-mark">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 18h.01M10 18h.01M15 10v4"/></svg>
+      </span>
+      OpenManage
+    </div>
+    <div class="nav-group">Overview</div>
+    <a class="nav-item" id="nav-home" href="#">Home</a>
+    <a class="nav-item" href="#">Devices</a>
+    <a class="nav-item" href="#">Map</a>
+    <div class="nav-group">Network</div>
+    <a class="nav-item" id="nav-wifi" href="#">Wi-Fi</a>
+    <a class="nav-item" href="#">Guest Wi-Fi</a>
+    <a class="nav-item" href="#">Addresses</a>
+  </aside>
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="search-pill">Search pages, devices, settings…</div>
+      <div class="top-right">
+        <div class="mode-pill">
+          <span id="mode-simple">Simple</span>
+          <span id="mode-expert">Expert</span>
+        </div>
+      </div>
+    </header>
+    <main class="content" id="content"></main>
+  </div>
+</div>
+<div id="modal-root"></div>
+<script>
+  const qs = new URLSearchParams(location.search);
+  const view = qs.get("view") || "wifi";
+  const theme = qs.get("theme") || "light";
+  const mode = qs.get("mode") || "simple";
+  const stress = qs.get("stress") === "1";
+  const showConfirm = qs.get("confirm") === "1";
+  const isExpert = mode === "expert";
+
+  document.documentElement.setAttribute("data-theme", theme);
+  document.getElementById(mode === "expert" ? "mode-expert" : "mode-simple").classList.add("on");
+  document.getElementById(view === "home" ? "nav-home" : "nav-wifi").classList.add("on");
+
+  const normalGroups = [
+    {
+      id: "stored:1",
+      name: "Home Wi-Fi",
+      derived: false,
+      health: { state: "weak", label: "Weak signal" },
+      members: [
+        { id: "d2", name: "Living room AP", room: "Living room", backhaul: "wired", hops: 0, status: "ready", health: { state: "ok", label: "Healthy" } },
+        { id: "d3", name: "Upstairs AP", room: "Hallway", backhaul: "wifi", hops: 1, status: "ready", health: { state: "ok", label: "Healthy", dbm: -61, peers: 1 } },
+        { id: "d4", name: "Garage AP", room: "Garage", backhaul: "wifi", hops: 2, status: "ready", health: { state: "weak", label: "Weak signal", dbm: -79, peers: 1 } },
+      ],
+    },
+    {
+      id: "derived:a1b2c3d4",
+      name: "Guest Wing",
+      derived: true,
+      health: { state: "ok", label: "Healthy" },
+      members: [
+        { id: "d2", name: "Living room AP", room: "Living room", backhaul: "wired", hops: 0, status: "ready", health: { state: "ok", label: "Healthy" } },
+        { id: "d5", name: "Hallway AP", room: "", backhaul: "wifi", hops: 1, status: "pending", health: { state: "unknown", label: "Not checked yet" } },
+      ],
+    },
+  ];
+
+  const stressGroups = [
+    "Downstairs Studio And Guest Wing Mesh AP",
+    "Upstairs Hallway Extended Wi-Fi Mesh 5GHz",
+    "Garden Office Detached Shed Link Network",
+    "Basement Workshop Concrete Wall Relay Net",
+    "Attic Loft Coverage Expansion Group 5G",
+    "Garage And Driveway Smart Camera Backhaul",
+    "Second Floor Bedroom Roaming Group Alpha",
+    "Kitchen Patio Outdoor Mesh Extension Net",
+  ].map((gName, idx) => ({
+    id: "stored:" + (idx + 1),
+    name: gName,
+    derived: idx % 3 === 1,
+    health: idx === 0 ? { state: "warn", label: "Weak signal" } : { state: "ok", label: "Healthy" },
+    members: [
+      {
+        id: "d2",
+        name: "Living Room Primary Wireless Access Point",
+        room: "Living room",
+        backhaul: "wired",
+        hops: 0,
+        status: "ready",
+        health: { state: "ok", label: "Healthy" },
+      },
+      {
+        id: "d3",
+        name: "Basement Workshop Extended Access Point1",
+        room: "Workshop",
+        backhaul: "wifi",
+        hops: (idx % 2) + 1,
+        status: idx === 0 ? "pending" : "ready",
+        health: idx === 0 ? { state: "weak", label: "Weak signal", dbm: -78, peers: 1 } : { state: "ok", label: "Healthy", dbm: -61, peers: 1 },
+      },
+    ],
+  }));
+
+  function pillClass(state) {
+    if (state === "ok") return "pill-ok";
+    if (state === "weak" || state === "warn") return "pill-warn";
+    if (state === "down" || state === "bad") return "pill-bad";
+    return "pill-mute";
+  }
+
+  function renderWifi() {
+    const groups = stress ? stressGroups : normalGroups;
+    const groupsHtml = groups.map((g) => {
+      const membersHtml = g.members.map((m) => {
+        const backhaulLabel = m.backhaul === "wired" ? "Cable" : `Wi-Fi · ${m.hops} ${m.hops === 1 ? "hop" : "hops"}`;
+        const backhaulPill = m.backhaul === "wired" ? "pill-mute" : "pill-info";
+        const expertMetrics = isExpert && m.health.dbm !== undefined
+          ? `<span class="mesh-member-raw">${m.health.dbm} dBm${m.health.peers ? ` · ${m.health.peers} peer` : ""}</span>`
+          : "";
+        return `
+          <li class="mesh-member-row">
+            <div class="mesh-member-main">
+              <div class="mesh-member-title">
+                <b>${m.name}</b>
+                ${m.room ? `<span class="mesh-member-room">${m.room}</span>` : ""}
+                ${m.status === "pending" ? `<span class="pill pill-warn"><i></i>Pending</span>` : ""}
+              </div>
+              <div class="mesh-member-meta">
+                <span class="pill ${backhaulPill}">${backhaulLabel}</span>
+                <span class="pill ${pillClass(m.health.state)}"><i></i>${m.health.label}</span>
+                ${expertMetrics}
+              </div>
+            </div>
+            <div class="mesh-member-actions">
+              <button type="button" class="btn">Link by Wi-Fi</button>
+              ${isExpert ? `<button type="button" class="btn ghost">Leave this mesh</button>` : ""}
+            </div>
+          </li>
+        `;
+      }).join("");
+
+      const hasWifi = g.members.some((m) => m.backhaul === "wifi");
+      const detailsLines = g.members
+        .filter((m) => m.backhaul === "wifi" || m.health.dbm !== undefined)
+        .map((m) => `<div><b>${m.name}:</b> ${m.health.dbm !== undefined ? `${m.health.dbm} dBm` : "No signal read"}${m.health.peers ? `, ${m.health.peers} peer` : ""} · 802.11s WPA3 SAE</div>`)
+        .join("");
+
+      return `
+        <div class="mesh-group-box">
+          <div class="mesh-group-head">
+            <div class="mesh-group-ident">
+              <div class="mesh-group-name-row">
+                <span class="mesh-group-name">${g.name}</span>
+                ${isExpert ? `<span class="pill pill-mute">${g.derived ? "Derived" : "Saved"}</span>` : ""}
+                <span class="pill ${pillClass(g.health.state)}"><i></i>${g.health.label}</span>
+              </div>
+              <span class="mesh-group-sub">${g.members.length} access points</span>
+            </div>
+            <div class="mesh-group-head-actions">
+              <button type="button" class="btn">Roaming profile</button>
+            </div>
+          </div>
+          <ul class="mesh-member-list">${membersHtml}</ul>
+          ${hasWifi ? `
+            <details class="disc">
+              <summary>Details <span>Show ⌄</span></summary>
+              <div class="disc-body">
+                ${detailsLines || "<div>Uses 802.11s with WPA3 SAE for wireless links.</div>"}
+              </div>
+            </details>
+          ` : ""}
+        </div>
+      `;
+    }).join("");
+
+    document.getElementById("content").innerHTML = `
+      <div class="page-head">
+        <span class="tile-lg">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg>
+        </span>
+        <div>
+          <h1>Wi-Fi</h1>
+          <p>Networks, connected devices and roaming.</p>
+        </div>
+      </div>
+      <div class="tabs">
+        <span class="on">Networks</span>
+        <span>Clients</span>
+        <span>Roaming</span>
+        <span>Channels</span>
+      </div>
+      <div class="split">
+        <div class="col">
+          <section class="card">
+            <header class="card-head">
+              <span class="tile tile-indigo">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></svg>
+              </span>
+              <div class="card-title">
+                <h2>Mesh</h2>
+                <p>Access points that share one Wi-Fi network.</p>
+              </div>
+            </header>
+            <div class="card-body">
+              <div class="mesh-groups-list">${groupsHtml}</div>
+            </div>
+          </section>
+        </div>
+        <div class="col">
+          <div class="side-mini">
+            <h3>Access points</h3>
+            <div class="ap-mini-row"><span>Living room AP</span><span class="pill pill-mute">Ch 36</span></div>
+            <div class="ap-mini-row"><span>Upstairs AP</span><span class="pill pill-mute">Ch 36</span></div>
+            <div class="ap-mini-row"><span>Garage AP</span><span class="pill pill-mute">Ch 36</span></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderHome() {
+    document.getElementById("content").innerHTML = `
+      <div class="home-hero">
+        <div>
+          <h1>Good morning, demo</h1>
+          <p>3 of 4 devices online. One access point needs setup finished.</p>
+        </div>
+      </div>
+      <div class="home-cols">
+        <div class="col">
+          <section class="guided">
+            <span class="guided-label"><i></i>Mesh setup</span>
+            <div class="guided-row">
+              <div>
+                <h3>Finish setting up Hallway AP</h3>
+                <p>Hallway AP was added to <b>Guest Wing</b> (Wi-Fi) and still needs its setup steps.</p>
+                <div class="guided-actions">
+                  <button type="button" class="btn primary">Open device setup</button>
+                  <button type="button" class="btn secondary">Roaming profile</button>
+                </div>
+              </div>
+              <div class="guided-art">
+                <svg width="88" height="88" viewBox="0 0 64 64" fill="none">
+                  <circle cx="32" cy="32" r="22" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="2"/>
+                  <circle cx="32" cy="32" r="9" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2.5"/>
+                </svg>
+              </div>
+            </div>
+          </section>
+          <section class="card">
+            <header class="card-head">
+              <div class="card-title"><h2>Your devices</h2></div>
+            </header>
+            <div class="card-body">
+              <div class="ap-mini-row"><span>Main router</span><span class="pill pill-ok"><i></i>Online</span></div>
+              <div class="ap-mini-row"><span>Living room AP</span><span class="pill pill-ok"><i></i>Online</span></div>
+              <div class="ap-mini-row"><span>Hallway AP</span><span class="pill pill-warn"><i></i>Setup pending</span></div>
+            </div>
+          </section>
+        </div>
+        <div class="col">
+          <div class="side-mini">
+            <h3>Do something</h3>
+            <div class="ap-mini-row"><span>Add a device</span><span class="pill pill-mute">Open</span></div>
+            <div class="ap-mini-row"><span>Make Wi-Fi better</span><span class="pill pill-mute">Open</span></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (view === "home") renderHome();
+  else renderWifi();
+
+  if (showConfirm) {
+    document.getElementById("modal-root").innerHTML = `
+      <div class="modal-backdrop">
+        <div class="modal-box" role="dialog" aria-modal="true">
+          <h3>Leave this mesh?</h3>
+          <p>Removes Upstairs AP from the mesh group list only. Nothing changes on the device.</p>
+          <div class="modal-actions">
+            <button type="button" class="btn secondary">Cancel</button>
+            <button type="button" class="btn primary">Leave this mesh</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+</script>
+</body>
+</html>

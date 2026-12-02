@@ -883,3 +883,53 @@ func (a *app) loadMeshGroupMembers(ctx context.Context, groupID int64) ([]meshGr
 	}
 	return out, rows.Err()
 }
+
+// leaveMeshGroup serves DELETE /api/network/mesh-groups/{group}/members/{device} (MJ3, Expert
+// "Leave this mesh"). It removes one recorded member row, and the group row once it is empty.
+// It changes nothing on any device. Derived groups have no row and answer 405.
+func (a *app) leaveMeshGroup(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "leave_mesh_group") {
+		return
+	}
+	groupRef := r.PathValue("group")
+	deviceID := strings.ToLower(r.PathValue("device"))
+	if !strings.HasPrefix(groupRef, "stored:") {
+		writeError(w, http.StatusMethodNotAllowed, "this group is read from the network and cannot be removed here")
+		return
+	}
+	groupID, err := strconv.ParseInt(strings.TrimPrefix(groupRef, "stored:"), 10, 64)
+	if err != nil || !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid mesh group or device")
+		return
+	}
+	userID := r.Context().Value(userContextKey).(authUser).ID
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not remove the mesh member")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	tag, err := tx.Exec(r.Context(), `DELETE FROM mesh_group_members WHERE group_id=$1 AND device_id=$2`, groupID, deviceID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not remove the mesh member")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusNotFound, "that device is not in this mesh group")
+		return
+	}
+	if _, err := tx.Exec(r.Context(), `DELETE FROM mesh_groups g WHERE g.id=$1 AND NOT EXISTS (SELECT 1 FROM mesh_group_members m WHERE m.group_id=g.id)`, groupID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not remove the mesh member")
+		return
+	}
+	if err := insertAuditEvent(r.Context(), tx, userID, "mesh_group.leave", "network", strconv.FormatInt(groupID, 10),
+		map[string]any{"device_id": deviceID}); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not remove the mesh member")
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not remove the mesh member")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

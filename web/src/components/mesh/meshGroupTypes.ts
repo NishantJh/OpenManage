@@ -2,7 +2,9 @@ import type { Device, FloorPlan } from "../../types";
 
 export type MeshLinkHealth = {
   state?: string;
+  status?: string;
   summary?: string;
+  detail?: string;
   signal_dbm?: number;
   peers?: number;
 };

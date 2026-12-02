@@ -64,6 +64,7 @@ import type { useAttention } from "./attention/useAttention";
 import RunbooksCard from "./runbooks/RunbooksCard";
 import HomeHero from "./HomeHero";
 import RouterSetupHomeCard from "./setup/RouterSetupHomeCard";
+import MeshPendingHomeCard from "./mesh/MeshPendingHomeCard";
 import { useUIPrefsContext } from "../useUIPrefs";
 import SqmTunerCard, { type AppliedTunerChange } from "./sqm/SqmTunerCard";
 import { hasActionableSuggestion, isSqmGateOpen } from "./sqm/sqmTunerHelpers";
@@ -414,6 +415,9 @@ export default function Home({
               </div>
             </WidgetBoundary>
           )}
+          <WidgetBoundary name="Mesh setup">
+            <MeshPendingHomeCard />
+          </WidgetBoundary>
           <div className={cardClass("home-needs home-o-needs", "needs")}>
             <div className="home-needs-main">
               {simple && !showAll && heroItems.length > 0 ? (

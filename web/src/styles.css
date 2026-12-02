@@ -6104,6 +6104,17 @@ progress.sqm-progress::-moz-progress-bar {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
+/* MJ3: Mesh groups card (Wi-Fi > Networks) and Home pending setup list. */
+.mesh-groups-list {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.mesh-group-box {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: var(--r-ctl);
   background: var(--surface-2);
@@ -6214,6 +6225,52 @@ progress.sqm-progress::-moz-progress-bar {
   gap: var(--space-2);
 }
 .wifi-link-parent {
+.mesh-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+.mesh-group-ident {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.mesh-group-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.mesh-group-name {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.mesh-group-sub {
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
+.mesh-group-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mesh-member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.mesh-member-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -6345,6 +6402,68 @@ progress.wifi-link-progress::-moz-progress-bar {
 .router-probe-list,
 .router-diff-list,
 .router-uci-list {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.mesh-member-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+.mesh-member-main {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.mesh-member-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.mesh-member-title b {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+.mesh-member-room {
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
+.mesh-member-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mesh-member-raw {
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
+.mesh-member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mesh-details-list {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--fs-label);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.mesh-pending-multi {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.mesh-pending-multi p {
+  margin: 0;
+}
+.mesh-pending-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -6424,6 +6543,42 @@ progress.wifi-link-progress::-moz-progress-bar {
 @media (max-width: 760px) {
   .router-setup-entry-btn,
   .router-setup-step .modal-actions .ui-btn {
+  gap: var(--space-2);
+  min-width: 0;
+}
+.mesh-pending-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  min-width: 0;
+}
+.mesh-pending-info {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.mesh-pending-info b,
+.mesh-pending-info span {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .home-col > [aria-label="Finish setting up mesh"] {
+    order: 0;
+  }
+}
+@media (max-width: 760px) {
+  .mesh-member-actions {
+    width: 100%;
+  }
+  .mesh-groups-card .ui-btn,
+  .mesh-pending-list .ui-btn {
     min-height: 44px;
   }
 }
