@@ -43,7 +43,8 @@ func recordDomain(category, entity string) string {
 		category == "system" && entity == entityOffload,
 		category == "services" && entity == entityUsteerSetup,
 		category == "wifi" && (entity == entityRadioUp || entity == entityMeshUplink || entity == entityNeighSync ||
-			entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel):
+			entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
+			entity == entityOwnBSSID || entity == entityAPReading):
 		return "facts"
 	case category == "addresses" && (entity == entityLease || entity == entityNeigh), isPortObservation(category, entity):
 		return "observations"
@@ -61,6 +62,7 @@ func isConfigRecord(category, entity string) bool { return recordDomain(category
 func volatileRecord(category, entity string) bool {
 	return entity == entityLED || entity == entityResources || entity == entityRadioUp || entity == entityHealthDetail || entity == entityUsteerSetup ||
 		entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
+		entity == entityOwnBSSID || entity == entityAPReading ||
 		entity == entityStatusRoute || entity == entityStatusConnCount || entity == entityStatusCounter || entity == entityStatusProcessSum ||
 		(isPortObservation(category, entity) && entity != entityLiveRoute && entity != entityPortSum)
 }

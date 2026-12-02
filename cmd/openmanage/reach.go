@@ -516,6 +516,11 @@ func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
 // estimateReach is the pure core: floor layout plus placed access points in, rays out.
 func estimateReach(layout floorLayout, aps []reachAPInput, band int, samples []roomSample) reachResult {
+	return estimateReachLinks(layout, aps, band, samples, nil)
+}
+
+// estimateReachLinks adds AP-to-AP readings (WD4) to the fit input.
+func estimateReachLinks(layout floorLayout, aps []reachAPInput, band int, samples []roomSample, links []apLink) reachResult {
 	bandName, p0Base := "5", reachP0Five
 	if band == 24 {
 		bandName, p0Base = "2.4", reachP0TwoFour
@@ -536,7 +541,7 @@ func estimateReach(layout floorLayout, aps []reachAPInput, band int, samples []r
 			sameFloor = append(sameFloor, ap)
 		}
 	}
-	fitted, info := fitReach(layout, walls, sameFloor, lt, base, samples)
+	fitted, info := fitReachLinks(layout, walls, sameFloor, lt, base, samples, links)
 	out.Fit = info
 	for _, ap := range aps {
 		m := fitted
@@ -628,7 +633,18 @@ func (a *app) floorPlanReach(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("cross_floor") == "1" {
 		aps = append(aps, otherFloorAPs(full, floorID, band, withBand)...)
 	}
-	writeJSON(w, http.StatusOK, estimateReach(layout, aps, band, samples))
+	placed := map[string]bool{}
+	for _, ap := range aps {
+		if !ap.OtherFloor {
+			placed[ap.ID] = true
+		}
+	}
+	links, err := a.loadAPLinks(r.Context(), placed, bandRecord)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load access point readings")
+		return
+	}
+	writeJSON(w, http.StatusOK, estimateReachLinks(layout, aps, band, samples, links))
 }
 
 // otherFloorAPs lists the access points on the storeys directly above and below the shown floor,
