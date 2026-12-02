@@ -385,6 +385,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 		handle("GET /api/network/mesh-groups", a.listMeshGroups)
 		handle("POST /api/network/mesh-groups/plan", a.planMeshGroup)
 		handle("POST /api/network/mesh-groups/commit", a.commitMeshGroup)
+		handle("DELETE /api/network/mesh-groups/{group}/members/{device}", a.leaveMeshGroup)
 	}
 	handle("GET /api/devices/{id}/status", a.getDeviceStatus)
 	handle("POST /api/devices/{id}/status/read", a.readDeviceStatus)
