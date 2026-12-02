@@ -17,6 +17,7 @@ const (
 	floorPlanBodyLimit = 64 * 1024
 	floorPlanMaxRooms  = 60
 	floorPlanMaxDoors  = 200
+	floorPlanMaxFree   = 300
 	floorPlanMaxFloors = 6
 	floorPlanMaxExtent = 500.0
 	floorDoorMinWidth  = 0.3
@@ -29,6 +30,46 @@ var roomIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
 type floor struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Slab is the floor between this storey and the one above: concrete (default) or wood.
+	Slab string `json:"slab,omitempty"`
+}
+
+// slabLoss is the loss in dB of a floor slab at 2.4 GHz and 5 GHz (WD6).
+func slabLoss(slab string, band int) float64 {
+	if slab == "wood" {
+		if band == 24 {
+			return 6
+		}
+		return 9
+	}
+	if band == 24 {
+		return 15
+	}
+	return 20
+}
+
+// lossOverride replaces a material's table loss for both bands (expert setting, WD5).
+type lossOverride struct {
+	L24 float64 `json:"l24"`
+	L5  float64 `json:"l5"`
+}
+
+func (o lossOverride) forBand(band int) float64 {
+	if band == 24 {
+		return o.L24
+	}
+	return o.L5
+}
+
+// freeWall is a wall line that is not a room edge (WD5).
+type freeWall struct {
+	ID       string  `json:"id"`
+	Floor    string  `json:"floor,omitempty"`
+	X1       float64 `json:"x1"`
+	Y1       float64 `json:"y1"`
+	X2       float64 `json:"x2"`
+	Y2       float64 `json:"y2"`
+	Material string  `json:"material"`
 }
 
 type floorRoom struct {
@@ -207,12 +248,15 @@ func doorLoss(material, state string, band int) (float64, bool) {
 }
 
 type floorLayout struct {
-	Floors      []floor          `json:"floors,omitempty"`
-	Rooms       []floorRoom      `json:"rooms"`
-	Placements  []floorPlacement `json:"placements"`
-	Doors       []floorDoor      `json:"doors,omitempty"`
-	Image       *floorImage      `json:"image,omitempty"`
-	DefaultWall string           `json:"default_wall,omitempty"`
+	Floors     []floor          `json:"floors,omitempty"`
+	Rooms      []floorRoom      `json:"rooms"`
+	Placements []floorPlacement `json:"placements"`
+	Doors      []floorDoor      `json:"doors,omitempty"`
+	Walls      []freeWall       `json:"walls,omitempty"`
+	// LossOverrides replaces table losses by material (wall names, or "door:<material>").
+	LossOverrides map[string]lossOverride `json:"loss_overrides,omitempty"`
+	Image         *floorImage             `json:"image,omitempty"`
+	DefaultWall   string                  `json:"default_wall,omitempty"`
 }
 
 // firstFloorID is the floor a room or placement with no floor belongs to. An old plan with no
@@ -255,6 +299,12 @@ func (l floorLayout) onFloor(id string) (floorLayout, error) {
 	out.Rooms = []floorRoom{}
 	out.Placements = []floorPlacement{}
 	out.Doors = nil
+	out.Walls = nil
+	for _, w := range l.Walls {
+		if l.floorOf(w.Floor) == id {
+			out.Walls = append(out.Walls, w)
+		}
+	}
 	roomFloor := make(map[string]string, len(l.Rooms))
 	for _, r := range l.Rooms {
 		roomFloor[r.ID] = r.Floor
@@ -358,6 +408,9 @@ func (l *floorLayout) validate() error {
 		if f.Name == "" || len(f.Name) > 60 {
 			return errors.New("floor names must be 1-60 characters")
 		}
+		if f.Slab != "" && f.Slab != "concrete" && f.Slab != "wood" {
+			return errors.New("floor slab must be concrete or wood")
+		}
 	}
 	if len(l.Floors) == 0 {
 		l.Floors = nil
@@ -457,6 +510,9 @@ func (l *floorLayout) validate() error {
 		if p.Floor != "" && !floorIDs[p.Floor] {
 			return errors.New("placement refers to an unknown floor")
 		}
+	}
+	if err := l.validateWallExtras(floorIDs); err != nil {
+		return err
 	}
 	if len(l.Doors) > floorPlanMaxDoors {
 		return fmt.Errorf("at most %d doors", floorPlanMaxDoors)
@@ -634,4 +690,54 @@ func (a *app) putFloorPlan(w http.ResponseWriter, r *http.Request) {
 		resp.RoomHints = hints
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// validateWallExtras checks the free walls and loss overrides (WD5). Overrides are clamped to 0-40 dB.
+func (l *floorLayout) validateWallExtras(floorIDs map[string]bool) error {
+	if len(l.Walls) > floorPlanMaxFree {
+		return fmt.Errorf("at most %d free walls", floorPlanMaxFree)
+	}
+	if len(l.Walls) == 0 {
+		l.Walls = nil
+	}
+	ids := map[string]bool{}
+	for _, w := range l.Walls {
+		if !roomIDPattern.MatchString(w.ID) || ids[w.ID] {
+			return errors.New("wall IDs must be unique short identifiers")
+		}
+		ids[w.ID] = true
+		if w.Floor != "" && !floorIDs[w.Floor] {
+			return errors.New("wall refers to an unknown floor")
+		}
+		if !wallMaterialKnown(w.Material) {
+			return errors.New("unknown wall material")
+		}
+		for _, v := range []float64{w.X1, w.Y1, w.X2, w.Y2} {
+			if math.IsNaN(v) || !inExtent(v) {
+				return errors.New("wall is out of range")
+			}
+		}
+		if math.Hypot(w.X2-w.X1, w.Y2-w.Y1) < 0.1 {
+			return errors.New("wall is too short")
+		}
+	}
+	if len(l.LossOverrides) == 0 {
+		l.LossOverrides = nil
+		return nil
+	}
+	clamp := func(v float64) float64 { return math.Max(0, math.Min(40, v)) }
+	for k, o := range l.LossOverrides {
+		known := wallMaterialKnown(k)
+		if strings.HasPrefix(k, "door:") {
+			known = doorMaterialKnown(strings.TrimPrefix(k, "door:"))
+		}
+		if !known {
+			return errors.New("unknown material in loss overrides")
+		}
+		if math.IsNaN(o.L24) || math.IsNaN(o.L5) {
+			return errors.New("loss overrides must be numbers")
+		}
+		l.LossOverrides[k] = lossOverride{L24: clamp(o.L24), L5: clamp(o.L5)}
+	}
+	return nil
 }
