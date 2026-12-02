@@ -38,6 +38,8 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 | Unified network state | One shared snapshot of devices and clients; first page moved onto it; board facts (`/etc/board.json`, LEDs) stored with derived capabilities (S14); 24 h usage in the snapshot (N3); dashboard device list on the snapshot (N5); more pages read it instead of fetching (N6).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | [development](docs/dev/development.md)                                                                                   |
 | RADIUS (optional)     | Built-in server at lab stage, parked.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | [radius](docs/radius.md)                                                                                             |
 
+- **Lab bug fixes (2026-12-02):** LB3-LB6 (C3p sender on stock 25.12, SQM queue section, refresh packages, refresh keeps the speed test); lab rows L4/L11/L12 retest pending.
+
 ## 3. Planned, not built
 
 - **Device management** (reviews, [settings-full](docs/dev/settings-full.md)): security follow-ups built 2026-11-23 (C2, C3, S11, S12, audit 90 days, password re-check on enroll/reboot); built 2026-11-24: optional device HTTPS certificate (L11), watchcat auto-restart (L19), opt-in IGMP snooping (L13), all unit tests pass, lab check pending; encryption-key rotation built 2026-11-25 (`openmanage rotate-key`, [procedure](docs/dev/design/key-rotation.md)); SSH key rotation on devices still later, "Find this device" (blinks its light), status light on/off, board facts (switch kind, ports, lights), optional device HTTPS certificate, WireGuard as the only VPN.
@@ -70,6 +72,8 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 - **Release** ([operations](docs/operations.md)): this repo goes public (no separate dist repo); AGPL-3.0-or-later + paid commercial license; public container image.
 
 ## 4. Tests remaining
+
+- **Lab bug fixes:** rerun L4 (C3p finds the AX23 port), L11 (speed test survives refresh), L12 (wpad check reads the refreshed package list).
 
 Nothing is marked verified without device evidence; each result is labelled Proven on device, Lab only or Not run, with date and device. Checklists: [docs/dev/roadmap.md](docs/dev/roadmap.md#4-tests-remaining).
 

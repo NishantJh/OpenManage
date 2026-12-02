@@ -42,6 +42,7 @@ func recordDomain(category, entity string) string {
 	case category == "device",
 		category == "system" && entity == entityOffload,
 		category == "services" && entity == entityUsteerSetup,
+		category == "probe",
 		category == "wifi" && (entity == entityRadioUp || entity == entityMeshUplink || entity == entityNeighSync ||
 			entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
 			entity == entityOwnBSSID || entity == entityAPReading):
