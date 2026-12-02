@@ -26,7 +26,18 @@ const (
 	meshSTPRollbackSeconds = 90
 	meshSTPHoldOff         = 30 * time.Second
 	meshSTPOpenRetry       = 60 * time.Second
+	// meshMaxNodes caps one apply so the request budget below stays bounded.
+	meshMaxNodes = 3
+	// meshUndoTimeout is the own budget for one earlier-node undo (not tied to the request).
+	meshUndoTimeout = 2 * time.Minute
 )
+
+// meshApplyBudget is the worst-case time of one apply of n nodes: per node the STP step
+// (rollback+90 s) and the mesh step (rollback+90 s), a re-probe, and one undo per earlier node.
+func meshApplyBudget(n int) time.Duration {
+	perNode := time.Duration(meshSTPRollbackSeconds+90+meshRollbackSeconds+90) * time.Second
+	return time.Duration(n)*perNode + time.Duration(n-1)*meshUndoTimeout + 60*time.Second
+}
 
 var validMeshIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{3,32}$`)
 
@@ -303,6 +314,9 @@ func defaultMeshBandAndChannel(cfgs map[string]uciConfig, minSignal *int) (band,
 func validateMeshApply(req meshApplyRequest, wpad meshWpadResult, cfgs map[string]uciConfig, minSignal *int) (band, ch, meshID, msg string) {
 	if len(req.DeviceIDs) < 2 {
 		return "", "", "", "pick at least two access points to link over Wi-Fi"
+	}
+	if len(req.DeviceIDs) > meshMaxNodes {
+		return "", "", "", "link at most 3 access points over Wi-Fi in one go"
 	}
 	if reason := meshBlockReason(wpad); reason != "" {
 		return "", "", "", reason
@@ -623,7 +637,7 @@ func (a *app) applyNetworkMesh(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 			}
-			undoStatus, detail := a.undoMeshSAEOneDevice(r.Context(), undo, user.ID)
+			undoStatus, detail := a.undoMeshSAEOneDevice(context.WithoutCancel(r.Context()), undo, user.ID)
 			markMeshNodesRolledBack(results, []string{id}, undoStatus, detail)
 		}
 	}
@@ -958,7 +972,7 @@ func (a *app) reprobeMeshNodes(ctx context.Context, ids []string) map[string]mes
 // the normal 60 s rollback, read-back and confirm. STP is left on: it is the safe state and
 // undoing it would rebuild the bridge again.
 func (a *app) undoMeshSAEOneDevice(ctx context.Context, u meshNodeUndo, userID string) (string, string) {
-	dctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	dctx, cancel := context.WithTimeout(ctx, meshUndoTimeout)
 	defer cancel()
 	target, _, err := readDeviceUCIExport(dctx, a, u.DeviceID)
 	if err != nil {
