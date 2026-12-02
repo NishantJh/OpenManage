@@ -124,11 +124,11 @@ export default function ReachLayer({
 export function ReachLegend({
   view,
   onSetWalls,
-  floorNote = false,
+  fitNote = "",
 }: {
   view: ReachView;
   onSetWalls: () => void;
-  floorNote?: boolean;
+  fitNote?: string;
 }) {
   const bands = [
     {
@@ -163,8 +163,8 @@ export function ReachLegend({
         ))}
       </div>
       <p className="fp-reach-note">
-        Estimated from wall types, not measured.
-        {floorNote && " One floor at a time."}{" "}
+        Estimate from your walls and doors, not a measurement.{fitNote && " " + fitNote} Click a
+        door to open or close it.{" "}
         <Button variant="link" onClick={onSetWalls}>
           Set wall types
         </Button>

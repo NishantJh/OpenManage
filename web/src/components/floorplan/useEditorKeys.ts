@@ -29,6 +29,7 @@ export function useEditorKeys({
   deleteRoom,
   removeAp,
   deleteDoor,
+  deleteWall,
 }: {
   editing: boolean;
   sel: Sel;
@@ -42,6 +43,7 @@ export function useEditorKeys({
   deleteRoom: (id: string) => void;
   removeAp: (id: string) => void;
   deleteDoor: (id: string) => void;
+  deleteWall: (id: string) => void;
 }) {
   const nudge = (k: string, big: boolean, resize: boolean) => {
     if (!sel) return;
@@ -53,6 +55,18 @@ export function useEditorKeys({
         ...plan,
         placements: plan.placements.map((a) =>
           a.device_id === sel.id ? { ...a, x: clamp(a.x + dx, MAX), y: clamp(a.y + dy, MAX) } : a,
+        ),
+      });
+      return;
+    }
+    if (sel.kind === "wall") {
+      const m = (v: number) => clamp(v, MAX);
+      change({
+        ...plan,
+        walls: (plan.walls ?? []).map((w) =>
+          w.id === sel.id
+            ? { ...w, x1: m(w.x1 + dx), y1: m(w.y1 + dy), x2: m(w.x2 + dx), y2: m(w.y2 + dy) }
+            : w,
         ),
       });
       return;
@@ -137,6 +151,7 @@ export function useEditorKeys({
       if (k === "v") setTool("select");
       else if (k === "r") setTool("draw");
       else if (k === "d") setTool("door");
+      else if (k === "w") setTool("wall");
       else if (k === "escape") {
         setSel(null);
         setTool("select");
@@ -144,6 +159,7 @@ export function useEditorKeys({
         e.preventDefault();
         if (sel.kind === "room") deleteRoom(sel.id);
         else if (sel.kind === "door") deleteDoor(sel.id);
+        else if (sel.kind === "wall") deleteWall(sel.id);
         else removeAp(sel.id);
       } else if (k.startsWith("arrow") && sel) {
         e.preventDefault();

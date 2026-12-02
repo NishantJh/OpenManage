@@ -1,5 +1,6 @@
 import type {
-  DoorKind,
+  DoorMaterial,
+  DoorState,
   FloorDoor,
   FloorPlacement,
   FloorPlan as Plan,
@@ -25,7 +26,7 @@ export type WiredFocus = {
   attachment?: string;
 };
 export type DragKind =
-  "room" | "ap" | "door" | "rhandle" | "draw" | "image" | "imgsize" | "cropa" | "cropb";
+  "room" | "ap" | "door" | "rhandle" | "draw" | "wall" | "image" | "imgsize" | "cropa" | "cropb";
 export type Drag = {
   kind: DragKind;
   key: string;
@@ -122,7 +123,38 @@ export const wallChoices: { value: WallMaterial; label: string }[] = [
   { value: "wood", label: "Wood" },
   { value: "brick", label: "Brick" },
   { value: "concrete", label: "Concrete" },
+  { value: "coated_glass", label: "Tinted or energy-saving glass" },
+  { value: "metal", label: "Metal (lift, cabinet, foil)" },
 ];
+// Typical loss in dB per material (2.4 GHz, 5 GHz). Mirrors cmd/openmanage/floor_plan.go; the server
+// computes the estimate and these numbers only fill the Expert table's starting values.
+export const DEFAULT_LOSS: Record<string, [number, number]> = {
+  open: [0, 0],
+  glass: [2, 3],
+  drywall: [3, 5],
+  wood: [4, 6],
+  brick: [6, 10],
+  concrete: [10, 16],
+  coated_glass: [10, 18],
+  metal: [20, 30],
+  "door:wood": [3, 4],
+  "door:solid_wood": [5, 7],
+  "door:glass": [2, 3],
+  "door:metal": [12, 18],
+};
+export const SLAB_LOSS = { concrete: [15, 20], wood: [6, 9] } as const;
+export const FREE_WALL_MIN = 0.1;
+// Plain hint under each material: how much of the signal it stops.
+export const wallBlocks: Record<WallMaterial, string> = {
+  open: "blocks nothing",
+  glass: "blocks a little",
+  drywall: "blocks a little",
+  wood: "blocks a little",
+  brick: "blocks some",
+  concrete: "blocks a lot",
+  coated_glass: "blocks a lot",
+  metal: "blocks almost everything",
+};
 // A stronger wall loses more signal; a shared edge keeps the stronger material of the two rooms.
 const wallRank: Record<WallMaterial, number> = {
   open: 0,
@@ -131,6 +163,8 @@ const wallRank: Record<WallMaterial, number> = {
   wood: 3,
   brick: 4,
   concrete: 5,
+  coated_glass: 6,
+  metal: 7,
 };
 export const wallMaterial = (room: FloorRoom, side: WallSide): WallMaterial => {
   const m = room.walls?.[side];
@@ -219,11 +253,35 @@ function subtractInterval(list: Interval[], lo: number, hi: number): Interval[] 
 export const DOOR_MIN_W = 0.3,
   DOOR_MAX_W = 5,
   DOOR_DEFAULT_W = 0.9;
-export const doorChoices: { value: DoorKind; label: string }[] = [
-  { value: "doorway", label: "Open doorway" },
-  { value: "door", label: "Wood door" },
-  { value: "glass", label: "Glass door" },
+export const doorChoices: { value: DoorMaterial; label: string }[] = [
+  { value: "wood", label: "Wood" },
+  { value: "solid_wood", label: "Heavy wood" },
+  { value: "glass", label: "Glass" },
+  { value: "metal", label: "Metal or fire door" },
+  { value: "none", label: "No door (doorway)" },
 ];
+export const doorStateChoices: { value: DoorState; label: string }[] = [
+  { value: "open", label: "Open" },
+  { value: "closed", label: "Closed" },
+];
+// Old plans carry only kind: doorway = no door, door = wood (shut), glass = glass (shut).
+export function doorMaterialOf(d: FloorDoor): DoorMaterial {
+  if (d.material) return d.material;
+  return d.kind === "doorway" ? "none" : d.kind === "glass" ? "glass" : "wood";
+}
+export function doorStateOf(d: FloorDoor): DoorState {
+  if (d.material) return d.state ?? "closed";
+  return d.kind === "doorway" ? "open" : "closed";
+}
+export function doorLabel(d: FloorDoor): string {
+  const m = doorMaterialOf(d);
+  if (m === "none") return "Doorway";
+  const name = doorChoices.find((c) => c.value === m)?.label ?? "Door";
+  return `${name}${name.toLowerCase().includes("door") ? "" : " door"}, ${doorStateOf(d)}`;
+}
+// A door that currently lets signal through like a doorway.
+export const doorIsOpen = (d: FloorDoor): boolean =>
+  doorMaterialOf(d) === "none" || doorStateOf(d) === "open";
 
 export type DoorGeom = {
   x1: number;

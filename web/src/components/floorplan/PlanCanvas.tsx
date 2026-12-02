@@ -5,7 +5,7 @@ import type { FloorPlan as Plan, ImageCrop } from "../../types";
 import type { CoverageRoom, CoverageView, ReachView } from "../../types";
 import CoverageLayer from "../coverage/CoverageLayer";
 import ReachLayer from "../coverage/ReachLayer";
-import { groupReachBand, reachChipLayout } from "../coverage/reach";
+import { groupReachBand, reachChipLayout, withOtherFloorAPs } from "../coverage/reach";
 import { Check, Router, Wifi } from "lucide-react";
 import {
   HANDLES,
@@ -15,6 +15,9 @@ import {
   confidenceOpacity,
   confidenceText,
   doorGeometry,
+  doorIsOpen,
+  doorLabel,
+  doorMaterialOf,
   fitRoomName,
   placedAt,
   roomGroups,
@@ -27,7 +30,7 @@ import ScaleBar from "./ScaleBar";
 import type { PanZoom } from "./usePanZoom";
 import type { Unit } from "./units";
 import type { Dot, DragKind, Guides, ImgView, WiredFocus } from "./geometry";
-import type { Draft, Sel, Tool } from "./useDragEdit";
+import type { Draft, Sel, Tool, WallDraft } from "./useDragEdit";
 type StartFn = (e: React.PointerEvent, kind: DragKind, key: string, ox: number, oy: number) => void;
 
 // A hover card placed at a point of the plan (fx, fy are fractions of the canvas).
@@ -91,6 +94,8 @@ export default function PlanCanvas({
   readoutAt,
   coverage,
   foreignRouter = null,
+  onToggleDoor,
+  wallDraft = null,
 }: {
   svg: RefObject<SVGSVGElement | null>;
   plan: Plan;
@@ -143,6 +148,9 @@ export default function PlanCanvas({
     onZoom: (id: string) => void;
   } | null;
   foreignRouter?: ForeignRouterMapNode | null;
+  // View mode: click a door to flip it open or closed (the range redraws).
+  onToggleDoor?: (id: string) => void;
+  wallDraft?: WallDraft | null;
 }) {
   const downAt = useRef<{ x: number; y: number } | null>(null);
   const [read, setRead] = useState<{ fx: number; fy: number; text: string } | null>(null);
@@ -185,6 +193,9 @@ export default function PlanCanvas({
     ? groups.find((g) => g.parts.some((p) => p.id === hoverRoom))
     : undefined;
   const onlinePlacements = plan.placements.filter((a) => online(a.device_id));
+  const reachPlacements = reach
+    ? withOtherFloorAPs(reach.view, onlinePlacements)
+    : onlinePlacements;
   const reachBounds = {
     x: -PAD,
     y: -PAD,
@@ -223,7 +234,7 @@ export default function PlanCanvas({
         viewBox={`${pz.vx} ${pz.vy} ${pz.vw} ${pz.vh}`}
         className={
           "fp-svg" +
-          (editing && (tool === "draw" || tool === "door") ? " drawing" : "") +
+          (editing && (tool === "draw" || tool === "door" || tool === "wall") ? " drawing" : "") +
           (pz.k > 1 ? " zoomed" : "") +
           (!editing && pz.k === 1 ? " fp-touch-pan" : "") +
           (plan.image ? " has-image" : "") +
@@ -429,6 +440,60 @@ export default function PlanCanvas({
             })()}
           </g>
         )}
+        {(plan.walls ?? []).length > 0 && (
+          <g className="fp-free-walls">
+            {(plan.walls ?? []).map((w) => {
+              const isSel = sel?.kind === "wall" && sel.id === w.id;
+              const pickable = editing && tool === "select";
+              return (
+                <g
+                  key={w.id}
+                  data-wall={w.id}
+                  className={"fp-free-wall" + (isSel ? " sel" : "") + (pickable ? " editing" : "")}
+                  tabIndex={pickable ? 0 : undefined}
+                  role={pickable ? "button" : undefined}
+                  aria-label={
+                    pickable ? "Wall. Press Enter to select, Delete to remove" : undefined
+                  }
+                  onPointerDown={(e) => {
+                    if (!pickable) return;
+                    e.stopPropagation();
+                    ed.start(e, "wall", w.id, (w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2);
+                  }}
+                  onKeyDown={
+                    pickable
+                      ? (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            select({ kind: "wall", id: w.id });
+                          }
+                        }
+                      : undefined
+                  }
+                >
+                  <title>{"Wall: " + w.material.replace("_", " ")}</title>
+                  <line
+                    x1={w.x1}
+                    y1={w.y1}
+                    x2={w.x2}
+                    y2={w.y2}
+                    className={"fp-wall fp-wall-shared fp-wall-" + w.material}
+                    pointerEvents="none"
+                  />
+                  <line
+                    x1={w.x1}
+                    y1={w.y1}
+                    x2={w.x2}
+                    y2={w.y2}
+                    stroke="transparent"
+                    strokeWidth={P(14)}
+                    pointerEvents={pickable ? "stroke" : "none"}
+                  />
+                </g>
+              );
+            })}
+          </g>
+        )}
         {groups.map((g, gi) => {
           const r = g.primary,
             isMulti = g.parts.length > 1,
@@ -608,7 +673,7 @@ export default function PlanCanvas({
         {reach && (
           <ReachLayer
             view={reach.view}
-            placements={onlinePlacements}
+            placements={reachPlacements}
             rooms={plan.rooms}
             firstFloor={firstFloor}
             P={P}
@@ -648,21 +713,35 @@ export default function PlanCanvas({
           const sweep = g.nx * (g.y2 - g.y1) - g.ny * (g.x2 - g.x1) > 0 ? 1 : 0;
           const tick = P(3);
           const isSel = sel?.kind === "door" && sel.id === d.id;
-          const focusable = editing && tool === "select";
-          const kindLabel =
-            d.kind === "doorway" ? "Open doorway" : d.kind === "glass" ? "Glass door" : "Wood door";
+          const material = doorMaterialOf(d),
+            open = doorIsOpen(d),
+            canToggle = !editing && Boolean(onToggleDoor) && material !== "none";
+          const focusable = (editing && tool === "select") || canToggle;
+          const kindLabel = doorLabel(d);
           return (
             <g
               key={d.id}
               data-door={d.id}
-              className={"fp-door-g" + (editing ? " editing" : "") + (isSel ? " sel" : "")}
+              className={
+                "fp-door-g fp-door-" +
+                material +
+                (editing ? " editing" : "") +
+                (canToggle ? " toggle" : "") +
+                (isSel ? " sel" : "")
+              }
               tabIndex={focusable ? 0 : undefined}
               role={focusable ? "button" : undefined}
               aria-label={
-                focusable ? `${kindLabel}. Press Enter to select, Delete to remove` : undefined
+                canToggle
+                  ? `${kindLabel}. Press Enter to ${open ? "close" : "open"} it`
+                  : focusable
+                    ? `${kindLabel}. Press Enter to select, Delete to remove`
+                    : undefined
               }
-              aria-pressed={focusable ? isSel : undefined}
+              aria-pressed={canToggle ? !open : focusable ? isSel : undefined}
+              onClick={canToggle ? () => onToggleDoor?.(d.id) : undefined}
               onPointerDown={(e) => {
+                if (canToggle) e.stopPropagation();
                 if (!editing || tool !== "select") return;
                 e.stopPropagation();
                 ed.start(e, "door", d.id, g.cx, g.cy);
@@ -672,7 +751,8 @@ export default function PlanCanvas({
                   ? (e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
-                        select({ kind: "door", id: d.id });
+                        if (canToggle) onToggleDoor?.(d.id);
+                        else select({ kind: "door", id: d.id });
                       }
                     }
                   : undefined
@@ -703,7 +783,17 @@ export default function PlanCanvas({
                 className="fp-door-jamb"
                 pointerEvents="none"
               />
-              {d.kind === "door" && (
+              {material !== "none" && !open && (
+                <line
+                  x1={g.x1}
+                  y1={g.y1}
+                  x2={g.x2}
+                  y2={g.y2}
+                  className={"fp-door-shut fp-door-shut-" + material}
+                  pointerEvents="none"
+                />
+              )}
+              {material !== "none" && open && (
                 <>
                   <line
                     x1={g.x1}
@@ -720,16 +810,6 @@ export default function PlanCanvas({
                   />
                 </>
               )}
-              {d.kind === "glass" && (
-                <line
-                  x1={g.x1}
-                  y1={g.y1}
-                  x2={g.x2}
-                  y2={g.y2}
-                  className="fp-door-glass"
-                  pointerEvents="none"
-                />
-              )}
               <line
                 x1={g.x1}
                 y1={g.y1}
@@ -737,7 +817,7 @@ export default function PlanCanvas({
                 y2={g.y2}
                 stroke="transparent"
                 strokeWidth={P(16)}
-                pointerEvents={editing ? "stroke" : "none"}
+                pointerEvents={editing || canToggle ? "stroke" : "none"}
               />
             </g>
           );
@@ -762,7 +842,7 @@ export default function PlanCanvas({
             ),
             chipH = P(fontPx * 1.45),
             topUsedPx = showName ? 14 + lines.length * fontPx * 1.25 + (showArea ? 18 : 4) : 8,
-            band = reach ? groupReachBand(reach.view, onlinePlacements, g.parts) : null,
+            band = reach ? groupReachBand(reach.view, reachPlacements, g.parts) : null,
             bandChip = band
               ? reachChipLayout(r, band.label, px, topUsedPx, apItems.obstacles)
               : null;
@@ -1034,6 +1114,16 @@ export default function PlanCanvas({
             y2={guides.y}
             x1={pz.vx}
             x2={pz.vx + pz.vw}
+            pointerEvents="none"
+          />
+        )}
+        {wallDraft && (
+          <line
+            x1={wallDraft.x1}
+            y1={wallDraft.y1}
+            x2={wallDraft.x2}
+            y2={wallDraft.y2}
+            className={"fp-wall-draft" + (wallDraft.ok ? "" : " bad")}
             pointerEvents="none"
           />
         )}

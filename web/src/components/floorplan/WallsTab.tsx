@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Button, Field, Select } from "../ui";
-import type { FloorRoom, WallMaterial } from "../../types";
+import type { FloorRoom, LossOverride, MapFloor, ReachFit, WallMaterial } from "../../types";
+import WallsExpert from "./WallsExpert";
 import {
   WALL_SIDES,
   effectiveWallMaterial,
   groupParts,
   planBulkWallChange,
   sideJoinState,
+  wallBlocks,
   wallChoices,
   wallScopeChoices,
   wallSideName,
@@ -28,6 +30,12 @@ export default function WallsTab({
   onApplyAll,
   onDefaultWall,
   onAddRoom,
+  expert = false,
+  fit,
+  overrides,
+  onOverrides,
+  floors = [],
+  onSlab,
 }: {
   rooms: FloorRoom[];
   floorName: string;
@@ -41,6 +49,12 @@ export default function WallsTab({
   onApplyAll: (scope: WallScope, material: WallMaterial) => void;
   onDefaultWall: (material: WallMaterial) => void;
   onAddRoom: () => void;
+  expert?: boolean;
+  fit?: ReachFit;
+  overrides?: Record<string, LossOverride>;
+  onOverrides?: (next: Record<string, LossOverride> | undefined) => void;
+  floors?: MapFloor[];
+  onSlab?: (id: string, slab: "concrete" | "wood") => void;
 }) {
   const [bulkWall, setBulkWall] = useState<WallMaterial>("drywall");
   const [scope, setScope] = useState<WallScope>("outside");
@@ -60,7 +74,7 @@ export default function WallsTab({
           {rooms.length > 0 && (
             <>
               <div className="fp-wall-grid">
-                <Field label="Set to">
+                <Field label="Set to" help={wallBlocks[bulkWall]}>
                   <span className="fp-wall-choice">
                     <span className={"fp-wall-swatch fp-wall-" + bulkWall} aria-hidden="true" />
                     <Select<WallMaterial>
@@ -192,6 +206,16 @@ export default function WallsTab({
             Estimates are a guide, not a measurement. Shared walls stay in sync between rooms.
           </p>
         </>
+      )}
+      {expert && onOverrides && onSlab && (
+        <WallsExpert
+          fit={fit}
+          overrides={overrides}
+          onOverrides={onOverrides}
+          floors={floors}
+          onSlab={onSlab}
+          canEdit={canEdit}
+        />
       )}
     </aside>
   );

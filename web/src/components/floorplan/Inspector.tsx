@@ -1,8 +1,15 @@
 import { useState } from "react";
 import type { RefObject } from "react";
 import { Combine, Split, Trash2 } from "lucide-react";
-import { Button, Field, Select, TextInput } from "../ui";
-import type { DoorKind, FloorDoor, FloorPlan as Plan, FloorRoom, WallMaterial } from "../../types";
+import { Button, Field, Segmented, Select, TextInput } from "../ui";
+import type {
+  DoorMaterial,
+  FloorDoor,
+  FloorPlan as Plan,
+  FloorRoom,
+  FreeWall,
+  WallMaterial,
+} from "../../types";
 import PictureControls from "./PictureControls";
 import SizeInput from "./SizeInput";
 import {
@@ -12,6 +19,9 @@ import {
   clampDoorToExposed,
   doorChoices,
   doorExposedBounds,
+  doorMaterialOf,
+  doorStateOf,
+  wallBlocks,
   effectiveWallMaterial,
   groupParts,
   inRoom,
@@ -48,6 +58,8 @@ export default function Inspector({
   onSplitRoom,
   patchDoor,
   deleteDoor,
+  patchWall,
+  deleteWall,
   removeAp,
   onTemplate,
   pic,
@@ -67,6 +79,8 @@ export default function Inspector({
   onSplitRoom?: (id: string) => void;
   patchDoor: (id: string, p: Partial<FloorDoor>) => void;
   deleteDoor: (id: string) => void;
+  patchWall: (id: string, p: Partial<FreeWall>) => void;
+  deleteWall: (id: string) => void;
   removeAp: (id: string) => void;
   onTemplate: () => void;
   pic: Omit<Pic, "unit" | "plan" | "latch">;
@@ -74,6 +88,7 @@ export default function Inspector({
   const [pickedJoin, setPickedJoin] = useState("");
   const room = sel?.kind === "room" ? plan.rooms.find((r) => r.id === sel.id) : undefined,
     door = sel?.kind === "door" ? (plan.doors ?? []).find((d) => d.id === sel.id) : undefined,
+    wall = sel?.kind === "wall" ? (plan.walls ?? []).find((w) => w.id === sel.id) : undefined,
     doorRoom = door ? plan.rooms.find((r) => r.id === door.room) : undefined,
     ap = sel?.kind === "ap" ? plan.placements.find((a) => a.device_id === sel.id) : undefined;
   const members = room ? groupParts(floorRooms, room, firstFloor) : [];
@@ -238,14 +253,35 @@ export default function Inspector({
               return names.length ? ` · shared with ${names.join(", ")}` : "";
             })()}
           </p>
-          <Field label="Type">
-            <Select<DoorKind>
-              value={door.kind}
-              onChange={(kind) => patchDoor(door.id, { kind })}
+          <Field label="What is it made of?">
+            <Select<DoorMaterial>
+              value={doorMaterialOf(door)}
+              onChange={(material) =>
+                patchDoor(door.id, { material, state: doorStateOf(door), kind: undefined })
+              }
               options={doorChoices}
-              ariaLabel="Door type"
+              ariaLabel="Door material"
             />
           </Field>
+          {doorMaterialOf(door) !== "none" && (
+            <Field label="Right now">
+              <Segmented
+                label="Door state"
+                value={doorStateOf(door)}
+                onChange={(v) =>
+                  patchDoor(door.id, {
+                    material: doorMaterialOf(door),
+                    state: v as "open" | "closed",
+                    kind: undefined,
+                  })
+                }
+                options={[
+                  { value: "open", label: "Open" },
+                  { value: "closed", label: "Closed" },
+                ]}
+              />
+            </Field>
+          )}
           {(() => {
             const { lo, hi } = doorExposedBounds(
               doorRoom,
@@ -285,6 +321,23 @@ export default function Inspector({
           </p>
           <Button variant="ghost" onClick={() => deleteDoor(door.id)} icon={<Trash2 size={14} />}>
             Delete door
+          </Button>
+        </>
+      ) : wall ? (
+        <>
+          <h3>Wall</h3>
+          <p className="fp-note">A wall that is not a room edge, such as a partition.</p>
+          <Field label="What is it made of?" help={wallBlocks[wall.material]}>
+            <Select<WallMaterial>
+              value={wall.material}
+              onChange={(material) => patchWall(wall.id, { material })}
+              options={wallChoices}
+              ariaLabel="Wall material"
+            />
+          </Field>
+          <p className="fp-note">Drag to move, arrow keys nudge, Delete removes it.</p>
+          <Button variant="ghost" onClick={() => deleteWall(wall.id)} icon={<Trash2 size={14} />}>
+            Delete wall
           </Button>
         </>
       ) : ap ? (

@@ -1,5 +1,6 @@
 import {
   DoorOpen,
+  Minus,
   Image as ImageIcon,
   MousePointer2,
   Redo2,
@@ -85,6 +86,16 @@ export default function EditorToolbar({
           icon={<DoorOpen size={15} />}
         >
           Door
+        </Button>
+        <Button
+          variant="secondary"
+          active={tool === "wall"}
+          ariaPressed={tool === "wall"}
+          title="Drag to draw a wall that is not a room edge (W)"
+          onClick={() => setTool("wall")}
+          icon={<Minus size={15} />}
+        >
+          Wall
         </Button>
         <Menu
           label="Add access point"

@@ -41,6 +41,8 @@ type reachAPResult struct {
 	Rays       map[string][]float64 `json:"rays"`
 	OtherFloor bool                 `json:"other_floor,omitempty"`
 	Floor      string               `json:"floor,omitempty"`
+	X          float64              `json:"x"`
+	Y          float64              `json:"y"`
 }
 
 type reachResult struct {
@@ -552,7 +554,7 @@ func estimateReach(layout floorLayout, aps []reachAPInput, band int, samples []r
 		} else {
 			used = countAPReadings(ap, samples)
 		}
-		res := reachAPResult{DeviceID: ap.ID, P0Used: math.Round(m.P0*10) / 10, AdjustedBy: used, Rays: map[string][]float64{}, OtherFloor: ap.OtherFloor, Floor: ap.Floor}
+		res := reachAPResult{DeviceID: ap.ID, P0Used: math.Round(m.P0*10) / 10, AdjustedBy: used, Rays: map[string][]float64{}, OtherFloor: ap.OtherFloor, Floor: ap.Floor, X: ap.X, Y: ap.Y}
 		for name, floor := range out.Floors {
 			rays := make([]float64, reachRayCount)
 			for k := 0; k < reachRayCount; k++ {

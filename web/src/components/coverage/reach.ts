@@ -416,3 +416,14 @@ export function buildReachZones(
     weakClipPath: weakContour,
   };
 }
+
+// Placements for the reach drawing: this floor's access points plus the ones the server shows from the
+// floor above or below, which come with their own place on that floor.
+export function withOtherFloorAPs(view: ReachView, placements: FloorPlacement[]): FloorPlacement[] {
+  const extra: FloorPlacement[] = [];
+  for (const ap of view.aps) {
+    if (ap.other_floor && ap.x !== undefined && ap.y !== undefined)
+      extra.push({ device_id: ap.device_id, x: ap.x, y: ap.y, floor: ap.floor });
+  }
+  return extra.length ? [...placements, ...extra] : placements;
+}

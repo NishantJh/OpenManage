@@ -205,13 +205,15 @@ describe("ReachLayer and ReachLegend markup", () => {
       createElement(ReachLegend, {
         view: view(),
         onSetWalls: () => {},
-        floorNote: false,
+        fitNote: "Using typical values.",
       }),
     );
     expect(html).toContain("great for video and games");
     expect(html).toContain("fine for browsing and calls");
     expect(html).toContain("may drop or be slow");
-    expect(html).toContain("Estimated from wall types, not measured.");
+    expect(html).toContain("Estimate from your walls and doors, not a measurement.");
+    expect(html).toContain("Using typical values.");
+    expect(html).toContain("Click a door to open or close it.");
     expect(html).toContain('title="About -60 dBm or better"');
     expect(html).not.toContain("<small>about -60 dBm");
   });
