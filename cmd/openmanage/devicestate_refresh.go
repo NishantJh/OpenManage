@@ -93,6 +93,9 @@ func (a *app) refreshDeviceWith(ctx context.Context, deviceID string, read func(
 	got, err := read(rctx, deviceID)
 	if err != nil {
 		res.Error = err.Error()
+		// AE3: a follow-mode AP may have moved. Launch one bounded re-find per device in the
+		// background with a full 90 s window so refreshDeviceWith returns immediately.
+		a.startFollowDeviceAddress(deviceID)
 		return res
 	}
 	_, fail := a.ingestConfigRead(context.WithoutCancel(ctx), configRead{Source: ingestSourceRefresh, DeviceID: deviceID, Text: got.ConfigText, StartedAt: got.ReadAt})
@@ -108,6 +111,7 @@ func (a *app) refreshDeviceWith(ctx context.Context, deviceID string, read func(
 			a.ingestMeshPeerProbe(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, meshPeerProbe{Peers: got.Mesh.MeshPeers})
 		}
 	}
+	a.clearFollowMisses(context.WithoutCancel(ctx), deviceID)
 	now := time.Now().UTC()
 	res.OK, res.ReadAt = true, &now
 	return res
