@@ -27,6 +27,11 @@ type reachAPInput struct {
 	ID string
 	X  float64
 	Y  float64
+	// OtherFloor marks an access point on the floor above or below. Its signal starts lower by
+	// SlabLoss dB (the floor between) and room readings never tune it. WD6.
+	OtherFloor bool
+	SlabLoss   float64
+	Floor      string
 }
 
 type reachAPResult struct {
@@ -34,6 +39,10 @@ type reachAPResult struct {
 	P0Used     float64              `json:"p0_used"`
 	AdjustedBy int                  `json:"adjusted_by"`
 	Rays       map[string][]float64 `json:"rays"`
+	OtherFloor bool                 `json:"other_floor,omitempty"`
+	Floor      string               `json:"floor,omitempty"`
+	X          float64              `json:"x"`
+	Y          float64              `json:"y"`
 }
 
 type reachResult struct {
@@ -41,14 +50,50 @@ type reachResult struct {
 	Floors map[string]float64 `json:"floors"` // strong, usable, weak
 	APs    []reachAPResult    `json:"aps"`
 	Note   string             `json:"note"`
+	Fit    reachFitInfo       `json:"fit"`
+}
+
+// reachModel is the signal model for one band: RSSI(d) = P0 - 10 n log10(d) - K * (wall loss).
+type reachModel struct {
+	P0, N, K float64
+}
+
+// lossTable gives the loss of one wall or door material for a band, with the plan's expert
+// overrides (clamped 0-40 dB) applied.
+type lossTable struct {
+	band int
+	over map[string]lossOverride
+}
+
+func (lt lossTable) loss(material string) float64 {
+	if strings.HasPrefix(material, "door:") {
+		parts := strings.SplitN(strings.TrimPrefix(material, "door:"), ":", 2)
+		if len(parts) == 2 {
+			if parts[1] == "open" {
+				return 0
+			}
+			if o, ok := lt.over["door:"+parts[0]]; ok {
+				return o.forBand(lt.band)
+			}
+		}
+		return wallLoss(material, lt.band)
+	}
+	if o, ok := lt.over[material]; ok {
+		return o.forBand(lt.band)
+	}
+	return wallLoss(material, lt.band)
 }
 
 // wallLoss is the typical loss in dB of one wall or door of that material for the band (24 = 2.4 GHz).
 func wallLoss(material string, band int) float64 {
 	if strings.HasPrefix(material, "door:") {
-		if loss, ok := doorLoss(strings.TrimPrefix(material, "door:"), band); ok {
-			return loss
+		parts := strings.SplitN(strings.TrimPrefix(material, "door:"), ":", 2)
+		if len(parts) == 2 {
+			if loss, ok := doorLoss(parts[0], parts[1], band); ok {
+				return loss
+			}
 		}
+		return 0
 	}
 	for _, m := range wallMaterials {
 		if m.Name == material {
@@ -170,7 +215,8 @@ func worldDoors(l floorLayout) []worldDoor {
 		if !ok {
 			continue
 		}
-		mat := "door:" + d.Kind
+		dm, ds := d.resolved()
+		mat := "door:" + dm + ":" + ds
 		switch d.Side {
 		case "n":
 			out = append(out, worldDoor{true, r.Y, r.X + d.At, r.X + d.At + d.Width, mat})
@@ -287,6 +333,9 @@ func reachRoomWalls(l floorLayout) []reachWall {
 			}
 		}
 	}
+	for _, w := range l.Walls {
+		out = append(out, reachWall{w.X1, w.Y1, w.X2, w.Y2, w.Material})
+	}
 	return out
 }
 
@@ -327,14 +376,14 @@ type reachCrossing struct {
 
 // wallCrossings lists where the line crosses a wall up to cap, merging collinear walls at the
 // same distance: a shared edge is one wall, and the stronger material wins.
-func wallCrossings(ax, ay, dx, dy float64, walls []reachWall, band int, cap float64) []reachCrossing {
+func wallCrossings(ax, ay, dx, dy float64, walls []reachWall, lt lossTable, cap float64) []reachCrossing {
 	var hits []reachCrossing
 	for _, w := range walls {
 		d, ok := rayHit(ax, ay, dx, dy, w)
 		if !ok || d >= cap {
 			continue
 		}
-		hits = append(hits, reachCrossing{d: d, loss: wallLoss(w.Material, band), dx: w.X2 - w.X1, dy: w.Y2 - w.Y1})
+		hits = append(hits, reachCrossing{d: d, loss: lt.loss(w.Material), dx: w.X2 - w.X1, dy: w.Y2 - w.Y1})
 	}
 	sort.Slice(hits, func(i, j int) bool { return hits[i].d < hits[j].d })
 	merged := make([]reachCrossing, 0, len(hits))
@@ -358,14 +407,14 @@ func wallCrossings(ax, ay, dx, dy float64, walls []reachWall, band int, cap floa
 
 // reachRoot finds where the signal falls to the floor inside one wall-free stretch, or reports
 // that it does not fall that far here.
-func reachRoot(p0, loss, floor, d0, d1 float64) (float64, bool) {
+func reachRoot(m reachModel, loss, floor, d0, d1 float64) (float64, bool) {
 	if d0 < reachMinMetres {
 		d0 = reachMinMetres
 	}
 	if d1 <= d0 {
 		return 0, false
 	}
-	d := math.Pow(10, (p0-loss-floor)/(10*reachPathLossN))
+	d := math.Pow(10, (m.P0-m.K*loss-floor)/(10*m.N))
 	if d >= d1 {
 		return 0, false
 	}
@@ -375,13 +424,13 @@ func reachRoot(p0, loss, floor, d0, d1 float64) (float64, bool) {
 	return d, true
 }
 
-func reachDistance(ax, ay, angle float64, walls []reachWall, band int, p0, floor, cap float64) float64 {
+func reachDistance(ax, ay, angle float64, walls []reachWall, lt lossTable, m reachModel, floor, cap float64) float64 {
 	dx, dy := math.Cos(angle), math.Sin(angle)
-	hits := wallCrossings(ax, ay, dx, dy, walls, band, cap)
+	hits := wallCrossings(ax, ay, dx, dy, walls, lt, cap)
 	loss, prev, i := 0.0, 0.0, 0
 	for i < len(hits) {
 		d := hits[i].d
-		if dist, ok := reachRoot(p0, loss, floor, prev, d); ok {
+		if dist, ok := reachRoot(m, loss, floor, prev, d); ok {
 			return dist
 		}
 		for i < len(hits) && math.Abs(hits[i].d-d) < 1e-6 {
@@ -390,21 +439,20 @@ func reachDistance(ax, ay, angle float64, walls []reachWall, band int, p0, floor
 		}
 		prev = d
 	}
-	if dist, ok := reachRoot(p0, loss, floor, prev, cap); ok {
+	if dist, ok := reachRoot(m, loss, floor, prev, cap); ok {
 		return dist
 	}
 	return cap
 }
 
-// pathLoss sums the wall losses on the straight line between two points.
-func pathLoss(ax, ay, bx, by float64, walls []reachWall, band int) float64 {
+func pathLossT(ax, ay, bx, by float64, walls []reachWall, lt lossTable) float64 {
 	length := math.Hypot(bx-ax, by-ay)
 	if length < 1e-9 {
 		return 0
 	}
 	dx, dy := (bx-ax)/length, (by-ay)/length
 	loss := 0.0
-	for _, h := range wallCrossings(ax, ay, dx, dy, walls, band, length) {
+	for _, h := range wallCrossings(ax, ay, dx, dy, walls, lt, length) {
 		loss += h.loss
 	}
 	return loss
@@ -425,7 +473,7 @@ func medianFloat(v []float64) float64 {
 
 // reachNudge compares the model with the stored calibration readings and moves P0 by the median
 // difference, clamped to ±8 dB. It returns the number of readings used.
-func reachNudge(l floorLayout, walls []reachWall, ap reachAPInput, band int, p0 float64, samples []roomSample) (float64, int) {
+func reachNudge(l floorLayout, walls []reachWall, ap reachAPInput, lt lossTable, p0 float64, samples []roomSample) (float64, int) {
 	byRoom := map[string][]float64{}
 	used := 0
 	for _, s := range samples {
@@ -442,7 +490,7 @@ func reachNudge(l floorLayout, walls []reachWall, ap reachAPInput, band int, p0 
 		}
 		cx, cy := room.X+room.W/2, room.Y+room.H/2
 		d := math.Hypot(cx-ap.X, cy-ap.Y)
-		estimate := p0 - 10*reachPathLossN*math.Log10(math.Max(d, reachMinMetres)) - pathLoss(ap.X, ap.Y, cx, cy, walls, band)
+		estimate := p0 - 10*reachPathLossN*math.Log10(math.Max(d, reachMinMetres)) - pathLossT(ap.X, ap.Y, cx, cy, walls, lt)
 		deltas = append(deltas, medianFloat(readings)-estimate)
 	}
 	if len(deltas) == 0 {
@@ -473,6 +521,7 @@ func estimateReach(layout floorLayout, aps []reachAPInput, band int, samples []r
 		bandName, p0Base = "2.4", reachP0TwoFour
 	}
 	walls := reachRoomWalls(layout)
+	lt := lossTable{band: band, over: layout.LossOverrides}
 	cap := math.Min(reachMaxMetres, math.Max(planExtent(layout), 1))
 	out := reachResult{
 		Band:   bandName,
@@ -480,14 +529,32 @@ func estimateReach(layout floorLayout, aps []reachAPInput, band int, samples []r
 		APs:    []reachAPResult{},
 		Note:   "Estimate, not a measurement",
 	}
+	base := reachModel{P0: p0Base, N: reachPathLossN, K: 1}
+	var sameFloor []reachAPInput
 	for _, ap := range aps {
-		p0, used := reachNudge(layout, walls, ap, band, p0Base, samples)
-		res := reachAPResult{DeviceID: ap.ID, P0Used: math.Round(p0*10) / 10, AdjustedBy: used, Rays: map[string][]float64{}}
+		if !ap.OtherFloor {
+			sameFloor = append(sameFloor, ap)
+		}
+	}
+	fitted, info := fitReach(layout, walls, sameFloor, lt, base, samples)
+	out.Fit = info
+	for _, ap := range aps {
+		m := fitted
+		used := 0
+		if ap.OtherFloor {
+			m.P0 -= ap.SlabLoss
+		} else if info.Level == fitTypical || info.Level == fitP0 {
+			// Too few readings for a shared fit: tune this access point's own P0 as before.
+			m.P0, used = reachNudge(layout, walls, ap, lt, p0Base, samples)
+		} else {
+			used = countAPReadings(ap, samples)
+		}
+		res := reachAPResult{DeviceID: ap.ID, P0Used: math.Round(m.P0*10) / 10, AdjustedBy: used, Rays: map[string][]float64{}, OtherFloor: ap.OtherFloor, Floor: ap.Floor, X: ap.X, Y: ap.Y}
 		for name, floor := range out.Floors {
 			rays := make([]float64, reachRayCount)
 			for k := 0; k < reachRayCount; k++ {
 				angle := 2 * math.Pi * float64(k) / reachRayCount
-				rays[k] = round2(reachDistance(ap.X, ap.Y, angle, walls, band, p0, floor, cap))
+				rays[k] = round2(reachDistance(ap.X, ap.Y, angle, walls, lt, m, floor, cap))
 			}
 			res.Rays[name] = rays
 		}
@@ -516,8 +583,10 @@ func (a *app) floorPlanReach(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load the floor plan")
 		return
 	}
-	// An access point only reaches its own floor in this round; there is no cross-floor loss.
-	if layout, err = layout.onFloor(r.URL.Query().Get("floor")); err != nil {
+	// Access points on the floor above or below only show when cross_floor=1 (WD6).
+	full := layout
+	floorID := r.URL.Query().Get("floor")
+	if layout, err = layout.onFloor(floorID); err != nil {
 		writeError(w, http.StatusBadRequest, "unknown floor")
 		return
 	}
@@ -556,5 +625,41 @@ func (a *app) floorPlanReach(w http.ResponseWriter, r *http.Request) {
 			aps = append(aps, reachAPInput{ID: p.DeviceID, X: p.X, Y: p.Y})
 		}
 	}
+	if r.URL.Query().Get("cross_floor") == "1" {
+		aps = append(aps, otherFloorAPs(full, floorID, band, withBand)...)
+	}
 	writeJSON(w, http.StatusOK, estimateReach(layout, aps, band, samples))
+}
+
+// otherFloorAPs lists the access points on the storeys directly above and below the shown floor,
+// each with the loss of the slab between (the lower floor's slab). Horizontal distance only.
+func otherFloorAPs(full floorLayout, floorID string, band int, withBand map[string]bool) []reachAPInput {
+	if floorID == "" {
+		floorID = full.firstFloorID()
+	}
+	idx := -1
+	for i, f := range full.Floors {
+		if f.ID == floorID {
+			idx = i
+		}
+	}
+	if idx < 0 {
+		return nil
+	}
+	var out []reachAPInput
+	for _, j := range []int{idx - 1, idx + 1} {
+		if j < 0 || j >= len(full.Floors) {
+			continue
+		}
+		lower := full.Floors[idx]
+		if j < idx {
+			lower = full.Floors[j]
+		}
+		for _, p := range full.Placements {
+			if full.floorOf(p.Floor) == full.Floors[j].ID && withBand[p.DeviceID] {
+				out = append(out, reachAPInput{ID: p.DeviceID, X: p.X, Y: p.Y, OtherFloor: true, SlabLoss: slabLoss(lower.Slab, band), Floor: full.Floors[j].ID})
+			}
+		}
+	}
+	return out
 }

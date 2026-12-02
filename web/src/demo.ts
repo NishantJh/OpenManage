@@ -793,7 +793,8 @@ let floor: T.FloorPlan = {
       side: "e",
       at: 1.55,
       width: 0.9,
-      kind: "doorway",
+      material: "wood",
+      state: "open",
       floor: "ground",
     },
   ],
@@ -2572,10 +2573,42 @@ function demoReach(path: string): T.ReachView {
   const floors = { strong: -60, usable: -67, weak: -75 };
   const wallDb: Record<string, number> =
     band === "5"
-      ? { open: 0, glass: 3, drywall: 5, wood: 6, brick: 10, concrete: 16 }
-      : { open: 0, glass: 2, drywall: 3, wood: 4, brick: 6, concrete: 10 };
+      ? {
+          open: 0,
+          glass: 3,
+          drywall: 5,
+          wood: 6,
+          brick: 10,
+          concrete: 16,
+          coated_glass: 18,
+          metal: 30,
+        }
+      : {
+          open: 0,
+          glass: 2,
+          drywall: 3,
+          wood: 4,
+          brick: 6,
+          concrete: 10,
+          coated_glass: 10,
+          metal: 20,
+        };
+  // Shut-door loss by material; an open door is a doorway. Old plans carry only kind.
   const doorDb: Record<string, number> =
-    band === "5" ? { doorway: 0, door: 4, glass: 3 } : { doorway: 0, door: 3, glass: 2 };
+    band === "5"
+      ? { none: 0, wood: 4, solid_wood: 7, glass: 3, metal: 18 }
+      : { none: 0, wood: 3, solid_wood: 5, glass: 2, metal: 12 };
+  const doorLoss = (d: T.FloorDoor) => {
+    const material =
+      d.material ?? (d.kind === "doorway" ? "none" : d.kind === "glass" ? "glass" : "wood");
+    const state = d.material ? (d.state ?? "closed") : d.kind === "doorway" ? "open" : "closed";
+    const o = floor.loss_overrides?.["door:" + material];
+    return state === "open" ? 0 : o ? (band === "5" ? o.l5 : o.l24) : (doorDb[material] ?? 3);
+  };
+  const wallLoss = (m: string) => {
+    const o = floor.loss_overrides?.[m];
+    return o ? (band === "5" ? o.l5 : o.l24) : (wallDb[m] ?? 5);
+  };
   const eps = 0.01;
   type Seg = { x1: number; y1: number; x2: number; y2: number; loss: number };
   const segs: Seg[] = [];
@@ -2587,7 +2620,7 @@ function demoReach(path: string): T.ReachView {
       const coord =
         d.side === "n" ? r.y : d.side === "s" ? r.y + r.h : d.side === "w" ? r.x : r.x + r.w;
       const lo = (horiz ? r.x : r.y) + d.at;
-      return { horiz, coord, lo, hi: lo + d.width, loss: doorDb[d.kind] ?? 3 };
+      return { horiz, coord, lo, hi: lo + d.width, loss: doorLoss(d) };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
   const sub = (list: [number, number][], lo: number, hi: number): [number, number][] =>
@@ -2660,8 +2693,8 @@ function demoReach(path: string): T.ReachView {
       rem[j][m.sB] = sub(rem[j][m.sB], m.span[0], m.span[1]);
       if (a.group && b.group && a.group === b.group) continue;
       const loss = Math.max(
-        wallDb[a.walls?.[m.sA] ?? "drywall"] ?? 5,
-        wallDb[b.walls?.[m.sB] ?? "drywall"] ?? 5,
+        wallLoss(a.walls?.[m.sA] ?? "drywall"),
+        wallLoss(b.walls?.[m.sB] ?? "drywall"),
       );
       emit(m.horiz, m.coord, m.span[0], m.span[1], loss);
     }
@@ -2669,10 +2702,12 @@ function demoReach(path: string): T.ReachView {
     for (const s of ["n", "e", "s", "w"] as const) {
       const horiz = s === "n" || s === "s";
       const coord = s === "n" ? r.y : s === "s" ? r.y + r.h : s === "w" ? r.x : r.x + r.w;
-      const loss = wallDb[r.walls?.[s] ?? "drywall"] ?? 5;
+      const loss = wallLoss(r.walls?.[s] ?? "drywall");
       for (const [lo, hi] of rem[i][s]) emit(horiz, coord, lo, hi, loss);
     }
   });
+  for (const w of (floor.walls ?? []).filter((x) => (x.floor || first) === shown))
+    segs.push({ x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, loss: wallLoss(w.material) });
   const cap = Math.min(
     40,
     Math.max(
@@ -2681,7 +2716,7 @@ function demoReach(path: string): T.ReachView {
       ...onFloor.map((p) => Math.max(p.x, p.y)),
     ),
   );
-  const rayDist = (ax: number, ay: number, angle: number, targetFloor: number) => {
+  const rayDist = (ax: number, ay: number, angle: number, targetFloor: number, p0Off = 0) => {
     const dx = Math.cos(angle),
       dy = Math.sin(angle);
     const hits: { d: number; loss: number; sx: number; sy: number }[] = [];
@@ -2711,7 +2746,7 @@ function demoReach(path: string): T.ReachView {
     const root = (d0: number, d1: number) => {
       const lo = Math.max(0.5, d0);
       if (d1 <= lo) return null;
-      const d = Math.pow(10, (p0 - loss - targetFloor) / (10 * nLoss));
+      const d = Math.pow(10, (p0 + p0Off - loss - targetFloor) / (10 * nLoss));
       return d < d1 ? Math.max(lo, d) : null;
     };
     for (const h of merged) {
@@ -2722,25 +2757,60 @@ function demoReach(path: string): T.ReachView {
     }
     return root(prev, cap) ?? cap;
   };
-  const raysFor = (x: number, y: number, target: number) =>
+  const raysFor = (x: number, y: number, target: number, off = 0) =>
     Array.from(
       { length: 72 },
-      (_, k) => Math.round(rayDist(x, y, (Math.PI * 2 * k) / 72, target) * 100) / 100,
+      (_, k) => Math.round(rayDist(x, y, (Math.PI * 2 * k) / 72, target, off) * 100) / 100,
     );
+  // WD6: access points on the floor above or below, weaker by the slab between.
+  const ids = (floor.floors ?? []).map((f) => f.id);
+  const here = ids.indexOf(shown);
+  const slab = (f: string) => (floor.floors ?? []).find((x) => x.id === f)?.slab ?? "concrete";
+  const slabDb = (s: string) => (s === "wood" ? (band === "5" ? 9 : 6) : band === "5" ? 20 : 15);
+  const others =
+    q.get("cross_floor") === "1" && here >= 0
+      ? [here - 1, here + 1]
+          .filter((j) => j >= 0 && j < ids.length)
+          .flatMap((j) =>
+            floor.placements
+              .filter((p) => (p.floor || first) === ids[j])
+              .map((p) => ({ p, j, off: -slabDb(slab(ids[Math.min(j, here)])) })),
+          )
+      : [];
   return {
     band,
     floors,
     note: "Estimate, not a measurement",
-    aps: onFloor.map((p) => ({
-      device_id: p.device_id,
-      p0_used: p0,
-      adjusted_by: p.device_id === "d2" ? 3 : 0,
-      rays: {
-        strong: raysFor(p.x, p.y, floors.strong),
-        usable: raysFor(p.x, p.y, floors.usable),
-        weak: raysFor(p.x, p.y, floors.weak),
-      },
-    })),
+    aps: onFloor
+      .map((p) => ({
+        device_id: p.device_id,
+        p0_used: p0,
+        adjusted_by: p.device_id === "d2" ? 3 : 0,
+        rays: {
+          strong: raysFor(p.x, p.y, floors.strong),
+          usable: raysFor(p.x, p.y, floors.usable),
+          weak: raysFor(p.x, p.y, floors.weak),
+        },
+        x: p.x,
+        y: p.y,
+      }))
+      .concat(
+        others.map(({ p, j, off }) => ({
+          device_id: p.device_id,
+          p0_used: p0 + off,
+          adjusted_by: 0,
+          rays: {
+            strong: raysFor(p.x, p.y, floors.strong, off),
+            usable: raysFor(p.x, p.y, floors.usable, off),
+            weak: raysFor(p.x, p.y, floors.weak, off),
+          },
+          x: p.x,
+          y: p.y,
+          other_floor: true,
+          floor: ids[j],
+        })),
+      ),
+    fit: { level: "typical", points: 0, rmse_db: 0, p0, n: nLoss, k: 1 },
   };
 }
 
@@ -5018,7 +5088,14 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     ];
   if (p === "/api/floor-plan") {
     if (method === "PUT") {
-      floor = { ...floor, ...body, default_wall: body.default_wall, doors: body.doors };
+      floor = {
+        ...floor,
+        ...body,
+        default_wall: body.default_wall,
+        doors: body.doors,
+        walls: body.walls,
+        loss_overrides: body.loss_overrides,
+      };
     }
     return [200, floor];
   }

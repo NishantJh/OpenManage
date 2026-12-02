@@ -21,7 +21,9 @@ import type {
   FloorDoor,
   FloorPlan as Plan,
   FloorRoom,
+  FreeWall,
   ImageCrop,
+  LossOverride,
   MapFloor,
   MonitoringSettings,
   NetworkState,
@@ -38,6 +40,7 @@ import EditorToolbar from "./EditorToolbar";
 import FloorBar from "./FloorBar";
 import Inspector from "./Inspector";
 import WallsTab from "./WallsTab";
+import { fitText } from "./WallsExpert";
 import SetupWizard from "./SetupWizard";
 import CalibrateDialog from "./CalibrateDialog";
 import RoomDetail from "./RoomDetail";
@@ -53,7 +56,7 @@ import CoveragePanel from "../coverage/CoveragePanel";
 import { CoverageLegend } from "../coverage/CoverageLayer";
 import { useCoverage } from "../coverage/useCoverage";
 import { ReachLegend } from "../coverage/ReachLayer";
-import { reachAt } from "../coverage/reach";
+import { reachAt, withOtherFloorAPs } from "../coverage/reach";
 import { useReach } from "../coverage/useReach";
 import type { ReachBand } from "../coverage/useReach";
 import type { Sel, Tool } from "./useDragEdit";
@@ -70,6 +73,8 @@ import {
   applyBulkWallChange,
   clampDoorsForRoom,
   doorAtFromPoint,
+  doorMaterialOf,
+  doorStateOf,
   exposedWallIntervals,
   foreignRouterCanvasPos,
   groupParts,
@@ -160,6 +165,7 @@ export default function MapPage({
   const [coverageRoom, setCoverageRoom] = useState<CoverageRoom | null>(null);
   const [wallsOn, setWallsOn] = useState(false);
   const [reachOn, setReachOn] = useState(true);
+  const [crossFloor, setCrossFloor] = useState(false);
   const [band, setBand] = useState<ReachBand>("5");
   const [floorId, setFloorId] = useState(
     () => new URLSearchParams(window.location.search).get("floor") ?? "",
@@ -196,6 +202,7 @@ export default function MapPage({
     canRedo,
     retry,
     flush,
+    save,
   } = usePlan(canEdit, onChanged);
   // One floor at a time. A plan with no floors list is one Ground floor whose id is empty, so the
   // old document and its saved JSON stay as they were until the user adds a floor.
@@ -210,6 +217,7 @@ export default function MapPage({
     doors: (plan.doors ?? []).filter(
       (d) => (d.floor || roomFloor.get(d.room) || firstFloor) === activeFloor,
     ),
+    walls: (plan.walls ?? []).filter((w) => (w.floor || firstFloor) === activeFloor),
   };
   const logicalGroups = roomGroups(view.rooms, firstFloor);
   const logicalRooms = logicalGroups.map((g) => g.primary);
@@ -219,7 +227,7 @@ export default function MapPage({
   const zoomedRoom = zoomedGroup?.primary,
     zoomWasOn = useRef(false);
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const reach = useReach(reachOn && !editing, band, activeFloor);
+  const reach = useReach(reachOn && !editing, band, activeFloor, crossFloor);
   const reachData = !editing && reach.state.phase === "ready" ? reach.state.data : null;
   // Motion only where it helps: fewer than nine access points, a visible tab, no reduced-motion.
   const reachAnimate =
@@ -227,7 +235,11 @@ export default function MapPage({
   const readoutAt =
     reachData && reachOn
       ? (x: number, y: number) => {
-          const active = view.placements.filter((a) => online(a.device_id));
+          const active = withOtherFloorAPs(
+            reachData,
+            view.placements.filter((a) => online(a.device_id)),
+            online,
+          );
           const hit = reachAt(reachData, active, x, y);
           return hit ? "About " + Math.round(hit.dbm) + " dBm, " + hit.label.toLowerCase() : null;
         }
@@ -421,6 +433,7 @@ export default function MapPage({
       rooms: plan.rooms.map(onGround),
       placements: plan.placements.map(onGround),
       ...(plan.doors?.length ? { doors: plan.doors.map(onGround) } : {}),
+      ...(plan.walls?.length ? { walls: plan.walls.map(onGround) } : {}),
     });
     selectFloor(id);
     setMessage({ tone: "notice", text: "Floor added. Draw its rooms with Edit map." });
@@ -461,6 +474,7 @@ export default function MapPage({
       rooms: plan.rooms.map(move),
       placements: plan.placements.map(move),
       ...(plan.doors?.length ? { doors: plan.doors.map(move) } : {}),
+      ...(plan.walls?.length ? { walls: plan.walls.map(move) } : {}),
     });
     if (activeFloor === id) selectFloor(target.id);
   }
@@ -657,6 +671,7 @@ export default function MapPage({
     setDraft,
     addRoom,
     addDoor,
+    addWall,
   });
   // Camera focus: one room fills the canvas while the others fade back. The URL remembers the room so
   // Back and shared links work; Escape, the breadcrumb and Fit animate home.
@@ -865,6 +880,7 @@ export default function MapPage({
     deleteRoom,
     removeAp,
     deleteDoor,
+    deleteWall,
   });
   // The map is view-only on a phone. "Edit anyway" is a deliberate exception that lasts until the
   // viewport changes or the editor is closed.
@@ -972,7 +988,8 @@ export default function MapPage({
       side: hit.side,
       at,
       width,
-      kind: "door",
+      material: "wood",
+      state: "open",
       ...(doorFloor ? { floor: doorFloor } : {}),
     };
     change({ ...plan, doors: [...(plan.doors ?? []), next] });
@@ -984,6 +1001,50 @@ export default function MapPage({
       ...plan,
       doors: (plan.doors ?? []).map((d) => (d.id === id ? { ...d, ...p } : d)),
     });
+  }
+  // Flip a door open or closed right on the map; the plan saves at once and the reach estimate
+  // is read again, so the range redraws.
+  function toggleDoor(id: string) {
+    if (!canEdit) return;
+    const door = (plan.doors ?? []).find((d) => d.id === id);
+    if (!door || doorMaterialOf(door) === "none") return;
+    patchDoor(id, {
+      material: doorMaterialOf(door),
+      state: doorStateOf(door) === "open" ? "closed" : "open",
+      kind: undefined,
+    });
+    void save();
+  }
+  function addWall(x1: number, y1: number, x2: number, y2: number) {
+    const id = "w" + Date.now().toString(36);
+    const next: FreeWall = {
+      id,
+      x1,
+      y1,
+      x2,
+      y2,
+      material: "drywall",
+      ...(activeFloor ? { floor: activeFloor } : {}),
+    };
+    change({ ...plan, walls: [...(plan.walls ?? []), next] });
+    setTool("select");
+    setSel({ kind: "wall", id });
+  }
+  function patchWall(id: string, p: Partial<FreeWall>) {
+    change({ ...plan, walls: (plan.walls ?? []).map((w) => (w.id === id ? { ...w, ...p } : w)) });
+  }
+  function deleteWall(id: string) {
+    const walls = (plan.walls ?? []).filter((w) => w.id !== id);
+    change({ ...plan, walls: walls.length ? walls : undefined });
+    setSel(null);
+  }
+  function setLossOverrides(next: Record<string, LossOverride> | undefined) {
+    change({ ...plan, loss_overrides: next && Object.keys(next).length ? next : undefined });
+    void save();
+  }
+  function setSlab(id: string, slab: "concrete" | "wood") {
+    change({ ...plan, floors: (plan.floors ?? []).map((f) => (f.id === id ? { ...f, slab } : f)) });
+    void save();
   }
   function deleteDoor(id: string) {
     const doors = (plan.doors ?? []).filter((d) => d.id !== id);
@@ -1329,6 +1390,13 @@ export default function MapPage({
                 <Toggle label="Show coverage" checked={coverageOn} onChange={toggleCoverage} />
                 <Toggle label="Show wall types" checked={wallsOn} onChange={setWallsOn} />
                 <Toggle label="Wi-Fi reach" checked={reachOn} onChange={setReachOn} />
+                {reachOn && floors.length > 1 && (
+                  <Toggle
+                    label="Show reach from other floors"
+                    checked={crossFloor}
+                    onChange={setCrossFloor}
+                  />
+                )}
                 {reachOn && !simple && (
                   <Segmented
                     label="Band"
@@ -1450,12 +1518,18 @@ export default function MapPage({
               onJoinPick={handleJoinPick}
               wallsOn={wallsOn}
               reach={reachOn && reachData ? { view: reachData, animate: reachAnimate } : null}
+              onToggleDoor={!editing && canEdit && reachOn ? toggleDoor : undefined}
+              wallDraft={ed.wallDraft}
               readoutAt={reachOn ? readoutAt : undefined}
               foreignRouter={foreignRouter}
             />
             <ZoomControls pz={pz} onFit={zoomRoom ? leaveRoom : undefined} />
             {reachOn && !editing && reachData && (
-              <ReachLegend view={reachData} onSetWalls={() => openWalls()} floorNote={!simple} />
+              <ReachLegend
+                view={reachData}
+                onSetWalls={() => openWalls()}
+                fitNote={fitText(reachData.fit)}
+              />
             )}
           </div>
           {coverageShown && coverage.state.phase === "ready" && (
@@ -1547,6 +1621,8 @@ export default function MapPage({
               onSplitRoom: handleSplitRoom,
               patchDoor,
               deleteDoor,
+              patchWall,
+              deleteWall,
               removeAp,
               onTemplate: () => setWizard(true),
             }}
@@ -1589,6 +1665,12 @@ export default function MapPage({
                 onApplyAll={(scope, material) => void applyAllWalls(scope, material)}
                 onDefaultWall={setDefaultWall}
                 onAddRoom={() => addRoom()}
+                expert={!simple}
+                fit={reachData?.fit}
+                overrides={plan.loss_overrides}
+                onOverrides={setLossOverrides}
+                floors={floors}
+                onSlab={setSlab}
               />
             ) : coverageShown && coverageRoom ? (
               <CoveragePanel

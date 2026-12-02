@@ -320,20 +320,37 @@ export type RadiusStatus = {
   certificate: RadiusCertificate | null;
   server_address: string;
 };
-export type WallMaterial = "open" | "glass" | "drywall" | "wood" | "brick" | "concrete";
+export type WallMaterial =
+  "open" | "glass" | "drywall" | "wood" | "brick" | "concrete" | "coated_glass" | "metal";
 export type FloorWalls = { n?: WallMaterial; e?: WallMaterial; s?: WallMaterial; w?: WallMaterial };
+// Old plans carry only kind (doorway, door, glass); new doors carry material and state.
 export type DoorKind = "doorway" | "door" | "glass";
+export type DoorMaterial = "none" | "wood" | "solid_wood" | "glass" | "metal";
+export type DoorState = "open" | "closed";
 export type FloorDoor = {
   id: string;
   room: string;
   side: "n" | "e" | "s" | "w";
   at: number;
   width: number;
-  kind: DoorKind;
+  kind?: DoorKind;
+  material?: DoorMaterial;
+  state?: DoorState;
   floor?: string;
 };
+// A wall line that is not a room edge (docs/dev/design/map-walls-doors.md WD5).
+export type FreeWall = {
+  id: string;
+  floor?: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  material: WallMaterial;
+};
+export type LossOverride = { l24: number; l5: number };
 // A storey in the floor plan document. A plan with no floors list reads as one Ground floor.
-export type MapFloor = { id: string; name: string };
+export type MapFloor = { id: string; name: string; slab?: "concrete" | "wood" };
 export type FloorRoom = {
   id: string;
   name: string;
@@ -371,6 +388,8 @@ export type FloorPlan = {
   rooms: FloorRoom[];
   placements: FloorPlacement[];
   doors?: FloorDoor[];
+  walls?: FreeWall[];
+  loss_overrides?: Record<string, LossOverride>;
   image?: FloorImage;
   default_wall?: WallMaterial;
   room_hints?: RoomPresenceHint[];
@@ -2179,6 +2198,19 @@ export type ReachAP = {
   p0_used: number;
   adjusted_by: number;
   rays: ReachRays;
+  // An access point on the floor above or below (WD6); x and y are its place on that floor.
+  other_floor?: boolean;
+  floor?: string;
+  x?: number;
+  y?: number;
+};
+export type ReachFit = {
+  level: "typical" | "p0" | "p0_n" | "full";
+  points: number;
+  rmse_db: number;
+  p0: number;
+  n: number;
+  k: number;
 };
 export type MeshWpadNode = {
   device_id: string;
@@ -2263,6 +2295,7 @@ export type ReachView = {
   floors: { strong: number; usable: number; weak: number };
   aps: ReachAP[];
   note: string;
+  fit?: ReachFit;
 };
 export type OptimizeChange = {
   setting: string;

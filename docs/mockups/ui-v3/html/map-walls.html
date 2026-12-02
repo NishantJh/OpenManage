@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map walls and doors: door inspector, Walls tab, reach legend (UI v3 mockup)</title>
+<link rel="stylesheet" href="ob-v3.css">
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:400;src:url("../../../../web/node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:500;src:url("../../../../web/node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:600;src:url("../../../../web/node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2") format("woff2")}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:700;src:url("../../../../web/node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-700-normal.woff2") format("woff2")}
+:root{--reach-strong:rgba(13,165,132,.34);--reach-usable:rgba(245,178,25,.3);--reach-weak:rgba(220,62,36,.28);--reach-strong-line:#059669;--reach-usable-line:#b45309;--reach-weak-line:#c8321b}
+[data-theme="dark"]{--reach-strong:rgba(16,185,129,.36);--reach-usable:rgba(251,191,36,.32);--reach-weak:rgba(248,90,62,.3);--reach-strong-line:#34d399;--reach-usable-line:#fbbf24;--reach-weak-line:#f87171}
+body{padding:12px}
+.mock-view{display:none}.mock-view.is-active{display:block}
+.col{width:340px}.stage{position:relative;width:768px}
+@media (max-width:900px){.col{width:358px}.stage{width:358px}}
+.side{padding:16px;display:grid;gap:12px}[data-view="door"] .side{gap:10px}[data-view="door"] .side h3{line-height:21px}[data-view="door"] .side{padding-bottom:17px}[data-view="door"] .rule{padding-bottom:13px;line-height:18.6px}.bulk small.muted{margin:-4px 0 0;font-size:12px;line-height:1.4}.exp>b{font-size:13px;font-weight:600;line-height:16px}
+.side h3{margin:0;font-size:16px;font-weight:700;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.note{margin:0;padding:0 16px;color:var(--muted);font-size:12px;line-height:1.5}
+.rule{border-top:1px solid var(--line);padding:10px 16px 15px}[data-mode="expert"] [data-view="walls"] .rule{padding-bottom:16px}[data-mode="expert"] [data-view="walls"] .side{padding-bottom:17px}
+.bulk{border:1px solid var(--line);border-radius:14px;background:var(--surface-2);padding:12px;display:grid;gap:10px}
+.bulk>b,.exp>b{font-size:12px}.bulk>b{padding-bottom:1px}.exp p.note{margin-bottom:5px;line-height:1.5}.lt{margin-top:11px}.exp>b+.ui-field{margin-top:2px}.lt thead th{padding-bottom:12px}
+.wchoice{display:flex;align-items:center;gap:8px}
+.sw{width:20px;height:0;border-top:2px solid var(--line);flex:none}.ui-select svg{color:var(--muted);width:14px;height:14px;flex:none}
+.sw.glass{border-top:2px dashed var(--info)}.sw.brick{border-top:2px dotted var(--bad)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.exp{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.only-expert{display:none}[data-mode="expert"] .exp.only-expert{display:grid}
+.lt{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px}
+.lt th,.lt td{padding:3px 6px;text-align:left;font-weight:400;color:var(--text-2);overflow-wrap:anywhere}
+.lt thead th{color:var(--muted);font-size:12px}
+.lt thead th+th,.lt td{width:76px}.lt tbody th{font-size:11px}.lt td .ui-input{position:relative;top:-2px}.ui-input.sm{height:38px;min-height:38px;padding:0 12px}
+.legend{display:grid;gap:4px 12px;padding:8px 14px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--glass);box-shadow:var(--shadow-1);font-size:11px;line-height:1.4;color:var(--text-2);width:fit-content;max-width:calc(100% - 24px);margin:10px 12px}
+.bands{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.bands span{display:inline-flex;gap:5px;align-items:center}.bands b{color:var(--text)}
+.sws{width:18px;height:12px;border-radius:3px;border:1.5px solid transparent;flex:none}
+.sws.s{background:var(--reach-strong);border-color:var(--reach-strong-line)}.sws.g{background:var(--reach-usable);border-color:var(--reach-usable-line)}.sws.w{background:repeating-linear-gradient(45deg,transparent 0 3px,var(--reach-weak-line) 3px 4px),var(--reach-weak);border-color:var(--reach-weak-line)}
+.legend a{color:var(--primary-text);font-weight:600}
+.band-title{display:none;font-size:12px;line-height:18.6px}.bands small{font-size:12px;line-height:18.6px;color:var(--text-2)}.zoom{display:none}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+@media (max-width:900px){.stage .legend{width:auto;max-width:none;margin:0;border-radius:0;border-width:1px 0 0;box-shadow:none;padding:8px 60px 8px 14px}.band-title{display:block;color:var(--muted)}.stage{position:relative}.zoom{display:grid;gap:6px;position:absolute;right:12px;top:5px}.zoom i{width:44px;height:44px;border-radius:50%;background:var(--surface);border:1px solid var(--line);box-shadow:0 4px 12px rgba(16,24,40,.18);display:grid;place-items:center;color:var(--text-2)}.zoom i.dis{color:var(--muted)}.zoom i:last-child svg{width:16px;height:16px;color:var(--muted)}.zoom svg{stroke-width:1.8}.lnote{margin-bottom:1px!important}}
+@media(min-width:901px){.legend{padding-bottom:9px}}
+@media(max-width:560px){.legend a{display:inline-flex;align-items:center;min-height:43px}}
+</style>
+</head>
+<body>
+<!-- ?view=door|walls|legend &amp; theme=light|dark &amp; mode=simple|expert &amp; stress=1. Hand-built from docs/dev/design/map-walls-doors.md section 5; the font loads from web/node_modules (npm ci in web/). -->
+<div class="mock-view is-active col" data-view="door">
+ <aside class="ui-card side" aria-label="Door">
+  <h3 style="border:0;padding:0">Door</h3>
+  <p class="note rule">East wall of <b>Living room</b> · shared with Kitchen</p>
+  <div class="ui-field"><label class="ui-field-label">What is it made of?</label><div class="ui-select"><span>Wood</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></div></div>
+  <div class="ui-field"><label class="ui-field-label">Right now</label><div class="ui-segment"><span class="on">Open</span><span>Closed</span></div></div>
+  <div class="ui-field"><label class="ui-field-label">Width (ft)</label><div class="ui-input" style="background:var(--surface-2);height:38px;min-height:38px">3</div></div>
+  <p class="note rule">Drag along the wall to move, arrow keys nudge, Delete removes it.</p>
+  <div style="text-align:center"><span class="ui-btn ui-btn-ghost"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11v6M14 11v6"/></svg> Delete door</span></div>
+ </aside>
+</div>
+<div class="mock-view col" data-view="walls">
+ <aside class="ui-card side" aria-label="Wall types">
+  <div style="margin-bottom:10px"><h3 style="border:0;padding:0;font-size:13px;font-weight:600;position:relative;top:-1px">Walls</h3><small style="display:block;margin-top:3px;font-size:12px;line-height:15.5px;color:var(--muted)">Used only to estimate Wi-Fi reach.</small></div>
+  <div class="bulk"><b>All walls</b><div class="grid2"><div class="ui-field"><label class="ui-field-label">Set to</label><div class="wchoice"><i class="sw"></i><div class="ui-select"><span>Drywall</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></div></div></div><div class="ui-field"><label class="ui-field-label">Which walls</label><div class="ui-select"><span>Outside walls</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></div></div></div>
+  <span class="ui-btn ui-btn-secondary" style="justify-content:center">Apply to this floor</span><small class="muted">Changes 5 walls in 3 rooms on Ground.</small><div class="ui-field"><label class="ui-field-label">New rooms start as</label><div class="wchoice"><i class="sw"></i><div class="ui-select"><span>Drywall</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></div></div><span class="ui-field-help">Applied to rooms you draw next.</span></div></div>
+  <div class="ui-field"><label class="ui-field-label">Room</label><div class="ui-select"><span>Living room (part 1)</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></div></div>
+  <div class="grid2"><div class="ui-field"><label class="ui-field-label">North</label><div class="wchoice"><i class="sw glass"></i><div class="ui-select"><span>Glass</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></div></div></div><div class="ui-field"><label class="ui-field-label">East: shared with Kitchen</label><div class="wchoice"><i class="sw brick"></i><div class="ui-select"><span>Brick</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></div></div></div><div class="ui-field"><label class="ui-field-label">South</label><div class="wchoice"><i class="sw "></i><div class="ui-select"><span>Drywall</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></div></div><span class="ui-field-help">Applies outside the join</span></div><div class="ui-field"><label class="ui-field-label">West</label><div class="wchoice"><i class="sw brick"></i><div class="ui-select"><span>Brick</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></div></div></div></div>
+  <p class="note rule">Estimates are a guide, not a measurement. Shared walls stay in sync between rooms.</p>
+  <div class="exp only-expert"><b>Fit to your building</b><p class="note" style="padding:0">Using typical values.</p><b>Loss per wall (dB)</b>
+  <table class="lt"><thead><tr><th>Material</th><th>2.4 GHz</th><th>5 GHz</th></tr></thead><tbody><tr><th scope="row">Drywall</th><td><div class="ui-input sm">3</div></td><td><div class="ui-input sm">5</div></td></tr><tr><th scope="row">Glass</th><td><div class="ui-input sm">2</div></td><td><div class="ui-input sm">3</div></td></tr><tr><th scope="row">Wood</th><td><div class="ui-input sm">4</div></td><td><div class="ui-input sm">6</div></td></tr><tr><th scope="row">Brick</th><td><div class="ui-input sm">6</div></td><td><div class="ui-input sm">10</div></td></tr><tr><th scope="row">Concrete</th><td><div class="ui-input sm">10</div></td><td><div class="ui-input sm">16</div></td></tr><tr><th scope="row">Tinted or energy-saving glass</th><td><div class="ui-input sm">10</div></td><td><div class="ui-input sm">18</div></td></tr><tr><th scope="row">Metal (lift, cabinet, foil)</th><td><div class="ui-input sm">20</div></td><td><div class="ui-input sm">30</div></td></tr><tr><th scope="row">Wood door (shut)</th><td><div class="ui-input sm">3</div></td><td><div class="ui-input sm">4</div></td></tr><tr><th scope="row">Heavy wood door (shut)</th><td><div class="ui-input sm">5</div></td><td><div class="ui-input sm">7</div></td></tr><tr><th scope="row">Glass door (shut)</th><td><div class="ui-input sm">2</div></td><td><div class="ui-input sm">3</div></td></tr><tr><th scope="row">Metal or fire door (shut)</th><td><div class="ui-input sm">12</div></td><td><div class="ui-input sm">18</div></td></tr></tbody></table>
+  <b>Floors between storeys</b><div class="ui-field"><label class="ui-field-label">Ground to First</label><div class="ui-select"><span>Concrete slab</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></div><span class="ui-field-help">Concrete about 15 / 20 dB, wood about 6 / 9 dB (2.4 / 5 GHz).</span></div></div>
+ </aside>
+</div>
+<div class="mock-view stage" data-view="legend">
+ <div class="legend" aria-label="Wi-Fi reach legend"><small class="band-title">Wi-Fi reach · 5 GHz</small>
+  <div class="bands"><span><i class="sws s"></i><b>Strong:</b><small>great for video and games</small></span><span><i class="sws g"></i><b>Good:</b><small>fine for browsing and calls</small></span><span><i class="sws w"></i><b>Weak:</b><small>may drop or be slow</small></span></div>
+  <p style="margin:0" class="lnote">Estimate from your walls and doors, not a measurement. Using typical values. Click a door to open or close it. <a>Set wall types</a></p></div>
+ <div class="zoom" aria-hidden="true"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></i><i class="dis"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></i><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></i></div>
+</div>
+<script>
+(function(){var q=new URLSearchParams(location.search);var t=q.get("theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);var m=q.get("mode");if(m==="expert"||m==="simple")document.documentElement.setAttribute("data-mode",m);if(q.get("stress")==="1")document.documentElement.setAttribute("data-stress","1");var v=q.get("view")||"door";document.querySelectorAll(".mock-view").forEach(function(e){e.classList.toggle("is-active",e.getAttribute("data-view")===v)});})();
+</script>
+</body>
+</html>

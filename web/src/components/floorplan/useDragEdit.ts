@@ -3,6 +3,7 @@ import type { PointerEvent, RefObject } from "react";
 import type { FloorPlan as Plan, FloorRoom, ImageCrop } from "../../types";
 import {
   CROP_MIN,
+  FREE_WALL_MIN,
   MAX,
   MAX_SIZE,
   MIN_SIZE,
@@ -23,8 +24,9 @@ import {
 import type { Drag, DragKind, Guides, Handle, ImgView } from "./geometry";
 import type { PanZoom } from "./usePanZoom";
 
-export type Tool = "select" | "draw" | "door";
-export type Sel = { kind: "room" | "ap" | "door"; id: string } | null;
+export type Tool = "select" | "draw" | "door" | "wall";
+export type Sel = { kind: "room" | "ap" | "door" | "wall"; id: string } | null;
+export type WallDraft = { x1: number; y1: number; x2: number; y2: number; ok: boolean };
 export type Draft = { x: number; y: number; w: number; h: number; ok: boolean };
 type A = {
   svg: RefObject<SVGSVGElement | null>;
@@ -45,6 +47,7 @@ type A = {
   setDraft: (d: ImageCrop | null) => void;
   addRoom: (r: Omit<FloorRoom, "id" | "name">) => void;
   addDoor: (x: number, y: number) => void;
+  addWall: (x1: number, y1: number, x2: number, y2: number) => void;
 };
 
 // Pointer logic of the map editor: move and resize rooms (snapping to other walls), drag access points and
@@ -68,9 +71,11 @@ export function useDragEdit({
   setDraft,
   addRoom,
   addDoor,
+  addWall,
 }: A) {
   const [guides, setGuides] = useState<Guides>({}),
-    [draw, setDraw] = useState<Draft | null>(null);
+    [draw, setDraw] = useState<Draft | null>(null),
+    [wallDraft, setWallDraft] = useState<WallDraft | null>(null);
   function toPlan(e: { clientX: number; clientY: number }) {
     const r = svg.current!.getBoundingClientRect();
     return {
@@ -82,7 +87,7 @@ export function useDragEdit({
     if (!editing || e.button === 1) return;
     const p = toPlan(e);
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    if (kind === "room" || kind === "ap" || kind === "door")
+    if (kind === "room" || kind === "ap" || kind === "door" || kind === "wall")
       select({ kind, id: key.split("|")[0] });
     begin();
     setDrag({ kind, key, dx: p.x - ox, dy: p.y - oy, extent: fit });
@@ -93,6 +98,14 @@ export function useDragEdit({
     const p = toPlan(e);
     if (tool === "door") {
       addDoor(p.x, p.y);
+      return;
+    }
+    if (tool === "wall") {
+      const x = clamp(snapQ(p.x), MAX),
+        y = clamp(snapQ(p.y), MAX);
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDrag({ kind: "wall", key: "", dx: x, dy: y, extent: fit });
+      setWallDraft({ x1: x, y1: y, x2: x, y2: y, ok: false });
       return;
     }
     if (tool !== "draw") return;
@@ -129,7 +142,41 @@ export function useDragEdit({
         ...plan,
         image: { ...plan.image, width_m: Math.min(MAX_SIZE, Math.max(1, p.x - plan.image.x)) },
       });
-    else if (drag.kind === "draw") {
+    else if (drag.kind === "wall" && drag.key) {
+      const w = (plan.walls ?? []).find((x) => x.id === drag.key);
+      if (!w) return;
+      const cx = (w.x1 + w.x2) / 2,
+        cy = (w.y1 + w.y2) / 2;
+      const ddx = snap(p.x - drag.dx) - cx,
+        ddy = snap(p.y - drag.dy) - cy;
+      const minX = Math.min(w.x1, w.x2),
+        minY = Math.min(w.y1, w.y2),
+        maxX = Math.max(w.x1, w.x2),
+        maxY = Math.max(w.y1, w.y2);
+      const sx = Math.min(Math.max(ddx, -minX), MAX - maxX),
+        sy = Math.min(Math.max(ddy, -minY), MAX - maxY);
+      change({
+        ...plan,
+        walls: (plan.walls ?? []).map((x) =>
+          x.id === w.id ? { ...x, x1: x.x1 + sx, y1: x.y1 + sy, x2: x.x2 + sx, y2: x.y2 + sy } : x,
+        ),
+      });
+    } else if (drag.kind === "wall") {
+      // Hold Shift for a free angle; otherwise a line snaps to horizontal or vertical when close.
+      let x2 = clamp(snap(p.x), MAX),
+        y2 = clamp(snap(p.y), MAX);
+      if (!e.shiftKey) {
+        if (Math.abs(x2 - drag.dx) < 0.25) x2 = drag.dx;
+        if (Math.abs(y2 - drag.dy) < 0.25) y2 = drag.dy;
+      }
+      setWallDraft({
+        x1: drag.dx,
+        y1: drag.dy,
+        x2,
+        y2,
+        ok: Math.hypot(x2 - drag.dx, y2 - drag.dy) >= FREE_WALL_MIN,
+      });
+    } else if (drag.kind === "draw") {
       const w = wallsOf(plan.rooms, ""),
         sx = edgeSnap([snap(p.x)], w.xs),
         sy = edgeSnap([snap(p.y)], w.ys),
@@ -293,11 +340,14 @@ export function useDragEdit({
     }
   }
   function up() {
+    if (drag?.kind === "wall" && !drag.key && wallDraft?.ok)
+      addWall(wallDraft.x1, wallDraft.y1, wallDraft.x2, wallDraft.y2);
     if (drag?.kind === "draw" && draw?.ok) addRoom({ x: draw.x, y: draw.y, w: draw.w, h: draw.h });
     end();
     setDrag(null);
     setDraw(null);
+    setWallDraft(null);
     setGuides({});
   }
-  return { start, down, move, up, guides, draw };
+  return { start, down, move, up, guides, draw, wallDraft };
 }

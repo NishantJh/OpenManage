@@ -10,10 +10,18 @@ Without OpenManage: install `usteer` and `nrsyncd`, write roaming settings per A
 
 ## What it does
 - **Roaming check** and a one-click roaming profile (802.11k neighbour sharing, steering).
-- **Floor plan map:** place your devices, see clients and roaming history, calibrate rooms.
+- **Floor plan map:** place your devices, see clients and roaming history, calibrate rooms. See [Map: walls, doors and range](#map-walls-doors-and-range).
 - **Channel suggestions** from data OpenManage collects on your network. Automatic channel updates are optional and need OpenManage running ([install notes](../install.md#windows-exe)).
 - **Home Assistant** placement hints, smart-home and Zigbee tips.
 - Wi-Fi schedules and WPA3 options.
+
+## Map: walls, doors and range
+The coloured range on the map is an estimate from your walls and doors, not a measurement.
+- **Walls:** pick a material per room side (open, glass, drywall, wood, brick, concrete, tinted glass, metal). Draw a wall that is not a room edge with the **Wall** tool.
+- **Doors:** place a door with the **Door** tool and say what it is made of (wood, heavy wood, glass, metal or fire door, or no door). A new door is wood and open. **Click a door on the map to open or close it** and the range redraws.
+- **Floors:** with more than one floor, **Show reach from other floors** adds the signal that leaks through the floor above or below. Set the floor type (concrete or wood) in Expert.
+- **Checked against your building:** after you calibrate rooms, the estimate is tuned to your readings. The line under the map says "Checked against N readings" or "Using typical values". Expert shows the numbers and lets you change the loss per material.
+- **Limits:** a signal swings 5-8 dB moment to moment, a wood door moves the good edge by only a metre or two, and furniture is not counted. Expect the good edge within about 2-3 m after calibration.
 
 ## What it never does
 Change SSIDs or passphrases on its own, or force clients to rejoin without your opt-in.

@@ -86,6 +86,10 @@ export function usePlan(canEdit: boolean, onSaved: () => void) {
             rooms: p.rooms,
             placements: p.placements,
             ...(p.doors?.length ? { doors: p.doors } : {}),
+            ...(p.walls?.length ? { walls: p.walls } : {}),
+            ...(p.loss_overrides && Object.keys(p.loss_overrides).length
+              ? { loss_overrides: p.loss_overrides }
+              : {}),
             ...(p.default_wall && p.default_wall !== "drywall"
               ? { default_wall: p.default_wall }
               : {}),
