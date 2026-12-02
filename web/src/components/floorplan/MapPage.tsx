@@ -238,6 +238,7 @@ export default function MapPage({
           const active = withOtherFloorAPs(
             reachData,
             view.placements.filter((a) => online(a.device_id)),
+            online,
           );
           const hit = reachAt(reachData, active, x, y);
           return hit ? "About " + Math.round(hit.dbm) + " dBm, " + hit.label.toLowerCase() : null;

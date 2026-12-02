@@ -15,6 +15,7 @@ import {
   reachPolygon,
   reachRadius,
   roomReachBand,
+  withOtherFloorAPs,
 } from "./reach";
 
 const floorRays = (d: number) => Array.from({ length: 72 }, () => d);
@@ -260,5 +261,17 @@ describe("ReachLayer and ReachLegend markup", () => {
     );
     expect(covHtml).toContain("M0 0 L6 0 L6 4 L3.5 4 L3.5 7 L0 7 Z");
     expect(covHtml).toContain("Living room: Good coverage");
+  });
+});
+
+describe("withOtherFloorAPs", () => {
+  it("adds only online access points from other floors", () => {
+    const v = view();
+    v.aps = [
+      { ...v.aps[0], device_id: "up", other_floor: true, floor: "f2", x: 1, y: 2 },
+      { ...v.aps[0], device_id: "off", other_floor: true, floor: "f2", x: 3, y: 4 },
+    ];
+    const got = withOtherFloorAPs(v, [], (id) => id !== "off");
+    expect(got.map((a) => a.device_id)).toEqual(["up"]);
   });
 });

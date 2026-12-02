@@ -194,7 +194,7 @@ export default function PlanCanvas({
     : undefined;
   const onlinePlacements = plan.placements.filter((a) => online(a.device_id));
   const reachPlacements = reach
-    ? withOtherFloorAPs(reach.view, onlinePlacements)
+    ? withOtherFloorAPs(reach.view, onlinePlacements, online)
     : onlinePlacements;
   const reachBounds = {
     x: -PAD,
