@@ -1671,6 +1671,9 @@ export default function MapPage({
                 onOverrides={setLossOverrides}
                 floors={floors}
                 onSlab={setSlab}
+                placed={plan.placements.length}
+                nameOf={nameOf}
+                onRead={() => void reach.reload()}
               />
             ) : coverageShown && coverageRoom ? (
               <CoveragePanel

@@ -5100,6 +5100,18 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [200, floor];
   }
   if (p === "/api/floor-plan/reach") return [200, demoReach(path)];
+  if (p === "/api/floor-plan/reach/readings" && method === "POST")
+    return [
+      200,
+      {
+        scan: !!body.scan,
+        results: (floor.placements ?? []).map((a: T.FloorPlacement, i: number) => ({
+          device_id: a.device_id,
+          status: body.scan && i === 1 ? "busy" : "ok",
+          heard: body.scan && i === 1 ? 0 : 2,
+        })),
+      },
+    ];
   if (p === "/api/wifi/coverage")
     return [
       200,
