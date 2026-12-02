@@ -96,6 +96,8 @@ export function groupItems(items: SetupItem[]): [string, SetupItem[]][] {
 export default function SetupPreview({
   device,
   compact = false,
+  inline = false,
+  onDone,
   meshView: meshViewProp,
   hasCableLink,
   onOpenWifiLink,
@@ -105,6 +107,8 @@ export default function SetupPreview({
 }: {
   device: Device;
   compact?: boolean;
+  inline?: boolean;
+  onDone?: () => void;
   meshView?: MeshView | null;
   hasCableLink?: boolean;
   onOpenWifiLink?: () => void;
@@ -113,7 +117,7 @@ export default function SetupPreview({
   initialRun?: SetupRun | null;
 }) {
   const netLinks = useOptionalNetworkState()?.state?.links;
-  const [open, setOpen] = useState(initialOpen);
+  const [open, setOpen] = useState(inline || initialOpen);
   const [step, setStep] = useState(initialStep);
   const [country, setCountry] = useState("");
   const [ssid, setSsid] = useState("");
@@ -176,6 +180,11 @@ export default function SetupPreview({
       setKnown(null);
     }
   }
+  useEffect(() => {
+    if (!inline) return;
+    void openCard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inline, device.id]);
   async function preview() {
     setBusy(true);
     setError("");
@@ -241,6 +250,218 @@ export default function SetupPreview({
   }, [run, device.id]);
   const needsRouter = Boolean(view?.plan.needs.includes("router"));
   const kept = view ? view.plan.items.filter((i) => !off[i.key]).length : 0;
+  const stepsBody = (
+    <>
+      {step === 1 && (
+        <>
+          {next ? (
+            <Callout tone="info" title="Copying your network">
+              Country {next.country}
+              {next.ssids.length > 0 && ", Wi-Fi " + next.ssids.join(", ")}, taken from your other
+              access points. Their settings and passwords are not touched.
+            </Callout>
+          ) : (
+            <>
+              <Field
+                label="Country code"
+                help="Two letters, like GB or US. It sets the legal Wi-Fi power and channels."
+              >
+                <TextInput value={country} onChange={setCountry} placeholder="GB" />
+              </Field>
+              <Field
+                label="Wi-Fi name"
+                help="Leave empty to keep the one it has. The Wi-Fi password is never asked here."
+              >
+                <TextInput value={ssid} onChange={setSsid} />
+              </Field>
+            </>
+          )}
+          <Field label="Name of this device" help="Used as its name on the network.">
+            <TextInput value={name} onChange={setName} />
+          </Field>
+          {known?.plan.needs.includes("router") && (
+            <Field
+              label="Router address"
+              help="No router is known yet. This access point uses it as gateway and for names."
+            >
+              <TextInput value={router} onChange={setRouter} placeholder="192.168.1.1" />
+            </Field>
+          )}
+          {error && <Callout tone="warn">{error}</Callout>}
+          <div className="modal-actions">
+            <Button
+              onClick={() => {
+                setOpen(false);
+                onDone?.();
+              }}
+            >
+              Cancel
+            </Button>
+            <Button variant="primary" busy={busy} onClick={() => void preview()}>
+              See the plan
+            </Button>
+          </div>
+        </>
+      )}
+      {step === 2 && view && (
+        <>
+          {view.plan.blocked.map((b) => (
+            <Callout key={b} tone="error">
+              {b}
+            </Callout>
+          ))}
+          {view.plan.needs.length > 0 && (
+            <Callout tone="info" title="Still needed">
+              {view.plan.needs.join(" ")}
+            </Callout>
+          )}
+          {view.conflicts.map((c) => (
+            <Callout key={c} tone="warn">
+              {c}
+            </Callout>
+          ))}
+          <p className="muted">
+            {view.plan.mode === "adopt"
+              ? "This device is already set up, so its Wi-Fi is kept."
+              : "This device is new."}{" "}
+            {kept} of {view.plan.items.length} changes ticked.
+          </p>
+          {groupItems(view.plan.items).map(([group, items]) => (
+            <section key={group} className="setup-group">
+              <h3>{group}</h3>
+              {items.map((it) => (
+                <Checkbox
+                  key={it.key}
+                  checked={!off[it.key]}
+                  onChange={(v) => setOff({ ...off, [it.key]: !v })}
+                  label={
+                    <span>
+                      {it.label}: <b>{it.sealed ? "asked when applying" : it.after}</b>
+                      {it.before && !it.sealed && <span className="muted"> (now {it.before})</span>}
+                    </span>
+                  }
+                  help={it.reason}
+                />
+              ))}
+            </section>
+          ))}
+          {next && !view.profile?.Roaming11r && (
+            <Callout tone="info" title="Fast roaming">
+              Phones move between access points faster when all of them use fast roaming. That is a
+              separate choice for your other access points and is not changed here.
+            </Callout>
+          )}
+          {view.plan.notes.map((n) => (
+            <p key={n} className="muted">
+              {n}
+            </p>
+          ))}
+          {needsRouter && (
+            <Callout tone="warn" title="Router address needed">
+              Go back and type your router's address.
+            </Callout>
+          )}
+          <Callout tone="warn" title="Wi-Fi restarts">
+            Phones and computers on this access point's Wi-Fi reconnect once. A new password is made
+            for each new network and shown to you once.
+          </Callout>
+          <Checkbox
+            checked={ack}
+            onChange={setAck}
+            label="I understand the Wi-Fi restarts and devices reconnect"
+          />
+          {error && <Callout tone="error">{error}</Callout>}
+          <div className="modal-actions">
+            <Button onClick={() => setStep(1)}>Back</Button>
+            <Button
+              variant="primary"
+              busy={busy}
+              disabled={
+                !ack || kept === 0 || view.plan.blocked.length > 0 || view.plan.needs.length > 0
+              }
+              onClick={() => void apply()}
+            >
+              Apply {kept} changes
+            </Button>
+          </div>
+        </>
+      )}
+      {step === 3 && run && (
+        <>
+          {run.status !== "applying" && (
+            <Callout tone={runHeadline(run).tone}>
+              {runHeadline(run).text}
+              {run.status !== "done" && " " + run.detail}
+            </Callout>
+          )}
+          <ol className="setup-stages">
+            {run.stages.map((st) => (
+              <li key={st.name}>
+                <b>{st.name}</b>: {stageWord(st.status)}
+                {st.detail && <span className="muted"> ({st.detail})</span>}
+              </li>
+            ))}
+          </ol>
+          {password && (
+            <>
+              <h3>Wi-Fi password</h3>
+              <p className="muted">
+                Shown once. OpenManage does not keep it. Save it before you close this.
+              </p>
+              <SecretOnceCard value={password} saved={saved} onSaved={setSaved} />
+            </>
+          )}
+          {(run.status === "done" || run.status === "partial") && showNoCableLinkCard && (
+            <Card
+              icon={<Wifi size={16} aria-hidden="true" />}
+              tone="violet"
+              title="This access point has no cable. Link it by Wi-Fi?"
+              subtitle="Use a cable if you can — wired links are faster and steadier."
+              action={
+                <Button
+                  size="sm"
+                  disabled={Boolean(password && !saved)}
+                  onClick={() => {
+                    setOpen(false);
+                    setRun(null);
+                    setPassword("");
+                    if (onOpenWifiLink) onOpenWifiLink();
+                    else setWifiLinkOpen(true);
+                  }}
+                >
+                  Link by Wi-Fi
+                </Button>
+              }
+            >
+              <p className="muted">
+                If no Ethernet cable reaches this spot, use a temporary setup cable to link{" "}
+                {device.name} wirelessly.
+              </p>
+            </Card>
+          )}
+          <div className="modal-actions">
+            <Button
+              variant="primary"
+              disabled={Boolean(password && !saved)}
+              onClick={() => {
+                setOpen(false);
+                setRun(null);
+                setPassword("");
+                onDone?.();
+              }}
+            >
+              Done
+            </Button>
+          </div>
+        </>
+      )}
+    </>
+  );
+
+  if (inline) {
+    return <div className="mesh-handoff-inline">{stepsBody}</div>;
+  }
+
   return (
     <>
       <Card
@@ -285,203 +506,7 @@ export default function SetupPreview({
             setPassword("");
           }}
         >
-          {step === 1 && (
-            <>
-              {next ? (
-                <Callout tone="info" title="Copying your network">
-                  Country {next.country}
-                  {next.ssids.length > 0 && ", Wi-Fi " + next.ssids.join(", ")}, taken from your
-                  other access points. Their settings and passwords are not touched.
-                </Callout>
-              ) : (
-                <>
-                  <Field
-                    label="Country code"
-                    help="Two letters, like GB or US. It sets the legal Wi-Fi power and channels."
-                  >
-                    <TextInput value={country} onChange={setCountry} placeholder="GB" />
-                  </Field>
-                  <Field
-                    label="Wi-Fi name"
-                    help="Leave empty to keep the one it has. The Wi-Fi password is never asked here."
-                  >
-                    <TextInput value={ssid} onChange={setSsid} />
-                  </Field>
-                </>
-              )}
-              <Field label="Name of this device" help="Used as its name on the network.">
-                <TextInput value={name} onChange={setName} />
-              </Field>
-              {known?.plan.needs.includes("router") && (
-                <Field
-                  label="Router address"
-                  help="No router is known yet. This access point uses it as gateway and for names."
-                >
-                  <TextInput value={router} onChange={setRouter} placeholder="192.168.1.1" />
-                </Field>
-              )}
-              {error && <Callout tone="warn">{error}</Callout>}
-              <div className="modal-actions">
-                <Button onClick={() => setOpen(false)}>Cancel</Button>
-                <Button variant="primary" busy={busy} onClick={() => void preview()}>
-                  See the plan
-                </Button>
-              </div>
-            </>
-          )}
-          {step === 2 && view && (
-            <>
-              {view.plan.blocked.map((b) => (
-                <Callout key={b} tone="error">
-                  {b}
-                </Callout>
-              ))}
-              {view.plan.needs.length > 0 && (
-                <Callout tone="info" title="Still needed">
-                  {view.plan.needs.join(" ")}
-                </Callout>
-              )}
-              {view.conflicts.map((c) => (
-                <Callout key={c} tone="warn">
-                  {c}
-                </Callout>
-              ))}
-              <p className="muted">
-                {view.plan.mode === "adopt"
-                  ? "This device is already set up, so its Wi-Fi is kept."
-                  : "This device is new."}{" "}
-                {kept} of {view.plan.items.length} changes ticked.
-              </p>
-              {groupItems(view.plan.items).map(([group, items]) => (
-                <section key={group} className="setup-group">
-                  <h3>{group}</h3>
-                  {items.map((it) => (
-                    <Checkbox
-                      key={it.key}
-                      checked={!off[it.key]}
-                      onChange={(v) => setOff({ ...off, [it.key]: !v })}
-                      label={
-                        <span>
-                          {it.label}: <b>{it.sealed ? "asked when applying" : it.after}</b>
-                          {it.before && !it.sealed && (
-                            <span className="muted"> (now {it.before})</span>
-                          )}
-                        </span>
-                      }
-                      help={it.reason}
-                    />
-                  ))}
-                </section>
-              ))}
-              {next && !view.profile?.Roaming11r && (
-                <Callout tone="info" title="Fast roaming">
-                  Phones move between access points faster when all of them use fast roaming. That
-                  is a separate choice for your other access points and is not changed here.
-                </Callout>
-              )}
-              {view.plan.notes.map((n) => (
-                <p key={n} className="muted">
-                  {n}
-                </p>
-              ))}
-              {needsRouter && (
-                <Callout tone="warn" title="Router address needed">
-                  Go back and type your router's address.
-                </Callout>
-              )}
-              <Callout tone="warn" title="Wi-Fi restarts">
-                Phones and computers on this access point's Wi-Fi reconnect once. A new password is
-                made for each new network and shown to you once.
-              </Callout>
-              <Checkbox
-                checked={ack}
-                onChange={setAck}
-                label="I understand the Wi-Fi restarts and devices reconnect"
-              />
-              {error && <Callout tone="error">{error}</Callout>}
-              <div className="modal-actions">
-                <Button onClick={() => setStep(1)}>Back</Button>
-                <Button
-                  variant="primary"
-                  busy={busy}
-                  disabled={
-                    !ack || kept === 0 || view.plan.blocked.length > 0 || view.plan.needs.length > 0
-                  }
-                  onClick={() => void apply()}
-                >
-                  Apply {kept} changes
-                </Button>
-              </div>
-            </>
-          )}
-          {step === 3 && run && (
-            <>
-              {run.status !== "applying" && (
-                <Callout tone={runHeadline(run).tone}>
-                  {runHeadline(run).text}
-                  {run.status !== "done" && " " + run.detail}
-                </Callout>
-              )}
-              <ol className="setup-stages">
-                {run.stages.map((st) => (
-                  <li key={st.name}>
-                    <b>{st.name}</b>: {stageWord(st.status)}
-                    {st.detail && <span className="muted"> ({st.detail})</span>}
-                  </li>
-                ))}
-              </ol>
-              {password && (
-                <>
-                  <h3>Wi-Fi password</h3>
-                  <p className="muted">
-                    Shown once. OpenManage does not keep it. Save it before you close this.
-                  </p>
-                  <SecretOnceCard value={password} saved={saved} onSaved={setSaved} />
-                </>
-              )}
-              {(run.status === "done" || run.status === "partial") && showNoCableLinkCard && (
-                <Card
-                  icon={<Wifi size={16} aria-hidden="true" />}
-                  tone="violet"
-                  title="This access point has no cable. Link it by Wi-Fi?"
-                  subtitle="Use a cable if you can — wired links are faster and steadier."
-                  action={
-                    <Button
-                      size="sm"
-                      disabled={Boolean(password && !saved)}
-                      onClick={() => {
-                        setOpen(false);
-                        setRun(null);
-                        setPassword("");
-                        if (onOpenWifiLink) onOpenWifiLink();
-                        else setWifiLinkOpen(true);
-                      }}
-                    >
-                      Link by Wi-Fi
-                    </Button>
-                  }
-                >
-                  <p className="muted">
-                    If no Ethernet cable reaches this spot, use a temporary setup cable to link{" "}
-                    {device.name} wirelessly.
-                  </p>
-                </Card>
-              )}
-              <div className="modal-actions">
-                <Button
-                  variant="primary"
-                  disabled={Boolean(password && !saved)}
-                  onClick={() => {
-                    setOpen(false);
-                    setRun(null);
-                    setPassword("");
-                  }}
-                >
-                  Done
-                </Button>
-              </div>
-            </>
-          )}
+          {stepsBody}
         </FlowShell>
       )}
       {wifiLinkOpen && !onOpenWifiLink && (

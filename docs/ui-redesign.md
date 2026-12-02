@@ -110,7 +110,7 @@ Device page tabs (Expert; Status and Tools built 2026-11-24): Overview · Settin
 ### 1.4 Where each planned feature goes
 
 Dialog layers (2026-11-26): confirm prompts (`Modal confirm`, `--z-confirm` 65) always sit above wizards and sheets (60), below toasts (70); fixes the password prompt hiding behind Add device ([ui.md](ui.md)).
-Add access point wizard (planned, dark, MJ2): optional "Join a mesh?" step (No / Join group / Start new, then Cable or Wi-Fi) after "Where it is plugged in"; only records the choice and opens the existing AP setup, roaming or Link by Wi-Fi flow. See [ui.md](ui.md) 12 item 6a.
+Add access point wizard (`AddApWizard.tsx` + `AddWizardMeshStep.tsx`, **MJ2 built dark**): steps are `Find the device` -> `Confirm and sign in` -> `Where it is plugged in` (APs) -> `Join a mesh` (APs when gate is open and another AP exists: No / Join group / Start new, Cable or Wi-Fi, partner AP + room name, plan, Done hand-off to `SetupPreview` / `RoamingProfile` / `LinkByWifiCard` in the same `FlowShell`, growing the step count by the chosen steps only) -> `RADIUS` (when enabled). See [ui.md](ui.md) 12 item 6a.
 
 CSS layering (W5, 2026-11-25): `styles.css` is the base and `theme.css` the later visual layer; of 48 selectors in both files, 3 SAFE were merged and 45 RISK stay as intentional duplicates ([ui.md](ui.md) dead-CSS section).
 
@@ -174,7 +174,7 @@ Nothing above needs a new sidebar item, a new page or a new layout pattern: ever
 
 One guided card at a time in Simple; plain words; VPN is WireGuard only; zero unopted disconnects; existing SSIDs/passwords & RADIUS untouched; DFS refused; no GPL, no CDN:
 
-- **Mesh SAE (`OB6` / `OB6a` built):** Connections (`LinkByWifiCard` / `MeshWpadCard` swap check, SAE auto-key, 5-min rollback, unplug check in Simple; band/channel, peer signal/STP details in Expert).
+- **Mesh SAE (`OB6` / `OB6a` built):** Connections (`LinkByWifiCard` / `MeshWpadCard` swap check, SAE auto-key, 5-min rollback, unplug check in Simple, opt-in text names the ~30 s LAN pause; band/channel, peer signal/STP details in Expert).
 - **NSS / hardware offload (`NO0–NO4`):** Router Overview / AP radios `"Faster routing"` card (Wired + Wi-Fi ticks, pre-ticks recommended, trade-off list before Apply; Expert adds `Settings > Services` chip + counter details).
 - **WPA3 / OWE (`L14` built):** **Wi-Fi > Networks** & `Settings > Wireless` picker (`psk2` default, `variantUnknown` fail-closed gate, `bss_transition=0` guard, client-compatibility callout, `hostapd` BSS `ENABLED` check).
 - **Watchcat (`L19`):** hidden in Simple; Expert router `Settings > Services` `"Restart if the internet is gone"` switch (off by default, min 10 m, 3/24 h breaker -> attention card).

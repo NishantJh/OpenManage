@@ -31,6 +31,9 @@ var (
 		"/api/network/mesh/precheck":          !wifiLinkUnlocked,
 		"/api/network/mesh/preview":           !wifiLinkUnlocked,
 		"/api/devices/{x}/router-setup-probe": !routerSetupUnlocked,
+		"/api/network/mesh-groups":            !meshJoinUnlocked,
+		"/api/network/mesh-groups/plan":       !meshJoinUnlocked,
+		"/api/network/mesh-groups/commit":     !meshJoinUnlocked,
 	}
 )
 

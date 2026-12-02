@@ -229,6 +229,8 @@ export default function Dashboard({
                 existing={wizardDevice}
                 defaultRole={wizardRole}
                 defaultAddress={wizardAddress}
+                role={role}
+                simple={uiPrefs.simple}
                 onClose={() => {
                   setShowWizard(false);
                   setWizardFromRouterSetup(false);

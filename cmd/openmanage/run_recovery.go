@@ -96,6 +96,7 @@ func (a *app) expireStalePreviews(ctx context.Context) {
 		WHERE status='previewed' AND created_at < NOW() - ($1 * INTERVAL '1 second')`, int(changePreviewTTL.Seconds())); err != nil {
 		log.Printf("preview clean-up: passphrase previews could not be expired: %v", err)
 	}
+	a.pruneExpiredFirstContactRuns(ctx)
 }
 
 // previewCleanupLoop expires old previews and runs that can no longer finish, once a minute,
