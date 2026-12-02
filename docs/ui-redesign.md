@@ -110,7 +110,7 @@ Device page tabs (Expert; Status and Tools built 2026-11-24): Overview · Settin
 ### 1.4 Where each planned feature goes
 
 Dialog layers (2026-11-26): confirm prompts (`Modal confirm`, `--z-confirm` 65) always sit above wizards and sheets (60), below toasts (70); fixes the password prompt hiding behind Add device ([ui.md](ui.md)).
-Add access point wizard (planned, dark, MJ2): optional "Join a mesh?" step (No / Join group / Start new, then Cable or Wi-Fi) after "Where it is plugged in"; only records the choice and opens the existing AP setup, roaming or Link by Wi-Fi flow. See [ui.md](ui.md) 12 item 6a.
+Add access point wizard (`AddApWizard.tsx` + `AddWizardMeshStep.tsx`, **MJ2 built dark**): steps are `Find the device` -> `Confirm and sign in` -> `Where it is plugged in` (APs) -> `Join a mesh` (APs when gate is open and another AP exists: No / Join group / Start new, Cable or Wi-Fi, partner AP + room name, plan, Done hand-off to `SetupPreview` / `RoamingProfile` / `LinkByWifiCard` in the same `FlowShell`, growing the step count by the chosen steps only) -> `RADIUS` (when enabled). See [ui.md](ui.md) 12 item 6a.
 
 CSS layering (W5, 2026-11-25): `styles.css` is the base and `theme.css` the later visual layer; of 48 selectors in both files, 3 SAFE were merged and 45 RISK stay as intentional duplicates ([ui.md](ui.md) dead-CSS section).
 

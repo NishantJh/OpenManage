@@ -381,6 +381,11 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 		handle("POST /api/network/mesh/precheck", a.precheckNetworkMesh)
 		handle("POST /api/network/mesh/preview", a.previewNetworkMesh)
 	}
+	if meshJoinUnlocked {
+		handle("GET /api/network/mesh-groups", a.listMeshGroups)
+		handle("POST /api/network/mesh-groups/plan", a.planMeshGroup)
+		handle("POST /api/network/mesh-groups/commit", a.commitMeshGroup)
+	}
 	handle("GET /api/devices/{id}/status", a.getDeviceStatus)
 	handle("POST /api/devices/{id}/status/read", a.readDeviceStatus)
 	handle("POST /api/devices/{id}/status/logs", a.readDeviceLogs)
