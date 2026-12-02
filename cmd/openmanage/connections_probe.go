@@ -32,6 +32,12 @@ var errPortProbeRead = errors.New("the forwarding table could not be read")
 // portProbeSendOperation sends one frame from br-lan and prints its source MAC. It never
 // changes configuration: arping is the first choice, a broadcast ping the fallback, and a
 // device with neither is reported as "no sender". No package is installed.
+//
+// BusyBox ping sets SO_BROADCAST itself, so it sends a broadcast without -b; iputils ping
+// needs -b. Stock OpenWrt 25.12 has no arping and a BusyBox ping that rejects -b, so the
+// first ping attempt must not pass -b. A ping that sent the frame prints "packets
+// transmitted" even when no host answers, which is why the output is checked instead of the
+// exit status.
 var portProbeSendOperation = operation{
 	Name: "port_probe_send", Label: "Port probe", Class: operationRead, Roles: rolesOperate,
 	Timeout: 10 * time.Second, OutputLimit: 1024, Audit: auditBestEffort,
@@ -40,10 +46,15 @@ var portProbeSendOperation = operation{
 		`ip=$(ip -4 addr show $b 2>/dev/null | awk '/inet /{print $2; exit}' | cut -d/ -f1); ` +
 		`[ -n "$ip" ] || { echo "noip $mac"; exit 0; }; ` +
 		`if command -v arping >/dev/null 2>&1; then ` +
-		`arping -U -c 1 -I $b "$ip" >/dev/null 2>&1 && echo "sent arping $mac" || echo "sendfailed $mac"; ` +
-		`elif command -v ping >/dev/null 2>&1; then ` +
-		`ping -c 1 -W 1 -b -I $b 255.255.255.255 >/dev/null 2>&1 && echo "sent ping $mac" || echo "sendfailed $mac"; ` +
-		`else echo "nosender $mac"; fi`,
+		`out=$(arping -U -c 1 -I $b "$ip" 2>&1); ` +
+		`case "$out" in *Sent*|*sent*) echo "sent arping $mac"; exit 0;; esac; fi; ` +
+		`if command -v ping >/dev/null 2>&1; then ` +
+		`out=$(ping -c 1 -W 1 -I $b 255.255.255.255 2>&1); ` +
+		`case "$out" in *transmitted*) echo "sent ping $mac"; exit 0;; esac; ` +
+		`out=$(ping -c 1 -W 1 -b -I $b 255.255.255.255 2>&1); ` +
+		`case "$out" in *transmitted*) echo "sent ping $mac"; exit 0;; esac; ` +
+		`echo "sendfailed $mac"; exit 0; fi; ` +
+		`echo "nosender $mac"`,
 }
 
 // portProbeFDBOperation reads the LAN bridge's forwarding table on an enrolled device. It
@@ -137,7 +148,7 @@ func parsePortProbeSend(out string) probeSend {
 		}
 		switch f[0] {
 		case "nosender":
-			return probeSend{mac: mac, reason: "arping and ping are both missing"}
+			return probeSend{mac: mac, reason: "Install arping to use this check"}
 		case "noip":
 			return probeSend{mac: mac, reason: "the LAN bridge has no address"}
 		default:
