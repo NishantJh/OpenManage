@@ -2187,7 +2187,7 @@ details[open] > summary .ui-chev {
     flex: 1 1 auto;
   }
   /* Phone: a short action (link, Refresh, Add) stays on the title row, top right; it only
-     drops to its own full-width row when it holds a search box or the title needs the room. */
+     drops to its own full-width row when it holds a search box or form fields, or the title needs the room. */
   .ui-card-head {
     flex-wrap: wrap;
   }
@@ -2195,9 +2195,10 @@ details[open] > summary .ui-chev {
     flex: 1 1 150px;
   }
   .ui-card-action {
+    max-width: 100%;
     margin-left: auto;
   }
-  .ui-card-action:has(.search, .ui-search) {
+  .ui-card-action:has(.search, .ui-search, .ui-field, .ui-controls-row) {
     width: 100%;
   }
   .ui-card-action .search {
