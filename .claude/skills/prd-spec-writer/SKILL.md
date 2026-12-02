@@ -9,7 +9,7 @@ Original, short skill. No scripts.
 
 ## Rules (project rules win)
 - Update the existing topic doc in place (`docs/<topic>.md`). Never append a new section at file end, never add a new file if one fits. Plan items go in `plan.md` as one line; detail in the topic doc.
-- Also update `docs/ui-redesign.md` and `docs/device-data.md` when the change touches UI or stored facts (see AGENTS.md).
+- Also update `docs/dev/ui-redesign.md` and `docs/dev/device-data.md` when the change touches UI or stored facts (see AGENTS.md).
 - Plain words. Short. No boilerplate sections that have nothing to say; skip them.
 
 ## Shape (use only the parts that apply)

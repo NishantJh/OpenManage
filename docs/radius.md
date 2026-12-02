@@ -1,6 +1,6 @@
 # Built-in RADIUS
 
-Part of the [plan](../plan.md) · [all docs](../plan.md#docs-map)
+Part of the plan · all docs
 
 Design and client setup.
 
@@ -92,7 +92,7 @@ This guide turns on OpenManage's RADIUS server, switches an OpenWrt access point
 
 ### What you need
 
-Starting from scratch? [Home setup](operations.md#home-setup-on-proxmox-install-add-devices-get-ready-for-wi-fi-sign-in) covers installing OpenManage in a Proxmox LXC, adding the AP, and turning on RADIUS.
+Starting from scratch? Home setup covers installing OpenManage in a Proxmox LXC, adding the AP, and turning on RADIUS.
 
 - OpenManage running with `OPENMANAGE_ENCRYPTION_KEY` set, and the AP already added as a device, with its LAN IP address (the same address the AP will send RADIUS requests from).
 - An OpenWrt AP with a full `wpad` package. The `wpad-basic-*` builds may lack WPA-Enterprise; check with `opkg list-installed | grep wpad` and install `wpad-mbedtls` (or `wpad-openssl`) if needed.

@@ -1,87 +1,78 @@
 # OpenManage
 
-> **Disclaimer:** OpenManage was built with AI assistance under human supervision. It has been tested on a real setup: an OpenWrt main router and four OpenWrt access points, each on different hardware. Safety and security hardening were included as major goals right from the start. Do take backups before you use it to make changes. 
+![Home page](docs/images/home-light-1440.webp)
 
-**A lightweight, self-hosted control plane for OpenWrt devices.** Manage several routers and access points from one web interface: add devices, check their health, back up and edit their settings, see Wi-Fi clients on a floor plan, and plan firmware upgrades. It is a smaller, single-app alternative to heavier OpenWISP-style deployments: one Go binary, PostgreSQL, and a React interface. 
-
-And it adds features that non expert users of openwrt may want: ways to improve wifi coverage including channel suggestions based on your data that it collects from your network and devices (auto channel updates also possible), help manage IP allocations and maintain a clean DHCP list, help create VLANs easily, create temporary guest wifi connections with shareable QR codes, apply common settings to APs and suggest best practices, and more. All of this from a modern graphical interface. Makes Openwrt a real choice for users coming from commercial solutions with nice GUI. 
+**A lightweight, self-hosted control plane for OpenWrt devices.** Manage your OpenWrt router and access points from one modern web page. **Complicated, multi-step jobs (VLANs, roaming, firmware, backups, rollbacks) become guided clicks with previews and undo, not terminal commands.** No agent on the devices. One app plus PostgreSQL.
 
 [![CI](https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml/badge.svg)](https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml)
 
-## What it does
+> **Built with AI.** OpenManage was written with AI assistance under human supervision. It was tested on a real home network: one OpenWrt main router and four OpenWrt access points on different hardware. Safety and security were goals from the start, but it is still young software. **Back up your devices before you change anything.**
 
-- **Devices:** add in one step (pinned SSH host key), health and opt-in monitoring, named maintenance operations, alerts (ntfy/Gotify), roles and audit trail.
-- **Backups and settings:** encrypted device backups with password-gated restore; config snapshots with drift; per-device Settings (interfaces, DHCP/DNS, Wireless, System, Firewall) and fleet settings, always with preview, backup, 60 s rollback and undo.
-- **Firmware:** upgrade plans, prepared and hash-checked images, pinned pre-flash backup, flash confirmed by typing the device name, staged rollouts, package sets.
-- **Addresses (IPAM):** subnets, conflicts, reservations, DHCP cleanup and pool suggestion, guided fixes, opt-in automatic rules.
-- **Wi-Fi:** roaming check and profile, floor plan with client tracking, calibration, auto channel, Home Assistant hints, guest QR codes and temporary guest keys.
-- **VLANs:** read-only discovery and plan, tagged-path test, router and AP apply with undo. Switches are never configured.
-- **Usage:** interface counters, per-client and per-device bandwidth.
+## Features
 
-Every device change is user-started, except opt-in rules (limited, audited, undoable). It runs only typed, server-defined operations, never a shell command from the browser. What is built, planned and still to test: [plan.md](plan.md).
+Each feature links to its own page with more detail.
 
+- **[Devices](docs/features/devices.md):** add a device in one step with a pinned SSH key, see health, run named maintenance actions, get alerts (ntfy, Gotify), keep an audit trail.
+- **[Backups and settings](docs/features/backups-and-settings.md):** encrypted backups, password-gated restore, per-device and fleet settings. Every change has a preview, a backup, a 60 s automatic rollback and undo.
+- **[Firmware](docs/features/firmware.md):** upgrade plans, checked images, backup before flash, flash confirmed by typing the device name, staged rollouts.
+- **[Addresses](docs/features/addresses.md):** see IP addresses, conflicts and reservations. Clean up DHCP. Get guided fixes.
+- **[Wi-Fi](docs/features/wifi.md):** roaming check, floor-plan map with clients, channel suggestions from your own data (automatic channel updates optional), Home Assistant hints.
+- **[Guest Wi-Fi](docs/features/guest-wifi.md):** share the guest network with a QR code, temporary guest keys.
+- **[VLANs](docs/features/vlans.md):** discover, plan, test the tagged path, apply to router and APs with undo.
+- **[Usage](docs/features/usage.md):** traffic per interface, device and client.
+- **[Security](docs/features/security.md):** typed operations only, encrypted secrets, roles, optional two-step login.
+- **[RADIUS (optional)](docs/radius.md):** built-in server, off by default.
+
+All docs: [docs/README.md](docs/README.md). Features that are built but still switched off until tested on hardware are listed there.
+
+## Screenshots
+
+These are design mockups of the interface (sample data).
+
+| Map | Wi-Fi |
+|---|---|
+| ![Map](docs/images/map-light-1440.webp) | ![Wi-Fi](docs/images/wifi-light-1440.webp) |
+| **Device** | **Settings (dark)** |
+| ![Device](docs/images/device-light-1440.webp) | ![Settings](docs/images/settings-dark-1440.webp) |
+
+Phone-friendly, light and dark, **Simple** mode for newcomers and **Expert** mode for the details.
+
+## Install
+
+Full guide: [docs/install.md](docs/install.md). Short version below.
+
+### Docker (recommended)
+
+Run it on a machine that stays on: a small server, a Proxmox LXC, a NAS.
+
+```sh
+git clone https://github.com/NishantJh/OpenManage.git
+cd OpenManage
+cp .env.example .env        # set POSTGRES_PASSWORD to a long random value
+docker compose up -d --build
+docker compose logs app     # shows the one-time setup code
+```
+
+Open `http://127.0.0.1:8080` (or the address you set in `OPENMANAGE_PORT`). Enter the setup code, choose an administrator name and password (12+ characters), and **save the recovery key** it shows once: without it stored device credentials cannot be recovered.
+
+To use the prebuilt image instead of building, set `OPENMANAGE_IMAGE=ghcr.io/nishantjh/openmanage:latest` in `.env`, then `docker compose pull && docker compose up -d`.
+
+Use HTTPS (a reverse proxy) for anything beyond a trusted, isolated LAN: [docs/operations.md](docs/operations.md#https-deployment-recommended-default).
+
+### Windows (.exe)
+
+Download `openmanage.exe` from the [Releases](https://github.com/NishantJh/OpenManage/releases) page and follow [docs/install.md](docs/install.md#windows-exe).
+
+> **Caution:** OpenManage only works while it is running. If you close it or the PC sleeps, **data collection, monitoring, alerts, scheduled backups, automatic channel updates and automatic rules all stop.** For a network you rely on, use Docker on an always-on machine.
+
+## Docs
+
+[docs/README.md](docs/README.md) is the map: [install](docs/install.md), [operations](docs/operations.md) (backup, HTTPS, upgrades), [features](docs/features/), [API](docs/api.md). Contributors: [docs/dev/README.md](docs/dev/README.md) and [AGENTS.md](AGENTS.md).
 
 ## OpenManage and OpenWISP
 
-[OpenWISP](https://openwisp.org) is a mature, modular suite for managing OpenWrt networks. It covers far more than OpenManage does, so choose it if you need that wider scope. OpenManage is for people who want a smaller, single-app tool:
+[OpenWISP](https://openwisp.org) is a mature suite that covers far more. Choose it if you need templates, zero-touch provisioning or VPN management. OpenManage is smaller: one Go binary, one database, nothing installed on devices, a curated set of settings. Check each project's docs before you choose.
 
-- **Lighter to run:** one Go binary and one PostgreSQL database. No Redis, worker, or other runtime service.
-- **No agent on devices:** OpenManage connects over SSH with a pinned host-key fingerprint.
-- **Narrower scope:** no templates, zero-touch provisioning, network-topology writes or switch configuration (read-only VLAN discovery and planning are built), or VPN/PKI management. Configuration changes are limited to a curated set of settings so far.
+## License
 
-Check each project's documentation for current requirements before you choose.
-
-## Quick install
-
-OpenManage is designed to run in Docker Compose inside a Proxmox LXC. The [home setup guide](docs/operations.md#home-setup-on-proxmox-install-add-devices-get-ready-for-wi-fi-sign-in) covers that path from start to enrolled devices.
-
-1. Clone the repository, enter its directory, and copy `.env.example` to `.env`.
-2. Set `POSTGRES_PASSWORD` to a unique random value.
-3. First start: open the web page. It asks for a one-time setup code printed in the server log (`docker compose logs app`), an administrator name and a password of at least 12 characters, then shows a recovery key once. Save it: it is the encryption key that protects stored device credentials, and without it they cannot be recovered. To skip the screen, set `OPENMANAGE_ADMIN_USERNAME`, `OPENMANAGE_ADMIN_PASSWORD` and your own `OPENMANAGE_ENCRYPTION_KEY` (`openssl rand -base64 32`) in `.env`. See [Backup and recovery](docs/operations.md#backup-and-recovery).
-4. Set `OPENMANAGE_PORT`. The default, `127.0.0.1:8080`, is reachable only from the server itself. For LAN access, use the server's LAN address, such as `192.168.1.10:8080`.
-5. **Choose your transport before logging in from another device.** Default: put OpenManage behind a trusted HTTPS reverse proxy and set `OPENMANAGE_COOKIE_SECURE=true` ([HTTPS guide](docs/operations.md#https-deployment-recommended-default)). Direct HTTP works only on a trusted, isolated LAN, because logins and session cookies are not encrypted in transit. Do not use it on guest Wi-Fi, shared networks, or the internet.
-6. Start the stack:
-
-   ```sh
-   docker compose up -d --build      # build from this checkout
-   docker compose logs -f app
-   ```
-
-   To use the prebuilt image instead, set `OPENMANAGE_IMAGE=ghcr.io/nishantjh/openmanage:latest` in `.env`, then run `docker compose pull && docker compose up -d`. To verify the image was built by this repository's workflow: `cosign verify ghcr.io/nishantjh/openmanage:latest --certificate-identity-regexp "^https://github.com/NishantJh/OpenManage/\.github/workflows/publish-image\.yml@" --certificate-oidc-issuer https://token.actions.githubusercontent.com`.
-
-The app runs its SQL migrations at startup. Its data is kept in the `openmanage_db` volume. Read [Backup and recovery](docs/operations.md#backup-and-recovery) before upgrades and before you enroll devices.
-
-## Documentation
-
-- [plan.md](plan.md): summary, done, planned, tests remaining, and the docs map.
-- [docs/operations.md](docs/operations.md): install, backup and recovery, HTTPS, monitoring.
-- [docs/development.md](docs/development.md): architecture, CI, test lab. [docs/api.md](docs/api.md): every route.
-- [docs/reviews.md](docs/reviews.md): security audit and reviews. Topic designs are listed in plan.md.
-- [AGENTS.md](AGENTS.md): rules for contributors and coding agents.
-
-
-## Development
-
-- Frontend: `cd web && npm ci && npm run build`. Use `npm run dev` for the Vite dev server.
-- Embedded assets: the Go build needs the built frontend. Copy it first, as CI does: `mkdir -p cmd/openmanage/web/dist && cp -a web/dist/. cmd/openmanage/web/dist/`. The Docker build does this itself.
-- Backend checks, from the repository root:
-
-  ```sh
-  gofmt -l cmd/openmanage/*.go      # must print nothing
-  go vet ./...
-  go test ./...
-  staticcheck ./...                 # go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
-  ```
-
-  Tests that need PostgreSQL run only when `OPENMANAGE_TEST_DATABASE_URL` is set.
-- Disposable stack smoke test: `bash scripts/smoke-test.sh`. Restore drill: `scripts/restore-drill.sh`. Real-OpenWrt lab (needs Docker): `bash scripts/openwrt-lab-test.sh`.
-
-Contributors follow [AGENTS.md](AGENTS.md) for workflow, safety rules and the code quality standard.
-
-## Security
-
-Keep OpenManage on a trusted LAN, prefer HTTPS, set `OPENMANAGE_COOKIE_SECURE=true` behind a TLS-terminating proxy, and never forward its port from the internet. Read the [safety audit](docs/reviews.md#openmanage-safety-audit) before you rely on it for routine administration.
-
-## Support and contributions
-
-OpenManage is open source under [AGPL-3.0-or-later](LICENSE) and free to use. A [paid commercial license](COMMERCIAL.md) is available for businesses that do not want the AGPL terms. It has taken a lot of my time, plus real costs for AI tools and the CI machine (a few hundred USD so far). If it is useful to you, donations toward further development are welcome: [Ko-fi](https://ko-fi.com/nishant19836) · [PayPal](https://paypal.me/nishantjha1659). Bug reports and testing on other hardware help just as much. Donations do not grant commercial license rights.
+Dual license: [AGPL-3.0](LICENSE), or a paid [commercial license](COMMERCIAL.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).

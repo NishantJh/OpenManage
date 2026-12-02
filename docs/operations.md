@@ -127,7 +127,7 @@ OpenManage's PostgreSQL database and `OPENMANAGE_ENCRYPTION_KEY` are a coupled r
 
 OpenManage can store a `sysupgrade -b` archive for every enrolled OpenWrt device, router or access point. The archive holds the device's Wi-Fi keys, RADIUS secrets, SSH host key and root password hash. It is stored encrypted with `OPENMANAGE_ENCRYPTION_KEY`, so a database dump plus that key (or a Proxmox backup of the container, which includes `.env`) is root-equivalent for every managed device. Store dumps and container backups encrypted and off the host, and keep the key apart from them.
 
-A dump is sensitive even without the key: settings that pages read (internet login name, firewall rules, address lists) are stored readable in `device_records` and `device_changes`. Secrets (passwords, keys, SIM PIN, SNMP community, DDNS tokens, URL passwords) and every setting of packages OpenManage has no page for are stored only as keyed digests ([security re-review N1](reviews/security-review-2026-11-16.md#n1-settings-in-plain-text-in-device_records-high), fixed). Treat every dump as private.
+A dump is sensitive even without the key: settings that pages read (internet login name, firewall rules, address lists) are stored readable in `device_records` and `device_changes`. Secrets (passwords, keys, SIM PIN, SNMP community, DDNS tokens, URL passwords) and every setting of packages OpenManage has no page for are stored only as keyed digests (security re-review N1, fixed). Treat every dump as private.
 
 Two things to know:
 
@@ -139,7 +139,7 @@ Two things to know:
 - Generate a 32-byte key with `openssl rand -base64 32` before enrolling devices.
 - Store the exact value of `OPENMANAGE_ENCRYPTION_KEY` in an encrypted password manager or secrets vault, and keep a separately protected recovery copy.
 - Do not commit `.env`, print the key into logs, attach it to issues, or store it beside an unencrypted database dump.
-- Do not replace the key casually. Existing encrypted credentials require the original key unless you use the tested rotation command: stop the app, run `openmanage rotate-key --dry-run` for counts, then `openmanage rotate-key --old-key-env OLD --new-key-env NEW` (the flags name environment variables, never key values). It re-seals every sealed row in one transaction, verifies with the new key and rolls back on any failure. Procedure and limits: [key rotation](key-rotation.md).
+- Do not replace the key casually. Existing encrypted credentials require the original key unless you use the tested rotation command: stop the app, run `openmanage rotate-key --dry-run` for counts, then `openmanage rotate-key --old-key-env OLD --new-key-env NEW` (the flags name environment variables, never key values). It re-seals every sealed row in one transaction, verifies with the new key and rolls back on any failure. Procedure and limits: [key rotation](dev/design/key-rotation.md).
 
 What the encryption key protects (security review S13 preparation; every column sealed with AES-256-GCM, AAD-bound to its row, sorted by what is lost if the key is lost):
 
@@ -165,7 +165,7 @@ Not covered by the key: login and network-user passwords are stored as bcrypt ha
 
 If the key is lost, OpenManage cannot decrypt the SSH credentials stored in the database. Re-enrolling devices with new credentials may be required.
 
-To rotate the key, stop the app first so no write is in flight, take a database dump, then run the command above. The rotation rewrites every sealed column in the table above, including the older v1 SSH key form, and refuses while a device job is running or the app still holds a table lock. The keyed hashes and digests are not rotatable; old client history stops matching. Keep the old key until the new key and a restored dump are verified. Details: [key rotation](key-rotation.md).
+To rotate the key, stop the app first so no write is in flight, take a database dump, then run the command above. The rotation rewrites every sealed column in the table above, including the older v1 SSH key form, and refuses while a device job is running or the app still holds a table lock. The keyed hashes and digests are not rotatable; old client history stops matching. Keep the old key until the new key and a restored dump are verified. Details: [key rotation](dev/design/key-rotation.md).
 
 ### Create a database backup
 
