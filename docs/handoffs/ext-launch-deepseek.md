@@ -2,6 +2,8 @@
 
 Written against `main` (fcee1e5). Only planned work with a spec; nothing invented. Full settings (LuCI parity L0-L24) is **paused** by the owner: do not start any settings-full slice. Round 1 (IPAM P3-P10, C2-C9) is merged. Rules and PR hygiene: [ext-round-12.md](ext-round-12.md) "Base rules" 1-9 and [ext-go-test-speed.md](ext-go-test-speed.md) rules 1-7 apply, plus the list below.
 
+Status 2026-12-02: D1 phases 1-2 merged (#894); phases 3-4 are post-v1, do not start. D2, D3 (QS1, QS2) and D4 (C3p) merged. Remaining DeepSeek work for v1: LB1-LB7 in [ext-lab-bugs-2026-11-29](ext-lab-bugs-2026-11-29.md).
+
 ## Extra rules
 1. Check open AND merged (last 5 days) PRs before each task. Stop if an open PR touches the same file.
 2. Branch `ext/<function>`, draft, title `[ext] ...`, never self-merge, never mark ready, one PR per task, one commit per step. Ask the "Merge open external agent PRs" thread for a CI slot only after local gates pass.

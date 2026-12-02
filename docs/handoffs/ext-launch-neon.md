@@ -31,7 +31,7 @@ Written against `main` (fcee1e5). Only planned work with a spec; nothing invente
 - Done when: Vitest for button states and result lines; mockup | build in `designs/ui-v3/connections-probe/`; layout guard + control gate green; docs in place.
 
 ## Order
-N1 now. N2 and N3 each wait for their DeepSeek dependency; if none has merged, do N1 and report.
+Status 2026-12-02: N1 (fleet-run), QS1 (#845), QS2 (#880) and C3p backend (commit bbbb2e5b) are merged. Open: **N2 and N3 only**. N2 can start now. N3 should start after LB3 (C3p sender, [ext-lab-bugs-2026-11-29](ext-lab-bugs-2026-11-29.md)) merges; until then the probe reports "no sender" on stock 25.12.
 
 ## Report
 Per task: branch, PR number, commit hash, screenshot folder (UI), guard output lines, "Differs from mockup" list, and what you checked as already merged.
