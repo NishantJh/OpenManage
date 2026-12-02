@@ -176,13 +176,9 @@ func boundedFit(pts []fitPoint, free []int, start, lo, hi [3]float64) ([3]float6
 	return cur, true
 }
 
-// fitReach picks the model for a band from the readings. Fewer than 3 points leave the typical
+// fitReachLinks picks the model for a band from the readings. Fewer than 3 points leave the typical
 // values (the caller tunes P0 per access point from 1-2 readings).
-func fitReach(l floorLayout, walls []reachWall, aps []reachAPInput, lt lossTable, base reachModel, samples []roomSample) (reachModel, reachFitInfo) {
-	return fitReachLinks(l, walls, aps, lt, base, samples, nil)
-}
-
-// fitReachLinks is fitReach plus AP-to-AP readings (WD4): each pair of placed access points that
+// AP-to-AP readings (WD4): each pair of placed access points that
 // hear each other is one more point, with known positions and wall loss.
 func fitReachLinks(l floorLayout, walls []reachWall, aps []reachAPInput, lt lossTable, base reachModel, samples []roomSample, links []apLink) (reachModel, reachFitInfo) {
 	info := reachFitInfo{Level: fitTypical, P0: base.P0, N: base.N, K: base.K}

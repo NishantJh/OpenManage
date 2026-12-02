@@ -514,12 +514,7 @@ func planExtent(l floorLayout) float64 {
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
-// estimateReach is the pure core: floor layout plus placed access points in, rays out.
-func estimateReach(layout floorLayout, aps []reachAPInput, band int, samples []roomSample) reachResult {
-	return estimateReachLinks(layout, aps, band, samples, nil)
-}
-
-// estimateReachLinks adds AP-to-AP readings (WD4) to the fit input.
+// estimateReachLinks is the pure core: floor layout, placed access points and readings in, rays out.
 func estimateReachLinks(layout floorLayout, aps []reachAPInput, band int, samples []roomSample, links []apLink) reachResult {
 	bandName, p0Base := "5", reachP0Five
 	if band == 24 {

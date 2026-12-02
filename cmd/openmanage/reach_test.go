@@ -26,7 +26,7 @@ func TestEstimateReachNoWallsIsAnalyticCircle(t *testing.T) {
 	t.Parallel()
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 20, H: 20}}}
 	ap := reachAPInput{ID: "ap", X: 10, Y: 10}
-	res := estimateReach(layout, []reachAPInput{ap}, 5, nil)
+	res := estimateReachLinks(layout, []reachAPInput{ap}, 5, nil, nil)
 	want := math.Pow(10, (reachP0Five-coverageGoodDBM)/(10*reachPathLossN))
 	rays := res.APs[0].Rays["strong"]
 	if len(rays) != reachRayCount {
@@ -46,7 +46,7 @@ func TestEstimateReachBrickWallHalvesTheFarSide(t *testing.T) {
 	// west. The depth keeps the plan extent clear of the analytic 13.7 m so nothing is clipped.
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 2, H: 20,
 		Walls: &floorWalls{N: "open", E: "brick", S: "open", W: "open"}}}}
-	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 1, Y: 10}}, 24, nil)
+	res := estimateReachLinks(layout, []reachAPInput{{ID: "ap", X: 1, Y: 10}}, 24, nil, nil)
 	rays := res.APs[0].Rays["strong"]
 	east, west := rays[0], rays[reachRayCount/2]
 	if east >= west*0.65 {
@@ -63,7 +63,7 @@ func TestEstimateReachSharedEdgeUsesStrongerMaterial(t *testing.T) {
 		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 4, Walls: &floorWalls{E: "drywall"}},
 		{ID: "b", Name: "B", X: 4, Y: 0, W: 4, H: 4, Walls: &floorWalls{W: "brick"}},
 	}}
-	res := estimateReach(base, []reachAPInput{{ID: "ap", X: 3.5, Y: 2}}, 24, nil)
+	res := estimateReachLinks(base, []reachAPInput{{ID: "ap", X: 3.5, Y: 2}}, 24, nil, nil)
 	// Crossings: shared edge at 0.5 m (brick, 6 dB), room B east wall at 4.5 m (drywall, 3 dB).
 	want := math.Pow(10, (reachP0TwoFour-9-coverageGoodDBM)/(10*reachPathLossN))
 	reachRayNear(t, res.APs[0].Rays["strong"][0], want, 0.03, "shared-edge ray")
@@ -89,7 +89,7 @@ func TestReachRoomWallsAgreement(t *testing.T) {
 		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 4, Walls: &floorWalls{N: "open", E: "open", S: "open", W: "open"}},
 		{ID: "b", Name: "B", X: 4.005, Y: 0, W: 4, H: 4, Walls: &floorWalls{N: "open", E: "open", S: "open", W: "brick"}},
 	}}
-	res := estimateReach(unequal, []reachAPInput{{ID: "ap", X: 2, Y: 2}}, 24, nil)
+	res := estimateReachLinks(unequal, []reachAPInput{{ID: "ap", X: 2, Y: 2}}, 24, nil, nil)
 	wantBrick := math.Pow(10, (reachP0TwoFour-6-coverageGoodDBM)/(10*reachPathLossN))
 	reachRayNear(t, res.APs[0].Rays["strong"][0], wantBrick, 0.03, "unequal shared wall within 1 cm")
 
@@ -148,7 +148,7 @@ func TestEstimateReachDoorsInBothBands(t *testing.T) {
 			Rooms: baseRooms,
 			Doors: []floorDoor{{ID: "d1", Room: "a", Side: "e", At: 4.55, Width: 0.9, Kind: "doorway"}},
 		}
-		res := estimateReach(withDoorway, []reachAPInput{ap}, band, nil)
+		res := estimateReachLinks(withDoorway, []reachAPInput{ap}, band, nil, nil)
 		reachRayNear(t, res.APs[0].Rays["strong"][0], wantOpen, 0.03, "doorway east band "+strconv.Itoa(band))
 		reachRayNear(t, res.APs[0].Rays["strong"][9], wantBrick, 0.03, "beside doorway band "+strconv.Itoa(band))
 
@@ -157,7 +157,7 @@ func TestEstimateReachDoorsInBothBands(t *testing.T) {
 			Rooms: baseRooms,
 			Doors: []floorDoor{{ID: "d1", Room: "b", Side: "w", At: 4.55, Width: 0.9, Kind: "door"}},
 		}
-		resDoor := estimateReach(withDoor, []reachAPInput{ap}, band, nil)
+		resDoor := estimateReachLinks(withDoor, []reachAPInput{ap}, band, nil, nil)
 		reachRayNear(t, resDoor.APs[0].Rays["strong"][0], wantWood, 0.03, "wood door east band "+strconv.Itoa(band))
 		reachRayNear(t, resDoor.APs[0].Rays["strong"][9], wantBrick, 0.03, "beside wood door band "+strconv.Itoa(band))
 
@@ -166,7 +166,7 @@ func TestEstimateReachDoorsInBothBands(t *testing.T) {
 			Rooms: baseRooms,
 			Doors: []floorDoor{{ID: "d1", Room: "a", Side: "e", At: 4.55, Width: 0.9, Kind: "glass"}},
 		}
-		resGlass := estimateReach(withGlass, []reachAPInput{ap}, band, nil)
+		resGlass := estimateReachLinks(withGlass, []reachAPInput{ap}, band, nil, nil)
 		reachRayNear(t, resGlass.APs[0].Rays["strong"][0], wantGlass, 0.03, "glass door east band "+strconv.Itoa(band))
 	}
 }
@@ -189,7 +189,7 @@ func TestEstimateReachGroupedRoomHasNoJoinLoss(t *testing.T) {
 			p0 = reachP0TwoFour
 			brick = 6.0
 		}
-		res := estimateReach(layout, []reachAPInput{ap}, band, nil)
+		res := estimateReachLinks(layout, []reachAPInput{ap}, band, nil, nil)
 		// Ray k=18 (90° south, x=2 crosses y=4 inside [0..3.5] join): zero wall loss.
 		wantOpen := math.Pow(10, (p0-coverageGoodDBM)/(10*reachPathLossN))
 		reachRayNear(t, res.APs[0].Rays["strong"][18], wantOpen, 0.03, "south through join band "+strconv.Itoa(band))
@@ -202,7 +202,7 @@ func TestEstimateReachGroupedRoomHasNoJoinLoss(t *testing.T) {
 func TestEstimateReachAPOutsideEveryRoom(t *testing.T) {
 	t.Parallel()
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 30, H: 30}}}
-	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 100, Y: 100}}, 5, nil)
+	res := estimateReachLinks(layout, []reachAPInput{{ID: "ap", X: 100, Y: 100}}, 5, nil, nil)
 	want := math.Pow(10, (reachP0Five-coverageGoodDBM)/(10*reachPathLossN))
 	for _, d := range res.APs[0].Rays["strong"] {
 		reachRayNear(t, d, want, reachEpsilon, "open-space ray")
@@ -213,7 +213,7 @@ func TestEstimateReachNudgeClamps(t *testing.T) {
 	t.Parallel()
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 8, H: 8}}}
 	samples := []roomSample{{RoomID: "a", Signals: map[string]float64{"ap": -10}}}
-	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 4, Y: 4}}, 24, samples)
+	res := estimateReachLinks(layout, []reachAPInput{{ID: "ap", X: 4, Y: 4}}, 24, samples, nil)
 	if got := res.APs[0].P0Used; got != reachP0TwoFour+reachNudgeClamp {
 		t.Fatalf("p0 = %.1f, want %.1f", got, reachP0TwoFour+reachNudgeClamp)
 	}
@@ -221,7 +221,7 @@ func TestEstimateReachNudgeClamps(t *testing.T) {
 		t.Fatalf("adjusted_by = %d, want 1", res.APs[0].AdjustedBy)
 	}
 	weak := []roomSample{{RoomID: "a", Signals: map[string]float64{"ap": -95}}}
-	res = estimateReach(layout, []reachAPInput{{ID: "ap", X: 4, Y: 4}}, 24, weak)
+	res = estimateReachLinks(layout, []reachAPInput{{ID: "ap", X: 4, Y: 4}}, 24, weak, nil)
 	if got := res.APs[0].P0Used; got != reachP0TwoFour-reachNudgeClamp {
 		t.Fatalf("weak p0 = %.1f, want %.1f", got, reachP0TwoFour-reachNudgeClamp)
 	}
@@ -244,7 +244,7 @@ func TestEstimateReachStaysOnItsFloor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res := estimateReach(ground, []reachAPInput{{ID: "ap1", X: 5, Y: 5}}, 5, nil)
+	res := estimateReachLinks(ground, []reachAPInput{{ID: "ap1", X: 5, Y: 5}}, 5, nil, nil)
 	if len(res.APs) != 1 || res.APs[0].DeviceID != "ap1" {
 		t.Fatalf("ground reach = %+v", res)
 	}
@@ -262,7 +262,7 @@ func TestEstimateReachStaysOnItsFloor(t *testing.T) {
 func TestEstimateReachCapsAtFortyMetres(t *testing.T) {
 	t.Parallel()
 	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 200, H: 200}}}
-	res := estimateReach(layout, []reachAPInput{{ID: "ap", X: 100, Y: 100}}, 24, nil)
+	res := estimateReachLinks(layout, []reachAPInput{{ID: "ap", X: 100, Y: 100}}, 24, nil, nil)
 	for _, d := range res.APs[0].Rays["weak"] {
 		if d > reachMaxMetres+1e-9 {
 			t.Fatalf("weak ray %.2f exceeds the cap", d)
@@ -285,7 +285,7 @@ func TestEstimateReachStaysSmallAndFast(t *testing.T) {
 	}
 	layout := floorLayout{Rooms: rooms}
 	start := time.Now()
-	res := estimateReach(layout, aps, 5, nil)
+	res := estimateReachLinks(layout, aps, 5, nil, nil)
 	elapsed := time.Since(start)
 	if elapsed > 500*time.Millisecond {
 		t.Fatalf("estimate took %v for 20 APs and 60 rooms", elapsed)
@@ -311,7 +311,7 @@ func BenchmarkEstimateReach(b *testing.B) {
 	layout := floorLayout{Rooms: rooms}
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		estimateReach(layout, aps, 5, nil)
+		estimateReachLinks(layout, aps, 5, nil, nil)
 	}
 }
 
@@ -334,7 +334,7 @@ func TestEstimateReachDoorMaterialAndState(t *testing.T) {
 			return math.Min(reachMaxMetres, math.Pow(10, (p0-loss-coverageWeakDBM)/(10*reachPathLossN)))
 		}
 		ray := func(l floorLayout) float64 {
-			return estimateReach(l, []reachAPInput{ap}, band, nil).APs[0].Rays["weak"][0]
+			return estimateReachLinks(l, []reachAPInput{ap}, band, nil, nil).APs[0].Rays["weak"][0]
 		}
 		reachRayNear(t, ray(door("metal", "closed")), dist(metal), 0.03, "metal closed")
 		reachRayNear(t, ray(door("solid_wood", "closed")), dist(solid), 0.03, "solid wood closed")
