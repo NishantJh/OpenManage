@@ -6872,3 +6872,6 @@ progress.easy-spinner:indeterminate {
   justify-content: space-between;
   overflow-wrap: anywhere;
 }
+.ap-speed-card .ui-callout p {
+  margin: 4px 0 0;
+}
