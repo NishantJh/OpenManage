@@ -29,7 +29,8 @@ Order, each after its code lands:
 6. L6: V10 guest zone + V9 mDNS; V8 swconfig has no device, so `swconfigUnlocked` stays closed.
 7. L10: OB3 router setup on the lab VM router (VM was offline 2026-11-29).
 8. L7: E4 bot guest (needs bot token). L15 leftovers.
-9. L5: B3 live connections on the main router (owner at desk, OK).
+9. L16: AP-to-AP speed test (iperf3 first-time install on two lab devices, wired + Wi-Fi link) -> flip `apSpeedUnlocked`.
+10. L5: B3 live connections on the main router (owner at desk, OK).
 10. L1 steps 4, 9: need a tested switch recipe from the owner.
 11. L9: phone + PWA on the deployed build (after prod deploy).
 

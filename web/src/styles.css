@@ -6838,3 +6838,40 @@ progress.easy-spinner:indeterminate {
     flex: 0 0 auto;
   }
 }
+
+/* AP-to-AP speed test card */
+.ap-speed-card .ap-speed-form,
+.ap-speed-card .ap-speed-install {
+  display: grid;
+  gap: var(--space-3, 12px);
+  margin-top: var(--space-3, 12px);
+}
+.ap-speed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ap-speed-result {
+  justify-items: start;
+  display: grid;
+  gap: 6px;
+  margin-top: var(--space-3, 12px);
+  overflow-wrap: anywhere;
+}
+.ap-speed-history {
+  list-style: none;
+  margin: var(--space-3, 12px) 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.ap-speed-history li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.ap-speed-card .ui-callout p {
+  margin: 4px 0 0;
+}

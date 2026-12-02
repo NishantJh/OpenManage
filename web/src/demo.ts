@@ -153,6 +153,16 @@ function demoOffloadFor(id: string): T.DeviceOffloadState {
   };
 }
 
+const demoApSpeedInstalled = new Set<string>(["d1"]);
+const demoApSpeedResults = new Map<string, T.ApSpeedResult>();
+function demoApSpeedState(id: string): T.ApSpeedState {
+  return {
+    enabled: true,
+    installed: demoApSpeedInstalled.has(id),
+    results: [...demoApSpeedResults.values()],
+  };
+}
+
 const demoSqmStore: Record<
   string,
   {
@@ -2947,6 +2957,33 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         summary: "Install trusted certificate for router.example.com with pinned backup.",
       } satisfies T.HTTPSCertPreview,
     ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/ap-speed$/);
+  if (m && method === "GET") return [200, demoApSpeedState(m[1]!)];
+  m = p.match(/^\/api\/devices\/([^/]+)\/ap-speed\/install$/);
+  if (m && method === "POST") {
+    demoApSpeedInstalled.add(m[1]!);
+    return [200, { installed: true, version: "iperf 3.17" }];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/ap-speed\/run$/);
+  if (m && method === "POST") {
+    const peer = String((body as { peer_id?: string } | undefined)?.peer_id ?? "");
+    const need = [m[1]!, peer].filter((id) => !demoApSpeedInstalled.has(id));
+    if (need.length)
+      return [409, { error: "iperf3 is not installed on every device yet", needs_install: need }];
+    const wired = peer === "d1" || m[1] === "d1";
+    const res: T.ApSpeedResult = {
+      peer_id: peer,
+      peer_name: peer === "d1" ? "Main router" : peer === "d2" ? "Living room AP" : "Upstairs AP",
+      link: wired ? "wired" : "wifi",
+      down_mbps: wired ? 941 : 312.4,
+      up_mbps: wired ? 936 : 287.9,
+      retransmits: wired ? 2 : 41,
+      verdict: wired ? "great" : "good",
+      tested_at: new Date().toISOString(),
+    };
+    demoApSpeedResults.set(peer, res);
+    return [200, res];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/tuner$/);
   if (m) {
     if (!demoHas("ob5-tuner")) return [404, { error: "Not found" }];

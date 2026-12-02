@@ -19,6 +19,9 @@ var (
 		"/api/usage/flows":                               !liveFlowsUnlocked,
 		"/api/router/check":                              !apOnlyUnlocked,
 		"/api/guest-wifi/wizard":                         true, // demo-only until backend lands
+		"/api/devices/{x}/ap-speed":                      !apSpeedUnlocked,
+		"/api/devices/{x}/ap-speed/install":              !apSpeedUnlocked,
+		"/api/devices/{x}/ap-speed/run":                  !apSpeedUnlocked,
 		"/api/devices/{x}/sqm":                           !sqmUnlocked,
 		"/api/devices/{x}/sqm/check":                     !sqmUnlocked,
 		"/api/devices/{x}/sqm/speedtest":                 !sqmUnlocked,
