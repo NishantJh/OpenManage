@@ -34,7 +34,7 @@ func TestReleaseParts(t *testing.T) {
 }
 
 func TestLatestReleaseTag(t *testing.T) {
-	t.Parallel()
+	// Serial: the test swaps a package-level variable.
 	location := "/o/r/releases/tag/v2.0.0"
 	useLocalPackageServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/o/r/releases/latest" {
