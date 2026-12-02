@@ -1,12 +1,12 @@
 # Contributing (DRAFT, lawyer review pending)
 
-OpenManage is GPL-3.0-or-later with a paid commercial license ([COMMERCIAL.md](COMMERCIAL.md)).
+OpenManage is AGPL-3.0-or-later with a paid commercial license ([COMMERCIAL.md](COMMERCIAL.md)).
 
 By opening a pull request you confirm:
 
 1. You wrote the change, or have the right to submit it.
-2. You license it under GPL-3.0-or-later, like the rest of the project.
+2. You license it under AGPL-3.0-or-later, like the rest of the project.
 3. You also grant the project owner ([ENTITY: licensor name]) a perpetual, worldwide, royalty-free, irrevocable license to use, modify, sublicense and distribute your contribution under any terms, including the commercial license.
 4. You keep your copyright.
 
-Do not submit code taken from a project whose license is not GPL-3.0-compatible with this dual-license model, or code you cannot relicense.
+Do not submit code taken from a project whose license is not AGPL-3.0-compatible with this dual-license model, or code you cannot relicense.

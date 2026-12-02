@@ -66,7 +66,7 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 - **AP-only mode** ([ap-only-mode](docs/ap-only-mode.md)): main router not OpenWrt. Mode derived from managed devices; router pages greyed with "add an OpenWrt router", IPAM read-only from scans, reservation copy list, router fingerprint on a click, fresh-device first contact under a foreign router. Slices AO0-AO7; AO0, AO2, AO3, AO6, AO7 (backend) and AO1, AO5 (UI, `?ap_only` demo preview) built dark behind `apOnlyUnlocked` (mode, capability gate, greyed router cards, Home card, foreign router node, fingerprint, AP-only IPAM/copy list/sweep, replace prefill and double-router card, optional lease import); AO4 AE1-AE3 (follow command, find/adopt, background app-host address follow; "prefer sweep from another managed AP" deferred to a follow-up) built dark 2026-11-29; AE4 (including the Expert "Keep this address" copy block) remains ([ext-ao-easy](docs/handoffs/ext-ao-easy.md)). Reviewed 2026-11-17 (doc section 10).
 - **openUF review** ([openuf-ideas](docs/ideas/openuf-ideas.md)): 13 ideas checked 2026-11-17; kept ones are in the topic docs and lines above; 8 decisions answered (defaults).
 - **Not planned:** multi-site, non-OpenWrt devices (a foreign router is only recognised), switch configuration, flashing stock firmware, a terminal in the browser, host networking for the app.
-- **Release** ([operations](docs/operations.md)): this repo goes public (no separate dist repo); GPL-3.0-or-later + paid commercial license; public container image.
+- **Release** ([operations](docs/operations.md)): this repo goes public (no separate dist repo); AGPL-3.0-or-later + paid commercial license; public container image.
 
 ## 4. Tests remaining
 
@@ -96,7 +96,7 @@ Documentation flows from the general to the specific. Start at the top and go do
 3. **One topic per doc** (each opens with a contents list, then goes from design to detail): [firmware](docs/firmware.md), [addresses](docs/addresses.md), [wifi](docs/wifi.md), [guest-wifi](docs/guest-wifi.md), [vlans](docs/vlans.md), [bandwidth](docs/bandwidth.md), [radius](docs/radius.md), [settings](docs/settings.md), [settings-full](docs/settings-full.md), [luci-parity](docs/luci-parity.md), [guided-care](docs/guided-care.md), [one-button-setup](docs/one-button-setup.md), [offload](docs/offload.md), [connections](docs/connections.md), [device-data](docs/device-data.md), [ap-only-mode](docs/ap-only-mode.md), [key-rotation](docs/key-rotation.md).
    3a. **Ownership:** a feature doc owns design and as-built; `api.md` owns payloads; `ui.md` owns current pages; `ui-redesign.md` owns slice history; this file summarizes; `roadmap.md` holds detail.
 4. **Working detail:** [roadmap](docs/roadmap.md) (slice lists and test checklists), [reviews](docs/reviews.md) (audits, reviews, live-run results), [ideas](docs/ideas/forum-ideas.md).
-5. **Legal:** [LICENSE](LICENSE) (GPL-3.0), [COMMERCIAL.md](COMMERCIAL.md), [CONTRIBUTING.md](CONTRIBUTING.md).
+5. **Legal:** [LICENSE](LICENSE) (AGPL-3.0), [COMMERCIAL.md](COMMERCIAL.md), [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Stable section IDs
 
