@@ -105,10 +105,13 @@ type meshApplyNodeResult struct {
 // restored when a later node fails (L12-2). The mesh key is in OldMesh only in memory; it is
 // never stored, logged or put in the response.
 type meshNodeUndo struct {
-	DeviceID    string
-	Name        string
-	Radio       string
-	OldChannel  string
+	DeviceID   string
+	Name       string
+	Radio      string
+	OldChannel string
+	// OldDisabled/HadDisabled are the radio's old disabled option (apply sets disabled=0).
+	OldDisabled string
+	HadDisabled bool
 	MeshSection string
 	HadMesh     bool
 	OldMesh     map[string]string
@@ -123,6 +126,9 @@ type meshUndoOp struct {
 	Values  map[string]string
 }
 
+// meshAppliedKeys are the mesh interface options the apply writes.
+var meshAppliedKeys = []string{"device", "mode", "mesh_id", "mesh_fwding", "encryption", "network", "disabled", "key"}
+
 // meshUndoOps is the inverse of the mesh apply: restore the old channel and either restore the
 // old mesh interface or remove the new one. STP is left on (it is the safe state and undoing it
 // would rebuild the bridge again).
@@ -133,9 +139,21 @@ func meshUndoOps(u meshNodeUndo) []meshUndoOp {
 	} else {
 		ops = append(ops, meshUndoOp{Kind: "set", Config: "wireless", Section: u.Radio, Values: map[string]string{"channel": u.OldChannel}})
 	}
+	if u.HadDisabled {
+		ops = append(ops, meshUndoOp{Kind: "set", Config: "wireless", Section: u.Radio, Values: map[string]string{"disabled": u.OldDisabled}})
+	} else {
+		ops = append(ops, meshUndoOp{Kind: "delete_option", Config: "wireless", Section: u.Radio, Option: "disabled"})
+	}
 	if u.HadMesh {
 		if len(u.OldMesh) > 0 {
 			ops = append(ops, meshUndoOp{Kind: "set", Config: "wireless", Section: u.MeshSection, Values: u.OldMesh})
+		}
+		// Options the apply writes that did not exist before are removed again, so the new
+		// passphrase (key) and the other new values do not stay behind.
+		for _, k := range meshAppliedKeys {
+			if _, ok := u.OldMesh[k]; !ok {
+				ops = append(ops, meshUndoOp{Kind: "delete_option", Config: "wireless", Section: u.MeshSection, Option: k})
+			}
 		}
 	} else {
 		ops = append(ops, meshUndoOp{Kind: "delete_section", Config: "wireless", Section: u.MeshSection})
@@ -797,6 +815,7 @@ func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID,
 	}
 	undo.Radio = radio
 	undo.OldChannel = liveCfg["wireless."+radio+".channel"]
+	undo.OldDisabled, undo.HadDisabled = liveCfg["wireless."+radio+".disabled"]
 	meshSec, _, _, _ := existingMeshSection(liveCfg)
 	hasExistingMesh := meshSec != ""
 	if !hasExistingMesh {
@@ -806,7 +825,7 @@ func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID,
 	undo.HadMesh = hasExistingMesh
 	if hasExistingMesh {
 		undo.OldMesh = map[string]string{}
-		for _, k := range []string{"mode", "mesh_id", "mesh_fwding", "encryption", "network", "disabled", "key"} {
+		for _, k := range meshAppliedKeys {
 			if v, ok := liveCfg["wireless."+meshSec+"."+k]; ok {
 				undo.OldMesh[k] = v
 			}
