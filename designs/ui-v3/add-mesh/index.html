@@ -407,7 +407,7 @@
       "Join a mesh",
       ...chosenSteps,
     ];
-    const currentStepNum = state.card === 5 ? 5 : 4;
+    const currentStepNum = 4;
     document.getElementById("step-count").textContent = `Step ${currentStepNum} of ${allSteps.length}`;
     document.getElementById("bar-fill").style.width = `${(currentStepNum / allSteps.length) * 100}%`;
     document.getElementById("rail-steps").innerHTML = allSteps
