@@ -190,6 +190,8 @@ The option table lives in the settings catalog file for `sqm` (settings-full L1,
 
 Applying restarts SQM (a few seconds of internet pause, Wi-Fi stays connected). Disclosed, in the preview, through the normal rollback path. Result card: lag before and after as a plain grade (A to F by loaded latency increase), with the numbers under Details.
 
+The queue section is resolved from the stored config: the first `queue` section, named (`sqm.eth1`) or anonymous (`sqm.@queue[0]`). If the device has none, the apply creates one through the section-ops engine (same options, same preview, undo deletes it); the preview says "Create smart queue" instead of "Edit smart queue".
+
 ### 7.4 Tuner (own module, later)
 
 Inputs, all from the store: speed-test history (scheduled, opt-in, only when WAN has been idle for 5 minutes, off-peak), loaded-latency probes, WAN byte counters by hour (Traffic bucket), `tc -s qdisc` stats (drops, backlog, peak delay; a new read-only op, ingested), and the time of day.

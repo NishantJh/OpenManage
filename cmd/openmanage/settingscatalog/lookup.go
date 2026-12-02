@@ -19,5 +19,8 @@ func Lookup(key string) (Field, bool) {
 	if f, ok := FirewallFieldByKey(key); ok {
 		return f, true
 	}
+	if f, ok := SQMFieldByKey(key); ok {
+		return f, true
+	}
 	return DHCPFieldByKey(key)
 }

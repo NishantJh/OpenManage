@@ -70,7 +70,8 @@ export function eligibleSqmRouter(
 
 export function isSqmAlreadyOn(state: SqmOfferState | null | undefined): boolean {
   if (!state?.plan?.items?.length) return false;
-  return state.plan.items.some((it) => it.key === "sqm.@queue[0].enabled" && it.before === "1");
+  // The queue section may be named (sqm.eth1) or anonymous (sqm.@queue[0]).
+  return state.plan.items.some((it) => /^sqm\..+\.enabled$/.test(it.key) && it.before === "1");
 }
 
 export function shouldShowSqmOffer({

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -107,6 +108,7 @@ func TestSQMPlanUsesCatalogFields(t *testing.T) {
 	t.Parallel()
 	cfg := mustCfg(t, freshRouter)
 	cfg["network.wan.device"] = "eth0"
+	cfg["sqm.eth1"] = "queue"
 	p := buildSQMPlan(cfg, speedTestResult{DownMbps: 100, UpMbps: 20}, sqmCPU{Cores: 4}, map[string]bool{sqmPackageScripts: true, sqmPackageCake: true})
 	for _, it := range p.Items {
 		f, ok := settingsField(it.Key)
@@ -116,6 +118,175 @@ func TestSQMPlanUsesCatalogFields(t *testing.T) {
 		if !batchEditableField(f) {
 			t.Fatalf("%s is not batch-editable", it.Key)
 		}
+	}
+}
+
+// Stock sqm-scripts ships a named queue section; a device may also have an anonymous one or
+// none. The plan must write the section that exists and say when it will create one.
+func TestSQMPlanUsesTheQueueSectionThatExists(t *testing.T) {
+	t.Parallel()
+	speed := speedTestResult{DownMbps: 100, UpMbps: 20}
+
+	named := mustCfg(t, freshRouter)
+	named["network.wan.device"] = "eth0"
+	named["sqm.eth1"] = "queue"
+	named["sqm.eth1.enabled"] = "0"
+	named["sqm.eth1.interface"] = "eth1"
+	p := buildSQMPlan(named, speed, sqmCPU{Cores: 4}, map[string]bool{})
+	if p.CreateSection {
+		t.Fatal("a named queue section must be edited, not created")
+	}
+	if p.Items[0].Key != "sqm.eth1.enabled" || p.Items[0].Before != "0" || p.Items[0].Group != "Edit smart queue" {
+		t.Fatalf("named section item = %+v", p.Items[0])
+	}
+	if p.Items[1].Before != "eth1" {
+		t.Fatalf("named interface before = %q", p.Items[1].Before)
+	}
+
+	anon := mustCfg(t, freshRouter)
+	anon["network.wan.device"] = "eth0"
+	anon["sqm.@queue[0]"] = "queue"
+	anon["sqm.@queue[0].enabled"] = "1"
+	p = buildSQMPlan(anon, speed, sqmCPU{Cores: 4}, map[string]bool{})
+	if p.CreateSection || p.Items[0].Key != "sqm.@queue[0].enabled" || p.Items[0].Before != "1" {
+		t.Fatalf("anonymous section plan = %+v", p)
+	}
+
+	none := mustCfg(t, freshRouter)
+	none["network.wan.device"] = "eth0"
+	p = buildSQMPlan(none, speed, sqmCPU{Cores: 4}, map[string]bool{})
+	if !p.CreateSection || p.Items[0].Key != "sqm.queue.enabled" || p.Items[0].Group != "Create smart queue" {
+		t.Fatalf("no-section plan = %+v", p)
+	}
+	if len(p.Notes) == 0 || !strings.Contains(p.Notes[0], "creates one") {
+		t.Fatalf("no-section notes = %v", p.Notes)
+	}
+}
+
+// A device with no queue section gets one through the section-ops engine; undo removes it
+// again, leaving the stored section list exactly as it was.
+func TestSQMQueueSectionAddAndUndo(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	nextSeq := 1
+	var secs []uciConfigSection
+	staged := []uciConfigSection{}
+
+	open := startFakeSSH(t, func(cmd string, stdin []byte) (string, uint32) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case cmd == opUCIGetConfig.command:
+			vals := map[string]map[string]any{}
+			for i, s := range secs {
+				m := map[string]any{".type": s.Type, ".anonymous": s.Anonymous, ".name": s.ID, ".index": i}
+				for k, v := range s.Values {
+					m[k] = v
+				}
+				vals[s.ID] = m
+			}
+			out, _ := json.Marshal(map[string]any{"values": vals})
+			return string(out), 0
+		case cmd == opUCIAdd.command:
+			var p struct {
+				Type   string         `json:"type"`
+				Name   string         `json:"name"`
+				Values map[string]any `json:"values"`
+			}
+			_ = json.Unmarshal(stdin, &p)
+			id := p.Name
+			anon := false
+			if id == "" {
+				id = "cfg0sqm" + string(rune('0'+nextSeq))
+				nextSeq++
+				anon = true
+			}
+			staged = append(staged, uciConfigSection{ID: id, Type: p.Type, Anonymous: anon, Index: len(staged), Values: p.Values})
+			return `{"section":"` + id + `"}`, 0
+		case cmd == opUCIDelete.command:
+			var p struct {
+				Section string `json:"section"`
+			}
+			_ = json.Unmarshal(stdin, &p)
+			out := staged[:0]
+			for _, s := range staged {
+				if s.ID != p.Section {
+					out = append(out, s)
+				}
+			}
+			staged = out
+			return "{}", 0
+		case cmd == opUCIApply.command:
+			secs = append([]uciConfigSection(nil), staged...)
+			return "{}", 0
+		case cmd == opSessionCreate.command, cmd == opSessionGrant.command, cmd == opUCIConfirm.command, cmd == opSessionDestroy.command:
+			return `{"ubus_rpc_session":"s1"}`, 0
+		default:
+			return "", 127
+		}
+	})
+	sess, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Close()
+
+	values := map[string]string{
+		"enabled": "1", "interface": "eth0", "download": "90000", "upload": "18000",
+		"qdisc": "cake", "script": "piece_of_cake.qos", "overhead": "44", "linklayer": "ethernet",
+	}
+	addIn := configBatchInput{Op: "add_section", Config: "sqm", SectionType: "queue", Values: values}
+	if msg := validateSectionOpInput(addIn); msg != "" {
+		t.Fatalf("sqm queue add refused: %s", msg)
+	}
+	live, err := readUCIConfigPackagesOnSession(sess, []string{"sqm"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, status, msg := buildSectionBatchItem(live, addIn)
+	if status != 0 {
+		t.Fatalf("build add: %d %s", status, msg)
+	}
+	if m := stageSectionBatchItem(sess, "s1", &item); m != "" {
+		t.Fatalf("stage add: %s", m)
+	}
+	if res := sess.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": "s1", "rollback": true}); res.Status != "ok" {
+		t.Fatalf("apply add: %+v", res)
+	}
+	after, err := readUCIConfigPackagesOnSession(sess, []string{"sqm"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := verifySectionBatchItems(after, []configBatchItem{item}); m != "" {
+		t.Fatalf("verify add: %s", m)
+	}
+	if len(after["sqm"]) != 1 || after["sqm"][0].Type != "queue" {
+		t.Fatalf("added section = %+v", after["sqm"])
+	}
+
+	undoIn, err := invertSectionBatchItem(item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	undoItem, status, msg := buildSectionBatchItem(after, undoIn)
+	if status != 0 {
+		t.Fatalf("build undo: %d %s", status, msg)
+	}
+	if m := stageSectionBatchItem(sess, "s1", &undoItem); m != "" {
+		t.Fatalf("stage undo: %s", m)
+	}
+	if res := sess.runWrite(opUCIApply, map[string]any{"ubus_rpc_session": "s1", "rollback": true}); res.Status != "ok" {
+		t.Fatalf("apply undo: %+v", res)
+	}
+	final, err := readUCIConfigPackagesOnSession(sess, []string{"sqm"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := verifySectionBatchItems(final, []configBatchItem{undoItem}); m != "" {
+		t.Fatalf("verify undo: %s", m)
+	}
+	if len(final["sqm"]) != 0 {
+		t.Fatalf("undo left sections behind: %+v", final["sqm"])
 	}
 }
 
