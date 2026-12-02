@@ -223,7 +223,8 @@ func bridgeSTPSection(cfg uciConfig) (pkgSection, key string, enabled bool) {
 		return "br-lan", "network.br-lan.stp", cfg["network.br-lan.stp"] == "1"
 	}
 	for _, s := range sectionsOfType(cfg, "network", "device") {
-		if cfg["network."+s+".name"] == "br-lan" || cfg["network."+s+".type"] == "bridge" {
+		// Only the LAN bridge: another bridge (guest, IoT) must not get STP by mistake.
+		if cfg["network."+s+".name"] == "br-lan" {
 			return s, "network." + s + ".stp", cfg["network."+s+".stp"] == "1"
 		}
 	}
@@ -239,7 +240,11 @@ var meshBridgeHealthOperation = operation{
 	Name: "mesh_bridge_health", Label: "LAN bridge health", Class: operationRead, Roles: rolesAdmin,
 	Timeout: changeStepTimeout, OutputLimit: 16 * 1024, Audit: auditBestEffort,
 	command: `echo "@@bridge"; if command -v bridge >/dev/null 2>&1; then bridge link show 2>/dev/null; fi; ` +
-		`echo "@@brctl"; if command -v brctl >/dev/null 2>&1; then brctl show br-lan 2>/dev/null; fi; true`,
+		`echo "@@brctl"; if command -v brctl >/dev/null 2>&1; then brctl show br-lan 2>/dev/null; fi; ` +
+		// sysfs always exists, so the check works on stock images without bridge or brctl.
+		// Port state 3 = forwarding.
+		`echo "@@sys"; if [ -d /sys/class/net/br-lan/brif ]; then echo present; ` +
+		`for f in /sys/class/net/br-lan/brif/*/state; do [ -r "$f" ] && cat "$f"; done; fi; true`,
 }
 
 // parseMeshBridgeHealth reports whether the bridge state was readable and whether at least one
@@ -260,7 +265,7 @@ func parseMeshBridgeHealth(out string) (known, up bool) {
 	}
 	lines := sections["brctl"]
 	if len(lines) == 0 {
-		return false, false
+		return parseMeshBridgeSys(sections["sys"])
 	}
 	known = true
 	for i, line := range lines {
@@ -271,6 +276,20 @@ func parseMeshBridgeHealth(out string) (known, up bool) {
 		// A bridge line with an interface has four fields; extra ports continue on their own
 		// line with one field. A bridge with no ports has three fields and no port line.
 		if len(f) >= 4 || (len(f) == 1 && f[0] != "") {
+			up = true
+		}
+	}
+	return known, up
+}
+
+// parseMeshBridgeSys reads the sysfs fallback: a "present" line, then one state number per
+// bridge port (3 = forwarding).
+func parseMeshBridgeSys(lines []string) (known, up bool) {
+	for _, line := range lines {
+		switch strings.TrimSpace(line) {
+		case "present":
+			known = true
+		case "3":
 			up = true
 		}
 	}

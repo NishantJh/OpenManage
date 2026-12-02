@@ -20,6 +20,10 @@ func TestParseMeshBridgeHealth(t *testing.T) {
 		{"bridge down", "@@bridge\n2: lan1: <DOWN> mtu 1500 master br-lan state disabled\n", true, false},
 		{"brctl with port", "@@brctl\nbridge name\tbridge id\t\tSTP enabled\tinterfaces\nbr-lan\t\t7fff.0000\t\tyes\t\tlan1\n", true, true},
 		{"brctl no port", "@@brctl\nbridge name\tbridge id\t\tSTP enabled\tinterfaces\nbr-lan\t\t7fff.0000\t\tyes\n", true, false},
+		{"sysfs forwarding", "@@bridge\n@@brctl\n@@sys\npresent\n3\n", true, true},
+		{"sysfs learning", "@@sys\npresent\n2\n", true, false},
+		{"sysfs no ports", "@@sys\npresent\n", true, false},
+		{"no bridge at all", "@@bridge\n@@brctl\n@@sys\n", false, false},
 		{"unreadable", "", false, false},
 	}
 	for _, c := range cases {
