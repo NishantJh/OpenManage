@@ -90,6 +90,7 @@ Feature branch and small single-purpose PR for every change; CI green on the exa
 ## Docs map
 
 User docs (tree): [README](README.md) -> [docs/README.md](docs/README.md) -> [docs/features/](docs/features/) (one page per feature, each links its design doc). Install: [docs/install.md](docs/install.md), [operations](docs/operations.md), [api](docs/api.md), [radius](docs/radius.md).
+README marketing rewrite (2026-12-02): wizards table, shots from final UI review gallery (docs/images/).
 
 Developer docs live under [docs/dev/](docs/dev/README.md): [development](docs/dev/development.md), [design/](docs/dev/design/) (one design + as-built doc per topic; owns design), `ui.md` (current pages), `ui-redesign.md` (slice history), `device-data.md` (store), [roadmap](docs/dev/roadmap.md) (slice lists, test checklists), [launch-checklist](docs/dev/launch-checklist.md), active [handoffs](docs/dev/handoffs/). Reviews, lab reports and old handoffs were removed 2026-12-02 (still in git history). Mockups: `docs/mockups/` (CI layout guard reads them).
 

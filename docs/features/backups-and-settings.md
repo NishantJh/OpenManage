@@ -5,7 +5,7 @@ Part of the [docs](../README.md). Deeper: [settings design](../dev/design/settin
 ## Instead of the terminal
 Without OpenManage: `ssh` in, `sysupgrade -b`, `scp` the file, hand-edit `uci` settings on every device, run `uci commit`, hope you keep access, and write your own rollback. With OpenManage: pick a setting, read the preview, click apply. Backup, 60 s rollback, read-back and undo happen for you on one device or many.
 
-![Settings](../images/settings-dark-1440.webp)
+![Settings](../images/backups-light.webp)
 
 ## Backups
 - Encrypted device backups stored in the database.
