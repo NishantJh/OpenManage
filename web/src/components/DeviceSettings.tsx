@@ -127,6 +127,13 @@ export default function DeviceSettings({
     allowed: boolean;
     regions: Record<string, { region: string; note: string }>;
   }>({ unlocked: false, allowed: false, regions: {} });
+  // Stops the batch status poll when this page unmounts.
+  const pollAbort = useRef(new AbortController());
+  useEffect(() => {
+    const ctl = new AbortController();
+    pollAbort.current = ctl;
+    return () => ctl.abort();
+  }, []);
   useEffect(() => {
     if (role !== "admin") return;
     let alive = true;
@@ -587,7 +594,11 @@ export default function DeviceSettings({
       if (data.status === "applying") {
         // A DFS batch returns 202 at once and keeps working on the server while the radio
         // checks for radar (docs/dfs-india.md IN3). Poll the change status until it settles.
-        const polled = await pollBatchOutcome(fetchHistory, batchId, { maxAttempts: 200 });
+        const polled = await pollBatchOutcome(fetchHistory, batchId, {
+          maxAttempts: 200,
+          signal: pollAbort.current.signal,
+        });
+        if (pollAbort.current.signal.aborted) return;
         if (polled) {
           await handleOutcome(polled);
         } else {
@@ -601,7 +612,10 @@ export default function DeviceSettings({
       }
     } catch (e) {
       // If the HTTP call dropped while the device restarted network/SSH, poll until resolved.
-      const polled = await pollBatchOutcome(fetchHistory, batchId);
+      const polled = await pollBatchOutcome(fetchHistory, batchId, {
+        signal: pollAbort.current.signal,
+      });
+      if (pollAbort.current.signal.aborted) return;
       if (polled) {
         await handleOutcome(polled);
       } else {
@@ -977,7 +991,10 @@ export default function DeviceSettings({
                                     simple={simple}
                                     dfsUnlocked={dfs.unlocked}
                                     dfsAllowed={dfs.allowed}
-                                    dfsRegion={dfs.regions[f.section]?.region}
+                                    dfsRegion={
+                                      dfs.regions[f.section]?.region ??
+                                      (dfs.unlocked ? "unknown" : undefined)
+                                    }
                                     dfsNote={dfs.regions[f.section]?.note}
                                     onChange={(value) => {
                                       setDrafts((d) => ({ ...d, [f.key]: value }));

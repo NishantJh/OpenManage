@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -767,23 +768,44 @@ func (a *app) executeConfigChangeBatchAsyncFor(ctx context.Context, deviceID str
 		defer cancelRun()
 		return a.finishConfigChangeBatch(runCtx, batch, versions, userID, batchSecrets{})
 	}
+	// The goroutine owns its own copy of the changes: the handler encodes `batch` for the 202
+	// body while the apply writes CreatedSection into the items.
+	run := batch
+	run.Changes = slices.Clone(batch.Changes)
+	a.applyWG.Add(1)
 	go func() {
+		defer a.applyWG.Done()
 		defer cancelRun()
 		defer func() {
 			// A panic in a detached apply must not take the server down or leave the row
 			// stuck in "applying" until the stale-apply sweep.
 			if rec := recover(); rec != nil {
-				log.Printf("config batch %d panicked: %v", batch.ID, rec)
+				log.Printf("config batch %d panicked in the detached apply", batch.ID)
 				c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
-				_, _ = a.db.Exec(c, `UPDATE config_changes SET status='failed',detail=$2,finished_at=NOW() WHERE id=$1 AND status='applying'`,
+				tag, err := a.db.Exec(c, `UPDATE config_changes SET status='failed',detail=$2,finished_at=NOW() WHERE id=$1 AND status='applying'`,
 					batch.ID, "the apply stopped unexpectedly; check the device")
+				if err == nil && tag.RowsAffected() == 1 {
+					if tx, terr := a.db.Begin(c); terr == nil {
+						defer tx.Rollback(c)
+						if insertAuditEvent(c, tx, userID, "device.config_batch.failed", "device", batch.DeviceID,
+							map[string]any{"change_id": batch.ID, "detail": "the apply stopped unexpectedly"}) == nil {
+							_ = tx.Commit(c)
+						}
+					}
+				}
 			}
 		}()
-		_, _, _ = a.finishConfigChangeBatch(runCtx, batch, versions, userID, batchSecrets{})
+		if detachedApplyHook != nil {
+			detachedApplyHook(run)
+		}
+		_, _, _ = a.finishConfigChangeBatch(runCtx, run, versions, userID, batchSecrets{})
 	}()
 	return batch, http.StatusAccepted, ""
 }
+
+// detachedApplyHook is nil outside tests; a test sets it to make the detached apply panic.
+var detachedApplyHook func(configChangeBatch)
 
 // finishConfigChangeBatch runs the claimed batch on runCtx and records its outcome. runCtx is
 // already detached from the request, so a closed browser tab does not stop the apply.

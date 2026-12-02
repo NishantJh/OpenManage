@@ -147,7 +147,10 @@ func buildACRadios(devs []acDevice) []autochannel.Radio {
 				// unavailable so the planner skips them even when the admin allowed DFS, and
 				// keep a plain line for the Channels card.
 				r.Allowed = withoutDFSChannels(r.Band, r.Allowed)
-				r.DFSRegion, r.Country, r.DFSNote = reg.DFS, reg.Country, dfsRegionNote(reg)
+				r.DFSRegion, r.Country = reg.DFS, reg.Country
+				if r.Band == "5g" { // 6 GHz has no radar rules to explain
+					r.DFSNote = dfsRegionNote(reg)
+				}
 			} else {
 				r.DFSRegion, r.Country = reg.DFS, reg.Country
 			}

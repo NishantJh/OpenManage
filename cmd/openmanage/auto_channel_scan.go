@@ -23,7 +23,7 @@ var acInfoOperation = operation{
 		`for i in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}' | head -n 16); do ` +
 		`echo "@@if $i"; iw dev "$i" info 2>/dev/null | head -n 20; ` +
 		`echo "@@clients $i"; if c=$(iw dev "$i" station dump 2>/dev/null); then echo "$c" | grep -c '^Station '; else echo "?"; fi; done; ` +
-		`for p in $(ls /sys/class/ieee80211 2>/dev/null | head -n 8); do echo "@@phy $p"; ` +
+		`for p in $(ls /sys/class/ieee80211 2>/dev/null | head -n 8); do echo "@@phyidx $p"; cat "/sys/class/ieee80211/$p/index" 2>/dev/null; echo "@@phy $p"; ` +
 		`iw phy "$p" info 2>/dev/null | grep -E '^[[:space:]]*\* [0-9.]+ MHz \[[0-9]+\]' | head -n 200; ` +
 		`echo "@@dfs $p"; iw phy "$p" channels 2>/dev/null | grep -E '^[[:space:]]*\* [0-9.]+ MHz \[[0-9]+\]|DFS state:' | head -n 400; done; ` +
 		`echo "@@reg"; iw reg get 2>/dev/null | head -c 16384`,
@@ -119,6 +119,7 @@ func parseACScan(output string) acScanData {
 	var scanBSS string
 	dfsCh := 0
 	regKey := ""
+	phyIdx := map[string]string{} // wiphy index ("phy#N" in iw reg get) -> phy name
 	var scanFreq int
 	var scanSig *float64
 	scanWidth := 20
@@ -297,6 +298,10 @@ func parseACScan(output string) acScanData {
 					d.phyBand[name] = band
 				}
 			}
+		case "phyidx":
+			if t := strings.TrimSpace(line); t != "" && name != "" && acNumber.FindString(t) == t && acIfaceName.MatchString(name) {
+				phyIdx[t] = name
+			}
 		case "reg":
 			t := strings.TrimSpace(line)
 			switch {
@@ -305,6 +310,9 @@ func parseACScan(output string) acScanData {
 			case acRegPhy.MatchString(t):
 				if m := acRegPhy.FindStringSubmatch(t); m != nil {
 					regKey = "phy" + m[1]
+					if n, ok := phyIdx[m[1]]; ok {
+						regKey = n // the block names the wiphy index; phys may be renamed
+					}
 				}
 			case acRegLine.MatchString(t):
 				if m := acRegLine.FindStringSubmatch(t); m != nil {

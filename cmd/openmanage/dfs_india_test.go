@@ -44,6 +44,15 @@ func TestParseACScanRegDomain(t *testing.T) {
 	if reg := parseACScan(both).regFor("phy1"); reg.Country != "IN" || reg.DFS != "UNSET" {
 		t.Fatalf("per-phy block ignored: %+v", reg)
 	}
+	// Renamed phys: block "phy#1" is the wiphy with index 1, whose name is phy0.
+	renamed := "@@phyidx phy0\n1\n@@phyidx phy1\n0\n@@reg\nglobal\ncountry DE: DFS-ETSI\nphy#1\ncountry IN: DFS-UNSET\n"
+	rd := parseACScan(renamed)
+	if r := rd.regFor("phy0"); r.Country != "IN" || r.DFS != "UNSET" {
+		t.Fatalf("index not mapped to phy name: %+v", r)
+	}
+	if r := rd.regFor("phy1"); r.Country != "DE" {
+		t.Fatalf("wrong phy got the block: %+v", r)
+	}
 	// Self-managed phys print "phy#N (self-managed)"; their block must still win.
 	self := "@@reg\nglobal\ncountry DE: DFS-ETSI\nphy#1 (self-managed)\ncountry IN: DFS-UNSET\n"
 	if reg := parseACScan(self).regFor("phy1"); reg.Country != "IN" || reg.DFS != "UNSET" {

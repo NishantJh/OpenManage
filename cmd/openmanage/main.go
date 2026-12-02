@@ -142,6 +142,7 @@ type app struct {
 	followMu       sync.Mutex
 	followInFlight map[string]bool
 	followWG       sync.WaitGroup
+	applyWG        sync.WaitGroup // detached DFS-window config applies
 }
 
 type contextKey string
@@ -812,6 +813,9 @@ func main() {
 	defer cancelScan()
 	if !waitGroupDone(&a.firstContactScans.wg, scanWait) {
 		log.Printf("first-contact scans did not stop before timeout")
+	}
+	if !waitGroupDone(&a.applyWG, scanWait) {
+		log.Printf("detached config applies did not stop before timeout; the device rolls back alone")
 	}
 	if !waitGroupDone(&a.followWG, scanWait) {
 		log.Printf("follow scans did not stop before timeout")
