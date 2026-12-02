@@ -6833,4 +6833,8 @@ progress.easy-spinner:indeterminate {
     flex-direction: column;
     align-items: stretch;
   }
+  .easy-found-meta,
+  .easy-found-card .ui-dl {
+    flex: 0 0 auto;
+  }
 }
