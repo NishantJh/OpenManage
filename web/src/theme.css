@@ -1398,6 +1398,12 @@ textarea {
     box-shadow var(--ease),
     background var(--ease);
 }
+@media (max-width: 760px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  textarea {
+    min-height: 44px;
+  }
+}
 textarea {
   padding: 10px 12px;
   line-height: 1.5;
