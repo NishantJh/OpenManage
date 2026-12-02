@@ -129,7 +129,7 @@ func fakeASU(t *testing.T) (*httptest.Server, *atomic.Int32) {
 }
 
 func TestFirmwarePlanAgainstFakeASU(t *testing.T) {
-	t.Parallel()
+	// Serial: fakeASU swaps the global buildServer.
 	srv, hits := fakeASU(t)
 	ctx := context.Background()
 	ov, err := fetchOverview(ctx, srv.URL)

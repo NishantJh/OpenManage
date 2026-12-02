@@ -33,7 +33,7 @@ func TestDiffAgainstStock(t *testing.T) {
 }
 
 func TestStockDiffAgainstFakeASU(t *testing.T) {
-	t.Parallel()
+	// Serial: fakeASU swaps the global buildServer.
 	srv, _ := fakeASU(t)
 	m := firmwareManifest{
 		Release: "25.12.2", Target: "mediatek/filogic", BoardName: "cudy,wr3000-v1", PackageManager: "apk", ROMKnown: true,
