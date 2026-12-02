@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, Search } from "lucide-react";
 import { Button } from "./kit";
 import { chooseMenuPlacement, intersectBounds } from "./menuPosition";
 import type { MenuAlign, MenuPlacement } from "./menuPosition";
@@ -149,12 +149,15 @@ export function TextInput({
 }) {
   const auto = useId(),
     inputId = id ?? auto;
-  const control = (
+  // Every password field gets a show/hide eye so people can check what they typed.
+  const isPassword = type === "password",
+    [shown, setShown] = useState(false);
+  const input = (
     <input
       id={inputId}
       name={name}
-      className={`ui-input ui-input-${size}`}
-      type={type}
+      className={`ui-input ui-input-${size}${isPassword ? " ui-input-pw" : ""}`}
+      type={isPassword && shown ? "text" : type}
       value={value}
       placeholder={placeholder}
       disabled={disabled}
@@ -178,6 +181,24 @@ export function TextInput({
       data-room={dataRoom}
       onChange={(e) => onChange(e.target.value)}
     />
+  );
+  const control = isPassword ? (
+    <span className="ui-pw-wrap">
+      {input}
+      <button
+        type="button"
+        className="ui-pw-toggle"
+        aria-label={shown ? "Hide password" : "Show password"}
+        aria-pressed={shown}
+        title={shown ? "Hide password" : "Show password"}
+        disabled={disabled}
+        onClick={() => setShown((v) => !v)}
+      >
+        {shown ? <EyeOff size={16} /> : <Eye size={16} />}
+      </button>
+    </span>
+  ) : (
+    input
   );
   return label ? (
     <Field label={label} help={help} htmlFor={inputId}>

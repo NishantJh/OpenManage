@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Modal } from "./ui";
+import { Button, Modal, TextInput } from "./ui";
 
 // One shared "enter your password" step for destructive admin actions (flash, package
 // install, user admin). askAdminPassword resolves to the password, or null if cancelled.
@@ -45,17 +45,15 @@ export default function AdminPasswordPrompt() {
       onClose={() => finish(null)}
     >
       <form onSubmit={submit}>
-        <label>
-          Your password
-          <input
-            type="password"
-            autoComplete="current-password"
-            autoFocus
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
+        <TextInput
+          label="Your password"
+          type="password"
+          autoComplete="current-password"
+          autoFocus
+          required
+          value={password}
+          onChange={setPassword}
+        />
         <div className="tools">
           <Button variant="primary" type="submit" disabled={!password}>
             Confirm
