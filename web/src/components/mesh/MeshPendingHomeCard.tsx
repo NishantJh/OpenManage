@@ -5,9 +5,9 @@ import { Button, DeviceArt, GuidedCard, artKind } from "../ui";
 import {
   fetchMeshGroups,
   pendingMeshMembers,
-  type MeshGroupList,
   type PendingMeshMember,
 } from "./meshGroupViewHelpers";
+import type { MeshGroupList } from "./meshGroupTypes";
 
 export function MeshPendingHomeCardView({
   pending,

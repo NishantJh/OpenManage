@@ -1,49 +1,18 @@
 import { apiFetch } from "../../api";
 import type { FloorPlan } from "../../types";
 import type { StatusTone } from "../ui";
-
-export type MeshLinkHealth = {
-  state?: string;
-  status?: string;
-  summary?: string;
-  detail?: string;
-  signal_dbm?: number;
-  peers?: number;
-};
-
-export type MeshGroupMemberView = {
-  device_id: string;
-  device_name: string;
-  backhaul: "wired" | "wifi";
-  parent_device_id?: string;
-  status: "pending" | "ready";
-  link_health: MeshLinkHealth;
-};
-
-export type MeshGroupView = {
-  id: string; // "stored:<id>" or "derived:<hash>"
-  name: string;
-  derived: boolean;
-  members: MeshGroupMemberView[];
-  link_health: MeshLinkHealth;
-};
-
-export type MeshGroupList = {
-  groups: MeshGroupView[];
-  can_start_new: boolean;
-  default_name: string;
-};
+import {
+  isMeshGroupList,
+  type MeshGroupList,
+  type MeshGroupMemberView,
+  type MeshGroupView,
+  type MeshLinkHealth,
+} from "./meshGroupTypes";
 
 export type PendingMeshMember = {
   group: MeshGroupView;
   member: MeshGroupMemberView;
 };
-
-export function isMeshGroupList(v: unknown): v is MeshGroupList {
-  if (!v || typeof v !== "object") return false;
-  const obj = v as Partial<MeshGroupList>;
-  return Array.isArray(obj.groups) && typeof obj.can_start_new === "boolean";
-}
 
 // Follow parent_device_id links within group.members (with a cycle guard) to compute
 // wireless hop depth. Wired members always return 0 hops.

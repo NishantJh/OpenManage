@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add access point — Mesh step mockup (UI v3)</title>
+<style>
+  :root {
+    --bg: #f2f4fb;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --surface-3: #f1f4f9;
+    --line: #e7eaf0;
+    --line-strong: #d5dae3;
+    --text: #101828;
+    --text-2: #344054;
+    --muted: #667085;
+    --primary: #3b5bfd;
+    --primary-hover: #2f4be0;
+    --primary-text: #2f4be0;
+    --primary-soft: #eef1ff;
+    --primary-ink: #ffffff;
+    --hero-a: #2f48e8;
+    --hero-b: #6a4cf5;
+    --hero-c: #3aa0ff;
+    --ok-soft: #e8f8ef;
+    --ok-ink: #067647;
+    --warn-soft: #fff4e5;
+    --warn-ink: #b54708;
+    --bad-soft: #feeceb;
+    --bad-ink: #b42318;
+    --info-soft: #eaf4ff;
+    --info-ink: #175cd3;
+    --r-card: 18px;
+    --r-ctl: 11px;
+    --r-pill: 999px;
+    --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(15, 23, 42, 0.1);
+    --font: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  }
+  [data-theme="dark"] {
+    --bg: #0a0f1e;
+    --surface: #121930;
+    --surface-2: #172040;
+    --surface-3: #1c274a;
+    --line: #232e52;
+    --line-strong: #32406e;
+    --text: #f3f6ff;
+    --text-2: #d3dcf2;
+    --muted: #98a4c7;
+    --primary: #4f6bff;
+    --primary-hover: #647eff;
+    --primary-text: #8fb0ff;
+    --primary-soft: rgba(79, 107, 255, 0.18);
+    --ok-soft: rgba(18, 183, 106, 0.16);
+    --ok-ink: #6ce9a6;
+    --warn-soft: rgba(247, 144, 9, 0.18);
+    --warn-ink: #fec84b;
+    --bad-soft: rgba(240, 68, 56, 0.18);
+    --bad-ink: #fda29b;
+    --info-soft: rgba(46, 144, 250, 0.18);
+    --info-ink: #84caff;
+    --shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 26px -12px rgba(0, 0, 0, 0.55);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); }
+  .flow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); height: 100vh; width: 100%; }
+  .rail {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 36px 48px;
+    color: #fff;
+    background:
+      radial-gradient(520px 300px at 88% 10%, var(--hero-c), transparent 70%),
+      linear-gradient(150deg, var(--hero-a), var(--hero-b));
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+  .brand-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: rgba(255,255,255,0.18); }
+  .art {
+    display: grid;
+    place-items: center;
+    width: 150px;
+    height: 120px;
+    margin: auto auto 0;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.45);
+  }
+  .ident { text-align: center; margin-bottom: auto; }
+  .ident h2 { margin: 0; color: #fff; font-size: 26px; letter-spacing: -0.5px; }
+  .ident p { margin: 6px 0 0; color: rgba(255,255,255,0.8); }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .step { display: flex; align-items: center; gap: 10px; font-size: 14px; color: rgba(255,255,255,0.68); }
+  .step.current, .step.done { color: #fff; font-weight: 600; }
+  .dot {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.55);
+    font-size: 12px;
+  }
+  .step.done .dot { background: #fff; border-color: #fff; color: var(--hero-a); }
+  .step.current .dot { border-color: #fff; background: rgba(255,255,255,0.22); }
+
+  .main {
+    display: flex;
+    flex-direction: column;
+    padding: 36px 56px;
+    background: var(--bg);
+    min-width: 0;
+    overflow-y: auto;
+  }
+  .main > :not(.top) { width: min(560px, 100%); }
+  .top { display: grid; gap: 12px; margin-bottom: 32px; }
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .count { font-weight: 600; color: var(--text-2); font-size: 13px; }
+  .stop { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--primary-text); font: inherit; font-weight: 600; cursor: pointer; }
+  .bar { height: 8px; border-radius: 9px; background: var(--surface-3); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, var(--primary), var(--hero-b)); }
+
+  .question-title { margin: 0 0 6px; font-size: 24px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.25; }
+  .question-sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    padding: 20px;
+    box-shadow: var(--shadow-1);
+    display: grid;
+    gap: 14px;
+  }
+
+  .choice-group { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .choice-legend { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; }
+  .choice-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 13px 14px;
+    min-height: 44px;
+    border-radius: var(--r-ctl);
+    border: 1.5px solid var(--line);
+    background: var(--surface-2);
+    cursor: pointer;
+    min-width: 0;
+  }
+  .choice-card:has(input:checked) {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+  }
+  .choice-card input[type="radio"] {
+    flex: none;
+    margin: 3px 0 0;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--primary);
+  }
+  .choice-body { display: grid; gap: 3px; min-width: 0; flex: 1; }
+  .choice-title {
+    font-weight: 600;
+    color: var(--text);
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+  .choice-meta { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .choice-badge {
+    flex: none;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: var(--r-pill);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--text-2);
+  }
+
+  .field { display: grid; gap: 6px; }
+  .field label { font-size: 12px; font-weight: 700; color: var(--text-2); }
+  .field input {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: var(--r-ctl);
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+  .field small { font-size: 12px; color: var(--muted); }
+
+  .callout {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 12px 14px;
+    border-radius: var(--r-ctl);
+    font-size: 13px;
+  }
+  .callout-warn { background: var(--warn-soft); color: var(--warn-ink); }
+  .callout-bad { background: var(--bad-soft); color: var(--bad-ink); }
+  .callout-info { background: var(--info-soft); color: var(--info-ink); }
+  .callout-ok { background: var(--ok-soft); color: var(--ok-ink); }
+  .callout b { display: block; margin-bottom: 2px; }
+
+  .step-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .step-item {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 11px 12px;
+    border-radius: var(--r-ctl);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+  .step-num {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--primary-soft);
+    color: var(--primary-text);
+    font-weight: 700;
+    font-size: 12px;
+    display: grid;
+    place-items: center;
+  }
+  .step-item b { display: block; font-size: 14px; }
+  .step-item span { font-size: 13px; color: var(--muted); }
+
+  details.disc {
+    border: 1px solid var(--line);
+    border-radius: var(--r-ctl);
+    background: var(--surface-2);
+    padding: 10px 14px;
+  }
+  details.disc summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--primary-text);
+    min-height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  details.disc .disc-body {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    color: var(--text-2);
+    display: grid;
+    gap: 8px;
+  }
+  code { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; background: var(--surface-3); padding: 2px 6px; border-radius: 6px; overflow-wrap: anywhere; }
+
+  .actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+  .btn {
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: var(--r-ctl);
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--text);
+    font: 600 13px var(--font);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .btn.primary { border-color: var(--primary); background: var(--primary); color: var(--primary-ink); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 24px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .demo-bar {
+    position: fixed;
+    right: 14px;
+    bottom: 14px;
+    z-index: 20;
+    display: none;
+    gap: 6px;
+    flex-wrap: wrap;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 8px;
+    box-shadow: var(--shadow-1);
+  }
+  .demo-bar.show { display: flex; }
+  .demo-bar button { padding: 4px 8px; font-size: 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); cursor: pointer; }
+  .demo-bar button.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  @media (max-width: 720px) {
+    .flow { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); height: auto; min-height: 100vh; }
+    .rail { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 20px; }
+    .brand, .steps { display: none; }
+    .art { width: 66px; height: 56px; margin: 0; border-radius: 16px; }
+    .art svg { width: 42px; height: 42px; }
+    .ident { flex: 1 1 0; min-width: 0; text-align: left; margin: 0; }
+    .ident h2 { font-size: 17px; }
+    .ident p { font-size: 13px; }
+    .main { padding: 18px 16px 26px; }
+    .top { margin-bottom: 18px; }
+    .card { padding: 16px; }
+    .btn { min-height: 44px; }
+    .choice-card { min-height: 48px; }
+  }
+</style>
+</head>
+<body>
+<div class="flow">
+  <aside class="rail">
+    <div class="brand">
+      <span class="brand-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 18h.01M10 18h.01M15 10v4"/></svg>
+      </span>
+      OpenManage
+    </div>
+    <div class="art">
+      <svg width="72" height="72" viewBox="0 0 64 64" fill="none">
+        <circle cx="32" cy="32" r="22" fill="#ffffff" stroke="#c4cce0" stroke-width="2"/>
+        <circle cx="32" cy="32" r="10" fill="#eef1ff" stroke="#12b76a" stroke-width="3"/>
+      </svg>
+    </div>
+    <div class="ident">
+      <h2>Add an access point</h2>
+      <p>Hallway AP · 192.168.1.24</p>
+    </div>
+    <ol class="steps" id="rail-steps"></ol>
+  </aside>
+
+  <main class="main">
+    <div class="top">
+      <div class="top-row">
+        <span class="count" id="step-count">Step 4 of 6</span>
+        <button type="button" class="stop">× Stop</button>
+      </div>
+      <div class="bar"><i id="bar-fill" style="width: 66%"></i></div>
+    </div>
+
+    <div id="content"></div>
+
+    <p class="foot">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      Nothing changes on your devices until you run each next step.
+    </p>
+  </main>
+</div>
+
+<div class="demo-bar" id="demo-bar"></div>
+
+<script>
+  const qs = new URLSearchParams(location.search);
+  const state = {
+    card: Number(qs.get("card") || 1),
+    theme: qs.get("theme") || "light",
+    mode: qs.get("mode") || "simple",
+    stress: qs.get("stress") === "1",
+    cable: qs.get("cable") === "1",
+    blocker: qs.get("blocker") === "1",
+    backhaul: qs.get("backhaul") || "wifi",
+  };
+  if (qs.get("controls") === "1") document.getElementById("demo-bar").classList.add("show");
+
+  const normalGroups = [
+    { id: "stored:1", name: "Home Wi-Fi", summary: "2 access points · Wired" },
+    { id: "derived:a1", name: "Guest Wing", summary: "2 access points · Wi-Fi" },
+  ];
+  const stressGroups = [
+    { id: "stored:1", name: "Downstairs Studio And Guest Wing Mesh AP", summary: "4 access points · Mixed" },
+    { id: "stored:2", name: "Upstairs Hallway Extended Wi-Fi Mesh 5GHz", summary: "3 access points · Wired" },
+    { id: "stored:3", name: "Garden Office Detached Shed Link Network", summary: "2 access points · Wi-Fi" },
+    { id: "stored:4", name: "Basement Workshop Concrete Wall Relay Net", summary: "2 access points · Wired" },
+    { id: "stored:5", name: "Attic Loft Coverage Expansion Group 5G", summary: "2 access points · Wi-Fi" },
+    { id: "stored:6", name: "Garage And Driveway Smart Camera Backhaul", summary: "2 access points · Wired" },
+    { id: "stored:7", name: "Second Floor Bedroom Roaming Group Alpha", summary: "3 access points · Wired" },
+    { id: "stored:8", name: "Kitchen Patio Outdoor Mesh Extension Net", summary: "2 access points · Wi-Fi" },
+  ];
+
+  function render() {
+    document.documentElement.setAttribute("data-theme", state.theme);
+    const groups = state.stress ? stressGroups : normalGroups;
+    const isWifi = state.backhaul === "wifi";
+    const chosenSteps = state.card === 1
+      ? []
+      : isWifi
+        ? ["Set up this access point", "Turn on fast roaming", "Link by Wi-Fi"]
+        : ["Set up this access point", "Turn on fast roaming"];
+    const allSteps = [
+      "Find the device",
+      "Confirm and sign in",
+      "Where it is plugged in",
+      "Join a mesh",
+      ...chosenSteps,
+    ];
+    const currentStepNum = 4;
+    document.getElementById("step-count").textContent = `Step ${currentStepNum} of ${allSteps.length}`;
+    document.getElementById("bar-fill").style.width = `${(currentStepNum / allSteps.length) * 100}%`;
+    document.getElementById("rail-steps").innerHTML = allSteps
+      .map((label, i) => {
+        const cls = i + 1 < currentStepNum ? "done" : i + 1 === currentStepNum ? "current" : "todo";
+        return `<li class="step ${cls}"><span class="dot">${cls === "done" ? "✓" : i + 1}</span><span>${label}</span></li>`;
+      })
+      .join("");
+
+    const c = document.getElementById("content");
+    if (state.card === 1) {
+      c.innerHTML = `
+        <h1 class="question-title">Join a mesh?</h1>
+        <p class="question-sub">Optional. Put this access point into a Wi-Fi group so devices roam between rooms.</p>
+        <div class="card">
+          <fieldset class="choice-group">
+            <legend class="choice-legend">Mesh group</legend>
+            <label class="choice-card">
+              <input type="radio" name="mesh" value="none" checked>
+              <span class="choice-body">
+                <span class="choice-title">No, just add it</span>
+                <span class="choice-meta">Finish adding without joining a mesh group.</span>
+              </span>
+            </label>
+            ${groups.map((g) => `
+              <label class="choice-card">
+                <input type="radio" name="mesh" value="${g.id}">
+                <span class="choice-body">
+                  <span class="choice-title">Join ${g.name}</span>
+                  <span class="choice-meta">${g.summary}</span>
+                </span>
+              </label>
+            `).join("")}
+            <label class="choice-card">
+              <input type="radio" name="mesh" value="new">
+              <span class="choice-body">
+                <span class="choice-title">Start a new mesh</span>
+                <span class="choice-meta">Pair this access point with one you already manage.</span>
+              </span>
+            </label>
+          </fieldset>
+          <div class="actions">
+            <button type="button" class="btn">Skip</button>
+            <button type="button" class="btn primary">Continue</button>
+          </div>
+        </div>
+      `;
+    } else if (state.card === 2) {
+      const wifiTitle = state.cable ? "Cable now, Wi-Fi later" : "By Wi-Fi";
+      const wifiDesc = state.cable
+        ? "Use a cable if you can. Wi-Fi uses half the speed per hop. The unplug step comes after the link is tested."
+        : "Use a cable if you can. Wi-Fi uses half the speed per hop. Keep a temporary cable plugged in during setup.";
+      c.innerHTML = `
+        <h1 class="question-title">How is it connected?</h1>
+        <p class="question-sub">Joining ${state.stress ? stressGroups[0].name : "Home Wi-Fi"}.</p>
+        <div class="card">
+          <fieldset class="choice-group">
+            <legend class="choice-legend">Connection type</legend>
+            <label class="choice-card">
+              <input type="radio" name="bh" value="wired" ${!isWifi ? "checked" : ""}>
+              <span class="choice-body">
+                <span class="choice-title">By cable (best)</span>
+                <span class="choice-meta">Ethernet cable to your router or switch for full speed.</span>
+              </span>
+              <span class="choice-badge">Recommended</span>
+            </label>
+            <label class="choice-card">
+              <input type="radio" name="bh" value="wifi" ${isWifi ? "checked" : ""}>
+              <span class="choice-body">
+                <span class="choice-title">${wifiTitle}</span>
+                <span class="choice-meta">${wifiDesc}</span>
+              </span>
+            </label>
+          </fieldset>
+          <div class="actions">
+            <button type="button" class="btn">Back</button>
+            <button type="button" class="btn primary">See the plan</button>
+          </div>
+        </div>
+      `;
+    } else if (state.card === 3) {
+      const groupName = state.stress ? "Downstairs Studio And Guest Wing Mesh AP" : "Home Wi-Fi";
+      c.innerHTML = `
+        <h1 class="question-title">Pick the first access point</h1>
+        <p class="question-sub">Choose an existing access point to start this mesh with, and name the group.</p>
+        <div class="card">
+          <fieldset class="choice-group">
+            <legend class="choice-legend">Existing access point</legend>
+            <label class="choice-card">
+              <input type="radio" name="partner" value="d2" checked>
+              <span class="choice-body">
+                <span class="choice-title">Living room AP</span>
+                <span class="choice-meta">Room: Living room · 192.168.1.2</span>
+              </span>
+            </label>
+            <label class="choice-card">
+              <input type="radio" name="partner" value="d3">
+              <span class="choice-body">
+                <span class="choice-title">${state.stress ? "Upstairs Extended Hallway Access Point 03" : "Upstairs AP"}</span>
+                <span class="choice-meta">Room: Bedroom · 192.168.1.3</span>
+              </span>
+            </label>
+          </fieldset>
+          <div class="field">
+            <label for="mesh-name">Mesh name</label>
+            <input id="mesh-name" type="text" value="${groupName}">
+            <small>Up to 64 characters. Shown on your Wi-Fi and mesh cards.</small>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn">Back</button>
+            <button type="button" class="btn primary">See the plan</button>
+          </div>
+        </div>
+      `;
+    } else if (state.card === 4) {
+      const groupName = state.stress ? "Downstairs Studio And Guest Wing Mesh AP" : "Home Wi-Fi";
+      const blockerHtml = state.blocker
+        ? `<div class="callout callout-bad"><div><b>Cannot save yet</b>Every member needs the same full wpad-mesh package before a Wi-Fi link can be set up. Swap the Wi-Fi package on the mismatched access point first, then try again.</div></div>`
+        : "";
+      const warningHtml = `
+        <div class="callout callout-warn"><div><b>Heads up</b>This adds a second Wi-Fi hop; speed behind this access point is halved again. Use a cable if you can.</div></div>
+        <div class="callout callout-info"><div>Access points in a Wi-Fi mesh share one frequency, so spreading them apart is undone.</div></div>
+      `;
+      const expertHtml = state.mode === "expert"
+        ? `<details class="disc" open>
+            <summary>More choices <span>Hide ⌃</span></summary>
+            <div class="disc-body">
+              <div><b>ap_setup</b> — Set up this access point <code>POST /api/devices/{id}/setup-plan</code></div>
+              <div><b>roaming_profile</b> — Turn on fast roaming <code>POST /api/wifi/roaming-profile/preview</code></div>
+              <div><b>link_by_wifi</b> — Link by Wi-Fi <code>POST /api/network/mesh/preview</code></div>
+            </div>
+          </details>`
+        : "";
+      c.innerHTML = `
+        <h1 class="question-title">Review the mesh plan</h1>
+        <p class="question-sub">Group: ${groupName} · ${isWifi ? "By Wi-Fi (cable first)" : "By cable"}</p>
+        <div class="card">
+          ${blockerHtml}
+          ${warningHtml}
+          <ol class="step-list">
+            <li class="step-item"><span class="step-num">1</span><div><b>Set up this access point</b><span>Copy your network, address, and Wi-Fi settings from the other access points.</span></div></li>
+            <li class="step-item"><span class="step-num">2</span><div><b>Turn on fast roaming</b><span>Turn on fast roaming so phones move smoothly between access points.</span></div></li>
+            ${isWifi ? `<li class="step-item"><span class="step-num">3</span><div><b>Link by Wi-Fi</b><span>Link this access point by Wi-Fi, then unplug the cable after the link is tested.</span></div></li>` : ""}
+          </ol>
+          <details class="disc">
+            <summary>Details <span>Show ⌄</span></summary>
+            <div class="disc-body">
+              <div>One shared Wi-Fi profile with 802.11r, 802.11k and 802.11v where the device supports it.</div>
+              <div>Add the 802.11s link with WPA3 SAE, then unplug the cable after the link is tested.</div>
+              <div>A Wi-Fi mesh uses one shared 5 GHz channel; the current channel spread will be undone.</div>
+            </div>
+          </details>
+          ${expertHtml}
+          <div class="actions">
+            <button type="button" class="btn">Back</button>
+            <button type="button" class="btn primary" ${state.blocker ? "disabled" : ""}>Save and continue</button>
+          </div>
+        </div>
+      `;
+    } else {
+      c.innerHTML = `
+        <h1 class="question-title">Saved. Next: Set up this access point</h1>
+        <p class="question-sub">Your mesh choice is saved. Run each step below in order, or finish later from Home.</p>
+        <div class="card">
+          <div class="callout callout-ok"><div><b>Mesh group saved</b>Hallway AP is queued in ${state.stress ? stressGroups[0].name : "Home Wi-Fi"} (${isWifi ? "By Wi-Fi" : "By cable"}).</div></div>
+          <ol class="step-list">
+            <li class="step-item"><span class="step-num">1</span><div><b>Set up this access point</b><span>Next step. Opens the access point setup preview here.</span></div></li>
+            <li class="step-item"><span class="step-num">2</span><div><b>Turn on fast roaming</b><span>Shared Wi-Fi roaming profile.</span></div></li>
+            ${isWifi ? `<li class="step-item"><span class="step-num">3</span><div><b>Link by Wi-Fi</b><span>Wireless link and cable-unplug verification.</span></div></li>` : ""}
+          </ol>
+          <div class="actions">
+            <button type="button" class="btn">Finish later</button>
+            <button type="button" class="btn primary">Start: Set up this access point</button>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  render();
+</script>
+</body>
+</html>

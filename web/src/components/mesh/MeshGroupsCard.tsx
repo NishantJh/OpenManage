@@ -14,10 +14,8 @@ import {
   memberTechnicalDetail,
   removeMemberFromGroups,
   roomNamesFromFloorPlan,
-  type MeshGroupList,
-  type MeshGroupMemberView,
-  type MeshGroupView,
 } from "./meshGroupViewHelpers";
+import type { MeshGroupList, MeshGroupMemberView, MeshGroupView } from "./meshGroupTypes";
 
 export function MeshGroupsCardView({
   list,

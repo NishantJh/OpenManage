@@ -3069,3 +3069,94 @@ details.table-card > .ui-table-wrap {
     right: 8px;
   }
 }
+
+/* Radio choice cards (accessible fieldset/legend + native radio) */
+.ui-choice-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.ui-choice-legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-bold);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ui-choice-list {
+  display: grid;
+  gap: 10px;
+}
+.ui-choice-list label.ui-choice-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 44px;
+  margin: 0;
+  padding: 13px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-regular);
+  color: var(--text);
+  cursor: pointer;
+  min-width: 0;
+  transition:
+    background var(--ease),
+    border-color var(--ease);
+}
+.ui-choice-list label.ui-choice-card:hover {
+  background: var(--surface-3);
+}
+.ui-choice-list label.ui-choice-card:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.ui-choice-list label.ui-choice-card:has(input:focus-visible) {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+.ui-choice-list label.ui-choice-card:has(input:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.ui-choice-list .ui-choice-card input[type="radio"] {
+  flex: none;
+  margin: 3px 0 0;
+  padding: 0;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  background: transparent;
+  accent-color: var(--primary);
+}
+.ui-choice-body {
+  display: grid;
+  gap: 3px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ui-choice-title {
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.ui-choice-meta {
+  font-size: var(--fs-small);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.ui-choice-badge {
+  flex: none;
+  font-size: var(--fs-label);
+  font-weight: var(--fw-semibold);
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+}

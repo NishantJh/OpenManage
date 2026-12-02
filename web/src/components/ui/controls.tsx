@@ -547,3 +547,54 @@ export function Menu({
     </span>
   );
 }
+
+export type RadioChoiceOption<T extends string> = {
+  value: T;
+  title: ReactNode;
+  description?: ReactNode;
+  badge?: ReactNode;
+  disabled?: boolean;
+};
+
+export function RadioChoiceGroup<T extends string>({
+  legend,
+  name,
+  value,
+  onChange,
+  options,
+  disabled = false,
+}: {
+  legend: ReactNode;
+  name?: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: RadioChoiceOption<T>[];
+  disabled?: boolean;
+}) {
+  const autoName = useId();
+  const groupName = name ?? autoName;
+  return (
+    <fieldset className="ui-choice-group">
+      <legend className="ui-choice-legend">{legend}</legend>
+      <div className="ui-choice-list">
+        {options.map((o) => (
+          <label key={o.value} className="ui-choice-card">
+            <input
+              type="radio"
+              name={groupName}
+              value={o.value}
+              checked={o.value === value}
+              disabled={disabled || o.disabled}
+              onChange={() => onChange(o.value)}
+            />
+            <span className="ui-choice-body">
+              <span className="ui-choice-title">{o.title}</span>
+              {o.description && <span className="ui-choice-meta">{o.description}</span>}
+            </span>
+            {o.badge && <span className="ui-choice-badge">{o.badge}</span>}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}

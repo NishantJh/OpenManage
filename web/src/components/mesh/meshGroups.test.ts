@@ -13,9 +13,8 @@ import {
   pendingMeshMembers,
   removeMemberFromGroups,
   roomNamesFromFloorPlan,
-  type MeshGroupList,
-  type MeshGroupMemberView,
 } from "./meshGroupViewHelpers";
+import type { MeshGroupList, MeshGroupMemberView } from "./meshGroupTypes";
 
 const sampleList: MeshGroupList = {
   groups: [

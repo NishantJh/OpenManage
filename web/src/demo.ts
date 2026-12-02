@@ -1,8 +1,12 @@
 // Demo mode: replaces fetch for /api/* with in-memory mock data so the UI runs on GitHub Pages with no backend.
 // Only imported when VITE_DEMO=1. Nothing here talks to a real device.
 import type * as T from "./types";
-import type { MeshGroupList, MeshGroupView } from "./components/mesh/meshGroupViewHelpers";
-import { removeMemberFromGroups } from "./components/mesh/meshGroupViewHelpers";
+import {
+  stepsForBackhaul,
+  type MeshGroupCommitResponse,
+  type MeshGroupList,
+  type MeshGroupPlan,
+} from "./components/mesh/meshGroupTypes";
 const now = () => new Date().toISOString();
 const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
 const demoOffloadStates: Record<string, T.DeviceOffloadState> = {
@@ -1798,121 +1802,6 @@ if (demoStress) {
 // P18: one place shapes the demo profiles for every page. ?stress adds the 2 extra access points
 // (30-character names) to clients, usage, map, topology and guest Wi-Fi; ?empty empties every list.
 const demoHas = (k: string) => typeof location !== "undefined" && location.search.includes(k);
-let demoMeshGroupsState: MeshGroupView[] | null = null;
-function getDemoMeshGroups(): MeshGroupView[] {
-  if (demoMeshGroupsState) return demoMeshGroupsState;
-  if (demoHas("empty")) {
-    demoMeshGroupsState = [];
-    return demoMeshGroupsState;
-  }
-  const normal: MeshGroupView[] = [
-    {
-      id: "stored:1",
-      name: "Home Wi-Fi",
-      derived: false,
-      link_health: { state: "weak", summary: "One link has weak signal" },
-      members: [
-        {
-          device_id: "d2",
-          device_name: "Living room AP",
-          backhaul: "wired",
-          status: "ready",
-          link_health: { state: "ok", summary: "Healthy" },
-        },
-        {
-          device_id: "d3",
-          device_name: "Upstairs AP",
-          backhaul: "wifi",
-          parent_device_id: "d2",
-          status: "ready",
-          link_health: {
-            state: "ok",
-            summary: "The link is up and stable.",
-            signal_dbm: -61,
-            peers: 1,
-          },
-        },
-        {
-          device_id: "d4",
-          device_name: "Garage AP",
-          backhaul: "wifi",
-          parent_device_id: "d3",
-          status: "ready",
-          link_health: {
-            state: "weak",
-            summary: "Weak signal; move closer or add a cable.",
-            signal_dbm: -79,
-            peers: 1,
-          },
-        },
-      ],
-    },
-    {
-      id: "derived:a1b2c3d4",
-      name: "Guest Wing",
-      derived: true,
-      link_health: { state: "ok", summary: "All links healthy" },
-      members: [
-        {
-          device_id: "d2",
-          device_name: "Living room AP",
-          backhaul: "wired",
-          status: "ready",
-          link_health: { state: "ok", summary: "Healthy" },
-        },
-        {
-          device_id: "d5",
-          device_name: "Hallway AP",
-          backhaul: "wifi",
-          parent_device_id: "d2",
-          status: "pending",
-          link_health: { state: "unknown", summary: "Not checked yet" },
-        },
-      ],
-    },
-  ];
-  const stressNamesList = [
-    "Downstairs Studio And Guest Wing Mesh AP",
-    "Upstairs Hallway Extended Wi-Fi Mesh 5GHz",
-    "Garden Office Detached Shed Link Network",
-    "Basement Workshop Concrete Wall Relay Net",
-    "Attic Loft Coverage Expansion Group 5G",
-    "Garage And Driveway Smart Camera Backhaul",
-    "Second Floor Bedroom Roaming Group Alpha",
-    "Kitchen Patio Outdoor Mesh Extension Net",
-  ];
-  const stress: MeshGroupView[] = stressNamesList.map((gName, idx) => ({
-    id: `stored:${idx + 1}`,
-    name: gName,
-    derived: idx % 3 === 1,
-    link_health:
-      idx === 0
-        ? { state: "weak", summary: "One link has weak signal" }
-        : { state: "ok", summary: "Healthy" },
-    members: [
-      {
-        device_id: "d2",
-        device_name: "Living Room Primary Wireless Access Point",
-        backhaul: "wired",
-        status: "ready",
-        link_health: { state: "ok", summary: "Healthy" },
-      },
-      {
-        device_id: "d5",
-        device_name: "Basement Workshop Extended Access Point1",
-        backhaul: "wifi",
-        parent_device_id: "d2",
-        status: idx === 0 ? "pending" : "ready",
-        link_health:
-          idx === 0
-            ? { state: "weak", summary: "Weak signal", signal_dbm: -78, peers: 1 }
-            : { state: "ok", summary: "Healthy", signal_dbm: -61, peers: 1 },
-      },
-    ],
-  }));
-  demoMeshGroupsState = demoHas("stress") ? stress : normal;
-  return demoMeshGroupsState;
-}
 const stressNames = ["Basement workshop access point", "Top floor guest bedroom point"];
 const stressClients = Array.from({ length: 8 }, (_, i) => {
   const dev = i % 2 ? "d6" : "d5";
@@ -6186,23 +6075,168 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.MeshApplyResponse,
     ];
   if (p === "/api/network/mesh-groups" && method === "GET") {
-    if (!demoHas("mesh-groups")) return [404, { error: "Not available in the demo" }];
-    return [
-      200,
+    if (!demoHas("mesh-join")) return [404, { error: "Not available in the demo" }];
+    const normalGroups: MeshGroupList["groups"] = [
       {
-        groups: getDemoMeshGroups(),
-        can_start_new: true,
-        default_name: "Home Wi-Fi",
-      } satisfies MeshGroupList,
+        id: "stored:1",
+        name: "Home Wi-Fi",
+        derived: false,
+        link_health: { state: "ok", summary: "All links healthy" },
+        members: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            backhaul: "wired",
+            status: "ready",
+            link_health: { state: "ok" },
+          },
+          {
+            device_id: "d3",
+            device_name: "Hallway AP",
+            backhaul: "wired",
+            status: "ready",
+            link_health: { state: "ok" },
+          },
+        ],
+      },
+      {
+        id: "derived:a1",
+        name: "Guest Wing",
+        derived: true,
+        link_health: { state: "ok" },
+        members: [
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            backhaul: "wired",
+            status: "ready",
+            link_health: { state: "ok" },
+          },
+          {
+            device_id: "d4",
+            device_name: "Guest AP",
+            backhaul: "wifi",
+            parent_device_id: "d2",
+            status: "ready",
+            link_health: { state: "ok", signal_dbm: -61, peers: 1 },
+          },
+        ],
+      },
     ];
+    const stressGroups: MeshGroupList["groups"] = [
+      "Downstairs Studio And Guest Wing Mesh AP",
+      "Upstairs Hallway Extended Wi-Fi Mesh 5GHz",
+      "Garden Office Detached Shed Link Network",
+      "Basement Workshop Concrete Wall Relay Net",
+      "Attic Loft Coverage Expansion Group 5G",
+      "Garage And Driveway Smart Camera Backhaul",
+      "Second Floor Bedroom Roaming Group Alpha",
+      "Kitchen Patio Outdoor Mesh Extension Net",
+    ].map((gName, idx) => ({
+      id: `stored:${idx + 1}`,
+      name: gName,
+      derived: false,
+      link_health: { state: "ok" },
+      members: [
+        {
+          device_id: "d2",
+          device_name: "Living room AP",
+          backhaul: idx % 2 === 0 ? "wired" : "wifi",
+          status: "ready",
+          link_health: { state: "ok" },
+        },
+        {
+          device_id: "d3",
+          device_name: "Hallway AP",
+          backhaul: idx % 2 === 0 ? "wired" : "wifi",
+          status: "ready",
+          link_health: { state: "ok" },
+        },
+      ],
+    }));
+    const list: MeshGroupList = {
+      groups: demoHas("stress") ? stressGroups : normalGroups,
+      can_start_new: !demoHas("mesh-no-new"),
+      default_name: "Home Wi-Fi",
+    };
+    return [200, list];
+  }
+  if (p === "/api/network/mesh-groups/plan" && method === "POST") {
+    if (!demoHas("mesh-join")) return [404, { error: "Not available in the demo" }];
+    const backhaul = body?.backhaul === "wifi" ? "wifi" : "wired";
+    const blocked = demoHas("mesh-blocker");
+    const plan: MeshGroupPlan = {
+      device_id: String(body?.device_id ?? "d-new"),
+      mode: body?.mode === "new" ? "new" : "join",
+      group_id: typeof body?.group_id === "string" ? body.group_id : undefined,
+      group_name:
+        typeof body?.name === "string" && body.name.trim()
+          ? body.name.trim()
+          : demoHas("stress")
+            ? "Downstairs Studio And Guest Wing Mesh AP"
+            : "Home Wi-Fi",
+      backhaul,
+      partner_device_id:
+        typeof body?.partner_device_id === "string" ? body.partner_device_id : "d2",
+      steps: stepsForBackhaul(backhaul),
+      blockers: blocked
+        ? ["Every member needs the same full wpad-mesh package before a Wi-Fi link can be set up."]
+        : [],
+      warnings:
+        backhaul === "wifi"
+          ? [
+              "This adds a second Wi-Fi hop; speed behind this access point is halved again. Use a cable if you can.",
+              "A Wi-Fi mesh uses one shared 5 GHz channel; the current channel spread will be undone.",
+            ]
+          : [],
+      ready: !blocked,
+    };
+    return [200, plan];
+  }
+  if (p === "/api/network/mesh-groups/commit" && method === "POST") {
+    if (!demoHas("mesh-join")) return [404, { error: "Not available in the demo" }];
+    const backhaul = body?.backhaul === "wifi" ? "wifi" : "wired";
+    const out: MeshGroupCommitResponse = {
+      group_id: 1,
+      group_name: typeof body?.group_name === "string" ? body.group_name : "Home Wi-Fi",
+      members: [
+        {
+          device_id: String(body?.device_id ?? "d-new"),
+          device_name: "Hallway AP",
+          backhaul,
+          status: "pending",
+          link_health: {},
+        },
+      ],
+      steps: stepsForBackhaul(backhaul),
+      pending: true,
+    };
+    return [201, out];
+  }
+  if (p === "/api/device-bootstrap/probe" && method === "POST")
+    return [200, { host_key_fingerprint: "SHA256:demoFingerprint1234567890abcdef" }];
+  if (p === "/api/device-bootstrap" && method === "POST") {
+    const newDev: T.Device = {
+      id: "d-new",
+      name: typeof body?.name === "string" && body.name.trim() ? body.name.trim() : "Hallway AP",
+      address: typeof body?.address === "string" ? body.address : "192.168.1.24",
+      model: "TP-Link Archer AX23",
+      firmware: "OpenWrt 24.10.4",
+      status: "online",
+      last_seen_at: now(),
+      enrollable: false,
+      config_drift: false,
+      role: body?.role === "router" ? "router" : "access_point",
+      dhcp_host: Boolean(body?.dhcp_host),
+      has_key: true,
+      wifi_absent: false,
+    };
+    return [201, newDev];
   }
   m = p.match(/^\/api\/network\/mesh-groups\/([^/]+)\/members\/([^/]+)$/);
   if (m && method === "DELETE") {
-    if (!demoHas("mesh-groups")) return [404, { error: "Not available in the demo" }];
+    if (!demoHas("mesh-join")) return [404, { error: "Not available in the demo" }];
     if (demoHas("mesh-leave-unavail")) return [405, { error: "Method not allowed" }];
-    const groupId = decodeURIComponent(m[1]);
-    const deviceId = decodeURIComponent(m[2]);
-    demoMeshGroupsState = removeMemberFromGroups(getDemoMeshGroups(), groupId, deviceId);
     return [204, {}];
   }
   if (p === "/api/triage/runbooks")
