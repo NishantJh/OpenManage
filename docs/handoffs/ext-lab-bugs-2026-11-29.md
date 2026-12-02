@@ -6,6 +6,8 @@ Rules: [ext-round-12](ext-round-12.md) "Base rules". One PR per slice, branch `e
 
 ## Slices (independent, any order)
 
+Status 2026-12-02: LB1-LB7 all still open on main (checked). Owner: DeepSeek. Suggested order: LB3, LB1, LB4, LB5, LB6, LB2, LB7 (LB3 unblocks Neon N3; LB4-LB6 block lab L11 and L12). Batch into 2 PRs max (LB1+LB2+LB7 'status and backup'; LB3-LB6 'probe, SQM, refresh store'), one commit per slice.
+
 - **LB1 rotate-key re-keys backup digest** (severity high: old backups unrestorable).
   Where: `cmd/openmanage/rotate_key.go:51` (`device_backups.ciphertext` target only re-seals); digest is `backupDigest(key, contentDigest)` (`device_backups.go:93`), checked at `device_restore.go:266`.
   Fix: in the same transaction, decrypt each archive with the old key, recompute `info.ContentDigest`, write `digest = backupDigest(newKey, ...)` with the new ciphertext. Dry-run counts the digests. Mention in `docs/key-rotation.md`.
