@@ -63,6 +63,11 @@ export default function ReadAPSignals({
       <Button variant="secondary" onClick={() => void run()} disabled={!canEdit || few || busy}>
         {busy ? "Reading…" : "Read AP signals"}
       </Button>
+      {busy && (
+        <p className="fp-note" role="status">
+          Reading one access point at a time. This can take a few minutes.
+        </p>
+      )}
       {few && <p className="fp-note">Place at least two access points on the map first.</p>}
       {error && (
         <p className="fp-note" role="alert">
