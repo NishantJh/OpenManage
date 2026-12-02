@@ -10,6 +10,11 @@ import (
 
 const reachEpsilon = 0.02 // 2 %
 
+// pathLoss sums the wall losses on the straight line between two points.
+func pathLoss(ax, ay, bx, by float64, walls []reachWall, band int) float64 {
+	return pathLossT(ax, ay, bx, by, walls, lossTable{band: band})
+}
+
 func reachRayNear(t *testing.T, got, want, tolerance float64, label string) {
 	t.Helper()
 	if math.Abs(got-want) > want*tolerance {

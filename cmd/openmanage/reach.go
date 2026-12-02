@@ -445,11 +445,6 @@ func reachDistance(ax, ay, angle float64, walls []reachWall, lt lossTable, m rea
 	return cap
 }
 
-// pathLoss sums the wall losses on the straight line between two points.
-func pathLoss(ax, ay, bx, by float64, walls []reachWall, band int) float64 {
-	return pathLossT(ax, ay, bx, by, walls, lossTable{band: band})
-}
-
 func pathLossT(ax, ay, bx, by float64, walls []reachWall, lt lossTable) float64 {
 	length := math.Hypot(bx-ax, by-ay)
 	if length < 1e-9 {
