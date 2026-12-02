@@ -295,6 +295,7 @@ var readOperationBucket = map[string]string{
 	"meshScanOperation":           "OB6 dark: strongest neighbour AP per interface goes to the neighbour AP entity (wifi)",
 	"opRootPasswordState":         "not stored: OB3 check that the device password is set, shown once",
 	"sqmProbeOperation":           "OB4 dark: CPU to system/cpu and tc counters to probe/stats",
+	"opAPSpeedCheck":              "probe / ap_speed_tool: installed flag and version (storeAPSpeedTool)",
 	"connectionTableOperation":    "not stored: live connections shown once from a 10 s memory cache (B3a, allowed kind)",
 	"opTriageDNS":                 "not stored: triage text shown once (allowed kind)",
 	"wifiProbeOperation":          "not stored as a record: preflight check of the Wi-Fi package swap; its outcome is kept as a check line on the wifi_package_upgrades run",

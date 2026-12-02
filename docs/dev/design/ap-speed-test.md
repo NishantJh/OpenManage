@@ -1,0 +1,28 @@
+# AP-to-AP speed test
+
+Built dark behind `apSpeedUnlocked` (`cmd/openmanage/ap_speed_gate.go`). Lab step L16 flips it.
+
+## What it does
+Admin picks a device and a second enrolled device. OpenManage runs `iperf3` between them, both directions, 8 s each, over whatever path joins them (cable or Wi-Fi link). Result: down and up Mbit/s, resent packets, a plain grade (great 500+, good 150+, ok 50+, else slow; a slow cable hints to check cable and port).
+
+## Rules
+- User-started only. The page ticks "link busy ~20 s" first. No client is disconnected; they may slow.
+- First time: `iperf3` is missing on a device. `POST .../ap-speed/run` answers 409 with `needs_install` (device ids). The page asks per device; the admin types the device name; `POST .../ap-speed/install` runs `opkg install iperf3` or `apk add iperf3` (fixed text, device's own feeds, audited `device.ap_speed.install`).
+- Listener: `timeout 45 iperf3 -s -p 5201` in the background on the peer, stopped after the test; the timeout stops it even if the stop step never runs. Peer address travels on stdin after a private-IP check.
+- One test per device at a time (in-memory claim). One lab run at a time still applies.
+- Firewall: the peer's LAN zone must accept port 5201. A refused test says so.
+- Link kind (wired / wifi / unknown) is read from `network_links` for the direct device pair; no link row means unknown.
+
+## API (admin only, registered only while the gate is true)
+- `GET /api/devices/{id}/ap-speed`: store only: `enabled`, `installed`, `results[]` (newest first).
+- `POST /api/devices/{id}/ap-speed/install`: `{confirm_name}`.
+- `POST /api/devices/{id}/ap-speed/run`: `{peer_id, acknowledge_slowdown}` -> result, or 409 `needs_install`.
+
+## Store
+`probe / ap_speed / <peer id>` on the client device (link, down_mbps, up_mbps, retransmits, verdict, tested_at; latest per pair) and `probe / ap_speed_tool / iperf3` (installed, version, checked_at). `GET` reads only these plus `device / package`.
+
+## UI
+`ApSpeedCard.tsx` on the device page (all enrolled online devices with another enrolled online device). Simple: grade and two numbers. Expert adds resent packets and per-pair history. Mockup: `docs/mockups/ui-v3/html/ap-speed.html`.
+
+## Left
+Result history per pair, scheduled tests, UDP jitter, a whole-network matrix.

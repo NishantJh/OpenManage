@@ -2702,3 +2702,20 @@ export type RouterSetupApplyResponse = {
   passphrase?: string;
   device_password?: string;
 };
+
+export type ApSpeedLink = "wired" | "wifi" | "unknown";
+export type ApSpeedResult = {
+  peer_id: string;
+  peer_name: string;
+  link: ApSpeedLink;
+  down_mbps: number;
+  up_mbps: number;
+  retransmits: number;
+  verdict: string;
+  tested_at: string;
+};
+export type ApSpeedState = {
+  enabled: boolean;
+  installed: boolean;
+  results: ApSpeedResult[];
+};

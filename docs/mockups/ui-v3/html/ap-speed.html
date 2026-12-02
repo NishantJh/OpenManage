@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AP-to-AP speed test (UI v3 mockup)</title>
+  <link rel="stylesheet" href="ob-v3.css">
+<style>.ap-speed-form,.ap-speed-install{display:grid;gap:12px;margin-top:12px}.ap-speed-actions{display:flex;flex-wrap:wrap;gap:8px}.ap-speed-result{justify-items:start;display:grid;gap:6px;margin-top:12px;overflow-wrap:anywhere}.ap-speed-history{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}.ap-speed-history li{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;overflow-wrap:anywhere}</style></head>
+<body>
+
+  <!-- View 1: Home SQM offer card (?view=home-offer) -->
+  <div class="mock-view is-active shell" data-view="form">
+    <aside class="sidebar">
+      <div class="brand-link">
+        <div class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></div>
+        <div class="brand-text"><b>OpenManage</b><small>YOUR OPENWRT DEVICES</small></div>
+      </div>
+      <div class="nav-group">OVERVIEW</div>
+      <nav class="side-nav">
+        <a class="side-item on"><span class="side-tile ui-tile-blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span>Home</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-indigo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></span><span>Devices</span><span class="count">5</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-teal"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="2"/><path d="M18 8c0 3.6-3.9 7.4-5.4 8.8a1 1 0 0 1-1.2 0C9.9 15.4 6 11.6 6 8a6 6 0 0 1 12 0"/></svg></span><span>Map</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-green"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/></svg></span><span>Usage</span></a>
+      </nav>
+      <div class="nav-group">NETWORK</div>
+      <nav class="side-nav">
+        <a class="side-item"><span class="side-tile ui-tile-violet"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></span><span>Wi-Fi</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-amber"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></span><span>Guest Wi-Fi</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-red"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/></svg></span><span>Addresses</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-green"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></svg></span><span>Connections</span></a>
+      </nav>
+      <div class="nav-group">CARE</div>
+      <nav class="side-nav">
+        <a class="side-item"><span class="side-tile ui-tile-orange"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/></svg></span><span>Updates</span><span class="count">1</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9"/></svg></span><span>Activity</span></a>
+        <a class="side-item"><span class="side-tile"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/></svg></span><span>Settings</span></a>
+      </nav>
+      <div class="support-card">
+        <span>Free for personal use</span>
+        <div class="support-pills"><span class="support-pill">Ko-fi</span><span class="support-pill">PayPal</span></div>
+        <span>Commercial license</span>
+      </div>
+    </aside>
+    <div class="main">
+      <header class="topbar">
+        <span class="topbar-section">Device</span>
+        <div class="global-search"><span>Search devices, settings, actions</span><kbd>Ctrl K</kbd></div>
+        <div class="top-actions">
+          <div class="ui-mode"><span class="on"><span class="ui-mode-label">Simple</span></span><span><span class="ui-mode-label">Expert</span></span></div>
+          <span class="icon-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span><span class="icon-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="badge">5</span></span><span class="acct-pill"><span class="acct-avatar">DE</span><span class="acct-name">demo</span></span>
+        </div>
+      </header>
+      <main class="content"><div class="home-cols"><div class="home-col" style="max-width:368px">
+<section class="ui-card ap-speed-card">
+<div class="ui-card-head"><span class="ui-tile ui-tile-violet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span><div class="ui-card-title"><h2>Test the speed between two devices</h2><p>From Upstairs AP</p></div></div>
+<div class="ui-card-body"><p>Runs a short test between this device and another one, over the cable or the Wi-Fi link that joins them. It uses the whole link for about 20 seconds, so Wi-Fi clients on these devices may feel it slow down. Nobody is disconnected.</p><div class="ap-speed-form"><label class="ui-field"><span class="ui-field-label">Test against</span><span class="ui-select-wrap ui-select-md"><select class="ui-select"><option>Main router</option></select></span></label>
+<label class="ui-check"><input type="checkbox" checked><span><b>I understand the link is busy for about 20 seconds</b></span></label>
+<div class="ap-speed-actions"><button class="ui-btn ui-btn-primary">Run speed test</button></div>
+<p class="muted">The first time, a small test tool (iperf3) is installed on each device that does not have it yet. You confirm each install.</p></div></div>
+</section></div></div></main></div></div>
+
+<div class="mock-view shell" data-view="result">
+    <aside class="sidebar">
+      <div class="brand-link">
+        <div class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></div>
+        <div class="brand-text"><b>OpenManage</b><small>YOUR OPENWRT DEVICES</small></div>
+      </div>
+      <div class="nav-group">OVERVIEW</div>
+      <nav class="side-nav">
+        <a class="side-item on"><span class="side-tile ui-tile-blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span>Home</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-indigo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></span><span>Devices</span><span class="count">5</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-teal"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="2"/><path d="M18 8c0 3.6-3.9 7.4-5.4 8.8a1 1 0 0 1-1.2 0C9.9 15.4 6 11.6 6 8a6 6 0 0 1 12 0"/></svg></span><span>Map</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-green"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/></svg></span><span>Usage</span></a>
+      </nav>
+      <div class="nav-group">NETWORK</div>
+      <nav class="side-nav">
+        <a class="side-item"><span class="side-tile ui-tile-violet"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></span><span>Wi-Fi</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-amber"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></span><span>Guest Wi-Fi</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-red"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/></svg></span><span>Addresses</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-green"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></svg></span><span>Connections</span></a>
+      </nav>
+      <div class="nav-group">CARE</div>
+      <nav class="side-nav">
+        <a class="side-item"><span class="side-tile ui-tile-orange"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/></svg></span><span>Updates</span><span class="count">1</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9"/></svg></span><span>Activity</span></a>
+        <a class="side-item"><span class="side-tile"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/></svg></span><span>Settings</span></a>
+      </nav>
+      <div class="support-card">
+        <span>Free for personal use</span>
+        <div class="support-pills"><span class="support-pill">Ko-fi</span><span class="support-pill">PayPal</span></div>
+        <span>Commercial license</span>
+      </div>
+    </aside>
+    <div class="main">
+      <header class="topbar">
+        <span class="topbar-section">Device</span>
+        <div class="global-search"><span>Search devices, settings, actions</span><kbd>Ctrl K</kbd></div>
+        <div class="top-actions">
+          <div class="ui-mode"><span class="on"><span class="ui-mode-label">Simple</span></span><span><span class="ui-mode-label">Expert</span></span></div>
+          <span class="icon-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span><span class="icon-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="badge">5</span></span><span class="acct-pill"><span class="acct-avatar">DE</span><span class="acct-name">demo</span></span>
+        </div>
+      </header>
+      <main class="content"><div class="home-cols"><div class="home-col" style="max-width:368px">
+<section class="ui-card ap-speed-card">
+<div class="ui-card-head"><span class="ui-tile ui-tile-violet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span><div class="ui-card-title"><h2>Test the speed between two devices</h2><p>From Upstairs AP</p></div></div>
+<div class="ui-card-body"><p>Runs a short test between this device and another one, over the cable or the Wi-Fi link that joins them. It uses the whole link for about 20 seconds, so Wi-Fi clients on these devices may feel it slow down. Nobody is disconnected.</p><div class="ap-speed-form"><label class="ui-field"><span class="ui-field-label">Test against</span><span class="ui-select-wrap ui-select-md"><select class="ui-select"><option>Main router</option></select></span></label>
+<label class="ui-check"><input type="checkbox"><span><b>I understand the link is busy for about 20 seconds</b></span></label>
+<div class="ap-speed-actions"><button class="ui-btn ui-btn-primary" disabled>Run speed test</button></div>
+</div><div class="ap-speed-result" role="status"><span class="ui-pill ui-pill-ok"><i></i>Great</span><p><b>941 Mbit/s</b> down · <b>936 Mbit/s</b> up to Main router (Cable)</p><p class="muted only-expert">Resent packets: 2</p></div>
+<ul class="ap-speed-history"><li><span>Main router</span><span class="muted">Cable</span><span>941 / 936 Mbit/s</span><span class="muted only-expert">2 resent</span></li></ul></div>
+</section></div></div></main></div></div>
+
+<div class="mock-view shell" data-view="install">
+    <aside class="sidebar">
+      <div class="brand-link">
+        <div class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></div>
+        <div class="brand-text"><b>OpenManage</b><small>YOUR OPENWRT DEVICES</small></div>
+      </div>
+      <div class="nav-group">OVERVIEW</div>
+      <nav class="side-nav">
+        <a class="side-item on"><span class="side-tile ui-tile-blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span>Home</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-indigo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></span><span>Devices</span><span class="count">5</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-teal"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="2"/><path d="M18 8c0 3.6-3.9 7.4-5.4 8.8a1 1 0 0 1-1.2 0C9.9 15.4 6 11.6 6 8a6 6 0 0 1 12 0"/></svg></span><span>Map</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-green"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/></svg></span><span>Usage</span></a>
+      </nav>
+      <div class="nav-group">NETWORK</div>
+      <nav class="side-nav">
+        <a class="side-item"><span class="side-tile ui-tile-violet"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.86a10 10 0 0 1 14 0"/></svg></span><span>Wi-Fi</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-amber"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></span><span>Guest Wi-Fi</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-red"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/></svg></span><span>Addresses</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-green"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></svg></span><span>Connections</span></a>
+      </nav>
+      <div class="nav-group">CARE</div>
+      <nav class="side-nav">
+        <a class="side-item"><span class="side-tile ui-tile-orange"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/></svg></span><span>Updates</span><span class="count">1</span></a>
+        <a class="side-item"><span class="side-tile ui-tile-blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9"/></svg></span><span>Activity</span></a>
+        <a class="side-item"><span class="side-tile"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/></svg></span><span>Settings</span></a>
+      </nav>
+      <div class="support-card">
+        <span>Free for personal use</span>
+        <div class="support-pills"><span class="support-pill">Ko-fi</span><span class="support-pill">PayPal</span></div>
+        <span>Commercial license</span>
+      </div>
+    </aside>
+    <div class="main">
+      <header class="topbar">
+        <span class="topbar-section">Device</span>
+        <div class="global-search"><span>Search devices, settings, actions</span><kbd>Ctrl K</kbd></div>
+        <div class="top-actions">
+          <div class="ui-mode"><span class="on"><span class="ui-mode-label">Simple</span></span><span><span class="ui-mode-label">Expert</span></span></div>
+          <span class="icon-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span><span class="icon-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="badge">5</span></span><span class="acct-pill"><span class="acct-avatar">DE</span><span class="acct-name">demo</span></span>
+        </div>
+      </header>
+      <main class="content"><div class="home-cols"><div class="home-col" style="max-width:368px">
+<section class="ui-card ap-speed-card">
+<div class="ui-card-head"><span class="ui-tile ui-tile-violet"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span><div class="ui-card-title"><h2>Test the speed between two devices</h2><p>From Upstairs AP</p></div></div>
+<div class="ui-card-body"><p>Runs a short test between this device and another one, over the cable or the Wi-Fi link that joins them. It uses the whole link for about 20 seconds, so Wi-Fi clients on these devices may feel it slow down. Nobody is disconnected.</p><div class="ap-speed-install"><div class="ui-callout ui-callout-info"><div><b class="ui-callout-title">Install the test tool on Upstairs AP?</b><p>The first time, a small test tool (iperf3) is installed on each device that does not have it yet. You confirm each install. It adds the small package <code>iperf3</code> from the device's own software list. Nothing else changes.</p></div></div>
+<label class="ui-field"><span class="ui-field-label">Type the device name to confirm</span><input class="ui-input" placeholder="Upstairs AP"></label>
+<div class="ap-speed-actions"><button class="ui-btn ui-btn-primary" disabled>Install and continue</button><button class="ui-btn ui-btn-secondary">Cancel</button></div></div></div>
+</section></div></div></main></div></div>
+
+  
+  
+<script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var theme = q.get("theme");
+      if (theme === "dark" || theme === "light") document.documentElement.setAttribute("data-theme", theme);
+      var mode = q.get("mode");
+      if (mode === "expert" || mode === "simple") document.documentElement.setAttribute("data-mode", mode);
+      if (q.get("stress") === "1") document.documentElement.setAttribute("data-stress", "1");
+      var view = q.get("view");
+      if (view) {
+        var all = document.querySelectorAll(".mock-view");
+        var matched = false;
+        all.forEach(function (el) {
+          var on = el.getAttribute("data-view") === view;
+          el.classList.toggle("is-active", on);
+          if (on) matched = true;
+        });
+        if (!matched && all[0]) all[0].classList.add("is-active");
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 import ChangesCard from "./ChangesCard";
 import SetupPreview from "./SetupPreview";
+import ApSpeedCard from "./apspeed/ApSpeedCard";
 import SqmOfferCard from "./sqm/SqmOfferCard";
 import { useEffect, useState } from "react";
 import {
@@ -710,6 +711,7 @@ export default function DevicePage({
                 onOpenFlow={() => setWifiLinkOpen(true)}
               />
               <ChangesCard deviceId={device.id} role={role} limit={4} />
+              <ApSpeedCard role={role} device={device} devices={devices} />
               {device.role === "router" && (
                 <SqmOfferCard
                   role={role}
