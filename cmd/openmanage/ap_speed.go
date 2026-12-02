@@ -39,9 +39,12 @@ var opAPSpeedInstall = packageOperation("ap_speed_install", "Install iperf3",
 	`(opkg update >/dev/null 2>&1; opkg install `+apSpeedPackage+` 2>&1) || (apk update >/dev/null 2>&1; apk add `+apSpeedPackage+` 2>&1)`,
 	packageInstallTTL)
 
-// The server stops by itself after apSpeedServerTTL seconds even if the stop step never runs.
+// The server serves one test (-1) and a background sleep+kill ends it after apSpeedServerTTL
+// seconds even if the stop step never runs. No `timeout` applet: stock OpenWrt BusyBox lacks it.
 var opAPSpeedServe = packageOperation("ap_speed_serve", "Start speed test listener",
-	`( timeout `+strconv.Itoa(apSpeedServerTTL)+` iperf3 -s -p `+strconv.Itoa(apSpeedPort)+` </dev/null >/dev/null 2>&1 & echo $! > `+apSpeedPIDFile+` ); sleep 1; echo started`,
+	`iperf3 -s -1 -D -p `+strconv.Itoa(apSpeedPort)+` --pidfile `+apSpeedPIDFile+` </dev/null >/dev/null 2>&1; `+
+		`( sleep `+strconv.Itoa(apSpeedServerTTL)+`; [ -f `+apSpeedPIDFile+` ] && kill $(cat `+apSpeedPIDFile+`) 2>/dev/null ) </dev/null >/dev/null 2>&1 & `+
+		`sleep 1; echo started`,
 	healthCheckTimeout)
 
 var opAPSpeedStop = packageOperation("ap_speed_stop", "Stop speed test listener",
@@ -55,7 +58,7 @@ func apSpeedClientOp(reverse bool) operation {
 		flag, name = " -R", "ap_speed_down"
 	}
 	op := packageOperation(name, "Run speed test",
-		`read ip; timeout 30 iperf3 -c "$ip" -p `+strconv.Itoa(apSpeedPort)+` -t `+strconv.Itoa(apSpeedSeconds)+` -i 0 -J`+flag+` </dev/null 2>&1`,
+		`read ip; iperf3 -c "$ip" -p `+strconv.Itoa(apSpeedPort)+` -t `+strconv.Itoa(apSpeedSeconds)+` --connect-timeout 10000 -i 0 -J`+flag+` </dev/null 2>&1`,
 		time.Minute)
 	op.OutputLimit = 16 * 1024
 	return op

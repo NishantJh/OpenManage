@@ -8,7 +8,7 @@ Admin picks a device and a second enrolled device. OpenManage runs `iperf3` betw
 ## Rules
 - User-started only. The page ticks "link busy ~20 s" first. No client is disconnected; they may slow.
 - First time: `iperf3` is missing on a device. `POST .../ap-speed/run` answers 409 with `needs_install` (device ids). The page asks per device; the admin types the device name; `POST .../ap-speed/install` runs `opkg install iperf3` or `apk add iperf3` (fixed text, device's own feeds, audited `device.ap_speed.install`).
-- Listener: `timeout 45 iperf3 -s -p 5201` in the background on the peer, stopped after the test; the timeout stops it even if the stop step never runs. Peer address travels on stdin after a private-IP check.
+- Listener: `iperf3 -s -1 -D` on the peer (one test), stopped after it; a background sleep+kill stops it after 45 s even if the stop step never runs. No BusyBox `timeout` dependency (stock OpenWrt lacks it). Peer address travels on stdin after a private-IP check.
 - One test per device at a time (in-memory claim). One lab run at a time still applies.
 - Firewall: the peer's LAN zone must accept port 5201. A refused test says so.
 - Link kind (wired / wifi / unknown) is read from `network_links` for the direct device pair; no link row means unknown.

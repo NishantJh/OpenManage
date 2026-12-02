@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseIperf(t *testing.T) {
 	out := `warning line
@@ -58,5 +61,19 @@ func TestAPSpeedCheckAndClaim(t *testing.T) {
 func TestAPSpeedLinkWord(t *testing.T) {
 	if linkWord(mediumCable) != "wired" || linkWord(mediumWifiBackhaul) != "wifi" || linkWord("") != "unknown" {
 		t.Fatal("link words")
+	}
+}
+
+// Stock OpenWrt BusyBox has no `timeout` applet (lab L16 502).
+func TestAPSpeedCommandsAvoidTimeoutApplet(t *testing.T) {
+	for _, op := range apSpeedOperations {
+		for _, w := range strings.Fields(strings.NewReplacer("(", " ", ";", " ", "`", " ").Replace(op.command)) {
+			if w == "timeout" {
+				t.Errorf("%s uses the BusyBox-less timeout applet", op.Name)
+			}
+		}
+	}
+	if !strings.Contains(opAPSpeedServe.command, "iperf3 -s -1 -D") {
+		t.Error("server must be one-off and daemonised")
 	}
 }
