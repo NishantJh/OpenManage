@@ -1854,6 +1854,13 @@ tr.selected td {
   color: var(--primary-text);
   font-weight: var(--fw-semibold);
 }
+@media (max-width: 560px) {
+  .fp-reach-note .ui-btn-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
 .fp-reach-side {
   display: grid;
   gap: 4px;
