@@ -18,6 +18,7 @@ import WifiSuggestions from "./WifiSuggestions";
 import WifiAccessPoints from "./WifiAccessPoints";
 import WifiScore from "./WifiScore";
 import WifiUsteerCard from "./WifiUsteerCard";
+import MeshGroupsCard from "./mesh/MeshGroupsCard";
 import { Callout, Disclosure, Tabs, WidgetBoundary } from "./ui";
 
 type Tab = "networks" | "clients" | "roaming" | "channels";
@@ -170,6 +171,13 @@ export default function WifiPage({
                   onOpenRoaming={() => changeTab("roaming")}
                   onChanged={onChanged}
                 />
+                <WidgetBoundary name="Mesh">
+                  <MeshGroupsCard
+                    role={role}
+                    simple={simple}
+                    onOpenRoaming={() => changeTab("roaming")}
+                  />
+                </WidgetBoundary>
               </div>
               {isAdmin && (
                 <div className="ui-device-col">
