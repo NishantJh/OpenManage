@@ -8,7 +8,6 @@ import {
   groupParts,
   planBulkWallChange,
   sideJoinState,
-  wallBlocks,
   wallChoices,
   wallScopeChoices,
   wallSideName,
@@ -74,7 +73,7 @@ export default function WallsTab({
           {rooms.length > 0 && (
             <>
               <div className="fp-wall-grid">
-                <Field label="Set to" help={wallBlocks[bulkWall]}>
+                <Field label="Set to">
                   <span className="fp-wall-choice">
                     <span className={"fp-wall-swatch fp-wall-" + bulkWall} aria-hidden="true" />
                     <Select<WallMaterial>

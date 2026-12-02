@@ -135,3 +135,14 @@ WD1-WD3 need no device and can land any time. WD4 waits on AP scanning. Docs to 
 1. New door: `wood` + `open`.
 2. No `varies`. The user flips each door open / closed on the map; range redraws live.
 3. WD5 (free walls, overrides) and WD6 (between floors) are in v1.
+
+## 9. Follow-up slice WD4: AP-to-AP readings (not built)
+
+Needs data the store does not hold today. Build order:
+
+1. **Store bucket:** a typed bucket `wifi / neighbour_scan` (device id, band, neighbour BSSID, SSID, signal dBm, channel, read time), filled by one read per AP of its neighbour scan (`iw dev <phy> scan` or hostapd 802.11k beacon report). Typed fields only; consumers read the store, never the device (device-data rule).
+2. **BSSID map:** match each neighbour BSSID to a placed AP via the stored radio BSSIDs (`wifi / radio`); drop unknowns.
+3. **Fit input:** each matched pair is one more fit point (known positions, wall loss on the straight line, measured dBm), added to the room readings in `fitPoints` (`cmd/openmanage/reach_fit.go`).
+4. **Done when:** a lab shim with a canned scan maps BSSIDs and changes the fit; device-data section 8 lists the bucket.
+
+Until then the fit uses room readings only.
