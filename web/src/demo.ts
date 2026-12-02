@@ -6414,8 +6414,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
                 ? [
                     {
                       device_id: "d3",
-                      device_name: "Hallway AP",
-                      radio: "radio1",
+                      device_name: "Upstairs AP",
+                      radio: "radio0",
                       band: "5g",
                       channel: 36,
                       action: "keep",
