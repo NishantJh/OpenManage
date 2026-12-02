@@ -376,7 +376,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/network/mesh", a.getNetworkMesh)
 	// The apply ships on main and the Link by Wi-Fi card uses it; only the new pre-check
 	// and preview routes are dark until the two-device lab run.
-	handleLong("POST /api/network/mesh/apply", time.Duration(meshRollbackSeconds+120)*time.Second, a.applyNetworkMesh)
+	handleLong("POST /api/network/mesh/apply", meshApplyBudget(meshMaxNodes), a.applyNetworkMesh)
 	if wifiLinkUnlocked {
 		handle("POST /api/network/mesh/precheck", a.precheckNetworkMesh)
 		handle("POST /api/network/mesh/preview", a.previewNetworkMesh)

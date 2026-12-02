@@ -79,6 +79,13 @@ func (a *app) ingestMeshUplink(ctx context.Context, source, deviceID string, u m
 	a.ingestFactRecord(ctx, source, deviceID, deviceRecord{Category: "wifi", Entity: entityMeshUplink, Key: "uplink", Fields: f}, false)
 }
 
+// ingestMeshPeerProbe stores the mesh peer count from a peer-only probe. It merges, so the
+// uplink fields an earlier full probe stored are kept.
+func (a *app) ingestMeshPeerProbe(ctx context.Context, source, deviceID string, probe meshPeerProbe) {
+	a.ingestFactRecord(ctx, source, deviceID, deviceRecord{Category: "wifi", Entity: entityMeshUplink, Key: "uplink",
+		Fields: map[string]string{"mesh_peers": strconv.Itoa(probe.Peers)}}, true)
+}
+
 // ingestNeighSync stores whether the 802.11k neighbour report daemon runs and its neighbour
 // counts per radio.
 func (a *app) ingestNeighSync(ctx context.Context, source, deviceID string, running bool, neighbours map[string]int) {

@@ -30,6 +30,15 @@ type stagedApplySpec struct {
 	// Open makes the fresh connection used for the read-back; default is a plain
 	// connection to Target.
 	Open func() (*deviceSession, error)
+	// RollbackOpen, when set, is the connection used to roll back; default is Open. A step
+	// that waits for a service to come back (STP) uses a plain connection for the rollback so
+	// a still rebuilding bridge does not block the undo.
+	RollbackOpen func() (*deviceSession, error)
+	// HoldOff delays the first fresh connection after the apply. Zero uses applyHoldOff.
+	HoldOff time.Duration
+	// OpenRetryFor keeps retrying the fresh connection until this long after the apply. Zero
+	// means one attempt, as before.
+	OpenRetryFor time.Duration
 	// Verify checks the live state on the fresh connection and returns why it does not
 	// match, or "". appliedAt is when the device accepted the apply.
 	Verify func(verify *deviceSession, appliedAt time.Time) string
@@ -123,6 +132,9 @@ func beginStagedApply(s *stagedApplySpec) (h *stagedApplyHandle, outcome, detail
 		return nil, "failed", s.OpenFailMsg, time.Time{}
 	}
 	h = &stagedApplyHandle{session: session, rpcID: rpc.ID, open: s.Open, rollback: s.Rollback}
+	if s.RollbackOpen != nil {
+		h.open = s.RollbackOpen
+	}
 	destroy := func() {
 		if !s.NoDestroy {
 			session.runWrite(opSessionDestroy, map[string]string{"ubus_rpc_session": rpc.ID})
@@ -252,6 +264,11 @@ var (
 	applySecondVerifyAfter = 12 * time.Second // second fresh connection, after the reload settled
 	applyConfirmMargin     = 15 * time.Second // confirm must be sent this long before the rollback fires
 	applyHealthPoll        = 3 * time.Second
+	// openRetryEvery is how often a step that waits for a service to come back retries the
+	// fresh connection (STP bridge rebuild).
+	openRetryEvery = 3 * time.Second
+	// openRetryDeadlineMargin stops retrying this long before the confirm deadline.
+	openRetryDeadlineMargin = 20 * time.Second
 	// A DFS radio is off for the channel availability check, so its health step follows the
 	// handoff timings: poll every 4 s and keep a 20 s margin before the rollback fires.
 	dfsHealthPoll    = 4 * time.Second
@@ -278,6 +295,9 @@ type settleSteps struct {
 	appliedAt, deadline time.Time
 	second              bool
 	poll                time.Duration // health poll interval; 0 uses applyHealthPoll
+	holdOff             time.Duration // first reconnect delay; 0 uses applyHoldOff
+	openRetryUntil      time.Time     // when set, retry the fresh connection until this time
+	openRetryEvery      time.Duration // retry interval; 0 uses openRetryEvery
 	openFailMsg         string
 	open                func() (*deviceSession, error)
 	verify              func(*deviceSession, time.Time) string
@@ -293,12 +313,43 @@ func (c settleSteps) waitUntil(t time.Time) {
 	}
 }
 
+// openWithRetry opens the fresh connection, retrying until openRetryUntil when it is set. A
+// step that rebuilds a service (STP) uses this so a 30 s bridge rebuild is not read as a lost
+// device.
+func (c settleSteps) openWithRetry() (*deviceSession, error) {
+	sess, err := c.open()
+	if err == nil || c.openRetryUntil.IsZero() {
+		return sess, err
+	}
+	every := c.openRetryEvery
+	if every <= 0 {
+		every = openRetryEvery
+	}
+	// A retry started late can run past the confirm deadline (each try may take 20 s), which
+	// would force a rollback; stop retrying 20 s before it.
+	until := c.openRetryUntil
+	if !c.deadline.IsZero() {
+		if capAt := c.deadline.Add(-openRetryDeadlineMargin); capAt.Before(until) {
+			until = capAt
+		}
+	}
+	for err != nil && c.now().Before(until) {
+		c.sleep(every)
+		sess, err = c.open()
+	}
+	return sess, err
+}
+
 // run waits for the reload, verifies over a fresh connection (twice for network-class
 // changes), polls service health, and refuses to hand back a session once the confirm
 // deadline has passed. It returns the session to confirm over, or the reason to roll back.
 func (c settleSteps) run() (*deviceSession, string) {
-	c.waitUntil(c.appliedAt.Add(applyHoldOff))
-	sess, err := c.open()
+	hold := c.holdOff
+	if hold <= 0 {
+		hold = applyHoldOff
+	}
+	c.waitUntil(c.appliedAt.Add(hold))
+	sess, err := c.openWithRetry()
 	if err != nil {
 		return nil, c.openFailMsg
 	}
@@ -309,7 +360,7 @@ func (c settleSteps) run() (*deviceSession, string) {
 	if c.second {
 		c.closeSession(sess)
 		c.waitUntil(c.appliedAt.Add(applySecondVerifyAfter))
-		if sess, err = c.open(); err != nil {
+		if sess, err = c.openWithRetry(); err != nil {
 			return nil, "OpenManage lost the device again after it reloaded"
 		}
 		if reason := c.verify(sess, c.appliedAt); reason != "" {
@@ -351,9 +402,14 @@ func settleAfterApply(s *stagedApplySpec, h *stagedApplyHandle, appliedAt time.T
 	if window := time.Duration(s.Rollback) * time.Second; margin > window/2 {
 		margin = window / 2
 	}
+	var openRetryUntil time.Time
+	if s.OpenRetryFor > 0 {
+		openRetryUntil = appliedAt.Add(s.OpenRetryFor)
+	}
 	return settleSteps{
 		appliedAt: appliedAt, deadline: appliedAt.Add(time.Duration(s.Rollback)*time.Second - margin),
 		second: touchesNetwork(s.Touched), poll: poll, openFailMsg: s.ReconnectFailMsg,
+		holdOff: s.HoldOff, openRetryUntil: openRetryUntil, openRetryEvery: openRetryEvery,
 		open: s.Open, verify: s.Verify, health: s.Health,
 		closeSession: func(d *deviceSession) { d.Close() },
 		now:          time.Now, sleep: time.Sleep,
