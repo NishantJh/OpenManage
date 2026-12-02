@@ -1,0 +1,15 @@
+# Addresses (IPAM)
+
+Part of the [docs](../README.md). Deeper: [addresses design](../dev/design/addresses.md).
+
+## Instead of the terminal
+Without OpenManage: read `/tmp/dhcp.leases`, compare across routers, edit `/etc/config/dhcp` host sections by hand. With OpenManage: a list of conflicts with a plain-words fix button each, and reservations in one click.
+
+## What it does
+- Lists subnets and every address, and keeps the last poll across restarts.
+- Finds **conflicts** (two devices, one address) and explains each fix.
+- **Reservations:** pin a device to an address.
+- **DHCP cleanup** and pool suggestions; one **Check my addresses** queue with Skip and Later.
+- Optional **automatic rules**, off by default, rate limited, audited and undoable. They never move a connected device.
+
+Changes you start are previewed and undoable like all [settings](backups-and-settings.md).
