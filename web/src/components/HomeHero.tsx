@@ -1,5 +1,5 @@
 import { LifeBuoy, Sun } from "lucide-react";
-import type { AttentionItem, Device, RouterKind } from "../types";
+import type { AttentionItem, Device, RouterKind, WifiQualityWord } from "../types";
 import { Button } from "./ui";
 import { NetworkPicture } from "./NetworkPicture";
 
@@ -38,6 +38,7 @@ export default function HomeHero({
   greeting,
   apOnly = false,
   routerKind = "unknown",
+  wifiQualityWord = null,
   onFix,
   onChecks,
   onTroubleshoot,
@@ -50,6 +51,7 @@ export default function HomeHero({
   greeting?: string;
   apOnly?: boolean;
   routerKind?: RouterKind;
+  wifiQualityWord?: WifiQualityWord | null;
   onFix: (first: AttentionItem) => void;
   onChecks: () => void;
   onTroubleshoot?: () => void;
@@ -75,6 +77,7 @@ export default function HomeHero({
         <p>
           {online} of {devices.length} devices online
           {clientsNow !== null && ", " + clientsNow + " phones and laptops connected"}
+          {wifiQualityWord && ` · Wi-Fi: ${wifiQualityWord}`}
         </p>
         <div className="home-hero-actions">
           {items.length > 0 ? (
