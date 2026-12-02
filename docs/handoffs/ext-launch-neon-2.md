@@ -10,6 +10,8 @@ B3 and AO (held by owner until lab tests) land **dark**: backend gate const in i
 ## Order
 NB1 -> NB2 -> NB3 -> NB4 -> NB5 -> NB6 -> NB7 (NB5 waits for DeepSeek B2; NB7 waits for DeepSeek B5). One PR per task, branch `ext/<function>`, draft, `[ext]` title.
 
+Status 2026-12-02: NB1 (#871), NB2 (#719), NB3 (#874), NB5 (#872), NB6 (PWA, merged) and NB7 (#873) are done. **Open: NB4 only** (see below).
+
 ## NB1. W5 duplicate CSS (decided option c)
 Spec: [ext-css-dedupe.md](ext-css-dedupe.md), tasks T1-T5 in order. Done when: its gates pass, pixel diff zero.
 

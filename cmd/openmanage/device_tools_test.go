@@ -23,7 +23,7 @@ func TestValidToolTarget(t *testing.T) {
 }
 
 func TestToolRateLimitIsPerUser(t *testing.T) {
-	t.Parallel()
+	// Serial: the test swaps a package-level variable.
 	toolRuns = newSendRateLimiter(2, time.Minute)
 	now := time.Now()
 	if ok, _ := toolRuns.allow("user-a", now); !ok {

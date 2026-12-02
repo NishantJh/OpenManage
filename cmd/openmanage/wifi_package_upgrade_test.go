@@ -427,7 +427,7 @@ func (r wifiScriptRun) flag(t *testing.T, name string) {
 }
 
 func TestWifiSwapScript(t *testing.T) {
-	t.Parallel()
+	// Serial: the test swaps a package-level variable.
 	for _, manager := range []string{"opkg", "apk"} {
 		manager := manager
 		t.Run(manager, func(t *testing.T) {
