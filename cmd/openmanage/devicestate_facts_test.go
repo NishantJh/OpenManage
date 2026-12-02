@@ -49,6 +49,29 @@ func TestFactsFromManifestPlacesEverything(t *testing.T) {
 	}
 }
 
+// A Refresh fills the device/package bucket.
+func TestRefreshStoresPackages(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	deviceID := ids["AP1"]
+	read := func(context.Context, string) (refreshRead, error) {
+		return refreshRead{
+			ConfigText: freshRouter,
+			Packages: []firmwarePackage{
+				{Name: "sqm-scripts", Version: "1.0", UserInstalled: true},
+				{Name: "kmod-sched-cake", Version: "2.0"},
+			},
+		}, nil
+	}
+	res := a.refreshDeviceWith(ctx, deviceID, read)
+	if !res.OK {
+		t.Fatalf("refresh = %+v", res)
+	}
+	if n := countRecords(t, a, deviceID, `category='device' AND entity='package'`); n != 2 {
+		t.Fatalf("package records = %d, want 2", n)
+	}
+}
+
 func TestObservationRecordsRoundTrip(t *testing.T) {
 	recs := observationRecords(ipamObservation{
 		Leases: []ipamLease{{MAC: "aa:bb:cc:00:00:01", IP: "192.168.1.50", Hostname: "tv"}},

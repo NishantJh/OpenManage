@@ -21,6 +21,18 @@ func readInventoryFixture(t *testing.T, name string) string {
 	return string(data)
 }
 
+func TestParseInstalledPackages(t *testing.T) {
+	t.Parallel()
+	out := "@@installed\nsqm-scripts\t1.0\tuser\nkmod-sched-cake\t2.0\t-\nnot a package line\n"
+	pkgs := parseInstalledPackages(out)
+	if len(pkgs) != 2 || pkgs[0].Name != "kmod-sched-cake" || pkgs[1].Name != "sqm-scripts" || !pkgs[1].UserInstalled {
+		t.Fatalf("packages = %+v", pkgs)
+	}
+	if got := parseInstalledPackages("@@installed\n"); len(got) != 0 {
+		t.Fatalf("empty list = %+v", got)
+	}
+}
+
 // The fixtures are the real command output from the OpenWrt rootfs containers the lab
 // uses. Containers have no /rom and no board_name, so ROM comparisons are unknown.
 func TestParseFirmwareInventoryOpkgFixture(t *testing.T) {
