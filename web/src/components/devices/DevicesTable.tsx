@@ -10,8 +10,9 @@ import {
 } from "lucide-react";
 import { navigate } from "../../nav";
 import { hasManagedRouter, routerKindWords } from "../../networkMode";
-import type { Device, RouterKind } from "../../types";
+import type { Device, Role, RouterKind } from "../../types";
 import StateFreshness from "../StateFreshness";
+import { findRouterCandidate } from "../setup/routerSetupHelpers";
 import { filterByChip, needsYou, statusText, statusTone, type DeviceChip } from "./deviceFilters";
 import {
   Button,
@@ -49,6 +50,9 @@ export default function DevicesTable({
   expert = false,
   apOnly = false,
   routerKind = "unknown",
+  role = "readonly",
+  routerSetupUnlocked = false,
+  onSetupRouter,
 }: {
   devices: Device[];
   filtered: Device[];
@@ -66,7 +70,12 @@ export default function DevicesTable({
   expert?: boolean;
   apOnly?: boolean;
   routerKind?: RouterKind;
+  role?: Role;
+  routerSetupUnlocked?: boolean;
+  onSetupRouter?: (device: Device | null) => void;
 }) {
+  const showRouterSetup = role === "admin" && routerSetupUnlocked && Boolean(onSetupRouter);
+  const routerTarget = showRouterSetup ? findRouterCandidate(devices) : null;
   const allKeys = ["device", "role", "status", "address", "firmware", "seen", "open"];
   const columnLabels: Record<string, string> = {
     device: "Device",
@@ -153,6 +162,15 @@ export default function DevicesTable({
             value={roleFilter}
             onChange={setRoleFilter}
           />
+          {showRouterSetup && (
+            <Button
+              variant="secondary"
+              className="router-setup-entry-btn"
+              onClick={() => onSetupRouter?.(routerTarget)}
+            >
+              Set up this router
+            </Button>
+          )}
         </div>
         {expert && onColumns && (
           <div className="devices-columns">

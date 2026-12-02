@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Wand2 } from "lucide-react";
+import { Wand2, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
-import type { Device } from "../types";
+import { useOptionalNetworkState } from "../networkState";
+import type { Device, MeshView } from "../types";
 import { Button, Callout, Card, Checkbox, Field, FlowShell, SecretOnceCard, TextInput } from "./ui";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
+import WifiLinkFlow from "./mesh/WifiLinkFlow";
+import { apHasNoCable, wifiLinkGateOpen } from "./mesh/wifiLinkHelpers";
 
 // "Set up this access point" (OB1, OB2). Up to a few questions, then the plan OpenManage would
 // make, item by item, each with a reason and a tick. The preview is built on the server from what
@@ -95,14 +98,27 @@ export default function SetupPreview({
   compact = false,
   inline = false,
   onDone,
+  meshView: meshViewProp,
+  hasCableLink,
+  onOpenWifiLink,
+  initialOpen = false,
+  initialStep = 1,
+  initialRun = null,
 }: {
   device: Device;
   compact?: boolean;
   inline?: boolean;
   onDone?: () => void;
+  meshView?: MeshView | null;
+  hasCableLink?: boolean;
+  onOpenWifiLink?: () => void;
+  initialOpen?: boolean;
+  initialStep?: number;
+  initialRun?: SetupRun | null;
 }) {
-  const [open, setOpen] = useState(inline);
-  const [step, setStep] = useState(1);
+  const netLinks = useOptionalNetworkState()?.state?.links;
+  const [open, setOpen] = useState(inline || initialOpen);
+  const [step, setStep] = useState(initialStep);
   const [country, setCountry] = useState("");
   const [ssid, setSsid] = useState("");
   const [name, setName] = useState(device.name);
@@ -112,12 +128,37 @@ export default function SetupPreview({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [ack, setAck] = useState(false);
-  const [run, setRun] = useState<SetupRun | null>(null);
+  const [run, setRun] = useState<SetupRun | null>(initialRun);
   const [password, setPassword] = useState("");
   const [saved, setSaved] = useState(false);
   const [router, setRouter] = useState("");
+  const [fetchedMeshView, setFetchedMeshView] = useState<MeshView | null>(null);
+  const [wifiLinkOpen, setWifiLinkOpen] = useState(false);
   const answers = useRef<Record<string, string>>({});
   const noun = device.role === "router" ? "router" : "access point";
+  const effectiveMeshView = meshViewProp !== undefined ? meshViewProp : fetchedMeshView;
+  const showNoCableLinkCard =
+    device.role !== "router" &&
+    wifiLinkGateOpen(effectiveMeshView) &&
+    apHasNoCable(device.id, netLinks, effectiveMeshView, hasCableLink);
+
+  useEffect(() => {
+    if (!open || device.role === "router" || meshViewProp !== undefined) return;
+    let live = true;
+    void apiJSON<MeshView>(
+      "/api/network/mesh",
+      "GET",
+      undefined,
+      "Could not load Wi-Fi link readiness",
+    )
+      .then((mv) => {
+        if (live) setFetchedMeshView(mv);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [open, device.role, meshViewProp]);
 
   const next = nextApProfile(known);
   function ask(answers: Record<string, string>) {
@@ -370,6 +411,34 @@ export default function SetupPreview({
               <SecretOnceCard value={password} saved={saved} onSaved={setSaved} />
             </>
           )}
+          {(run.status === "done" || run.status === "partial") && showNoCableLinkCard && (
+            <Card
+              icon={<Wifi size={16} aria-hidden="true" />}
+              tone="violet"
+              title="This access point has no cable. Link it by Wi-Fi?"
+              subtitle="Use a cable if you can — wired links are faster and steadier."
+              action={
+                <Button
+                  size="sm"
+                  disabled={Boolean(password && !saved)}
+                  onClick={() => {
+                    setOpen(false);
+                    setRun(null);
+                    setPassword("");
+                    if (onOpenWifiLink) onOpenWifiLink();
+                    else setWifiLinkOpen(true);
+                  }}
+                >
+                  Link by Wi-Fi
+                </Button>
+              }
+            >
+              <p className="muted">
+                If no Ethernet cable reaches this spot, use a temporary setup cable to link{" "}
+                {device.name} wirelessly.
+              </p>
+            </Card>
+          )}
           <div className="modal-actions">
             <Button
               variant="primary"
@@ -439,6 +508,13 @@ export default function SetupPreview({
         >
           {stepsBody}
         </FlowShell>
+      )}
+      {wifiLinkOpen && !onOpenWifiLink && (
+        <WifiLinkFlow
+          device={device}
+          initialMeshView={effectiveMeshView}
+          onClose={() => setWifiLinkOpen(false)}
+        />
       )}
     </>
   );

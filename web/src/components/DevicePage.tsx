@@ -1,5 +1,6 @@
 import ChangesCard from "./ChangesCard";
 import SetupPreview from "./SetupPreview";
+import SqmOfferCard from "./sqm/SqmOfferCard";
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -20,6 +21,8 @@ import {
   Terminal,
   Trash2,
   Users,
+  Wifi,
+  Wand2,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { apiJSON } from "../api";
@@ -34,6 +37,7 @@ import type {
   DeviceBackup,
   Device,
   HealthDetail,
+  MeshView,
   MonitoringCheck,
   MonitoringSettings,
   Role,
@@ -49,6 +53,9 @@ import ToolsTab from "./devices/ToolsTab";
 import MaintenanceCard from "./MaintenanceCard";
 import DevicePortsCard from "./DevicePortsCard";
 import WifiPackageUpgrade from "./WifiPackageUpgrade";
+import WifiLinkFlow from "./mesh/WifiLinkFlow";
+import WifiLinkHealthCard from "./mesh/WifiLinkHealthCard";
+import { shouldShowLinkByWifiAction } from "./mesh/wifiLinkHelpers";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 import { PHONE_QUERY, useMediaQuery } from "./ui/media";
 import {
@@ -112,7 +119,10 @@ type Props = {
   onReviewChanges: (d: Device) => void;
   onSetWifiAbsent: (d: Device, absent: boolean) => void;
   onAddRouter?: () => void;
+  routerSetupUnlocked?: boolean;
+  onSetupRouter?: (d: Device) => void;
   onChanged: () => void;
+  meshView?: MeshView | null;
 };
 
 export default function DevicePage({
@@ -132,9 +142,13 @@ export default function DevicePage({
   onReviewChanges,
   onSetWifiAbsent,
   onAddRouter,
+  routerSetupUnlocked = false,
+  onSetupRouter,
   onChanged,
+  meshView: meshViewProp,
 }: Props) {
-  const snapshotClients = useNetworkState().state?.clients;
+  const networkState = useNetworkState().state;
+  const snapshotClients = networkState?.clients;
   const clients = (snapshotClients ?? []).filter((c) => c.device_id === device?.id && c.connected);
   const sharedUsage = useSharedUsage();
   const usage = (sharedUsage?.interfaces ?? []).filter((i) => i.device_id === device?.id);
@@ -149,12 +163,17 @@ export default function DevicePage({
   const [activityOpen, setActivityOpen] = useState(false),
     [activityRunning, setActivityRunning] = useState(false);
   const [settingsRead, setSettingsRead] = useState<{ at: string; source: string } | null>(null);
+  const [fetchedMeshView, setFetchedMeshView] = useState<MeshView | null>(null);
+  const [wifiLinkOpen, setWifiLinkOpen] = useState(false);
+  const effectiveMeshView = meshViewProp !== undefined ? meshViewProp : fetchedMeshView;
   useEffect(() => {
     setActivityOpen(false);
     setActivityRunning(false);
     setBackupMsg(null);
     setLastBackup(null);
     setSettingsRead(null);
+    setFetchedMeshView(null);
+    setWifiLinkOpen(false);
   }, [device?.id]);
   useEffect(() => {
     if (!device) return;
@@ -197,11 +216,24 @@ export default function DevicePage({
       } catch {
         /* checks are optional */
       }
+      if (device.role === "access_point" && meshViewProp === undefined) {
+        try {
+          const mv = await apiJSON<MeshView>(
+            "/api/network/mesh",
+            "GET",
+            undefined,
+            "Could not load Wi-Fi link readiness",
+          );
+          if (live) setFetchedMeshView(mv);
+        } catch {
+          /* Wi-Fi link card stays hidden when unavailable */
+        }
+      }
     })();
     return () => {
       live = false;
     };
-  }, [device?.id, role]);
+  }, [device?.id, device?.role, meshViewProp, role]);
   const back = (
     <a className="device-back" href="/devices" onClick={go("/devices")}>
       <ArrowLeft size={16} /> All devices
@@ -671,8 +703,65 @@ export default function DevicePage({
                 busy={healthBusy}
                 onRun={() => onHealthCheck(device)}
               />
+              <WifiLinkHealthCard
+                device={device}
+                role={role}
+                meshView={effectiveMeshView}
+                onOpenFlow={() => setWifiLinkOpen(true)}
+              />
               <ChangesCard deviceId={device.id} role={role} limit={4} />
-              {role === "admin" && device.has_key && <SetupPreview device={device} compact />}
+              {device.role === "router" && (
+                <SqmOfferCard
+                  role={role}
+                  devices={devices}
+                  device={device}
+                  networkState={networkState}
+                  variant="device"
+                  onApplied={onChanged}
+                />
+              )}
+              {role === "admin" &&
+                device.has_key &&
+                (routerSetupUnlocked && device.role === "router" && onSetupRouter ? (
+                  <Card
+                    icon={<Wand2 size={17} />}
+                    tone="violet"
+                    title="Set up this router"
+                    subtitle="Guided internet, home address range, Wi-Fi and device password."
+                    action={
+                      <Button size="sm" onClick={() => onSetupRouter(device)}>
+                        Set up this router
+                      </Button>
+                    }
+                  >
+                    <p className="muted">Nothing changes until you confirm the preview.</p>
+                  </Card>
+                ) : (
+                  <SetupPreview
+                    device={device}
+                    compact
+                    meshView={effectiveMeshView}
+                    onOpenWifiLink={() => setWifiLinkOpen(true)}
+                  />
+                ))}
+              {shouldShowLinkByWifiAction(role, device, effectiveMeshView) && (
+                <Card
+                  icon={<Wifi size={16} aria-hidden="true" />}
+                  tone="violet"
+                  title="Link by Wi-Fi"
+                  subtitle="Connect wirelessly when no cable reaches this spot."
+                  action={
+                    <Button size="sm" onClick={() => setWifiLinkOpen(true)}>
+                      Link by Wi-Fi
+                    </Button>
+                  }
+                >
+                  <p className="muted">
+                    Use a cable if you can. Start a guided check to bridge this access point over
+                    Wi-Fi.
+                  </p>
+                </Card>
+              )}
               {canWrite && <MaintenanceCard device={device} />}
             </div>
           </div>
@@ -752,6 +841,26 @@ export default function DevicePage({
         onOpenChange={setActivityOpen}
         onRunningChange={setActivityRunning}
       />
+      {wifiLinkOpen && shouldShowLinkByWifiAction(role, device, effectiveMeshView) && (
+        <WifiLinkFlow
+          device={device}
+          initialMeshView={effectiveMeshView}
+          onClose={() => setWifiLinkOpen(false)}
+          onChanged={() => {
+            onChanged();
+            if (meshViewProp === undefined) {
+              void apiJSON<MeshView>(
+                "/api/network/mesh",
+                "GET",
+                undefined,
+                "Could not load Wi-Fi link readiness",
+              )
+                .then(setFetchedMeshView)
+                .catch(() => {});
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
