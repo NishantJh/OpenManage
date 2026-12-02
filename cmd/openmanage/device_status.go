@@ -27,6 +27,7 @@ const (
 	entityStatusProcessSum = "process summary"
 
 	statusLogOutputLimit = 128 * 1024 // per read, both logs
+	statusLogTailBytes   = 120 * 1024 // the device keeps only this tail, under the limit
 	statusLogLineCap     = 500
 	statusProcessRows    = 10
 	statusReadTimeout    = 25 * time.Second
@@ -57,12 +58,14 @@ var (
 	statusSystemLogOperation = operation{
 		Name: "status_system_log", Label: "Read the system log", Class: operationRead, Roles: rolesOperate,
 		Timeout: statusReadTimeout, OutputLimit: statusLogOutputLimit, Audit: auditBestEffort,
-		command: `logread 2>/dev/null`,
+		// A busy device can hold more than the output limit. Keep the newest bytes on the
+		// device so the read never fails with "output limit exceeded".
+		command: `logread 2>/dev/null | tail -c 120000`,
 	}
 	statusKernelLogOperation = operation{
 		Name: "status_kernel_log", Label: "Read the kernel log", Class: operationRead, Roles: rolesOperate,
 		Timeout: statusReadTimeout, OutputLimit: statusLogOutputLimit, Audit: auditBestEffort,
-		command: `dmesg 2>/dev/null`,
+		command: `dmesg 2>/dev/null | tail -c 120000`,
 	}
 )
 
@@ -268,6 +271,19 @@ func filterStatusLog(text, search, level string, max int) ([]statusLogLine, bool
 		out = append(out, statusLogLine{Text: line})
 	}
 	return out, truncated
+}
+
+// tailStatusLog keeps the newest bytes a device returned. A cut that starts mid-line drops
+// the partial first line, so the caller never shows half a timestamp.
+func tailStatusLog(raw string) (string, bool) {
+	if len(raw) <= statusLogTailBytes {
+		return raw, false
+	}
+	raw = raw[len(raw)-statusLogTailBytes:]
+	if i := strings.IndexByte(raw, '\n'); i >= 0 {
+		raw = raw[i+1:]
+	}
+	return raw, true
 }
 
 // --- store ----------------------------------------------------------------------------------
@@ -569,7 +585,9 @@ func (a *app) readDeviceLogs(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "could not read the log")
 		return
 	}
-	out, truncated := filterStatusLog(scrubStatusText(res.Output), in.Search, in.Level, lines)
+	raw, cut := tailStatusLog(res.Output)
+	out, truncated := filterStatusLog(scrubStatusText(raw), in.Search, in.Level, lines)
+	truncated = truncated || cut
 	writeJSON(w, http.StatusOK, map[string]any{
 		"kind": in.Kind, "lines": out, "truncated": truncated, "read_at": time.Now().UTC(),
 	})
