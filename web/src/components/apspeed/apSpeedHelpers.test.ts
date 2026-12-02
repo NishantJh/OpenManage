@@ -32,7 +32,7 @@ describe("ap speed helpers", () => {
     const list = [a, dev("b"), dev("c", { status: "offline" }), dev("d", { has_key: false })];
     expect(speedPeers(a, list).map((d) => d.id)).toEqual(["b"]);
     expect(canRunApSpeed("admin", a, list)).toBe(true);
-    expect(canRunApSpeed("viewer", a, list)).toBe(false);
+    expect(canRunApSpeed("readonly", a, list)).toBe(false);
     expect(canRunApSpeed("admin", a, [a])).toBe(false);
   });
   it("words", () => {
