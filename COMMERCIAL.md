@@ -9,16 +9,13 @@ OpenManage is dual-licensed:
 
 Using OpenManage unmodified on your own network, at home or at work, needs no commercial license. The AGPL does not forbid commercial use; the commercial license is an alternative to the AGPL, not a permission the AGPL lacks.
 
-## Plans
+## Price
 
-| Plan | Price | Term |
-|---|---|---|
-| Yearly | USD 25 | 12 months, renews yearly unless cancelled |
-| 5-year | USD 100 | 60 months, one payment, no auto-renew |
+USD 50, one-time payment, per organization. [TERM / SCOPE: confirm with author: one-time vs yearly, per organization vs per device or user]
 
 ## What the license includes
 
-- Right to use, modify and distribute OpenManage under these commercial terms instead of the AGPL, for the term above.
+- Right to use, modify and distribute OpenManage under these commercial terms instead of the AGPL, for the license term.
 - Bug fixes: the author will make best efforts to deliver a fix for a reported bug within 7 days. This is a target, not a guarantee. No remedy beyond a fix is promised.
 
 ## What it does not include
