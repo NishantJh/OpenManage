@@ -132,6 +132,8 @@ A fresh OpenWrt device sits at `192.168.1.1`, runs its own DHCP server, and has 
 
 **Main router not OpenWrt:** same path A, address and gateway come from the foreign router's subnet: [ap-only-mode](ap-only-mode.md) section 6.
 
+**AP-only follow mode (AE1, dark behind `apOnlyUnlocked`):** for an AP, the default `address_mode` is `follow`. The command turns the DHCP server and IPv6 handout off, installs a per-run public setup key, sets hostname `OM-AP-xxxxxx` and makes LAN a DHCP client, then restarts in the background. No address, gateway, subnet or reservation question; after the AP is plugged into a LAN port, AE2 finds it with that key and the wizard offers "Add it". `static` keeps path A.
+
 **Replace** the current router (old unplugged, same `192.168.1.0/24`): the device is reachable as is; the wizard probes `192.168.1.1` first.
 
 A fresh OpenWrt device has no root password and accepts an SSH login with an empty one from the LAN. The wizard enrolls with the empty password, installs its key, then sets a generated device password in the first apply. The password is shown once with an "I saved it" tick and never stored (settings-full decision 3; OpenManage logs in by key). **Confirm in lab** that 24.10 and 25.12 still accept the empty-password login.
