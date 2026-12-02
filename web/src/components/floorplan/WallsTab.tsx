@@ -35,6 +35,9 @@ export default function WallsTab({
   onOverrides,
   floors = [],
   onSlab,
+  placed,
+  nameOf,
+  onRead,
 }: {
   rooms: FloorRoom[];
   floorName: string;
@@ -54,6 +57,9 @@ export default function WallsTab({
   onOverrides?: (next: Record<string, LossOverride> | undefined) => void;
   floors?: MapFloor[];
   onSlab?: (id: string, slab: "concrete" | "wood") => void;
+  placed?: number;
+  nameOf?: (id: string) => string;
+  onRead?: () => void;
 }) {
   const [bulkWall, setBulkWall] = useState<WallMaterial>("drywall");
   const [scope, setScope] = useState<WallScope>("outside");
@@ -214,6 +220,9 @@ export default function WallsTab({
           floors={floors}
           onSlab={onSlab}
           canEdit={canEdit}
+          placed={placed}
+          nameOf={nameOf}
+          onRead={onRead}
         />
       )}
     </aside>

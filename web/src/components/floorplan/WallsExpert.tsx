@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button, Field, Select, Table, TextInput } from "../ui";
 import type { LossOverride, MapFloor, ReachFit } from "../../types";
+import ReadAPSignals from "./ReadAPSignals";
 import { DEFAULT_LOSS, SLAB_LOSS, wallChoices } from "./geometry";
 
 const rows: { key: string; label: string }[] = [
@@ -28,6 +29,9 @@ export default function WallsExpert({
   floors,
   onSlab,
   canEdit,
+  placed = 0,
+  nameOf = () => "",
+  onRead,
 }: {
   fit?: ReachFit;
   overrides?: Record<string, LossOverride>;
@@ -35,6 +39,9 @@ export default function WallsExpert({
   floors: MapFloor[];
   onSlab: (id: string, slab: "concrete" | "wood") => void;
   canEdit: boolean;
+  placed?: number;
+  nameOf?: (id: string) => string;
+  onRead?: () => void;
 }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const value = (key: string, band: 0 | 1) => {
@@ -69,6 +76,9 @@ export default function WallsExpert({
           Signal at 1 m {fit.p0} dBm · fade rate n {fit.n} · wall scale k {fit.k} · error{" "}
           {fit.rmse_db} dB
         </p>
+      )}
+      {onRead && (
+        <ReadAPSignals placed={placed} nameOf={nameOf} canEdit={canEdit} onDone={onRead} />
       )}
       <b>Loss per wall (dB)</b>
       <Table className="fp-loss-table">

@@ -21,7 +21,7 @@ The coloured range on the map is an estimate from your walls and doors, not a me
 - **Doors:** place a door with the **Door** tool and say what it is made of (wood, heavy wood, glass, metal or fire door, or no door). A new door is wood and open. **Click a door on the map to open or close it** and the range redraws.
 - **Floors:** with more than one floor, **Show reach from other floors** adds the signal that leaks through the floor above or below. Set the floor type (concrete or wood) in Expert.
 - **Checked against your building:** after you calibrate rooms, the estimate is tuned to your readings. The line under the map says "Checked against N readings" or "Using typical values". Expert shows the numbers and lets you change the loss per material.
-- **AP-to-AP readings:** access points that hear each other add readings, so the estimate is checked even before you calibrate a room. The read is passive and never disconnects a device; an active scan is opt-in and skips any radio with devices connected.
+- **AP-to-AP readings:** access points that hear each other add readings, so the estimate is checked even before you calibrate a room. The read is passive and never disconnects a device; an active scan is opt-in and skips any radio with devices connected. In Expert, open **Walls** and press **Read AP signals**. Tick **Also scan for a fresh list** only if you want a new scan: it skips any radio that has devices connected, and nobody is disconnected.
 - **Limits:** a signal swings 5-8 dB moment to moment, a wood door moves the good edge by only a metre or two, and furniture is not counted. Expect the good edge within about 2-3 m after calibration.
 
 ## What it never does

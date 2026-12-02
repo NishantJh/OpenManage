@@ -7006,3 +7006,33 @@ progress.easy-spinner:indeterminate {
 .ap-speed-card .ui-callout p {
   margin: 4px 0 0;
 }
+
+/* WD4b: read AP signals (Expert Walls card) */
+.fp-read-signals {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.fp-read-signals > b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.fp-read-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.fp-read-results li {
+  display: grid;
+  gap: 1px;
+  overflow-wrap: anywhere;
+}
+.fp-read-results li[data-status="busy"] span,
+.fp-read-results li[data-status="failed"] span {
+  color: var(--muted);
+}
