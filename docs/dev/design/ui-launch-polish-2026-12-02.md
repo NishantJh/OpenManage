@@ -1,6 +1,6 @@
 # UI launch polish review (2026-12-02)
 
-Opus review of the final UI gallery (530 shots, `designs/ui-v3/final-review-2026-12-02/` in project files), all pages and dialogs, 1440 light/dark and 390. One PR fixes the items marked Fixed. Open items are for a later slice.
+Opus review of the final UI gallery (530 shots, `designs/ui-v3/final-review-2026-12-02/` in project files), all pages and dialogs, 1440 light/dark and 390. PR #928 fixes all items below.
 
 ## Fixed
 
@@ -23,14 +23,14 @@ Opus review of the final UI gallery (530 shots, `designs/ui-v3/final-review-2026
 | P15 | Device > Overview (phone) | Health tiles 2 + 1. | Three in one row. | `ui/ui.css` |
 | P16 | Updates (phone) | One tall device card per row. | Two compact cards per row. | `styles.css` |
 | P17 | Sidebar | Boxed lone collapse icon; tinted pink/blue Ko-fi and PayPal pills. | Quiet "Collapse sidebar" row; neutral support buttons with brand icons. | `Sidebar.tsx`, `ui/parts.css`, `styles.css` |
+| P18 | Guest Wi-Fi | Cards nested three deep (card > pass-keys box > notice); empty "Guest passes" box very tall. | Flat sections in the one card, divider between them; compact empty state. | `ui/ui.css` `.guest-pass-*` |
+| P19 | Addresses Overview | "Networks" and "Check my addresses" were bare sections, unlike other pages. | Both are `Card`s; the queue's start button is the card action. | `Ipam.tsx`, `IpamCheckQueue.tsx` |
+| P20 | Usage | "Tracking", "Internet traffic" and the two top-device tables were bare sections. | `Card`s with the time range and Turn off as card actions. "By device and port" stays a heading over its device cards (no card in card). | `Usage.tsx`, `ui/ui.css` |
+| P21 | Connections (phone) | Switch rows squeezed the name and lines into a narrow column. | Text takes the full width; AP count and edit/remove sit on one row under it. | `styles.css` `.network-switch-row` |
 
-## Open (later)
+## Checked, no change
 
-| # | Page | Issue | Suggested fix |
-|---|------|-------|---------------|
-| O1 | Guest Wi-Fi | Cards nested three deep (card > pass keys box > notice); empty "Guest passes" box very tall. | Flatten to one card with sections; compact `EmptyState`. |
-| O2 | Addresses Overview | "Networks" and "Check my addresses" are bare sections, not cards, unlike other pages. | Wrap in `Card`. |
-| O3 | Usage | "Tracking" and "Internet traffic" are bare sections; phone tables scroll with no cue. | `Card` + phone stacked rows. |
-| O4 | Connections (phone) | Switch rows squeeze text into a narrow column beside pills and icons. | Stack meta under the name on phones. |
-| O5 | Add access point wizard | Form column narrow with a wide empty area at 1440. | Widen form column to 560 px. |
-| O6 | Device page | Settings tab uses a compact device header, Overview a large one. | One header size. |
+| # | Page | Note |
+|---|------|------|
+| N1 | Add access point wizard | Form column is already 560 px at 1440; it looked narrow only in the scaled gallery shot. |
+| N2 | Device page | Settings tab keeps the compact header on purpose (settings mockup), so the editor starts higher. |

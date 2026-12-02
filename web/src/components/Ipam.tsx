@@ -24,7 +24,7 @@ import StateFreshness from "./StateFreshness";
 import UserFactLine from "./UserFactLine";
 import RouterRequiredCard from "./RouterRequiredCard";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Network } from "lucide-react";
 import { apiJSON } from "../api";
 import { isApOnlyMode } from "../networkMode";
 import { useOptionalNetworkState } from "../networkState";
@@ -449,77 +449,79 @@ export default function Ipam({
 
       {tab === "overview" && (
         <>
-          <div className="section-head ipam-gap-4">
-            <div>
-              <h2>Networks</h2>
-              <p>
-                {apOnly
-                  ? "Seen on the network from your access points and neighbours."
-                  : "From each DHCP host's latest saved snapshot."}
-              </p>
+          <Card
+            className="ipam-networks"
+            icon={<Network size={16} />}
+            tone="pink"
+            title="Networks"
+            subtitle={
+              apOnly
+                ? "Seen on the network from your access points and neighbours."
+                : "From each DHCP host's latest saved snapshot."
+            }
+          >
+            <div className="ipam-subnets">
+              {view?.subnets.map((s) => {
+                const n = used(s.cidr),
+                  sz = size(s.cidr),
+                  pct = sz ? Math.min(100, Math.round((n * 100) / sz)) : 0;
+                const kv = (k: string, v: React.ReactNode) => (
+                  <div className="ipam-kv">
+                    <span className="muted">{k}</span>
+                    <span>{v}</span>
+                  </div>
+                );
+                return (
+                  <div
+                    className="table-card ipam-subnet"
+                    key={s.device_id + s.interface + s.cidr}
+                    {...focusAttr(ipamPoolFocus(s.device_id, s.cidr))}
+                  >
+                    <div className="ipam-subnet-cidr">{s.cidr}</div>
+                    <div className="muted ipam-subnet-sub">
+                      {s.device_name} · {s.interface}
+                    </div>
+                    {kv("Router", <code>{s.router_address || "—"}</code>)}
+                    {kv(
+                      "DHCP pool",
+                      s.pool_start ? (
+                        <code>
+                          {s.pool_start} – {s.pool_end}
+                        </code>
+                      ) : (
+                        <span className="muted">none</span>
+                      ),
+                    )}
+                    <progress
+                      className="ipam-bar"
+                      max={100}
+                      value={Math.max(pct, n ? 3 : 0)}
+                      aria-label={`${n} of ${sz} addresses in use`}
+                    />
+                    <div className="ipam-bar-text">
+                      <span>
+                        <strong>{n}</strong> <span className="muted">in use</span>
+                      </span>
+                      <span>
+                        <strong>{Math.max(0, sz - n)}</strong> <span className="muted">free</span>
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+              {view && view.subnets.length === 0 && !loading && (
+                <EmptyState
+                  picture="addresses"
+                  title={
+                    apOnly
+                      ? "No subnets seen on your access points yet."
+                      : "No networks found yet. Read a device with its DHCP snapshot."
+                  }
+                  action={<Button onClick={() => void load()}>Check again</Button>}
+                />
+              )}
             </div>
-          </div>
-          <div className="ipam-subnets">
-            {view?.subnets.map((s) => {
-              const n = used(s.cidr),
-                sz = size(s.cidr),
-                pct = sz ? Math.min(100, Math.round((n * 100) / sz)) : 0;
-              const kv = (k: string, v: React.ReactNode) => (
-                <div className="ipam-kv">
-                  <span className="muted">{k}</span>
-                  <span>{v}</span>
-                </div>
-              );
-              return (
-                <div
-                  className="table-card ipam-subnet"
-                  key={s.device_id + s.interface + s.cidr}
-                  {...focusAttr(ipamPoolFocus(s.device_id, s.cidr))}
-                >
-                  <div className="ipam-subnet-cidr">{s.cidr}</div>
-                  <div className="muted ipam-subnet-sub">
-                    {s.device_name} · {s.interface}
-                  </div>
-                  {kv("Router", <code>{s.router_address || "—"}</code>)}
-                  {kv(
-                    "DHCP pool",
-                    s.pool_start ? (
-                      <code>
-                        {s.pool_start} – {s.pool_end}
-                      </code>
-                    ) : (
-                      <span className="muted">none</span>
-                    ),
-                  )}
-                  <progress
-                    className="ipam-bar"
-                    max={100}
-                    value={Math.max(pct, n ? 3 : 0)}
-                    aria-label={`${n} of ${sz} addresses in use`}
-                  />
-                  <div className="ipam-bar-text">
-                    <span>
-                      <strong>{n}</strong> <span className="muted">in use</span>
-                    </span>
-                    <span>
-                      <strong>{Math.max(0, sz - n)}</strong> <span className="muted">free</span>
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-            {view && view.subnets.length === 0 && !loading && (
-              <EmptyState
-                picture="addresses"
-                title={
-                  apOnly
-                    ? "No subnets seen on your access points yet."
-                    : "No networks found yet. Read a device with its DHCP snapshot."
-                }
-                action={<Button onClick={() => void load()}>Check again</Button>}
-              />
-            )}
-          </div>
+          </Card>
           {view?.live_stale && view.live_as_of && (
             <Callout tone="info">
               Showing the last check from{" "}

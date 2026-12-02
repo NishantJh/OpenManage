@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Router as RouterIcon, Wifi } from "lucide-react";
+import { Activity, ChartColumn, Globe, Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import { isApOnlyMode } from "../networkMode";
@@ -25,6 +25,7 @@ import LiveConnectionsCard from "./LiveConnectionsCard";
 import { bytesText } from "./ui/format";
 import {
   Button,
+  Card,
   EmptyState,
   RefreshButton,
   Segmented,
@@ -588,45 +589,52 @@ export default function Usage({
     <div className="usage">
       {error && <div className="error">{error}</div>}
       {notice && <div className="notice">{notice}</div>}
-      <div className="section-head">
-        <div>
-          <h2>Tracking</h2>
-          <p>
-            {enabled
-              ? "On. Each device is read every 5 minutes (counters only, nothing is changed) and hourly totals are kept for 30 days."
-              : "Off. Turn it on to count bytes per port and per Wi-Fi device. Nothing is collected until then."}
-          </p>
-        </div>
-        <div className="tools">
-          {isAdmin && (
-            <Button
-              variant={enabled ? "secondary" : "primary"}
-              disabled={busy || !usage}
-              onClick={() => void setTracking(!enabled)}
-            >
-              {enabled ? "Turn off" : "Turn on"}
-            </Button>
-          )}
-          {isAdmin && (
-            <Button variant="danger" disabled={busy || !usage} onClick={() => void clearAll()}>
-              Delete data
-            </Button>
-          )}
-        </div>
-      </div>
-      {usage && !enabled && !isAdmin && (
-        <div className="notice">Usage tracking is off. An administrator can turn it on.</div>
-      )}
-      {enabled && !hasData && !loading && (
-        <div className="notice">
-          No readings yet. The first reading only sets a starting point, so numbers appear after the
-          second.
-        </div>
-      )}
-      <div className="section-head usage-section">
-        <div>
-          <h2>Internet traffic</h2>
-          <p>
+      <Card
+        icon={<Activity size={16} />}
+        tone="cyan"
+        title="Tracking"
+        subtitle={
+          enabled
+            ? "On. Each device is read every 5 minutes (counters only, nothing is changed) and hourly totals are kept for 30 days."
+            : "Off. Turn it on to count bytes per port and per Wi-Fi device. Nothing is collected until then."
+        }
+        className="usage-tracking"
+        action={
+          <div className="tools">
+            {isAdmin && (
+              <Button
+                variant={enabled ? "secondary" : "primary"}
+                disabled={busy || !usage}
+                onClick={() => void setTracking(!enabled)}
+              >
+                {enabled ? "Turn off" : "Turn on"}
+              </Button>
+            )}
+            {isAdmin && (
+              <Button variant="danger" disabled={busy || !usage} onClick={() => void clearAll()}>
+                Delete data
+              </Button>
+            )}
+          </div>
+        }
+      >
+        {usage && !enabled && !isAdmin && (
+          <div className="notice">Usage tracking is off. An administrator can turn it on.</div>
+        )}
+        {enabled && !hasData && !loading && (
+          <div className="notice">
+            No readings yet. The first reading only sets a starting point, so numbers appear after
+            the second.
+          </div>
+        )}
+      </Card>
+      <Card
+        icon={<Globe size={16} />}
+        tone="cyan"
+        title="Internet traffic"
+        className="usage-section"
+        subtitle={
+          <>
             Download and upload on the Internet (WAN) port, per {hours <= 24 ? "hour" : "day"}.
             {usageOffloadNote(usage, devUsage?.available ? devUsage.matched_percent : undefined)}
             {devUsage?.available && devUsage.matched_percent !== undefined
@@ -634,56 +642,57 @@ export default function Usage({
                 Math.round(devUsage.matched_percent) +
                 "% of Internet traffic matched to devices."
               : ""}
-          </p>
-        </div>
-        <div className="tools">
+          </>
+        }
+        action={
           <Segmented
             label="Time range"
             value={String(hours)}
             onChange={(v) => setHours(Number(v))}
             options={ranges.map((r) => ({ value: String(r.hours), label: r.label }))}
           />
-        </div>
-      </div>
-      {hasWan ? (
-        <div className="table-card usage-wan-card">
-          <div className="usage-wan-totals">
-            <span>
-              Downloaded <b>{bytesText(wanRx)}</b>
-            </span>
-            <span>
-              Uploaded <b>{bytesText(wanTx)}</b>
-            </span>
+        }
+      >
+        {hasWan ? (
+          <div className="usage-wan-card">
+            <div className="usage-wan-totals">
+              <span>
+                Downloaded <b>{bytesText(wanRx)}</b>
+              </span>
+              <span>
+                Uploaded <b>{bytesText(wanTx)}</b>
+              </span>
+            </div>
+            <Chart data={wan} unit={hours <= 24 ? "hour" : "day"} />
+            <div className="usage-legend muted">
+              <span>
+                <i className="usage-dot usage-dot-down" /> Download
+              </span>
+              <span>
+                <i className="usage-dot usage-dot-up" /> Upload (stacked)
+              </span>
+            </div>
           </div>
-          <Chart data={wan} unit={hours <= 24 ? "hour" : "day"} />
-          <div className="usage-legend muted">
-            <span>
-              <i className="usage-dot usage-dot-down" /> Download
-            </span>
-            <span>
-              <i className="usage-dot usage-dot-up" /> Upload (stacked)
-            </span>
-          </div>
-        </div>
-      ) : apOnly ? (
-        <RouterRequiredCard
-          action="apply_device_offload"
-          title="Whole-home Internet (WAN) usage"
-          reason="Internet gateway totals need an OpenWrt router. Per-AP and Wi-Fi device counters keep running below."
-          excludeReasonId="usage_wan"
-          role={role}
-          simple={simple}
-          primaryVariant="secondary"
-          onAddRouter={onAddRouter}
-        />
-      ) : (
-        <EmptyState
-          picture="usage"
-          title={
-            enabled ? (loading ? "Loading…" : "No Internet port seen yet.") : "Nothing to show."
-          }
-        />
-      )}
+        ) : apOnly ? (
+          <RouterRequiredCard
+            action="apply_device_offload"
+            title="Whole-home Internet (WAN) usage"
+            reason="Internet gateway totals need an OpenWrt router. Per-AP and Wi-Fi device counters keep running below."
+            excludeReasonId="usage_wan"
+            role={role}
+            simple={simple}
+            primaryVariant="secondary"
+            onAddRouter={onAddRouter}
+          />
+        ) : (
+          <EmptyState
+            picture="usage"
+            title={
+              enabled ? (loading ? "Loading…" : "No Internet port seen yet.") : "Nothing to show."
+            }
+          />
+        )}
+      </Card>
       <div className="section-head usage-section">
         <div>
           <h2>By device and port</h2>
@@ -763,36 +772,104 @@ export default function Usage({
           </Table>
         </div>
       )}
-      <div className="section-head usage-section">
-        <div>
-          <h2>Top devices (Internet)</h2>
-          <p>
-            Biggest Internet users over the same period, Wi-Fi and wired. Hidden devices are left
-            out. Click a device name to show it on the map.
-          </p>
-        </div>
-      </div>
-      {devUsage && !devUsage.available ? (
-        <div className="notice">
-          {apOnly
-            ? "Whole-home wired breakdown needs an OpenWrt router; Wi-Fi device totals are listed below."
-            : "To see wired devices too, add the nlbwmon package on the main router."}
-        </div>
-      ) : (
+      <Card
+        icon={<ChartColumn size={16} />}
+        tone="cyan"
+        title="Top devices (Internet)"
+        className="usage-section usage-table-card"
+        subtitle="Biggest Internet users over the same period, Wi-Fi and wired. Hidden devices are left out. Click a device name to show it on the map."
+      >
+        {devUsage && !devUsage.available ? (
+          <div className="notice">
+            {apOnly
+              ? "Whole-home wired breakdown needs an OpenWrt router; Wi-Fi device totals are listed below."
+              : "To see wired devices too, add the nlbwmon package on the main router."}
+          </div>
+        ) : (
+          <div className="table-card table-scroll">
+            <Table>
+              <thead>
+                <tr>
+                  <SortTh
+                    label="Device"
+                    k="name"
+                    sort={devSort}
+                    onSort={devSortBy}
+                    numeric={false}
+                  />
+                  <SortTh label="IP" k="ip" sort={devSort} onSort={devSortBy} numeric={false} />
+                  <SortTh label="Type" k="kind" sort={devSort} onSort={devSortBy} numeric={false} />
+                  <SortTh label="Downloaded" k="down" sort={devSort} onSort={devSortBy} numeric />
+                  <SortTh label="Uploaded" k="up" sort={devSort} onSort={devSortBy} numeric />
+                  <SortTh label="Total" k="total" sort={devSort} onSort={devSortBy} numeric />
+                </tr>
+              </thead>
+              <tbody>
+                {devRows.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <Button
+                        variant="link"
+                        linkTone="inherit"
+                        className="ui-btn-link-nowrap"
+                        onClick={() => openMap(c.id)}
+                        title={"Show " + (c.name || "Unnamed device") + " on the map"}
+                      >
+                        {c.name || "Unnamed device"}
+                      </Button>
+                    </td>
+                    <td>{c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}</td>
+                    <td>{c.wifi ? "Wi-Fi" : "Wired"}</td>
+                    <td>{bytesText(c.down_bytes)}</td>
+                    <td>{bytesText(c.up_bytes)}</td>
+                    <td>{bytesText(c.down_bytes + c.up_bytes)}</td>
+                  </tr>
+                ))}
+                {devRows.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="muted">
+                      {loading ? "Loading..." : "No data."}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </Table>
+          </div>
+        )}
+      </Card>
+      <Card
+        icon={<Wifi size={16} />}
+        tone="cyan"
+        title="Top Wi-Fi devices"
+        className="usage-section usage-table-card"
+        subtitle="Biggest users over the same period, including traffic inside the home, so numbers can be higher than above. Needs device tracking (Map page) on too. Hidden devices are left out. Click a device name to show it on the map."
+      >
         <div className="table-card table-scroll">
           <Table>
             <thead>
               <tr>
-                <SortTh label="Device" k="name" sort={devSort} onSort={devSortBy} numeric={false} />
-                <SortTh label="IP" k="ip" sort={devSort} onSort={devSortBy} numeric={false} />
-                <SortTh label="Type" k="kind" sort={devSort} onSort={devSortBy} numeric={false} />
-                <SortTh label="Downloaded" k="down" sort={devSort} onSort={devSortBy} numeric />
-                <SortTh label="Uploaded" k="up" sort={devSort} onSort={devSortBy} numeric />
-                <SortTh label="Total" k="total" sort={devSort} onSort={devSortBy} numeric />
+                <SortTh
+                  label="Device"
+                  k="name"
+                  sort={clientSort}
+                  onSort={clientSortBy}
+                  numeric={false}
+                />
+                <SortTh label="IP" k="ip" sort={clientSort} onSort={clientSortBy} numeric={false} />
+                <SortTh label="ID" k="id" sort={clientSort} onSort={clientSortBy} numeric={false} />
+                <SortTh
+                  label="Downloaded"
+                  k="down"
+                  sort={clientSort}
+                  onSort={clientSortBy}
+                  numeric
+                />
+                <SortTh label="Uploaded" k="up" sort={clientSort} onSort={clientSortBy} numeric />
+                <SortTh label="Total" k="total" sort={clientSort} onSort={clientSortBy} numeric />
               </tr>
             </thead>
             <tbody>
-              {devRows.map((c) => (
+              {clientRows.map((c) => (
                 <tr key={c.id}>
                   <td>
                     <Button
@@ -806,13 +883,15 @@ export default function Usage({
                     </Button>
                   </td>
                   <td>{c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}</td>
-                  <td>{c.wifi ? "Wi-Fi" : "Wired"}</td>
+                  <td>
+                    <code>{c.mac ?? c.mac_hint}</code>
+                  </td>
                   <td>{bytesText(c.down_bytes)}</td>
                   <td>{bytesText(c.up_bytes)}</td>
                   <td>{bytesText(c.down_bytes + c.up_bytes)}</td>
                 </tr>
               ))}
-              {devRows.length === 0 && (
+              {clientRows.length === 0 && (
                 <tr>
                   <td colSpan={6} className="muted">
                     {loading ? "Loading..." : "No data."}
@@ -822,68 +901,7 @@ export default function Usage({
             </tbody>
           </Table>
         </div>
-      )}
-      <div className="section-head usage-section">
-        <div>
-          <h2>Top Wi-Fi devices</h2>
-          <p>
-            Biggest users over the same period, including traffic inside the home, so numbers can be
-            higher than above. Needs device tracking (Map page) on too. Hidden devices are left out.
-            Click a device name to show it on the map.
-          </p>
-        </div>
-      </div>
-      <div className="table-card table-scroll">
-        <Table>
-          <thead>
-            <tr>
-              <SortTh
-                label="Device"
-                k="name"
-                sort={clientSort}
-                onSort={clientSortBy}
-                numeric={false}
-              />
-              <SortTh label="IP" k="ip" sort={clientSort} onSort={clientSortBy} numeric={false} />
-              <SortTh label="ID" k="id" sort={clientSort} onSort={clientSortBy} numeric={false} />
-              <SortTh label="Downloaded" k="down" sort={clientSort} onSort={clientSortBy} numeric />
-              <SortTh label="Uploaded" k="up" sort={clientSort} onSort={clientSortBy} numeric />
-              <SortTh label="Total" k="total" sort={clientSort} onSort={clientSortBy} numeric />
-            </tr>
-          </thead>
-          <tbody>
-            {clientRows.map((c) => (
-              <tr key={c.id}>
-                <td>
-                  <Button
-                    variant="link"
-                    linkTone="inherit"
-                    className="ui-btn-link-nowrap"
-                    onClick={() => openMap(c.id)}
-                    title={"Show " + (c.name || "Unnamed device") + " on the map"}
-                  >
-                    {c.name || "Unnamed device"}
-                  </Button>
-                </td>
-                <td>{c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}</td>
-                <td>
-                  <code>{c.mac ?? c.mac_hint}</code>
-                </td>
-                <td>{bytesText(c.down_bytes)}</td>
-                <td>{bytesText(c.up_bytes)}</td>
-                <td>{bytesText(c.down_bytes + c.up_bytes)}</td>
-              </tr>
-            ))}
-            {clientRows.length === 0 && (
-              <tr>
-                <td colSpan={6} className="muted">
-                  {loading ? "Loading..." : "No data."}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </Table>
-      </div>
+      </Card>
       <LiveConnectionsCard
         role={role}
         enabled={usage?.live_connections_enabled}

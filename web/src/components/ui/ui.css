@@ -1958,12 +1958,10 @@ details[open] > summary .ui-chev {
   padding: 8px;
 }
 
+/* Inside the "Temporary guest passes" card: flat sections, one level of boxes only. */
 .guest-pass-preview {
-  margin: 16px 18px 0;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface-2);
+  margin: 0;
+  padding: 0;
 }
 .guest-pass-preview > h3 {
   display: flex;
@@ -2215,10 +2213,6 @@ details[open] > summary .ui-chev {
   .guest-wifi-qr > .error {
     margin-left: 12px;
     margin-right: 12px;
-  }
-  .guest-pass-preview {
-    margin: 14px 12px 0;
-    padding: 12px;
   }
   .ui-feed-groups {
     gap: 18px;
@@ -2503,11 +2497,16 @@ details.table-card > .ui-table-wrap {
 .guest-pass-keys {
   display: grid;
   gap: 12px;
-  margin: 12px 18px 0;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
+  margin: 0;
+  padding: 0;
+}
+.guest-pass-preview + .guest-pass-keys {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.guest-pass-keys .ui-empty {
+  padding: 12px 0 4px;
 }
 .guest-pass-keys > h3 {
   margin: 0;
@@ -2517,15 +2516,10 @@ details.table-card > .ui-table-wrap {
   font-size: var(--fs-small);
   font-weight: 600;
 }
-@media (max-width: 640px) {
-  .guest-pass-keys {
-    margin: 12px 12px 0;
-    padding: 14px;
-  }
-}
 
+/* The chart sits in the "Internet traffic" card body, which owns the padding. */
 .usage-wan-card {
-  padding: 16px;
+  padding: 0;
 }
 .usage-wan-totals {
   display: flex;

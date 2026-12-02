@@ -3904,6 +3904,23 @@ td:nth-child(4) {
   margin-left: auto;
   flex: none;
 }
+/* Phone: the name and its lines get the full width; the AP count and edit/remove sit on one
+   row under the text instead of squeezing it into a narrow column. */
+@media (max-width: 760px) {
+  .network-switch-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .network-switch-text {
+    flex: 1 1 calc(100% - 44px);
+  }
+  .network-switch-row .ui-pill {
+    margin-left: 44px;
+  }
+  .network-switch-row .row-actions {
+    margin-left: auto;
+  }
+}
 .advisor-item .tools {
   flex-wrap: wrap;
 }
