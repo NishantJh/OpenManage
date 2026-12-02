@@ -125,6 +125,11 @@ DFS state: usable
 DFS state: usable
 		* 5640.0 MHz [128]
 DFS state: usable
+@@reg
+global
+country DE: DFS-ETSI
+phy#1
+country DE: DFS-ETSI
 `
 
 func TestDFSChannelGuard(t *testing.T) {

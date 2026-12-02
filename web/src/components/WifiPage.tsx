@@ -309,7 +309,7 @@ export default function WifiPage({
             title="Auto channel"
             desc="Optional, off by default. Re-picks 5 GHz and 6 GHz channels every hour by congestion, with a 60 second rollback on every change."
           >
-            <AutoChannel onChanged={onChanged} />
+            <AutoChannel onChanged={onChanged} simple={simple} />
           </Section>
         )}
       </div>

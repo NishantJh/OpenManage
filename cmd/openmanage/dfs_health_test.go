@@ -279,6 +279,10 @@ func TestBatchApplyLimit(t *testing.T) {
 	if got := batchApplyLimit(dfs); got != configBatchApplyTimeout {
 		t.Fatalf("closed gate limit = %v", got)
 	}
+	// With the gate open the DFS window plus one minute is the limit.
+	if got := batchApplyLimitFor(dfs, true); got != time.Duration(dfsRollbackSeconds)*time.Second+time.Minute {
+		t.Fatalf("open gate limit = %v", got)
+	}
 }
 
 func TestDFSUplinkGuard(t *testing.T) {

@@ -59,6 +59,9 @@ type acRadioView struct {
 	CostBest   float64 `json:"cost_best"`
 	Reason     string  `json:"reason"`
 	Clients    int     `json:"clients"`
+	DFSRegion  string  `json:"dfs_region,omitempty"`
+	Country    string  `json:"country,omitempty"`
+	DFSNote    string  `json:"dfs_note,omitempty"`
 }
 
 type acReport struct {
@@ -277,7 +280,7 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 	for _, d := range decisions {
 		rep.Radios = append(rep.Radios, acRadioView{DeviceID: d.Radio.DeviceID, DeviceName: d.Radio.DeviceName, Radio: d.Radio.Radio,
 			Band: d.Radio.Band, Channel: d.Radio.Channel, Action: d.Action, Target: d.Target, CostNow: d.CostNow, CostBest: d.CostBest,
-			Reason: d.Reason, Clients: d.Radio.Clients})
+			Reason: d.Reason, Clients: d.Radio.Clients, DFSRegion: d.Radio.DFSRegion, Country: d.Radio.Country, DFSNote: d.Radio.DFSNote})
 	}
 	for _, d := range devs {
 		if d.Err != "" {
@@ -339,8 +342,9 @@ func (a *app) saveACState(ctx context.Context, decisions []autochannel.Decision)
 		r := d.Radio
 		if r.Skip != "" {
 			// A skipped radio breaks the run of consecutive eligible checks.
-			_, _ = a.db.Exec(ctx, `UPDATE wifi_channel_state SET pending_target=0, pending_count=0, last_action='skip', last_reason=$3, checked_at=NOW()
-				WHERE device_id=$1 AND radio=$2`, r.DeviceID, r.Radio, truncate(r.Skip, 390))
+			_, _ = a.db.Exec(ctx, `UPDATE wifi_channel_state SET pending_target=0, pending_count=0, last_action='skip', last_reason=$3,
+				dfs_region=$4, country=$5, checked_at=NOW()
+				WHERE device_id=$1 AND radio=$2`, r.DeviceID, r.Radio, truncate(r.Skip, 390), r.DFSRegion, r.Country)
 			continue
 		}
 		live = append(live, r.Key())
@@ -348,10 +352,10 @@ func (a *app) saveACState(ctx context.Context, decisions []autochannel.Decision)
 		if len(reason) > 390 {
 			reason = reason[:390]
 		}
-		_, err := a.db.Exec(ctx, `INSERT INTO wifi_channel_state (device_id,radio,band,channel,pending_target,pending_count,last_action,last_reason,cost_now,cost_best,checked_at)
-			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW())
-			ON CONFLICT (device_id,radio) DO UPDATE SET band=$3,channel=$4,pending_target=$5,pending_count=$6,last_action=$7,last_reason=$8,cost_now=$9,cost_best=$10,checked_at=NOW()`,
-			r.DeviceID, r.Radio, r.Band, r.Channel, d.Pending, d.PendingN, d.Action, reason, d.CostNow, d.CostBest)
+		_, err := a.db.Exec(ctx, `INSERT INTO wifi_channel_state (device_id,radio,band,channel,pending_target,pending_count,last_action,last_reason,cost_now,cost_best,dfs_region,country,checked_at)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW())
+			ON CONFLICT (device_id,radio) DO UPDATE SET band=$3,channel=$4,pending_target=$5,pending_count=$6,last_action=$7,last_reason=$8,cost_now=$9,cost_best=$10,dfs_region=$11,country=$12,checked_at=NOW()`,
+			r.DeviceID, r.Radio, r.Band, r.Channel, d.Pending, d.PendingN, d.Action, reason, d.CostNow, d.CostBest, r.DFSRegion, r.Country)
 		if err != nil {
 			log.Printf("auto channel: could not save radio state")
 		}
@@ -581,18 +585,23 @@ func (a *app) autoChannelStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	radios := []map[string]any{}
 	rows, err := a.db.Query(ctx, `SELECT s.device_id::text, d.name, s.radio, s.band, COALESCE(s.channel,0), s.last_action, s.last_reason,
-		COALESCE(s.cost_now,0), COALESCE(s.cost_best,0), s.checked_at, s.last_changed_at FROM wifi_channel_state s JOIN devices d ON d.id=s.device_id
+		COALESCE(s.cost_now,0), COALESCE(s.cost_best,0), s.checked_at, s.last_changed_at, s.dfs_region, s.country FROM wifi_channel_state s JOIN devices d ON d.id=s.device_id
 		ORDER BY d.name, s.radio`)
 	if err == nil {
 		for rows.Next() {
-			var id, name, radio, band, action, reason string
+			var id, name, radio, band, action, reason, region, country string
 			var ch int
 			var now, best float64
 			var checked time.Time
 			var changed *time.Time
-			if rows.Scan(&id, &name, &radio, &band, &ch, &action, &reason, &now, &best, &checked, &changed) == nil {
+			if rows.Scan(&id, &name, &radio, &band, &ch, &action, &reason, &now, &best, &checked, &changed, &region, &country) == nil {
+				note := ""
+				if dfsUnlocked {
+					note = dfsRegionNote(acRegDomain{Country: country, DFS: region})
+				}
 				radios = append(radios, map[string]any{"device_id": id, "device_name": name, "radio": radio, "band": band, "channel": ch,
-					"action": action, "reason": reason, "cost_now": now, "cost_best": best, "checked_at": checked, "last_changed_at": changed})
+					"action": action, "reason": reason, "cost_now": now, "cost_best": best, "checked_at": checked, "last_changed_at": changed,
+					"dfs_region": region, "country": country, "dfs_note": note})
 			}
 		}
 		rows.Close()

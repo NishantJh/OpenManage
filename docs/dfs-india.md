@@ -1,6 +1,6 @@
 # DFS for India (country IN)
 
-Status: design, 2026-11-29. Owner wants DFS to work for India users. Related: [ext-dfs](handoffs/ext-dfs.md) (DFS1-3, dark behind `dfsUnlocked`), [wifi](wifi.md).
+Status: design, 2026-11-29. Owner wants DFS to work for India users. IN1-IN3 built dark behind `dfsUnlocked` (PR #893); IN4 waits for the rule text and the owner's region pick. Related: [ext-dfs](handoffs/ext-dfs.md) (DFS1-3, dark behind `dfsUnlocked`), [wifi](wifi.md).
 
 ## 1. Problem
 

@@ -13,6 +13,10 @@ export type ChannelPickerProps = {
   simple: boolean;
   dfsUnlocked: boolean;
   dfsAllowed: boolean;
+  // Radar region from `iw reg get` (docs/dfs-india.md IN1). UNSET or unknown means the
+  // country has no radar rules, so DFS channels cannot start.
+  dfsRegion?: string;
+  dfsNote?: string;
   onChange: (value: string) => void;
 };
 
@@ -23,12 +27,22 @@ export function ChannelPickerView({
   simple,
   dfsUnlocked,
   dfsAllowed,
+  dfsRegion = "",
+  dfsNote = "",
   onChange,
 }: ChannelPickerProps) {
   if (!dfsUnlocked) return null;
   const choices = channelChoices(band);
   if (choices.length === 0) return null;
-  const shown = choices.filter((c) => !c.dfs || dfsAllowed || !simple);
+  const noRules = dfsRegion === "UNSET" || dfsRegion === "unknown";
+  const allow = dfsAllowed && !noRules;
+  const shown = choices.filter((c) => !c.dfs || allow || !simple);
+  const reason = noRules
+    ? dfsNote ||
+      (dfsRegion === "UNSET"
+        ? "This device's country has no radar rules in its regulatory database, so DFS channels cannot be used."
+        : "OpenManage could not read this device's radar rules, so DFS channels cannot be used.")
+    : "Turn on Allow DFS channels in Wi-Fi > Channels to use this channel.";
   return (
     <div className="settings-channel-picker">
       <span className="settings-channel-picker-label">Common channels</span>
@@ -44,7 +58,7 @@ export function ChannelPickerView({
         </Button>
         {shown.map(({ channel, dfs }) => {
           const key = String(channel);
-          const blocked = disabled || (dfs && !dfsAllowed);
+          const blocked = disabled || (dfs && !allow);
           return (
             <Button
               key={key}
@@ -54,11 +68,7 @@ export function ChannelPickerView({
               ariaLabel={
                 dfs ? `Channel ${channel}, radar check about 1 minute` : `Channel ${channel}`
               }
-              title={
-                dfs && !dfsAllowed
-                  ? "Turn on Allow DFS channels in Wi-Fi > Channels to use this channel."
-                  : undefined
-              }
+              title={dfs && !allow ? reason : undefined}
               disabled={blocked}
               onClick={() => onChange(key)}
             >
@@ -68,13 +78,20 @@ export function ChannelPickerView({
           );
         })}
       </div>
-      {!dfsAllowed && !simple && (
+      {noRules && (
+        <small className="field-help">
+          {simple
+            ? "DFS is not available with your country setting. A fix is planned."
+            : reason + (dfsRegion === "UNSET" ? " The device reports DFS-UNSET." : "")}
+        </small>
+      )}
+      {!noRules && !dfsAllowed && !simple && (
         <small className="field-help">
           DFS channels are disabled. Turn on “Allow DFS channels” in Wi-Fi &gt; Channels to use
           them.
         </small>
       )}
-      {dfsAllowed && (
+      {!noRules && dfsAllowed && (
         <small className="field-help">
           Channels marked “radar” stay silent for about a minute while they check for radar. The
           device refuses a channel it reports unavailable.

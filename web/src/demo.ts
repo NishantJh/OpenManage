@@ -6410,6 +6410,25 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
                 cost_best: 12.4,
                 reason: "The least congested channel it can use.",
               } satisfies T.AutoChannelRadio,
+              ...(demoStress
+                ? [
+                    {
+                      device_id: "d3",
+                      device_name: "Upstairs AP",
+                      radio: "radio0",
+                      band: "5g",
+                      channel: 36,
+                      action: "keep",
+                      cost_now: 8.1,
+                      cost_best: 8.1,
+                      reason: "The least congested channel it can use.",
+                      dfs_region: "UNSET",
+                      country: "IN",
+                      dfs_note:
+                        "This device's country (IN) has no radar rules in its regulatory database, so DFS channels cannot be used.",
+                    } satisfies T.AutoChannelRadio,
+                  ]
+                : []),
             ],
             changes: [],
             radar: [

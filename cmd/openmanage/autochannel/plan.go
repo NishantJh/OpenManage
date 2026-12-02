@@ -53,6 +53,9 @@ type Radio struct {
 	Clients                     int
 	Skip                        string // non-empty: radio is not eligible, with the reason
 	NeedsScan                   bool   // eligible, but no scan data yet (phase one of a read)
+	DFSRegion                   string // ETSI, FCC, JP, UNSET or unknown from `iw reg get`
+	Country                     string // regulatory country code, "" when unreadable
+	DFSNote                     string // plain line when the country has no radar rules
 }
 
 func (r Radio) Key() string { return r.DeviceID + "/" + r.Radio }

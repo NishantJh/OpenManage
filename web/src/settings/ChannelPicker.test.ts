@@ -51,4 +51,39 @@ describe("ChannelPicker", () => {
     expect(html).toContain("DFS channels are disabled");
     expect(html).toContain("Allow DFS channels");
   });
+
+  it("hides DFS channels in Simple when the country has no radar rules", () => {
+    const html = view({ dfsAllowed: true, simple: true, dfsRegion: "UNSET", dfsNote: "" });
+    expect(html).toContain("Channel 36");
+    expect(html).not.toContain("Channel 100");
+    expect(html).toContain("DFS is not available with your country setting. A fix is planned.");
+  });
+
+  it("shows the DFS-UNSET fact and disables DFS channels in Expert", () => {
+    const html = view({
+      dfsAllowed: true,
+      simple: false,
+      dfsRegion: "UNSET",
+      dfsNote:
+        "This device's country (IN) has no radar rules in its regulatory database, so DFS channels cannot be used.",
+    });
+    expect(html).toContain('aria-label="Channel 100, radar check about 1 minute"');
+    expect(html).toContain('disabled=""');
+    expect(html).toContain("no radar rules");
+    expect(html).toContain("DFS-UNSET");
+    expect(html).not.toContain("Allow DFS channels");
+  });
+
+  it("fails closed when the radar region could not be read", () => {
+    const html = view({ dfsAllowed: true, simple: false, dfsRegion: "unknown" });
+    expect(html).toContain('disabled=""');
+    expect(html).toContain("could not read this device");
+  });
+
+  it("keeps DFS channels usable when the country has a radar region", () => {
+    const html = view({ dfsAllowed: true, simple: false, dfsRegion: "ETSI" });
+    expect(html).toContain('aria-label="Channel 100, radar check about 1 minute"');
+    expect(html).not.toContain("no radar rules");
+    expect(html).not.toContain("DFS is not available");
+  });
 });

@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -683,7 +685,11 @@ func (a *app) applyConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	batch, status, msg := a.executeConfigChangeBatch(r.Context(), deviceID, changeID, user.ID)
+	batch, status, msg := a.executeConfigChangeBatchAsync(r.Context(), deviceID, changeID, user.ID)
+	if status == http.StatusAccepted {
+		writeJSON(w, http.StatusAccepted, batch)
+		return
+	}
 	if status != 0 {
 		writeError(w, status, msg)
 		return
@@ -738,8 +744,73 @@ func (a *app) executeConfigChangeBatchWithSecrets(ctx context.Context, deviceID 
 		return batch, status, msg
 	}
 	runCtx, cancelRun := detachedApplyContextFor(ctx, batchApplyLimit(batch.Changes))
+	defer cancelRun()
+	return a.finishConfigChangeBatch(runCtx, batch, versions, userID, secrets)
+}
+
+// executeConfigChangeBatchAsync is the HTTP path. A batch that waits for a radar check can
+// outlast the request deadline (docs/dfs-india.md section 6), so it is claimed and then
+// finished on a detached context: the request returns 202 at once and the browser polls the
+// change status. Every other batch stays synchronous, exactly as before.
+func (a *app) executeConfigChangeBatchAsync(ctx context.Context, deviceID string, changeID int64, userID string) (configChangeBatch, int, string) {
+	return a.executeConfigChangeBatchAsyncFor(ctx, deviceID, changeID, userID, dfsUnlocked)
+}
+
+// executeConfigChangeBatchAsyncFor is executeConfigChangeBatchAsync with the gate value passed
+// in, so tests can cover both values of the compile-time constant.
+func (a *app) executeConfigChangeBatchAsyncFor(ctx context.Context, deviceID string, changeID int64, userID string, unlocked bool) (configChangeBatch, int, string) {
+	batch, versions, status, msg := a.claimConfigChangeBatch(ctx, deviceID, changeID, userID)
+	if status != 0 {
+		return batch, status, msg
+	}
+	runCtx, cancelRun := detachedApplyContextFor(ctx, batchApplyLimitFor(batch.Changes, unlocked))
+	if !batchWantsDFSWindow(batch.Changes, unlocked) {
+		defer cancelRun()
+		return a.finishConfigChangeBatch(runCtx, batch, versions, userID, batchSecrets{})
+	}
+	// The goroutine owns its own copy of the changes: the handler encodes `batch` for the 202
+	// body while the apply writes CreatedSection into the items.
+	run := batch
+	run.Changes = slices.Clone(batch.Changes)
+	a.applyWG.Add(1)
+	go func() {
+		defer a.applyWG.Done()
+		defer cancelRun()
+		defer func() {
+			// A panic in a detached apply must not take the server down or leave the row
+			// stuck in "applying" until the stale-apply sweep.
+			if rec := recover(); rec != nil {
+				log.Printf("config batch %d panicked in the detached apply", batch.ID)
+				c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				tag, err := a.db.Exec(c, `UPDATE config_changes SET status='failed',detail=$2,finished_at=NOW() WHERE id=$1 AND status='applying'`,
+					batch.ID, "the apply stopped unexpectedly; check the device")
+				if err == nil && tag.RowsAffected() == 1 {
+					if tx, terr := a.db.Begin(c); terr == nil {
+						defer tx.Rollback(c)
+						if insertAuditEvent(c, tx, userID, "device.config_batch.failed", "device", batch.DeviceID,
+							map[string]any{"change_id": batch.ID, "detail": "the apply stopped unexpectedly"}) == nil {
+							_ = tx.Commit(c)
+						}
+					}
+				}
+			}
+		}()
+		if detachedApplyHook != nil {
+			detachedApplyHook(run)
+		}
+		_, _, _ = a.finishConfigChangeBatch(runCtx, run, versions, userID, batchSecrets{})
+	}()
+	return batch, http.StatusAccepted, ""
+}
+
+// detachedApplyHook is nil outside tests; a test sets it to make the detached apply panic.
+var detachedApplyHook func(configChangeBatch)
+
+// finishConfigChangeBatch runs the claimed batch on runCtx and records its outcome. runCtx is
+// already detached from the request, so a closed browser tab does not stop the apply.
+func (a *app) finishConfigChangeBatch(runCtx context.Context, batch configChangeBatch, versions map[string]string, userID string, secrets batchSecrets) (configChangeBatch, int, string) {
 	outcome, detail := a.runConfigChangeBatchWithSecrets(runCtx, &batch, versions, userID, secrets)
-	cancelRun()
 	saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	tx, err := a.db.Begin(saveCtx)
@@ -764,7 +835,7 @@ func (a *app) executeConfigChangeBatchWithSecrets(ctx context.Context, deviceID 
 			}
 			sort.Strings(keys)
 			sort.Strings(unlocked)
-			err = insertAuditEvent(saveCtx, tx, userID, "device.config_batch."+outcome, "device", deviceID,
+			err = insertAuditEvent(saveCtx, tx, userID, "device.config_batch."+outcome, "device", batch.DeviceID,
 				map[string]any{"change_id": batch.ID, "settings": keys, "unlocked_settings": unlocked, "detail": detail,
 					"disruption_acknowledged": batch.DisruptionAcknowledged})
 		}
@@ -797,8 +868,15 @@ func detachedApplyContextFor(ctx context.Context, limit time.Duration) (context.
 // check inside its own rollback window, so the normal 90 s response limit would cut the run
 // short and leave the device to roll back a change that was fine.
 func batchApplyLimit(items []configBatchItem) time.Duration {
-	if batchWantsDFSWindow(items, dfsUnlocked) {
-		return time.Duration(dfsRollbackSeconds)*time.Second + dfsConfirmMargin
+	return batchApplyLimitFor(items, dfsUnlocked)
+}
+
+// batchApplyLimitFor is batchApplyLimit with the gate value passed in, so tests can cover both
+// values of the compile-time constant. A DFS batch gets the radar window plus one minute, so
+// the detached run can finish the confirm and the read-back after the window.
+func batchApplyLimitFor(items []configBatchItem, unlocked bool) time.Duration {
+	if batchWantsDFSWindow(items, unlocked) {
+		return time.Duration(dfsRollbackSeconds)*time.Second + time.Minute
 	}
 	return configBatchApplyTimeout
 }
