@@ -38,7 +38,7 @@ func TestFitRecoversNAndK(t *testing.T) {
 	truth := reachModel{P0: reachP0Five + 3, N: 2.8, K: 1.3}
 	samples := synth(l, ap, 5, truth)
 	walls := reachRoomWalls(l)
-	m, info := fitReach(l, walls, []reachAPInput{ap}, lossTable{band: 5}, reachModel{P0: reachP0Five, N: reachPathLossN, K: 1}, samples)
+	m, info := fitReachLinks(l, walls, []reachAPInput{ap}, lossTable{band: 5}, reachModel{P0: reachP0Five, N: reachPathLossN, K: 1}, samples, nil)
 	if info.Level != fitFull {
 		t.Fatalf("level %s points %d", info.Level, info.Points)
 	}
@@ -58,7 +58,7 @@ func TestFitLevelsByPointCount(t *testing.T) {
 	all := synth(l, ap, 5, reachModel{P0: reachP0Five, N: 2.6, K: 1})
 	walls := reachRoomWalls(l)
 	for n, want := range map[int]string{0: fitTypical, 1: fitP0, 2: fitP0, 3: fitP0N, 5: fitP0N, 8: fitFull} {
-		_, info := fitReach(l, walls, []reachAPInput{ap}, lossTable{band: 5}, base, all[:n])
+		_, info := fitReachLinks(l, walls, []reachAPInput{ap}, lossTable{band: 5}, base, all[:n], nil)
 		if info.Level != want {
 			t.Errorf("%d points: level %s want %s", n, info.Level, want)
 		}
@@ -71,7 +71,7 @@ func TestFitBoundsHold(t *testing.T) {
 	ap := reachAPInput{ID: "ap", X: 1.5, Y: 1.5}
 	// Absurdly steep decay: n must stop at the bound, P0 within 8 dB.
 	samples := synth(l, ap, 5, reachModel{P0: reachP0Five, N: 6, K: 4})
-	m, _ := fitReach(l, reachRoomWalls(l), []reachAPInput{ap}, lossTable{band: 5}, reachModel{P0: reachP0Five, N: reachPathLossN, K: 1}, samples)
+	m, _ := fitReachLinks(l, reachRoomWalls(l), []reachAPInput{ap}, lossTable{band: 5}, reachModel{P0: reachP0Five, N: reachPathLossN, K: 1}, samples, nil)
 	if m.N > fitNMax+1e-9 || m.K > fitKMax+1e-9 || math.Abs(m.P0-reachP0Five) > reachNudgeClamp+1e-9 {
 		t.Fatalf("out of bounds %+v", m)
 	}
@@ -94,7 +94,7 @@ func TestLossOverridesAndFreeWalls(t *testing.T) {
 	open := l
 	open.Walls = nil
 	ray := func(l floorLayout) float64 {
-		return estimateReach(l, []reachAPInput{ap}, 5, nil).APs[0].Rays["weak"][0]
+		return estimateReachLinks(l, []reachAPInput{ap}, 5, nil, nil).APs[0].Rays["weak"][0]
 	}
 	if ray(l) >= ray(open) {
 		t.Fatalf("free wall did not cut the ray: %.2f vs %.2f", ray(l), ray(open))
@@ -137,7 +137,7 @@ func TestOtherFloorAPs(t *testing.T) {
 	}
 	// A floor above lights this floor less than an AP on it.
 	layout, _ := full.onFloor("u")
-	res := estimateReach(layout, []reachAPInput{{ID: "u1", X: 5, Y: 5}, got[0]}, 5, nil)
+	res := estimateReachLinks(layout, []reachAPInput{{ID: "u1", X: 5, Y: 5}, got[0]}, 5, nil, nil)
 	if res.APs[1].Rays["weak"][0] >= res.APs[0].Rays["weak"][0] || !res.APs[1].OtherFloor {
 		t.Fatalf("other-floor AP not weaker: %+v", res.APs)
 	}

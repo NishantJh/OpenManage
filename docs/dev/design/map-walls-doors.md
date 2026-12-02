@@ -1,6 +1,6 @@
 # Map reach: door state, more materials, calibrated wall loss
 
-Status: built 2026-12-02 (one draft PR): WD1, WD2, WD3, WD5, WD6. WD4 waits on AP scanning (no AP-to-AP reading exists in the store yet). Written 2026-12-02. Extends the built reach estimate (UX10c, M4-M6). As-built map items: [ui-redesign.md](../ui-redesign.md) items 5-9. Older calibration idea: project file `designs/ap-range-estimation.md`.
+Status: built 2026-12-02 (one draft PR): WD1, WD2, WD3, WD5, WD6. WD4 built 2026-12-02 (separate draft PR on top). Written 2026-12-02. Extends the built reach estimate (UX10c, M4-M6). As-built map items: [ui-redesign.md](../ui-redesign.md) items 5-9. Older calibration idea: project file `designs/ap-range-estimation.md`.
 
 ## 1. Goal
 
@@ -124,11 +124,11 @@ Mockups first per the UI rule: `docs/mockups/ui-v3/html/map-walls.html` (side-by
 | WD1 | Backend: door `material` + `state`, old `kind` mapping, new wall materials, loss table, validation, view param `cross_floor=1` stays WD6; no doors view param (dropped with `varies`) | Unit tests: old plan gives same rays; metal door cuts ray; open = doorway |
 | WD2 | UI: Inspector door pickers, door drawing, wall chips, click-to-toggle door on the map, legend text | Mockup side-by-side, empty "Differs from mockup" list |
 | WD3 | Fit: least-squares `P0`/`n`/`k` from room samples, bounds, quality text | Synthetic tests recover known `n` and `k` within 10 percent |
-| WD4 | AP-to-AP readings feed the fit (needs the scan or beacon-report work from `ap-range-estimation.md`) | Lab shim canned scan maps BSSIDs and changes the fit |
+| WD4 | AP-to-AP readings feed the fit (built: `ap_readings.go`, passive read first, opt-in scan) | Lab shim canned scan maps BSSIDs and changes the fit |
 | WD5 | Expert loss overrides + free-wall tool | Overrides clamp and reset; free wall blocks rays |
 | WD6 | Floor-to-floor loss (optional) | Off by default; tests for one floor up/down |
 
-WD1-WD3 need no device and can land any time. WD4 waits on AP scanning. Docs to update per slice: `ui-redesign.md` item 7, `ui.md` Map, `device-data.md` section 8 (plan JSON fields).
+WD1-WD3 need no device and can land any time. WD4 needs a real AP for the RF check (lab step L17). Docs to update per slice: `ui-redesign.md` item 7, `ui.md` Map, `device-data.md` section 8 (plan JSON fields).
 
 ## 8. Decisions (2026-12-02, owner)
 
@@ -136,13 +136,12 @@ WD1-WD3 need no device and can land any time. WD4 waits on AP scanning. Docs to 
 2. No `varies`. The user flips each door open / closed on the map; range redraws live.
 3. WD5 (free walls, overrides) and WD6 (between floors) are in v1.
 
-## 9. Follow-up slice WD4: AP-to-AP readings (not built)
+## 9. WD4: AP-to-AP readings (built)
 
-Needs data the store does not hold today. Build order:
+As built (`cmd/openmanage/ap_readings.go`):
 
-1. **Store bucket:** a typed bucket `wifi / neighbour_scan` (device id, band, neighbour BSSID, SSID, signal dBm, channel, read time), filled by one read per AP of its neighbour scan (`iw dev <phy> scan` or hostapd 802.11k beacon report). Typed fields only; consumers read the store, never the device (device-data rule).
-2. **BSSID map:** match each neighbour BSSID to a placed AP via the stored radio BSSIDs (`wifi / radio`); drop unknowns.
-3. **Fit input:** each matched pair is one more fit point (known positions, wall loss on the straight line, measured dBm), added to the room readings in `fitPoints` (`cmd/openmanage/reach_fit.go`).
-4. **Done when:** a lab shim with a canned scan maps BSSIDs and changes the fit; device-data section 8 lists the bucket.
-
-Until then the fit uses room readings only.
+1. **Store buckets** (device-data section 9): `wifi / own BSSID` (each radio interface's address and band) and `wifi / neighbour reading` (BSSID, band, signal, age; no SSID; strongest 200 per AP; volatile, so no change rows). Both are replaced as a set by each read.
+2. **Read:** `POST /api/floor-plan/reach/readings`, one AP at a time. Default is passive: `iw dev <if> scan dump` lists the kernel's cached results and moves no radio. Because the kernel drops cached results after about 30 s, a passive read often returns little unless something scanned recently; `{"scan":true}` is the opt-in active scan, run once per radio (phy) and only when `station dump` is readable and empty. A radio with clients is skipped and reported `busy`. Clients are never disconnected. No UI button yet (follow-up WD4b); call it from the lab or `curl`.
+3. **Match:** `matchAPLinks` maps each heard BSSID to a placed AP through the stored own addresses (same `bssidFamily` rule as auto channel; same band; own network and strangers dropped; readings older than 7 days dropped).
+4. **Fit:** `GET /api/floor-plan/reach` loads the matched links and `fitReachLinks` adds one point per unordered AP pair (both directions averaged, wall loss on the straight line), next to the room readings. "Checked against N readings" counts them. Fewer than 3 points total still means typical values; the 1-2 point P0 nudge uses room readings only.
+5. **Limits:** the reading is the beacon level at the hearing AP, so AP transmit power and antenna gain differences sit in the error, as with client readings. Real RF behaviour (what `iw scan dump` holds on a given chip) is checked on the lab AX23, step L17.
