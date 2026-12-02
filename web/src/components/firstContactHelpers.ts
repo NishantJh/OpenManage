@@ -156,6 +156,14 @@ export function classifyFindResult(
   return { disposition: "poll", visible };
 }
 
+/**
+ * The server answers `type_address` between two empty scan passes while it still rescans for
+ * FIND_TIMEOUT_SEC; inside that window the wizard keeps polling instead of leaving the search.
+ */
+export function keepPollingAfterTypeAddress(elapsedSec: number): boolean {
+  return elapsedSec < FIND_TIMEOUT_SEC;
+}
+
 /** Builds the single-hit confirmation prompt required by Step 4. */
 export function formatFoundSentence(d: Pick<FirstContactFoundDevice, "mac" | "address">): string {
   return `Found a new OpenWrt device (MAC ${d.mac}) at ${d.address}. Add it?`;

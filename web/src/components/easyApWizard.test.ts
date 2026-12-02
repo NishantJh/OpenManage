@@ -11,6 +11,7 @@ import {
   EXPECTED_TERMINAL_OUTPUT,
   buildStep2Instructions,
   classifyFindResult,
+  keepPollingAfterTypeAddress,
   computeDisconnectPlan,
   extractOmApHostname,
   filterVisibleFound,
@@ -248,6 +249,12 @@ describe("firstContactHelpers (AE4 pure logic)", () => {
       classifyFindResult({ found: [], scanned: 254, done: true, fallback: "type_address" }, [])
         .disposition,
     ).toBe("type_address");
+  });
+
+  it("keeps polling on type_address inside the 5 minute rescan window", () => {
+    expect(keepPollingAfterTypeAddress(12)).toBe(true);
+    expect(keepPollingAfterTypeAddress(299)).toBe(true);
+    expect(keepPollingAfterTypeAddress(300)).toBe(false);
   });
 
   it("formats hostname, elapsed time, rejected MACs, found sentence, and keep line", () => {

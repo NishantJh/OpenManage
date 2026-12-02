@@ -23,6 +23,7 @@ import {
   EASY_STEPS,
   FIND_POLL_INTERVAL_MS,
   FIND_TIMEOUT_SEC,
+  keepPollingAfterTypeAddress,
   classifyFindResult,
   computeDisconnectPlan,
   type FindPollDisposition,
@@ -305,6 +306,14 @@ export default function PrepareDevice({
             );
           }
           setStep(4);
+        } else if (
+          disposition === "type_address" &&
+          keepPollingAfterTypeAddress((Date.now() - searchStartedAt.current) / 1000)
+        ) {
+          // Gap between two empty scan passes: the server rescans for 5 minutes, so keep polling.
+          setFindResult(null);
+          setFallbackMode(null);
+          setFindDone(false);
         } else if (disposition === "type_address") {
           setFindResult(res);
           setFallbackMode("type_address");
