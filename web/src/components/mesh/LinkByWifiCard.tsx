@@ -220,7 +220,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
                 help="Required during setup so OpenManage can roll back cleanly within 5 minutes if the link fails."
               />
               <Checkbox
-                label="I understand changing the shared Wi-Fi channel briefly reconnects clients"
+                label="I understand the wired LAN pauses for about 30 seconds per access point and changing the shared Wi-Fi channel briefly reconnects clients. If the link fails, the old channel comes back and clients reconnect again."
                 checked={ackDisconnect}
                 onChange={setAckDisconnect}
                 disabled={busy}
