@@ -96,7 +96,7 @@ func TestMatchAPLinks(t *testing.T) {
 		rec("B", entityOwnBSSID, map[string]string{"bssid": "02:aa:bb:cc:dd:10", "band": "2g"}, now),
 		rec("A", entityOwnBSSID, map[string]string{"bssid": "02:11:22:33:44:50", "band": "2g"}, now),
 		// A hears B's second network (family matches B).
-		rec("A", entityAPReading, map[string]string{"bssid": "02:aa:bb:cc:dd:11", "band": "2g", "signal_dbm": "-61"}, now),
+		rec("A", entityAPReading, map[string]string{"bssid": "02:aa:bb:cc:dd:11", "band": "2g", "signal_dbm": "-61", "age_s": "3"}, now),
 		// A hears itself: dropped.
 		rec("A", entityAPReading, map[string]string{"bssid": "06:11:22:33:44:51", "band": "2g", "signal_dbm": "-30"}, now),
 		// Stranger: dropped.
@@ -149,5 +149,34 @@ func TestLinksFeedFit(t *testing.T) {
 	}
 	if math.Abs(m.N-truth.N)/truth.N > 0.1 || math.Abs(m.K-truth.K)/truth.K > 0.1 {
 		t.Fatalf("n=%.2f k=%.2f", m.N, m.K)
+	}
+}
+
+func TestMatchAPLinksAmbiguousAndStale(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	recs := []apStoredRecord{
+		rec("B", entityOwnBSSID, map[string]string{"bssid": "02:aa:bb:cc:dd:10", "band": "2g"}, now),
+		rec("C", entityOwnBSSID, map[string]string{"bssid": "02:aa:bb:cc:dd:20", "band": "2g"}, now), // same family as B
+		rec("A", entityAPReading, map[string]string{"bssid": "02:aa:bb:cc:dd:11", "band": "2g", "signal_dbm": "-61", "age_s": "3"}, now),
+	}
+	if got := matchAPLinks(recs, map[string]bool{"A": true, "B": true, "C": true}, now, apReadingMaxAge); len(got) != 0 {
+		t.Fatalf("ambiguous family matched: %+v", got)
+	}
+	recs = recs[:1]
+	recs = append(recs, rec("A", entityAPReading, map[string]string{"bssid": "02:aa:bb:cc:dd:11", "band": "2g", "signal_dbm": "-61", "age_s": "900"}, now))
+	if got := matchAPLinks(recs, map[string]bool{"A": true, "B": true}, now, apReadingMaxAge); len(got) != 0 {
+		t.Fatalf("stale cached reading matched: %+v", got)
+	}
+}
+
+func TestAPScanChecksEveryInterfaceAndReportsFailure(t *testing.T) {
+	t.Parallel()
+	c := apReadingOperation(true).command
+	if !strings.Contains(c, `= "$w" ] || continue`) || !strings.Contains(c, "@@failed") {
+		t.Fatalf("scan guard: %s", c)
+	}
+	if p := parseAPReadings("@@failed phy0-ap0\n"); len(p.Failed) != 1 {
+		t.Fatal("failed marker not parsed")
 	}
 }

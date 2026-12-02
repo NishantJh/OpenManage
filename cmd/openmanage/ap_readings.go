@@ -28,16 +28,22 @@ const (
 	entityAPReading  = "neighbour reading"
 	apReadingMaxAge  = 7 * 24 * time.Hour // older readings are not used by the fit
 	apReadingsPerDev = 200
+	apReadingMaxAgeS = 300 // a heard entry older than this was cached, not freshly read
+	apReadMaxAPs     = 8
+	apReadPerAP      = 50 * time.Second
 )
 
 // apReadingOperation builds the one fixed read-only command. active only adds a scan on radios
 // that have no associated stations; there is no way to pass anything else into the shell text.
 func apReadingOperation(active bool) operation {
+	// Active only: a radio is scanned when every interface on its phy has a readable, empty station
+	// list, and the marker is printed only when the scan itself succeeded.
 	scan := ""
 	if active {
-		scan = `if s=$(iw dev "$i" station dump 2>/dev/null); then ` +
-			`if [ "$(echo "$s" | grep -c '^Station ')" = 0 ]; then iw dev "$i" scan >/dev/null 2>&1; echo "@@scanned $i"; ` +
-			`else echo "@@busy $i"; fi; else echo "@@busy $i"; fi; `
+		scan = `busy=0; for j in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}' | head -n 16); do ` +
+			`[ "$(iw dev "$j" info 2>/dev/null | awk '$1=="wiphy"{print $2}')" = "$w" ] || continue; ` +
+			`if s=$(iw dev "$j" station dump 2>/dev/null); then [ "$(echo "$s" | grep -c '^Station ')" = 0 ] || busy=1; else busy=1; fi; done; ` +
+			`if [ "$busy" = 1 ]; then echo "@@busy $i"; elif iw dev "$i" scan >/dev/null 2>&1; then echo "@@scanned $i"; else echo "@@failed $i"; continue; fi; `
 	}
 	name, label := "wifi_ap_readings", "Wi-Fi neighbour read"
 	if active {
@@ -45,7 +51,7 @@ func apReadingOperation(active bool) operation {
 	}
 	return operation{
 		Name: name, Label: label, Class: operationRead, Roles: rolesAdmin,
-		Timeout: 90 * time.Second, OutputLimit: 256 * 1024, Audit: auditBestEffort,
+		Timeout: 45 * time.Second, OutputLimit: 256 * 1024, Audit: auditBestEffort,
 		command: `seen=" "; for i in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}' | head -n 16); do ` +
 			`echo "@@if $i"; iw dev "$i" info 2>/dev/null | grep -E '^[[:space:]]*(addr|type|wiphy|channel) ' | head -n 8; ` +
 			`w=$(iw dev "$i" info 2>/dev/null | awk '$1=="wiphy"{print $2}'); case "$seen" in *" $w "*) continue;; esac; seen="$seen$w "; ` +
@@ -80,6 +86,7 @@ type apReadParse struct {
 	Neighbours []apNeighbour
 	Scanned    []string
 	Busy       []string
+	Failed     []string
 }
 
 func apBandOf(freq int) string {
@@ -135,6 +142,8 @@ func parseAPReadings(output string) apReadParse {
 				p.Scanned = append(p.Scanned, name)
 			case "busy":
 				p.Busy = append(p.Busy, name)
+			case "failed":
+				p.Failed = append(p.Failed, name)
 			}
 			continue
 		}
@@ -220,13 +229,18 @@ type apStoredRecord struct {
 // device itself are dropped. A BSSID matches the access point whose address shares its BSSID
 // family (hostapd derives each network's address from the radio's, see bssidFamily).
 func matchAPLinks(recs []apStoredRecord, placed map[string]bool, now time.Time, maxAge time.Duration) []apLink {
-	owner := map[string]string{} // band|family -> device
+	owner := map[string]string{} // band|family -> device; "" marks a family two devices share
 	for _, r := range recs {
 		if r.Entity != entityOwnBSSID || !placed[r.DeviceID] {
 			continue
 		}
 		if f := bssidFamily(r.Fields["bssid"]); f != "" {
-			owner[apBandWords[r.Fields["band"]]+"|"+f] = r.DeviceID
+			k := apBandWords[r.Fields["band"]] + "|" + f
+			if prev, seen := owner[k]; seen && prev != r.DeviceID {
+				owner[k] = "" // ambiguous: never attribute a heard BSSID to a guess
+			} else {
+				owner[k] = r.DeviceID
+			}
 		}
 	}
 	var out []apLink
@@ -237,7 +251,8 @@ func matchAPLinks(recs []apStoredRecord, placed map[string]bool, now time.Time, 
 		band := apBandWords[r.Fields["band"]]
 		to, ok := owner[band+"|"+bssidFamily(r.Fields["bssid"])]
 		dbm, err := strconv.ParseFloat(r.Fields["signal_dbm"], 64)
-		if band == "" || !ok || to == r.DeviceID || err != nil || dbm > 0 || dbm < -120 {
+		age, aerr := strconv.Atoi(r.Fields["age_s"])
+		if band == "" || !ok || to == "" || to == r.DeviceID || aerr != nil || age > apReadingMaxAgeS || err != nil || dbm > 0 || dbm < -120 {
 			continue
 		}
 		out = append(out, apLink{From: r.DeviceID, To: to, Band: band, DBM: dbm})
@@ -281,7 +296,7 @@ func (a *app) readAPSignals(ctx context.Context, ids []string, active bool) []ap
 	for _, id := range ids {
 		res := apReadResult{DeviceID: id, Status: "failed"}
 		func() {
-			cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+			cctx, cancel := context.WithTimeout(ctx, apReadPerAP)
 			defer cancel()
 			target, err := a.loadDeviceTarget(cctx, id)
 			if err != nil {
@@ -302,7 +317,9 @@ func (a *app) readAPSignals(ctx context.Context, ids []string, active bool) []ap
 				return
 			}
 			res.Status, res.Heard = "ok", len(p.Neighbours)
-			if len(p.Busy) > 0 && len(p.Scanned) == 0 {
+			if len(p.Failed) > 0 && len(p.Scanned) == 0 {
+				res.Status = "failed"
+			} else if len(p.Busy) > 0 && len(p.Scanned) == 0 {
 				res.Status = "busy"
 			}
 		}()
@@ -334,6 +351,10 @@ func (a *app) floorPlanReadAPSignals(w http.ResponseWriter, r *http.Request) {
 		ids = append(ids, p.DeviceID)
 	}
 	sort.Strings(ids)
+	if len(ids) > apReadMaxAPs {
+		writeError(w, http.StatusConflict, "too many access points to read at once")
+		return
+	}
 	if len(ids) < 2 {
 		writeError(w, http.StatusConflict, "place at least two access points on the map first")
 		return
