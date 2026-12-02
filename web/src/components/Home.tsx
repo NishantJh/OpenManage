@@ -59,6 +59,7 @@ import AttentionCard from "./attention/AttentionCard";
 import type { useAttention } from "./attention/useAttention";
 import RunbooksCard from "./runbooks/RunbooksCard";
 import HomeHero from "./HomeHero";
+import MeshPendingHomeCard from "./mesh/MeshPendingHomeCard";
 import { useUIPrefsContext } from "../useUIPrefs";
 
 const HOME_CARDS = [
@@ -314,6 +315,9 @@ export default function Home({
               onAddRouter={onAddRouter ?? (() => navigate("/devices"))}
             />
           )}
+          <WidgetBoundary name="Mesh setup">
+            <MeshPendingHomeCard />
+          </WidgetBoundary>
           <div className={cardClass("home-needs home-o-needs", "needs")}>
             <div className="home-needs-main">
               {simple && !showAll && heroItems.length > 0 ? (

@@ -1,6 +1,8 @@
 // Demo mode: replaces fetch for /api/* with in-memory mock data so the UI runs on GitHub Pages with no backend.
 // Only imported when VITE_DEMO=1. Nothing here talks to a real device.
 import type * as T from "./types";
+import type { MeshGroupList, MeshGroupView } from "./components/mesh/meshGroupViewHelpers";
+import { removeMemberFromGroups } from "./components/mesh/meshGroupViewHelpers";
 const now = () => new Date().toISOString();
 const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
 const demoOffloadStates: Record<string, T.DeviceOffloadState> = {
@@ -352,6 +354,19 @@ if (demoStress) {
       "access_point",
     ),
     devices[3],
+  ];
+} else if (typeof location !== "undefined" && location.search.includes("mesh-groups")) {
+  devices = [
+    ...devices,
+    mk(
+      "d5",
+      "Hallway AP",
+      "192.168.1.5",
+      "TP-Link Archer AX23",
+      "OpenWrt 24.10.4",
+      "online",
+      "access_point",
+    ),
   ];
 }
 const history = (): T.MonitoringCheck[] =>
@@ -1783,6 +1798,121 @@ if (demoStress) {
 // P18: one place shapes the demo profiles for every page. ?stress adds the 2 extra access points
 // (30-character names) to clients, usage, map, topology and guest Wi-Fi; ?empty empties every list.
 const demoHas = (k: string) => typeof location !== "undefined" && location.search.includes(k);
+let demoMeshGroupsState: MeshGroupView[] | null = null;
+function getDemoMeshGroups(): MeshGroupView[] {
+  if (demoMeshGroupsState) return demoMeshGroupsState;
+  if (demoHas("empty")) {
+    demoMeshGroupsState = [];
+    return demoMeshGroupsState;
+  }
+  const normal: MeshGroupView[] = [
+    {
+      id: "stored:1",
+      name: "Home Wi-Fi",
+      derived: false,
+      link_health: { state: "weak", summary: "One link has weak signal" },
+      members: [
+        {
+          device_id: "d2",
+          device_name: "Living room AP",
+          backhaul: "wired",
+          status: "ready",
+          link_health: { state: "ok", summary: "Healthy" },
+        },
+        {
+          device_id: "d3",
+          device_name: "Upstairs AP",
+          backhaul: "wifi",
+          parent_device_id: "d2",
+          status: "ready",
+          link_health: {
+            state: "ok",
+            summary: "The link is up and stable.",
+            signal_dbm: -61,
+            peers: 1,
+          },
+        },
+        {
+          device_id: "d4",
+          device_name: "Garage AP",
+          backhaul: "wifi",
+          parent_device_id: "d3",
+          status: "ready",
+          link_health: {
+            state: "weak",
+            summary: "Weak signal; move closer or add a cable.",
+            signal_dbm: -79,
+            peers: 1,
+          },
+        },
+      ],
+    },
+    {
+      id: "derived:a1b2c3d4",
+      name: "Guest Wing",
+      derived: true,
+      link_health: { state: "ok", summary: "All links healthy" },
+      members: [
+        {
+          device_id: "d2",
+          device_name: "Living room AP",
+          backhaul: "wired",
+          status: "ready",
+          link_health: { state: "ok", summary: "Healthy" },
+        },
+        {
+          device_id: "d5",
+          device_name: "Hallway AP",
+          backhaul: "wifi",
+          parent_device_id: "d2",
+          status: "pending",
+          link_health: { state: "unknown", summary: "Not checked yet" },
+        },
+      ],
+    },
+  ];
+  const stressNamesList = [
+    "Downstairs Studio And Guest Wing Mesh AP",
+    "Upstairs Hallway Extended Wi-Fi Mesh 5GHz",
+    "Garden Office Detached Shed Link Network",
+    "Basement Workshop Concrete Wall Relay Net",
+    "Attic Loft Coverage Expansion Group 5G",
+    "Garage And Driveway Smart Camera Backhaul",
+    "Second Floor Bedroom Roaming Group Alpha",
+    "Kitchen Patio Outdoor Mesh Extension Net",
+  ];
+  const stress: MeshGroupView[] = stressNamesList.map((gName, idx) => ({
+    id: `stored:${idx + 1}`,
+    name: gName,
+    derived: idx % 3 === 1,
+    link_health:
+      idx === 0
+        ? { state: "weak", summary: "One link has weak signal" }
+        : { state: "ok", summary: "Healthy" },
+    members: [
+      {
+        device_id: "d2",
+        device_name: "Living Room Primary Wireless Access Point",
+        backhaul: "wired",
+        status: "ready",
+        link_health: { state: "ok", summary: "Healthy" },
+      },
+      {
+        device_id: "d5",
+        device_name: "Basement Workshop Extended Access Point1",
+        backhaul: "wifi",
+        parent_device_id: "d2",
+        status: idx === 0 ? "pending" : "ready",
+        link_health:
+          idx === 0
+            ? { state: "weak", summary: "Weak signal", signal_dbm: -78, peers: 1 }
+            : { state: "ok", summary: "Healthy", signal_dbm: -61, peers: 1 },
+      },
+    ],
+  }));
+  demoMeshGroupsState = demoHas("stress") ? stress : normal;
+  return demoMeshGroupsState;
+}
 const stressNames = ["Basement workshop access point", "Top floor guest bedroom point"];
 const stressClients = Array.from({ length: 8 }, (_, i) => {
   const dev = i % 2 ? "d6" : "d5";
@@ -6055,6 +6185,26 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ],
       } satisfies T.MeshApplyResponse,
     ];
+  if (p === "/api/network/mesh-groups" && method === "GET") {
+    if (!demoHas("mesh-groups")) return [404, { error: "Not available in the demo" }];
+    return [
+      200,
+      {
+        groups: getDemoMeshGroups(),
+        can_start_new: true,
+        default_name: "Home Wi-Fi",
+      } satisfies MeshGroupList,
+    ];
+  }
+  m = p.match(/^\/api\/network\/mesh-groups\/([^/]+)\/members\/([^/]+)$/);
+  if (m && method === "DELETE") {
+    if (!demoHas("mesh-groups")) return [404, { error: "Not available in the demo" }];
+    if (demoHas("mesh-leave-unavail")) return [405, { error: "Method not allowed" }];
+    const groupId = decodeURIComponent(m[1]);
+    const deviceId = decodeURIComponent(m[2]);
+    demoMeshGroupsState = removeMemberFromGroups(getDemoMeshGroups(), groupId, deviceId);
+    return [204, {}];
+  }
   if (p === "/api/triage/runbooks")
     return [
       200,
