@@ -309,3 +309,62 @@ func BenchmarkEstimateReach(b *testing.B) {
 		estimateReach(layout, aps, 5, nil)
 	}
 }
+
+func TestEstimateReachDoorMaterialAndState(t *testing.T) {
+	t.Parallel()
+	rooms := []floorRoom{
+		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 10, Walls: &floorWalls{N: "open", E: "brick", S: "open", W: "open"}},
+		{ID: "b", Name: "B", X: 4, Y: 0, W: 38, H: 10, Walls: &floorWalls{N: "open", E: "open", S: "open", W: "brick"}},
+	}
+	ap := reachAPInput{ID: "ap", X: 2, Y: 5}
+	door := func(material, state string) floorLayout {
+		return floorLayout{Rooms: rooms, Doors: []floorDoor{{ID: "d1", Room: "a", Side: "e", At: 4.55, Width: 0.9, Material: material, State: state}}}
+	}
+	for _, band := range []int{24, 5} {
+		p0, metal, solid := reachP0Five, 18.0, 7.0
+		if band == 24 {
+			p0, metal, solid = reachP0TwoFour, 12.0, 5.0
+		}
+		dist := func(loss float64) float64 {
+			return math.Min(reachMaxMetres, math.Pow(10, (p0-loss-coverageWeakDBM)/(10*reachPathLossN)))
+		}
+		ray := func(l floorLayout) float64 {
+			return estimateReach(l, []reachAPInput{ap}, band, nil).APs[0].Rays["weak"][0]
+		}
+		reachRayNear(t, ray(door("metal", "closed")), dist(metal), 0.03, "metal closed")
+		reachRayNear(t, ray(door("solid_wood", "closed")), dist(solid), 0.03, "solid wood closed")
+		reachRayNear(t, ray(door("metal", "open")), dist(0), 0.03, "metal open is a doorway")
+		reachRayNear(t, ray(door("none", "closed")), dist(0), 0.03, "no door")
+		reachRayNear(t, ray(door("metal", "")), dist(metal), 0.03, "missing state is closed")
+		// Old kind-only plan keeps its numbers.
+		old := floorLayout{Rooms: rooms, Doors: []floorDoor{{ID: "d1", Room: "a", Side: "e", At: 4.55, Width: 0.9, Kind: "door"}}}
+		wood := 4.0
+		if band == 24 {
+			wood = 3
+		}
+		reachRayNear(t, ray(old), dist(wood), 0.03, "old kind door")
+	}
+}
+
+func TestWallMaterialsMetalAndCoatedGlass(t *testing.T) {
+	t.Parallel()
+	if wallLoss("metal", 5) != 30 || wallLoss("coated_glass", 24) != 10 {
+		t.Fatal("new wall materials missing")
+	}
+	if strongerWallMaterial("concrete", "metal") != "metal" || strongerWallMaterial("coated_glass", "glass") != "coated_glass" {
+		t.Fatal("rank order")
+	}
+	l := floorLayout{Rooms: []floorRoom{{ID: "r1", Name: "A", X: 0, Y: 0, W: 4, H: 4, Walls: &floorWalls{N: "metal"}}},
+		Doors: []floorDoor{{ID: "d1", Room: "r1", Side: "e", At: 1, Width: 0.9, Material: "metal", State: "open"}}}
+	if err := l.validate(); err != nil {
+		t.Fatal(err)
+	}
+	l.Doors[0].Material = "steel"
+	if err := l.validate(); err == nil {
+		t.Fatal("unknown material accepted")
+	}
+	l.Doors[0].Material, l.Doors[0].State = "metal", "ajar"
+	if err := l.validate(); err == nil {
+		t.Fatal("unknown state accepted")
+	}
+}

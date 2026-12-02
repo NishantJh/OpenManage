@@ -65,6 +65,8 @@ var wallMaterials = []struct {
 	{"wood", 4, 6},
 	{"brick", 6, 10},
 	{"concrete", 10, 16},
+	{"coated_glass", 10, 18},
+	{"metal", 20, 30},
 }
 
 func wallMaterialKnown(name string) bool {
@@ -122,29 +124,36 @@ type floorPlacement struct {
 	Floor    string  `json:"floor,omitempty"`
 }
 
-// floorDoor is an opening in one room wall: doorway (0 dB), wood door (~3 dB), or glass (~2 dB).
+// floorDoor is an opening in one room wall. Material and State say what it is made of and
+// whether it is open now (an open door is a doorway, 0 dB). Kind is the older single field
+// (doorway, door, glass) and is still read when Material is empty, so old plans need no migration.
 // At is the start offset in metres along that side (left->right on n/s, top->bottom on e/w).
 type floorDoor struct {
-	ID    string  `json:"id"`
-	Room  string  `json:"room"`
-	Side  string  `json:"side"`
-	At    float64 `json:"at"`
-	Width float64 `json:"width"`
-	Kind  string  `json:"kind"`
-	Floor string  `json:"floor,omitempty"`
+	ID       string  `json:"id"`
+	Room     string  `json:"room"`
+	Side     string  `json:"side"`
+	At       float64 `json:"at"`
+	Width    float64 `json:"width"`
+	Kind     string  `json:"kind,omitempty"`
+	Material string  `json:"material,omitempty"`
+	State    string  `json:"state,omitempty"`
+	Floor    string  `json:"floor,omitempty"`
 }
 
+// doorMaterials: loss in dB when the door is shut, at 2.4 GHz and 5 GHz. An open door is 0 dB.
 var doorMaterials = []struct {
 	Name   string
 	Loss24 float64
 	Loss5  float64
 }{
-	{"doorway", 0, 0},
-	{"door", 3, 4},
+	{"none", 0, 0},
+	{"wood", 3, 4},
+	{"solid_wood", 5, 7},
 	{"glass", 2, 3},
+	{"metal", 12, 18},
 }
 
-func doorKindKnown(name string) bool {
+func doorMaterialKnown(name string) bool {
 	for _, m := range doorMaterials {
 		if m.Name == name {
 			return true
@@ -153,9 +162,41 @@ func doorKindKnown(name string) bool {
 	return false
 }
 
-func doorLoss(kind string, band int) (float64, bool) {
+// resolved returns the door's material and state, mapping the older kind field:
+// doorway -> none+open, door -> wood+closed, glass -> glass+closed. A material with no state is closed.
+func (d floorDoor) resolved() (material, state string) {
+	if d.Material != "" {
+		state = d.State
+		if state == "" {
+			state = "closed"
+		}
+		return d.Material, state
+	}
+	switch d.Kind {
+	case "doorway":
+		return "none", "open"
+	case "door":
+		return "wood", "closed"
+	case "glass":
+		return "glass", "closed"
+	}
+	return "", ""
+}
+
+func (d floorDoor) valid() bool {
+	if d.Material == "" {
+		return d.Kind == "doorway" || d.Kind == "door" || d.Kind == "glass"
+	}
+	return doorMaterialKnown(d.Material) && (d.State == "" || d.State == "open" || d.State == "closed")
+}
+
+// doorLoss is the loss of a door in the given state (0 when open or none).
+func doorLoss(material, state string, band int) (float64, bool) {
+	if state == "open" {
+		return 0, doorMaterialKnown(material)
+	}
 	for _, m := range doorMaterials {
-		if m.Name == kind {
+		if m.Name == material {
 			if band == 24 {
 				return m.Loss24, true
 			}
@@ -440,8 +481,8 @@ func (l *floorLayout) validate() error {
 			if d.Side != "n" && d.Side != "e" && d.Side != "s" && d.Side != "w" {
 				return errors.New("door side must be n, e, s, or w")
 			}
-			if !doorKindKnown(d.Kind) {
-				return errors.New("unknown door kind")
+			if !d.valid() {
+				return errors.New("unknown door material or state")
 			}
 			if d.Floor != "" {
 				if !floorIDs[d.Floor] {

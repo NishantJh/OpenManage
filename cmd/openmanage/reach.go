@@ -46,9 +46,13 @@ type reachResult struct {
 // wallLoss is the typical loss in dB of one wall or door of that material for the band (24 = 2.4 GHz).
 func wallLoss(material string, band int) float64 {
 	if strings.HasPrefix(material, "door:") {
-		if loss, ok := doorLoss(strings.TrimPrefix(material, "door:"), band); ok {
-			return loss
+		parts := strings.SplitN(strings.TrimPrefix(material, "door:"), ":", 2)
+		if len(parts) == 2 {
+			if loss, ok := doorLoss(parts[0], parts[1], band); ok {
+				return loss
+			}
 		}
+		return 0
 	}
 	for _, m := range wallMaterials {
 		if m.Name == material {
@@ -170,7 +174,8 @@ func worldDoors(l floorLayout) []worldDoor {
 		if !ok {
 			continue
 		}
-		mat := "door:" + d.Kind
+		dm, ds := d.resolved()
+		mat := "door:" + dm + ":" + ds
 		switch d.Side {
 		case "n":
 			out = append(out, worldDoor{true, r.Y, r.X + d.At, r.X + d.At + d.Width, mat})
