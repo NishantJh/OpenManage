@@ -109,7 +109,7 @@ type statusRoute struct {
 // parseStatusRoutes reads `ip route` and `ip -6 route` output split by the @@6 marker.
 func parseStatusRoutes(out string) []statusRoute {
 	parts := strings.SplitN(out, "@@6", 2)
-	var routes []statusRoute
+	routes := []statusRoute{}
 	for i, block := range parts {
 		fam := "ipv4"
 		if i == 1 {
@@ -196,7 +196,7 @@ func parseStatusProcesses(out string) statusProcess {
 		lines = append(lines, line)
 	}
 	p := statusProcess{Total: len(lines)}
-	rows := append([]string(nil), lines...)
+	rows := append([]string{}, lines...)
 	sort.SliceStable(rows, func(i, j int) bool {
 		return psTime(rows[i]) > psTime(rows[j])
 	})
@@ -433,6 +433,9 @@ func (a *app) readDeviceStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	defer session.Close()
 	var snap statusSnapshot
+	snap.Routes = []statusRoute{}
+	snap.Counters = []string{}
+	snap.Processes.Rows = []string{}
 	var got statusSections
 	res := session.run(statusRoutesOperation)
 	if res.Status == "ok" {
@@ -488,6 +491,9 @@ func parseStatusCounters(out string) []string {
 		if len(lines) >= 200 {
 			break
 		}
+	}
+	if lines == nil {
+		lines = []string{}
 	}
 	return lines
 }
