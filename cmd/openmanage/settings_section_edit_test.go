@@ -8,6 +8,7 @@ import (
 )
 
 func TestSectionOpsFakeRouterEditRouteAndUndo(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	secs := []uciConfigSection{
 		{ID: "cfg020001", Type: "route", Anonymous: true, Index: 0, Values: map[string]any{"interface": "lan", "target": "10.20.0.0/16", "gateway": "192.168.1.2"}},
@@ -179,6 +180,7 @@ func TestSectionOpsFakeRouterEditRouteAndUndo(t *testing.T) {
 }
 
 func TestEditSectionClearsOptionAndUndoRestoresIt(t *testing.T) {
+	t.Parallel()
 	live := map[string][]uciConfigSection{"firewall": {{
 		ID: "cfg030001", Type: "redirect", Anonymous: true,
 		Values: map[string]any{"name": "Camera", "proto": "tcp", "src": "wan", "src_dport": "554", "dest": "lan", "dest_ip": "192.168.1.60", "dest_port": "554"},
@@ -206,6 +208,7 @@ func TestEditSectionClearsOptionAndUndoRestoresIt(t *testing.T) {
 }
 
 func TestEditUndoRemovesOptionsItAdded(t *testing.T) {
+	t.Parallel()
 	item := configBatchItem{
 		Op: "edit_section", Config: "network", Section: "cfg020001", SectionType: "route",
 		Values:    map[string]string{"metric": "10", "disabled": "1"},
@@ -227,6 +230,7 @@ func TestEditUndoRemovesOptionsItAdded(t *testing.T) {
 }
 
 func TestValidateEditAndDeleteOfSameSectionIsRefused(t *testing.T) {
+	t.Parallel()
 	req := configBatchRequest{BaseVersions: map[string]string{"network": "1"}, Changes: []configBatchInput{
 		{Op: "edit_section", Config: "network", Section: "cfg020001", SectionType: "route", Values: map[string]string{"metric": "5"}},
 		{Op: "delete_section", Config: "network", Section: "cfg020001", SectionType: "route"},
@@ -241,6 +245,7 @@ func TestValidateEditAndDeleteOfSameSectionIsRefused(t *testing.T) {
 }
 
 func TestValidateEditSectionRefusals(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		in   configBatchInput

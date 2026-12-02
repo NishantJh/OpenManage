@@ -60,6 +60,7 @@ func makeTestCertPair(t *testing.T, hosts []string, notBefore, notAfter time.Tim
 }
 
 func TestValidateCustomHTTPSCert(t *testing.T) {
+	t.Parallel()
 	now := time.Now().UTC()
 	certA, keyA := makeTestCertPair(t, []string{"192.168.1.1", "router.lan"}, now.Add(-time.Hour), now.Add(30*24*time.Hour))
 	_, keyB := makeTestCertPair(t, []string{"192.168.1.1"}, now.Add(-time.Hour), now.Add(30*24*time.Hour))
@@ -91,6 +92,7 @@ func TestValidateCustomHTTPSCert(t *testing.T) {
 }
 
 func TestPlanACMEConfigAndValidation(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{"uhttpd.main": "uhttpd"}
 	// Missing acme package refused.
 	if _, _, _, msg := planACMEConfig(cfg, false, httpsCertACMERequest{
@@ -117,6 +119,7 @@ func TestPlanACMEConfigAndValidation(t *testing.T) {
 }
 
 func TestHTTPSCertAdminOnlyAndExpiryAttention(t *testing.T) {
+	t.Parallel()
 	id := "00000000-0000-4000-8000-000000000003"
 	for _, role := range []string{"operator", "readonly"} {
 		for name, h := range map[string]http.HandlerFunc{

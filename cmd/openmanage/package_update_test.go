@@ -7,6 +7,7 @@ import (
 )
 
 func TestNewerReleaseFile(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ file, oldTag, newTag, want string }{
 		{"luci-theme-fluent-1.2.0.apk", "v1.2.0", "v1.3.0", "luci-theme-fluent-1.3.0.apk"},
 		{"theme_v1.2.0_all.ipk", "v1.2.0", "v1.3.0", "theme_v1.3.0_all.ipk"},
@@ -20,6 +21,7 @@ func TestNewerReleaseFile(t *testing.T) {
 }
 
 func TestReleaseParts(t *testing.T) {
+	t.Parallel()
 	repo, tag, file, err := releaseParts("https://github.com/o/r/releases/download/v1/x.apk")
 	if err != nil || repo != "o/r" || tag != "v1" || file != "x.apk" {
 		t.Fatalf("got %q %q %q %v", repo, tag, file, err)
@@ -32,6 +34,7 @@ func TestReleaseParts(t *testing.T) {
 }
 
 func TestLatestReleaseTag(t *testing.T) {
+	t.Parallel()
 	location := "/o/r/releases/tag/v2.0.0"
 	useLocalPackageServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/o/r/releases/latest" {

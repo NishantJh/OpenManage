@@ -28,6 +28,7 @@ func scriptNames(info packageInfo) string {
 // The fixtures are the metadata of the real ca-bundle package: its .ipk from the 24.10
 // feed and its .apk from the 25.12 feed, with the package contents cut out.
 func TestInspectIPK(t *testing.T) {
+	t.Parallel()
 	info, err := inspectPackage(fixture(t, "ca-bundle.ipk"))
 	if err != nil {
 		t.Fatal(err)
@@ -47,6 +48,7 @@ func TestInspectIPK(t *testing.T) {
 }
 
 func TestInspectIPKAsArArchive(t *testing.T) {
+	t.Parallel()
 	control := fixture(t, "ca-bundle.control.tar.gz")
 	var ar bytes.Buffer
 	ar.WriteString("!<arch>\n")
@@ -67,6 +69,7 @@ func TestInspectIPKAsArArchive(t *testing.T) {
 }
 
 func TestInspectAPK(t *testing.T) {
+	t.Parallel()
 	info, err := inspectPackage(fixture(t, "ca-bundle.apk"))
 	if err != nil {
 		t.Fatal(err)
@@ -84,6 +87,7 @@ func TestInspectAPK(t *testing.T) {
 
 // Damaged and hostile input must give an error, never a panic or a huge read.
 func TestInspectPackageRejectsBadInput(t *testing.T) {
+	t.Parallel()
 	cases := map[string][]byte{
 		"empty":     {},
 		"text":      []byte("not a package"),
@@ -114,6 +118,7 @@ func TestInspectPackageRejectsBadInput(t *testing.T) {
 }
 
 func TestInspectPackageRejectsBadNames(t *testing.T) {
+	t.Parallel()
 	control := "Package: ../evil\nVersion: 1\nArchitecture: all\n"
 	var info packageInfo
 	parseIPKControl(control, &info)
@@ -125,6 +130,7 @@ func TestInspectPackageRejectsBadNames(t *testing.T) {
 // Text that would read differently from what runs (a right-to-left override, a raw
 // escape sequence, invalid UTF-8) is shown as visible escapes, never silently dropped.
 func TestCleanPackageTextShowsHiddenCharacters(t *testing.T) {
+	t.Parallel()
 	got := cleanPackageText("echo ok \u202e# \x1b[2Jrm\xff -rf\r\n\tdone", 1000)
 	want := "echo ok \\u{202E}# \\u{001B}[2Jrm\\xff -rf\\u{000D}\n\tdone"
 	if got != want {
@@ -133,6 +139,7 @@ func TestCleanPackageTextShowsHiddenCharacters(t *testing.T) {
 }
 
 func TestScriptTooLargeToReviewIsRefused(t *testing.T) {
+	t.Parallel()
 	if _, err := scriptFrom("postinst", bytes.Repeat([]byte("a"), packageMaxFieldBytes+1)); err == nil {
 		t.Fatal("a script too large to show in full must be refused")
 	}
@@ -143,6 +150,7 @@ func TestScriptTooLargeToReviewIsRefused(t *testing.T) {
 }
 
 func TestEscapedScriptIsNeverTruncated(t *testing.T) {
+	t.Parallel()
 	body := bytes.Repeat([]byte{0x01}, packageMaxFieldBytes) // every byte becomes an 8-byte escape
 	sc, err := scriptFrom("postinst", body)
 	if err != nil {
@@ -156,6 +164,7 @@ func TestEscapedScriptIsNeverTruncated(t *testing.T) {
 // The fixture keeps the real control data but a trimmed data archive, so only the fact of
 // measuring is checked here; the VM test installs a package whose data is real.
 func TestIPKUnpackedSizeIsMeasured(t *testing.T) {
+	t.Parallel()
 	info, err := inspectPackage(fixture(t, "ca-bundle.ipk"))
 	if err != nil {
 		t.Fatal(err)

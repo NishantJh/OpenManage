@@ -42,6 +42,7 @@ func hostFixture() []dhcpHost {
 }
 
 func TestValidateReservationRequest(t *testing.T) {
+	t.Parallel()
 	ok := dhcpReservationRequest{Op: "add", IP: "192.168.1.30", MACs: []string{"AA:BB:CC:00:00:09"}, Name: "cam"}
 	got, msg := validateReservationRequest(ok)
 	if msg != "" || got.MACs[0] != "aa:bb:cc:00:00:09" {
@@ -86,6 +87,7 @@ func TestValidateReservationRequest(t *testing.T) {
 }
 
 func TestPlanReservationRefusals(t *testing.T) {
+	t.Parallel()
 	subnets := reservationTestSubnets(t)
 	hosts := hostFixture()
 	add := func(ip string, macs ...string) dhcpReservationRequest {
@@ -132,6 +134,7 @@ func TestPlanReservationRefusals(t *testing.T) {
 }
 
 func TestPlanReservationPoolWarningAndFromIP(t *testing.T) {
+	t.Parallel()
 	subnets := reservationTestSubnets(t)
 	obs := &ipamObservation{Leases: []ipamLease{{MAC: "aa:bb:cc:00:00:09", IP: "192.168.1.120", Hostname: "laptop"}},
 		Neigh: []ipamNeighbour{{MAC: "aa:bb:cc:00:00:09", IP: "192.168.1.120"}, {MAC: "aa:bb:cc:00:00:0a", IP: "192.168.1.130"}, {MAC: "aa:bb:cc:00:00:0b", IP: "192.168.1.130"}}}
@@ -153,6 +156,7 @@ func TestPlanReservationPoolWarningAndFromIP(t *testing.T) {
 }
 
 func TestReservationClientImpact(t *testing.T) {
+	t.Parallel()
 	obs := &ipamObservation{
 		Leases: []ipamLease{{MAC: "aa:bb:cc:00:00:01", IP: "192.168.1.150"}},
 		Neigh:  []ipamNeighbour{{MAC: "aa:bb:cc:00:00:07", IP: "192.168.1.60"}},
@@ -207,6 +211,7 @@ func TestReservationClientImpact(t *testing.T) {
 }
 
 func TestReservationClientImpactNamesByRole(t *testing.T) {
+	t.Parallel()
 	obs := &ipamObservation{Leases: []ipamLease{{
 		MAC: "aa:bb:cc:00:00:01", IP: "192.168.1.30", Hostname: "printer",
 	}}}
@@ -229,6 +234,7 @@ func TestReservationClientImpactNamesByRole(t *testing.T) {
 }
 
 func TestParseDHCPHostsStringAndListMACs(t *testing.T) {
+	t.Parallel()
 	hosts, err := parseDHCPHosts(`{"values":{
 		"cfg0a1b2c":{".anonymous":true,".type":"host",".name":"cfg0a1b2c","name":"printer","mac":"AA:BB:CC:00:00:01 aa:bb:cc:00:00:02","ip":"192.168.1.20"},
 		"om_0011223344":{".type":"host","mac":["aa:bb:cc:00:00:03"],"ip":"192.168.1.22"},
@@ -248,6 +254,7 @@ func TestParseDHCPHostsStringAndListMACs(t *testing.T) {
 }
 
 func TestReservationStageParamsAreExactJSON(t *testing.T) {
+	t.Parallel()
 	marshal := func(op operation, params map[string]any) string {
 		if op.Class != operationWrite || op.Roles[0] != "admin" {
 			t.Fatalf("%s is not an admin write op", op.Name)
@@ -290,6 +297,7 @@ func TestReservationStageParamsAreExactJSON(t *testing.T) {
 }
 
 func TestReservationStaleness(t *testing.T) {
+	t.Parallel()
 	key := []byte("0123456789abcdef0123456789abcdef")
 	hosts := hostFixture()
 	digest := dhcpHostListDigest(key, hosts)
@@ -320,6 +328,7 @@ func TestReservationStaleness(t *testing.T) {
 }
 
 func TestReservationVerified(t *testing.T) {
+	t.Parallel()
 	hosts := hostFixture()
 	nu := dhcpHostValues{Name: "printer", IP: "192.168.1.20", MACs: []string{"aa:bb:cc:00:00:01"}}
 	if !reservationVerified(hosts, reservationPlan{Op: "edit", Section: "cfg0a1b2c", New: &nu}) {
@@ -338,6 +347,7 @@ func TestReservationVerified(t *testing.T) {
 }
 
 func TestNewReservationSectionName(t *testing.T) {
+	t.Parallel()
 	id, err := newReservationSection(hostFixture())
 	if err != nil || !strings.HasPrefix(id, "om_") || len(id) != 13 || strings.ToLower(id) != id || !uciSectionIDPattern.MatchString(id) {
 		t.Fatalf("id = %q err %v", id, err)
@@ -345,6 +355,7 @@ func TestNewReservationSectionName(t *testing.T) {
 }
 
 func TestReservationEndpointsRequireAdmin(t *testing.T) {
+	t.Parallel()
 	id := "550e8400-e29b-41d4-a716-446655440000"
 	for _, tc := range []struct {
 		name    string
@@ -371,6 +382,7 @@ func TestReservationEndpointsRequireAdmin(t *testing.T) {
 }
 
 func TestIPAMReservationDeviceOnlyForAdmins(t *testing.T) {
+	t.Parallel()
 	v := ipamView{Addresses: []ipamAddress{{IP: "192.168.1.20", Hostname: "printer", ReservationDeviceID: "dev"}}}
 	if got := ipamForRole(v, "admin").Addresses[0]; got.ReservationDeviceID != "dev" || got.Hostname != "printer" {
 		t.Fatalf("admin: %+v", got)
@@ -384,6 +396,7 @@ func TestIPAMReservationDeviceOnlyForAdmins(t *testing.T) {
 }
 
 func TestReservationAuditDetailsCarryNoNameOrFullMAC(t *testing.T) {
+	t.Parallel()
 	st := reservationStored{Op: "add", Section: "om_0011223344", NewIP: "192.168.1.30", NewHints: []string{maskMAC("aa:bb:cc:00:00:09")},
 		ClientImpact: []string{"x"}, Acknowledged: true}
 	raw, _ := json.Marshal(reservationAuditDetails(7, st, map[string]any{"detail": "applied"}))
@@ -394,6 +407,7 @@ func TestReservationAuditDetailsCarryNoNameOrFullMAC(t *testing.T) {
 }
 
 func TestResolveFromIPAcrossDevices(t *testing.T) {
+	t.Parallel()
 	subnets := reservationTestSubnets(t)
 	router := &ipamObservation{}
 	ap := &ipamObservation{Neigh: []ipamNeighbour{{MAC: "aa:bb:cc:00:00:0c", IP: "192.168.1.70"}, {MAC: "aa:bb:cc:00:00:0d", IP: "192.168.1.71"}}}
@@ -415,6 +429,7 @@ func TestResolveFromIPAcrossDevices(t *testing.T) {
 }
 
 func TestParseNetworkInterfaces(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseNetworkInterfaces(`{"values":{"lan":{"proto":"static","ipaddr":["192.168.5.1/24","10.1.1.1/24"]},"wan":{"proto":"dhcp"},"loopback":{"proto":"static","ipaddr":"127.0.0.1","netmask":"255.0.0.0"}}}`)
 	if err != nil {
 		t.Fatal(err)
@@ -425,6 +440,7 @@ func TestParseNetworkInterfaces(t *testing.T) {
 }
 
 func TestPlanReservationDuplicateName(t *testing.T) {
+	t.Parallel()
 	subs := reservationTestSubnets(t)
 	add := dhcpReservationRequest{Op: reservationOpAdd, IP: "192.168.1.30", Name: "Printer", MACs: []string{"aa:bb:cc:00:00:09"}}
 	_, perr := planReservation(add, hostFixture(), subs, nil, "om_1")
@@ -445,6 +461,7 @@ func TestPlanReservationDuplicateName(t *testing.T) {
 }
 
 func TestAutoReservationName(t *testing.T) {
+	t.Parallel()
 	obs := &ipamObservation{Leases: []ipamLease{
 		{MAC: "aa:bb:cc:00:00:11", IP: "192.168.1.40", Hostname: "laptop"},
 		{MAC: "aa:bb:cc:00:00:12", IP: "192.168.1.41", Hostname: "printer"},
@@ -461,6 +478,7 @@ func TestAutoReservationName(t *testing.T) {
 // Deleting an anonymous host section renumbers the ones after it, so the removed id can
 // point at a different entry afterwards; that must still count as removed.
 func TestReservationVerifiedRemoveRenumbered(t *testing.T) {
+	t.Parallel()
 	gone := dhcpHostValues{IP: "192.168.2.52", MACs: []string{"aa:bb:cc:00:00:02"}}
 	other := dhcpHostValues{IP: "192.168.2.53", MACs: []string{"aa:bb:cc:00:00:03"}}
 	plan := reservationPlan{Op: "remove", Section: "cfg08fe63", Old: &gone}
@@ -478,6 +496,7 @@ func TestReservationVerifiedRemoveRenumbered(t *testing.T) {
 // Removing one of two identical anonymous entries: the second renumbers into the removed
 // section's id with the same values, so the read-back must count by values.
 func TestReservationVerifiedIdenticalRemove(t *testing.T) {
+	t.Parallel()
 	v := dhcpHostValues{Name: "a", IP: "192.168.1.30", MACs: []string{"aa:bb:cc:00:00:01"}}
 	plan := reservationPlan{Op: "remove", Section: "cfg0a1b2c", Old: &v, oldCount: 2}
 	one := []dhcpHost{{Section: "cfg0a1b2c", dhcpHostValues: v}}

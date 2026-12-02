@@ -13,6 +13,7 @@ func managementFixture() uciConfig {
 }
 
 func TestBatchManagementMove(t *testing.T) {
+	t.Parallel()
 	cfg := managementFixture()
 	move := batchManagementMove(cfg, "192.168.1.2", []configBatchItem{
 		{Setting: "network.lan.ipaddr", OldValue: "192.168.1.2", NewValue: "192.168.1.3", AddressChange: true, Management: true},
@@ -38,6 +39,7 @@ func TestBatchManagementMove(t *testing.T) {
 }
 
 func TestInterfaceFieldsExposeManagementAddress(t *testing.T) {
+	t.Parallel()
 	fields := interfaceFields(managementFixture(), "192.168.1.2")
 	found := false
 	for _, f := range fields {
@@ -55,6 +57,7 @@ func TestInterfaceFieldsExposeManagementAddress(t *testing.T) {
 }
 
 func TestBatchManagementMoveWithListAddress(t *testing.T) {
+	t.Parallel()
 	cfg := managementFixture()
 	cfg["network.lan.ipaddr"] = "192.168.1.2\n10.0.0.2"
 	move := batchManagementMove(cfg, "192.168.1.2", []configBatchItem{
@@ -66,6 +69,7 @@ func TestBatchManagementMoveWithListAddress(t *testing.T) {
 }
 
 func TestAddressEditableField(t *testing.T) {
+	t.Parallel()
 	allowed := []string{"network.lan.ipaddr", "network.lan.netmask", "network.lan.gateway", "network.lan.dns"}
 	for _, key := range allowed {
 		f, ok := settingsField(key)
@@ -82,6 +86,7 @@ func TestAddressEditableField(t *testing.T) {
 }
 
 func TestAddressChangeFlags(t *testing.T) {
+	t.Parallel()
 	items := []configBatchItem{{Setting: "network.lan.ipaddr", AddressChange: true, Management: true}}
 	if !anyAddressChange(items) || !hasManagementChanges(items) {
 		t.Fatalf("flags not honoured: %+v", items)
@@ -92,6 +97,7 @@ func TestAddressChangeFlags(t *testing.T) {
 }
 
 func TestContainsAddressValueAcceptsPrefixForm(t *testing.T) {
+	t.Parallel()
 	for value, want := range map[string]bool{
 		"192.168.2.3/24":             true,
 		"192.168.2.3":                true,

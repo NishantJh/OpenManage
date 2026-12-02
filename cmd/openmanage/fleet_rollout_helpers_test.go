@@ -7,6 +7,7 @@ import (
 )
 
 func TestReadyEntryChangeIDs(t *testing.T) {
+	t.Parallel()
 	t.Run("keeps only ready entries with a stored change, order kept", func(t *testing.T) {
 		entries := []roamingEntry{
 			{DeviceID: "a", Status: entryReady, ChangeID: 5},
@@ -28,6 +29,7 @@ func TestReadyEntryChangeIDs(t *testing.T) {
 }
 
 func TestEntryDeviceIDs(t *testing.T) {
+	t.Parallel()
 	t.Run("lists every device in entry order", func(t *testing.T) {
 		got := entryDeviceIDs([]roamingEntry{{DeviceID: "b"}, {DeviceID: "a"}, {DeviceID: "c"}})
 		if !reflect.DeepEqual(got, []string{"b", "a", "c"}) {
@@ -43,6 +45,7 @@ func TestEntryDeviceIDs(t *testing.T) {
 }
 
 func TestHasAppliedEntries(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name    string
 		entries []roamingEntry
@@ -62,6 +65,7 @@ func TestHasAppliedEntries(t *testing.T) {
 }
 
 func TestDecodeRunJSON(t *testing.T) {
+	t.Parallel()
 	t.Run("fills both outputs", func(t *testing.T) {
 		entries := []byte(`[{"device_id":"a","status":"ready","change_id":5},{"device_id":"b","status":"applied"}]`)
 		warnings := []byte(`["one","two"]`)
@@ -95,6 +99,7 @@ func TestDecodeRunJSON(t *testing.T) {
 }
 
 func TestFindFirmwareRolloutMember(t *testing.T) {
+	t.Parallel()
 	first := firmwareRolloutMember{DeviceID: "11111111-1111-1111-1111-111111111111", DeviceName: "first"}
 	second := firmwareRolloutMember{DeviceID: "22222222-2222-2222-2222-222222222222", DeviceName: "second"}
 	rollout := firmwareRollout{Devices: []firmwareRolloutMember{first, second}}
@@ -142,6 +147,7 @@ func queuedRolloutMember(t *testing.T, name, planVersion string) firmwareRollout
 }
 
 func TestValidateFirmwareRolloutPlans(t *testing.T) {
+	t.Parallel()
 	t.Run("all members queued with matching digest gives nil", func(t *testing.T) {
 		rollout := firmwareRollout{Version: "25.12.2", Devices: []firmwareRolloutMember{
 			queuedRolloutMember(t, "router-1", "25.12.2"),

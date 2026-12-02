@@ -10,6 +10,7 @@ import (
 )
 
 func TestValidateUsteerSettingsAndConfigValues(t *testing.T) {
+	t.Parallel()
 	def := defaultUsteerSettings()
 	if msg := validateUsteerSettings(def, false); msg != "" {
 		t.Fatalf("default settings must validate, got %q", msg)
@@ -41,6 +42,7 @@ func TestValidateUsteerSettingsAndConfigValues(t *testing.T) {
 }
 
 func TestSuggestUsteerTuningAndAutoTuneStop(t *testing.T) {
+	t.Parallel()
 	now := advBase.Add(4 * 24 * time.Hour)
 	set := defaultUsteerSettings()
 	set.Enabled = true
@@ -143,6 +145,7 @@ func TestSuggestUsteerTuningAndAutoTuneStop(t *testing.T) {
 }
 
 func TestUsteerSetupOperationAndOutputParser(t *testing.T) {
+	t.Parallel()
 	vals := usteerConfigValues(defaultUsteerSettings())
 	vals["bad key; rm -rf"] = "1"
 	vals["roam_scan_snr"] = "25; id"
@@ -172,6 +175,7 @@ func TestUsteerSetupOperationAndOutputParser(t *testing.T) {
 }
 
 func TestBuild11kWirelessItemsAndOptInGuard(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"wireless.w0":      "wifi-iface",
 		"wireless.w0.mode": "ap",
@@ -202,6 +206,7 @@ func TestBuild11kWirelessItemsAndOptInGuard(t *testing.T) {
 }
 
 func TestUsteerHandlerRBAC(t *testing.T) {
+	t.Parallel()
 	if !canDo("readonly", "get_wifi_usteer") {
 		t.Fatal("readonly should be allowed to view usteer settings")
 	}

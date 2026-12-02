@@ -60,6 +60,7 @@ func conflictsByKind(v ipamView) map[string][]ipamConflict {
 }
 
 func TestIPAMCorrectReservationHasNoConflict(t *testing.T) {
+	t.Parallel()
 	v := conflictView(t, conflictCfg, ipamObservation{ObservedAt: time.Now(),
 		Leases: []ipamLease{{MAC: "aa:bb:cc:00:00:01", IP: "192.168.1.20", Hostname: "printer"},
 			{MAC: "aa:bb:cc:00:00:22", IP: "192.168.1.40", Hostname: "dual"}},
@@ -77,6 +78,7 @@ func TestIPAMCorrectReservationHasNoConflict(t *testing.T) {
 }
 
 func TestIPAMConflictKinds(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	obs := ipamObservation{ObservedAt: now,
 		Leases: []ipamLease{
@@ -151,6 +153,7 @@ func TestIPAMConflictKinds(t *testing.T) {
 }
 
 func TestIPAMFixedIPNeedsPolledDHCPHost(t *testing.T) {
+	t.Parallel()
 	cfg := mustCfg(t, conflictCfg)
 	v := buildIPAMView(ipamInputs{
 		Routers: []ipamRouterInput{{DeviceID: "r1", Name: "main", Cfg: cfg}}, // never polled
@@ -170,6 +173,7 @@ func TestIPAMFixedIPNeedsPolledDHCPHost(t *testing.T) {
 }
 
 func TestIPAMConflictsLeakNothingToReadonly(t *testing.T) {
+	t.Parallel()
 	obs := ipamObservation{ObservedAt: time.Now(),
 		Leases: []ipamLease{{MAC: "aa:bb:cc:dd:ee:01", IP: "192.168.1.110", Hostname: "SecretHost"}, {MAC: "aa:bb:cc:dd:ee:02", IP: "192.168.1.111", Hostname: "secrethost"}},
 		Neigh:  []ipamNeighbour{{MAC: "aa:bb:cc:dd:ee:03", IP: "192.168.1.110"}}}
@@ -224,6 +228,7 @@ config host
 }
 
 func TestIPAMFreeAddress(t *testing.T) {
+	t.Parallel()
 	v := freeView(t)
 	cases := []struct{ from, to, want, reason string }{
 		{"", "", "192.168.1.4", ""},                              // skips network, router, managed, reservation
@@ -259,6 +264,7 @@ func TestIPAMFreeAddress(t *testing.T) {
 }
 
 func TestIPAMFreeAddressFullAndLarge(t *testing.T) {
+	t.Parallel()
 	// A /30 with the router on .1 and a managed device on .2 is full.
 	cfg := mustCfg(t, "package network\nconfig interface 'lan'\n\toption proto 'static'\n\toption ipaddr '192.168.9.1/30'\n")
 	v := buildIPAMView(ipamInputs{Routers: []ipamRouterInput{{DeviceID: "r1", Name: "main", Cfg: cfg}},
@@ -278,6 +284,7 @@ func TestIPAMFreeAddressFullAndLarge(t *testing.T) {
 }
 
 func TestIpamObsStale(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	if ipamObsStale(ipamObservation{ObservedAt: now.Add(-10 * time.Minute)}, now) {
 		t.Fatal("recent poll must be kept")
@@ -288,6 +295,7 @@ func TestIpamObsStale(t *testing.T) {
 }
 
 func TestDuplicateHostnameIgnoresManagedOnlyName(t *testing.T) {
+	t.Parallel()
 	rows := []*ipamRow{
 		{ipamAddress: ipamAddress{IP: "192.168.1.75", Hostname: "ap2"}, leaseName: "ap2", num: ipSortKey("192.168.1.75")},
 		{ipamAddress: ipamAddress{IP: "192.168.1.223", Hostname: "ap2"}, managedName: "ap2", num: ipSortKey("192.168.1.223")},

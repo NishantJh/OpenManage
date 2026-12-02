@@ -17,6 +17,7 @@ func userRequest(method, path, body, role string) *http.Request {
 }
 
 func TestUserAdministrationRequiresAdmin(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		handler http.HandlerFunc
@@ -41,6 +42,7 @@ func TestUserAdministrationRequiresAdmin(t *testing.T) {
 }
 
 func TestCreateUserValidatesInput(t *testing.T) {
+	t.Parallel()
 	for _, body := range []string{
 		`{"username":"","role":"readonly","password":"long-enough-pass"}`,
 		`{"username":"-dash","role":"readonly","password":"long-enough-pass"}`,
@@ -60,6 +62,7 @@ func TestCreateUserValidatesInput(t *testing.T) {
 }
 
 func TestUpdateUserValidatesInput(t *testing.T) {
+	t.Parallel()
 	for _, body := range []string{`{}`, `{"role":"root"}`, `{"username":"rename"}`} {
 		rec := httptest.NewRecorder()
 		(&app{}).updateUser(rec, userRequest(http.MethodPatch, "/api/users/"+testUserID, body, "admin"))
@@ -70,6 +73,7 @@ func TestUpdateUserValidatesInput(t *testing.T) {
 }
 
 func TestPasswordChangesRejectWeakPasswords(t *testing.T) {
+	t.Parallel()
 	rec := httptest.NewRecorder()
 	(&app{}).changeOwnPassword(rec, userRequest(http.MethodPost, "/api/auth/password",
 		`{"current_password":"whatever","new_password":"short"}`, "readonly"))

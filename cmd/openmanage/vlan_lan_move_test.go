@@ -42,6 +42,7 @@ func bareLanDevice(t *testing.T) vlanPlanInput {
 }
 
 func TestPlanVLAN1MovesBareBridgeInterfaces(t *testing.T) {
+	t.Parallel()
 	in := bareLanDevice(t)
 	after := cloneUCI(in.Cfg)
 	var d vlanPlanDevice
@@ -60,6 +61,7 @@ func TestPlanVLAN1MovesBareBridgeInterfaces(t *testing.T) {
 }
 
 func TestPlanVLAN1LeavesFilteringBridgeAlone(t *testing.T) {
+	t.Parallel()
 	// A bridge that already filters (VLAN 20, but no VLAN 1) must not have its address
 	// moved; only the missing VLAN 1 section is added.
 	cfg, err := parseUCIExport(`package network
@@ -102,6 +104,7 @@ config interface 'lan'
 }
 
 func TestPlanVLAN1SkipsAddresslessInterfaces(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(`package network
 
 config device
@@ -146,6 +149,7 @@ config interface 'spare'
 }
 
 func TestPlanVLAN1MovesLegacyIfname(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(`package network
 
 config device
@@ -174,6 +178,7 @@ config interface 'lan'
 }
 
 func TestVLANUndoRefusesWhileAnotherVLANFilters(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(`package network
 
 config device
@@ -213,6 +218,7 @@ config interface 'lan'
 }
 
 func TestPlanAPVLANMoveAppliesAndUndoes(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(vlanBareLanConfig)
 	if err != nil {
 		t.Fatal(err)

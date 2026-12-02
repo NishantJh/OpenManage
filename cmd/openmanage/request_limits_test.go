@@ -14,6 +14,7 @@ import (
 // Every JSON write endpoint must reject malformed, unknown-field, trailing, oversized,
 // and over-length input before touching the database (the app here has no pool).
 func TestWriteHandlersRejectBadBodiesBeforeDatabase(t *testing.T) {
+	t.Parallel()
 	admin := context.WithValue(context.Background(), userContextKey, authUser{ID: "user-id", Role: "admin"})
 	handlers := []struct {
 		name    string
@@ -54,6 +55,7 @@ func TestWriteHandlersRejectBadBodiesBeforeDatabase(t *testing.T) {
 }
 
 func TestFieldLengthLimitsRejectBeforeDatabase(t *testing.T) {
+	t.Parallel()
 	admin := context.WithValue(context.Background(), userContextKey, authUser{ID: "user-id", Role: "admin"})
 	long := strings.Repeat("a", maxDeviceFieldLength+1)
 	for _, tc := range []struct {
@@ -81,6 +83,7 @@ func TestFieldLengthLimitsRejectBeforeDatabase(t *testing.T) {
 }
 
 func TestWithDeadline(t *testing.T) {
+	t.Parallel()
 	got := func(timeout time.Duration) (ctxLeft time.Duration) {
 		withDeadline(timeout, func(w http.ResponseWriter, r *http.Request) {
 			d, ok := r.Context().Deadline()
@@ -101,6 +104,7 @@ func TestWithDeadline(t *testing.T) {
 
 // Long routes must be declared with handleLong; no handler may set its own write deadline.
 func TestNoHandlerSetsWriteDeadline(t *testing.T) {
+	t.Parallel()
 	files, _ := filepath.Glob("*.go")
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") || f == "main.go" || f == "eap.go" || f == "ha_api.go" {
@@ -118,6 +122,7 @@ func TestNoHandlerSetsWriteDeadline(t *testing.T) {
 
 // Device operations and the API deadline must leave room for the server to write a response.
 func TestTimeoutsStayBelowServerWriteTimeout(t *testing.T) {
+	t.Parallel()
 	if apiRequestTimeout >= serverWriteTimeout {
 		t.Fatalf("apiRequestTimeout %v must be below WriteTimeout %v", apiRequestTimeout, serverWriteTimeout)
 	}

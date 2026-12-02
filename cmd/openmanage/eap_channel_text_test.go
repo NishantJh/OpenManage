@@ -11,6 +11,7 @@ import (
 )
 
 func TestEAPFailurePacket(t *testing.T) {
+	t.Parallel()
 	code, attrs := eapFailure(7)
 	if code != radius.CodeAccessReject {
 		t.Fatalf("eapFailure code = %v, want CodeAccessReject", code)
@@ -32,6 +33,7 @@ func TestEAPFailurePacket(t *testing.T) {
 }
 
 func TestChallengeAttrs(t *testing.T) {
+	t.Parallel()
 	p := eapPacket{code: eapCodeRequest, id: 3, typ: eapTypeTTLS, data: []byte{ttlsFlagStart}}
 	state := []byte("state-bytes")
 	attrs := challengeAttrs(p, state)
@@ -51,6 +53,7 @@ func TestChallengeAttrs(t *testing.T) {
 }
 
 func TestEAPSessionTable(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	table := &eapSessions{}
 	e := &eapSession{deviceID: "550e8400-e29b-41d4-a716-446655440000", station: "aa:bb:cc:dd:ee:ff",
@@ -94,6 +97,7 @@ func TestEAPSessionTable(t *testing.T) {
 }
 
 func TestFreqToChannel(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		freq     int
@@ -127,6 +131,7 @@ func TestFreqToChannel(t *testing.T) {
 }
 
 func TestTruncateBotText(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		in   string

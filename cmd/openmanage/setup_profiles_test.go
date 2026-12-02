@@ -55,6 +55,7 @@ func apAnswers() setupAnswers {
 }
 
 func TestFreshAX23GetsFullAPPlan(t *testing.T) {
+	t.Parallel()
 	p := buildSetupPlan(setupRoleAP, mustCfg(t, freshAX23), 0, apAnswers())
 	if p.Mode != setupFresh {
 		t.Fatalf("mode = %s", p.Mode)
@@ -90,6 +91,7 @@ func TestFreshAX23GetsFullAPPlan(t *testing.T) {
 }
 
 func TestAdoptModeKeepsExistingNetworks(t *testing.T) {
+	t.Parallel()
 	cfg := mustCfg(t, strings.Replace(strings.ReplaceAll(freshAX23, "'OpenWrt'\n\toption encryption 'none'\n\toption disabled '1'", "'Mine'\n\toption encryption 'sae'"), "option hostname 'OpenWrt'", "option hostname 'Old'", 1))
 	p := buildSetupPlan(setupRoleAP, cfg, 0, apAnswers())
 	if p.Mode != setupAdopt {
@@ -104,6 +106,7 @@ func TestAdoptModeKeepsExistingNetworks(t *testing.T) {
 }
 
 func TestUserPackagesOrChangedLANMeanAdopt(t *testing.T) {
+	t.Parallel()
 	cfg := mustCfg(t, freshAX23)
 	if !isFreshDevice(cfg, 0) || isFreshDevice(cfg, 1) {
 		t.Error("user-installed packages must end the fresh fingerprint")
@@ -115,6 +118,7 @@ func TestUserPackagesOrChangedLANMeanAdopt(t *testing.T) {
 }
 
 func TestNoFullWpadSkipsRoamingWithANote(t *testing.T) {
+	t.Parallel()
 	in := apAnswers()
 	in.FullWpad = false
 	p := buildSetupPlan(setupRoleAP, mustCfg(t, freshAX23), 0, in)
@@ -127,6 +131,7 @@ func TestNoFullWpadSkipsRoamingWithANote(t *testing.T) {
 }
 
 func TestMissingBandIsSkippedNotGuessed(t *testing.T) {
+	t.Parallel()
 	cfg := mustCfg(t, strings.Replace(freshAX23, "\toption band '5g'\n", "", 1))
 	p := buildSetupPlan(setupRoleAP, cfg, 0, apAnswers())
 	if _, ok := planValue(p, "wireless.radio1.channel"); ok {
@@ -142,6 +147,7 @@ func TestMissingBandIsSkippedNotGuessed(t *testing.T) {
 }
 
 func TestSecondAPNearUses40MHz(t *testing.T) {
+	t.Parallel()
 	in := apAnswers()
 	in.SecondAPNear = true
 	p := buildSetupPlan(setupRoleAP, mustCfg(t, freshAX23), 0, in)
@@ -151,6 +157,7 @@ func TestSecondAPNearUses40MHz(t *testing.T) {
 }
 
 func TestMissingAnswersAreListedNotGuessed(t *testing.T) {
+	t.Parallel()
 	p := buildSetupPlan(setupRoleAP, mustCfg(t, freshAX23), 0, setupAnswers{FullWpad: true})
 	got := strings.Join(p.Needs, ",")
 	for _, n := range []string{"country", "ssid", "name", "address", "router"} {
@@ -161,6 +168,7 @@ func TestMissingAnswersAreListedNotGuessed(t *testing.T) {
 }
 
 func TestUplinkInWANBlocks(t *testing.T) {
+	t.Parallel()
 	in := apAnswers()
 	in.UplinkInWAN = true
 	p := buildSetupPlan(setupRoleAP, mustCfg(t, freshAX23), 0, in)
@@ -172,6 +180,7 @@ func TestUplinkInWANBlocks(t *testing.T) {
 // No secret reaches a plan: the answers have no password field, key items carry a note, and a
 // secret already in the stored config is never copied into Before or After.
 func TestNoSecretReachesAPlan(t *testing.T) {
+	t.Parallel()
 	cfg := mustCfg(t, freshAX23+"\n")
 	cfg["wireless.default_radio0.key"] = "stored-passphrase-1234"
 	cfg["network.wan.password"] = "stored-pppoe-secret"
@@ -204,6 +213,7 @@ func TestNoSecretReachesAPlan(t *testing.T) {
 }
 
 func TestRouterPlan(t *testing.T) {
+	t.Parallel()
 	in := setupAnswers{Name: "Router", Address: "192.168.1.1", WANType: "pppoe", WANUsername: "u@isp", CPUCores: 4, SQMChosen: true, LANNetmask: "255.255.255.0", DHCPStart: "100", DHCPLimit: "150"}
 	p := buildSetupPlan(setupRoleRouter, mustCfg(t, freshAX23), 0, in)
 	for k, v := range map[string]string{
@@ -225,12 +235,14 @@ func TestRouterPlan(t *testing.T) {
 }
 
 func TestUnknownRoleIsBlocked(t *testing.T) {
+	t.Parallel()
 	if p := buildSetupPlan("switch", mustCfg(t, freshAX23), 0, setupAnswers{}); len(p.Blocked) == 0 {
 		t.Error("unknown role should block")
 	}
 }
 
 func TestTwoAPsDisagreeingAreReported(t *testing.T) {
+	t.Parallel()
 	a := mustCfg(t, strings.Replace(freshAX23, "disabled '1'\n", "disabled '0'\n", -1))
 	b := mustCfg(t, strings.Replace(freshAX23, "disabled '1'\n", "disabled '0'\n", -1))
 	for _, c := range []uciConfig{a, b} {

@@ -38,6 +38,7 @@ func issueCodes(n roamingNetwork) string {
 }
 
 func TestRoamingCheckFindsMismatchesWithoutLeakingPassphrases(t *testing.T) {
+	t.Parallel()
 	key := []byte("01234567890123456789012345678901")
 	r := map[string]string{"ieee80211r": "1", "mobility_domain": "a1b2"}
 	devices := []roamingDevice{
@@ -80,6 +81,7 @@ func TestRoamingCheckFindsMismatchesWithoutLeakingPassphrases(t *testing.T) {
 }
 
 func TestRoamingCheckAcceptsUniformSetupAndSkipsClientNetworks(t *testing.T) {
+	t.Parallel()
 	key := []byte("01234567890123456789012345678901")
 	same := map[string]string{"ieee80211r": "1", "mobility_domain": "a1b2", "ieee80211k": "1", "ieee80211v": "1"}
 	cfg := func() uciConfig {
@@ -102,6 +104,7 @@ func TestRoamingCheckAcceptsUniformSetupAndSkipsClientNetworks(t *testing.T) {
 }
 
 func TestRoamingCheckFlagsMixedFastRoamingAndMissingBand(t *testing.T) {
+	t.Parallel()
 	key := []byte("01234567890123456789012345678901")
 	devices := []roamingDevice{
 		{ID: "1", Name: "hall", CapturedAt: time.Now(), Cfg: roamingCfg("Home", "sae-mixed", "p-pass-word", "5g", map[string]string{"ieee80211r": "1", "mobility_domain": "a1b2"})},
@@ -116,6 +119,7 @@ func TestRoamingCheckFlagsMixedFastRoamingAndMissingBand(t *testing.T) {
 }
 
 func TestRoamingCheckEndpointIsAdminOnly(t *testing.T) {
+	t.Parallel()
 	handlers := []http.HandlerFunc{(&app{}).roamingCheck, (&app{}).refreshRoamingCheck}
 	for _, h := range handlers {
 		for _, role := range []string{"operator", "readonly"} {
@@ -131,6 +135,7 @@ func TestRoamingCheckEndpointIsAdminOnly(t *testing.T) {
 }
 
 func TestWirelessExportOperationIsAdminReadOnly(t *testing.T) {
+	t.Parallel()
 	op := wirelessExportOperation
 	if op.Class != operationRead || op.Audit != auditBestEffort || op.Timeout <= 0 || op.OutputLimit <= 0 ||
 		op.allows("operator") || !op.allows("admin") || op.command != "uci export wireless" {
@@ -139,6 +144,7 @@ func TestWirelessExportOperationIsAdminReadOnly(t *testing.T) {
 }
 
 func TestReadLiveRoamingDevicesFallsBackAndBoundsWorkers(t *testing.T) {
+	t.Parallel()
 	snapshot := roamingCfg("Home", "psk2", "a-secret-pass", "5g", nil)
 	devices := []roamingDevice{
 		{ID: "1", Name: "live", CapturedAt: time.Now().Add(-time.Hour), Cfg: snapshot},
@@ -183,6 +189,7 @@ func TestReadLiveRoamingDevicesFallsBackAndBoundsWorkers(t *testing.T) {
 }
 
 func TestAnalyzeRoamingLiveIgnoresSnapshotAgeAndEmptyLiveDevice(t *testing.T) {
+	t.Parallel()
 	key := []byte("01234567890123456789012345678901")
 	now := time.Now()
 	snapshotAt := now.Add(-2 * time.Hour)
@@ -202,6 +209,7 @@ func TestAnalyzeRoamingLiveIgnoresSnapshotAgeAndEmptyLiveDevice(t *testing.T) {
 // The page reads issues, members and devices_without_snapshot with .map/.join, so a network
 // with nothing to report must serialise [] and never null (null blanked the whole Wi-Fi page).
 func TestRoamingReportJSONHasNoNullLists(t *testing.T) {
+	t.Parallel()
 	key := []byte("01234567890123456789012345678901")
 	report := analyzeRoaming([]roamingDevice{{ID: "1", Name: "hall", CapturedAt: time.Now(), Cfg: roamingCfg("Home", "psk2", "a-secret-pass", "5g", nil)}}, key)
 	raw, err := json.Marshal(report)

@@ -15,6 +15,7 @@ func rawPrefs(t *testing.T, s string) map[string]json.RawMessage {
 }
 
 func TestCheckUIPrefs(t *testing.T) {
+	t.Parallel()
 	if _, msg := checkUIPrefs(rawPrefs(t, `{"simple_mode":false,"pins":["home","devices"],"home_order":["home"],"home_hidden":["usage"],"table_cols":{"devices":["name","status"]}}`)); msg != "" {
 		t.Fatalf("valid prefs refused: %s", msg)
 	}

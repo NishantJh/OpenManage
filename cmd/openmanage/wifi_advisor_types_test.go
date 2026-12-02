@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestClassifyClientType(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"Dads-iPhone": clientTypePhone, "Galaxy-S23": clientTypePhone, "iPad-Air": clientTypeTablet,
 		"galaxy-tab-s8": clientTypeTablet, "MacBook-Pro": clientTypeLaptop, "DESKTOP-AB12": clientTypeLaptop,
@@ -17,6 +18,7 @@ func TestClassifyClientType(t *testing.T) {
 }
 
 func TestTypeQualityFlagsClingingType(t *testing.T) {
+	t.Parallel()
 	var hours []advisorHour
 	// Two laptops cling for 6 hours each (connected to weak ap1, ap2 strong); two phones sit well.
 	for _, c := range []string{"l1", "l2"} {
@@ -48,6 +50,7 @@ func TestTypeQualityFlagsClingingType(t *testing.T) {
 }
 
 func TestTypeQualityNoFlagWhenAllTypesCling(t *testing.T) {
+	t.Parallel()
 	var hours []advisorHour
 	for _, c := range []string{"l1", "l2", "p1", "p2"} {
 		for h := 0; h < 6; h++ {
@@ -62,6 +65,7 @@ func TestTypeQualityNoFlagWhenAllTypesCling(t *testing.T) {
 }
 
 func TestTypeQualityCountsRoamsAndBounces(t *testing.T) {
+	t.Parallel()
 	in := advInput(nil)
 	in.ClientTypes = map[string]string{"c1": clientTypePhone}
 	in.Roams = []advisorRoam{
@@ -75,6 +79,7 @@ func TestTypeQualityCountsRoamsAndBounces(t *testing.T) {
 }
 
 func TestTypeQualityNeedsTwoClientsWithHours(t *testing.T) {
+	t.Parallel()
 	var hours []advisorHour
 	for h := 0; h < 12; h++ {
 		hours = append(hours, hourRow("l1", "ap1", h, -80, true), hourRow("l1", "ap2", h, -60, false))
@@ -93,6 +98,7 @@ func TestTypeQualityNeedsTwoClientsWithHours(t *testing.T) {
 }
 
 func TestTypesNeverNil(t *testing.T) {
+	t.Parallel()
 	if rep := analyzeAdvisor(advInput(nil), advBase); rep.Types == nil {
 		t.Fatal("types must serialize as [], not null")
 	}

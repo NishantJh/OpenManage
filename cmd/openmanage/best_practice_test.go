@@ -15,6 +15,7 @@ func practiceCodes(fs []practiceFinding) string {
 }
 
 func TestPracticeChecksApAndRouter(t *testing.T) {
+	t.Parallel()
 	ap := uciConfig{
 		"system.ntp": "timeserver", "system.ntp.enabled": "0",
 		"dhcp.lan": "dhcp", "dhcp.lan.interface": "lan",
@@ -65,6 +66,7 @@ func TestPracticeChecksApAndRouter(t *testing.T) {
 }
 
 func TestApplyDismissalsMovesOnlyMatching(t *testing.T) {
+	t.Parallel()
 	r := practiceReport{Findings: []practiceFinding{
 		{DeviceID: "a", Code: "ntp_off"}, {DeviceID: "b", Code: "ntp_off"}, {DeviceID: "a", Code: "upnp_on"},
 	}, Dismissed: []practiceFinding{}}
@@ -75,6 +77,7 @@ func TestApplyDismissalsMovesOnlyMatching(t *testing.T) {
 }
 
 func TestPracticeCodePattern(t *testing.T) {
+	t.Parallel()
 	for _, c := range []string{"ntp_off", "wifi_open:default_radio0", "wifi_country:radio1", "wifi_open:@wifi-iface[0]"} {
 		if !practiceCodeRe.MatchString(c) {
 			t.Errorf("%q should be valid", c)
@@ -88,6 +91,7 @@ func TestPracticeCodePattern(t *testing.T) {
 }
 
 func TestPracticeFixes(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"system.ntp": "timeserver", "system.ntp.enabled": "0",
 		"dhcp.lan": "dhcp", "dhcp.lan.interface": "lan",

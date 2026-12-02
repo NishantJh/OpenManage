@@ -6,6 +6,7 @@ import (
 )
 
 func TestFindFleetUndoSource(t *testing.T) {
+	t.Parallel()
 	yes, no := true, false
 	blocked := "A newer run is still in effect."
 	runs := []fleetRunRef{
@@ -36,6 +37,7 @@ func TestFindFleetUndoSource(t *testing.T) {
 }
 
 func TestFindFleetUndoSourceFallsBackWhenNothingChanged(t *testing.T) {
+	t.Parallel()
 	no := false
 	runs := []fleetRunRef{{ID: 1, Kind: "apply", CanUndo: &no}}
 	_, code, msg := findFleetUndoSource(runs, 1, func(r fleetRunRef) fleetRunRef { return r }, "run not found", "nothing to undo")

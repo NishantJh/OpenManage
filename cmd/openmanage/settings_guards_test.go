@@ -6,6 +6,7 @@ import (
 )
 
 func TestAPDHCPGuard(t *testing.T) {
+	t.Parallel()
 	pool := []configBatchItem{{Setting: "dhcp.lan.start", NewValue: "100"}, {Setting: "dhcp.lan.limit", NewValue: "50"}}
 	if apDHCPGuard("access_point", false, pool) == "" {
 		t.Fatal("an AP that is not the DHCP host must not change pool allocation")
@@ -34,6 +35,7 @@ func TestAPDHCPGuard(t *testing.T) {
 }
 
 func TestUnicastInSubnet(t *testing.T) {
+	t.Parallel()
 	if unicastInSubnet("192.168.1.2", "255.255.255.0") != "" {
 		t.Fatal("a normal host address was rejected")
 	}
@@ -49,6 +51,7 @@ func TestUnicastInSubnet(t *testing.T) {
 }
 
 func TestDHCPPoolRangeGuard(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"dhcp.lan":            "dhcp",
 		"dhcp.lan.interface":  "lan",
@@ -70,6 +73,7 @@ func TestDHCPPoolRangeGuard(t *testing.T) {
 }
 
 func TestDHCPPoolRangeGuardOtherValueFromDevice(t *testing.T) {
+	t.Parallel()
 	base := func() uciConfig {
 		return uciConfig{
 			"dhcp.lan":            "dhcp",
@@ -110,6 +114,7 @@ func TestDHCPPoolRangeGuardOtherValueFromDevice(t *testing.T) {
 
 // Settings safety L0b: free text that can stop a service is checked before any write.
 func TestLeaseTimeAndCountryValidators(t *testing.T) {
+	t.Parallel()
 	for v, ok := range map[string]bool{
 		"12h": true, "2m": true, "infinite": true, "120": true, "1d": true, "1w": true, "120s": true, "43200": true,
 		"abc": false, "0": false, "30s": false, "12": false, "12 h": false, "1m": false, "": false, "12H": false, "-1h": false, "1.5h": false, "012h": false,
@@ -137,6 +142,7 @@ func TestLeaseTimeAndCountryValidators(t *testing.T) {
 }
 
 func TestExistingNamesAndRadioBandGuards(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"network.lan": "interface", "network.lan.device": "br-lan", "network.lan.proto": "static", "network.lan.ipaddr": "192.168.1.1",
 		"network.guest": "interface", "network.guest.device": "br-guest",
@@ -201,6 +207,7 @@ func TestExistingNamesAndRadioBandGuards(t *testing.T) {
 }
 
 func TestWifiSecurityGuardAndCapabilities(t *testing.T) {
+	t.Parallel()
 	items := []configBatchItem{
 		{Setting: "wireless.w0.encryption", NewValue: "sae"},
 	}

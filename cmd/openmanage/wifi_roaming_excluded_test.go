@@ -7,6 +7,7 @@ import (
 )
 
 func TestApplyRoamingExclusions(t *testing.T) {
+	t.Parallel()
 	rep := roamingReport{Networks: []roamingNetwork{
 		{SSID: "Home", Issues: []roamingIssue{{Level: "problem", Code: "fast_roaming_mixed"}}},
 		{SSID: "Hall-IoT", Issues: []roamingIssue{{Level: "problem", Code: "fast_roaming_mixed"}}},
@@ -22,6 +23,7 @@ func TestApplyRoamingExclusions(t *testing.T) {
 }
 
 func TestAdvisorSkipsExcludedNetwork(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"wireless.a":      "wifi-iface",
 		"wireless.a.ssid": "Hall-IoT",

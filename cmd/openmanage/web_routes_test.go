@@ -103,6 +103,7 @@ func pathPrefixHasRoute(routes [][]string, prefix string) bool {
 // TestWebAPIPathsHaveRoutes fails when web/src calls an /api path that no registered
 // route answers. This is how the missing roaming-check route (#523) went unnoticed.
 func TestWebAPIPathsHaveRoutes(t *testing.T) {
+	t.Parallel()
 	routes := registeredRoutePaths()
 	if len(routes) < 100 {
 		t.Fatalf("only %d routes registered; test setup is wrong", len(routes))
@@ -150,6 +151,7 @@ func TestWebAPIPathsHaveRoutes(t *testing.T) {
 }
 
 func TestServiceWorkerHeaders(t *testing.T) {
+	t.Parallel()
 	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
 	h := securityHeadersWith(ok, false)
 

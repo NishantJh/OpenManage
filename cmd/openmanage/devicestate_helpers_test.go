@@ -10,6 +10,7 @@ import (
 )
 
 func TestQuietRecord(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		category string
@@ -30,6 +31,7 @@ func TestQuietRecord(t *testing.T) {
 }
 
 func TestVolatileRecord(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		category string
@@ -58,6 +60,7 @@ func TestVolatileRecord(t *testing.T) {
 }
 
 func TestIsConfigRecord(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		category string
@@ -79,6 +82,7 @@ func TestIsConfigRecord(t *testing.T) {
 }
 
 func TestRecordID(t *testing.T) {
+	t.Parallel()
 	const category, entity, key = "wifi", "radio", "radio0"
 	want := deviceRecord{Category: category, Entity: entity, Key: key}.id()
 	if got := recordID(category, entity, key); got != want {
@@ -98,6 +102,7 @@ func TestRecordID(t *testing.T) {
 }
 
 func TestDefaultIngestSource(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name      string
 		userID    string
@@ -119,6 +124,7 @@ func TestDefaultIngestSource(t *testing.T) {
 }
 
 func TestStoreErrClass(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		err  error
@@ -141,6 +147,7 @@ func TestStoreErrClass(t *testing.T) {
 }
 
 func TestCapFirst(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, in, want string
 	}{
@@ -159,6 +166,7 @@ func TestCapFirst(t *testing.T) {
 }
 
 func TestRecordLabel(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		rec  deviceRecord
@@ -193,6 +201,7 @@ func TestRecordLabel(t *testing.T) {
 }
 
 func TestConfigCheckDetail(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		reason string
@@ -214,6 +223,7 @@ func TestConfigCheckDetail(t *testing.T) {
 }
 
 func TestCleanRecords(t *testing.T) {
+	t.Parallel()
 	t.Run("invalid utf-8 and NUL are replaced in key and field value", func(t *testing.T) {
 		recs := []deviceRecord{
 			{Category: "wifi", Entity: "radio", Key: "bad\xffkey", Fields: map[string]string{"ssid": "clean"}},

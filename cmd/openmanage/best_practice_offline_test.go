@@ -6,6 +6,7 @@ import (
 )
 
 func TestAnalyzePracticeListsOfflineDevices(t *testing.T) {
+	t.Parallel()
 	seen := time.Date(2026, 11, 5, 14, 2, 0, 0, time.UTC)
 	r := analyzePractice([]practiceDevice{
 		{ID: "1", Name: "ap1", Role: "access_point", Status: "offline", LastSeen: &seen},
