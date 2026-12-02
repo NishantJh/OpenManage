@@ -6,6 +6,7 @@ import (
 )
 
 func TestRedactCommand(t *testing.T) {
+	t.Parallel()
 	got := redactCommand("uci set wireless.x.key=hunter2 && password: 'a b' token=abc")
 	for _, secret := range []string{"hunter2", "a b", "abc"} {
 		if strings.Contains(got, secret) {
@@ -18,6 +19,7 @@ func TestRedactCommand(t *testing.T) {
 }
 
 func TestActivityLogRecordsAndBounds(t *testing.T) {
+	t.Parallel()
 	l := &activityLog{devices: map[string][]activityEntry{}}
 	op := readOperation("uptime", "Uptime", "uptime")
 	var first int64

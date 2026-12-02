@@ -8,6 +8,7 @@ import (
 // While apOnlyUnlocked is false requireRouter must return true before it touches the database,
 // so no shipped route changes behaviour (docs/ap-only-mode.md).
 func TestRequireRouterIsOpenWhileLocked(t *testing.T) {
+	t.Parallel()
 	if apOnlyUnlocked {
 		t.Skip("gate open")
 	}

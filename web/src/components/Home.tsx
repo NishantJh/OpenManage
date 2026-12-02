@@ -20,6 +20,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { activityKind, activityParts } from "../activity";
+import { apiJSON } from "../api";
 import { activityKindIcon } from "./AuditLog";
 import { navigate } from "../nav";
 import { isApOnlyMode, routerKindOf } from "../networkMode";
@@ -28,8 +29,10 @@ import type {
   AttentionItem,
   AuditEvent,
   Device,
+  DeviceSettingsSchema,
   MonitoringCheck,
   Role,
+  SqmTunerState,
   WifiClient,
 } from "../types";
 import { bytesText, wanHours } from "./Usage";
@@ -52,6 +55,7 @@ import {
 import ClaimCheckCard from "./ClaimCheckCard";
 import FinishSetupCard from "./FinishSetupCard";
 import HomeApOnlyCard from "./HomeApOnlyCard";
+import SqmOfferCard from "./sqm/SqmOfferCard";
 import TidyUpCard from "./TidyUpCard";
 import WelcomeFlow from "./WelcomeFlow";
 import { WELCOME_KEY, shouldShowWelcome } from "../welcome";
@@ -59,7 +63,11 @@ import AttentionCard from "./attention/AttentionCard";
 import type { useAttention } from "./attention/useAttention";
 import RunbooksCard from "./runbooks/RunbooksCard";
 import HomeHero from "./HomeHero";
+import RouterSetupHomeCard from "./setup/RouterSetupHomeCard";
+import MeshPendingHomeCard from "./mesh/MeshPendingHomeCard";
 import { useUIPrefsContext } from "../useUIPrefs";
+import SqmTunerCard, { type AppliedTunerChange } from "./sqm/SqmTunerCard";
+import { hasActionableSuggestion, isSqmGateOpen } from "./sqm/sqmTunerHelpers";
 
 const HOME_CARDS = [
   { id: "needs", label: "Needs you" },
@@ -114,6 +122,9 @@ export default function Home({
   simple,
   attention,
   onReviewChanges,
+  sqmTunerPreview,
+  routerSetupUnlocked = false,
+  onSetupRouter,
 }: {
   username: string;
   role: Role;
@@ -129,10 +140,62 @@ export default function Home({
   simple?: boolean;
   attention: ReturnType<typeof useAttention>;
   onReviewChanges: (d: Device) => void;
+  sqmTunerPreview?: {
+    gateOpen: boolean;
+    state: SqmTunerState | null;
+    lastApplied?: AppliedTunerChange | null;
+  };
+  routerSetupUnlocked?: boolean;
+  onSetupRouter?: (d: Device | null) => void;
 }) {
   const networkState = useNetworkState().state;
   const apOnly = isApOnlyMode(networkState);
   const routerKind = routerKindOf(networkState);
+  const routerDevice = devices.find((d) => d.role === "router" && d.has_key);
+  const [tunerGateOpen, setTunerGateOpen] = useState(sqmTunerPreview?.gateOpen ?? false);
+  const [tunerState, setTunerState] = useState<SqmTunerState | null>(
+    sqmTunerPreview?.state ?? null,
+  );
+  const [homeLastApplied, setHomeLastApplied] = useState<AppliedTunerChange | null>(
+    sqmTunerPreview?.lastApplied ?? null,
+  );
+  useEffect(() => {
+    if (sqmTunerPreview !== undefined) return;
+    if (role !== "admin" || apOnly || !routerDevice) {
+      setTunerGateOpen(false);
+      setTunerState(null);
+      return;
+    }
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const schema = await apiJSON<DeviceSettingsSchema>(
+          "/api/config-schema",
+          "GET",
+          undefined,
+          "Could not load settings menu",
+          { signal: controller.signal },
+        );
+        if (!isSqmGateOpen(schema)) {
+          setTunerGateOpen(false);
+          setTunerState(null);
+          return;
+        }
+        setTunerGateOpen(true);
+        const tuner = await apiJSON<SqmTunerState>(
+          `/api/devices/${encodeURIComponent(routerDevice.id)}/sqm/tuner`,
+          "GET",
+          undefined,
+          "Could not load tuner suggestion",
+          { signal: controller.signal },
+        );
+        setTunerState(tuner);
+      } catch {
+        /* dark gate or optional suggestion read never breaks Home */
+      }
+    })();
+    return () => controller.abort();
+  }, [role, apOnly, routerDevice?.id, sqmTunerPreview]);
   // Clients come from the shared snapshot (N6); null until it has loaded.
   const clients: WifiClient[] | null = networkState?.clients ?? null;
   const usage = useSharedUsage();
@@ -275,6 +338,11 @@ export default function Home({
                 Brand-new device out of the box? Prepare it first
               </Button>
             )}
+            {role === "admin" && routerSetupUnlocked && onSetupRouter && (
+              <Button variant="secondary" onClick={() => onSetupRouter(null)}>
+                Set up this router
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -314,6 +382,42 @@ export default function Home({
               onAddRouter={onAddRouter ?? (() => navigate("/devices"))}
             />
           )}
+          <SqmOfferCard role={role} devices={devices} networkState={networkState} variant="home" />
+          {tunerGateOpen &&
+            role === "admin" &&
+            routerDevice &&
+            (hasActionableSuggestion(tunerState?.suggestion) || Boolean(homeLastApplied)) && (
+              <WidgetBoundary name="Smooth internet limit">
+                <SqmTunerCard
+                  device={routerDevice}
+                  role={role}
+                  variant="home"
+                  sqmUnlocked={tunerGateOpen}
+                  initialState={tunerState}
+                  initialLastApplied={homeLastApplied}
+                  onStateChange={setTunerState}
+                  onLastAppliedChange={setHomeLastApplied}
+                  onOpenSettings={() =>
+                    navigate(`/settings/${encodeURIComponent(routerDevice.id)}?page=sqm`)
+                  }
+                />
+              </WidgetBoundary>
+            )}
+          {role === "admin" && routerSetupUnlocked && onSetupRouter && (
+            <WidgetBoundary name="Router setup">
+              <div className="home-widget">
+                <RouterSetupHomeCard
+                  role={role}
+                  unlocked={routerSetupUnlocked}
+                  devices={devices}
+                  onStart={onSetupRouter}
+                />
+              </div>
+            </WidgetBoundary>
+          )}
+          <WidgetBoundary name="Mesh setup">
+            <MeshPendingHomeCard />
+          </WidgetBoundary>
           <div className={cardClass("home-needs home-o-needs", "needs")}>
             <div className="home-needs-main">
               {simple && !showAll && heroItems.length > 0 ? (

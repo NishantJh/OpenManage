@@ -9,6 +9,7 @@ import (
 )
 
 func TestVLANPlanStoreBackedAndHoracoUntestedRecipe(t *testing.T) {
+	t.Parallel()
 	routerCfg, err := parseUCIExport(vlanPlanRouterConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -94,6 +95,7 @@ func TestVLANPlanStoreBackedAndHoracoUntestedRecipe(t *testing.T) {
 }
 
 func TestVLANPlanAccessPortsV6(t *testing.T) {
+	t.Parallel()
 	// Require explicit disconnect acknowledgement.
 	inputs := vlanPlanTestInputs()
 	noAckPlan, msg := buildVLANPlan(inputs, vlanPlanRequest{
@@ -189,6 +191,7 @@ func hasFindingCode(findings []vlanPlanFinding, code string) bool {
 }
 
 func TestVLANSafetyRule3APReachability(t *testing.T) {
+	t.Parallel()
 	aps := []vlanAPTarget{
 		{ID: "ap1", Name: "Living AP"},
 		{ID: "ap2", Name: "Attic AP"},
@@ -210,6 +213,7 @@ func TestVLANSafetyRule3APReachability(t *testing.T) {
 }
 
 func TestVLANSSIDGuardsAndMoveV7(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(vlanSSIDWirelessConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -270,6 +274,7 @@ func TestVLANSSIDGuardsAndMoveV7(t *testing.T) {
 }
 
 func TestApplyHealthHostapdEnabledCheck(t *testing.T) {
+	t.Parallel()
 	before := parseApplyHealth("@@dnsmasq\n{}\n@@wireless\n{}\n@@hostapd\n== hostapd.phy0-ap0\n{\"status\":\"ENABLED\"}\n")
 	afterOK := parseApplyHealth("@@dnsmasq\n{}\n@@wireless\n{}\n@@hostapd\n== hostapd.phy0-ap0\n{\"status\":\"ENABLED\"}\n== hostapd.phy0-ap1\n{\"status\":\"ENABLED\"}\n")
 	if msg := before.compare(afterOK, false, true); msg != "" {

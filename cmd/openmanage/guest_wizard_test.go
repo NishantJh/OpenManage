@@ -7,6 +7,7 @@ import (
 )
 
 func TestGuestWizardPlanReady(t *testing.T) {
+	t.Parallel()
 	p, msg := buildGuestWizardPlan(vlanPlanTestInputs(), guestWizardRequest{}, time.Now())
 	if msg != "" || !p.Ready || !p.ReadOnly || p.VLANID != 20 {
 		t.Fatalf("%q %#v", msg, p)
@@ -31,6 +32,7 @@ func TestGuestWizardPlanReady(t *testing.T) {
 }
 
 func TestGuestWizardRefusesWithoutRouter(t *testing.T) {
+	t.Parallel()
 	in := vlanPlanTestInputs()
 	for i := range in {
 		if in[i].Role == "router" {
@@ -44,6 +46,7 @@ func TestGuestWizardRefusesWithoutRouter(t *testing.T) {
 }
 
 func TestGuestWizardRefusesWirelessOnlyAP(t *testing.T) {
+	t.Parallel()
 	inputs := vlanPlanTestInputs()
 	inputs[1].Obs = parseVLANObservation(`release 24.10.0
 kind br-lan bridge
@@ -61,6 +64,7 @@ fdb br-lan AA:BB:CC:00:00:01 03 00
 }
 
 func TestGuestWizardLeavesOutChosenAP(t *testing.T) {
+	t.Parallel()
 	in := vlanPlanTestInputs()
 	p, _ := buildGuestWizardPlan(in, guestWizardRequest{Include: []string{"none"}}, time.Now())
 	if !p.Ready || len(p.Skipped) != 1 {

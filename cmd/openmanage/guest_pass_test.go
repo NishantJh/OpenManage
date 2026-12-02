@@ -18,6 +18,7 @@ func guestPassCfg(extra map[string]string) uciConfig {
 }
 
 func TestGuestPassPlansSwitch(t *testing.T) {
+	t.Parallel()
 	n := guestPassNetworks(guestPassCfg(nil), nil)
 	if len(n) != 1 || !n[0].Available || n[0].Enabled {
 		t.Fatalf("unexpected: %+v", n)
@@ -33,6 +34,7 @@ func TestGuestPassPlansSwitch(t *testing.T) {
 }
 
 func TestGuestPassAlreadyEnabled(t *testing.T) {
+	t.Parallel()
 	n := guestPassNetworks(guestPassCfg(map[string]string{
 		"wireless.g1.encryption": "psk2", "wireless.g1.ieee80211w": "0", "wireless.g1.wpa_psk_file": "/etc/hostapd/om-guest.psk"}), nil)
 	if !n[0].Available || !n[0].Enabled || len(n[0].Changes) != 0 {
@@ -41,6 +43,7 @@ func TestGuestPassAlreadyEnabled(t *testing.T) {
 }
 
 func TestGuestKeepWarnings(t *testing.T) {
+	t.Parallel()
 	cfg := guestPassCfg(map[string]string{
 		"wireless.g1.encryption": "psk2", "wireless.g1.ieee80211w": "0", "wireless.g1.wpa_psk_file": "/etc/hostapd/om-guest.psk"})
 	if got := guestKeepWarnings(cfg, nil, nil); len(got) != 1 || !strings.Contains(got[0], "sysupgrade keep list") {
@@ -52,6 +55,7 @@ func TestGuestKeepWarnings(t *testing.T) {
 }
 
 func TestGuestPassUnavailable(t *testing.T) {
+	t.Parallel()
 	cases := map[string]map[string]string{
 		"open":     {"wireless.g1.encryption": "none"},
 		"sae only": {"wireless.g1.encryption": "sae"},

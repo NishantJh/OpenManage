@@ -73,6 +73,7 @@ config dhcp 'wan'
 `
 
 func TestIPAMSubnets(t *testing.T) {
+	t.Parallel()
 	got := ipamSubnets(mustCfg(t, ipamNetCfg))
 	by := map[string][]ipamSubnet{}
 	for _, s := range got {
@@ -100,6 +101,7 @@ func TestIPAMSubnets(t *testing.T) {
 }
 
 func TestIPAMPoolEdgeCases(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"start past the network": "option start '300'\n\toption limit '10'",
 		"non-numeric limit":      "option limit 'lots'",
@@ -117,6 +119,7 @@ func TestIPAMPoolEdgeCases(t *testing.T) {
 }
 
 func TestIPAMSubnetFromFixtureDoesNotPanic(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("testdata/openwrt-24.10-uci-export.txt")
 	if err != nil {
 		t.Fatal(err)
@@ -133,6 +136,7 @@ func TestIPAMSubnetFromFixtureDoesNotPanic(t *testing.T) {
 }
 
 func TestIPAMReservations(t *testing.T) {
+	t.Parallel()
 	cfg := mustCfg(t, `package dhcp
 
 config host 'printer'
@@ -182,6 +186,7 @@ config dnsmasq 'x'
 }
 
 func TestParseSideTablesKeepsSourcesSeparate(t *testing.T) {
+	t.Parallel()
 	pre := "##leases\naa:bb:cc:00:00:01 laptop\nbad line here\n##leaseips\naa:bb:cc:00:00:01 192.168.1.30\n##hosts\n##neigh\naa:bb:cc:00:00:01 192.168.1.31\naa:bb:cc:00:00:09 192.168.1.40\naa:bb:cc:00:00:0a ::1\n"
 	tb := parseSideTables(pre)
 	if tb.LeaseNames["aa:bb:cc:00:00:01"] != "laptop" || tb.LeaseIPs["aa:bb:cc:00:00:01"] != "192.168.1.30" {
@@ -198,6 +203,7 @@ func TestParseSideTablesKeepsSourcesSeparate(t *testing.T) {
 }
 
 func TestBuildObservationOnlyKeepsLeasesForDHCPHost(t *testing.T) {
+	t.Parallel()
 	tb := parseSideTables("##leases\naa:bb:cc:00:00:01 laptop\n##leaseips\naa:bb:cc:00:00:01 192.168.1.30\n##neigh\naa:bb:cc:00:00:02 192.168.1.5\n")
 	now := time.Now()
 	if o := buildObservation(tb, false, now); len(o.Leases) != 0 || len(o.Neigh) != 1 {
@@ -229,6 +235,7 @@ config host
 `
 
 func TestBuildIPAMView(t *testing.T) {
+	t.Parallel()
 	cfg := mustCfg(t, ipamResCfg)
 	cap := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	t1 := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
@@ -307,6 +314,7 @@ func TestBuildIPAMView(t *testing.T) {
 }
 
 func TestBuildIPAMViewNotes(t *testing.T) {
+	t.Parallel()
 	v := buildIPAMView(ipamInputs{})
 	if len(v.Notes) != 2 || v.Subnets == nil || v.Addresses == nil || v.Routers == nil {
 		t.Fatalf("empty view: %+v", v)
@@ -319,6 +327,7 @@ func TestBuildIPAMViewNotes(t *testing.T) {
 }
 
 func TestIPAMRoleFilterAndFullMACAdminOnly(t *testing.T) {
+	t.Parallel()
 	const full = "aa:bb:cc:dd:ee:ff"
 	obs := ipamObservation{ObservedAt: time.Now(), Leases: []ipamLease{{MAC: full, IP: "192.168.1.30", Hostname: "secret-laptop"}}, Neigh: []ipamNeighbour{{MAC: full, IP: "192.168.1.30"}}}
 	cfg := mustCfg(t, "package dhcp\nconfig host\n\toption name 'res'\n\toption mac '"+strings.ToUpper(full)+"'\n\toption ip '192.168.1.30'\n")
@@ -349,6 +358,7 @@ func TestIPAMRoleFilterAndFullMACAdminOnly(t *testing.T) {
 }
 
 func TestIPAMLiveStaleAfterRestart(t *testing.T) {
+	t.Parallel()
 	polled := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
 	in := ipamInputs{Observations: []ipamObsInput{{DeviceID: "r1", Name: "main", Obs: ipamObservation{ObservedAt: polled}}}}
 	in.Now = polled.Add(5 * time.Minute)

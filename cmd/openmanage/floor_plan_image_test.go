@@ -27,6 +27,7 @@ func encodedImage(t *testing.T, w, h int, asJPEG bool) []byte {
 }
 
 func TestSniffImage(t *testing.T) {
+	t.Parallel()
 	ct, w, h, err := sniffImage(encodedImage(t, 40, 20, false))
 	if err != nil || ct != "image/png" || w != 40 || h != 20 {
 		t.Fatalf("png: %q %dx%d %v", ct, w, h, err)
@@ -53,6 +54,7 @@ func TestSniffImage(t *testing.T) {
 }
 
 func TestFloorImageHeight(t *testing.T) {
+	t.Parallel()
 	i := floorImage{WidthM: 20, PxW: 800, PxH: 500}
 	if got := i.heightM(); got != 12.5 {
 		t.Fatalf("height = %v, want 12.5", got)
@@ -63,6 +65,7 @@ func TestFloorImageHeight(t *testing.T) {
 }
 
 func TestFloorImageCrop(t *testing.T) {
+	t.Parallel()
 	i := floorImage{WidthM: 10, PxW: 800, PxH: 400, Crop: &floorCrop{X: 0.25, Y: 0, W: 0.5, H: 0.5}}
 	if got := i.heightM(); got != 5 {
 		t.Fatalf("cropped height = %v, want 5", got)

@@ -24,6 +24,7 @@ func manifestOf(names ...string) map[string]string {
 var fullDevice = []string{"netifd", "busybox", "dropbear", "uhttpd", "luci", "luci-base", "opkg", "wpad-openssl", "kmod-ath10k-ct", "kmod-mac80211", "usteer", "libc"}
 
 func TestCheckBuiltImageBlocksCriticalLoss(t *testing.T) {
+	t.Parallel()
 	pre := firmwareManifest{Packages: pkgs(fullDevice...)}
 	cases := map[string]struct {
 		drop string // package missing from the image
@@ -51,6 +52,7 @@ func TestCheckBuiltImageBlocksCriticalLoss(t *testing.T) {
 }
 
 func TestCheckBuiltImageDoesNotAcceptLookalikes(t *testing.T) {
+	t.Parallel()
 	pre := firmwareManifest{Packages: pkgs("dropbear", "kmod-rt2800-pci", "kmod-mwl8k", "kmod-ath10k-ct", "kmod-e1000")}
 	built := manifestOf("openssh-server", "kmod-rt2800-usb", "kmod-ath10k")
 	blockers, _ := checkBuiltImage(pre, firmwarePlan{}, built)
@@ -63,6 +65,7 @@ func TestCheckBuiltImageDoesNotAcceptLookalikes(t *testing.T) {
 }
 
 func TestCheckBuiltImageAcceptsEquivalents(t *testing.T) {
+	t.Parallel()
 	pre := firmwareManifest{Packages: pkgs(fullDevice...)}
 	built := manifestOf("netifd", "libc", "busybox", "dropbear", "uhttpd", "luci-base", "apk-mbedtls", "wpad-mbedtls", "kmod-ath10k-ct", "kmod-mac80211", "usteer")
 	blockers, warnings := checkBuiltImage(pre, firmwarePlan{}, built)
@@ -78,6 +81,7 @@ func TestCheckBuiltImageAcceptsEquivalents(t *testing.T) {
 }
 
 func TestCheckBuiltImageWarnsOnOtherLossAndSkipsAnnounced(t *testing.T) {
+	t.Parallel()
 	pre := firmwareManifest{Packages: pkgs(append(fullDevice, "watchcat", "owut", "luci-theme-fluent", "ethtool")...)}
 	built := manifestOf(fullDevice...)
 	delete(built, "usteer")
@@ -100,6 +104,7 @@ func TestCheckBuiltImageWarnsOnOtherLossAndSkipsAnnounced(t *testing.T) {
 }
 
 func TestCheckBuiltImageNeedsAManifest(t *testing.T) {
+	t.Parallel()
 	blockers, _ := checkBuiltImage(firmwareManifest{Packages: pkgs("busybox")}, firmwarePlan{}, nil)
 	if len(blockers) != 1 || !strings.Contains(blockers[0], "did not report") {
 		t.Fatalf("blockers = %v", blockers)
@@ -107,6 +112,7 @@ func TestCheckBuiltImageNeedsAManifest(t *testing.T) {
 }
 
 func TestCheckBuiltImageIgnoresAbsentOptionalParts(t *testing.T) {
+	t.Parallel()
 	// A device without LuCI, wpad or dropbear must not be forced to gain them.
 	pre := firmwareManifest{Packages: pkgs("busybox", "opkg")}
 	blockers, warnings := checkBuiltImage(pre, firmwarePlan{}, manifestOf("busybox", "apk-mbedtls"))
@@ -116,6 +122,7 @@ func TestCheckBuiltImageIgnoresAbsentOptionalParts(t *testing.T) {
 }
 
 func TestCheckBuiltImageListIsCapped(t *testing.T) {
+	t.Parallel()
 	var names []string
 	for i := 0; i < 40; i++ {
 		names = append(names, "pkg-"+string(rune('a'+i%26))+string(rune('a'+i/26)))
@@ -127,6 +134,7 @@ func TestCheckBuiltImageListIsCapped(t *testing.T) {
 }
 
 func TestCheckBuiltImageRenameNeedsItsTarget(t *testing.T) {
+	t.Parallel()
 	pre := firmwareManifest{Packages: pkgs("busybox", "oldname")}
 	plan := firmwarePlan{Renamed: []packageRename{{From: "oldname", To: "newname"}}}
 	if _, w := checkBuiltImage(pre, plan, manifestOf("busybox", "newname")); len(w) != 0 {
@@ -138,6 +146,7 @@ func TestCheckBuiltImageRenameNeedsItsTarget(t *testing.T) {
 }
 
 func TestCheckBuiltImageWarnsWhenWpadVariantChanges(t *testing.T) {
+	t.Parallel()
 	pre := firmwareManifest{Packages: pkgs("busybox", "wpad-openssl")}
 	_, w := checkBuiltImage(pre, firmwarePlan{}, manifestOf("busybox", "wpad-basic-mbedtls"))
 	if len(w) != 1 || !strings.Contains(w[0], "wpad-openssl") {
@@ -150,6 +159,7 @@ func TestCheckBuiltImageWarnsWhenWpadVariantChanges(t *testing.T) {
 }
 
 func TestCheckBuiltImageWpadRenameStillWarnsAndUtilsIsNotWpad(t *testing.T) {
+	t.Parallel()
 	pre := firmwareManifest{Packages: pkgs("busybox", "wpad-openssl")}
 	plan := firmwarePlan{Renamed: []packageRename{{From: "wpad-openssl", To: "wpad-basic-mbedtls"}}}
 	if _, w := checkBuiltImage(pre, plan, manifestOf("busybox", "apk-mbedtls", "wpad-basic-mbedtls")); len(w) != 1 {

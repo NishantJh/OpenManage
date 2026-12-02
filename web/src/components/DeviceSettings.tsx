@@ -27,6 +27,8 @@ import WatchcatCard from "./WatchcatCard";
 import IGMPSnoopingCard from "./IGMPSnoopingCard";
 import TrustedCertCard from "./TrustedCertCard";
 import FasterRoutingCard from "./FasterRoutingCard";
+import SqmTunerCard from "./sqm/SqmTunerCard";
+import { currentUploadFromSettings, isSqmGateOpen } from "./sqm/sqmTunerHelpers";
 import {
   BasketBar,
   Button,
@@ -90,16 +92,20 @@ export default function DeviceSettings({
   simple = false,
   onAddRouter,
   onRead,
+  initialSchema,
+  initialSettings,
 }: {
   devices: Device[];
   role: string;
   simple?: boolean;
   onAddRouter?: () => void;
   onRead?: (read: { at: string; source: string } | null) => void;
+  initialSchema?: DeviceSettingsSchema | null;
+  initialSettings?: DeviceSettings | null;
 }) {
   const [deviceId, setDeviceId] = useState(deviceFromPath),
-    [schema, setSchema] = useState<DeviceSettingsSchema | null>(null),
-    [settings, setSettings] = useState<DeviceSettings | null>(null);
+    [schema, setSchema] = useState<DeviceSettingsSchema | null>(initialSchema ?? null),
+    [settings, setSettings] = useState<DeviceSettings | null>(initialSettings ?? null);
   const [pageKey, setPageKey] = useState(() => pageFromQuery() || "interfaces"),
     [sectionKey, setSectionKey] = useState(""),
     [query, setQuery] = useState(""),
@@ -114,9 +120,20 @@ export default function DeviceSettings({
     [preview, setPreview] = useState<ConfigChangeBatchRecord | null>(null),
     [history, setHistory] = useState<ConfigChangeBatchRecord[]>([]);
   const [unlockedFields, setUnlockedFields] = useState<Record<string, boolean>>({});
-  // The DFS gate and the one admin switch, read once for the channel pickers. A failed read
-  // keeps today's field: no picker and no DFS channel.
-  const [dfs, setDfs] = useState({ unlocked: false, allowed: false });
+  // The DFS gate, the one admin switch and each radio's radar region, read once for the
+  // channel pickers. A failed read keeps today's field: no picker and no DFS channel.
+  const [dfs, setDfs] = useState<{
+    unlocked: boolean;
+    allowed: boolean;
+    regions: Record<string, { region: string; note: string }>;
+  }>({ unlocked: false, allowed: false, regions: {} });
+  // Stops the batch status poll when this page unmounts.
+  const pollAbort = useRef(new AbortController());
+  useEffect(() => {
+    const ctl = new AbortController();
+    pollAbort.current = ctl;
+    return () => ctl.abort();
+  }, []);
   useEffect(() => {
     if (role !== "admin") return;
     let alive = true;
@@ -127,13 +144,19 @@ export default function DeviceSettings({
       "Could not load channel options",
     )
       .then((s) => {
-        if (alive) setDfs({ unlocked: s.dfs_unlocked, allowed: s.settings.allow_dfs });
+        if (!alive) return;
+        const regions: Record<string, { region: string; note: string }> = {};
+        for (const r of s.radios) {
+          if (r.device_id === deviceId && r.dfs_region)
+            regions[r.radio] = { region: r.dfs_region, note: r.dfs_note ?? "" };
+        }
+        setDfs({ unlocked: s.dfs_unlocked, allowed: s.settings.allow_dfs, regions });
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [role]);
+  }, [role, deviceId]);
   const [ackDisruption, setAckDisruption] = useState(false),
     [ackRouterMove, setAckRouterMove] = useState(false),
     [busy, setBusy] = useState(false),
@@ -568,10 +591,31 @@ export default function DeviceSettings({
         { confirm_name: typedName },
         "Could not apply the settings changes",
       );
-      await handleOutcome(data);
+      if (data.status === "applying") {
+        // A DFS batch returns 202 at once and keeps working on the server while the radio
+        // checks for radar (docs/dfs-india.md IN3). Poll the change status until it settles.
+        const polled = await pollBatchOutcome(fetchHistory, batchId, {
+          maxAttempts: 200,
+          signal: pollAbort.current.signal,
+        });
+        if (pollAbort.current.signal.aborted) return;
+        if (polled) {
+          await handleOutcome(polled);
+        } else {
+          setMessage({
+            tone: "notice",
+            text: "The radar check is still running. You can leave this page; the result is kept.",
+          });
+        }
+      } else {
+        await handleOutcome(data);
+      }
     } catch (e) {
       // If the HTTP call dropped while the device restarted network/SSH, poll until resolved.
-      const polled = await pollBatchOutcome(fetchHistory, batchId);
+      const polled = await pollBatchOutcome(fetchHistory, batchId, {
+        signal: pollAbort.current.signal,
+      });
+      if (pollAbort.current.signal.aborted) return;
       if (polled) {
         await handleOutcome(polled);
       } else {
@@ -777,11 +821,13 @@ export default function DeviceSettings({
                           ? "The device's name, clock and login access."
                           : current?.key === "firewall"
                             ? "What each firewall zone lets in and out."
-                            : current?.key === "software"
-                              ? "Software and package management are available on the Firmware page."
-                              : current?.key === "advanced"
-                                ? "The full device configuration, for experts. This is view-only; nothing here can be changed."
-                                : "Shown as they are on the device right now. Passwords stay hidden; change Wi-Fi passwords on the Wi-Fi page."}
+                            : current?.key === "sqm"
+                              ? "Keep calls and games smooth when your internet is busy."
+                              : current?.key === "software"
+                                ? "Software and package management are available on the Firmware page."
+                                : current?.key === "advanced"
+                                  ? "The full device configuration, for experts. This is view-only; nothing here can be changed."
+                                  : "Shown as they are on the device right now. Passwords stay hidden; change Wi-Fi passwords on the Wi-Fi page."}
                 </p>
                 {settings && (
                   <div className="settings-read">
@@ -854,6 +900,19 @@ export default function DeviceSettings({
                     onApplied={() => void refreshSettings()}
                   />
                 )}
+                {isSqmGateOpen(schema) &&
+                  role === "admin" &&
+                  current?.key === "sqm" &&
+                  selectedDevice?.role === "router" && (
+                    <SqmTunerCard
+                      device={selectedDevice}
+                      role={role}
+                      variant="settings"
+                      sqmUnlocked={true}
+                      currentUploadKbps={currentUploadFromSettings(settings)}
+                      onApplied={() => void refreshSettings(true)}
+                    />
+                  )}
                 {simple &&
                   current?.key === "firewall" &&
                   selectedDevice?.role === "router" &&
@@ -932,6 +991,11 @@ export default function DeviceSettings({
                                     simple={simple}
                                     dfsUnlocked={dfs.unlocked}
                                     dfsAllowed={dfs.allowed}
+                                    dfsRegion={
+                                      dfs.regions[f.section]?.region ??
+                                      (dfs.unlocked ? "unknown" : undefined)
+                                    }
+                                    dfsNote={dfs.regions[f.section]?.note}
                                     onChange={(value) => {
                                       setDrafts((d) => ({ ...d, [f.key]: value }));
                                       setPreview(null);

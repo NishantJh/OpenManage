@@ -8,6 +8,7 @@ import (
 )
 
 func TestParseMeshScan(t *testing.T) {
+	t.Parallel()
 	out := `@@scan
 ap phy1-ap0 aa:bb:cc:dd:ee:01 -62 Home
 ap phy1-ap0 aa:bb:cc:dd:ee:02 -80 Shed
@@ -24,6 +25,7 @@ garbage
 }
 
 func TestMeshLinkHealth(t *testing.T) {
+	t.Parallel()
 	if h := meshLinkHealthFor(nil, nil); h.Status != "unknown" {
 		t.Fatalf("no nodes = %+v", h)
 	}
@@ -41,12 +43,14 @@ func TestMeshLinkHealth(t *testing.T) {
 }
 
 func TestMeshLinkRollbackWindow(t *testing.T) {
+	t.Parallel()
 	if meshRollbackSeconds != 300 {
 		t.Fatalf("the Wi-Fi link window must be 5 minutes, got %d", meshRollbackSeconds)
 	}
 }
 
 func TestMeshApplyOutcome(t *testing.T) {
+	t.Parallel()
 	if ready, _ := meshApplyOutcome("applied", meshPeerProbe{Peers: 1, FramesSeen: 10}); !ready {
 		t.Fatal("an up peer with frames must allow the unplug")
 	}
@@ -62,6 +66,7 @@ func TestMeshApplyOutcome(t *testing.T) {
 }
 
 func TestMeshScanCommandUsesOnlyStockTools(t *testing.T) {
+	t.Parallel()
 	allowed := map[string]bool{
 		"echo": true, "scan": true, "for": true, "i": true, "in": true, "do": true, "done": true,
 		"iw": true, "dev": true, "awk": true, "print": true, "iface": true, "v": true, "bss": true,
@@ -76,6 +81,7 @@ func TestMeshScanCommandUsesOnlyStockTools(t *testing.T) {
 }
 
 func TestMeshLinkRoutesAreDarkWhileLocked(t *testing.T) {
+	t.Parallel()
 	if wifiLinkUnlocked {
 		t.Skip("gate is unlocked; the pre-check and preview routes are expected")
 	}

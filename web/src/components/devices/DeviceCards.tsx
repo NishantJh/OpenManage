@@ -1,8 +1,9 @@
 import { Sparkles } from "lucide-react";
 import { FOREIGN_ROUTER_ID, hasManagedRouter, routerKindWords } from "../../networkMode";
-import type { Device, RouterKind, WifiClient } from "../../types";
+import type { Device, Role, RouterKind, WifiClient } from "../../types";
 import { Button, DeviceArt, DevicePicker, EmptyState, Skeleton, timeAgo } from "../ui";
 import { deviceStatus, firmwarePill, firmwareVersion, newestFirmwareBranch } from "./deviceFilters";
+import { findRouterCandidate } from "../setup/routerSetupHelpers";
 
 function connectedText(device: Device, clients: WifiClient[]): string {
   if (device.status === "offline")
@@ -25,6 +26,9 @@ export default function DeviceCards({
   onShowAll,
   apOnly = false,
   routerKind = "unknown",
+  role = "readonly",
+  routerSetupUnlocked = false,
+  onSetupRouter,
 }: {
   devices: Device[];
   visible: Device[];
@@ -38,7 +42,12 @@ export default function DeviceCards({
   onShowAll: () => void;
   apOnly?: boolean;
   routerKind?: RouterKind;
+  role?: Role;
+  routerSetupUnlocked?: boolean;
+  onSetupRouter?: (device: Device | null) => void;
 }) {
+  const showRouterSetup = role === "admin" && routerSetupUnlocked && Boolean(onSetupRouter);
+  const routerTarget = showRouterSetup ? findRouterCandidate(devices) : null;
   const newest = newestFirmwareBranch(devices);
   const showUnmanagedRouter = apOnly && !hasManagedRouter(devices) && !filterActive;
   const deviceCards = visible.map((device) => {
@@ -96,9 +105,20 @@ export default function DeviceCards({
           }
           action={
             devices.length === 0 ? (
-              <Button variant="primary" icon={<Sparkles size={16} />} onClick={onAdd}>
-                Add device
-              </Button>
+              showRouterSetup ? (
+                <div className="device-setup-actions">
+                  <Button variant="primary" icon={<Sparkles size={16} />} onClick={onAdd}>
+                    Add device
+                  </Button>
+                  <Button variant="secondary" onClick={() => onSetupRouter?.(null)}>
+                    Set up this router
+                  </Button>
+                </div>
+              ) : (
+                <Button variant="primary" icon={<Sparkles size={16} />} onClick={onAdd}>
+                  Add device
+                </Button>
+              )
             ) : filterActive ? (
               <Button onClick={onShowAll}>Show all devices</Button>
             ) : undefined
@@ -126,6 +146,11 @@ export default function DeviceCards({
             {apOnly && !hasManagedRouter(devices) && onAddRouter && (
               <Button variant="secondary" onClick={onAddRouter}>
                 Add an OpenWrt router
+              </Button>
+            )}
+            {showRouterSetup && (
+              <Button variant="secondary" onClick={() => onSetupRouter?.(routerTarget)}>
+                Set up this router
               </Button>
             )}
           </div>

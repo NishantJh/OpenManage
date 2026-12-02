@@ -6,6 +6,7 @@ import (
 )
 
 func TestSettingsSchemaWellFormed(t *testing.T) {
+	t.Parallel()
 	seen := map[string]bool{}
 	for _, page := range settingsPages {
 		if page.Key == "" || page.Label == "" || page.Group == "" {
@@ -33,6 +34,7 @@ func TestSettingsSchemaWellFormed(t *testing.T) {
 }
 
 func TestNetworkInterfaceFieldsResolve(t *testing.T) {
+	t.Parallel()
 	for _, key := range []string{"network.guest.proto", "network.guest.device", "network.guest.ipaddr", "network.guest.mtu"} {
 		f, ok := settingsField(key)
 		if !ok || f.SectionType != "interface" || f.Group != "guest" {
@@ -62,6 +64,7 @@ func TestNetworkInterfaceFieldsResolve(t *testing.T) {
 }
 
 func TestWirelessNetworkFieldsResolve(t *testing.T) {
+	t.Parallel()
 	for _, key := range []string{"wireless.home.hidden", "wireless.home.isolate", "wireless.home.network", "wireless.home.wmm", "wireless.home.dtim_period", "wireless.home.max_inactivity", "wireless.radio0.txpower"} {
 		if _, ok := settingsField(key); !ok {
 			t.Fatalf("%s did not resolve", key)
@@ -74,6 +77,7 @@ func TestWirelessNetworkFieldsResolve(t *testing.T) {
 }
 
 func TestDHCPFieldsResolve(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"dhcp.@dnsmasq[0]": "dnsmasq", "dhcp.@dnsmasq[0].domain": "home",
 		"dhcp.lan": "dhcp", "dhcp.lan.start": "100", "dhcp.lan.limit": "50",
@@ -112,6 +116,7 @@ func TestDHCPFieldsResolve(t *testing.T) {
 }
 
 func TestUpstreamDNSListIsBatchEditable(t *testing.T) {
+	t.Parallel()
 	f, ok := settingsField("dhcp.dnsmasq.server")
 	if !ok || !batchEditableField(f) {
 		t.Fatalf("upstream DNS list must be editable: %+v ok=%v", f, ok)
@@ -122,6 +127,7 @@ func TestUpstreamDNSListIsBatchEditable(t *testing.T) {
 }
 
 func TestSettingsFieldValidators(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		key, value string
 		wantOK     bool
@@ -174,6 +180,7 @@ func TestSettingsFieldValidators(t *testing.T) {
 }
 
 func TestWirelessFieldsFollowTheLiveSections(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"wireless.radio0":                  "wifi-device",
 		"wireless.radio1":                  "wifi-device",
@@ -228,6 +235,7 @@ func TestWirelessFieldsFollowTheLiveSections(t *testing.T) {
 }
 
 func TestWirelessFieldKeysAreStrict(t *testing.T) {
+	t.Parallel()
 	for _, key := range []string{"wireless.default_radio0.key", "wireless.x.auth_secret", "wireless.a b.ssid", "wireless..ssid", "wireless.x.y.ssid", "wireless.x;rm.ssid", "network.lan.ssid"} {
 		if _, ok := settingsField(key); ok {
 			t.Errorf("%q must not resolve to a field", key)
@@ -245,6 +253,7 @@ func TestWirelessFieldKeysAreStrict(t *testing.T) {
 }
 
 func TestWirelessWritesRefuseNonAccessPointNetworks(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{"wireless.sta": "wifi-iface", "wireless.sta.mode": "sta", "wireless.sta.disabled": "0",
 		"wireless.ap": "wifi-iface", "wireless.ap.mode": "ap", "wireless.ap.disabled": "0"}
 	sta, _ := settingsField("wireless.sta.disabled")

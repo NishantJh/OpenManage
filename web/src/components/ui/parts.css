@@ -1088,6 +1088,7 @@
 .ui-flow-full .ui-flow-main {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   max-height: 100vh;
   padding: 36px 56px;
   background: var(--bg);
@@ -1149,12 +1150,16 @@
   .ui-flow-overlay {
     padding: 0;
     place-items: stretch;
+    overflow-y: auto;
   }
   .ui-flow {
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
     width: 100%;
+    height: auto;
+    min-height: 100%;
     max-height: none;
+    overflow: visible;
     border-radius: 0;
   }
   .ui-flow-embedded {
@@ -1192,6 +1197,11 @@
   .ui-flow-full .ui-flow-main {
     padding: 18px 20px 26px;
     max-height: none;
+  }
+  .ui-flow-stop {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: flex-end;
   }
   .ui-flow-top {
     margin-bottom: 20px;

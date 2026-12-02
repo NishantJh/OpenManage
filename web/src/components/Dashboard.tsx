@@ -24,6 +24,8 @@ import AdminPasswordPrompt from "./AdminPasswordPrompt";
 import { Button, Modal, useAutoClear } from "./ui";
 import { UIPrefsProvider, useUIPrefs } from "../useUIPrefs";
 import ReloadOnStateChange from "./ReloadOnStateChange";
+import RouterSetupFlow from "./setup/RouterSetupFlow";
+import { useRouterSetupUnlocked } from "./setup/routerSetupGate";
 
 // Owns the app-wide state (devices, audit, checks, notice and the device dialogs) and hands it to
 // AppShell (chrome) and PageRouter (the current page).
@@ -45,7 +47,11 @@ export default function Dashboard({
     [configDevice, setConfigDevice] = useState<Device | null>(null),
     [changingPassword, setChangingPassword] = useState(false),
     [twoStepOpen, setTwoStepOpen] = useState(false),
-    [tokensOpen, setTokensOpen] = useState(false);
+    [tokensOpen, setTokensOpen] = useState(false),
+    [routerSetupOpen, setRouterSetupOpen] = useState(false),
+    [routerSetupDevice, setRouterSetupDevice] = useState<Device | null>(null),
+    [wizardFromRouterSetup, setWizardFromRouterSetup] = useState(false);
+  const routerSetupUnlocked = useRouterSetupUnlocked(role);
   const uiPrefs = useUIPrefs();
   useAutoClear(Boolean(notice), () => setNotice(""), 9000);
   // A failed Simple/Expert save used to surface on the Settings page's toggle; the toggle is
@@ -75,6 +81,22 @@ export default function Dashboard({
     void loadAudit();
     void loadMonitoring();
   }, []);
+  useEffect(() => {
+    if (loading || role !== "admin" || !routerSetupUnlocked || typeof window === "undefined")
+      return;
+    const param = new URLSearchParams(window.location.search).get("setup-router");
+    if (!param) return;
+    if (param === "new") {
+      setRouterSetupDevice(null);
+      setRouterSetupOpen(true);
+      return;
+    }
+    const target = devices.find((d) => d.id === param && d.role === "router");
+    if (target) {
+      setRouterSetupDevice(target);
+      setRouterSetupOpen(true);
+    }
+  }, [loading, role, routerSetupUnlocked, devices]);
   const filtered = devices.filter((d) =>
     [d.name, d.address, d.model, d.firmware].join(" ").toLowerCase().includes(query.toLowerCase()),
   );
@@ -212,7 +234,12 @@ export default function Dashboard({
                   setShowWizard(false);
                   setShowPrepare(true);
                 }}
-                onClose={() => setShowWizard(false)}
+                role={role}
+                simple={uiPrefs.simple}
+                onClose={() => {
+                  setShowWizard(false);
+                  setWizardFromRouterSetup(false);
+                }}
                 onAdvanced={() => {
                   setShowWizard(false);
                   if (wizardDevice) openEnrollment(wizardDevice);
@@ -227,6 +254,11 @@ export default function Dashboard({
                   );
                   void loadAudit();
                   void runHealthCheck(d);
+                  if (wizardFromRouterSetup && d.role === "router" && routerSetupUnlocked) {
+                    setWizardFromRouterSetup(false);
+                    setRouterSetupDevice(d);
+                    setRouterSetupOpen(true);
+                  }
                   setNotice(
                     (wizardDevice ? "Set up " : "Added ") +
                       d.name +
@@ -291,6 +323,23 @@ export default function Dashboard({
                 onClose={() => setShowAdd(false)}
               />
             )}
+            {role === "admin" && routerSetupUnlocked && routerSetupOpen && (
+              <RouterSetupFlow
+                devices={devices}
+                initialDevice={routerSetupDevice}
+                simple={uiPrefs.simple}
+                onClose={() => setRouterSetupOpen(false)}
+                onNeedAddRouter={(addr) => {
+                  setRouterSetupOpen(false);
+                  setWizardFromRouterSetup(true);
+                  openWizard(null, "router", addr);
+                }}
+                onChanged={() => {
+                  void load(true);
+                  void loadAudit();
+                }}
+              />
+            )}
           </>
         }
       >
@@ -343,6 +392,11 @@ export default function Dashboard({
           audit={audit}
           auditLoading={auditLoading}
           auditError={auditError}
+          routerSetupUnlocked={routerSetupUnlocked}
+          onSetupRouter={(d) => {
+            setRouterSetupDevice(d);
+            setRouterSetupOpen(true);
+          }}
           onChanged={() => void loadAudit()}
         />
       </AppShell>

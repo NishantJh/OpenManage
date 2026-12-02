@@ -6,6 +6,7 @@ import (
 )
 
 func TestWifiPassphraseValidation(t *testing.T) {
+	t.Parallel()
 	for _, ok := range []string{"12345678", strings.Repeat("a", 63), "spaces and symbols !@#"} {
 		if !validWifiPassphrase(ok) {
 			t.Errorf("rejected %q", ok)
@@ -19,6 +20,7 @@ func TestWifiPassphraseValidation(t *testing.T) {
 }
 
 func TestGeneratedWifiPassphrase(t *testing.T) {
+	t.Parallel()
 	for i := 0; i < 20; i++ {
 		s, err := generateWifiPassphrase()
 		if err != nil {
@@ -36,6 +38,7 @@ func TestGeneratedWifiPassphrase(t *testing.T) {
 }
 
 func TestWifiSecretOptions(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"wireless.home": "wifi-iface", "wireless.home.mode": "ap", "wireless.home.ssid": "Home",
 		"wireless.home.encryption": "psk2", "wireless.home.key": "old-passphrase",
@@ -71,6 +74,7 @@ func TestWifiSecretOptions(t *testing.T) {
 }
 
 func TestWifiSecretCiphertext(t *testing.T) {
+	t.Parallel()
 	key := []byte("01234567890123456789012345678901")
 	plain := []byte("correct-horse-battery")
 	ct, err := sealSecret(key, plain, wifiSecretAAD("new", "dev-1", 7))

@@ -10,6 +10,7 @@ import (
 )
 
 func TestGroupSettingsRedactsSecretsAndVersionsPackage(t *testing.T) {
+	t.Parallel()
 	key := []byte("01234567890123456789012345678901")
 	first := uciConfig{
 		"wireless.radio0":         "wifi-device",
@@ -55,6 +56,7 @@ func TestGroupSettingsRedactsSecretsAndVersionsPackage(t *testing.T) {
 }
 
 func TestSettingsEndpointIsAdminOnly(t *testing.T) {
+	t.Parallel()
 	dev := "550e8400-e29b-41d4-a716-446655440000"
 	for _, role := range []string{"operator", "readonly"} {
 		req := httptest.NewRequest(http.MethodGet, "/api/devices/"+dev+"/settings", nil)

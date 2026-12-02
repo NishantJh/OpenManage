@@ -9,6 +9,7 @@ import (
 )
 
 func TestWifiApkDrift(t *testing.T) {
+	t.Parallel()
 	installed := []firmwarePackage{
 		{Name: "wpad-basic-mbedtls", Version: "2025.01.1"},
 		{Name: "ucode", Version: "2025.01.1"},
@@ -33,6 +34,7 @@ Installing ucode-mod-ubus (2025.02.1)
 }
 
 func TestWifiApkDriftCheckFailsClosed(t *testing.T) {
+	t.Parallel()
 	installed := []firmwarePackage{{Name: "ucode", Version: "1.0"}}
 	if drift, check := wifiApkDriftCheck("error", "", installed, "wpad-mbedtls"); check.Status != "failed" || len(drift) != 0 {
 		t.Fatalf("failed simulation must block with no inferred drift: drift=%+v check=%+v", drift, check)
@@ -43,6 +45,7 @@ func TestWifiApkDriftCheckFailsClosed(t *testing.T) {
 }
 
 func TestWifiPackageAllowlist(t *testing.T) {
+	t.Parallel()
 	for old, full := range wifiPackageVariants {
 		if !validPackageName(old) || !validPackageName(full) {
 			t.Errorf("invalid name in allowlist: %q -> %q", old, full)
@@ -97,6 +100,7 @@ func TestWifiPackageAllowlist(t *testing.T) {
 }
 
 func TestWifiStageOperationsCommands(t *testing.T) {
+	t.Parallel()
 	ops, ok := wifiStageOperations("opkg", "wpad-basic-mbedtls", "2024.03.12-r1", "wpad-mbedtls")
 	if !ok {
 		t.Fatal("opkg pair refused")
@@ -165,6 +169,7 @@ func TestWifiStageOperationsCommands(t *testing.T) {
 }
 
 func TestWifiPackageSpaceMaths(t *testing.T) {
+	t.Parallel()
 	// Flash need = 3 x the larger of new and old + 1024 KiB margin.
 	if got := wifiPackageFlashNeedKB(500, 300); got != 3*500+1024 {
 		t.Fatalf("flash need = %d", got)
@@ -198,6 +203,7 @@ func TestWifiPackageSpaceMaths(t *testing.T) {
 func lines(s string) []string { return strings.Split(strings.TrimSpace(s), "\n") }
 
 func TestWifiUplinkRefusal(t *testing.T) {
+	t.Parallel()
 	wired := lines("default br-lan bridge\nmember lan1 wired\nmember phy0-ap0 wireless")
 	apOnly := lines("config wifi-iface\nwireless.default_radio0=wifi-iface\nwireless.default_radio0.mode='ap'\nwireless.default_radio1=wifi-iface\nwireless.default_radio1.mode='ap'")
 	for name, c := range map[string]struct {
@@ -227,6 +233,7 @@ func TestWifiUplinkRefusal(t *testing.T) {
 }
 
 func TestVerifyStagedPaths(t *testing.T) {
+	t.Parallel()
 	v := wifiVariant{Current: "wpad-basic-mbedtls", CurrentVersion: "2024.03.12-r1", Target: "wpad-mbedtls"}
 	installed := []firmwarePackage{
 		{Name: "wpad-basic-mbedtls", Version: "2024.03.12-r1"}, {Name: "libc", Version: "1.2.5-r4"},
@@ -265,6 +272,7 @@ func TestVerifyStagedPaths(t *testing.T) {
 }
 
 func TestWifiUpgradeDecision(t *testing.T) {
+	t.Parallel()
 	base := wifiReadback{Up: 2, Hostapd: 2, BSSTrans: 0, OK: true}
 	good := wifiVerification{Checked: true, NewInstalled: true, OldRemoved: true, Baseline: base,
 		Wifi: wifiReadback{Up: 2, Hostapd: 2, BSSTrans: 2, OK: true}}
@@ -419,6 +427,7 @@ func (r wifiScriptRun) flag(t *testing.T, name string) {
 }
 
 func TestWifiSwapScript(t *testing.T) {
+	t.Parallel()
 	for _, manager := range []string{"opkg", "apk"} {
 		manager := manager
 		t.Run(manager, func(t *testing.T) {
@@ -490,6 +499,7 @@ func TestWifiSwapScript(t *testing.T) {
 }
 
 func TestWifiSwapScriptHasNoNetworkCommandsOrUserText(t *testing.T) {
+	t.Parallel()
 	for _, manager := range []string{"opkg", "apk"} {
 		script, ok := wifiSwapScript(wifiPkgDir, manager, "wpad-basic-wolfssl", "wpad-wolfssl")
 		if !ok {
@@ -509,6 +519,7 @@ func TestWifiSwapScriptHasNoNetworkCommandsOrUserText(t *testing.T) {
 // The old build is fetched with "opkg download", which checks no hash, so the staging
 // command accepts it only if its SHA-256 is in a fetched (signature-checked) list.
 func TestWifiOpkgListsHashCheck(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("sha256sum"); err != nil {
 		t.Skip("no sha256sum")
 	}
@@ -572,6 +583,7 @@ func TestWifiOpkgListsHashCheck(t *testing.T) {
 }
 
 func TestWifiApkDriftOperationRemovesInstalledBuild(t *testing.T) {
+	t.Parallel()
 	op, ok := wifiApkDriftOperation("wpad-mbedtls", "wpad-basic-mbedtls")
 	if !ok || !strings.Contains(op.command, "apk add --simulate wpad-mbedtls '!wpad-basic-mbedtls'") {
 		t.Fatalf("op = %+v ok = %v", op, ok)

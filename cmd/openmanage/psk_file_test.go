@@ -8,6 +8,7 @@ import (
 )
 
 func TestPSKReloadUsesHostapdCLIOnly(t *testing.T) {
+	t.Parallel()
 	if !strings.Contains(pskReloadCommand, "hostapd_cli") || strings.Contains(pskReloadCommand, "ubus") {
 		t.Fatalf("reload command = %q", pskReloadCommand)
 	}
@@ -118,6 +119,7 @@ func testPSKReq(current string) pskUpdate {
 }
 
 func TestPSKUpdateAppliesAndVerifies(t *testing.T) {
+	t.Parallel()
 	f := newFakePSK(testPSKPath, "")
 	open := startFakeSSH(t, f.handle)
 	var steps []string
@@ -145,6 +147,7 @@ func TestPSKUpdateAppliesAndVerifies(t *testing.T) {
 }
 
 func TestPSKUpdateRefusesChangedFile(t *testing.T) {
+	t.Parallel()
 	f := newFakePSK(testPSKPath, "# someone edited\n")
 	res := updatePSKFile(pskDeps{open: startFakeSSH(t, f.handle)}, testPSKReq(""))
 	if res.Status != pskRefused || f.timerArmed || f.files[testPSKPath] != "# someone edited\n" {
@@ -153,6 +156,7 @@ func TestPSKUpdateRefusesChangedFile(t *testing.T) {
 }
 
 func TestPSKUpdateRestoresOriginalOnEachFailure(t *testing.T) {
+	t.Parallel()
 	const original = "# original\n00:00:00:00:00:00 StandingKey123\n"
 	for _, tc := range []struct {
 		name, fail string
@@ -178,6 +182,7 @@ func TestPSKUpdateRestoresOriginalOnEachFailure(t *testing.T) {
 }
 
 func TestPSKUpdateRemovesNewFileOnFailure(t *testing.T) {
+	t.Parallel()
 	f := newFakePSK(testPSKPath, "")
 	f.failOp = opPSKReload.Name
 	res := updatePSKFile(pskDeps{open: startFakeSSH(t, f.handle)}, testPSKReq(""))
@@ -190,6 +195,7 @@ func TestPSKUpdateRemovesNewFileOnFailure(t *testing.T) {
 }
 
 func TestPSKArmFailureNeverDeletesOriginal(t *testing.T) {
+	t.Parallel()
 	const original = "# original\n"
 	f := newFakePSK(testPSKPath, original)
 	f.failOp = opPSKArm.Name
@@ -201,6 +207,7 @@ func TestPSKArmFailureNeverDeletesOriginal(t *testing.T) {
 
 // If the link drops after the write, the restore also fails; the device timer undoes the change.
 func TestPSKLostLinkLeavesDeviceTimerToRestore(t *testing.T) {
+	t.Parallel()
 	const original = "# original\n"
 	f := newFakePSK(testPSKPath, original)
 	good := startFakeSSH(t, f.handle)
@@ -227,6 +234,7 @@ func TestPSKLostLinkLeavesDeviceTimerToRestore(t *testing.T) {
 }
 
 func TestPSKRejectsBadInput(t *testing.T) {
+	t.Parallel()
 	for _, path := range []string{"/etc/passwd", "/etc/hostapd/../shadow", "/etc/hostapd/", "/tmp/..", "/tmp/a b", "/tmp/x;reboot", "/etc/hostapd/g.om-bak", "/etc/hostapd/g.om-new", "relative", "/tmp/" + strings.Repeat("a", 41), "/etc/hostapd/sub/g"} {
 		if validatePSKTarget(path, "phy0-ap1") == nil {
 			t.Errorf("path %q accepted", path)
@@ -271,6 +279,7 @@ func TestPSKRejectsBadInput(t *testing.T) {
 }
 
 func TestPSKRenderParseRoundTrip(t *testing.T) {
+	t.Parallel()
 	in := []pskEntry{
 		{Key: "AAAAbbbb1234", MAC: "aa:bb:cc:dd:ee:ff", VLANID: 30, Expires: time.Date(2026, 11, 5, 9, 0, 0, 0, time.UTC)},
 		{Key: "Zz9Zz9Zz9Zz9", MAC: "00:00:00:00:00:00"},
@@ -290,6 +299,7 @@ func TestPSKRenderParseRoundTrip(t *testing.T) {
 }
 
 func TestPSKOperationsAreFixedWrites(t *testing.T) {
+	t.Parallel()
 	for _, op := range pskOperations {
 		if op.Class != operationWrite || op.allows("readonly") || !op.allows("admin") || op.Audit != auditTransactional {
 			t.Errorf("%s: class %s roles %v", op.Name, op.Class, op.Roles)

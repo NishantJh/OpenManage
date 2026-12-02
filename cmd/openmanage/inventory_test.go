@@ -6,6 +6,7 @@ import (
 )
 
 func TestParseSystemBoard(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, output string
 		want         deviceInventory
@@ -42,6 +43,7 @@ func TestParseSystemBoard(t *testing.T) {
 }
 
 func TestCleanInventoryFieldCapsLengthOnRuneBoundary(t *testing.T) {
+	t.Parallel()
 	got := cleanInventoryField(strings.Repeat("é", maxDeviceFieldLength))
 	if len(got) > maxDeviceFieldLength || !strings.HasPrefix(strings.Repeat("é", maxDeviceFieldLength), got) {
 		t.Fatalf("bad cap: len=%d", len(got))
@@ -49,6 +51,7 @@ func TestCleanInventoryFieldCapsLengthOnRuneBoundary(t *testing.T) {
 }
 
 func TestInventoryFromResultsUsesOnlySuccessfulSystemBoard(t *testing.T) {
+	t.Parallel()
 	board := `{"model":"M","release":{"description":"F"}}`
 	if got := inventoryFromResults([]operationResult{{Name: "system_board", Status: "error", Output: board}}); got != (deviceInventory{}) {
 		t.Fatalf("failed operation must not update inventory, got %#v", got)

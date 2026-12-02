@@ -9,6 +9,7 @@ import (
 )
 
 func TestRoamingPackageFromInventory(t *testing.T) {
+	t.Parallel()
 	const head = "@@board\n{\"release\":{\"version\":\"24.10.4\"}}\n@@manager\nopkg\n@@installed\n"
 	full, space, msg := roamingPackageFromInventory(head + "wpad-openssl\t2024.03.12-r1\tok\n@@df\noverlay 1000 200 300 60% /\n@@mem\nMemTotal: 2000 kB\nMemAvailable: 500 kB\n")
 	if msg != "" || full.Variant != variantFull || full.Package != "wpad-openssl" || full.Upgrade != nil {
@@ -31,6 +32,7 @@ func TestRoamingPackageFromInventory(t *testing.T) {
 }
 
 func TestClassifyHostapdVariants(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		pkgs    []string
 		variant hostapdVariant
@@ -71,6 +73,7 @@ func TestClassifyHostapdVariants(t *testing.T) {
 }
 
 func TestRoamingEncryptionEligibility(t *testing.T) {
+	t.Parallel()
 	for enc, want := range map[string]bool{"psk": true, "psk2": true, "psk2+ccmp": true, "psk-mixed+tkip+ccmp": true, "sae": true, "sae-mixed": true,
 		"wpa2": false, "wpa3": false, "wpa2+ccmp": false, "owe": false, "none": false, "": false} {
 		if ok, _ := roamingEncryptionOK(enc); ok != want {
@@ -83,6 +86,7 @@ func TestRoamingEncryptionEligibility(t *testing.T) {
 }
 
 func TestMobilityDomainChoice(t *testing.T) {
+	t.Parallel()
 	// OpenWrt: echo "$ssid" | md5sum | head -c 4. The newline is part of the hash input,
 	// and md5("test\n") = d8e8fca2dc0f896fd7cb4cb0031ba249.
 	if got := defaultMobilityDomain("test"); got != "d8e8" {
@@ -122,6 +126,7 @@ func findChange(e roamingEntry, section, option string) *roamingOptionChange {
 }
 
 func TestBuildRoamingPlanDiffsBackupsAndSkips(t *testing.T) {
+	t.Parallel()
 	full := liveAP("a", "ap-full", "psk2", []string{"wpad-mbedtls"}, map[string]string{"ieee80211r": "0", "ieee80211k": "1", "mobility_domain": "ABCD"})
 	basic := liveAP("b", "ap-basic", "psk2+ccmp", []string{"wpad-basic-mbedtls"}, map[string]string{"mobility_domain": "abcd"})
 	mini := liveAP("c", "ap-mini", "psk2", []string{"wpad-mini"}, nil)
@@ -184,6 +189,7 @@ func TestBuildRoamingPlanDiffsBackupsAndSkips(t *testing.T) {
 }
 
 func TestBuildRoamingPlanSAEAndUnchanged(t *testing.T) {
+	t.Parallel()
 	sae := liveAP("a", "ap-sae", "sae-mixed", []string{"wpad-openssl"}, nil)
 	plan := buildRoamingPlan("Home", []roamingLive{sae})
 	if findChange(plan.Entries[0], "main", "ft_psk_generate_local") != nil {
@@ -214,6 +220,7 @@ func hasWarning(warnings []string, want string) bool {
 }
 
 func TestPlanRoamingUndoRestoresValuesAndDeletesAbsentOptions(t *testing.T) {
+	t.Parallel()
 	full := liveAP("a", "ap-full", "psk2", []string{"wpad-mbedtls"}, map[string]string{"ieee80211r": "0", "ft_over_ds": "1"})
 	plan := buildRoamingPlan("Home", []roamingLive{full})
 	applied := plan.Entries[0]
@@ -285,6 +292,7 @@ func TestPlanRoamingUndoRestoresValuesAndDeletesAbsentOptions(t *testing.T) {
 }
 
 func TestRunRoamingEntriesStopsAtFirstFailure(t *testing.T) {
+	t.Parallel()
 	mk := func() []roamingEntry {
 		var out []roamingEntry
 		for i, n := range []string{"a", "b", "c"} {
@@ -323,6 +331,7 @@ func TestRunRoamingEntriesStopsAtFirstFailure(t *testing.T) {
 }
 
 func TestBatchRemovalPlumbing(t *testing.T) {
+	t.Parallel()
 	for _, opt := range []string{"ieee80211r", "mobility_domain", "ft_over_ds", "ft_psk_generate_local", "ieee80211k", "bss_transition", "reassociation_deadline"} {
 		f, ok := wirelessField("main", opt)
 		if !ok || !batchEditableField(f) || !f.Removable || f.Risk != riskDisruptive || f.SectionType != "wifi-iface" {
@@ -379,6 +388,7 @@ func TestBatchRemovalPlumbing(t *testing.T) {
 }
 
 func TestRoamingProfileEndpointsRequireAdmin(t *testing.T) {
+	t.Parallel()
 	a := &app{}
 	cases := map[string]http.HandlerFunc{
 		"preview": a.previewRoamingProfile, "apply": a.applyRoamingProfile, "undo": a.undoRoamingProfile, "runs": a.listRoamingRuns,
@@ -397,6 +407,7 @@ func TestRoamingProfileEndpointsRequireAdmin(t *testing.T) {
 }
 
 func TestApplyAndUndoNeedTheReconnectTickbox(t *testing.T) {
+	t.Parallel()
 	a := &app{}
 	for name, h := range map[string]http.HandlerFunc{"apply": a.applyRoamingProfile, "undo": a.undoRoamingProfile} {
 		req := userRequest(http.MethodPost, "/x", `{"acknowledge_reconnect":false}`, "admin")
@@ -410,6 +421,7 @@ func TestApplyAndUndoNeedTheReconnectTickbox(t *testing.T) {
 }
 
 func TestAnnotateRoamingRuns(t *testing.T) {
+	t.Parallel()
 	applied := []roamingEntry{{Status: entryApplied}}
 	one := int64(1)
 	runs := []roamingRun{ // newest first
@@ -440,6 +452,7 @@ func TestAnnotateRoamingRuns(t *testing.T) {
 }
 
 func TestRunRoamingEntriesContextExpiryEndsPartial(t *testing.T) {
+	t.Parallel()
 	mk := func() []roamingEntry {
 		return []roamingEntry{{DeviceName: "a", Status: entryReady}, {DeviceName: "b", Status: entryReady}}
 	}

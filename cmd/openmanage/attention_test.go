@@ -8,6 +8,7 @@ import (
 )
 
 func TestSortAttentionSeverityThenAge(t *testing.T) {
+	t.Parallel()
 	old := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
 	recent := old.Add(48 * time.Hour)
 	items := []attentionItem{
@@ -26,6 +27,7 @@ func TestSortAttentionSeverityThenAge(t *testing.T) {
 }
 
 func TestAttentionKeyPattern(t *testing.T) {
+	t.Parallel()
 	valid := []string{
 		"device_offline:550e8400-e29b-41d4-a716-446655440000",
 		"best_practice:550e8400-e29b-41d4-a716-446655440000:wifi_open[radio0]",
@@ -52,6 +54,7 @@ func TestAttentionKeyPattern(t *testing.T) {
 }
 
 func TestAdvisorAttentionItems(t *testing.T) {
+	t.Parallel()
 	from := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
 	to := from.Add(6 * time.Hour)
 	client := advisorClientRef{ID: "c1", Label: "Pixel 8", MACHint: "…:ab"}
@@ -118,6 +121,7 @@ func TestAdvisorAttentionItems(t *testing.T) {
 }
 
 func TestAttentionDismissedJSONIsFlat(t *testing.T) {
+	t.Parallel()
 	until := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
 	body, err := json.Marshal(attentionDismissed{
 		attentionItem:  attentionItem{Key: "device_offline:x", Title: "Offline"},

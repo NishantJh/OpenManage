@@ -7,11 +7,20 @@ import { apiFetch, apiJSON } from "../api";
 import { askAdminPassword } from "./AdminPasswordPrompt";
 import { isApOnlyMode } from "../networkMode";
 import { useOptionalNetworkState } from "../networkState";
-import type { Device, NetworkState, NetworkSwitch, RadiusStatus } from "../types";
+import type { Device, NetworkState, NetworkSwitch, RadiusStatus, Role } from "../types";
 import { enrollGuidance } from "../guidance";
 import PrepareDevice from "./PrepareDevice";
 import RadiusSetupSteps from "./RadiusSetupSteps";
 import { shouldFinishOnClose } from "./addApWizardClose";
+import AddWizardMeshStep from "./mesh/AddWizardMeshStep";
+import {
+  findPendingMeshMember,
+  isMeshGroupList,
+  isMeshStepVisible,
+  stepsForBackhaul,
+  type MeshGroupList,
+  type MeshGroupStep,
+} from "./mesh/meshGroupTypes";
 
 type Err = { message: string; code?: string };
 type WizardWiring = {
@@ -43,6 +52,9 @@ export default function AddApWizard({
   defaultAddress = "",
   networkState: networkStateProp,
   onPrepareAp,
+  role: userRole = "admin",
+  simple = true,
+  initialMeshGroups,
   onClose,
   onAdded,
   onAdvanced,
@@ -52,6 +64,9 @@ export default function AddApWizard({
   defaultAddress?: string;
   networkState?: NetworkState | null;
   onPrepareAp?: () => void;
+  role?: Role;
+  simple?: boolean;
+  initialMeshGroups?: MeshGroupList | null;
   onClose: () => void;
   onAdded: (d: Device) => void;
   onAdvanced: () => void;
@@ -59,7 +74,7 @@ export default function AddApWizard({
   const netCtx = useOptionalNetworkState();
   const apOnly = isApOnlyMode(networkStateProp !== undefined ? networkStateProp : netCtx?.state);
   const [easyOpen, setEasyOpen] = useState(false);
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1),
+  const [step, setStep] = useState<number>(1),
     [radiusOn, setRadiusOn] = useState(false),
     [hadSecret, setHadSecret] = useState(false),
     [alsoRadius, setAlsoRadius] = useState(false),
@@ -79,10 +94,15 @@ export default function AddApWizard({
     [password, setPassword] = useState(""),
     [trusted, setTrusted] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState<Err | null>(null);
+    [error, setError] = useState<Err | null>(null),
+    [meshGroups, setMeshGroups] = useState<MeshGroupList | null>(initialMeshGroups ?? null),
+    [chosenMeshSteps, setChosenMeshSteps] = useState<MeshGroupStep[]>([]),
+    [meshHandoffIdx, setMeshHandoffIdx] = useState<number | null>(null);
   const wantsRadius = radiusOn && alsoRadius;
   const isAp = role === "access_point";
-  const radiusStep = isAp ? 4 : 3;
+  const showMeshStep = isAp && isMeshStepVisible(meshGroups);
+  const meshStep = 4;
+  const radiusStep = isAp ? (showMeshStep ? 5 + chosenMeshSteps.length : 4) : 3;
   // Once the device exists, closing the flow must hand it to the parent (dashboard list and
   // health check), not silently drop it. It is also no longer a manual add.
   const deviceAdded = shouldFinishOnClose(added, step);
@@ -90,8 +110,13 @@ export default function AddApWizard({
     "Find the device",
     "Confirm and sign in",
     ...(isAp ? ["Where it is plugged in"] : []),
+    ...(showMeshStep ? ["Join a mesh", ...chosenMeshSteps.map((s) => s.label)] : []),
     ...(wantsRadius ? ["RADIUS"] : []),
   ];
+  const flowStep =
+    step === meshStep && showMeshStep && meshHandoffIdx !== null
+      ? meshStep + 1 + meshHandoffIdx
+      : step;
   // The option is offered only when the built-in RADIUS listener is on.
   useEffect(() => {
     apiFetch("/api/radius")
@@ -110,6 +135,40 @@ export default function AddApWizard({
       .then(setSwitches)
       .catch(() => {});
   }, [existing]);
+  useEffect(() => {
+    if (initialMeshGroups !== undefined) {
+      setMeshGroups(initialMeshGroups);
+      if (existing && existing.has_key && isAp && !added) {
+        const pending = findPendingMeshMember(initialMeshGroups, existing.id);
+        if (pending) {
+          setAdded(existing);
+          setChosenMeshSteps(stepsForBackhaul(pending.member.backhaul));
+          setStep(meshStep);
+        }
+      }
+      return;
+    }
+    let alive = true;
+    void apiFetch("/api/network/mesh-groups")
+      .then(async (r) => {
+        if (!alive || !r.ok) return;
+        const data: unknown = await r.json().catch(() => null);
+        if (!alive || !isMeshGroupList(data)) return;
+        setMeshGroups(data);
+        if (existing && existing.has_key && isAp && !added) {
+          const pending = findPendingMeshMember(data, existing.id);
+          if (pending) {
+            setAdded(existing);
+            setChosenMeshSteps(stepsForBackhaul(pending.member.backhaul));
+            setStep(meshStep);
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [added?.id, existing, initialMeshGroups, isAp]); // eslint-disable-line react-hooks/exhaustive-deps
   async function post(path: string, body: unknown) {
     const r = await apiFetch(path, "POST", body);
     const data = await r.json().catch(() => ({}));
@@ -185,7 +244,7 @@ export default function AddApWizard({
       const sec = await post("/api/devices/" + dev.id + "/radius-secret", undefined);
       setAdded(dev);
       setSecret(sec.ok ? sec.data.secret : null);
-      setStep(radiusStep as 3 | 4);
+      setStep(radiusStep);
       if (!sec.ok)
         setError({
           message:
@@ -194,11 +253,19 @@ export default function AddApWizard({
     } catch {
       setAdded(dev);
       setSecret(null);
-      setStep(radiusStep as 3 | 4);
+      setStep(radiusStep);
       setError({ message: "Could not reach the OpenManage API." });
     } finally {
       setBusy(false);
     }
+  }
+  async function finishMeshStep() {
+    if (!added) return;
+    if (wantsRadius) {
+      await createSecret(added);
+      return;
+    }
+    onAdded(added);
   }
   // Optional step: save where the access point is plugged in as a normal confirmed link. It
   // is skippable, and the wiring PUT is the same path the wiring card uses.
@@ -233,6 +300,10 @@ export default function AddApWizard({
       }
       setBusy(false);
     }
+    if (showMeshStep) {
+      setStep(meshStep);
+      return;
+    }
     if (wantsRadius) {
       await createSecret(added);
       return;
@@ -261,20 +332,24 @@ export default function AddApWizard({
       eyebrow={
         (isAp ? "ADD ACCESS POINT" : "ADD OPENWRT ROUTER") +
         " · STEP " +
-        step +
+        flowStep +
         " OF " +
         steps.length
       }
       title={
         step === 3 && isAp
           ? "Where is it plugged in?"
-          : step === radiusStep && wantsRadius
-            ? "Set up RADIUS on it"
-            : existing
+          : step === meshStep && showMeshStep
+            ? existing
               ? "Set up " + existing.name
-              : isAp
-                ? "Add an access point"
-                : "Add an OpenWrt router"
+              : "Add an access point"
+            : step === radiusStep && wantsRadius
+              ? "Set up RADIUS on it"
+              : existing
+                ? "Set up " + existing.name
+                : isAp
+                  ? "Add an access point"
+                  : "Add an OpenWrt router"
       }
       subtitle={
         step === 1
@@ -283,11 +358,19 @@ export default function AddApWizard({
             ? "Confirm the identity, then give the root password once."
             : step === 3 && isAp
               ? "Optional. Pick the router or a switch you recorded, so the Connections picture is right."
-              : "The device is added. Set up RADIUS on it with the steps below."
+              : step === meshStep && showMeshStep
+                ? (added?.name || name || "Access point") +
+                  (added?.address ? " · " + added.address : "")
+                : "The device is added. Set up RADIUS on it with the steps below."
+      }
+      footer={
+        step === meshStep && showMeshStep
+          ? "Nothing changes on your devices until you run each next step."
+          : undefined
       }
       art={<DeviceArt kind={isAp ? "ap-disc" : "router"} size={72} />}
       steps={steps}
-      step={step}
+      step={flowStep}
       dirty={
         !deviceAdded &&
         (step === 2 ||
@@ -308,14 +391,16 @@ export default function AddApWizard({
                   e.preventDefault();
                   void savePlug();
                 }
-              : (e) => {
-                  e.preventDefault();
-                  if (added) onAdded(added);
-                }
+              : step === meshStep && showMeshStep
+                ? undefined
+                : (e) => {
+                    e.preventDefault();
+                    if (added) onAdded(added);
+                  }
       }
       className="enroll-modal"
     >
-      {step !== radiusStep && (
+      {step !== radiusStep && !(step === meshStep && showMeshStep) && (
         <div
           className="warning"
           style={{
@@ -474,6 +559,20 @@ export default function AddApWizard({
           )}
         </>
       )}
+      {step === meshStep && showMeshStep && added && (
+        <AddWizardMeshStep
+          device={added}
+          cablePresent={Boolean(plugTarget)}
+          role={userRole}
+          simple={simple}
+          finishLabel={wantsRadius ? "Continue to RADIUS" : "Finish"}
+          initialList={meshGroups}
+          onStepsChange={setChosenMeshSteps}
+          onActiveStepChange={setMeshHandoffIdx}
+          onSkip={() => void finishMeshStep()}
+          onComplete={() => void finishMeshStep()}
+        />
+      )}
       {step === radiusStep && wantsRadius && added && secret && (
         <RadiusSetupSteps deviceName={added.name} deviceAddress={added.address} secret={secret} />
       )}
@@ -507,7 +606,7 @@ export default function AddApWizard({
           )}
           <button className="primary">{secret ? "I have saved it" : "Done"}</button>
         </div>
-      ) : (
+      ) : step === meshStep && showMeshStep ? null : (
         <div className="modal-actions" style={{ justifyContent: "space-between" }}>
           {!deviceAdded && (
             <button type="button" className="secondary" onClick={onAdvanced}>
@@ -535,6 +634,10 @@ export default function AddApWizard({
                 disabled={busy}
                 onClick={() => {
                   if (!added) return;
+                  if (showMeshStep) {
+                    setStep(meshStep);
+                    return;
+                  }
                   if (wantsRadius) void createSecret(added);
                   else onAdded(added);
                 }}
@@ -558,7 +661,7 @@ export default function AddApWizard({
                   <Wifi size={15} /> Add and connect
                 </>
               ) : step === 3 && isAp ? (
-                wantsRadius ? (
+                showMeshStep || wantsRadius ? (
                   "Save and continue"
                 ) : (
                   "Save and finish"

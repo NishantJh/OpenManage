@@ -37,6 +37,7 @@ func learnedRoams(n int, client string, end time.Time) []advisorRoam {
 var learnedNets = []learnedNetwork{{SSID: "Home", APs: []string{"Bedroom", "Hall"}}}
 
 func TestLearnedCollectingUntilEnoughData(t *testing.T) {
+	t.Parallel()
 	in := learnedInput{Advisor: advInput(learnedDays(2, "c1", true, advBase)), Networks: learnedNets}
 	in.Advisor.Roams = learnedRoams(12, "c1", advBase)
 	rep := analyzeLearned(in, advBase)
@@ -49,6 +50,7 @@ func TestLearnedCollectingUntilEnoughData(t *testing.T) {
 }
 
 func TestLearnedSuggestsProfileWhenReadyAndNotApplied(t *testing.T) {
+	t.Parallel()
 	var hours []advisorHour
 	var roams []advisorRoam
 	for _, c := range []string{"c1", "c2", "c3"} {
@@ -70,6 +72,7 @@ func TestLearnedSuggestsProfileWhenReadyAndNotApplied(t *testing.T) {
 }
 
 func TestLearnedNoSuggestionWhenRoamingIsFine(t *testing.T) {
+	t.Parallel()
 	var hours []advisorHour
 	var roams []advisorRoam
 	for i, c := range []string{"c1", "c2", "c3"} {
@@ -87,6 +90,7 @@ func TestLearnedNoSuggestionWhenRoamingIsFine(t *testing.T) {
 }
 
 func TestLearnedBeforeAfterVerdicts(t *testing.T) {
+	t.Parallel()
 	applied := advBase.Add(-5 * 24 * time.Hour)
 	mk := func(afterSticky bool, afterDays int) learnedInput {
 		hours := learnedDays(5, "c1", true, applied) // 5 troubled days before
@@ -122,6 +126,7 @@ func TestLearnedBeforeAfterVerdicts(t *testing.T) {
 }
 
 func TestLearnedUsesNewestAppliedRunOnly(t *testing.T) {
+	t.Parallel()
 	in := learnedInput{Advisor: advInput(nil), Applied: []learnedAppliedRun{
 		{ID: 1, SSID: "Home", AppliedAt: advBase.Add(-10 * 24 * time.Hour)},
 		{ID: 2, SSID: "Home", AppliedAt: advBase.Add(-2 * 24 * time.Hour)},
@@ -133,6 +138,7 @@ func TestLearnedUsesNewestAppliedRunOnly(t *testing.T) {
 }
 
 func TestLearnedNetworksPersonalSecurityOnly(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(`package wireless
 config wifi-iface 'a'
 	option mode 'ap'

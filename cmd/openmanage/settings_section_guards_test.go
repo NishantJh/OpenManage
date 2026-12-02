@@ -6,6 +6,7 @@ import (
 )
 
 func TestSectionGuardRefusesManagementRoutesAndSelfForwards(t *testing.T) {
+	t.Parallel()
 	const address = "192.168.1.1"
 	cases := []struct {
 		name  string
@@ -113,6 +114,7 @@ func TestSectionGuardRefusesManagementRoutesAndSelfForwards(t *testing.T) {
 }
 
 func TestSectionGuardSeesEditedValuesMergedWithOld(t *testing.T) {
+	t.Parallel()
 	item := configBatchItem{
 		Op: "edit_section", Config: "firewall", SectionType: "redirect", Section: "cfg030001",
 		Values:    map[string]string{"dest_ip": "192.168.1.1"},
@@ -124,6 +126,7 @@ func TestSectionGuardSeesEditedValuesMergedWithOld(t *testing.T) {
 }
 
 func TestRouteReplacesDefaultDetection(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		typ    string
@@ -148,6 +151,7 @@ func TestRouteReplacesDefaultDetection(t *testing.T) {
 }
 
 func TestBuildDefaultRouteItemNeedsTypedName(t *testing.T) {
+	t.Parallel()
 	live := map[string][]uciConfigSection{"network": {}}
 	items, status, msg := buildConfigBatchItemsWithSections(nil, live, []configBatchInput{{
 		Op: "add_section", Config: "network", SectionType: "route",
@@ -172,6 +176,7 @@ func TestBuildDefaultRouteItemNeedsTypedName(t *testing.T) {
 }
 
 func TestExternalPortConflict(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		value string
 		hit   int

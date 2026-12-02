@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestSuggestPlanRoleForVendor(t *testing.T) {
+	t.Parallel()
 	iot := []planRole{{Name: "iot"}, {Name: "phones"}}
 	if got := suggestPlanRoleFor("24:0a:c4:11:22:33", "", iot); got != "iot" {
 		t.Errorf("espressif = %q", got)
@@ -22,6 +23,7 @@ func TestSuggestPlanRoleForVendor(t *testing.T) {
 }
 
 func TestSuggestPlanRoleForHostnameWinsOverVendor(t *testing.T) {
+	t.Parallel()
 	roles := []planRole{{Name: "phones"}, {Name: "laptops"}}
 	if got := suggestPlanRoleFor("f0:18:98:11:22:33", "macbook-pro", roles); got != "laptops" {
 		t.Errorf("hostname should win: %q", got)
@@ -29,6 +31,7 @@ func TestSuggestPlanRoleForHostnameWinsOverVendor(t *testing.T) {
 }
 
 func TestSuggestPlanRoleForUnknownVendor(t *testing.T) {
+	t.Parallel()
 	roles := []planRole{{Name: "iot"}}
 	if got := suggestPlanRoleFor("02:00:00:00:00:01", "", roles); got != "" {
 		t.Errorf("unknown vendor = %q", got)

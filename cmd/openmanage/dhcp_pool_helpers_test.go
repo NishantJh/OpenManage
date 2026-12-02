@@ -16,6 +16,7 @@ func poolHelperConfig() (uciConfig, []dhcpPoolSection) {
 }
 
 func TestPoolSectionFor(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name    string
 		pools   []dhcpPoolSection
@@ -65,6 +66,7 @@ func TestPoolSectionFor(t *testing.T) {
 }
 
 func TestPoolServes(t *testing.T) {
+	t.Parallel()
 	clean := dhcpPoolSection{Section: "lan", Interface: "lan"}
 	odd := dhcpPoolSection{Section: "lan", Interface: "lan", Odd: true}
 	ignored := dhcpPoolSection{Section: "lan", Interface: "lan", Ignore: true}
@@ -92,6 +94,7 @@ func TestPoolServes(t *testing.T) {
 }
 
 func TestPoolCurrent(t *testing.T) {
+	t.Parallel()
 	pools := []dhcpPoolSection{
 		{Section: "lan", Interface: "lan", dhcpPoolValues: dhcpPoolValues{Start: 100, Limit: 50}},
 		{Section: "guest", Interface: "guest", dhcpPoolValues: dhcpPoolValues{Start: 200, Limit: 20}},
@@ -117,6 +120,7 @@ func TestPoolCurrent(t *testing.T) {
 }
 
 func TestPoolStale(t *testing.T) {
+	t.Parallel()
 	live := dhcpPoolSection{Section: "lan", Interface: "lan", dhcpPoolValues: dhcpPoolValues{Start: 100, Limit: 50}}
 	cases := []struct {
 		name  string
@@ -139,6 +143,7 @@ func TestPoolStale(t *testing.T) {
 }
 
 func TestPoolVerified(t *testing.T) {
+	t.Parallel()
 	liveOld := dhcpPoolSection{Section: "lan", Interface: "lan", dhcpPoolValues: dhcpPoolValues{Start: 100, Limit: 50}}
 	liveNew := dhcpPoolSection{Section: "lan", Interface: "lan", dhcpPoolValues: dhcpPoolValues{Start: 101, Limit: 49}}
 	p := dhcpPoolChange{Section: "lan", Interface: "lan", Old: dhcpPoolValues{Start: 100, Limit: 50}, New: dhcpPoolValues{Start: 101, Limit: 49}}
@@ -161,6 +166,7 @@ func TestPoolVerified(t *testing.T) {
 }
 
 func TestPoolSubnetUnchanged(t *testing.T) {
+	t.Parallel()
 	p := dhcpPoolChange{Section: "lan", Interface: "lan", CIDR: "192.168.1.0/24"}
 	_, pools := poolHelperConfig()
 	cases := []struct {

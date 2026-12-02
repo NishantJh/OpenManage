@@ -16,6 +16,7 @@ func fullAPPlan(t *testing.T) (uciConfig, setupPlan) {
 // Every item the plan can make must be something the settings engine accepts, or the apply
 // would stop half way for a plan the preview showed as fine.
 func TestEveryPlanItemIsAnEngineSetting(t *testing.T) {
+	t.Parallel()
 	cfg, plan := fullAPPlan(t)
 	stages := splitSetupPlan(cfg, plan.Items, map[string]bool{})
 	for _, list := range [][]setupItem{stages.Device, stages.Networks, stages.Address} {
@@ -33,6 +34,7 @@ func TestEveryPlanItemIsAnEngineSetting(t *testing.T) {
 }
 
 func TestSplitSendsEachItemToOneStage(t *testing.T) {
+	t.Parallel()
 	cfg, plan := fullAPPlan(t)
 	stages := splitSetupPlan(cfg, plan.Items, map[string]bool{})
 	total := len(stages.Device) + len(stages.Networks) + len(stages.Address) + len(stages.Secrets)
@@ -52,6 +54,7 @@ func TestSplitSendsEachItemToOneStage(t *testing.T) {
 }
 
 func TestUntickedPasswordDropsTheWholeNetwork(t *testing.T) {
+	t.Parallel()
 	cfg, plan := fullAPPlan(t)
 	skip := map[string]bool{"wireless.default_radio0.key": true}
 	stages := splitSetupPlan(cfg, plan.Items, skip)
@@ -69,6 +72,7 @@ func TestUntickedPasswordDropsTheWholeNetwork(t *testing.T) {
 }
 
 func TestSetupKeyMapsSystemOptions(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"system.@system[0].hostname": "system.hostname",
 		"system.@system[0].timezone": "system.timezone",
@@ -81,6 +85,7 @@ func TestSetupKeyMapsSystemOptions(t *testing.T) {
 }
 
 func TestSetupBatchRefusesWhatTheEngineRefuses(t *testing.T) {
+	t.Parallel()
 	cfg := mustCfg(t, freshAX23)
 	if _, msg := setupBatchItems(cfg, []setupItem{{Key: "system.@system[0].ttylogin", Label: "TTY", After: "1"}}, setupRoleAP); msg == "" {
 		t.Fatal("an unknown setting was accepted")
@@ -94,6 +99,7 @@ func TestSetupBatchRefusesWhatTheEngineRefuses(t *testing.T) {
 }
 
 func TestNetworkStageItemsNeedUnlock(t *testing.T) {
+	t.Parallel()
 	cfg, plan := fullAPPlan(t)
 	stages := splitSetupPlan(cfg, plan.Items, map[string]bool{})
 	items, _ := setupBatchItems(cfg, stages.Networks, setupRoleAP)

@@ -29,6 +29,7 @@ const routeWithoutDefault = `{"interface":[
 ]}`
 
 func TestParseDefaultRoute(t *testing.T) {
+	t.Parallel()
 	got, err := parseDefaultRoute(routeWithDefault)
 	if err != nil || !got.Found || got.Iface != "wan" {
 		t.Fatalf("default route = %+v, %v", got, err)
@@ -43,6 +44,7 @@ func TestParseDefaultRoute(t *testing.T) {
 }
 
 func TestZeroPacketLoss(t *testing.T) {
+	t.Parallel()
 	ok := "PING 1.1.1.1 (1.1.1.1): 56 data bytes\n3 packets transmitted, 3 packets received, 0% packet loss\n"
 	if !zeroPacketLoss(ok) {
 		t.Fatal("zero loss was rejected")
@@ -57,6 +59,7 @@ func TestZeroPacketLoss(t *testing.T) {
 }
 
 func TestDNSAnswered(t *testing.T) {
+	t.Parallel()
 	good := operationResult{Status: "ok", Output: "Server:\t\t127.0.0.1\nAddress:\t127.0.0.1:53\n\nName:\tone.one.one.one\nAddress 1: 1.1.1.1\n"}
 	if !dnsAnswered(good) {
 		t.Fatal("a resolved answer was rejected")
@@ -76,6 +79,7 @@ func TestDNSAnswered(t *testing.T) {
 }
 
 func TestInternetDownVerdict(t *testing.T) {
+	t.Parallel()
 	found := triageDefaultRoute{Checked: true, Found: true, Iface: "wan"}
 	missing := triageDefaultRoute{Checked: true}
 	cases := []struct {
@@ -106,6 +110,7 @@ func TestInternetDownVerdict(t *testing.T) {
 }
 
 func TestRunInternetDownChecksReportsSteps(t *testing.T) {
+	t.Parallel()
 	session := fakeTriageSession{results: map[string]operationResult{
 		opTriageRouteDump.Name: {Status: "ok", Output: routeWithDefault},
 		opTriagePing.Name:      {Status: "ok", Output: "3 packets transmitted, 3 received, 0% packet loss"},
@@ -126,6 +131,7 @@ func TestRunInternetDownChecksReportsSteps(t *testing.T) {
 }
 
 func TestRunInternetDownChecksFailure(t *testing.T) {
+	t.Parallel()
 	session := fakeTriageSession{results: map[string]operationResult{
 		opTriageRouteDump.Name: {Status: "ok", Output: routeWithoutDefault},
 		opTriagePing.Name:      {Status: "error", Error: "unreachable"},
@@ -138,6 +144,7 @@ func TestRunInternetDownChecksFailure(t *testing.T) {
 }
 
 func TestRunInternetDownChecksRunOutOfTime(t *testing.T) {
+	t.Parallel()
 	session := fakeTriageSession{results: map[string]operationResult{
 		opTriageRouteDump.Name: {Status: "ok", Output: routeWithDefault},
 		opTriagePing.Name:      {Status: "ok", Output: "3 packets transmitted, 3 received, 0% packet loss"},
@@ -152,6 +159,7 @@ func TestRunInternetDownChecksRunOutOfTime(t *testing.T) {
 }
 
 func TestDeviceMissingVerdict(t *testing.T) {
+	t.Parallel()
 	ok := deviceMissingVerdict("Hall AP", true)
 	if ok.Code != "device_reachable" || !strings.Contains(ok.Text, "Hall AP") {
 		t.Fatalf("reachable = %+v", ok)
@@ -163,6 +171,7 @@ func TestDeviceMissingVerdict(t *testing.T) {
 }
 
 func TestWifiDropsVerdict(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	clean := wifiDropsVerdict(nil, now)
 	if clean.Code != "wifi_ok" || clean.Severity != "note" {
@@ -199,6 +208,7 @@ func TestWifiDropsVerdict(t *testing.T) {
 }
 
 func TestDefaultTriageReachRejectsQuickly(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	// A private address that nothing answers on; the deadline, not an answer, ends this.
@@ -208,6 +218,7 @@ func TestDefaultTriageReachRejectsQuickly(t *testing.T) {
 }
 
 func TestTriageRegistryCopiesOnPut(t *testing.T) {
+	t.Parallel()
 	rb, _ := triageRunbookByID("wifi_drops")
 	now := time.Now()
 	view, err := newTriageRun(rb, "", "", now)
@@ -225,6 +236,7 @@ func TestTriageRegistryCopiesOnPut(t *testing.T) {
 }
 
 func TestTriageRegistryExpires(t *testing.T) {
+	t.Parallel()
 	rb, _ := triageRunbookByID("wifi_drops")
 	now := time.Now()
 	view, err := newTriageRun(rb, "", "", now)

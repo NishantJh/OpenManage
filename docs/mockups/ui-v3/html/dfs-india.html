@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IN2 — DFS not available for the country (UI v3 mockup, the two changed fragments)</title>
+  <link rel="stylesheet" href="ob-v3.css">
+  <style>
+    body{margin:0;padding:16px;background:var(--surface);color:var(--text)}
+    .only-expert{display:none} html[data-mode="expert"] .only-expert{display:inline} html[data-mode="expert"] .only-simple{display:none}
+    .frag{display:none;max-width:1120px} .frag[data-view="channels"]{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface-2)} .frag[data-view="picker"]{max-width:340px} .btn{display:inline-block;margin-top:8px;padding:8px 14px;border-radius:12px;background:var(--primary);color:#fff;font-weight:600;font-size:13px} .frag.is-active{display:block}
+    .dfs-row{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
+    .box{flex:none;width:16px;height:16px;margin-top:2px;border:1.5px solid var(--line);border-radius:4px;background:var(--surface)}
+    .box.on{background:var(--primary);border-color:var(--primary)}
+    .note{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}
+    .lbl{font-size:11px;color:var(--muted)} .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+    .chip{padding:4px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px;background:var(--surface)}
+    .chip.on{background:var(--text);color:var(--surface)} .chip.off{opacity:.45}
+    .badge{margin-left:6px;font-size:10px;text-transform:uppercase;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <!-- Fragment 1: Wi-Fi > Channels, under "Allow DFS channels" (?view=channels) -->
+  <div class="frag is-active" data-view="channels">
+    <div class="dfs-row"><span class="box on"></span><span>Allow DFS channels (5 GHz radar channels; also lets the device Settings tab pick them; the radio is silent for about a minute while it checks for radar)</span></div>
+    <small class="note"><span class="only-simple">DFS is not available on Upstairs AP with its country setting. A fix is planned.</span><span class="only-expert">Upstairs AP: This device's country (IN) has no radar rules in its regulatory database, so DFS channels cannot be used. The device reports DFS-UNSET.</span></small>
+    <div class="dfs-row"><span class="box"></span><span>Do not scan or change channels during quiet hours</span></div>
+    <span class="btn">Turn on auto channel…</span>
+  </div>
+  <!-- Fragment 2: device Settings > Wireless, Channel field (?view=picker) -->
+  <div class="frag" data-view="picker">
+    <span class="lbl">Common channels</span>
+    <div class="chips" role="group" aria-label="Common channels">
+      <span class="chip">Auto</span><span class="chip on">36</span><span class="chip">40</span><span class="chip">44</span><span class="chip">48</span><span class="chip">149</span><span class="chip">153</span><span class="chip">157</span><span class="chip">161</span><span class="chip">165</span>
+<span class="chip off only-expert">52<i class="badge">radar</i></span><span class="chip off only-expert">56<i class="badge">radar</i></span><span class="chip off only-expert">60<i class="badge">radar</i></span><span class="chip off only-expert">64<i class="badge">radar</i></span><span class="chip off only-expert">68<i class="badge">radar</i></span><span class="chip off only-expert">72<i class="badge">radar</i></span><span class="chip off only-expert">76<i class="badge">radar</i></span><span class="chip off only-expert">80<i class="badge">radar</i></span><span class="chip off only-expert">84<i class="badge">radar</i></span><span class="chip off only-expert">88<i class="badge">radar</i></span><span class="chip off only-expert">92<i class="badge">radar</i></span><span class="chip off only-expert">96<i class="badge">radar</i></span><span class="chip off only-expert">100<i class="badge">radar</i></span><span class="chip off only-expert">104<i class="badge">radar</i></span><span class="chip off only-expert">108<i class="badge">radar</i></span><span class="chip off only-expert">112<i class="badge">radar</i></span><span class="chip off only-expert">116<i class="badge">radar</i></span><span class="chip off only-expert">132<i class="badge">radar</i></span><span class="chip off only-expert">136<i class="badge">radar</i></span><span class="chip off only-expert">140<i class="badge">radar</i></span><span class="chip off only-expert">144<i class="badge">radar</i></span>
+    </div>
+    <small class="note"><span class="only-simple">DFS is not available with your country setting. A fix is planned.</span><span class="only-expert">This device's country (IN) has no radar rules in its regulatory database, so DFS channels cannot be used. The device reports DFS-UNSET.</span></small>
+  </div>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var theme = q.get("theme");
+      if (theme === "dark" || theme === "light") document.documentElement.setAttribute("data-theme", theme);
+      document.documentElement.setAttribute("data-mode", q.get("mode") === "expert" ? "expert" : "simple");
+      var view = q.get("view") || "channels";
+      document.querySelectorAll(".frag").forEach(function (el) { el.classList.toggle("is-active", el.getAttribute("data-view") === view); });
+    })();
+  </script>
+</body>
+</html>

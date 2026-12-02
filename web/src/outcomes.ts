@@ -40,7 +40,7 @@ export const glossary: Record<"VLAN" | "DHCP" | "DFS" | "802.11r" | "802.11k" | 
   {
     VLAN: "A separate logical network on the same cables. Devices on different VLANs cannot reach each other unless a firewall rule allows it.",
     DHCP: "The service that gives devices an address on the network when they connect.",
-    DFS: "Channels shared with radar. A Wi-Fi access point must leave the channel when it detects radar, which drops its clients briefly.",
+    DFS: "Channels shared with radar. A Wi-Fi access point must leave the channel when it detects radar, which drops its clients briefly. Some countries have no radar rules in the device's regulatory database, so DFS channels cannot be used there.",
     "802.11r":
       "Fast roaming. A device can move to the next access point without repeating the full sign-in.",
     "802.11k":

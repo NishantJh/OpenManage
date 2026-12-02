@@ -21,6 +21,7 @@ func testLayout() floorLayout {
 }
 
 func TestFNVHashMatchesFloorPlanUI(t *testing.T) {
+	t.Parallel()
 	// Values computed with the UI's hash() in FloorPlan.tsx.
 	if got := fnvHash("abc"); got != 440920331 {
 		t.Fatalf("hash(abc)=%d", got)
@@ -31,6 +32,7 @@ func TestFNVHashMatchesFloorPlanUI(t *testing.T) {
 }
 
 func TestRoomForAP(t *testing.T) {
+	t.Parallel()
 	l := testLayout()
 	if r, ok := roomForAP(l, "ap-hall", "c1"); !ok || r.ID != "hall" {
 		t.Fatalf("%+v %v", r, ok)
@@ -71,6 +73,7 @@ func TestRoomForAP(t *testing.T) {
 }
 
 func TestRoomForClientUsesPinAndName(t *testing.T) {
+	t.Parallel()
 	l := floorLayout{
 		Rooms: []floorRoom{
 			{ID: "hall", Name: "Hall", X: 0, Y: 0, W: 5, H: 5},
@@ -107,6 +110,7 @@ func TestRoomForClientUsesPinAndName(t *testing.T) {
 }
 
 func TestStayUnseenTimeout(t *testing.T) {
+	t.Parallel()
 	if got := stayUnseenTimeout(time.Minute); got != roomStayUnseenTimeout {
 		t.Fatalf("%v", got)
 	}
@@ -116,6 +120,7 @@ func TestStayUnseenTimeout(t *testing.T) {
 }
 
 func TestAdvanceStay(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	timeout := roomStayUnseenTimeout
 	hall, bed := roomRef{"hall", "Hall"}, roomRef{"bed", "Bedroom"}
@@ -181,6 +186,7 @@ func TestAdvanceStay(t *testing.T) {
 // closes one, a sustained lead moves it after the hold, and a second AP in the same room is not
 // a new stay.
 func TestStaysFollowPlacementHysteresis(t *testing.T) {
+	t.Parallel()
 	l := testLayout()
 	const clientID = "c1"
 	t0 := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
@@ -245,6 +251,7 @@ func TestStaysFollowPlacementHysteresis(t *testing.T) {
 }
 
 func TestRoomForClientTreatsGroupedRoomAsOneRoom(t *testing.T) {
+	t.Parallel()
 	l := floorLayout{
 		Rooms: []floorRoom{
 			{ID: "r1", Name: "Living room", X: 0, Y: 0, W: 6, H: 4, Group: "living"},

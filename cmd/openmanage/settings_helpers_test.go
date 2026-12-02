@@ -6,6 +6,7 @@ import (
 )
 
 func TestBatchGrantObjects(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		fields []settingField
@@ -42,6 +43,7 @@ func TestBatchGrantObjects(t *testing.T) {
 }
 
 func TestTemplateSectionExists(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{
 		"wireless.guest":  "wifi-iface",
 		"wireless.radio0": "wifi-device",

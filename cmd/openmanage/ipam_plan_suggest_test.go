@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestSuggestPlanRoleUsesOnlyDefinedRoles(t *testing.T) {
+	t.Parallel()
 	roles := []planRole{{Name: "phones"}, {Name: "servers"}, {Name: "media"}, {Name: "iot"}}
 	cases := []struct {
 		host string
@@ -29,6 +30,7 @@ func TestSuggestPlanRoleUsesOnlyDefinedRoles(t *testing.T) {
 }
 
 func TestSuggestPlanRoleInfraAndPrinter(t *testing.T) {
+	t.Parallel()
 	roles := []planRole{{Name: "infrastructure"}, {Name: "printers"}}
 	if got := suggestPlanRole("hall-access-point", roles); got != "infrastructure" {
 		t.Errorf("access point = %q", got)

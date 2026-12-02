@@ -9,6 +9,7 @@ const healthUp = "@@dnsmasq\n" + `{"dnsmasq":{"instances":{"cfg01411c":{"running
 	"@@wireless\n" + `{"radio0":{"up":true,"interfaces":[]},"radio1":{"up":true,"interfaces":[]}}` + "\n"
 
 func TestApplyHealthCompare(t *testing.T) {
+	t.Parallel()
 	before := parseApplyHealth(healthUp)
 	if !before.DnsmasqRunning || !before.RadiosUp["radio0"] {
 		t.Fatalf("parse: %+v", before)
@@ -38,6 +39,7 @@ func TestApplyHealthCompare(t *testing.T) {
 }
 
 func TestHealthWatches(t *testing.T) {
+	t.Parallel()
 	if d, w := healthWatches([]string{"system"}); d || w {
 		t.Fatal("system change must not watch services")
 	}
@@ -73,6 +75,7 @@ func healthRadioCfg() uciConfig {
 }
 
 func TestRadioChannelListGuard(t *testing.T) {
+	t.Parallel()
 	item := func(radio, ch string) []configBatchItem {
 		return []configBatchItem{{Setting: "wireless." + radio + ".channel", NewValue: ch}}
 	}
@@ -122,9 +125,15 @@ DFS state: usable
 DFS state: usable
 		* 5640.0 MHz [128]
 DFS state: usable
+@@reg
+global
+country DE: DFS-ETSI
+phy#1
+country DE: DFS-ETSI
 `
 
 func TestDFSChannelGuard(t *testing.T) {
+	t.Parallel()
 	item := func(radio, ch string) []configBatchItem {
 		return []configBatchItem{{Setting: "wireless." + radio + ".channel", NewValue: ch}}
 	}
@@ -167,6 +176,7 @@ func TestDFSChannelGuard(t *testing.T) {
 }
 
 func TestDFSChannelGuardWidthOverWeather(t *testing.T) {
+	t.Parallel()
 	item := []configBatchItem{{Setting: "wireless.radio1.channel", NewValue: "116"}}
 	on := dfsGuard{Unlocked: true, AllowDFS: true, ChannelList: dfsChannelInfo}
 	for _, htmode := range []string{"VHT80", "HE160"} {
@@ -185,6 +195,7 @@ func TestDFSChannelGuardWidthOverWeather(t *testing.T) {
 }
 
 func TestDFSPreviewNote(t *testing.T) {
+	t.Parallel()
 	item := configBatchItem{Setting: "wireless.radio1.channel", NewValue: "100"}
 	note := dfsPreviewNote(healthRadioCfg(), item, parseACScan(dfsChannelInfo))
 	for _, want := range []string{"radio1", "about 1 minute", "3 connected devices"} {
@@ -203,6 +214,7 @@ func TestDFSPreviewNote(t *testing.T) {
 // A change that deletes a Wi-Fi interface expects its hostapd object to vanish; without
 // that expectation (or when it is only disabled, not gone) the check still fails.
 func TestApplyHealthRemovedWifiIface(t *testing.T) {
+	t.Parallel()
 	const wl = "@@hostapd\n== hostapd.wlan0\n{\"status\":\"ENABLED\"}\n== hostapd.wlan0-1\n{\"status\":\"ENABLED\"}\n"
 	const gone = "@@hostapd\n== hostapd.wlan0\n{\"status\":\"ENABLED\"}\n"
 	const disabled = "@@hostapd\n== hostapd.wlan0\n{\"status\":\"ENABLED\"}\n== hostapd.wlan0-1\n{\"status\":\"DISABLED\"}\n"

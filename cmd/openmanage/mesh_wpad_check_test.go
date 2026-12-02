@@ -11,6 +11,7 @@ func meshNode(id, name, pkg, version string) nodePackages {
 }
 
 func TestMeshWpadCheck(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name        string
 		nodes       []nodePackages

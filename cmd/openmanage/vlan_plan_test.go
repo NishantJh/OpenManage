@@ -120,6 +120,7 @@ func planChange(changes []configChange, path string) (configChange, bool) {
 }
 
 func TestBuildVLANPlanGuestRouterAndAP(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	plan, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "guest"}, now)
 	if msg != "" {
@@ -193,6 +194,7 @@ func TestBuildVLANPlanGuestRouterAndAP(t *testing.T) {
 }
 
 func TestBuildVLANPlanSkipsUsedIDAndSubnet(t *testing.T) {
+	t.Parallel()
 	inputs := vlanPlanTestInputs()
 	// Add an existing VLAN 20 on the router and a route that covers the next candidate.
 	inputs[0].Cfg["network.vlan20"] = "bridge-vlan"
@@ -227,6 +229,7 @@ func TestBuildVLANPlanSkipsUsedIDAndSubnet(t *testing.T) {
 }
 
 func TestBuildVLANPlanSubnetClash(t *testing.T) {
+	t.Parallel()
 	plan, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "guest", Subnet: "192.168.1.0/24"}, time.Now())
 	if msg != "" {
 		t.Fatal(msg)
@@ -243,6 +246,7 @@ func TestBuildVLANPlanSubnetClash(t *testing.T) {
 }
 
 func TestBuildVLANPlanNameSuffixAndGuestNote(t *testing.T) {
+	t.Parallel()
 	inputs := vlanPlanTestInputs()
 	inputs[0].Cfg["network.guest"] = "interface"
 	inputs[0].Cfg["network.guest.proto"] = "static"
@@ -266,6 +270,7 @@ func TestBuildVLANPlanNameSuffixAndGuestNote(t *testing.T) {
 }
 
 func TestBuildVLANPlanRouterOnly(t *testing.T) {
+	t.Parallel()
 	inputs := vlanPlanTestInputs()[:1]
 	plan, msg := buildVLANPlan(inputs, vlanPlanRequest{Preset: "guest"}, time.Now())
 	if msg != "" {
@@ -296,6 +301,7 @@ func TestBuildVLANPlanRouterOnly(t *testing.T) {
 }
 
 func TestBuildVLANPlanWirelessBackhaulBlocks(t *testing.T) {
+	t.Parallel()
 	inputs := vlanPlanTestInputs()
 	inputs[1].Obs = parseVLANObservation(`release 24.10.0
 kind br-lan bridge
@@ -322,6 +328,7 @@ fdb br-lan AA:BB:CC:00:00:01 03 00
 }
 
 func TestBuildVLANPlanReusesExistingZone(t *testing.T) {
+	t.Parallel()
 	inputs := vlanPlanTestInputs()
 	inputs[0].Cfg["firewall.guest_zone"] = "zone"
 	inputs[0].Cfg["firewall.guest_zone.name"] = "guest"
@@ -339,6 +346,7 @@ func TestBuildVLANPlanReusesExistingZone(t *testing.T) {
 }
 
 func TestZoneBlocksValue(t *testing.T) {
+	t.Parallel()
 	for _, v := range []string{"", "REJECT", "reject", " DROP ", "drop"} {
 		if !vlanplan.ZoneBlocksValue(v) {
 			t.Errorf("%q must block", v)
@@ -354,6 +362,7 @@ func TestZoneBlocksValue(t *testing.T) {
 // An existing zone that leaves input/forward unset uses the OpenWrt default REJECT; DROP
 // is equally safe. Both must stay reusable instead of producing a false blocker.
 func TestBuildVLANPlanAcceptsDefaultAndDropZonePolicies(t *testing.T) {
+	t.Parallel()
 	for _, policies := range [][2]string{{"", ""}, {"DROP", "DROP"}} {
 		inputs := vlanPlanTestInputs()
 		inputs[0].Cfg["firewall.guest_zone"] = "zone"
@@ -379,6 +388,7 @@ func TestBuildVLANPlanAcceptsDefaultAndDropZonePolicies(t *testing.T) {
 // Reusing a zone that does not reject input would expose the router admin pages to the
 // new network. The plan must stop instead of silently accepting it.
 func TestBuildVLANPlanRejectsUnsafeExistingZone(t *testing.T) {
+	t.Parallel()
 	inputs := vlanPlanTestInputs()
 	inputs[0].Cfg["firewall.guest_zone"] = "zone"
 	inputs[0].Cfg["firewall.guest_zone.name"] = "guest"
@@ -396,6 +406,7 @@ func TestBuildVLANPlanRejectsUnsafeExistingZone(t *testing.T) {
 }
 
 func TestBuildVLANPlanRejectsZoneNameConflict(t *testing.T) {
+	t.Parallel()
 	inputs := vlanPlanTestInputs()
 	inputs[0].Cfg["firewall.guest_zone"] = "zone"
 	inputs[0].Cfg["firewall.guest_zone.name"] = "guest"
@@ -411,6 +422,7 @@ func TestBuildVLANPlanRejectsZoneNameConflict(t *testing.T) {
 }
 
 func TestBuildVLANPlanPresetFirewall(t *testing.T) {
+	t.Parallel()
 	iot, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "iot", HomeAssistantIP: "192.168.1.50"}, time.Now())
 	if msg != "" {
 		t.Fatal(msg)
@@ -494,6 +506,7 @@ func TestBuildVLANPlanPresetFirewall(t *testing.T) {
 }
 
 func TestBuildVLANPlanGuestIsInternetOnly(t *testing.T) {
+	t.Parallel()
 	no, yes := false, true
 	plan, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "guest", Internet: &no, LANReach: &yes, LANReaches: &yes}, time.Now())
 	if msg != "" {
@@ -519,6 +532,7 @@ func TestBuildVLANPlanGuestIsInternetOnly(t *testing.T) {
 }
 
 func TestBuildVLANPlanValidation(t *testing.T) {
+	t.Parallel()
 	inputs := vlanPlanTestInputs()
 	cases := []struct {
 		req vlanPlanRequest
@@ -544,6 +558,7 @@ func TestBuildVLANPlanValidation(t *testing.T) {
 }
 
 func TestVLANPlanPresetsAndPools(t *testing.T) {
+	t.Parallel()
 	if len(vlanPresets) != 4 {
 		t.Fatalf("presets %#v", vlanPresets)
 	}
@@ -564,6 +579,7 @@ func TestVLANPlanPresetsAndPools(t *testing.T) {
 }
 
 func TestParseFirewallConfig(t *testing.T) {
+	t.Parallel()
 	cfg, err := parseUCIExport(vlanPlanRouterConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -578,6 +594,7 @@ func TestParseFirewallConfig(t *testing.T) {
 }
 
 func TestVLANPlanIsAdminOnly(t *testing.T) {
+	t.Parallel()
 	for _, role := range []string{"operator", "readonly"} {
 		req := httptest.NewRequest("POST", "/api/network/vlan-plan", strings.NewReader(`{"preset":"guest"}`))
 		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: role}))

@@ -7,6 +7,7 @@ import (
 )
 
 func TestNewGuestKey(t *testing.T) {
+	t.Parallel()
 	seen := map[string]bool{}
 	for i := 0; i < 50; i++ {
 		k, err := newGuestKey()
@@ -29,6 +30,7 @@ func TestNewGuestKey(t *testing.T) {
 }
 
 func TestGuestPassChatCaption(t *testing.T) {
+	t.Parallel()
 	expires := time.Date(2026, 11, 20, 18, 30, 0, 0, time.UTC)
 	ap := guestAP{SSID: "Guests", wifiType: "WPA", passphrase: "K4HJ2MNPQRSTUVWX"}
 	caption := guestPassChatCaption(ap, expires, false)
@@ -42,6 +44,7 @@ func TestGuestPassChatCaption(t *testing.T) {
 }
 
 func TestParseGuestLifetime(t *testing.T) {
+	t.Parallel()
 	ok := []string{"10m", "45m", "2h", "6h", "90m", "24h", "168h", "720h"}
 	for _, v := range ok {
 		if _, msg := parseGuestLifetime(v); msg != "" {
@@ -57,6 +60,7 @@ func TestParseGuestLifetime(t *testing.T) {
 }
 
 func TestParseGuestIfaceMap(t *testing.T) {
+	t.Parallel()
 	out := `{"radio0":{"up":true,"interfaces":[{"section":"guest2g","ifname":"phy0-guest"},{"ifname":"phy0-ap0"}]},
 		"radio1":{"interfaces":[{"section":"guest5g","ifname":"phy1-guest"}]}}`
 	m := parseGuestIfaceMap(out)
@@ -72,6 +76,7 @@ func TestParseGuestIfaceMap(t *testing.T) {
 }
 
 func TestGuestPassKeyStatus(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	removed := now.Add(-time.Minute)
 	if got := guestPassKeyStatus(now.Add(time.Hour), &removed, now); got != "removed" {

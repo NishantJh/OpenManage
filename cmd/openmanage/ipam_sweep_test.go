@@ -9,6 +9,7 @@ import (
 )
 
 func TestSweepSubnetBase(t *testing.T) {
+	t.Parallel()
 	for _, ok := range []string{"192.168.1.0/24", "10.0.0.0/24", "172.16.5.0/24"} {
 		if sweepSubnetBase(ok) == "" {
 			t.Errorf("%s was refused", ok)
@@ -22,6 +23,7 @@ func TestSweepSubnetBase(t *testing.T) {
 }
 
 func TestIPAMSweepOperationIsReadOnly(t *testing.T) {
+	t.Parallel()
 	op := ipamSweepOperation
 	if op.Class != operationRead || op.Timeout <= 0 || op.OutputLimit < 64<<10 {
 		t.Fatalf("bad operation: %#v", op)
@@ -37,6 +39,7 @@ func TestIPAMSweepOperationIsReadOnly(t *testing.T) {
 }
 
 func TestAPLANSubnet(t *testing.T) {
+	t.Parallel()
 	cfg := uciConfig{"network.lan.ipaddr": "192.168.1.2", "network.lan.netmask": "255.255.255.0"}
 	s, ok := apLANSubnet(cfg, "d", "AP1")
 	if !ok || s.CIDR != "192.168.1.0/24" || s.Router != "" || s.DeviceName != "AP1" {
@@ -56,6 +59,7 @@ func TestAPLANSubnet(t *testing.T) {
 }
 
 func TestFilterSweepNeighbours(t *testing.T) {
+	t.Parallel()
 	neigh := map[string]string{
 		"192.168.1.5":  "aa:bb:cc:00:00:01",
 		"192.168.1.99": "aa:bb:cc:00:00:02",
@@ -74,6 +78,7 @@ func TestFilterSweepNeighbours(t *testing.T) {
 }
 
 func TestBuildIPAMViewAPOnly(t *testing.T) {
+	t.Parallel()
 	subnet, _ := apLANSubnet(uciConfig{"network.lan.ipaddr": "192.168.1.2", "network.lan.netmask": "255.255.255.0"}, "d", "AP1")
 	in := ipamInputs{
 		NetworkMode: "ap_only",
@@ -114,6 +119,7 @@ func TestBuildIPAMViewAPOnly(t *testing.T) {
 }
 
 func TestRunIPAMSweepRefusesPublicSubnet(t *testing.T) {
+	t.Parallel()
 	a := &app{}
 	rec := httptest.NewRecorder()
 	a.runIPAMSweep(rec, attentionTestRequest("POST", "/api/ipam/sweep", "", "admin",
@@ -124,6 +130,7 @@ func TestRunIPAMSweepRefusesPublicSubnet(t *testing.T) {
 }
 
 func TestIPAMSweepRoutesAreDarkWhileLocked(t *testing.T) {
+	t.Parallel()
 	if apOnlyUnlocked {
 		t.Skip("gate is unlocked; the route is expected")
 	}

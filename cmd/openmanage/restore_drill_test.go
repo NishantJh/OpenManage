@@ -14,6 +14,7 @@ import (
 const drillPlaintext = "restore-drill-fake-private-key-material"
 
 func TestRestoreDrillEncrypt(t *testing.T) {
+	t.Parallel()
 	out := os.Getenv("OPENMANAGE_DRILL_ENCRYPT_OUT")
 	if out == "" {
 		t.Skip("only runs under scripts/restore-drill.sh")
@@ -32,6 +33,7 @@ func TestRestoreDrillEncrypt(t *testing.T) {
 }
 
 func TestRestoreDrillDecrypt(t *testing.T) {
+	t.Parallel()
 	ctHex := os.Getenv("OPENMANAGE_DRILL_CIPHERTEXT_HEX")
 	if ctHex == "" {
 		t.Skip("only runs under scripts/restore-drill.sh")

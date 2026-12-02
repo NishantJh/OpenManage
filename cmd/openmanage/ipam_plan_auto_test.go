@@ -5,6 +5,7 @@ import (
 )
 
 func TestPlanAutoReservableOnlyKeepsCurrentAddress(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		p    planProposal
@@ -23,6 +24,7 @@ func TestPlanAutoReservableOnlyKeepsCurrentAddress(t *testing.T) {
 }
 
 func TestPlanAutoCandidatesJoinRoleAndAddressToMAC(t *testing.T) {
+	t.Parallel()
 	clients := []planClient{
 		{MAC: "aa:bb:cc:00:00:01", IP: "192.168.1.30", Role: "servers"},
 		{MAC: "aa:bb:cc:00:00:02", IP: "192.168.1.90", Role: "iot"},

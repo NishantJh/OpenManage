@@ -47,6 +47,7 @@ const lldpTwoPeers = `{
 }`
 
 func TestParseLLDPNeighbours(t *testing.T) {
+	t.Parallel()
 	t.Run("one peer, object shape", func(t *testing.T) {
 		got := parseLLDPNeighbours(lldpOnePeer)
 		if len(got) != 1 {
@@ -146,6 +147,7 @@ func TestParseLLDPNeighbours(t *testing.T) {
 }
 
 func TestMatchLLDPPeer(t *testing.T) {
+	t.Parallel()
 	known := map[string]string{
 		"aa:bb:cc:dd:ee:01": "device-1",
 		"aa:bb:cc:dd:ee:02": "device-2",

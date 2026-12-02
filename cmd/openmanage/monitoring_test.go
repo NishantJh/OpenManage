@@ -10,6 +10,7 @@ import (
 )
 
 func TestMonitoringSettingsRequireAdmin(t *testing.T) {
+	t.Parallel()
 	req := httptest.NewRequest(http.MethodPut, "/api/monitoring/settings", strings.NewReader(`{"enabled":true,"interval_seconds":300}`))
 	req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "operator-id", Role: "operator"}))
 	rec := httptest.NewRecorder()
@@ -20,6 +21,7 @@ func TestMonitoringSettingsRequireAdmin(t *testing.T) {
 }
 
 func TestMonitoringSettingsRejectOutOfRangeInterval(t *testing.T) {
+	t.Parallel()
 	for _, interval := range []int{0, 1, 59, 3601, 86400} {
 		t.Run(strconv.Itoa(interval), func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPut, "/api/monitoring/settings",
@@ -35,6 +37,7 @@ func TestMonitoringSettingsRejectOutOfRangeInterval(t *testing.T) {
 }
 
 func TestMonitoringSettingsRejectUnknownFieldsAndTrailingJSON(t *testing.T) {
+	t.Parallel()
 	for _, body := range []string{
 		`{"enabled":true,"interval_seconds":300,"unexpected":true}`,
 		`{"enabled":true,"interval_seconds":300} {}`,
@@ -50,6 +53,7 @@ func TestMonitoringSettingsRejectUnknownFieldsAndTrailingJSON(t *testing.T) {
 }
 
 func TestMonitoringWorkerCountIsBounded(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		batchSize int
 		want      int
@@ -70,6 +74,7 @@ func TestMonitoringWorkerCountIsBounded(t *testing.T) {
 }
 
 func TestMonitoringSettingsRejectOutOfRangeSnapshotInterval(t *testing.T) {
+	t.Parallel()
 	for _, interval := range []int{0, 60, 899, 86401} {
 		t.Run(strconv.Itoa(interval), func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPut, "/api/monitoring/settings",

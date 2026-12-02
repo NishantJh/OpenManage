@@ -9,6 +9,7 @@ import (
 )
 
 func TestTruncateKeepsCharactersWhole(t *testing.T) {
+	t.Parallel()
 	got := truncate("aé", 2) // é is two bytes, so only "a" fits
 	if got != "a" || !utf8.ValidString(got) {
 		t.Fatalf("truncate = %q", got)
@@ -19,6 +20,7 @@ func TestTruncateKeepsCharactersWhole(t *testing.T) {
 }
 
 func TestOneSSIDValidator(t *testing.T) {
+	t.Parallel()
 	for _, ok := range []string{"Home", "Café", strings.Repeat("a", 32)} {
 		if !validSSID(ok) {
 			t.Errorf("%q should be valid", ok)
@@ -32,12 +34,14 @@ func TestOneSSIDValidator(t *testing.T) {
 }
 
 func TestPlural(t *testing.T) {
+	t.Parallel()
 	if plural(1, "hour", "hours") != "1 hour" || plural(3, "hour", "hours") != "3 hours" {
 		t.Fatal("plural wrong")
 	}
 }
 
 func TestDecodeJSONBodyAllowEmpty(t *testing.T) {
+	t.Parallel()
 	decode := func(body string, opts ...bodyOption) error {
 		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
 		var dst struct{ A int }
@@ -55,6 +59,7 @@ func TestDecodeJSONBodyAllowEmpty(t *testing.T) {
 }
 
 func TestPathDeviceID(t *testing.T) {
+	t.Parallel()
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 	r.SetPathValue("id", "nope")
 	w := httptest.NewRecorder()
@@ -68,6 +73,7 @@ func TestPathDeviceID(t *testing.T) {
 }
 
 func TestActionsForFollowsPermissionTable(t *testing.T) {
+	t.Parallel()
 	admin, ro := actionsFor(roleAdmin), actionsFor(roleReadonly)
 	has := func(list []string, a string) bool {
 		for _, x := range list {

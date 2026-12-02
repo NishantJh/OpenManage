@@ -44,6 +44,7 @@ const sampleUsteer = `##usteer
 `
 
 func TestParseUsteerClients(t *testing.T) {
+	t.Parallel()
 	obs, present, _ := parseUsteerClients("##leases\na b\n" + sampleUsteer + "##neigh\n")
 	if !present || len(obs) != 2 {
 		t.Fatalf("present=%v obs=%+v", present, obs)
@@ -64,6 +65,7 @@ func TestParseUsteerClients(t *testing.T) {
 }
 
 func TestParseUsteerAbsentOrEmpty(t *testing.T) {
+	t.Parallel()
 	if _, present, _ := parseUsteerClients("##leases\n##usteer\n##neigh\n"); present {
 		t.Fatal("empty output means usteer is not running")
 	}
@@ -79,6 +81,7 @@ func TestParseUsteerAbsentOrEmpty(t *testing.T) {
 }
 
 func TestParseUsteerHostileInput(t *testing.T) {
+	t.Parallel()
 	var b strings.Builder
 	b.WriteString("##usteer\n{")
 	for i := 0; i < usteerMaxClients+50; i++ {
@@ -123,6 +126,7 @@ func TestParseUsteerHostileInput(t *testing.T) {
 
 // The command text is fixed: no interpolation, and usteer is read with a byte cap.
 func TestWifiClientsOperationUsteerIsCappedAndFixed(t *testing.T) {
+	t.Parallel()
 	want := `echo "##usteer"; ubus call usteer get_clients 2>/dev/null | head -c ` + strconv.Itoa(usteerOutputCap) + `;`
 	if !strings.Contains(wifiClientsOperation.command, want) {
 		t.Fatal("usteer side table must be a fixed, capped read")
@@ -133,6 +137,7 @@ func TestWifiClientsOperationUsteerIsCappedAndFixed(t *testing.T) {
 }
 
 func TestParseSideTablesIgnoresUsteerJSON(t *testing.T) {
+	t.Parallel()
 	tb := parseSideTables("##neigh\naa:bb:cc:00:00:02 192.168.1.5\n" + sampleUsteer)
 	if len(tb.Neigh) != 1 || len(tb.LeaseNames) != 0 || len(tb.LeaseIPs) != 0 {
 		t.Fatalf("usteer JSON must not leak into the other tables: %+v", tb)
@@ -146,6 +151,7 @@ func TestParseSideTablesIgnoresUsteerJSON(t *testing.T) {
 func intp(v int) *int { return &v }
 
 func TestMergeSignalObsPrefersHostapd(t *testing.T) {
+	t.Parallel()
 	assoc := []polledClient{{MAC: "aa:bb:cc:00:00:01", Signal: intp(-55)}, {MAC: "aa:bb:cc:00:00:02"}, {MAC: "aa:bb:cc:00:00:03", Signal: intp(-127)}}
 	heard := []usteerObs{{MAC: "aa:bb:cc:00:00:01", Signal: -40, Connected: true}, {MAC: "aa:bb:cc:00:00:02", Signal: -61, Connected: true}, {MAC: "aa:bb:cc:00:00:09", Signal: -80}}
 	got := map[string]signalObs{}
@@ -170,6 +176,7 @@ func TestMergeSignalObsPrefersHostapd(t *testing.T) {
 }
 
 func TestSmoothSignal(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	if got := smoothSignal(nil, time.Time{}, now, -60); got != -60 {
 		t.Fatalf("first reading starts the average: %v", got)
@@ -215,6 +222,7 @@ func two(a, b float64) []roundReading {
 }
 
 func TestEstimatePlacementHysteresis(t *testing.T) {
+	t.Parallel()
 	t.Run("sustained 8 dB lead flips after two polls", func(t *testing.T) {
 		got := runRounds(t, "A", [][]roundReading{two(-50, -70), two(-60, -52), two(-60, -52), two(-60, -52)})
 		want := []string{"A", "A", "B", "B"}
@@ -279,6 +287,7 @@ func TestEstimatePlacementHysteresis(t *testing.T) {
 }
 
 func TestEstimatePlacementConfidence(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		a, b     float64
@@ -318,6 +327,7 @@ func TestEstimatePlacementConfidence(t *testing.T) {
 }
 
 func TestEstimatePlacementFallbacks(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	hostapdOnly := []apReading{{DeviceID: "A", Smoothed: -50, Source: "hostapd", ObservedAt: now}}
 	p := estimatePlacement(placement{}, "A", true, hostapdOnly, now, 5*time.Minute)
@@ -343,6 +353,7 @@ func TestEstimatePlacementFallbacks(t *testing.T) {
 }
 
 func TestWifiSignalViewHasNoMAC(t *testing.T) {
+	t.Parallel()
 	raw, _ := json.Marshal(wifiClientView{Signals: []wifiSignalView{{DeviceName: "Hall AP", SmoothedDBM: -61.5, Connected: true}}})
 	for _, key := range []string{`"estimated_device_id"`, `"placement_confidence"`, `"signals":[{"device_name":"Hall AP","smoothed_dbm":-61.5,"connected":true}]`} {
 		if !strings.Contains(string(raw), key) {
@@ -354,6 +365,7 @@ func TestWifiSignalViewHasNoMAC(t *testing.T) {
 // A table cut off by the device-side cap is reported as truncated (usteer is present), not as
 // "usteer not installed", and nothing from it is used.
 func TestParseUsteerClientsTruncated(t *testing.T) {
+	t.Parallel()
 	big := `{"aa:bb:cc:00:00:01":{"hostapd.phy0-ap0":{"connected":true,"signal":-60}},` +
 		strings.Repeat(`"aa:bb:cc:00:00:02":{"hostapd.phy0-ap0":{"connected":false,"signal":-70}},`, usteerOutputCap/70)
 	cut := big[:usteerOutputCap]

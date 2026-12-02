@@ -177,6 +177,7 @@ func fixOption(t *testing.T, f *ipamFix, key string) ipamFixOption {
 // A phone's stale private MAC and a real device on one address: reserve it for the real one.
 // The warning that stays must not offer a fix that fails, and clears when the phone leaves.
 func TestFixPrivateVsStable(t *testing.T) {
+	t.Parallel()
 	l := newFixLab(t).lease(labStable, "192.168.1.72", "pi").neigh(labPrivate, "192.168.1.72")
 	c := l.conflict(conflictIPMultipleMACs, "192.168.1.72", fixPrivateVsStable)
 	if c.Severity != severityProblem || len(c.Fix.Options) != 1 || c.Fix.Recommended != c.Fix.Options[0].Key {
@@ -205,6 +206,7 @@ func TestFixPrivateVsStable(t *testing.T) {
 
 // Cable and Wi-Fi of one machine: one reservation with both MACs ends the conflict at once.
 func TestFixSameMakerClearsAtOnce(t *testing.T) {
+	t.Parallel()
 	l := newFixLab(t).lease(labTwinA, "192.168.1.60", "nas").neigh(labTwinB, "192.168.1.60")
 	c := l.conflict(conflictIPMultipleMACs, "192.168.1.60", fixSameMaker)
 	plan := l.apply(fixOption(t, c.Fix, c.Fix.Recommended), "")
@@ -215,6 +217,7 @@ func TestFixSameMakerClearsAtOnce(t *testing.T) {
 }
 
 func TestFixDifferentDevicesRecommendsLeaseHolder(t *testing.T) {
+	t.Parallel()
 	l := newFixLab(t).neigh(labStable, "192.168.1.61").lease(labStable2, "192.168.1.61", "tv")
 	c := l.conflict(conflictIPMultipleMACs, "192.168.1.61", fixDifferent)
 	if len(c.Fix.Options) != 2 {
@@ -243,6 +246,7 @@ func TestFixDifferentDevicesRecommendsLeaseHolder(t *testing.T) {
 }
 
 func TestFixNothingToDoCases(t *testing.T) {
+	t.Parallel()
 	l := newFixLab(t).lease("46:00:00:00:00:01", "192.168.1.62", "phone").neigh("4a:00:00:00:00:02", "192.168.1.62")
 	if c := l.conflict(conflictIPMultipleMACs, "192.168.1.62", fixPrivateOnly); len(c.Fix.Options) != 0 {
 		t.Fatalf("private only: %+v", c.Fix)
@@ -262,6 +266,7 @@ func TestFixNothingToDoCases(t *testing.T) {
 
 // The reserved device is not there and another one is: leave it, or hand the address over.
 func TestFixReservedOtherGive(t *testing.T) {
+	t.Parallel()
 	l := newFixLab(t).host("cfg0a1b2c", "printer", "192.168.1.20", labStable).lease(labStable2, "192.168.1.20", "printer")
 	l.anon["cfg0a1b2c"] = true // made in LuCI: only reachable by address
 	c := l.conflict(conflictIPMultipleMACs, "192.168.1.20", fixReservedOther)
@@ -280,11 +285,13 @@ func TestFixReservedOtherGive(t *testing.T) {
 
 // A reservation that lists both MACs of one machine is one owner, also with both live.
 func TestReservedForBothLiveIsNoConflict(t *testing.T) {
+	t.Parallel()
 	l := newFixLab(t).host("om_1", "nas", "192.168.1.40", labTwinA, labTwinB).lease(labTwinA, "192.168.1.40", "nas").neigh(labTwinB, "192.168.1.40")
 	l.clear(conflictIPMultipleMACs, "192.168.1.40")
 }
 
 func TestFixTwoEntriesForOneAddress(t *testing.T) {
+	t.Parallel()
 	l := newFixLab(t).host("om_1", "a", "192.168.1.30", labStable).host("om_2", "b", "192.168.1.30", labStable2).lease(labStable2, "192.168.1.30", "b")
 	c := l.conflict(conflictIPMultipleMACs, "192.168.1.30", fixTwoEntries)
 	if c.Severity != severityProblem || len(c.Fix.Options) != 2 {
@@ -301,6 +308,7 @@ func TestFixTwoEntriesForOneAddress(t *testing.T) {
 // Two host entries made by hand in LuCI (anonymous sections) for one address must get both
 // choices too, and the live lease holder must be the default one to keep.
 func TestFixTwoHandMadeEntriesForOneAddress(t *testing.T) {
+	t.Parallel()
 	l := newFixLab(t).host("cfg0a1b2c", "a", "192.168.1.30", labStable).
 		host("cfg0a1b2d", "b", "192.168.1.30", labStable2).
 		lease(labStable2, "192.168.1.30", "b")
@@ -322,6 +330,7 @@ func TestFixTwoHandMadeEntriesForOneAddress(t *testing.T) {
 
 // Two hand-made entries listing the same MAC for the same address are two entries; remove one.
 func TestFixSameMacTwoHandMadeEntries(t *testing.T) {
+	t.Parallel()
 	l := newFixLab(t).host("cfg0a1b2c", "a", "192.168.1.30", labStable).
 		host("cfg0a1b2d", "b", "192.168.1.30", labStable)
 	l.anon["cfg0a1b2c"], l.anon["cfg0a1b2d"] = true, true
@@ -335,6 +344,7 @@ func TestFixSameMacTwoHandMadeEntries(t *testing.T) {
 }
 
 func TestFixMACInTwoEntries(t *testing.T) {
+	t.Parallel()
 	l := newFixLab(t).host("om_1", "old", "192.168.1.30", labStable).host("om_2", "new", "192.168.1.31", labStable).lease(labStable, "192.168.1.31", "new")
 	c := l.conflict(conflictMACMultipleRes, "192.168.1.30", fixMACTwoEntries)
 	rec := fixOption(t, c.Fix, c.Fix.Recommended)
@@ -358,6 +368,7 @@ func TestFixMACInTwoEntries(t *testing.T) {
 
 // Reserved at .50, still holding its old lease at .137: nothing to do.
 func TestFixNameMoving(t *testing.T) {
+	t.Parallel()
 	l := newFixLab(t).host("om_1", "tv", "192.168.1.50", labStable).lease(labStable, "192.168.1.137", "tv")
 	if c := l.conflict(conflictDuplicateHostname, "192.168.1.50", fixNameMoving); len(c.Fix.Options) != 0 {
 		t.Fatalf("fix = %+v", c.Fix)
@@ -370,6 +381,7 @@ func TestFixNameMoving(t *testing.T) {
 // The reserved device came back with a new MAC and sits in the pool: add the MAC to its
 // reservation, then it moves to the reserved address on renew.
 func TestFixNameOtherMACMerge(t *testing.T) {
+	t.Parallel()
 	l := newFixLab(t).host("om_1", "tv", "192.168.1.50", labStable).lease(labPrivate, "192.168.1.137", "tv")
 	c := l.conflict(conflictDuplicateHostname, "192.168.1.50", fixNameOtherMAC)
 	if c.Fix.Recommended != "merge" {
@@ -397,6 +409,7 @@ func TestFixNameOtherMACMerge(t *testing.T) {
 
 // Two real devices with one name: giving either its own name ends the warning.
 func TestFixRenameEitherAddress(t *testing.T) {
+	t.Parallel()
 	for _, pick := range []string{"192.168.1.110", "192.168.1.111"} {
 		l := newFixLab(t).lease(labStable, "192.168.1.110", "esp").lease(labStable2, "192.168.1.111", "esp")
 		c := l.conflict(conflictDuplicateHostname, "192.168.1.110", fixNameTwoLeases)
@@ -422,6 +435,7 @@ func TestFixRenameEitherAddress(t *testing.T) {
 
 // Whatever the network looks like, a choice on a card must never be one the preview refuses.
 func TestEveryOfferedFixPreviews(t *testing.T) {
+	t.Parallel()
 	macs := []string{labStable, labStable2, labPrivate, labTwinA, labTwinB}
 	ips := []string{"192.168.1.1", "192.168.1.20", "192.168.1.21", "192.168.1.120"}
 	names := []string{"tv", "tv", "nas"}
@@ -478,6 +492,7 @@ func TestEveryOfferedFixPreviews(t *testing.T) {
 }
 
 func TestFixAndFullMACsAreAdminOnly(t *testing.T) {
+	t.Parallel()
 	l := newFixLab(t).lease(labStable, "192.168.1.72", "pi").neigh(labPrivate, "192.168.1.72")
 	v := l.view()
 	for _, role := range []string{"operator", "readonly"} {
@@ -508,6 +523,7 @@ func TestFixAndFullMACsAreAdminOnly(t *testing.T) {
 }
 
 func TestAddMACsRequest(t *testing.T) {
+	t.Parallel()
 	if _, msg := validateReservationRequest(dhcpReservationRequest{Op: reservationOpAdd, IP: "192.168.1.20", FromIP: "192.168.1.120", AddMACs: true}); msg == "" {
 		t.Fatal("add_macs on an add must be refused")
 	}
@@ -523,6 +539,7 @@ func TestAddMACsRequest(t *testing.T) {
 
 // Two identical entries (same name, address and MAC) are one choice: remove the duplicate.
 func TestFixIdenticalDuplicateOffersOneOption(t *testing.T) {
+	t.Parallel()
 	l := newFixLab(t).host("cfg0a1b2c", "a", "192.168.1.30", labStable).
 		host("cfg0a1b2d", "a", "192.168.1.30", labStable)
 	l.anon["cfg0a1b2c"], l.anon["cfg0a1b2d"] = true, true

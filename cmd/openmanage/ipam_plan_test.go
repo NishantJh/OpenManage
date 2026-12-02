@@ -11,6 +11,7 @@ func planTestView(t *testing.T) ipamView {
 }
 
 func TestValidatePlanRole(t *testing.T) {
+	t.Parallel()
 	v := planTestView(t)
 	subnets := routerSubnets(v, "r1")
 	cases := []struct {
@@ -37,6 +38,7 @@ func TestValidatePlanRole(t *testing.T) {
 }
 
 func TestPlanRangesOverlap(t *testing.T) {
+	t.Parallel()
 	roles := []planRole{{Name: "a", lo: 10, hi: 20}, {Name: "b", lo: 30, hi: 40}}
 	if planRangesOverlap(roles, "", 21, 29) != "" {
 		t.Error("gap reported as overlap")
@@ -50,6 +52,7 @@ func TestPlanRangesOverlap(t *testing.T) {
 }
 
 func TestPlanProposals(t *testing.T) {
+	t.Parallel()
 	v := planTestView(t)
 	lo, hi, msg := validatePlanRole("servers", "192.168.1.21", "192.168.1.23", routerSubnets(v, "r1"))
 	if msg != "" {
@@ -92,6 +95,7 @@ func TestPlanProposals(t *testing.T) {
 }
 
 func TestPlanLiveClientsSubnetFirst(t *testing.T) {
+	t.Parallel()
 	v := planTestView(t)
 	key := []byte("0123456789abcdef0123456789abcdef")
 	tags := map[string]string{planTagDigest(key, "r1", "aa:bb:cc:00:00:41"): "servers", planTagDigest(key, "r1", "aa:bb:cc:00:00:42"): "servers"}

@@ -11,6 +11,7 @@ import (
 // Every action named in code is in the table, every table entry is used, and role names appear
 // only in permissions.go (and the user admin role list), so a rule changes in one place.
 func TestPermissionTableMatchesCode(t *testing.T) {
+	t.Parallel()
 	files, _ := filepath.Glob("*.go")
 	use := regexp.MustCompile(`(?:require\(w, r|canDo\([\w.]+)\s*,\s*"(\w+)"`)
 	used := map[string]bool{}
@@ -40,6 +41,7 @@ func TestPermissionTableMatchesCode(t *testing.T) {
 }
 
 func TestSeeClientMACsAdminOnly(t *testing.T) {
+	t.Parallel()
 	if !canDo(roleAdmin, "see_client_macs") {
 		t.Fatal("admin must see full client MACs")
 	}

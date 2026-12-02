@@ -25,6 +25,9 @@ type refreshRead struct {
 	// ReadAt is when the configuration read began (zero: just now).
 	ReadAt    time.Time
 	Inventory deviceInventory
+	// Mesh is the read-only mesh uplink probe (peer count and uplink kind). Nil when the
+	// probe could not run; the stored value is kept then.
+	Mesh *meshUplink
 }
 
 // deviceRefreshResult is one device's outcome. Error is plain words, never device output.
@@ -73,6 +76,12 @@ func (a *app) readDeviceNow(ctx context.Context, deviceID string) (refreshRead, 
 			out.Inventory.Offload = &off
 		}
 	}
+	// The mesh probe rides the same session. A device without a mesh still answers with a
+	// zero peer count, so the link-health card can say "no Wi-Fi link" instead of "unknown".
+	if res := session.run(meshProbeOperation); res.Status == "ok" {
+		u := parseMeshUplink(splitInventorySections(res.Output)["uplink"])
+		out.Mesh = &u
+	}
 	return out, nil
 }
 
@@ -84,6 +93,9 @@ func (a *app) refreshDeviceWith(ctx context.Context, deviceID string, read func(
 	got, err := read(rctx, deviceID)
 	if err != nil {
 		res.Error = err.Error()
+		// AE3: a follow-mode AP may have moved. Launch one bounded re-find per device in the
+		// background with a full 90 s window so refreshDeviceWith returns immediately.
+		a.startFollowDeviceAddress(deviceID)
 		return res
 	}
 	_, fail := a.ingestConfigRead(context.WithoutCancel(ctx), configRead{Source: ingestSourceRefresh, DeviceID: deviceID, Text: got.ConfigText, StartedAt: got.ReadAt})
@@ -93,6 +105,10 @@ func (a *app) refreshDeviceWith(ctx context.Context, deviceID string, read func(
 		return res
 	}
 	a.ingestFactsAs(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, got.Inventory)
+	if got.Mesh != nil {
+		a.ingestMeshUplink(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, *got.Mesh)
+	}
+	a.clearFollowMisses(context.WithoutCancel(ctx), deviceID)
 	now := time.Now().UTC()
 	res.OK, res.ReadAt = true, &now
 	return res

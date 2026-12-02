@@ -12,6 +12,7 @@ var cidrAPConfig = uciConfig{
 }
 
 func TestWithOldPrefix(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ old, in, want, msg string }{
 		{"192.168.2.3/24", "192.168.2.50", "192.168.2.50/24", ""},
 		{"192.168.2.3/24", "192.168.2.50/24", "192.168.2.50/24", ""},
@@ -31,6 +32,7 @@ func TestWithOldPrefix(t *testing.T) {
 }
 
 func TestCIDRManagementMove(t *testing.T) {
+	t.Parallel()
 	if !interfaceIsManagement(cidrAPConfig, "lan", "192.168.2.3") {
 		t.Fatal("CIDR lan must carry the management address")
 	}
@@ -48,6 +50,7 @@ func TestCIDRManagementMove(t *testing.T) {
 }
 
 func TestCIDRUnsafeAddressesStillRefused(t *testing.T) {
+	t.Parallel()
 	_, mask := splitCIDR("192.168.2.0/24")
 	if mask != "255.255.255.0" {
 		t.Fatalf("mask = %q", mask)

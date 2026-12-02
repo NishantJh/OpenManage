@@ -66,6 +66,7 @@ func startMultiKeySSHServer(t *testing.T, authorizedKey ssh.PublicKey) (addr, rs
 }
 
 func TestDialPinnedSSHMatchesEitherHostKeyOfMultiKeyDevice(t *testing.T) {
+	t.Parallel()
 	signer, _ := generatedSigner(t)
 	addr, rsaFP, edFP := startMultiKeySSHServer(t, signer.PublicKey())
 	for name, fp := range map[string]string{"ed25519": edFP, "rsa": rsaFP} {
@@ -80,6 +81,7 @@ func TestDialPinnedSSHMatchesEitherHostKeyOfMultiKeyDevice(t *testing.T) {
 }
 
 func TestDialPinnedSSHReportsMismatchWhenNoHostKeyMatches(t *testing.T) {
+	t.Parallel()
 	signer, _ := generatedSigner(t)
 	addr, _, _ := startMultiKeySSHServer(t, signer.PublicKey())
 	_, err := dialPinnedSSH(context.Background(), addr, "root", signer, "SHA256:"+strings.Repeat("A", 43), time.Now().Add(5*time.Second))
@@ -89,6 +91,7 @@ func TestDialPinnedSSHReportsMismatchWhenNoHostKeyMatches(t *testing.T) {
 }
 
 func TestDialPinnedSSHStopsOnAuthFailure(t *testing.T) {
+	t.Parallel()
 	authorized, _ := generatedSigner(t)
 	other, _ := generatedSigner(t)
 	addr, _, edFP := startMultiKeySSHServer(t, authorized.PublicKey())
@@ -104,6 +107,7 @@ func TestDialPinnedSSHStopsOnAuthFailure(t *testing.T) {
 // A router with a blank root password accepts the "none" method before the key is
 // ever offered; that must not count as a verified credential.
 func TestDialPinnedSSHRejectsLoginWithoutKeyAuthentication(t *testing.T) {
+	t.Parallel()
 	signer, _ := generatedSigner(t)
 	hostSigner, _ := generatedSigner(t)
 	config := &ssh.ServerConfig{NoClientAuth: true}

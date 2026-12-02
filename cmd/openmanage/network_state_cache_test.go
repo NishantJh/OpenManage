@@ -8,6 +8,7 @@ import (
 )
 
 func TestNetworkStateCacheTTLStartsAfterBuild(t *testing.T) {
+	t.Parallel()
 	a := &app{}
 	started := time.Now()
 	_, err := a.cachedNetworkStateWith(context.Background(), func(context.Context) (networkState, error) {
@@ -23,6 +24,7 @@ func TestNetworkStateCacheTTLStartsAfterBuild(t *testing.T) {
 }
 
 func TestNetworkStateFailureCooldownStartsAfterBuild(t *testing.T) {
+	t.Parallel()
 	a := &app{}
 	calls := 0
 	var buildFinished time.Time

@@ -108,6 +108,7 @@ func cardsByIP(cards []dhcpCheckCard) map[string][]dhcpCheckCard {
 }
 
 func TestDHCPCheckCards(t *testing.T) {
+	t.Parallel()
 	in := checkInput(t)
 	cards := buildDHCPCheck(in)
 	by := cardsByIP(cards)
@@ -168,6 +169,7 @@ func TestDHCPCheckCards(t *testing.T) {
 // Cards with overlapping fix sets ({A,B}, {A}, {B}) must get distinct keys, so each is its own
 // queue item and Skip choice. Three separate checks produce exactly those fix sets.
 func TestBuildDHCPCheckCardKeysUseWholeFixSet(t *testing.T) {
+	t.Parallel()
 	build := func(hosts string) []dhcpCheckCard {
 		t.Helper()
 		cfg := mustCfg(t, `package dhcp
@@ -206,6 +208,7 @@ config host 'B'
 }
 
 func TestDHCPCheckStaleNeedsHistory(t *testing.T) {
+	t.Parallel()
 	in := checkInput(t)
 	young := in.Now.Add(-3 * 24 * time.Hour)
 	in.TrackedAt = &young // tracking began 3 days ago: absence proves nothing
@@ -232,6 +235,7 @@ func TestDHCPCheckStaleNeedsHistory(t *testing.T) {
 }
 
 func TestDHCPCheckProposalsDoNotCollide(t *testing.T) {
+	t.Parallel()
 	in := checkInput(t)
 	seen := map[string]bool{}
 	for _, c := range buildDHCPCheck(in) {
@@ -247,6 +251,7 @@ func TestDHCPCheckProposalsDoNotCollide(t *testing.T) {
 }
 
 func TestDHCPCheckDuplicateMACThreeWay(t *testing.T) {
+	t.Parallel()
 	cfg := "package network\nconfig interface 'lan'\n\toption proto 'static'\n\toption ipaddr '192.168.1.1'\n\toption netmask '255.255.255.0'\npackage dhcp\n" +
 		"config host 'a'\n\toption name 'a'\n\toption mac 'aa:bb:cc:00:00:01'\n\toption ip '192.168.1.30'\n" +
 		"config host 'b'\n\toption name 'b'\n\toption mac 'aa:bb:cc:00:00:01'\n\toption ip '192.168.1.30'\n" +
@@ -264,6 +269,7 @@ func TestDHCPCheckDuplicateMACThreeWay(t *testing.T) {
 }
 
 func TestAnonymousFixesAreNamedByValues(t *testing.T) {
+	t.Parallel()
 	res := []ipamReservation{
 		{Section: "@host[0]", Name: "pcA", MACs: []string{"aa:bb:cc:00:00:01"}, IP: "192.168.2.50"},
 		{Section: "om_1", Name: "pcB", MACs: []string{"aa:bb:cc:00:00:02"}, IP: "192.168.2.51"},

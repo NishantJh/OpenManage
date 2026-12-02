@@ -60,6 +60,7 @@ func testHASettings() haSettings {
 }
 
 func TestRoomOccupancyCountsConnectedClientsPerRoom(t *testing.T) {
+	t.Parallel()
 	l := testLayout()
 	hall, bed := roomRef{"hall", "Hall"}, roomRef{"bed", "Bedroom"}
 	clients := []presenceClient{
@@ -77,6 +78,7 @@ func TestRoomOccupancyCountsConnectedClientsPerRoom(t *testing.T) {
 
 // The counts payload is a bare integer and nothing in any message names a client.
 func TestHAMessagesHoldNoIdentifiers(t *testing.T) {
+	t.Parallel()
 	s := testHASettings()
 	rooms := []roomRef{{"hall", "Hall"}, {"bed", "Bedroom"}}
 	// Identifiers the messages must never contain.
@@ -111,6 +113,7 @@ func TestHAMessagesHoldNoIdentifiers(t *testing.T) {
 }
 
 func TestHADiscoveryPayloadShape(t *testing.T) {
+	t.Parallel()
 	s := testHASettings()
 	msgs := haMessages(s, []roomRef{{"hall", "Hall"}}, map[string]int{"hall": 1}, nil)
 	if msgs[0].Topic != "homeassistant/sensor/openmanage/hall/config" {
@@ -143,6 +146,7 @@ func TestHADiscoveryPayloadShape(t *testing.T) {
 }
 
 func TestHAMessagesClearRemovedRooms(t *testing.T) {
+	t.Parallel()
 	s := testHASettings()
 	msgs := haMessages(s, []roomRef{{"hall", "Hall"}}, map[string]int{"hall": 1}, []string{"old"})
 	if len(msgs) != 4 {
@@ -159,6 +163,7 @@ func TestHAMessagesClearRemovedRooms(t *testing.T) {
 }
 
 func TestApplyHAInputValidation(t *testing.T) {
+	t.Parallel()
 	cur := testHASettings()
 	str := func(s string) *string { return &s }
 	yes := true
@@ -204,6 +209,7 @@ func TestApplyHAInputValidation(t *testing.T) {
 }
 
 func TestValidCAPEM(t *testing.T) {
+	t.Parallel()
 	if !validCAPEM("") {
 		t.Fatal("an empty CA means the system roots")
 	}
@@ -216,6 +222,7 @@ func TestValidCAPEM(t *testing.T) {
 }
 
 func TestClassifyMQTTConnectError(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		err  error
 		want error
@@ -240,6 +247,7 @@ func TestClassifyMQTTConnectError(t *testing.T) {
 }
 
 func TestHomeAssistantStatePublishRules(t *testing.T) {
+	t.Parallel()
 	var h homeAssistantState
 	t0 := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	if !h.shouldPublish("a", t0) {
