@@ -3,7 +3,7 @@
 Source: Neon's read-only review, re-checked against `main` (e7ef8b52, after #932 #934 #946). Only verified items are here. Re-check each before you start; drop any that is gone.
 
 ## Rules
-- One PR per slice (T1-T4). Branch `ext/topology-<slice>`, draft PR, title `[ext] ...`. Never self-merge. One commit per task.
+- One PR per slice (T1-T5). Branch `ext/topology-<slice>`, draft PR, title `[ext] ...`. Never self-merge. One commit per task.
 - Docs in place: `docs/dev/design/connections.md` and `docs/features/` (if user-visible); `plan.md` one line.
 - DEVICE-DATA: facts go into typed store buckets; consumers read the store only.
 - Generic for any network: no home-specific names, ports or addresses in code or tests.
@@ -38,6 +38,12 @@ Source: Neon's read-only review, re-checked against `main` (e7ef8b52, after #932
 - M2 `vlan_discovery.go:50`, `usage_ports.go:31`: `head -n 256` runs before the `$8=="00"` filter, so a busy bridge drops learned MACs. Fix: filter first, then `head -n 512`. Test: parser given 300 local rows then 5 learned rows keeps the 5.
 - M2 `vlan_discovery.go:117-129`: duplicate MAC picks the alphabetically first port. Fix: skip `conduit` ports; prefer `ethernet` over `wifi`; then name order. Test: `lan1` vs `phy0-ap0` for one MAC.
 
+## T5. One resolver for topology (M1, approved by Nishant 2026-12-03). Start after T1-T3 merge
+- `vlan_discovery.go:682,716` (`GET` and refresh `/api/network/topology`) build links with `buildVLANTopology` + `fdbParent` (`:841`) + `setLinkFromWiring` (`:776`): no router-first MAC, no switches, no conflicts, no confidence. `/api/network/links`, Map, Usage, IPAM read `network_links` (`loadLinks`, `connections_store.go:171`), so pages can disagree.
+- Fix: topology `Links` come from `loadLinks`; `buildVLANTopology` keeps only per-device port/VLAN data. Delete `fdbParent` and `setLinkFromWiring` once unused; `deadcode` clean. Refresh path: run `refreshNetworkLinks` before building the response so the page is not one poll behind.
+- Other callers of `buildVLANTopology`: `vlan_path.go:191` and `vlan_plan_adapters.go:35` (VLAN planner). They read device and port data, not links: check each for use of `.Links`; any that do must read `loadLinks` too. Planner output must not change (golden tests).
+- Done when: for one stored fixture (router, 2 APs, 1 switch, 1 conflict row) `/api/network/topology`, `/api/network/links`, network-state and Map show the same parent and port per device. Test asserts it. VLAN planner tests unchanged.
+- Docs: `connections.md` section on the old topology rule removed in place.
+
 ## Held (do not start)
-- M1 retire `fdbParent`/`setLinkFromWiring` in `buildVLANTopology`. Callers include `vlan_path.go:191` and `vlan_plan_adapters.go:35` (VLAN planning). Needs its own design; Nishant decides after lab.
 - Unify wired clients into `connections.Resolve`: `Input.Clients` is never fed in production and client keys are hashed (no MAC stored). Later slice.
