@@ -294,7 +294,7 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
                 member &&
                 g.uniform &&
                 member.qr_supported &&
-                !["none", "owe"].includes(member.security) && (
+                !["none", "owe"].includes(g.security) && (
                   <SecretReveal
                     label="Guest password"
                     load={() => loadWifiKey(member.device_id, member.section)}
