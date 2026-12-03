@@ -682,17 +682,7 @@ func (a *app) applyNetworkMesh(w http.ResponseWriter, r *http.Request) {
 		// L12-3: node 1 is verified before its peer exists, so its own result is not ready.
 		// Re-probe every node once now that all are up and compute the unplug prompt from that.
 		probes := a.reprobeMeshNodes(r.Context(), req.DeviceIDs)
-		allUnplugReady = meshUnplugReady(probes, req.DeviceIDs)
-		for i := range results {
-			p := probes[results[i].DeviceID]
-			results[i].MeshPeers = p.Peers
-			results[i].FramesSeen = p.FramesSeen
-			ready, detail := meshApplyOutcome("applied", p)
-			results[i].UnplugReady = ready
-			if !ready {
-				results[i].Detail = detail
-			}
-		}
+		allUnplugReady = applyMeshReprobe(results, probes, req.DeviceIDs)
 	}
 	sort.Slice(results, func(i, j int) bool { return results[i].Name < results[j].Name })
 	status := "applied"
@@ -962,6 +952,30 @@ func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID,
 	return out, undo
 }
 
+// applyMeshReprobe copies the re-probe into each node result and returns whether every node is
+// ready. A node that was applied before its peer existed carries the "did not come up" text from
+// its own probe; once the re-probe sees a peer and frames that text is replaced, so a node never
+// reports a failed link while its peer count shows one.
+func applyMeshReprobe(results []meshApplyNodeResult, probes map[string]meshPeerProbe, ids []string) bool {
+	for i := range results {
+		p := probes[results[i].DeviceID]
+		results[i].MeshPeers = p.Peers
+		results[i].FramesSeen = p.FramesSeen
+		ready, detail := meshApplyOutcome("applied", p)
+		results[i].UnplugReady = ready
+		results[i].Detail = detail
+		if ready {
+			results[i].Detail = ""
+		}
+	}
+	return meshUnplugReady(probes, ids)
+}
+
+const (
+	meshReprobeAttempts = 4
+	meshReprobeGap      = 5 * time.Second
+)
+
 // meshUnplugReady reports whether every node's re-probe saw a peer and frames. A missing probe
 // (unreadable node) keeps the unplug prompt off.
 func meshUnplugReady(probes map[string]meshPeerProbe, ids []string) bool {
@@ -982,27 +996,50 @@ func meshUnplugReady(probes map[string]meshPeerProbe, ids []string) bool {
 // that cannot be read is absent, which keeps the unplug prompt off.
 func (a *app) reprobeMeshNodes(ctx context.Context, ids []string) map[string]meshPeerProbe {
 	out := map[string]meshPeerProbe{}
-	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 60*time.Second)
 	defer cancel()
-	for _, id := range ids {
-		target, err := a.loadDeviceTarget(rctx, id)
-		if err != nil {
-			continue
+	// Peering takes a few seconds after the last node applies: read again for a node that
+	// has no peer or no frames yet, a few times, before calling the link down.
+	for attempt := 0; attempt < meshReprobeAttempts; attempt++ {
+		if attempt > 0 {
+			time.Sleep(meshReprobeGap)
 		}
-		session, err := openDeviceSession(rctx, target, changeStepTimeout)
-		if err != nil {
-			continue
+		pending := false
+		for _, id := range ids {
+			if p, ok := out[id]; ok && p.Peers > 0 && p.FramesSeen > 0 {
+				continue
+			}
+			if probe, ok := a.reprobeMeshNode(rctx, id); ok {
+				out[id] = probe
+			}
+			if p, ok := out[id]; !ok || p.Peers == 0 || p.FramesSeen == 0 {
+				pending = true
+			}
 		}
-		res := session.run(meshPeerProbeOperation)
-		session.Close()
-		if res.Status != "ok" {
-			continue
+		if !pending {
+			break
 		}
-		probe := parseMeshPeerProbe(res.Output)
-		out[id] = probe
-		a.ingestMeshPeerProbe(rctx, ingestSourceApply, id, probe)
 	}
 	return out
+}
+
+func (a *app) reprobeMeshNode(rctx context.Context, id string) (meshPeerProbe, bool) {
+	target, err := a.loadDeviceTarget(rctx, id)
+	if err != nil {
+		return meshPeerProbe{}, false
+	}
+	session, err := openDeviceSession(rctx, target, changeStepTimeout)
+	if err != nil {
+		return meshPeerProbe{}, false
+	}
+	res := session.run(meshPeerProbeOperation)
+	session.Close()
+	if res.Status != "ok" {
+		return meshPeerProbe{}, false
+	}
+	probe := parseMeshPeerProbe(res.Output)
+	a.ingestMeshPeerProbe(rctx, ingestSourceApply, id, probe)
+	return probe, true
 }
 
 // undoMeshSAEOneDevice restores one earlier node after a later node failed (L12-2). It stages
