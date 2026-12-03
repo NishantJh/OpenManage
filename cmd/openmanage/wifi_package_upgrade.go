@@ -447,10 +447,10 @@ var wifiStatusOperation = operation{
 }
 
 // wifiInstalledSizeShell defines sz DIR, which prints the total installed size in bytes
-// that the staged packages declare (apk: installed-size, opkg: Installed-Size), or "bad"
+// that the staged packages declare (apk: apk query Installed-Size, opkg: Installed-Size), or "bad"
 // when any file's size cannot be read.
 const wifiInstalledSizeShell = `sz() { t=0; for f in "$1"/*.apk "$1"/*.ipk; do [ -f "$f" ] || continue; ` +
-	`case "$f" in *.apk) b=$(apk adbdump "$f" 2>/dev/null | awk '/installed-size:/{print $2; exit}');; ` +
+	`case "$f" in *.apk) n=${f##*/}; n=${n%%_*}; b=$(apk query --fields name,installed-size "$n" 2>/dev/null | awk '/^Installed-Size:/{print $2; exit}');; ` +
 	`*) b=$(tar -xzOf "$f" ./control.tar.gz 2>/dev/null | tar -xzO ./control 2>/dev/null | awk '/^Installed-Size:/{print $2; exit}');; esac; ` +
 	`case "$b" in ''|*[!0-9]*) echo bad; return;; esac; t=$((t+b)); done; echo $t; };`
 
