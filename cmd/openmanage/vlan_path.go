@@ -263,7 +263,7 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 	// the test turns on VLAN filtering and must not change management.
 	for i := range devices {
 		if deviceHasVLAN(devices[i].Net, vlanID) {
-			add("blocker", "vlan_in_use", devices[i].ID, devices[i].Name, fmt.Sprintf("VLAN %d already exists on this device.", vlanID))
+			add("blocker", "vlan_in_use", devices[i].ID, devices[i].Name, fmt.Sprintf("VLAN %d already exists on this device. The path test must run before the VLAN is applied; to test again, undo the VLAN first or pick an unused id.", vlanID))
 		}
 	}
 	routerVLAN1, routerOK := vlanPathVLAN1(router.Cfg, router.Net, router.Obs)

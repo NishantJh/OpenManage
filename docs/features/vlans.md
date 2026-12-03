@@ -7,7 +7,7 @@ Without OpenManage: plan bridge VLAN tables, edit `network` and `wireless` confi
 
 ## What it does
 - **Discovers** your current VLANs, then builds a plan.
-- **Tagged-path test** before anything is applied.
+- **Tagged-path test** before anything is applied. Run it before the router step; once the VLAN exists the test refuses ("VLAN N already exists").
 - Applies to the **router and APs** with a rollback and undo. Moves an SSID to a VLAN.
 - A simple wizard.
 
