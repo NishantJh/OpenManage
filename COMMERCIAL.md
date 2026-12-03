@@ -46,13 +46,13 @@ The license ends if you materially breach it and do not fix the breach within 30
 
 ## Order, payment and contact
 
-- **Licensor:** [ENTITY]
-- **Contact (orders, licensing, bug reports):** [CONTACT]
-- **Payment:** [PAYMENT]. Send the invoice name and organization to the contact address. The license starts on payment and is confirmed by email, which is your proof of license.
+- **Licensor:** Nishant Jha (individual)
+- **Contact (orders, licensing, bug reports):** nishantjha612@gmail.com
+- **Payment:** GitHub Sponsors one-time tier (https://github.com/sponsors/NishantJh). Send the invoice name and organization to the contact address. The license starts on payment and is confirmed by email, which is your proof of license.
 
 ## Governing law
 
-This license follows the laws of [JURISDICTION], and its courts have exclusive jurisdiction, unless your local law requires otherwise.
+This license follows the laws of India, and the courts at Mumbai, India have exclusive jurisdiction, unless your local law requires otherwise.
 
 ## Donations
 

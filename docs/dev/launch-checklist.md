@@ -38,7 +38,7 @@ Order, each after its code lands:
 - Prod deploy of current main (unblocks L9).
 - DFS India: read G.S.R. 1048(E), pick the region (unblocks IN4 and L2).
 - Telegram bot token (L7). Switch recipe OK (L1). Main-router OK + desk time (L5, L10 replace). A spare device for L8.
-- License: terms final (no lawyer, his call 2026-12-03; another agent checks). Fill ENTITY, CONTACT, PAYMENT, JURISDICTION in `COMMERCIAL.md` and `CONTRIBUTING.md`.
+- License: terms final (no lawyer, his call 2026-12-03; another agent checks). Placeholders filled.
 
 ## 4. Release (after sections 1-3, when owner says release-ready)
 1. Gates flipped for every row that passed; closed gates named plainly in the docs.
