@@ -3281,6 +3281,13 @@ td:nth-child(4) {
   align-items: center;
   gap: 12px;
 }
+.wifi-advisor .roaming-details {
+  padding: 0 18px 12px;
+}
+.wifi-advisor .roaming-details small {
+  display: block;
+  margin-top: 4px;
+}
 .advisor-also {
   margin: 0;
   padding-left: 18px;

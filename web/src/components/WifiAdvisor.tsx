@@ -169,6 +169,12 @@ function Suggestion({ group }: { group: AdvisorSuggestion[] }) {
   const s = group[0];
   const many = group.length > 1;
   const shared = many ? sharedText(group) : null;
+  const spanOf = (g: AdvisorSuggestion) =>
+    g.evidence?.from && !g.evidence.from.startsWith("0001")
+      ? g.evidence.from + "|" + g.evidence.to
+      : "";
+  // Several findings often cover the same hours: say the span once, not per finding.
+  const sameSpan = many && !!spanOf(s) && group.every((g) => spanOf(g) === spanOf(s));
   return (
     <div
       className={"advisor-item " + (s.severity === "warning" ? "adv-warn" : "adv-note")}
@@ -216,24 +222,29 @@ function Suggestion({ group }: { group: AdvisorSuggestion[] }) {
         </small>
       )}
       <Disclosure title="Evidence" count={many ? group.length : undefined}>
+        {sameSpan && (
+          <small>
+            {s.title}, and similar: {when(s.evidence.from)} to {when(s.evidence.to)}.
+          </small>
+        )}
         {group.map((g) => (
-          <Evidence key={g.title + g.detail} s={g} showTitle={many} />
+          <Evidence key={g.title + g.detail} s={g} showSpan={!sameSpan} />
         ))}
       </Disclosure>
     </div>
   );
 }
 
-function Evidence({ s, showTitle }: { s: AdvisorSuggestion; showTitle: boolean }) {
+function Evidence({ s, showSpan }: { s: AdvisorSuggestion; showSpan: boolean }) {
   const ev = s.evidence;
   const clients = ev?.clients ?? [];
   const figures = ev?.figures ?? [];
   const hasSpan = !!ev?.from && !ev.from.startsWith("0001");
   return (
     <div className="advisor-evidence">
-      {showTitle && <b>{s.title}</b>}
       <small>
-        {hasSpan && (
+        {s.title}:{" "}
+        {showSpan && hasSpan && (
           <>
             {when(ev.from)} to {when(ev.to)}.{" "}
           </>
