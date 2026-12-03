@@ -208,7 +208,7 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 	}
 	in.FullWpad = in.FullWpad || fullWpad
 	if in.GatewayDNS == "" {
-		in.GatewayDNS = a.routerAddress(ctx, cfg)
+		in.GatewayDNS = a.routerAddress(ctx, cfg, in.Address)
 	}
 	plan := buildSetupPlan(role, cfg, users, in.setupAnswers)
 	if len(plan.Blocked) > 0 {
@@ -538,7 +538,7 @@ func (a *app) setupLeftovers(ctx context.Context, deviceID, role string, in setu
 	}
 	in.FullWpad = in.FullWpad || fullWpad
 	if in.GatewayDNS == "" {
-		in.GatewayDNS = a.routerAddress(ctx, cfg)
+		in.GatewayDNS = a.routerAddress(ctx, cfg, in.Address)
 	}
 	// After a successful run the device is no longer "fresh"; judge the same items, not a new mode.
 	plan := buildSetupPlan(role, cfg, users, in.setupAnswers)
