@@ -39,8 +39,8 @@ func ingestSSIDs(t *testing.T, a *app, deviceID string) map[string]bool {
 // A configuration read by a backup, a Wi-Fi refresh or a roaming read must reach the
 // snapshot the Wi-Fi page reads (docs/device-data.md S0, M1 and M2).
 func TestIngestConfigExportShowsNewSSIDOnWifiPage(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, _ := seedDeviceAndUser(t, db)
 	ctx := context.Background()
 	if _, err := db.Exec(ctx, `INSERT INTO device_credentials(device_id,username,private_key_ciphertext,host_key_fingerprint) VALUES($1,'root','x','SHA256:x')`, deviceID); err != nil {
@@ -75,8 +75,8 @@ func TestIngestConfigExportShowsNewSSIDOnWifiPage(t *testing.T) {
 }
 
 func TestIngestConfigExportRejectsNonUCI(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, _ := seedDeviceAndUser(t, db)
 	a := &app{db: db}
 	if _, fail := a.ingestConfigExportAs(context.Background(), ingestSourceBackup, deviceID, "", false, "not uci \x00"); fail == nil {

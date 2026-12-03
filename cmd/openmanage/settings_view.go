@@ -227,21 +227,55 @@ func packageSettingsVersion(cfg uciConfig, pkg string, key []byte) string {
 	return keyedDigest(key, "openmanage:settings-version:v2", canonical.String())
 }
 
-func (a *app) deviceWifiPackageInfo(ctx context.Context, deviceID string) wifiPackageInfo {
+// devicePackageNames lists the installed package names. The store bucket
+// (device / package, written by refresh and inventory ingest) is read first; the
+// newest firmware inventory is only a fallback for devices the store has not seen.
+// The bool is false when neither source knows the device's packages.
+func (a *app) devicePackageNames(ctx context.Context, deviceID string) ([]string, bool) {
 	if a == nil || a.db == nil {
-		return wifiPackageInfo{Variant: variantUnknown}
+		return nil, false
+	}
+	var names []string
+	if rows, err := a.db.Query(ctx, `SELECT key FROM device_records WHERE device_id=$1 AND category='device' AND entity='package'`, deviceID); err == nil {
+		for rows.Next() {
+			var k string
+			if rows.Scan(&k) == nil {
+				names = append(names, k)
+			}
+		}
+		rows.Close()
+	}
+	if len(names) > 0 {
+		return names, true
 	}
 	var raw []byte
 	if err := a.db.QueryRow(ctx, `SELECT manifest FROM firmware_inventories WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT 1`, deviceID).Scan(&raw); err != nil {
-		return wifiPackageInfo{Variant: variantUnknown}
+		return nil, false
 	}
 	var m firmwareManifest
 	if json.Unmarshal(raw, &m) != nil {
-		return wifiPackageInfo{Variant: variantUnknown}
+		return nil, false
 	}
-	names := make([]string, 0, len(m.Packages))
 	for _, p := range m.Packages {
 		names = append(names, p.Name)
+	}
+	return names, true
+}
+
+func (a *app) deviceHasPackage(ctx context.Context, deviceID, name string) bool {
+	names, _ := a.devicePackageNames(ctx, deviceID)
+	for _, n := range names {
+		if n == name {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *app) deviceWifiPackageInfo(ctx context.Context, deviceID string) wifiPackageInfo {
+	names, ok := a.devicePackageNames(ctx, deviceID)
+	if !ok {
+		return wifiPackageInfo{Variant: variantUnknown}
 	}
 	return classifyHostapd(names)
 }

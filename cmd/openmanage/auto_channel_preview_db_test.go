@@ -24,6 +24,7 @@ func acPreviewGet(a *app, id int64, user authUser) *httptest.ResponseRecorder {
 // A run is refused while another is live, then stores its report and a failed run keeps the
 // device reason the page shows.
 func TestAutoChannelPreviewRunLifecycle(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	_, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
@@ -63,6 +64,7 @@ func TestAutoChannelPreviewRunLifecycle(t *testing.T) {
 // The HTTP start returns at once, and the poll reports the stored run. With no enrolled devices
 // the dry cycle has nothing to scan, so it finishes without touching hardware.
 func TestAutoChannelPreviewStartsAndPolls(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	_, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}

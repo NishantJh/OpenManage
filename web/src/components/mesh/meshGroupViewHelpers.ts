@@ -175,3 +175,23 @@ export async function leaveMeshMember(
     };
   }
 }
+
+export async function deleteMeshGroup(
+  groupId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const fallback = "Could not delete this mesh group.";
+  try {
+    const r = await apiFetch(`/api/network/mesh-groups/${encodeURIComponent(groupId)}`, "DELETE");
+    if (r.ok) return { ok: true };
+    let msg = fallback;
+    try {
+      const parsed = JSON.parse(await r.text()) as { error?: string };
+      if (typeof parsed.error === "string" && parsed.error.trim()) msg = parsed.error;
+    } catch {
+      /* keep fallback */
+    }
+    return { ok: false, error: msg };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : fallback };
+  }
+}

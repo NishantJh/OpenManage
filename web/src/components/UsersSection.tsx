@@ -189,6 +189,7 @@ export default function UsersSection({
               {
                 key: "user",
                 label: "Person",
+                className: "ui-table-name",
                 render: (u) => {
                   const self = u.username === currentUsername;
                   return (

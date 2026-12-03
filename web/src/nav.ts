@@ -107,10 +107,20 @@ const legacyPaths: Record<string, string> = {
   "/people": "/preferences?tab=people",
 };
 
+export function mergeLegacyPath(legacy: string, search: string, hash: string): string {
+  const mergedSearch =
+    legacy.includes("?") && search.startsWith("?") ? "&" + search.slice(1) : search;
+  return legacy + mergedSearch + hash;
+}
+
 function currentPage(): PageKey {
   const legacy = legacyPaths[window.location.pathname.replace(/\/+$/, "")];
   if (legacy)
-    window.history.replaceState(null, "", legacy + window.location.search + window.location.hash);
+    window.history.replaceState(
+      null,
+      "",
+      mergeLegacyPath(legacy, window.location.search, window.location.hash),
+    );
   if (window.location.pathname.replace(/\/+$/, "") === "/access") return "activity"; // old address of the audit log
   if (window.location.pathname.startsWith("/settings/")) return "deviceSettings";
   if (window.location.pathname.replace(/\/+$/, "") === "/firmware/advanced")

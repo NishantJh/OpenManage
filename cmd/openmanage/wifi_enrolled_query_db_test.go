@@ -9,6 +9,7 @@ import (
 // usteer, schedule and smart-home queries: devices has no enrolled column, an enrolled
 // device is one with a device_credentials row. Needs OPENMANAGE_TEST_DATABASE_URL.
 func TestEnrolledDeviceQueriesRunOnRealSchema(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	ctx := context.Background()

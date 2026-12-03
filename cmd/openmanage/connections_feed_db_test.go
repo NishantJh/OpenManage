@@ -42,6 +42,7 @@ func resolverTestApp(t *testing.T) (*app, string, string) {
 // GET /api/network/links serves them, /api/network-state carries them, and a restart (a new app
 // on the same database) still sees them.
 func TestNetworkLinksAPIAndRestart(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	ctx := context.Background()
 	var routerID, apID string
@@ -145,6 +146,7 @@ func TestNetworkLinksAPIAndRestart(t *testing.T) {
 // C8 writes child_kind='client' rows from the usage poll. The resolver never receives clients
 // here, so its delete pass must stay inside child_kind='device' (B2).
 func TestClientLinkSurvivesResolverPass(t *testing.T) {
+	t.Parallel()
 	a, routerID, _ := resolverTestApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `INSERT INTO network_links
@@ -165,6 +167,7 @@ func TestClientLinkSurvivesResolverPass(t *testing.T) {
 // A confirmed row that no longer exists must not be re-inserted by a stale resolver output,
 // and a cleared row must stay cleared (S1).
 func TestResolverDoesNotResurrectConfirmedRows(t *testing.T) {
+	t.Parallel()
 	a, routerID, apID := resolverTestApp(t)
 	ctx := context.Background()
 	stale := []connections.Link{{
@@ -210,6 +213,7 @@ func TestResolverDoesNotResurrectConfirmedRows(t *testing.T) {
 
 // clearLink must remove a conflict row too: it is still the user's answer (S2).
 func TestClearLinkRemovesConflictRow(t *testing.T) {
+	t.Parallel()
 	a, _, apID := resolverTestApp(t)
 	ctx := context.Background()
 	tx, err := a.db.Begin(ctx)
@@ -247,6 +251,7 @@ func TestClearLinkRemovesConflictRow(t *testing.T) {
 
 // Evidence keeps the observation's read time and stale observations add no evidence (S4).
 func TestEvidenceUsesObservationTimeAndSkipsStale(t *testing.T) {
+	t.Parallel()
 	a, routerID, apID := resolverTestApp(t)
 	ctx := context.Background()
 	readAt := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
@@ -286,6 +291,7 @@ func TestEvidenceUsesObservationTimeAndSkipsStale(t *testing.T) {
 // Two polls that finish together must not both pass the evidence NOT EXISTS check (the insert
 // takes a transaction-scoped advisory lock per evidence key).
 func TestEvidenceInsertIsRaceSafe(t *testing.T) {
+	t.Parallel()
 	a, routerID, apID := resolverTestApp(t)
 	ctx := context.Background()
 	_, evidence, err := a.linkNetworkInput(ctx)

@@ -5,4 +5,4 @@ package main
 // While false the SQM routes are not registered and every page behaves exactly as before.
 // Claude flips it after the lab step in docs/handoffs/lab-launch.md (L11). SQM Auto stays
 // off even when the gate is open.
-const sqmUnlocked = false
+const sqmUnlocked = true
