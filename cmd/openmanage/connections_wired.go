@@ -111,14 +111,22 @@ func claimWiredClient(ctx context.Context, tx pgx.Tx, deviceID, role, port, clie
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		return err
-	case state == linkConfirmed:
-		// The user's answer stays. It is still fresh, so it does not expire.
+	case state == linkConfirmed || state == linkConflict:
+		// The user's answer (or a conflict on it) stays. It is still fresh, so it does not expire.
 		_, err = tx.Exec(ctx, `UPDATE network_links SET last_seen=NOW(), updated_at=NOW()
 			WHERE child_kind='client' AND child_id=$1`, clientID)
 		return err
-	case parentKind == linkDevice && parentID != deviceID && parentRole == "access_point" &&
-		role != "access_point" && time.Since(lastSeen) < wiredOwnerStaleMinutes*time.Minute:
-		return nil
+	case parentKind == linkDevice && parentID != deviceID && time.Since(lastSeen) < wiredOwnerStaleMinutes*time.Minute:
+		if parentRole == "access_point" && role != "access_point" {
+			return nil
+		}
+		below, err := linkIsBelow(ctx, tx, linkDevice, parentID, linkDevice, deviceID)
+		if err != nil {
+			return err
+		}
+		if below {
+			return nil
+		}
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO network_links
 		(child_kind, child_id, child_port, parent_kind, parent_id, parent_port, medium, state, confidence, source)
@@ -150,15 +158,44 @@ func (a *app) pruneClientLinks(parent context.Context) int64 {
 }
 
 // storePolledWiredClients reads the device's role and uplink port and stores the client places
-// from one usage read. A failed role/uplink read skips only the client links, never the counters.
+// from one usage read. When device_uplinks.local_port is unset, it falls back to the device's
+// stored network_links.child_port. A failed role/uplink read skips only the client links, never
+// the counters.
 func (a *app) storePolledWiredClients(ctx context.Context, tx pgx.Tx, deviceID, output string) error {
 	var role, uplinkPort string
-	if err := tx.QueryRow(ctx, `SELECT d.role, COALESCE(ul.local_port,'') FROM devices d
-		LEFT JOIN device_uplinks ul ON ul.device_id=d.id WHERE d.id=$1`, deviceID).Scan(&role, &uplinkPort); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT d.role, COALESCE(NULLIF(ul.local_port,''), NULLIF(nl.child_port,''), '')
+		FROM devices d
+		LEFT JOIN device_uplinks ul ON ul.device_id=d.id
+		LEFT JOIN network_links nl ON nl.child_kind='device' AND nl.child_id=d.id::text
+		WHERE d.id=$1`, deviceID).Scan(&role, &uplinkPort); err != nil {
 		log.Printf("wired client links skipped: role could not be read for device %s", deviceID)
 		return nil
 	}
 	return storeWiredClientLinks(ctx, tx, deviceID, role, uplinkPort, parsePortClients(output))
+}
+
+type switchParentRow struct {
+	name, parentKind, parentID, port string
+}
+
+// resolveSwitchRoot walks chained switch links upward (capped at 8 hops) to find the root
+// enrolled device and port a switch reaches through.
+func resolveSwitchRoot(switchID string, switches map[string]switchParentRow) (deviceID, port string) {
+	id := switchID
+	for i := 0; i < 8; i++ {
+		sw, ok := switches[id]
+		if !ok {
+			return "", ""
+		}
+		if sw.parentKind == linkDevice {
+			return sw.parentID, sw.port
+		}
+		if sw.parentKind != linkSwitch || sw.parentID == "" || sw.parentID == id {
+			return "", ""
+		}
+		id = sw.parentID
+	}
+	return "", ""
 }
 
 // loadClientAttachments reads the stored client places. A client connected over Wi-Fi right now
@@ -173,7 +210,7 @@ func (a *app) loadClientAttachments(ctx context.Context) (map[string]clientAttac
 		LEFT JOIN devices d ON l.parent_kind = 'device' AND d.id::text = l.parent_id
 		LEFT JOIN network_switches s ON l.parent_kind = 'switch' AND s.id::text = l.parent_id
 		WHERE l.child_kind = 'client' AND l.state <> 'unknown'
-			AND (l.state = 'confirmed' OR l.last_seen > NOW() - make_interval(mins => $1))
+			AND (l.state IN ('confirmed','conflict') OR l.last_seen > NOW() - make_interval(mins => $1))
 			AND NOT EXISTS (SELECT 1 FROM wifi_client_state w
 				WHERE w.connected AND encode(w.client_key,'hex') = l.child_id)`,
 		wiredLinkFreshMinutes)
@@ -201,22 +238,25 @@ func (a *app) loadClientAttachments(ctx context.Context) (map[string]clientAttac
 	// A switch child on a device port means the clients on that port sit behind the switch, so
 	// their own switch port is unknown. Several switches on one port stay unnamed.
 	switchesOnPort := map[string][]string{}
-	// A known switch's own uplink says which device port its clients reach through.
-	switchUplink := map[string]row{}
-	swRows, err := a.db.Query(ctx, `SELECT COALESCE(s.name,''), l.child_id, l.parent_id, l.parent_port
+	// Every switch's own uplink (direct or chained through another switch) lets us walk up to
+	// the root device port its clients reach through.
+	switchParents := map[string]switchParentRow{}
+	swRows, err := a.db.Query(ctx, `SELECT COALESCE(s.name,''), l.child_id, l.parent_kind, l.parent_id, l.parent_port
 		FROM network_links l LEFT JOIN network_switches s ON s.id::text = l.child_id
-		WHERE l.child_kind = 'switch' AND l.parent_kind = 'device'`)
+		WHERE l.child_kind = 'switch' AND l.parent_kind IN ('device','switch')`)
 	if err != nil {
 		return nil, err
 	}
 	for swRows.Next() {
-		var name, switchID, parentID, port string
-		if err := swRows.Scan(&name, &switchID, &parentID, &port); err != nil {
+		var name, switchID, parentKind, parentID, port string
+		if err := swRows.Scan(&name, &switchID, &parentKind, &parentID, &port); err != nil {
 			swRows.Close()
 			return nil, err
 		}
-		switchesOnPort[parentID+"|"+port] = append(switchesOnPort[parentID+"|"+port], name)
-		switchUplink[switchID] = row{parentKind: linkDevice, parentID: parentID, port: port, deviceName: ""}
+		if parentKind == linkDevice {
+			switchesOnPort[parentID+"|"+port] = append(switchesOnPort[parentID+"|"+port], name)
+		}
+		switchParents[switchID] = switchParentRow{name: name, parentKind: parentKind, parentID: parentID, port: port}
 	}
 	swRows.Close()
 	if swRows.Err() != nil {
@@ -239,9 +279,7 @@ func (a *app) loadClientAttachments(ctx context.Context) (map[string]clientAttac
 			}
 		case linkSwitch:
 			at.BehindSwitch, at.Text = r.switchName, behindSwitchText(r.switchName)
-			if up, ok := switchUplink[r.parentID]; ok {
-				at.DeviceID, at.Port = up.parentID, up.port
-			}
+			at.DeviceID, at.Port = resolveSwitchRoot(r.parentID, switchParents)
 		}
 		out[r.id] = at
 	}

@@ -61,6 +61,7 @@ export default function WifiClients({ devices }: { devices: Device[] }) {
           {
             key: "client",
             label: "Client",
+            className: "ui-table-name",
             render: (c) => (
               <div>
                 <b>{c.label || c.name || "Unnamed device"}</b>
@@ -69,7 +70,12 @@ export default function WifiClients({ devices }: { devices: Device[] }) {
               </div>
             ),
           },
-          { key: "ap", label: "Access point", render: (c) => apName(c.device_id) },
+          {
+            key: "ap",
+            label: "Access point",
+            className: "ui-table-name",
+            render: (c) => <span className="ui-table-name-text">{apName(c.device_id)}</span>,
+          },
           {
             key: "status",
             label: "Status",

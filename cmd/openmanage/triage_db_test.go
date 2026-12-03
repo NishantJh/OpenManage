@@ -34,6 +34,7 @@ func waitTriageRun(t *testing.T, a *app, id string) triageRunView {
 }
 
 func TestTriageCatalogRequiresAdmin(t *testing.T) {
+	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	req := triageAdminRequest(t, http.MethodGet, "/api/triage/runbooks", "", testUserID)
 	req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: testUserID, Role: "operator"}))
@@ -45,6 +46,7 @@ func TestTriageCatalogRequiresAdmin(t *testing.T) {
 }
 
 func TestTriageCatalogListsRunbooksAndDevices(t *testing.T) {
+	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	rec := httptest.NewRecorder()
 	a.listTriageRunbooks(rec, triageAdminRequest(t, http.MethodGet, "/api/triage/runbooks", "", ""))
@@ -70,6 +72,7 @@ func TestTriageCatalogListsRunbooksAndDevices(t *testing.T) {
 }
 
 func TestTriageDeviceMissingReachable(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	a.triageReach = func(context.Context, string) error { return nil }
 	var userID string
@@ -127,6 +130,7 @@ func TestTriageDeviceMissingReachable(t *testing.T) {
 }
 
 func TestTriageDeviceMissingRefusedByLock(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	a.triageReach = func(context.Context, string) error { return nil }
 	unlock, ok := a.triageLocks.tryLock(ids["AP1"])
@@ -145,6 +149,7 @@ func TestTriageDeviceMissingRefusedByLock(t *testing.T) {
 }
 
 func TestTriageInternetDownNeedsRouter(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	req := triageAdminRequest(t, http.MethodPost, "/api/triage/runbooks/internet_down/run", `{}`, "")
 	req.SetPathValue("id", "internet_down")
@@ -180,6 +185,7 @@ func TestTriageInternetDownNeedsRouter(t *testing.T) {
 }
 
 func TestTriageWifiDropsUsesStoredHistory(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	weak := []byte("triage-weak-client-key-00000000")
@@ -250,6 +256,7 @@ func TestTriageWifiDropsUsesStoredHistory(t *testing.T) {
 }
 
 func TestTriageLockIsReleasedAfterRun(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	a.triageReach = func(context.Context, string) error { return nil }
 	start := func() triageRunView {
@@ -276,6 +283,7 @@ func TestTriageLockIsReleasedAfterRun(t *testing.T) {
 }
 
 func TestTriageDeviceMissingSkipsPublicAddress(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	if _, err := a.db.Exec(context.Background(), `UPDATE devices SET address='8.8.8.8' WHERE id=$1`, ids["AP1"]); err != nil {
 		t.Fatal(err)
@@ -303,6 +311,7 @@ func TestTriageDeviceMissingSkipsPublicAddress(t *testing.T) {
 }
 
 func TestTriageResponseHidesAddressAndOutput(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	a.triageReach = func(context.Context, string) error { return nil }
 	req := triageAdminRequest(t, http.MethodPost, "/api/triage/runbooks/device_missing/run",
@@ -319,6 +328,7 @@ func TestTriageResponseHidesAddressAndOutput(t *testing.T) {
 }
 
 func TestTriageDeviceUnknownEndsWithVerdict(t *testing.T) {
+	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	verdict := a.runDeviceMissingTriage(context.Background(), "00000000-0000-4000-8000-000000000000", func(string, string, string) {})
 	if verdict.Code != "device_unknown" {

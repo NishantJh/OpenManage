@@ -41,7 +41,9 @@ var errPortProbeRead = errors.New("the forwarding table could not be read")
 var portProbeSendOperation = operation{
 	Name: "port_probe_send", Label: "Port probe", Class: operationRead, Roles: rolesOperate,
 	Timeout: 10 * time.Second, OutputLimit: 1024, Audit: auditBestEffort,
-	command: `b=br-lan; [ -d /sys/class/net/$b ] || { echo nobridge; exit 0; }; ` +
+	command: `b=""; if [ -d /sys/class/net/br-lan ]; then b=br-lan; ` +
+		`else for d in /sys/class/net/br-*; do [ -d "$d/brif" ] && { b=${d##*/}; break; }; done; fi; ` +
+		`[ -n "$b" ] || { echo nobridge; exit 0; }; ` +
 		`mac=$(cat /sys/class/net/$b/address 2>/dev/null); ` +
 		`ip=$(ip -4 addr show $b 2>/dev/null | awk '/inet /{print $2; exit}' | cut -d/ -f1); ` +
 		`[ -n "$ip" ] || { echo "noip $mac"; exit 0; }; ` +
@@ -58,13 +60,18 @@ var portProbeSendOperation = operation{
 }
 
 // portProbeFDBOperation reads the LAN bridge's forwarding table on an enrolled device. It
-// prefers `bridge fdb`, falls back to `brctl showmacs`, and also reads a swconfig switch ARL
+// prefers `bridge fdb`, falls back to `brctl showmacs` (emitting brport mappings so numeric
+// port numbers resolve to kernel interface names), and also reads a swconfig switch ARL
 // table where the driver offers one (parser in swconfig_arl.go). The output is tagged per
 // source so the Go side can parse all three shapes.
 var portProbeFDBOperation = operation{
 	Name: "port_probe_fdb", Label: "Forwarding table", Class: operationRead, Roles: rolesOperate,
 	Timeout: 15 * time.Second, OutputLimit: portProbeOutputCap, Audit: auditBestEffort,
-	command: `b=/sys/class/net/br-lan; [ -d "$b/brif" ] || exit 0; bn=br-lan; ` +
+	command: `b=""; if [ -d /sys/class/net/br-lan/brif ]; then b=/sys/class/net/br-lan; ` +
+		`else for d in /sys/class/net/br-*; do [ -d "$d/brif" ] && { b="$d"; break; }; done; fi; ` +
+		`[ -n "$b" ] || exit 0; bn=${b##*/}; ` +
+		`for p in "$b"/brif/*; do [ -e "$p/port_no" ] && echo "brport ${p##*/} $(($(cat "$p/port_no")))"; done; ` +
+		`for p in /sys/class/net/*; do [ -e "$p/dsa/tagging" ] && echo "conduit ${p##*/}"; done; ` +
 		`if command -v bridge >/dev/null 2>&1; then echo "@@bridge $bn"; bridge fdb show br "$bn" 2>/dev/null; ` +
 		`elif command -v brctl >/dev/null 2>&1; then echo "@@brctl $bn"; brctl showmacs "$bn" 2>/dev/null; fi; ` +
 		`if command -v swconfig >/dev/null 2>&1; then ` +
@@ -158,12 +165,22 @@ func parsePortProbeSend(out string) probeSend {
 	return probeSend{reason: "the device gave no answer"}
 }
 
-// parsePortProbeFDB reads all three forwarding-table shapes. A named port from `bridge fdb`
-// wins over a numeric brctl/swconfig port for the same MAC. Multicast, local and permanent
-// entries are skipped: only a learned unicast row says a device is behind a port.
+// parsePortProbeFDB reads all three forwarding-table shapes. Numeric brctl port numbers are
+// mapped to kernel interface names via `brport <iface> <port_no>` lines (unmapped numbers are
+// skipped). swconfig ARL entries are used only when the bridge table shows nothing but CPU or
+// conduit ports, and are prefixed as `swN:<port>` so they cannot collide with kernel port
+// names. Multicast, local and permanent entries are skipped.
 func parsePortProbeFDB(text string) map[string]string {
+	type arlBlock struct {
+		prefix  string
+		entries []arlEntry
+	}
 	out := map[string]string{}
+	brports := map[int]string{}
+	conduits := map[string]bool{}
+	var arls []arlBlock
 	source := ""
+	bridgeName := ""
 	lines := strings.Split(text, "\n")
 	for i := 0; i < len(lines); i++ {
 		line := strings.TrimSpace(lines[i])
@@ -172,6 +189,7 @@ func parsePortProbeFDB(text string) map[string]string {
 			switch {
 			case len(f) == 2 && (f[0] == "@@bridge" || f[0] == "@@brctl"):
 				source = f[0]
+				bridgeName = f[1]
 			case len(f) == 2 && f[0] == "@@arl":
 				source = f[0]
 				j := i + 1
@@ -180,10 +198,11 @@ func parsePortProbeFDB(text string) map[string]string {
 					arl.WriteString(lines[j])
 					arl.WriteByte('\n')
 				}
-				for _, e := range parseSwconfigARL(arl.String()) {
-					if _, seen := out[e.MAC]; !seen {
-						out[e.MAC] = strconv.Itoa(e.Port)
-					}
+				if entries := parseSwconfigARL(arl.String()); len(entries) > 0 {
+					arls = append(arls, arlBlock{
+						prefix:  arlPrefix(f[1], len(arls)),
+						entries: entries,
+					})
 				}
 				i = j - 1
 			}
@@ -193,6 +212,16 @@ func parsePortProbeFDB(text string) map[string]string {
 			continue
 		}
 		f := strings.Fields(line)
+		switch {
+		case len(f) == 3 && f[0] == "brport" && usageIfaceName.MatchString(f[1]):
+			if n, err := strconv.Atoi(f[2]); err == nil && n >= 0 {
+				brports[n] = f[1]
+			}
+			continue
+		case len(f) == 2 && f[0] == "conduit" && usageIfaceName.MatchString(f[1]):
+			conduits[f[1]] = true
+			continue
+		}
 		switch source {
 		case "@@bridge":
 			if len(f) < 3 {
@@ -203,7 +232,7 @@ func parsePortProbeFDB(text string) map[string]string {
 				continue
 			}
 			port, skip := bridgeFDBPort(f)
-			if skip || port == "" || port == "br-lan" {
+			if skip || port == "" || port == bridgeName || port == "br-lan" {
 				continue
 			}
 			out[mac] = port
@@ -215,15 +244,80 @@ func parsePortProbeFDB(text string) map[string]string {
 			if !ok || isMulticastMAC(mac) {
 				continue
 			}
-			if _, err := strconv.Atoi(f[0]); err != nil {
+			n, err := strconv.Atoi(f[0])
+			if err != nil {
+				continue
+			}
+			name := brports[n]
+			if name == "" || name == bridgeName || name == "br-lan" {
 				continue
 			}
 			if _, seen := out[mac]; !seen {
-				out[mac] = f[0]
+				out[mac] = name
+			}
+		}
+	}
+	if len(arls) > 0 && bridgeOnlyCPUOrConduit(out, conduits) {
+		arlSeen := map[string]bool{}
+		for _, blk := range arls {
+			for _, e := range blk.entries {
+				if arlSeen[e.MAC] {
+					continue
+				}
+				arlSeen[e.MAC] = true
+				out[e.MAC] = blk.prefix + ":" + strconv.Itoa(e.Port)
 			}
 		}
 	}
 	return out
+}
+
+// bridgeOnlyCPUOrConduit reports whether every port seen in the bridge table is a CPU/conduit
+// port (or the table is empty), meaning swconfig ARL is needed to distinguish physical ports.
+func bridgeOnlyCPUOrConduit(fdb map[string]string, conduits map[string]bool) bool {
+	for _, port := range fdb {
+		if !isCPUOrConduitPort(port, conduits) {
+			return false
+		}
+	}
+	return true
+}
+
+func isCPUOrConduitPort(port string, conduits map[string]bool) bool {
+	if conduits[port] {
+		return true
+	}
+	if !strings.HasPrefix(port, "eth") || len(port) < 4 {
+		return false
+	}
+	dot := false
+	for i := 3; i < len(port); i++ {
+		c := port[i]
+		if c == '.' && !dot && i > 3 && i+1 < len(port) {
+			dot = true
+			continue
+		}
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func arlPrefix(switchName string, idx int) string {
+	if rest, ok := strings.CutPrefix(switchName, "switch"); ok && rest != "" {
+		allDigits := true
+		for i := 0; i < len(rest); i++ {
+			if rest[i] < '0' || rest[i] > '9' {
+				allDigits = false
+				break
+			}
+		}
+		if allDigits {
+			return "sw" + rest
+		}
+	}
+	return "sw" + strconv.Itoa(idx)
 }
 
 // bridgeFDBPort finds the "dev PORT" pair and skips rows that are not a learned unicast entry.

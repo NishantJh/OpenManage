@@ -379,3 +379,185 @@ func TestIPAMShowsWiredAttachment(t *testing.T) {
 func encodeKey(key []byte, mac string) string {
 	return hex.EncodeToString(clientKey(key, mac))
 }
+
+// A conflict row is still the user's link with contradicting evidence: a poll must refresh
+// last_seen and never overwrite state back to inferred.
+func TestWiredClientConflictRowSurvivesPoll(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	a := &app{db: db}
+	d := wiredTestDevices(t, a, "Router", "Hall AP")
+	const mac = "aa:bb:cc:00:00:61"
+	key, _ := encryptionKey()
+	id := encodeKey(key, mac)
+	ctx := context.Background()
+	if _, err := db.Exec(ctx, `INSERT INTO network_links
+		(child_kind,child_id,child_port,parent_kind,parent_id,parent_port,medium,state,confidence,source,last_seen)
+		VALUES('client',$1,'','device',$2,'lan4','cable','conflict',20,'wiring',NOW() - INTERVAL '2 hours')`,
+		id, d["Hall AP"]); err != nil {
+		t.Fatal(err)
+	}
+	saveWiredLinks(t, a, d["Router"], "router", "", portMACs{"lan2": []string{mac}})
+	var state, parent, port string
+	var lastSeen time.Time
+	if err := db.QueryRow(ctx, `SELECT state,parent_id,parent_port,last_seen FROM network_links
+		WHERE child_kind='client' AND child_id=$1`, id).Scan(&state, &parent, &port, &lastSeen); err != nil {
+		t.Fatal(err)
+	}
+	if state != linkConflict || parent != d["Hall AP"] || port != "lan4" {
+		t.Fatalf("conflict row changed: %s %s %s", state, parent, port)
+	}
+	if time.Since(lastSeen) > time.Minute {
+		t.Fatalf("conflict row last_seen was not refreshed: %v", lastSeen)
+	}
+}
+
+// In a three-hop chain (Router -> AP1 -> AP2 -> client), polling in any order keeps AP2 as the
+// owner instead of flipping between AP1 and AP2.
+func TestWiredClientDaisyChainAPStable(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	a := &app{db: db}
+	d := wiredTestDevices(t, a, "Router", "AP1", "AP2")
+	ctx := context.Background()
+	if _, err := db.Exec(ctx, `UPDATE devices SET role='router' WHERE id=$1`, d["Router"]); err != nil {
+		t.Fatal(err)
+	}
+	tx, _ := db.Begin(ctx)
+	if err := setLink(ctx, tx, networkLink{ChildKind: linkDevice, ChildID: d["AP1"], ChildPort: "lan1",
+		ParentKind: linkDevice, ParentID: d["Router"], ParentPort: "lan2", Source: linkSourceWiring}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := setLink(ctx, tx, networkLink{ChildKind: linkDevice, ChildID: d["AP2"], ChildPort: "lan1",
+		ParentKind: linkDevice, ParentID: d["AP1"], ParentPort: "lan3", Source: linkSourceWiring}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	const mac = "aa:bb:cc:00:00:62"
+	key, _ := encryptionKey()
+	id := encodeKey(key, mac)
+	for poll := 0; poll < 3; poll++ {
+		saveWiredLinks(t, a, d["Router"], "router", "", portMACs{"lan2": []string{mac}})
+		saveWiredLinks(t, a, d["AP1"], "access_point", "lan1", portMACs{"lan3": []string{mac}})
+		saveWiredLinks(t, a, d["AP2"], "access_point", "lan1", portMACs{"lan4": []string{mac}})
+		saveWiredLinks(t, a, d["AP1"], "access_point", "lan1", portMACs{"lan3": []string{mac}})
+		saveWiredLinks(t, a, d["Router"], "router", "", portMACs{"lan2": []string{mac}})
+		var parent, port string
+		if err := db.QueryRow(ctx, `SELECT parent_id,parent_port FROM network_links WHERE child_kind='client' AND child_id=$1`, id).Scan(&parent, &port); err != nil {
+			t.Fatal(err)
+		}
+		if parent != d["AP2"] || port != "lan4" {
+			t.Fatalf("poll %d: owner = %s %s, want AP2 lan4", poll, parent, port)
+		}
+	}
+}
+
+// An AP without device_uplinks.local_port falls back to network_links.child_port; an AP with
+// neither still reports no clients.
+func TestStorePolledWiredClientsUsesNetworkLinkChildPortFallback(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	a := &app{db: db}
+	d := wiredTestDevices(t, a, "Router", "Linked AP", "Unlinked AP")
+	ctx := context.Background()
+	if _, err := db.Exec(ctx, `UPDATE devices SET role='router' WHERE id=$1`, d["Router"]); err != nil {
+		t.Fatal(err)
+	}
+	// Linked AP has only a network_links.child_port (no device_uplinks row).
+	if _, err := db.Exec(ctx, `INSERT INTO network_links
+		(child_kind,child_id,child_port,parent_kind,parent_id,parent_port,medium,state,confidence,source)
+		VALUES('device',$1,'lan1','device',$2,'lan2','cable','inferred',85,'fdb')`,
+		d["Linked AP"], d["Router"]); err != nil {
+		t.Fatal(err)
+	}
+	// brport lan1=1 (uplink), lan2=2 (local); MACs on both ports.
+	output := "brport br-lan lan1 1\nbrport br-lan lan2 2\n" +
+		"fdb br-lan aa:bb:cc:00:00:71 01 00\n" +
+		"fdb br-lan aa:bb:cc:00:00:72 02 00\n"
+	for _, devID := range []string{d["Linked AP"], d["Unlinked AP"]} {
+		tx, err := db.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := a.storePolledWiredClients(ctx, tx, devID, output); err != nil {
+			tx.Rollback(ctx)
+			t.Fatal(err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key, _ := encryptionKey()
+	if n := linkCount(t, db, `child_kind='client' AND parent_id=$1`, d["Unlinked AP"]); n != 0 {
+		t.Fatalf("unlinked AP stored %d client(s), want 0", n)
+	}
+	if n := linkCount(t, db, `child_kind='client' AND child_id=$1`, encodeKey(key, "aa:bb:cc:00:00:71")); n != 0 {
+		t.Fatalf("uplink port MAC was stored on Linked AP")
+	}
+	var parent, port string
+	if err := db.QueryRow(ctx, `SELECT parent_id,parent_port FROM network_links WHERE child_kind='client' AND child_id=$1`,
+		encodeKey(key, "aa:bb:cc:00:00:72")).Scan(&parent, &port); err != nil {
+		t.Fatal(err)
+	}
+	if parent != d["Linked AP"] || port != "lan2" {
+		t.Fatalf("linked AP client = %s %s, want Linked AP lan2", parent, port)
+	}
+}
+
+// Chained switches (SwitchB -> SwitchA -> device) resolve the root device and port.
+func TestResolveSwitchRootChained(t *testing.T) {
+	t.Parallel()
+	sw := map[string]switchParentRow{
+		"sw-a": {name: "Switch A", parentKind: linkDevice, parentID: "dev-router", port: "lan2"},
+		"sw-b": {name: "Switch B", parentKind: linkSwitch, parentID: "sw-a", port: "port4"},
+		"sw-c": {name: "Switch C", parentKind: linkSwitch, parentID: "sw-b", port: "port2"},
+		"loop": {name: "Loop", parentKind: linkSwitch, parentID: "loop", port: "port1"},
+	}
+	if dev, port := resolveSwitchRoot("sw-c", sw); dev != "dev-router" || port != "lan2" {
+		t.Fatalf("sw-c root = (%q, %q), want (dev-router, lan2)", dev, port)
+	}
+	if dev, port := resolveSwitchRoot("loop", sw); dev != "" || port != "" {
+		t.Fatalf("loop root = (%q, %q), want empty", dev, port)
+	}
+}
+
+func TestWiredClientBehindChainedSwitchResolvesRootDevice(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	a := &app{db: db}
+	d := wiredTestDevices(t, a, "Router")
+	ctx := context.Background()
+	var swA, swB string
+	if err := db.QueryRow(ctx, `INSERT INTO network_switches(name) VALUES('Switch A') RETURNING id::text`).Scan(&swA); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `INSERT INTO network_switches(name) VALUES('Switch B') RETURNING id::text`).Scan(&swB); err != nil {
+		t.Fatal(err)
+	}
+	const mac = "aa:bb:cc:00:00:81"
+	key, _ := encryptionKey()
+	id := encodeKey(key, mac)
+	tx, _ := db.Begin(ctx)
+	if err := setLink(ctx, tx, networkLink{ChildKind: linkSwitch, ChildID: swA, ParentKind: linkDevice, ParentID: d["Router"], ParentPort: "lan3"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := setLink(ctx, tx, networkLink{ChildKind: linkSwitch, ChildID: swB, ParentKind: linkSwitch, ParentID: swA, ParentPort: "port4"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := setLink(ctx, tx, networkLink{ChildKind: linkClient, ChildID: id, ParentKind: linkSwitch, ParentID: swB}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	atts, err := a.loadClientAttachments(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := atts[id]
+	if at.BehindSwitch != "Switch B" || at.DeviceID != d["Router"] || at.Port != "lan3" {
+		t.Fatalf("chained switch attachment = %#v, want Switch B via Router lan3", at)
+	}
+}

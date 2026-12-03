@@ -11,6 +11,7 @@ import (
 // per change, the preview lifetime being enforced, and a restart or crash not leaving a
 // sealed working copy or a running row behind.
 func TestSharedWifiRunClaimMovesOnce(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	ctx := context.Background()
 	var runID int64
@@ -60,8 +61,8 @@ func TestSharedWifiRunClaimMovesOnce(t *testing.T) {
 }
 
 func TestSharedWifiClaimAndSweep(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
 	ctx := context.Background()
@@ -120,6 +121,7 @@ func TestSharedWifiClaimAndSweep(t *testing.T) {
 }
 
 func TestSharedWifiSweepExpiresPreviewedAndFinishEntries(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
