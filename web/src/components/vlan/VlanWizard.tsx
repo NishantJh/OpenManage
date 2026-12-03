@@ -498,8 +498,9 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
               subtitle="No managed switch steps are needed for this plan."
             >
               <p className="muted">
-                OpenManage does not write to managed switches. You can continue straight to the
-                router step.
+                OpenManage does not write to managed switches. Run the Path test now (Connections,
+                Path test, same VLAN id), before the router step: it cannot run once the VLAN
+                exists. Then continue to the router step.
               </p>
             </Card>
           )}
@@ -781,8 +782,9 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
             </li>
           </ul>
           <Callout tone="warn" title="Remember switch safety">
-            If you configured a Horaco / SST-WTG4E2S managed switch manually, run the Path test and
-            verify traffic before pressing Save on the switch.
+            If you configured a Horaco / SST-WTG4E2S managed switch manually, run the Path test
+            before the router step (it cannot run once the VLAN exists) and verify traffic before
+            pressing Save on the switch.
           </Callout>
           <Button variant="secondary" onClick={() => setStep(1)}>
             Start another network
