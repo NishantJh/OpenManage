@@ -49,6 +49,19 @@ const (
 
 // autoNoteSightings describes candidates that still need more checks, with the time the next
 // one is expected. every is the client poll interval.
+// autoSkipText explains the devices the page lists as fixed that the rule leaves alone. Counts
+// only. It is appended to every status once candidates are known.
+func autoSkipText(k autoSkips) string {
+	s := ""
+	if k.ReservedElsewhere > 0 {
+		s += fmt.Sprintf(" %d device(s) the page lists as fixed already have a reservation for another address on this router, so adding one would double-book them; fix the device's own network settings.", k.ReservedElsewhere)
+	}
+	if k.OnlyInOlderPoll > 0 {
+		s += fmt.Sprintf(" %d more only appear in a check older than 15 minutes; the rule waits for a fresh one.", k.OnlyInOlderPoll)
+	}
+	return s
+}
+
 func autoNoteSightings(found, need int, every time.Duration) string {
 	s := "device"
 	if found != 1 {
