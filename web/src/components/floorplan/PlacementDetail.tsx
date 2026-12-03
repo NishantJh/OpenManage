@@ -22,11 +22,13 @@ export default function PlacementDetail({ c }: { c: WifiClient }) {
         " hears this device right now. Other access points must report it for better placement.";
   return (
     <details className="fp-placement">
-      <summary>{summary}</summary>
+      <summary>
+        <span>{summary}</span>
+      </summary>
       <ul aria-label="Signal at each access point">
         {signals.map((s) => (
           <li key={s.device_name}>
-            <span>{s.device_name}</span>
+            <span title={s.device_name}>{s.device_name}</span>
             <span className={"bar" + (s.connected ? "" : " off")} title={s.smoothed_dbm + " dBm"}>
               <i style={{ width: pct(s.smoothed_dbm) + "%" }} />
             </span>

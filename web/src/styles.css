@@ -1062,10 +1062,16 @@ tr.selected td {
 }
 .fp-side-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 10px;
+}
+.fp-side-head > div,
+.fp-side-head > small {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .fp-side small {
   display: block;
@@ -1162,6 +1168,11 @@ tr.selected td {
 .fp-placement summary {
   cursor: pointer;
   overflow-wrap: anywhere;
+}
+.fp-placement summary > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .fp-placement ul {
   list-style: none;
@@ -1914,6 +1925,9 @@ tr.selected td {
 }
 .fp-stage > .fp-reach-legend .fp-reach-band {
   display: none;
+}
+.fp-stage:has(> .fp-crumb) > .fp-reach-legend {
+  top: 52px;
 }
 @media (max-width: 900px) {
   .fp-stage > .fp-reach-legend {
@@ -4740,11 +4754,16 @@ td:nth-child(4) {
 
 .fp-cal-sum {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 6px 2px;
   color: var(--muted);
+}
+.fp-cal-sum > small {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .fp-rooms-bar {
   display: flex;
@@ -4931,6 +4950,10 @@ td:nth-child(4) {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+}
+.fp-room-detail-head > div {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .fp-room-detail-head h3 {
   margin: 2px 0;
