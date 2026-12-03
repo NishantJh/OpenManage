@@ -69,20 +69,20 @@ func TestWifiPackageAllowlist(t *testing.T) {
 	m := func(manager string, pkgs ...firmwarePackage) firmwareManifest {
 		return firmwareManifest{PackageManager: manager, Packages: pkgs}
 	}
-	if v, checks := wifiVariantFor(m("apk", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "2025.08.26~ca266cc2-r7"})); checksFailed(checks) || v.Target != "wpad-mbedtls" {
+	if v, checks := wifiVariantFor(m("apk", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "2025.08.26~ca266cc2-r7"}), ""); checksFailed(checks) || v.Target != "wpad-mbedtls" {
 		t.Errorf("apk basic build should be upgradable: %+v %+v", v, checks)
 	}
-	if v, checks := wifiVariantFor(m("apk", firmwarePackage{Name: "wpad-openssl", Version: "2025.08.26~ca266cc2-r7"})); checksFailed(checks) || !v.Full {
+	if v, checks := wifiVariantFor(m("apk", firmwarePackage{Name: "wpad-openssl", Version: "2025.08.26~ca266cc2-r7"}), ""); checksFailed(checks) || !v.Full {
 		t.Errorf("apk full build should be reported as already full: %+v %+v", v, checks)
 	}
-	v, checks := wifiVariantFor(m("opkg", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "2024.03.12-r1"}))
+	v, checks := wifiVariantFor(m("opkg", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "2024.03.12-r1"}), "")
 	if checksFailed(checks) || v.Target != "wpad-mbedtls" || v.Full {
 		t.Fatalf("basic mbedtls: %+v %+v", v, checks)
 	}
-	if v, checks = wifiVariantFor(m("opkg", firmwarePackage{Name: "wpad-mbedtls", Version: "1"})); checksFailed(checks) || !v.Full {
+	if v, checks = wifiVariantFor(m("opkg", firmwarePackage{Name: "wpad-mbedtls", Version: "1"}), ""); checksFailed(checks) || !v.Full {
 		t.Fatalf("full build should be reported as already full: %+v %+v", v, checks)
 	}
-	if v, checks := wifiVariantFor(m("apk", firmwarePackage{Name: "wpad-openssl", Version: "2025.08.26~ca266cc2-r7"})); checksFailed(checks) || !v.Full {
+	if v, checks := wifiVariantFor(m("apk", firmwarePackage{Name: "wpad-openssl", Version: "2025.08.26~ca266cc2-r7"}), ""); checksFailed(checks) || !v.Full {
 		t.Fatalf("apk device with a full build has nothing to upgrade and must not be refused: %+v %+v", v, checks)
 	}
 	for name, mf := range map[string]firmwareManifest{
@@ -93,7 +93,7 @@ func TestWifiPackageAllowlist(t *testing.T) {
 		"bad manager":    m("rpm", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "1"}),
 		"hostile string": m("opkg", firmwarePackage{Name: "wpad-basic-mbedtls", Version: "1; reboot"}),
 	} {
-		if _, checks := wifiVariantFor(mf); !checksFailed(checks) {
+		if _, checks := wifiVariantFor(mf, ""); !checksFailed(checks) {
 			t.Errorf("%s should be refused: %+v", name, checks)
 		}
 	}
@@ -590,5 +590,75 @@ func TestWifiApkDriftOperationRemovesInstalledBuild(t *testing.T) {
 	}
 	if _, ok := wifiApkDriftOperation("wpad-mbedtls", "bad name; rm"); ok {
 		t.Fatal("an invalid installed name must be refused")
+	}
+}
+
+func TestWifiSwapAllowedMesh(t *testing.T) {
+	t.Parallel()
+	ok := [][2]string{
+		{"wpad-basic-mbedtls", "wpad-mesh-openssl"}, {"wpad-mini", "wpad-mesh-openssl"},
+		{"wpad-openssl", "wpad-mesh-openssl"}, {"wpad-mbedtls", "wpad-mesh-wolfssl"},
+		{"wpad-mesh-mbedtls", "wpad-mesh-openssl"}, {"wpad-basic-mbedtls", "wpad-mbedtls"},
+	}
+	for _, c := range ok {
+		if !wifiSwapAllowed(c[0], c[1]) {
+			t.Errorf("%s -> %s should be allowed", c[0], c[1])
+		}
+	}
+	bad := [][2]string{
+		{"wpad-mesh-openssl", "wpad-mesh-openssl"}, {"wpad-openssl", "wpad-basic-openssl"},
+		{"hostapd", "wpad-mesh-openssl"}, {"wpad-basic-mbedtls", ""}, {"wpad-basic-mbedtls", "wpad-openssl"},
+		{"wpad-openssl", "wpad-mbedtls"}, {"wpad-mini", "evil; rm -rf /"},
+	}
+	for _, c := range bad {
+		if wifiSwapAllowed(c[0], c[1]) {
+			t.Errorf("%s -> %s must be refused", c[0], c[1])
+		}
+	}
+}
+
+func TestWifiVariantForMeshWant(t *testing.T) {
+	t.Parallel()
+	mf := func(pkg, ver string) firmwareManifest {
+		return firmwareManifest{PackageManager: "apk", Packages: []firmwarePackage{{Name: pkg, Version: ver}}}
+	}
+	v, checks := wifiVariantFor(mf("wpad-basic-mbedtls", "2025.08.26~ca266cc2-r7"), "wpad-mesh-openssl")
+	if checksFailed(checks) || v.Target != "wpad-mesh-openssl" || v.Full {
+		t.Fatalf("basic -> mesh: %+v %+v", v, checks)
+	}
+	if v, checks = wifiVariantFor(mf("wpad-mesh-openssl", "1"), "wpad-mesh-openssl"); checksFailed(checks) || !v.Full {
+		t.Fatalf("already mesh must be Full: %+v %+v", v, checks)
+	}
+	if _, checks = wifiVariantFor(mf("wpad-basic-mbedtls", "2025.08.26~ca266cc2-r7"), "wpad-openssl"); !checksFailed(checks) {
+		t.Fatal("non-mesh want must fail")
+	}
+	if _, checks = wifiVariantFor(mf("wpad-openssl", ""), "wpad-mesh-openssl"); !checksFailed(checks) {
+		t.Fatal("unreadable version must fail")
+	}
+}
+
+func TestWifiStageAndScriptAcceptMeshPair(t *testing.T) {
+	t.Parallel()
+	if _, ok := wifiStageOperations("apk", "wpad-openssl", "2025.08.26~ca266cc2-r7", "wpad-mesh-openssl"); !ok {
+		t.Fatal("stage ops must accept an allowlisted mesh pair")
+	}
+	if _, ok := wifiSwapScript(wifiPkgDir, "apk", "wpad-openssl", "wpad-mesh-openssl"); !ok {
+		t.Fatal("swap script must accept an allowlisted mesh pair")
+	}
+	if _, ok := wifiSwapScript(wifiPkgDir, "apk", "wpad-openssl", "wpad-basic-openssl"); ok {
+		t.Fatal("downgrade pair must be refused")
+	}
+}
+
+func TestWifiSpaceFailed(t *testing.T) {
+	t.Parallel()
+	if !wifiSpaceFailed([]upgradeCheck{{Name: "flash space", Status: "failed"}}) {
+		t.Fatal("flash space failure must be detected")
+	}
+	if !wifiSpaceFailed([]upgradeCheck{{Name: "temporary space (/tmp)", Status: "failed"}}) {
+		t.Fatal("tmp space failure must be detected")
+	}
+	if wifiSpaceFailed([]upgradeCheck{{Name: "flash space", Status: "ok"}, {Name: "Wi-Fi is up", Status: "failed"}}) {
+		t.Fatal("other failures are not space failures")
 	}
 }

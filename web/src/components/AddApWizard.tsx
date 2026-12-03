@@ -13,6 +13,7 @@ import PrepareDevice from "./PrepareDevice";
 import RadiusSetupSteps from "./RadiusSetupSteps";
 import { shouldFinishOnClose } from "./addApWizardClose";
 import AddWizardMeshStep from "./mesh/AddWizardMeshStep";
+import WpadAtAdd from "./mesh/WpadAtAdd";
 import {
   findPendingMeshMember,
   isMeshGroupList,
@@ -528,6 +529,7 @@ export default function AddApWizard({
       )}
       {step === 3 && isAp && added && (
         <>
+          <WpadAtAdd device={added} />
           <p className="muted">
             Optional. Pick the router or a switch you recorded, so the Connections picture and the
             usage cards are right. You can skip this and answer it later.

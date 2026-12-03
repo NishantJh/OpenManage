@@ -2215,6 +2215,7 @@ export type ReachFit = {
 export type MeshWpadNode = {
   device_id: string;
   name: string;
+  package?: string;
   state: "ok" | "basic_or_mini" | "mixed_build" | "unknown";
   detail: string;
 };

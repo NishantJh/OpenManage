@@ -21,7 +21,8 @@ type nodePackages struct {
 type meshWpadNode struct {
 	DeviceID string `json:"device_id"`
 	Name     string `json:"name"`
-	State    string `json:"state"` // ok, basic_or_mini, mixed_build, unknown
+	Package  string `json:"package,omitempty"` // installed wpad package, for the automatic switch
+	State    string `json:"state"`             // ok, basic_or_mini, mixed_build, unknown
 	Detail   string `json:"detail"`
 }
 
@@ -142,7 +143,7 @@ func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 	for _, n := range nodes {
 		pkg := strings.TrimSpace(n.Wpad)
 		ver := strings.TrimSpace(n.Version)
-		node := meshWpadNode{DeviceID: n.DeviceID, Name: n.Name}
+		node := meshWpadNode{DeviceID: n.DeviceID, Name: n.Name, Package: pkg}
 		switch {
 		case !n.Known || pkg == "":
 			node.State = "unknown"

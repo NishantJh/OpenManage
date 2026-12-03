@@ -11,10 +11,15 @@ Install the full mesh-capable wpad (`wpad-mesh-openssl`, same build on every nod
 
 Lab facts (2026-12-03): AX23 had `wpad-basic-mbedtls`, router `wpad-openssl`; manual `apk del` old, `apk add wpad-mesh-openssl`, `/etc/init.d/wpad restart`, `wifi reload` worked on both. A locally fetched .apk failed UNTRUSTED, so PS0/PS1 must install from the feed (not the staged-file path `wifiSwapScript` uses today). Reports: docs/tests/lab-run-2026-12-02.md, -03.md.
 
-## To do (slices, lab needed)
-0. **PS0 install at add time**: add step to the add-device and setup flows: pick `wpad-mesh-openssl` unless the device already runs a full `wpad-mesh-*` (then keep its lib and make later nodes match it). Reuses PS1 engine + PS3 space gate; backup first; rollback as existing. Done when a freshly added AP reports a full mesh build in the store and the mesh pre-check is `ready` with no swap.
-1. **PS1 engine**: let `wifi_package_upgrade*.go` take a wanted target (any wpad family -> `wpad-mesh-<lib>`, allowlist, never from request). Today `wifiPackageVariants` only maps basic/mini -> full of the same lib, and full builds return "nothing to upgrade". Done when: wpad-mbedtls -> wpad-mesh-openssl swap passes unit tests and lab.
-2. **PS2 orchestrator**: when `auto_swap` and mode Simple, run PS1 on each differing node before mesh apply (`mesh_sae.go`, `setup_apply.go`, add-AP wizard mesh step), one at a time, backup first, existing rollback. Plain progress text. Done when mesh preview no longer ends as a blocker for a swappable node.
-3. **PS3 space gate**: read free flash first (`wifiPackagePreSpace`); too low -> "Not enough free space on <name> to update Wi-Fi software. Nothing was changed." Never ask.
-4. **PS4 Simple prompts**: the Simple path of `WifiPackageUpgrade.tsx` skips typed device name and the "also upgraded packages" checkbox (inform only; keep the Wi-Fi-restart warning because it impacts the network).
-5. **PS5 audit** of other Simple flows that change packages or ask technical questions, each to verify: AP speed test (iperf3 install), SQM offer (sqm-scripts, tc), roaming 802.11k/v (`WifiUsteerCard`, usteer/nrsyncd install, "full wpad" wording), WPA3/OWE (`wpad` full check), Radius setup (manual `wpad-mbedtls` hint), `SoftwareSources`, `PackageRemovalCard`, `MaintenanceCard`, `BestPractice`, `FasterRoutingCard`, `IGMPSnoopingCard`. Rule per flow: required -> automatic + inform; optional -> ask in plain words; impacts network -> warn.
+## Built (dark-safe, lab pending)
+- PS1: `wifiVariantFor(manifest, want)`, `wifiSwapAllowed` (one allowlist: basic/mini -> full same lib, any wpad -> `wpad-mesh-*`). API: optional `target` (query on preview, body on start), `auto`. Unit tests only; staged-file install path unchanged (lab 2026-12-03: a hand-fetched local .apk was UNTRUSTED, the job already passes `--allow-untrusted` for staged files, confirm in lab, else switch to feed install).
+- PS2: `AutoWpadSwap` ("Update now", one click, one AP at a time via the same job: backup, rollback, read-back) in the Link by Wi-Fi flow when `auto_swap`.
+- PS3: low flash or /tmp gives `wifiNoSpaceMessage`, nothing changed.
+- PS4: `WifiPackageUpgrade simple`: no typed name, no apply-now tick, extra packages inform-only; keeps the Wi-Fi restart tick (affects the network).
+- PS0: `WpadAtAdd` on the Add AP wizard step 3: reads the AP, leaves a full `wpad-mesh-*` alone, else offers "Install now" for `wpad-mesh-openssl` if there is room, or informs when there is not.
+- PS5 partly: AP speed test install (no typed name, no package name in Simple), SQM offer package line (plain in Simple). Network-impact ticks (Wi-Fi restart, internet pause, link busy) stay.
+
+## Still to do
+- Lab: PS1/PS2/PS0 on the AX23 (wpad-basic-mbedtls -> wpad-mesh-openssl) and the router. Ask the coordinator before any lab step.
+- Router add flow (`setup_apply.go`, router setup) does not call PS0 yet.
+- PS5 rest, to verify: `RoamingProfile` package_upgrade text (versions, "full Wi-Fi package"), `WifiUsteerCard` 802.11k/v + "full wpad" labels and tick, `RadiusSetupSteps` manual `wpad-mbedtls` hint, `PackageRemovalCard`, `MaintenanceCard`, `BestPractice`, `IGMPSnoopingCard`. Rule per flow: required -> automatic + inform; optional -> ask in plain words; impacts network -> warn.

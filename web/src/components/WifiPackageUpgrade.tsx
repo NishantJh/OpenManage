@@ -24,9 +24,11 @@ const msg = (e: unknown, f: string) => (e instanceof Error ? e.message : f);
 export default function WifiPackageUpgrade({
   device,
   onChanged,
+  simple = false,
 }: {
   device: Device;
   onChanged: () => void;
+  simple?: boolean;
 }) {
   const [preview, setPreview] = useState<WifiPackagePreview | null>(null),
     [jobs, setJobs] = useState<Upgrade[]>([]),
@@ -104,9 +106,10 @@ export default function WifiPackageUpgrade({
         "POST",
         {
           confirm_name: typed,
-          apply_now: applyNow,
+          apply_now: simple || applyNow,
           acknowledge_wifi_restart: ack,
           acknowledge_extra_packages: extraAck,
+          auto: simple,
         },
         "Could not start the upgrade",
       );
@@ -143,10 +146,9 @@ export default function WifiPackageUpgrade({
     !!preview &&
     preview.eligible &&
     !preview.full &&
-    typed === device.name &&
-    applyNow &&
+    (simple ||
+      (typed === device.name && applyNow && (!preview?.also_upgraded.length || extraAck))) &&
     ack &&
-    (!preview?.also_upgraded.length || extraAck) &&
     !busy &&
     !running;
   return (
@@ -196,21 +198,31 @@ export default function WifiPackageUpgrade({
               <p>This access point already has a full Wi-Fi package. Nothing to do.</p>
             ) : (
               <>
-                <p>
-                  Free flash: <b>{kib(preview.overlay_free_kb)}</b> of{" "}
-                  {kib(preview.overlay_total_kb)} · Free temporary space:{" "}
-                  <b>{kib(preview.tmp_free_kb)}</b>. At least {kib(preview.min_flash_kb)} of flash
-                  and {kib(preview.min_tmp_kb)} of temporary space are needed to start. The exact
-                  need is measured after the packages are downloaded: the new and old sets, counted
-                  three times for their installed size, plus a margin.
-                </p>
-                <ul className="check-list">
-                  {preview.checks.map((c, i) => (
-                    <li key={i} className={"check-" + c.status}>
-                      <b>{tag[c.status] ?? c.status}</b> {c.name}: {c.detail}
-                    </li>
-                  ))}
-                </ul>
+                {simple ? (
+                  <p>
+                    {preview.eligible
+                      ? "There is enough free space. The old software is saved first and put back if anything goes wrong."
+                      : "Not enough free space or another check failed, so nothing will be changed."}
+                  </p>
+                ) : (
+                  <p>
+                    Free flash: <b>{kib(preview.overlay_free_kb)}</b> of{" "}
+                    {kib(preview.overlay_total_kb)} · Free temporary space:{" "}
+                    <b>{kib(preview.tmp_free_kb)}</b>. At least {kib(preview.min_flash_kb)} of flash
+                    and {kib(preview.min_tmp_kb)} of temporary space are needed to start. The exact
+                    need is measured after the packages are downloaded: the new and old sets,
+                    counted three times for their installed size, plus a margin.
+                  </p>
+                )}
+                {!simple && (
+                  <ul className="check-list">
+                    {preview.checks.map((c, i) => (
+                      <li key={i} className={"check-" + c.status}>
+                        <b>{tag[c.status] ?? c.status}</b> {c.name}: {c.detail}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {preview.eligible ? (
                   <>
                     <p>
@@ -219,14 +231,16 @@ export default function WifiPackageUpgrade({
                       restarts for a short time and clients reconnect. If Wi-Fi does not come back
                       with BSS transition support, the old package is reinstalled automatically.
                     </p>
-                    <div className="snapshot-controls">
-                      <TextInput
-                        ariaLabel="Device name"
-                        placeholder={"Type " + device.name + " to confirm"}
-                        value={typed}
-                        onChange={setTyped}
-                      />
-                    </div>
+                    {!simple && (
+                      <div className="snapshot-controls">
+                        <TextInput
+                          ariaLabel="Device name"
+                          placeholder={"Type " + device.name + " to confirm"}
+                          value={typed}
+                          onChange={setTyped}
+                        />
+                      </div>
+                    )}
                     {preview.also_upgraded.length > 0 && (
                       <Callout tone="warn">
                         This also upgrades {preview.also_upgraded.length} other{" "}
@@ -238,12 +252,14 @@ export default function WifiPackageUpgrade({
                         .
                       </Callout>
                     )}
-                    <Checkbox
-                      checked={applyNow}
-                      onChange={setApplyNow}
-                      label="Apply now: replace the package now, with a 60 second automatic rollback."
-                    />
-                    {preview.also_upgraded.length > 0 && (
+                    {!simple && (
+                      <Checkbox
+                        checked={applyNow}
+                        onChange={setApplyNow}
+                        label="Apply now: replace the package now, with a 60 second automatic rollback."
+                      />
+                    )}
+                    {!simple && preview.also_upgraded.length > 0 && (
                       <Checkbox
                         checked={extraAck}
                         onChange={setExtraAck}
@@ -253,7 +269,11 @@ export default function WifiPackageUpgrade({
                     <Checkbox
                       checked={ack}
                       onChange={setAck}
-                      label="I understand Wi-Fi restarts on this device and its clients reconnect."
+                      label={
+                        simple
+                          ? "Wi-Fi restarts for a short time and devices reconnect. Go ahead."
+                          : "I understand Wi-Fi restarts on this device and its clients reconnect."
+                      }
                     />
                     <div className="snapshot-controls">
                       <Button variant="primary" disabled={!canStart} onClick={() => void start()}>

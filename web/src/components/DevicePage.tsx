@@ -819,7 +819,7 @@ export default function DevicePage({
             onChanged={onChanged}
           />
           {role === "admin" && device.has_key && device.role !== "router" && (
-            <WifiPackageUpgrade device={device} onChanged={onChanged} />
+            <WifiPackageUpgrade device={device} onChanged={onChanged} simple={simple} />
           )}
           <details className="table-card plan-details">
             <summary className="table-meta">

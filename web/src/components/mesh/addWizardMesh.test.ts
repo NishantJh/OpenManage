@@ -341,7 +341,7 @@ describe("AddWizardMeshStep & AddApWizard (MJ2)", () => {
     expect(partnerHtml).toContain('value="Home Wi-Fi"');
   });
 
-  it("6. displays wpad mismatch blocker with swap-first guidance and refuses commit when ready is false", () => {
+  it("6. displays wpad mismatch blocker with automatic-update guidance and refuses commit when ready is false", () => {
     const blockedPlan: MeshGroupPlan = {
       device_id: newAp.id,
       mode: "join",
@@ -375,7 +375,7 @@ describe("AddWizardMeshStep & AddApWizard (MJ2)", () => {
     );
     expect(blockedHtml).toContain("Cannot save yet");
     expect(blockedHtml).toContain("wpad-mesh");
-    expect(blockedHtml).toContain("Swap the Wi-Fi package on the mismatched access point first");
+    expect(blockedHtml).toContain("updates the Wi-Fi software on the access point that differs");
     expect(blockedHtml).toContain('disabled=""');
 
     const beforeDetails = blockedHtml.split("<details")[0];
