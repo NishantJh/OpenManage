@@ -13,6 +13,7 @@ import (
 // MJ1: the read derives groups from the store and never writes. A roaming run and a stored
 // wireless backhaul link are the two sources the handoff names.
 func TestMeshGroupsDeriveFromRoamingRunWithoutWriting(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	entries, err := json.Marshal([]roamingEntry{
@@ -49,6 +50,7 @@ func TestMeshGroupsDeriveFromRoamingRunWithoutWriting(t *testing.T) {
 }
 
 func TestMeshGroupsDeriveFromBackhaulLinkWithoutWriting(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `INSERT INTO network_links(child_kind,child_id,parent_kind,parent_id,medium,state)
@@ -83,6 +85,7 @@ func TestMeshGroupsDeriveFromBackhaulLinkWithoutWriting(t *testing.T) {
 // MJ1: the commit writes only the group rows and one audit event, and leaves the new member
 // pending until the hand-off steps run.
 func TestMeshGroupCommitWritesGroupAndAudit(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	var userID string

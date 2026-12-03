@@ -69,6 +69,7 @@ func storedStays(t *testing.T, a *app) []stayRow {
 }
 
 func TestRoomStaysLifecycleInDB(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	putTestLayout(t, a, ids)
 	p := phone(1)
@@ -139,6 +140,7 @@ func TestRoomStaysLifecycleInDB(t *testing.T) {
 
 // The API names clients by hashed ID, label and masked hint only, and any signed-in role reads it.
 func TestRoomStaysAPIHasNoMACAndAllowsEveryRole(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	putTestLayout(t, a, ids)
 	p := phone(2)
@@ -173,6 +175,7 @@ func TestRoomStaysAPIHasNoMACAndAllowsEveryRole(t *testing.T) {
 }
 
 func TestRoomStaysSkipHiddenClients(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	putTestLayout(t, a, ids)
 	p := phone(3)
@@ -202,6 +205,7 @@ func TestRoomStaysSkipHiddenClients(t *testing.T) {
 // A pin is the map's manual room and applies while the device is connected too, so the stay
 // follows the pin rather than the access point.
 func TestRoomStaysFollowPinWhileConnected(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	putTestLayout(t, a, ids)
 	ctx := context.Background()
@@ -231,6 +235,7 @@ func TestRoomStaysFollowPinWhileConnected(t *testing.T) {
 
 // Without floor plan rooms nothing is recorded, and a plan edit that removes the room closes it.
 func TestRoomStaysNeedRoomsOnThePlan(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	p := phone(4)
 	t0 := time.Now().Truncate(time.Second)
@@ -254,6 +259,7 @@ func TestRoomStaysNeedRoomsOnThePlan(t *testing.T) {
 }
 
 func TestRoomStaysRetentionAndCascade(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	putTestLayout(t, a, ids)
 	ctx := context.Background()
@@ -286,6 +292,7 @@ func TestRoomStaysRetentionAndCascade(t *testing.T) {
 // The R3 hysteresis reaches the stays through the stored estimate: a weak lead moves nothing,
 // a sustained lead moves the stay after the hold.
 func TestRoomStaysFollowStoredEstimate(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	putTestLayout(t, a, ids)
 	ctx := context.Background()

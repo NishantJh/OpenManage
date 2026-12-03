@@ -32,7 +32,12 @@ const batchUndoableSQL = `c.status='applied' AND c.editor_batch AND c.undo_of IS
 // editable and an originally unset option is one that may be removed, or a section op has
 // the saved target ID/values/order needed to invert it.
 func batchItemsRestorable(items []configBatchItem) bool {
+	real := 0
 	for _, item := range items {
+		if isNoOpBatchItem(item) {
+			continue
+		}
+		real++
 		if isSectionOpItem(item) {
 			if _, err := invertSectionBatchItem(item); err != nil {
 				return false
@@ -44,7 +49,7 @@ func batchItemsRestorable(items []configBatchItem) bool {
 			return false
 		}
 	}
-	return len(items) > 0
+	return real > 0
 }
 
 type batchUndoRequest struct {

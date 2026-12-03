@@ -9,6 +9,7 @@ import (
 // store instead of staying unknown.
 
 func TestMeshRefreshStoresPeerAndLinkHealth(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `INSERT INTO device_records(device_id,category,entity,key,fields,source,read_at)
@@ -43,6 +44,7 @@ func TestMeshRefreshStoresPeerAndLinkHealth(t *testing.T) {
 }
 
 func TestMeshRefreshNoMeshStaysUnknown(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	res := a.refreshDeviceWith(ctx, ids["AP1"], func(context.Context, string) (refreshRead, error) {

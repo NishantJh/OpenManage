@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -120,6 +121,9 @@ func undoInputsWithSections(cfg uciConfig, live map[string][]uciConfigSection, f
 			inputs = append(inputs, inv)
 			continue
 		}
+		if isNoOpBatchItem(item) {
+			continue // the batch left this value as it was: nothing to put back
+		}
 		f, ok := settingsField(item.Setting)
 		if !ok || !batchEditableField(f) {
 			return nil, false, "this setting can no longer be edited here; use the settings editor"
@@ -143,7 +147,7 @@ func undoInputsWithSections(cfg uciConfig, live map[string][]uciConfigSection, f
 		if requiresExistingValueUnlock(f, current) {
 			return nil, false, "the setting is locked; use the settings editor"
 		}
-		if f.Risk == riskDisruptive {
+		if undoDisturbsClients(f) {
 			disruptive = true
 		}
 		inputs = append(inputs, in)
@@ -152,6 +156,22 @@ func undoInputsWithSections(cfg uciConfig, live map[string][]uciConfigSection, f
 		return nil, false, "nothing to undo"
 	}
 	return inputs, disruptive, ""
+}
+
+// isNoOpBatchItem is a plain setting row whose new value equals the old one (for example
+// qdisc cake->cake). Undo skips it: it changed nothing, and re-setting it is a 409.
+func isNoOpBatchItem(item configBatchItem) bool {
+	return !isSectionOpItem(item) && item.OldValue == item.NewValue
+}
+
+// undoDisturbsClients says whether putting this field back can make Wi-Fi clients
+// reconnect. SQM and flow offloading are marked disruptive for the forward change
+// (brief traffic blip) but never touch Wi-Fi, so their undo asks for no reconnect ack.
+func undoDisturbsClients(f settingField) bool {
+	if f.Risk != riskDisruptive {
+		return false
+	}
+	return !strings.HasPrefix(f.Key, "sqm.") && !strings.HasPrefix(f.Key, "firewall.@defaults[0].flow_offloading")
 }
 
 type practiceUndoRequest struct {
@@ -226,7 +246,9 @@ func (a *app) previewBatchUndo(ctx context.Context, userID, deviceID string, ori
 		return none, http.StatusBadRequest, "acknowledge that this change may make Wi-Fi clients reconnect"
 	}
 	versions := settingsVersionMap(cfg, key)
-	in := configBatchRequest{BaseVersions: versions, Changes: changes, AcknowledgeDisruption: ack}
+	// Past the gate above the client-impact question is settled (or never applied: SQM and
+	// offloading do not touch Wi-Fi), so the stored batch is marked acknowledged.
+	in := configBatchRequest{BaseVersions: versions, Changes: changes, AcknowledgeDisruption: true}
 	needsAck, msg := validateConfigBatch(in)
 	if msg != "" {
 		return none, http.StatusBadRequest, msg
