@@ -381,7 +381,7 @@ Moved on Home: the always-open troubleshooter becomes a hero button that opens i
 
 ## 5. Build slices
 
-LB fixes (2026-12-02): the SQM offer preview says "Create smart queue" when the device has no queue section. No new screens or controls.
+LB fixes (2026-12-02): the SQM offer preview says "Create smart queue" when the device has no queue section. No new screens or controls. Lab L11 fix (2026-12-03): an SQM apply is now an editor batch, so Device > Settings > history lists it with the normal Undo (dark behind `sqmUnlocked` like the offer); no new screen or control, and the offer result card gets no Undo button yet.
 
 Ids are `UX0` to `UX15` (U and S ids are taken). Each slice: one thread, one PR, Sonnet, branch named by function. Every PR follows [ui.md](ui.md) and the `ui-build-standard` skill: kit components only, tokens only, four states, side-by-side images (mockup left, build right) at 1440 and 390, light and dark, Simple and Expert, normal and stress demo, with a "Differs from mockup" list in the PR body that the thread checks before merge (auto-merge only when empty and the layout guard is green; audit section 3), `scripts/ui-control-gate.sh`, axe clean, click audit, checklist in the PR body, plan.md line. No feature removed. No URL removed. No new package.
 
