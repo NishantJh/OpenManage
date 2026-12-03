@@ -3332,7 +3332,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.GuestNetworkRun,
     ];
   }
-  if (/^\/api\/devices\/[^/]+\/wifi\/[^/]+\/key$/.test(p) && method === "GET")
+  if (/^\/api\/devices\/[^/]+\/wifi\/[^/]+\/reveal$/.test(p) && method === "POST")
     return [
       200,
       {

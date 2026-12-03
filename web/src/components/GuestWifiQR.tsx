@@ -22,9 +22,9 @@ import { navigate } from "../nav";
 
 async function loadWifiKey(deviceID: string, section: string): Promise<string> {
   const r = await apiJSON<{ key: string }>(
-    "/api/devices/" + deviceID + "/wifi/" + encodeURIComponent(section) + "/key",
-    "GET",
-    undefined,
+    "/api/devices/" + deviceID + "/wifi/" + encodeURIComponent(section) + "/reveal",
+    "POST",
+    {},
     "Could not read the password",
   );
   return r.key;

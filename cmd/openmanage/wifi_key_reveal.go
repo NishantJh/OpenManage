@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// wifiKeyReveal is the answer of GET /api/devices/{id}/wifi/{section}/key: one Wi-Fi network's
+// wifiKeyReveal is the answer of POST /api/devices/{id}/wifi/{section}/reveal: one Wi-Fi network's
 // current key, read from the stored config (the same read the guest QR uses). Admin only,
 // like LuCI, which shows the key to anyone who can open the wireless page.
 type wifiKeyReveal struct {
@@ -49,7 +49,7 @@ func wifiNetworkKey(cfg uciConfig, section string) (ssid, security, key, reason 
 	return ssid, security, key, reason, true
 }
 
-// revealWifiKey serves GET /api/devices/{id}/wifi/{section}/key. The reveal is audited before
+// revealWifiKey serves POST /api/devices/{id}/wifi/{section}/reveal. The reveal is audited before
 // the key is returned (no key in the audit row); if the audit cannot be written, no key is served.
 func (a *app) revealWifiKey(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "reveal_wifi_key") {

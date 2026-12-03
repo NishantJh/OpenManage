@@ -526,7 +526,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("DELETE /api/devices/{id}/guest-pass-keys/{key}", a.removeGuestPassKey)
 	handle("GET /api/devices/{id}/guest-pass-keys/{key}/qr.svg", a.guestPassQR)
 	handle("POST /api/devices/{id}/guest-pass-keys/{key}/send", a.sendGuestPassQR)
-	handle("GET /api/devices/{id}/wifi/{section}/key", a.revealWifiKey)
+	handle("POST /api/devices/{id}/wifi/{section}/reveal", a.revealWifiKey)
 	handle("GET /api/devices/{id}/guest-wifi/{section}/qr.svg", a.guestWifiQR)
 	handle("POST /api/devices/{id}/guest-wifi/{section}/send", a.sendGuestWifiQR)
 	handle("GET /api/chat-destinations", a.listChatDestinations)

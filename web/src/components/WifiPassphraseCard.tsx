@@ -104,9 +104,9 @@ export default function WifiPassphraseCard({
   const loadKey = useCallback(async () => {
     if (!option) throw new Error("No network chosen");
     const r = await apiJSON<{ key: string }>(
-      "/api/devices/" + option.deviceID + "/wifi/" + encodeURIComponent(option.section) + "/key",
-      "GET",
-      undefined,
+      "/api/devices/" + option.deviceID + "/wifi/" + encodeURIComponent(option.section) + "/reveal",
+      "POST",
+      {},
       "Could not read the password",
     );
     return r.key;
