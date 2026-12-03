@@ -7674,6 +7674,11 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     };
     return [201, newDev];
   }
+  m = p.match(/^\/api\/network\/mesh-groups\/([^/]+)$/);
+  if (m && method === "DELETE") {
+    if (!demoHas("mesh-join")) return [404, { error: "Not available in the demo" }];
+    return [204, {}];
+  }
   m = p.match(/^\/api\/network\/mesh-groups\/([^/]+)\/members\/([^/]+)$/);
   if (m && method === "DELETE") {
     if (!demoHas("mesh-join")) return [404, { error: "Not available in the demo" }];
