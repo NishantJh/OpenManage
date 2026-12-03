@@ -176,20 +176,30 @@ func Resolve(in Input) []Link {
 	}
 	uplink := map[string]string{}
 	uplinkWifi := map[string]bool{}
+	observedUplink := map[string]string{}
 	for _, d := range devices {
 		if d.Role == "router" {
 			continue
 		}
-		port, wifi := uplinkPort(d, confirmedPort[key(KindDevice, d.ID)], routerMAC)
-		uplink[d.ID] = port
-		uplinkWifi[d.ID] = wifi
+		if fresh[d.ID] {
+			port, wifi := uplinkPort(d, confirmedPort[key(KindDevice, d.ID)], routerMAC)
+			uplink[d.ID] = port
+			uplinkWifi[d.ID] = wifi
+			obsPort, _ := uplinkPort(d, "", routerMAC)
+			observedUplink[d.ID] = obsPort
+		} else if cp := confirmedPort[key(KindDevice, d.ID)]; cp != "" {
+			uplink[d.ID] = cp
+			uplinkWifi[d.ID] = d.Ports[cp] == PortWifi
+		}
 	}
 
 	// Rule 3: a parent is a device that learned the child's MAC on a port that is not its own
-	// uplink. Several candidates form a chain; the lowest one wins.
+	// uplink. Several candidates form a chain; the lowest one wins. Freshness is required on
+	// the observer p, not on the child x, so an offline/stale child still gets a one-sided link
+	// when a fresh observer above sees its MAC.
 	deviceCandidates := map[string][]observed{}
 	for _, x := range devices {
-		if x.Role == "router" || x.MAC == "" || !fresh[x.ID] {
+		if x.Role == "router" || x.MAC == "" {
 			continue
 		}
 		for _, p := range devices {
@@ -206,7 +216,7 @@ func Resolve(in Input) []Link {
 					continue // unknown uplink, or learned from above: proves nothing
 				}
 			}
-			if p.Ports[port] == PortWifi && meshMirror(x, p, uplink[x.ID]) {
+			if p.Ports[port] == PortWifi && fresh[x.ID] && meshMirror(x, p, uplink[x.ID]) {
 				// A two-node Wi-Fi mesh pair sees each other on its wireless uplink. Accepting
 				// both directions would make a cycle (each behind the other); accept neither and
 				// fall back to the router, where the missing BSSID read (section 7) will settle it.
@@ -217,7 +227,7 @@ func Resolve(in Input) []Link {
 	}
 	chosen := map[string]observed{}
 	for id, cands := range deviceCandidates {
-		chosen[id] = lowest(cands, byID)
+		chosen[id] = lowest(cands, byID, uplink)
 	}
 
 	// Rule 5 needs two facts: a confirmed switch on a parent port, and how many devices sit
@@ -248,14 +258,11 @@ func Resolve(in Input) []Link {
 		if _, ok := confirmed[key(KindDevice, x.ID)]; ok {
 			continue
 		}
-		if !fresh[x.ID] {
-			continue
-		}
 		o, ok := chosen[x.ID]
 		if !ok {
-			// Nobody above saw this device. Its own uplink says it is on the LAN, but not
+			// Nobody above saw this device. Its own fresh uplink says it is on the LAN, but not
 			// which port: a best guess under the router, ask later.
-			if router == nil || uplink[x.ID] == "" {
+			if !fresh[x.ID] || router == nil || uplink[x.ID] == "" {
 				continue
 			}
 			medium := MediumCable
@@ -290,7 +297,7 @@ func Resolve(in Input) []Link {
 			if o.wifi {
 				medium = MediumWifiBackhaul
 			}
-			if bothSidesAgree(x, uplink[x.ID], routerMAC) {
+			if fresh[x.ID] && bothSidesAgree(x, uplink[x.ID], routerMAC) {
 				confidence = ConfidenceBothSides
 			}
 			out = append(out, Link{
@@ -325,13 +332,14 @@ func Resolve(in Input) []Link {
 					continue
 				}
 			}
-			clientPorts[key(p.ID, port)]++
 			cands = append(cands, observed{parent: p, port: port, wifi: p.Ports[port] == PortWifi})
 		}
 		if len(cands) == 0 {
 			continue
 		}
-		clientChosen[c.ID] = lowest(cands, byID)
+		win := lowest(cands, byID, uplink)
+		clientChosen[c.ID] = win
+		clientPorts[key(win.parent.ID, win.port)]++
 	}
 	clientIDs := make([]string, 0, len(clientChosen))
 	for id := range clientChosen {
@@ -380,11 +388,11 @@ func Resolve(in Input) []Link {
 		}
 		switch l.ChildKind {
 		case KindDevice:
-			if o, ok := chosen[l.ChildID]; ok && contradicts(l, o, switchAt, confirmed) {
+			if o, ok := chosen[l.ChildID]; ok && contradicts(l, o, switchAt, confirmed, fresh[l.ChildID], observedUplink[l.ChildID]) {
 				l.State, l.Confidence = StateConflict, ConfidenceConflict
 			}
 		case KindClient:
-			if o, ok := clientChosen[l.ChildID]; ok && contradicts(l, o, switchAt, confirmed) {
+			if o, ok := clientChosen[l.ChildID]; ok && contradicts(l, o, switchAt, confirmed, false, "") {
 				l.State, l.Confidence = StateConflict, ConfidenceConflict
 			}
 		}
@@ -495,39 +503,63 @@ func uplinkPort(d Device, confirmed, routerMAC string) (string, bool) {
 	return cabled, false
 }
 
-// lowest picks the deepest candidate: the one that is not seen by another candidate. The
-// router is always above every other device, so it loses to any non-router candidate; after
-// that the pairwise checks pick the device that is not seen by the other. When two candidates
-// are unrelated (neither FDB lists the other) or share a table size, the tie-break is the
-// smaller forwarding table, then input order (devices are sorted by name and id), so the
-// answer is stable across polls.
-func lowest(cands []observed, byID map[string]Device) observed {
-	best := cands[0]
-	for _, c := range cands[1:] {
-		bestDev, cDev := byID[best.parent.ID], byID[c.parent.ID]
-		if bestDev.Role == "router" && cDev.Role != "router" {
-			best = c
-			continue
-		}
-		if cDev.Role == "router" && bestDev.Role != "router" {
-			continue
-		}
-		if cDev.MAC != "" {
-			if _, ok := bestDev.FDB[cDev.MAC]; ok {
-				best = c
+// lowest picks the deepest candidate independently of slice order: each candidate is scored by
+// how many other candidates it sees on a non-uplink port (0 = deepest). Ties break by
+// non-router over router, then smaller forwarding table, then device ID.
+func lowest(cands []observed, byID map[string]Device, uplink map[string]string) observed {
+	seesCount := func(idx int) int {
+		dev := byID[cands[idx].parent.ID]
+		n := 0
+		for j := range cands {
+			if j == idx {
 				continue
 			}
-		}
-		if bestDev.MAC != "" {
-			if _, ok := cDev.FDB[bestDev.MAC]; ok {
+			other := byID[cands[j].parent.ID]
+			if other.MAC == "" {
 				continue
 			}
+			port, ok := dev.FDB[other.MAC]
+			if !ok {
+				continue
+			}
+			if dev.Role != "router" && dev.Ports[port] != PortWifi {
+				up := uplink[dev.ID]
+				if up == "" || up == port {
+					continue
+				}
+			}
+			n++
 		}
-		if len(cDev.FDB) < len(bestDev.FDB) {
-			best = c
+		return n
+	}
+	bestIdx := 0
+	bestSees := seesCount(0)
+	for i := 1; i < len(cands); i++ {
+		s := seesCount(i)
+		if s != bestSees {
+			if s < bestSees {
+				bestIdx, bestSees = i, s
+			}
+			continue
+		}
+		bestDev, cDev := byID[cands[bestIdx].parent.ID], byID[cands[i].parent.ID]
+		if (bestDev.Role == "router") != (cDev.Role == "router") {
+			if cDev.Role != "router" {
+				bestIdx, bestSees = i, s
+			}
+			continue
+		}
+		if len(cDev.FDB) != len(bestDev.FDB) {
+			if len(cDev.FDB) < len(bestDev.FDB) {
+				bestIdx, bestSees = i, s
+			}
+			continue
+		}
+		if cDev.ID < bestDev.ID {
+			bestIdx, bestSees = i, s
 		}
 	}
-	return best
+	return cands[bestIdx]
 }
 
 // bothSidesAgree reports rule 3 from the child's side too: the child learned the router's MAC
@@ -555,9 +587,13 @@ func meshMirror(x, p Device, uplink string) bool {
 
 // contradicts reports whether fresh evidence disagrees with a confirmed row. A confirmed
 // link with no current evidence is not a contradiction: the device may simply be offline.
-// For a switch parent, an empty switchAt means "no switch is named on that port", which is
-// "cannot tell", not a contradiction; only a different, unrelated switch contradicts it.
-func contradicts(l Link, o observed, switchAt map[string]string, confirmed map[string]Link) bool {
+// A fresh child whose observed uplink port disagrees with a confirmed ChildPort is a conflict.
+// For a switch parent, if no switch is named on the observed port we still check whether the
+// confirmed switch itself has a known device parent/port that disagrees with the observed one.
+func contradicts(l Link, o observed, switchAt map[string]string, confirmed map[string]Link, childFresh bool, childObsUplink string) bool {
+	if childFresh && l.ChildPort != "" && childObsUplink != "" && !strings.EqualFold(l.ChildPort, childObsUplink) {
+		return true
+	}
 	switch l.ParentKind {
 	case KindDevice:
 		if o.parent.ID != l.ParentID {
@@ -573,7 +609,15 @@ func contradicts(l Link, o observed, switchAt map[string]string, confirmed map[s
 	case KindSwitch:
 		observed := switchAt[key(o.parent.ID, o.port)]
 		if observed == "" {
-			return false // no switch named on the observed port: cannot tell
+			if swDev, swPort, ok := switchRootDevice(confirmed, l.ParentID); ok {
+				if swDev != o.parent.ID {
+					return true
+				}
+				if swPort != "" && o.port != "" && !strings.EqualFold(swPort, o.port) {
+					return true
+				}
+			}
+			return false // no switch named on the observed port and switch parent not contradictory
 		}
 		if observed == l.ParentID {
 			return false
@@ -585,6 +629,26 @@ func contradicts(l Link, o observed, switchAt map[string]string, confirmed map[s
 		return true
 	}
 	return false
+}
+
+// switchRootDevice walks confirmed switch links upward to find the device and port a switch
+// ultimately attaches to.
+func switchRootDevice(confirmed map[string]Link, switchID string) (deviceID, port string, ok bool) {
+	id := switchID
+	for i := 0; i < 64; i++ {
+		l, found := confirmed[key(KindSwitch, id)]
+		if !found {
+			return "", "", false
+		}
+		if l.ParentKind == KindDevice {
+			return l.ParentID, l.ParentPort, true
+		}
+		if l.ParentKind != KindSwitch || l.ParentID == "" || l.ParentID == id {
+			return "", "", false
+		}
+		id = l.ParentID
+	}
+	return "", "", false
 }
 
 // switchBelow walks the user's confirmed switch chain from childID upward and reports whether

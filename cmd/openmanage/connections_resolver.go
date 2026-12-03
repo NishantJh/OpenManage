@@ -95,11 +95,15 @@ func (a *app) linkNetworkInput(ctx context.Context) (connections.Input, []linkEv
 			Ports: obs.Kinds, FDB: obs.FDB, ReadAt: atBy[d.ID],
 		})
 	}
+	confirmedPort := map[string]string{}
 	for _, l := range confirmed {
 		// Only user-set rows are "confirmed" input. Resolver-owned rows (inferred/unknown)
 		// must be recomputed, not copied back as if the user had set them.
 		if l.State != linkConfirmed && l.State != linkConflict {
 			continue
+		}
+		if l.ChildKind == linkDevice && l.ChildPort != "" {
+			confirmedPort[l.ChildID] = l.ChildPort
 		}
 		in.Confirmed = append(in.Confirmed, connections.Link{
 			ChildKind: l.ChildKind, ChildID: l.ChildID, ChildPort: l.ChildPort,
@@ -107,7 +111,7 @@ func (a *app) linkNetworkInput(ctx context.Context) (connections.Input, []linkEv
 			Medium: l.Medium, State: l.State, Confidence: l.Confidence, Source: l.Source,
 		})
 	}
-	return in, deviceLinkEvidence(devices, obsBy, atBy, macByDevice, in.Now), nil
+	return in, deviceLinkEvidence(devices, obsBy, atBy, macByDevice, confirmedPort, in.Now), nil
 }
 
 // linkDeviceMACs resolves each device's management MAC from stored neighbour tables, router
@@ -134,11 +138,35 @@ func linkDeviceMACs(devices []linkDeviceRow, obsBy map[string]vlanObservation) m
 	return out
 }
 
+// evidenceUplinkPort matches connections.uplinkPort: confirmed child_port, then the port where
+// the router's MAC was learned, then a lone ethernet/conduit port. Empty means unknown.
+func evidenceUplinkPort(obs vlanObservation, confirmed, routerMAC string) string {
+	if confirmed != "" {
+		return confirmed
+	}
+	if routerMAC != "" {
+		if port, ok := obs.FDB[routerMAC]; ok {
+			return port
+		}
+	}
+	cabled := ""
+	for name, kind := range obs.Kinds {
+		if kind != "ethernet" && kind != "conduit" {
+			continue
+		}
+		if cabled != "" {
+			return ""
+		}
+		cabled = name
+	}
+	return cabled
+}
+
 // deviceLinkEvidence turns forwarding rows into evidence about enrolled devices. Client MACs
 // are left for C8, where wired clients become persistent links; Wi-Fi clients stay in
 // wifi_client_state. The evidence carries the device observation's read time, never the time
 // this loop happens to run; an observation older than the resolver's stale window is skipped.
-func deviceLinkEvidence(devices []linkDeviceRow, obsBy map[string]vlanObservation, atBy map[string]time.Time, macByDevice map[string]string, now time.Time) []linkEvidence {
+func deviceLinkEvidence(devices []linkDeviceRow, obsBy map[string]vlanObservation, atBy map[string]time.Time, macByDevice, confirmedPort map[string]string, now time.Time) []linkEvidence {
 	macToDevice := map[string]string{}
 	routerMAC := ""
 	for _, d := range devices {
@@ -159,14 +187,17 @@ func deviceLinkEvidence(devices []linkDeviceRow, obsBy map[string]vlanObservatio
 			continue // no read time or stale: not fresh evidence
 		}
 		// Entries on a device's own uplink port came from above it; they say nothing about a
-		// device below (rule 3). A router has no uplink inside this LAN.
+		// device below (rule 3). A router has no uplink inside this LAN. When a non-router's
+		// uplink is unknown, skip non-Wi-Fi observations so we never record reversed evidence.
 		uplink := ""
-		if parent.Role != "router" && routerMAC != "" {
-			uplink = obs.FDB[routerMAC]
+		if parent.Role != "router" {
+			uplink = evidenceUplinkPort(obs, confirmedPort[parent.ID], routerMAC)
 		}
 		for mac, port := range obs.FDB {
-			if uplink != "" && port == uplink {
-				continue
+			if parent.Role != "router" && obs.Kinds[port] != connections.PortWifi {
+				if uplink == "" || port == uplink {
+					continue
+				}
 			}
 			child, ok := macToDevice[strings.ToLower(mac)]
 			if !ok || child == parent.ID {

@@ -298,7 +298,7 @@ func TestResolveStaleEvidence(t *testing.T) {
 func TestResolveWiredClients(t *testing.T) {
 	in := Input{Now: testNow, Clients: []Client{{ID: "c1", MAC: testClientMAC}, {ID: "c2", MAC: "aa:00:00:00:00:21"}}, Devices: []Device{
 		dev("router", testRouterMAC, "router", ports("lan1", "lan4"), map[string]string{
-			testClientMAC: "lan4", "aa:00:00:00:00:21": "lan4"}),
+			testAP1MAC: "lan4", testClientMAC: "lan4", "aa:00:00:00:00:21": "lan4"}),
 		dev("a1", testAP1MAC, "access_point", ports("lan1", "lan2"), map[string]string{testRouterMAC: "lan1", testClientMAC: "lan2"}),
 		dev("a2", testAP2MAC, "access_point", ports("lan1"), map[string]string{testRouterMAC: "lan1"}),
 	}}
@@ -306,7 +306,7 @@ func TestResolveWiredClients(t *testing.T) {
 	// c1 is seen on a local port of a1 and on the router's port that faces a1; the lower
 	// device (a1) wins.
 	wantParent(t, got, "c1", KindDevice, "a1", "lan2", MediumCable, StateInferred)
-	// c2 shares the router port with nobody named: two clients make a segment, so unknown.
+	// c2 shares router lan4 with a1 (no switch named): shared segment, so unknown.
 	wantParent(t, got, "c2", KindDevice, "router", "lan4", MediumCable, StateUnknown)
 }
 
@@ -427,4 +427,127 @@ func TestResolveNoRouterRoleNeedsFreshEvidence(t *testing.T) {
 	if got := Resolve(Input{Now: testNow, Devices: []Device{a, b}}); len(got) != 0 {
 		t.Fatalf("stale tables wrote links: %+v", got)
 	}
+}
+
+// H4: an offline/stale child still resolves at one-sided confidence when a fresh observer
+// above sees its MAC, and never raises a ChildPort conflict from its stale table.
+func TestResolveOfflineChildSeenByRouterGetsOneSidedLink(t *testing.T) {
+	router := dev("router", testRouterMAC, "router", ports("lan1", "lan2"), map[string]string{testAP1MAC: "lan2"})
+	staleAP := dev("ap1", testAP1MAC, "access_point", ports("lan1", "lan2"), map[string]string{testRouterMAC: "lan2"})
+	staleAP.ReadAt = testNow.Add(-10 * 24 * time.Hour)
+
+	got := linksByChild(t, Resolve(Input{Now: testNow, Devices: []Device{router, staleAP}}))
+	l, ok := got["ap1"]
+	if !ok {
+		t.Fatalf("stale child got no link: %+v", got)
+	}
+	if l.ParentID != "router" || l.ParentPort != "lan2" || l.State != StateInferred || l.Confidence != ConfidenceOneSide || l.ChildPort != "" {
+		t.Fatalf("stale child link = %+v, want router:lan2 inferred confidence=%d childPort=''", l, ConfidenceOneSide)
+	}
+
+	// Confirmed ChildPort is not marked conflict by a stale child's old FDB.
+	confirmed := []Link{{
+		ChildKind: KindDevice, ChildID: "ap1", ChildPort: "lan1",
+		ParentKind: KindDevice, ParentID: "router", ParentPort: "lan2",
+		Medium: MediumCable, State: StateConfirmed,
+	}}
+	gotConf := linksByChild(t, Resolve(Input{Now: testNow, Devices: []Device{router, staleAP}, Confirmed: confirmed}))
+	if gotConf["ap1"].State != StateConfirmed {
+		t.Fatalf("stale child raised false ChildPort conflict: %+v", gotConf["ap1"])
+	}
+}
+
+// M3: contradicts checks ChildPort for a fresh child and checks a confirmed switch's own known
+// parent when no switch is named on the observed port, while keeping switch chains clean.
+func TestResolveContradictsChildPortAndSwitchParent(t *testing.T) {
+	router := dev("router", testRouterMAC, "router", ports("lan1", "lan2"), map[string]string{testAP1MAC: "lan2"})
+	ap := dev("ap1", testAP1MAC, "access_point", ports("lan1", "lan4"), map[string]string{testRouterMAC: "lan4"})
+
+	// Case 1: ChildPort changed from confirmed lan1 to observed lan4.
+	got := linksByChild(t, Resolve(Input{
+		Now:     testNow,
+		Devices: []Device{router, ap},
+		Confirmed: []Link{{
+			ChildKind: KindDevice, ChildID: "ap1", ChildPort: "lan1",
+			ParentKind: KindDevice, ParentID: "router", ParentPort: "lan2",
+			Medium: MediumCable, State: StateConfirmed,
+		}},
+	}))
+	if got["ap1"].State != StateConflict {
+		t.Fatalf("ChildPort mismatch = %+v, want conflict", got["ap1"])
+	}
+
+	// Case 2: Confirmed AP -> swA, swA -> router:lan1, but fresh router sees AP on lan2 (no switch named on lan2).
+	gotSw := linksByChild(t, Resolve(Input{
+		Now:     testNow,
+		Devices: []Device{router, ap},
+		Confirmed: []Link{
+			{ChildKind: KindSwitch, ChildID: "swA", ParentKind: KindDevice, ParentID: "router", ParentPort: "lan1", Medium: MediumCable, State: StateConfirmed},
+			{ChildKind: KindDevice, ChildID: "ap1", ParentKind: KindSwitch, ParentID: "swA", Medium: MediumCable, State: StateConfirmed},
+		},
+	}))
+	if gotSw["ap1"].State != StateConflict {
+		t.Fatalf("switch parent port mismatch = %+v, want conflict", gotSw["ap1"])
+	}
+
+	// Case 3: Switch chain Router:lan2 -> swA -> swB -> ap1 stays confirmed (clean).
+	gotChain := linksByChild(t, Resolve(Input{
+		Now:     testNow,
+		Devices: []Device{router, ap},
+		Confirmed: []Link{
+			{ChildKind: KindSwitch, ChildID: "swA", ParentKind: KindDevice, ParentID: "router", ParentPort: "lan2", Medium: MediumCable, State: StateConfirmed},
+			{ChildKind: KindSwitch, ChildID: "swB", ParentKind: KindSwitch, ParentID: "swA", ParentPort: "port4", Medium: MediumCable, State: StateConfirmed},
+			{ChildKind: KindDevice, ChildID: "ap1", ParentKind: KindSwitch, ParentID: "swB", Medium: MediumCable, State: StateConfirmed},
+		},
+	}))
+	if gotChain["ap1"].State != StateConfirmed {
+		t.Fatalf("switch chain = %+v, want confirmed", gotChain["ap1"])
+	}
+}
+
+// M5: lowest() is independent of candidate slice order across all permutations of 3 candidates,
+// and clientPorts counts only the winning parent rather than inflating upstream ports.
+func TestResolveLowestOrderIndependentAndClientPortsCount(t *testing.T) {
+	router := dev("router", testRouterMAC, "router", ports("lan1"), map[string]string{
+		testSwitchMAC: "lan1", testAP1MAC: "lan1", testClientMAC: "lan1",
+	})
+	// sw1 sees ap1 (not router) on non-uplink port p2; sw2 sees nothing else (incomplete visibility).
+	sw1 := dev("sw1", testSwitchMAC, "access_point", ports("p1", "p2"), map[string]string{
+		testRouterMAC: "p1", testAP1MAC: "p2", testClientMAC: "p2",
+	})
+	ap1 := dev("ap1", testAP1MAC, "access_point", ports("lan1", "lan2"), map[string]string{
+		testRouterMAC: "lan1", testClientMAC: "lan2",
+	})
+	byID := map[string]Device{"router": router, "sw1": sw1, "ap1": ap1}
+	uplink := map[string]string{"sw1": "p1", "ap1": "lan1"}
+	cands := []observed{
+		{parent: router, port: "lan1"},
+		{parent: sw1, port: "p2"},
+		{parent: ap1, port: "lan2"},
+	}
+	perms := [][3]int{{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}}
+	for _, p := range perms {
+		win := lowest([]observed{cands[p[0]], cands[p[1]], cands[p[2]]}, byID, uplink)
+		if win.parent.ID != "ap1" || win.port != "lan2" {
+			t.Fatalf("perm %v: lowest = %s:%s, want ap1:lan2", p, win.parent.ID, win.port)
+		}
+	}
+
+	// Client count accuracy: c1 sits behind ap1 (seen by router:lan1 and ap1:lan2) and c2 sits
+	// directly on router:lan1 (with ap1 having no MAC so portDevices[router:lan1]==0).
+	// router:lan1 has only 1 winning client (c2), so c2 must stay StateInferred (not StateUnknown).
+	const client2MAC = "aa:00:00:00:00:21"
+	r2 := dev("router", testRouterMAC, "router", ports("lan1"), map[string]string{
+		testClientMAC: "lan1", client2MAC: "lan1",
+	})
+	apNoMAC := dev("ap1", "", "access_point", ports("lan1", "lan2"), map[string]string{
+		testRouterMAC: "lan1", testClientMAC: "lan2",
+	})
+	got := linksByChild(t, Resolve(Input{
+		Now:     testNow,
+		Devices: []Device{r2, apNoMAC},
+		Clients: []Client{{ID: "c1", MAC: testClientMAC}, {ID: "c2", MAC: client2MAC}},
+	}))
+	wantParent(t, got, "c1", KindDevice, "ap1", "lan2", MediumCable, StateInferred)
+	wantParent(t, got, "c2", KindDevice, "router", "lan1", MediumCable, StateInferred)
 }
