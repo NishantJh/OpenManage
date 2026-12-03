@@ -359,3 +359,15 @@ func TestResolveMeshPairHasNoCycle(t *testing.T) {
 		}
 	}
 }
+
+// Lab 2026-12-03: both mesh nodes saw each other on the wireless port. With matching MACs the
+// AP still gets a Wi-Fi best-guess link under the router (probe: bridge MAC, not ARP MAC).
+func TestResolveMeshPairWithProbeMACWritesWifiLink(t *testing.T) {
+	r := dev("router", testRouterMAC, "router", ports("lan1", "phy0-mesh0:wifi"), map[string]string{testAP1MAC: "phy0-mesh0"})
+	a := dev("a1", testAP1MAC, "access_point", ports("lan1", "phy0-mesh0:wifi"), map[string]string{testRouterMAC: "phy0-mesh0"})
+	r.Source, a.Source = SourceProbe, SourceProbe
+	l, ok := linksByChild(t, Resolve(Input{Now: testNow, Devices: []Device{r, a}}))["a1"]
+	if !ok || l.ParentID != "router" || l.Medium != MediumWifiBackhaul {
+		t.Fatalf("link = %+v ok=%v", l, ok)
+	}
+}
