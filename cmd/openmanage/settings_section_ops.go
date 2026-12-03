@@ -38,6 +38,7 @@ var sectionOpAllowedTypes = map[string]bool{
 	"dhcp/srvhost":      true,
 	"dhcp/mxhost":       true,
 	"dhcp/hostrecord":   true,
+	"sqm/queue":         true,
 }
 
 func isSectionOpKind(op string) bool {

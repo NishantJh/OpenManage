@@ -16,7 +16,7 @@ func TestParsePortProbeSend(t *testing.T) {
 	cases := map[string]probeSend{
 		"sent arping AA:BB:CC:00:00:01": {mac: "aa:bb:cc:00:00:01", method: "arping"},
 		"sent ping aa:bb:cc:00:00:02":   {mac: "aa:bb:cc:00:00:02", method: "ping"},
-		"nosender aa:bb:cc:00:00:03":    {mac: "aa:bb:cc:00:00:03", reason: "arping and ping are both missing"},
+		"nosender aa:bb:cc:00:00:03":    {mac: "aa:bb:cc:00:00:03", reason: "Install arping to use this check"},
 		"sendfailed aa:bb:cc:00:00:04":  {mac: "aa:bb:cc:00:00:04", reason: "the frame could not be sent"},
 		"noip aa:bb:cc:00:00:05":        {mac: "aa:bb:cc:00:00:05", reason: "the LAN bridge has no address"},
 		"nobridge":                      {reason: "no LAN bridge"},
@@ -27,6 +27,26 @@ func TestParsePortProbeSend(t *testing.T) {
 		if got := parsePortProbeSend(out); got != want {
 			t.Errorf("%q = %+v, want %+v", out, got, want)
 		}
+	}
+}
+
+// Stock OpenWrt 25.12 has no arping and a BusyBox ping that rejects -b. The send command
+// must therefore try the plain broadcast ping before the iputils -b form, and must keep the
+// arping branch first for devices that have it.
+func TestPortProbeSendOperationTriesBusyBoxPingFirst(t *testing.T) {
+	t.Parallel()
+	cmd := portProbeSendOperation.command
+	arping := strings.Index(cmd, "command -v arping")
+	busy := strings.Index(cmd, "ping -c 1 -W 1 -I $b 255.255.255.255")
+	iputils := strings.Index(cmd, "ping -c 1 -W 1 -b -I $b 255.255.255.255")
+	if arping < 0 || busy < 0 || iputils < 0 {
+		t.Fatalf("send command lost a branch: %s", cmd)
+	}
+	if !(arping < busy && busy < iputils) {
+		t.Fatalf("send command order is arping=%d busybox=%d iputils=%d", arping, busy, iputils)
+	}
+	if !strings.Contains(cmd, `echo "nosender $mac"`) {
+		t.Fatal("send command must report a device with no sender")
 	}
 }
 
@@ -172,7 +192,7 @@ func TestPortProbeKeepsConfirmedAndMarksConflict(t *testing.T) {
 func TestPortProbeSkipsWithoutSender(t *testing.T) {
 	a, userID, _ := probeFixture(t)
 	a.probeDeps.send = func(context.Context, deviceTarget) (string, string, string) {
-		return "", "", "arping and ping are both missing"
+		return "", "", "Install arping to use this check"
 	}
 	rec := probeRequest(a, userID)
 	if rec.Code != http.StatusOK {
@@ -186,7 +206,7 @@ func TestPortProbeSkipsWithoutSender(t *testing.T) {
 		t.Fatalf("result = %+v", res)
 	}
 	for _, d := range res.Devices {
-		if d.Reason != "arping and ping are both missing" {
+		if d.Reason != "Install arping to use this check" {
 			t.Fatalf("reason = %+v", d)
 		}
 	}

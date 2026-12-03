@@ -230,7 +230,7 @@ Slice C3p (built 2026-11-25; the Expert button is slice N3). Passive FDB reads o
 
 ### Steps (read-only except one frame)
 
-1. **Send.** For each enrolled device A (one at a time, ~1 s apart), send one unsolicited ARP from A's own bridge, e.g. `arping -U -c 1 -I br-lan <A bridge IP>`. Source MAC = A's bridge MAC (read from `/sys/class/net/br-lan/address`, section 7). If `arping` is missing, fall back to `ping -c 1 -W 1 -b <LAN broadcast>` (same source MAC). If neither exists: mark A "not probed", fall back to passive reads. No package is installed, nothing is changed in config.
+1. **Send.** For each enrolled device A (one at a time, ~1 s apart), send one unsolicited ARP from A's own bridge, e.g. `arping -U -c 1 -I br-lan <A bridge IP>`. Source MAC = A's bridge MAC (read from `/sys/class/net/br-lan/address`, section 7). If `arping` is missing, fall back to `ping -c 1 -W 1 -I br-lan 255.255.255.255` (same source MAC). BusyBox ping sets `SO_BROADCAST` itself, so it needs no `-b`; iputils ping does, and is tried second. If neither tool sends a frame: mark A "not probed", fall back to passive reads, and say "Install arping to use this check". No package is installed, nothing is changed in config.
 2. **Wait** ~2 s so every bridge learns A.
 3. **Read.** For every other enrolled device B, read its FDB (existing read) and find A's MAC. The port B learned it on is "A is behind B's port P".
 4. **Resolve.** Store as evidence, `source = probe`. Combine across all pairs: A seen on B's uplink port = A is above or beside B; on a non-uplink port = A is below B. This is the same rule 3 as section 2, with direct, fresh data. B's port kind `wifi` = wireless backhaul. Two or more devices on one B port = shared segment, switch there (rule 5).
@@ -239,12 +239,12 @@ Slice C3p (built 2026-11-25; the Expert button is slice N3). Passive FDB reads o
 ### What it cannot do
 
 - **Switches OpenManage cannot query** (web-only, unmanaged) have no FDB to read, so which switch port a device is on still comes from the user (section 7). The probe still shows that a switch exists (several devices on one port) and which side of it each device is on.
-- A device that cannot send (no `arping`, no `ping -b`) is still seen by others' FDB, only not freshly.
+- A device that cannot send (no `arping`, and a `ping` that cannot broadcast) is still seen by others' FDB, only not freshly. The card says "Install arping to use this check".
 - Devices not enrolled are not probed; their MACs are found passively.
 
 ### Compatibility (check before build)
 
-- **OpenWrt 23.05, 24.10 and 25.12 (apk).** `arping` and `ping` are busybox applets in the stock image on all three; the package manager change (opkg to apk) does not touch them. Detect with `command -v`, never assume. `ip` and `bridge fdb` are the same on all three; `brctl showmacs` is the fallback the code already uses. Verify on one device per release before C3p ships.
+- **OpenWrt 23.05, 24.10 and 25.12 (apk).** `ping` is a BusyBox applet in the stock image on all three; `arping` is not (the lab found none on stock 25.12). BusyBox ping sends a broadcast without `-b` because it sets `SO_BROADCAST` itself; iputils ping needs `-b`. Detect with `command -v`, never assume. `ip` and `bridge fdb` are the same on all three; `brctl showmacs` is the fallback the code already uses. Verify on one device per release before C3p ships.
 - **DSA (bridge ports are real netdevs, e.g. `lan1`).** `bridge fdb show br br-lan` gives the exact port. Best case.
 - **swconfig (older targets).** The software bridge sees one `eth0.x` port for the whole switch chip, so the FDB cannot name a physical port. Where the switch driver offers an ARL table (section 7), read it after the probe frame and claim the port from it. Otherwise the probe only proves "behind this device's LAN switch": mark Best guess, ask for the port, and skip claiming a port number. Switch kind comes from board facts (device-data S14). Wi-Fi ports (`phy0-ap0` etc.) are separate netdevs and stay exact on both.
 - Devices with several bridges or VLANs: probe on the main LAN bridge only (the one holding the default route); other bridges are not probed in this slice.

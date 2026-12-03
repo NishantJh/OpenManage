@@ -342,6 +342,22 @@ describe("OB4 SQM offer gate and eligibility", () => {
       },
     });
     expect(isSqmAlreadyOn(alreadyOn)).toBe(true);
+    const namedSection = makeSqmState({
+      plan: {
+        ...makeSqmState().plan,
+        items: [
+          {
+            key: "sqm.eth1.enabled",
+            group: "Edit smart queue",
+            label: "SQM on",
+            before: "1",
+            after: "1",
+            reason: "",
+          },
+        ],
+      },
+    });
+    expect(isSqmAlreadyOn(namedSection)).toBe(true);
     expect(
       shouldShowSqmOffer({
         role: "admin",

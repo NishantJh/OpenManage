@@ -42,6 +42,7 @@ func recordDomain(category, entity string) string {
 	case category == "device",
 		category == "system" && entity == entityOffload,
 		category == "services" && entity == entityUsteerSetup,
+		category == "probe",
 		category == "wifi" && (entity == entityRadioUp || entity == entityMeshUplink || entity == entityNeighSync ||
 			entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
 			entity == entityOwnBSSID || entity == entityAPReading):
@@ -312,6 +313,34 @@ func (a *app) ingestInventoryFacts(ctx context.Context, source, deviceID string,
 	}
 	if err := a.ingestRecords(ctx, source, deviceID, w); err != nil {
 		log.Printf("firmware inventory facts could not be stored for device %s", deviceID)
+	}
+}
+
+// ingestPackageFacts stores the installed package list a Refresh read. Packages are
+// replaced as a set, so a removed package disappears; a failed read never calls this.
+func (a *app) ingestPackageFacts(ctx context.Context, source, deviceID string, pkgs []firmwarePackage) {
+	recs := make([]deviceRecord, 0, len(pkgs))
+	seen := map[string]bool{}
+	for _, p := range pkgs {
+		if p.Name == "" || seen[p.Name] {
+			continue
+		}
+		seen[p.Name] = true
+		f := map[string]string{"version": p.Version, "user_installed": strconv.FormatBool(p.UserInstalled)}
+		if p.Hold {
+			f["hold"] = "true"
+		}
+		recs = append(recs, deviceRecord{Category: "device", Entity: entityPackage, Key: p.Name, Fields: f})
+	}
+	if len(recs) == 0 {
+		return
+	}
+	w := recordWrite{
+		Records: recs, Merge: true, Changes: true,
+		Replace: func(c, e string) bool { return c == "device" && e == entityPackage },
+	}
+	if err := a.ingestRecords(ctx, source, deviceID, w); err != nil {
+		log.Printf("installed packages could not be stored for device %s", deviceID)
 	}
 }
 
