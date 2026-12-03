@@ -256,6 +256,8 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 
 ### 9.1 Buckets
 
+I3b rule last-check line (2026-12-03): `last_check` / `last_check_at` on `GET /api/ipam/auto` is derived status text (counts only, no address or MAC) kept in app memory per router, not stored; it reads the Observations and Config buckets and is empty after a restart until the next poll.
+
 Wi-Fi swap space check (2026-12-03): the staged packages' installed sizes are read live in the swap's SSH session and used only for that run's check (not stored; the run row keeps the download sizes `staged_new_kb`, `staged_old_kb`); no new store bucket or fact. Free flash and `/tmp` still come from the existing resources record.
 
 | Bucket            | Holds                                                                                                                                                                                                                                                                                                                                                                                                       | Owner table(s)                                                                                     | Fed by                                                                               |

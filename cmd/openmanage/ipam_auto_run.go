@@ -215,20 +215,34 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 			rt = &in.Routers[i]
 		}
 	}
-	if rt == nil || !otherDHCPHostsFresh(in.Routers, deviceID, now) {
+	if rt == nil {
+		return
+	}
+	if !otherDHCPHostsFresh(in.Routers, deviceID, now) {
+		a.autoNotes.set(deviceID, now, autoNoteOtherHosts)
 		return
 	}
 	a.recoverStaleAuto(ctx, deviceID)
 	_, _ = a.db.Exec(ctx, `DELETE FROM ipam_auto_attempts WHERE attempted_at < NOW() - INTERVAL '3 days'`)
 	cands, fresh := findAutoCandidates(*rt, in.Observations, in.Managed, now)
 	if !fresh {
-		return // no recent poll or snapshot: unknown, so do nothing
+		// no recent poll or snapshot: unknown, so do nothing
+		if rt.Cfg == nil {
+			a.autoNotes.set(deviceID, now, autoNoteNoConfig)
+		} else {
+			a.autoNotes.set(deviceID, now, autoNoteNoPoll)
+		}
+		return
 	}
 	if !autoObservationsComplete(in.Observations) {
+		a.autoNotes.set(deviceID, now, autoNoteTruncated)
 		return // a cached lease or neighbour list hit its cap and may be incomplete: unknown, do nothing
 	}
+	if len(cands) == 0 {
+		a.autoNotes.set(deviceID, now, autoNoteNone)
+	}
 	keep := map[int64]bool{}
-	acted := false
+	acted, early, pending := false, 0, 0
 	for _, c := range cands {
 		it, err := a.touchAutoItem(ctx, deviceID, c, keyedDigest(key, autoMACLabel, c.MAC), rule.Action, rt.Obs.ObservedAt)
 		if err != nil {
@@ -236,6 +250,9 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 		}
 		keep[it.ID] = true
 		if (it.Status != autoStatusConfirming && it.Status != autoStatusWaiting) || it.SeenCount < autoConfirmSightings {
+			if it.Status == autoStatusConfirming && it.SeenCount < autoConfirmSightings {
+				early++
+			}
 			continue // done, in flight, or not yet seen on enough polls
 		}
 		switch {
@@ -245,11 +262,22 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 			a.autoWait(ctx, rule, it, autoWaitLease)
 		case acted:
 			// One automatic change per router per pass; the rest wait for the next poll.
+			pending++
 		case a.autoCapReached(ctx, deviceID):
 			a.autoWait(ctx, rule, it, autoWaitDailyLimit)
 		default:
 			acted = a.actOnAutoCandidate(ctx, key, rule, it, c, now)
+			if !acted {
+				pending++ // backed off or waiting; tried again next poll
+			}
 		}
+	}
+	if early > 0 {
+		a.autoNotes.set(deviceID, now, autoNoteSightings(early, autoConfirmSightings, a.clientPollEvery(ctx)))
+	} else if pending > 0 {
+		a.autoNotes.set(deviceID, now, autoNotePending)
+	} else if len(cands) > 0 {
+		a.autoNotes.set(deviceID, now, "Checked: every fixed-address device found is already handled or waiting for you (see the list below).")
 	}
 	// Waiting items whose condition cleared (the lease expired, the device went away, someone
 	// fixed it by hand) are dropped; settled items stay as history.
