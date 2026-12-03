@@ -1679,8 +1679,8 @@ details[open] > summary .ui-chev {
 .ui-home-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 20px;
-  margin-bottom: 20px;
+  gap: var(--page-gap);
+  margin: 0;
 }
 .ui-home-split {
   display: grid;
@@ -2192,7 +2192,6 @@ details[open] > summary .ui-chev {
   }
   .ui-home-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
   }
   .ui-home-split {
     grid-template-columns: 1fr;
@@ -3330,6 +3329,40 @@ details.table-card > .ui-table-wrap {
   )
   > :nth-child(n) {
   margin-block: 0;
+}
+/* Structural stack (one gap token for every sibling block). The page container, and the plain
+   wrapper .ui-page-stack, are flex columns: cards, stat-tile grids, tables, callouts, banners and
+   the page header stack with exactly --page-gap and add no margins of their own. Inside a card
+   body, blocks that follow a block get the same gap. */
+.content,
+.ui-page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+}
+.content > :nth-child(n),
+.ui-page-stack > :nth-child(n) {
+  margin-block: 0;
+}
+:is(.ui-card-body, .table-card, .fp-card) > :is(.ui-card, .ui-table-wrap, .table-card, .ui-home-kpis, .ui-callout) ~ :is(.ui-card, .ui-table-wrap, .table-card, .ui-home-kpis, .ui-callout) {
+  margin-top: var(--page-gap);
+}
+/* Sub-heading for one block inside a card that holds several (tables, tile grids): it joins the
+   block below it and takes the page gap above it. */
+.ui-subhead {
+  margin: 0;
+  font: 600 var(--fs-small, 13px) var(--font);
+  color: var(--text-2);
+}
+:is(.ui-card-body, .table-card, .fp-card) > :is(.ui-table-wrap, .table-card, .ui-home-kpis, .ui-card, .ui-callout) ~ .ui-subhead {
+  margin-top: var(--page-gap);
+}
+:is(.ui-card-body, .table-card, .fp-card) > .ui-subhead + :is(.ui-table-wrap, .ui-home-kpis) {
+  margin-top: 8px;
+}
+/* A .ui-stack that holds blocks (cards, tables, tile grids) is a page stack: same token. */
+.ui-stack:has(> :is(.ui-card, .ui-table-wrap, .table-card, .ui-home-kpis)) {
+  gap: var(--page-gap);
 }
 .settings-content,
 .advanced-body,

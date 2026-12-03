@@ -87,6 +87,9 @@ export default function RoomPresence() {
         </Callout>
       ) : null}
       {data && data.rooms.length > 0 && (
+        <h3 className="ui-subhead">By room</h3>
+      )}
+      {data && data.rooms.length > 0 && (
         <DataTable<(typeof data.rooms)[number]>
           ariaLabel="Time spent per room"
           rowKey={(r) => r.room_id}
@@ -98,6 +101,9 @@ export default function RoomPresence() {
             { key: "devices", label: "Devices", render: (r) => r.clients },
           ]}
         />
+      )}
+      {data && data.clients.length > 0 && (
+        <h3 className="ui-subhead">By device</h3>
       )}
       {data && data.clients.length > 0 && (
         <DataTable<(typeof data.clients)[number]>

@@ -292,5 +292,40 @@ export function inspect(expectedTitle) {
       if (Math.abs(a.top - b.top) > 1 || Math.abs(a.height - b.height) > 1)
         out.push(`controls misaligned in a row: ${label(ctls[i])} and ${label(ctls[j])}`);
     }
+  // (p) one page-stack gap: sibling blocks (cards, tables, stat-tile grids, callouts) and every
+  // in-flow child of the page container stack with exactly --page-gap between them. A gap that
+  // differs (0 = blocks touching, or a stray margin) is a finding. Side-by-side blocks are skipped.
+  const pageGap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--page-gap")) || 0;
+  if (pageGap > 0) {
+    const BLOCK = ".ui-card, .ui-table-wrap, .table-card, .ui-home-kpis, .ui-callout, table.ui-table";
+    const inFlow = (el) => {
+      const pos = getComputedStyle(el).position;
+      return pos !== "fixed" && pos !== "absolute" && pos !== "sticky" && vis(el);
+    };
+    for (const g of document.querySelectorAll(".ui-home-kpis")) {
+      if (!vis(g)) continue;
+      const cs = getComputedStyle(g);
+      if (Math.abs(parseFloat(cs.columnGap) - pageGap) > 1 || Math.abs(parseFloat(cs.rowGap) - pageGap) > 1)
+        out.push(`stat tile gap ${cs.columnGap}/${cs.rowGap} (want ${pageGap}): ${label(g)}`);
+    }
+    const hosts = new Set([document.querySelector("#main-content")].filter(Boolean));
+    for (const b of document.querySelectorAll(BLOCK)) if (b.parentElement && !b.parentElement.closest("table")) hosts.add(b.parentElement);
+    for (const host of hosts) {
+      if (getComputedStyle(host).display === "contents") continue; // children lay out in an ancestor grid
+      const page = host.id === "main-content";
+      const kids = [...host.children].filter((k) => inFlow(k) && !k.classList.contains("sr-only"))
+        .sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top); // visual order (CSS order)
+      for (let i = 1; i < kids.length; i++) {
+        const a = kids[i - 1].getBoundingClientRect();
+        const c = kids[i].getBoundingClientRect();
+        if (!page && !(kids[i - 1].matches(BLOCK) && kids[i].matches(BLOCK))) continue;
+        if (c.left >= a.right - 1 || a.left >= c.right - 1) continue; // side by side
+        if (c.top < a.bottom - 1) continue; // overlapping layers
+        const gap = Math.round((c.top - a.bottom) * 10) / 10;
+        if (Math.abs(gap - pageGap) > 1)
+          out.push(`stack gap ${gap}px (want ${pageGap}): ${label(kids[i - 1])} then ${label(kids[i])} in ${host.tagName.toLowerCase()}.${String(host.className).split(" ")[0]}`);
+      }
+    }
+  }
   return [...new Set(out)];
 }
