@@ -9,6 +9,8 @@ Rule (Nishant, 2026-12-03): in Simple mode OpenManage never asks technical packa
 ## Design call (Nishant, 2026-12-03)
 Install the full mesh-capable wpad (`wpad-mesh-openssl`, same build on every node) on every wireless device at add time (Add AP / first contact / router setup), so a swap never comes up later. Space check first; low space = plain message, device still added, Wi-Fi link/roaming features show "needs more free space". Simple: inform only. Swap slices below stay as the fallback for devices added earlier.
 
+Lab facts (2026-12-03): AX23 had `wpad-basic-mbedtls`, router `wpad-openssl`; manual `apk del` old, `apk add wpad-mesh-openssl`, `/etc/init.d/wpad restart`, `wifi reload` worked on both. A locally fetched .apk failed UNTRUSTED, so PS0/PS1 must install from the feed (not the staged-file path `wifiSwapScript` uses today). Reports: docs/tests/lab-run-2026-12-02.md, -03.md.
+
 ## To do (slices, lab needed)
 0. **PS0 install at add time**: add step to the add-device and setup flows: pick `wpad-mesh-openssl` unless the device already runs a full `wpad-mesh-*` (then keep its lib and make later nodes match it). Reuses PS1 engine + PS3 space gate; backup first; rollback as existing. Done when a freshly added AP reports a full mesh build in the store and the mesh pre-check is `ready` with no swap.
 1. **PS1 engine**: let `wifi_package_upgrade*.go` take a wanted target (any wpad family -> `wpad-mesh-<lib>`, allowlist, never from request). Today `wifiPackageVariants` only maps basic/mini -> full of the same lib, and full builds return "nothing to upgrade". Done when: wpad-mbedtls -> wpad-mesh-openssl swap passes unit tests and lab.
