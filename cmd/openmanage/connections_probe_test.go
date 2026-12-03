@@ -51,7 +51,8 @@ func TestPortProbeSendOperationTriesBusyBoxPingFirst(t *testing.T) {
 }
 
 func TestParsePortProbeFDBShapes(t *testing.T) {
-	out := parsePortProbeFDB(`@@bridge br-lan
+	out := parsePortProbeFDB(`brport lan2 1
+@@bridge br-lan
 aa:bb:cc:00:00:01 dev lan1 master br-lan
 aa:bb:cc:00:00:02 dev wlan0 self
 aa:bb:cc:00:00:03 dev br-lan master br-lan permanent
@@ -60,14 +61,14 @@ aa:bb:cc:00:00:03 dev br-lan master br-lan permanent
 port no mac addr		is local?	ageing timer
   1	aa:bb:cc:00:00:04	no		0.00
   2	aa:bb:cc:00:00:05	yes		0.00
+  9	aa:bb:cc:00:00:07	no		0.00
 @@arl switch0
 Port 1: MAC aa:bb:cc:00:00:06 VID 1
 Port 2: MAC aa:bb:cc:00:00:01 VID 1
 `)
 	want := map[string]string{
-		"aa:bb:cc:00:00:01": "lan1", // a named bridge port wins over the ARL number
-		"aa:bb:cc:00:00:04": "1",
-		"aa:bb:cc:00:00:06": "1",
+		"aa:bb:cc:00:00:01": "lan1", // named bridge port; ARL ignored when bridge has real ports
+		"aa:bb:cc:00:00:04": "lan2", // brctl port 1 mapped via brport
 	}
 	if len(out) != len(want) {
 		t.Fatalf("FDB = %+v, want %+v", out, want)
@@ -76,6 +77,60 @@ Port 2: MAC aa:bb:cc:00:00:01 VID 1
 		if out[mac] != port {
 			t.Errorf("%s = %q, want %q (all %+v)", mac, out[mac], port, out)
 		}
+	}
+}
+
+func TestParsePortProbeFDBSwconfigFallback(t *testing.T) {
+	t.Parallel()
+	// When bridge fdb only sees the CPU/conduit port (e.g. eth0.1), swconfig ARL fills in
+	// swN:<port> entries so they cannot collide with kernel interface names.
+	conduitOnly := parsePortProbeFDB(`conduit eth0
+@@bridge br-lan
+aa:bb:cc:00:00:01 dev eth0.1 master br-lan
+@@arl switch0
+Port 1: MAC aa:bb:cc:00:00:01 VID 1
+Port 3: MAC aa:bb:cc:00:00:02 VID 1
+`)
+	want := map[string]string{
+		"aa:bb:cc:00:00:01": "sw0:1",
+		"aa:bb:cc:00:00:02": "sw0:3",
+	}
+	if len(conduitOnly) != len(want) {
+		t.Fatalf("conduitOnly = %+v, want %+v", conduitOnly, want)
+	}
+	for mac, port := range want {
+		if conduitOnly[mac] != port {
+			t.Errorf("%s = %q, want %q", mac, conduitOnly[mac], port)
+		}
+	}
+
+	// Non-br-lan bridge name is also filtered out of bridge fdb entries.
+	customBridge := parsePortProbeFDB(`brport lan3 2
+@@bridge br-xyz
+aa:bb:cc:00:00:10 dev br-xyz master br-xyz
+aa:bb:cc:00:00:11 dev lan4 master br-xyz
+@@brctl br-xyz
+port no mac addr		is local?	ageing timer
+  2	aa:bb:cc:00:00:12	no		0.00
+  7	aa:bb:cc:00:00:13	no		0.00
+`)
+	if len(customBridge) != 2 || customBridge["aa:bb:cc:00:00:11"] != "lan4" || customBridge["aa:bb:cc:00:00:12"] != "lan3" {
+		t.Fatalf("customBridge = %+v", customBridge)
+	}
+}
+
+func TestPortProbeOperationsNonBrLanFallback(t *testing.T) {
+	t.Parallel()
+	for name, cmd := range map[string]string{
+		"send": portProbeSendOperation.command,
+		"fdb":  portProbeFDBOperation.command,
+	} {
+		if !strings.Contains(cmd, "/sys/class/net/br-*") || !strings.Contains(cmd, `$d/brif`) {
+			t.Errorf("%s command missing br-* fallback: %s", name, cmd)
+		}
+	}
+	if !strings.Contains(portProbeFDBOperation.command, `brport ${p##*/}`) {
+		t.Errorf("fdb command missing brport emission: %s", portProbeFDBOperation.command)
 	}
 }
 
