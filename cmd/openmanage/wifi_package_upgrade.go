@@ -28,7 +28,9 @@ const (
 	// factor is a deliberately conservative guess for ipk/apk to unpacked size.
 	wifiPkgInstallExpansion = 3
 	wifiPkgFlashMarginKB    = 1024
-	wifiPkgTmpMarginKB      = 4096
+	// With the packages' own installed sizes the estimate is exact, so a smaller margin does.
+	wifiPkgExactMarginKB = 1024
+	wifiPkgTmpMarginKB   = 4096
 	// Before anything is downloaded the sizes are unknown, so these floors apply.
 	wifiPkgMinFlashKB = 4096
 	wifiPkgMinTmpKB   = 8192
@@ -206,22 +208,39 @@ func wifiPackagePreSpace(overlayFreeKB, tmpFreeKB int64) []upgradeCheck {
 	return checks
 }
 
-// wifiPackageFlashNeedKB is the flash room the swap needs. Staged files live in /tmp, so
-// flash holds only the installed set: the new one, or after a rollback the old one (the
-// new one is removed first), so the larger of the two plus a margin is the peak.
+// wifiPackageFlashNeedKB is the flash room the swap needs when the installed sizes could
+// not be read. Staged files live in /tmp, so flash holds only the installed set: the new
+// one, or after a rollback the old one (the new one is removed first), so the larger of
+// the two plus a margin is the peak. The download size times an expansion factor is a
+// deliberately high guess; wifiPackageFlashNeedExactKB replaces it whenever possible.
 func wifiPackageFlashNeedKB(newKB, oldKB int64) int64 {
 	return wifiPkgInstallExpansion*max(newKB, oldKB) + wifiPkgFlashMarginKB
+}
+
+// wifiPackageFlashNeedExactKB uses the installed sizes the packages declare. The swap
+// removes the old build as it adds the new set, so the net growth is new minus old; a
+// rollback needs the old build back once the new set is removed.
+func wifiPackageFlashNeedExactKB(newInstKB, oldInstKB int64) int64 {
+	return max(newInstKB-oldInstKB, oldInstKB, 0) + wifiPkgExactMarginKB
 }
 
 // wifiPackageStagedSpace is the exact check made once both sets are staged. tmpFreeKB
 // is measured after staging, so the staged files are already paid for; only the margin
 // must remain.
-func wifiPackageStagedSpace(newKB, oldKB, overlayFreeKB, tmpFreeKB int64) []upgradeCheck {
+//
+// newInstKB and oldInstKB are the installed sizes the packages declare; zero or less means
+// they could not be read, and the download size times an expansion factor is used instead.
+func wifiPackageStagedSpace(newKB, oldKB, newInstKB, oldInstKB, overlayFreeKB, tmpFreeKB int64) []upgradeCheck {
 	checks := []upgradeCheck{}
 	need := wifiPackageFlashNeedKB(newKB, oldKB)
+	how := fmt.Sprintf("largest of new %d KiB and old %d KiB staged, installed size estimated at %dx, %d KiB margin", newKB, oldKB, wifiPkgInstallExpansion, wifiPkgFlashMarginKB)
+	if newInstKB > 0 && oldInstKB > 0 {
+		need = wifiPackageFlashNeedExactKB(newInstKB, oldInstKB)
+		how = fmt.Sprintf("new set installs %d KiB, the old build frees %d KiB, %d KiB margin", newInstKB, oldInstKB, wifiPkgExactMarginKB)
+	}
 	if overlayFreeKB < need {
 		checks = append(checks, upgradeCheck{Name: "flash space for the swap", Status: "failed",
-			Detail: fmt.Sprintf("%d KiB free in flash, %d KiB needed (largest of new %d KiB and old %d KiB staged, installed size estimated at %dx, %d KiB margin)", overlayFreeKB, need, newKB, oldKB, wifiPkgInstallExpansion, wifiPkgFlashMarginKB)})
+			Detail: fmt.Sprintf("%d KiB free in flash, %d KiB needed (%s)", overlayFreeKB, need, how)})
 	} else {
 		checks = append(checks, upgradeCheck{Name: "flash space for the swap", Status: "ok",
 			Detail: fmt.Sprintf("%d KiB free in flash, %d KiB needed", overlayFreeKB, need)})
@@ -427,13 +446,22 @@ var wifiStatusOperation = operation{
 	Audit: auditBestEffort, command: "cat " + wifiPkgDir + "/status 2>/dev/null",
 }
 
+// wifiInstalledSizeShell defines sz DIR, which prints the total installed size in bytes
+// that the staged packages declare (apk: apk query Installed-Size, opkg: Installed-Size), or "bad"
+// when any file's size cannot be read.
+const wifiInstalledSizeShell = `sz() { t=0; for f in "$1"/*.apk "$1"/*.ipk; do [ -f "$f" ] || continue; ` +
+	`case "$f" in *.apk) n=${f##*/}; n=${n%%_*}; b=$(apk query --fields name,installed-size "$n" 2>/dev/null | awk '/^Installed-Size:/{print $2; exit}');; ` +
+	`*) b=$(tar -xzOf "$f" ./control.tar.gz 2>/dev/null | tar -xzO ./control 2>/dev/null | awk '/^Installed-Size:/{print $2; exit}');; esac; ` +
+	`case "$b" in ''|*[!0-9]*) echo bad; return;; esac; t=$((t+b)); done; echo $t; };`
+
 // wifiStagedListOperation lists what was downloaded and the free /tmp left.
 var wifiStagedListOperation = operation{
 	Name: "wifi_package_staged", Label: "List staged Wi-Fi packages", Class: operationRead,
 	Roles: rolesAdmin, Timeout: healthCheckTimeout, OutputLimit: 16 * 1024,
 	Audit: auditBestEffort,
 	command: "exec 2>/dev/null; echo @@new; ls -1 " + wifiPkgDir + "/new; echo @@old; ls -1 " + wifiPkgDir + "/old" +
-		"; echo @@size; du -sk " + wifiPkgDir + "/new " + wifiPkgDir + "/old; echo @@tmp; df -k /tmp; true",
+		"; echo @@size; du -sk " + wifiPkgDir + "/new " + wifiPkgDir + "/old" +
+		"; echo @@isize; " + wifiInstalledSizeShell + " echo \"new $(sz " + wifiPkgDir + "/new)\"; echo \"old $(sz " + wifiPkgDir + "/old)\"; echo @@tmp; df -k /tmp; true",
 }
 
 var (
@@ -506,6 +534,8 @@ var stagedFilePattern = regexp.MustCompile(`^[A-Za-z0-9+._~:-]{1,200}\.(ipk|apk)
 type stagedListing struct {
 	New, Old       []string
 	NewKB, OldKB   int64
+	NewInstKB      int64 // installed size the staged packages declare; 0 when unreadable
+	OldInstKB      int64
 	TmpFreeKB      int64
 	SizesRead, Bad bool
 }
@@ -543,6 +573,22 @@ func parseStagedListing(output string) stagedListing {
 			l.NewKB, l.SizesRead = kb, true
 		case wifiPkgDir + "/old":
 			l.OldKB = kb
+		}
+	}
+	for _, line := range sec["isize"] {
+		f := strings.Fields(line)
+		if len(f) != 2 {
+			continue
+		}
+		b, err := strconv.ParseInt(f[1], 10, 64)
+		if err != nil || b <= 0 || b > 1<<40 {
+			continue
+		}
+		switch f[0] {
+		case "new":
+			l.NewInstKB = (b + 1023) / 1024
+		case "old":
+			l.OldInstKB = (b + 1023) / 1024
 		}
 	}
 	_, l.TmpFreeKB = parseDF(sec["tmp"])
