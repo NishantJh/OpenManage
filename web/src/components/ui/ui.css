@@ -187,6 +187,7 @@
   margin-top: calc(var(--row-label-h) + (var(--row-ctl-h) - 32px) / 2);
 }
 .ui-field-label {
+  min-width: 0;
   line-height: 1.45;
 }
 /* Any row, grid or flex, whose children are fields: tops line up, never stretched. */
@@ -214,6 +215,7 @@
   font-weight: 600;
 }
 .ui-field-help {
+  min-width: 0;
   color: var(--muted);
   font-size: var(--fs-label);
   font-weight: 400;
@@ -1587,9 +1589,10 @@ details[open] > summary .ui-chev {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  align-items: start;
   padding: 10px 16px 4px;
 }
-.form-grid label {
+.form-grid label:not(.ui-field) {
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1602,6 +1605,11 @@ details[open] > summary .ui-chev {
 .form-grid select {
   width: 100%;
   min-width: 0;
+}
+@media (max-width: 760px) {
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .settings-form > label {
   display: flex;
@@ -1636,15 +1644,23 @@ details[open] > summary .ui-chev {
 .chat-destinations > .ui-callout {
   margin: 12px 16px;
 }
-.chat-destinations .audit-section form {
-  padding: 10px 16px 16px;
+.chat-destinations > .audit-section {
+  margin-top: 16px;
+  padding: 16px;
+  border-top: 1px solid var(--line-soft);
 }
-.chat-destinations .audit-section form label {
+.chat-destinations .audit-section form {
+  padding: 12px 0 0;
+}
+.chat-destinations .audit-section form label:not(.ui-field) {
   display: flex;
   flex-direction: column;
   gap: 5px;
   margin-bottom: 10px;
   min-width: 0;
+}
+.chat-destinations .audit-section form .ui-field {
+  margin-bottom: 10px;
 }
 .chat-destinations .audit-section form .tools {
   margin-top: 4px;
@@ -3196,6 +3212,13 @@ details.table-card > .ui-table-wrap {
     position: absolute;
     top: 8px;
     right: 8px;
+  }
+  .chat-destinations .audit-section .ui-table td:first-child {
+    padding-right: 0;
+  }
+  .chat-destinations .audit-section .ui-table td:last-child {
+    position: static;
+    margin-left: auto;
   }
 }
 
