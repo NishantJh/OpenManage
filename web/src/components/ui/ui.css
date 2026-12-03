@@ -1456,6 +1456,33 @@ details[open] > summary .ui-chev {
   font-size: var(--fs-small);
   vertical-align: middle;
 }
+/* Primary name columns keep enough horizontal room to wrap at word boundaries instead of
+   squeezing multi-word device/client names into one-word-per-line narrow cells (P5). */
+.ui-table td.ui-table-name {
+  min-width: 13rem;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+.ui-table td.ui-table-name > b,
+.ui-table td.ui-table-name > .ui-table-name-text {
+  display: block;
+  min-width: 12.5rem;
+  max-width: 28rem;
+  word-break: normal;
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+.ui-table td.ui-table-name > div:not(.ui-home-device) {
+  min-width: 12.5rem;
+  max-width: 28rem;
+}
+.ui-table td.ui-table-name > div b,
+.ui-table td.ui-table-name > div small {
+  display: block;
+  word-break: normal;
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+}
 :root[data-density="compact"] .ui-card-head {
   padding: var(--card-pad) var(--card-pad) 0;
 }
@@ -1693,17 +1720,29 @@ details[open] > summary .ui-chev {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 15.5rem;
+  max-width: 28rem;
+}
+.ui-home-device > span:last-child {
+  min-width: 0;
+  flex: 1 1 auto;
 }
 .ui-home-device b {
   display: block;
   color: var(--text);
   font-size: var(--fs-small);
+  word-break: normal;
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .ui-home-device small {
   display: block;
   margin-top: 1px;
   color: var(--muted);
   font-size: var(--fs-label);
+  word-break: normal;
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .ui-home-chart {
   height: 170px;

@@ -663,6 +663,7 @@ export default function DevicePage({
                       {
                         key: "client",
                         label: "Device",
+                        className: "ui-table-name",
                         render: (r) => <b>{r.name}</b>,
                       },
                       {

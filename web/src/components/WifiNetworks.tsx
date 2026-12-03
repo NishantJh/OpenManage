@@ -134,7 +134,12 @@ function NetworkCard({
             rowKey={(m) => m.device_id + ":" + m.section}
             ariaLabel={"Access points for " + n.ssid}
             columns={[
-              { key: "ap", label: "Access point", render: (m) => <b>{m.device_name}</b> },
+              {
+                key: "ap",
+                label: "Access point",
+                className: "ui-table-name",
+                render: (m) => <b>{m.device_name}</b>,
+              },
               { key: "band", label: "Band", render: (m) => bandLabel[m.band] ?? m.band },
               { key: "channel", label: "Channel", render: (m) => m.channel || "—" },
               {
