@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { heroVerdict } from "./HomeHero";
 import { pictureLayout } from "./NetworkPicture";
+import stylesCss from "../styles.css?raw";
+import uiCss from "./ui/ui.css?raw";
 
 const d = (id: string, role: "router" | "access_point", status: "online" | "offline") => ({
   id,
@@ -106,4 +108,32 @@ describe("pictureLayout boxes", () => {
         }
     });
   }
+});
+
+describe("Home hero, attention rows, and KPI tile narrow-width CSS (P1)", () => {
+  it("gives buttons and pills flex-shrink: 0 and keeps link/tile buttons shrinkable", () => {
+    expect(uiCss).toMatch(/\.ui-btn\s*\{[^}]*flex-shrink:\s*0;/);
+    expect(uiCss).toMatch(/\.ui-btn-link\s*\{[^}]*flex-shrink:\s*1;/);
+    expect(uiCss).toMatch(/\.ui-pill\s*\{[^}]*flex-shrink:\s*0;/);
+  });
+
+  it("wraps list rows and lets grow text shrink cleanly below 220px", () => {
+    expect(uiCss).toMatch(/\.ui-list-row\s*\{[^}]*flex-wrap:\s*wrap;/);
+    expect(uiCss).toMatch(/\.ui-list-grow\s*\{[^}]*flex:\s*1\s+1\s+220px;[^}]*min-width:\s*0;/);
+    expect(uiCss).toMatch(/\.ui-list-row > \.ui-cluster\s*\{[^}]*flex-shrink:\s*0;/);
+  });
+
+  it("wraps KPI footers and keeps min-width: 0 on KPI and legend text", () => {
+    expect(uiCss).toMatch(/\.ui-kpi\s*\{[^}]*min-width:\s*0;/);
+    expect(uiCss).toMatch(/\.ui-kpi-label\s*\{[^}]*min-width:\s*0;/);
+    expect(uiCss).toMatch(/\.ui-kpi-foot\s*\{[^}]*flex-wrap:\s*wrap;[^}]*min-width:\s*0;/);
+    expect(uiCss).toMatch(/\.ui-home-legend > span:last-child\s*\{[^}]*min-width:\s*0;/);
+    expect(stylesCss).toMatch(/\.home-wifi-kpi-foot\s*\{[^}]*min-width:\s*0;/);
+  });
+
+  it("keeps Home hero headline line-height and narrow-desktop grid roomy", () => {
+    expect(stylesCss).toMatch(/\.home-hero-text\s*\{[^}]*min-width:\s*0;/);
+    expect(stylesCss).toMatch(/\.home-hero h2\s*\{[^}]*32px\/1\.28/);
+    expect(stylesCss).toMatch(/@media\s*\(max-width:\s*1100px\)\s*\{\s*\.home-hero\s*\{/);
+  });
 });

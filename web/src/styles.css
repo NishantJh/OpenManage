@@ -2550,6 +2550,7 @@ tr.selected td {
   align-items: center;
   gap: 9px;
   min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--gray-138);
 }
@@ -3266,12 +3267,40 @@ td:nth-child(4) {
 .roaming-details small {
   overflow-wrap: anywhere;
 }
+.advisor-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 18px;
+  font-size: var(--fs-small);
+  border-bottom: 1px solid var(--line-soft);
+}
+.advisor-meta-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
 .wifi-advisor .roaming-details {
-  padding: 0 16px 12px;
+  padding: 0 18px 12px;
 }
 .wifi-advisor .roaming-details small {
   display: block;
   margin-top: 4px;
+}
+.advisor-also {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.advisor-evidence {
+  display: grid;
+  gap: 2px;
+}
+.advisor-evidence small {
+  overflow-wrap: anywhere;
 }
 .activity-window {
   position: fixed;
@@ -3529,7 +3558,7 @@ td:nth-child(4) {
 
 .usage-devices {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
   gap: 16px;
   align-items: start;
 }
@@ -3549,19 +3578,19 @@ td:nth-child(4) {
   border-bottom: 1px solid var(--line-soft);
 }
 .usage-device-title {
+  flex: 1 1 auto;
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 .usage-device-name {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
+  min-width: 0;
   font-weight: 700;
   font-size: 14.5px;
   color: var(--text);
   text-align: left;
+  overflow-wrap: anywhere;
 }
 .usage-device-meta {
   font-size: 11.5px;
@@ -3574,6 +3603,7 @@ td:nth-child(4) {
 .usage-device-head .ui-pill {
   margin-left: auto;
   flex: none;
+  flex-shrink: 0;
 }
 .usage-device-stats {
   display: grid;
@@ -3886,6 +3916,7 @@ td:nth-child(4) {
 .network-switch-text {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .network-switch-row:first-of-type {
   border-top: 0;
@@ -3998,6 +4029,7 @@ td:nth-child(4) {
   flex: 1 1 340px;
   max-width: 720px;
   line-height: 1.55;
+  font-size: var(--fs-body);
 }
 .optimize-head .ui-btn {
   flex: none;
@@ -5447,6 +5479,9 @@ td:nth-child(4) {
     radial-gradient(520px 300px at 88% 10%, #2bb673, transparent 70%),
     linear-gradient(120deg, #1d6fd8, #4a4ee0);
 }
+.home-hero-text {
+  min-width: 0;
+}
 .home-hero-eye {
   display: flex;
   align-items: center;
@@ -5456,7 +5491,7 @@ td:nth-child(4) {
 }
 .home-hero h2 {
   margin: 8px 0;
-  font: 800 32px/1.24 var(--font);
+  font: 800 32px/1.28 var(--font);
   letter-spacing: -0.03em;
   color: #fff;
 }
@@ -5464,7 +5499,7 @@ td:nth-child(4) {
   display: block;
 }
 .home-hero h2 span + span {
-  margin-top: 2px;
+  margin-top: 4px;
 }
 .home-hero p {
   margin: 0 0 20px;
@@ -5494,6 +5529,11 @@ td:nth-child(4) {
 }
 .home-hero .ui-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.24);
+}
+@media (max-width: 1100px) {
+  .home-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
 }
 @media (max-width: 760px) {
   .home-hero {
@@ -5634,12 +5674,12 @@ td:nth-child(4) {
 .home-cols {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr);
-  gap: 20px;
+  gap: var(--page-gap);
   align-items: start;
 }
 .home-col {
   display: grid;
-  gap: 20px;
+  gap: var(--page-gap);
   min-width: 0;
 }
 
@@ -5745,8 +5785,6 @@ td:nth-child(4) {
 }
 .home-col .ui-home-kpis {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 0;
 }
 .home-devlist {
   list-style: none;
@@ -5790,7 +5828,6 @@ td:nth-child(4) {
 @media (max-width: 900px) {
   .home-cols {
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
   }
   .home-col {
     display: contents;
@@ -6067,10 +6104,12 @@ td:nth-child(4) {
   min-width: 0;
 }
 .live-flow-device-name {
+  min-width: 0;
+  max-width: 100%;
   font-weight: 600;
   font-size: var(--fs-body);
   color: var(--text);
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .live-flow-device-ip {
   font-size: var(--fs-label);
@@ -7115,10 +7154,14 @@ progress.easy-spinner:indeterminate {
 /* Wi-Fi quality on Home (QS3) and Expert "Why?" drawer (QS4) */
 .home-wifi-kpi-foot {
   width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
+}
+.home-wifi-kpi-foot > span {
+  min-width: 0;
 }
 .home-wifi-quality-row {
   display: flex;
@@ -7126,9 +7169,11 @@ progress.easy-spinner:indeterminate {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
 }
 .home-wifi-quality-note {
   display: block;
+  min-width: 0;
   color: var(--muted);
   font-size: var(--fs-label);
   line-height: 1.4;
