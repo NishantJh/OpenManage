@@ -582,17 +582,20 @@
 }
 .ui-card-title h2 {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 0;
   font-size: var(--fs-h3);
   font-weight: var(--fw-bold);
   color: var(--text);
+  overflow-wrap: break-word;
 }
 .ui-card-title p {
   margin: 3px 0 0;
   color: var(--muted);
   font-size: var(--fs-small);
+  overflow-wrap: break-word;
 }
 .ui-card-action {
   flex: none;
