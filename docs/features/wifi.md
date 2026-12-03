@@ -14,6 +14,7 @@ Without OpenManage: install `usteer` and `nrsyncd`, write roaming settings per A
 - **Channel suggestions** from data OpenManage collects on your network. Automatic channel updates are optional and need OpenManage running ([install notes](../install.md#windows-exe)).
 - **Home Assistant** placement hints, smart-home and Zigbee tips.
 - Wi-Fi schedules and WPA3 options.
+- **See a network's password** (administrators): on a network card choose Password, then the eye button. It hides again after 30 seconds, and the copy button copies it. Each reveal is written to the Activity log without the password. Same as LuCI, which shows the key to admins.
 
 ## Map: walls, doors and range
 The coloured range on the map is an estimate from your walls and doors, not a measurement.

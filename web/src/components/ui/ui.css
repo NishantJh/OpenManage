@@ -189,6 +189,10 @@
 .ui-field-label {
   line-height: 1.45;
 }
+/* Any row, grid or flex, whose children are fields: tops line up, never stretched. */
+:where(div, section, fieldset):has(> .ui-field) {
+  align-items: start;
+}
 @media (max-width: 760px) {
   .ui-controls-row {
     --row-ctl-h: 44px;
@@ -200,6 +204,9 @@
 .ui-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* Rows hug their content at the top: when a neighbour is taller (help or error text) a
+     stretched field must not grow its label row and push the control down. */
+  align-content: start;
   gap: 5px;
   min-width: 0;
   color: var(--text-2);
@@ -3388,6 +3395,53 @@ details.table-card > .ui-table-wrap {
   }
   .ui-pw-toggle {
     right: 0;
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* SecretReveal: hidden secret with eye + copy (admin reveal, audited on the server). */
+.ui-secret-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1, 4px);
+  min-width: 0;
+}
+.ui-secret-label {
+  font-size: var(--fs-sm, 13px);
+  color: var(--muted);
+}
+.ui-secret-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ui-secret-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2, transparent);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.ui-secret-value[data-shown="false"] {
+  letter-spacing: 2px;
+  color: var(--muted);
+  user-select: none;
+}
+.ui-secret-btn {
+  position: static;
+  transform: none;
+  flex: 0 0 auto;
+}
+.ui-secret-error {
+  color: var(--bad, #c0392b);
+}
+@media (max-width: 760px) {
+  .ui-secret-btn {
     width: 44px;
     height: 44px;
   }

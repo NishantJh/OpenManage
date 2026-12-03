@@ -467,3 +467,22 @@ func TestSQMRoutesAreDarkWhileLocked(t *testing.T) {
 		}
 	}
 }
+
+// The SQM apply batch must be undoable from the settings history: every item it writes can be
+// put back (edit of an existing queue section, or the added section removed).
+func TestSQMApplyBatchItemsAreRestorable(t *testing.T) {
+	t.Parallel()
+	cfg := uciConfig{"sqm.eth1": "queue", "sqm.eth1.enabled": "0", "sqm.eth1.interface": "eth1"}
+	plan := buildSQMPlan(cfg, speedTestResult{DownMbps: 100, UpMbps: 20, IdleMs: 10, LoadedMs: 20}, sqmCPU{Cores: 4}, map[string]bool{sqmPackageScripts: true, sqmPackageCake: true})
+	var items []configBatchItem
+	for _, it := range plan.Items {
+		f, ok := settingsField(it.Key)
+		if !ok || !batchEditableField(f) {
+			t.Fatalf("plan item %s not editable", it.Key)
+		}
+		items = append(items, configBatchItem{Setting: f.Key, Label: f.Label, OldValue: it.Before, NewValue: it.After})
+	}
+	if !batchItemsRestorable(items) {
+		t.Fatalf("SQM batch cannot be undone: %+v", items)
+	}
+}
