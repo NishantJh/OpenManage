@@ -2570,7 +2570,7 @@ function demoReach(path: string): T.ReachView {
     );
   const p0 = band === "5" ? -40 : -35;
   const nLoss = 2.2;
-  const floors = { strong: -60, usable: -67, weak: -75 };
+  const floors = { strong: -65, usable: -75, weak: -82 };
   const wallDb: Record<string, number> =
     band === "5"
       ? {

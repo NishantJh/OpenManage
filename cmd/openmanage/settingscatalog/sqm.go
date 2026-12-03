@@ -22,14 +22,14 @@ func sqmInterfaceField(key, label, section, option string) Field {
 var SQMPage = Page{
 	Key: "sqm", Label: "Smart queue (SQM)", Group: "Network", Packages: []string{"sqm"},
 	Fields: []Field{
-		BoolField("sqm.@queue[0].enabled", "SQM on", "sqm", "@queue[0]", "enabled", RiskDisruptive, "Shape internet traffic so one busy download cannot make calls lag."),
-		sqmInterfaceField("sqm.@queue[0].interface", "Internet interface", "@queue[0]", "interface"),
-		IntField("sqm.@queue[0].download", "Download speed (kbit/s)", "sqm", "@queue[0]", "download", 0, 10000000, RiskDisruptive, "The shaped download rate; about 90% of the measured speed."),
-		IntField("sqm.@queue[0].upload", "Upload speed (kbit/s)", "sqm", "@queue[0]", "upload", 0, 10000000, RiskDisruptive, "The shaped upload rate; about 90% of the measured speed."),
-		EnumField("sqm.@queue[0].qdisc", "Queue type", "sqm", "@queue[0]", "qdisc", RiskSafe, "The queue discipline. cake is the simple, robust choice.", "cake", "fq_codel", "htb", "hfsc", "sfq", "pfifo"),
-		EnumField("sqm.@queue[0].script", "Shaping script", "sqm", "@queue[0]", "script", RiskSafe, "The SQM script. piece_of_cake.qos is the simple, robust choice.", "piece_of_cake.qos", "simple.qos", "simplest.qos", "layer_cake.qos"),
-		EnumField("sqm.@queue[0].linklayer", "Link layer", "sqm", "@queue[0]", "linklayer", RiskSafe, "The link layer overhead model. ethernet is safe for most links.", "ethernet", "atm", "none"),
-		IntField("sqm.@queue[0].overhead", "Overhead (bytes)", "sqm", "@queue[0]", "overhead", 0, 100, RiskSafe, "Per-packet overhead; 44 bytes is safe for most links."),
+		Removable(BoolField("sqm.@queue[0].enabled", "SQM on", "sqm", "@queue[0]", "enabled", RiskDisruptive, "Shape internet traffic so one busy download cannot make calls lag.")),
+		Removable(sqmInterfaceField("sqm.@queue[0].interface", "Internet interface", "@queue[0]", "interface")),
+		Removable(IntField("sqm.@queue[0].download", "Download speed (kbit/s)", "sqm", "@queue[0]", "download", 0, 10000000, RiskDisruptive, "The shaped download rate; about 90% of the measured speed.")),
+		Removable(IntField("sqm.@queue[0].upload", "Upload speed (kbit/s)", "sqm", "@queue[0]", "upload", 0, 10000000, RiskDisruptive, "The shaped upload rate; about 90% of the measured speed.")),
+		Removable(EnumField("sqm.@queue[0].qdisc", "Queue type", "sqm", "@queue[0]", "qdisc", RiskSafe, "The queue discipline. cake is the simple, robust choice.", "cake", "fq_codel", "htb", "hfsc", "sfq", "pfifo")),
+		Removable(EnumField("sqm.@queue[0].script", "Shaping script", "sqm", "@queue[0]", "script", RiskSafe, "The SQM script. piece_of_cake.qos is the simple, robust choice.", "piece_of_cake.qos", "simple.qos", "simplest.qos", "layer_cake.qos")),
+		Removable(EnumField("sqm.@queue[0].linklayer", "Link layer", "sqm", "@queue[0]", "linklayer", RiskSafe, "The link layer overhead model. ethernet is safe for most links.", "ethernet", "atm", "none")),
+		Removable(IntField("sqm.@queue[0].overhead", "Overhead (bytes)", "sqm", "@queue[0]", "overhead", 0, 100, RiskSafe, "Per-packet overhead; 44 bytes is safe for most links.")),
 	},
 }
 

@@ -1,6 +1,6 @@
 # AP-to-AP speed test
 
-Built dark behind `apSpeedUnlocked` (`cmd/openmanage/ap_speed_gate.go`). Lab step L16 flips it.
+Live: `apSpeedUnlocked` (`cmd/openmanage/ap_speed_gate.go`) opened 2026-12-03 after lab L16 PASS.
 
 ## What it does
 Admin picks a device and a second enrolled device. OpenManage runs `iperf3` between them, both directions, 8 s each, over whatever path joins them (cable or Wi-Fi link). Result: down and up Mbit/s, resent packets, a plain grade (great 500+, good 150+, ok 50+, else slow; a slow cable hints to check cable and port).

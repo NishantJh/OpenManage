@@ -174,3 +174,15 @@ test("mockup map coverage: a missing or incomplete entry is a problem", () => {
   });
   assert.deepEqual(good, []);
 });
+
+test("(o) side-by-side controls with different tops fire; aligned fields stay quiet", async () => {
+  const field = (help) =>
+    `<label class="f"><span class="l">Label</span><input class="ui-input" style="height:40px;width:200px">${help ? `<span>${help}</span>` : ""}</label>`;
+  // Broken: a stretched grid item whose rows stretch, so the shorter field's label row grows.
+  const css = `<style>.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.f{display:grid;gap:5px}.l{line-height:20px}</style>`;
+  const bad = await findingsOf(browser, css + `<div class="row">${field("")}${field("Help text under it")}</div>`);
+  assert.ok(bad.some((f) => f.startsWith("controls misaligned")), bad.join("; "));
+  const fixed = css + `<style>.f{align-content:start}</style>`;
+  const clean = await findingsOf(browser, fixed + `<div class="row">${field("")}${field("Help text under it")}</div>`);
+  assert.ok(!clean.some((f) => f.startsWith("controls misaligned")), clean.join("; "));
+});
