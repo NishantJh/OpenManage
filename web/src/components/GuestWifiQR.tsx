@@ -290,13 +290,17 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
                   </Button>
                 </div>
               )}
-              {role === "admin" && member && g.uniform && member.qr_supported && (
-                <SecretReveal
-                  label="Guest password"
-                  load={() => loadWifiKey(member.device_id, member.section)}
-                  resetKey={member.device_id + "|" + member.section}
-                />
-              )}
+              {role === "admin" &&
+                member &&
+                g.uniform &&
+                member.qr_supported &&
+                !["none", "owe"].includes(member.security) && (
+                  <SecretReveal
+                    label="Guest password"
+                    load={() => loadWifiKey(member.device_id, member.section)}
+                    resetKey={member.device_id + "|" + member.section}
+                  />
+                )}
               {member && g.uniform && (
                 <small className="guest-network-from">
                   Read from {member.device_name}'s latest stored snapshot

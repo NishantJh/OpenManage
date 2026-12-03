@@ -22,6 +22,7 @@ type Option = {
   section: string;
   ssid: string;
   band: string;
+  encryption: string;
 };
 
 export default function WifiPassphraseCard({
@@ -65,6 +66,7 @@ export default function WifiPassphraseCard({
                 section: m.section,
                 ssid: n.ssid,
                 band: m.band,
+                encryption: m.encryption,
               });
       setOptions(opts);
       setSelected((s) => s || opts[0]?.key || "");
@@ -194,7 +196,9 @@ export default function WifiPassphraseCard({
               Preview change
             </Button>
           </div>
-          {option && <SecretReveal label="Current password" load={loadKey} resetKey={option.key} />}
+          {option && !["", "none", "owe"].includes(option.encryption) && (
+            <SecretReveal label="Current password" load={loadKey} resetKey={option.key} />
+          )}
           {generated && (
             <div className="wifi-secret-once">
               <b>Copy this passphrase now. It is not shown again.</b>
