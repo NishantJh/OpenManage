@@ -189,6 +189,10 @@
 .ui-field-label {
   line-height: 1.45;
 }
+/* Any row, grid or flex, whose children are fields: tops line up, never stretched. */
+:where(div, section, fieldset):has(> .ui-field) {
+  align-items: start;
+}
 @media (max-width: 760px) {
   .ui-controls-row {
     --row-ctl-h: 44px;
@@ -200,6 +204,9 @@
 .ui-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* Rows hug their content at the top: when a neighbour is taller (help or error text) a
+     stretched field must not grow its label row and push the control down. */
+  align-content: start;
   gap: 5px;
   min-width: 0;
   color: var(--text-2);
