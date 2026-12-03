@@ -56,11 +56,9 @@ function upgradeNote(e: RoamingEntry, historical = false) {
   return (
     <Callout tone="info" icon={<Info size={14} />}>
       {historical ? "At the time of this run, this access point needed" : "Needs"}{" "}
-      {steering ? "the full Wi-Fi package to enable 802.11v" : "a fuller Wi-Fi package"}; installing
-      it will be offered in a later update.{" "}
-      <small>
-        Installed: {u.from}. Suggested: {u.to}.
-      </small>
+      {steering ? "its full Wi-Fi software for smoother roaming" : "newer Wi-Fi software"}.
+      OpenManage installs it when the access point is added or updated, if there is room.{" "}
+      <span title={"Installed: " + u.from + ". Suggested: " + u.to + "."} />
     </Callout>
   );
 }

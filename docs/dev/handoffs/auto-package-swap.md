@@ -19,7 +19,10 @@ Lab facts (2026-12-03): AX23 had `wpad-basic-mbedtls`, router `wpad-openssl`; ma
 - PS0: `WpadAtAdd` on the Add AP wizard step 3: reads the AP, leaves a full `wpad-mesh-*` alone, else offers "Install now" for `wpad-mesh-openssl` if there is room, or informs when there is not.
 - PS5 partly: AP speed test install (no typed name, no package name in Simple), SQM offer package line (plain in Simple). Network-impact ticks (Wi-Fi restart, internet pause, link busy) stay.
 
+- PS5 done: Roaming package note and usteer 802.11k/v label + tick are plain in Simple (network-impact tick kept).
+- Audited, no change: `IGMPSnoopingCard` (Expert only), `PackageRemovalCard` (Advanced firmware view, user-started), `MaintenanceCard`, `BestPractice` (only network-impact ticks).
+- Router: not wired on purpose. The Wi-Fi package job refuses routers (`wifiRouterRefusal`: main router, PPPoE WAN). `RadiusSetupSteps` manual SSH steps are opt-in RADIUS (off by default); with PS0 the "install wpad-mbedtls first" hint rarely applies.
+
 ## Still to do
-- Lab: PS1/PS2/PS0 on the AX23 (wpad-basic-mbedtls -> wpad-mesh-openssl) and the router. Ask the coordinator before any lab step.
-- Router add flow (`setup_apply.go`, router setup) does not call PS0 yet.
-- PS5 rest, to verify: `RoamingProfile` package_upgrade text (versions, "full Wi-Fi package"), `WifiUsteerCard` 802.11k/v + "full wpad" labels and tick, `RadiusSetupSteps` manual `wpad-mbedtls` hint, `PackageRemovalCard`, `MaintenanceCard`, `BestPractice`, `IGMPSnoopingCard`. Rule per flow: required -> automatic + inform; optional -> ask in plain words; impacts network -> warn.
+- Lab (ask coordinator first, L12 holds it). AX23 and lab router are already `wpad-mesh-openssl` (manual swap 2026-12-03), so first swap back to basic, then run PS0/PS1/PS2 through the app; low-space case needs a fake or a full overlay.
+- Decide whether routers with Wi-Fi radios should get the same install (needs lifting `wifiRouterRefusal` with the wired-uplink check; his call).
