@@ -32,3 +32,26 @@ var SQMPage = Page{
 		IntField("sqm.@queue[0].overhead", "Overhead (bytes)", "sqm", "@queue[0]", "overhead", 0, 100, RiskSafe, "Per-packet overhead; 44 bytes is safe for most links."),
 	},
 }
+
+// sqmSectionKeyPattern matches the same options on a real queue section, named (sqm.eth1)
+// or anonymous (sqm.@queue[0]). Stock sqm-scripts ships a named section, so the offer must
+// write that section instead of assuming @queue[0].
+var sqmSectionKeyPattern = regexp.MustCompile(`^sqm\.([A-Za-z0-9_@\[\]-]{1,64})\.(enabled|interface|download|upload|qdisc|script|linklayer|overhead)$`)
+
+// SQMFieldByKey resolves an SQM option on any queue section. The returned field carries the
+// caller's section so the batch engine reads and writes the section that exists.
+func SQMFieldByKey(key string) (Field, bool) {
+	m := sqmSectionKeyPattern.FindStringSubmatch(key)
+	if m == nil {
+		return Field{}, false
+	}
+	for _, f := range SQMPage.Fields {
+		if f.Option != m[2] {
+			continue
+		}
+		f.Key = key
+		f.Section = m[1]
+		return f, true
+	}
+	return Field{}, false
+}

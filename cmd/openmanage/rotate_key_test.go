@@ -16,10 +16,10 @@ import (
 // rotateFixture is the small, complete set of sealed rows the rotation tests use. Every value
 // is a sentinel so the test can prove which plaintext came back.
 type rotateFixture struct {
-	device1, device2, user                             string
-	backupID, guestKeyID, chatID, botRoleID, vlanRunID string
-	changeWiFiID, changeGenericID                      int64
-	macKey                                             []byte
+	device1, device2, user                                        string
+	backupID, backupID2, guestKeyID, chatID, botRoleID, vlanRunID string
+	changeWiFiID, changeGenericID                                 int64
+	macKey                                                        []byte
 }
 
 func sealFor(t *testing.T, key []byte, aad, plain string) []byte {
@@ -47,9 +47,24 @@ func seedRotateFixture(t *testing.T, db *pgxpool.Pool, key []byte) rotateFixture
 	if err := db.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&f.backupID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(ctx, `INSERT INTO device_backups(id,device_id,digest,size_bytes,file_count,ciphertext)
-		VALUES($1,$2,'d',10,1,$3)`, f.backupID, f.device1, sealFor(t, key, backupAAD(f.device1, f.backupID), "backup-sentinel")); err != nil {
+	if err := db.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&f.backupID2); err != nil {
 		t.Fatal(err)
+	}
+	// Two real archives so the rotation can recompute their keyed digests.
+	for _, b := range []struct {
+		id   string
+		body string
+	}{{f.backupID, "backup-one"}, {f.backupID2, "backup-two"}} {
+		archive := buildArchive(t, tarEntry{name: "etc/config/system", body: b.body})
+		info, err := inspectBackupArchive(archive)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO device_backups(id,device_id,digest,size_bytes,file_count,ciphertext)
+			VALUES($1,$2,$3,$4,1,$5)`, b.id, f.device1, backupDigest(key, info.ContentDigest), len(archive),
+			sealFor(t, key, backupAAD(f.device1, b.id), string(archive))); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := db.Exec(ctx, `INSERT INTO config_snapshots(device_id,digest,size_bytes,option_count,ciphertext)
 		VALUES($1,'d',10,1,$2)`, f.device1, sealFor(t, key, configSnapshotAAD(f.device1), "snapshot-sentinel")); err != nil {
@@ -193,7 +208,24 @@ func openValueAADs(t *testing.T, db *pgxpool.Pool, key []byte, query string, arg
 
 func verifyFixture(t *testing.T, db *pgxpool.Pool, key []byte, f rotateFixture) {
 	t.Helper()
-	openValue(t, db, key, `SELECT ciphertext FROM device_backups WHERE id=$1`, []any{f.backupID}, backupAAD(f.device1, f.backupID), "backup-sentinel")
+	for _, id := range []string{f.backupID, f.backupID2} {
+		var ct []byte
+		var digest string
+		if err := db.QueryRow(context.Background(), `SELECT ciphertext, digest FROM device_backups WHERE id=$1`, id).Scan(&ct, &digest); err != nil {
+			t.Fatal(err)
+		}
+		plain, err := openSecret(key, ct, backupAAD(f.device1, id))
+		if err != nil {
+			t.Fatalf("backup %s open: %v", id, err)
+		}
+		info, err := inspectBackupArchive(plain)
+		if err != nil {
+			t.Fatalf("backup %s inspect: %v", id, err)
+		}
+		if backupDigest(key, info.ContentDigest) != digest {
+			t.Fatalf("backup %s digest does not match its archive", id)
+		}
+	}
 	openValue(t, db, key, `SELECT ciphertext FROM config_snapshots WHERE device_id=$1`, []any{f.device1}, configSnapshotAAD(f.device1), "snapshot-sentinel")
 	openValueAADs(t, db, key, `SELECT private_key_ciphertext FROM device_credentials WHERE device_id=$1`, []any{f.device1},
 		[]string{sshKeyAADFor(f.device1), sshKeyAAD}, "ssh-v1-sentinel")
@@ -313,12 +345,12 @@ func TestRotateKeyDryRunCountsAndChangesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if counts["device_backups.ciphertext"] != 1 || counts["chat_destinations.secret_ciphertext"] != 1 || counts["config_changes.reservation_change"] != 1 {
+	if counts["device_backups.ciphertext"] != 2 || counts["device_backups.digest"] != 2 || counts["chat_destinations.secret_ciphertext"] != 1 || counts["config_changes.reservation_change"] != 1 {
 		t.Fatalf("counts = %+v", counts)
 	}
 	var buf strings.Builder
 	writeRotateReport(&buf, counts, true)
-	if !strings.Contains(buf.String(), "Dry run") || strings.Contains(buf.String(), "Rotated") {
+	if !strings.Contains(buf.String(), "Dry run") || strings.Contains(buf.String(), "Rotated") || !strings.Contains(buf.String(), "device_backups.digest") {
 		t.Fatalf("report = %s", buf.String())
 	}
 	verifyFixture(t, db, oldKey, f)

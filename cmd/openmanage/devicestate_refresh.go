@@ -28,6 +28,9 @@ type refreshRead struct {
 	// Mesh is the read-only mesh uplink probe (peer count and uplink kind). Nil when the
 	// probe could not run; the stored value is kept then.
 	Mesh *meshUplink
+	// Packages is the installed package list. Nil when the read failed; the stored list
+	// is kept then.
+	Packages []firmwarePackage
 }
 
 // deviceRefreshResult is one device's outcome. Error is plain words, never device output.
@@ -82,6 +85,11 @@ func (a *app) readDeviceNow(ctx context.Context, deviceID string) (refreshRead, 
 		u := parseMeshUplink(splitInventorySections(res.Output)["uplink"])
 		out.Mesh = &u
 	}
+	// The installed package list fills the same device/package bucket the SQM offer and the
+	// mesh wpad check read. A failed read keeps the stored list.
+	if res := session.run(refreshPackagesOperation); res.Status == "ok" {
+		out.Packages = parseInstalledPackages(res.Output)
+	}
 	return out, nil
 }
 
@@ -107,6 +115,9 @@ func (a *app) refreshDeviceWith(ctx context.Context, deviceID string, read func(
 	a.ingestFactsAs(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, got.Inventory)
 	if got.Mesh != nil {
 		a.ingestMeshUplink(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, *got.Mesh)
+	}
+	if got.Packages != nil {
+		a.ingestPackageFacts(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, got.Packages)
 	}
 	a.clearFollowMisses(context.WithoutCancel(ctx), deviceID)
 	now := time.Now().UTC()
