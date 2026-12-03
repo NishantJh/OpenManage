@@ -7,7 +7,7 @@ Rule (owner, 2026-11-25): before launch finish UI leftovers, Map, VLAN phase 2, 
 ## State 2026-12-02
 - Built and merged, dark: VLAN V8-V10, B3a/B3b, E4, AO0-AO7 + easy AP setup (AE1-AE4), OB3-OB6, DFS + India IN1-IN3, mesh join MJ1-MJ3, mesh apply LM1-LM4, Map M1-M6, PWA, Go test speed phase 2.
 - Gates open 2026-12-03 (lab PASS): `wifiLinkUnlocked` (L12), `apSpeedUnlocked` (L16), `liveFlowsUnlocked` (L5). Map has no gate (live).
-- Gates still closed: `apOnlyUnlocked`, `dfsUnlocked`, `guestBotCreateUnlocked`, `routerSetupUnlocked`, `sqmUnlocked`, `swconfigUnlocked`, `vlan2Unlocked`, `meshJoinUnlocked` (needs one Add-wizard join run).
+- Gates still closed: `apOnlyUnlocked`, `dfsUnlocked`, `guestBotCreateUnlocked`, `routerSetupUnlocked`, `swconfigUnlocked`. `vlan2Unlocked` waits for L6 (V9 + V10). Opened 2026-12-03 after lab PASS: `sqmUnlocked`, `meshJoinUnlocked`.
 - Lab 2026-11-29: L2 FAIL (India DFS), L4 FAIL, L11 FAIL, L3 PASS; L12 PASS with bugs (2026-12-01); L1 steps 4 and 9, L5-L10, L15 not run.
 - Open PRs: #897 (VLAN follow-ups, ours), dependabot #906-#908, old draft #21.
 
@@ -23,11 +23,11 @@ Rule (owner, 2026-11-25): before launch finish UI leftovers, Map, VLAN phase 2, 
 ## 2. Lab (Claude, ONE run at a time; ask before any device write)
 Order, each after its code lands:
 1. L4 repeat: LB1 (restore after rotate-key), LB3 (C3p finds AX23 port), QS2.
-2. L11 repeat: LB4-LB6 (SQM apply, tuner) -> flip `sqmUnlocked` on pass.
-3. L12 repeat: LM1-LM4 + LB5 -> flip `wifiLinkUnlocked`, then `meshJoinUnlocked` after one join run.
+2. L11 repeat: LB4-LB6 (SQM apply, tuner) -> `sqmUnlocked` flipped (PASS 2026-12-03).
+3. L12 repeat: LM1-LM4 + LB5 -> flip `wifiLinkUnlocked`, then `meshJoinUnlocked` (Add-wizard join PASS 2026-12-03, flipped).
 4. L2: needs IN4 (patched regdb) or a non-IN test; else DFS gate stays closed and docs say so.
 5. L8: AP-only + easy AP setup (AE1-AE4); needs a fresh unenrolled AX23-class device (the lab AX23 reset is the only one).
-6. L6: V10 guest zone + V9 mDNS; V8 swconfig has no device, so `swconfigUnlocked` stays closed.
+6. L6: V10 guest zone + V9 mDNS (not run; `vlan2Unlocked` stays closed until it passes); V8 swconfig has no device, so `swconfigUnlocked` stays closed.
 7. L10: OB3 router setup on the lab VM router (VM was offline 2026-11-29).
 8. L7: E4 bot guest (needs bot token). L15 leftovers.
 9. L16: AP-to-AP speed test (iperf3 first-time install on two lab devices, wired + Wi-Fi link) -> flip `apSpeedUnlocked`.

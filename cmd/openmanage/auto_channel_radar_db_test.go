@@ -13,8 +13,8 @@ import (
 // wifi / radar event records of a device come back as one entry per channel. Needs
 // OPENMANAGE_TEST_DATABASE_URL; skips otherwise.
 func TestAutoChannelStatusCarriesRadar(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	ctx := context.Background()
 	a := &app{db: db}

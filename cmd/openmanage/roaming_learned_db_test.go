@@ -9,6 +9,7 @@ import (
 
 // Only an applied run that was not undone feeds the before/after comparison.
 func TestLearnedLoadsAppliedRunsNotUndone(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	_, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
@@ -40,6 +41,7 @@ func TestLearnedLoadsAppliedRunsNotUndone(t *testing.T) {
 }
 
 func TestLearnedEndpointNeedsRole(t *testing.T) {
+	t.Parallel()
 	a := &app{}
 	w := httptest.NewRecorder()
 	a.wifiRoamingLearned(w, httptest.NewRequest("GET", "/api/wifi/roaming-learned", nil))

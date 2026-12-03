@@ -15,8 +15,8 @@ func roamingDBLive(deviceID string) []roamingLive {
 }
 
 func TestRoamingPreviewStoresBackupWithoutPassphrasesAndApplyAcknowledges(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
 	key, _ := encryptionKey()
@@ -72,8 +72,8 @@ func TestRoamingPreviewStoresBackupWithoutPassphrasesAndApplyAcknowledges(t *tes
 }
 
 func TestRoamingNothingToDoStoresNothing(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
 	key, _ := encryptionKey()
@@ -89,8 +89,8 @@ func TestRoamingNothingToDoStoresNothing(t *testing.T) {
 }
 
 func TestRoamingUndoBuildsRestoreBatchesAndSingleRunAtATime(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
 	key, _ := encryptionKey()
@@ -166,8 +166,8 @@ func mustNewRun(t *testing.T, a *app, kind, status, userID string, source *int64
 }
 
 func TestRoamingApplyIsBlockedByUnreadableAccessPoints(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
 	key, _ := encryptionKey()
@@ -189,8 +189,8 @@ func TestRoamingApplyIsBlockedByUnreadableAccessPoints(t *testing.T) {
 }
 
 func TestRoamingUndoCannotBeStartedTwice(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
 	key, _ := encryptionKey()

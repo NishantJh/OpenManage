@@ -92,7 +92,7 @@ One owner per fact. Every page and feature reads through `devicestate` accessors
 | Clients                                                      | `wifi_client_state`                                                       | same                                                    |
 | Addresses (leases, neighbours)                               | `device_observations` (new, persisted `ipamObs`)                          | memory                                                  |
 | Links                                                        | `network_links` (connections C1-C3)                     | `device_uplinks` + per-feature guesses                  |
-| Mesh groups (MJ1, planned, dark) | `mesh_groups`, `mesh_group_members` (device, backhaul wired or wifi, parent); derived read-only from roaming profile and `network_links` mesh evidence on first run, written only by the user's commit | user choice in Add wizard; link health from `link_health` |
+| Mesh groups (MJ1, planned, dark) | `mesh_groups`, `mesh_group_members` (device, backhaul wired or wifi, parent); derived read-only from roaming profile and `network_links` mesh evidence on first run, written only by the user's commit; `status` pending to ready when a read stores a mesh peer (wifi) or a wired uplink (wired) | user choice in Add wizard; link health from `link_health` |
 | Usage                                                        | `usage_counters` / `usage_hourly`                                         | same (time series, not "state")                         |
 
 Each domain row carries `read_at` and `source` (poll, backup, refresh, apply, rollback, restore, flash, preview, outside_change).
@@ -256,6 +256,9 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 
 ### 9.1 Buckets
 
+Page gap token (2026-12-03): layout only; no new store bucket or fact.
+Roaming advisor list polish (2026-12-03): display only. Grouping and layout run in the browser on the existing `GET /api/wifi/advisor` response; no new store bucket or fact.
+
 I3b rule last-check line (2026-12-03): `last_check` / `last_check_at` on `GET /api/ipam/auto` is derived status text (counts only, no address or MAC) kept in app memory per router, not stored; it reads the Observations and Config buckets and is empty after a restart until the next poll.
 
 Wi-Fi swap space check (2026-12-03): the staged packages' installed sizes are read live in the swap's SSH session and used only for that run's check (not stored; the run row keeps the download sizes `staged_new_kb`, `staged_old_kb`); no new store bucket or fact. Free flash and `/tmp` still come from the existing resources record.
@@ -382,3 +385,5 @@ No device data. `user_totp` (sealed secret, last used step), `user_recovery_code
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | S1b typed records | Parser + typed records for wifi, network, addresses, firewall, system; written by ingest; change rows use record addresses. Part of S1. | Fixture tests: one UCI export produces the expected records; an SSID added by hand appears as a `wifi / network on AP` record and as a change "New Wi-Fi network Garden on Hall AP". |
 | S5 (updated)      | Readers move to typed records, not to `config_snapshots`.                                                                               | Grep: `parseUCIExport` called only in `devicestate_parse.go` and config history.                                                                                                     |
+
+Package guards (2026-12-03): `devicePackageNames` (`settings_view.go`) reads `device / package` first and `firmware_inventories` only as fallback. Used by `deviceWifiPackageInfo` (settings, VLAN SSID, usteer, setup-apply), `deviceHasPackage` (HTTPS cert acme, watchcat). A plain refresh writes only the store bucket, so these no longer say "Wi-Fi package not read" without an inventory row.

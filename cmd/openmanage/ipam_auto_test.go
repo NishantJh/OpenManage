@@ -80,7 +80,7 @@ func TestFindAutoCandidates(t *testing.T) {
 			if tc.obs != nil {
 				observations = []ipamObsInput{{DeviceID: "r1", Name: "router", Obs: *tc.obs}}
 			}
-			got, fresh := findAutoCandidates(rt, observations, tc.managed, now)
+			got, _, fresh := findAutoCandidates(rt, observations, tc.managed, now)
 			if fresh != tc.fresh {
 				t.Fatalf("fresh = %v", fresh)
 			}
@@ -98,11 +98,11 @@ func TestFindAutoCandidates(t *testing.T) {
 	// A neighbour seen only by an access point still counts, and the AP's own poll must be recent.
 	rt := autoTestRouter(t, autoObs(now, nil))
 	ap := ipamObsInput{DeviceID: "ap", Name: "ap", Obs: *autoObs(now, nil, ipamNeighbour{MAC: autoFixedMAC, IP: autoFixedIP})}
-	if got, _ := findAutoCandidates(rt, []ipamObsInput{{DeviceID: "r1", Obs: *rt.Obs}, ap}, nil, now); len(got) != 1 {
+	if got, _, _ := findAutoCandidates(rt, []ipamObsInput{{DeviceID: "r1", Obs: *rt.Obs}, ap}, nil, now); len(got) != 1 {
 		t.Fatalf("AP-seen candidate: %+v", got)
 	}
 	ap.Obs.ObservedAt = now.Add(-time.Hour)
-	if got, _ := findAutoCandidates(rt, []ipamObsInput{{DeviceID: "r1", Obs: *rt.Obs}, ap}, nil, now); len(got) != 0 {
+	if got, _, _ := findAutoCandidates(rt, []ipamObsInput{{DeviceID: "r1", Obs: *rt.Obs}, ap}, nil, now); len(got) != 0 {
 		t.Fatalf("stale AP data used: %+v", got)
 	}
 }

@@ -7,6 +7,7 @@ import type { FloorPlan, Role } from "../../types";
 import { Button, Callout, Card, Disclosure, EmptyState, StatusPill, useConfirm } from "../ui";
 import {
   backhaulBadgeText,
+  deleteMeshGroup,
   fetchMeshGroups,
   leaveMeshMember,
   linkHealthPill,
@@ -27,6 +28,7 @@ export function MeshGroupsCardView({
   onOpenDevice,
   onOpenRoaming,
   onRequestLeave,
+  onRequestDelete,
 }: {
   list: MeshGroupList | null;
   roomNames?: Record<string, string>;
@@ -37,9 +39,11 @@ export function MeshGroupsCardView({
   onOpenDevice: (deviceId: string) => void;
   onOpenRoaming: () => void;
   onRequestLeave?: (group: MeshGroupView, member: MeshGroupMemberView) => void;
+  onRequestDelete?: (group: MeshGroupView) => void;
 }) {
   if (!list) return null;
 
+  const canDelete = role === "admin" && Boolean(onRequestDelete);
   const canLeave = !simple && role === "admin" && Boolean(onRequestLeave);
 
   return (
@@ -90,6 +94,17 @@ export function MeshGroupsCardView({
                     <Button size="sm" onClick={onOpenRoaming}>
                       Roaming profile
                     </Button>
+                    {canDelete && !group.derived && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        busy={busyKey === group.id}
+                        disabled={busyKey !== ""}
+                        onClick={() => onRequestDelete?.(group)}
+                      >
+                        Delete group
+                      </Button>
+                    )}
                   </div>
                 </div>
 
@@ -256,6 +271,29 @@ export default function MeshGroupsCard({
     }
   }
 
+  async function handleRequestDelete(group: MeshGroupView) {
+    const ok = await confirm({
+      title: "Delete this mesh group?",
+      body: `Removes "${group.name}" from the mesh group list only. Nothing changes on any device.`,
+      confirmLabel: "Delete group",
+    });
+    if (!ok) return;
+    setBusyKey(group.id);
+    setLeaveError("");
+    try {
+      const res = await deleteMeshGroup(group.id);
+      if (res.ok) {
+        setList((prev) =>
+          prev ? { ...prev, groups: prev.groups.filter((g) => g.id !== group.id) } : prev,
+        );
+      } else {
+        setLeaveError(res.error);
+      }
+    } finally {
+      setBusyKey("");
+    }
+  }
+
   return (
     <>
       <MeshGroupsCardView
@@ -268,6 +306,7 @@ export default function MeshGroupsCard({
         onOpenDevice={(deviceId) => navigate(`/devices/${encodeURIComponent(deviceId)}`)}
         onOpenRoaming={onOpenRoaming ?? (() => navigate("/wifi?tab=roaming"))}
         onRequestLeave={(g, m) => void handleRequestLeave(g, m)}
+        onRequestDelete={(g) => void handleRequestDelete(g)}
       />
       {dialog}
     </>

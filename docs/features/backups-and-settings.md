@@ -21,6 +21,6 @@ Every change follows the same safe path:
 2. **Backup** first.
 3. **Apply** with a 60 s automatic rollback if you lose contact.
 4. **Read back** over a fresh connection and confirm.
-5. **Undo** later if you change your mind. This includes smooth-internet (SQM) changes, from Settings history. Everything is audited.
+5. **Undo** later if you change your mind. This includes smooth-internet (SQM) changes, from Settings history. Undo skips rows that changed nothing, removes options that were not set before, and asks about Wi-Fi reconnects only when Wi-Fi settings are touched. Everything is audited.
 
 SSIDs and passwords are never changed on their own.
