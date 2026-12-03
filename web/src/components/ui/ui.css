@@ -2379,11 +2379,13 @@ details.table-card > .ui-table-wrap {
 }
 .ui-device-name h1 {
   margin: 0;
+  min-width: 0;
   font-size: var(--fs-h1);
   font-weight: var(--fw-bold);
   letter-spacing: -0.5px;
   line-height: var(--lh-tight);
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 .ui-device-title p {
   margin: 4px 0 0;
