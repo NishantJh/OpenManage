@@ -68,8 +68,20 @@ type autoCandidate struct {
 // some MAC holds a live lease on the address, or several MACs claim it, the candidate is
 // flagged and the rule must not act.
 func findAutoCandidates(rt ipamRouterInput, obs []ipamObsInput, managed []ipamManagedInput, now time.Time) (cands []autoCandidate, fresh bool) {
+	cands, _, fresh = findAutoCandidatesWhy(rt, obs, managed, now)
+	return cands, fresh
+}
+
+// autoSkips counts addresses the Addresses page lists as fixed-address devices inside the
+// pool that the rule leaves alone, by reason, so the rule card can say why. Counts only.
+type autoSkips struct {
+	ReservedElsewhere int // the device's MAC already has a reservation on this router, at another address
+	OnlyInOlderPoll   int // seen only in a poll older than autoObsMaxAge (the page still shows polls up to 30 minutes old)
+}
+
+func findAutoCandidatesWhy(rt ipamRouterInput, obs []ipamObsInput, managed []ipamManagedInput, now time.Time) (cands []autoCandidate, skips autoSkips, fresh bool) {
 	if rt.Cfg == nil || rt.Obs == nil || now.Sub(rt.Obs.ObservedAt) > autoObsMaxAge || rt.Obs.ObservedAt.After(now.Add(time.Minute)) {
-		return nil, false
+		return nil, autoSkips{}, false
 	}
 	var pools []ipamSubnet
 	routerAddr := map[uint32]bool{}
@@ -99,8 +111,19 @@ func findAutoCandidates(rt ipamRouterInput, obs []ipamObsInput, managed []ipamMa
 	leaseMACs := map[string]bool{}
 	leasedIP := map[uint32]bool{}
 	neigh := map[uint32]map[string]bool{}
+	older := map[uint32]map[string]bool{} // neighbours only an older poll shows
 	for _, o := range obs {
 		if now.Sub(o.Obs.ObservedAt) > autoObsMaxAge {
+			if now.Sub(o.Obs.ObservedAt) <= ipamObsMaxAge {
+				for _, n := range o.Obs.Neigh {
+					if x, ok := ip4Uint(net.ParseIP(n.IP)); ok {
+						if older[x] == nil {
+							older[x] = map[string]bool{}
+						}
+						older[x][n.MAC] = true
+					}
+				}
+			}
 			continue
 		}
 		for _, l := range o.Obs.Leases {
@@ -115,6 +138,24 @@ func findAutoCandidates(rt ipamRouterInput, obs []ipamObsInput, managed []ipamMa
 					neigh[x] = map[string]bool{}
 				}
 				neigh[x][n.MAC] = true
+			}
+		}
+	}
+	// Pool addresses only an older poll shows: the page lists them, the rule needs fresh data.
+	for x, macs := range older {
+		if len(neigh[x]) > 0 || reservedIP[x] || managedIP[x] || routerAddr[x] {
+			continue
+		}
+		inPool := false
+		for i := range pools {
+			if pools[i].network.Contains(uintIP(x)) && x >= pools[i].poolLo && x <= pools[i].poolHi {
+				inPool = true
+			}
+		}
+		for m := range macs {
+			if inPool && !leaseMACs[m] && !reservedMAC[m] {
+				skips.OnlyInOlderPoll++
+				break
 			}
 		}
 	}
@@ -135,19 +176,28 @@ func findAutoCandidates(rt ipamRouterInput, obs []ipamObsInput, managed []ipamMa
 			continue
 		}
 		var fixed []string
+		heldElsewhere := false
 		for m := range neigh[x] {
-			if !leaseMACs[m] && !reservedMAC[m] {
-				fixed = append(fixed, m)
+			if leaseMACs[m] {
+				continue
 			}
+			if reservedMAC[m] {
+				heldElsewhere = true
+				continue
+			}
+			fixed = append(fixed, m)
 		}
 		if len(fixed) == 0 {
+			if heldElsewhere {
+				skips.ReservedElsewhere++
+			}
 			continue
 		}
 		sort.Strings(fixed)
 		cands = append(cands, autoCandidate{IP: uintIP(x).String(), Subnet: sub.CIDR, MAC: fixed[0],
 			LeaseHeld: leasedIP[x], Ambiguous: len(neigh[x]) > 1, num: x})
 	}
-	return cands, true
+	return cands, skips, true
 }
 
 // otherDHCPHostsFresh reports whether every other DHCP host has a recent poll. Their leases

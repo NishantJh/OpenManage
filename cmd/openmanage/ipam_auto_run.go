@@ -224,7 +224,7 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 	}
 	a.recoverStaleAuto(ctx, deviceID)
 	_, _ = a.db.Exec(ctx, `DELETE FROM ipam_auto_attempts WHERE attempted_at < NOW() - INTERVAL '3 days'`)
-	cands, fresh := findAutoCandidates(*rt, in.Observations, in.Managed, now)
+	cands, skips, fresh := findAutoCandidatesWhy(*rt, in.Observations, in.Managed, now)
 	if !fresh {
 		// no recent poll or snapshot: unknown, so do nothing
 		if rt.Cfg == nil {
@@ -239,7 +239,7 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 		return // a cached lease or neighbour list hit its cap and may be incomplete: unknown, do nothing
 	}
 	if len(cands) == 0 {
-		a.autoNotes.set(deviceID, now, autoNoteNone)
+		a.autoNotes.set(deviceID, now, autoNoteNoneWhy(skips))
 	}
 	keep := map[int64]bool{}
 	acted, early, pending := false, 0, 0

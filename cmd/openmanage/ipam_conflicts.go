@@ -167,15 +167,23 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 		if !candidate {
 			continue
 		}
+		heldElsewhere := true // every fixed device here already has a reservation at another address
 		for m := range r.liveMACs {
 			if !leaseMACs[m] {
 				r.FixedIP = true
+				if len(byMAC[m]) == 0 {
+					heldElsewhere = false
+				}
 			}
 		}
 		switch {
 		case r.FixedIP && r.InPool:
+			msg := ip + " probably keeps its own address because it has no lease or reservation. It is inside the DHCP pool, so the router may still lease it to another device."
+			if heldElsewhere {
+				msg = ip + " is used by a device that has a reservation for another address, so it is probably set by hand on the device. It is inside the DHCP pool, so the router may still lease it to another device. Set the device to use DHCP, or reserve this address for it instead."
+			}
 			out = append(out, ipamConflict{Kind: conflictFixedIPInPool, IP: ip, Subnet: r.Subnet, Severity: severityNote,
-				Message:  ip + " probably keeps its own address because it has no lease or reservation. It is inside the DHCP pool, so the router may still lease it to another device.",
+				Message:  msg,
 				MACHints: maskedSorted(r.macs), num: r.num})
 		case !r.FixedIP:
 			out = append(out, ipamConflict{Kind: conflictUnrecordedClient, IP: ip, Subnet: r.Subnet, Severity: severityNote,
