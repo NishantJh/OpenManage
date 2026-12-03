@@ -29,6 +29,8 @@ type wifiUpgradeHooks struct {
 	// AcknowledgedExtra is the request's acknowledge_extra_packages. The job enforces it
 	// against its own fresh preflight, so the page's tick is not the only gate.
 	AcknowledgedExtra bool
+	// Want is empty for the R1b upgrade or a wpad-mesh-* build for the PS1 mesh swap.
+	Want string
 }
 
 // wifiExtraAckProblem refuses a start when the dependency set also changes other
@@ -91,7 +93,7 @@ type wifiPreflight struct {
 // wifiPackagePreflight reads the device (read-only) and decides whether the upgrade is
 // possible. It is used by the preview endpoint and again by the job itself, so the job
 // never relies on what the page showed earlier.
-func wifiPackagePreflight(session *deviceSession) (wifiPreflight, string) {
+func wifiPackagePreflight(session *deviceSession, want string) (wifiPreflight, string) {
 	inv := session.run(firmwareInventoryOperation)
 	manifest, err := parseFirmwareInventory(inv.Output)
 	if inv.Status != "ok" || err != nil {
@@ -103,7 +105,7 @@ func wifiPackagePreflight(session *deviceSession) (wifiPreflight, string) {
 		OverlayFreeKB: manifest.OverlayFreeKB, OverlayTotalKB: manifest.OverlayTotalKB,
 		MinFlashKB: wifiPkgMinFlashKB, MinTmpKB: wifiPkgMinTmpKB, Checks: []upgradeCheck{},
 	}
-	variant, checks := wifiVariantFor(manifest)
+	variant, checks := wifiVariantFor(manifest, want)
 	pf.Variant = variant
 	pf.Preview.CurrentPackage, pf.Preview.CurrentVersion = variant.Current, variant.CurrentVersion
 	pf.Preview.TargetPackage, pf.Preview.Full = variant.Target, variant.Full
@@ -197,7 +199,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	defer closeSession()
 
 	step("checking the device")
-	pf, msg := wifiPackagePreflight(session)
+	pf, msg := wifiPackagePreflight(session, h.Want)
 	if msg != "" {
 		return stopped(msg)
 	}
@@ -211,6 +213,9 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 		return finish("failed", "not changed: the device already has a full Wi-Fi package")
 	}
 	if !pf.Preview.Eligible {
+		if wifiSpaceFailed(pf.Preview.Checks) {
+			return stopped(wifiNoSpaceMessage)
+		}
 		return stopped("not changed: a safety check failed")
 	}
 	if m := wifiExtraAckProblem(pf.Preview.AlsoUpgraded, h.AcknowledgedExtra); m != "" {
@@ -280,7 +285,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	schecks := wifiPackageStagedSpace(listing.NewKB, listing.OldKB, pf.Manifest.OverlayFreeKB, listing.TmpFreeKB)
 	checks = append(checks, schecks...)
 	if checksFailed(schecks) {
-		return stopped("not changed: there is not enough room for both package sets")
+		return stopped(wifiNoSpaceMessage)
 	}
 	if r := session.runWriteRaw(opWifiPkgWriteScript, []byte(script)); r.Status != "ok" {
 		return stopped("not changed: the swap script could not be written")
@@ -438,4 +443,18 @@ func pollWifiSwap(ctx context.Context, open wifiOpener) string {
 			return ""
 		}
 	}
+}
+
+// wifiNoSpaceMessage is the plain text shown when free space is too low (PS3). Nothing was
+// changed, and Simple mode never asks anything about it.
+const wifiNoSpaceMessage = "Not enough free space on this device to update its Wi-Fi software, so it is not changed. Nothing was touched."
+
+// wifiSpaceFailed reports whether a failed check is about free flash or temporary space.
+func wifiSpaceFailed(checks []upgradeCheck) bool {
+	for _, c := range checks {
+		if c.Status == "failed" && strings.Contains(c.Name, "space") {
+			return true
+		}
+	}
+	return false
 }

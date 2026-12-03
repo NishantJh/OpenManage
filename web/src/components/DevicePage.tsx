@@ -53,6 +53,7 @@ import ToolsTab from "./devices/ToolsTab";
 import MaintenanceCard from "./MaintenanceCard";
 import DevicePortsCard from "./DevicePortsCard";
 import WifiPackageUpgrade from "./WifiPackageUpgrade";
+import WpadAtAdd from "./mesh/WpadAtAdd";
 import WifiLinkFlow from "./mesh/WifiLinkFlow";
 import WifiLinkHealthCard from "./mesh/WifiLinkHealthCard";
 import { shouldShowLinkByWifiAction } from "./mesh/wifiLinkHelpers";
@@ -818,8 +819,11 @@ export default function DevicePage({
             singleDevice
             onChanged={onChanged}
           />
+          {role === "admin" && device.has_key && device.role === "router" && (
+            <WpadAtAdd device={device} />
+          )}
           {role === "admin" && device.has_key && device.role !== "router" && (
-            <WifiPackageUpgrade device={device} onChanged={onChanged} />
+            <WifiPackageUpgrade device={device} onChanged={onChanged} simple={simple} />
           )}
           <details className="table-card plan-details">
             <summary className="table-meta">

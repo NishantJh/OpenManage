@@ -85,7 +85,7 @@ export default function ApSpeedCard({
     setBusy(true);
     setError("");
     try {
-      await postApSpeedInstall(installTarget.id, typed);
+      await postApSpeedInstall(installTarget.id, simple ? installTarget.name : typed);
       setInstallId("");
       setTyped("");
       setState(await fetchApSpeed(device.id));
@@ -110,23 +110,39 @@ export default function ApSpeedCard({
 
       {installTarget ? (
         <div className="ap-speed-install">
-          <Callout tone="info" title={`Install the test tool on ${installTarget.name}?`}>
-            <p>
-              {AP_SPEED_COPY.firstTime} It adds the small package <code>iperf3</code> from the
-              device&apos;s own software list. Nothing else changes.
-            </p>
+          <Callout
+            tone="info"
+            title={
+              simple
+                ? `${installTarget.name} needs a small test tool`
+                : `Install the test tool on ${installTarget.name}?`
+            }
+          >
+            {simple ? (
+              <p>
+                {AP_SPEED_COPY.firstTime} OpenManage adds it once, if there is room, and nothing
+                else changes.
+              </p>
+            ) : (
+              <p>
+                {AP_SPEED_COPY.firstTime} It adds the small package <code>iperf3</code> from the
+                device&apos;s own software list. Nothing else changes.
+              </p>
+            )}
           </Callout>
-          <TextInput
-            label="Type the device name to confirm"
-            value={typed}
-            onChange={setTyped}
-            placeholder={installTarget.name}
-          />
+          {!simple && (
+            <TextInput
+              label="Type the device name to confirm"
+              value={typed}
+              onChange={setTyped}
+              placeholder={installTarget.name}
+            />
+          )}
           <div className="ap-speed-actions">
             <Button
               variant="primary"
               busy={busy}
-              disabled={busy || typed.trim() !== installTarget.name}
+              disabled={busy || (!simple && typed.trim() !== installTarget.name)}
               onClick={() => void install()}
             >
               Install and continue

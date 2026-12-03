@@ -111,6 +111,20 @@ var wifiPackageFull = map[string]bool{
 	"wpad-mesh-mbedtls": true, "wpad-mesh-wolfssl": true, "wpad-mesh-openssl": true,
 }
 
+// wifiSwapAllowed is the one allowlist for a pair: the installed build may be replaced by
+// its full build of the same library (R1b), or by a mesh build (PS1), which any installed
+// wpad build may become. Names never come from a request without passing this.
+func wifiSwapAllowed(oldPkg, newPkg string) bool {
+	if newPkg == "" || oldPkg == newPkg {
+		return false
+	}
+	if wifiPackageVariants[oldPkg] == newPkg {
+		return true
+	}
+	_, known := wifiPackageVariants[oldPkg]
+	return meshWpadFull[newPkg] && (known || wifiPackageFull[oldPkg])
+}
+
 type wifiVariant struct {
 	Current        string
 	CurrentVersion string
@@ -119,7 +133,11 @@ type wifiVariant struct {
 }
 
 // wifiVariantFor finds the installed wpad build in the inventory.
-func wifiVariantFor(m firmwareManifest) (wifiVariant, []upgradeCheck) {
+//
+// want is empty for the R1b upgrade (basic or mini to the full build of the same library). A
+// non-empty want must be a wpad-mesh-* build: the installed build is then replaced by it, and a
+// device that already runs want is Full (nothing to do).
+func wifiVariantFor(m firmwareManifest, want string) (wifiVariant, []upgradeCheck) {
 	checks := []upgradeCheck{}
 	switch m.PackageManager {
 	case "opkg":
@@ -140,6 +158,23 @@ func wifiVariantFor(m firmwareManifest) (wifiVariant, []upgradeCheck) {
 		return wifiVariant{}, append(checks, upgradeCheck{Name: "Wi-Fi package", Status: "failed", Detail: "more than one wpad build is installed; this is not a state to change automatically"})
 	}
 	p := found[0]
+	if want != "" {
+		if !meshWpadFull[want] {
+			return wifiVariant{}, append(checks, upgradeCheck{Name: "Wi-Fi package", Status: "failed", Detail: want + " is not a supported mesh Wi-Fi package"})
+		}
+		if p.Name == want {
+			return wifiVariant{Current: p.Name, CurrentVersion: p.Version, Full: true},
+				append(checks, upgradeCheck{Name: "Wi-Fi package", Status: "ok", Detail: p.Name + " is already installed; nothing to change"})
+		}
+		if !wifiSwapAllowed(p.Name, want) {
+			return wifiVariant{}, append(checks, upgradeCheck{Name: "Wi-Fi package", Status: "failed", Detail: p.Name + " cannot be replaced by " + want + " automatically"})
+		}
+		if p.Version == "" || !packageVersionPattern.MatchString(p.Version) {
+			return wifiVariant{}, append(checks, upgradeCheck{Name: "Wi-Fi package", Status: "failed", Detail: "the installed version of " + p.Name + " could not be read, so it cannot be restored exactly"})
+		}
+		return wifiVariant{Current: p.Name, CurrentVersion: p.Version, Target: want},
+			append(checks, upgradeCheck{Name: "Wi-Fi package", Status: "ok", Detail: p.Name + " " + p.Version + " can be replaced by " + want})
+	}
 	if wifiPackageFull[p.Name] {
 		return wifiVariant{Current: p.Name, CurrentVersion: p.Version, Full: true},
 			append(checks, upgradeCheck{Name: "Wi-Fi package", Status: "ok", Detail: p.Name + " is already a full build; nothing to upgrade"})
@@ -440,7 +475,7 @@ const wifiOpkgListsHashCheck = `for f in *.ipk; do [ -f "$f" ] || exit 1; h=$(sh
 // is fetched with "opkg download": "install --force-reinstall" would remove the
 // installed package before downloading, even with --download-only.
 func wifiStageOperations(manager, oldPkg, oldVersion, newPkg string) (wifiStageOps, bool) {
-	if wifiPackageVariants[oldPkg] != newPkg || newPkg == "" || !packageVersionPattern.MatchString(oldVersion) || (manager != "opkg" && manager != "apk") {
+	if !wifiSwapAllowed(oldPkg, newPkg) || !packageVersionPattern.MatchString(oldVersion) || (manager != "opkg" && manager != "apk") {
 		return wifiStageOps{}, false
 	}
 	newDir, oldDir := wifiPkgDir+"/new", wifiPkgDir+"/old"
@@ -575,7 +610,7 @@ func verifyStaged(l stagedListing, v wifiVariant, installed []firmwarePackage) [
 // Statuses written to <dir>/status: verifying, swapping, ok, rolling-back, rolled-back,
 // rollback-failed, stage-corrupt. Run with "rollback" it only restores the old set.
 func wifiSwapScript(dir, manager, oldPkg, newPkg string) (string, bool) {
-	if wifiPackageVariants[oldPkg] != newPkg || strings.ContainsAny(dir, "' \n\\$`\"") || dir == "" {
+	if !wifiSwapAllowed(oldPkg, newPkg) || strings.ContainsAny(dir, "' \n\\$`\"") || dir == "" {
 		return "", false
 	}
 	var swap, back string

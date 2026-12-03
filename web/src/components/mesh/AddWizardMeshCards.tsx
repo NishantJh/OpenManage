@@ -277,7 +277,7 @@ export function MeshPlanCard({
                   <Callout key={b} tone="error" title="Cannot save yet">
                     {b}
                     {wpadBlocked && !/swap/i.test(b)
-                      ? " Swap the Wi-Fi package on the mismatched access point first, then try again."
+                      ? " Link by Wi-Fi updates the Wi-Fi software on the access point that differs for you; nothing to choose."
                       : ""}
                   </Callout>
                 ))}

@@ -2229,6 +2229,7 @@ export type ReachFit = {
 export type MeshWpadNode = {
   device_id: string;
   name: string;
+  package?: string;
   state: "ok" | "basic_or_mini" | "mixed_build" | "unknown";
   detail: string;
 };
@@ -2238,7 +2239,7 @@ export type MeshWpad = {
   message: string;
   target?: string;
   target_build?: string;
-  target_choices?: string[];
+  auto_swap?: boolean;
 };
 export type MeshNodeView = {
   device_id: string;

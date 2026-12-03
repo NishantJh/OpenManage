@@ -13,14 +13,14 @@ func meshNode(id, name, pkg, version string) nodePackages {
 func TestMeshWpadCheck(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name        string
-		nodes       []nodePackages
-		wantReady   bool
-		wantStates  []string
-		wantTarget  string
-		wantBuild   string
-		wantChoices []string
-		wantMsgSub  string
+		name       string
+		nodes      []nodePackages
+		wantReady  bool
+		wantStates []string
+		wantTarget string
+		wantBuild  string
+		wantSwap   bool
+		wantMsgSub string
 	}{
 		{
 			name:       "empty",
@@ -60,7 +60,8 @@ func TestMeshWpadCheck(t *testing.T) {
 			wantStates: []string{"basic_or_mini", "ok"},
 			wantTarget: "wpad-mesh-mbedtls",
 			wantBuild:  "2025.01.1",
-			wantMsgSub: "Living room has wpad-basic-mbedtls 2025.01.1; Upstairs has wpad-mesh-mbedtls 2025.01.1.",
+			wantSwap:   true,
+			wantMsgSub: " must change to wpad-mesh-mbedtls before the mesh starts.",
 		},
 		{
 			name: "non-mesh full wpad-mbedtls rejected for mesh",
@@ -71,7 +72,8 @@ func TestMeshWpadCheck(t *testing.T) {
 			wantReady:  false,
 			wantStates: []string{"basic_or_mini", "basic_or_mini"},
 			wantTarget: "wpad-mesh-mbedtls",
-			wantMsgSub: "Both access points must run the same full mesh Wi-Fi package.",
+			wantSwap:   true,
+			wantMsgSub: " must change to wpad-mesh-mbedtls before the mesh starts.",
 		},
 		{
 			name: "same mesh package different versions",
@@ -86,40 +88,42 @@ func TestMeshWpadCheck(t *testing.T) {
 			wantMsgSub: "Upstairs has wpad-mesh-mbedtls 2025.02.1",
 		},
 		{
-			name: "mixed SSL libraries exposes choices instead of auto-picking",
+			name: "mixed SSL libraries auto-pick wolfssl on a tie",
 			nodes: []nodePackages{
 				meshNode("a", "Living room", "wpad-mesh-mbedtls", "2025.01.1"),
 				meshNode("b", "Upstairs", "wpad-mesh-wolfssl", "2025.01.1"),
 			},
-			wantReady:   false,
-			wantStates:  []string{"ok", "mixed_build"},
-			wantTarget:  "",
-			wantChoices: []string{"wpad-mesh-mbedtls", "wpad-mesh-wolfssl"},
-			wantMsgSub:  "Pick one SSL library build for all nodes.",
+			wantReady:  false,
+			wantStates: []string{"mixed_build", "ok"},
+			wantTarget: "wpad-mesh-wolfssl",
+			wantBuild:  "2025.01.1",
+			wantSwap:   true,
+			wantMsgSub: " must change to wpad-mesh-wolfssl before the mesh starts.",
 		},
 		{
-			name: "two basic nodes with different SSL libs expose choices",
+			name: "two basic nodes with different SSL libs auto-pick openssl",
 			nodes: []nodePackages{
 				meshNode("a", "Living room", "wpad-basic-mbedtls", "2025.01.1"),
 				meshNode("b", "Upstairs", "wpad-basic-openssl", "2025.01.1"),
 			},
-			wantReady:   false,
-			wantStates:  []string{"basic_or_mini", "basic_or_mini"},
-			wantTarget:  "",
-			wantChoices: []string{"wpad-mesh-mbedtls", "wpad-mesh-openssl"},
-			wantMsgSub:  "Pick one SSL library build for all nodes.",
+			wantReady:  false,
+			wantStates: []string{"basic_or_mini", "basic_or_mini"},
+			wantTarget: "wpad-mesh-openssl",
+			wantSwap:   true,
+			wantMsgSub: " must change to wpad-mesh-openssl before the mesh starts.",
 		},
 		{
-			name: "basic node with different SSL lib than full node exposes choices",
+			name: "basic node with different SSL lib than full node auto-switches",
 			nodes: []nodePackages{
 				meshNode("a", "Living room", "wpad-basic-mbedtls", "2025.01.1"),
 				meshNode("b", "Upstairs", "wpad-mesh-openssl", "2025.01.1"),
 			},
-			wantReady:   false,
-			wantStates:  []string{"basic_or_mini", "ok"},
-			wantTarget:  "",
-			wantChoices: []string{"wpad-mesh-mbedtls", "wpad-mesh-openssl"},
-			wantMsgSub:  "Pick one SSL library build for all nodes.",
+			wantReady:  false,
+			wantStates: []string{"basic_or_mini", "ok"},
+			wantTarget: "wpad-mesh-openssl",
+			wantBuild:  "2025.01.1",
+			wantSwap:   true,
+			wantMsgSub: " must change to wpad-mesh-openssl before the mesh starts.",
 		},
 		{
 			name: "empty version treated as unknown never ready",
@@ -167,7 +171,8 @@ func TestMeshWpadCheck(t *testing.T) {
 			wantStates: []string{"ok", "ok", "basic_or_mini"},
 			wantTarget: "wpad-mesh-openssl",
 			wantBuild:  "2025.01.1",
-			wantMsgSub: "Every mesh access point must run the same full mesh Wi-Fi package.",
+			wantSwap:   true,
+			wantMsgSub: " must change to wpad-mesh-openssl before the mesh starts.",
 		},
 	}
 
@@ -190,8 +195,11 @@ func TestMeshWpadCheck(t *testing.T) {
 			if got.TargetBuild != tc.wantBuild {
 				t.Fatalf("TargetBuild=%q, want %q", got.TargetBuild, tc.wantBuild)
 			}
-			if !reflect.DeepEqual(got.TargetChoices, tc.wantChoices) {
-				t.Fatalf("TargetChoices=%v, want %v", got.TargetChoices, tc.wantChoices)
+			if got.AutoSwap != tc.wantSwap {
+				t.Fatalf("AutoSwap=%v, want %v", got.AutoSwap, tc.wantSwap)
+			}
+			if strings.Contains(got.Message, "Pick") {
+				t.Fatalf("Message must never ask the user to pick: %q", got.Message)
 			}
 			if tc.wantMsgSub != "" && !strings.Contains(got.Message, tc.wantMsgSub) {
 				t.Fatalf("Message=%q, want substring %q", got.Message, tc.wantMsgSub)

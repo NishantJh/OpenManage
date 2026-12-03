@@ -21,7 +21,8 @@ type nodePackages struct {
 type meshWpadNode struct {
 	DeviceID string `json:"device_id"`
 	Name     string `json:"name"`
-	State    string `json:"state"` // ok, basic_or_mini, mixed_build, unknown
+	Package  string `json:"package,omitempty"` // installed wpad package, for the automatic switch
+	State    string `json:"state"`             // ok, basic_or_mini, mixed_build, unknown
 	Detail   string `json:"detail"`
 }
 
@@ -29,11 +30,13 @@ type meshWpadResult struct {
 	Ready   bool           `json:"ready"`
 	Nodes   []meshWpadNode `json:"nodes"`
 	Message string         `json:"message"`
-	// Target is the single wpad-mesh-* build all nodes should run, empty when nodes disagree
-	// on SSL library (in which case TargetChoices lists the candidate builds to pick from).
-	Target        string   `json:"target,omitempty"`
-	TargetBuild   string   `json:"target_build,omitempty"`
-	TargetChoices []string `json:"target_choices,omitempty"`
+	// Target is the single wpad-mesh-* build all nodes should run. It is always chosen by
+	// OpenManage (never asked of the user): the SSL library most nodes already run, ties
+	// going to the first entry of tlsLibraries. AutoSwap is true when at least one node
+	// must be switched to Target before a mesh can start.
+	Target      string `json:"target,omitempty"`
+	TargetBuild string `json:"target_build,omitempty"`
+	AutoSwap    bool   `json:"auto_swap,omitempty"`
 }
 
 // meshWpadFull lists the OpenWrt wpad packages built with 802.11s SAE mesh support.
@@ -66,7 +69,8 @@ func meshTargetFor(pkg string) string {
 }
 
 // meshWpadCheck classifies every node in two passes and requires at least two nodes running
-// the exact same wpad-mesh-* build (name and version). It never auto-picks across SSL libraries.
+// the exact same wpad-mesh-* build (name and version). When nodes disagree on SSL library it
+// picks one itself (majority, then tlsLibraries order): simple users are never asked.
 func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 	out := meshWpadResult{Nodes: []meshWpadNode{}}
 	if len(nodes) == 0 {
@@ -79,7 +83,7 @@ func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 	type buildKey struct{ pkg, ver string }
 	fullCounts := map[buildKey]int{}
 	var fullOrder []buildKey
-	tlsSeen := map[string]bool{}
+	tlsSeen := map[string]int{}
 	var nonMeshTargets []string
 
 	for _, n := range nodes {
@@ -89,7 +93,7 @@ func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 			continue
 		}
 		if lib := meshTLSLib(pkg); lib != "" {
-			tlsSeen[lib] = true
+			tlsSeen[lib]++
 		}
 		if meshWpadFull[pkg] {
 			k := buildKey{pkg: pkg, ver: ver}
@@ -111,15 +115,22 @@ func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 		}
 	}
 
-	var choices []string
 	if len(tlsSeen) > 1 {
+		bestLib, bestN := "", 0
 		for _, lib := range tlsLibraries {
-			if tlsSeen[lib] {
-				choices = append(choices, "wpad-mesh-"+lib)
+			if tlsSeen[lib] > bestN {
+				bestLib, bestN = lib, tlsSeen[lib]
 			}
 		}
-		sort.Strings(choices)
-		out.TargetChoices = choices
+		out.Target = "wpad-mesh-" + bestLib
+		reference, referenceVersion = "", ""
+		for _, fk := range fullOrder {
+			if fk.pkg == out.Target {
+				reference, referenceVersion = fk.pkg, fk.ver
+				out.TargetBuild = fk.ver
+				break
+			}
+		}
 	} else if reference != "" {
 		out.Target = reference
 		out.TargetBuild = referenceVersion
@@ -132,7 +143,7 @@ func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 	for _, n := range nodes {
 		pkg := strings.TrimSpace(n.Wpad)
 		ver := strings.TrimSpace(n.Version)
-		node := meshWpadNode{DeviceID: n.DeviceID, Name: n.Name}
+		node := meshWpadNode{DeviceID: n.DeviceID, Name: n.Name, Package: pkg}
 		switch {
 		case !n.Known || pkg == "":
 			node.State = "unknown"
@@ -194,11 +205,23 @@ func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 			parts = append(parts, n.Name+" has "+pkg+" "+ver)
 		}
 	}
-	msg := lead + " " + strings.Join(parts, "; ") + "."
-	if len(out.TargetChoices) > 1 {
-		msg += " Pick one SSL library build for all nodes."
+	// Only a different package name is a swap; a version mismatch of the same package is not.
+	// A node whose packages are not read yet is never swapped.
+	anyUnknown, anyDiffers := false, false
+	for i, n := range out.Nodes {
+		if n.State == "unknown" {
+			anyUnknown = true
+		} else if out.Target != "" && strings.TrimSpace(nodes[i].Wpad) != out.Target {
+			anyDiffers = true
+		}
 	}
-	out.Message = msg
+	out.AutoSwap = anyDiffers && !anyUnknown
+	if out.AutoSwap {
+		// Inform only: nothing to choose. OpenManage picked the build itself.
+		out.Message = "The Wi-Fi software on " + strings.Join(swapNames(out.Nodes, nodes, out.Target), ", ") + " must change to " + out.Target + " before the mesh starts."
+		return out
+	}
+	out.Message = lead + " " + strings.Join(parts, "; ") + "."
 	return out
 }
 
@@ -278,4 +301,15 @@ func meshBlockReason(r meshWpadResult) string {
 		msg = "mesh nodes do not all run the same full mesh Wi-Fi package"
 	}
 	return msg
+}
+
+// swapNames lists the nodes whose package differs from target, for plain messages.
+func swapNames(classified []meshWpadNode, nodes []nodePackages, target string) []string {
+	var names []string
+	for i, n := range classified {
+		if n.State != "unknown" && strings.TrimSpace(nodes[i].Wpad) != target {
+			names = append(names, n.Name)
+		}
+	}
+	return names
 }

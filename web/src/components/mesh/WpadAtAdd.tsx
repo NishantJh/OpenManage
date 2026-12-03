@@ -1,0 +1,94 @@
+import { useEffect, useState } from "react";
+import { Button, Callout } from "../ui";
+import { apiJSON } from "../../api";
+import { runWifiSwapJob } from "./wifiSwapJob";
+import type { Device, WifiPackagePreview } from "../../types";
+
+// The build every new wireless device gets, so a mesh or roaming switch never comes up later.
+const DEFAULT_BUILD = "wpad-mesh-openssl";
+
+// PS0: right after an access point is added, OpenManage reads its Wi-Fi software (read-only). A
+// device that already runs a full wpad-mesh-* build is left alone, keeping its library. Otherwise
+// one button installs the full build, if there is room; if there is not, the user is told in plain
+// words and nothing changes. Nothing is asked about packages, and nothing starts without the click.
+export default function WpadAtAdd({ device }: { device: Device }) {
+  const router = device.role === "router";
+  const [state, setState] = useState<"checking" | "none" | "offer" | "nospace" | "busy" | "done">(
+      "checking",
+    ),
+    [error, setError] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const base = "/api/devices/" + device.id + "/wifi-package";
+        const p = await apiJSON<WifiPackagePreview>(
+          base + "?target=" + DEFAULT_BUILD,
+          "GET",
+          undefined,
+          "",
+        );
+        if (!live) return;
+        if (p.full || /^wpad-mesh-/.test(p.current_package)) setState("none");
+        else if (p.eligible) setState("offer");
+        else
+          setState(
+            p.checks.some((c) => c.status === "failed" && /space/.test(c.name))
+              ? "nospace"
+              : "none",
+          );
+      } catch {
+        if (live) setState("none"); // unreadable device: say nothing, never block adding
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [device.id]);
+
+  async function install() {
+    setState("busy");
+    setError("");
+    try {
+      const problem = await runWifiSwapJob(device.id, DEFAULT_BUILD);
+      if (problem) {
+        setError(problem);
+        setState("offer");
+      } else setState("done");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not update the Wi-Fi software");
+      setState("offer");
+    }
+  }
+
+  if (state === "checking" || state === "none") return null;
+  if (state === "nospace")
+    return (
+      <Callout tone="info" title="Wi-Fi software">
+        There is not enough free space on this device for the full Wi-Fi software, so Wi-Fi links
+        and some roaming extras will not be available on it. Nothing was changed.
+      </Callout>
+    );
+  if (state === "done")
+    return (
+      <Callout tone="ok" title="Wi-Fi software">
+        The full Wi-Fi software is installed. Mesh links and roaming extras can be used on this
+        device.
+      </Callout>
+    );
+  return (
+    <Callout tone="info" title="Install the full Wi-Fi software">
+      So Wi-Fi links and roaming extras work later, this device should have the full Wi-Fi software.
+      There is enough room. Wi-Fi restarts for a short time
+      {router ? "; the internet connection is not changed" : ""}. The old software is saved and put
+      back if anything goes wrong.
+      {error && <div>{error}</div>}
+      <div className="mesh-retry-row">
+        <Button size="sm" onClick={() => void install()} disabled={state === "busy"}>
+          {state === "busy" ? "Installing…" : "Install now"}
+        </Button>
+      </div>
+    </Callout>
+  );
+}

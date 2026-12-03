@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const wifiRouterRefusal = "the Wi-Fi package upgrade is only offered for access points, not the main router"
+const wifiRouterRefusal = "the Wi-Fi package upgrade is only offered for access points, not the main router (a mesh Wi-Fi build may be installed on a router that has Wi-Fi radios)"
 
 const (
 	wifiUpgradeBodyLimit = 512
@@ -63,7 +63,15 @@ type wifiUpgradeRequest struct {
 	AcknowledgeWifiDrop bool   `json:"acknowledge_wifi_restart"`
 	// AcknowledgeExtraPackages covers the apk dependency drift the preview listed.
 	AcknowledgeExtraPackages bool `json:"acknowledge_extra_packages"`
+	// Target is an optional wpad-mesh-* build to switch to (PS1); empty is the R1b upgrade.
+	Target string `json:"target"`
+	// Auto is the Simple-mode path: no typed device name and no extra-package tick (those are
+	// shown as information). The Wi-Fi restart acknowledgement stays: it affects the network.
+	Auto bool `json:"auto"`
 }
+
+// validWifiWant accepts an empty target or an allowlisted mesh build.
+func validWifiWant(t string) bool { return t == "" || meshWpadFull[t] }
 
 // getWifiPackagePreview reads one device (read-only) and reports what the upgrade would
 // replace, the space figures and every check, without changing anything.
@@ -76,6 +84,11 @@ func (a *app) getWifiPackagePreview(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "get_wifi_package_preview") {
 		return
 	}
+	want := strings.TrimSpace(r.URL.Query().Get("target"))
+	if !validWifiWant(want) {
+		writeError(w, http.StatusBadRequest, "unsupported Wi-Fi package target")
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
 	var role string
@@ -85,7 +98,7 @@ func (a *app) getWifiPackagePreview(w http.ResponseWriter, r *http.Request) {
 	} else if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the device")
 		return
-	} else if role == "router" {
+	} else if role == "router" && want == "" {
 		writeError(w, http.StatusUnprocessableEntity, wifiRouterRefusal)
 		return
 	}
@@ -101,7 +114,7 @@ func (a *app) getWifiPackagePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer session.Close()
-	pf, msg := wifiPackagePreflight(session)
+	pf, msg := wifiPackagePreflight(session, want)
 	if msg != "" {
 		writeError(w, http.StatusBadGateway, msg)
 		return
@@ -122,6 +135,10 @@ func (a *app) startWifiPackageUpgrade(w http.ResponseWriter, r *http.Request) {
 	var in wifiUpgradeRequest
 	if err := decodeJSONBody(w, r, wifiUpgradeBodyLimit, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid upgrade request")
+		return
+	}
+	if !validWifiWant(in.Target) {
+		writeError(w, http.StatusBadRequest, "unsupported Wi-Fi package target")
 		return
 	}
 	if !in.ApplyNow {
@@ -149,11 +166,11 @@ func (a *app) startWifiPackageUpgrade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the Wi-Fi package upgrade")
 		return
 	}
-	if deviceRole == "router" {
+	if deviceRole == "router" && in.Target == "" {
 		writeError(w, http.StatusUnprocessableEntity, wifiRouterRefusal)
 		return
 	}
-	if in.ConfirmName != deviceName {
+	if !in.Auto && in.ConfirmName != deviceName {
 		writeError(w, http.StatusBadRequest, "type the device name exactly to confirm the Wi-Fi package upgrade")
 		return
 	}
@@ -172,7 +189,7 @@ func (a *app) startWifiPackageUpgrade(w http.ResponseWriter, r *http.Request) {
 		VALUES ($1,'checking the device',$2) RETURNING `+wifiUpgradeColumns, deviceID, user.ID), &job)
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, user.ID, "device.wifi_package_upgrade", "device", deviceID,
-			map[string]any{"upgrade_id": job.ID, "apply_now": true, "acknowledge_wifi_restart": true, "acknowledge_extra_packages": in.AcknowledgeExtraPackages})
+			map[string]any{"upgrade_id": job.ID, "apply_now": true, "acknowledge_wifi_restart": true, "acknowledge_extra_packages": in.AcknowledgeExtraPackages, "auto": in.Auto, "target": in.Target})
 	}
 	if err == nil {
 		err = tx.Commit(r.Context())
@@ -181,7 +198,7 @@ func (a *app) startWifiPackageUpgrade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the Wi-Fi package upgrade and record audit event")
 		return
 	}
-	go a.runWifiPackageUpgradeJob(job.ID, in.AcknowledgeExtraPackages)
+	go a.runWifiPackageUpgradeJob(job.ID, in.AcknowledgeExtraPackages || in.Auto, in.Target)
 	writeJSON(w, http.StatusAccepted, job)
 }
 
@@ -285,7 +302,7 @@ func (a *app) finishWifiUpgrade(id int64, res wifiUpgradeResult) {
 	}
 }
 
-func (a *app) runWifiPackageUpgradeJob(id int64, acknowledgedExtra bool) {
+func (a *app) runWifiPackageUpgradeJob(id int64, acknowledgedExtra bool, want string) {
 	ctx, cancel := context.WithTimeout(context.Background(), wifiPkgJobTimeout)
 	defer cancel()
 	// Cancel stops staging only; the cancel function is dropped once the swap begins.
@@ -310,6 +327,7 @@ func (a *app) runWifiPackageUpgradeJob(id int64, acknowledgedExtra bool) {
 	}
 	res := runWifiPackageUpgrade(stageCtx, open, wifiUpgradeHooks{
 		AcknowledgedExtra: acknowledgedExtra,
+		Want:              want,
 		Step:              func(s string) { a.setWifiUpgradeStep(ctx, id, s) },
 		Inventory: func(m firmwareManifest, own bool) {
 			src := ingestSourceRefresh

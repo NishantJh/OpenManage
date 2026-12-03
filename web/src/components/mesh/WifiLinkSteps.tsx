@@ -19,6 +19,7 @@ import {
   TextInput,
 } from "../ui";
 import MeshWpadCard from "./MeshWpadCard";
+import AutoWpadSwap from "./AutoWpadSwap";
 import { MESH_CHANNEL_OPTIONS, validMeshID } from "./meshHelpers";
 import {
   affectedClientDisruption,
@@ -156,10 +157,13 @@ export function WifiLinkStep1({
         </Callout>
       )}
 
-      {view && !wpadReady && (
+      {view && !wpadReady && view.wpad.auto_swap && (
+        <AutoWpadSwap wpad={view.wpad} onChanged={onRunPrecheck} />
+      )}
+      {view && !wpadReady && !view.wpad.auto_swap && (
         <Callout tone="warn" title="Wi-Fi software update needed">
-          Both access points need matching full Wi-Fi link software before they can connect. Open
-          Details below to see each access point.
+          Both access points need matching Wi-Fi link software before they can connect. Nothing to
+          choose: OpenManage uses the right one. Open Details below to see each access point.
         </Callout>
       )}
 
