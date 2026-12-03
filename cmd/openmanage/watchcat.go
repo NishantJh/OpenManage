@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -321,18 +320,7 @@ func (a *app) loadWatchcatStatusFromStore(ctx context.Context, deviceID string) 
 		return st, http.StatusInternalServerError, "could not load device"
 	}
 
-	var rawManifest []byte
-	if err := a.db.QueryRow(ctx, `SELECT manifest FROM firmware_inventories WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT 1`, deviceID).Scan(&rawManifest); err == nil {
-		var m firmwareManifest
-		if json.Unmarshal(rawManifest, &m) == nil {
-			for _, p := range m.Packages {
-				if p.Name == "watchcat" {
-					st.Installed = true
-					break
-				}
-			}
-		}
-	}
+	st.Installed = a.deviceHasPackage(ctx, deviceID, "watchcat")
 
 	_ = a.db.QueryRow(ctx, `SELECT COUNT(*) FROM device_changes WHERE device_id=$1 AND source='watchcat' AND created_at >= NOW() - INTERVAL '24 hours'`, deviceID).Scan(&st.Restarts24h)
 	st.Tripped = st.Restarts24h >= watchcatRestartBreakerLimit

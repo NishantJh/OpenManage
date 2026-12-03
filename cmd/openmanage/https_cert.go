@@ -6,7 +6,6 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
-	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -300,18 +299,7 @@ func (a *app) loadHTTPSCertStatusFromStore(ctx context.Context, deviceID string,
 	st.KeyPath = httpsKeyDefaultPath
 	st.Source = "self_signed"
 
-	var rawManifest []byte
-	if err := a.db.QueryRow(ctx, `SELECT manifest FROM firmware_inventories WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT 1`, deviceID).Scan(&rawManifest); err == nil {
-		var m firmwareManifest
-		if json.Unmarshal(rawManifest, &m) == nil {
-			for _, p := range m.Packages {
-				if p.Name == "acme" {
-					st.ACMEInstalled = true
-					break
-				}
-			}
-		}
-	}
+	st.ACMEInstalled = a.deviceHasPackage(ctx, deviceID, "acme")
 
 	if cfgs, err := a.stateConfigs(ctx, []string{deviceID}); err == nil {
 		if sc, ok := cfgs[deviceID]; ok {
