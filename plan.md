@@ -40,7 +40,7 @@ Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are 
 - **Lab bug fixes (2026-12-02):** LB1, LB2, LB7 (backup digest on key rotation, log tail, empty nft counters); lab retest pending.
 | RADIUS (optional)     | Built-in server at lab stage, parked.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | [radius](docs/radius.md)                                                                                             |
 
-- **Lab bug fixes (2026-12-02):** LB3-LB6 (C3p sender on stock 25.12, SQM queue section, refresh packages, refresh keeps the speed test); retest L4 (C3p finds the AX23 port), L11 (speed test survives refresh), L12 (wpad check reads the refreshed package list).
+- **Lab bug fixes (2026-12-02):** LB3-LB6 (C3p sender on stock 25.12, SQM queue section, refresh packages, refresh keeps the speed test); retest L4 (C3p finds the AX23 port), L11 (speed test survives apply + refresh, SQM apply undo from Settings history; LB6 root cause + undo fixed 2026-12-03, lab retest pending), L12 (wpad check reads the refreshed package list).
 
 ## 3. Planned, not built
 

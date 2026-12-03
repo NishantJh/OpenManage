@@ -896,6 +896,10 @@ func (a *app) applySQM(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 	rec, err := insertConfigBatchPreview(r.Context(), tx, user.ID, deviceID, items, settingsVersionMap(cfg, key), true)
 	if err == nil {
+		// Same flag the settings editor sets: it makes the batch undoable (settings_undo.go).
+		_, err = tx.Exec(r.Context(), `UPDATE config_changes SET editor_batch=TRUE WHERE id=$1`, rec.ID)
+	}
+	if err == nil {
 		err = tx.Commit(r.Context())
 	}
 	if err != nil {
