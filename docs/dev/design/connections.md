@@ -49,6 +49,7 @@ One module owns "what is plugged into what". Everything else reads it; only list
 3. Device X is below device D when D learned X's MAC on a port that is **not** D's uplink port. Several such D's = a chain; the parent is the lowest one. (Fixes R1.)
 4. Port kind `wifi` → `wifi_backhaul`.
 5. Two or more enrolled devices on the same parent port, or a confirmed switch there → a switch segment. One declared switch on that port → use it. Otherwise: unknown switch, ask.
+5b. No enrolled device has the router role (the user never set it, or the lab enrolled both as access points): the device with the largest forwarding table (ties: first by name, id) is the implied top, treated like the router, with confidence capped at one-sided (50) so an ask card can still fire. A device the user confirmed as a child is never the top. Found in the lab 2026-12-03: without this no uplink was known and the probe wrote no link.
 6. Confirmed always wins. Evidence that contradicts a confirmed link (path no longer passes that router port) → `conflict` → ask "did it move?". Never overwrite silently.
 7. Wired clients: a client MAC learned on a non-uplink port of the lowest device → plugged in there. Learned only on a port that leads to a switch → "behind Hall switch, port unknown". (Fixes R6.)
 
