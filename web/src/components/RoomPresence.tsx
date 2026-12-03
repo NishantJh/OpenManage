@@ -86,6 +86,7 @@ export default function RoomPresence() {
           points on the floor plan.
         </Callout>
       ) : null}
+      {data && data.rooms.length > 0 && <h3 className="ui-subhead">By room</h3>}
       {data && data.rooms.length > 0 && (
         <DataTable<(typeof data.rooms)[number]>
           ariaLabel="Time spent per room"
@@ -99,6 +100,7 @@ export default function RoomPresence() {
           ]}
         />
       )}
+      {data && data.clients.length > 0 && <h3 className="ui-subhead">By device</h3>}
       {data && data.clients.length > 0 && (
         <DataTable<(typeof data.clients)[number]>
           ariaLabel="Time spent per device"

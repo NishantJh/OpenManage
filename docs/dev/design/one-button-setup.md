@@ -88,9 +88,9 @@ Starts at the end of the add-AP wizard, or "Set up" on an enrolled AP that has n
 | Power | default; `disassoc_low_ack` on | Lowering power is a later multi-AP tweak. |
 | Roaming | 11k and 11v on (if the installed `wpad` supports them); **11r off on a single AP** | 11r does nothing with one AP and breaks some old clients. Turned on across APs in 5. |
 | DHCP and DNS | role AP: DHCP off, DNS to the router, **and IPv6 address handout off** (`ra`, `dhcpv6`, `ndp` on `lan`) | Same as Slice T, which today sets only `ignore` (IPv4). An AP that still announces IPv6 breaks clients as badly as a second DHCP server. |
-| Gateway | `lan` gets the router as gateway and DNS | Without it the AP has no time sync and cannot install packages. |
+| Gateway | `lan` gets the router in the access point's own subnet (else its own stored gateway; never a router from another subnet) as gateway and DNS | Without it the AP has no time sync and cannot install packages. |
 | Uplink port | pre-check: the cable to the network must be in a LAN port. If it is in the WAN port: "Move the cable to a LAN port" and stop. | In the WAN port the device acts as a second router. Bridging the WAN port is a management change; not in v1. |
-| Address | IPAM plan proposal for role `ap`; reserved lease kept | Never move a connected device. |
+| Address | IPAM plan proposal for role `ap`; reserved lease kept; a bare address keeps the device's stored prefix | Never move a connected device. |
 | System | timezone, NTP, hostname | From answers and the store. |
 | Not touched | existing SSIDs, passwords, mesh/sta interfaces, VLANs, firewall | Hard rules. |
 

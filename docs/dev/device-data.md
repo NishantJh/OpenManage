@@ -92,7 +92,7 @@ One owner per fact. Every page and feature reads through `devicestate` accessors
 | Clients                                                      | `wifi_client_state`                                                       | same                                                    |
 | Addresses (leases, neighbours)                               | `device_observations` (new, persisted `ipamObs`)                          | memory                                                  |
 | Links                                                        | `network_links` (connections C1-C3)                     | `device_uplinks` + per-feature guesses                  |
-| Mesh groups (MJ1, planned, dark) | `mesh_groups`, `mesh_group_members` (device, backhaul wired or wifi, parent); derived read-only from roaming profile and `network_links` mesh evidence on first run, written only by the user's commit | user choice in Add wizard; link health from `link_health` |
+| Mesh groups (MJ1, planned, dark) | `mesh_groups`, `mesh_group_members` (device, backhaul wired or wifi, parent); derived read-only from roaming profile and `network_links` mesh evidence on first run, written only by the user's commit; `status` pending to ready when a read stores a mesh peer (wifi) or a wired uplink (wired) | user choice in Add wizard; link health from `link_health` |
 | Usage                                                        | `usage_counters` / `usage_hourly`                                         | same (time series, not "state")                         |
 
 Each domain row carries `read_at` and `source` (poll, backup, refresh, apply, rollback, restore, flash, preview, outside_change).
@@ -255,6 +255,9 @@ S13 as built: `ingest_guard_test.go` parses the code and fails when a function c
 His rule (2026-11-15): every piece of data OpenManage learns, from devices, from the user, from probes and broadcast checks, or any other way, goes into a bucket in the store. Nothing is read and dropped. A feature that learns a fact without storing it is a bug.
 
 ### 9.1 Buckets
+
+Page gap token (2026-12-03): layout only; no new store bucket or fact.
+Roaming advisor list polish (2026-12-03): display only. Grouping and layout run in the browser on the existing `GET /api/wifi/advisor` response; no new store bucket or fact.
 
 I3b rule last-check line (2026-12-03): `last_check` / `last_check_at` on `GET /api/ipam/auto` is derived status text (counts only, no address or MAC) kept in app memory per router, not stored; it reads the Observations and Config buckets and is empty after a restart until the next poll.
 

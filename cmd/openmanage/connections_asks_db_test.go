@@ -89,6 +89,7 @@ func linkFor(t *testing.T, a *app, kind, id string) (networkLink, bool) {
 }
 
 func TestConnectionAskDeviceWhere(t *testing.T) {
+	t.Parallel()
 	a, ids := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
 	// The resolver could not place AP3: an unknown row with no usable parent.
@@ -121,6 +122,7 @@ func TestConnectionAskDeviceWhere(t *testing.T) {
 }
 
 func TestConnectionAskSharedSwitch(t *testing.T) {
+	t.Parallel()
 	a, ids := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
 	// Two unrelated switches: the ask must not recommend the alphabetically first one.
@@ -186,6 +188,7 @@ func TestConnectionAskSharedSwitch(t *testing.T) {
 }
 
 func TestConnectionAskSwitchPort(t *testing.T) {
+	t.Parallel()
 	a, ids := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
 	var hall string
@@ -216,6 +219,7 @@ func TestConnectionAskSwitchPort(t *testing.T) {
 }
 
 func TestConnectionAskSwitchWhere(t *testing.T) {
+	t.Parallel()
 	a, ids := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
 	var garage string
@@ -238,6 +242,7 @@ func TestConnectionAskSwitchWhere(t *testing.T) {
 }
 
 func TestConnectionAskMoved(t *testing.T) {
+	t.Parallel()
 	a, ids := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
 	insertTestLink(t, a, networkLink{ChildKind: linkDevice, ChildID: ids["AP1"], ParentKind: linkDevice,
@@ -264,6 +269,7 @@ func TestConnectionAskMoved(t *testing.T) {
 }
 
 func TestConnectionAskDontKnowSnoozesPerUser(t *testing.T) {
+	t.Parallel()
 	a, ids := newConnectionTestApp(t)
 	user1 := connectionTestUser(t, a, "admin")
 	user2 := connectionTestUser(t, a, "operator")
@@ -327,6 +333,7 @@ func TestConnectionAskDontKnowSnoozesPerUser(t *testing.T) {
 
 // A port name with spaces and brackets must still produce an answerable, snoozable key.
 func TestConnectionAskPortKeyIsSanitized(t *testing.T) {
+	t.Parallel()
 	a, ids := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
 	for _, id := range []string{ids["AP1"], ids["AP2"]} {
@@ -353,6 +360,7 @@ func TestConnectionAskPortKeyIsSanitized(t *testing.T) {
 
 // Only the first question is returned, with the total waiting behind it.
 func TestConnectionAskReturnsOneWithTotal(t *testing.T) {
+	t.Parallel()
 	a, ids := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
 	for _, id := range []string{ids["AP2"], ids["AP3"]} {
@@ -369,6 +377,7 @@ func TestConnectionAskReturnsOneWithTotal(t *testing.T) {
 
 // "No, keep mine" must leave the user link exactly where it was.
 func TestConnectionAskKeepMineLeavesLink(t *testing.T) {
+	t.Parallel()
 	a, ids := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
 	insertTestLink(t, a, networkLink{ChildKind: linkDevice, ChildID: ids["AP1"], ParentKind: linkDevice,
@@ -396,6 +405,7 @@ func TestConnectionAskKeepMineLeavesLink(t *testing.T) {
 
 // An answer that would make a switch loop is refused through the answer route.
 func TestConnectionAskAnswerRefusesLoop(t *testing.T) {
+	t.Parallel()
 	a, _ := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
 	var aSwitch, bSwitch string
@@ -431,6 +441,7 @@ func TestConnectionAskAnswerRefusesLoop(t *testing.T) {
 
 // The cached feed slice must not be written by a request that adds an ask.
 func TestAttentionAskDoesNotMutateCachedSlice(t *testing.T) {
+	t.Parallel()
 	a, ids := newConnectionTestApp(t)
 	user := connectionTestUser(t, a, "admin")
 	if _, err := a.db.Exec(context.Background(), `INSERT INTO network_links(child_kind,child_id,parent_kind,state,confidence,source)
