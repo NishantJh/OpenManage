@@ -109,3 +109,7 @@ Download `openmanage.exe` from the [Releases](https://github.com/NishantJh/OpenM
 ## License
 
 Dual license: [AGPL-3.0](LICENSE), or a paid [commercial license](COMMERCIAL.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Trademarks and third-party software
+
+OpenManage is an independent project. It is not made, sponsored or endorsed by the OpenWrt project. "OpenWrt" is a registered trademark owned by Software Freedom Conservancy (SFC), used here only to say which devices OpenManage works with. OpenManage manages devices over SSH and the network. It does not include or copy OpenWrt, LuCI or their packages. Firmware and packages are downloaded by the user's own devices from official OpenWrt servers and stay under their own licenses (mostly GPL-2.0). The commercial license does not cover them.
