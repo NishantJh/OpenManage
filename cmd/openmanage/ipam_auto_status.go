@@ -43,6 +43,7 @@ const (
 	autoNoteNoPoll     = "Waiting for a recent check of this router (its last one is older than 15 minutes or missing)."
 	autoNoteOtherHosts = "Waiting for a recent check of every other DHCP router, because their leases decide whether a change is safe."
 	autoNoteTruncated  = "The router's client or lease list was too long to read completely, so nothing was changed."
+	autoNotePending    = "Found a fixed-address device and confirmed it. One change is made per check, or a change was put off (the router was busy or its data unavailable), so it is tried again at the next check."
 	autoNoteNone       = "Checked: no device with a fixed address was found inside the DHCP pool."
 )
 

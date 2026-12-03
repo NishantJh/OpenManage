@@ -242,7 +242,7 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 		a.autoNotes.set(deviceID, now, autoNoteNone)
 	}
 	keep := map[int64]bool{}
-	acted, early := false, 0
+	acted, early, pending := false, 0, 0
 	for _, c := range cands {
 		it, err := a.touchAutoItem(ctx, deviceID, c, keyedDigest(key, autoMACLabel, c.MAC), rule.Action, rt.Obs.ObservedAt)
 		if err != nil {
@@ -262,14 +262,20 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 			a.autoWait(ctx, rule, it, autoWaitLease)
 		case acted:
 			// One automatic change per router per pass; the rest wait for the next poll.
+			pending++
 		case a.autoCapReached(ctx, deviceID):
 			a.autoWait(ctx, rule, it, autoWaitDailyLimit)
 		default:
 			acted = a.actOnAutoCandidate(ctx, key, rule, it, c, now)
+			if !acted {
+				pending++ // backed off or waiting; tried again next poll
+			}
 		}
 	}
 	if early > 0 {
 		a.autoNotes.set(deviceID, now, autoNoteSightings(early, autoConfirmSightings, a.clientPollEvery(ctx)))
+	} else if pending > 0 {
+		a.autoNotes.set(deviceID, now, autoNotePending)
 	} else if len(cands) > 0 {
 		a.autoNotes.set(deviceID, now, "Checked: every fixed-address device found is already handled or waiting for you (see the list below).")
 	}
