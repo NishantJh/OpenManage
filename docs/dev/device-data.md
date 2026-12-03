@@ -256,6 +256,8 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 
 ### 9.1 Buckets
 
+Roaming advisor list polish (2026-12-03): display only. Grouping and layout run in the browser on the existing `GET /api/wifi/advisor` response; no new store bucket or fact.
+
 Wi-Fi swap space check (2026-12-03): the staged packages' installed sizes are read live in the swap's SSH session and used only for that run's check (not stored; the run row keeps the download sizes `staged_new_kb`, `staged_old_kb`); no new store bucket or fact. Free flash and `/tmp` still come from the existing resources record.
 
 | Bucket            | Holds                                                                                                                                                                                                                                                                                                                                                                                                       | Owner table(s)                                                                                     | Fed by                                                                               |

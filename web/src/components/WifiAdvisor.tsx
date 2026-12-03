@@ -117,7 +117,10 @@ export default function WifiAdvisor({
       )}
       {report &&
         groupSuggestions(report.suggestions).map((g) => (
-          <Suggestion key={g[0].code + g[0].title} group={g} />
+          <Suggestion
+            key={g.map((x) => x.code + x.title + (x.setting ?? "") + x.detail).join("|")}
+            group={g}
+          />
         ))}
       {role === "admin" && !simple && (
         <RadioPlanPreview
