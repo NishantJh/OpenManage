@@ -353,19 +353,53 @@ type vlanAPTarget struct {
 	Name string
 }
 
+const (
+	// apReachWindow covers the AP's bridge STP listening/learning delay (about 16 s on the lab
+	// AX23) after the router reloads, so a briefly silent port is not read as a cut AP.
+	apReachWindow = 45 * time.Second
+	apReachEvery  = 3 * time.Second
+	apReachTry    = 5 * time.Second
+	// apReachRollbackMargin keeps the poll inside the 60 s rollback window.
+	apReachRollbackMargin = 10 * time.Second
+)
+
 // verifyAPsReachable implements Safety Rule 3 before router uci confirm: every AP that
 // answered SSH before the router change must still answer after the router reloads, or
-// router confirm is refused so the 60 second rollback restores the previous config.
+// router confirm is refused so the 60 second rollback restores the previous config. Each AP
+// is polled until apReachWindow so the STP forward delay is not mistaken for a cut.
 func verifyAPsReachable(ctx context.Context, aps []vlanAPTarget, dial func(context.Context, string) error) string {
+	return verifyAPsReachableWindow(ctx, aps, dial, apReachWindow, apReachEvery, apReachTry)
+}
+
+func verifyAPsReachableWindow(ctx context.Context, aps []vlanAPTarget, dial func(context.Context, string) error, window, every, try time.Duration) string {
 	for _, ap := range aps {
-		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		err := dial(cctx, ap.ID)
-		cancel()
-		if err != nil {
+		if !pollReachable(ctx, ap.ID, dial, window, every, try) {
 			return "safety rule 3: access point " + ap.Name + " stopped answering after the router change; rolling back"
 		}
 	}
 	return ""
+}
+
+// pollReachable dials until one try succeeds, the window ends, or ctx ends. One try always
+// runs, even with an expired window.
+func pollReachable(ctx context.Context, id string, dial func(context.Context, string) error, window, every, try time.Duration) bool {
+	end := time.Now().Add(window)
+	for {
+		cctx, cancel := context.WithTimeout(ctx, try)
+		err := dial(cctx, id)
+		cancel()
+		if err == nil {
+			return true
+		}
+		if ctx.Err() != nil || time.Now().Add(every).After(end) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(every):
+		}
+	}
 }
 
 func (a *app) dialAPReachable(ctx context.Context, deviceID string) error {
@@ -453,7 +487,7 @@ func (a *app) applyVLANOpsWithCheck(ctx context.Context, deviceID string, ops []
 			}
 			return ""
 		},
-		Verify: func(verify *deviceSession, _ time.Time) string {
+		Verify: func(verify *deviceSession, appliedAt time.Time) string {
 			export := verify.run(withTimeout(10*time.Second, settingsExportOperation))
 			if export.Status != "ok" {
 				return "OpenManage could not read the settings after applying"
@@ -463,7 +497,11 @@ func (a *app) applyVLANOpsWithCheck(ctx context.Context, deviceID string, ops []
 				return "the new settings did not read back"
 			}
 			if beforeConfirm != nil {
-				if msg := beforeConfirm(ctx); msg != "" {
+				// Poll inside the rollback window: stop before the device reverts on its own.
+				cctx, cancel := context.WithDeadline(ctx, appliedAt.Add(changeRollbackSeconds*time.Second-apReachRollbackMargin))
+				msg := beforeConfirm(cctx)
+				cancel()
+				if msg != "" {
 					return msg
 				}
 			}

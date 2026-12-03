@@ -113,3 +113,18 @@ func TestMarkMeshNodesRolledBackFailure(t *testing.T) {
 		t.Fatalf("failed undo = %+v", results[0])
 	}
 }
+
+func TestMeshSTPRestorePlan(t *testing.T) {
+	t.Parallel()
+	if need, _, _ := meshSTPRestorePlan(meshNodeUndo{}); need {
+		t.Fatal("STP not changed by the apply must not be touched")
+	}
+	need, set, val := meshSTPRestorePlan(meshNodeUndo{STPChanged: true, HadSTP: true, OldSTP: "0"})
+	if !need || !set || val != "0" {
+		t.Fatalf("old stp=0 not restored: %v %v %q", need, set, val)
+	}
+	need, set, _ = meshSTPRestorePlan(meshNodeUndo{STPChanged: true})
+	if !need || set {
+		t.Fatalf("absent stp option must be removed: %v %v", need, set)
+	}
+}

@@ -36,7 +36,9 @@ const (
 // (rollback+90 s) and the mesh step (rollback+90 s), a re-probe, and one undo per earlier node.
 func meshApplyBudget(n int) time.Duration {
 	perNode := time.Duration(meshSTPRollbackSeconds+90+meshRollbackSeconds+90) * time.Second
-	return time.Duration(n)*perNode + time.Duration(n-1)*meshUndoTimeout + 60*time.Second
+	stpUndo := time.Duration(meshSTPRollbackSeconds+90) * time.Second
+	// n-1 earlier nodes get a wireless undo plus an STP restore; the failed node may need one STP restore.
+	return time.Duration(n)*perNode + time.Duration(n-1)*(meshUndoTimeout+stpUndo) + stpUndo + 60*time.Second
 }
 
 var validMeshIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{3,32}$`)
@@ -115,6 +117,13 @@ type meshNodeUndo struct {
 	MeshSection string
 	HadMesh     bool
 	OldMesh     map[string]string
+	// STP restore: the apply sets the LAN bridge stp=1. STPChanged is set only when the apply
+	// changed it (it was not already 1); STPSection is the bridge section, HadSTP/OldSTP the
+	// old stp option, so the undo puts back exactly what was there (or removes the option).
+	STPChanged bool
+	STPSection string
+	HadSTP     bool
+	OldSTP     string
 }
 
 // meshUndoOp is one staged write that restores the old mesh state.
@@ -657,6 +666,12 @@ func (a *app) applyNetworkMesh(w http.ResponseWriter, r *http.Request) {
 		if nodeRes.Status != "applied" {
 			allOK = false
 			allUnplugReady = false
+			if undo.STPChanged {
+				// The node's own mesh step was rolled back by the device; put its bridge STP back too.
+				if st, d := a.restoreMeshSTP(context.WithoutCancel(r.Context()), undo, user.ID); st != "applied" {
+					results[len(results)-1].Detail += "; bridge spanning-tree setting not restored: " + d
+				}
+			}
 			break
 		}
 		applied = append(applied, undo)
@@ -731,6 +746,32 @@ func meshApplyOutcome(status string, probe meshPeerProbe) (bool, string) {
 // forwarding; the mesh apply then starts on a device that is already back. The rollback uses a
 // plain connection so a still rebuilding bridge does not block the undo.
 func (a *app) applyMeshSTP(ctx context.Context, target deviceTarget, deviceID, name, userID, stpSec string) (string, string) {
+	return a.setMeshSTP(ctx, target, deviceID, name, userID, stpSec, true, "1")
+}
+
+// restoreMeshSTP puts the bridge stp option back to its recorded old value (or removes it when
+// it was not set before), as the same hold-off and retry step so the rebuild is waited out.
+func meshSTPRestorePlan(u meshNodeUndo) (need, set bool, val string) {
+	if !u.STPChanged {
+		return false, false, ""
+	}
+	return true, u.HadSTP, u.OldSTP
+}
+
+func (a *app) restoreMeshSTP(ctx context.Context, u meshNodeUndo, userID string) (string, string) {
+	need, set, val := meshSTPRestorePlan(u)
+	if !need {
+		return "applied", ""
+	}
+	target, _, err := readDeviceUCIExport(ctx, a, u.DeviceID)
+	if err != nil {
+		return "failed", "could not read live settings from " + u.Name
+	}
+	return a.setMeshSTP(ctx, target, u.DeviceID, u.Name, userID, u.STPSection, set, val)
+}
+
+// setMeshSTP stages the bridge stp option: set it to val, or delete it when set is false.
+func (a *app) setMeshSTP(ctx context.Context, target deviceTarget, deviceID, name, userID, stpSec string, set bool, val string) (string, string) {
 	dctx, cancel := context.WithTimeout(ctx, time.Duration(meshSTPRollbackSeconds+90)*time.Second)
 	defer cancel()
 	if _, fail := a.captureSnapshot(dctx, deviceID, userID, false); fail != nil {
@@ -755,13 +796,21 @@ func (a *app) applyMeshSTP(ctx context.Context, target deviceTarget, deviceID, n
 		OpenRetryFor:   meshSTPOpenRetry,
 		AppliedDetail:  "Bridge spanning-tree protection applied and the LAN bridge came back.",
 		Stage: func(rpcID string) string {
+			if !set {
+				if res := session.runWrite(opUCIDelete, map[string]any{
+					"ubus_rpc_session": rpcID, "config": "network", "section": stpSec, "option": "stp",
+				}); res.Status != "ok" {
+					return "could not stage the old bridge spanning-tree setting"
+				}
+				return ""
+			}
 			if res := session.runWrite(opUCISet, map[string]any{
 				"ubus_rpc_session": rpcID,
 				"config":           "network",
 				"section":          stpSec,
-				"values":           map[string]string{"stp": "1"},
+				"values":           map[string]string{"stp": val},
 			}); res.Status != "ok" {
-				return "could not stage bridge spanning-tree protection (stp=1)"
+				return "could not stage bridge spanning-tree protection (stp=" + val + ")"
 			}
 			return ""
 		},
@@ -770,8 +819,9 @@ func (a *app) applyMeshSTP(ctx context.Context, target deviceTarget, deviceID, n
 			if err != nil {
 				return "could not read configuration after enabling STP"
 			}
-			if vcfg["network."+stpSec+".stp"] != "1" {
-				return "bridge spanning-tree protection did not read back"
+			got, has := vcfg["network."+stpSec+".stp"]
+			if (set && got != val) || (!set && has) {
+				return "bridge spanning-tree setting did not read back"
 			}
 			return ""
 		},
@@ -841,6 +891,8 @@ func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID,
 		}
 	}
 	stpSec, _, stpOn := bridgeSTPSection(liveCfg)
+	undo.STPSection = stpSec
+	undo.OldSTP, undo.HadSTP = liveCfg["network."+stpSec+".stp"]
 	for _, step := range meshApplySteps(stpOn) {
 		if step != "stp" {
 			continue
@@ -851,6 +903,7 @@ func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID,
 			out.Detail = "could not enable bridge spanning-tree protection: " + detail
 			return out, undo
 		}
+		undo.STPChanged = true
 	}
 
 	if _, fail := a.captureSnapshot(dctx, deviceID, userID, false); fail != nil {
@@ -1044,8 +1097,8 @@ func (a *app) reprobeMeshNode(rctx context.Context, id string) (meshPeerProbe, b
 
 // undoMeshSAEOneDevice restores one earlier node after a later node failed (L12-2). It stages
 // the inverse of the mesh apply (old channel, old mesh interface or remove the new one) with
-// the normal 60 s rollback, read-back and confirm. STP is left on: it is the safe state and
-// undoing it would rebuild the bridge again.
+// the normal 60 s rollback, read-back and confirm. The bridge stp option is then restored by
+// restoreMeshSTP (a second step, as it rebuilds br-lan).
 func (a *app) undoMeshSAEOneDevice(ctx context.Context, u meshNodeUndo, userID string) (string, string) {
 	dctx, cancel := context.WithTimeout(ctx, meshUndoTimeout)
 	defer cancel()
@@ -1124,6 +1177,12 @@ func (a *app) undoMeshSAEOneDevice(ctx context.Context, u meshNodeUndo, userID s
 			a.ingestLiveExport(dctx, ingestSourceApply, u.DeviceID, userID, true, exp.Output)
 		}
 		_, _ = a.captureSnapshot(dctx, u.DeviceID, userID, true)
+	}
+	if status == "applied" && u.STPChanged {
+		sctx := context.WithoutCancel(ctx)
+		if st, d := a.restoreMeshSTP(sctx, u, userID); st != "applied" {
+			return st, "the mesh was removed but the bridge spanning-tree setting was not restored: " + d
+		}
 	}
 	return status, detail
 }

@@ -212,6 +212,37 @@ func TestVLANSafetyRule3APReachability(t *testing.T) {
 	}
 }
 
+func TestVLANSafetyRule3PollsThroughSTPDelay(t *testing.T) {
+	t.Parallel()
+	aps := []vlanAPTarget{{ID: "ap1", Name: "Living AP"}}
+	calls := 0
+	dial := func(context.Context, string) error {
+		calls++
+		if calls < 4 {
+			return errors.New("port still in STP learning")
+		}
+		return nil
+	}
+	if msg := verifyAPsReachableWindow(context.Background(), aps, dial, time.Second, time.Millisecond, time.Second); msg != "" {
+		t.Fatalf("AP back after 3 failed tries still refused: %q", msg)
+	}
+	if calls != 4 {
+		t.Fatalf("calls = %d, want 4", calls)
+	}
+	calls = 0
+	never := func(context.Context, string) error { calls++; return errors.New("down") }
+	msg := verifyAPsReachableWindow(context.Background(), aps, never, 30*time.Millisecond, 10*time.Millisecond, time.Second)
+	if !strings.Contains(msg, "safety rule 3") || calls < 2 {
+		t.Fatalf("AP that never answers: msg=%q calls=%d", msg, calls)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	calls = 0
+	if msg := verifyAPsReachableWindow(ctx, aps, never, time.Minute, time.Second, time.Second); msg == "" || calls != 1 {
+		t.Fatalf("cancelled ctx must stop after one try: msg=%q calls=%d", msg, calls)
+	}
+}
+
 func TestVLANSSIDGuardsAndMoveV7(t *testing.T) {
 	t.Parallel()
 	cfg, err := parseUCIExport(vlanSSIDWirelessConfig)
