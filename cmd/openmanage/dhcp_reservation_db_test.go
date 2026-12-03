@@ -20,8 +20,8 @@ func reservationDBPlan(withImpact bool) reservationPlan {
 }
 
 func TestReservationPreviewIsStoredSealedAndAudited(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
 	key, _ := encryptionKey()
@@ -71,8 +71,8 @@ func TestReservationPreviewIsStoredSealedAndAudited(t *testing.T) {
 }
 
 func TestReservationApplyNeedsClientImpactAcknowledgement(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	ctx := context.Background()
 	if _, err := db.Exec(ctx, `UPDATE devices SET dhcp_host=TRUE WHERE id=$1`, deviceID); err != nil {
@@ -122,8 +122,8 @@ func TestReservationApplyNeedsClientImpactAcknowledgement(t *testing.T) {
 }
 
 func TestReservationOnlyOnDHCPHost(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	ctx := context.Background()
 	a := &app{db: db}

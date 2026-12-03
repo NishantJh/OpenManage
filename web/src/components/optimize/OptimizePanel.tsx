@@ -165,7 +165,7 @@ export default function OptimizePanel({
       {/* A plain header row, not a tinted card (audit P9): one sentence, then the tab's
           single primary action at its natural width. */}
       <div className="optimize-head">
-        <p className="muted">
+        <p>
           Builds one plan on the server: the standard roaming helpers for each network, plus a
           clearer channel and a slightly lower transmit power where the advisor suggests it. You
           tick what to change, and each access point restarts Wi-Fi briefly, one at a time.

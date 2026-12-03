@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
+	"net"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The lab L15 state (2026-12-03): a busy router with a 40-address pool (.190-.229), 65
@@ -85,5 +87,72 @@ func TestAutoNoteSaysWhyNothingHappens(t *testing.T) {
 	e.eval()
 	if n, _ := e.a.autoNotes.get(e.routerID); n.Text != autoNoteNone {
 		t.Fatalf("no candidates: %q", n.Text)
+	}
+}
+
+// Lab L15 rerun: the page listed .223 as fixed, the rule found nothing. The device's MAC had a
+// reservation for another address, so the rule skips it (a second reservation would double-book
+// the MAC). Both now say so.
+func TestAutoRuleSkipsMACReservedElsewhereAndSaysWhy(t *testing.T) {
+	e := newAutoEnv(t)
+	e.setRule(true, autoRuleReservation, "")
+	// aa:bb:cc:00:00:01 is the printer reserved at .20 in the snapshot; here it sits at .120.
+	e.poll(nil, nil, autoNeigh{"aa:bb:cc:00:00:01", autoFixedIP})
+	e.eval()
+	e.poll(nil, nil, autoNeigh{"aa:bb:cc:00:00:01", autoFixedIP})
+	e.eval()
+	n, _ := e.a.autoNotes.get(e.routerID)
+	if !strings.Contains(n.Text, "already have a reservation for another address") || len(e.items()) != 0 || e.callCount() != 0 {
+		t.Fatalf("note %q items %+v", n.Text, e.items())
+	}
+}
+
+func TestFindAutoCandidatesOlderPollIsCounted(t *testing.T) {
+	now := time.Now()
+	rt := autoTestRouter(t, autoObs(now, nil))
+	old := ipamObsInput{DeviceID: "ap", Name: "ap", Obs: *autoObs(now.Add(-20*time.Minute), nil, ipamNeighbour{MAC: autoFixedMAC, IP: autoFixedIP})}
+	cands, skips, fresh := findAutoCandidates(rt, []ipamObsInput{old}, nil, now)
+	if !fresh || len(cands) != 0 || skips.OnlyInOlderPoll != 1 {
+		t.Fatalf("cands %v skips %+v fresh %v", cands, skips, fresh)
+	}
+}
+
+func TestFixedIPMessageWhenMACHasAnotherReservation(t *testing.T) {
+	cfg, err := parseUCIExport(autoTestExport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	subs := ipamSubnets(cfg)
+	if len(subs) == 0 {
+		t.Fatal("no subnets")
+	}
+	subs[0].DeviceID = "r1"
+	n, _ := ip4Uint(net.ParseIP(autoFixedIP))
+	row := &ipamRow{num: n, sources: map[string]bool{ipamSourceNeighbour: true}, macs: map[string]bool{"aa:bb:cc:00:00:01": true},
+		liveMACs: map[string]bool{"aa:bb:cc:00:00:01": true}, leaseMACs: map[string]bool{}, seenOn: map[string]bool{}}
+	row.IP, row.InPool, row.Subnet = autoFixedIP, true, subs[0].CIDR
+	res := ipamReservations(cfg)
+	out := detectIPAMConflicts([]*ipamRow{row}, map[uint32]*ipamSubnet{n: &subs[0]}, res, map[string]bool{}, map[string]bool{"r1": true}, subs)
+	found := false
+	for _, c := range out {
+		if c.Kind == conflictFixedIPInPool && strings.Contains(c.Message, "reservation for another address") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("conflicts %+v", out)
+	}
+}
+
+// Skipped-device counts stay visible when another device is a real candidate.
+func TestAutoNoteKeepsSkipCountsWithCandidates(t *testing.T) {
+	e := newAutoEnv(t)
+	e.setRule(true, autoRuleReservation, "")
+	both := []autoNeigh{{"aa:bb:cc:00:00:01", "192.168.1.121"}, fixedNeigh()}
+	e.poll(nil, nil, both...)
+	e.eval()
+	n, _ := e.a.autoNotes.get(e.routerID)
+	if !strings.Contains(n.Text, "Found 1 device") || !strings.Contains(n.Text, "already have a reservation for another address") {
+		t.Fatalf("note %q", n.Text)
 	}
 }

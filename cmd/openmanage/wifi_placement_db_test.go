@@ -24,6 +24,7 @@ func rawClientList(t *testing.T, a *app) (string, []wifiClientView) {
 // Two APs hear one phone. The phone is associated to AP1 but AP2 hears it much better; after
 // two rounds the estimate moves to AP2, and the API names devices without any MAC.
 func TestWifiPlacementEndToEnd(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	phoneA := phone(7)
@@ -85,6 +86,7 @@ func TestWifiPlacementEndToEnd(t *testing.T) {
 
 // A device that only probes near an AP, never associated to an enrolled AP, gets no row.
 func TestWifiSignalsIgnoreUnknownClients(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	if err := a.applySignalPoll(ctx, ids["AP1"], mergeSignalObs(nil, []usteerObs{{MAC: "02:00:00:00:00:99", Signal: -60}}), time.Now()); err != nil {
@@ -98,6 +100,7 @@ func TestWifiSignalsIgnoreUnknownClients(t *testing.T) {
 
 // Smoothing is stored: a second reading moves the average by alpha, and a long gap resets it.
 func TestWifiSignalsSmoothedInDB(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	p := phone(8)
@@ -146,6 +149,7 @@ func TestWifiSignalsSmoothedInDB(t *testing.T) {
 
 // Without any usteer reading the API keeps today's behaviour.
 func TestWifiPlacementFallsBackToAssociatedAP(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	p := phone(9)
@@ -166,6 +170,7 @@ func TestWifiPlacementFallsBackToAssociatedAP(t *testing.T) {
 }
 
 func TestWifiPollStatusReportsUsteer(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	a.clientPolls.setStatus(ids["AP1"], true, "", 1)
 	a.clientPolls.setUsteer(ids["AP1"], true, false, 4)
