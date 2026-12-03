@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -78,21 +79,24 @@ func (a *app) revealWifiKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, reason)
 		return
 	}
-	tx, err := a.db.Begin(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not record the reveal in the audit log")
-		return
-	}
-	defer tx.Rollback(r.Context())
-	details := map[string]string{"section": section, "ssid": ssid}
-	if err := insertAuditEvent(r.Context(), tx, user.ID, "wifi.key_reveal", "device", deviceID, details); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not record the reveal in the audit log")
-		return
-	}
-	if err := tx.Commit(r.Context()); err != nil {
+	if err := a.auditWifiKeyReveal(r.Context(), user.ID, deviceID, section, ssid); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not record the reveal in the audit log")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, wifiKeyReveal{SSID: ssid, Security: security, Key: key, CapturedAt: captured})
+}
+
+// auditWifiKeyReveal writes the audit row (SSID and section, never the key).
+func (a *app) auditWifiKeyReveal(ctx context.Context, userID, deviceID, section, ssid string) error {
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	details := map[string]string{"section": section, "ssid": ssid}
+	if err := insertAuditEvent(ctx, tx, userID, "wifi.key_reveal", "device", deviceID, details); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
