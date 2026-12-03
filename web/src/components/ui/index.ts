@@ -28,3 +28,4 @@ export * from "./CheckButton";
 export { default as CoachMark } from "./CoachMark";
 export * from "./useCoachMark";
 export * from "./SecretOnceCard";
+export * from "./SecretReveal";

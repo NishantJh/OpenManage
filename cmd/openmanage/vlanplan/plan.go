@@ -534,7 +534,7 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 			fmt.Sprintf("On %s, port %s: VLAN 1 untagged, VLAN %d tagged.", ap.Name, apUplinks[ap.ID], id),
 			"If a managed switch sits between them, set VLAN " + strconv.Itoa(id) + " tagged on its port to the router and its port to the AP, and keep VLAN 1 untagged.",
 			"If the switch offers Access, Trunk and Hybrid port modes, use Hybrid, or a trunk that keeps VLAN 1 untagged as its native VLAN. A Trunk mode that tags VLAN 1 cuts management.",
-			"An unmanaged switch normally passes tagged frames; the tagged-path test (V3) proves it per access point.",
+			"An unmanaged switch normally passes tagged frames; the tagged-path test (V3) proves it per access point. Run it before applying the router step; it cannot run once the VLAN exists.",
 		}
 		plan.Switches = append(plan.Switches, SwitchInstruction{
 			DeviceID: ap.ID, DeviceName: ap.Name, RouterDeviceID: router.ID, RouterName: router.Name,

@@ -2570,7 +2570,7 @@ function demoReach(path: string): T.ReachView {
     );
   const p0 = band === "5" ? -40 : -35;
   const nLoss = 2.2;
-  const floors = { strong: -60, usable: -67, weak: -75 };
+  const floors = { strong: -65, usable: -75, weak: -82 };
   const wallDb: Record<string, number> =
     band === "5"
       ? {
@@ -3332,6 +3332,16 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.GuestNetworkRun,
     ];
   }
+  if (/^\/api\/devices\/[^/]+\/wifi\/[^/]+\/reveal$/.test(p) && method === "POST")
+    return [
+      200,
+      {
+        ssid: "Home",
+        security: "psk2",
+        key: "correct-horse-battery-staple",
+        captured_at: new Date().toISOString(),
+      },
+    ];
   m = p.match(/^\/api\/guest-wifi\/shared\/(\d+)\/undo$/);
   if (m && method === "POST") {
     return [

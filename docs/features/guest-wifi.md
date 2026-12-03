@@ -1,5 +1,7 @@
 # Guest Wi-Fi
 
+Administrators can also see the guest password as text (eye button, copy button, hides after 30 seconds; each reveal is logged). Visitors still scan the QR code.
+
 Part of the [docs](../README.md). Deeper: [guest design](../dev/design/guest-wifi.md).
 
 ## Instead of the terminal

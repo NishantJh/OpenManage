@@ -45,9 +45,9 @@ type coverageView struct {
 
 const (
 	coverageSamplesPerRoom = 20
-	coverageGoodDBM        = -60.0
-	coverageFairDBM        = -67.0
-	coverageWeakDBM        = -75.0
+	coverageGoodDBM        = -65.0 // voice/video fine (common guidance -67)
+	coverageFairDBM        = -75.0 // browsing + streaming fine (lab: -73 dBm phone = 136 Mbit/s)
+	coverageWeakDBM        = -82.0 // slow but connected; below = no usable signal
 	coverageStaleAfter     = 30 * 24 * time.Hour
 )
 

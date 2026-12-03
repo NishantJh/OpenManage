@@ -22,7 +22,7 @@ const floorRays = (d: number) => Array.from({ length: 72 }, () => d);
 
 const view = (): ReachView => ({
   band: "5",
-  floors: { strong: -60, usable: -67, weak: -75 },
+  floors: { strong: -65, usable: -75, weak: -82 },
   note: "Estimate, not a measurement",
   aps: [
     {
@@ -62,12 +62,12 @@ describe("rayAt", () => {
 describe("pointDBM", () => {
   const ap = view().aps[0];
   it("interpolates between the band edges", () => {
-    expect(pointDBM(ap, { x: 0, y: 0 }, 2, 0, view().floors)).toBeCloseTo(-50);
-    expect(pointDBM(ap, { x: 0, y: 0 }, 6, 0, view().floors)).toBeCloseTo(-63.5);
-    expect(pointDBM(ap, { x: 0, y: 0 }, 10, 0, view().floors)).toBeCloseTo(-71);
+    expect(pointDBM(ap, { x: 0, y: 0 }, 2, 0, view().floors)).toBeCloseTo(-52.5);
+    expect(pointDBM(ap, { x: 0, y: 0 }, 6, 0, view().floors)).toBeCloseTo(-70);
+    expect(pointDBM(ap, { x: 0, y: 0 }, 10, 0, view().floors)).toBeCloseTo(-78.5);
   });
   it("falls below the weak floor outside it", () => {
-    expect(pointDBM(ap, { x: 0, y: 0 }, 40, 0, view().floors)).toBeLessThan(-75);
+    expect(pointDBM(ap, { x: 0, y: 0 }, 40, 0, view().floors)).toBeLessThan(-82);
   });
 });
 
@@ -75,10 +75,10 @@ describe("reachAt and band classification", () => {
   it("maps dBm values to ordered band labels", () => {
     const floors = view().floors;
     expect(reachBandForDBm(-55, floors)).toBe("Strong");
-    expect(reachBandForDBm(-60, floors)).toBe("Strong");
-    expect(reachBandForDBm(-60.1, floors)).toBe("Good");
-    expect(reachBandForDBm(-67, floors)).toBe("Good");
-    expect(reachBandForDBm(-67.1, floors)).toBe("Weak");
+    expect(reachBandForDBm(-65, floors)).toBe("Strong");
+    expect(reachBandForDBm(-65.1, floors)).toBe("Good");
+    expect(reachBandForDBm(-75, floors)).toBe("Good");
+    expect(reachBandForDBm(-75.1, floors)).toBe("Weak");
     expect(reachBandForDBm(-82, floors)).toBe("Weak");
   });
   it("picks the strongest access point and names the band", () => {
@@ -215,8 +215,8 @@ describe("ReachLayer and ReachLegend markup", () => {
     expect(html).toContain("Estimate from your walls and doors, not a measurement.");
     expect(html).toContain("Using typical values.");
     expect(html).toContain("Click a door to open or close it.");
-    expect(html).toContain('title="About -60 dBm or better"');
-    expect(html).not.toContain("<small>about -60 dBm");
+    expect(html).toContain('title="About -65 dBm or better"');
+    expect(html).not.toContain("<small>about -65 dBm");
   });
 
   it("renders union path for joined L-shaped rooms in ReachLayer clip mask and CoverageLayer", () => {
