@@ -99,6 +99,17 @@ func (a *app) ingestNeighSync(ctx context.Context, source, deviceID string, runn
 
 // ingestFactRecord stores one fact record. A probe's newest answer replaces the record, unless
 // merge is set (the read only knows some of its fields).
+// ingestFactKey stores one record and overwrites only that exact key. Use it where several keys
+// share an entity (speedtest latest, before, history:*): ingestFactRecord replaces the whole entity.
+func (a *app) ingestFactKey(ctx context.Context, source, deviceID string, rec deviceRecord) {
+	ictx, cancel := liveIngestCtx(ctx)
+	defer cancel()
+	// No Replace: upsert overwrites this key's fields and leaves the entity's other keys alone.
+	if err := a.ingestRecords(ictx, source, deviceID, recordWrite{Records: []deviceRecord{rec}}); err != nil {
+		log.Printf("a device fact could not be stored for device %s", deviceID)
+	}
+}
+
 func (a *app) ingestFactRecord(ctx context.Context, source, deviceID string, rec deviceRecord, merge bool) {
 	ictx, cancel := liveIngestCtx(ctx)
 	defer cancel()
