@@ -745,7 +745,7 @@ func (a *app) runSQMSpeedTest(w http.ResponseWriter, r *http.Request) {
 
 // storeSpeedLatest writes the newest measurement the offer and the tuner read.
 func (a *app) storeSpeedLatest(ctx context.Context, deviceID string, res speedTestResult) {
-	a.ingestFactRecord(ctx, ingestSourceRefresh, deviceID, deviceRecord{
+	a.ingestFactKey(ctx, ingestSourceRefresh, deviceID, deviceRecord{
 		Category: "probe", Entity: sqmEntitySpeed, Key: "latest",
 		Fields: map[string]string{
 			"down_mbps": strconv.FormatFloat(res.DownMbps, 'f', 2, 64),
@@ -754,7 +754,7 @@ func (a *app) storeSpeedLatest(ctx context.Context, deviceID string, res speedTe
 			"host": res.Host, "metered": strconv.FormatBool(res.Metered), "varies": strconv.FormatBool(res.Varies),
 			"tested_at": res.TestedAt.Format(time.RFC3339),
 		},
-	}, false)
+	})
 }
 
 func (a *app) notNowSQM(w http.ResponseWriter, r *http.Request) {
@@ -830,7 +830,7 @@ func (a *app) applySQM(w http.ResponseWriter, r *http.Request) {
 	}
 	user := currentUser(r)
 	// Keep the measurement taken before SQM so the result card can grade before and after.
-	a.ingestFactRecord(r.Context(), ingestSourceApply, deviceID, deviceRecord{
+	a.ingestFactKey(r.Context(), ingestSourceApply, deviceID, deviceRecord{
 		Category: "probe", Entity: sqmEntitySpeed, Key: "before",
 		Fields: map[string]string{
 			"down_mbps": strconv.FormatFloat(state.Speed.DownMbps, 'f', 2, 64),
@@ -838,7 +838,7 @@ func (a *app) applySQM(w http.ResponseWriter, r *http.Request) {
 			"idle_ms":   strconv.Itoa(state.Speed.IdleMs), "loaded_ms": strconv.Itoa(state.Speed.LoadedMs),
 			"host": state.Speed.Host, "tested_at": state.Speed.TestedAt.Format(time.RFC3339),
 		},
-	}, false)
+	})
 	if len(state.Plan.NeedsPackages) > 0 {
 		if status, msg := a.installSQMPackages(r.Context(), deviceID, user.ID); status != 0 {
 			writeError(w, status, msg)
@@ -895,6 +895,10 @@ func (a *app) applySQM(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	rec, err := insertConfigBatchPreview(r.Context(), tx, user.ID, deviceID, items, settingsVersionMap(cfg, key), true)
+	if err == nil {
+		// Same flag the settings editor sets: it makes the batch undoable (settings_undo.go).
+		_, err = tx.Exec(r.Context(), `UPDATE config_changes SET editor_batch=TRUE WHERE id=$1`, rec.ID)
+	}
 	if err == nil {
 		err = tx.Commit(r.Context())
 	}
