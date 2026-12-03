@@ -21,8 +21,8 @@ func applySetup(a *app, deviceID, body string) *httptest.ResponseRecorder {
 // The apply refuses before any device is contacted when the person has not ticked the Wi-Fi
 // restart, or when the device is a router (router setup is a later slice).
 func TestSetupApplyRefusesBeforeTouchingTheDevice(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, _ := seedDeviceAndUser(t, db)
 	ctx := context.Background()
 	a := &app{db: db}
@@ -47,6 +47,7 @@ func TestSetupApplyRefusesBeforeTouchingTheDevice(t *testing.T) {
 
 // One run per device at a time, and the run list never carries a secret.
 func TestSetupRunsAreOnePerDeviceAndListed(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	ctx := context.Background()

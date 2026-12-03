@@ -38,7 +38,7 @@ export default function MonitoringHistory({
   const devices = new Set(monitorHistory.map((c) => c.device_id)).size;
   const last = monitorHistory[0];
   return (
-    <div>
+    <div className="ui-page-stack">
       <div className="ui-home-kpis">
         <KpiTile
           compact

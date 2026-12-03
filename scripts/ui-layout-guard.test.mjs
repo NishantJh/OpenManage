@@ -186,3 +186,29 @@ test("(o) side-by-side controls with different tops fire; aligned fields stay qu
   const clean = await findingsOf(browser, fixed + `<div class="row">${field("")}${field("Help text under it")}</div>`);
   assert.ok(!clean.some((f) => f.startsWith("controls misaligned")), clean.join("; "));
 });
+
+test("(p) sibling blocks must stack with the page gap; tile grids use it too", async () => {
+  const css = `<style>:root{--page-gap:20px}.w{width:520px}.c{border:1px solid #ccc;padding:10px;height:40px}.g{display:grid;grid-template-columns:1fr 1fr}</style>`;
+  const card = (t) => `<section class="ui-card c">${t}</section>`;
+  // Cards touching, a stray 8 px margin, and tables stacked with no gap all fire.
+  const touch = await findingsOf(browser, css + `<div class="w">${card("One block")}${card("Two block")}</div>`);
+  assert.ok(touch.some((f) => f.startsWith("stack gap 0")), touch.join("; "));
+  const off = await findingsOf(
+    browser,
+    css + `<div class="w" style="display:flex;flex-direction:column;gap:20px">${card("One block")}<section class="ui-card c" style="margin-top:8px">Two block</section></div>`,
+  );
+  assert.ok(off.some((f) => f.startsWith("stack gap 28")), off.join("; "));
+  const tables = await findingsOf(
+    browser,
+    css + `<div class="w"><div class="ui-table-wrap c">Rooms table</div><div class="ui-table-wrap c">Devices table</div></div>`,
+  );
+  assert.ok(tables.some((f) => f.startsWith("stack gap 0")), tables.join("; "));
+  const tiles = await findingsOf(browser, css + `<div class="w ui-home-kpis g" style="gap:12px"><div class="c">A tile</div><div class="c">B tile</div></div>`);
+  assert.ok(tiles.some((f) => f.startsWith("stat tile gap")), tiles.join("; "));
+  // Clean: container owns the gap token.
+  const clean = await findingsOf(
+    browser,
+    css + `<div class="w" style="display:flex;flex-direction:column;gap:20px">${card("One block")}<div class="ui-home-kpis g" style="gap:20px"><div class="c">A tile</div><div class="c">B tile</div></div><div class="ui-table-wrap c">Table block</div></div>`,
+  );
+  assert.ok(!clean.some((f) => f.startsWith("stack gap") || f.startsWith("stat tile")), clean.join("; "));
+});

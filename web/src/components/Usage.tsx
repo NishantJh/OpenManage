@@ -29,6 +29,7 @@ import {
   EmptyState,
   RefreshButton,
   Segmented,
+  StatusPill,
   Table,
   TableSortButton,
   useConfirm,
@@ -334,11 +335,9 @@ function DeviceUsageCard({
             {meta}
           </span>
         </div>
-        <span
-          className={"ui-pill " + (device?.status === "online" ? "ui-pill-ok" : "ui-pill-mute")}
-        >
+        <StatusPill tone={device?.status === "online" ? "ok" : "mute"} dot={false}>
           {device?.status === "online" ? "Online" : (device?.status ?? "Unknown")}
-        </span>
+        </StatusPill>
       </header>
       <div className="usage-device-stats">
         <div>

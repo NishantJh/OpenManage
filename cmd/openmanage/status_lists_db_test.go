@@ -19,6 +19,7 @@ var (
 // be allowed by some status CHECK in the migrated schema, so a renamed or mistyped state fails here
 // instead of matching no rows in production.
 func TestStatusValuesInGoMatchSQLChecks(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	rows, err := db.Query(context.Background(), `SELECT pg_get_constraintdef(c.oid)
 		FROM pg_constraint c JOIN pg_class r ON r.oid=c.conrelid

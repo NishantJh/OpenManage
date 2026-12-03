@@ -14,6 +14,7 @@ import (
 // PostgreSQL: dismissing a note hides it for that user only, an expired dismissal stops
 // hiding it, Restore removes the row, and a warning cannot be hidden this way.
 func TestAttentionDismissIsPerUserAndExpires(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	user := func(name string) string {
@@ -110,6 +111,7 @@ func TestAttentionDismissIsPerUserAndExpires(t *testing.T) {
 // A failing optional source must be named in `unavailable`, not silently dropped: Home must
 // be able to say a check is missing instead of "Nothing needs you".
 func TestAttentionUnavailableSourceIsReported(t *testing.T) {
+	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `DROP TABLE best_practice_dismissals`); err != nil {
@@ -135,6 +137,7 @@ func TestAttentionUnavailableSourceIsReported(t *testing.T) {
 // A device that has never answered becomes an item once checks are on; while checks are off,
 // the setup note is the explanation and the device is not blamed.
 func TestAttentionNeverReachedDevice(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `UPDATE monitoring_settings SET enabled=TRUE`); err != nil {
@@ -159,6 +162,7 @@ func TestAttentionNeverReachedDevice(t *testing.T) {
 
 // Read-only users cannot dismiss, so no note should advertise a dismiss action to them.
 func TestAttentionReadOnlyNotesAreNotDismissible(t *testing.T) {
+	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	rec := httptest.NewRecorder()
 	a.listAttention(rec, attentionTestRequest(http.MethodGet, "/api/attention", testUserID, "readonly", ""))
@@ -186,6 +190,7 @@ func TestAttentionReadOnlyNotesAreNotDismissible(t *testing.T) {
 // Drift and stale-backup items come straight from stored rows; this also checks the
 // singular/plural detail and that warnings are not dismissible while stale-backup notes are.
 func TestAttentionDriftAndStaleBackup(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `INSERT INTO config_snapshots(device_id,drift,digest,size_bytes,option_count,ciphertext)
@@ -227,6 +232,7 @@ func TestAttentionDriftAndStaleBackup(t *testing.T) {
 }
 
 func TestAttentionDismissRequiresOperator(t *testing.T) {
+	t.Parallel()
 	req := attentionTestRequest(http.MethodPost, "/api/attention/x/dismiss", testUserID, "readonly", `{"days":7}`)
 	req.SetPathValue("key", "setup:monitoring")
 	rec := httptest.NewRecorder()
@@ -240,6 +246,7 @@ func TestAttentionDismissRequiresOperator(t *testing.T) {
 // users do not see them even though the rest of the feed is shared. They keep their own
 // per-device dismissals.
 func TestAttentionBestPracticeHiddenFromNonAdmins(t *testing.T) {
+	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
 	var userID string
@@ -298,6 +305,7 @@ func TestAttentionBestPracticeHiddenFromNonAdmins(t *testing.T) {
 // A dismissal hides the note it was made for. If the same key later becomes a warning, the
 // warning must be visible again (for example a nearly full DHCP pool becoming full).
 func TestAttentionDismissalDoesNotHideEscalatedWarning(t *testing.T) {
+	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
 	var userID string

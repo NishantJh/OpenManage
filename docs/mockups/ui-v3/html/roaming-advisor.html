@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roaming advisor card (UI v3 mockup)</title>
+<style>
+/* Own CSS, written from the design rules, not copied from the build. ?theme=light|dark&mode=simple|expert&stress=1 */
+:root{--bg:#f3f5fb;--card:#fff;--line:#e6eaf3;--soft:#f7f8fc;--text:#141a33;--muted:#6b7389;--accent:#4f5df0;--on:#fff;--warnbg:#fdeee3;--warn:#b4440a;--infobg:#e6eeff;--info:#2754d6;--callbg:#e7f0ff;--chip:#eef0f7}
+[data-theme=dark]{--bg:#0b1024;--card:#111832;--line:#212a4a;--soft:#141c3a;--text:#eef1fb;--muted:#9aa3bf;--accent:#2cd4b8;--on:#06231f;--warnbg:#3a2a14;--warn:#f0b04a;--infobg:#1b2b57;--info:#7ea3ff;--callbg:#14264f;--chip:#1d2648}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:16px;background:var(--bg);color:var(--text);font:14px/1.55 "Plus Jakarta Sans",system-ui,sans-serif}
+.adv{max-width:1124px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px 0}
+.head p{margin:0;flex:1 1 340px;max-width:720px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;font:inherit;font-weight:600;padding:0 12px;height:36px}
+.btn.p{background:var(--accent);border-color:var(--accent);color:var(--on);height:40px;padding:0 16px}
+.meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:12px 18px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+.meta .r{display:inline-flex;align-items:center;gap:12px}
+.meta .btn{height:32px;font-size:13px}
+.call{display:flex;align-items:center;gap:8px;margin:10px 14px;padding:12px 16px;border-radius:12px;background:var(--callbg);color:var(--info)}
+.fold{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;font-weight:500;border-top:1px solid var(--line)}
+.chev{width:22px;height:22px;border-radius:50%;background:var(--chip);display:inline-grid;place-items:center;color:var(--muted)}
+.item{padding:14px 18px;border-top:1px solid var(--line);display:grid;gap:8px}
+.item h3{margin:0;font-size:14px}.item h3 .pill{margin-left:6px}
+.item p{margin:0}
+.item ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:500}
+.pill:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.w{background:var(--warnbg);color:var(--warn)}.pill.i{background:var(--infobg);color:var(--info)}
+.note{font-size:12px;color:var(--muted)}
+.ev{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:0 14px;min-height:48px;font-weight:500}
+.ev i{font-style:normal;font-size:11px;background:var(--chip);color:var(--muted);border-radius:99px;padding:0 6px;margin-left:8px}
+.plan{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-top:1px solid var(--line);background:var(--soft);font-weight:500}
+@media(max-width:640px){.ev{min-height:46px}.btn{min-height:44px}.btn.p{min-height:44px}.meta .btn{height:auto}}
+</style>
+</head>
+<body>
+<script>
+const q=new URLSearchParams(location.search);document.documentElement.dataset.theme=q.get('theme')||'light';window.EXPERT=q.get('mode')==='expert';
+</script>
+<div class="adv">
+  <div class="head">
+    <p>Builds one plan on the server: the standard roaming helpers for each network, plus a clearer channel and a slightly lower transmit power where the advisor suggests it. You tick what to change, and each access point restarts Wi-Fi briefly, one at a time.</p>
+    <button class="btn p"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>Make my Wi-Fi better</button>
+  </div>
+  <div class="meta"><span>Based on the last 7 days (168 hours of signal history). Nothing changes until you apply it.</span><span class="r"><span>Updated Dec 3, 16:21</span><button class="btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></svg>Refresh</button></span></div>
+  <div class="call"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg> Demo data.</div>
+  <div class="fold">Roaming by device type<span class="chev">⌄</span></div>
+
+  <div class="item"><h3>Devices cling to Upstairs AP <span class="pill w">Worth fixing</span></h3>
+    <p>Devices stayed on Upstairs AP with a weak signal while Living room AP heard them at least 10 dB stronger.</p>
+    <p><b>Suggested setting:</b> Turn on 802.11v and lower the transmit power on Upstairs AP by 3 dB.</p>
+    <div class="ev">Evidence<span class="chev">⌄</span></div></div>
+
+  <div class="item"><h3>Devices bounce between access points <span class="pill w">Worth fixing</span></h3>
+    <p>Devices moved from one of these access points to the other and back within 15 minutes, several times. That usually means both are about equally strong where the devices sit, or steering is too eager.</p>
+    <ul><li>Living room AP and Upstairs AP: <b>10 times</b></li><li>Living room AP and Hall AP: <b>26 times</b></li><li>Hall AP and Upstairs AP: <b>27 times</b></li></ul>
+    <p><b>Suggested setting:</b> usteer is installed; raise its signal-difference threshold so devices are not pushed back and forth. Lowering the transmit power on one of the two can also help.</p>
+    <div class="ev"><span>Evidence<i>3</i></span><span class="chev">⌄</span></div></div>
+
+  <div class="item"><h3>Living room AP and Upstairs AP cover the same space <span class="pill i">Worth a look</span></h3>
+    <p>Both hear the same devices strongly in 18 of 24 shared hours.</p>
+    <p><b>Suggested setting:</b> Lower the transmit power on Living room AP or Upstairs AP a little (for example by 3 dB).</p>
+    <div class="ev">Evidence<span class="chev">⌄</span></div></div>
+
+  <div class="item"><h3>Living room AP and Upstairs AP share the same channel on 5 GHz <span class="pill i">Worth a look</span></h3>
+    <p>Living room AP uses channel 36 and Upstairs AP uses channel 36. Access points that can hear each other on one channel share its airtime.</p>
+    <p><b>Suggested setting:</b> Give neighbouring access points different channels.</p>
+    <div class="ev">Evidence<span class="chev">⌄</span></div></div>
+
+  <div class="item"><h3>Weak Wi-Fi near the Garage AP <span class="pill w">Worth fixing</span></h3>
+    <p>Even the strongest access point here is weak in 9 of 10 checked hours. Moving the access point closer, or adding one, is the usual fix.</p>
+    <span class="note">This needs a change in the building, so nothing is applied here.</span>
+    <div class="ev">Evidence<span class="chev">⌄</span></div></div>
+
+  <div class="plan" id="plan" hidden><span style="display:inline-flex;gap:10px;align-items:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Exact radio changes</span><span class="chev">⌄</span></div>
+</div>
+<script>document.getElementById('plan').hidden=!window.EXPERT</script>
+</body>
+</html>

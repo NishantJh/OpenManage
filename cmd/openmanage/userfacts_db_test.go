@@ -10,6 +10,7 @@ import (
 // A user edit records who and when, bumps the state version, and shows up in the snapshot.
 // Removing the thing drops the ledger row.
 func TestUserEditsReachLedgerAndSnapshot(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	ctx := context.Background()

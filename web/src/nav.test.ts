@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advancedPages, deviceTabPath, pages, pathOf, sectionOf } from "./nav";
+import { advancedPages, deviceTabPath, mergeLegacyPath, pages, pathOf, sectionOf } from "./nav";
 
 describe("deviceTabPath", () => {
   it("builds the overview address", () => {
@@ -54,5 +54,20 @@ describe("page tables", () => {
     for (const path of paths) {
       expect(path.startsWith("/")).toBe(true);
     }
+  });
+});
+
+describe("mergeLegacyPath", () => {
+  it("merges query parameters with & when the target already has a query string", () => {
+    expect(mergeLegacyPath("/preferences?tab=people", "?stress&expert", "")).toBe(
+      "/preferences?tab=people&stress&expert",
+    );
+  });
+
+  it("keeps search and hash intact when the target has no query string", () => {
+    expect(mergeLegacyPath("/wifi", "?tab=roaming", "#top")).toBe("/wifi?tab=roaming#top");
+    expect(mergeLegacyPath("/preferences?tab=people", "", "#top")).toBe(
+      "/preferences?tab=people#top",
+    );
   });
 });
