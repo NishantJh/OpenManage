@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connections Probe &amp; Conflict Table — UI v3 Mockup (N3)</title>
+<style>
+  :root {
+    --bg: #f2f4fb;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --surface-3: #f1f4f9;
+    --line: #e7eaf0;
+    --line-strong: #d5dae3;
+    --text: #101828;
+    --text-2: #344054;
+    --muted: #667085;
+    --faint: #98a2b3;
+    --primary: #3b5bfd;
+    --primary-hover: #2f4be0;
+    --primary-text: #2f4be0;
+    --primary-soft: #eef1ff;
+    --primary-ink: #ffffff;
+    --green: #12b76a;
+    --green-soft: #e8f8ef;
+    --amber: #f79009;
+    --amber-soft: #fff4e5;
+    --blue: #2e90fa;
+    --blue-soft: #eaf4ff;
+    --teal: #0e9384;
+    --teal-soft: #e6f7f5;
+    --violet: #7a5af8;
+    --violet-soft: #f2eeff;
+    --cyan: #06aed4;
+    --ok: #12b76a;
+    --ok-soft: #e8f8ef;
+    --ok-ink: #067647;
+    --warn: #f79009;
+    --warn-soft: #fff4e5;
+    --warn-ink: #b54708;
+    --bad: #f04438;
+    --bad-soft: #feeceb;
+    --bad-ink: #b42318;
+    --info: #2e90fa;
+    --info-soft: #eaf4ff;
+    --info-ink: #175cd3;
+    --r-card: 18px;
+    --r-ctl: 11px;
+    --r-pill: 999px;
+    --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 20px -8px rgba(16, 24, 40, 0.08);
+    --font: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  }
+  [data-theme="dark"] {
+    --bg: #0a0f1e;
+    --surface: #121930;
+    --surface-2: #172040;
+    --surface-3: #1c274a;
+    --line: #232e52;
+    --line-strong: #32406e;
+    --text: #f3f6ff;
+    --text-2: #d3dcf2;
+    --muted: #98a4c7;
+    --faint: #6b7aa3;
+    --primary: #4f6bff;
+    --primary-hover: #647eff;
+    --primary-text: #8fb0ff;
+    --primary-soft: rgba(79, 107, 255, 0.18);
+    --green-soft: rgba(18, 183, 106, 0.16);
+    --amber-soft: rgba(247, 144, 9, 0.18);
+    --blue-soft: rgba(46, 144, 250, 0.18);
+    --teal-soft: rgba(14, 147, 132, 0.18);
+    --violet-soft: rgba(155, 138, 251, 0.18);
+    --ok-soft: rgba(18, 183, 106, 0.16);
+    --ok-ink: #6ce9a6;
+    --warn-soft: rgba(247, 144, 9, 0.18);
+    --warn-ink: #fec84b;
+    --bad-soft: rgba(240, 68, 56, 0.18);
+    --bad-ink: #fda29b;
+    --info-soft: rgba(46, 144, 250, 0.18);
+    --info-ink: #84caff;
+    --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 26px -12px rgba(0, 0, 0, 0.55);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); }
+  .shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
+  .aside {
+    background: var(--surface); border-right: 1px solid var(--line); padding: 18px 14px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; padding: 6px 10px 18px; }
+  .brand-mark { width: 28px; height: 28px; border-radius: 9px; background: linear-gradient(135deg, #2f48e8, #6a4cf5); display: grid; place-items: center; color: #fff; }
+  .nav-group { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding: 12px 10px 4px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; color: var(--text-2); font-size: 13px; font-weight: 500; text-decoration: none; }
+  .nav-item.on { background: var(--primary-soft); color: var(--primary-text); font-weight: 600; }
+  .main-wrap { display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 28px; background: var(--surface); border-bottom: 1px solid var(--line);
+  }
+  .search-pill {
+    display: flex; align-items: center; gap: 8px; padding: 7px 12px; min-width: 240px;
+    border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface-2); color: var(--muted); font-size: 13px;
+  }
+  .top-right { display: flex; align-items: center; gap: 8px; }
+  .mode-pill { display: inline-flex; background: var(--surface-3); padding: 3px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .mode-pill span { padding: 4px 10px; border-radius: 8px; color: var(--muted); }
+  .mode-pill span.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-card); }
+  .content { padding: 24px 28px 40px; max-width: 1140px; width: 100%; display: grid; gap: 16px; align-content: start; }
+
+  .page-head { display: flex; align-items: center; gap: 14px; }
+  .tile-lg { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; flex: none; background: var(--teal-soft); color: var(--teal); }
+  .page-head h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  .page-head p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+
+  .tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--surface-3); width: fit-content; }
+  .tabs span { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .tabs span.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-card); }
+
+  .card { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); min-width: 0; }
+  .card-head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 0; flex-wrap: wrap; }
+  .tile { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+  .tile-green { background: var(--green-soft); color: var(--green); }
+  .tile-amber { background: var(--amber-soft); color: var(--amber); }
+  .tile-blue { background: var(--blue-soft); color: var(--blue); }
+  .tile-teal { background: var(--teal-soft); color: var(--teal); }
+  .card-title { flex: 1; min-width: 180px; }
+  .card-title h2 { margin: 0; font-size: 16px; font-weight: 700; }
+  .card-title p { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
+  .card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .card-body { padding: 14px 20px 20px; display: grid; gap: 12px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-ctl);
+    background: var(--surface-2); color: var(--text-2); font: 600 13px var(--font); white-space: nowrap; cursor: pointer;
+  }
+  .btn.sm { min-height: 32px; padding: 0 11px; font-size: 12px; border-radius: 8px; }
+  .btn.primary { border-color: var(--primary); background: var(--primary); color: var(--primary-ink); }
+  .btn.secondary { background: var(--surface-2); color: var(--text-2); }
+
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: var(--r-pill); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pill-ok { color: var(--ok-ink); background: var(--ok-soft); }
+  .pill-warn { color: var(--warn-ink); background: var(--warn-soft); }
+  .pill-info { color: var(--info-ink); background: var(--info-soft); }
+
+  .callout {
+    display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px;
+    border-radius: 10px; border: 1px solid var(--warn); background: var(--warn-soft); color: var(--warn-ink);
+    font-size: 13px;
+  }
+
+  .topo-box {
+    border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2);
+    padding: 14px 16px; display: grid; gap: 10px;
+  }
+  .topo-svg-stub {
+    display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 0;
+  }
+  .topo-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+  .topo-node {
+    min-width: 150px; padding: 8px 12px; border-radius: 10px; border: 1.2px solid var(--line-strong);
+    background: var(--surface); display: grid; gap: 2px;
+  }
+  .topo-node b { font-size: 12px; }
+  .topo-node small { font-size: 11px; color: var(--muted); }
+  .topo-node.conflict { border-color: var(--warn); }
+
+  .topo-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 11px; color: var(--muted); }
+  .muted { color: var(--muted); font-size: 13px; margin: 0; }
+
+  .topo-probe {
+    border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2);
+    padding: 12px 16px; display: grid; gap: 10px;
+  }
+  .topo-probe-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+  .topo-probe-head b { font-size: 13px; }
+  .topo-probe-list { list-style: none; margin: 0; padding: 0; display: grid; }
+  .topo-probe-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 6px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px;
+  }
+  .topo-probe-name { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+  .topo-probe-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .04em; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  code { font-family: ui-monospace, monospace; font-size: 12px; background: var(--surface-3); padding: 1px 5px; border-radius: 5px; }
+
+  @media (max-width: 760px) {
+    .shell { grid-template-columns: 1fr; }
+    .aside { display: none; }
+    .topbar { padding: 10px 14px; }
+    .search-pill { min-width: 0; flex: 1; }
+    .content { padding: 16px 14px 36px; }
+    .card-actions { width: 100%; }
+    .card-actions .btn { flex: 1 1 auto; min-height: 44px; }
+    .btn.sm { min-width: 44px; min-height: 44px; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="aside">
+    <div class="brand"><span class="brand-mark">O</span> OpenManage</div>
+    <div class="nav-group">Overview</div>
+    <a class="nav-item" href="#">Home</a>
+    <a class="nav-item" href="#">Devices</a>
+    <a class="nav-item" href="#">Map</a>
+    <a class="nav-item" href="#">Usage</a>
+    <div class="nav-group">Network</div>
+    <a class="nav-item" href="#">Wi-Fi</a>
+    <a class="nav-item" href="#">Guest Wi-Fi</a>
+    <a class="nav-item" href="#">Addresses</a>
+    <a class="nav-item on" href="#">Connections</a>
+  </aside>
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="search-pill">Search pages, devices, settings…</div>
+      <div class="top-right">
+        <div class="mode-pill">
+          <span id="mode-simple">Simple</span>
+          <span id="mode-expert">Expert</span>
+        </div>
+      </div>
+    </header>
+    <main class="content" id="content"></main>
+  </div>
+</div>
+<script>
+  const qs = new URLSearchParams(location.search);
+  const theme = qs.get("theme") || "light";
+  const mode = qs.get("mode") || "expert";
+  const stress = qs.get("stress") === "1";
+  const probeState = qs.get("probe") || (mode === "expert" ? "done" : "idle");
+  const isExpert = mode === "expert";
+
+  document.documentElement.setAttribute("data-theme", theme);
+  document.getElementById(isExpert ? "mode-expert" : "mode-simple").classList.add("on");
+
+  const probeDevices = stress
+    ? [
+        { name: "Main router", probed: true, seen_on: 4 },
+        { name: "Living room AP", probed: true, seen_on: 2 },
+        { name: "Upstairs AP", probed: true, seen_on: 1 },
+        { name: "Garage AP", probed: false, reason: "Install arping to use this check", seen_on: 0 },
+        { name: "Garden AP", probed: true, seen_on: 1 },
+        { name: "Basement workshop access point", probed: true, seen_on: 2 },
+        { name: "Top floor guest bedroom point", probed: false, reason: "no LAN bridge", seen_on: 0 },
+      ]
+    : [
+        { name: "Main router", probed: true, seen_on: 3 },
+        { name: "Living room AP", probed: true, seen_on: 2 },
+        { name: "Upstairs AP", probed: true, seen_on: 1 },
+        { name: "Garage AP", probed: false, reason: "Install arping to use this check", seen_on: 0 },
+        { name: "Garden AP", probed: true, seen_on: 1 },
+      ];
+
+  const probedCount = probeDevices.filter((d) => d.probed).length;
+  const probePanelHtml = isExpert
+    ? `
+      <div class="topo-probe">
+        <p class="muted">Runs at most once every 5 minutes. Sends one test frame per device; no client is disconnected.</p>
+        ${
+          probeState === "429"
+            ? `<div class="callout"><span>a connection check ran in the last five minutes. Try again in 240 seconds.</span></div>`
+            : probeState === "409"
+              ? `<div class="callout"><span>cannot check connections now: Living room AP is busy: another task is running</span></div>`
+              : ""
+        }
+        ${
+          probeState === "done"
+            ? `
+              <div class="topo-probe-head">
+                <b>Probed ${probedCount} of ${probeDevices.length} devices · 1 link updated</b>
+                <span class="muted">Checked just now</span>
+              </div>
+              <ul class="topo-probe-list">
+                ${probeDevices
+                  .map(
+                    (d) => `
+                      <li class="topo-probe-row">
+                        <span class="topo-probe-name">${d.name}</span>
+                        <span class="topo-probe-status">
+                          ${
+                            d.probed
+                              ? `<span class="pill pill-ok"><i></i>Probed</span><span>Seen on ${d.seen_on} ${d.seen_on === 1 ? "device" : "devices"}</span>`
+                              : `<span class="pill pill-warn"><i></i>Not probed</span><span>${d.reason}</span>`
+                          }
+                        </span>
+                      </li>
+                    `,
+                  )
+                  .join("")}
+              </ul>
+            `
+            : ""
+        }
+      </div>
+    `
+    : "";
+
+  const conflictCardHtml = isExpert
+    ? `
+      <section class="card">
+        <header class="card-head">
+          <span class="tile tile-amber">!</span>
+          <div class="card-title">
+            <h2>Connection conflicts</h2>
+            <p>1 link disagrees with what discovery saw. Fix it on the map above.</p>
+          </div>
+        </header>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>DEVICE</th><th>RECORDED</th><th>LAST SEEN</th><th>STATUS</th><th></th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><b>Garden AP</b></td>
+                  <td>Hall switch · <code>lan1</code> → <code>port 5</code></td>
+                  <td>Main router · port <code>lan2</code></td>
+                  <td><span class="pill pill-warn"><i></i>Conflict</span></td>
+                  <td><button type="button" class="btn sm secondary">Fix</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    `
+    : "";
+
+  document.getElementById("content").innerHTML = `
+    <div class="page-head">
+      <span class="tile-lg">⇄</span>
+      <div>
+        <h1>Connections</h1>
+        <p>Ports, VLANs and how your devices connect. OpenManage never configures a switch.</p>
+      </div>
+    </div>
+    <div class="tabs">
+      <span class="on">Picture</span>
+      <span>VLAN plan</span>
+      ${isExpert ? `<span>Path test</span>` : ""}
+    </div>
+    <section class="card">
+      <header class="card-head">
+        <span class="tile tile-green">⇄</span>
+        <div class="card-title">
+          <h2>Topology</h2>
+          <p>Shown from what the devices last reported. Press Refresh to read them now. Nothing is changed.</p>
+        </div>
+        <div class="card-actions">
+          ${isExpert ? `<button type="button" class="btn primary">Check connections</button>` : ""}
+          <button type="button" class="btn secondary">Refresh</button>
+        </div>
+      </header>
+      <div class="card-body">
+        <div class="topo-box">
+          <div class="topo-svg-stub">
+            <div class="topo-row"><div class="topo-node"><b>Main router</b><small>192.168.1.1 · Ready</small></div></div>
+            <div class="topo-row">
+              <div class="topo-node"><b>Garage switch</b><small>Unmanaged switch</small></div>
+              <div class="topo-node"><b>Hall switch</b><small>Unmanaged switch</small></div>
+            </div>
+            <div class="topo-row">
+              <div class="topo-node"><b>Living room AP</b><small>Access point · Ready</small></div>
+              <div class="topo-node"><b>Upstairs AP</b><small>Access point · Ready</small></div>
+              <div class="topo-node"><b>Garage AP</b><small>Access point · Ready</small></div>
+              <div class="topo-node conflict"><b>Garden AP</b><small>Access point · Not sure</small></div>
+            </div>
+          </div>
+          <div class="topo-legend">
+            <span>You set this</span>
+            <span>Seen</span>
+            <span>Best guess</span>
+            <span>Not sure ?</span>
+            <span>Wi-Fi backhaul</span>
+          </div>
+        </div>
+        <p class="muted">${stress ? "7" : "5"} of ${stress ? "7" : "5"} devices ready for VLAN planning. Management stays on the untagged default VLAN; a new VLAN is only added.</p>
+        ${probePanelHtml}
+      </div>
+    </section>
+    ${conflictCardHtml}
+    <section class="card">
+      <header class="card-head">
+        <span class="tile tile-blue">⇄</span>
+        <div class="card-title">
+          <h2>Connections</h2>
+          <p>Where each device and switch is plugged in, with both ports. Fix a line on the map above.</p>
+        </div>
+      </header>
+      <div class="card-body">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>DEVICE</th><th>LINK</th><th>PLUGGED INTO</th><th>HOW SURE</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>Living room AP</b></td>
+                <td><span class="pill pill-ok"><i></i>Wired cable</span></td>
+                <td>Garage switch · <code>lan1</code> → <code>port 4</code></td>
+                <td><span class="pill pill-ok"><i></i>You set this</span></td>
+              </tr>
+              <tr>
+                <td><b>Garden AP</b></td>
+                <td><span class="pill pill-ok"><i></i>Wired cable</span></td>
+                <td>Hall switch · <code>lan1</code> → <code>port 5</code></td>
+                <td><span class="pill pill-warn"><i></i>Not sure</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  `;
+</script>
+</body>
+</html>

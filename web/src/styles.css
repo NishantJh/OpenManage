@@ -3464,6 +3464,15 @@ td:nth-child(4) {
   display: block;
   overflow-wrap: anywhere;
 }
+@media (max-width: 760px) {
+  .port-note {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+}
 .port-note-edit {
   display: flex;
   flex-wrap: wrap;
@@ -4365,6 +4374,59 @@ td:nth-child(4) {
   .topo-graph {
     min-width: 560px;
   }
+}
+.topo-probe {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  display: grid;
+  gap: 10px;
+}
+.topo-probe > p {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+.topo-probe-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: var(--fs-small);
+}
+.topo-probe-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.topo-probe-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-small);
+}
+.topo-probe-name {
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.topo-probe-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+.topo-conflict-nowrap {
+  white-space: nowrap;
 }
 
 .usage-device-ports {
@@ -7047,5 +7109,78 @@ progress.easy-spinner:indeterminate {
 }
 .fp-read-results li[data-status="busy"] span,
 .fp-read-results li[data-status="failed"] span {
+  color: var(--muted);
+}
+
+/* Wi-Fi quality on Home (QS3) and Expert "Why?" drawer (QS4) */
+.home-wifi-kpi-foot {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.home-wifi-quality-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.home-wifi-quality-note {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: 1.4;
+}
+.wifi-quality-drawer {
+  display: grid;
+  gap: 14px;
+}
+.wifi-quality-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.wifi-quality-score {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.wifi-quality-window {
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
+.wifi-quality-cause {
+  margin: 0;
+  color: var(--text-2);
+}
+.wifi-quality-parts {
+  display: grid;
+  gap: 10px;
+}
+.wifi-quality-part {
+  padding: 12px 14px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: grid;
+  gap: 4px;
+}
+.wifi-quality-part-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wifi-quality-part-val {
+  font-weight: 700;
+  color: var(--text);
+}
+.wifi-quality-part-meta {
+  font-size: var(--fs-label);
   color: var(--muted);
 }

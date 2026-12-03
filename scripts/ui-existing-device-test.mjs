@@ -55,7 +55,7 @@ try {
   page.on("pageerror", e => errors.push(e.message));
   await page.goto(baseUrl + "/");
   await page.getByLabel(/username/i).fill(username);
-  await page.getByLabel(/password/i).fill(password);
+  await page.getByLabel(/password/i).first().fill(password);
   await page.getByRole("button", { name: /sign in|log in/i }).click();
   await page.locator("aside nav a", { hasText: "Devices" }).click();
 

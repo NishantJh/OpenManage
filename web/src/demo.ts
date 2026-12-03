@@ -5166,19 +5166,112 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.CoverageView,
     ];
   if (p === "/api/wifi/score") {
-    const out = Array.from({ length: 14 }, (_, i) => {
+    const wifiNone = demoHas("wifi-none");
+    const wifiPoor = demoHas("stress") || demoHas("wifi-poor");
+    const wifiFair = demoHas("wifi-fair");
+    const wifiPartial = demoHas("wifi-partial");
+    const out: T.DayScore[] = Array.from({ length: 14 }, (_, i) => {
       const day = new Date(Date.now() - (13 - i) * 86400000);
       day.setHours(0, 0, 0, 0);
-      const enough = i < 13;
-      const hours = enough ? 64 + i * 4 : 32;
+      const enough = !wifiNone && i < 13;
+      const hours = enough ? 64 + i * 4 : wifiNone ? 12 : 32;
+      if (!enough) {
+        return {
+          day: day.toISOString(),
+          client_hours: hours,
+          bad_hours_pct: 0,
+          ping_pong_per_100: 0,
+          drops_per_100: 0,
+          score: 0,
+          enough: false,
+          quality: 0,
+          partial: true,
+        };
+      }
+      if (i === 12 && wifiPoor) {
+        return {
+          day: day.toISOString(),
+          client_hours: hours,
+          bad_hours_pct: 56.0,
+          ping_pong_per_100: 14.0,
+          drops_per_100: 24.0,
+          score: 75.0,
+          enough: true,
+          coverage: 44.0,
+          stability: 62.0,
+          quality: 53.0,
+          word: "poor",
+          partial: true,
+          weakest: "coverage",
+          cause: "Some devices had weak signal for hours.",
+        };
+      }
+      if (i === 12 && wifiFair) {
+        return {
+          day: day.toISOString(),
+          client_hours: hours,
+          bad_hours_pct: 32.0,
+          ping_pong_per_100: 10.0,
+          drops_per_100: 14.0,
+          score: 44.0,
+          enough: true,
+          coverage: 68.0,
+          stability: 76.0,
+          quality: 72.0,
+          word: "fair",
+          partial: true,
+          weakest: "coverage",
+          cause: "Some devices had weak signal for hours.",
+        };
+      }
+      if (i === 12 && wifiPartial) {
+        return {
+          day: day.toISOString(),
+          client_hours: hours,
+          bad_hours_pct: 7.5,
+          ping_pong_per_100: 1.2,
+          drops_per_100: 1.2,
+          score: 8.7,
+          enough: true,
+          coverage: 92.5,
+          stability: 97.6,
+          quality: 95.1,
+          word: "good",
+          partial: true,
+          weakest: "coverage",
+          cause: "Some devices had weak signal for hours.",
+        };
+      }
+      const badPct = Number((5.5 + (i % 4)).toFixed(2));
+      const pingPong = Number((1.0 + (i % 3) * 0.2).toFixed(2));
+      const drops = Number((1.2 + (i % 2) * 0.2).toFixed(2));
+      const coverage = Number((100 - badPct).toFixed(2));
+      const stability = Number((100 - drops - pingPong).toFixed(2));
+      const hasIw = i >= 6;
+      const speed = hasIw ? 88 + (i % 5) : undefined;
+      const retries = hasIw ? 94 + (i % 4) : undefined;
+      const quality = hasIw
+        ? Number(
+            (
+              (coverage * 40 + stability * 40 + (speed ?? 0) * 10 + (retries ?? 0) * 10) /
+              100
+            ).toFixed(2),
+          )
+        : Number(((coverage + stability) / 2).toFixed(2));
       return {
         day: day.toISOString(),
         client_hours: hours,
-        bad_hours_pct: enough ? Number((7 + (i % 4) + 0.5).toFixed(2)) : 0,
-        ping_pong_per_100: enough ? Number((1.1 + (i % 3) * 0.2).toFixed(2)) : 0,
-        drops_per_100: enough ? Number((1.3 + (i % 2) * 0.2).toFixed(2)) : 0,
-        score: enough ? Number((9.6 + (i % 5) * 0.7).toFixed(2)) : 0,
-        enough,
+        bad_hours_pct: badPct,
+        ping_pong_per_100: pingPong,
+        drops_per_100: drops,
+        score: Number((badPct + 0.5 * pingPong + 0.5 * drops).toFixed(2)),
+        enough: true,
+        coverage,
+        stability,
+        ...(hasIw ? { speed, retries } : {}),
+        quality,
+        partial: !hasIw,
+        weakest: hasIw ? "speed" : "coverage",
       };
     });
     return [200, out];
@@ -7156,9 +7249,80 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             port: "lan1",
             kind: "wired",
           },
+          {
+            device_id: "d7",
+            device_name: "Garden AP",
+            behind_device_id: "d1",
+            behind_device_name: "Main router",
+            port: "lan2",
+            kind: "wired",
+          },
         ],
       } satisfies T.NetworkTopology,
     ];
+  if (p === "/api/network/probe" && method === "POST") {
+    if (demoHas("empty")) {
+      return [
+        409,
+        {
+          error:
+            "there is nothing to check yet. Add at least two devices with a verified SSH key, then try again.",
+        },
+      ];
+    }
+    if (demoHas("probe=429")) {
+      return [
+        429,
+        { error: "a connection check ran in the last five minutes. Try again in 240 seconds." },
+      ];
+    }
+    if (demoHas("probe=409")) {
+      return [
+        409,
+        {
+          error: "cannot check connections now: Living room AP is busy: another task is running",
+        },
+      ];
+    }
+    const baseDevices: T.PortProbeDeviceResult[] = [
+      ...(demoHas("ap_only")
+        ? []
+        : [{ device_id: "d1", name: "Main router", probed: true, seen_on: 3 }]),
+      { device_id: "d2", name: "Living room AP", probed: true, seen_on: 2 },
+      { device_id: "d3", name: "Upstairs AP", probed: true, seen_on: 1 },
+      {
+        device_id: "d4",
+        name: "Garage AP",
+        probed: false,
+        reason: "Install arping to use this check",
+        seen_on: 0,
+      },
+      { device_id: "d7", name: "Garden AP", probed: true, seen_on: 1 },
+      ...(demoHas("stress")
+        ? [
+            { device_id: "d5", name: stressNames[0], probed: true, seen_on: 2 },
+            {
+              device_id: "d6",
+              name: stressNames[1],
+              probed: false,
+              reason: "no LAN bridge",
+              seen_on: 0,
+            },
+          ]
+        : []),
+    ];
+    const probed = baseDevices.filter((d) => d.probed).length;
+    return [
+      200,
+      {
+        ran_at: now(),
+        probed,
+        not_probed: baseDevices.length - probed,
+        links_updated: 1,
+        devices: baseDevices,
+      } satisfies T.PortProbeResponse,
+    ];
+  }
   if (
     demoHas("ap_only") &&
     method === "POST" &&

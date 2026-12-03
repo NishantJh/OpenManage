@@ -28,6 +28,7 @@ import { useNetworkState, useSharedUsage } from "../networkState";
 import type {
   AttentionItem,
   AuditEvent,
+  DayScore,
   Device,
   DeviceSettingsSchema,
   MonitoringCheck,
@@ -68,6 +69,8 @@ import MeshPendingHomeCard from "./mesh/MeshPendingHomeCard";
 import { useUIPrefsContext } from "../useUIPrefs";
 import SqmTunerCard, { type AppliedTunerChange } from "./sqm/SqmTunerCard";
 import { hasActionableSuggestion, isSqmGateOpen } from "./sqm/sqmTunerHelpers";
+import WifiQualityDrawer from "./WifiQualityDrawer";
+import { mergeWifiAttentionItems, summarizeWifiQuality } from "./wifiQuality";
 
 const HOME_CARDS = [
   { id: "needs", label: "Needs you" },
@@ -125,6 +128,7 @@ export default function Home({
   sqmTunerPreview,
   routerSetupUnlocked = false,
   onSetupRouter,
+  initialWifiScores,
 }: {
   username: string;
   role: Role;
@@ -147,6 +151,7 @@ export default function Home({
   };
   routerSetupUnlocked?: boolean;
   onSetupRouter?: (d: Device | null) => void;
+  initialWifiScores?: DayScore[] | null;
 }) {
   const networkState = useNetworkState().state;
   const apOnly = isApOnlyMode(networkState);
@@ -200,9 +205,36 @@ export default function Home({
   const clients: WifiClient[] | null = networkState?.clients ?? null;
   const usage = useSharedUsage();
   const [helpOpen, setHelpOpen] = useState(false);
+  const [qualityOpen, setQualityOpen] = useState(false);
+  const [wifiScores, setWifiScores] = useState<DayScore[] | null>(initialWifiScores ?? null);
   const [showAll, setShowAll] = useState(false);
   const [welcome, setWelcome] = useState(false);
   const canSeeUsage = role === "admin" || role === "operator";
+  useEffect(() => {
+    if (initialWifiScores !== undefined) {
+      setWifiScores(initialWifiScores);
+      return;
+    }
+    if (!canSeeUsage || devices.length === 0) {
+      setWifiScores(null);
+      return;
+    }
+    const controller = new AbortController();
+    apiJSON<DayScore[]>(
+      "/api/wifi/score?days=14",
+      "GET",
+      undefined,
+      "Could not load the Wi-Fi score",
+      { signal: controller.signal },
+    )
+      .then((rows) => {
+        setWifiScores(rows);
+      })
+      .catch(() => {
+        /* optional read-only quality word never breaks Home */
+      });
+    return () => controller.abort();
+  }, [canSeeUsage, devices.length, initialWifiScores]);
   const ui = useUIPrefsContext();
   const customize = !simple;
   const hiddenCards = new Set(customize ? ui.prefs.home_hidden : []);
@@ -248,10 +280,22 @@ export default function Home({
     /\b2\.4\s*GHz\b/i.test(c.interface_label ?? ""),
   ).length;
   const bandSplit = fiveGhz + twoGhz > 0 ? `${fiveGhz} on 5 GHz · ${twoGhz} on 2.4 GHz` : "";
-  const heroItems =
+  const qualitySummary = summarizeWifiQuality(wifiScores);
+  const serverHeroItems =
     attention.state.phase === "ready"
       ? attention.state.data.items.filter((i) => i.source !== "setup")
       : [];
+  const heroItems = mergeWifiAttentionItems(serverHeroItems, qualitySummary);
+  const attentionState =
+    attention.state.phase === "ready"
+      ? {
+          ...attention.state,
+          data: {
+            ...attention.state.data,
+            items: mergeWifiAttentionItems(attention.state.data.items, qualitySummary),
+          },
+        }
+      : attention.state;
   function fixItem(item: AttentionItem) {
     const dev =
       item.source === "drift" ? devices.find((d) => d.id === item.devices?.[0]?.id) : undefined;
@@ -366,6 +410,7 @@ export default function Home({
         greeting={greeting() + ", " + username}
         apOnly={apOnly}
         routerKind={routerKind}
+        wifiQualityWord={qualitySummary?.word ?? null}
         onFix={fixItem}
         onChecks={() => navigate("/checks")}
         onTroubleshoot={role === "admin" ? () => setHelpOpen(true) : undefined}
@@ -480,7 +525,7 @@ export default function Home({
               ) : (
                 <WidgetBoundary name="Needs you">
                   <AttentionCard
-                    state={attention.state}
+                    state={attentionState}
                     role={role}
                     devices={devices}
                     onReload={() => void attention.reload()}
@@ -601,11 +646,44 @@ export default function Home({
               icon={<Smartphone size={18} />}
               tone="violet"
               footer={
-                <span>
-                  {clientsNow === null
-                    ? "Client tracking is off"
-                    : bandSplit || "Connected to your access points"}
-                </span>
+                qualitySummary ? (
+                  <div className="home-wifi-kpi-foot">
+                    <span>
+                      {clientsNow === null
+                        ? "Client tracking is off"
+                        : bandSplit || "Connected to your access points"}
+                    </span>
+                    <div className="home-wifi-quality-row">
+                      <StatusPill tone={qualitySummary.tone}>
+                        Wi-Fi: {qualitySummary.label}
+                      </StatusPill>
+                      {!simple && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          ariaHasPopup="dialog"
+                          onClick={() => setQualityOpen(true)}
+                        >
+                          Why?
+                        </Button>
+                      )}
+                    </div>
+                    {qualitySummary.partial && (
+                      <span className="home-wifi-quality-note">
+                        Based on coverage and stability
+                      </span>
+                    )}
+                    {simple && qualitySummary.word === "fair" && qualitySummary.cause && (
+                      <span className="home-wifi-quality-note">{qualitySummary.cause}</span>
+                    )}
+                  </div>
+                ) : (
+                  <span>
+                    {clientsNow === null
+                      ? "Client tracking is off"
+                      : bandSplit || "Connected to your access points"}
+                  </span>
+                )
               }
             />
             {hasUsage && (
@@ -821,6 +899,9 @@ export default function Home({
             <RunbooksCard />
           </WidgetBoundary>
         </Drawer>
+      )}
+      {qualityOpen && !simple && qualitySummary && (
+        <WifiQualityDrawer summary={qualitySummary} onClose={() => setQualityOpen(false)} />
       )}
     </div>
   );

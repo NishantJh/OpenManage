@@ -941,7 +941,8 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	}
 	var user authUser
 	var passwordHash string
-	err := a.db.QueryRow(r.Context(), "SELECT id::text,username,role,password_hash FROM users WHERE username=$1 AND disabled_at IS NULL", in.Username).
+	// Names match without regard to case (phones and autofill capitalise); an exact match wins; a case-only match counts only when no other account shares the name ignoring case.
+	err := a.db.QueryRow(r.Context(), "SELECT id::text,username,role,password_hash FROM users WHERE disabled_at IS NULL AND (username=$1 OR (lower(username)=lower($1) AND (SELECT count(*) FROM users c WHERE lower(c.username)=lower($1))=1)) LIMIT 1", in.Username).
 		Scan(&user.ID, &user.Username, &user.Role, &passwordHash)
 	if err != nil {
 		// Same bcrypt work for an unknown name, so the response time does not reveal it.

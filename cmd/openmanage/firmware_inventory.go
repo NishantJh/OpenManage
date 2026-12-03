@@ -32,6 +32,11 @@ const (
 	firmwareInventoryMaxLineBytes = 512
 )
 
+// packageDBReadScript reads the installed package database directly (the opkg status file,
+// or the apk installed database). It prints "name<TAB>version<TAB>flags" lines. The refresh
+// and the firmware inventory share it so both see the same list.
+const packageDBReadScript = `pkgs() { if [ -f "$1/lib/apk/db/installed" ]; then awk '/^P:/{p=substr($0,3)} /^V:/{v=substr($0,3)} /^$/{if(p!="")print p"\t"v"\t-";p=v=""} END{if(p!="")print p"\t"v"\t-"}' "$1/lib/apk/db/installed"; elif [ -f "$1/usr/lib/opkg/status" ]; then awk '/^Package:/{p=$2} /^Version:/{v=$2} /^Status:/{s=($4=="installed")?$3:""} /^$/{if(p!=""&&s!="")print p"\t"v"\t"s;p=v=s=""} END{if(p!=""&&s!="")print p"\t"v"\t"s}' "$1/usr/lib/opkg/status"; fi; }`
+
 // firmwareInventoryCommand prints fixed sections, each introduced by an "@@name" line.
 // It reads the package database directly (opkg status file, or the apk installed
 // database and world file) so the output does not depend on package-manager versions.
@@ -43,7 +48,7 @@ const firmwareInventoryCommand = `exec 2>/dev/null
 echo @@board; ubus call system board
 echo @@arch; sed -n "s/^DISTRIB_ARCH='\(.*\)'$/\1/p" /etc/openwrt_release
 echo @@manager; if command -v apk >/dev/null; then echo apk; elif command -v opkg >/dev/null; then echo opkg; fi
-pkgs() { if [ -f "$1/lib/apk/db/installed" ]; then awk '/^P:/{p=substr($0,3)} /^V:/{v=substr($0,3)} /^$/{if(p!="")print p"\t"v"\t-";p=v=""} END{if(p!="")print p"\t"v"\t-"}' "$1/lib/apk/db/installed"; elif [ -f "$1/usr/lib/opkg/status" ]; then awk '/^Package:/{p=$2} /^Version:/{v=$2} /^Status:/{s=($4=="installed")?$3:""} /^$/{if(p!=""&&s!="")print p"\t"v"\t"s;p=v=s=""} END{if(p!=""&&s!="")print p"\t"v"\t"s}' "$1/usr/lib/opkg/status"; fi; }
+` + packageDBReadScript + `
 echo @@installed; pkgs ""
 echo @@world; cat /etc/apk/world
 echo @@depends; awk '/^Package:/{p=$2} /^Depends:/{d=$0; sub(/^Depends:[[:space:]]*/,"",d); if(p!="")print p"\t"d} /^$/{p="";d=""}' /usr/lib/opkg/status
@@ -62,6 +67,17 @@ var firmwareInventoryOperation = operation{
 	Name: "firmware_inventory", Label: "Firmware and package inventory", Class: operationRead,
 	Roles: rolesOperate, Timeout: healthCheckTimeout, OutputLimit: firmwareInventoryLimit,
 	Audit: auditBestEffort, command: firmwareInventoryCommand,
+}
+
+// refreshPackagesOperation reads only the installed package list for a Refresh. It is
+// lighter than the full firmware inventory and fills the same device/package bucket.
+var refreshPackagesOperation = operation{
+	Name: "refresh_packages", Label: "Installed packages", Class: operationRead,
+	Roles: rolesOperate, Timeout: healthCheckTimeout, OutputLimit: firmwareInventoryLimit,
+	Audit: auditBestEffort,
+	command: `exec 2>/dev/null
+` + packageDBReadScript + `
+echo @@installed; pkgs ""`,
 }
 
 type firmwarePackage struct {
@@ -169,6 +185,22 @@ func parsePackageLines(lines []string) map[string]firmwarePackage {
 			}
 		}
 		out[pkg.Name] = pkg
+	}
+	return out
+}
+
+// parseInstalledPackages reads the package list a Refresh stores. Invalid lines are
+// dropped by parsePackageLines, so a misbehaving device cannot inject odd names.
+func parseInstalledPackages(output string) []firmwarePackage {
+	installed := parsePackageLines(splitInventorySections(output)["installed"])
+	names := make([]string, 0, len(installed))
+	for name := range installed {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	out := make([]firmwarePackage, 0, len(names))
+	for _, name := range names {
+		out = append(out, installed[name])
 	}
 	return out
 }

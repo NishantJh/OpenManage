@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -361,6 +362,9 @@ type sqmPlan struct {
 	Warnings      []string    `json:"warnings"`
 	Notes         []string    `json:"notes"`
 	Items         []setupItem `json:"items"`
+	// CreateSection is true when the device has no queue section yet, so applying creates
+	// one instead of editing an existing section.
+	CreateSection bool `json:"create_section"`
 }
 
 // buildSQMPlan turns a measurement and stored facts into the settings the offer applies.
@@ -399,20 +403,65 @@ func buildSQMPlan(cfg uciConfig, speed speedTestResult, cpu sqmCPU, packages map
 			p.NeedsPackages = append(p.NeedsPackages, name)
 		}
 	}
+	// Stock sqm-scripts ships a named queue section (for example sqm.eth1); a device may
+	// also have an anonymous @queue[0] or none at all. Write the section that exists.
+	section, found := sqmQueueSection(cfg)
+	p.CreateSection = !found
+	queueKey := func(option string) string {
+		if found {
+			return "sqm." + section + "." + option
+		}
+		return "sqm.queue." + option
+	}
+	queueBefore := func(option string) string {
+		if found {
+			return cfg["sqm."+section+"."+option]
+		}
+		return ""
+	}
+	queueLabel := "Edit smart queue"
+	if !found {
+		queueLabel = "Create smart queue"
+	}
 	p.Items = []setupItem{
-		{Key: "sqm.@queue[0].enabled", Group: "Smart queue", Label: "SQM on", Before: cfg["sqm.@queue[0].enabled"], After: "1", Reason: "Keeps lag low when someone downloads a lot."},
-		{Key: "sqm.@queue[0].interface", Group: "Smart queue", Label: "Internet interface", Before: cfg["sqm.@queue[0].interface"], After: p.Interface, Reason: "Shape the traffic on the interface that carries it."},
-		{Key: "sqm.@queue[0].download", Group: "Smart queue", Label: "Download speed", Before: cfg["sqm.@queue[0].download"], After: strconv.Itoa(down), Reason: "About 90% of the measured speed leaves headroom so the queue stays on the router."},
-		{Key: "sqm.@queue[0].upload", Group: "Smart queue", Label: "Upload speed", Before: cfg["sqm.@queue[0].upload"], After: strconv.Itoa(up), Reason: "About 90% of the measured speed."},
-		{Key: "sqm.@queue[0].qdisc", Group: "Smart queue", Label: "Queue type", Before: cfg["sqm.@queue[0].qdisc"], After: "cake", Reason: "Simple and robust."},
-		{Key: "sqm.@queue[0].script", Group: "Smart queue", Label: "Shaping script", Before: cfg["sqm.@queue[0].script"], After: "piece_of_cake.qos", Reason: "Simple and robust."},
-		{Key: "sqm.@queue[0].overhead", Group: "Smart queue", Label: "Overhead", Before: cfg["sqm.@queue[0].overhead"], After: strconv.Itoa(sqmDefaultOverhead), Reason: "44 bytes is safe for most links."},
-		{Key: "sqm.@queue[0].linklayer", Group: "Smart queue", Label: "Link layer", Before: cfg["sqm.@queue[0].linklayer"], After: "ethernet", Reason: "Safe for most links."},
+		{Key: queueKey("enabled"), Group: queueLabel, Label: "SQM on", Before: queueBefore("enabled"), After: "1", Reason: "Keeps lag low when someone downloads a lot."},
+		{Key: queueKey("interface"), Group: queueLabel, Label: "Internet interface", Before: queueBefore("interface"), After: p.Interface, Reason: "Shape the traffic on the interface that carries it."},
+		{Key: queueKey("download"), Group: queueLabel, Label: "Download speed", Before: queueBefore("download"), After: strconv.Itoa(down), Reason: "About 90% of the measured speed leaves headroom so the queue stays on the router."},
+		{Key: queueKey("upload"), Group: queueLabel, Label: "Upload speed", Before: queueBefore("upload"), After: strconv.Itoa(up), Reason: "About 90% of the measured speed."},
+		{Key: queueKey("qdisc"), Group: queueLabel, Label: "Queue type", Before: queueBefore("qdisc"), After: "cake", Reason: "Simple and robust."},
+		{Key: queueKey("script"), Group: queueLabel, Label: "Shaping script", Before: queueBefore("script"), After: "piece_of_cake.qos", Reason: "Simple and robust."},
+		{Key: queueKey("overhead"), Group: queueLabel, Label: "Overhead", Before: queueBefore("overhead"), After: strconv.Itoa(sqmDefaultOverhead), Reason: "44 bytes is safe for most links."},
+		{Key: queueKey("linklayer"), Group: queueLabel, Label: "Link layer", Before: queueBefore("linklayer"), After: "ethernet", Reason: "Safe for most links."},
 		{Key: "firewall.@defaults[0].flow_offloading", Group: "Speed", Label: "Flow offloading", Before: cfg["firewall.@defaults[0].flow_offloading"], After: "0", Reason: "Offloading bypasses the shaper; this is the trade-off of smooth internet."},
 		{Key: "firewall.@defaults[0].flow_offloading_hw", Group: "Speed", Label: "Hardware flow offloading", Before: cfg["firewall.@defaults[0].flow_offloading_hw"], After: "0", Reason: "Hardware offloading also bypasses the shaper."},
 	}
+	if !found {
+		p.Notes = append(p.Notes, "This device has no smart queue section yet; applying creates one.")
+	}
 	p.Notes = append(p.Notes, "Applying restarts SQM: the internet pauses for a few seconds and Wi-Fi stays connected.")
 	return p
+}
+
+// sqmQueueSection finds the first queue section in the stored configuration. Anonymous
+// sections win because @queue[0] is the one uci resolves first; named sections follow in
+// name order so the choice is stable across reads.
+func sqmQueueSection(cfg uciConfig) (string, bool) {
+	var named []string
+	for path, typ := range cfg {
+		parts := strings.Split(path, ".")
+		if len(parts) != 2 || parts[0] != "sqm" || typ != "queue" {
+			continue
+		}
+		if strings.HasPrefix(parts[1], "@") {
+			return parts[1], true
+		}
+		named = append(named, parts[1])
+	}
+	if len(named) == 0 {
+		return "", false
+	}
+	sort.Strings(named)
+	return named[0], true
 }
 
 // sqmWANInterface is the device that carries WAN traffic. On PPPoE the shaped device is
@@ -809,7 +858,23 @@ func (a *app) applySQM(w http.ResponseWriter, r *http.Request) {
 	}
 	plan := buildSQMPlan(cfg, *state.Speed, state.CPU, packages)
 	items := make([]configBatchItem, 0, len(plan.Items))
+	if plan.CreateSection {
+		values := map[string]string{}
+		for _, it := range plan.Items {
+			if option, ok := strings.CutPrefix(it.Key, "sqm.queue."); ok {
+				values[option] = it.After
+			}
+		}
+		items = append(items, configBatchItem{
+			Setting: "sqm.queue.add", Label: "Create smart queue",
+			NewValue: formatValuesSummary(values),
+			Op:       "add_section", Config: "sqm", SectionType: "queue", Values: values,
+		})
+	}
 	for _, it := range plan.Items {
+		if plan.CreateSection && strings.HasPrefix(it.Key, "sqm.queue.") {
+			continue
+		}
 		f, ok := settingsField(it.Key)
 		if !ok || !batchEditableField(f) {
 			writeError(w, http.StatusConflict, "the SQM settings are not available on this device")

@@ -469,33 +469,6 @@
     min-height: 44px;
     padding-block: 10px;
   }
-  /* Keep the 38x22 switch visual inside a full 44x44 phone touch box (NB4). */
-  .ui-switch > button {
-    width: 44px;
-    height: 44px;
-    background: transparent;
-  }
-  .ui-switch > button::before {
-    content: "";
-    position: absolute;
-    top: 11px;
-    left: 3px;
-    width: 38px;
-    height: 22px;
-    border-radius: var(--r-pill);
-    background: var(--surface-3);
-    transition: background var(--ease);
-  }
-  .ui-switch.on > button {
-    background: transparent;
-  }
-  .ui-switch.on > button::before {
-    background: var(--primary);
-  }
-  .ui-switch > button > span {
-    top: 14px;
-    left: 6px;
-  }
   .ui-search {
     min-width: min(180px, 100%);
   }
@@ -864,6 +837,35 @@
   display: block;
   color: var(--muted);
   font-size: var(--fs-label);
+}
+@media (max-width: 760px) {
+  /* Keep the 38x22 switch visual inside a full 44x44 phone touch box (NB4). */
+  .ui-switch > button {
+    width: 44px;
+    height: 44px;
+    background: transparent;
+  }
+  .ui-switch > button::before {
+    content: "";
+    position: absolute;
+    top: 11px;
+    left: 3px;
+    width: 38px;
+    height: 22px;
+    border-radius: var(--r-pill);
+    background: var(--surface-3);
+    transition: background var(--ease);
+  }
+  .ui-switch.on > button {
+    background: transparent;
+  }
+  .ui-switch.on > button::before {
+    background: var(--primary);
+  }
+  .ui-switch > button > span {
+    top: 14px;
+    left: 6px;
+  }
 }
 
 .ui-tabs {
@@ -3341,4 +3343,52 @@ details.table-card > .ui-table-wrap {
 /* Stacked fold-outs inside one card body. */
 .ui-card-body > .ui-disclosure + .ui-disclosure {
   margin-top: 8px;
+}
+
+.ui-pw-wrap {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.ui-input-pw {
+  padding-right: 40px;
+}
+.ui-pw-toggle {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ui-pw-toggle:hover {
+  color: var(--text);
+  background: var(--surface-2, var(--line));
+}
+.ui-pw-toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.ui-pw-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+@media (max-width: 760px) {
+  .ui-input-pw {
+    padding-right: 52px;
+  }
+  .ui-pw-toggle {
+    right: 0;
+    width: 44px;
+    height: 44px;
+  }
 }

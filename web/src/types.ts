@@ -1910,6 +1910,20 @@ export type ConnectionLink = {
   last_seen?: string;
 };
 export type ConnectionLinksResponse = { links: ConnectionLink[] };
+export type PortProbeDeviceResult = {
+  device_id: string;
+  name: string;
+  probed: boolean;
+  reason?: string;
+  seen_on: number;
+};
+export type PortProbeResponse = {
+  ran_at: string;
+  probed: number;
+  not_probed: number;
+  links_updated: number;
+  devices: PortProbeDeviceResult[];
+};
 export type NetworkPlanFinding = {
   severity: "blocker" | "warning" | "note";
   code: string;
@@ -2336,6 +2350,8 @@ export type OptimizeRun = {
   skipped: OptimizeSkip[];
   notes: string[];
 };
+export type WifiQualityWord = "good" | "fair" | "poor";
+
 export type DayScore = {
   day: string;
   client_hours: number;
@@ -2344,6 +2360,15 @@ export type DayScore = {
   drops_per_100: number;
   score: number;
   enough: boolean;
+  coverage?: number;
+  stability?: number;
+  speed?: number;
+  retries?: number;
+  quality?: number;
+  partial?: boolean;
+  weakest?: string;
+  cause?: string;
+  word?: WifiQualityWord;
 };
 export type PackageRemovalJob = {
   id: number;

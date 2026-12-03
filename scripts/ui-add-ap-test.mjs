@@ -21,7 +21,7 @@ try {
   page.on("request", r => { if (r.method() === "POST") requests.push(r.postData() || ""); });
   await page.goto(baseUrl + "/");
   await page.getByLabel(/username/i).fill(username);
-  await page.getByLabel(/password/i).fill(password);
+  await page.getByLabel(/password/i).first().fill(password);
   await page.getByRole("button", { name: /sign in|log in/i }).click();
   await page.locator("aside nav a", { hasText: "Devices" }).click();
   await page.getByRole("button", { name: /add device/i }).first().click();
