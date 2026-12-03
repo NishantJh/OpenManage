@@ -82,6 +82,7 @@ func contains(list []string, s string) bool {
 
 // A restart must settle every run table, so a stuck row never blocks a restore or a flash.
 func TestRecoverInterruptedRunsSettlesEveryRunTable(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	device := ids["AP1"]
@@ -126,6 +127,7 @@ var writeSQLRe = regexp.MustCompile(`UPDATE [a-z_]+ SET|DELETE FROM|INSERT INTO|
 
 // GET handlers must not write. Interrupted runs are settled at start-up and by the clean-up loop.
 func TestGetHandlersDoNotWrite(t *testing.T) {
+	t.Parallel()
 	main, err := os.ReadFile("main.go")
 	if err != nil {
 		t.Fatal(err)
@@ -161,6 +163,7 @@ func TestGetHandlersDoNotWrite(t *testing.T) {
 
 // If the audit insert fails, the run must still leave "running".
 func TestFinishRunSavesStatusWhenAuditFails(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	insertRunRow(t, a, "vlan_path_tests", "running", ids["AP1"])

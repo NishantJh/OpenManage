@@ -21,6 +21,7 @@ func acRequest(a *app, method, path, body string, user authUser, h http.HandlerF
 }
 
 func TestAutoChannelSettingsAndState(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
@@ -112,6 +113,7 @@ func TestAutoChannelSettingsAndState(t *testing.T) {
 }
 
 func TestAutoChannelPreviewNeedsOptIn(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	_, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
@@ -122,6 +124,7 @@ func TestAutoChannelPreviewNeedsOptIn(t *testing.T) {
 }
 
 func TestAutoChannelReadsRouterLast(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	routerID, _ := seedDeviceAndUser(t, db)
 	ctx := context.Background()
@@ -147,6 +150,7 @@ func TestAutoChannelReadsRouterLast(t *testing.T) {
 }
 
 func TestAutoChannelPreviewHonoursQuietHours(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	_, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}

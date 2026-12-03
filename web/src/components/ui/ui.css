@@ -4,6 +4,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   gap: 8px;
   min-height: var(--ctl-h);
   padding: 0 14px;
@@ -27,6 +28,7 @@
 .ui-btn-tile,
 .ui-btn-tile:hover {
   display: block;
+  flex-shrink: 1;
   min-height: 0;
   padding: 0;
   border: 0;
@@ -68,6 +70,7 @@
   border-radius: 8px;
 }
 .ui-btn-link {
+  flex-shrink: 1;
   height: auto;
   min-height: 0;
   padding: 0;
@@ -187,6 +190,7 @@
   margin-top: calc(var(--row-label-h) + (var(--row-ctl-h) - 32px) / 2);
 }
 .ui-field-label {
+  min-width: 0;
   line-height: 1.45;
 }
 /* Any row, grid or flex, whose children are fields: tops line up, never stretched. */
@@ -214,6 +218,7 @@
   font-weight: 600;
 }
 .ui-field-help {
+  min-width: 0;
   color: var(--muted);
   font-size: var(--fs-label);
   font-weight: 400;
@@ -653,9 +658,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
+  min-width: 0;
 }
 .ui-cluster > * {
   margin: 0;
+  min-width: 0;
 }
 .ui-grid {
   display: grid;
@@ -706,17 +713,20 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 .ui-kpi-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  min-width: 0;
 }
 .ui-kpi-label {
   color: var(--muted);
   font-size: var(--fs-small);
   font-weight: 500;
+  min-width: 0;
 }
 .ui-kpi-value {
   font-size: 30px;
@@ -725,14 +735,20 @@
   line-height: 1;
   color: var(--text);
   font-variant-numeric: tabular-nums;
+  min-width: 0;
 }
 .ui-kpi-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
   color: var(--muted);
   font-size: var(--fs-label);
+}
+.ui-kpi-foot > span {
+  min-width: 0;
 }
 .ui-kpi-hero {
   border-color: transparent;
@@ -759,6 +775,7 @@
 .ui-pill {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 6px;
   height: 24px;
   padding: 0 10px;
@@ -954,6 +971,7 @@
 
 .ui-list-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 12px 0;
@@ -964,16 +982,24 @@
   padding-top: 0;
 }
 .ui-list-grow {
-  flex: 1;
+  flex: 1 1 220px;
   min-width: 0;
+}
+.ui-list-row > .ui-cluster {
+  flex-shrink: 0;
+  max-width: 100%;
 }
 .ui-list-grow b {
   display: block;
+  min-width: 0;
+  overflow-wrap: break-word;
   font-size: var(--fs-small);
   color: var(--text);
 }
 .ui-list-grow small {
   display: block;
+  min-width: 0;
+  overflow-wrap: break-word;
   color: var(--faint);
   font-size: var(--fs-label);
   margin-top: 2px;
@@ -1590,9 +1616,10 @@ details[open] > summary .ui-chev {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  align-items: start;
   padding: 10px 16px 4px;
 }
-.form-grid label {
+.form-grid label:not(.ui-field) {
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1605,6 +1632,11 @@ details[open] > summary .ui-chev {
 .form-grid select {
   width: 100%;
   min-width: 0;
+}
+@media (max-width: 760px) {
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .settings-form > label {
   display: flex;
@@ -1639,15 +1671,23 @@ details[open] > summary .ui-chev {
 .chat-destinations > .ui-callout {
   margin: 12px 16px;
 }
-.chat-destinations .audit-section form {
-  padding: 10px 16px 16px;
+.chat-destinations > .audit-section {
+  margin-top: 16px;
+  padding: 16px;
+  border-top: 1px solid var(--line-soft);
 }
-.chat-destinations .audit-section form label {
+.chat-destinations .audit-section form {
+  padding: 12px 0 0;
+}
+.chat-destinations .audit-section form label:not(.ui-field) {
   display: flex;
   flex-direction: column;
   gap: 5px;
   margin-bottom: 10px;
   min-width: 0;
+}
+.chat-destinations .audit-section form .ui-field {
+  margin-bottom: 10px;
 }
 .chat-destinations .audit-section form .tools {
   margin-top: 4px;
@@ -1682,8 +1722,8 @@ details[open] > summary .ui-chev {
 .ui-home-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 20px;
-  margin-bottom: 20px;
+  gap: var(--page-gap);
+  margin: 0;
 }
 .ui-home-split {
   display: grid;
@@ -1726,6 +1766,7 @@ details[open] > summary .ui-chev {
 }
 .ui-home-legend > span:last-child {
   margin-left: auto;
+  min-width: 0;
 }
 .ui-home-note {
   display: flex;
@@ -2195,7 +2236,6 @@ details[open] > summary .ui-chev {
   }
   .ui-home-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
   }
   .ui-home-split {
     grid-template-columns: 1fr;
@@ -2382,11 +2422,13 @@ details.table-card > .ui-table-wrap {
 }
 .ui-device-name h1 {
   margin: 0;
+  min-width: 0;
   font-size: var(--fs-h1);
   font-weight: var(--fw-bold);
   letter-spacing: -0.5px;
   line-height: var(--lh-tight);
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 .ui-device-title p {
   margin: 4px 0 0;
@@ -3200,6 +3242,13 @@ details.table-card > .ui-table-wrap {
     top: 8px;
     right: 8px;
   }
+  .chat-destinations .audit-section .ui-table td:first-child {
+    padding-right: 0;
+  }
+  .chat-destinations .audit-section .ui-table td:last-child {
+    position: static;
+    margin-left: auto;
+  }
 }
 
 /* Radio choice cards (accessible fieldset/legend + native radio) */
@@ -3333,6 +3382,44 @@ details.table-card > .ui-table-wrap {
   )
   > :nth-child(n) {
   margin-block: 0;
+}
+/* Structural stack (one gap token for every sibling block). The page container, and the plain
+   wrapper .ui-page-stack, are flex columns: cards, stat-tile grids, tables, callouts, banners and
+   the page header stack with exactly --page-gap and add no margins of their own. Inside a card
+   body, blocks that follow a block get the same gap. */
+.content,
+.ui-page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+}
+.content > :nth-child(n),
+.ui-page-stack > :nth-child(n) {
+  margin-block: 0;
+}
+:is(.ui-card-body, .table-card, .fp-card)
+  > :is(.ui-card, .ui-table-wrap, .table-card, .ui-home-kpis, .ui-callout)
+  ~ :is(.ui-card, .ui-table-wrap, .table-card, .ui-home-kpis, .ui-callout) {
+  margin-top: var(--page-gap);
+}
+/* Sub-heading for one block inside a card that holds several (tables, tile grids): it joins the
+   block below it and takes the page gap above it. */
+.ui-subhead {
+  margin: 0;
+  font: 600 var(--fs-small, 13px) var(--font);
+  color: var(--text-2);
+}
+:is(.ui-card-body, .table-card, .fp-card)
+  > :is(.ui-table-wrap, .table-card, .ui-home-kpis, .ui-card, .ui-callout)
+  ~ .ui-subhead {
+  margin-top: var(--page-gap);
+}
+:is(.ui-card-body, .table-card, .fp-card) > .ui-subhead + :is(.ui-table-wrap, .ui-home-kpis) {
+  margin-top: 8px;
+}
+/* A .ui-stack that holds blocks (cards, tables, tile grids) is a page stack: same token. */
+.ui-stack:has(> :is(.ui-card, .ui-table-wrap, .table-card, .ui-home-kpis)) {
+  gap: var(--page-gap);
 }
 .settings-content,
 .advanced-body,

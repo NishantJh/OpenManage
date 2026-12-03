@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"strings"
 )
@@ -52,14 +53,64 @@ func (a *app) storedPackageFacts(ctx context.Context, deviceID string) (userInst
 	return userInstalled, fullWpad, rows.Err()
 }
 
-// routerAddress is the address of the enrolled router, or the device's own gateway when no
-// router is enrolled. An access point uses it as gateway and DNS.
-func (a *app) routerAddress(ctx context.Context, cfg uciConfig) string {
-	var addr string
-	if err := a.db.QueryRow(ctx, `SELECT address FROM devices WHERE role='router' ORDER BY created_at LIMIT 1`).Scan(&addr); err == nil && addr != "" {
-		return addr
+// routerAddress picks the gateway for an access point: the enrolled router that sits in the
+// access point's own subnet, else the access point's own stored gateway, else the only enrolled
+// router. It never guesses a router from another subnet. Empty means "ask the user".
+func (a *app) routerAddress(ctx context.Context, cfg uciConfig, newAddress string) string {
+	var routers []string
+	if rows, err := a.db.Query(ctx, `SELECT address FROM devices WHERE role='router' ORDER BY created_at`); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var addr string
+			if rows.Scan(&addr) == nil && addr != "" {
+				routers = append(routers, addr)
+			}
+		}
 	}
-	return cfg["network.lan.gateway"]
+	return pickRouterAddress(cfg, newAddress, routers)
+}
+
+// pickRouterAddress is the pure part of routerAddress.
+func pickRouterAddress(cfg uciConfig, newAddress string, routers []string) string {
+	own := strings.TrimSpace(strings.Split(cfg["network.lan.ipaddr"], "\n")[0])
+	ones := 24
+	if _, n, err := net.ParseCIDR(own); err == nil {
+		ones, _ = n.Mask.Size()
+	} else if m := net.ParseIP(cfg["network.lan.netmask"]); m != nil && m.To4() != nil {
+		ones, _ = net.IPMask(m.To4()).Size()
+	}
+	ref := strings.TrimSpace(newAddress)
+	if ref == "" {
+		ref = own
+	}
+	// An explicit prefix on the new address wins over the stored one.
+	if _, n, err := net.ParseCIDR(ref); err == nil {
+		ones, _ = n.Mask.Size()
+	}
+	if i := strings.Index(ref, "/"); i >= 0 {
+		ref = ref[:i]
+	}
+	if ip := net.ParseIP(ref); ip != nil && ip.To4() != nil {
+		subnet := &net.IPNet{IP: ip.Mask(net.CIDRMask(ones, 32)), Mask: net.CIDRMask(ones, 32)}
+		for _, r := range routers {
+			if rip := net.ParseIP(r); rip != nil && subnet.Contains(rip) {
+				return r
+			}
+		}
+		if gw := strings.TrimSpace(cfg["network.lan.gateway"]); gw != "" {
+			if gip := net.ParseIP(gw); gip != nil && subnet.Contains(gip) {
+				return gw
+			}
+		}
+		return ""
+	}
+	if gw := strings.TrimSpace(cfg["network.lan.gateway"]); gw != "" {
+		return gw
+	}
+	if len(routers) == 1 {
+		return routers[0]
+	}
+	return ""
 }
 
 func (a *app) previewSetupPlan(w http.ResponseWriter, r *http.Request) {
@@ -102,7 +153,7 @@ func (a *app) previewSetupPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	in.FullWpad = in.FullWpad || fullWpad
 	if in.GatewayDNS == "" && role == setupRoleAP {
-		in.GatewayDNS = a.routerAddress(r.Context(), sc.Cfg)
+		in.GatewayDNS = a.routerAddress(r.Context(), sc.Cfg, in.Address)
 	}
 	resp := setupPlanResponse{Plan: buildSetupPlan(role, sc.Cfg, users, in), Conflicts: []string{}}
 	if role == setupRoleAP && in.Mesh {
