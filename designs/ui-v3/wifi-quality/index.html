@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wi-Fi quality on Home &amp; Expert Why drawer — UI v3 Mockup (QS3/QS4)</title>
+<style>
+  :root {
+    --bg: #f2f4fb;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --surface-3: #f1f4f9;
+    --line: #e7eaf0;
+    --line-strong: #d5dae3;
+    --text: #101828;
+    --text-2: #344054;
+    --muted: #667085;
+    --primary: #3b5bfd;
+    --primary-hover: #2f4be0;
+    --primary-text: #2f4be0;
+    --primary-soft: #eef1ff;
+    --primary-ink: #ffffff;
+    --hero-a: #2f48e8;
+    --hero-b: #6a4cf5;
+    --indigo: #4e5ba6;
+    --indigo-soft: #eef2ff;
+    --violet: #7a5af8;
+    --violet-soft: #f2eeff;
+    --green: #12b76a;
+    --green-soft: #e8f8ef;
+    --orange: #f79009;
+    --orange-soft: #fff4e5;
+    --ok: #12b76a;
+    --ok-soft: #e8f8ef;
+    --ok-ink: #067647;
+    --warn: #f79009;
+    --warn-soft: #fff4e5;
+    --warn-ink: #b54708;
+    --bad: #f04438;
+    --bad-soft: #feeceb;
+    --bad-ink: #b42318;
+    --info: #2e90fa;
+    --info-soft: #eaf4ff;
+    --info-ink: #175cd3;
+    --attention-soft: #fff8eb;
+    --attention-line: #f9d59b;
+    --glass: rgba(255, 255, 255, 0.94);
+    --r-card: 18px;
+    --r-ctl: 11px;
+    --r-pill: 999px;
+    --r-hero: 24px;
+    --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 20px -8px rgba(16, 24, 40, 0.08);
+    --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(15, 23, 42, 0.1);
+    --shadow-2: 0 20px 48px -12px rgba(16, 24, 40, 0.22);
+    --font: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  }
+  [data-theme="dark"] {
+    --bg: #0a0f1e;
+    --surface: #121930;
+    --surface-2: #172040;
+    --surface-3: #1c274a;
+    --line: #232e52;
+    --line-strong: #32406e;
+    --text: #f3f6ff;
+    --text-2: #d3dcf2;
+    --muted: #98a4c7;
+    --primary: #4f6bff;
+    --primary-hover: #647eff;
+    --primary-text: #8fb0ff;
+    --primary-soft: rgba(79, 107, 255, 0.18);
+    --indigo: #8098f9;
+    --indigo-soft: rgba(128, 152, 249, 0.18);
+    --violet: #9b8afb;
+    --violet-soft: rgba(155, 138, 251, 0.18);
+    --green-soft: rgba(18, 183, 106, 0.16);
+    --orange-soft: rgba(247, 144, 9, 0.18);
+    --ok-soft: rgba(18, 183, 106, 0.16);
+    --ok-ink: #6ce9a6;
+    --warn-soft: rgba(247, 144, 9, 0.18);
+    --warn-ink: #fec84b;
+    --bad-soft: rgba(240, 68, 56, 0.18);
+    --bad-ink: #fda29b;
+    --info-soft: rgba(46, 144, 250, 0.18);
+    --info-ink: #84caff;
+    --attention-soft: rgba(247, 144, 9, 0.12);
+    --attention-line: rgba(247, 144, 9, 0.35);
+    --glass: rgba(18, 25, 48, 0.94);
+    --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 26px -12px rgba(0, 0, 0, 0.55);
+    --shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 26px -12px rgba(0, 0, 0, 0.55);
+    --shadow-2: 0 24px 52px -12px rgba(0, 0, 0, 0.72);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); }
+  .num { font-variant-numeric: tabular-nums; }
+  .shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
+  .aside {
+    background: var(--surface); border-right: 1px solid var(--line);
+    padding: 18px 14px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; padding: 6px 10px 18px; }
+  .brand-mark { width: 28px; height: 28px; border-radius: 9px; background: linear-gradient(135deg, #2f48e8, #6a4cf5); display: grid; place-items: center; color: #fff; }
+  .nav-group { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding: 12px 10px 4px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; color: var(--text-2); font-size: 13px; font-weight: 500; text-decoration: none; }
+  .nav-item.on { background: var(--primary-soft); color: var(--primary-text); font-weight: 600; }
+  .main-wrap { display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 28px; background: var(--surface); border-bottom: 1px solid var(--line);
+  }
+  .search-pill {
+    display: flex; align-items: center; gap: 8px; padding: 7px 12px; min-width: 240px;
+    border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface-2); color: var(--muted); font-size: 13px;
+  }
+  .top-right { display: flex; align-items: center; gap: 8px; }
+  .mode-pill { display: inline-flex; background: var(--surface-3); padding: 3px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .mode-pill span { padding: 4px 10px; border-radius: 8px; color: var(--muted); }
+  .mode-pill span.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-card); }
+  .content { padding: 24px 28px 40px; max-width: 1260px; width: 100%; }
+
+  /* Home Hero */
+  .home-hero {
+    border-radius: var(--r-hero); padding: 28px 30px; color: #fff; margin-bottom: 18px;
+    background: linear-gradient(120deg, var(--hero-a), var(--hero-b));
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 20px;
+    box-shadow: 0 30px 60px -28px var(--hero-a);
+  }
+  .home-hero.calm { background: linear-gradient(120deg, #1d6fd8, #4a4ee0); }
+  .home-hero-eye { font-size: 13px; font-weight: 700; opacity: .88; margin-bottom: 6px; }
+  .home-hero h2 { margin: 0 0 8px; font-size: 30px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+  .home-hero p { margin: 0 0 18px; opacity: .9; font-size: 15px; max-width: 540px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hero-btn {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px;
+    border-radius: var(--r-ctl); font: 600 13px var(--font); border: 1px solid rgba(255,255,255,.3);
+    background: rgba(255,255,255,.16); color: #fff;
+  }
+  .hero-btn.primary { background: #fff; color: var(--hero-a); border-color: transparent; }
+  .hero-net {
+    display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+    border-radius: 16px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.24);
+    font-size: 12px; font-weight: 600;
+  }
+  .hero-node { display: grid; gap: 2px; text-align: center; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.14); }
+
+  /* Two-column Home grid */
+  .home-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 20px; align-items: start; }
+  .col { display: grid; gap: 18px; min-width: 0; }
+
+  .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .kpi {
+    border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface);
+    box-shadow: var(--shadow-card); padding: 18px 20px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .kpi-label { color: var(--muted); font-size: 13px; font-weight: 500; }
+  .kpi-tile { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+  .kpi-tile.green { background: var(--green-soft); color: var(--ok-ink); }
+  .kpi-tile.violet { background: var(--violet-soft); color: var(--violet); }
+  .kpi-tile.orange { background: var(--orange-soft); color: var(--warn-ink); }
+  .kpi-val { font-size: 30px; font-weight: 700; letter-spacing: -0.8px; line-height: 1; }
+  .kpi-sub { font-size: 16px; font-weight: 600; color: var(--muted); }
+  .kpi-foot { display: flex; flex-direction: column; align-items: stretch; gap: 6px; color: var(--muted); font-size: 12px; }
+  .kpi-q-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+  .kpi-q-note { color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: var(--r-pill); font-size: 12px; font-weight: 600; white-space: nowrap; width: fit-content; }
+  .pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pill-ok { color: var(--ok-ink); background: var(--ok-soft); }
+  .pill-warn { color: var(--warn-ink); background: var(--warn-soft); }
+  .pill-bad { color: var(--bad-ink); background: var(--bad-soft); }
+  .pill-info { color: var(--info-ink); background: var(--info-soft); }
+  .pill-mute { color: var(--text-2); background: var(--surface-3); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 32px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface-2); color: var(--text-2); font: 600 12px var(--font); white-space: nowrap;
+  }
+  .btn.primary { border-color: var(--primary); background: var(--primary); color: var(--primary-ink); min-height: 38px; padding: 0 14px; font-size: 13px; border-radius: var(--r-ctl); }
+  .btn.secondary { min-height: 38px; padding: 0 14px; font-size: 13px; border-radius: var(--r-ctl); }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--primary-text); padding: 0 8px; }
+
+  .guided {
+    background: linear-gradient(100deg, var(--attention-soft), var(--surface) 72%);
+    border: 1px solid var(--attention-line); border-left: 4px solid var(--warn);
+    border-radius: var(--r-card); box-shadow: var(--shadow-1); padding: 20px;
+  }
+  .guided-label { display: inline-flex; align-items: center; gap: 6px; color: var(--warn-ink); font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+  .guided-label i { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+  .guided h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+  .guided p { margin: 0; color: var(--text-2); font-size: 14px; }
+  .guided-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+  .card { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); min-width: 0; }
+  .card-head { display: flex; align-items: center; gap: 12px; padding: 18px 20px 0; }
+  .card-title { flex: 1; min-width: 0; }
+  .card-title h2 { margin: 0; font-size: 16px; font-weight: 700; }
+  .card-title p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .card-body { padding: 14px 20px 20px; display: grid; gap: 10px; }
+  .row-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .row-item:last-child { border-bottom: 0; padding-bottom: 0; }
+  .row-item b { display: block; font-size: 14px; }
+  .row-item small { color: var(--muted); font-size: 12px; }
+
+  .attn-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+  .attn-row-main { display: grid; gap: 4px; flex: 1 1 220px; min-width: 0; }
+  .attn-title { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+
+  /* Drawer overlay */
+  .drawer-overlay { position: fixed; inset: 0; background: rgba(10, 15, 30, 0.45); display: flex; justify-content: flex-end; z-index: 60; }
+  .drawer {
+    width: min(440px, 100%); background: var(--glass); backdrop-filter: blur(14px);
+    border-left: 1px solid var(--line); box-shadow: var(--shadow-2); display: flex; flex-direction: column;
+  }
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .drawer-head h2 { margin: 0; font-size: 19px; font-weight: 700; }
+  .drawer-body { padding: 20px; overflow: auto; flex: 1; display: grid; gap: 16px; align-content: start; }
+  .drawer-foot { padding: 16px 20px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+  .drawer-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .drawer-score { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+  .callout { padding: 12px 14px; border-radius: 12px; background: var(--info-soft); color: var(--text-2); font-size: 13px; border: 1px solid color-mix(in srgb, var(--info) 30%, transparent); }
+  .parts-list { display: grid; gap: 10px; }
+  .part-row { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); display: grid; gap: 4px; }
+  .part-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .part-head b { font-size: 14px; }
+  .part-val { font-weight: 700; font-size: 14px; }
+  .part-meta { font-size: 12px; color: var(--muted); }
+
+  /* Wi-Fi score table */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--surface-2); }
+  td.num, th.num { text-align: right; }
+
+  @media (max-width: 760px) {
+    .shell { grid-template-columns: 1fr; }
+    .aside { display: none; }
+    .topbar { padding: 10px 14px; }
+    .search-pill { min-width: 0; flex: 1; }
+    .content { padding: 16px 14px 36px; }
+    .home-hero { grid-template-columns: 1fr; padding: 20px; }
+    .home-hero h2 { font-size: 24px; }
+    .hero-net { display: none; }
+    .home-cols { grid-template-columns: 1fr; }
+    .btn { min-height: 44px; min-width: 44px; }
+    .drawer-overlay { align-items: flex-end; }
+    .drawer { width: 100%; max-height: 85vh; border-left: 0; border-top: 1px solid var(--line); border-radius: 24px 24px 0 0; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="aside">
+    <div class="brand">
+      <span class="brand-mark">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 18h.01M10 18h.01M15 10v4"/></svg>
+      </span>
+      OpenManage
+    </div>
+    <div class="nav-group">Overview</div>
+    <a class="nav-item on" href="#">Home</a>
+    <a class="nav-item" href="#">Devices</a>
+    <a class="nav-item" href="#">Map</a>
+    <div class="nav-group">Network</div>
+    <a class="nav-item" href="#">Wi-Fi</a>
+    <a class="nav-item" href="#">Guest Wi-Fi</a>
+    <a class="nav-item" href="#">Addresses</a>
+  </aside>
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="search-pill">Search pages, devices, settings…</div>
+      <div class="top-right">
+        <div class="mode-pill">
+          <span id="mode-simple">Simple</span>
+          <span id="mode-expert">Expert</span>
+        </div>
+      </div>
+    </header>
+    <main class="content" id="content"></main>
+  </div>
+</div>
+<div id="drawer-root"></div>
+<script>
+  const qs = new URLSearchParams(location.search);
+  const view = qs.get("view") || "home";
+  const theme = qs.get("theme") || "light";
+  const mode = qs.get("mode") || "simple";
+  const quality = qs.get("quality") || "good"; // good | fair | poor | none
+  const partial = qs.get("partial") !== "0";
+  const drawer = qs.get("drawer") === "1";
+  const stress = qs.get("stress") === "1";
+  const isExpert = mode === "expert";
+
+  document.documentElement.setAttribute("data-theme", theme);
+  document.getElementById("mode-simple").classList.toggle("on", !isExpert);
+  document.getElementById("mode-expert").classList.toggle("on", isExpert);
+
+  const presets = {
+    good: { word: "good", label: "Good", pill: "pill-ok", score: "94.6", cov: "92.5", stab: "97.6", spd: partial ? null : "91.0", ret: partial ? null : "94.0", bad: "7.5", drops: "1.2", pp: "1.2", cause: "" },
+    fair: { word: "fair", label: "Fair", pill: "pill-warn", score: "72.0", cov: "68.0", stab: "76.0", spd: partial ? null : "74.0", ret: partial ? null : "70.0", bad: "32.0", drops: "14.0", pp: "10.0", cause: "Some devices had weak signal for hours." },
+    poor: { word: "poor", label: "Poor", pill: "pill-bad", score: "53.0", cov: "44.0", stab: "62.0", spd: partial ? null : "50.0", ret: partial ? null : "54.0", bad: "56.0", drops: "24.0", pp: "14.0", cause: "Some devices had weak signal for hours." },
+    none: null,
+  };
+  const q = presets[quality] || presets.good;
+
+  function renderHome() {
+    const isPoor = q && q.word === "poor";
+    const needsCount = isPoor ? 2 : 1;
+    const factLine = `3 of 3 devices online, 9 phones and laptops connected${q ? ` · Wi-Fi: ${q.word}` : ""}`;
+    const whyBtn = isExpert && q ? `<button type="button" class="btn ghost">Why?</button>` : "";
+    const partialLine = q && partial ? `<span class="kpi-q-note">Based on coverage and stability</span>` : "";
+    const fairCause = !isExpert && q && q.word === "fair" && q.cause ? `<span class="kpi-q-note">${q.cause}</span>` : "";
+
+    const needsHtml = isExpert
+      ? `<section class="card">
+          <div class="card-head"><div class="card-title"><h2>Needs you</h2><p>Fix these first</p></div></div>
+          <div class="card-body">
+            ${isPoor ? `<div class="attn-row"><div class="attn-row-main"><div class="attn-title"><span class="pill pill-warn"><i></i>Warning</span><span>Wi-Fi quality is poor</span></div><small>${q.cause}</small></div><button type="button" class="btn secondary">Make Wi-Fi better</button></div>` : ""}
+            <div class="attn-row"><div class="attn-row-main"><div class="attn-title"><span class="pill pill-info"><i></i>Note</span><span>Firmware update available for Living room AP</span></div><small>OpenWrt 24.10.5 is ready.</small></div><button type="button" class="btn secondary">Open</button></div>
+          </div>
+        </section>`
+      : `<section class="guided">
+          <span class="guided-label"><i></i>Needs you · 1 of ${needsCount}</span>
+          <h3>${isPoor ? "Wi-Fi quality is poor" : "Firmware update available for Living room AP"}</h3>
+          <p>${isPoor ? q.cause : "OpenWrt 24.10.5 is ready."}</p>
+          <div class="guided-actions">
+            <button type="button" class="btn primary">${isPoor ? "Make Wi-Fi better" : "Open"}</button>
+            ${needsCount > 1 ? `<button type="button" class="btn ghost">Later</button>` : ""}
+          </div>
+        </section>`;
+
+    document.getElementById("content").innerHTML = `
+      <section class="home-hero">
+        <div>
+          <div class="home-hero-eye">Good afternoon, demo</div>
+          <h2>Your network is up. ${needsCount} ${needsCount === 1 ? "thing needs" : "things need"} you.</h2>
+          <p>${factLine}</p>
+          <div class="hero-actions">
+            <button type="button" class="hero-btn primary">Fix the first one</button>
+            <button type="button" class="hero-btn">Something's wrong?</button>
+          </div>
+        </div>
+        <div class="hero-net">
+          <div class="hero-node"><b>Main router</b><span>4 clients</span></div>
+          <div class="hero-node"><b>Living room AP</b><span>3 clients</span></div>
+          <div class="hero-node"><b>Upstairs AP</b><span>2 clients</span></div>
+        </div>
+      </section>
+      <div class="home-cols">
+        <div class="col">
+          ${needsHtml}
+          <section class="card">
+            <div class="card-head"><div class="card-title"><h2>Your devices</h2></div></div>
+            <div class="card-body">
+              <div class="row-item"><div><b>Main router</b><small>GL.iNet MT6000</small></div><span class="pill pill-ok"><i></i>Online</span></div>
+              <div class="row-item"><div><b>Living room AP</b><small>${stress ? "Cudy WR3000 long stress model name" : "Cudy WR3000"}</small></div><span class="pill pill-ok"><i></i>Online</span></div>
+              <div class="row-item"><div><b>Upstairs AP</b><small>TP-Link Archer AX23</small></div><span class="pill pill-ok"><i></i>Online</span></div>
+            </div>
+          </section>
+        </div>
+        <div class="col">
+          <div class="kpis">
+            <div class="kpi">
+              <div class="kpi-top"><span class="kpi-label">Online</span><span class="kpi-tile green">R</span></div>
+              <div class="kpi-val num">3 <span class="kpi-sub">/ 3</span></div>
+              <div class="kpi-foot"><span class="pill pill-ok"><i></i>All reachable</span></div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-top"><span class="kpi-label">Wi-Fi clients</span><span class="kpi-tile violet">W</span></div>
+              <div class="kpi-val num">9</div>
+              <div class="kpi-foot">
+                <span>6 on 5 GHz · 3 on 2.4 GHz</span>
+                ${q ? `<div class="kpi-q-row"><span class="pill ${q.pill}"><i></i>Wi-Fi: ${q.label}</span>${whyBtn}</div>` : ""}
+                ${partialLine}
+                ${fairCause}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderWifiTable() {
+    document.getElementById("content").innerHTML = `
+      <section class="card">
+        <div class="card-head"><div class="card-title"><h2>Wi-Fi score (test)</h2><p>Whole-home daily score and four-part breakdown.</p></div></div>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Day</th><th class="num">Client hours</th><th class="num">Coverage</th><th class="num">Stability</th>
+                  <th class="num">Speed</th><th class="num">Retries</th><th class="num">Quality</th><th>Partial</th>
+                  <th class="num">Bad hours</th><th class="num">Ping-pong / 100 h</th><th class="num">Drops / 100 h</th><th class="num">Score</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Dec 1</td><td class="num">112</td><td class="num">92.5</td><td class="num">97.6</td><td class="num">No data</td><td class="num">No data</td><td class="num">95.1</td><td><span class="pill pill-warn"><i></i>Partial</span></td><td class="num">7.5%</td><td class="num">1.2</td><td class="num">1.2</td><td class="num">8.7</td></tr>
+                <tr><td>Nov 30</td><td class="num">108</td><td class="num">94.0</td><td class="num">96.8</td><td class="num">89.5</td><td class="num">95.0</td><td class="num">94.8</td><td><span class="pill pill-ok"><i></i>Full</span></td><td class="num">6.0%</td><td class="num">1.6</td><td class="num">1.6</td><td class="num">7.6</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  if (view === "wifi-table") renderWifiTable();
+  else renderHome();
+
+  if (drawer && q) {
+    document.getElementById("drawer-root").innerHTML = `
+      <div class="drawer-overlay">
+        <div class="drawer" role="dialog" aria-modal="true">
+          <header class="drawer-head">
+            <h2>Wi-Fi quality</h2>
+            <button type="button" class="btn">Close</button>
+          </header>
+          <div class="drawer-body">
+            <div class="drawer-summary">
+              <span class="pill ${q.pill}"><i></i>Wi-Fi: ${q.label}</span>
+              <span class="drawer-score num">${q.score} / 100</span>
+            </div>
+            <div class="part-meta">Last 14 days · latest day Dec 1 · 112 client-hours</div>
+            ${q.cause ? `<p style="margin:0">${q.cause}</p>` : ""}
+            ${partial ? `<div class="callout">Based on coverage and stability — speed and retries need station stats from iw.</div>` : ""}
+            <div class="parts-list">
+              <div class="part-row"><div class="part-head"><b>Coverage (40%)</b><span class="part-val num">${q.cov} / 100</span></div><div class="part-meta">Weak signal (&lt; -72 dBm): ${q.bad}% of client-hours</div></div>
+              <div class="part-row"><div class="part-head"><b>Stability (40%)</b><span class="part-val num">${q.stab} / 100</span></div><div class="part-meta">Drops: ${q.drops} / 100 h · Ping-pong: ${q.pp} / 100 h</div></div>
+              <div class="part-row"><div class="part-head"><b>Speed (10%)</b><span class="part-val num">${q.spd ? q.spd + " / 100" : "No data"}</span></div><div class="part-meta">${q.spd ? "Negotiated link rate from iw station dump" : "Needs station stats from iw"}</div></div>
+              <div class="part-row"><div class="part-head"><b>Retries (10%)</b><span class="part-val num">${q.ret ? q.ret + " / 100" : "No data"}</span></div><div class="part-meta">${q.ret ? "Tx retries and failed frames from iw" : "Needs station stats from iw"}</div></div>
+            </div>
+          </div>
+          <footer class="drawer-foot">
+            <button type="button" class="btn primary">Open Wi-Fi page</button>
+          </footer>
+        </div>
+      </div>
+    `;
+  }
+</script>
+</body>
+</html>

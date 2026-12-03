@@ -2336,6 +2336,8 @@ export type OptimizeRun = {
   skipped: OptimizeSkip[];
   notes: string[];
 };
+export type WifiQualityWord = "good" | "fair" | "poor";
+
 export type DayScore = {
   day: string;
   client_hours: number;
@@ -2344,6 +2346,15 @@ export type DayScore = {
   drops_per_100: number;
   score: number;
   enough: boolean;
+  coverage?: number;
+  stability?: number;
+  speed?: number;
+  retries?: number;
+  quality?: number;
+  partial?: boolean;
+  weakest?: string;
+  cause?: string;
+  word?: WifiQualityWord;
 };
 export type PackageRemovalJob = {
   id: number;

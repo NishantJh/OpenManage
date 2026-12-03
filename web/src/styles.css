@@ -7036,3 +7036,76 @@ progress.easy-spinner:indeterminate {
 .fp-read-results li[data-status="failed"] span {
   color: var(--muted);
 }
+
+/* Wi-Fi quality on Home (QS3) and Expert "Why?" drawer (QS4) */
+.home-wifi-kpi-foot {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.home-wifi-quality-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.home-wifi-quality-note {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: 1.4;
+}
+.wifi-quality-drawer {
+  display: grid;
+  gap: 14px;
+}
+.wifi-quality-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.wifi-quality-score {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.wifi-quality-window {
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
+.wifi-quality-cause {
+  margin: 0;
+  color: var(--text-2);
+}
+.wifi-quality-parts {
+  display: grid;
+  gap: 10px;
+}
+.wifi-quality-part {
+  padding: 12px 14px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: grid;
+  gap: 4px;
+}
+.wifi-quality-part-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wifi-quality-part-val {
+  font-weight: 700;
+  color: var(--text);
+}
+.wifi-quality-part-meta {
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
