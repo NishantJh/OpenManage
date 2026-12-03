@@ -11,6 +11,7 @@ import (
 // The reach route reads the store only: floor plan, placements, stored radio bands, calibration.
 // These tests need a disposable PostgreSQL (OPENMANAGE_TEST_DATABASE_URL); they skip otherwise.
 func TestFloorPlanReachRoute(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	for _, rec := range []struct{ id, band string }{

@@ -9,6 +9,7 @@ import (
 
 // Turning tracking off must not leave stays open: they end at the last time they were refreshed.
 func TestCloseOpenStaysWhenTrackingOff(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	putTestLayout(t, a, ids)
 	p := phone(8)
@@ -24,6 +25,7 @@ func TestCloseOpenStaysWhenTrackingOff(t *testing.T) {
 
 // An open stay that was not refreshed (stopped app or batch) counts at most the unseen timeout.
 func TestOpenStayTimeIsCapped(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	putTestLayout(t, a, ids)
 	p := phone(9)
@@ -44,6 +46,7 @@ func TestOpenStayTimeIsCapped(t *testing.T) {
 // A save that turns publishing off while moving the broker is refused until the old topics are
 // cleared, so a failed clear can always be retried against the right broker.
 func TestHomeAssistantRefusesMoveWhileDisabling(t *testing.T) {
+	t.Parallel()
 	a, _, _, adminID := haTestApp(t)
 	ctx := context.Background()
 	enableHA(t, a, adminID)

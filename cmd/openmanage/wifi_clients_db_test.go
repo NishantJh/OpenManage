@@ -15,7 +15,6 @@ import (
 func newWifiTestApp(t *testing.T) (*app, map[string]string) {
 	t.Helper()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=")
 	ctx := context.Background()
 	ids := map[string]string{}
 	for i, name := range []string{"AP1", "AP2", "AP3"} {
@@ -61,6 +60,7 @@ func phone(n int) polledClient {
 // Reproduces the field report: devices that moved to an AP OpenManage does not read stay red,
 // "last on AP1", although they are connected.
 func TestWifiClientsRoamToUnreadAP(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	if err := a.applyClientPoll(ctx, ids["AP1"], []polledClient{phone(1), phone(2), phone(3)}); err != nil {
@@ -85,6 +85,7 @@ func TestWifiClientsRoamToUnreadAP(t *testing.T) {
 
 // The AP's last poll also names its wireless interfaces, while the raw name is kept.
 func TestWifiClientsShowWirelessInterfaceLabel(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	p := phone(5)
@@ -101,6 +102,7 @@ func TestWifiClientsShowWirelessInterfaceLabel(t *testing.T) {
 // QS2: the client poll stores the link rate and retry counters from `iw station dump`; a
 // usteer-only observation has no station data and must not overwrite them with NULL.
 func TestApplySignalPollStoresStationRates(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	p := phone(9)
@@ -140,6 +142,7 @@ func TestApplySignalPollStoresStationRates(t *testing.T) {
 
 // The status list names the AP that is never read, so the red devices above are explained.
 func TestWifiPollStatusNamesAPWithoutKey(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	a.clientPolls.setStatus(ids["AP1"], true, "", 2)
@@ -168,6 +171,7 @@ func TestWifiPollStatusNamesAPWithoutKey(t *testing.T) {
 // A Home Assistant area mapped to a room is the administrator's manual choice: the map and the
 // room counts use it ahead of calibration and the pin while the Home Assistant link is enabled.
 func TestWifiClientRoomFromHomeAssistant(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	p := phone(6)
@@ -233,6 +237,7 @@ func TestWifiClientRoomFromHomeAssistant(t *testing.T) {
 
 // Roam history is deleted by the configured retention, not a fixed 30 days.
 func TestPruneUsesRoamHistoryDays(t *testing.T) {
+	t.Parallel()
 	a, _ := newWifiTestApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `INSERT INTO wifi_clients(client_key,mac_ciphertext,mac_hint) VALUES ('\x01','\x00','aa:bb:cc')`); err != nil {

@@ -14,8 +14,8 @@ import (
 // stores both, and answers with the new state version. The page then re-reads the store.
 
 const (
-	refreshDeviceTimeout = 25 * time.Second
-	refreshFleetTimeout  = 25 * time.Second
+	refreshDeviceTimeout = 40 * time.Second
+	refreshFleetTimeout  = 40 * time.Second
 	refreshFleetWorkers  = 3
 )
 
@@ -66,6 +66,13 @@ func (a *app) readDeviceNow(ctx context.Context, deviceID string) (refreshRead, 
 		return refreshRead{}, errors.New("could not read the configuration")
 	}
 	out.ConfigText = cfg.Output
+	// Packages come second, before the optional probes: a slow device used to run out of time
+	// before the last read, and setup then failed with "Wi-Fi package not read".
+	// The installed package list fills the same device/package bucket the SQM offer and the
+	// mesh wpad check read. A failed read keeps the stored list.
+	if res := session.run(refreshPackagesOperation); res.Status == "ok" {
+		out.Packages = parseInstalledPackages(res.Output)
+	}
 	// Facts are best effort: a device that answered the export is still refreshed.
 	board := session.run(healthOperations[0])
 	mac := session.run(bridgeMACOperation)
@@ -84,11 +91,6 @@ func (a *app) readDeviceNow(ctx context.Context, deviceID string) (refreshRead, 
 	if res := session.run(meshProbeOperation); res.Status == "ok" {
 		u := parseMeshUplink(splitInventorySections(res.Output)["uplink"])
 		out.Mesh = &u
-	}
-	// The installed package list fills the same device/package bucket the SQM offer and the
-	// mesh wpad check read. A failed read keeps the stored list.
-	if res := session.run(refreshPackagesOperation); res.Status == "ok" {
-		out.Packages = parseInstalledPackages(res.Output)
 	}
 	return out, nil
 }

@@ -10,8 +10,8 @@ import (
 )
 
 func TestDeviceWiringRoundTrip(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
 	user := authUser{ID: userID, Username: "admin", Role: "admin"}
@@ -73,6 +73,7 @@ func TestDeviceWiringRoundTrip(t *testing.T) {
 }
 
 func TestParseWifiLabels(t *testing.T) {
+	t.Parallel()
 	out := `if eth0 1 2
 @@ wifi
 {"radio0":{"config":{"band":"5g"},"interfaces":[{"ifname":"phy0-ap0","config":{"ssid":"HomeWiFi"}}]},"radio1":{"config":{"hwmode":"11g"},"interfaces":[{"ifname":"phy1-ap0","config":{"ssid":"HomeWiFi"}},{"ifname":"","config":{}}]}}`
@@ -91,6 +92,7 @@ func TestParseWifiLabels(t *testing.T) {
 // Port notes are display metadata: an admin can set, replace and clear one, and bad text is
 // refused before it reaches the table.
 func TestDevicePortLabelRoundTrip(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
