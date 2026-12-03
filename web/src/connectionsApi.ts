@@ -1,5 +1,5 @@
 import { apiJSON } from "./api";
-import type { ConnectionLink, ConnectionLinksResponse } from "./types";
+import type { ConnectionLink, ConnectionLinksResponse, PortProbeResponse } from "./types";
 
 // The connections store over HTTP (C4, docs/connections.md section 2). One place builds the
 // request shapes, so the topology form and a later ask card (C5) cannot drift. C3 owns the read
@@ -53,5 +53,14 @@ export async function clearConnectionLink(kind: "device" | "switch", id: string)
     "DELETE",
     undefined,
     "Could not clear the connection",
+  );
+}
+
+export async function runConnectionProbe(): Promise<PortProbeResponse> {
+  return apiJSON<PortProbeResponse>(
+    "/api/network/probe",
+    "POST",
+    undefined,
+    "Could not check connections",
   );
 }

@@ -1910,6 +1910,20 @@ export type ConnectionLink = {
   last_seen?: string;
 };
 export type ConnectionLinksResponse = { links: ConnectionLink[] };
+export type PortProbeDeviceResult = {
+  device_id: string;
+  name: string;
+  probed: boolean;
+  reason?: string;
+  seen_on: number;
+};
+export type PortProbeResponse = {
+  ran_at: string;
+  probed: number;
+  not_probed: number;
+  links_updated: number;
+  devices: PortProbeDeviceResult[];
+};
 export type NetworkPlanFinding = {
   severity: "blocker" | "warning" | "note";
   code: string;

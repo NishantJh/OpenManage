@@ -4368,6 +4368,59 @@ td:nth-child(4) {
     min-width: 560px;
   }
 }
+.topo-probe {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  display: grid;
+  gap: 10px;
+}
+.topo-probe > p {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+.topo-probe-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: var(--fs-small);
+}
+.topo-probe-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.topo-probe-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-small);
+}
+.topo-probe-name {
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.topo-probe-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+.topo-conflict-nowrap {
+  white-space: nowrap;
+}
 
 .usage-device-ports {
   margin: 14px 16px 0;

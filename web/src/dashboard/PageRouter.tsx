@@ -321,7 +321,7 @@ export default function PageRouter({
       {page === "usage" && (
         <Usage role={role} devices={devices} simple={simple} onAddRouter={onAddRouter} />
       )}
-      {page === "network" && <NetworkTopology role={role} />}
+      {page === "network" && <NetworkTopology role={role} simple={simple} />}
       {page === "networkPlan" && <NetworkPlan role={role} onAddRouter={onAddRouter} />}
       {page === "networkPathTest" && (
         <NetworkPathTest role={role} simple={simple} onAddRouter={onAddRouter} />
