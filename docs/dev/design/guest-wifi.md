@@ -26,6 +26,7 @@ A `wireless` section of type `wifi-iface`, mode `ap` (or unset), whose `network`
 - `GET /api/devices/{id}/guest-wifi/{section}/qr.svg`: returns the QR as `image/svg+xml` with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and `Content-Security-Policy: default-src 'none'`.
 
 Both are limited to administrators and operators; read-only users get 403.
+- `POST /api/devices/{id}/wifi/{section}/reveal` (admin only; POST so GET stays side-effect free; `wifi_key_reveal.go`): returns the key of any `wifi-iface` section from the stored config (`ssid`, `security`, `key`, `captured_at`, `no-store`). Audit `wifi.key_reveal` (SSID, section; never the key) is written first; if it fails, no key is served. 422 for open/OWE or no stored key. UI: `SecretReveal` (`web/src/components/ui/SecretReveal.tsx`), hidden by default, eye + copy, auto-hides after 30 s, value held in memory only. Used in the Wi-Fi network Password card and the Guest Wi-Fi card (admin). Pattern for any secret LuCI shows admins. Mockup/build: `designs/ui-v3/wifi-key-reveal/`.
 
 ### Personal pass QR and send
 
