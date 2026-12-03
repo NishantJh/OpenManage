@@ -11,4 +11,4 @@ const wifiLinkUnlocked = true
 // section 12, docs/handoffs/ext-add-device-mesh.md MJ1). It is a compile-time constant, never
 // read from the environment or the browser. While false the mesh-group routes are not
 // registered and the Add wizard is byte-identical to today. Claude flips it after the lab.
-const meshJoinUnlocked = true
+const meshJoinUnlocked = false

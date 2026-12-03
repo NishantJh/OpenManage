@@ -124,4 +124,4 @@ Old plan.md section numbers stay valid for existing references, including code c
 | 17       | Guided care                                                                            | [guided-care](docs/dev/guided-care.md)                                            |
 | 18       | Unified network state                                                                  | [device-data](docs/dev/device-data.md)                                            |
 | 2, 6, 16 | Retired (no live reference)                                                            | none                                                                          |
-- Gates opened 2026-12-03 (lab PASS): `wifiLinkUnlocked`, `meshJoinUnlocked`, `apSpeedUnlocked`, `liveFlowsUnlocked`.
+- Gates opened 2026-12-03 (lab PASS): `wifiLinkUnlocked`, `apSpeedUnlocked`, `liveFlowsUnlocked`.
