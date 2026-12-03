@@ -8,8 +8,8 @@ import (
 // TestAddressMoveRows covers the crash-safe inventory update: a confirmed move changes
 // devices.address, and a pending move without a verifiable target keeps the old address.
 func TestAddressMoveRows(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
 	ctx := context.Background()

@@ -20,8 +20,8 @@ func previewSetup(a *app, deviceID, body string) *httptest.ResponseRecorder {
 
 // The preview reads the stored config only, needs a role, and writes nothing.
 func TestSetupPlanPreviewReadsTheStore(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, _ := seedDeviceAndUser(t, db)
 	ctx := context.Background()
 	a := &app{db: db}
