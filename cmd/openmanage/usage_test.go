@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -231,6 +233,38 @@ func TestPortClientsScriptReadOnly(t *testing.T) {
 		if strings.Contains(portClientsScript, bad) {
 			t.Errorf("script must stay read-only, found %q", bad)
 		}
+	}
+}
+
+// M2: portClientsScript must filter local rows ($8=="00") before capping with head -n 512,
+// so 300 local entries before 5 learned entries still keep all 5 learned MACs.
+func TestPortClientsScriptFiltersLocalBeforeHead(t *testing.T) {
+	awkIdx := strings.Index(portClientsScript, `awk -v b="$bn" '$8=="00"`)
+	headIdx := strings.Index(portClientsScript, `head -n 512`)
+	if awkIdx < 0 || headIdx < 0 || awkIdx > headIdx {
+		t.Fatalf("expected awk filter before head -n 512 in %q", portClientsScript)
+	}
+	if _, err := exec.LookPath("awk"); err != nil {
+		t.Skip("awk not available in test environment")
+	}
+	// Extract the exact awk | head pipeline from portClientsScript and feed 300 local + 5 learned rows.
+	pipeline := strings.TrimSuffix(strings.TrimSpace(portClientsScript[awkIdx:]), "; done;")
+	var in strings.Builder
+	for i := 0; i < 300; i++ {
+		fmt.Fprintf(&in, "aa bb cc 00 %02x %02x 01 01 00 00 00 00 00 00 00 00 \n", i>>8, i&0xff)
+	}
+	for i := 1; i <= 5; i++ {
+		fmt.Fprintf(&in, "aa bb cc 11 00 %02x 01 00 00 00 00 00 00 00 00 00 \n", i)
+	}
+	cmd := exec.Command("sh", "-c", "bn=br-lan; "+pipeline)
+	cmd.Stdin = strings.NewReader(in.String())
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("pipeline failed: %v (%s)", err, out)
+	}
+	parsed := parsePortClients("brport br-lan lan1 1\n" + string(out))
+	if len(parsed["lan1"]) != 5 {
+		t.Fatalf("got %d learned MACs (%v), want 5", len(parsed["lan1"]), parsed["lan1"])
 	}
 }
 
