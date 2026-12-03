@@ -7535,7 +7535,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             device_id: "d3",
             device_name: "Hallway AP",
             backhaul: "wired",
-            status: "ready",
+            status: demoHas("mesh-pending") ? "pending" : "ready",
             link_health: { state: "ok" },
           },
         ],
