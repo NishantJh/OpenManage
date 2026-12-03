@@ -953,6 +953,8 @@ export type IpamAutoRule = {
   action: "reservation" | "pool_exclusion";
   notify_destination_id: string | null;
   notify_label?: string;
+  last_check?: string;
+  last_check_at?: string;
 };
 export type IpamAutoChange = {
   id: number;
