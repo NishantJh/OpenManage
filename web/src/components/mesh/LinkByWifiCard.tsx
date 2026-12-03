@@ -129,7 +129,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
       ) : (
         <div className="ui-stack">
           {(!simple || !view.wpad.ready) && view.wpad.nodes.length > 0 && (
-            <MeshWpadCard view={view.wpad} />
+            <MeshWpadCard view={view.wpad} simple={simple} />
           )}
 
           {view.blockers.map((b) => (

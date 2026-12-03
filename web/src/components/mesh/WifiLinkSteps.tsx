@@ -158,8 +158,8 @@ export function WifiLinkStep1({
 
       {view && !wpadReady && (
         <Callout tone="warn" title="Wi-Fi software update needed">
-          Both access points need matching full Wi-Fi link software before they can connect. Open
-          Details below to see each access point.
+          Both access points need matching Wi-Fi link software before they can connect. Nothing to
+          choose: OpenManage uses the right one. Open Details below to see each access point.
         </Callout>
       )}
 

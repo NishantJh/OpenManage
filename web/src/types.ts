@@ -2224,7 +2224,7 @@ export type MeshWpad = {
   message: string;
   target?: string;
   target_build?: string;
-  target_choices?: string[];
+  auto_swap?: boolean;
 };
 export type MeshNodeView = {
   device_id: string;
