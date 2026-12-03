@@ -83,6 +83,10 @@ func pickRouterAddress(cfg uciConfig, newAddress string, routers []string) strin
 	if ref == "" {
 		ref = own
 	}
+	// An explicit prefix on the new address wins over the stored one.
+	if _, n, err := net.ParseCIDR(ref); err == nil {
+		ones, _ = n.Mask.Size()
+	}
 	if i := strings.Index(ref, "/"); i >= 0 {
 		ref = ref[:i]
 	}

@@ -18,6 +18,17 @@ func TestPickRouterAddressUsesApSubnet(t *testing.T) {
 	}
 }
 
+func TestPickRouterAddressNewPrefixWins(t *testing.T) {
+	cfg := uciConfig{"network.lan.ipaddr": "10.0.5.3/16"}
+	// Old /16 would reach 10.0.1.1; the new /24 must not.
+	if got := pickRouterAddress(cfg, "10.0.5.9/24", []string{"10.0.1.1"}); got != "" {
+		t.Fatalf("got %q", got)
+	}
+	if got := pickRouterAddress(cfg, "10.0.5.9/24", []string{"10.0.5.1"}); got != "10.0.5.1" {
+		t.Fatalf("got %q", got)
+	}
+}
+
 func TestApNetworkKeepsPrefix(t *testing.T) {
 	cfg := uciConfig{"network.lan.ipaddr": "192.168.2.3/24", "system.@system[0].hostname": "x"}
 	p := buildSetupPlan(setupRoleAP, cfg, 1, setupAnswers{Address: "192.168.2.3", GatewayDNS: "192.168.2.1", Name: "x"})
