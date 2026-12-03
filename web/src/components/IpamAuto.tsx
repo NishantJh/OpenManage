@@ -84,6 +84,13 @@ function RuleCard({
         <div>
           <h2 className="ipam-rule-title">{rule.name}</h2>
           <p>{rule.enabled ? "Automatic rule is ON" : "Automatic rule is off"}</p>
+          {rule.enabled && (
+            <p className="muted">
+              {rule.last_check
+                ? `${rule.last_check}${rule.last_check_at ? ` (${timeAgo(rule.last_check_at)})` : ""}`
+                : "No check has run yet. The first one runs after this router's next client check."}
+            </p>
+          )}
         </div>
       </div>
       {can("put_auto_rule") ? (

@@ -10,6 +10,6 @@ Without OpenManage: read `/tmp/dhcp.leases`, compare across routers, edit `/etc/
 - Finds **conflicts** (two devices, one address) and explains each fix.
 - **Reservations:** pin a device to an address.
 - **DHCP cleanup** and pool suggestions; one **Check my addresses** queue with Skip and Later.
-- Optional **automatic rules**, off by default, rate limited, audited and undoable. They never move a connected device.
+- Optional **automatic rules**, off by default, rate limited, audited and undoable. They never move a connected device. A rule acts only after the same finding on two checks (about 5 to 10 minutes), and its card says what it last found or is waiting for.
 
 Changes you start are previewed and undoable like all [settings](backups-and-settings.md).
