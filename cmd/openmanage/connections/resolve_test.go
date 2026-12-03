@@ -371,3 +371,60 @@ func TestResolveMeshPairWithProbeMACWritesWifiLink(t *testing.T) {
 		t.Fatalf("link = %+v ok=%v", l, ok)
 	}
 }
+
+// Lab 2026-12-03 (retest after #932): both lab devices are access points, none has the router
+// role, and the probe tables hold only the other node's bridge MAC. The resolver wrote no
+// link at all. The device with the larger table is the implied top; the other gets a link
+// below it. With equal tables the first by name is the top, so the answer is stable.
+func TestResolveNoRouterRoleProbePairWritesOneLink(t *testing.T) {
+	for _, medium := range []string{"", "wifi"} {
+		kind := map[string]string{"": "", "wifi": "wifi"}[medium]
+		a := dev("a-lab", testAP1MAC, "access_point", ports("lan1", "port0:"+kind), map[string]string{testAP2MAC: "port0"})
+		b := dev("b-lab", testAP2MAC, "access_point", ports("lan1", "port0:"+kind), map[string]string{testAP1MAC: "port0"})
+		if kind == "" {
+			a.Ports["port0"], b.Ports["port0"] = "ethernet", "ethernet"
+		}
+		a.Source, b.Source = SourceProbe, SourceProbe
+		got := linksByChild(t, Resolve(Input{Now: testNow, Devices: []Device{b, a}}))
+		if len(got) != 1 {
+			t.Fatalf("medium %q: want exactly one link, got %+v", medium, got)
+		}
+		l, ok := got["b-lab"]
+		if !ok || l.ParentID != "a-lab" || l.State != StateInferred || l.Source != SourceProbe || l.Confidence > ConfidenceOneSide {
+			t.Fatalf("medium %q: link = %+v ok=%v", medium, l, ok)
+		}
+		if medium == "wifi" && l.Medium != MediumWifiBackhaul {
+			t.Fatalf("medium = %s", l.Medium)
+		}
+	}
+}
+
+// A larger forwarding table marks the top device when no router role exists.
+func TestResolveNoRouterRoleLargerTableIsTop(t *testing.T) {
+	top := dev("z-top", testAP1MAC, "access_point", ports("lan1", "lan2"), map[string]string{
+		testAP2MAC: "lan2", testAP3MAC: "lan2", testClientMAC: "lan1"})
+	below := dev("a-below", testAP2MAC, "access_point", ports("lan1", "lan2"), map[string]string{testAP1MAC: "lan1"})
+	got := linksByChild(t, Resolve(Input{Now: testNow, Devices: []Device{below, top}}))
+	if l := got["a-below"]; l.ParentID != "z-top" {
+		t.Fatalf("link = %+v", l)
+	}
+	if _, bad := got["z-top"]; bad {
+		t.Fatalf("top device got a parent: %+v", got["z-top"])
+	}
+}
+
+// Codex review on #934: no router role and no forwarding evidence (or only stale evidence)
+// must not invent a top or a lone-cable parent link.
+func TestResolveNoRouterRoleNeedsFreshEvidence(t *testing.T) {
+	a := dev("a", testAP1MAC, "access_point", ports("lan1"), map[string]string{})
+	b := dev("b", testAP2MAC, "access_point", ports("lan1"), map[string]string{})
+	if got := Resolve(Input{Now: testNow, Devices: []Device{a, b}}); len(got) != 0 {
+		t.Fatalf("empty tables wrote links: %+v", got)
+	}
+	a = dev("a", testAP1MAC, "access_point", ports("lan1"), map[string]string{testAP2MAC: "lan1"})
+	b = dev("b", testAP2MAC, "access_point", ports("lan1"), map[string]string{testAP1MAC: "lan1"})
+	a.ReadAt, b.ReadAt = testNow.Add(-30*24*time.Hour), testNow.Add(-30*24*time.Hour)
+	if got := Resolve(Input{Now: testNow, Devices: []Device{a, b}}); len(got) != 0 {
+		t.Fatalf("stale tables wrote links: %+v", got)
+	}
+}

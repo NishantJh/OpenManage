@@ -142,9 +142,13 @@ func Resolve(in Input) []Link {
 		}
 		return devices[i].ID < devices[j].ID
 	})
+	impliedTop := impliedTopID(devices, in.Confirmed, now.Add(-staleAfter))
 	byID := make(map[string]Device, len(devices))
 	var router *Device
 	for i := range devices {
+		if devices[i].ID == impliedTop {
+			devices[i].Role = "router"
+		}
 		d := devices[i]
 		byID[d.ID] = d
 		if router == nil && d.Role == "router" {
@@ -387,6 +391,16 @@ func Resolve(in Input) []Link {
 		out = append(out, l)
 	}
 
+	if impliedTop != "" {
+		// The top was chosen by this resolver, not named by the user: never claim more than a
+		// one-sided sighting, so the Connections ask card stays reachable.
+		for i := range out {
+			if out[i].State != StateConfirmed && out[i].ParentID == impliedTop && out[i].Confidence > ConfidenceOneSide {
+				out[i].Confidence = ConfidenceOneSide
+			}
+		}
+	}
+
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].ChildKind != out[j].ChildKind {
 			return out[i].ChildKind < out[j].ChildKind
@@ -394,6 +408,42 @@ func Resolve(in Input) []Link {
 		return out[i].ChildID < out[j].ChildID
 	})
 	return out
+}
+
+// impliedTopID picks the top device when no enrolled device has the router role (a lab or an
+// access-point-only network enrolled without the gateway). Without it no device has a known
+// uplink and no link is ever written (lab 2026-12-03, after #932). The device whose
+// forwarding table is largest sees the most of the LAN; ties go to the first by name and id,
+// so the answer is stable. Only devices with a fresh, non-empty forwarding table count, so two
+// devices that saw nothing never imply a top. A device the user confirmed as a child is never
+// the top. Returns
+// "" when a router exists or fewer than two devices exist.
+func impliedTopID(devices []Device, confirmed []Link, staleBefore time.Time) string {
+	if len(devices) < 2 {
+		return ""
+	}
+	child := map[string]bool{}
+	for _, l := range confirmed {
+		if l.ChildKind == KindDevice {
+			child[l.ChildID] = true
+		}
+	}
+	best := -1
+	for i, d := range devices {
+		if d.Role == "router" {
+			return ""
+		}
+		if child[d.ID] || len(d.FDB) == 0 || (!d.ReadAt.IsZero() && d.ReadAt.Before(staleBefore)) {
+			continue // no fresh forwarding evidence: nothing to rank
+		}
+		if best < 0 || len(d.FDB) > len(devices[best].FDB) {
+			best = i
+		}
+	}
+	if best < 0 {
+		return ""
+	}
+	return devices[best].ID
 }
 
 // evidenceSource names where an observation came from. A poll leaves Source empty and is
