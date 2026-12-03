@@ -239,7 +239,7 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 		return // a cached lease or neighbour list hit its cap and may be incomplete: unknown, do nothing
 	}
 	if len(cands) == 0 {
-		a.autoNotes.set(deviceID, now, autoNoteNoneWhy(skips))
+		a.autoNotes.set(deviceID, now, autoNoteNone+autoSkipText(skips))
 	}
 	keep := map[int64]bool{}
 	acted, early, pending := false, 0, 0
@@ -273,11 +273,11 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 		}
 	}
 	if early > 0 {
-		a.autoNotes.set(deviceID, now, autoNoteSightings(early, autoConfirmSightings, a.clientPollEvery(ctx)))
+		a.autoNotes.set(deviceID, now, autoNoteSightings(early, autoConfirmSightings, a.clientPollEvery(ctx))+autoSkipText(skips))
 	} else if pending > 0 {
-		a.autoNotes.set(deviceID, now, autoNotePending)
+		a.autoNotes.set(deviceID, now, autoNotePending+autoSkipText(skips))
 	} else if len(cands) > 0 {
-		a.autoNotes.set(deviceID, now, "Checked: every fixed-address device found is already handled or waiting for you (see the list below).")
+		a.autoNotes.set(deviceID, now, "Checked: every fixed-address device found is already handled or waiting for you (see the list below)."+autoSkipText(skips))
 	}
 	// Waiting items whose condition cleared (the lease expired, the device went away, someone
 	// fixed it by hand) are dropped; settled items stay as history.

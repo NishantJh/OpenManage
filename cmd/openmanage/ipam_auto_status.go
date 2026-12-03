@@ -49,10 +49,10 @@ const (
 
 // autoNoteSightings describes candidates that still need more checks, with the time the next
 // one is expected. every is the client poll interval.
-// autoNoteNoneWhy is the "none found" line, with the reasons the page may still list a device
-// as fixed. Counts only.
-func autoNoteNoneWhy(k autoSkips) string {
-	s := autoNoteNone
+// autoSkipText explains the devices the page lists as fixed that the rule leaves alone. Counts
+// only. It is appended to every status once candidates are known.
+func autoSkipText(k autoSkips) string {
+	s := ""
 	if k.ReservedElsewhere > 0 {
 		s += fmt.Sprintf(" %d device(s) the page lists as fixed already have a reservation for another address on this router, so adding one would double-book them; fix the device's own network settings.", k.ReservedElsewhere)
 	}

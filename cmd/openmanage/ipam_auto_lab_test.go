@@ -143,3 +143,16 @@ func TestFixedIPMessageWhenMACHasAnotherReservation(t *testing.T) {
 		t.Fatalf("conflicts %+v", out)
 	}
 }
+
+// Skipped-device counts stay visible when another device is a real candidate.
+func TestAutoNoteKeepsSkipCountsWithCandidates(t *testing.T) {
+	e := newAutoEnv(t)
+	e.setRule(true, autoRuleReservation, "")
+	both := []autoNeigh{{"aa:bb:cc:00:00:01", "192.168.1.121"}, fixedNeigh()}
+	e.poll(nil, nil, both...)
+	e.eval()
+	n, _ := e.a.autoNotes.get(e.routerID)
+	if !strings.Contains(n.Text, "Found 1 device") || !strings.Contains(n.Text, "already have a reservation for another address") {
+		t.Fatalf("note %q", n.Text)
+	}
+}
