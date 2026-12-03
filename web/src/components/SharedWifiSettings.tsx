@@ -374,7 +374,12 @@ export default function SharedWifiSettings({
             rowKey={(d) => d.key + d.device_id}
             rows={drift}
             columns={[
-              { key: "device", label: "Device", render: (d) => d.device_name },
+              {
+                key: "device",
+                label: "Device",
+                className: "ui-table-name",
+                render: (d) => <span className="ui-table-name-text">{d.device_name}</span>,
+              },
               {
                 key: "network",
                 label: "Network",

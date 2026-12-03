@@ -215,6 +215,7 @@ export default function DevicesTable({
             {
               key: "device",
               label: "Device",
+              className: "ui-table-name",
               render: (d: Device) => (
                 <div className="ui-home-device">
                   <span

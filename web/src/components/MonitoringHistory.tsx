@@ -104,7 +104,12 @@ export default function MonitoringHistory({
             )
           }
           columns={[
-            { key: "device", label: "Device", render: (c) => <b>{c.device_name}</b> },
+            {
+              key: "device",
+              label: "Device",
+              className: "ui-table-name",
+              render: (c) => <b>{c.device_name}</b>,
+            },
             {
               key: "result",
               label: "Result",
