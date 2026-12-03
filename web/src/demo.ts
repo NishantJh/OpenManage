@@ -5727,6 +5727,42 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             },
           },
           {
+            code: "bounce",
+            kind: "setting",
+            severity: "warning",
+            title: "Devices bounce between Living room AP and Upstairs AP",
+            detail:
+              "Devices moved from one of these access points to the other and back within 15 minutes, 10 times. That usually means both are about equally strong where the devices sit, or steering is too eager.",
+            setting:
+              "usteer is installed; raise its signal-difference threshold so devices are not pushed back and forth. Lowering the transmit power on one of the two can also help.",
+            devices: ["Living room AP", "Upstairs AP"],
+            evidence: { from: ago(10080), to: now(), client_count: 3, clients: [], figures: [] },
+          },
+          {
+            code: "bounce",
+            kind: "setting",
+            severity: "warning",
+            title: "Devices bounce between Living room AP and Hall AP",
+            detail:
+              "Devices moved from one of these access points to the other and back within 15 minutes, 26 times. That usually means both are about equally strong where the devices sit, or steering is too eager.",
+            setting:
+              "usteer is installed; raise its signal-difference threshold so devices are not pushed back and forth. Lowering the transmit power on one of the two can also help.",
+            devices: ["Living room AP", "Hall AP"],
+            evidence: { from: ago(10080), to: now(), client_count: 8, clients: [], figures: [] },
+          },
+          {
+            code: "bounce",
+            kind: "setting",
+            severity: "warning",
+            title: "Devices bounce between Hall AP and Upstairs AP",
+            detail:
+              "Devices moved from one of these access points to the other and back within 15 minutes, 27 times. That usually means both are about equally strong where the devices sit, or steering is too eager.",
+            setting:
+              "usteer is installed; raise its signal-difference threshold so devices are not pushed back and forth. Lowering the transmit power on one of the two can also help.",
+            devices: ["Hall AP", "Upstairs AP"],
+            evidence: { from: ago(10080), to: now(), client_count: 9, clients: [], figures: [] },
+          },
+          {
             code: "ap_overlap",
             kind: "setting",
             severity: "note",

@@ -1,5 +1,5 @@
 import { focusAttr } from "../focus";
-import { DataTable, Button, Callout, StatusPill, shortTime } from "./ui";
+import { DataTable, Button, Callout, Disclosure, StatusPill, shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import { Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
@@ -60,20 +60,15 @@ export default function WifiAdvisor({
           onAutoTriggered={onAutoFixTriggered}
         />
       </div>
-      <div className="table-meta">
-        <span>
-          {report ? (
-            <>
-              Based on the last 7 days ({report.hours_seen} hours of signal history). Suggestions
-              only until you apply them.
-            </>
-          ) : (
-            "Suggestions only; nothing is changed."
-          )}
+      <div className="advisor-meta">
+        <span className="muted">
+          {report
+            ? `Based on the last 7 days (${report.hours_seen} hours of signal history). Nothing changes until you apply it.`
+            : "Suggestions only; nothing is changed."}
         </span>
-        <span className="tools">
-          <small className="muted">{updated ? "Updated " + updated : ""}</small>
-          <Button variant="secondary" onClick={() => void load()} disabled={loading}>
+        <span className="advisor-meta-tools">
+          {updated && <span className="muted">Updated {updated}</span>}
+          <Button variant="secondary" size="sm" onClick={() => void load()} disabled={loading}>
             <RefreshCw size={14} className={loading ? "spin" : ""} />{" "}
             {loading ? "Refreshing…" : "Refresh"}
           </Button>
@@ -120,9 +115,10 @@ export default function WifiAdvisor({
           />
         </details>
       )}
-      {report?.suggestions.map((s, i) => (
-        <Suggestion key={s.code + i + s.title} s={s} />
-      ))}
+      {report &&
+        groupSuggestions(report.suggestions).map((g) => (
+          <Suggestion key={g[0].code + g[0].title} group={g} />
+        ))}
       {role === "admin" && !simple && (
         <RadioPlanPreview
           onOpenOptimize={() => {
@@ -136,67 +132,124 @@ export default function WifiAdvisor({
   );
 }
 
-function Suggestion({ s }: { s: AdvisorSuggestion }) {
-  const ev = s.evidence;
-  const clients = ev?.clients ?? [];
-  const figures = ev?.figures ?? [];
-  const hasSpan = !!ev?.from && !ev.from.startsWith("0001");
+// Same finding on several access points (for example "bounce between AP1 and AP2", "AP1 and
+// AP3") reads as one card, so the same advice is not repeated once per pair.
+function groupSuggestions(list: AdvisorSuggestion[]): AdvisorSuggestion[][] {
+  const groups = new Map<string, AdvisorSuggestion[]>();
+  for (const s of list) {
+    const k = [s.code, s.kind, s.severity, s.setting ?? ""].join("|");
+    groups.set(k, [...(groups.get(k) ?? []), s]);
+  }
+  return [...groups.values()];
+}
+
+// When a group's details differ only by one number ("…, 10 times. …"), say the sentence once
+// and list the numbers per pair. Returns null when they differ in other ways.
+function sharedText(group: AdvisorSuggestion[]) {
+  const re = /^(.*?)(\d+)( times\b.*)$/;
+  const m = group.map((g) => re.exec(g.detail));
+  if (m.some((x) => !x) || new Set(m.map((x) => x![1] + x![3])).size !== 1) return null;
+  let n = 0;
+  const first = group[0].title;
+  while (n < first.length && group.every((g) => g.title[n] === first[n])) n++;
+  const lead = first.slice(0, n).replace(/\S*$/, "");
+  if (lead.length < 6) return null;
+  return {
+    title: /between $/.test(lead) ? lead + "access points" : lead.trim() + ":",
+    titleLead: lead,
+    text: m[0]![1] + "several" + m[0]![3],
+    counts: m.map((x) => x![2]),
+  };
+}
+
+function Suggestion({ group }: { group: AdvisorSuggestion[] }) {
+  const s = group[0];
+  const many = group.length > 1;
+  const shared = many ? sharedText(group) : null;
   return (
     <div
       className={"advisor-item " + (s.severity === "warning" ? "adv-warn" : "adv-note")}
       {...focusAttr("advisor:" + s.code)}
     >
       <div className="roaming-head">
-        <b>{s.title}</b>
-        <StatusPill tone={s.severity === "warning" ? "warn" : "info"} dot={false}>
+        <b>{many && shared ? shared.title : s.title}</b>
+        <StatusPill tone={s.severity === "warning" ? "warn" : "info"}>
           {s.severity === "warning" ? "Worth fixing" : "Worth a look"}
         </StatusPill>
-        <StatusPill tone="mute" dot={false}>
-          {s.kind === "physical" ? "Physical" : "Setting"}
-        </StatusPill>
       </div>
-      <p>{s.detail}</p>
+      {many && shared ? (
+        <>
+          <p>{shared.text}</p>
+          <ul className="advisor-also">
+            {group.map((g, i) => (
+              <li key={g.title}>
+                {g.title.startsWith(shared.titleLead)
+                  ? g.title.slice(shared.titleLead.length)
+                  : g.title}
+                : <b>{shared.counts[i]} times</b>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : many ? (
+        <ul className="advisor-also">
+          {group.map((g) => (
+            <li key={g.title + g.detail}>
+              <b>{g.title}.</b> {g.detail}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>{s.detail}</p>
+      )}
       {s.kind === "setting" && s.setting && (
         <p>
           <b>Suggested setting:</b> {s.setting}
         </p>
       )}
       {s.kind === "physical" && (
-        <small>
-          {s.title}: informational only — this needs a change in the building, so nothing is applied
-          here.
+        <small className="muted">
+          This needs a change in the building, so nothing is applied here.
         </small>
       )}
-      <details className="roaming-details">
-        <summary>Evidence</summary>
-        <small>
-          {s.title}:{" "}
-          {hasSpan && (
-            <>
-              {when(ev.from)} to {when(ev.to)}.{" "}
-            </>
-          )}
-          Devices affected: {ev?.client_count ?? 0}
-          {clients.length > 0 && (
-            <>
-              {" "}
-              (
-              {clients
-                .map((c) => (c.label ? c.label + " " : "") + (c.mac ?? c.mac_hint))
-                .join(", ")}
-              {(ev?.client_count ?? 0) > clients.length ? ", …" : ""})
-            </>
-          )}
-          . Access points: {(s.devices ?? []).join(", ")}.
-        </small>
-        {figures.length > 0 && (
-          <small>
-            {figures
-              .map((f) => f.label + ": " + f.value + (f.unit ? " " + f.unit : ""))
-              .join("  |  ")}
-          </small>
+      <Disclosure title="Evidence" count={many ? group.length : undefined}>
+        {group.map((g) => (
+          <Evidence key={g.title + g.detail} s={g} showTitle={many} />
+        ))}
+      </Disclosure>
+    </div>
+  );
+}
+
+function Evidence({ s, showTitle }: { s: AdvisorSuggestion; showTitle: boolean }) {
+  const ev = s.evidence;
+  const clients = ev?.clients ?? [];
+  const figures = ev?.figures ?? [];
+  const hasSpan = !!ev?.from && !ev.from.startsWith("0001");
+  return (
+    <div className="advisor-evidence">
+      {showTitle && <b>{s.title}</b>}
+      <small>
+        {hasSpan && (
+          <>
+            {when(ev.from)} to {when(ev.to)}.{" "}
+          </>
         )}
-      </details>
+        Devices affected: {ev?.client_count ?? 0}
+        {clients.length > 0 &&
+          " (" +
+            clients.map((c) => (c.label ? c.label + " " : "") + (c.mac ?? c.mac_hint)).join(", ") +
+            ((ev?.client_count ?? 0) > clients.length ? ", …" : "") +
+            ")"}
+        . Access points: {(s.devices ?? []).join(", ")}.
+      </small>
+      {figures.length > 0 && (
+        <small>
+          {figures
+            .map((f) => f.label + ": " + f.value + (f.unit ? " " + f.unit : ""))
+            .join("  |  ")}
+        </small>
+      )}
     </div>
   );
 }
