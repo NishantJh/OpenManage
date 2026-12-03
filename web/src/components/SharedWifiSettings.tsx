@@ -213,6 +213,7 @@ export default function SharedWifiSettings({
   }
   return (
     <Card
+      collapsible={{ id: "shared-wifi" }}
       icon={<Wifi size={16} />}
       tone="violet"
       title="Shared Wi-Fi network"

@@ -393,7 +393,7 @@ export default function Home({
     );
 
   return (
-    <div>
+    <div className="home-page">
       {loadError && (
         <div className="error">
           <TriangleAlert size={16} />
@@ -802,52 +802,6 @@ export default function Home({
         </div>
       </div>
 
-      {customize && (
-        <Card
-          className="home-customize"
-          icon={<Settings2 size={16} />}
-          tone="gray"
-          title="Customize Home"
-        >
-          <div className="home-customize-list">
-            {cardOrder.map((id, i) => {
-              const card = HOME_CARDS.find((c) => c.id === id);
-              if (!card) return null;
-              return (
-                <div className="home-customize-row" key={id}>
-                  <span>{card.label}</span>
-                  <div className="ui-card-actions">
-                    <Button
-                      variant="icon"
-                      size="sm"
-                      ariaLabel={"Move " + card.label + " up"}
-                      title="Move up"
-                      disabled={i === 0}
-                      icon={<ArrowUp size={14} />}
-                      onClick={() => moveCard(id, -1)}
-                    />
-                    <Button
-                      variant="icon"
-                      size="sm"
-                      ariaLabel={"Move " + card.label + " down"}
-                      title="Move down"
-                      disabled={i === cardOrder.length - 1}
-                      icon={<ArrowDown size={14} />}
-                      onClick={() => moveCard(id, 1)}
-                    />
-                    <Checkbox
-                      checked={hiddenCards.has(id)}
-                      onChange={() => void ui.toggleHomeHidden(id)}
-                      label="Hide"
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-      )}
-
       {/* Under the two columns, so the kept usage chart never makes either column taller. */}
       <Card
         className={cardClass("home-usage", "usage")}
@@ -889,6 +843,55 @@ export default function Home({
           />
         )}
       </Card>
+
+      {/* Expert only, folded by default: arranging Home is rare, so it stays out of the way. */}
+      {customize && (
+        <Card
+          className="home-customize"
+          collapsible={{ id: "home-customize" }}
+          icon={<Settings2 size={16} />}
+          tone="gray"
+          title="Customize Home"
+          subtitle="Order and hide the cards on this page."
+        >
+          <div className="home-customize-list">
+            {cardOrder.map((id, i) => {
+              const card = HOME_CARDS.find((c) => c.id === id);
+              if (!card) return null;
+              return (
+                <div className="home-customize-row" key={id}>
+                  <span className="home-customize-label">{card.label}</span>
+                  <div className="home-customize-actions">
+                    <Button
+                      variant="icon"
+                      size="sm"
+                      ariaLabel={"Move " + card.label + " up"}
+                      title="Move up"
+                      disabled={i === 0}
+                      icon={<ArrowUp size={14} />}
+                      onClick={() => moveCard(id, -1)}
+                    />
+                    <Button
+                      variant="icon"
+                      size="sm"
+                      ariaLabel={"Move " + card.label + " down"}
+                      title="Move down"
+                      disabled={i === cardOrder.length - 1}
+                      icon={<ArrowDown size={14} />}
+                      onClick={() => moveCard(id, 1)}
+                    />
+                    <Checkbox
+                      checked={hiddenCards.has(id)}
+                      onChange={() => void ui.toggleHomeHidden(id)}
+                      label="Hide"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       {helpOpen && (
         <Drawer title="Something's wrong?" onClose={() => setHelpOpen(false)}>

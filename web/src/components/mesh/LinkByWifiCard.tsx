@@ -105,6 +105,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
 
   return (
     <Card
+      collapsible={{ id: "mesh-link" }}
       icon={<Wifi size={16} aria-hidden="true" />}
       title="Link by Wi-Fi (WPA3 SAE mesh)"
       subtitle="Connect access points wirelessly using encrypted 802.11s SAE backhaul with a 5-minute safety rollback."
@@ -181,7 +182,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
                 help="5 GHz is fastest; use 2.4 GHz when signal is weaker than -65 dBm."
               >
                 <Select
-                  label="Backhaul band"
+                  ariaLabel="Backhaul band"
                   value={band}
                   onChange={(v) => {
                     const nextBand = v === "2g" ? "2g" : "5g";
@@ -200,7 +201,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
                 help="DFS channels are refused so radios come straight up without radar waits."
               >
                 <Select
-                  label="Shared channel"
+                  ariaLabel="Shared channel"
                   value={channel}
                   onChange={setChannel}
                   disabled={!isAdmin || busy}

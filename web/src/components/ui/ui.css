@@ -155,6 +155,18 @@
 /* A row of fields lines up at the top: label, then input. Help text under one input then hangs
    below the row and never lifts that input above its neighbours. A button or bare control in
    the row drops by the label height so it sits level with the inputs. */
+/* Two fields side by side; one column on a phone, with the same gap between fields. */
+.ui-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .ui-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .ui-controls-row {
   --row-label-h: calc(var(--fs-label) * 1.45 + 5px);
   --row-ctl-h: var(--ctl-h-md, 40px);
@@ -266,8 +278,15 @@
 }
 .ui-select-wrap > svg {
   position: absolute;
-  right: 11px;
+  right: 8px;
   top: 50%;
+  box-sizing: content-box;
+  width: 12px;
+  height: 12px;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  stroke-width: 2.75;
   transform: translateY(-50%);
   pointer-events: none;
   color: var(--muted);
@@ -574,6 +593,35 @@
 .ui-card-body {
   padding: 14px 20px 20px;
 }
+/* Collapsible card: the whole header is the toggle; folded it is just the header row. */
+.ui-card-fold {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ui-card-fold > .ui-chev {
+  align-self: center;
+  margin-left: auto;
+}
+.ui-card-fold:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+.ui-card.is-folded > .ui-card-head {
+  padding-bottom: 18px;
+}
 .ui-card-body > p {
   margin: 0 0 12px;
   color: var(--muted);
@@ -828,7 +876,7 @@
   background: var(--surface-3);
 }
 .page-tabs {
-  margin: 0 0 var(--space-6);
+  margin: 0 0 var(--page-gap);
 }
 .ui-tabs button,
 .ui-tabs a {
@@ -1025,17 +1073,61 @@
 }
 .ui-disclosure-action {
   margin-left: auto;
-  color: var(--primary);
-  font-size: var(--fs-label);
+  display: inline-flex;
 }
-.ui-disclosure .ui-hide {
-  display: none;
+
+/* One dropdown/fold-out arrow everywhere: a chevron in a small round chip that turns when open.
+   Raw <details> summaries draw the same chip with ::after (theme.css). */
+.ui-chev {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+  transition:
+    transform var(--ease),
+    background-color var(--ease),
+    color var(--ease);
 }
-.ui-disclosure[open] .ui-show {
-  display: none;
+.ui-chev svg {
+  width: 12px;
+  height: 12px;
 }
-.ui-disclosure[open] .ui-hide {
-  display: inline;
+.ui-chev-sm {
+  width: 18px;
+  height: 18px;
+}
+.ui-chev-sm svg {
+  width: 11px;
+  height: 11px;
+}
+.ui-chev.is-open,
+[aria-expanded="true"] > .ui-chev,
+[aria-expanded="true"] .ui-chev,
+details[open] > summary .ui-chev {
+  transform: rotate(180deg);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+:where(summary, button, a):hover > .ui-chev,
+:where(summary, button, a):hover .ui-chev {
+  color: var(--text);
+}
+.ui-chev-up {
+  transform: rotate(180deg);
+}
+.ui-chev-up.is-open,
+[aria-expanded="true"] .ui-chev-up {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-chev {
+    transition: none;
+  }
 }
 .ui-disclosure-body {
   min-width: 0;
@@ -1552,10 +1644,20 @@
 }
 .tz-input {
   display: flex;
-  gap: 8px;
-  flex: 1 1 340px;
+  gap: 12px;
+  flex: 2 1 340px;
   min-width: 0;
   flex-wrap: wrap;
+}
+/* The pair is a group of fields, not a button: it sits on the row's label line like its
+   sibling fields instead of taking the button offset. */
+.ui-controls-row:has(> .ui-field) > .tz-input,
+.ui-controls-row > .tz-input {
+  margin-top: 0;
+}
+.tz-input > .ui-field {
+  flex: 1 1 180px;
+  min-width: 0;
 }
 .tz-input select {
   flex: 0 1 180px;
@@ -1887,12 +1989,10 @@
   padding: 8px;
 }
 
+/* Inside the "Temporary guest passes" card: flat sections, one level of boxes only. */
 .guest-pass-preview {
-  margin: 16px 18px 0;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface-2);
+  margin: 0;
+  padding: 0;
 }
 .guest-pass-preview > h3 {
   display: flex;
@@ -1916,6 +2016,16 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
+}
+.guest-pass-preview .roaming-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.guest-pass-preview .roaming-head small {
+  color: var(--muted);
+  font-size: var(--fs-label);
 }
 .guest-pass-preview .roaming-network .notice {
   margin: 0;
@@ -2105,10 +2215,19 @@
   .ui-card-actions .ui-btn {
     flex: 1 1 auto;
   }
+  /* Phone: a short action (link, Refresh, Add) stays on the title row, top right; it only
+     drops to its own full-width row when it holds a search box or form fields, or the title needs the room. */
   .ui-card-head {
     flex-wrap: wrap;
   }
+  .ui-card-title {
+    flex: 1 1 150px;
+  }
   .ui-card-action {
+    max-width: 100%;
+    margin-left: auto;
+  }
+  .ui-card-action:has(.search, .ui-search, .ui-field, .ui-controls-row) {
     width: 100%;
   }
   .ui-card-action .search {
@@ -2125,10 +2244,6 @@
   .guest-wifi-qr > .error {
     margin-left: 12px;
     margin-right: 12px;
-  }
-  .guest-pass-preview {
-    margin: 14px 12px 0;
-    padding: 12px;
   }
   .ui-feed-groups {
     gap: 18px;
@@ -2413,11 +2528,16 @@ details.table-card > .ui-table-wrap {
 .guest-pass-keys {
   display: grid;
   gap: 12px;
-  margin: 12px 18px 0;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
+  margin: 0;
+  padding: 0;
+}
+.guest-pass-preview + .guest-pass-keys {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.guest-pass-keys .ui-empty {
+  padding: 12px 0 4px;
 }
 .guest-pass-keys > h3 {
   margin: 0;
@@ -2427,15 +2547,10 @@ details.table-card > .ui-table-wrap {
   font-size: var(--fs-small);
   font-weight: 600;
 }
-@media (max-width: 640px) {
-  .guest-pass-keys {
-    margin: 12px 12px 0;
-    padding: 14px;
-  }
-}
 
+/* The chart sits in the "Internet traffic" card body, which owns the padding. */
 .usage-wan-card {
-  padding: 16px;
+  padding: 0;
 }
 .usage-wan-totals {
   display: flex;
@@ -2679,8 +2794,15 @@ details.table-card > .ui-table-wrap {
   font-size: var(--fs-small);
 }
 @media (max-width: 640px) {
+  /* Three short tiles still fit one row on a phone; 2 + 1 left a lone tile. */
   .ui-health-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .ui-health-tile {
+    padding: 12px 6px;
+  }
+  .ui-health-tile b {
+    font-size: 22px;
   }
   .ui-firmware-ready {
     flex-wrap: wrap;
@@ -2720,15 +2842,15 @@ details.table-card > .ui-table-wrap {
   color: var(--muted);
   font-size: var(--fs-label);
 }
-/* UX6: page tabs scroll sideways on a phone instead of wrapping to a second row. */
+/* UX6: every tab row scrolls sideways on a phone instead of wrapping to a second row. */
 @media (max-width: 760px) {
-  .page-tabs .ui-tabs {
+  .ui-tabs {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .page-tabs .ui-tabs a,
-  .page-tabs .ui-tabs button {
+  .ui-tabs a,
+  .ui-tabs button {
     flex: none;
   }
 }
@@ -2858,12 +2980,6 @@ details.table-card > .ui-table-wrap {
   padding-top: var(--space-3);
   border-top: 1px solid var(--line);
 }
-.wifi-net-foot .ui-btn svg {
-  transition: transform var(--dur-2) var(--ease-out);
-}
-.wifi-net-foot .ui-btn[aria-expanded="true"] svg {
-  transform: rotate(180deg);
-}
 .wifi-net-details {
   display: grid;
   gap: var(--space-2);
@@ -2875,8 +2991,9 @@ details.table-card > .ui-table-wrap {
   margin: 0;
 }
 @media (max-width: 760px) {
+  /* Two short buttons share one row instead of stacking full width. */
   .wifi-net-actions .ui-btn {
-    width: 100%;
+    flex: 1 1 0;
   }
 }
 .wifi-pass-bare {
@@ -3165,6 +3282,69 @@ details.table-card > .ui-table-wrap {
   border: 1px solid var(--line);
   color: var(--text-2);
 }
+
+/* Page rhythm (launch polish P22): one gap between stacked page blocks on every page.
+   The page container owns the gap; its direct children add no block margins. */
+:root {
+  --page-gap: 20px;
+}
+@media (max-width: 760px) {
+  :root {
+    --page-gap: 16px;
+  }
+}
+:is(
+  .home-page,
+  .device-page,
+  .desired-package-set,
+  .package-sources,
+  .ipam,
+  .usage,
+  .network-topology,
+  .network-plan,
+  .network-path-test,
+  section.audit-section
+) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+}
+:is(
+    .home-page,
+    .device-page,
+    .desired-package-set,
+    .package-sources,
+    .ipam,
+    .usage,
+    .network-topology,
+    .network-plan,
+    .network-path-test,
+    section.audit-section
+  )
+  > :nth-child(n) {
+  margin-block: 0;
+}
+.settings-content,
+.advanced-body,
+.firmware-grid,
+.settings-grid,
+.ui-device-col,
+.home-col,
+.wifi-nets {
+  gap: var(--page-gap);
+}
+:is(.settings-content, .advanced-body, .firmware-grid, .settings-grid) > :nth-child(n) {
+  margin-block: 0;
+}
+/* Customize Home is an optional choice: it sits last, under every widget. */
+.home-page > .home-customize {
+  order: 99;
+}
+/* Stacked fold-outs inside one card body. */
+.ui-card-body > .ui-disclosure + .ui-disclosure {
+  margin-top: 8px;
+}
+
 .ui-pw-wrap {
   position: relative;
   display: block;

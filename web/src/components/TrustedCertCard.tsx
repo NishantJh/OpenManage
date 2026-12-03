@@ -171,6 +171,7 @@ export default function TrustedCertCard({ deviceId }: { deviceId: string }) {
 
   return (
     <Card
+      collapsible={{ id: "https-cert" }}
       icon={<Lock size={18} />}
       title="Trusted certificate (device HTTPS)"
       tone={status.expired ? "amber" : "indigo"}

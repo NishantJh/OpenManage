@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, CloudDownload, Package } from "lucide-react";
+import { CloudDownload, Package } from "lucide-react";
 import { apiJSON } from "../api";
 import UpgradeJob from "./UpgradeJob";
 import type {
@@ -9,7 +9,7 @@ import type {
   FirmwareSettings,
   Role,
 } from "../types";
-import { Button, Callout, Card, Select } from "./ui";
+import { Button, Callout, Card, Chevron, Select } from "./ui";
 
 function Names({
   title,
@@ -261,7 +261,7 @@ export default function UpgradePlan({
                       </span>
                       <span className="plan-details-hint">
                         <span className="plan-details-copy">What is kept, renamed or left out</span>
-                        <ChevronDown size={16} className="plan-details-chevron" />
+                        <Chevron />
                       </span>
                     </summary>
                     <div className="firmware-grid">
