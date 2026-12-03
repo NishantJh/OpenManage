@@ -119,6 +119,7 @@ export default function IGMPSnoopingCard({ deviceId }: { deviceId: string }) {
 
   return (
     <Card
+      collapsible={{ id: "igmp" }}
       icon={<Network size={18} />}
       title="IGMP snooping (multicast bridge filtering)"
       tone={status.recommended ? "blue" : "indigo"}

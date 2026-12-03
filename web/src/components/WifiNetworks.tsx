@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Clock, Cpu, KeyRound, Wifi } from "lucide-react";
+import { Clock, Cpu, KeyRound, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import StateFreshness from "./StateFreshness";
 import WifiPassphraseCard from "./WifiPassphraseCard";
@@ -7,7 +7,16 @@ import WifiScheduleDrawer from "./WifiScheduleDrawer";
 import SmartHomeNetworkDrawer from "./SmartHomeNetworkDrawer";
 import { roamingStatus } from "./wifiRoamingStatus";
 import type { RoamingNetwork, RoamingReport, WifiSchedule } from "../types";
-import { Button, Callout, Card, DataTable, EmptyState, RefreshButton, StatusPill } from "./ui";
+import {
+  Button,
+  Callout,
+  Card,
+  Chevron,
+  DataTable,
+  EmptyState,
+  RefreshButton,
+  StatusPill,
+} from "./ui";
 
 const bandLabel: Record<string, string> = { "2g": "2.4 GHz", "5g": "5 GHz", "6g": "6 GHz" };
 const securityLabel: Record<string, string> = {
@@ -103,11 +112,11 @@ function NetworkCard({
         </div>
         <Button
           variant="link"
+          linkTone="inherit"
           ariaExpanded={detailsOpen}
-          icon={<ChevronDown size={14} />}
           onClick={() => setDetailsOpen((o) => !o)}
         >
-          Details
+          Details <Chevron open={detailsOpen} />
         </Button>
       </div>
       {detailsOpen && (

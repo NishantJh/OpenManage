@@ -7249,9 +7249,80 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             port: "lan1",
             kind: "wired",
           },
+          {
+            device_id: "d7",
+            device_name: "Garden AP",
+            behind_device_id: "d1",
+            behind_device_name: "Main router",
+            port: "lan2",
+            kind: "wired",
+          },
         ],
       } satisfies T.NetworkTopology,
     ];
+  if (p === "/api/network/probe" && method === "POST") {
+    if (demoHas("empty")) {
+      return [
+        409,
+        {
+          error:
+            "there is nothing to check yet. Add at least two devices with a verified SSH key, then try again.",
+        },
+      ];
+    }
+    if (demoHas("probe=429")) {
+      return [
+        429,
+        { error: "a connection check ran in the last five minutes. Try again in 240 seconds." },
+      ];
+    }
+    if (demoHas("probe=409")) {
+      return [
+        409,
+        {
+          error: "cannot check connections now: Living room AP is busy: another task is running",
+        },
+      ];
+    }
+    const baseDevices: T.PortProbeDeviceResult[] = [
+      ...(demoHas("ap_only")
+        ? []
+        : [{ device_id: "d1", name: "Main router", probed: true, seen_on: 3 }]),
+      { device_id: "d2", name: "Living room AP", probed: true, seen_on: 2 },
+      { device_id: "d3", name: "Upstairs AP", probed: true, seen_on: 1 },
+      {
+        device_id: "d4",
+        name: "Garage AP",
+        probed: false,
+        reason: "Install arping to use this check",
+        seen_on: 0,
+      },
+      { device_id: "d7", name: "Garden AP", probed: true, seen_on: 1 },
+      ...(demoHas("stress")
+        ? [
+            { device_id: "d5", name: stressNames[0], probed: true, seen_on: 2 },
+            {
+              device_id: "d6",
+              name: stressNames[1],
+              probed: false,
+              reason: "no LAN bridge",
+              seen_on: 0,
+            },
+          ]
+        : []),
+    ];
+    const probed = baseDevices.filter((d) => d.probed).length;
+    return [
+      200,
+      {
+        ran_at: now(),
+        probed,
+        not_probed: baseDevices.length - probed,
+        links_updated: 1,
+        devices: baseDevices,
+      } satisfies T.PortProbeResponse,
+    ];
+  }
   if (
     demoHas("ap_only") &&
     method === "POST" &&

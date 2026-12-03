@@ -452,12 +452,14 @@ func (a *app) recordPortProbe(ctx context.Context, userID string, res portProbeR
 			}
 			d.FDB = entries
 			d.ReadAt = now
+			d.MAC = ownMAC(d.MAC, res.macByID[d.ID])
 			d.Source = connections.SourceProbe
 			continue
 		}
 		d.FDB = map[string]string{}
 		d.ReadAt = time.Time{}
 		d.Source = ""
+		d.MAC = ownMAC(d.MAC, res.macByID[d.ID])
 	}
 	out := connections.Resolve(in)
 	tx, err := a.db.Begin(ctx)
@@ -486,4 +488,15 @@ func (a *app) recordPortProbe(ctx context.Context, userID string, res portProbeR
 		a.invalidateNetworkState()
 	}
 	return changed, nil
+}
+
+// ownMAC prefers the bridge MAC the probe itself saw the device send from. The stored device
+// MAC comes from an ARP row for the address OpenManage uses: a device managed over its WAN
+// address (a router) or one with several bridges gives a MAC that is not the br-lan MAC the
+// forwarding tables list, so the resolver would never match the two and write no link.
+func ownMAC(stored, probed string) string {
+	if probed != "" {
+		return probed
+	}
+	return stored
 }

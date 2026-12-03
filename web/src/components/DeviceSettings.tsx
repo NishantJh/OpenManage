@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
-  ChevronDown,
   Copy,
   Flame,
   Network,
@@ -43,6 +42,7 @@ import {
   shortTime,
   useAutoClear,
   useMediaQuery,
+  Chevron,
 } from "./ui";
 import { normalizeTimezone } from "../timezone";
 import {
@@ -784,7 +784,7 @@ export default function DeviceSettings({
                       {pendingFor(current?.key ?? "", current?.packages ?? [], current?.fields)}
                     </span>
                   )}
-                  <ChevronDown size={16} />
+                  <Chevron />
                 </summary>
                 <SearchInput
                   value={query}

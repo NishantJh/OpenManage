@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   ArrowLeft,
-  ChevronDown,
   CircleCheck,
   DatabaseBackup,
   Download,
@@ -71,6 +70,7 @@ import {
   StatusPill,
   Tabs,
   timeAgo,
+  Chevron,
 } from "./ui";
 import { bytesText } from "./ui/format";
 import { firmwareReadyFromAttention } from "./deviceFirmwareReady";
@@ -834,7 +834,7 @@ export default function DevicePage({
                 <span className="plan-details-copy">
                   Packages, feeds and the desired package set
                 </span>
-                <ChevronDown size={16} className="plan-details-chevron" />
+                <Chevron />
               </span>
             </summary>
             <DeviceFirmware view="advanced" devices={single} role={role} onChanged={onChanged} />

@@ -2147,9 +2147,14 @@ tr.selected td {
   font-size: var(--fs-small);
   overflow-wrap: anywhere;
 }
+/* Phone: two compact device cards per row instead of one tall card each. */
 @media (max-width: 560px) {
   .firmware-device-cards {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .ui-btn.ui-btn-tile.firmware-device-card {
+    padding: var(--space-3);
   }
 }
 .empty-line {
@@ -3112,9 +3117,9 @@ td:nth-child(4) {
   border-radius: 999px;
   font-size: var(--fs-label);
   font-weight: 600;
-  color: var(--gray-135);
-  background: color-mix(in srgb, var(--brand) 10%, var(--gray-09));
-  border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--line));
+  color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--line);
   transition:
     background-color var(--ease),
     border-color var(--ease);
@@ -3123,8 +3128,9 @@ td:nth-child(4) {
   color: var(--brand);
 }
 .support-btn:hover {
-  background: color-mix(in srgb, var(--brand) 18%, var(--gray-09));
-  border-color: color-mix(in srgb, var(--brand) 60%, var(--line));
+  background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--brand) 45%, var(--line));
+  color: var(--text);
 }
 .support-btn.kofi {
   --brand: var(--red-07);
@@ -3401,26 +3407,15 @@ td:nth-child(4) {
 .network-interface-list .pill {
   margin: 0 4px 4px 0;
 }
-.network-topology .ui-card + .ui-card,
-.network-topology .ui-callout {
+.network-topology .ui-card-body .ui-callout {
   margin-top: 15px;
 }
-/* One standard gap between the path test's cards, so two cards never touch (audit P12). */
-.network-path-test > .ui-card + .ui-card,
-.network-path-test > .ui-callout {
-  margin-top: 15px;
-}
+/* Gaps between the network pages' cards come from the page rhythm (ui.css P22). */
 .network-path-test .ui-card-body > .ui-callout {
   margin-bottom: 12px;
 }
 /* The plan form spans the whole card (audit P12): the row children wrap at their 200 px
    minimum instead of shrinking; the old 760 px cap left a third of the card empty. */
-/* One standard gap between the VLAN plan's cards, so two cards never touch (audit P12). */
-.network-plan > .ui-card + .ui-card,
-.network-plan > .ui-callout,
-.network-plan > .error {
-  margin-top: 15px;
-}
 .network-plan-form {
   display: grid;
   gap: 12px;
@@ -3907,6 +3902,23 @@ td:nth-child(4) {
   margin-left: auto;
   flex: none;
 }
+/* Phone: the name and its lines get the full width; the AP count and edit/remove sit on one
+   row under the text instead of squeezing it into a narrow column. */
+@media (max-width: 760px) {
+  .network-switch-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .network-switch-text {
+    flex: 1 1 calc(100% - 44px);
+  }
+  .network-switch-row .ui-pill {
+    margin-left: 44px;
+  }
+  .network-switch-row .row-actions {
+    margin-left: auto;
+  }
+}
 .advisor-item .tools {
   flex-wrap: wrap;
 }
@@ -4178,20 +4190,6 @@ td:nth-child(4) {
 .table-card > details > summary::-webkit-details-marker {
   display: none;
 }
-.table-card > details > summary::before {
-  content: "";
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin-right: 0;
-  border-right: 2px solid var(--muted);
-  border-bottom: 2px solid var(--muted);
-  transform: rotate(-45deg);
-  transition: transform var(--ease);
-}
-.table-card > details[open] > summary::before {
-  transform: rotate(45deg);
-}
 .table-card > details > summary:hover {
   background: var(--surface-2);
   color: var(--text);
@@ -4376,6 +4374,59 @@ td:nth-child(4) {
   .topo-graph {
     min-width: 560px;
   }
+}
+.topo-probe {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  display: grid;
+  gap: 10px;
+}
+.topo-probe > p {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+.topo-probe-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: var(--fs-small);
+}
+.topo-probe-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.topo-probe-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-small);
+}
+.topo-probe-name {
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.topo-probe-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+.topo-conflict-nowrap {
+  white-space: nowrap;
 }
 
 .usage-device-ports {
@@ -5523,8 +5574,13 @@ td:nth-child(4) {
 }
 
 /* Home: needs-you row and actions (G3-G5) */
+/* The column grid owns the 20px gap; a card adds no margin of its own, and a widget that
+   renders nothing (hidden or not needed now) must not leave an empty gap row. */
 .home-needs {
-  margin-bottom: 20px;
+  margin-bottom: 0;
+}
+.home-col > .home-widget:empty {
+  display: none;
 }
 .home-needs-main {
   display: grid;
@@ -5669,6 +5725,24 @@ td:nth-child(4) {
 .home-customize-row:first-child {
   border-top: 0;
 }
+.home-customize-label {
+  flex: 1;
+  min-width: 0;
+}
+/* Up, down and Hide stay one tight row on every width, centred on the row. */
+.home-customize-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.home-customize-actions .ui-check {
+  align-items: center;
+  margin-left: 6px;
+}
+.home-customize-actions .ui-check input {
+  margin: 0;
+}
 .home-col .ui-home-kpis {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
@@ -5709,10 +5783,6 @@ td:nth-child(4) {
 .home-dev-meta {
   color: var(--muted);
   font-size: var(--fs-label);
-}
-/* The kept usage chart sits under the two Home columns. */
-.home-usage {
-  margin-top: 20px;
 }
 .ui-feed-avatar svg {
   flex: none;
@@ -6022,12 +6092,8 @@ td:nth-child(4) {
   color: var(--text);
 }
 .live-flow-chevron {
+  display: inline-flex;
   flex: none;
-  color: var(--muted);
-  transition: transform var(--dur-2) var(--ease-out);
-}
-.live-flow-chevron.open {
-  transform: rotate(180deg);
 }
 .live-flow-device-detail {
   padding: 0 16px 14px;

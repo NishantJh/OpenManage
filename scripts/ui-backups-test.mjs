@@ -23,7 +23,7 @@ try {
   const shot = async name => { if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true }); };
   await page.goto(baseUrl + "/");
   await page.getByLabel(/username/i).fill(username);
-  await page.getByLabel(/password/i).fill(password);
+  await page.getByLabel(/password/i).first().fill(password);
   await page.getByRole("button", { name: /sign in|log in/i }).click();
   // Backups is a tab inside the Devices section, not a sidebar item.
   await page.locator("aside nav a", { hasText: "Devices" }).click();

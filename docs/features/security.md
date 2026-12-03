@@ -12,5 +12,6 @@ Key pinning, encryption and audit happen without you setting them up. HTTPS and 
 - **Optional two-step login** (TOTP).
 - **HTTPS** by default behind a reverse proxy; plain HTTP only on a trusted LAN.
 - Password re-check before restore, enroll and reboot.
+- Every password box has an eye button to show what you typed. If the server needs HTTPS and you opened the http:// address, sign-in says so instead of "session expired".
 
 Found a security problem? Open a private security advisory on the GitHub repository.

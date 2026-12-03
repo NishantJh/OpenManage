@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { apiJSON } from "../api";
 import { can } from "../permissions";
 import type { IpamConflict, PoolSuggestion } from "../types";
-import { Button, Callout } from "./ui";
+import { ListChecks } from "lucide-react";
+import { Button, Callout, Card } from "./ui";
 import DhcpCheckCard, { type DhcpCard } from "./DhcpCheck";
 import { PoolCard } from "./IpamPoolSuggest";
 import IpamConflictFix from "./IpamConflictFix";
@@ -126,30 +127,31 @@ export default function IpamCheckQueue({
         new Date(item.dismissed_until).toLocaleDateString([], { month: "short", day: "numeric" })
       : "Skipped";
   return (
-    <div className="ipam-check-queue">
-      <div className="section-head ipam-gap-6">
-        <div>
-          <h2>
-            Check my addresses
-            {count > 0 && <span className="ipam-source ipam-count">{count}</span>}
-          </h2>
-          <p>
-            Conflicts, DHCP settings and pool advice in one list, worst first. One at a time.
-            Nothing changes until you press Apply, and every change can roll back.
-          </p>
-        </div>
-        {open ? (
+    <Card
+      className="ipam-check-queue"
+      icon={<ListChecks size={16} />}
+      tone="pink"
+      title={
+        <>
+          Check my addresses
+          {count > 0 && <span className="ipam-count">{count}</span>}
+        </>
+      }
+      subtitle="Conflicts, DHCP settings and pool advice in one list, worst first. One at a time. Nothing changes until you press Apply, and every change can roll back."
+      action={
+        open ? (
           <Button variant="secondary" onClick={close}>
             Close
           </Button>
         ) : (
           count > 0 && (
             <Button variant="primary" onClick={start}>
-              Check my addresses
+              Start checking
             </Button>
           )
-        )}
-      </div>
+        )
+      }
+    >
       {error && <Callout tone="error">{error}</Callout>}
       {!open &&
         items &&
@@ -250,6 +252,6 @@ export default function IpamCheckQueue({
           </ul>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
