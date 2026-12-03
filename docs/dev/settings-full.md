@@ -151,7 +151,7 @@ Write pipeline:
 5. Stage + re-read + `uci apply` with 60 s rollback timer (`Rollback` spec param).
 6. Hold-off (5 s) + fresh SSH verify twice (12 s) for `network`, `wireless`, `firewall`, `dropbear` (`staged_apply.go` L0d).
 7. **Pre-confirm health check (`apply_health.go`, L0e + lab fixes):** fresh SSH dial; verify every pre-existing `hostapd` BSS is actually `ENABLED` in `ubus` (uci apply `ok` alone does not catch broken hostapd on `wpad-basic`); treat AP `dnsmasq` with `ignore=1` and unloaded `fw4` as normal; if rollback runs, explicitly restart critical services (`dnsmasq`, etc.) that were running pre-apply.
-8. Confirm inside deadline -> `ingest` follow-up snapshot -> audit -> Undo (carrying required client-impact ack when disruptive; management moves & secrets stay replace-only).
+8. Confirm inside deadline -> `ingest` follow-up snapshot -> audit -> Undo (carrying required client-impact ack only for client-facing disruptive fields: SQM and flow offloading are exempt; no-op rows (old = new) are skipped; unset-before options become removes; management moves & secrets stay replace-only).
 
 ### 5.2 Never lock out
 
