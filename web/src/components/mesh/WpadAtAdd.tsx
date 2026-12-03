@@ -12,6 +12,7 @@ const DEFAULT_BUILD = "wpad-mesh-openssl";
 // one button installs the full build, if there is room; if there is not, the user is told in plain
 // words and nothing changes. Nothing is asked about packages, and nothing starts without the click.
 export default function WpadAtAdd({ device }: { device: Device }) {
+  const router = device.role === "router";
   const [state, setState] = useState<"checking" | "none" | "offer" | "nospace" | "busy" | "done">(
       "checking",
     ),
@@ -22,9 +23,6 @@ export default function WpadAtAdd({ device }: { device: Device }) {
     (async () => {
       try {
         const base = "/api/devices/" + device.id + "/wifi-package";
-        const cur = await apiJSON<WifiPackagePreview>(base, "GET", undefined, "");
-        if (!live) return;
-        if (/^wpad-mesh-/.test(cur.current_package)) return setState("none");
         const p = await apiJSON<WifiPackagePreview>(
           base + "?target=" + DEFAULT_BUILD,
           "GET",
@@ -32,7 +30,7 @@ export default function WpadAtAdd({ device }: { device: Device }) {
           "",
         );
         if (!live) return;
-        if (p.full) setState("none");
+        if (p.full || /^wpad-mesh-/.test(p.current_package)) setState("none");
         else if (p.eligible) setState("offer");
         else
           setState(
@@ -82,8 +80,9 @@ export default function WpadAtAdd({ device }: { device: Device }) {
   return (
     <Callout tone="info" title="Install the full Wi-Fi software">
       So Wi-Fi links and roaming extras work later, this device should have the full Wi-Fi software.
-      There is enough room. Wi-Fi restarts for a short time. The old software is saved and put back
-      if anything goes wrong.
+      There is enough room. Wi-Fi restarts for a short time
+      {router ? "; the internet connection is not changed" : ""}. The old software is saved and put
+      back if anything goes wrong.
       {error && <div>{error}</div>}
       <div className="mesh-retry-row">
         <Button size="sm" onClick={() => void install()} disabled={state === "busy"}>

@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const wifiRouterRefusal = "the Wi-Fi package upgrade is only offered for access points, not the main router"
+const wifiRouterRefusal = "the Wi-Fi package upgrade is only offered for access points, not the main router (a mesh Wi-Fi build may be installed on a router that has Wi-Fi radios)"
 
 const (
 	wifiUpgradeBodyLimit = 512
@@ -84,6 +84,11 @@ func (a *app) getWifiPackagePreview(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "get_wifi_package_preview") {
 		return
 	}
+	want := strings.TrimSpace(r.URL.Query().Get("target"))
+	if !validWifiWant(want) {
+		writeError(w, http.StatusBadRequest, "unsupported Wi-Fi package target")
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
 	var role string
@@ -93,7 +98,7 @@ func (a *app) getWifiPackagePreview(w http.ResponseWriter, r *http.Request) {
 	} else if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the device")
 		return
-	} else if role == "router" {
+	} else if role == "router" && want == "" {
 		writeError(w, http.StatusUnprocessableEntity, wifiRouterRefusal)
 		return
 	}
@@ -109,11 +114,6 @@ func (a *app) getWifiPackagePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer session.Close()
-	want := strings.TrimSpace(r.URL.Query().Get("target"))
-	if !validWifiWant(want) {
-		writeError(w, http.StatusBadRequest, "unsupported Wi-Fi package target")
-		return
-	}
 	pf, msg := wifiPackagePreflight(session, want)
 	if msg != "" {
 		writeError(w, http.StatusBadGateway, msg)
@@ -166,7 +166,7 @@ func (a *app) startWifiPackageUpgrade(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not start the Wi-Fi package upgrade")
 		return
 	}
-	if deviceRole == "router" {
+	if deviceRole == "router" && in.Target == "" {
 		writeError(w, http.StatusUnprocessableEntity, wifiRouterRefusal)
 		return
 	}

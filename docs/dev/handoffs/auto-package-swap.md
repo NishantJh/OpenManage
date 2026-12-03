@@ -21,8 +21,8 @@ Lab facts (2026-12-03): AX23 had `wpad-basic-mbedtls`, router `wpad-openssl`; ma
 
 - PS5 done: Roaming package note and usteer 802.11k/v label + tick are plain in Simple (network-impact tick kept).
 - Audited, no change: `IGMPSnoopingCard` (Expert only), `PackageRemovalCard` (Advanced firmware view, user-started), `MaintenanceCard`, `BestPractice` (only network-impact ticks).
-- Router: not wired on purpose. The Wi-Fi package job refuses routers (`wifiRouterRefusal`: main router, PPPoE WAN). `RadiusSetupSteps` manual SSH steps are opt-in RADIUS (off by default); with PS0 the "install wpad-mbedtls first" hint rarely applies.
+- Router (his ask: ALL wireless devices): the job accepts a router only with a mesh `target` (`wifiRouterRefusal` still stands for the plain R1b upgrade). `WpadAtAdd` shows on the router's Updates tab; a router without radios fails the "Wi-Fi is up" check and shows nothing. The swap only replaces the wpad package and reloads Wi-Fi; WAN/PPPoE config is never touched (default route via `pppoe-wan` counts as wired). Plain note: "the internet connection is not changed" - confirm in lab. `RadiusSetupSteps` manual SSH steps are opt-in RADIUS (off by default).
 
 ## Still to do
 - Lab (ask coordinator first, L12 holds it). AX23 and lab router are already `wpad-mesh-openssl` (manual swap 2026-12-03), so first swap back to basic, then run PS0/PS1/PS2 through the app; low-space case needs a fake or a full overlay.
-- Decide whether routers with Wi-Fi radios should get the same install (needs lifting `wifiRouterRefusal` with the wired-uplink check; his call).
+- Router lab proof: Wi-Fi blip only, WAN stays up.
