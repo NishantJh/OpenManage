@@ -125,3 +125,4 @@ Old plan.md section numbers stay valid for existing references, including code c
 | 18       | Unified network state                                                                  | [device-data](docs/dev/device-data.md)                                            |
 | 2, 6, 16 | Retired (no live reference)                                                            | none                                                                          |
 - Gates opened 2026-12-03 (lab PASS): `wifiLinkUnlocked`, `apSpeedUnlocked`, `liveFlowsUnlocked`.
+- Page gap token app-wide 2026-12-03: `.content`/`.ui-page-stack` own `--page-gap`, tile grids + stacked tables same, guard rule (p).

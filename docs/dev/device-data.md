@@ -256,6 +256,7 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 
 ### 9.1 Buckets
 
+Page gap token (2026-12-03): layout only; no new store bucket or fact.
 Roaming advisor list polish (2026-12-03): display only. Grouping and layout run in the browser on the existing `GET /api/wifi/advisor` response; no new store bucket or fact.
 
 I3b rule last-check line (2026-12-03): `last_check` / `last_check_at` on `GET /api/ipam/auto` is derived status text (counts only, no address or MAC) kept in app memory per router, not stored; it reads the Observations and Config buckets and is empty after a restart until the next poll.

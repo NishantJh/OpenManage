@@ -81,7 +81,7 @@ export default function DeviceTable({
   const counts = chipCounts(devices, updateReady);
 
   return (
-    <div>
+    <div className="ui-page-stack">
       <div className="devices-toolbar">
         <Chips
           items={deviceChips.map((chip) => ({ ...chip, count: counts[chip.key] }))}
