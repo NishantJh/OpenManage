@@ -1,6 +1,6 @@
 import { Fragment, useId, useState } from "react";
 import type { ReactNode, Ref } from "react";
-import { RefreshCw } from "lucide-react";
+import { ChevronDown, RefreshCw } from "lucide-react";
 import { useDialog } from "./dialog";
 import { readDevicesNow } from "../../stateRefresh";
 import { focusAttr } from "../../focus";
@@ -23,6 +23,28 @@ export type Tone =
   | "orange"
   | "slate";
 export type StatusTone = "ok" | "warn" | "bad" | "info" | "mute";
+
+/** The one dropdown/fold-out arrow: a chevron in a small round chip that turns when open.
+ *  Open state comes from `open`, or from an ancestor with aria-expanded="true" / details[open]. */
+export function Chevron({
+  open,
+  size = "md",
+  up = false,
+}: {
+  open?: boolean;
+  size?: "sm" | "md";
+  /** Points up while closed (a bottom sheet that opens upward). */
+  up?: boolean;
+}) {
+  return (
+    <span
+      className={`ui-chev ui-chev-${size}${up ? " ui-chev-up" : ""}${open ? " is-open" : ""}`}
+      aria-hidden="true"
+    >
+      <ChevronDown strokeWidth={2.75} />
+    </span>
+  );
+}
 
 function toneClass(prefix: string, tone: Tone | StatusTone) {
   return `${prefix}-${tone}`;
@@ -47,7 +69,7 @@ export function Button({
   active = false,
   mobileOnly = false,
   id,
-  linkTone = "inherit",
+  linkTone = "primary",
   buttonRef,
 }: {
   children?: ReactNode;
@@ -76,7 +98,7 @@ export function Button({
       ref={buttonRef}
       id={id}
       type={type}
-      className={`ui-btn ui-btn-${variant}${linkTone === "primary" ? " ui-btn-link-primary" : ""}${size === "sm" ? " ui-btn-sm" : ""}${active ? " active" : ""}${mobileOnly ? " ui-btn-mobile-only" : ""}${className ? " " + className : ""}`}
+      className={`ui-btn ui-btn-${variant}${variant === "link" && linkTone === "primary" ? " ui-btn-link-primary" : ""}${size === "sm" ? " ui-btn-sm" : ""}${active ? " active" : ""}${mobileOnly ? " ui-btn-mobile-only" : ""}${className ? " " + className : ""}`}
       title={title}
       onClick={onClick}
       disabled={disabled || busy}
@@ -103,6 +125,7 @@ export function Card({
   children,
   className = "",
   focusId,
+  collapsible,
 }: {
   icon?: ReactNode;
   title: ReactNode;
@@ -112,18 +135,71 @@ export function Card({
   children: ReactNode;
   className?: string;
   focusId?: string;
+  /** Optional choices the user may not want to make now: the card starts folded to its
+   *  header (title, one-line subtitle, chevron chip) and remembers the user's choice on
+   *  this browser under `id`. */
+  collapsible?: { id: string; defaultOpen?: boolean };
 }) {
+  const bodyId = useId();
+  const [open, setOpen] = useState(() => {
+    if (!collapsible) return true;
+    try {
+      const v = localStorage.getItem("om_card_" + collapsible.id);
+      if (v === "1" || v === "0") return v === "1";
+    } catch {
+      // storage blocked: fall back to the default
+    }
+    return collapsible.defaultOpen ?? false;
+  });
+  function toggle() {
+    const next = !open;
+    setOpen(next);
+    if (!collapsible) return;
+    try {
+      localStorage.setItem("om_card_" + collapsible.id, next ? "1" : "0");
+    } catch {
+      // not remembered; still toggles
+    }
+  }
+  const head = (
+    <>
+      {icon && <span className={`ui-tile ${toneClass("ui-tile", tone)}`}>{icon}</span>}
+      <div className="ui-card-title">
+        <h2>{title}</h2>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+    </>
+  );
   return (
-    <section className={`ui-card${className ? " " + className : ""}`} {...focusAttr(focusId)}>
-      <header className="ui-card-head">
-        {icon && <span className={`ui-tile ${toneClass("ui-tile", tone)}`}>{icon}</span>}
-        <div className="ui-card-title">
-          <h2>{title}</h2>
-          {subtitle && <p>{subtitle}</p>}
+    <section
+      className={`ui-card${collapsible ? " ui-card-collapsible" : ""}${collapsible && !open ? " is-folded" : ""}${className ? " " + className : ""}`}
+      {...focusAttr(focusId)}
+    >
+      {collapsible ? (
+        <header className="ui-card-head">
+          <button
+            type="button"
+            className="ui-card-fold"
+            aria-expanded={open}
+            aria-controls={open ? bodyId : undefined}
+            onClick={toggle}
+          >
+            {head}
+            <Chevron open={open} />
+          </button>
+          {action && open && <div className="ui-card-action">{action}</div>}
+        </header>
+      ) : (
+        <header className="ui-card-head">
+          {head}
+          {action && <div className="ui-card-action">{action}</div>}
+        </header>
+      )}
+      {open && (
+        <div className="ui-card-body" id={collapsible ? bodyId : undefined}>
+          {children}
         </div>
-        {action && <div className="ui-card-action">{action}</div>}
-      </header>
-      <div className="ui-card-body">{children}</div>
+      )}
     </section>
   );
 }
@@ -391,6 +467,7 @@ export function Disclosure({
   children,
   open = false,
   onToggle,
+  className = "",
 }: {
   title: ReactNode;
   icon?: ReactNode;
@@ -398,10 +475,11 @@ export function Disclosure({
   children: ReactNode;
   open?: boolean;
   onToggle?: (open: boolean) => void;
+  className?: string;
 }) {
   return (
     <details
-      className="ui-disclosure"
+      className={"ui-disclosure" + (className ? " " + className : "")}
       open={open}
       onToggle={
         onToggle ? (e) => onToggle((e.currentTarget as HTMLDetailsElement).open) : undefined
@@ -412,8 +490,7 @@ export function Disclosure({
         <span>{title}</span>
         {count !== undefined && <span className="ui-disclosure-count">{count}</span>}
         <span className="ui-disclosure-action">
-          <span className="ui-show">Show ⌄</span>
-          <span className="ui-hide">Hide ⌃</span>
+          <Chevron />
         </span>
       </summary>
       <div className="ui-disclosure-body">{children}</div>

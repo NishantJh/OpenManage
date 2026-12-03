@@ -122,6 +122,7 @@ export default function WatchcatCard({ deviceId }: { deviceId: string }) {
 
   return (
     <Card
+      collapsible={{ id: "watchcat" }}
       icon={<RefreshCw size={18} />}
       title="Restart if the internet is gone (watchcat)"
       tone={status.tripped ? "amber" : "indigo"}

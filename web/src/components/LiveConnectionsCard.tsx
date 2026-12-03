@@ -1,9 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { Activity, ChevronDown, RefreshCw } from "lucide-react";
+import { Activity, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Role, UsageFlowsView } from "../types";
 import { bytesText } from "./ui/format";
-import { Button, Callout, Card, EmptyState, Skeleton, StatusPill, Table, fullTime } from "./ui";
+import {
+  Button,
+  Callout,
+  Card,
+  Chevron,
+  EmptyState,
+  Skeleton,
+  StatusPill,
+  Table,
+  fullTime,
+} from "./ui";
 import {
   anyOffloadedFlows,
   fetchLiveFlows,
@@ -244,11 +254,9 @@ function LiveConnectionsBody({
                         <span className="live-flow-total num">{bytesText(totalBytes)} so far</span>
                       </>
                     )}
-                    <ChevronDown
-                      size={16}
-                      aria-hidden="true"
-                      className={`live-flow-chevron${isOpen ? " open" : ""}`}
-                    />
+                    <span className="live-flow-chevron">
+                      <Chevron open={isOpen} />
+                    </span>
                   </span>
                 </span>
               </Button>

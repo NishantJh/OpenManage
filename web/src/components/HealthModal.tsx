@@ -1,8 +1,8 @@
 import { useId } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, X } from "lucide-react";
 import type { Device, HealthDetail, HealthResponse, HealthStorage } from "../types";
 import { plainError } from "../plainError";
-import { useDialog, shortTime } from "./ui";
+import { Button, useDialog, shortTime } from "./ui";
 
 const mb = (kb: number) => (kb / 1024).toFixed(kb >= 10240 ? 0 : 1) + " MB";
 const store = (s: HealthStorage) => s.used_percent + "% of " + mb(s.size_kb);
@@ -24,7 +24,6 @@ function DetailPanel({ d }: { d: HealthDetail }) {
       <div className="health-result-head">
         <div>
           <b>Resources</b>
-          <small>health_detail</small>
         </div>
       </div>
       {d.warnings && d.warnings.length > 0 && (
@@ -92,9 +91,7 @@ export default function HealthModal({
               {healthDevice.name} · {healthDevice.address} · SSH only, no configuration changes
             </p>
           </div>
-          <button type="button" className="close" aria-label="Close" onClick={() => onClose()}>
-            ×
-          </button>
+          <Button variant="icon" ariaLabel="Close" icon={<X size={16} />} onClick={onClose} />
         </div>
         {healthBusy ? (
           <div className="health-loading">
@@ -122,7 +119,6 @@ export default function HealthModal({
                   <div className="health-result-head">
                     <div>
                       <b>{item.label}</b>
-                      <small>{item.name}</small>
                     </div>
                     <span className={"health-pill " + item.status}>
                       {item.status === "ok" ? "Passed" : "Failed"} · {item.duration_ms} ms
@@ -138,13 +134,18 @@ export default function HealthModal({
           <p>No results are available.</p>
         )}
         <div className="modal-actions">
-          <button className="secondary" onClick={() => onClose()}>
+          <Button variant="secondary" onClick={onClose}>
             Close
-          </button>
+          </Button>
           {healthResult && (
-            <button className="primary" onClick={onRunAgain} disabled={healthBusy}>
-              <RefreshCw size={15} /> Run again
-            </button>
+            <Button
+              variant="primary"
+              icon={<RefreshCw size={15} />}
+              onClick={onRunAgain}
+              disabled={healthBusy}
+            >
+              Run again
+            </Button>
           )}
         </div>
       </div>
