@@ -142,7 +142,7 @@ func Resolve(in Input) []Link {
 		}
 		return devices[i].ID < devices[j].ID
 	})
-	impliedTop := impliedTopID(devices, in.Confirmed)
+	impliedTop := impliedTopID(devices, in.Confirmed, now.Add(-staleAfter))
 	byID := make(map[string]Device, len(devices))
 	var router *Device
 	for i := range devices {
@@ -414,9 +414,11 @@ func Resolve(in Input) []Link {
 // access-point-only network enrolled without the gateway). Without it no device has a known
 // uplink and no link is ever written (lab 2026-12-03, after #932). The device whose
 // forwarding table is largest sees the most of the LAN; ties go to the first by name and id,
-// so the answer is stable. A device the user confirmed as a child is never the top. Returns
+// so the answer is stable. Only devices with a fresh, non-empty forwarding table count, so two
+// devices that saw nothing never imply a top. A device the user confirmed as a child is never
+// the top. Returns
 // "" when a router exists or fewer than two devices exist.
-func impliedTopID(devices []Device, confirmed []Link) string {
+func impliedTopID(devices []Device, confirmed []Link, staleBefore time.Time) string {
 	if len(devices) < 2 {
 		return ""
 	}
@@ -431,8 +433,8 @@ func impliedTopID(devices []Device, confirmed []Link) string {
 		if d.Role == "router" {
 			return ""
 		}
-		if child[d.ID] {
-			continue
+		if child[d.ID] || len(d.FDB) == 0 || (!d.ReadAt.IsZero() && d.ReadAt.Before(staleBefore)) {
+			continue // no fresh forwarding evidence: nothing to rank
 		}
 		if best < 0 || len(d.FDB) > len(devices[best].FDB) {
 			best = i

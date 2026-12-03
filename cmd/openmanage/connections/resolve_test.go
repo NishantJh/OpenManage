@@ -412,3 +412,19 @@ func TestResolveNoRouterRoleLargerTableIsTop(t *testing.T) {
 		t.Fatalf("top device got a parent: %+v", got["z-top"])
 	}
 }
+
+// Codex review on #934: no router role and no forwarding evidence (or only stale evidence)
+// must not invent a top or a lone-cable parent link.
+func TestResolveNoRouterRoleNeedsFreshEvidence(t *testing.T) {
+	a := dev("a", testAP1MAC, "access_point", ports("lan1"), map[string]string{})
+	b := dev("b", testAP2MAC, "access_point", ports("lan1"), map[string]string{})
+	if got := Resolve(Input{Now: testNow, Devices: []Device{a, b}}); len(got) != 0 {
+		t.Fatalf("empty tables wrote links: %+v", got)
+	}
+	a = dev("a", testAP1MAC, "access_point", ports("lan1"), map[string]string{testAP2MAC: "lan1"})
+	b = dev("b", testAP2MAC, "access_point", ports("lan1"), map[string]string{testAP1MAC: "lan1"})
+	a.ReadAt, b.ReadAt = testNow.Add(-30*24*time.Hour), testNow.Add(-30*24*time.Hour)
+	if got := Resolve(Input{Now: testNow, Devices: []Device{a, b}}); len(got) != 0 {
+		t.Fatalf("stale tables wrote links: %+v", got)
+	}
+}
