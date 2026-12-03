@@ -33,7 +33,7 @@ You want the commercial license if you:
 
 - Warranty, uptime guarantee, or support SLA beyond the bug-fix target.
 - The OpenManage name or logos as your trademark. You may say your product "includes OpenManage".
-- Rights to third-party components. Dependencies keep their own licenses, listed in their packages.
+- Rights to third-party components. Dependencies keep their own licenses, listed in their packages. OpenWrt and its packages (mostly GPL-2.0) are separate works from OpenManage and are not covered. "OpenWrt" is a registered trademark of Software Freedom Conservancy (SFC). OpenManage is not sponsored or endorsed by the OpenWrt project.
 - Any right to relicense OpenManage itself or to sell it as a stand-alone competing product under a different name.
 
 ## Liability
