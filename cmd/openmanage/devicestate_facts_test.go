@@ -20,6 +20,7 @@ func countRecords(t *testing.T, a *app, deviceID, where string) int {
 func TestRecordDomains(t *testing.T) {
 	for _, c := range []struct{ cat, ent, want string }{
 		{"device", "device", "facts"}, {"device", "package", "facts"}, {"system", "offload", "facts"}, {"wifi", "radio state", "facts"},
+		{"probe", "speedtest", "facts"},
 		{"addresses", "lease", "observations"}, {"addresses", "neighbour", "observations"}, {"network", "port", "observations"}, {"network", "forwarding", "observations"}, {"network", "interface", "config"},
 		{"wifi", "radio", "config"}, {"addresses", "reservation", "config"}, {"other", "uci section", "config"},
 	} {
@@ -46,6 +47,29 @@ func TestFactsFromManifestPlacesEverything(t *testing.T) {
 	}
 	if len(recs) != 5 || got["device / package / wpad"].Fields["version"] != "1" {
 		t.Errorf("records=%d wpad=%v", len(recs), got["device / package / wpad"])
+	}
+}
+
+// A Refresh fills the device/package bucket.
+func TestRefreshStoresPackages(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	deviceID := ids["AP1"]
+	read := func(context.Context, string) (refreshRead, error) {
+		return refreshRead{
+			ConfigText: freshRouter,
+			Packages: []firmwarePackage{
+				{Name: "sqm-scripts", Version: "1.0", UserInstalled: true},
+				{Name: "kmod-sched-cake", Version: "2.0"},
+			},
+		}, nil
+	}
+	res := a.refreshDeviceWith(ctx, deviceID, read)
+	if !res.OK {
+		t.Fatalf("refresh = %+v", res)
+	}
+	if n := countRecords(t, a, deviceID, `category='device' AND entity='package'`); n != 2 {
+		t.Fatalf("package records = %d, want 2", n)
 	}
 }
 
