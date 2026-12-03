@@ -25,6 +25,9 @@ type autoRuleJSON struct {
 	Action              string  `json:"action"`
 	NotifyDestinationID *string `json:"notify_destination_id"`
 	NotifyLabel         string  `json:"notify_label,omitempty"`
+	// LastCheck says in plain words what the latest pass decided; empty until one ran.
+	LastCheck   string     `json:"last_check,omitempty"`
+	LastCheckAt *time.Time `json:"last_check_at,omitempty"`
 }
 
 type autoChangeJSON struct {
@@ -72,6 +75,10 @@ func (a *app) listAutoIPAM(w http.ResponseWriter, r *http.Request) {
 			rows.Close()
 			writeError(w, http.StatusInternalServerError, "could not read the automatic rules")
 			return
+		}
+		if n, ok := a.autoNotes.get(x.DeviceID); ok && x.Enabled {
+			at := n.At
+			x.LastCheck, x.LastCheckAt = n.Text, &at
 		}
 		rules = append(rules, x)
 	}
