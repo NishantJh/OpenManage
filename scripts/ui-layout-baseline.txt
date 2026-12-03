@@ -1,10 +1,4 @@
 # Known layout findings (ratchet). Remove a line when its cause is fixed; never add by hand.
-addr-addresses expert stress light 390: small target: input.ui-input""
-addr-addresses simple stress light 390: small target: input.ui-input""
-connections expert stress light 390: small target: button.port-note"Add note…"
-connections expert stress light 390: small target: button.port-note"Living room TV"
-connections simple stress light 390: small target: button.port-note"Add note…"
-connections simple stress light 390: small target: button.port-note"Living room TV"
 device expert normal dark 1000: page title is not the sidebar name
 device expert normal dark 1440: page title is not the sidebar name
 device expert normal dark 390: page title is not the sidebar name
@@ -43,10 +37,8 @@ device-settings simple stress light 1440: page title is not the sidebar name
 device-settings simple stress light 390: page title is not the sidebar name
 device-settings-firewall expert stress light 1440: page title is not the sidebar name
 device-settings-firewall expert stress light 390: page title is not the sidebar name
-device-settings-firewall expert stress light 390: small target: button""
 device-settings-firewall simple stress light 1440: page title is not the sidebar name
 device-settings-firewall simple stress light 390: page title is not the sidebar name
-device-settings-firewall simple stress light 390: small target: button""
 device-settings-routes expert stress light 1440: page title is not the sidebar name
 device-settings-routes expert stress light 390: page title is not the sidebar name
 device-settings-routes simple stress light 1440: page title is not the sidebar name
@@ -79,19 +71,7 @@ home simple stress dark 390: no page title: expected "Home"
 home simple stress light 1000: no page title: expected "Home"
 home simple stress light 1440: no page title: expected "Home"
 home simple stress light 390: no page title: expected "Home"
-map expert empty light 390: small target: button""
-map expert normal dark 390: small target: button""
-map expert normal light 390: small target: button""
-map expert stress dark 390: small target: button""
-map expert stress light 390: small target: button""
-map simple empty light 390: small target: button""
-map simple normal dark 390: small target: button""
-map simple normal light 390: small target: button""
-map simple stress dark 390: small target: button""
-map simple stress light 390: small target: button""
 router expert stress light 1440: page title is not the sidebar name
 router expert stress light 390: page title is not the sidebar name
 router simple stress light 1440: page title is not the sidebar name
 router simple stress light 390: page title is not the sidebar name
-settings-schedules expert stress light 390: small target: button""
-settings-schedules simple stress light 390: small target: button""

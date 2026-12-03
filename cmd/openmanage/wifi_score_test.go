@@ -150,7 +150,7 @@ func TestBuildDailyScoresStationParts(t *testing.T) {
 }
 
 // The weighted mean leaves out parts with no data and names the weakest one with a plain
-// cause. Cut-offs for a good/fair/poor word are not set yet, so no word is returned.
+// cause.
 func TestScoreOverallParts(t *testing.T) {
 	parts := func(coverage, stability float64) []scorePart {
 		return []scorePart{
@@ -248,5 +248,13 @@ func TestWifiScoreHandlerReadsStoredHours(t *testing.T) {
 	a.wifiScore(rec, bad)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("bad days status = %d", rec.Code)
+	}
+}
+
+func TestScoreWordCutoffs(t *testing.T) {
+	for q, want := range map[float64]string{100: "good", 80: "good", 79.9: "fair", 60: "fair", 59.9: "poor", 0: "poor"} {
+		if got := scoreWord(q); got != want {
+			t.Fatalf("scoreWord(%v) = %q, want %q", q, got, want)
+		}
 	}
 }
