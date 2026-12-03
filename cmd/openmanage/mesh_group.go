@@ -933,3 +933,44 @@ func (a *app) leaveMeshGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// deleteMeshGroup serves DELETE /api/network/mesh-groups/{group}: it removes one recorded group
+// and all its member rows. It changes nothing on any device. Derived groups have no row and
+// answer 405; they disappear when the devices stop linking.
+func (a *app) deleteMeshGroup(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "delete_mesh_group") {
+		return
+	}
+	groupRef := r.PathValue("group")
+	if !strings.HasPrefix(groupRef, "stored:") {
+		writeError(w, http.StatusMethodNotAllowed, "this group is read from the network and cannot be removed here")
+		return
+	}
+	groupID, err := strconv.ParseInt(strings.TrimPrefix(groupRef, "stored:"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid mesh group")
+		return
+	}
+	userID := r.Context().Value(userContextKey).(authUser).ID
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not delete the mesh group")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	var name string
+	if err := tx.QueryRow(r.Context(), `DELETE FROM mesh_groups WHERE id=$1 RETURNING name`, groupID).Scan(&name); err != nil {
+		writeError(w, http.StatusNotFound, "that mesh group does not exist")
+		return
+	}
+	if err := insertAuditEvent(r.Context(), tx, userID, "mesh_group.delete", "network", strconv.FormatInt(groupID, 10),
+		map[string]any{"group_name": name}); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not delete the mesh group")
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not delete the mesh group")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -10,6 +13,7 @@ import (
 // MJ1: the read derives groups from the store and never writes. A roaming run and a stored
 // wireless backhaul link are the two sources the handoff names.
 func TestMeshGroupsDeriveFromRoamingRunWithoutWriting(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	entries, err := json.Marshal([]roamingEntry{
@@ -46,6 +50,7 @@ func TestMeshGroupsDeriveFromRoamingRunWithoutWriting(t *testing.T) {
 }
 
 func TestMeshGroupsDeriveFromBackhaulLinkWithoutWriting(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	if _, err := a.db.Exec(ctx, `INSERT INTO network_links(child_kind,child_id,parent_kind,parent_id,medium,state)
@@ -80,6 +85,7 @@ func TestMeshGroupsDeriveFromBackhaulLinkWithoutWriting(t *testing.T) {
 // MJ1: the commit writes only the group rows and one audit event, and leaves the new member
 // pending until the hand-off steps run.
 func TestMeshGroupCommitWritesGroupAndAudit(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	var userID string
@@ -121,5 +127,86 @@ func TestMeshGroupCommitWritesGroupAndAudit(t *testing.T) {
 		if strings.Contains(strings.ToLower(string(details)), word) {
 			t.Fatalf("audit details contain %q: %s", word, details)
 		}
+	}
+}
+
+func TestMeshMemberPromotedWhenLinkRead(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	var userID string
+	if err := a.db.QueryRow(ctx, `INSERT INTO users(username,password_hash,role)
+		VALUES('mesh-admin2','x','admin') RETURNING id::text`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := a.meshGroupPlanFor(ctx, meshGroupPlanRequest{DeviceID: ids["AP1"], Mode: "new",
+		PartnerDeviceID: ids["AP2"], Backhaul: "wired", Name: "Home Wi-Fi"})
+	if err != nil || !plan.Ready {
+		t.Fatalf("plan = %+v (%v)", plan, err)
+	}
+	if _, err := a.saveMeshGroup(ctx, userID, plan); err != nil {
+		t.Fatal(err)
+	}
+	// The wizard's wireless join leaves a pending Wi-Fi member; set that state directly.
+	if _, err := a.db.Exec(ctx, `UPDATE mesh_group_members SET backhaul='wifi' WHERE device_id=$1`, ids["AP1"]); err != nil {
+		t.Fatal(err)
+	}
+	status := func() string {
+		var s string
+		if err := a.db.QueryRow(ctx, `SELECT status FROM mesh_group_members WHERE device_id=$1`, ids["AP1"]).Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	a.promoteMeshMember(ctx, ids["AP1"], false, false)
+	if status() != "pending" {
+		t.Fatal("no link read must keep the member pending")
+	}
+	a.promoteMeshMember(ctx, ids["AP1"], false, true) // wired uplink does not prove a Wi-Fi link
+	if status() != "pending" {
+		t.Fatal("a wired uplink must not promote a Wi-Fi member")
+	}
+	a.promoteMeshMember(ctx, ids["AP1"], true, false)
+	if status() != "ready" {
+		t.Fatal("a mesh peer must promote the member")
+	}
+}
+
+func TestDeleteMeshGroupRemovesRowsAndAudits(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	var userID string
+	if err := a.db.QueryRow(ctx, `INSERT INTO users(username,password_hash,role)
+		VALUES('mesh-admin3','x','admin') RETURNING id::text`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := a.meshGroupPlanFor(ctx, meshGroupPlanRequest{DeviceID: ids["AP1"], Mode: "new",
+		PartnerDeviceID: ids["AP2"], Backhaul: "wired", Name: "Home Wi-Fi"})
+	if err != nil || !plan.Ready {
+		t.Fatalf("plan = %+v (%v)", plan, err)
+	}
+	out, err := a.saveMeshGroup(ctx, userID, plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("DELETE", "/api/network/mesh-groups/stored:"+strconv.FormatInt(out.GroupID, 10), nil)
+	req.SetPathValue("group", "stored:"+strconv.FormatInt(out.GroupID, 10))
+	req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: userID, Role: "admin"}))
+	rec := httptest.NewRecorder()
+	a.deleteMeshGroup(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	var n int
+	_ = a.db.QueryRow(ctx, `SELECT COUNT(*) FROM mesh_groups`).Scan(&n)
+	if n != 0 {
+		t.Fatalf("groups left = %d", n)
+	}
+	_ = a.db.QueryRow(ctx, `SELECT COUNT(*) FROM mesh_group_members`).Scan(&n)
+	if n != 0 {
+		t.Fatalf("members left = %d", n)
+	}
+	_ = a.db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_events WHERE action='mesh_group.delete'`).Scan(&n)
+	if n != 1 {
+		t.Fatalf("audit = %d", n)
 	}
 }

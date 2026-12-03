@@ -45,6 +45,7 @@ export default function DeviceRow({
     const t = draft.trim();
     if (t !== c.label) void patchClient(c, { label: t });
   };
+  const sub = `${c.connected ? apName : "Last on " + apName}${room ? " · " + room.name : ""} · ${c.mac ?? c.mac_hint}`;
   return (
     <li className={c.hidden ? "hidden" : ""}>
       <i
@@ -73,10 +74,7 @@ export default function DeviceRow({
         ) : (
           <b>{shown}</b>
         )}
-        <small>
-          {c.connected ? apName : "Last on " + apName}
-          {room ? " · " + room.name : ""} · {c.mac ?? c.mac_hint}
-        </small>
+        <small title={sub}>{sub}</small>
       </div>
       <div className="fp-device-meta">
         {c.connected && (

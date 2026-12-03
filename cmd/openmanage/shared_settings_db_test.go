@@ -9,8 +9,8 @@ import (
 )
 
 func TestSharedPreviewStoresPlanAndApplyClaimsOnce(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
 	key, _ := encryptionKey()
@@ -44,8 +44,8 @@ func TestSharedPreviewStoresPlanAndApplyClaimsOnce(t *testing.T) {
 }
 
 func TestSharedPreviewAcceptsDisruptiveProfileAndApplyNeedsAck(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
 	key, _ := encryptionKey()
@@ -72,8 +72,8 @@ func TestSharedPreviewAcceptsDisruptiveProfileAndApplyNeedsAck(t *testing.T) {
 }
 
 func TestSharedPreviewNothingToDoAndUnreadableBlocksApply(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
 	key, _ := encryptionKey()
@@ -106,8 +106,8 @@ func TestSharedPreviewNothingToDoAndUnreadableBlocksApply(t *testing.T) {
 }
 
 func TestSharedApplyBlockedWhileUndoPreparing(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
-	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}
 	key, _ := encryptionKey()
@@ -129,6 +129,7 @@ func TestSharedApplyBlockedWhileUndoPreparing(t *testing.T) {
 }
 
 func TestSharedSettingSaveAnswersJSON(t *testing.T) {
+	t.Parallel()
 	e := newAutoEnv(t)
 	adminID := e.adminUser()
 	req := adminReq(http.MethodPut, "/api/shared-settings",
@@ -146,6 +147,7 @@ func TestSharedSettingSaveAnswersJSON(t *testing.T) {
 }
 
 func TestSharedRunListMarksUndoneAfterUndoApplied(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	_, userID := seedDeviceAndUser(t, db)
 	a := &app{db: db}

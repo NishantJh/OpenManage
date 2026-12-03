@@ -15,6 +15,7 @@ import (
 // latest state and poll, the lease is matched from the sealed MAC in memory, and neither the
 // MAC nor the IP is returned.
 func TestDiagnoseWifiClientReadsStoredFacts(t *testing.T) {
+	t.Parallel()
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	key, err := encryptionKey()

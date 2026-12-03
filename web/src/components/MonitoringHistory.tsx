@@ -38,7 +38,7 @@ export default function MonitoringHistory({
   const devices = new Set(monitorHistory.map((c) => c.device_id)).size;
   const last = monitorHistory[0];
   return (
-    <div>
+    <div className="ui-page-stack">
       <div className="ui-home-kpis">
         <KpiTile
           compact
@@ -104,7 +104,12 @@ export default function MonitoringHistory({
             )
           }
           columns={[
-            { key: "device", label: "Device", render: (c) => <b>{c.device_name}</b> },
+            {
+              key: "device",
+              label: "Device",
+              className: "ui-table-name",
+              render: (c) => <b>{c.device_name}</b>,
+            },
             {
               key: "result",
               label: "Result",

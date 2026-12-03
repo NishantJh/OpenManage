@@ -77,6 +77,24 @@ func (a *app) ingestMeshUplink(ctx context.Context, source, deviceID string, u m
 		f["wds_peers"] = strconv.Itoa(u.WDSPeers)
 	}
 	a.ingestFactRecord(ctx, source, deviceID, deviceRecord{Category: "wifi", Entity: entityMeshUplink, Key: "uplink", Fields: f}, false)
+	a.promoteMeshMember(ctx, deviceID, u.MeshSeen && u.MeshPeers > 0, u.DefaultKind == "wired")
+}
+
+// promoteMeshMember marks a recorded mesh group member "ready" once a read proves its link:
+// a Wi-Fi mesh member needs a mesh peer, a wired member needs a wired uplink. A member that
+// has no row, or is already ready, is left alone. It writes nothing to any device.
+func (a *app) promoteMeshMember(ctx context.Context, deviceID string, meshPeer, wiredUplink bool) {
+	if !meshPeer && !wiredUplink {
+		return
+	}
+	ictx, cancel := liveIngestCtx(ctx)
+	defer cancel()
+	_, err := a.db.Exec(ictx, `UPDATE mesh_group_members SET status='ready'
+		WHERE device_id=$1 AND status='pending'
+		  AND ((backhaul='wired' AND $3) OR (backhaul<>'wired' AND $2))`, deviceID, meshPeer, wiredUplink)
+	if err != nil {
+		log.Printf("mesh member status could not be updated for device %s", deviceID)
+	}
 }
 
 // ingestMeshPeerProbe stores the mesh peer count from a peer-only probe. It merges, so the
@@ -84,6 +102,7 @@ func (a *app) ingestMeshUplink(ctx context.Context, source, deviceID string, u m
 func (a *app) ingestMeshPeerProbe(ctx context.Context, source, deviceID string, probe meshPeerProbe) {
 	a.ingestFactRecord(ctx, source, deviceID, deviceRecord{Category: "wifi", Entity: entityMeshUplink, Key: "uplink",
 		Fields: map[string]string{"mesh_peers": strconv.Itoa(probe.Peers)}}, true)
+	a.promoteMeshMember(ctx, deviceID, probe.Peers > 0, false)
 }
 
 // ingestNeighSync stores whether the 802.11k neighbour report daemon runs and its neighbour

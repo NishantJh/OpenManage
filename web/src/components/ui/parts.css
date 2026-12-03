@@ -493,10 +493,12 @@
   flex: 1;
 }
 .ui-fieldrow-label {
+  min-width: 0;
   font-weight: 600;
   font-size: var(--fs-body);
 }
 .ui-fieldrow-help {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;

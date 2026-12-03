@@ -275,7 +275,11 @@ func (b *planBuilder) apNetwork(in setupAnswers) {
 	if in.Address == "" {
 		b.plan.Needs = append(b.plan.Needs, "address")
 	} else {
-		b.set(g, "Address", "network.lan.ipaddr", in.Address, "From your address plan, so it never clashes.")
+		addr := in.Address
+		if merged, msg := withOldPrefix(b.cfg["network.lan.ipaddr"], addr); msg == "" {
+			addr = merged // keep the device's own prefix; a bare address must not drop it
+		}
+		b.set(g, "Address", "network.lan.ipaddr", addr, "From your address plan, so it never clashes.")
 	}
 	if in.GatewayDNS == "" {
 		b.plan.Needs = append(b.plan.Needs, "router")

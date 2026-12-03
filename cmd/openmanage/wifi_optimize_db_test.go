@@ -12,6 +12,7 @@ import (
 // TestWifiOptimizeOneLiveRun covers the one-apply index: a second applying or undoing run is
 // refused, while ordinary previews are still allowed alongside it.
 func TestWifiOptimizeOneLiveRun(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	ctx := context.Background()
 	if _, err := db.Exec(ctx, `INSERT INTO wifi_optimize_runs(status,expires_at)
@@ -31,6 +32,7 @@ func TestWifiOptimizeOneLiveRun(t *testing.T) {
 // TestWifiOptimizePreviewIsSingleFlight covers the double-click guard: a preview that is still
 // being prepared refuses a second one instead of reading the fleet twice.
 func TestWifiOptimizePreviewIsSingleFlight(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	ctx := context.Background()
 	if _, err := db.Exec(ctx, `INSERT INTO users(id,username,password_hash,role)
@@ -53,6 +55,7 @@ func TestWifiOptimizePreviewIsSingleFlight(t *testing.T) {
 // TestWifiOptimizeExpiredAndInterrupted covers the read-time reaper: an old preview becomes
 // expired, and a preview interrupted by a restart fails with a retry hint.
 func TestWifiOptimizeExpiredAndInterrupted(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	ctx := context.Background()
 	a := &app{db: db}
@@ -87,6 +90,7 @@ func TestWifiOptimizeExpiredAndInterrupted(t *testing.T) {
 // TestWifiOptimizeFinishExtendsExpiry covers the review finding that a slow preview must stay
 // usable for a full TTL after it is ready, not expire during preparation.
 func TestWifiOptimizeFinishExtendsExpiry(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	ctx := context.Background()
 	a := &app{db: db}
@@ -113,6 +117,7 @@ func TestWifiOptimizeFinishExtendsExpiry(t *testing.T) {
 // TestWifiOptimizeFinishAfterReapLeavesNoItems covers the race with the reaper: if the run is
 // no longer previewing, finishing must not leave orphan items behind.
 func TestWifiOptimizeFinishAfterReapLeavesNoItems(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	ctx := context.Background()
 	a := &app{db: db}
@@ -141,6 +146,7 @@ func TestWifiOptimizeFinishAfterReapLeavesNoItems(t *testing.T) {
 // TestWifiOptimizeRunViewShape covers the view contract the UI depends on: titles, the
 // disconnect notice, every item unselected, skipped reasons and flattened roaming changes.
 func TestWifiOptimizeRunViewShape(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	ctx := context.Background()
 	a := &app{db: db}
@@ -182,6 +188,7 @@ func TestWifiOptimizeRunViewShape(t *testing.T) {
 // TestWifiOptimizeHandlersValidateAccess covers the small handler contract: bad ids, unknown
 // runs and non-admin roles never reach the loader.
 func TestWifiOptimizeHandlersValidateAccess(t *testing.T) {
+	t.Parallel()
 	db := newEnrollmentTestDB(t)
 	a := &app{db: db}
 	request := func(method, target, id, role string) *httptest.ResponseRecorder {
