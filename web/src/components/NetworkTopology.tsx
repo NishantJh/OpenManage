@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Cable, Network, Pencil, Plus, RefreshCw, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
-import { fetchConnectionLinks } from "../connectionsApi";
+import { fetchConnectionLinks, runConnectionProbe } from "../connectionsApi";
 import { isApOnlyMode, routerKindOf } from "../networkMode";
 import { useNetworkState, useSharedUsage } from "../networkState";
 import { navigate } from "../nav";
-import { connectionLook, linkLookWord } from "../topologyGraph";
+import { connectionLook, linkLookWord, switchNodeID } from "../topologyGraph";
 import type {
   ConnectionLink,
   NetworkPort,
   NetworkSwitch,
   NetworkTopology,
+  PortProbeResponse,
   Role,
   UsageInterface,
   WifiClient,
@@ -31,6 +32,11 @@ import {
 } from "./ui";
 import NetworkTopologyGraph from "./NetworkTopologyGraph";
 import ConnectionAskCard from "./ConnectionAskCard";
+import {
+  CheckConnectionsButton,
+  ConnectionConflictsCard,
+  ProbeResultsPanel,
+} from "./ConnectionsProbe";
 
 const statusTone = { ready: "ok", unsupported: "warn", unreadable: "bad" } as const;
 const statusText = {
@@ -177,12 +183,27 @@ function PortNote({
 // shows ports, link state, existing VLANs and where each access point is plugged in.
 // Read-only for devices: nothing is changed. The managed-switch inventory is the one
 // stored exception, and OpenManage still never reads or configures those switches.
-export default function NetworkTopologyPage({ role }: { role: Role }) {
+export default function NetworkTopologyPage({
+  role,
+  simple = false,
+}: {
+  role: Role;
+  simple?: boolean;
+}) {
   const isAdmin = role === "admin";
+  const showExpertProbe = !simple && isAdmin;
   const loadSeq = useRef(0);
   const [topology, setTopology] = useState<NetworkTopology | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [probing, setProbing] = useState(false);
+  const [probeError, setProbeError] = useState("");
+  const [probeResult, setProbeResult] = useState<PortProbeResponse | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{
+    id: string;
+    openFix?: boolean;
+    seq: number;
+  } | null>(null);
   const [switches, setSwitches] = useState<NetworkSwitch[]>([]);
   const [clients, setClients] = useState<WifiClient[]>([]);
   const [clientWarning, setClientWarning] = useState("");
@@ -251,6 +272,21 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
   }
   async function refreshLinks() {
     await Promise.all([loadLinks(), loadSwitches()]);
+  }
+  async function runProbe() {
+    if (!showExpertProbe || probing || loading) return;
+    setProbing(true);
+    setProbeError("");
+    try {
+      const res = await runConnectionProbe();
+      setProbeResult(res);
+      await Promise.all([load(false), loadSwitches()]);
+      void refreshState();
+    } catch (e) {
+      setProbeError(e instanceof Error ? e.message : "Could not check connections");
+    } finally {
+      setProbing(false);
+    }
   }
   async function loadSwitches() {
     try {
@@ -395,6 +431,22 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
         ? deviceNameByID.get(id)
         : switchNameByID.get(id);
   const showSavedLinks = hasLinkFeed && savedLinks.length > 0;
+  const conflictLinks = showExpertProbe ? savedLinks.filter((l) => l.state === "conflict") : [];
+  const seenByDeviceId = new Map(links.map((l) => [l.device_id, l]));
+  function fixConflict(l: ConnectionLink) {
+    const nodeID =
+      l.child_kind === "device"
+        ? l.child_id
+        : l.child_kind === "switch"
+          ? switchNodeID(switchNameByID.get(l.child_id) ?? "")
+          : "";
+    if (!nodeID) return;
+    setFocusRequest((prev) => ({
+      id: nodeID,
+      openFix: true,
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+  }
   const ready = devices.filter((d) => d.status === "ready").length;
   const switchGroups = new Map<string, { name: string; devices: typeof devices }>();
   for (const d of devices) {
@@ -446,14 +498,33 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
               : "Shows each device's ports and network configuration. Nothing is changed."
           }
           action={
-            <Button
-              variant="secondary"
-              icon={<RefreshCw size={14} />}
-              busy={loading}
-              onClick={() => void load(true)}
-            >
-              Refresh
-            </Button>
+            showExpertProbe ? (
+              <div className="ui-card-actions">
+                <CheckConnectionsButton
+                  probing={probing}
+                  disabled={loading}
+                  onClick={() => void runProbe()}
+                />
+                <Button
+                  variant="secondary"
+                  icon={<RefreshCw size={14} />}
+                  busy={loading}
+                  disabled={probing}
+                  onClick={() => void load(true)}
+                >
+                  Refresh
+                </Button>
+              </div>
+            ) : (
+              <Button
+                variant="secondary"
+                icon={<RefreshCw size={14} />}
+                busy={loading}
+                onClick={() => void load(true)}
+              >
+                Refresh
+              </Button>
+            )
           }
         >
           {topology?.warnings?.map((w) => (
@@ -488,6 +559,7 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
               canEdit={isAdmin}
               apOnly={apOnly}
               routerKind={routerKind}
+              focusRequest={focusRequest}
               onLinksChanged={refreshLinks}
             />
           )}
@@ -498,7 +570,17 @@ export default function NetworkTopologyPage({ role }: { role: Role }) {
                 : `${ready} of ${devices.length} device${devices.length === 1 ? "" : "s"} ready for VLAN planning. Management stays on the untagged default VLAN; a new VLAN is only added.`}
             </p>
           )}
+          {showExpertProbe && <ProbeResultsPanel error={probeError} result={probeResult} />}
         </Card>
+      )}
+
+      {showExpertProbe && (
+        <ConnectionConflictsCard
+          conflicts={conflictLinks}
+          seenByDeviceId={seenByDeviceId}
+          nodeName={linkNodeName}
+          onFix={fixConflict}
+        />
       )}
 
       <Card

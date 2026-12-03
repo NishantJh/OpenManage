@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { apiJSON } from "../api";
 import { clearConnectionLink, saveConnectionLink, toLinkInput } from "../connectionsApi";
 import { navigate } from "../nav";
@@ -82,6 +82,7 @@ export default function NetworkTopologyGraph({
   canEdit,
   apOnly = false,
   routerKind = "unknown",
+  focusRequest = null,
   onLinksChanged,
 }: {
   devices: NetworkDevice[];
@@ -94,12 +95,19 @@ export default function NetworkTopologyGraph({
   canEdit: boolean;
   apOnly?: boolean;
   routerKind?: RouterKind;
+  focusRequest?: { id: string; openFix?: boolean; seq: number } | null;
   onLinksChanged: () => void | Promise<void>;
 }) {
   const idPrefix = useId();
   const toast = useToast();
+  const detailRef = useRef<HTMLDivElement>(null);
+  const pendingScrollSeq = useRef(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [fix, setFix] = useState<"change" | "switch" | null>(null);
+  function pickNode(next: string | null) {
+    setPicked(next);
+    setFix(null);
+  }
   const router = devices.find((d) => d.role === "router");
   const foreign =
     !router && apOnly
@@ -415,8 +423,17 @@ export default function NetworkTopologyGraph({
         : []
     : [];
   useEffect(() => {
-    setFix(null);
-  }, [picked]);
+    if (!focusRequest) return;
+    pendingScrollSeq.current = focusRequest.seq;
+    setPicked(focusRequest.id);
+    setFix(focusRequest.openFix ? "change" : null);
+  }, [focusRequest?.seq]);
+  useEffect(() => {
+    if (pendingScrollSeq.current && selected) {
+      pendingScrollSeq.current = 0;
+      detailRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [selected, fix]);
 
   function afterFix(child: FixChild, previous: ConnectionLink | null) {
     setFix(null);
@@ -670,13 +687,13 @@ export default function NetworkTopologyGraph({
               role={selectable ? "button" : undefined}
               tabIndex={selectable ? 0 : undefined}
               aria-label={selectable ? `Show ${b.label} and where it is plugged in` : undefined}
-              onClick={selectable ? () => setPicked(e.to) : undefined}
+              onClick={selectable ? () => pickNode(e.to) : undefined}
               onKeyDown={
                 selectable
                   ? (ev) => {
                       if (ev.key === "Enter" || ev.key === " ") {
                         ev.preventDefault();
-                        setPicked(e.to);
+                        pickNode(e.to);
                       }
                     }
                   : undefined
@@ -772,11 +789,11 @@ export default function NetworkTopologyGraph({
               tabIndex={0}
               aria-label={`${clip(n.label, 18)}${clip(n.sub, 30)}${count > 0 ? `${count} cl` : ""}`}
               aria-pressed={picked === n.id}
-              onClick={() => setPicked(picked === n.id ? null : n.id)}
+              onClick={() => pickNode(picked === n.id ? null : n.id)}
               onKeyDown={(ev) => {
                 if (ev.key === "Enter" || ev.key === " ") {
                   ev.preventDefault();
-                  setPicked(picked === n.id ? null : n.id);
+                  pickNode(picked === n.id ? null : n.id);
                 }
               }}
             >
@@ -911,7 +928,7 @@ export default function NetworkTopologyGraph({
         <span className="muted">Click a device or a line to fix where it is plugged in.</span>
       </div>
       {selected && (
-        <div className="topo-detail" aria-live="polite">
+        <div className="topo-detail" aria-live="polite" ref={detailRef}>
           <div>
             <b>{selected.detailTitle ?? selected.label}</b>
             <small>
