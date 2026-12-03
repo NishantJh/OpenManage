@@ -335,7 +335,7 @@ ALTER TABLE monitoring_settings
 **Algorithm (v1)**
 
 1. For each room, aggregate the latest up to 20 calibration samples per AP: median dBm per AP.
-2. Verdict per room: good ≥ -60, fair -60..-67, weak -67..-75, none < -75 or no AP.
+2. Verdict per room: good ≥ -65, fair -65..-75, weak -75..-82, none < -82 or no AP.
 3. Room coverage uses the best AP; "no strong AP" when the best is weak. A missing reading is unknown, not weak: an AP that heard nothing from the calibrating phone is not a coverage gap.
 4. Hints: a room weak from every AP → "consider an AP near <room>"; an AP that is best for ≥N rooms but weak in most → "move closer"; rooms with no samples → "calibrate this room" (link to Room calibration).
 5. Never claims precision: show "based on N samples from <date>". Samples are what each AP hears from the calibrating phone, which is weaker than the reverse and mixes bands. Label "estimate from <phone>". Do not advise "add an AP" from one phone's samples.
@@ -788,7 +788,7 @@ func buildCoverage(layout floorLayout, samples []roomSample, names map[string]st
 Rules (A21):
 1. Per room, last ≤ 20 samples. Per AP, median of the readings that exist. An AP with no reading in
    any sample: `MedianDBM=nil` = unknown, never "weak".
-2. Verdict from the best known AP: `good` ≥ -60, `fair` ≥ -67, `weak` ≥ -75, else `none`.
+2. Verdict from the best known AP: `good` ≥ -65, `fair` ≥ -75, `weak` ≥ -82, else `none` (relaxed 2026-12-03: -73 dBm real phone got 136 Mbit/s).
    No samples → `uncalibrated`. All APs unknown → `unknown`.
 3. `Stale` when the newest sample is > 30 days old.
 4. Hints: `calibrate` (uncalibrated room, link `/floor-plan?calibrate=<room>`; check real param);

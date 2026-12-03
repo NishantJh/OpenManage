@@ -8,7 +8,7 @@ Make the map's Wi-Fi reach closer to real life in homes with doors that are open
 
 ## 2. What exists (built)
 
-- Model (`cmd/openmanage/reach.go`): `RSSI(d) = P0 - 10 * n * log10(d) - sum(wall and door loss on the straight line)`. 72 rays per AP and band, each ends at the Strong / Good / Weak floor (-60 / -67 / -75 dBm, `coverage.go`).
+- Model (`cmd/openmanage/reach.go`): `RSSI(d) = P0 - 10 * n * log10(d) - sum(wall and door loss on the straight line)`. 72 rays per AP and band, each ends at the Strong / Good / Weak floor (-65 / -75 / -82 dBm; lab: -73 dBm phone got 136 Mbit/s, so Good not Weak, `coverage.go`).
 - Fixed constants: `n = 2.2`, `P0` -35 dBm (2.4 GHz) and -40 dBm (5 GHz). Room calibration samples (client signals per room, `wifi_calibration.go`) nudge `P0` by the median error, clamped to +/-8 dB.
 - Walls: one material per room side (`floorWalls`): open 0/0, glass 2/3, drywall 3/5, wood 4/6, brick 6/10, concrete 10/16 dB (2.4 / 5 GHz). Shared edges keep the stronger side.
 - Doors (M5, `floorDoor`): a span on one room side. Kinds: `doorway` 0/0, `door` (wood) 3/4, `glass` 2/3. A ray through the span uses the door loss instead of the wall loss.

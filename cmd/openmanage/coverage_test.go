@@ -18,9 +18,9 @@ func TestBuildCoverageThresholds(t *testing.T) {
 	}}
 	samples := []roomSample{
 		coverageSample("good", now, map[string]float64{"ap1": -55}),
-		coverageSample("fair", now, map[string]float64{"ap1": -63}),
-		coverageSample("weak", now, map[string]float64{"ap1": -70}),
-		coverageSample("none", now, map[string]float64{"ap1": -80}),
+		coverageSample("fair", now, map[string]float64{"ap1": -70}),
+		coverageSample("weak", now, map[string]float64{"ap1": -78}),
+		coverageSample("none", now, map[string]float64{"ap1": -90}),
 	}
 	view := buildCoverage(layout, samples, map[string]string{"ap1": "Living room AP", "ap2": "Upstairs AP"}, now)
 	if len(view.Rooms) != 5 {
@@ -57,9 +57,9 @@ func TestBuildCoverageStaleAndMoveHint(t *testing.T) {
 	samples := []roomSample{
 		coverageSample("a", now.Add(-10*24*time.Hour), map[string]float64{"ap1": -55, "ap2": -80}),
 		coverageSample("b", now.Add(-10*24*time.Hour), map[string]float64{"ap1": -55, "ap2": -80}),
-		coverageSample("c", now.Add(-40*24*time.Hour), map[string]float64{"ap1": -80, "ap2": -50}),
-		coverageSample("d", now.Add(-40*24*time.Hour), map[string]float64{"ap1": -80, "ap2": -50}),
-		coverageSample("e", now.Add(-40*24*time.Hour), map[string]float64{"ap1": -80, "ap2": -50}),
+		coverageSample("c", now.Add(-40*24*time.Hour), map[string]float64{"ap1": -90, "ap2": -50}),
+		coverageSample("d", now.Add(-40*24*time.Hour), map[string]float64{"ap1": -90, "ap2": -50}),
+		coverageSample("e", now.Add(-40*24*time.Hour), map[string]float64{"ap1": -90, "ap2": -50}),
 	}
 	view := buildCoverage(layout, samples, map[string]string{"ap1": "Hall AP", "ap2": "Bedroom AP"}, now)
 	if !view.Rooms[2].Stale {
