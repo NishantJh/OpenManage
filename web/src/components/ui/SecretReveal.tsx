@@ -20,24 +20,36 @@ export function SecretReveal({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [copied, setCopied] = useState(false);
-  const timer = useRef(0);
+  const timer = useRef(0),
+    gen = useRef(0);
   const hide = () => {
     window.clearTimeout(timer.current);
     setValue(null);
     setCopied(false);
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  useEffect(() => hide, [resetKey]);
+  // Any reply from a request started before a reset or unmount is dropped.
+  useEffect(() => {
+    gen.current++;
+    setBusy(false);
+    return () => {
+      gen.current++;
+      hide();
+    };
+  }, [resetKey]);
   async function fetchValue(): Promise<string | null> {
+    const mine = ++gen.current;
     setBusy(true);
     setError("");
     try {
-      return await load();
+      const v = await load();
+      return mine === gen.current ? v : null;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not read the password");
+      if (mine === gen.current)
+        setError(e instanceof Error ? e.message : "Could not read the password");
       return null;
     } finally {
-      setBusy(false);
+      if (mine === gen.current) setBusy(false);
     }
   }
   async function toggle() {
