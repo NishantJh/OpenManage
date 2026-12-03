@@ -1,6 +1,6 @@
 # Tasks for Neon: UI polish, audit leftovers (2026-12-03)
 
-Written against `main` (8ed78f33, after #941 and #943). Source: `designs/ui-v3/audit-all/guard-findings-all-pages.txt` (134 findings, 390/1000/1440, light+dark, Simple+Expert stress).
+Written against `main` (8ed78f33, after #941 and #943). P6-P9 added 2026-12-03 per Nishant. Source: `designs/ui-v3/audit-all/guard-findings-all-pages.txt` (134 findings, 390/1000/1440, light+dark, Simple+Expert stress).
 Excluded (other threads own them): page-stack and table gaps ("Fix uneven gaps between cards app-wide"); Roaming advisor lists ("Polish Roaming advisor page").
 
 Verified open in code on `main`. Re-check each with the layout guard before you start; drop any that is gone.
@@ -46,8 +46,29 @@ Verified open in code on `main`. Re-check each with the layout guard before you 
 - Fix: name cell wraps at word boundary with `overflow-wrap: anywhere` only as fallback. Do NOT change demo data.
 - Done when: guard shows no narrow-wrap finding on these pages at 390.
 
+## P6. Settings Overview (web)
+- Entry: `web/src/components/AppSettings.tsx` (tabs list line 30ff, General is the landing tab).
+- Fix: every card on the landing tab gets one title inside its card, no duplicate banner, field help below label. Same rules as P3.
+- Done when: guard clean on Settings General at 390, 1000, 1440, light and dark, Simple and Expert stress.
+
+## P7. Settings Integrations (web)
+- Entry: `AppSettings.tsx:35` tab `integrations`; cards in `HomeAssistantSettings.tsx`, `ChatDestinations.tsx`.
+- Fix: one card per service, same status pill spot, same button placement. Labels and help follow P3. Wording pass in `web/src/ui/labels.ts`.
+- Done when: guard clean on Settings > Integrations at 390, 1000, 1440; mockup | build pair.
+
+## P8. Addresses Reservations (web)
+- Entry: `web/src/components/Ipam.tsx:71` tab `reservations`; form in `IpamReservations.tsx`.
+- Fix: table and form do not overlap at 1000; form fields align (P3); narrow wraps in MAC/name cells fixed with word-wrap, not truncation.
+- Done when: guard clean on Addresses > Reservations at 390, 1000, 1440; mockup | build pair.
+
+## P9. Wi-Fi Channels page (web)
+- Entry: `web/src/components/WifiPage.tsx:30` tab `channels`; `AutoChannel.tsx` holds the auto-channel card.
+- Split: Roaming thread owns only the shared findings-list component. Neon does the rest of the page (headers, cards, field help, overlaps).
+- Done when: guard clean on Wi-Fi > Channels at 390, 1000, 1440; findings list left to the Roaming thread.
+
 ## Out of scope for this handoff
 - Gaps between cards (other thread).
+- Shared findings-list component on Channels (Roaming thread).
 - Roaming advisor lists (other thread).
 - Anything in `NetworkTopology*.tsx` (N3 owns it).
 
