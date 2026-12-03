@@ -3165,3 +3165,50 @@ details.table-card > .ui-table-wrap {
   border: 1px solid var(--line);
   color: var(--text-2);
 }
+.ui-pw-wrap {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.ui-input-pw {
+  padding-right: 40px;
+}
+.ui-pw-toggle {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ui-pw-toggle:hover {
+  color: var(--text);
+  background: var(--surface-2, var(--line));
+}
+.ui-pw-toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.ui-pw-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+@media (max-width: 760px) {
+  .ui-input-pw {
+    padding-right: 52px;
+  }
+  .ui-pw-toggle {
+    right: 0;
+    width: 44px;
+    height: 44px;
+  }
+}

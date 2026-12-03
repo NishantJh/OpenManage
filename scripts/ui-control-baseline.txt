@@ -3,7 +3,7 @@ raw_select 0
 raw_checkbox 0
 raw_button 34
 raw_table 5
-raw_input 5
+raw_input 4
 raw_textarea 4
 details_menu 0
 window_confirm 0

@@ -2,7 +2,8 @@ import { setActions, toRole } from "../permissions";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Router, LockKeyhole } from "lucide-react";
-import { apiJSON } from "../api";
+import { apiFetch, apiJSON } from "../api";
+import { blockedCookieMessage } from "../loginCheck";
 import { Button, TextInput, authLabels } from "./ui";
 import type { Role } from "../types";
 
@@ -31,6 +32,12 @@ export default function Login({
         "Sign-in failed",
         { csrf: false },
       );
+      // Confirm the browser kept the session cookie before entering the app.
+      const check = await apiFetch("/api/auth/me");
+      if (check.status === 401) {
+        setError(blockedCookieMessage(window.location.protocol));
+        return;
+      }
       setActions(data.actions);
       onLogin(data.user.username, toRole(data.user.role));
     } catch (e) {

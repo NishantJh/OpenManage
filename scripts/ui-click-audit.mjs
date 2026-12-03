@@ -57,7 +57,7 @@ async function login(page) {
   if (!username) return;
   if (!(await page.getByLabel(/username/i).count())) return;
   await page.getByLabel(/username/i).fill(username);
-  await page.getByLabel(/password/i).fill(password || "");
+  await page.getByLabel(/password/i).first().fill(password || "");
   await page.getByRole("button", { name: /sign in|log in/i }).click();
   await page.locator("aside nav a").first().waitFor();
 }
