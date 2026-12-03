@@ -181,7 +181,7 @@ export function Card({
             type="button"
             className="ui-card-fold"
             aria-expanded={open}
-            aria-controls={bodyId}
+            aria-controls={open ? bodyId : undefined}
             onClick={toggle}
           >
             {head}
