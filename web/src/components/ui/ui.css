@@ -3344,7 +3344,9 @@ details.table-card > .ui-table-wrap {
 .ui-page-stack > :nth-child(n) {
   margin-block: 0;
 }
-:is(.ui-card-body, .table-card, .fp-card) > :is(.ui-card, .ui-table-wrap, .table-card, .ui-home-kpis, .ui-callout) ~ :is(.ui-card, .ui-table-wrap, .table-card, .ui-home-kpis, .ui-callout) {
+:is(.ui-card-body, .table-card, .fp-card)
+  > :is(.ui-card, .ui-table-wrap, .table-card, .ui-home-kpis, .ui-callout)
+  ~ :is(.ui-card, .ui-table-wrap, .table-card, .ui-home-kpis, .ui-callout) {
   margin-top: var(--page-gap);
 }
 /* Sub-heading for one block inside a card that holds several (tables, tile grids): it joins the
@@ -3354,7 +3356,9 @@ details.table-card > .ui-table-wrap {
   font: 600 var(--fs-small, 13px) var(--font);
   color: var(--text-2);
 }
-:is(.ui-card-body, .table-card, .fp-card) > :is(.ui-table-wrap, .table-card, .ui-home-kpis, .ui-card, .ui-callout) ~ .ui-subhead {
+:is(.ui-card-body, .table-card, .fp-card)
+  > :is(.ui-table-wrap, .table-card, .ui-home-kpis, .ui-card, .ui-callout)
+  ~ .ui-subhead {
   margin-top: var(--page-gap);
 }
 :is(.ui-card-body, .table-card, .fp-card) > .ui-subhead + :is(.ui-table-wrap, .ui-home-kpis) {
