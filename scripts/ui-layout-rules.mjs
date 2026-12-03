@@ -276,5 +276,21 @@ export function inspect(expectedTitle) {
       if (t !== expectedTitle) out.push("page title is not the sidebar name");
     }
   }
+  // (o) controls in one visual row share a top and a height. Label, help or error text above
+  // or below a control must never push a sibling control down or stretch it: two inputs or
+  // selects that sit side by side (same row, no horizontal overlap) differ by at most 1 px.
+  const ctls = [...document.querySelectorAll(".ui-input, .ui-select")].filter(
+    (el) => vis(el) && !floats(el) && el.tagName !== "TEXTAREA",
+  );
+  for (let i = 0; i < ctls.length; i++)
+    for (let j = i + 1; j < ctls.length; j++) {
+      const a = ctls[i].getBoundingClientRect();
+      const b = ctls[j].getBoundingClientRect();
+      if (a.right > b.left + 1 && b.right > a.left + 1) continue; // stacked, not side by side
+      const overlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (overlap < Math.min(a.height, b.height) * 0.5) continue; // different rows
+      if (Math.abs(a.top - b.top) > 1 || Math.abs(a.height - b.height) > 1)
+        out.push(`controls misaligned in a row: ${label(ctls[i])} and ${label(ctls[j])}`);
+    }
   return [...new Set(out)];
 }
