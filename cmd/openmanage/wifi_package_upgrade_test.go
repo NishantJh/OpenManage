@@ -175,14 +175,14 @@ func TestWifiPackageSpaceMaths(t *testing.T) {
 		t.Fatalf("flash need = %d", got)
 	}
 	need := wifiPackageFlashNeedKB(500, 300)
-	if c := wifiPackageStagedSpace(500, 300, need, wifiPkgTmpMarginKB); checksFailed(c) {
+	if c := wifiPackageStagedSpace(500, 300, 0, 0, need, wifiPkgTmpMarginKB); checksFailed(c) {
 		t.Errorf("exact fit should pass: %+v", c)
 	}
-	c := wifiPackageStagedSpace(500, 300, need-1, wifiPkgTmpMarginKB)
+	c := wifiPackageStagedSpace(500, 300, 0, 0, need-1, wifiPkgTmpMarginKB)
 	if !checksFailed(c) || c[0].Name != "flash space for the swap" || c[0].Status != "failed" || !strings.Contains(c[0].Detail, "needed") {
 		t.Errorf("one KiB short in flash must fail with a reason: %+v", c)
 	}
-	c = wifiPackageStagedSpace(500, 300, need, wifiPkgTmpMarginKB-1)
+	c = wifiPackageStagedSpace(500, 300, 0, 0, need, wifiPkgTmpMarginKB-1)
 	if !checksFailed(c) || c[1].Status != "failed" {
 		t.Errorf("short /tmp must fail: %+v", c)
 	}
@@ -660,5 +660,40 @@ func TestWifiSpaceFailed(t *testing.T) {
 	}
 	if wifiSpaceFailed([]upgradeCheck{{Name: "flash space", Status: "ok"}, {Name: "Wi-Fi is up", Status: "failed"}}) {
 		t.Fatal("other failures are not space failures")
+	}
+}
+
+// Lab proof 2026-12-03: AX23 swap wpad-basic-mbedtls -> wpad-mesh-openssl was refused at
+// 3x download (2516 KiB) + 1 MiB = 8572 KiB with 6448 KiB free, but really used ~2.8 MB.
+func TestWifiPackageSpaceUsesInstalledSizes(t *testing.T) {
+	t.Parallel()
+	if c := wifiPackageStagedSpace(2516, 600, 0, 0, 6448, wifiPkgTmpMarginKB); !checksFailed(c) {
+		t.Fatal("without installed sizes the conservative estimate still applies")
+	}
+	if c := wifiPackageStagedSpace(2516, 600, 3400, 600, 6448, wifiPkgTmpMarginKB); checksFailed(c) {
+		t.Errorf("net growth 2800 KiB + margin fits in 6448 KiB: %+v", c)
+	}
+	if got := wifiPackageFlashNeedExactKB(3400, 600); got != 2800+wifiPkgExactMarginKB {
+		t.Errorf("need = %d", got)
+	}
+	// Old build larger than the new: rollback needs the old one back.
+	if got := wifiPackageFlashNeedExactKB(500, 900); got != 900+wifiPkgExactMarginKB {
+		t.Errorf("need = %d", got)
+	}
+	need := wifiPackageFlashNeedExactKB(3400, 600)
+	if c := wifiPackageStagedSpace(2516, 600, 3400, 600, need-1, wifiPkgTmpMarginKB); !checksFailed(c) {
+		t.Error("one KiB short must fail")
+	}
+}
+
+func TestParseStagedListingInstalledSizes(t *testing.T) {
+	t.Parallel()
+	l := parseStagedListing("@@new\na_1.apk\n@@old\nb_1.apk\n@@isize\nnew 3481600\nold 614401\n@@tmp\n")
+	if l.NewInstKB != 3400 || l.OldInstKB != 601 {
+		t.Errorf("sizes = %d / %d", l.NewInstKB, l.OldInstKB)
+	}
+	l = parseStagedListing("@@new\na_1.apk\n@@old\nb_1.apk\n@@isize\nnew bad\nold 12\n@@tmp\n")
+	if l.NewInstKB != 0 || l.OldInstKB != 1 {
+		t.Errorf("unreadable size must stay 0: %d / %d", l.NewInstKB, l.OldInstKB)
 	}
 }
