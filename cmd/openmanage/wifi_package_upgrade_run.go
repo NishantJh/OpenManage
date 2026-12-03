@@ -282,7 +282,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 		return stopped("not changed: the staged files could not be hashed")
 	}
 	res.StagedNewKB, res.StagedOldKB, res.TmpFreeKB = listing.NewKB, listing.OldKB, listing.TmpFreeKB
-	schecks := wifiPackageStagedSpace(listing.NewKB, listing.OldKB, pf.Manifest.OverlayFreeKB, listing.TmpFreeKB)
+	schecks := wifiPackageStagedSpace(listing.NewKB, listing.OldKB, listing.NewInstKB, listing.OldInstKB, pf.Manifest.OverlayFreeKB, listing.TmpFreeKB)
 	checks = append(checks, schecks...)
 	if checksFailed(schecks) {
 		return stopped(wifiNoSpaceMessage)
