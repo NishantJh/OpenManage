@@ -86,6 +86,8 @@ type app struct {
 	reservationDeps func(ctx context.Context, deviceID string) reservationDeps
 	// autoRuns keeps one automatic-rule evaluation per router in flight (phase I3b).
 	autoRuns autoRunTracker
+	// autoNotes holds the rule's latest plain-words status per router (ipam_auto_status.go).
+	autoNotes autoNoteStore
 	// staleRuns does the same for the stale-reservation rule.
 	staleRuns autoRunTracker
 	// planAutoRuns keeps one address-plan Auto evaluation per router in flight (phase I5).

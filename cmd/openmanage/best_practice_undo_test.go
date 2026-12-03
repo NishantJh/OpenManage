@@ -96,3 +96,38 @@ func TestLoadAppliedFixesHidesUndoneAndUndoRows(t *testing.T) {
 		t.Fatalf("older fix reappeared: %+v", fixes)
 	}
 }
+
+// Lab L11: SQM batch with no-op rows and an overhead that had no old value.
+func TestUndoInputsSQMBatchSkipsNoOpsAndNeedsNoWifiAck(t *testing.T) {
+	cfg := uciConfig{
+		"sqm.@queue[0]": "queue", "sqm.@queue[0].enabled": "1", "sqm.@queue[0].download": "90000",
+		"sqm.@queue[0].qdisc": "cake", "sqm.@queue[0].script": "piece_of_cake.qos", "sqm.@queue[0].overhead": "44",
+		"firewall.@defaults[0]": "defaults", "firewall.@defaults[0].flow_offloading": "0",
+	}
+	fix := []configBatchItem{
+		{Setting: "sqm.@queue[0].enabled", OldValue: "0", NewValue: "1"},
+		{Setting: "sqm.@queue[0].download", OldValue: "50000", NewValue: "90000"},
+		{Setting: "sqm.@queue[0].qdisc", OldValue: "cake", NewValue: "cake"},
+		{Setting: "sqm.@queue[0].script", OldValue: "piece_of_cake.qos", NewValue: "piece_of_cake.qos"},
+		{Setting: "sqm.@queue[0].overhead", OldValue: "", NewValue: "44"},
+		{Setting: "firewall.@defaults[0].flow_offloading", OldValue: "0", NewValue: "0"},
+	}
+	if !batchItemsRestorable(fix) {
+		t.Fatal("batch should be undoable")
+	}
+	in, disruptive, why := undoInputsWithSections(cfg, nil, fix)
+	if why != "" || disruptive || len(in) != 3 {
+		t.Fatalf("got %+v disruptive=%v why=%q", in, disruptive, why)
+	}
+	if !in[2].Remove || in[2].Setting != "sqm.@queue[0].overhead" {
+		t.Fatalf("overhead should be removed: %+v", in[2])
+	}
+}
+
+func TestUndoInputsWifiStillNeedsAck(t *testing.T) {
+	cfg := uciConfig{"wireless.@wifi-iface[0]": "wifi-iface", "wireless.@wifi-iface[0].hidden": "1"}
+	fix := []configBatchItem{{Setting: "wireless.@wifi-iface[0].hidden", OldValue: "0", NewValue: "1"}}
+	if _, disruptive, why := undoInputsWithSections(cfg, nil, fix); why != "" || !disruptive {
+		t.Fatalf("disruptive=%v why=%q", disruptive, why)
+	}
+}
