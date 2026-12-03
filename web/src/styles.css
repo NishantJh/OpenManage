@@ -5476,6 +5476,9 @@ td:nth-child(4) {
     radial-gradient(520px 300px at 88% 10%, #2bb673, transparent 70%),
     linear-gradient(120deg, #1d6fd8, #4a4ee0);
 }
+.home-hero-text {
+  min-width: 0;
+}
 .home-hero-eye {
   display: flex;
   align-items: center;
@@ -5485,7 +5488,7 @@ td:nth-child(4) {
 }
 .home-hero h2 {
   margin: 8px 0;
-  font: 800 32px/1.24 var(--font);
+  font: 800 32px/1.28 var(--font);
   letter-spacing: -0.03em;
   color: #fff;
 }
@@ -5493,7 +5496,7 @@ td:nth-child(4) {
   display: block;
 }
 .home-hero h2 span + span {
-  margin-top: 2px;
+  margin-top: 4px;
 }
 .home-hero p {
   margin: 0 0 20px;
@@ -5523,6 +5526,11 @@ td:nth-child(4) {
 }
 .home-hero .ui-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.24);
+}
+@media (max-width: 1100px) {
+  .home-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
 }
 @media (max-width: 760px) {
   .home-hero {
@@ -7141,10 +7149,14 @@ progress.easy-spinner:indeterminate {
 /* Wi-Fi quality on Home (QS3) and Expert "Why?" drawer (QS4) */
 .home-wifi-kpi-foot {
   width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
+}
+.home-wifi-kpi-foot > span {
+  min-width: 0;
 }
 .home-wifi-quality-row {
   display: flex;
@@ -7152,9 +7164,11 @@ progress.easy-spinner:indeterminate {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
 }
 .home-wifi-quality-note {
   display: block;
+  min-width: 0;
   color: var(--muted);
   font-size: var(--fs-label);
   line-height: 1.4;
