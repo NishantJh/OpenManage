@@ -3266,12 +3266,40 @@ td:nth-child(4) {
 .roaming-details small {
   overflow-wrap: anywhere;
 }
+.advisor-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 18px;
+  font-size: var(--fs-small);
+  border-bottom: 1px solid var(--line-soft);
+}
+.advisor-meta-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
 .wifi-advisor .roaming-details {
-  padding: 0 16px 12px;
+  padding: 0 18px 12px;
 }
 .wifi-advisor .roaming-details small {
   display: block;
   margin-top: 4px;
+}
+.advisor-also {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.advisor-evidence {
+  display: grid;
+  gap: 2px;
+}
+.advisor-evidence small {
+  overflow-wrap: anywhere;
 }
 .activity-window {
   position: fixed;
@@ -3998,6 +4026,7 @@ td:nth-child(4) {
   flex: 1 1 340px;
   max-width: 720px;
   line-height: 1.55;
+  font-size: var(--fs-body);
 }
 .optimize-head .ui-btn {
   flex: none;
