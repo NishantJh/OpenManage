@@ -113,6 +113,41 @@ func TestParseVLANObservationRejectsOddNames(t *testing.T) {
 	}
 }
 
+// M2: duplicate MAC skips conduit ports, prefers ethernet over wifi, then name order.
+func TestParseVLANObservationDuplicateMACPrecedence(t *testing.T) {
+	t.Parallel()
+	out := strings.Join([]string{
+		"kind eth0 conduit",
+		"kind ap0 wifi",
+		"kind phy0-ap0 wifi",
+		"kind lan1 ethernet",
+		"brport br-lan eth0 1",
+		"brport br-lan ap0 2",
+		"brport br-lan phy0-ap0 3",
+		"brport br-lan lan1 4",
+		// MAC1 seen on conduit, wifi (ap0 sorts before lan1!), phy0-ap0, and ethernet lan1 -> lan1 wins.
+		"fdb br-lan aa:bb:cc:00:00:01 01 00",
+		"fdb br-lan aa:bb:cc:00:00:01 02 00",
+		"fdb br-lan aa:bb:cc:00:00:01 03 00",
+		"fdb br-lan aa:bb:cc:00:00:01 04 00",
+		// MAC2 seen only on conduit -> skipped.
+		"fdb br-lan aa:bb:cc:00:00:02 01 00",
+		// MAC3 seen on conduit and wifi -> phy0-ap0 wins.
+		"fdb br-lan aa:bb:cc:00:00:03 01 00",
+		"fdb br-lan aa:bb:cc:00:00:03 03 00",
+	}, "\n")
+	obs := parseVLANObservation(out)
+	if obs.FDB["aa:bb:cc:00:00:01"] != "lan1" {
+		t.Fatalf("MAC1 = %q, want lan1 (all %#v)", obs.FDB["aa:bb:cc:00:00:01"], obs.FDB)
+	}
+	if _, seen := obs.FDB["aa:bb:cc:00:00:02"]; seen {
+		t.Fatalf("conduit-only MAC2 should be skipped: %#v", obs.FDB)
+	}
+	if obs.FDB["aa:bb:cc:00:00:03"] != "phy0-ap0" {
+		t.Fatalf("MAC3 = %q, want phy0-ap0 (all %#v)", obs.FDB["aa:bb:cc:00:00:03"], obs.FDB)
+	}
+}
+
 const vlanRouterConfig = `package network
 
 config interface 'loopback'

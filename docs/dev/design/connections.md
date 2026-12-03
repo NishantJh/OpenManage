@@ -190,7 +190,7 @@ Checked against the device operations in code (2026-11-15). "Read today" = alrea
 | Fact | Command / source | State | Gives |
 |---|---|---|---|
 | Ports, kind (cable, Wi-Fi, bridge, CPU), link up, speed | `/sys/class/net/*` | Read today (`vlan_discovery.go:48-57`) | port list, cable vs Wi-Fi |
-| Who is behind which port | `bridge fdb` / `brctl showmacs` | Read today (`usage_ports.go`, `portClientsScript`) | device or client behind a port, shared segments |
+| Who is behind which port | `bridge fdb` / `brctl showmacs` | Read today (`usage_ports.go`, `portClientsScript`: filters local rows before `head -n 512`; `parseVLANObservation` skips `conduit` and prefers `ethernet` over `wifi`) | device or client behind a port, shared segments |
 | IP to MAC | `/proc/net/arp`, `ip neigh` | Read today | device MACs |
 | Default route and gateway | `ip route` | Read today for routes; gateway port only in the mesh probe (`best_practice_mesh.go:60-100`) | **which port is the uplink** on every device, without asking |
 | Own bridge MAC | `/sys/class/net/br-lan/address` | Read today (C9, status poll) | reliable device MAC |

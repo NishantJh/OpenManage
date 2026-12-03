@@ -113,13 +113,33 @@ func parseVLANObservation(output string) vlanObservation {
 	}
 	obs.Routes = uniqueSorted(obs.Routes)
 	// The forwarding table comes from the same rows the Usage page reads. Invert
-	// port -> MACs into MAC -> port, in name order so a moved MAC is deterministic.
+	// port -> MACs into MAC -> port, skipping conduit ports and preferring ethernet
+	// over wifi (then name order) so a duplicate MAC is deterministic.
 	ports := parsePortClients(output)
 	names := make([]string, 0, len(ports))
 	for name := range ports {
+		if obs.Kinds[name] == "conduit" {
+			continue
+		}
 		names = append(names, name)
 	}
-	sort.Strings(names)
+	portPriority := func(name string) int {
+		switch obs.Kinds[name] {
+		case "ethernet":
+			return 0
+		case "wifi":
+			return 2
+		default:
+			return 1
+		}
+	}
+	sort.Slice(names, func(i, j int) bool {
+		pi, pj := portPriority(names[i]), portPriority(names[j])
+		if pi != pj {
+			return pi < pj
+		}
+		return names[i] < names[j]
+	})
 	for _, name := range names {
 		for _, mac := range ports[name] {
 			if _, seen := obs.FDB[mac]; !seen {
