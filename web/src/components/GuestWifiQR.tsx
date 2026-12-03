@@ -13,11 +13,22 @@ import {
   EmptyState,
   Field,
   Modal,
+  SecretReveal,
   Select,
   StatusPill,
   shortTime,
 } from "./ui";
 import { navigate } from "../nav";
+
+async function loadWifiKey(deviceID: string, section: string): Promise<string> {
+  const r = await apiJSON<{ key: string }>(
+    "/api/devices/" + deviceID + "/wifi/" + encodeURIComponent(section) + "/key",
+    "GET",
+    undefined,
+    "Could not read the password",
+  );
+  return r.key;
+}
 
 // Shows one join-Wi-Fi QR per guest network, merged from every device that carries it.
 // Nothing is sent to a device. The image is held only as a blob URL in memory while shown;
@@ -278,6 +289,13 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
                     Send to chat
                   </Button>
                 </div>
+              )}
+              {role === "admin" && member && g.uniform && member.qr_supported && (
+                <SecretReveal
+                  label="Guest password"
+                  load={() => loadWifiKey(member.device_id, member.section)}
+                  resetKey={member.device_id + "|" + member.section}
+                />
               )}
               {member && g.uniform && (
                 <small className="guest-network-from">

@@ -3392,3 +3392,50 @@ details.table-card > .ui-table-wrap {
     height: 44px;
   }
 }
+
+/* SecretReveal: hidden secret with eye + copy (admin reveal, audited on the server). */
+.ui-secret-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1, 4px);
+  min-width: 0;
+}
+.ui-secret-label {
+  font-size: var(--fs-sm, 13px);
+  color: var(--muted);
+}
+.ui-secret-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ui-secret-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2, transparent);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.ui-secret-value[data-shown="false"] {
+  letter-spacing: 2px;
+  color: var(--muted);
+  user-select: none;
+}
+.ui-secret-btn {
+  position: static;
+  transform: none;
+  flex: 0 0 auto;
+}
+.ui-secret-error {
+  color: var(--bad, #c0392b);
+}
+@media (max-width: 760px) {
+  .ui-secret-btn {
+    width: 44px;
+    height: 44px;
+  }
+}

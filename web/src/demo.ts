@@ -3332,6 +3332,16 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.GuestNetworkRun,
     ];
   }
+  if (/^\/api\/devices\/[^/]+\/wifi\/[^/]+\/key$/.test(p) && method === "GET")
+    return [
+      200,
+      {
+        ssid: "Home",
+        security: "psk2",
+        key: "correct-horse-battery-staple",
+        captured_at: new Date().toISOString(),
+      },
+    ];
   m = p.match(/^\/api\/guest-wifi\/shared\/(\d+)\/undo$/);
   if (m && method === "POST") {
     return [

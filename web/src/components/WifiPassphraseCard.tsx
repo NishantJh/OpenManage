@@ -3,7 +3,17 @@ import { startPoll } from "../useApi";
 import { KeyRound } from "lucide-react";
 import { apiJSON } from "../api";
 import type { RoamingReport, WifiSecretChange } from "../types";
-import { Button, Callout, Card, Checkbox, Field, Select, TextInput, useAutoClear } from "./ui";
+import {
+  Button,
+  Callout,
+  Card,
+  Checkbox,
+  Field,
+  SecretReveal,
+  Select,
+  TextInput,
+  useAutoClear,
+} from "./ui";
 
 type Option = {
   key: string;
@@ -89,6 +99,16 @@ export default function WifiPassphraseCard({
     return startPoll(() => void loadHistory(), 3000);
   }, [preview?.id, preview?.status, loadHistory]);
   const option = options.find((o) => o.key === selected);
+  const loadKey = useCallback(async () => {
+    if (!option) throw new Error("No network chosen");
+    const r = await apiJSON<{ key: string }>(
+      "/api/devices/" + option.deviceID + "/wifi/" + encodeURIComponent(option.section) + "/key",
+      "GET",
+      undefined,
+      "Could not read the password",
+    );
+    return r.key;
+  }, [option?.deviceID, option?.section]);
   async function doPreview() {
     if (!option) return;
     setBusy(true);
@@ -174,6 +194,7 @@ export default function WifiPassphraseCard({
               Preview change
             </Button>
           </div>
+          {option && <SecretReveal label="Current password" load={loadKey} resetKey={option.key} />}
           {generated && (
             <div className="wifi-secret-once">
               <b>Copy this passphrase now. It is not shown again.</b>
