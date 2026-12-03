@@ -111,7 +111,7 @@ func TestFindAutoCandidatesOlderPollIsCounted(t *testing.T) {
 	now := time.Now()
 	rt := autoTestRouter(t, autoObs(now, nil))
 	old := ipamObsInput{DeviceID: "ap", Name: "ap", Obs: *autoObs(now.Add(-20*time.Minute), nil, ipamNeighbour{MAC: autoFixedMAC, IP: autoFixedIP})}
-	cands, skips, fresh := findAutoCandidatesWhy(rt, []ipamObsInput{old}, nil, now)
+	cands, skips, fresh := findAutoCandidates(rt, []ipamObsInput{old}, nil, now)
 	if !fresh || len(cands) != 0 || skips.OnlyInOlderPoll != 1 {
 		t.Fatalf("cands %v skips %+v fresh %v", cands, skips, fresh)
 	}

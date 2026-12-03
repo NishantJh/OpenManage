@@ -224,7 +224,7 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 	}
 	a.recoverStaleAuto(ctx, deviceID)
 	_, _ = a.db.Exec(ctx, `DELETE FROM ipam_auto_attempts WHERE attempted_at < NOW() - INTERVAL '3 days'`)
-	cands, skips, fresh := findAutoCandidatesWhy(*rt, in.Observations, in.Managed, now)
+	cands, skips, fresh := findAutoCandidates(*rt, in.Observations, in.Managed, now)
 	if !fresh {
 		// no recent poll or snapshot: unknown, so do nothing
 		if rt.Cfg == nil {

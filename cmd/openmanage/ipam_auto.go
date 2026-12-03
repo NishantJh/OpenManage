@@ -57,6 +57,13 @@ type autoCandidate struct {
 	num uint32
 }
 
+// autoSkips counts addresses the Addresses page lists as fixed-address devices inside the
+// pool that the rule leaves alone, by reason, so the rule card can say why. Counts only.
+type autoSkips struct {
+	ReservedElsewhere int // the device's MAC already has a reservation on this router, at another address
+	OnlyInOlderPoll   int // seen only in a poll older than autoObsMaxAge (the page still shows polls up to 30 minutes old)
+}
+
 // findAutoCandidates lists fixed-address devices inside the router's DHCP pools, from the
 // router's saved configuration and the latest polls of every device. fresh is false when the
 // router has no saved configuration or no recent poll: the caller must then do nothing.
@@ -67,19 +74,9 @@ type autoCandidate struct {
 // heuristic plus the requirement that the MAC is not reserved elsewhere on the router. When
 // some MAC holds a live lease on the address, or several MACs claim it, the candidate is
 // flagged and the rule must not act.
-func findAutoCandidates(rt ipamRouterInput, obs []ipamObsInput, managed []ipamManagedInput, now time.Time) (cands []autoCandidate, fresh bool) {
-	cands, _, fresh = findAutoCandidatesWhy(rt, obs, managed, now)
-	return cands, fresh
-}
-
-// autoSkips counts addresses the Addresses page lists as fixed-address devices inside the
-// pool that the rule leaves alone, by reason, so the rule card can say why. Counts only.
-type autoSkips struct {
-	ReservedElsewhere int // the device's MAC already has a reservation on this router, at another address
-	OnlyInOlderPoll   int // seen only in a poll older than autoObsMaxAge (the page still shows polls up to 30 minutes old)
-}
-
-func findAutoCandidatesWhy(rt ipamRouterInput, obs []ipamObsInput, managed []ipamManagedInput, now time.Time) (cands []autoCandidate, skips autoSkips, fresh bool) {
+//
+// It also counts, in skips, fixed devices the Addresses page lists but the rule leaves alone.
+func findAutoCandidates(rt ipamRouterInput, obs []ipamObsInput, managed []ipamManagedInput, now time.Time) (cands []autoCandidate, skips autoSkips, fresh bool) {
 	if rt.Cfg == nil || rt.Obs == nil || now.Sub(rt.Obs.ObservedAt) > autoObsMaxAge || rt.Obs.ObservedAt.After(now.Add(time.Minute)) {
 		return nil, autoSkips{}, false
 	}
