@@ -1,40 +1,63 @@
-# OpenManage Commercial License (DRAFT)
+# OpenManage Commercial License
 
-Not legal advice. Lawyer review required before publishing.
+OpenManage is dual-licensed. You pick one:
 
-OpenManage is dual-licensed:
+1. **AGPL-3.0-or-later** ([LICENSE](LICENSE)). Free. If you distribute OpenManage or a modified version, or let others use a modified version over a network, you must offer them the full source under the AGPL and keep the copyright notices.
+2. **Commercial license** (this page). USD 50, one time. Use, modify and ship OpenManage without the AGPL source-sharing duties.
 
-1. **AGPL-3.0-or-later** (see [LICENSE](LICENSE)). Free for anyone under the AGPL terms: if you distribute OpenManage or a modified version, or let others use a modified version over a network, you must offer them the full source under the AGPL and keep the copyright notices.
-2. **Commercial license** (this page). For a business or organization that does not want to follow the AGPL terms (for example to offer a modified or bundled OpenManage, hosted or shipped, without publishing source), or that wants the bug-fix target below.
+Using OpenManage unmodified on your own network, at home or at work, needs no commercial license. The AGPL allows commercial use. The commercial license is an alternative to the AGPL, not a permission the AGPL lacks.
 
-Using OpenManage unmodified on your own network, at home or at work, needs no commercial license. The AGPL does not forbid commercial use; the commercial license is an alternative to the AGPL, not a permission the AGPL lacks.
+The Windows `.exe`, the container image and the source are published on GitHub (Releases and the container registry). Downloading them is free. They are offered under the AGPL unless you hold a commercial license.
 
-## Price
+## Who needs it
 
-USD 50, one-time payment, per organization. [TERM / SCOPE: confirm with author: one-time vs yearly, per organization vs per device or user]
+You want the commercial license if you:
 
-## What the license includes
+- ship OpenManage, or a modified OpenManage, inside a product or appliance without publishing your changes;
+- host a modified OpenManage for others without offering them the source;
+- want written terms instead of the AGPL, for company policy or customer contracts.
 
-- Right to use, modify and distribute OpenManage under these commercial terms instead of the AGPL, for the license term.
-- Bug fixes: the author will make best efforts to deliver a fix for a reported bug within 7 days. This is a target, not a guarantee. No remedy beyond a fix is promised.
+## Price and scope
 
-## What it does not include
+- **USD 50, one-time payment.** No renewal.
+- **Per organization.** One license covers the legal entity that buys it and its employees and contractors who work for it. It does not cover affiliates or customers unless named in your order.
+- **Perpetual.** It does not expire. It covers every version you receive, including later releases.
+- **Not transferable** without the licensor's written consent, except to a successor of the whole business.
 
-- Warranty, uptime, or support SLA beyond the bug-fix target above.
-- Liability for damage. The AGPL warranty disclaimer and limit of liability (sections 15 and 16) apply in full to commercial licenses unless the signed commercial agreement says otherwise.
-- Right to the OpenManage name or logos as a trademark.
+## What you get
+
+- The right to use, modify, copy and distribute OpenManage under these terms instead of the AGPL, including in closed-source products.
+- Bug-fix target: the licensor will make best efforts to deliver a fix for a bug you report within 7 days. This is a target, not a guarantee. No other remedy is promised.
+
+## What you do not get
+
+- Warranty, uptime guarantee, or support SLA beyond the bug-fix target.
+- The OpenManage name or logos as your trademark. You may say your product "includes OpenManage".
+- Rights to third-party components. Dependencies keep their own licenses, listed in their packages.
+- Any right to relicense OpenManage itself or to sell it as a stand-alone competing product under a different name.
+
+## Liability
+
+The software is provided "as is". The warranty disclaimer and limit of liability in sections 15 and 16 of the AGPL apply to the commercial license in full. The licensor's total liability is limited to the amount you paid.
+
+## Termination
+
+The license ends if you materially breach it and do not fix the breach within 30 days of written notice. It ends at once if you claim OpenManage infringes your patents. Copies you received before termination under the AGPL stay under the AGPL.
+
+## Order, payment and contact
+
+- **Licensor:** [ENTITY]
+- **Contact (orders, licensing, bug reports):** [CONTACT]
+- **Payment:** [PAYMENT]. Send the invoice name and organization to the contact address. The license starts on payment and is confirmed by email, which is your proof of license.
+
+## Governing law
+
+This license follows the laws of [JURISDICTION], and its courts have exclusive jurisdiction, unless your local law requires otherwise.
 
 ## Donations
 
-Donations are welcome and do not grant commercial rights.
+Donations are welcome and grant no commercial rights.
 
 ## Contributions
 
-Contributions are accepted under the AGPL. To let the author keep offering the commercial license, a contributor must also grant the author the right to relicense the contribution under commercial terms (CLA, see [CONTRIBUTING.md](CONTRIBUTING.md)). Contributions without that grant are not merged.
-
-## Fill-in before publishing (author)
-
-- [ENTITY: legal name of the licensor]
-- [CONTACT: licensing email]
-- [GOVERNING LAW / JURISDICTION: set by lawyer]
-- [PAYMENT LINK / PROVIDER TBD]
+Contributions are accepted under the AGPL. The contributor must also grant the licensor the right to relicense the contribution under commercial terms ([CONTRIBUTING.md](CONTRIBUTING.md)). Contributions without that grant are not merged.
