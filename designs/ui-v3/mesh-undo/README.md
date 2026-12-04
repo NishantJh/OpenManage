@@ -1,0 +1,1 @@
+Undo Wi-Fi link button on the Link by Wi-Fi card. compare-*: mockup left (spec markup from kit classes), build right. Simple (`?ap_only`) and Expert, light/dark, 1440/390, stress demo (`?ob6-link&mesh-undo&stress`). 390 shots are clipped at the phone tab bar, so the button sits under it; see 1440 for the button.
