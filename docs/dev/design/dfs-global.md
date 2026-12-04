@@ -1,120 +1,135 @@
 # DFS for every country
 
-Status: design, 2026-12-04. Replaces the India-only IN4 step of [dfs-india](dfs-india.md). IN1-IN3 stay (built dark) and become G1 and the apply path here. Owner asked: DFS must work for users in any country, India included, and OpenManage may fetch rule data after install.
+Status: design, 2026-12-04, revised the same day after an Opus review (4 blockers, 8 should-fix, all applied). Replaces the India-only IN4 step of [dfs-india](dfs-india.md). IN1-IN3 stay (built dark) and become part of G1 and the apply path here. Owner asked: DFS must work for users in any country, India included, and OpenManage may fetch rule data after install.
 
 ## 1. Goal and rule
 
-Goal: on any OpenWrt device, in any country, DFS channels work when the law of the device's country allows them and the radio can do radar detection; otherwise OpenManage says why in one plain line and offers the fix if one exists.
+Goal: on any OpenWrt device, in any country, DFS channels work when the law of the device's country allows them and the radio can do radar detection. Otherwise OpenManage says why in one plain line and offers the fix if one exists.
 
-Rule: **OpenManage never decides what is legal.** The source is the Linux `wireless-regdb` (ISC), applied for the country the admin set. OpenManage only (a) reads what each device already knows, (b) keeps that database current with signed upstream releases, and (c) fills one narrow kind of gap, a missing radar region, only from a cited, owner-reviewed rule. It never adds bands, never raises power, never changes a country code.
+Rule: **OpenManage never decides what is legal.** The source is the Linux `wireless-regdb` (ISC), applied for the country the admin confirmed. OpenManage only (a) reads what each device already knows, (b) can install signed upstream releases, and (c) fills one narrow kind of gap, a missing radar region, only from a cited, owner-reviewed rule. It never adds bands, never raises power, never picks a country itself.
+
+Most of the benefit is G1 (reading and explaining): most countries already have a radar region upstream, so DFS works for them once the gate opens. Layers 3-4 are for stale databases and gaps like India.
 
 ## 2. Why the old plan fails
 
-- It fixes one country. Upstream `db.txt` has other countries with DFS flags but no region tag (count not yet measured: kernel.org was not reachable from this session; G0 measures it).
+- It fixes one country. Upstream has other countries with DFS flags but no region tag (count not yet measured; kernel.org was not reachable from this session; G0 measures it).
 - IN4 hand-built a patched file per country. That does not scale, and no one keeps it current.
-- Devices run old regdb builds. A user on an old release misses upstream fixes that already exist.
-- It ignores radios that cannot do DFS at all (driver without radar detection) and drivers that keep their own rules (self-managed regdom), so users would see the same confusing failure on other hardware.
+- Devices run old regdb builds and miss upstream fixes that already exist.
+- It ignores radios that cannot do radar detection and drivers that keep their own rules, so users would see the same confusing failure on other hardware.
 
 ## 3. Facts (with sources)
 
 - `country IN` has `DFS` on 5250-5350 and 5470-5725 MHz but no region tag, so the kernel reports `DFS-UNSET` and refuses CAC ([2025 patch showing the block](https://lists.infradead.org/pipermail/wireless-regdb/2025-July/001756.html); lab L2, 2026-11-29). Maintainers asked "what about the DFS region?" and did not decide ([2024-07](https://lists.infradead.org/pipermail/wireless-regdb/2024-July/001553.html)). March 2026 IN patches cover lower 6 GHz only ([2026-03](https://lists.infradead.org/pipermail/wireless-regdb/2026-March/001837.html)).
-- India's rule is G.S.R. 1048(E), 22 Oct 2018 ([DoT list](https://dot.gov.in/hi/spectrum-management/2457?page=6)); regdb IN was synced to it in 2019 ([patch](https://lore.kernel.org/linux-wireless/20190209101947.4876-1-nbd@nbd.name/)). A 2023 maintainer review says both bands need DFS and TPC, and the PSD limit keeps EIRP under the TPC threshold ([review](https://lore.kernel.org/all/ZBnde5f7JuORq1PX@do-x1extreme/)). Secondary sources say the gazette text requires "DFS and/or TPC" without naming ETSI or FCC. **Not verified against the gazette PDF** (owner step O2).
-- Upstream signs `regulatory.db` with a detached `regulatory.db.p7s`; kernels with `CFG80211_REQUIRE_SIGNED_REGDB` check it against built-in maintainer keys ([kernel commit](https://lore.kernel.org/all/20171009095018.5289-5-johannes@sipsolutions.net/)). OpenWrt loads an unsigned `/lib/firmware/regulatory.db` (dfs-india §2; lab check G0). So on OpenWrt **OpenManage must verify the signature itself** before it installs anything.
-- Kernel 4.15+ can reload the database without reboot (`iw reg reload`). Whether OpenWrt 23.05-25.12 drivers re-apply it to running radios is not verified (lab G0).
+- India's rule is G.S.R. 1048(E), 22 Oct 2018 ([DoT list](https://dot.gov.in/hi/spectrum-management/2457?page=6)); regdb IN was synced to it in 2019 ([patch](https://lore.kernel.org/linux-wireless/20190209101947.4876-1-nbd@nbd.name/)). A 2023 maintainer review says both bands need DFS and TPC, and the PSD limit keeps EIRP under the TPC threshold ([review](https://lore.kernel.org/all/ZBnde5f7JuORq1PX@do-x1extreme/)). Secondary sources say the gazette requires "DFS and/or TPC" without naming ETSI or FCC. **Not verified against the gazette PDF** (owner step O2).
+- Upstream signs `regulatory.db` with a detached `regulatory.db.p7s`; kernels with `CFG80211_REQUIRE_SIGNED_REGDB` check it against built-in maintainer keys ([kernel commit](https://lore.kernel.org/all/20171009095018.5289-5-johannes@sipsolutions.net/)). The `.p7s` carries no version or date, and `db.txt` is not signed. OpenWrt loads `/lib/firmware/regulatory.db` without a signature (dfs-india §2). So on OpenWrt **OpenManage must verify the signature itself and protect against downgrades**.
+- To check in G0 (unverified, from memory): OpenWrt's `wireless-regdb` package carries patches (for example a world-domain 5 GHz patch), so stock OpenWrt `regulatory.db` is not upstream bytes. Releases are published as `wireless-regdb-<date>.tar.xz` plus a PGP `.tar.sign`, not as loose `.db` files. Kernel 4.15+ supports `iw reg reload`; whether OpenWrt's `iw` build has it, whether any target builds the db into the kernel, and whether running hostapd picks up new channel flags are unknown.
+- cfg80211 keeps one regulatory domain per system, so all radios on a device share one country.
+- Weather channels 120-128 are refused by **project policy**, not law (rules differ by country; FCC now allows them).
 
 ## 4. Design: four layers
 
-Each layer works alone. Lower layers never wait on higher ones. All run offline.
+Each layer works alone; lower layers never wait on higher ones; all run offline.
 
-### Layer 1. Country is set by the admin, not guessed
+### Layer 1. Country is confirmed by the admin, not guessed
 
-- One fleet country, asked once in setup (already in `setup_profiles.go` as `country`), with a per-device override for devices abroad. The picker defaults to the browser locale but the admin must confirm.
-- **No IP geolocation.** VPNs, CGNAT and travel make it wrong, and a wrong guess changes legal limits.
-- Devices whose `wireless.<radio>.country` differs from the fleet country get a Wi-Fi > Channels warning with a one-click fix through the normal safe-change flow. Unset country (`00`, world) means DFS off and a plain "Set your country" line.
+- One fleet country, asked once in setup (`setup_profiles.go` already has `country`), with a per-device override for devices abroad. **One country per device**: radios on the same device can never differ.
+- **No default and no guessing.** No IP geolocation (VPN, CGNAT, travel) and no browser-locale default (`en-US` is common worldwide). The admin picks from the list.
+- A device whose `wireless.<radio>.country` differs from the confirmed country gets a Wi-Fi > Channels warning with a one-click fix through the normal safe-change flow. The fix only ever writes the admin-confirmed country.
+- Unset country (`00`, world) means DFS off and one line: "Set your country".
 
 ### Layer 2. Read what each radio can do (no device change)
 
-Extend the IN1 read (`iw reg get` + `iw phy`) into one per-radio **DFS status**, stored in `wifi_channel_state`:
+Extend the IN1 read (`iw reg get` + `iw phy`) into per-radio **DFS flags** stored in `wifi_channel_state`. Several can be true at once; the UI shows the first by this precedence:
 
-| Status | Detected by | DFS? | Plain line |
+| Flag | Detected by | DFS? | Plain line |
 |---|---|---|---|
-| `ready` | region `ETSI`/`FCC`/`JP`, radar widths in `iw phy` interface combinations, channel flags read | yes | none |
-| `no_radar` | driver lists no radar detect widths | no | "This radio cannot check for radar, so it cannot use DFS channels." |
-| `self_managed` | phy has its own regdom in `iw reg get` (firmware rules) | follow the phy's own flags only | Expert only: "Rules come from the radio's firmware." |
-| `region_unset` | region `UNSET` for a country with DFS-flagged rules | no, unless Layer 4 fix | "Your country's radar rules are missing from this device. [Fix available / No fix yet]" |
-| `stale_db` | device regdb older than the newest verified upstream, and the newer one changes this country | as today | "Newer Wi-Fi rules are available." |
 | `unknown` | read failed | no (fail closed) | "Could not read radio rules." |
+| `world` | country `00` or unset | no | "Set your country." |
+| `no_dfs_bands` | country has no DFS-flagged rules | n/a | none |
+| `no_radar` | no radar detect widths in the interface combination for the configured mode (AP, AP+STA, mesh) and width | no | "This radio cannot check for radar in this setup, so it cannot use DFS channels." |
+| `self_managed` | phy marked self-managed in `iw reg get` (firmware rules) | per the phy's own flags only; Layers 3-4 do nothing | Expert: "Rules come from the radio's firmware." |
+| `eeprom_regd` | phy has its own `phy#N` domain (ath9k/ath10k EEPROM), not self-managed: rules are the intersection with the country | per the intersected flags | Expert: "The radio's built-in rules also apply." |
+| `region_unset` | region `UNSET` while the country has DFS-flagged rules | no, unless a Layer 4 fix | "Your country's radar rules are missing on this device. [Fix available / No fix yet]" |
+| `stale_db` | device db hash is a known upstream release older than the newest verified one, and the newer one changes this country | as read | "Newer Wi-Fi rules are available." |
+| `ready` | region `ETSI`/`FCC`/`JP` and none of the above blocks | yes | none |
 
-Per-channel flags (allowed, `no IR`, radar, max power, CAC time) come from `iw phy` and stay the only channel list (DFS1). Weather channels 120-128 stay refused everywhere.
+Per-channel flags (allowed, `no IR`, radar, max power, CAC time) from `iw phy` stay the only channel list (DFS1). Mesh backhaul, VLAN SSID, setup profiles and the advisor stay non-DFS (dfs-india §7).
 
-### Layer 3. Keep the database current (signed upstream only)
+### Layer 3. Signed upstream releases
 
-- **Bundled copy.** Each OpenManage release image carries the newest upstream `regulatory.db` + `.p7s` + `db.txt`, verified at build time in CI. Offline installs always have a known-good copy no older than the app.
-- **Optional online check.** Admin switch "Check for new Wi-Fi rules" (off by default; on in Simple setup with one line of explanation). Weekly fetch from `mirrors.edge.kernel.org/pub/software/network/wireless-regdb/` over HTTPS. Accept only if the `.p7s` verifies against maintainer certs pinned in the binary (`wens`, `sforshee`), the version is newer, and it parses. Anything else: keep the old copy, log, no alert spam. A fetched release (a few KB with its `.p7s`) is stored in one additive `regdb_releases` table, so it survives image pulls; the server re-verifies it on every use.
-- **Install on a device**, only user-started (or by an opt-in rule, as other auto rules):
-  1. Prefer the package manager (`opkg`/`apk upgrade wireless-regdb`) when the device's feed has a newer build. Package stays the owner of the file.
-  2. Else write the verified file through a typed fixed operation; keep the stock file as `regulatory.db.om-orig`.
-  3. Reload: `iw reg reload`; if G0 shows radios do not pick it up, ask for a user-started reboot.
-  4. Health: `iw reg get` parses, every radio that was up is `ENABLED` again, the country and its channel list match the preview. Else restore the original, reload, report.
-- **Preview** shows a per-country diff, only for the device's country: bands, power, DFS flags, region. A diff that **adds a band or raises power** for that country is shown as such (it is upstream law, but the admin should see it).
-- A later `wireless-regdb` package upgrade or firmware flash replaces the file. OpenManage detects the hash change on poll and shows "Wi-Fi rules were reset by an update" with one-click reapply. Never silent.
+**G3a, server side (no device writes):**
+- **Bundled copy in the repo.** `internal/regdb/` holds the upstream release files (`regulatory.db`, `.p7s`, version) and `releases.json`: an ordered list of known upstream releases with their sha256. Updated by PR like code; CI only verifies (no network fetch at build, builds stay reproducible).
+- **Optional online check** (Expert switch, off by default, O3). Weekly fetch of the release tarball and its `.tar.sign` from the kernel.org mirror. Accept only if: the PGP signature verifies against maintainer keys pinned in the binary; the inner `.p7s` verifies against the pinned maintainer public keys (key match, certificate expiry ignored, since upstream certs can be old); the release date is newer than every known one (no downgrade); it parses. Anything else: keep the old copy, one log line, Expert shows the reason. An accepted release goes into one additive `regdb_releases` table and is re-verified on every use. Key rotation arrives only through an OpenManage release.
+- **Parsing:** every preview and diff is built by parsing the signed binary `regulatory.db`, never the unsigned `db.txt`. Dependencies (PKCS#7, OpenPGP, xz) are picked and audited in G3a, or a minimal verifier is written; record the choice here.
 
-### Layer 4. Known gaps: cited radar-region notes
+**G3b, install on a device** (user-started or by an opt-in rule; only after G0 answers the open facts):
+- Refused when: any radio's country is `00`/unset; the phy is `self_managed`; G0 shows the target builds the db into the kernel; the device has a Wi-Fi uplink or mesh role, until the lab proves the device-side revert below.
+- **Preview** diffs the whole database against the device's current one (all countries, 2.4, 5 and 6 GHz including LPI/NO-IR and power), with the device's own country first. Where the stock OpenWrt file differs from upstream (patched world domain), the preview says so.
+- Prefer the package manager (`opkg` on 23.05/24.10, `apk` on 25.12) when the device's own feed has a newer `wireless-regdb`; else write the file through a typed fixed operation: fixed path, size cap, write to a temp file, check sha256 on the device, `mv` into place. Keep the previous file as `/lib/firmware/regulatory.db.om-orig` and record whether `/rom/lib/firmware/regulatory.db` exists. Never add the file to `/lib/upgrade/keep.d`, so a sysupgrade cannot carry a stale file.
+- **Device-side revert timer:** a bad database drops cfg80211 to the world domain and can stop the 5 GHz uplink, so the server's 60 s rollback cannot reach the device. Before reload or reboot, OpenManage installs a run-once init script and a timer on the device that restore `.om-orig` and reload unless the server confirms within the window. It runs again after a reboot. The server confirms only after health passes.
+- Reload: `iw reg reload`; if G0 shows radios do not pick it up, a user-started reboot.
+- Health: `iw reg get` parses; country and region per phy match the preview; every radio that was up is `ENABLED`; uplink and SSH reachable. Else the timer restores the original.
+- After an install or Undo, `wifi_channel_state` and auto channel re-read before any DFS decision (`revalidateACDecisions` in `auto_channel_run.go` uses the stored region today).
+- A later package upgrade or firmware flash replaces the file. OpenManage sees the hash change on poll and shows "Wi-Fi rules were reset by an update" with one-click reapply. Never silent.
+
+### Layer 4. Cited radar-region notes for gaps
 
 For countries where upstream has DFS flags but no region (IN today):
 
-- A small data file in the repo, `internal/regnotes/regnotes.json`: per country, the region (`ETSI`/`FCC`/`JP`), the rule's name and URL, the clause quoted, reviewer and date, upstream patch link, and `state` (`proposed`, `verified`, `upstream`). Changes go through a normal PR with the owner's review, like code.
-- Only `verified` entries offer a fix. The fix builds a database from the **same verified upstream `db.txt`** with exactly one change: the region tag on that country's line. Build is deterministic (`db2fw` logic in Go, same output as upstream for an unchanged `db.txt`; CI checks this). Any other difference is a build failure.
-- Why this is legally narrow: setting a region only turns radar detection **on** for bands the law and upstream already list with DFS. It adds no band and no power.
-- When upstream gains the region (`state: upstream`), Layer 3 covers it and the note is removed in the next release; installed devices get offered the plain upstream file instead.
-- Delivery: notes ride inside OpenManage releases. Optional later step (G6) if releases are too slow: fetch a signed notes file from GitHub releases, ed25519 key pinned in the binary, version must increase, offline-safe. Not v1.
-- OpenManage also drafts the upstream patch text per note; the owner sends it.
+- `internal/regnotes/regnotes.json`, changed only by PR with the owner's review: country, region (`ETSI`/`FCC`/`JP`), rule name and URL, the quoted clause, TPC note, reviewer and date, upstream patch link, `state` (`proposed`, `verified`, `upstream`).
+- Only `verified` entries offer a fix. The fix rebuilds the database from the parsed signed upstream release with exactly one change: the region of that country. A deterministic Go builder; CI checks that an unchanged input rebuilds byte-identical to upstream and that the fixed output differs only in that one region. Any other difference fails the build.
+- **Legal meaning, stated plainly:** `UNSET` means no transmitting on DFS channels at all. Setting a region makes transmitting there possible, and it chooses which radar patterns the radio detects. A wrong region is a legal breach. That is why only a `verified` note with the cited rule ships, and why O2 must also confirm TPC is met (OpenWrt has no TPC; the 2023 review says the PSD limit keeps EIRP below the TPC threshold for IN).
+- Installed through the same G3b steps, timer and Undo. The file is not upstream-signed; the trust is the signed upstream input plus the reviewed one-line change plus the CI equality check.
+- When upstream gains the region (`state: upstream`), Layer 3 covers it and the note goes away in the next release.
+- Delivery rides in OpenManage releases. Optional later (G6): a signed notes file from GitHub releases (ed25519 key pinned, version must increase). OpenManage also drafts the upstream patch text; the owner sends it.
 
 ## 5. Failure and rollback
 
-- Every device write follows the safe-change flow: preview, encrypted backup, typed device name, apply, verify over a fresh SSH connection, rollback on failure, audit, Undo.
-- Undo for Layers 3-4 restores `regulatory.db.om-orig` (or reinstalls the feed's package version) and reloads.
-- A radio that does not come back after reload or reboot: restore and reboot once (user-started); outcome names it.
-- Server offline or kernel.org down: bundled copy only, nothing breaks, status shows the copy's date.
-- Signature, parse or diff check fails: nothing is installed; one log line, Expert shows the reason.
+- Every device write follows the safe-change flow (preview, encrypted backup, typed device name, apply, fresh-SSH verify, audit, Undo) plus the device-side revert timer for any database change.
+- Undo restores `.om-orig` (or the feed's package version) and reloads, under the same timer.
+- Server offline or kernel.org down: bundled copy only, nothing breaks, the status shows its date.
+- Signature, downgrade, parse or diff check fails: nothing is installed.
 - DFS channel apply keeps DFS2/IN3 (180 s window, 202 + detached finish, radar move confirmed as is).
 
 ## 6. UI (Simple and Expert, mockup first per ui-build-standard)
 
-- **Wi-Fi > Channels:** one "DFS" row per radio with the status line from §4 Layer 2. Simple: a single card when anything needs action, one button ("Update Wi-Fi rules" or "Turn on radar rules for India"), Why? drawer with the cited rule and the plain "OpenManage does not change your country or power". Expert: region, regdb version and date, source (stock, upstream, upstream + note), diff, Undo.
-- **Setup wizard:** country step (Layer 1) with the confirm, and a one-line DFS result per device after the read.
+- **Wi-Fi > Channels:** one "DFS" line per radio from the Layer 2 precedence. Simple: one card only when something needs action, one button ("Update Wi-Fi rules" or "Turn on radar rules for India"), Why? drawer with the cited rule and "OpenManage does not change your country or power". Expert: flags, region, db version and source (stock, upstream, upstream + note), full diff, Undo.
+- **Setup wizard:** country step with no default, then one DFS line per device after the read.
 - **Settings > Wi-Fi rules** (Expert): online check switch, last check, bundled version.
 - Replaces the IN2 line "A fix is planned." with the real status.
 
-## 7. Slices (one PR each, dark behind `dfsUnlocked` unless noted)
+## 7. Slices (one PR each; dark behind `dfsUnlocked` unless noted)
 
 | Slice | What | Done when |
 |---|---|---|
-| G0 | Desk + lab facts: measure upstream countries with DFS but no region; on AX23 check unsigned load, `iw reg reload` effect, `self_managed`/`no_radar` output. Docs only. | numbers + outputs recorded here |
-| G1 | Layer 2 status (extends IN1), store + API field, fail closed. Not gated (read-only). | table tests per status, fake-router |
-| G2 | Layer 1: fleet country, per-device override, mismatch warning. | wizard + Channels tests |
-| G3 | Layer 3: bundled verified db, CI verify, optional online check, p7s verify, install/reload/health/Undo, overwrite detection. | fake-router + lab apply/undo |
-| G4 | Layer 4: `regnotes.json`, deterministic builder, CI equality check, fix flow, upstream patch draft. Ships with no `verified` entry until O2. | builder test, lab IN on AX23 |
+| G0 | Desk + lab facts: countries with DFS but no region; OpenWrt package patches vs upstream; unsigned load, built-in db, `iw reg reload` in OpenWrt `iw`, hostapd pick-up; `self_managed`/`eeprom_regd`/`no_radar` output on AX23 and R5S. Docs only. | answers recorded in §3 |
+| G1 | Layer 2 flags (extends IN1), store + API, fail closed. Read-only, not gated. | table tests per flag, fake-router |
+| G2 | Layer 1: confirmed country, one per device, mismatch warning. | wizard + Channels tests |
+| G3a | Bundled db + `releases.json`, CI verify, optional online check, PGP + p7s verify, downgrade guard, `stale_db`. No device writes. | unit tests incl. downgrade and bad signature |
+| G3b | Device install, revert timer, reload, health, Undo, overwrite detection. After G0. | fake-router + lab L2b |
+| G4 | Layer 4 notes + builder + CI equality check. Ships with no `verified` entry until O2. | builder tests, lab L2c |
 | G5 | UI for G1-G4, mockup\|build side by side. | screenshots, empty "Differs" list |
 | G6 | (later, optional) signed notes fetch. | owner asks |
 
-Order: G0, G1, G2 (parallel), G3, G4, G5. G1 and G3 alone fix most countries; G4 adds IN-type gaps.
+Order: G0 and G1 first (G1 is the biggest win), G2, G3a, then G3b and G4 only after G0, then G5 per slice.
 
 ## 8. Lab (one run at a time, AX23 only, ask before device writes)
 
-1. L2a: country DE (ETSI, no patch needed), channel 100 through the editor: proves the DFS2/IN3 path. Flip `dfsUnlocked` on this alone if it passes and G1 refuses `region_unset` cleanly.
-2. L2b (after G3): upstream db install, reload, health, Undo, package-upgrade overwrite warning.
+1. L2a: country DE (ETSI, no change needed), channel 100 through the editor: proves the DFS2/IN3 path. If it passes and G1 refuses `region_unset` cleanly, flip `dfsUnlocked`.
+2. L2b (after G3b): install, reload, health, Undo; pull power during the window and prove the revert timer restores the file after boot; package-upgrade overwrite warning.
 3. L2c (after G4 + O2): country IN with the verified note; channel 100 reaches `ENABLED`; Undo returns `DFS-UNSET`.
 
-## 9. Owner decisions
+## 9. Owner decisions (defaults applied, 2026-12-04)
 
-1. O1: Approve Layer 4 at all (OpenManage ships cited region notes that upstream lacks). Recommended yes, verified entries only.
-2. O2: India region. Read G.S.R. 1048(E) PDF; if it names EN 301 893 or matches ETSI DFS, `IN = ETSI`. Until then IN shows "No fix yet".
-3. O3: Online rule check default: off in Expert, on in Simple setup (recommended), or always off.
+The owner said to go with the review's suggestions, so these defaults stand until the owner says otherwise:
+1. O1: Layer 4 is in, `verified` entries only.
+2. O2: India region stays open until the G.S.R. 1048(E) PDF is read (DFS method and TPC). Until then IN shows "No fix yet".
+3. O3: The online rule check is off by default (Expert switch). The bundled copy updates with each release.
 
 ## 10. Hard rules
 
-- Never change a country code, never add a band, never raise power beyond upstream.
-- Never install an unsigned or unverified database; never auto-install without an opt-in rule.
-- Never use IP location for regulatory choices.
+- Never pick a country; only write the one the admin confirmed. Never add a band or raise power beyond upstream.
+- Install only upstream-signed databases, or upstream bytes plus one cited region change that passed the CI equality check. Never install a database older than the device's current known release.
+- Every database change on a device runs under the device-side revert timer.
+- Never use IP location or browser locale for regulatory choices.
 - Fail closed on any unread or unknown state. SSIDs, passwords and clients as in ext-dfs.
