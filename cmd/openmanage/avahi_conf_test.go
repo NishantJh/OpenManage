@@ -24,6 +24,10 @@ func TestAvahiINIEditAndRevert(t *testing.T) {
 	if !strings.Contains(on, "rlimit-core=0") || !strings.Contains(on, "#enable-reflector=no") {
 		t.Fatalf("unrelated lines lost:\n%s", on)
 	}
+	other := avahiPlanFromState(avahiState{Status: avahiStatusDisabled, Content: "[server]\nallow-interfaces=br-lan,eth9\n"}, []string{"br-lan", "br-lan.30"})
+	if v, _ := iniGet(avahiEnabledContent("[server]\nallow-interfaces=br-lan,eth9\n", other), "server", "allow-interfaces"); v != "br-lan,br-lan.30" {
+		t.Fatalf("other interfaces kept: %q", v)
+	}
 	if avahiEnabledContent(on, spec) != on {
 		t.Fatal("enabling twice changed the file")
 	}

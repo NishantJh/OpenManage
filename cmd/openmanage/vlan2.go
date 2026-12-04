@@ -473,6 +473,13 @@ func (a *app) startVLAN2(w http.ResponseWriter, r *http.Request, undo bool) {
 			return
 		}
 	}
+	if !undo && run.Avahi != nil {
+		lan, dev := vlanplan.MDNSInterfaces(cfg, run.Network)
+		if len(run.Avahi.Interfaces) != 2 || run.Avahi.Interfaces[0] != lan || run.Avahi.Interfaces[1] != dev {
+			writeError(w, http.StatusConflict, "the network interfaces changed since this preview; preview again")
+			return
+		}
+	}
 	ops := run.Ops
 	if undo {
 		ops = run.UndoOps

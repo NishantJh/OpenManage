@@ -53,6 +53,10 @@ const avahiRestoreShell = avahiVars + `if [ -f "$C.om-bak" ]; then mv "$C.om-bak
 
 const avahiDisarmShell = `if [ -f /tmp/om-avahi.pid ]; then read -r k < /tmp/om-avahi.pid; case "$k" in ''|*[!0-9]*) ;; *) kill "$k" 2>/dev/null;; esac; rm -f /tmp/om-avahi.pid; fi`
 
+// avahiBusyShell refuses to arm while an earlier restore timer is still pending, so two
+// runs never share one backup.
+const avahiBusyShell = `if [ -f /tmp/om-avahi.pid ]; then read -r k < /tmp/om-avahi.pid; case "$k" in ''|*[!0-9]*) ;; *) kill -0 "$k" 2>/dev/null && exit 1;; esac; fi`
+
 var (
 	// Output: first line "missing", "enabled" or "disabled" (init script state), then the file.
 	opAvahiRead = operation{
@@ -62,15 +66,15 @@ var (
 			`if "$I" enabled; then echo enabled; else echo disabled; fi; cat "$C"`,
 	}
 	opAvahiArm = avahiOperation("avahi_conf_arm", "Back up avahi-daemon settings and arm restore timer",
-		avahiVars+"read -r n || exit 1\numask 077\nrm -f \"$C.om-bak\"\ncp \"$C\" \"$C.om-bak\" || exit 1\n"+
+		avahiVars+"read -r n || exit 1\n"+avahiBusyShell+"\numask 077\nrm -f \"$C.om-bak\"\ncp \"$C\" \"$C.om-bak\" || exit 1\n"+
 			`if "$I" enabled; then echo enabled; else echo disabled; fi > /tmp/om-avahi.state`+"\n"+
-			`( sleep "$n"; `+avahiRestoreShell+` ) </dev/null >/dev/null 2>&1 &`+"\necho $! > /tmp/om-avahi.pid")
+			`( sleep "$n"; `+avahiRestoreShell+`; rm -f /tmp/om-avahi.pid ) </dev/null >/dev/null 2>&1 &`+"\necho $! > /tmp/om-avahi.pid")
 	opAvahiWrite = avahiOperation("avahi_conf_write", "Write avahi-daemon settings",
 		avahiVars+`umask 022; t="$C.om-new"; { cat > "$t" && chmod 644 "$t" && mv "$t" "$C"; } || { rm -f "$t"; exit 1; }`)
 	opAvahiStart = avahiOperation("avahi_service_start", "Enable and restart avahi-daemon",
 		avahiVars+`"$I" enable && "$I" restart`)
 	opAvahiStop = avahiOperation("avahi_service_stop", "Disable and stop avahi-daemon",
-		avahiVars+`"$I" disable; "$I" stop; true`)
+		avahiVars+`"$I" disable; "$I" stop; sleep 1; if "$I" running; then exit 1; fi`)
 	opAvahiRunning = avahiOperation("avahi_service_running", "Check avahi-daemon is running",
 		avahiVars+`for i in 1 2 3 4 5 6; do "$I" running && exit 0; sleep 1; done; exit 1`)
 	opAvahiRestore = avahiOperation("avahi_conf_restore", "Restore avahi-daemon settings",
@@ -203,16 +207,6 @@ func iniDelete(content, section, key string) string {
 	return strings.Join(append(lines[:loc.keyLine], lines[loc.keyLine+1:]...), "\n")
 }
 
-func avahiCSV(v string) []string {
-	var out []string
-	for _, p := range strings.Split(v, ",") {
-		if p = strings.TrimSpace(p); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
 // avahiPlanFromState records the prior values and builds the spec for a preview.
 func avahiPlanFromState(st avahiState, ifaces []string) avahiSpec {
 	spec := avahiSpec{Interfaces: ifaces, BeforeHash: pskHash([]byte(st.Content)), WasEnabled: st.Status == avahiStatusEnabled}
@@ -221,22 +215,10 @@ func avahiPlanFromState(st avahiState, ifaces []string) avahiSpec {
 	return spec
 }
 
-// avahiEnabledContent turns the reflector on for the spec's interfaces, keeping any
-// interfaces already allowed.
+// avahiEnabledContent turns the reflector on for the spec's interfaces only.
 func avahiEnabledContent(content string, spec avahiSpec) string {
-	allow := avahiCSV(spec.PriorAllow)
-	for _, want := range spec.Interfaces {
-		found := false
-		for _, have := range allow {
-			if have == want {
-				found = true
-			}
-		}
-		if !found {
-			allow = append(allow, want)
-		}
-	}
-	content = iniSet(content, "server", "allow-interfaces", strings.Join(allow, ","))
+	// Exactly the LAN and the chosen network, never any other interface already listed.
+	content = iniSet(content, "server", "allow-interfaces", strings.Join(spec.Interfaces, ","))
 	return iniSet(content, "reflector", "enable-reflector", "yes")
 }
 
