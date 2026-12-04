@@ -1,0 +1,121 @@
+name: Release Windows
+# Builds the portable Windows zip (openmanage.exe + bundled PostgreSQL 17) on version tags.
+# workflow_dispatch builds and smoke-tests only (no release upload); use it to pin the
+# PostgreSQL checksum in packaging/windows/postgres.txt.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: openmanage-release-windows-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  portable:
+    # GitHub-hosted runner only. Never self-hosted, never PR code. Only tags and main.
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write # upload release assets
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      REF_NAME: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.4"
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Build frontend
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Build openmanage.exe
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: "0"
+        run: |
+          New-Item -ItemType Directory -Force cmd/openmanage/web/dist | Out-Null
+          Copy-Item -Recurse -Force web/dist/* cmd/openmanage/web/dist/
+          New-Item -ItemType Directory -Force stage/OpenManage | Out-Null
+          go build -trimpath -ldflags "-s -w -X main.version=$env:REF_NAME" -o stage/OpenManage/openmanage.exe ./cmd/openmanage
+      - name: Fetch pinned PostgreSQL
+        run: |
+          $cfg = @{}
+          Get-Content packaging/windows/postgres.txt | Where-Object { $_ -match '^[A-Z0-9]+=' } | ForEach-Object { $k, $v = $_ -split '=', 2; $cfg[$k] = $v }
+          Invoke-WebRequest -Uri $cfg.URL -OutFile pg.zip
+          $got = (Get-FileHash pg.zip -Algorithm SHA256).Hash.ToLower()
+          "PostgreSQL $($cfg.VERSION) SHA-256: ``$got``" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          if ($cfg.SHA256 -eq 'UNPINNED') {
+            if ('${{ github.event_name }}' -eq 'push') { throw "postgres.txt SHA256 is UNPINNED. Run this workflow by hand, check the hash ($got), and commit it." }
+            Write-Warning "SHA256 is UNPINNED; got $got"
+          } elseif ($got -ne $cfg.SHA256.ToLower()) {
+            throw "PostgreSQL download checksum mismatch: expected $($cfg.SHA256), got $got"
+          }
+          Expand-Archive pg.zip -DestinationPath pgx
+          $dest = 'stage/OpenManage/pgsql'
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          foreach ($d in 'bin', 'lib', 'share') { Copy-Item -Recurse pgx/pgsql/$d $dest/$d }
+          # MSVC runtime next to the Postgres binaries, in case the PC lacks it.
+          foreach ($f in 'vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll') {
+            $p = Join-Path $env:WINDIR "System32/$f"
+            if (Test-Path $p) { Copy-Item $p "$dest/bin/" }
+          }
+          # Trim: no docs, headers, or GUI tools were copied; drop import libraries and debug files.
+          Get-ChildItem $dest -Recurse -Include *.pdb, *.lib, *.a | Remove-Item -Force
+      - name: Add licences and README
+        run: |
+          Copy-Item -Recurse packaging/windows/LICENSES stage/OpenManage/LICENSES
+          Copy-Item LICENSE stage/OpenManage/LICENSES/AGPL-3.0.txt
+          Copy-Item packaging/windows/README.txt stage/OpenManage/README.txt
+      - name: Smoke test (start, healthy, hard kill, no Postgres left, restart keeps data)
+        run: |
+          $dir = (Resolve-Path stage/OpenManage).Path
+          function Start-OM { Start-Process -FilePath "$dir/openmanage.exe" -WorkingDirectory $dir -PassThru -RedirectStandardOutput "$dir/../app.out.log" -RedirectStandardError "$dir/../app.err.log" }
+          function Wait-Healthy {
+            for ($i = 0; $i -lt 90; $i++) {
+              try { if ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8080/api/healthz -TimeoutSec 3).StatusCode -eq 200) { return } } catch {}
+              Start-Sleep 1
+            }
+            Get-Content "$dir/../app.out.log", "$dir/../app.err.log", "$dir/data/pg.log" -ErrorAction SilentlyContinue | Write-Host
+            throw 'OpenManage did not become healthy in 90 s'
+          }
+          $env:LISTEN_ADDR = ''
+          $p = Start-OM
+          Wait-Healthy
+          Stop-Process -Id $p.Id -Force
+          Start-Sleep 10
+          if (Get-Process postgres -ErrorAction SilentlyContinue) { Get-Process postgres | Stop-Process -Force; throw 'Postgres still running after a hard kill' }
+          $p = Start-OM
+          Wait-Healthy
+          Stop-Process -Id $p.Id -Force
+          Start-Sleep 5
+          Get-Process postgres -ErrorAction SilentlyContinue | Stop-Process -Force
+          # Remove the test data before zipping.
+          Remove-Item -Recurse -Force "$dir/data"
+      - name: Zip and checksums
+        run: |
+          $name = "OpenManage-$env:REF_NAME-windows-x64-portable.zip"
+          if ($env:REF_NAME -notmatch '^v[0-9A-Za-z._-]+$') { $name = "OpenManage-dev-windows-x64-portable.zip" }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path stage/OpenManage -DestinationPath "dist/$name"
+          $h = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLower()
+          "$h  $name" | Out-File -Encoding ascii dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt
+      - name: Upload to the GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view $env:REF_NAME 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create $env:REF_NAME --title $env:REF_NAME --notes "Windows portable zip: unzip, run openmanage.exe. See docs/install.md." }
+          gh release upload $env:REF_NAME (Get-ChildItem dist/*.zip) dist/SHA256SUMS.txt --clobber

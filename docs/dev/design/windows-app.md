@@ -5,7 +5,7 @@ Status: plan, 2026-12-04. Nothing built yet. Launch is 2026-12-05.
 ## Today
 
 - `openmanage.exe` exists (Go, `CGO_ENABLED=0`, web UI embedded). Built by hand on the owner's PC ([launch-checklist](../launch-checklist.md) step 4).
-- User must bring their own PostgreSQL 17 and set `DATABASE_URL` ([install.md](../../install.md#windows-exe)). That is the main blocker for a "just run it" app.
+- User must bring their own PostgreSQL 17 and set `DATABASE_URL` ([install.md](../../install.md#windows-portable-zip)). That is the main blocker for a "just run it" app.
 - Default listen is `:8080` (all interfaces), so Windows Firewall prompts on first run.
 - Doc bug: install.md names `OPENMANAGE_PORT` for the `.exe`; the code reads `LISTEN_ADDR`.
 

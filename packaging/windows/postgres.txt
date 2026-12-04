@@ -1,0 +1,6 @@
+# PostgreSQL 17 Windows x64 binaries bundled in the zip (EDB build). One major version only (17).
+# SHA256 is UNPINNED until the first run of release-windows.yml (workflow_dispatch) prints it
+# in the job summary. Paste it here, in a PR, after checking it against the EDB download page.
+VERSION=17.7-1
+URL=https://get.enterprisedb.com/postgresql/postgresql-17.7-1-windows-x64-binaries.zip
+SHA256=UNPINNED
