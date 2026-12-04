@@ -82,6 +82,8 @@ Production runs as Docker Compose in a Proxmox LXC (compose is image-only: `dock
 - **Not planned:** multi-site, non-OpenWrt devices (a foreign router is only recognised), switch configuration, flashing stock firmware, a terminal in the browser, host networking for the app.
 - **Release** ([operations](docs/operations.md)): this repo goes public (no separate dist repo); AGPL-3.0-or-later + paid commercial license; public container image.
 
+- **Windows app** ([windows-app](docs/dev/design/windows-app.md)), plan 2026-12-04: portable zip + installer, both bundle PostgreSQL 17 run by `openmanage.exe`. Launch: W1 launcher, W2 release CI, W3 Sandbox test, W4 docs. Day +1: service + Inno installer. Later: signing, update notice, tray, winget.
+
 ## 4. Tests remaining
 
 Nothing is marked verified without device evidence; each result is labelled Proven on device, Lab only or Not run, with date and device. Checklists: [docs/dev/roadmap.md](docs/dev/roadmap.md#4-tests-remaining).
