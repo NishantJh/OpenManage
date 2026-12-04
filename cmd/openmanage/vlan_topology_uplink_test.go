@@ -38,15 +38,6 @@ const (
 	macD  = "aa:00:00:00:00:14"
 )
 
-func behindOf(top vlanTopology, id string) string {
-	for _, l := range top.Links {
-		if l.DeviceID == id {
-			return l.BehindDeviceID
-		}
-	}
-	return "?"
-}
-
 // storedLink is a resolver-written row: child device behind parent device's port.
 func storedLink(child, parent, port, medium, state string) networkLink {
 	return networkLink{ChildKind: linkDevice, ChildID: child, ParentKind: linkDevice, ParentID: parent,
