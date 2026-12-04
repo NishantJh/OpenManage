@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh pr merge *)",
+      "Bash(gh pr edit * --add-label ci-go)",
+      "Bash(gh pr edit --add-label ci-go *)",
+      "Bash(gh api -X PUT repos/NishantJh/OpenManage/pulls/*/merge *)",
+      "Bash(gh api -X POST repos/NishantJh/OpenManage/issues/*/labels -f labels[]=ci-go)"
+    ]
+  }
+}

@@ -41,6 +41,7 @@ Production runs as Docker Compose in a Proxmox LXC (compose is image-only: `dock
 
 - **No-cable mesh (MC1, 2026-12-04):** Link by Wi-Fi can apply with no setup cable (`no_cable_ids` + typed mesh ID): all nodes armed with own 5-min rollback, peer+frames verify on every node, cabled confirmed first; one node must stay cabled ([one-button-setup](docs/dev/design/one-button-setup.md) 8.3 item 6). Lab retest pending.
 - **V10 undo fix (2026-12-04):** undo that removes `om_dnsmasq` no longer fails the dnsmasq health watch (`RemovesDnsmasq`); lab retest V10 undo pending.
+- **No-cable mesh (MC1, 2026-12-04):** Link by Wi-Fi can apply with no setup cable (`no_cable_ids` + typed mesh ID): all nodes armed with own 5-min rollback, peer+frames verify on every node, cabled confirmed first; one node must stay cabled ([one-button-setup](docs/dev/design/one-button-setup.md) 8.3 item 6). Lab found `parseMeshScan` dropped "-8.00" (Atoi); fixed with ParseFloat. Lab retest pending.
 - **Undo fixes (2026-12-04):** AP setup batches are editor batches (Settings history undo, no more 409; works after roaming was undone first); mesh undo from the app (`mesh_apply_undo`, `POST /api/network/mesh/undo`, Undo Wi-Fi link button); lab retest pending.
 - **Mesh join wizard fixes (2026-12-03):** setup-plan uses the AP's own subnet router + keeps prefix, refresh reads packages early, member pending to ready on link read, delete mesh group; SQM/setup undo 409 = #946; lab re-verify pending.
 - **Package guards read store (2026-12-03):** Wi-Fi/acme/watchcat guards read `device/package`, inventory only fallback; fixes setup-apply "Wi-Fi package not read" after plain refresh.
@@ -100,7 +101,7 @@ Nothing is marked verified without device evidence; each result is labelled Prov
 
 ## 5. Delivery rules
 
-Feature branch and small single-purpose PR for every change; CI green on the exact head before merge; plan updated when scope changes. Full rules: [AGENTS.md](AGENTS.md). PR validation skips web checks when web/ is untouched, Go checks when no Go files changed, and all heavy steps for docs-only PRs; batch small PRs. PR heavy CI runs only for the PR labelled `ci-go` (merge-queue head).
+Feature branch and small single-purpose PR for every change; CI green on the exact head before merge; plan updated when scope changes. Full rules: [AGENTS.md](AGENTS.md). PR validation skips web checks when web/ is untouched, Go checks when no Go files changed, and all heavy steps for docs-only PRs; batch small PRs. PR heavy CI runs only for the PR labelled `ci-go` (merge-queue head). `.claude/settings.json` allows `gh pr merge` and adding `ci-go` only, so auto mode needs no tap (2026-12-04).
 
 ## Docs map
 

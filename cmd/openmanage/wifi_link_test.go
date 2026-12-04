@@ -24,6 +24,15 @@ garbage
 	}
 }
 
+func TestParseMeshScanTwoDecimals(t *testing.T) {
+	t.Parallel()
+	out := "@@scan\nap phy1-ap0 aa:bb:cc:dd:ee:01 -8.00 Near\nap phy1-ap0 aa:bb:cc:dd:ee:02 -62.50 Far\n"
+	aps := parseMeshScan(out)
+	if len(aps) != 2 || aps[0].SignalDBm != -8 || aps[1].SignalDBm != -63 {
+		t.Fatalf("aps = %+v", aps)
+	}
+}
+
 func TestMeshLinkHealth(t *testing.T) {
 	t.Parallel()
 	if h := meshLinkHealthFor(nil, nil); h.Status != "unknown" {

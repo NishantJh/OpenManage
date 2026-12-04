@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -35,10 +36,12 @@ func parseMeshScan(out string) []meshScanAP {
 		if len(f) < 4 || f[0] != "ap" {
 			continue
 		}
-		sig, err := strconv.Atoi(f[3])
-		if err != nil {
+		// Real iw prints two decimals ("-8.00"); Atoi dropped every AP.
+		sigF, err := strconv.ParseFloat(f[3], 64)
+		if err != nil || math.IsNaN(sigF) || math.IsInf(sigF, 0) {
 			continue
 		}
+		sig := int(math.Round(sigF))
 		ssid := ""
 		if len(f) > 4 {
 			ssid = cleanInventoryField(strings.Join(f[4:], " "))
