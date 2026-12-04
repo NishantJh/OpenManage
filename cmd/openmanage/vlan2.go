@@ -41,6 +41,7 @@ type vlan2Run struct {
 	Detail       string            `json:"detail,omitempty"`
 	Ops          []vlanApplyOp     `json:"ops"`
 	UndoOps      []vlanApplyOp     `json:"undo_ops,omitempty"`
+	Avahi        *avahiSpec        `json:"avahi,omitempty"`
 	Changes      []configChange    `json:"changes"`
 	Findings     []vlanPlanFinding `json:"findings"`
 	CreatedAt    time.Time         `json:"created_at"`
@@ -53,19 +54,23 @@ type vlan2Run struct {
 }
 
 const vlan2RunColumns = `id,kind,device_id::text,device_name,network,vlan_id,subnet,ssid,status,detail,
-	guards,applied_guards,ops,undo_ops,changes,findings,created_at,expires_at,started_at,finished_at,undone_at`
+	guards,applied_guards,ops,undo_ops,changes,findings,created_at,expires_at,started_at,finished_at,undone_at,avahi`
 
 func scanVLAN2Run(row pgx.Row) (vlan2Run, error) {
 	var r vlan2Run
-	var guards, appliedGuards, ops, undoOps, changes, findings []byte
+	var guards, appliedGuards, ops, undoOps, changes, findings, avahi []byte
 	err := row.Scan(&r.ID, &r.Kind, &r.DeviceID, &r.DeviceName, &r.Network, &r.VLANID, &r.Subnet, &r.SSID,
 		&r.Status, &r.Detail, &guards, &appliedGuards, &ops, &undoOps, &changes, &findings,
-		&r.CreatedAt, &r.ExpiresAt, &r.StartedAt, &r.FinishedAt, &r.UndoneAt)
+		&r.CreatedAt, &r.ExpiresAt, &r.StartedAt, &r.FinishedAt, &r.UndoneAt, &avahi)
 	if err != nil {
 		return r, err
 	}
 	_ = json.Unmarshal(guards, &r.guards)
 	_ = json.Unmarshal(appliedGuards, &r.appliedGuard)
+	var spec avahiSpec
+	if json.Unmarshal(avahi, &spec) == nil && len(spec.Interfaces) > 0 {
+		r.Avahi = &spec
+	}
 	if json.Unmarshal(ops, &r.Ops) != nil {
 		log.Printf("vlan2 run %d: could not read the stored operations", r.ID)
 		r.Ops = []vlanApplyOp{}
@@ -144,12 +149,16 @@ func (a *app) storeVLAN2Preview(ctx context.Context, key []byte, userID string, 
 	undoJSON, _ := json.Marshal(run.UndoOps)
 	changesJSON, _ := json.Marshal(run.Changes)
 	findingsJSON, _ := json.Marshal(run.Findings)
+	avahiJSON := []byte("{}")
+	if run.Avahi != nil {
+		avahiJSON, _ = json.Marshal(run.Avahi)
+	}
 	var id int64
 	err := a.db.QueryRow(ctx, `INSERT INTO vlan2_runs
-		(kind,device_id,device_name,network,vlan_id,subnet,ssid,status,guards,ops,undo_ops,changes,findings,created_by,expires_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,'previewed',$8,$9,$10,$11,$12,NULLIF($13,'')::uuid,$14) RETURNING id`,
+		(kind,device_id,device_name,network,vlan_id,subnet,ssid,status,guards,ops,undo_ops,changes,findings,created_by,expires_at,avahi)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,'previewed',$8,$9,$10,$11,$12,NULLIF($13,'')::uuid,$14,$15) RETURNING id`,
 		run.Kind, run.DeviceID, run.DeviceName, run.Network, run.VLANID, run.Subnet, run.SSID,
-		string(guardsJSON), string(opsJSON), string(undoJSON), string(changesJSON), string(findingsJSON), userID, run.ExpiresAt).Scan(&id)
+		string(guardsJSON), string(opsJSON), string(undoJSON), string(changesJSON), string(findingsJSON), userID, run.ExpiresAt, string(avahiJSON)).Scan(&id)
 	if err != nil {
 		return run, err
 	}
@@ -175,7 +184,7 @@ type vlan2MDNSRequest struct {
 // previewVLAN2MDNS serves POST /api/network/vlan2/mdns/preview. It extends an applied V4
 // router run, so the network already exists and is never created here.
 func (a *app) previewVLAN2MDNS(w http.ResponseWriter, r *http.Request) {
-	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, settingsExportOperation}) {
+	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, settingsExportOperation, opAvahiRead}) {
 		return
 	}
 	var in vlan2MDNSRequest
@@ -216,18 +225,36 @@ func (a *app) previewVLAN2MDNS(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, plan.Reason)
 		return
 	}
-	if len(plan.Changes) == 0 {
+	lanDev, netDev := vlanplan.MDNSInterfaces(cfg, routerRun.Name)
+	state, err := a.readAvahiState(r.Context(), routerRun.RouterDeviceID)
+	if err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	if state.Status == avahiStatusMissing {
+		writeError(w, http.StatusConflict, "avahi-daemon is not installed on the router; install it from Updates > Packages first")
+		return
+	}
+	spec := avahiPlanFromState(state, []string{lanDev, netDev})
+	if !validAvahiInterfaces(spec.Interfaces) {
+		writeError(w, http.StatusBadRequest, "the interface names for the main network and "+routerRun.Name+" are not usable")
+		return
+	}
+	if len(plan.Changes) == 0 && avahiAlreadyOn(state, spec) {
 		writeError(w, http.StatusConflict, "the mDNS reflector is already on for this network")
 		return
 	}
-	ops, undo, msg := buildVLANApplyOps(plan.Changes)
-	if msg != "" {
-		writeError(w, http.StatusBadRequest, msg)
-		return
+	var ops, undo []vlanApplyOp
+	if len(plan.Changes) > 0 {
+		ops, undo, msg = buildVLANApplyOps(plan.Changes)
+		if msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
 	}
 	user := r.Context().Value(userContextKey).(authUser)
 	run := vlan2Run{Kind: "mdns", DeviceID: routerRun.RouterDeviceID, DeviceName: routerRun.RouterName,
-		Network: routerRun.Name, VLANID: routerRun.VLANID, Ops: ops, UndoOps: undo, Changes: plan.Changes,
+		Network: routerRun.Name, VLANID: routerRun.VLANID, Ops: ops, UndoOps: undo, Changes: plan.Changes, Avahi: &spec,
 		Findings: findings, guards: vlanApplyGuards(cfg, ops)}
 	run, err = a.storeVLAN2Preview(r.Context(), nil, user.ID, run, "")
 	if err != nil {
@@ -440,15 +467,24 @@ func (a *app) startVLAN2(w http.ResponseWriter, r *http.Request, undo bool) {
 	if undo {
 		want = run.appliedGuard
 	}
-	if !vlanApplyGuardsMatch(cfg, want) {
-		writeError(w, http.StatusConflict, "the device configuration changed since this preview; preview again")
-		return
+	if len(want) > 0 || run.Avahi == nil {
+		if !vlanApplyGuardsMatch(cfg, want) {
+			writeError(w, http.StatusConflict, "the device configuration changed since this preview; preview again")
+			return
+		}
+	}
+	if !undo && run.Avahi != nil {
+		lan, dev := vlanplan.MDNSInterfaces(cfg, run.Network)
+		if len(run.Avahi.Interfaces) != 2 || run.Avahi.Interfaces[0] != lan || run.Avahi.Interfaces[1] != dev {
+			writeError(w, http.StatusConflict, "the network interfaces changed since this preview; preview again")
+			return
+		}
 	}
 	ops := run.Ops
 	if undo {
 		ops = run.UndoOps
 	}
-	if len(ops) == 0 {
+	if len(ops) == 0 && run.Avahi == nil {
 		writeError(w, http.StatusConflict, "this change has no recorded operations to run")
 		return
 	}
@@ -518,7 +554,13 @@ func (a *app) startVLAN2(w http.ResponseWriter, r *http.Request, undo bool) {
 		defer cancel()
 		unlock := a.vlanAPApplyLocks.lock(run.DeviceID)
 		defer unlock()
-		detail, guards := a.applyVLANOps(ctx, run.DeviceID, ops, user.ID, secret)
+		var detail string
+		var guards map[string]string
+		if run.Avahi != nil {
+			detail, guards = a.runVLAN2MDNS(ctx, run, ops, undo, user.ID)
+		} else {
+			detail, guards = a.applyVLANOps(ctx, run.DeviceID, ops, user.ID, secret)
+		}
 		final := vlan2FinalStatus(undo, guards != nil)
 		a.finishVLAN2(id, run, final, detail, guards, undo, user.ID)
 	}()
@@ -570,4 +612,59 @@ func (a *app) listVLAN2(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// readAvahiState reads /etc/avahi/avahi-daemon.conf and the init script state.
+func (a *app) readAvahiState(ctx context.Context, deviceID string) (avahiState, error) {
+	target, err := a.loadDeviceTarget(ctx, deviceID)
+	if err != nil {
+		return avahiState{}, fmt.Errorf("could not load the device credential")
+	}
+	session, err := openDeviceSession(ctx, target, changeStepTimeout)
+	if err != nil {
+		return avahiState{}, fmt.Errorf("could not open a verified SSH session to the device")
+	}
+	defer session.Close()
+	return readAvahi(session)
+}
+
+func (a *app) avahiDeps(ctx context.Context, deviceID string) avahiDeps {
+	return avahiDeps{open: func() (*deviceSession, error) {
+		target, err := a.loadDeviceTarget(ctx, deviceID)
+		if err != nil {
+			return nil, err
+		}
+		return openDeviceSession(ctx, target, changeStepTimeout)
+	}}
+}
+
+// runVLAN2MDNS applies or undoes one V9 run: the avahi file first (own backup, timer and
+// read-back), then the firewall rule through the V4 engine. If the second step fails the
+// first is put back, so a failed run leaves nothing half done.
+func (a *app) runVLAN2MDNS(ctx context.Context, run vlan2Run, ops []vlanApplyOp, undo bool, userID string) (string, map[string]string) {
+	spec := *run.Avahi
+	deps := a.avahiDeps(ctx, run.DeviceID)
+	forward, back := func(c string) string { return avahiEnabledContent(c, spec) }, func(c string) string { return avahiRevertedContent(c, spec) }
+	forwardOn, backOn := true, spec.WasEnabled
+	hash := spec.BeforeHash
+	if undo {
+		forward, back = back, forward
+		forwardOn, backOn = backOn, forwardOn
+		hash = ""
+	}
+	if r := updateAvahiConf(deps, hash, forward, forwardOn); r.Status != avahiApplied {
+		return "avahi reflector: " + r.Detail, nil
+	}
+	guards := map[string]string{}
+	if len(ops) > 0 {
+		detail, g := a.applyVLANOps(ctx, run.DeviceID, ops, userID, "")
+		if g == nil {
+			if r := updateAvahiConf(deps, "", back, backOn); r.Status != avahiApplied {
+				detail += "; the avahi reflector settings could not be put back: " + r.Detail
+			}
+			return detail, nil
+		}
+		guards = g
+	}
+	return "applied, verified over a fresh connection, and confirmed", guards
 }

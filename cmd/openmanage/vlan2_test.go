@@ -128,32 +128,13 @@ func TestVLAN2MDNSPlanAddsReflectorAndRule(t *testing.T) {
 	if _, ok := changes["firewall.iot_mdns"]; !ok {
 		t.Fatalf("no mDNS firewall rule: %+v", d.Changes)
 	}
-	if got := changes["avahi-daemon.settings.allow_interfaces"].New; got != "br-lan\nbr-lan.30" {
-		t.Fatalf("avahi interfaces = %q, want br-lan and br-lan.30", got)
+	for path := range changes {
+		if strings.HasPrefix(path, "avahi-daemon") {
+			t.Fatalf("the plan must not write a UCI avahi-daemon config: %s", path)
+		}
 	}
-	if changes["avahi-daemon.settings"].New != "avahi-daemon" {
-		t.Fatalf("no avahi-daemon section: %+v", d.Changes)
-	}
-}
-
-func TestVLAN2MDNSPlanKeepsExistingNetworkList(t *testing.T) {
-	t.Parallel()
-	cfg := vlan2TestConfig()
-	cfg["avahi-daemon.settings"] = "avahi-daemon"
-	cfg["avahi-daemon.settings.allow_interfaces"] = "br-lan"
-	cfg["avahi-daemon.settings.enabled"] = "0"
-	input := vlan2TestInput(cfg)
-	findings := []vlanPlanFinding{}
-	d := vlanplan.PlanMDNSReflector(&input, "iot", &findings)
-	changes := map[string]configChange{}
-	for _, c := range d.Changes {
-		changes[c.Path] = c
-	}
-	if got := changes["avahi-daemon.settings.allow_interfaces"].New; got != "br-lan\nbr-lan.30" {
-		t.Fatalf("avahi interfaces = %q, want br-lan and br-lan.30", got)
-	}
-	if got := changes["avahi-daemon.settings.enabled"].New; got != "1" {
-		t.Fatalf("avahi enabled = %q, want 1", got)
+	if lan, dev := vlanplan.MDNSInterfaces(cfg, "iot"); lan != "br-lan" || dev != "br-lan.30" {
+		t.Fatalf("interfaces = %q, %q", lan, dev)
 	}
 }
 
@@ -304,15 +285,12 @@ func TestVLAN2MDNSApplyAndUndoOverFakeRouter(t *testing.T) {
 	}
 	f := &fakeUCI{cfg: cloneUCI(cfg)}
 	stageAndVerify(t, f, ops, "")
-	if f.cfg["firewall.iot_mdns"] != "rule" || f.cfg["avahi-daemon.settings"] != "avahi-daemon" {
-		t.Fatalf("apply did not write the reflector: %+v", f.cfg)
+	if f.cfg["firewall.iot_mdns"] != "rule" {
+		t.Fatalf("apply did not write the mDNS rule: %+v", f.cfg)
 	}
 	stageAndVerify(t, f, undo, "")
 	if _, ok := f.cfg["firewall.iot_mdns"]; ok {
 		t.Fatal("undo left the mDNS rule behind")
-	}
-	if _, ok := f.cfg["avahi-daemon.settings"]; ok {
-		t.Fatal("undo left the avahi-daemon section behind")
 	}
 }
 
