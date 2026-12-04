@@ -62,7 +62,7 @@ docker compose pull app && docker compose up -d
 
 Database changes run automatically when the new version starts. Your data lives in the `openmanage_db` volume, so an upgrade does not delete it.
 
-## Option 2: Windows (.exe)
+## Windows (.exe)
 
 Use this if you want to run OpenManage directly on a Windows PC.
 

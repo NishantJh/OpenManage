@@ -15,7 +15,7 @@ Start an upgrade plan. It shows you the package differences, prepares and checks
 - Shows each device's current version and any upgrades that are available.
 - Builds an **upgrade plan** with a package diff, so you see exactly what will change before you agree to it.
 - Prepares images and checks their hashes before they are used.
-- Takes a **pre-flash backup** and keeps it pinned, so you can always go back.
+- Takes a **pre-flash backup** and keeps it pinned. The backup is your saved configuration. OpenManage can restore it over SSH while the device is still reachable. It does not restore firmware.
 - Asks you to **confirm the flash by typing the device name.** This stops a click on the wrong device from flashing it.
 - Supports **staged rollouts**. The first device is a canary: it upgrades alone and you check it. After that, no more than two devices upgrade at once.
 - Tracks package sets and custom package sources for each device.
