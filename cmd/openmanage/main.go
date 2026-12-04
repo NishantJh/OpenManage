@@ -693,6 +693,15 @@ func main() {
 	defer stop()
 
 	dsn := env("DATABASE_URL", "postgres://openmanage:openmanage@localhost:5432/openmanage?sslmode=disable")
+	// Windows zip: start the bundled PostgreSQL when DATABASE_URL is unset (bundled.go).
+	bundledConn, stopBundled, bundledErr := setupBundledMode(ctx)
+	if bundledErr != nil {
+		log.Fatalf("bundled database: %v", bundledErr)
+	}
+	defer stopBundled() // registered before pool.Close, so it runs after it
+	if bundledConn != "" {
+		dsn = bundledConn
+	}
 	var pool *pgxpool.Pool
 	var err error
 	for i := 1; i <= 30; i++ {
@@ -798,8 +807,13 @@ func main() {
 	}
 	go func() {
 		log.Printf("OpenManage listening on %s", srv.Addr)
+		if bundledConn != "" {
+			go openBrowserOnce(dataDir(), "http://"+browserHost(srv.Addr))
+		}
 		if e := srv.ListenAndServe(); e != nil && !errors.Is(e, http.ErrServerClosed) {
-			log.Fatalf("HTTP server: %v", e)
+			log.Printf("HTTP server: %v", listenHint(e))
+			stopBundled()
+			os.Exit(1)
 		}
 	}()
 	<-ctx.Done()

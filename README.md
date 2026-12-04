@@ -108,7 +108,7 @@ If you are not on a trusted, isolated home network, put OpenManage behind HTTPS 
 
 ### Windows (.exe)
 
-Download `openmanage.exe` from the [Releases](https://github.com/NishantJh/OpenManage/releases) page, and follow [the Windows steps](docs/install.md#windows-exe).
+Download the portable zip (it includes its own database) from the [Releases](https://github.com/NishantJh/OpenManage/releases) page, and follow [the Windows steps](docs/install.md#windows-portable-zip).
 
 > **Important:** OpenManage only works while it is running. If you close it, log off, or the PC sleeps, data collection, monitoring, alerts, scheduled backups, automatic channel updates and automatic rules all stop. For a network you rely on, use Docker on a machine that is always on.
 

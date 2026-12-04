@@ -2,7 +2,7 @@
 
 Part of the [docs](README.md).
 
-OpenManage is a small web app that needs a database. It has to run on a machine that stays on all the time, because it watches your network and does scheduled work in the background. You have two ways to run it: Docker Compose (recommended) or the Windows `.exe`. Both need PostgreSQL 17.
+OpenManage is a small web app that needs a database. It has to run on a machine that stays on all the time, because it watches your network and does scheduled work in the background. You have two ways to run it: Docker Compose (recommended) or the Windows portable zip. Both use PostgreSQL 17; the zip includes it.
 
 ## Option 1: Docker Compose (recommended)
 
@@ -62,20 +62,27 @@ docker compose pull app && docker compose up -d
 
 Database changes run automatically when the new version starts. Your data lives in the `openmanage_db` volume, so an upgrade does not delete it.
 
-## Windows (.exe)
+## Windows (portable zip)
 
-Use this if you want to run OpenManage directly on a Windows PC.
+Use this if you want to run OpenManage directly on a Windows PC. The zip includes its own PostgreSQL 17, so you install nothing else.
 
-Download `openmanage.exe` from the [Releases](https://github.com/NishantJh/OpenManage/releases) page.
+Download `OpenManage-<version>-windows-x64-portable.zip` and `SHA256SUMS.txt` from the [Releases](https://github.com/NishantJh/OpenManage/releases) page.
 
 > **Caution: OpenManage works only while it is running.** If you close the window, sign out, or let the PC sleep, these stop: data collection (clients, usage and history), health checks and alerts, scheduled backups, automatic channel updates, and automatic rules. Changes you start by hand still work while the window is open. If you rely on the network, run the Docker version on an always-on machine instead.
 
-1. Get a PostgreSQL 17 database ready. You can install it on Windows, or run it in Docker.
-2. Set the `DATABASE_URL` environment variable to point at that database. You can also set `OPENMANAGE_PORT`, and `OPENMANAGE_DATA_DIR` (the folder where the encryption key is kept).
-3. Run `openmanage.exe`. The console window prints the one-time setup code.
-4. Open the address the console prints, and finish setup the same way as steps 5 and 6 above.
+1. Check the download. In PowerShell, run `Get-FileHash .\OpenManage-*-portable.zip` and compare the result with `SHA256SUMS.txt`.
+2. Unzip the folder somewhere you can write, such as `C:\OpenManage`. Do not use `Program Files`, and do not use a FAT32 or exFAT USB stick.
+3. Run `openmanage.exe`. Windows may show "Windows protected your PC", because this build is not code-signed yet. Choose **More info**, then **Run anyway**.
+4. A console window opens and your browser opens to the setup page. The console prints the one-time setup code. Finish setup the same way as steps 5 and 6 above.
 
-Keep the console window open while you use OpenManage. Back up the data folder and your recovery key.
+Keep the console window open while you use OpenManage. Closing it stops OpenManage and its database.
+
+- **Your data** is in the `data` folder next to `openmanage.exe`. Back it up, with your recovery key. To keep it somewhere else, set `OPENMANAGE_DATA_DIR`.
+- **Who can connect:** by default only this PC (`127.0.0.1:8080`), so Windows Firewall does not ask. To allow other devices on your network, set `LISTEN_ADDR` (for example `0.0.0.0:8080`) before you start it.
+- **Port in use:** set `LISTEN_ADDR` to a free port, for example `127.0.0.1:8081`.
+- **Upgrade:** close OpenManage, then unzip the new version over the old folder. `data` is kept, and database changes run on start.
+- **Your own database:** set `DATABASE_URL` and OpenManage uses that PostgreSQL 17 instead of the bundled one.
+- **Antivirus:** if PostgreSQL logs access errors (`data\pg.log`), exclude the `data` folder from scanning.
 
 ## After install: your first steps
 
