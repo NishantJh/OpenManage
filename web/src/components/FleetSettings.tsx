@@ -359,13 +359,16 @@ export default function FleetSettings({
                   </Callout>
                 )}
                 {d.items.filter((i) => i.current !== i.profile).length > 0 && (
-                  <ul>
+                  <ul className="drift-items">
                     {d.items
                       .filter((i) => i.current !== i.profile)
                       .map((i) => (
-                        <li key={i.key}>
-                          {i.label}: profile <span className="config-value">{val(i.profile)}</span>,
-                          device <span className="config-value">{val(i.current)}</span>{" "}
+                        <li key={i.key} className="drift-item">
+                          <span>
+                            {i.label}: profile{" "}
+                            <span className="config-value">{val(i.profile)}</span>, device{" "}
+                            <span className="config-value">{val(i.current)}</span>
+                          </span>
                           <Button
                             variant="secondary"
                             disabled={busy || i.current === null}
@@ -378,7 +381,7 @@ export default function FleetSettings({
                   </ul>
                 )}
                 {d.status === "drifted" && (
-                  <div className="tools">
+                  <div className="drift-actions">
                     <Button
                       variant="secondary"
                       disabled={busy || !!running || previewId !== null}
