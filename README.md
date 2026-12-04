@@ -2,9 +2,9 @@
 
 ![Home page](docs/images/home-light.webp)
 
-### Manage your OpenWrt network from a browser, not a terminal.
+### One place to manage your OpenWrt devices, all of them at once.
 
-OpenManage is a free, self-hosted app for people who run OpenWrt routers and access points at home or in a small office. It gives you one page to see every device, and guided steps for the jobs that are usually painful: adding a device, moving a Wi-Fi network to a VLAN, upgrading firmware, or restoring a backup.
+OpenManage is a free, self-hosted tool for people who run several OpenWrt routers and access points at home or in a small office. It gives you one page to see every device, and lets you change many of them in one go. It also has guided steps for the jobs that are usually painful: adding a device, moving a Wi-Fi network to a VLAN, upgrading firmware, or restoring a backup.
 
 You run it on one machine that stays on, next to a PostgreSQL database. You do not install anything on your routers. OpenManage talks to them over SSH, the same way you would from a terminal, and it does the typing for you.
 
