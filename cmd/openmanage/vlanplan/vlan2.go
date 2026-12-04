@@ -85,10 +85,20 @@ func wifiRadioSections(cfg Config) []string {
 	return sections
 }
 
+// MDNSInterfaces returns the LAN device and the named network's device, the two
+// interfaces the reflector may use. Either is empty when it cannot be read.
+func MDNSInterfaces(cfg Config, name string) (lanDev, netDev string) {
+	lanDev = ucicfg.CleanValue(cfg["network.lan.device"])
+	if lanDev == "" {
+		lanDev = ucicfg.CleanValue(cfg["network.lan.ifname"])
+	}
+	return lanDev, ucicfg.CleanValue(cfg["network."+name+".device"])
+}
+
 // PlanMDNSReflector adds the opt-in mDNS reflector (V9) for one existing network: a
-// firewall rule that lets the network's multicast reach the router, and the umdns
-// instance that listens on the LAN and the new network. It never installs a package;
-// the plan says to install umdns from the package catalog first. Nothing starts until
+// firewall rule that lets the network's multicast reach the router, and the avahi
+// reflector (a file edit done by the caller) for the LAN and the new network. It never installs a package;
+// the plan says to install avahi-daemon from the package catalog first. Nothing starts until
 // the administrator applies this preview.
 func PlanMDNSReflector(router *Input, name string, findings *[]Finding) Device {
 	d := Device{DeviceID: router.ID, DeviceName: router.Name, Role: "router", Status: "ready", Summary: []string{}, Changes: []Change{}}
@@ -103,11 +113,7 @@ func PlanMDNSReflector(router *Input, name string, findings *[]Finding) Device {
 	if _, ok := FindInterface(router.Cfg, name); !ok {
 		return block(fmt.Sprintf("The network %q does not exist on the router.", name))
 	}
-	lanDev := ucicfg.CleanValue(router.Cfg["network.lan.device"])
-	if lanDev == "" {
-		lanDev = ucicfg.CleanValue(router.Cfg["network.lan.ifname"])
-	}
-	netDev := ucicfg.CleanValue(router.Cfg["network."+name+".device"])
+	lanDev, netDev := MDNSInterfaces(router.Cfg, name)
 	if lanDev == "" || netDev == "" {
 		return block("The interface names for the main network and " + name + " could not be read.")
 	}
@@ -116,40 +122,10 @@ func PlanMDNSReflector(router *Input, name string, findings *[]Finding) Device {
 		"src": name, "proto": "udp", "dest_port": "5353", "target": "ACCEPT",
 	}, &d, fmt.Sprintf("Allow mDNS (5353/udp) from %s to the router so the reflector can answer.", name))
 
-	// avahi-daemon is the reflector. Its UCI section lists the interfaces it may reflect
-	// between; only the LAN and the chosen network are added, never every interface.
-	section := ""
-	for _, sec := range ucicfg.Sections(after, "avahi-daemon", "avahi-daemon") {
-		section = sec
-		break
-	}
-	if section == "" {
-		AddSection(after, "avahi-daemon", "settings", "avahi-daemon", map[string]string{
-			"enabled": "1", "enable_reflector": "1", "allow_interfaces": lanDev + "\n" + netDev,
-		})
-		d.Summary = append(d.Summary, "Turn on the avahi mDNS reflector for "+lanDev+" and "+netDev+".")
-	} else {
-		if after["avahi-daemon."+section+".enabled"] == "0" {
-			after["avahi-daemon."+section+".enabled"] = "1"
-			d.Summary = append(d.Summary, "Turn the avahi mDNS reflector back on.")
-		}
-		if after["avahi-daemon."+section+".enable_reflector"] != "1" {
-			after["avahi-daemon."+section+".enable_reflector"] = "1"
-			d.Summary = append(d.Summary, "Turn on avahi reflection.")
-		}
-		ifaces := ucicfg.Tokens(after["avahi-daemon."+section+".allow_interfaces"])
-		changed := false
-		for _, dev := range []string{lanDev, netDev} {
-			if !containsToken(ifaces, dev) {
-				ifaces = append(ifaces, dev)
-				changed = true
-			}
-		}
-		if changed {
-			after["avahi-daemon."+section+".allow_interfaces"] = strings.Join(ifaces, "\n")
-			d.Summary = append(d.Summary, "Add "+netDev+" to the avahi reflector's allowed interfaces.")
-		}
-	}
+	// avahi-daemon is the reflector. It has no UCI config on OpenWrt: the caller edits
+	// /etc/avahi/avahi-daemon.conf as a file (see MDNSInterfaces), so only the firewall
+	// rule is a UCI change here.
+	d.Summary = append(d.Summary, "Turn on the avahi mDNS reflector for "+lanDev+" and "+netDev+" (edits /etc/avahi/avahi-daemon.conf).")
 	add("note", "mdns_package", "Install avahi-daemon from the package catalog on the router first (Updates > Packages). The reflector is off until this preview is applied.")
 	add("note", "mdns_warning", "Casting and printer discovery may cross networks once the reflector is on. It is off by default and can be undone.")
 	d.Changes = ucicfg.Diff(router.Cfg, after)
