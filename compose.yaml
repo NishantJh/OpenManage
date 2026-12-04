@@ -1,9 +1,9 @@
 services:
   app:
-    build: .
-    # Set OPENMANAGE_IMAGE=ghcr.io/nishantjh/openmanage:latest in .env to update with
-    # `docker compose pull && docker compose up -d` instead of building on the host.
-    image: ${OPENMANAGE_IMAGE:-openmanage:local}
+    # Published image. Update with `docker compose pull && docker compose up -d`.
+    # Pin a tag (for example :v1.2.3) via OPENMANAGE_IMAGE in .env. To build from source,
+    # add compose.build.yaml (see docs/dev/development.md).
+    image: ${OPENMANAGE_IMAGE:-ghcr.io/nishantjh/openmanage:latest}
     restart: unless-stopped
     environment:
       LISTEN_ADDR: ":8080"

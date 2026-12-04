@@ -8,6 +8,8 @@ set -Eeuo pipefail
 # credentials only; both stacks and their volumes are removed on exit.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
+# Tests run the image built from this checkout, not the published one.
+export COMPOSE_FILE="compose.yaml:compose.build.yaml"
 
 for tool in docker curl python3 openssl go; do
   command -v "$tool" >/dev/null || { echo "ERROR: $tool is required" >&2; exit 2; }

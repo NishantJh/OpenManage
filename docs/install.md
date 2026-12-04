@@ -5,11 +5,11 @@ Part of the [docs](README.md). OpenManage needs a machine that is on all the tim
 ## Docker Compose (recommended)
 
 1. Install Docker and Docker Compose.
-2. Get the code and copy the settings file:
+2. Download the compose file and the settings file (no clone or build needed):
    ```sh
-   git clone https://github.com/NishantJh/OpenManage.git
-   cd OpenManage
-   cp .env.example .env
+   mkdir openmanage && cd openmanage
+   curl -fsSLO https://raw.githubusercontent.com/NishantJh/OpenManage/main/compose.yaml
+   curl -fsSL https://raw.githubusercontent.com/NishantJh/OpenManage/main/.env.example -o .env
    ```
 3. Edit `.env`. Set `POSTGRES_PASSWORD` to a unique long random value. Other options are commented in the file.
 4. Choose who can reach it with `OPENMANAGE_PORT`:
@@ -17,10 +17,11 @@ Part of the [docs](README.md). OpenManage needs a machine that is on all the tim
    - `192.168.1.10:8080` (your server's LAN address): other devices on your LAN.
 5. Start it:
    ```sh
-   docker compose up -d --build
+   docker compose pull
+   docker compose up -d
    docker compose logs -f app
    ```
-   Prebuilt image instead: set `OPENMANAGE_IMAGE=ghcr.io/nishantjh/openmanage:latest`, then `docker compose pull && docker compose up -d`.
+   The image comes from `ghcr.io/nishantjh/openmanage:latest`. Pin a version with `OPENMANAGE_IMAGE` in `.env`.
 6. Open the page. Enter the one-time **setup code** from the log, pick an administrator name and a password of 12+ characters.
 7. **Save the recovery key.** It is shown once. It protects the stored device credentials; without it they cannot be recovered. Also see [backup and recovery](operations.md#backup-and-recovery).
 
@@ -30,7 +31,7 @@ Plain HTTP is only safe on a trusted, isolated LAN. Otherwise put OpenManage beh
 ### Upgrade
 Back up first ([operations](operations.md#backup-and-recovery)). Then:
 ```sh
-git pull && docker compose pull app && docker compose up -d
+docker compose pull app && docker compose up -d
 ```
 Database changes run at startup. Data lives in the `openmanage_db` volume.
 
