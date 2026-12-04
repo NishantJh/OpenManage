@@ -392,8 +392,8 @@ func TestBuildVLANTopology(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
 	top := buildVLANTopology(vlanTestInputs(), now)
-	if len(top.Devices) != 3 || len(top.Links) != 2 {
-		t.Fatalf("devices=%d links=%d", len(top.Devices), len(top.Links))
+	if len(top.Devices) != 3 {
+		t.Fatalf("devices=%d", len(top.Devices))
 	}
 	if !top.CheckedAt.Equal(now) {
 		t.Fatalf("checked at %v", top.CheckedAt)
@@ -436,50 +436,6 @@ func TestBuildVLANTopology(t *testing.T) {
 	}
 	if top.Warnings != nil {
 		t.Fatalf("a router is enrolled, no warning expected: %v", top.Warnings)
-	}
-	var apLink *vlanTopologyLink
-	for i := range top.Links {
-		if top.Links[i].DeviceID == "ap-id" {
-			apLink = &top.Links[i]
-		}
-		if top.Links[i].DeviceID == "router-id" {
-			t.Fatalf("the router must not get an uplink: %#v", top.Links[i])
-		}
-	}
-	if apLink == nil || apLink.BehindDeviceName != "Router" || apLink.Port != "lan2" || apLink.Kind != "wired" || apLink.MACHint != "aa:bb:cc:••:••:••" {
-		t.Fatalf("ap link %#v", apLink)
-	}
-}
-
-func TestBuildVLANTopologyWirelessBackhaulAndUnknownLink(t *testing.T) {
-	t.Parallel()
-	inputs := []vlanDeviceInput{
-		{
-			ID: "r", Name: "Router", Address: "192.168.1.1", Role: "router", Reachable: true,
-			Obs: parseVLANObservation(`release 25.12.6
-kind br-lan bridge
-kind phy1-ap0 wifi
-neigh 192.168.1.30 aa:bb:cc:00:00:30
-neigh 192.168.1.31 aa:bb:cc:00:00:31
-brport br-lan phy1-ap0 3
-fdb br-lan AA:BB:CC:00:00:30 03 00
-`),
-			Cfg: parseNetworkConfig(uciConfig{"network.lan": "interface", "network.lan.proto": "static"}),
-		},
-		{ID: "mesh", Name: "Mesh AP", Address: "192.168.1.30", Role: "access_point", MAC: "aa:bb:cc:00:00:30", Reachable: false},
-		{ID: "lost", Name: "Lost AP", Address: "192.168.1.31", Role: "access_point", MAC: "aa:bb:cc:00:00:31", Reachable: false},
-	}
-	top := buildVLANTopology(inputs, time.Now())
-	kinds := map[string]string{}
-	notes := map[string]string{}
-	for _, l := range top.Links {
-		kinds[l.DeviceID], notes[l.DeviceID] = l.Kind, l.Note
-	}
-	if kinds["mesh"] != "wifi" || !strings.Contains(notes["mesh"], "Wireless backhaul") {
-		t.Fatalf("mesh link %#v", top.Links)
-	}
-	if kinds["lost"] != "unknown" || notes["lost"] == "" {
-		t.Fatalf("lost link %#v", top.Links)
 	}
 }
 

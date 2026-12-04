@@ -47,82 +47,73 @@ func behindOf(top vlanTopology, id string) string {
 	return "?"
 }
 
-// Router -> switch -> three APs. Every AP learns every LAN MAC on its single uplink port, so the old
-// "first device that knows the MAC" rule put APs behind sibling APs.
-func TestTopologyApsNotBehindSiblingAps(t *testing.T) {
-	t.Parallel()
-	arp := map[string]string{"192.168.1.1": macR, "192.168.1.2": macS, "192.168.1.11": macA1, "192.168.1.12": macA2, "192.168.1.13": macA3}
-	apFDB := map[string]string{macR: "lan1", macS: "lan1", macA1: "lan1", macA2: "lan1", macA3: "lan1"}
-	inputs := []vlanDeviceInput{
-		topoDev("a1", "192.168.1.11", "access_point", []string{"lan1"}, arp, apFDB),
-		topoDev("a2", "192.168.1.12", "access_point", []string{"lan1"}, arp, apFDB),
-		topoDev("a3", "192.168.1.13", "access_point", []string{"lan1"}, arp, apFDB),
-		topoDev("router", "192.168.1.1", "router", []string{"lan1"}, arp,
-			map[string]string{macS: "lan1", macA1: "lan1", macA2: "lan1", macA3: "lan1"}),
-		topoDev("sw", "192.168.1.2", "access_point", []string{"p1", "p2", "p3", "p5"}, arp,
-			map[string]string{macR: "p5", macA1: "p1", macA2: "p2", macA3: "p3"}),
-	}
-	top := buildVLANTopology(inputs, time.Now())
-	for _, id := range []string{"a1", "a2", "a3"} {
-		if got := behindOf(top, id); got != "sw" {
-			t.Errorf("%s behind %q, want sw", id, got)
+// storedLink is a resolver-written row: child device behind parent device's port.
+func storedLink(child, parent, port, medium, state string) networkLink {
+	return networkLink{ChildKind: linkDevice, ChildID: child, ParentKind: linkDevice, ParentID: parent,
+		ParentPort: port, Medium: medium, State: state, Confidence: 60}
+}
+
+func linkOf(links []vlanTopologyLink, id string) vlanTopologyLink {
+	for _, l := range links {
+		if l.DeviceID == id {
+			return l
 		}
 	}
-	if got := behindOf(top, "sw"); got != "router" {
-		t.Errorf("switch behind %q, want router", got)
+	return vlanTopologyLink{DeviceID: "?"}
+}
+
+// The topology page shows the stored rows: router -> switch -> two APs, one wireless AP, one
+// conflict row, one user-set unmanaged switch, one device with no row. The router gets no row.
+func TestTopologyLinksFromStoredRows(t *testing.T) {
+	t.Parallel()
+	mk := func(id, role string) vlanDeviceInput {
+		return vlanDeviceInput{ID: id, Name: id, Role: role, MAC: macR}
+	}
+	inputs := []vlanDeviceInput{mk("router", "router"), mk("sw", "access_point"), mk("a1", "access_point"),
+		mk("a2", "access_point"), mk("mesh", "access_point"), mk("clash", "access_point"), mk("far", "access_point"), mk("lost", "access_point")}
+	rows := []networkLink{
+		storedLink("sw", "router", "lan1", mediumCable, linkInferred),
+		storedLink("a1", "sw", "p1", mediumCable, linkConfirmed),
+		storedLink("a2", "sw", "p2", mediumCable, linkInferred),
+		storedLink("mesh", "router", "phy1-ap0", mediumWifiBackhaul, linkInferred),
+		storedLink("clash", "router", "lan2", mediumCable, linkConflict),
+		{ChildKind: linkDevice, ChildID: "far", ParentKind: linkSwitch, ParentID: "s1", Medium: mediumCable, State: linkConfirmed, Confidence: 100},
+		{ChildKind: linkClient, ChildID: "someone", ParentKind: linkDevice, ParentID: "a1", Medium: mediumCable, State: linkInferred},
+	}
+	links := topologyLinks(inputs, rows, map[string]string{"s1": "Desk switch"})
+	if len(links) != 7 {
+		t.Fatalf("want 7 rows (no router), got %d: %#v", len(links), links)
+	}
+	for id, want := range map[string]string{"sw": "router", "a1": "sw", "a2": "sw", "mesh": "router", "clash": "router"} {
+		if got := linkOf(links, id).BehindDeviceID; got != want {
+			t.Errorf("%s behind %q, want %s", id, got, want)
+		}
+	}
+	if l := linkOf(links, "a1"); l.Port != "p1" || l.Kind != "wired" {
+		t.Errorf("a1 = %#v", l)
+	}
+	if l := linkOf(links, "mesh"); l.Kind != "wifi" || !strings.Contains(l.Note, "Wireless backhaul") {
+		t.Errorf("mesh = %#v", l)
+	}
+	if l := linkOf(links, "clash"); !strings.Contains(l.Note, "disagree") {
+		t.Errorf("conflict not shown: %#v", l)
+	}
+	if l := linkOf(links, "far"); l.BehindDeviceID != "" || !strings.Contains(l.Note, "Desk switch") {
+		t.Errorf("unmanaged switch = %#v", l)
+	}
+	if l := linkOf(links, "lost"); l.Kind != "unknown" || l.Note == "" {
+		t.Errorf("no row = %#v", l)
+	}
+	if linkOf(links, "router").DeviceID != "?" {
+		t.Error("the router must not get an uplink")
 	}
 }
 
-// A device that is cabled straight to a router port, and a daisy chain, resolve to the nearest parent.
-func TestTopologyDirectAndDaisyChain(t *testing.T) {
+// buildVLANTopology no longer builds links: pages read the stored rows (topologyLinks).
+func TestBuildVLANTopologyHasNoOwnLinks(t *testing.T) {
 	t.Parallel()
-	arp := map[string]string{"192.168.1.1": macR, "192.168.1.11": macA1, "192.168.1.12": macA2, "192.168.1.14": macD}
-	inputs := []vlanDeviceInput{
-		topoDev("router", "192.168.1.1", "router", []string{"lan1", "lan2"}, arp,
-			map[string]string{macA1: "lan1", macA2: "lan1", macD: "lan2"}),
-		// a1 is cabled to the router and has a2 behind it on its second port.
-		topoDev("a1", "192.168.1.11", "access_point", []string{"lan1", "lan2"}, arp,
-			map[string]string{macR: "lan1", macD: "lan1", macA2: "lan2"}),
-		topoDev("a2", "192.168.1.12", "access_point", []string{"lan1"}, arp,
-			map[string]string{macR: "lan1", macA1: "lan1", macD: "lan1"}),
-		topoDev("direct", "192.168.1.14", "access_point", []string{"lan1"}, arp,
-			map[string]string{macR: "lan1", macA1: "lan1", macA2: "lan1"}),
-	}
-	top := buildVLANTopology(inputs, time.Now())
-	want := map[string]string{"a1": "router", "a2": "a1", "direct": "router"}
-	for id, w := range want {
-		if got := behindOf(top, id); got != w {
-			t.Errorf("%s behind %q, want %s", id, got, w)
-		}
-	}
-	for _, l := range top.Links {
-		if l.DeviceID == "direct" && l.Port != "lan2" {
-			t.Errorf("direct port %q, want lan2", l.Port)
-		}
-	}
-}
-
-// What the user wired wins over forwarding tables, including a switch OpenManage does not manage.
-func TestTopologyUserWiringWins(t *testing.T) {
-	t.Parallel()
-	arp := map[string]string{"192.168.1.1": macR, "192.168.1.11": macA1, "192.168.1.12": macA2}
-	a1 := topoDev("a1", "192.168.1.11", "access_point", []string{"lan1"}, arp, map[string]string{macR: "lan1", macA2: "lan1"})
-	a2 := topoDev("a2", "192.168.1.12", "access_point", []string{"lan1"}, arp, map[string]string{macR: "lan1"})
-	router := topoDev("router", "192.168.1.1", "router", []string{"lan1"}, arp, map[string]string{macA1: "lan1", macA2: "lan1"})
-	// Tables say a2 hangs off a1 (a1 lists it on a non-uplink port); the user says router / unmanaged switch.
-	a1.Obs.FDB[macA2] = "lan2"
-	a1.Obs.Kinds["lan2"] = "ethernet"
-	a2.UplinkKind = "router"
-	a2.UplinkPort = "lan3"
-	top := buildVLANTopology([]vlanDeviceInput{router, a1, a2}, time.Now())
-	if got := behindOf(top, "a2"); got != "router" {
-		t.Fatalf("router wiring ignored: behind %q", got)
-	}
-	a2.UplinkKind, a2.UplinkName = "switch", "Desk switch"
-	top = buildVLANTopology([]vlanDeviceInput{router, a1, a2}, time.Now())
-	for _, l := range top.Links {
-		if l.DeviceID == "a2" && (l.BehindDeviceID != "" || !strings.Contains(l.Note, "Desk switch")) {
-			t.Fatalf("unmanaged switch wiring ignored: %#v", l)
-		}
+	top := buildVLANTopology([]vlanDeviceInput{topoDev("router", "192.168.1.1", "router", []string{"lan1"}, nil, nil)}, time.Now())
+	if len(top.Links) != 0 {
+		t.Fatalf("links = %#v", top.Links)
 	}
 }

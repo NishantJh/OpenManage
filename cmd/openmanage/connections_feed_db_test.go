@@ -324,3 +324,41 @@ func TestEvidenceInsertIsRaceSafe(t *testing.T) {
 		t.Fatalf("evidence rows = %d, want 1 (err %v)", n, err)
 	}
 }
+
+// Topology reads the same stored rows as /api/network/links and network state, so the three
+// pages show one parent and port per device (T5).
+func TestTopologyAgreesWithStoredLinks(t *testing.T) {
+	t.Parallel()
+	a, routerID, apID := resolverTestApp(t)
+	ctx := context.Background()
+	for _, id := range []string{routerID, apID} {
+		if _, err := a.db.Exec(ctx, `INSERT INTO device_credentials(device_id,username,private_key_ciphertext,host_key_fingerprint) VALUES($1,'root','x','SHA256:x')`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.refreshNetworkLinks(ctx)
+	rec := httptest.NewRecorder()
+	a.getNetworkTopology(rec, attentionTestRequest(http.MethodGet, "/api/network/topology", "u1", "admin", ""))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("topology: %d %s", rec.Code, rec.Body)
+	}
+	var top vlanTopology
+	if err := json.Unmarshal(rec.Body.Bytes(), &top); err != nil {
+		t.Fatal(err)
+	}
+	links, err := loadLinks(ctx, a.db)
+	if err != nil || len(links) != 1 {
+		t.Fatalf("stored links = %+v, err %v", links, err)
+	}
+	state, err := a.loadNetworkState(ctx)
+	if err != nil || len(state.Links) != 1 {
+		t.Fatalf("state links = %+v, err %v", state.Links, err)
+	}
+	if len(top.Links) != 1 {
+		t.Fatalf("topology links = %+v", top.Links)
+	}
+	l := top.Links[0]
+	if l.DeviceID != apID || l.BehindDeviceID != routerID || l.Port != links[0].ParentPort || l.Port != state.Links[0].ParentPort {
+		t.Fatalf("topology %+v disagrees with stored %+v", l, links[0])
+	}
+}
