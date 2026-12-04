@@ -1,17 +1,24 @@
 # Addresses (IPAM)
 
-Part of the [docs](../README.md). Deeper: [addresses design](../dev/design/addresses.md).
+Part of the [docs](../README.md). For the design behind it, see the [addresses design](../dev/design/addresses.md).
 
-## Instead of the terminal
-Without OpenManage: read `/tmp/dhcp.leases`, compare across routers, edit `/etc/config/dhcp` host sections by hand. With OpenManage: a list of conflicts with a plain-words fix button each, and reservations in one click.
+## Without OpenManage
+
+You would read `/tmp/dhcp.leases` on each router, compare the lists by hand, and edit the host sections in `/etc/config/dhcp` one by one.
+
+## With OpenManage
+
+You get one list of your subnets and addresses across all your devices. Conflicts are shown with a plain-words fix for each one. Reservations take one click.
 
 ## What it does
-- Lists subnets and every address, and keeps the last poll across restarts.
-- Finds **conflicts** (two devices, one address) and explains each fix.
-- **Reservations:** pin a device to an address.
-- **DHCP cleanup** and pool suggestions; one **Check my addresses** queue with Skip and Later.
-- Optional **automatic rules**, off by default, rate limited, audited and undoable. They never move a connected device. A rule acts only after the same finding on two checks (about 5 to 10 minutes), and its card says what it last found or is waiting for.
 
-Changes you start are previewed and undoable like all [settings](backups-and-settings.md).
+- **Lists subnets and addresses.** It keeps the last poll across restarts, so the list is there as soon as OpenManage starts.
+- **Finds conflicts.** A conflict is two devices with the same address. Each conflict comes with an explanation and a suggested fix.
+- **Makes reservations.** You can pin a device to an address, so it always gets the same one.
+- **Cleans up DHCP** and suggests a pool layout.
+- **Gives you one queue.** The **Check my addresses** queue holds everything that needs a look. You can mark an item **Skip** or **Later**.
+- **Optional automatic rules.** These are off by default. When you turn them on, they are rate limited, audited and can be undone. A rule never moves a device that is connected. It acts only after the same finding shows up on two checks, about 5 to 10 minutes apart. Its card says what it last found, or what it is waiting for.
 
-On **Reservations**, "Find a free address for me" is a folded card; open it to get a suggestion that sits outside the DHCP pool. Nothing is reserved until you add it.
+Any change you start is previewed and can be undone, the same as all [settings](backups-and-settings.md).
+
+On the **Reservations** page, **Find a free address for me** is a folded card. Open it to get a suggested address outside the DHCP pool. Nothing is reserved until you add it yourself.

@@ -1,14 +1,22 @@
 # Guest Wi-Fi
 
-Administrators can also see the guest password as text (eye button, copy button, hides after 30 seconds; each reveal is logged). Visitors still scan the QR code.
+Part of the [docs](../README.md). For the design behind it, see the [guest design](../dev/design/guest-wifi.md).
 
-Part of the [docs](../README.md). Deeper: [guest design](../dev/design/guest-wifi.md).
+## Without OpenManage
 
-## Instead of the terminal
-Without OpenManage: build a guest network by hand, generate a QR string, print it. With OpenManage: pick the network, show or send the QR, or make a temporary key.
+You would set up a guest network by hand on each access point, build the QR code string yourself, and print it out.
+
+## With OpenManage
+
+Pick the guest network. Then show or send its QR code, or create a temporary key that expires.
 
 ## What it does
-- **QR code** for an existing guest network, to show on screen or send to Telegram or Discord.
-- **Temporary guest keys** that expire.
-- Optional Telegram bot.
-- A shared guest network without a VLAN is possible; the page says plainly that guests then share your home network. For real separation use [VLANs](vlans.md).
+
+- **Shows a QR code** for an existing guest network. You can display it on screen, or send it to Telegram or Discord.
+- **Creates temporary guest keys** that expire on their own. Use these for visitors who will be around for a short time.
+- **Optional Telegram bot** for guest access.
+- **Shows the guest password to administrators.** Press the eye button to see it as text, and the copy button to copy it. It hides again after 30 seconds. Each reveal is logged. Visitors do not need the text. They can scan the QR code.
+
+## A note on separation
+
+A guest network without a VLAN is possible. The page tells you plainly that in this case guests share your home network, so they can reach your devices. If you want guests kept apart, use a guest [VLAN](vlans.md).

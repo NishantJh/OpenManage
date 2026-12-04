@@ -2,46 +2,54 @@
 
 ![Home page](docs/images/home-light.webp)
 
-### Your OpenWrt network, managed in clicks. Not in a terminal.
+### A multi-device management tool for OpenWrt.
 
-**OpenManage is a free, self-hosted control plane for OpenWrt routers and access points.** Every hard job (add a device, roam between access points, build a VLAN, update firmware, restore a backup) is a **guided wizard** with a preview, a backup and an undo. No SSH knowledge. Nothing installed on your devices. One app plus PostgreSQL.
+OpenManage is a free, self-hosted tool for people who run several OpenWrt routers and access points at home or in a small office. It gives you one page to see every device, and lets you change many of them in one go. It also has guided steps for the jobs that are usually painful: adding a device, moving a Wi-Fi network to a VLAN, upgrading firmware, or restoring a backup.
+
+You run it on one machine that stays on, next to a PostgreSQL database. You do not install anything on your routers. OpenManage talks to them over SSH, the same way you would from a terminal, and it does the typing for you.
 
 [![CI](https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml/badge.svg)](https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml)
 
-> **Built with AI.** OpenManage was written with AI assistance under human supervision. It was tested on a real home network: one OpenWrt main router and four OpenWrt access points on different hardware. Safety and security were goals from the start, but it is still young software. **Back up your devices before you change anything.**
+> **A note on how this was built.** OpenManage was written with AI help, with a person checking the work. It has been tested on one real home network: one OpenWrt main router and four OpenWrt access points on different hardware. Safety was a goal from the first day, but this is still young software. **Back up your devices before you change anything.**
 
-## Why people switch
+## Who it is for
 
-- **New to OpenWrt?** Follow one guided card at a time, in plain words. **Simple** mode hides the jargon.
-- **Already an expert?** **Expert** mode shows every detail, plus a command palette (Ctrl K) and shortcuts.
-- **Safe by design.** Every change shows a preview first, takes a backup, rolls back by itself after 60 s if you lose contact, and has undo.
-- **Light on resources.** One Go binary and one database. Runs on a small server, a Proxmox LXC or a NAS.
+- **If OpenWrt is new to you,** OpenManage walks you through one card at a time, in plain words. Simple mode hides most of the jargon.
+- **If you already know your way around,** Expert mode shows every setting, and the command palette (press Ctrl+K) gets you anywhere quickly.
+- **If you have just one router,** it still helps. The preview, backup and undo steps are useful on a single device too.
 
-## Wizards that replace the terminal
+OpenManage is light. It is one Go program and one database, so it runs fine on a small server, a Proxmox container, or a NAS.
 
-| Job | Instead of | With OpenManage |
+## What it does for you
+
+Each of these jobs is normally a long session of SSH commands and config edits. In OpenManage, each one is a guided wizard.
+
+| Job | Without OpenManage | With OpenManage |
 |---|---|---|
-| **Add a device** | SSH, key setup, fingerprint check | Type the IP, confirm the fingerprint, sign in once. Your password is never stored. |
-| **Set up an access point** | Many `uci` edits per device | Four steps. It copies country and Wi-Fi from your other access points. Passwords stay the same. |
-| **Fix roaming** | Editing 802.11r/k/v on every access point | One preview, one click, rolled out one access point at a time. |
-| **Build a VLAN** | Bridge, tag and firewall edits on router, switch and APs | Pick a purpose (guest, IoT), check the plan, test the tagged path, apply with undo. |
-| **Update firmware** | Download, check, `sysupgrade` | Upgrade plan, checked image, backup first, confirm by typing the device name. |
-| **Back up and restore** | `sysupgrade -b`, scp, hope | Encrypted backups, password-gated restore. |
-| **Share guest Wi-Fi** | Printing the password | A QR code and temporary guest keys. |
-| **Place devices on a map** | Guessing coverage | Floor-plan wizard, then see clients and Wi-Fi strength room by room. |
+| **Add a device** | Create SSH keys, copy them over, check the fingerprint by hand | Type the IP address, confirm the fingerprint, and sign in once. Your password is not stored. |
+| **Set up an access point** | Run many `uci` edits on each device | Four steps. The wizard copies country and Wi-Fi settings from your other access points, and keeps your passwords the same. |
+| **Fix roaming** | Edit 802.11r, k and v settings on every access point | Review one preview, click once, and the change rolls out one access point at a time. |
+| **Build a VLAN** | Edit bridge, tag and firewall settings on the router, switch and APs | Pick a purpose such as guest or IoT, check the plan, test the tagged path, then apply it with undo. |
+| **Update firmware** | Download the image, check it, run `sysupgrade` | See the upgrade plan, get a checked image, take a backup first, and confirm by typing the device name. |
+| **Back up and restore** | Run `sysupgrade -b`, copy the file somewhere, hope | Encrypted backups. Restoring asks for your administrator password. |
+| **Share guest Wi-Fi** | Write the password on a card | Show a QR code, or make a temporary guest key that expires. |
+| **See coverage** | Guess where the signal is weak | Place your devices on a floor plan and see the Wi-Fi strength room by room. |
 
 ![Add a device wizard](docs/images/add-device-wizard-light.webp)
 
-### Coming next (built, switched off until tested on hardware)
+## How it keeps you safe
 
-These wizards are finished in code. They stay off until they pass a test on real devices, so they do not touch your network early:
+OpenManage is built around one rule: nothing changes on your network without you seeing it first.
 
-- **Easy mesh creation:** join a new access point to your network wired or over a Wi-Fi link (802.11s), in the add-device wizard.
-- **One-button setup:** set up a fresh router or an AP-only network from scratch, with a speed test and optional SQM for the best latency.
-- **VLAN phase 2:** switch configuration.
-- **DFS channels**, including an India fix.
+- **Preview first.** Every change shows a diff of what will be different.
+- **Backup next.** A backup is taken before the change is applied.
+- **Automatic rollback.** If you lose contact with a device after a change, it rolls back by itself after 60 seconds.
+- **Undo later.** You can undo most changes from the settings history, even after other changes have happened.
+- **No free-form commands.** The browser sends named actions to the server. It never sends a shell command.
 
-## See it
+For the details, see the [security guide](docs/features/security.md).
+
+## See it in action
 
 | Fix roaming in one click | Share and track guests |
 |---|---|
@@ -51,67 +59,73 @@ These wizards are finished in code. They stay off until they pass a test on real
 | **Set up an access point** | **Backups you can restore** |
 | ![Easy AP](docs/images/easy-ap-wizard-light.webp) | ![Backups](docs/images/backups-light.webp) |
 
-Phone-friendly, light and dark. Screenshots show demo data.
+The interface works on a phone, and it has a light and a dark theme. The screenshots use demo data.
 
 ![Map](docs/images/map-light.webp)
 
-## Everything else
+## Features
 
-Each feature links to its own page.
+Each feature has its own page with what it does, how to use it, and what it never does.
 
-- **[Devices](docs/features/devices.md):** health, named maintenance actions, alerts (ntfy, Gotify), audit trail.
-- **[Backups and settings](docs/features/backups-and-settings.md):** per-device and fleet settings with preview, backup and rollback.
-- **[Firmware](docs/features/firmware.md):** staged rollouts with a canary device.
-- **[Addresses](docs/features/addresses.md):** conflicts, reservations, DHCP cleanup.
-- **[Wi-Fi](docs/features/wifi.md):** roaming check, channel suggestions from your own data, Home Assistant hints.
-- **[Guest Wi-Fi](docs/features/guest-wifi.md)**, **[VLANs](docs/features/vlans.md)**, **[Usage](docs/features/usage.md)**.
-- **[Security](docs/features/security.md):** typed operations only, encrypted secrets, roles, optional two-step login.
-- **[RADIUS (optional)](docs/radius.md):** built-in server, off by default.
+- **[Devices](docs/features/devices.md):** health, named maintenance actions, alerts to your phone, and an audit trail.
+- **[Backups and settings](docs/features/backups-and-settings.md):** change settings for one device or many, with preview, backup and rollback.
+- **[Firmware](docs/features/firmware.md):** staged upgrades, with one canary device tested first.
+- **[Addresses](docs/features/addresses.md):** find address conflicts, make reservations, and clean up DHCP.
+- **[Wi-Fi and map](docs/features/wifi.md):** roaming checks, channel advice from your own data, and a floor plan.
+- **[Guest Wi-Fi](docs/features/guest-wifi.md)**, **[VLANs](docs/features/vlans.md)** and **[Usage](docs/features/usage.md)**.
+- **[Security](docs/features/security.md):** typed operations only, encrypted secrets, roles, and optional two-step login.
+- **[RADIUS (optional)](docs/radius.md):** a built-in RADIUS server. It is off by default.
 
-All docs: [docs/README.md](docs/README.md).
+### Built, but switched off for now
+
+Some features are finished in code but have not yet been tested on real hardware. They stay off until they pass that test, so they cannot touch your network early. They include easy mesh creation, one-button setup, VLAN phase 2 (switch configuration), and DFS channels (with an India fix). The [docs map](docs/README.md) lists them all.
 
 ## Install
 
-Full guide: [docs/install.md](docs/install.md). Short version below.
+The full guide is [docs/install.md](docs/install.md). The short version is below.
 
 ### Docker (recommended)
 
-Run it on a machine that stays on: a small server, a Proxmox LXC, a NAS.
+Use this on a machine that stays on, such as a small server, a Proxmox container, or a NAS. You do not need to clone the repository or build anything.
 
 ```sh
 mkdir openmanage && cd openmanage
 curl -fsSLO https://raw.githubusercontent.com/NishantJh/OpenManage/main/compose.yaml
 curl -fsSL https://raw.githubusercontent.com/NishantJh/OpenManage/main/.env.example -o .env
-# edit .env: set POSTGRES_PASSWORD to a long random value
+# Edit .env and set POSTGRES_PASSWORD to a long random value.
 docker compose pull
 docker compose up -d
-docker compose logs app     # shows the one-time setup code
+docker compose logs app     # prints a one-time setup code
 ```
 
-Open `http://127.0.0.1:8080` (or the address you set in `OPENMANAGE_PORT`). Enter the setup code, choose an administrator name and password (12+ characters), and **save the recovery key** it shows once: without it stored device credentials cannot be recovered.
+Open `http://127.0.0.1:8080` in your browser. If you changed `OPENMANAGE_PORT`, use that address instead. Enter the setup code, then choose an administrator name and a password of at least 12 characters.
 
-Update later with `docker compose pull && docker compose up -d`. Pin a version with `OPENMANAGE_IMAGE=ghcr.io/nishantjh/openmanage:v1.2.3` in `.env`. Building from source: [development guide](docs/dev/development.md).
+At the end of setup you get a **recovery key**. It is shown only once. Save it somewhere safe. Without it, the device credentials OpenManage stores cannot be recovered.
 
-Use HTTPS (a reverse proxy) for anything beyond a trusted, isolated LAN: [docs/operations.md](docs/operations.md#https-deployment-recommended-default).
+To update later, run `docker compose pull && docker compose up -d`. To stay on one version, set `OPENMANAGE_IMAGE=ghcr.io/nishantjh/openmanage:v1.2.3` in `.env`.
+
+If you are not on a trusted, isolated home network, put OpenManage behind HTTPS with a reverse proxy. See [operations](docs/operations.md#https-deployment-recommended-default).
 
 ### Windows (.exe)
 
-Download `openmanage.exe` from the [Releases](https://github.com/NishantJh/OpenManage/releases) page and follow [docs/install.md](docs/install.md#windows-exe).
+Download `openmanage.exe` from the [Releases](https://github.com/NishantJh/OpenManage/releases) page, and follow [the Windows steps](docs/install.md#windows-exe).
 
-> **Caution:** OpenManage only works while it is running. If you close it or the PC sleeps, **data collection, monitoring, alerts, scheduled backups, automatic channel updates and automatic rules all stop.** For a network you rely on, use Docker on an always-on machine.
+> **Important:** OpenManage only works while it is running. If you close it, log off, or the PC sleeps, data collection, monitoring, alerts, scheduled backups, automatic channel updates and automatic rules all stop. For a network you rely on, use Docker on a machine that is always on.
 
-## Docs
+## Documentation
 
-[docs/README.md](docs/README.md) is the map: [install](docs/install.md), [operations](docs/operations.md) (backup, HTTPS, upgrades), [features](docs/features/), [API](docs/api.md). Contributors: [docs/dev/README.md](docs/dev/README.md) and [AGENTS.md](AGENTS.md).
+[docs/README.md](docs/README.md) is the map of everything. Start with [install](docs/install.md) and [operations](docs/operations.md), which covers backups, HTTPS, monitoring and upgrades. The [API reference](docs/api.md) is there if you want to script things. Contributors should read [docs/dev/README.md](docs/dev/README.md) and [AGENTS.md](AGENTS.md).
 
 ## OpenManage and OpenWISP
 
-[OpenWISP](https://openwisp.org) is a mature suite that covers far more. Choose it if you need templates, zero-touch provisioning or VPN management. OpenManage is smaller: one Go binary, one database, nothing installed on devices, a curated set of settings. Check each project's docs before you choose.
+[OpenWISP](https://openwisp.org) is a mature suite that does much more. Pick it if you need templates, zero-touch provisioning, or VPN management. OpenManage is smaller on purpose: one Go binary, one database, nothing installed on your devices, and a curated set of settings. Check both projects' docs before you choose.
 
 ## License
 
-Dual license: [AGPL-3.0](LICENSE), or a paid [commercial license](COMMERCIAL.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+OpenManage is dual licensed. You can use it under [AGPL-3.0](LICENSE), or buy a [commercial license](COMMERCIAL.md). To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Trademarks and third-party software
 
-OpenManage is an independent project. It is not made, sponsored or endorsed by the OpenWrt project. "OpenWrt" is a registered trademark owned by Software Freedom Conservancy (SFC), used here only to say which devices OpenManage works with. OpenManage manages devices over SSH and the network. It does not include or copy OpenWrt, LuCI or their packages. Firmware and packages are downloaded by the user's own devices from official OpenWrt servers and stay under their own licenses (mostly GPL-2.0). The commercial license does not cover them.
+OpenManage is an independent project. The OpenWrt project does not make, sponsor or endorse it. "OpenWrt" is a registered trademark of Software Freedom Conservancy (SFC). OpenManage uses the name only to say which devices it works with.
+
+OpenManage talks to devices over SSH and the network. It does not include or copy OpenWrt, LuCI or their packages. Your devices download firmware and packages from the official OpenWrt servers, and those files keep their own licenses (mostly GPL-2.0). The commercial license does not cover them.

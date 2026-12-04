@@ -1,23 +1,31 @@
 # Devices
 
-Part of the [docs](../README.md). Deeper: [operations](../operations.md), [API](../api.md).
+Part of the [docs](../README.md). For the details behind the scenes, see [operations](../operations.md) and the [API](../api.md).
 
-## Instead of the terminal
-Without OpenManage: generate SSH keys, copy them to each device, check the fingerprint by hand, edit `/etc/config` files, run `logread` and `ubus` to see health. With OpenManage: click **Add a device**, confirm the fingerprint, done. Health, reboots and alerts are buttons, not commands.
+## Without OpenManage
 
-![Devices](../images/add-device-wizard-light.webp)
+You would generate SSH keys, copy them to each device, check the host fingerprint by hand, and edit files under `/etc/config`. To check on health, you would run `logread` and `ubus` by hand, one device at a time.
+
+## With OpenManage
+
+Click **Add a device**, follow the steps, and confirm the fingerprint. After that, health, reboots and alerts are buttons on the device page. You never have to type a command.
+
+![Add a device wizard](../images/add-device-wizard-light.webp)
 
 ## What it does
-- **Add a device in one step.** OpenManage connects over SSH and pins the device's host key, so a swapped device is noticed.
-- **Health.** Online or offline, uptime, load, memory, Wi-Fi clients. Monitoring is opt-in per device.
-- **Maintenance actions** with names (for example reboot). The browser never sends a free-form command.
-- **Alerts** to your phone with ntfy or Gotify, plus Telegram and Discord for guest QR codes.
-- **Roles and audit.** Who changed what and when, kept 90 days.
-- **Device pictures and a topology view** of what is plugged into what. The topology page, Map, Usage and Addresses all show the same place for each device.
-- **Speed test between two devices** (not available yet; it opens after lab testing) (cable or Wi-Fi link). The first time, a small test tool (`iperf3`) is installed on each device that lacks it, after you type its name. It uses the link for about 20 seconds; nobody is disconnected.
 
-## How to use
-Home -> **Add a device**. Follow the guided steps. Next: [backups and settings](backups-and-settings.md).
+- **Adds a device in one guided flow.** OpenManage connects over SSH and remembers the device's host key. If the key later changes, OpenManage notices, so a swapped or spoofed device does not go unseen.
+- **Shows health at a glance.** You see whether a device is online, its uptime, load, memory, and how many Wi-Fi clients it has. Monitoring is opt-in per device, so you choose which devices are watched.
+- **Runs named maintenance actions,** such as reboot. The browser never sends a free-form command. The server runs only the named actions it knows about.
+- **Sends alerts to your phone** through ntfy or Gotify. Telegram and Discord are used for guest QR codes. See [guest Wi-Fi](guest-wifi.md).
+- **Keeps a record.** Each change is logged with who made it and when. The audit trail is kept for 90 days. Roles control who can do what.
+- **Shows the topology.** Device pictures and a topology view show what is plugged into what. The Map, Usage and Addresses pages use the same place for each device, so the names and positions match everywhere.
+- **Speed tests between two devices** are planned, but not yet available. They wait for lab testing. When they arrive, a small tool called `iperf3` is installed on each device that does not have it, after you type the device's name to confirm. The test uses the link for about 20 seconds. Nobody is disconnected.
+
+## How to use it
+
+From the home page, choose **Add a device** and follow the guided steps. When the device is added, the next step is usually [backups and settings](backups-and-settings.md), so you have a backup before you change anything.
 
 ## What it never does
-Run arbitrary commands, change a device you did not ask about, or disconnect clients without your opt-in.
+
+It never runs arbitrary commands. It never changes a device you did not ask it to change. It never disconnects clients unless you opt in.

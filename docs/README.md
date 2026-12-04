@@ -1,15 +1,17 @@
 # OpenManage documentation
 
-Start with the [README](../README.md). Then go as deep as you need.
+Start with the [README](../README.md) for a quick tour. Then read as much as you need.
 
 ## Get started
-- [Install](install.md): Docker, Windows .exe, first login, upgrade.
-- [Operations](operations.md): backup and recovery, HTTPS, monitoring, upgrades.
+
+- [Install](install.md): Docker Compose, the Windows `.exe`, first sign-in, and upgrades.
+- [Operations](operations.md): backups and recovery, HTTPS, monitoring, and upgrades in more depth.
 
 ## Features
-Each page says what it does, how to use it, and what it never does. Each links to a deeper design doc.
 
-| Feature | Page | Deeper |
+Each feature page says what the feature does, how to use it, and what it never does. Most link to a deeper design document for the people who want to know why it works the way it does.
+
+| Feature | User guide | Design notes |
 |---|---|---|
 | Devices | [devices](features/devices.md) | [operations](operations.md) |
 | Backups and settings | [backups-and-settings](features/backups-and-settings.md) | [settings design](dev/design/settings.md) |
@@ -22,10 +24,12 @@ Each page says what it does, how to use it, and what it never does. Each links t
 | Security | [security](features/security.md) | [key rotation](dev/design/key-rotation.md) |
 | RADIUS (optional) | [radius](radius.md) | |
 
-Reference: [API routes](api.md).
+For developers, the [API reference](api.md) lists every route.
 
-## Built but switched off for now
-These are finished in code and stay off until they pass a test on real hardware: AP-only mode and easy AP setup, DFS channels (India fix included), live connections view, bot-created guest networks, SQM, Wi-Fi link and mesh join, VLAN phase 2 (switch config), router setup from scratch. Design docs: [dev/design/](dev/design/).
+## Built, but switched off for now
+
+These features are finished in code. They stay off until they pass a test on real hardware: AP-only mode and easy AP setup, DFS channels (including the India fix), the live connections view, bot-created guest networks, SQM, Wi-Fi link and mesh join, VLAN phase 2 (switch configuration), and router setup from scratch. Design notes are in [dev/design/](dev/design/).
 
 ## Contributors
-[dev/README.md](dev/README.md), [AGENTS.md](../AGENTS.md), [plan.md](../plan.md).
+
+Start with [dev/README.md](dev/README.md). The project rules are in [AGENTS.md](../AGENTS.md), and the plan is in [plan.md](../plan.md).
