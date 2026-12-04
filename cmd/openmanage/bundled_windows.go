@@ -21,9 +21,7 @@ func attachKillOnClose() {
 	}
 	info := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
 	info.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-	// nosemgrep: rules.go.lang.security.audit.use-of-unsafe-block -- Win32 call needs a pointer to the struct
-	if _, err = windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
-		uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info))); err != nil {
+	if err = setKillOnClose(job, &info); err != nil {
 		_ = windows.CloseHandle(job)
 		return
 	}
@@ -50,4 +48,11 @@ func openBrowserOnce(dataRoot, url string) {
 	}
 	_ = os.WriteFile(marker, nil, 0o600)
 	_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+}
+
+// setKillOnClose applies the job limits. The only unsafe use is on the one line below.
+func setKillOnClose(job windows.Handle, info *windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION) error {
+	// nosemgrep: rules.go.lang.security.audit.use-of-unsafe-block -- Win32 call needs a pointer to the struct
+	_, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(info)), uint32(unsafe.Sizeof(*info)))
+	return err
 }
