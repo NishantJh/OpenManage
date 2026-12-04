@@ -317,6 +317,12 @@ func (a *app) meshNoCableConfirmFailed(ctx context.Context, failed *meshArmedNod
 				reason = "the access point did not accept the confirmation"
 			}
 			n.rollBack(reason)
+			// The STP step was confirmed on its own; put the old bridge setting back too.
+			if n.plan.undo.STPChanged {
+				if st, d := a.restoreMeshSTP(ctx, n.plan.undo, userID); st != "applied" {
+					n.result.Detail += "; bridge spanning-tree setting not restored: " + d
+				}
+			}
 		}
 	}
 	for i := len(confirmed) - 1; i >= 0; i-- {
