@@ -3199,6 +3199,29 @@ td:nth-child(4) {
   padding: 14px 18px;
   border-top: 1px solid var(--line);
 }
+.wifi-roaming .drift-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.wifi-roaming .drift-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.wifi-roaming .drift-item > span {
+  min-width: 0;
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+.wifi-roaming .drift-item > button,
+.wifi-roaming .drift-actions > button {
+  flex-shrink: 0;
+}
 .wifi-roaming .roaming-head {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -3734,7 +3757,7 @@ td:nth-child(4) {
 .wifi-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: var(--page-gap);
   align-items: start;
 }
 .wifi-page .audit-section {
@@ -3748,6 +3771,9 @@ td:nth-child(4) {
 .wifi-page .error,
 .wifi-page .ui-callout {
   margin: 10px 14px;
+}
+.wifi-page > .ui-callout {
+  margin: 0;
 }
 .wifi-page .wifi-advisor .advisor-item .notice {
   flex-wrap: wrap;

@@ -1,6 +1,6 @@
 import { shortTime } from "./ui";
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Info, Undo2 } from "lucide-react";
+import { AlertTriangle, Info, Radio, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { AutoChannelRadar, AutoChannelRadio, AutoChannelStatus } from "../types";
 import { radarLine } from "./radarLine";
@@ -149,6 +149,17 @@ export default function AutoChannel({
   const preview = checkState.preview;
   return (
     <div className="table-card wifi-roaming">
+      <header className="ui-card-head">
+        <span className="ui-tile ui-tile-teal">
+          <Radio size={16} aria-hidden="true" />
+        </span>
+        <div className="ui-card-title">
+          <h2>Auto channel</h2>
+          <p>
+            Optional, off by default. Re-picks 5 GHz and 6 GHz channels every hour by congestion.
+          </p>
+        </div>
+      </header>
       <div className="table-meta">
         <span>
           Every hour OpenManage checks how busy each 5 GHz and 6 GHz channel is and, only when
