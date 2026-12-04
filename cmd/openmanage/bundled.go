@@ -139,12 +139,12 @@ func startBundledPostgres(ctx context.Context, exeDir, dataRoot string) (dsn str
 		return "", nil, err
 	}
 	// nosemgrep: rules.go.lang.security.audit.dangerous-exec-command -- fixed binary next to the exe
-	if out, runErr := exec.CommandContext(ctx, pgCtl, pgStartArgs(clusterDir, logFile, port)...).CombinedOutput(); runErr != nil { // #nosec G204 -- fixed binary next to the exe, args built here
+	if out, runErr := runToFile(exec.CommandContext(ctx, pgCtl, pgStartArgs(clusterDir, logFile, port)...), filepath.Join(dataRoot, "pg_ctl.out")); runErr != nil { // #nosec G204 -- fixed binary next to the exe, args built here
 		return "", nil, fmt.Errorf("start PostgreSQL: %w\n%s\nSee %s", runErr, out, logFile)
 	}
 	stop = func() {
 		// nosemgrep: rules.go.lang.security.audit.dangerous-exec-command -- fixed binary next to the exe
-		out, stopErr := exec.Command(pgCtl, pgStopArgs(clusterDir)...).CombinedOutput() // #nosec G204 -- fixed binary next to the exe
+		out, stopErr := runToFile(exec.Command(pgCtl, pgStopArgs(clusterDir)...), filepath.Join(dataRoot, "pg_ctl.out")) // #nosec G204 -- fixed binary next to the exe
 		if stopErr != nil {
 			log.Printf("stop PostgreSQL: %v\n%s", stopErr, out)
 			return
@@ -231,4 +231,19 @@ func browserHost(addr string) string {
 		host = "127.0.0.1"
 	}
 	return net.JoinHostPort(host, port)
+}
+
+// runToFile runs cmd with its output in a file, not a pipe. With a pipe, CombinedOutput waits
+// until every holder of the pipe closes it, and the PostgreSQL server that pg_ctl starts
+// inherits it, so the call would never return.
+func runToFile(cmd *exec.Cmd, path string) ([]byte, error) {
+	f, err := os.Create(path) // #nosec G304 -- our own data folder
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	cmd.Stdout, cmd.Stderr = f, f
+	runErr := cmd.Run()
+	out, _ := os.ReadFile(path) // #nosec G304 -- our own data folder
+	return out, runErr
 }
