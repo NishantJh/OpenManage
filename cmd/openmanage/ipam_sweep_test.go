@@ -144,3 +144,10 @@ func TestIPAMSweepRoutesAreDarkWhileLocked(t *testing.T) {
 		}
 	}
 }
+
+func TestAPLANSubnetList(t *testing.T) {
+	cfg := uciConfig{"network.lan": "interface", "network.lan.ipaddr": "192.168.2.3/24\n10.0.0.1/8"}
+	if s, ok := apLANSubnet(cfg, "d", "AP1"); !ok || s.CIDR != "192.168.2.0/24" {
+		t.Errorf("got %+v %v", s, ok)
+	}
+}
