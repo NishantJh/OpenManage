@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { apiJSON } from "../api";
 import type { Device, RoamingReport } from "../types";
-import { Button } from "./ui";
+import { Button, Callout } from "./ui";
 
 // One notice for every access point without a snapshot, with the action to fix it.
 // It replaces the duplicate notices that used to sit inside Roaming and Best practice.
@@ -24,13 +24,13 @@ export default function WifiSnapshotNotice({
   if (!missing.length) return null;
   if (compact)
     return (
-      <p className="muted wifi-snapshot-hint">
+      <Callout tone="info" className="wifi-snapshot-hint">
         No snapshot yet.{" "}
         <Button variant="link" onClick={onOpenNetworks}>
           Take one on Networks
         </Button>
         .
-      </p>
+      </Callout>
     );
   async function capture(name: string) {
     const device = devices.find((d) => d.name === name);
