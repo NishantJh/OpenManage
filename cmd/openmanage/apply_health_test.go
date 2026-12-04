@@ -230,3 +230,40 @@ func TestApplyHealthRemovedWifiIface(t *testing.T) {
 		t.Fatalf("disabled iface must still fail: %q", msg)
 	}
 }
+
+// Undo of an added om_dnsmasq section stops dnsmasq on purpose; without that expectation a
+// stop is still a failure (lab 2026-12-04, V10 undo).
+func TestApplyHealthDnsmasqRemovalExpected(t *testing.T) {
+	t.Parallel()
+	const up = "@@dnsmasq\n{\"dnsmasq\":{\"instances\":{\"i\":{\"running\":true}}}}\n"
+	const down = "@@dnsmasq\n{}\n"
+	before, after := parseApplyHealth(up), parseApplyHealth(down)
+	if !before.DnsmasqKnown || !before.DnsmasqRunning || !after.DnsmasqKnown || after.DnsmasqRunning {
+		t.Fatalf("fixture not parsed as up then down: %+v %+v", before, after)
+	}
+	if msg := before.compare(after, true, false); !strings.Contains(msg, "dnsmasq") {
+		t.Fatalf("stop without a removal must fail: %q", msg)
+	}
+	before.DnsmasqRemovalExpected = true
+	if msg := before.compare(after, true, false); msg != "" {
+		t.Fatalf("expected removal blamed: %q", msg)
+	}
+}
+
+// Another dnsmasq section left behind keeps the health watch on; only deleting every
+// dnsmasq section expects dnsmasq to stop.
+func TestAllDnsmasqDeleted(t *testing.T) {
+	t.Parallel()
+	only := uciConfig{"dhcp.om_dnsmasq": "dnsmasq", "dhcp.lan": "dhcp"}
+	both := uciConfig{"dhcp.om_dnsmasq": "dnsmasq", "dhcp.cfg01": "dnsmasq"}
+	del := map[string]bool{"om_dnsmasq": true}
+	if !allDnsmasqDeleted(only, del) {
+		t.Fatal("undo of the only dnsmasq section must expect a stop")
+	}
+	if allDnsmasqDeleted(both, del) {
+		t.Fatal("a remaining dnsmasq section must keep the watch on")
+	}
+	if allDnsmasqDeleted(uciConfig{"dhcp.lan": "dhcp"}, del) {
+		t.Fatal("no dnsmasq section: nothing to expect")
+	}
+}
