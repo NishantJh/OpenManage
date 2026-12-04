@@ -405,12 +405,16 @@ func TestVLAN2APGuestRefusesMissingServices(t *testing.T) {
 		del  string
 		want string
 	}{
-		{"no dnsmasq", "dhcp.@dnsmasq[0]", "dnsmasq"},
+		{"dnsmasq switched off", "dhcp.@dnsmasq[0].disabled=1", "switched off"},
 		{"no firewall", "firewall.@defaults[0]", "firewall"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := vlan2TestConfig()
-			delete(cfg, tc.del)
+			if k, v, ok := strings.Cut(tc.del, "="); ok {
+				cfg[k] = v
+			} else {
+				delete(cfg, tc.del)
+			}
 			input := vlan2TestInput(cfg)
 			findings := []vlanPlanFinding{}
 			d := vlanplan.PlanAPGuestZone(&input, vlanplan.APGuestOptions{
@@ -447,5 +451,64 @@ func TestVLAN2APGuestPreviewRequiresReconnectAck(t *testing.T) {
 		`{"ap_device_id":"11111111-1111-1111-1111-111111111111","name":"guest","ssid":"Guests"}`))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestVLAN2APGuestAddsDnsmasqSectionWhenNone(t *testing.T) {
+	t.Parallel()
+	cfg := vlan2TestConfig()
+	delete(cfg, "dhcp.@dnsmasq[0]")
+	cfg["dhcp.lan"] = "dhcp"
+	cfg["dhcp.lan.ignore"] = "1"
+	input := vlan2TestInput(cfg)
+	subnet, _ := vlanplan.ParseSubnet("192.168.99.0/24")
+	findings := []vlanPlanFinding{}
+	d := vlanplan.PlanAPGuestZone(&input, vlanplan.APGuestOptions{
+		Name: "guest", Subnet: subnet, SSID: "Guests", Encryption: "sae-mixed", WirelessBackhaul: true,
+	}, &findings)
+	if d.Status != "ready" {
+		t.Fatalf("status = %q (%s)", d.Status, d.Reason)
+	}
+	said := false
+	for _, s := range d.Summary {
+		if strings.Contains(s, "dnsmasq") {
+			said = true
+		}
+	}
+	if !said {
+		t.Fatalf("summary does not mention the dnsmasq section: %v", d.Summary)
+	}
+	plain, secretChanges := splitVLAN2SecretChanges(d.Changes)
+	ops, undo, msg := buildVLANApplyOps(plain)
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	ops = append(ops, vlan2SecretOps(secretChanges)...)
+	f := &fakeUCI{cfg: cloneUCI(cfg)}
+	stageAndVerify(t, f, ops, "guest-pass-123")
+	if f.cfg["dhcp.om_dnsmasq"] != "dnsmasq" {
+		t.Fatalf("apply did not add the dnsmasq section: %+v", f.cfg)
+	}
+	stageAndVerify(t, f, undo, "")
+	if _, ok := f.cfg["dhcp.om_dnsmasq"]; ok {
+		t.Fatal("undo left the dnsmasq section behind")
+	}
+	if f.cfg["dhcp.lan.ignore"] != "1" {
+		t.Fatal("undo changed the LAN DHCP setting")
+	}
+}
+
+func TestVLAN2APGuestRefusesDnsmasqNotInstalled(t *testing.T) {
+	t.Parallel()
+	cfg := vlan2TestConfig()
+	delete(cfg, "dhcp.@dnsmasq[0]")
+	input := vlan2TestInput(cfg)
+	subnet, _ := vlanplan.ParseSubnet("192.168.99.0/24")
+	findings := []vlanPlanFinding{}
+	d := vlanplan.PlanAPGuestZone(&input, vlanplan.APGuestOptions{
+		Name: "guest", Subnet: subnet, SSID: "Guests", WirelessBackhaul: true, DnsmasqMissing: true,
+	}, &findings)
+	if d.Status != "blocked" || !strings.Contains(d.Reason, "not installed") {
+		t.Fatalf("status=%q reason=%q", d.Status, d.Reason)
 	}
 }

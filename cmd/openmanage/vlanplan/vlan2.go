@@ -169,6 +169,12 @@ func dnsmasqEnabled(cfg Config) bool {
 	return false
 }
 
+// dnsmasqSections counts the dnsmasq sections in the DHCP config. A plain access point
+// often has the package installed but no section at all.
+func dnsmasqSections(cfg Config) int {
+	return len(ucicfg.Sections(cfg, "dhcp", "dnsmasq"))
+}
+
 // firewallEnabled reports a firewall defaults section that is not switched off.
 func firewallEnabled(cfg Config) bool {
 	for _, sec := range ucicfg.Sections(cfg, "firewall", "defaults") {
@@ -221,6 +227,9 @@ type APGuestOptions struct {
 	SSID             string
 	Encryption       string
 	WirelessBackhaul bool
+	// DnsmasqMissing is true only when the package list is known and has no dnsmasq.
+	// Unknown (false) lets the plan add a section when none exists.
+	DnsmasqMissing bool
 }
 
 // PlanAPGuestZone builds an AP-local guest zone for an access point on a wireless
@@ -250,8 +259,15 @@ func PlanAPGuestZone(ap *Input, opts APGuestOptions, findings *[]Finding) Device
 	if lan == nil {
 		return block("The access point's LAN address could not be read, so the guest zone cannot be kept away from the home network.")
 	}
-	if !dnsmasqEnabled(ap.Cfg) {
-		return block("The DHCP server (dnsmasq) is off on this access point, so guests cannot get an address.")
+	addDnsmasq := false
+	switch {
+	case opts.DnsmasqMissing:
+		return block("The DHCP server (dnsmasq) is not installed on this access point, so guests cannot get an address. Install dnsmasq from the package catalog first.")
+	case dnsmasqSections(ap.Cfg) == 0:
+		// Normal for a plain AP: the package is there but has no section yet.
+		addDnsmasq = true
+	case !dnsmasqEnabled(ap.Cfg):
+		return block("The DHCP server (dnsmasq) is switched off on this access point, so guests cannot get an address.")
 	}
 	if !firewallEnabled(ap.Cfg) {
 		return block("The firewall is off on this access point, so the guest zone cannot be kept away from the home network.")
@@ -286,6 +302,13 @@ func PlanAPGuestZone(ap *Input, opts APGuestOptions, findings *[]Finding) Device
 	}
 
 	after := CloneUCI(ap.Cfg)
+	if addDnsmasq {
+		AddSection(after, "dhcp", "om_dnsmasq", "dnsmasq", map[string]string{
+			"domainneeded": "1", "localise_queries": "1", "rebind_protection": "1", "localservice": "1",
+		})
+		d.Summary = append(d.Summary, "Add a DHCP server (dnsmasq) section. This access point had none, so guests could not get an address. Undo removes it.")
+		add("note", "ap_guest_dnsmasq", "This access point has no DHCP server section yet. The plan adds one so guests get an address; the main network keeps its current DHCP setting.")
+	}
 	// The bridge itself has no address; the interface on it is the guest gateway.
 	AddSection(after, "network", "dev_"+opts.Name, "device", map[string]string{"name": "br-" + opts.Name, "type": "bridge"})
 	d.Summary = append(d.Summary, "Create an address-less guest bridge br-"+opts.Name+".")

@@ -333,8 +333,19 @@ func (a *app) previewVLAN2APGuest(w http.ResponseWriter, r *http.Request) {
 	}
 	findings := []vlanPlanFinding{}
 	input := vlan2Input(cfg, in.APDeviceID, name, role)
+	dnsmasqMissing := false
+	if pkgs, ok := a.devicePackageNames(r.Context(), in.APDeviceID); ok {
+		dnsmasqMissing = true
+		for _, p := range pkgs {
+			if p == "dnsmasq" || strings.HasPrefix(p, "dnsmasq-") {
+				dnsmasqMissing = false
+				break
+			}
+		}
+	}
 	plan := vlanplan.PlanAPGuestZone(&input, vlanplan.APGuestOptions{
-		Name: in.Name, Subnet: subnet, SSID: strings.TrimSpace(in.SSID),
+		DnsmasqMissing: dnsmasqMissing,
+		Name:           in.Name, Subnet: subnet, SSID: strings.TrimSpace(in.SSID),
 		Encryption:       vlanSSIDEncryptionFor(a.deviceWifiPackageInfo(r.Context(), in.APDeviceID)),
 		WirelessBackhaul: wireless,
 	}, &findings)
