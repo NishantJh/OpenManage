@@ -946,13 +946,12 @@ export default function Ipam({
               )}
             </>
           )}
-          <details open={!!free || undefined}>
-            <summary>
-              <strong>Find a free address for me</strong>
-            </summary>
-            <p className="muted">
-              Looks outside the DHCP pool. Suggestion only, nothing is reserved.
-            </p>
+          <Card
+            tone="blue"
+            title="Find a free address for me"
+            subtitle="Looks outside the DHCP pool. Suggestion only, nothing is reserved."
+            collapsible={{ id: "ipam-free-address" }}
+          >
             <div className="ui-controls-row">
               <Select
                 label="Subnet"
@@ -1004,7 +1003,7 @@ export default function Ipam({
               ) : (
                 <Callout tone="info">{free.reason || "No free address found."}</Callout>
               ))}
-          </details>
+          </Card>
           {isAdmin && dhcpCapable && (
             <IpamReservationHistory routers={routers} reloadKey={view} onDone={() => void load()} />
           )}
