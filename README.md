@@ -79,16 +79,18 @@ Full guide: [docs/install.md](docs/install.md). Short version below.
 Run it on a machine that stays on: a small server, a Proxmox LXC, a NAS.
 
 ```sh
-git clone https://github.com/NishantJh/OpenManage.git
-cd OpenManage
-cp .env.example .env        # set POSTGRES_PASSWORD to a long random value
-docker compose up -d --build
+mkdir openmanage && cd openmanage
+curl -fsSLO https://raw.githubusercontent.com/NishantJh/OpenManage/main/compose.yaml
+curl -fsSL https://raw.githubusercontent.com/NishantJh/OpenManage/main/.env.example -o .env
+# edit .env: set POSTGRES_PASSWORD to a long random value
+docker compose pull
+docker compose up -d
 docker compose logs app     # shows the one-time setup code
 ```
 
 Open `http://127.0.0.1:8080` (or the address you set in `OPENMANAGE_PORT`). Enter the setup code, choose an administrator name and password (12+ characters), and **save the recovery key** it shows once: without it stored device credentials cannot be recovered.
 
-To use the prebuilt image instead of building, set `OPENMANAGE_IMAGE=ghcr.io/nishantjh/openmanage:latest` in `.env`, then `docker compose pull && docker compose up -d`.
+Update later with `docker compose pull && docker compose up -d`. Pin a version with `OPENMANAGE_IMAGE=ghcr.io/nishantjh/openmanage:v1.2.3` in `.env`. Building from source: [development guide](docs/dev/development.md).
 
 Use HTTPS (a reverse proxy) for anything beyond a trusted, isolated LAN: [docs/operations.md](docs/operations.md#https-deployment-recommended-default).
 

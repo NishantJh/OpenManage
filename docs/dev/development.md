@@ -38,7 +38,7 @@ The Go app serves the React/TypeScript build and JSON API. PostgreSQL stores dev
 - cmd/openmanage/*_test.go: Go tests. Tests that need PostgreSQL run only when `OPENMANAGE_TEST_DATABASE_URL` is set.
 - cmd/openmanage/migrations/: embedded SQL migrations, applied in order at startup. The directory is the source of truth for what each one changes.
 - web/: React/TypeScript UI and frontend package manifest. `styles.css` holds the component styles and `theme.css` is a later-loaded visual layer (palette, shell, cards, tables, controls). The Wi-Fi page is split into Overview/Roaming/Channels/Guests/Advanced tabs; Firmware updates is a four-step single-device flow with rollouts and package sources on the next tab. No CDN or telemetry.
-- compose.yaml and Dockerfile: runtime/deployment.
+- compose.yaml and Dockerfile: runtime/deployment. compose.yaml pulls the published image; compose.build.yaml is the override that builds from source (`docker compose -f compose.yaml -f compose.build.yaml up -d --build`). Smoke and restore scripts use it.
 - .github/workflows/ci.yml: trusted main-branch validation on the persistent Ubuntu self-hosted runner (see [CI runners](#ci-runners)). Pull-request validation runs on GitHub-hosted runners.
 
 ### Device-operation model

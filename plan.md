@@ -19,7 +19,7 @@ Principles:
 - **Typed operations only.** The browser never sends shell commands.
 - **Safe change workflow.** Every device write: preview with a diff, backup, apply with a 60 s automatic rollback, read-back over a fresh connection, confirm, audit.
 
-Production runs as Docker Compose in a Proxmox LXC; WSL2 and an OpenWrt lab are test environments. IPAM writers lab-proven 2026-11-23 (lab-item3). Settings checklist lab-proven 2026-11-23 except W1 `/24` form (fixed in code, lab retest needed), country/width, template copy (lab-item4). Same-release flash with guest SSID and temp keys lab-proven 2026-11-24, `hostapd-utils` needed for E3c (lab-item7). Guest VLAN lab 2026-12-03: path test must run before router apply (wizard text fixed), `acknowledge_reconnect` documented. Lab proof 2026-11-21 covers base checks, safe apply, IPAM, alerts, mesh, guest PSK reload, firmware flash and restore (lab-proof).
+Production runs as Docker Compose in a Proxmox LXC (compose is image-only: `docker compose pull app && up -d`, no clone/build; dev builds use compose.build.yaml); WSL2 and an OpenWrt lab are test environments. IPAM writers lab-proven 2026-11-23 (lab-item3). Settings checklist lab-proven 2026-11-23 except W1 `/24` form (fixed in code, lab retest needed), country/width, template copy (lab-item4). Same-release flash with guest SSID and temp keys lab-proven 2026-11-24, `hostapd-utils` needed for E3c (lab-item7). Guest VLAN lab 2026-12-03: path test must run before router apply (wizard text fixed), `acknowledge_reconnect` documented. Lab proof 2026-11-21 covers base checks, safe apply, IPAM, alerts, mesh, guest PSK reload, firmware flash and restore (lab-proof).
 
 ## 2. Done
 

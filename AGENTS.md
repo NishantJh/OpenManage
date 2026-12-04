@@ -22,7 +22,7 @@ Read [plan.md](plan.md) before planning work and the quality standard below befo
 ## Project constraints
 
 - Backend: Go HTTP server, PostgreSQL via pgx, SQL migrations embedded under cmd/openmanage/migrations/. Frontend: React + TypeScript under web/, built by CI into cmd/openmanage/web/dist/ and embedded.
-- Deployment: compose.yaml, Dockerfile, .env.example. Production is Docker Compose in a Proxmox LXC; WSL2 is for tests. ghcr.io/nishantjh/openmanage is published nightly (only if main changed) and on `v*` tags, not per push; the server pulls it via OPENMANAGE_IMAGE and never builds.
+- Deployment: compose.yaml (image-only; users `docker compose pull && up -d`), compose.build.yaml (dev build override), Dockerfile, .env.example. Production is Docker Compose in a Proxmox LXC; WSL2 is for tests. ghcr.io/nishantjh/openmanage is published nightly (only if main changed) and on `v*` tags, not per push; the server pulls it via OPENMANAGE_IMAGE and never builds.
 - Stay lightweight: one app plus PostgreSQL. No Redis, worker or other runtime service without a specific requirement and documented trade-off.
 - Migrations additive and restart-safe; explain old/new app interaction and whether rollback loses data.
 - Sanitize API errors. Never log credentials, session tokens, private keys, encryption keys, RADIUS secrets, CSRF tokens, backup contents or sensitive command output.

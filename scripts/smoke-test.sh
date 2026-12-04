@@ -5,6 +5,8 @@ set -Eeuo pipefail
 # and removes the stack and its test database volume on exit.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
+# Tests run the image built from this checkout, not the published one.
+export COMPOSE_FILE="compose.yaml:compose.build.yaml"
 
 command -v docker >/dev/null || { echo "ERROR: docker is required" >&2; exit 2; }
 docker compose version >/dev/null
