@@ -18,14 +18,14 @@ Rule (owner, 2026-11-25): before launch finish UI leftovers, Map, VLAN phase 2, 
 | Neon | N2 Wi-Fi quality word (QS3) + Expert drawer (QS4) | [ext-launch-neon](handoffs/ext-launch-neon.md) |
 | Neon | N3 Expert "Check connections" button (after LB3 merged, else the probe says "no sender") | [ext-launch-neon](handoffs/ext-launch-neon.md) |
 | Neon | NB4 UX12/UX11/UX15 leftovers (banners, titles, wording, guard baseline 230) | [ext-launch-neon-2](handoffs/ext-launch-neon-2.md) |
-| Claude | #897 review/merge; ext PR reviews; IN4 only after owner picks region | this file |
+| Claude | #897 review/merge; ext PR reviews; dfs-global G0-G5 (replaces IN4) | this file |
 
 ## 2. Lab (Claude, ONE run at a time; ask before any device write)
 Order, each after its code lands:
 1. L4 repeat: LB1 (restore after rotate-key), LB3 (C3p finds AX23 port), QS2.
 2. L11 repeat: LB4-LB6 (SQM apply, tuner) -> `sqmUnlocked` flipped (PASS 2026-12-03).
 3. L12 repeat: LM1-LM4 + LB5 -> flip `wifiLinkUnlocked`, then `meshJoinUnlocked` (Add-wizard join PASS 2026-12-03, flipped).
-4. L2: needs IN4 (patched regdb) or a non-IN test; else DFS gate stays closed and docs say so.
+4. L2: dfs-global §8 (L2a country DE first, can flip `dfsUnlocked`; L2b regdb update after G3; L2c IN after G4 + O2).
 5. L8: AP-only + easy AP setup (AE1-AE4); needs a fresh unenrolled AX23-class device (the lab AX23 reset is the only one).
 6. L6: V10 guest zone + V9 mDNS (not run; `vlan2Unlocked` stays closed until it passes); V8 swconfig has no device, so `swconfigUnlocked` stays closed.
 7. L10: OB3 router setup on the lab VM router (VM was offline 2026-11-29).
@@ -37,7 +37,7 @@ Order, each after its code lands:
 
 ## 3. Owner (Nishant)
 - Prod deploy of current main (unblocks L9).
-- DFS India: read G.S.R. 1048(E), pick the region (unblocks IN4 and L2).
+- DFS: decisions O1-O3 in [dfs-global](design/dfs-global.md#9-owner-decisions) (O2 = read G.S.R. 1048(E), India region).
 - Telegram bot token (L7). Switch recipe OK (L1). Main-router OK + desk time (L5, L10 replace). A spare device for L8.
 - License: terms final (no lawyer, his call 2026-12-03; another agent checks). Placeholders filled.
 
