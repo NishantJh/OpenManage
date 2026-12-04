@@ -28,6 +28,9 @@ export function canSubmitMeshApply(opts: {
   meshID: string;
   cableConnected: boolean;
   ackDisconnect: boolean;
+  // No-cable mode (MC1): the selected APs with no setup cable and the typed mesh ID.
+  noCableIDs?: string[];
+  typedMeshID?: string;
 }): { ok: boolean; reason: string } {
   if (!opts.view) return { ok: false, reason: "Loading mesh readiness…" };
   if (!opts.view.ready) {
@@ -45,7 +48,22 @@ export function canSubmitMeshApply(opts: {
       reason: "Mesh ID must be 3 to 32 letters, numbers, hyphens, or underscores.",
     };
   }
-  if (!opts.cableConnected) {
+  const noCable = (opts.noCableIDs ?? []).filter((id) => opts.selectedIDs.includes(id));
+  if (opts.noCableIDs !== undefined) {
+    if (noCable.length === 0) {
+      return { ok: false, reason: "Tick the access points that have no cable." };
+    }
+    if (noCable.length >= opts.selectedIDs.length) {
+      return {
+        ok: false,
+        reason:
+          "Keep at least one access point cabled to the network. It is the way back for the others.",
+      };
+    }
+    if ((opts.typedMeshID ?? "").trim() !== opts.meshID.trim()) {
+      return { ok: false, reason: "Type the mesh link ID to confirm the warning." };
+    }
+  } else if (!opts.cableConnected) {
     return {
       ok: false,
       reason: "Keep Ethernet cables plugged in during apply so failed links roll back safely.",

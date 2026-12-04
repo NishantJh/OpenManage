@@ -128,7 +128,7 @@ export function MeshBackhaulCard({
               title: cablePresent ? "Cable now, Wi-Fi later" : "By Wi-Fi",
               description: cablePresent
                 ? "Use a cable if you can. Wi-Fi uses half the speed per hop. The unplug step comes after the link is tested."
-                : "Use a cable if you can. Wi-Fi uses half the speed per hop. Keep a temporary cable plugged in during setup.",
+                : "Use a cable if you can. Wi-Fi uses half the speed per hop. No cable? Pick No cable at the link step; one access point must stay cabled.",
             },
           ]}
         />

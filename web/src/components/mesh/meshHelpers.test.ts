@@ -66,4 +66,33 @@ describe("meshHelpers", () => {
       }),
     ).toBe("-61 dBm · STP on · 1 peer");
   });
+  it("no-cable mode needs a cabled node and the typed mesh ID, not the cable tick", () => {
+    const base = {
+      view: readyView,
+      selectedIDs: ["a", "b"],
+      meshID: "home-mesh",
+      cableConnected: false,
+      ackDisconnect: true,
+    };
+    expect(canSubmitMeshApply({ ...base, noCableIDs: ["b"], typedMeshID: "home-mesh" }).ok).toBe(
+      true,
+    );
+    expect(
+      canSubmitMeshApply({ ...base, noCableIDs: [], typedMeshID: "home-mesh" }).reason,
+    ).toMatch(/no cable/);
+    expect(
+      canSubmitMeshApply({ ...base, noCableIDs: ["a", "b"], typedMeshID: "home-mesh" }).reason,
+    ).toMatch(/at least one/);
+    expect(canSubmitMeshApply({ ...base, noCableIDs: ["b"], typedMeshID: "home" }).reason).toMatch(
+      /Type the mesh link ID/,
+    );
+    expect(
+      canSubmitMeshApply({
+        ...base,
+        noCableIDs: ["b"],
+        typedMeshID: "home-mesh",
+        ackDisconnect: false,
+      }).ok,
+    ).toBe(false);
+  });
 });

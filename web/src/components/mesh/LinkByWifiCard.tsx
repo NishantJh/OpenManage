@@ -8,6 +8,7 @@ import {
   Card,
   Checkbox,
   Field,
+  RadioChoiceGroup,
   SecretOnceCard,
   Select,
   StatusPill,
@@ -30,6 +31,10 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
   const [band, setBand] = useState<"5g" | "2g">("5g");
   const [channel, setChannel] = useState("36");
   const [cableConnected, setCableConnected] = useState(false);
+  // MC1: "nocable" applies with every AP's own rollback timer armed; no cable tickbox.
+  const [setupMode, setSetupMode] = useState<"cable" | "nocable">("cable");
+  const [noCableIDs, setNoCableIDs] = useState<string[]>([]);
+  const [typedMeshID, setTypedMeshID] = useState("");
   const [ackDisconnect, setAckDisconnect] = useState(false);
   const [result, setResult] = useState<MeshApplyResponse | null>(null);
   const [keySaved, setKeySaved] = useState(false);
@@ -67,7 +72,9 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
     meshID,
     cableConnected,
     ackDisconnect,
+    ...(setupMode === "nocable" ? { noCableIDs, typedMeshID } : {}),
   });
+  const noCable = setupMode === "nocable";
 
   async function applyMesh() {
     setBusy(true);
@@ -84,8 +91,14 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
           band,
           channel,
           encryption: "sae",
-          cable_connected: cableConnected,
+          cable_connected: noCable ? false : cableConnected,
           acknowledge_disconnect: ackDisconnect,
+          ...(noCable
+            ? {
+                no_cable_ids: noCableIDs.filter((id) => selectedIDs.includes(id)),
+                confirm_no_cable: typedMeshID.trim(),
+              }
+            : {}),
         },
         "Could not apply wireless mesh",
       );
@@ -240,13 +253,68 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
 
           {isAdmin && (
             <>
-              <Checkbox
-                label="Ethernet setup cables are plugged in now"
-                checked={cableConnected}
-                onChange={setCableConnected}
+              <RadioChoiceGroup
+                legend="How do the access points reach the network during setup?"
+                value={setupMode}
+                onChange={setSetupMode}
                 disabled={busy}
-                help="Required during setup so OpenManage can roll back cleanly within 5 minutes if the link fails."
+                options={[
+                  {
+                    value: "cable",
+                    title: "Setup cable plugged in (safest)",
+                    description: "Each access point keeps a cable in until the link is tested.",
+                  },
+                  {
+                    value: "nocable",
+                    title: "No cable",
+                    description: "Some access points reach the network over Wi-Fi only.",
+                  },
+                ]}
               />
+              {noCable ? (
+                <div className="ui-stack">
+                  {view.nodes
+                    .filter((n) => selectedIDs.includes(n.device_id))
+                    .map((n) => (
+                      <Checkbox
+                        key={n.device_id}
+                        label={`${n.name} has no cable`}
+                        checked={noCableIDs.includes(n.device_id)}
+                        onChange={(on) =>
+                          setNoCableIDs((prev) =>
+                            on
+                              ? [...prev.filter((x) => x !== n.device_id), n.device_id]
+                              : prev.filter((x) => x !== n.device_id),
+                          )
+                        }
+                        disabled={busy}
+                      />
+                    ))}
+                  <Callout tone="warn">
+                    Without a cable, OpenManage can only reach these access points over the new
+                    link. Each one undoes the change by itself after 5 minutes unless the link is
+                    proven, with a mesh peer and traffic on every access point. If one fails, all go
+                    back. Keep at least one access point cabled to the network.
+                  </Callout>
+                  <Field label={`Type ${meshID.trim() || "the mesh link ID"} to confirm`}>
+                    <TextInput
+                      value={typedMeshID}
+                      onChange={setTypedMeshID}
+                      disabled={busy}
+                      ariaLabel="Type the mesh link ID to confirm"
+                      autoComplete="off"
+                    />
+                  </Field>
+                </div>
+              ) : (
+                <Checkbox
+                  label="Ethernet setup cables are plugged in now"
+                  checked={cableConnected}
+                  onChange={setCableConnected}
+                  disabled={busy}
+                  help="Required during setup so OpenManage can roll back cleanly within 5 minutes if the link fails."
+                />
+              )}
               <Checkbox
                 label="I understand the wired LAN pauses for about 30 seconds per access point and changing the shared Wi-Fi channel briefly reconnects clients. If the link fails, the old channel comes back and clients reconnect again."
                 checked={ackDisconnect}
@@ -306,11 +374,21 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
             <div className="ui-stack">
               <Callout tone={result.status === "applied" ? "ok" : "error"}>
                 {result.status === "applied"
-                  ? result.unplug_ready
-                    ? "Wireless mesh peer verified with active frames. You can unplug the temporary Ethernet cable now."
-                    : "SAE mesh applied with 5-minute rollback protection. Keep cables connected until a wireless peer is visible."
+                  ? result.no_cable
+                    ? "Wireless mesh linked without a cable. Every access point showed a mesh peer with traffic before it was confirmed."
+                    : result.unplug_ready
+                      ? "Wireless mesh peer verified with active frames. You can unplug the temporary Ethernet cable now."
+                      : "SAE mesh applied with 5-minute rollback protection. Keep cables connected until a wireless peer is visible."
                   : "Mesh apply stopped; rolled back."}
               </Callout>
+              {result.status !== "applied" &&
+                result.nodes
+                  .filter((n) => n.detail)
+                  .map((n) => (
+                    <small key={n.device_id} className="muted">
+                      {n.name}: {n.detail}
+                    </small>
+                  ))}
               {result.passphrase && !keySaved && (
                 <SecretOnceCard
                   value={result.passphrase}
