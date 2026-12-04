@@ -5,7 +5,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 )
 
 // The status poll's bridge address read lands in device_facts, never in a request-time lookup.
@@ -37,26 +36,6 @@ func TestBridgeMACFailureIsBestEffort(t *testing.T) {
 	})
 	if inv.MAC != "" || inv.Model != "Archer AX23" {
 		t.Fatalf("failed MAC read changed the inventory: %#v", inv)
-	}
-}
-
-// A topology built with only stored MACs (no ARP rows) still places the access point.
-func TestTopologyUsesStoredDeviceMAC(t *testing.T) {
-	router := topoDev("router", "192.168.1.1", "router", []string{"lan1", "lan2"}, nil,
-		map[string]string{macA1: "lan2"})
-	ap := topoDev("ap", "192.168.1.11", "access_point", []string{"lan1"}, nil,
-		map[string]string{macR: "lan1"})
-	// The MACs come from the stored fact on each input, not from a neighbour row.
-	router.MAC, ap.MAC = macR, macA1
-	router.Obs.Neighbours, ap.Obs.Neighbours = nil, nil
-	top := buildVLANTopology([]vlanDeviceInput{router, ap}, time.Now())
-	if got := behindOf(top, "ap"); got != "router" {
-		t.Fatalf("ap behind %q, want router", got)
-	}
-	for _, l := range top.Links {
-		if l.DeviceID == "ap" && (l.Port != "lan2" || l.MACHint == "") {
-			t.Fatalf("link = %#v", l)
-		}
 	}
 }
 

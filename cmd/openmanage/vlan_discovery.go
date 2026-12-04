@@ -412,55 +412,8 @@ func buildVLANTopology(inputs []vlanDeviceInput, now time.Time) vlanTopology {
 		out.Devices = append(out.Devices, buildVLANTopologyDevice(in))
 	}
 
-	// The device MACs come from device_facts (C9), written by the status poll. Nothing here
-	// scans an ARP table per request: a device whose MAC was never read simply has no link yet.
-	// Routers come first so the depth comparison below reads a stable answer.
-	macByAddress := map[string]string{}
-	for _, d := range byName {
-		if d.MAC != "" {
-			macByAddress[d.Address] = d.MAC
-		}
-	}
-	order := append([]vlanDeviceInput(nil), byName...)
-	sort.SliceStable(order, func(i, j int) bool {
-		return order[i].Role == "router" && order[j].Role != "router"
-	})
-	for _, d := range byName {
-		link := vlanTopologyLink{DeviceID: d.ID, DeviceName: d.Name, Kind: "unknown"}
-		if d.Role == "router" {
-			continue // the router has no uplink inside this LAN
-		}
-		// What the user wired wins over anything learned from forwarding tables.
-		if setLinkFromWiring(&link, d, byName) {
-			out.Links = append(out.Links, link)
-			continue
-		}
-		mac, ok := macByAddress[d.Address]
-		if !ok {
-			link.Note = "No MAC is stored for this device yet. Press Refresh to read it."
-			out.Links = append(out.Links, link)
-			continue
-		}
-		link.MACHint = maskMAC(mac)
-		found := false
-		if other, port, ok := fdbParent(d, mac, order, macByAddress); ok {
-			link.BehindDeviceID, link.BehindDeviceName, link.Port = other.ID, other.Name, port
-			if other.Obs.Kinds[port] == "wifi" {
-				link.Kind = "wifi"
-				link.Note = "Wireless backhaul: tagged VLANs are not reliable over it."
-			} else {
-				link.Kind = "wired"
-			}
-			found = true
-		}
-		if !found {
-			link.Note = "No matching entry was found in any forwarding table. It may sit behind a device OpenManage does not manage."
-		}
-		out.Links = append(out.Links, link)
-	}
-	if len(out.Links) > vlanMaxDevices {
-		out.Links = out.Links[:vlanMaxDevices]
-	}
+	// Links are not built here: topology links come from the stored network_links rows
+	// (topologyLinks), the same rows every other page reads.
 
 	hasRouter := false
 	for _, d := range out.Devices {
@@ -700,6 +653,7 @@ func (a *app) getNetworkTopology(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	top := buildVLANTopology(inputs, time.Now().UTC())
+	top.Links = a.loadTopologyLinks(r.Context(), inputs)
 	top.Source = "store"
 	writeJSON(w, http.StatusOK, top)
 }
@@ -725,18 +679,18 @@ func (a *app) refreshNetworkTopology(w http.ResponseWriter, r *http.Request) {
 			devices[i].Offline, devices[i].Reason = true, read[i].Reason // keep its last stored place
 		}
 	}
-	// The poll has stored what it saw; record it as link evidence and resolve the links from
-	// the store. This runs after the page answer so a slow database never delays the topology
-	// response, and it uses a detached context because the HTTP handler may finish first.
+	// The poll has stored what it saw: record it as link evidence and resolve the links first,
+	// so the answer is not one poll behind. refreshNetworkLinks has its own detached timeout.
+	a.refreshNetworkLinks(r.Context())
 	inputs, err := a.fillVLANInputsFromStore(r.Context(), devices)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the stored network state")
 		return
 	}
 	top := buildVLANTopology(inputs, time.Now().UTC())
+	top.Links = a.loadTopologyLinks(r.Context(), inputs)
 	top.Source = "live"
 	writeJSON(w, http.StatusOK, top)
-	a.refreshNetworkLinks(r.Context())
 }
 
 // readVLADevices reads at most three devices at a time, so a large fleet cannot hold the
@@ -791,128 +745,4 @@ func (a *app) readVLADevice(ctx context.Context, deviceID string) (vlanObservati
 	obs := parseVLANObservation(obsResult.Output)
 	a.ingestPortObservation(ctx, ingestSourceRefresh, deviceID, obs)
 	return obs, parseNetworkConfig(cfg), "", true
-}
-
-// setLinkFromWiring fills the link from the wiring the user set. "router" puts the device
-// behind the router; "switch" puts it behind the named managed device, or behind an unmanaged
-// switch (no managed parent). "auto" or empty returns false and discovery decides.
-func setLinkFromWiring(link *vlanTopologyLink, d vlanDeviceInput, all []vlanDeviceInput) bool {
-	switch d.UplinkKind {
-	case "router":
-		for _, o := range all {
-			if o.Role == "router" && o.ID != d.ID {
-				link.BehindDeviceID, link.BehindDeviceName, link.Port, link.Kind = o.ID, o.Name, d.UplinkPort, "wired"
-				return true
-			}
-		}
-		return false
-	case "switch":
-		if d.UplinkName == "" {
-			return false
-		}
-		for _, o := range all {
-			if o.Name == d.UplinkName && o.ID != d.ID {
-				link.BehindDeviceID, link.BehindDeviceName, link.Port = o.ID, o.Name, d.UplinkPort
-				link.Kind = "wired"
-				if o.Obs.Kinds[d.UplinkPort] == "wifi" {
-					link.Kind = "wifi"
-					link.Note = "Wireless backhaul: tagged VLANs are not reliable over it."
-				}
-				return true
-			}
-		}
-		link.Port, link.Kind = d.UplinkPort, "wired"
-		link.Note = "Set by you: plugged into " + d.UplinkName + " (a switch OpenManage does not manage)."
-		return true
-	}
-	return false
-}
-
-// uplinkPortOf is the port a device reaches the rest of the LAN through. The router is the
-// top, so it has none. Otherwise: the port set by the user, then the port where the router's
-// MAC was learned, then the only cabled port when there is exactly one. "" means unknown.
-func uplinkPortOf(d vlanDeviceInput, routerMAC string) string {
-	if d.Role == "router" {
-		return ""
-	}
-	if d.UplinkLocalPort != "" {
-		return d.UplinkLocalPort
-	}
-	if routerMAC != "" {
-		if p, ok := d.Obs.FDB[routerMAC]; ok && d.Obs.Kinds[p] != "wifi" {
-			return p
-		}
-	}
-	wired := ""
-	for name, kind := range d.Obs.Kinds {
-		if kind == "ethernet" || kind == "conduit" {
-			if _, member := d.Obs.MemberBridge[name]; !member {
-				continue
-			}
-			if wired != "" {
-				return ""
-			}
-			wired = name
-		}
-	}
-	return wired
-}
-
-// fdbParent finds the device d is plugged into from forwarding tables. Every device above
-// another learns its MAC, and a device also learns every MAC on its own uplink port (the whole
-// LAN), so entries on the observer's own uplink prove nothing and are ignored. Of the
-// observers left, the deepest one is the parent: the one all the others see below them.
-func fdbParent(d vlanDeviceInput, mac string, order []vlanDeviceInput, macByAddress map[string]string) (vlanDeviceInput, string, bool) {
-	routerMAC := ""
-	for _, o := range order {
-		if o.Role == "router" {
-			routerMAC = o.MAC
-			break
-		}
-	}
-	type cand struct {
-		in   vlanDeviceInput
-		port string
-	}
-	var cands []cand
-	for _, o := range order {
-		if !o.Reachable || o.ID == d.ID {
-			continue
-		}
-		port, ok := o.Obs.FDB[mac]
-		if !ok {
-			continue
-		}
-		if o.Role != "router" && o.Obs.Kinds[port] != "wifi" {
-			up := uplinkPortOf(o, routerMAC)
-			if up == "" || up == port {
-				continue // unknown uplink or the MAC came from above: not a parent
-			}
-		}
-		cands = append(cands, cand{o, port})
-	}
-	if len(cands) == 0 {
-		return vlanDeviceInput{}, "", false
-	}
-	best := cands[0]
-	for _, c := range cands[1:] {
-		// c is deeper than best when best sees c's MAC (best is above c).
-		if cm, ok := macByAddress[c.in.Address]; ok {
-			if _, sees := best.in.Obs.FDB[cm]; sees {
-				best = c
-				continue
-			}
-		}
-		if bm, ok := macByAddress[best.in.Address]; ok {
-			if _, sees := c.in.Obs.FDB[bm]; sees {
-				continue
-			}
-		}
-		// Unrelated or unclear: prefer a non-router, then the smaller table.
-		if (best.in.Role == "router" && c.in.Role != "router") ||
-			(best.in.Role == "router") == (c.in.Role == "router") && len(c.in.Obs.FDB) < len(best.in.Obs.FDB) {
-			best = c
-		}
-	}
-	return best.in, best.port, true
 }
