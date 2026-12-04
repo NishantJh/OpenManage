@@ -43,4 +43,6 @@ When you add an access point, OpenManage installs the full Wi-Fi software if the
 
 **To undo a Wi-Fi link:** on the **Link by Wi-Fi** card, plug the setup cables back in, tick both boxes, and press **Undo Wi-Fi link**. Each access point goes back to its old channel, mesh setting and bridge setting. The usual safety rollback applies.
 
+**No cable to plug in:** on the **Link by Wi-Fi** card, pick **No cable**, tick each access point that has no cable, and type the mesh link ID. At least one access point must stay cabled to your network. Each access point undoes the change by itself after 5 minutes unless every one shows the new link with traffic, so nothing is stranded. If one fails, all go back.
+
 The **Channels** tab has one **Auto channel** card, with a title, a short note, and the DFS and quiet-hours options. A small blue strip sits above it, and it appears only when a device has no snapshot yet.

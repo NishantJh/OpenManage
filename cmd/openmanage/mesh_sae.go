@@ -93,6 +93,11 @@ type meshApplyRequest struct {
 	Key                   string   `json:"key,omitempty"`
 	CableConnected        bool     `json:"cable_connected"`
 	AcknowledgeDisconnect bool     `json:"acknowledge_disconnect"`
+	// NoCableIDs are the selected access points with no setup cable (reachable over Wi-Fi
+	// only). Non-empty selects the no-cable apply (mesh_nocable.go); ConfirmNoCable must then
+	// be the typed mesh ID.
+	NoCableIDs     []string `json:"no_cable_ids,omitempty"`
+	ConfirmNoCable string   `json:"confirm_no_cable,omitempty"`
 }
 
 type meshApplyNodeResult struct {
@@ -206,6 +211,7 @@ type meshApplyResponse struct {
 	Channel     string                `json:"channel"`
 	Band        string                `json:"band"`
 	UnplugReady bool                  `json:"unplug_ready"`
+	NoCable     bool                  `json:"no_cable,omitempty"`
 	Passphrase  string                `json:"passphrase,omitempty"`
 	Nodes       []meshApplyNodeResult `json:"nodes"`
 }
@@ -400,7 +406,11 @@ func validateMeshApply(req meshApplyRequest, wpad meshWpadResult, cfgs map[strin
 	if minSignal != nil && *minSignal < meshSignalMinDBm {
 		return "", "", "", "stored signal between nodes is too weak (" + strconv.Itoa(*minSignal) + " dBm; minimum -75 dBm)"
 	}
-	if !req.CableConnected {
+	noCable, msg := meshNoCableCheck(req, meshID, minSignal)
+	if msg != "" {
+		return "", "", "", msg
+	}
+	if !noCable && !req.CableConnected {
 		return "", "", "", "confirm that each access point is still plugged in by Ethernet cable during setup so failed links roll back cleanly"
 	}
 	if !req.AcknowledgeDisconnect {
@@ -612,6 +622,16 @@ func (a *app) applyNetworkMesh(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	req.DeviceIDs = cleanIDs
+	noCableIDs := make([]string, 0, len(req.NoCableIDs))
+	for _, raw := range req.NoCableIDs {
+		id := strings.ToLower(strings.TrimSpace(raw))
+		if !validUUID(id) {
+			writeError(w, http.StatusBadRequest, "invalid device ID")
+			return
+		}
+		noCableIDs = append(noCableIDs, id)
+	}
+	req.NoCableIDs = noCableIDs
 
 	nodes, err := a.meshNodes(r.Context())
 	if err != nil {
@@ -663,6 +683,10 @@ func (a *app) applyNetworkMesh(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := r.Context().Value(userContextKey).(authUser)
+	if len(req.NoCableIDs) > 0 {
+		a.applyNetworkMeshNoCable(w, r, req, names, user.ID, band, ch, meshID, passphrase, generatedPassphrase)
+		return
+	}
 	results := make([]meshApplyNodeResult, 0, len(req.DeviceIDs))
 	var applied []meshNodeUndo
 	allOK := true
@@ -870,70 +894,76 @@ func (a *app) setMeshSTP(ctx context.Context, target deviceTarget, deviceID, nam
 
 var errMeshBridgeNotReady = errors.New("LAN bridge is not back yet")
 
-func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID, band, channel, meshID, passphrase string) (meshApplyNodeResult, meshNodeUndo) {
-	out := meshApplyNodeResult{DeviceID: deviceID, Name: name, Status: "failed"}
-	undo := meshNodeUndo{DeviceID: deviceID, Name: name}
-	dctx, cancel := context.WithTimeout(ctx, time.Duration(meshRollbackSeconds+90)*time.Second)
-	defer cancel()
+// meshNodePlan is one node's live state read before the mesh apply.
+type meshNodePlan struct {
+	target          deviceTarget
+	radio           string
+	meshSec         string
+	hasExistingMesh bool
+	stpOn           bool
+	undo            meshNodeUndo
+}
 
-	target, liveCfg, err := readDeviceUCIExport(dctx, a, deviceID)
+// readMeshNodePlan reads the live settings and records the old state for the undo.
+func readMeshNodePlan(ctx context.Context, a *app, deviceID, name, band string) (meshNodePlan, string) {
+	p := meshNodePlan{undo: meshNodeUndo{DeviceID: deviceID, Name: name}}
+	target, liveCfg, err := readDeviceUCIExport(ctx, a, deviceID)
 	if err != nil {
-		out.Detail = "could not read live settings from " + name
-		return out, undo
+		return p, "could not read live settings from " + name
 	}
+	p.target = target
 	radio, _ := firstRadioOfBand(liveCfg, band)
 	if radio == "" {
-		out.Detail = name + " has no " + band + " radio"
-		return out, undo
+		return p, name + " has no " + band + " radio"
 	}
-	undo.Radio = radio
-	undo.OldChannel = liveCfg["wireless."+radio+".channel"]
-	undo.OldDisabled, undo.HadDisabled = liveCfg["wireless."+radio+".disabled"]
+	p.radio = radio
+	p.undo.Radio = radio
+	p.undo.OldChannel = liveCfg["wireless."+radio+".channel"]
+	p.undo.OldDisabled, p.undo.HadDisabled = liveCfg["wireless."+radio+".disabled"]
 	meshSec, _, _, _ := existingMeshSection(liveCfg)
-	hasExistingMesh := meshSec != ""
-	if !hasExistingMesh {
+	p.hasExistingMesh = meshSec != ""
+	if !p.hasExistingMesh {
 		meshSec = meshBackhaulSection
 	}
-	undo.MeshSection = meshSec
-	undo.HadMesh = hasExistingMesh
-	if hasExistingMesh {
-		undo.OldMesh = map[string]string{}
+	p.meshSec = meshSec
+	p.undo.MeshSection = meshSec
+	p.undo.HadMesh = p.hasExistingMesh
+	if p.hasExistingMesh {
+		p.undo.OldMesh = map[string]string{}
 		for _, k := range meshAppliedKeys {
 			if v, ok := liveCfg["wireless."+meshSec+"."+k]; ok {
-				undo.OldMesh[k] = v
+				p.undo.OldMesh[k] = v
 			}
 		}
 	}
 	stpSec, _, stpOn := bridgeSTPSection(liveCfg)
-	undo.STPSection = stpSec
-	undo.OldSTP, undo.HadSTP = liveCfg["network."+stpSec+".stp"]
-	for _, step := range meshApplySteps(stpOn) {
+	p.stpOn = stpOn
+	p.undo.STPSection = stpSec
+	p.undo.OldSTP, p.undo.HadSTP = liveCfg["network."+stpSec+".stp"]
+	return p, ""
+}
+
+// meshSTPStep runs the separate STP step when the bridge has it off (L12-1).
+func (a *app) meshSTPStep(ctx context.Context, p *meshNodePlan, userID string) (string, string) {
+	for _, step := range meshApplySteps(p.stpOn) {
 		if step != "stp" {
 			continue
 		}
-		status, detail := a.applyMeshSTP(dctx, target, deviceID, name, userID, stpSec)
+		status, detail := a.applyMeshSTP(ctx, p.target, p.undo.DeviceID, p.undo.Name, userID, p.undo.STPSection)
 		if status != "applied" {
-			out.Status = status
-			out.Detail = "could not enable bridge spanning-tree protection: " + detail
-			return out, undo
+			return status, "could not enable bridge spanning-tree protection: " + detail
 		}
-		undo.STPChanged = true
+		p.undo.STPChanged = true
 	}
+	return "applied", ""
+}
 
-	if _, fail := a.captureSnapshot(dctx, deviceID, userID, false); fail != nil {
-		out.Detail = "could not take a baseline configuration snapshot"
-		return out, undo
-	}
-	session, err := openDeviceSession(dctx, target, changeStepTimeout)
-	if err != nil {
-		out.Detail = "could not open a verified SSH session to " + name
-		return out, undo
-	}
-	defer session.Close()
-
-	var probe meshPeerProbe
-	spec := stagedApplySpec{
-		Target:         target,
+// meshApplySpec is the staged mesh write for one node. The peer probe read inside the
+// rollback window is written to probe.
+func (a *app) meshApplySpec(ctx context.Context, p meshNodePlan, session *deviceSession, channel, meshID, passphrase string, probe *meshPeerProbe) stagedApplySpec {
+	radio, meshSec, hasExistingMesh, deviceID := p.radio, p.meshSec, p.hasExistingMesh, p.undo.DeviceID
+	return stagedApplySpec{
+		Target:         p.target,
 		Session:        session,
 		Grants:         [][]string{{"wireless", "read"}, {"wireless", "write"}, {"network", "read"}, {"network", "write"}},
 		Touched:        []string{"wireless", "network"},
@@ -994,12 +1024,43 @@ func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID,
 				return "shared mesh channel did not read back"
 			}
 			if res := verify.run(meshPeerProbeOperation); res.Status == "ok" {
-				probe = parseMeshPeerProbe(res.Output)
-				a.ingestMeshPeerProbe(dctx, ingestSourceApply, deviceID, probe)
+				*probe = parseMeshPeerProbe(res.Output)
+				a.ingestMeshPeerProbe(ctx, ingestSourceApply, deviceID, *probe)
 			}
 			return ""
 		},
 	}
+}
+
+func (a *app) applyMeshSAEOneDevice(ctx context.Context, deviceID, name, userID, band, channel, meshID, passphrase string) (meshApplyNodeResult, meshNodeUndo) {
+	out := meshApplyNodeResult{DeviceID: deviceID, Name: name, Status: "failed"}
+	dctx, cancel := context.WithTimeout(ctx, time.Duration(meshRollbackSeconds+90)*time.Second)
+	defer cancel()
+
+	plan, msg := readMeshNodePlan(dctx, a, deviceID, name, band)
+	if msg != "" {
+		out.Detail = msg
+		return out, plan.undo
+	}
+	if status, detail := a.meshSTPStep(dctx, &plan, userID); status != "applied" {
+		out.Status, out.Detail = status, detail
+		return out, plan.undo
+	}
+	undo := plan.undo
+
+	if _, fail := a.captureSnapshot(dctx, deviceID, userID, false); fail != nil {
+		out.Detail = "could not take a baseline configuration snapshot"
+		return out, undo
+	}
+	session, err := openDeviceSession(dctx, plan.target, changeStepTimeout)
+	if err != nil {
+		out.Detail = "could not open a verified SSH session to " + name
+		return out, undo
+	}
+	defer session.Close()
+
+	var probe meshPeerProbe
+	spec := a.meshApplySpec(dctx, plan, session, channel, meshID, passphrase, &probe)
 
 	status, detail := runStagedApply(spec)
 	out.Status = status

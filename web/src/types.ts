@@ -2306,6 +2306,7 @@ export type MeshApplyResponse = {
   channel: string;
   band: string;
   unplug_ready: boolean;
+  no_cable?: boolean;
   passphrase?: string;
   nodes: MeshApplyNodeResult[];
 };

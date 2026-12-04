@@ -7537,7 +7537,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         mesh_id: typeof body?.mesh_id === "string" ? body.mesh_id : "om-mesh",
         channel: typeof body?.channel === "string" ? body.channel : "36",
         band: typeof body?.band === "string" ? body.band : "5g",
-        unplug_ready: true,
+        unplug_ready: !(Array.isArray(body?.no_cable_ids) && body.no_cable_ids.length > 0),
+        no_cable: Array.isArray(body?.no_cable_ids) && body.no_cable_ids.length > 0,
         nodes: [
           {
             device_id: "d2",
