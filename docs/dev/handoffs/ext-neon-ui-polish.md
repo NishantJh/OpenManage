@@ -73,4 +73,4 @@ Verified open in code on `main`. Re-check each with the layout guard before you 
 - Anything in `NetworkTopology*.tsx` (N3 owns it).
 
 ## Status
-2026-12-03: written. Nothing started. Ask Claude before taking a fix that changes a held gate.
+2026-12-03: written. 2026-12-04: P1-P5 merged; P6-P9 done by Claude (Neon never took them), shots in `designs/ui-v3/polish-p6-p9/`. Ask Claude before taking a fix that changes a held gate.

@@ -24,3 +24,5 @@ Every change follows the same safe path:
 5. **Undo** later if you change your mind. This includes smooth-internet (SQM) changes, from Settings history. This includes Set up this access point (not the management address step or router setup), also after a later change such as roaming was undone first. Undo skips rows that changed nothing, removes options that were not set before, and asks about Wi-Fi reconnects only when Wi-Fi settings are touched. Everything is audited.
 
 SSIDs and passwords are never changed on their own.
+
+**Settings > General** lists each device that differs from the shared time setting, with one Adopt button per row and one Revert button per device. **Settings > Integrations** has one card per Home Assistant feature; each shows a status pill (Not set up, On, Connected or Failed) at the top right and keeps its setup guide folded until you open it.

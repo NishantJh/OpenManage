@@ -1193,6 +1193,12 @@ details[open] > summary .ui-chev {
 .ui-callout-icon {
   flex: none;
 }
+/* The text block takes the rest of the row so the icon never sits alone above it. */
+.ui-callout > div {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .ui-callout-info {
   border-color: var(--info-soft);
   background: var(--info-soft);

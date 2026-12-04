@@ -1,4 +1,4 @@
-import { Button, Callout, Checkbox, Field, TextInput, shortTime } from "./ui";
+import { Button, Callout, Checkbox, Field, StatusPill, TextInput, shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Plug, Send } from "lucide-react";
@@ -119,7 +119,6 @@ export default function HomeAssistantSettings({ onChanged }: { onChanged: () => 
   }
   const set = (k: string) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const [guideOpen, setGuideOpen] = useState<boolean | null>(null);
-  const configured = Boolean(s?.host);
   return (
     <form className="table-card settings-form" onSubmit={(e) => void save(e)}>
       <header className="ui-card-head">
@@ -130,11 +129,26 @@ export default function HomeAssistantSettings({ onChanged }: { onChanged: () => 
           <h2>Home Assistant</h2>
           <p>Publish room counts over MQTT. Counts only; nothing is written to Home Assistant.</p>
         </div>
+        <div className="ui-card-action">
+          <StatusPill
+            tone={!s?.host ? "mute" : s.status === "ok" ? "ok" : s.status === "" ? "info" : "bad"}
+          >
+            {!s?.host
+              ? "Not set up"
+              : s.enabled
+                ? s.status === ""
+                  ? "On"
+                  : s.status === "ok"
+                    ? "Connected"
+                    : "Failed"
+                : "Off"}
+          </StatusPill>
+        </div>
       </header>
       <details
         key={s ? "loaded" : "loading"}
         className="ha-guide"
-        open={s ? (guideOpen ?? !configured) : false}
+        open={s ? (guideOpen ?? false) : false}
         onToggle={(e) => {
           if (s) setGuideOpen(e.currentTarget.open);
         }}

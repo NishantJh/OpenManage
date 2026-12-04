@@ -125,7 +125,6 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
     );
   const set = (k: string) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const [guideOpen, setGuideOpen] = useState<boolean | null>(null);
-  const configured = Boolean(s?.token_set);
   const areaName = new Map((s?.areas ?? []).map((a) => [a.area_id, a.name]));
   return (
     <form className="table-card settings-form" onSubmit={save}>
@@ -137,11 +136,26 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
           <h2>Home Assistant room hints</h2>
           <p>Read-only. Home Assistant devices with a room train the room map.</p>
         </div>
+        <div className="ui-card-action">
+          <StatusPill
+            tone={!s?.url ? "mute" : s.status === "ok" ? "ok" : s.status === "" ? "info" : "bad"}
+          >
+            {!s?.url
+              ? "Not set up"
+              : s.enabled
+                ? s.status === ""
+                  ? "On"
+                  : s.status === "ok"
+                    ? "Connected"
+                    : "Failed"
+                : "Off"}
+          </StatusPill>
+        </div>
       </header>
       <details
         key={s ? "loaded" : "loading"}
         className="ha-guide"
-        open={s ? (guideOpen ?? !configured) : false}
+        open={s ? (guideOpen ?? false) : false}
         onToggle={(e) => {
           if (s) setGuideOpen(e.currentTarget.open);
         }}

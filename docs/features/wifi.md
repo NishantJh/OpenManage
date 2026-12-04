@@ -33,3 +33,5 @@ Change SSIDs or passphrases on its own, or force clients to rejoin without your 
 OpenManage installs the full Wi-Fi software (the build that supports Wi-Fi links and roaming extras) when you add an access point, if the device has room. In Simple mode it never asks about package names or libraries: it checks free space, tells you in plain words, and warns only when Wi-Fi restarts for a moment. The old software is saved first and put back if anything goes wrong.
 
 **Undo a Wi-Fi link:** on the Link by Wi-Fi card, plug the setup cables back in, tick both boxes and press Undo Wi-Fi link. Each access point goes back to its old channel, mesh setting and bridge setting, with the usual safety rollback.
+
+The **Channels** tab holds one **Auto channel** card with its title, a short note and the DFS and quiet-hours options. A small blue strip above it appears only when a device has no snapshot yet.
