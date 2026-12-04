@@ -2177,6 +2177,7 @@ function buildDemoMeshView(): T.MeshView {
   const sigD3 = ob6TooFar ? -82 : ob6Weak ? -78 : ob62g ? -68 : -61;
   return {
     ready: !ob6TooFar,
+    undoable_ids: demoHas("mesh-undo") ? ["d2", "d3"] : [],
     mesh_id: "om-mesh",
     shared_channel: ob62g ? "1" : "36",
     suggested_band: ob62g ? "2g" : "5g",

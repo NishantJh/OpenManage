@@ -2277,6 +2277,8 @@ export type MeshView = {
   nodes: MeshNodeView[];
   link_health?: MeshLinkHealth;
   wifi_link_enabled?: boolean;
+  /** Devices whose Wi-Fi link the app can still undo. */
+  undoable_ids?: string[];
 };
 export type MeshPreview = {
   band: "5g" | "2g" | string;
@@ -2305,6 +2307,10 @@ export type MeshApplyResponse = {
   band: string;
   unplug_ready: boolean;
   passphrase?: string;
+  nodes: MeshApplyNodeResult[];
+};
+export type MeshUndoResponse = {
+  status: string;
   nodes: MeshApplyNodeResult[];
 };
 export type ReachView = {
