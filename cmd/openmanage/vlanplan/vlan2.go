@@ -304,7 +304,7 @@ func PlanAPGuestZone(ap *Input, opts APGuestOptions, findings *[]Finding) Device
 	after := CloneUCI(ap.Cfg)
 	if addDnsmasq {
 		AddSection(after, "dhcp", "om_dnsmasq", "dnsmasq", map[string]string{
-			"domainneeded": "1", "localise_queries": "1", "rebind_protection": "1",
+			"domainneeded": "1", "localise_queries": "1", "rebind_protection": "1", "localservice": "1",
 		})
 		d.Summary = append(d.Summary, "Add a DHCP server (dnsmasq) section. This access point had none, so guests could not get an address. Undo removes it.")
 		add("note", "ap_guest_dnsmasq", "This access point has no DHCP server section yet. The plan adds one so guests get an address; the main network keeps its current DHCP setting.")
