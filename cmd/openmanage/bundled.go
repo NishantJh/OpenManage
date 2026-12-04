@@ -109,6 +109,7 @@ func startBundledPostgres(ctx context.Context, exeDir, dataRoot string) (dsn str
 			return "", nil, fmt.Errorf("bundled PostgreSQL not found (%s). Unzip the whole OpenManage folder, or set DATABASE_URL to use your own PostgreSQL", p)
 		}
 	}
+	// nosemgrep: rules.go.lang.correctness.permissions.incorrect-default-permission -- a folder needs the execute bit; 0700 is owner only
 	if err = os.MkdirAll(dataRoot, 0o700); err != nil {
 		return "", nil, fmt.Errorf("create data folder %s: %w (the folder must be writable, on an NTFS drive)", dataRoot, err)
 	}
@@ -125,6 +126,7 @@ func startBundledPostgres(ctx context.Context, exeDir, dataRoot string) (dsn str
 			return "", nil, fmt.Errorf("%s exists but %s has no database; delete pg.pw and start again", pwFile, clusterDir)
 		}
 		log.Printf("first run: creating the local database in %s", clusterDir)
+		// nosemgrep: rules.go.lang.security.audit.dangerous-exec-command -- fixed binary next to the exe
 		if out, runErr := exec.CommandContext(ctx, initdb, initdbArgs(clusterDir, pwFile)...).CombinedOutput(); runErr != nil { // #nosec G204 -- fixed binary next to the exe, args built here
 			return "", nil, fmt.Errorf("initdb: %w\n%s", runErr, out)
 		}
@@ -136,10 +138,12 @@ func startBundledPostgres(ctx context.Context, exeDir, dataRoot string) (dsn str
 	if err != nil {
 		return "", nil, err
 	}
+	// nosemgrep: rules.go.lang.security.audit.dangerous-exec-command -- fixed binary next to the exe
 	if out, runErr := exec.CommandContext(ctx, pgCtl, pgStartArgs(clusterDir, logFile, port)...).CombinedOutput(); runErr != nil { // #nosec G204 -- fixed binary next to the exe, args built here
 		return "", nil, fmt.Errorf("start PostgreSQL: %w\n%s\nSee %s", runErr, out, logFile)
 	}
 	stop = func() {
+		// nosemgrep: rules.go.lang.security.audit.dangerous-exec-command -- fixed binary next to the exe
 		out, stopErr := exec.Command(pgCtl, pgStopArgs(clusterDir)...).CombinedOutput() // #nosec G204 -- fixed binary next to the exe
 		if stopErr != nil {
 			log.Printf("stop PostgreSQL: %v\n%s", stopErr, out)
