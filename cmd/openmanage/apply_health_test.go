@@ -249,3 +249,21 @@ func TestApplyHealthDnsmasqRemovalExpected(t *testing.T) {
 		t.Fatalf("expected removal blamed: %q", msg)
 	}
 }
+
+// Another dnsmasq section left behind keeps the health watch on; only deleting every
+// dnsmasq section expects dnsmasq to stop.
+func TestAllDnsmasqDeleted(t *testing.T) {
+	t.Parallel()
+	only := uciConfig{"dhcp.om_dnsmasq": "dnsmasq", "dhcp.lan": "dhcp"}
+	both := uciConfig{"dhcp.om_dnsmasq": "dnsmasq", "dhcp.cfg01": "dnsmasq"}
+	del := map[string]bool{"om_dnsmasq": true}
+	if !allDnsmasqDeleted(only, del) {
+		t.Fatal("undo of the only dnsmasq section must expect a stop")
+	}
+	if allDnsmasqDeleted(both, del) {
+		t.Fatal("a remaining dnsmasq section must keep the watch on")
+	}
+	if allDnsmasqDeleted(uciConfig{"dhcp.lan": "dhcp"}, del) {
+		t.Fatal("no dnsmasq section: nothing to expect")
+	}
+}

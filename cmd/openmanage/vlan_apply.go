@@ -471,10 +471,8 @@ func (a *app) applyVLANOpsWithCheck(ctx context.Context, deviceID string, ops []
 		if op.Kind == "delete_section" && op.Config == "wireless" {
 			removesWifi = true
 		}
-		if op.Kind == "delete_section" && op.Config == "dhcp" && (op.Type == "dnsmasq" || op.Section == "om_dnsmasq") {
-			removesDnsmasq = true
-		}
 	}
+	removesDnsmasq = a.removesAllDnsmasq(session, ops)
 	status, detail := runStagedApply(stagedApplySpec{
 		Target: target, Session: session,
 		RemovesWifi:    removesWifi,
@@ -521,6 +519,40 @@ func (a *app) applyVLANOpsWithCheck(ctx context.Context, deviceID string, ops []
 		return "applied, verified and confirmed; the follow-up snapshot failed", digests
 	}
 	return detail, digests
+}
+
+// removesAllDnsmasq says the ops delete every dnsmasq section on the device, so dnsmasq
+// stopping is expected (undo of an added om_dnsmasq). With another section left, or when the
+// live config cannot be read, it is false and the health check keeps watching dnsmasq.
+func (a *app) removesAllDnsmasq(session *deviceSession, ops []vlanApplyOp) bool {
+	deleted := map[string]bool{}
+	for _, op := range ops {
+		if op.Kind == "delete_section" && op.Config == "dhcp" {
+			deleted[op.Section] = true
+		}
+	}
+	if len(deleted) == 0 {
+		return false
+	}
+	res := session.run(withTimeout(10*time.Second, settingsExportOperation))
+	if res.Status != "ok" {
+		return false
+	}
+	cfg, err := parseUCIExport(res.Output)
+	if err != nil {
+		return false
+	}
+	return allDnsmasqDeleted(cfg, deleted)
+}
+
+func allDnsmasqDeleted(cfg uciConfig, deleted map[string]bool) bool {
+	secs := uciSections(cfg, "dhcp", "dnsmasq")
+	for _, sec := range secs {
+		if !deleted[sec] {
+			return false
+		}
+	}
+	return len(secs) > 0
 }
 
 // readVLANApplyConfig reads one device's live UCI export for stale checks.
