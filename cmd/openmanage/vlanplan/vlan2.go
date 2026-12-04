@@ -28,13 +28,17 @@ func LANSubnet(cfg Config) *net.IPNet {
 		if sec != "lan" {
 			continue
 		}
-		ip := net.ParseIP(ucicfg.CleanValue(cfg["network."+sec+".ipaddr"]))
-		mask := net.ParseIP(ucicfg.CleanValue(cfg["network."+sec+".netmask"]))
-		if ip == nil || ip.To4() == nil || mask == nil || mask.To4() == nil {
-			return nil
+		// ipaddr may be "a.b.c.d" plus netmask, CIDR ("a.b.c.d/24"), or a list of either.
+		for _, raw := range strings.Split(cfg["network."+sec+".ipaddr"], "\n") {
+			_, cidr, ok := staticIPv4(strings.TrimSpace(raw), strings.TrimSpace(cfg["network."+sec+".netmask"]))
+			if !ok {
+				continue
+			}
+			if _, n, err := net.ParseCIDR(cidr); err == nil {
+				return n
+			}
 		}
-		m := net.IPMask(mask.To4())
-		return &net.IPNet{IP: ip.To4().Mask(m), Mask: m}
+		return nil
 	}
 	return nil
 }

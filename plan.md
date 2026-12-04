@@ -131,3 +131,4 @@ Old plan.md section numbers stay valid for existing references, including code c
 | 2, 6, 16 | Retired (no live reference)                                                            | none                                                                          |
 - Gates opened 2026-12-03 (lab PASS): `wifiLinkUnlocked`, `apSpeedUnlocked`, `liveFlowsUnlocked`.
 - Page gap token app-wide 2026-12-03: `.content`/`.ui-page-stack` own `--page-gap`, tile grids + stacked tables same, guard rule (p).
+- AP LAN subnet reads CIDR and list `ipaddr` (OpenWrt 25.12) in guest planner, IPAM, router prefill 2026-12-04; lab retest V10.

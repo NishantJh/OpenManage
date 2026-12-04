@@ -128,3 +128,20 @@ func TestFirstHostAndZoneBlocksValue(t *testing.T) {
 		}
 	}
 }
+
+func TestLANSubnetForms(t *testing.T) {
+	cases := map[string]Config{
+		"netmask": {"network.lan": "interface", "network.lan.ipaddr": "192.168.2.3", "network.lan.netmask": "255.255.255.0"},
+		"cidr":    {"network.lan": "interface", "network.lan.ipaddr": "192.168.2.3/24"},
+		"list":    {"network.lan": "interface", "network.lan.ipaddr": "192.168.2.3/24\n10.0.0.1/8"},
+	}
+	for name, cfg := range cases {
+		n := LANSubnet(cfg)
+		if n == nil || n.String() != "192.168.2.0/24" {
+			t.Errorf("%s: got %v", name, n)
+		}
+	}
+	if LANSubnet(Config{"network.lan": "interface", "network.lan.ipaddr": "192.168.2.3"}) != nil {
+		t.Error("no mask should be nil")
+	}
+}

@@ -142,11 +142,10 @@ func (a *app) loadRouterPrefill(ctx context.Context) (routerPrefill, error) {
 		if err != nil || !found {
 			continue
 		}
-		ip := net.ParseIP(cfg["network.lan.ipaddr"])
-		mask := net.ParseIP(cfg["network.lan.netmask"])
-		if in.LANSubnet == "" && ip != nil && ip.To4() != nil && mask != nil && mask.To4() != nil {
-			m := net.IPMask(mask.To4())
-			in.LANSubnet = (&net.IPNet{IP: ip.To4().Mask(m), Mask: m}).String()
+		if in.LANSubnet == "" {
+			if s, ok := parseSubnet(strings.TrimSpace(strings.Split(cfg["network.lan.ipaddr"], "\n")[0]), strings.TrimSpace(cfg["network.lan.netmask"])); ok {
+				in.LANSubnet = s.network.String()
+			}
 		}
 		if gw := strings.TrimSpace(cfg["network.lan.gateway"]); gw != "" && in.Gateway == "" {
 			in.Gateway = gw

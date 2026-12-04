@@ -104,7 +104,7 @@ func parseUCIInt(raw string, def int) (int, bool) {
 // field is the gateway the AP uses, never the AP's own address.
 func apLANSubnet(cfg uciConfig, id, name string) (ipamSubnet, bool) {
 	var n *net.IPNet
-	ipaddr := strings.TrimSpace(cfg["network.lan.ipaddr"])
+	ipaddr := strings.TrimSpace(strings.Split(cfg["network.lan.ipaddr"], "\n")[0])
 	if strings.Contains(ipaddr, "/") {
 		_, parsed, err := net.ParseCIDR(ipaddr)
 		if err != nil || parsed.IP.To4() == nil {
