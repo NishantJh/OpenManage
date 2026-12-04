@@ -11,7 +11,7 @@ Admin picks a device and a second enrolled device. OpenManage runs `iperf3` betw
 - Listener: `iperf3 -s -D` on the peer (serves both direction runs), stopped after them; a background sleep+kill bound to its PID stops it after 45 s even if the stop step never runs. No BusyBox `timeout` dependency (stock OpenWrt lacks it). Peer address travels on stdin after a private-IP check.
 - One test per device at a time (in-memory claim). One lab run at a time still applies.
 - Firewall: the peer's LAN zone must accept port 5201. A refused test says so.
-- Link kind (wired / wifi / unknown) is read from `network_links` for the direct device pair; no link row means unknown.
+- Link kind (wired / wifi / unknown) is read from `network_links` by walking both devices up the stored tree (through switch or router hops) to their first shared node: any Wi-Fi hop means wifi, all cable hops mean wired, no shared path means unknown.
 
 ## API (admin only, registered only while the gate is true)
 - `GET /api/devices/{id}/ap-speed`: store only: `enabled`, `installed`, `results[]` (newest first).

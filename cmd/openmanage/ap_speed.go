@@ -151,19 +151,62 @@ func linkWord(medium string) string {
 	return "unknown"
 }
 
-// apSpeedLink reads the stored link between two devices; no link means "unknown".
+// apSpeedLink reads the stored path between two devices; no path means "unknown". A cabled AP
+// usually hangs off a switch or the router through other nodes, so the path is walked up the tree:
+// any Wi-Fi hop makes it "wifi", all cable hops make it "wired".
 func (a *app) apSpeedLink(ctx context.Context, x, y string) string {
 	links, err := loadLinks(ctx, a.db)
 	if err != nil {
 		return "unknown"
 	}
+	return apSpeedPathLink(links, x, y)
+}
+
+func apSpeedPathLink(links []networkLink, x, y string) string {
+	up := map[string]networkLink{}
 	for _, l := range links {
-		if l.ChildKind != linkDevice || l.ParentKind != linkDevice {
+		if l.ChildKind == linkClient || l.ParentKind == linkInternet {
 			continue
 		}
-		if (l.ChildID == x && l.ParentID == y) || (l.ChildID == y && l.ParentID == x) {
-			return linkWord(l.Medium)
+		up[l.ChildKind+":"+l.ChildID] = l
+	}
+	// climb returns each ancestor key with the hops taken to reach it.
+	climb := func(id string) (order []string, hops map[string][]string) {
+		hops = map[string][]string{}
+		key, path := linkDevice+":"+id, []string{}
+		for i := 0; i < 32; i++ {
+			order = append(order, key)
+			hops[key] = append([]string{}, path...)
+			l, ok := up[key]
+			if !ok {
+				break
+			}
+			path = append(path, l.Medium)
+			key = l.ParentKind + ":" + l.ParentID
 		}
+		return order, hops
+	}
+	_, hx := climb(x)
+	oy, hy := climb(y)
+	for _, k := range oy {
+		px, ok := hx[k]
+		if !ok {
+			continue
+		}
+		all := append(append([]string{}, px...), hy[k]...)
+		if len(all) == 0 {
+			return "unknown"
+		}
+		word := "wired"
+		for _, m := range all {
+			switch linkWord(m) {
+			case "wifi":
+				return "wifi"
+			case "unknown":
+				word = "unknown"
+			}
+		}
+		return word
 	}
 	return "unknown"
 }
