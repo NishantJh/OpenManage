@@ -1,28 +1,47 @@
 # Backups and settings
 
-Part of the [docs](../README.md). Deeper: [settings design](../dev/design/settings.md).
+Part of the [docs](../README.md). For the design behind it, see the [settings design](../dev/design/settings.md).
 
-## Instead of the terminal
-Without OpenManage: `ssh` in, `sysupgrade -b`, `scp` the file, hand-edit `uci` settings on every device, run `uci commit`, hope you keep access, and write your own rollback. With OpenManage: pick a setting, read the preview, click apply. Backup, 60 s rollback, read-back and undo happen for you on one device or many.
+## Without OpenManage
+
+You would SSH into each device, run `sysupgrade -b`, copy the file off the router with `scp`, and then hand-edit `uci` settings on every device. You would run `uci commit` and hope you do not lock yourself out. If something goes wrong, you would need your own rollback plan.
+
+## With OpenManage
+
+Pick the setting you want to change, read the preview, and click apply. OpenManage takes the backup, applies the change with a 60-second rollback, reads the result back over a fresh connection, and records everything. This works on one device or many.
 
 ![Settings](../images/backups-light.webp)
 
 ## Backups
-- Encrypted device backups stored in the database.
-- **Restore needs your administrator password.**
-- Retention 1-20 backups; the backup taken before a firmware flash is pinned.
-- Config snapshots show **drift** when someone changes a device outside OpenManage.
+
+- Backups are encrypted and stored in the database.
+- Restoring a backup asks for your administrator password. This stops a restore from happening by accident.
+- You choose how many backups to keep, from 1 to 20. The backup taken before a firmware flash is kept automatically, so you always have one from before an upgrade.
+- OpenManage keeps config snapshots. If someone changes a device outside OpenManage, the device shows **drift**, so you can see that its settings no longer match what OpenManage last recorded.
 
 ## Settings
-Per-device and fleet settings: interfaces, DHCP and DNS, Wireless, System, Firewall (raw UCI is read-only). Shared Wi-Fi keys and passphrases can be applied to several devices.
+
+You can change settings for one device, or for several at once. The areas are:
+
+- Interfaces
+- DHCP and DNS
+- Wireless
+- System
+- Firewall (raw UCI is read-only, so you cannot break the firewall by typing into it)
+
+Shared Wi-Fi keys and passphrases can be applied to several devices together.
 
 Every change follows the same safe path:
-1. **Preview** with a diff.
-2. **Backup** first.
-3. **Apply** with a 60 s automatic rollback if you lose contact.
-4. **Read back** over a fresh connection and confirm.
-5. **Undo** later if you change your mind. This includes smooth-internet (SQM) changes, from Settings history. This includes Set up this access point (not the management address step or router setup), also after a later change such as roaming was undone first. Undo skips rows that changed nothing, removes options that were not set before, and asks about Wi-Fi reconnects only when Wi-Fi settings are touched. Everything is audited.
 
-SSIDs and passwords are never changed on their own.
+1. **Preview.** You see a diff of what will change.
+2. **Backup.** OpenManage takes a backup first.
+3. **Apply.** The change goes in. If you lose contact with the device within 60 seconds, it rolls back by itself.
+4. **Read back.** OpenManage connects again and checks that the new settings are really there.
+5. **Undo.** If you change your mind later, you can undo the change from the settings history. This includes smooth-internet (SQM) changes and **Set up this access point**. It does not cover the management address step or router setup. Undo skips rows that did not change anything. It removes options that were not set before. It only asks about Wi-Fi reconnects when Wi-Fi settings are part of the undo. Every step is recorded in the audit trail.
 
-**Settings > General** lists each device that differs from the shared time setting, with one Adopt button per row and one Revert button per device. **Settings > Integrations** has one card per Home Assistant feature; each shows a status pill (Not set up, On, Connected or Failed) at the top right and keeps its setup guide folded until you open it.
+SSIDs and passwords are never changed on their own. They change only when you change them as part of a setting you chose.
+
+### Where to look
+
+- **Settings > General** lists each device whose time setting differs from the shared one. Each row has an **Adopt** button, and each device has a **Revert** button.
+- **Settings > Integrations** has one card per Home Assistant feature. Each card shows a status pill in its top-right corner: Not set up, On, Connected or Failed. The setup guide stays folded until you open it.

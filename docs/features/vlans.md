@@ -1,15 +1,23 @@
 # VLANs
 
-Part of the [docs](../README.md). Deeper: [vlans design](../dev/design/vlans.md).
+Part of the [docs](../README.md). For the design behind it, see the [VLANs design](../dev/design/vlans.md).
 
-## Instead of the terminal
-Without OpenManage: plan bridge VLAN tables, edit `network` and `wireless` configs on router and every AP in the right order, and avoid locking yourself out. With OpenManage: a wizard builds the plan, tests the tagged path first, applies in a safe order and can undo.
+## Without OpenManage
+
+You would plan the bridge VLAN tables, then edit the `network` and `wireless` configs on the router and on every access point, in the right order. You would also have to avoid locking yourself out partway through.
+
+## With OpenManage
+
+The VLAN wizard builds the plan for you. It tests the tagged path first. Then it applies the changes in a safe order, and you can undo them afterwards.
 
 ## What it does
-- **Discovers** your current VLANs, then builds a plan.
-- **Tagged-path test** before anything is applied. Run it before the router step; once the VLAN exists the test refuses ("VLAN N already exists").
-- Applies to the **router and APs** with a rollback and undo. Moves an SSID to a VLAN.
-- A simple wizard.
+
+- **Finds your current VLANs** and builds a plan from them.
+- **Tests the tagged path before anything changes.** Run this test before the router step. After the VLAN exists, the test refuses to run again and says "VLAN N already exists". That is expected.
+- **Applies the plan to the router and access points,** with a rollback and an undo.
+- **Moves a Wi-Fi network (SSID) to a VLAN.**
+- **Keeps the wizard simple.** You pick a purpose, check the plan, and apply it.
 
 ## What it never does
-Configure a **switch**. For switches it prints instructions for you to follow.
+
+It does not configure a **switch**. For a switch, the wizard shows you written steps to follow by hand.

@@ -1,18 +1,27 @@
 # Firmware
 
-Part of the [docs](../README.md). Deeper: [firmware design](../dev/design/firmware.md).
+Part of the [docs](../README.md). For the design behind it, see the [firmware design](../dev/design/firmware.md).
 
-## Instead of the terminal
-Without OpenManage: find the right image, check its hash, `scp` it, `sysupgrade -n/-k`, reinstall packages. With OpenManage: one guided plan shows the package diff, prepares and checks the image, backs up, and flashes after you type the device name.
+## Without OpenManage
+
+You would find the right image for your hardware, check its hash, copy it over with `scp`, and run `sysupgrade`, choosing between `-n` (no settings) and `-k` (keep settings). Then you would reinstall your packages.
+
+## With OpenManage
+
+Start an upgrade plan. It shows you the package differences, prepares and checks the image, takes a backup, and waits for you to type the device name before it flashes anything.
 
 ## What it does
-- Shows each device's version and available upgrades.
-- **Upgrade plans** with a package diff, so you see what changes.
-- Images are prepared and **hash-checked** before use.
-- A **pre-flash backup** is pinned automatically.
-- **You confirm the flash by typing the device name.**
-- Staged rollouts: one canary device first, never more than two at once.
-- Package sets and custom package sources are tracked per device.
+
+- Shows each device's current version and any upgrades that are available.
+- Builds an **upgrade plan** with a package diff, so you see exactly what will change before you agree to it.
+- Prepares images and checks their hashes before they are used.
+- Takes a **pre-flash backup** and keeps it pinned, so you can always go back.
+- Asks you to **confirm the flash by typing the device name.** This stops a click on the wrong device from flashing it.
+- Supports **staged rollouts**. The first device is a canary: it upgrades alone and you check it. After that, no more than two devices upgrade at once.
+- Tracks package sets and custom package sources for each device.
 
 ## What it never does
-Flash on its own. Firmware is always started by you. OpenManage does not recover a bricked device; keep a recovery method for your hardware.
+
+It never flashes a device on its own. You always start a firmware change yourself.
+
+OpenManage cannot recover a device that has been bricked. Keep a recovery method for your hardware, such as a serial console or your router's own recovery mode, before you upgrade.
