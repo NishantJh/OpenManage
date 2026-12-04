@@ -20,11 +20,15 @@ import (
 // in the list query) for a settings-editor batch that may still be undone: applied, made in
 // the editor, not itself an undo, inside the window, not already undone, not one that unlocked an existing locked value (SSID, encryption), and
 // not superseded by a later applied batch or standalone change to one of the same settings.
+// A later change that was itself undone (or is the undo of a later change) does not supersede:
+// its net effect is nothing, so a setup batch can be undone after roaming was undone.
 const batchUndoableSQL = `c.status='applied' AND c.editor_batch AND c.undo_of IS NULL AND c.fix_code IS NULL
 	AND c.finished_at > NOW() - make_interval(secs => $2)
 	AND NOT EXISTS (SELECT 1 FROM config_changes u WHERE u.undo_of=c.id AND u.status IN ('applying','applied'))
 	AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(c.batch_changes) i WHERE i->>'unlock_existing'='true')
 	AND NOT EXISTS (SELECT 1 FROM config_changes n WHERE n.device_id=c.device_id AND n.id>c.id AND n.status='applied'
+		AND NOT (n.undo_of IS NOT NULL AND n.undo_of>c.id)
+		AND NOT EXISTS (SELECT 1 FROM config_changes nu WHERE nu.undo_of=n.id AND nu.status IN ('applying','applied'))
 		AND ((n.batch_changes IS NOT NULL AND EXISTS (SELECT 1 FROM jsonb_array_elements(n.batch_changes) ne, jsonb_array_elements(c.batch_changes) ce WHERE ne->>'setting'=ce->>'setting'))
 		  OR (n.batch_changes IS NULL AND EXISTS (SELECT 1 FROM jsonb_array_elements(c.batch_changes) ce WHERE ce->>'setting'=n.setting))))`
 

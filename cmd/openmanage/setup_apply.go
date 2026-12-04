@@ -506,6 +506,11 @@ func (a *app) runSetupBatch(ctx context.Context, userID, deviceID string, plan [
 	}
 	defer tx.Rollback(ctx)
 	rec, err := insertConfigBatchPreview(ctx, tx, userID, deviceID, items, settingsVersionMap(cfg, key), true)
+	if err == nil && role != setupRoleRouter && !hasManagementChanges(items) {
+		// Same rule as the settings editor: an access point setup batch can be undone from Settings
+		// history, except the management-address one (lockout risk) and router setup (WAN).
+		_, err = tx.Exec(ctx, `UPDATE config_changes SET editor_batch=TRUE WHERE id=$1`, rec.ID)
+	}
 	if err == nil {
 		err = tx.Commit(ctx)
 	}

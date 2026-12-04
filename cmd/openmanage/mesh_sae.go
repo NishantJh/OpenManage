@@ -71,6 +71,8 @@ type meshView struct {
 	Wpad          meshWpadResult `json:"wpad"`
 	Nodes         []meshNodeView `json:"nodes"`
 	LinkHealth    meshLinkHealth `json:"link_health"`
+	// UndoableIDs are the devices whose mesh apply the app can still undo.
+	UndoableIDs []string `json:"undoable_ids"`
 }
 
 // meshLinkHealth is the one card's data: is the link up, how strong is it, and how many
@@ -467,10 +469,11 @@ func (a *app) buildMeshView(ctx context.Context) (meshView, error) {
 	}
 	wpad := meshWpadCheck(nodes)
 	out := meshView{
-		Wpad:     wpad,
-		Nodes:    []meshNodeView{},
-		Blockers: []string{},
-		Warnings: []string{},
+		Wpad:        wpad,
+		Nodes:       []meshNodeView{},
+		Blockers:    []string{},
+		Warnings:    []string{},
+		UndoableIDs: []string{},
 	}
 	if reason := meshBlockReason(wpad); reason != "" {
 		out.Blockers = append(out.Blockers, reason)
@@ -536,6 +539,10 @@ func (a *app) buildMeshView(ctx context.Context) (meshView, error) {
 	out.MeshID = meshIDSeen
 	out.Ready = len(out.Blockers) == 0 && len(out.Nodes) >= 2 && wpad.Ready
 	out.LinkHealth = meshLinkHealthFor(out.Nodes, minSignal)
+	out.UndoableIDs, err = a.undoableMeshDevices(ctx)
+	if err != nil {
+		return meshView{}, err
+	}
 	return out, nil
 }
 
@@ -675,6 +682,10 @@ func (a *app) applyNetworkMesh(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		applied = append(applied, undo)
+		if err := a.storeMeshUndo(context.WithoutCancel(r.Context()), user.ID, undo); err != nil {
+			nodeRes.Detail += " (the old state could not be saved, so the app cannot undo this node)"
+			results[len(results)-1] = nodeRes
+		}
 		if !nodeRes.UnplugReady {
 			allUnplugReady = false
 		}
@@ -691,6 +702,9 @@ func (a *app) applyNetworkMesh(w http.ResponseWriter, r *http.Request) {
 			}
 			undoStatus, detail := a.undoMeshSAEOneDevice(context.WithoutCancel(r.Context()), undo, user.ID)
 			markMeshNodesRolledBack(results, []string{id}, undoStatus, detail)
+			if undoStatus == "applied" {
+				a.markMeshUndone(context.WithoutCancel(r.Context()), id)
+			}
 		}
 	}
 	if allOK && len(results) == len(req.DeviceIDs) {

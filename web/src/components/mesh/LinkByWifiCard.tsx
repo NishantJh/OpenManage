@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { RefreshCw, Wifi } from "lucide-react";
 import { apiJSON } from "../../api";
-import type { MeshApplyResponse, MeshView, Role } from "../../types";
+import type { MeshApplyResponse, MeshUndoResponse, MeshView, Role } from "../../types";
 import {
   Button,
   Callout,
@@ -33,6 +33,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
   const [ackDisconnect, setAckDisconnect] = useState(false);
   const [result, setResult] = useState<MeshApplyResponse | null>(null);
   const [keySaved, setKeySaved] = useState(false);
+  const [undoResult, setUndoResult] = useState<MeshUndoResponse | null>(null);
 
   async function load() {
     setLoading(true);
@@ -92,6 +93,32 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not apply wireless mesh");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function undoMesh() {
+    if (!view) return;
+    setBusy(true);
+    setError("");
+    setUndoResult(null);
+    try {
+      const res = await apiJSON<MeshUndoResponse>(
+        "/api/network/mesh/undo",
+        "POST",
+        {
+          device_ids: view.undoable_ids ?? [],
+          cable_connected: cableConnected,
+          acknowledge_disconnect: ackDisconnect,
+        },
+        "Could not undo the Wi-Fi link",
+      );
+      setUndoResult(res);
+      setResult(null);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not undo the Wi-Fi link");
     } finally {
       setBusy(false);
     }
@@ -238,6 +265,41 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
                 {!check.ok && <small className="muted">{check.reason}</small>}
               </div>
             </>
+          )}
+
+          {isAdmin && (view.undoable_ids?.length ?? 0) > 0 && (
+            <div className="ui-stack">
+              <p className="muted">
+                Put the access points back the way they were before the Wi-Fi link. Plug the setup
+                cables in and tick both boxes above first.
+              </p>
+              <div className="tools">
+                <Button
+                  busy={busy}
+                  disabled={busy || !cableConnected || !ackDisconnect}
+                  onClick={() => void undoMesh()}
+                >
+                  Undo Wi-Fi link
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {undoResult && (
+            <div className="ui-stack">
+              <Callout tone={undoResult.status === "applied" ? "ok" : "error"}>
+                {undoResult.status === "applied"
+                  ? "The Wi-Fi link was undone. The access points are back to their earlier settings."
+                  : "Undo stopped. Nothing after the failed access point was changed; try again."}
+              </Callout>
+              {undoResult.nodes
+                .filter((n) => n.status !== "applied")
+                .map((n) => (
+                  <small key={n.device_id} className="muted">
+                    {n.name}: {n.detail}
+                  </small>
+                ))}
+            </div>
           )}
 
           {result && (
