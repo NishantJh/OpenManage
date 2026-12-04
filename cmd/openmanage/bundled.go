@@ -78,7 +78,7 @@ func pickPort(start, tries int) (int, error) {
 // bundledPassword reads the cluster password, or makes one and writes it owner-only.
 // created is true when a new password file was made (a fresh cluster is needed).
 func bundledPassword(pwFile string) (pw string, created bool, err error) {
-	if raw, readErr := os.ReadFile(pwFile); readErr == nil {
+	if raw, readErr := os.ReadFile(pwFile); readErr == nil { // #nosec G304 -- our own data folder
 		if v := strings.TrimSpace(string(raw)); v != "" {
 			return v, false, nil
 		}
@@ -125,7 +125,7 @@ func startBundledPostgres(ctx context.Context, exeDir, dataRoot string) (dsn str
 			return "", nil, fmt.Errorf("%s exists but %s has no database; delete pg.pw and start again", pwFile, clusterDir)
 		}
 		log.Printf("first run: creating the local database in %s", clusterDir)
-		if out, runErr := exec.CommandContext(ctx, initdb, initdbArgs(clusterDir, pwFile)...).CombinedOutput(); runErr != nil {
+		if out, runErr := exec.CommandContext(ctx, initdb, initdbArgs(clusterDir, pwFile)...).CombinedOutput(); runErr != nil { // #nosec G204 -- fixed binary next to the exe, args built here
 			return "", nil, fmt.Errorf("initdb: %w\n%s", runErr, out)
 		}
 	} else if created {
@@ -136,11 +136,11 @@ func startBundledPostgres(ctx context.Context, exeDir, dataRoot string) (dsn str
 	if err != nil {
 		return "", nil, err
 	}
-	if out, runErr := exec.CommandContext(ctx, pgCtl, pgStartArgs(clusterDir, logFile, port)...).CombinedOutput(); runErr != nil {
+	if out, runErr := exec.CommandContext(ctx, pgCtl, pgStartArgs(clusterDir, logFile, port)...).CombinedOutput(); runErr != nil { // #nosec G204 -- fixed binary next to the exe, args built here
 		return "", nil, fmt.Errorf("start PostgreSQL: %w\n%s\nSee %s", runErr, out, logFile)
 	}
 	stop = func() {
-		out, stopErr := exec.Command(pgCtl, pgStopArgs(clusterDir)...).CombinedOutput()
+		out, stopErr := exec.Command(pgCtl, pgStopArgs(clusterDir)...).CombinedOutput() // #nosec G204 -- fixed binary next to the exe
 		if stopErr != nil {
 			log.Printf("stop PostgreSQL: %v\n%s", stopErr, out)
 			return
