@@ -466,17 +466,21 @@ func (a *app) applyVLANOpsWithCheck(ctx context.Context, deviceID string, ops []
 		return "could not take a baseline snapshot", nil
 	}
 	var cfg uciConfig
-	removesWifi := false
+	removesWifi, removesDnsmasq := false, false
 	for _, op := range ops {
 		if op.Kind == "delete_section" && op.Config == "wireless" {
 			removesWifi = true
 		}
+		if op.Kind == "delete_section" && op.Config == "dhcp" && (op.Type == "dnsmasq" || op.Section == "om_dnsmasq") {
+			removesDnsmasq = true
+		}
 	}
 	status, detail := runStagedApply(stagedApplySpec{
 		Target: target, Session: session,
-		RemovesWifi:  removesWifi,
-		Grants:       vlanApplyGrantObjects(ops),
-		GrantFailMsg: "could not grant access to the selected settings",
+		RemovesWifi:    removesWifi,
+		RemovesDnsmasq: removesDnsmasq,
+		Grants:         vlanApplyGrantObjects(ops),
+		GrantFailMsg:   "could not grant access to the selected settings",
 		// The apply restarts the network, so a dropped reply is common: check the device.
 		RecoverLostApply: true,
 		AppliedDetail:    "applied, verified over a fresh connection, and confirmed",

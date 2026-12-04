@@ -45,6 +45,9 @@ type applyHealth struct {
 	// RemovalExpected is set on the "before" read when the change deletes a Wi-Fi interface:
 	// a hostapd object that was ENABLED and is gone afterwards is then the intended result.
 	RemovalExpected bool
+	// DnsmasqRemovalExpected is set when the change deletes the dnsmasq section (undo of an
+	// added om_dnsmasq): dnsmasq stopping is then the goal, not a failure.
+	DnsmasqRemovalExpected bool
 }
 
 func parseHostapdStatusSection(lines []string) (known bool, state map[string]string) {
@@ -210,7 +213,7 @@ func (before applyHealth) compare(after applyHealth, dnsmasq, wifi bool) string 
 // compareExcept is compare with some radios and hostapd interfaces left out. A DFS change
 // expects its own radio to be off during the radar check; every other radio must stay up.
 func (before applyHealth) compareExcept(after applyHealth, dnsmasq, wifi bool, skipRadios, skipIfaces map[string]bool) string {
-	if dnsmasq && before.DnsmasqKnown && before.DnsmasqRunning && after.DnsmasqKnown && !after.DnsmasqRunning {
+	if dnsmasq && !before.DnsmasqRemovalExpected && before.DnsmasqKnown && before.DnsmasqRunning && after.DnsmasqKnown && !after.DnsmasqRunning {
 		return "the DHCP and DNS service (dnsmasq) did not come back up"
 	}
 	if wifi && before.RadiosKnown && after.RadiosKnown {
@@ -352,6 +355,7 @@ func engineHealth(s *stagedApplySpec) (func(*deviceSession) string, func(*device
 	}
 	s.defaults()
 	before.RemovalExpected = s.RemovesWifi
+	before.DnsmasqRemovalExpected = s.RemovesDnsmasq
 	open := s.Open
 	readAfter := func(verify *deviceSession) (applyHealth, bool) {
 		after, ok := readApplyHealth(verify)

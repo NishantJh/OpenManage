@@ -230,3 +230,22 @@ func TestApplyHealthRemovedWifiIface(t *testing.T) {
 		t.Fatalf("disabled iface must still fail: %q", msg)
 	}
 }
+
+// Undo of an added om_dnsmasq section stops dnsmasq on purpose; without that expectation a
+// stop is still a failure (lab 2026-12-04, V10 undo).
+func TestApplyHealthDnsmasqRemovalExpected(t *testing.T) {
+	t.Parallel()
+	const up = "@@dnsmasq\n{\"dnsmasq\":{\"instances\":{\"i\":{\"running\":true}}}}\n"
+	const down = "@@dnsmasq\n{}\n"
+	before, after := parseApplyHealth(up), parseApplyHealth(down)
+	if !before.DnsmasqKnown || !before.DnsmasqRunning || !after.DnsmasqKnown || after.DnsmasqRunning {
+		t.Fatalf("fixture not parsed as up then down: %+v %+v", before, after)
+	}
+	if msg := before.compare(after, true, false); !strings.Contains(msg, "dnsmasq") {
+		t.Fatalf("stop without a removal must fail: %q", msg)
+	}
+	before.DnsmasqRemovalExpected = true
+	if msg := before.compare(after, true, false); msg != "" {
+		t.Fatalf("expected removal blamed: %q", msg)
+	}
+}
