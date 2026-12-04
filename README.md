@@ -2,7 +2,7 @@
 
 ![Home page](docs/images/home-light.webp)
 
-### One place to manage your OpenWrt devices, all of them at once.
+### A multi-device management tool for OpenWrt.
 
 OpenManage is a free, self-hosted tool for people who run several OpenWrt routers and access points at home or in a small office. It gives you one page to see every device, and lets you change many of them in one go. It also has guided steps for the jobs that are usually painful: adding a device, moving a Wi-Fi network to a VLAN, upgrading firmware, or restoring a backup.
 
