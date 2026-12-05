@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"net"
 	"strings"
@@ -58,7 +59,7 @@ func dialPinnedSSH(ctx context.Context, hostPort, username string, signer ssh.Si
 			// The deadline only bounds the handshake; long commands set their own timeouts.
 			_ = conn.SetDeadline(time.Time{})
 			client := ssh.NewClient(sshConn, channels, requests)
-			if !keyOffered {
+			if !keyOffered && !keyInstalledOnDevice(ctx, client, signer) {
 				_ = client.Close()
 				return nil, errKeyNotUsed
 			}
@@ -84,4 +85,30 @@ func dialPinnedSSH(ctx context.Context, hostPort, username string, signer ssh.Si
 		return nil, errHostKeyMismatch
 	}
 	return nil, lastErr
+}
+
+// keyInstalledOnDevice covers a router with a blank root password: SSH "none" auth
+// succeeds before the key is offered, so the handshake proves nothing. Read the
+// device's authorized_keys instead and accept only if the signer's public key is there.
+func keyInstalledOnDevice(ctx context.Context, client *ssh.Client, signer ssh.Signer) bool {
+	sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	stop := context.AfterFunc(sctx, func() { _ = client.Close() })
+	defer stop()
+	session, err := client.NewSession()
+	if err != nil {
+		return false
+	}
+	defer session.Close()
+	out, err := session.Output("cat /etc/dropbear/authorized_keys /root/.ssh/authorized_keys 2>/dev/null")
+	if err != nil && len(out) == 0 {
+		return false
+	}
+	blob := base64.StdEncoding.EncodeToString(signer.PublicKey().Marshal())
+	for _, f := range strings.Fields(string(out)) {
+		if f == blob {
+			return true
+		}
+	}
+	return false
 }

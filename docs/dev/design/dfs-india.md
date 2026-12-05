@@ -16,7 +16,7 @@ Two separate defects:
 - The `country IN` block in `wireless-regdb` lists 5250-5350 and 5470-5725 MHz with the `DFS` flag but has no `DFS-ETSI` / `DFS-FCC` / `DFS-JP` region tag. The kernel prints that as `DFS-UNSET` and does not do radar detection (so DFS channels cannot start). Source: a 2025 India patch shows the block as `(5250 - 5350 @ 80), (24), DFS` and `(5470 - 5725 @ 160), (24), DFS` ([patch](https://lists.infradead.org/pipermail/wireless-regdb/2025-July/001756.html)).
 - Maintainers do not know which region India follows: [2024-07 thread](https://lists.infradead.org/pipermail/wireless-regdb/2024-July/001553.html) ("what about the DFS region?"). The 2023 update added the DFS flags only ([2023 thread](https://lists.infradead.org/pipermail/wireless-regdb/2023-April/001427.html)).
 - Same symptom reported by OpenWrt users: [India DFS regulations](https://forum.openwrt.org/t/are-the-dfs-regulations-for-india-up-to-date/148827), [DFS and 160 MHz with country IN](https://forum.openwrt.org/t/dfs-channels-and-160mhz-with-country-code-in/246509). `IN` is on the known-broken list in the 25.12 release-candidate thread.
-- The rule text is India's G.S.R. 1048(E), 22 Oct 2018 (licence exemption in 5 GHz). **Not verified:** whether it names ETSI EN 301 893 / FCC rules for DFS and TPC. The full text was not reachable from this session. Action in section 8, step 1.
+- The rule text is India's G.S.R. 1048(E), 22 Oct 2018 (licence exemption in 5 GHz). **Read 2026-12-05 ([G.S.R. 1048(E)](https://indiacode.ecourtsindia.com/rules/the-use-of-wireless-access-system-including-radio-local-area-network-b289ae20/) (gazette PDF read 2026-12-05, Extraordinary No. 754, 18 Oct 2018, published 22 Oct 2018)):** DFS and/or TPC is mandatory in 5250-5350 and 5470-5725 MHz (TPC not needed under 500 mW e.i.r.p.); 24 dBm conducted or 11 dBm + 10 log B, 11 dBm/MHz PSD for 6 dBi antennas, less above. It does **not** name ETSI EN 301 893, FCC or any radar pattern or threshold; ETSI appears only for safety in rule 7(2). See dfs-global §3 for all bands and limits. Section 8 step 1 is done; region chosen 2026-12-05: DFS-ETSI (TEC ER TEC5943418, see dfs-global §3).
 - Licence: wireless-regdb is ISC (OpenWrt `package/firmware/wireless-regdb`, `PKG_LICENSE:=ISC`). OpenWrt installs it as `/lib/firmware/regulatory.db` with no signature. No GPL code is involved in any option below.
 - Not yet verified (lab, section 8): the running kernel accepts an unsigned replacement `regulatory.db`; how it is reloaded (reboot or module reload).
 
@@ -81,7 +81,7 @@ Fix (IN3):
 ## 8. Lab steps (one lab run at a time; the lab AX23 is the only one)
 
 Docs-only PR: none of these ran. Order after the owner picks.
-1. (Desk, no device) Read G.S.R. 1048(E) from the WPC page; write down what it says on DFS/TPC and which standard it matches. This decides the region and the upstream patch text.
+1. (Desk, no device) **Done 2026-12-05.** G.S.R. 1048(E) read: DFS and/or TPC mandatory, no radar standard named (section 2). Next: owner asks WPC/TEC which radar standard applies, or accepts ETSI as a labelled assumption.
 2. After IN1 merges: read `iw reg get` on the AX23 and the R5S (read-only); both should show `DFS-UNSET` for IN; a DE-set device shows `DFS-ETSI`. Check preview refuses channel 100 at once.
 3. Before IN4 (only if option C): on the AX23 copy `/lib/firmware/regulatory.db` aside, install the patched file, learn whether `iw reg reload`/module reload is enough or a reboot is needed, and whether an unsigned file loads on 25.12 (`dmesg | grep regulatory`). Then channel 100 through the editor: record apply -> `DFS` -> `ENABLED` seconds, CAC length, clients dropped and back (this is also ext-dfs lab step 1, run it once for both).
 4. Restore the original file, reboot, confirm `DFS-UNSET` returns (undo proof).
@@ -97,4 +97,4 @@ Docs-only PR: none of these ran. Order after the owner picks.
 ## 10. Owner decisions
 
 1. Build option C (patched regdb on the device, opt-in) after A, or wait for upstream only?
-2. If C: which DFS region for India. The assumption is ETSI-style (EN 301 893, DFS plus TPC), pending step 1; do not use FCC rules without the rule text saying so.
+2. If C: which DFS region for India. The gazette (read 2026-12-05) names no radar standard, but TEC ER TEC5943418 accepts ETSI EN 301 893 or FCC 15.407. **Decided 2026-12-05: DFS-ETSI** (owner-supplied research; TEC site not verified by us). WPC/TEC query is optional confirmation.
