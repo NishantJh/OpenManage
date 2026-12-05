@@ -68,6 +68,36 @@ export function nextApProfile(v: SetupPlanView | null) {
   return { country: p.Country, ssids: p.SSIDs ?? [] };
 }
 
+// The plan's "needs" codes in plain words, with what to do about each.
+const NEEDS_TEXT: Record<string, string> = {
+  ssid: "A Wi-Fi name. This device has no Wi-Fi network yet. Go back and type the name your devices will see.",
+  country: "A country code. Go back and type it, like GB or US.",
+  name: "A name for this device. Go back and type one.",
+  address: "An address for this device.",
+  router: "Your router's address. Go back and type it.",
+};
+export function needsText(code: string): string {
+  return NEEDS_TEXT[code] ?? code;
+}
+
+// The Wi-Fi password is only real once the Wi-Fi step has been applied. Before that, or after a
+// failure there, the one shown at apply time was never set on the device.
+export function passwordApplied(run: SetupRun | null): boolean {
+  return Boolean(run?.stages.some((st) => st.name === "Wi-Fi networks" && st.status === "applied"));
+}
+
+export function failedStage(run: SetupRun | null): SetupStage | undefined {
+  return run?.stages.find((st) => st.status === "failed");
+}
+
+// What the plan says about the networks already on the device.
+export function modeLine(plan: SetupPlanView["plan"]): string {
+  if (plan.mode === "fresh") return "This device is new.";
+  if (plan.kept.some((k) => k.label.startsWith("Wi-Fi networks already")))
+    return "This device is already set up, so its Wi-Fi is kept.";
+  return "This device already has settings, so only what is missing is added.";
+}
+
 function isReadFirst(e: unknown) {
   return e instanceof Error && e.message.toLowerCase().includes("read this device first");
 }
@@ -168,6 +198,9 @@ export default function SetupPreview({
   }, [open, device.role, meshViewProp]);
 
   const next = nextApProfile(known);
+  // The first look with no answers says "ssid" is still needed when the device has no named,
+  // switched-on Wi-Fi network (a fresh access point ships with its networks off).
+  const noWifiYet = Boolean(known?.plan.needs.includes("ssid"));
   function ask(answers: Record<string, string>) {
     return apiJSON<SetupPlanView>(
       "/api/devices/" + device.id + "/setup-plan",
@@ -217,7 +250,7 @@ export default function SetupPreview({
     try {
       answers.current = {
         country: next ? next.country : country.trim().toUpperCase(),
-        ssid: next ? (next.ssids[0] ?? "") : ssid.trim(),
+        ssid: ssid.trim() || (next?.ssids[0] ?? ""),
         name: name.trim(),
         address: device.address,
         ...(router.trim() ? { gateway_dns: router.trim() } : {}),
@@ -288,20 +321,24 @@ export default function SetupPreview({
               access points. Their settings and passwords are not touched.
             </Callout>
           ) : (
-            <>
-              <Field
-                label="Country code"
-                help="Two letters, like GB or US. It sets the legal Wi-Fi power and channels."
-              >
-                <TextInput value={country} onChange={setCountry} placeholder="GB" />
-              </Field>
-              <Field
-                label="Wi-Fi name"
-                help="Leave empty to keep the one it has. The Wi-Fi password is never asked here."
-              >
-                <TextInput value={ssid} onChange={setSsid} />
-              </Field>
-            </>
+            <Field
+              label="Country code"
+              help="Two letters, like GB or US. It sets the legal Wi-Fi power and channels."
+            >
+              <TextInput value={country} onChange={setCountry} placeholder="GB" />
+            </Field>
+          )}
+          {(!next || noWifiYet) && (
+            <Field
+              label="Wi-Fi name"
+              help={
+                noWifiYet
+                  ? "This device has no Wi-Fi network yet. Type the name your devices will see. The password is made for you."
+                  : "Leave empty to keep the one it has. The Wi-Fi password is never asked here."
+              }
+            >
+              <TextInput value={ssid} onChange={setSsid} placeholder={next?.ssids[0] ?? ""} />
+            </Field>
           )}
           <Field label="Name of this device" help="Used as its name on the network.">
             <TextInput value={name} onChange={setName} />
@@ -347,8 +384,12 @@ export default function SetupPreview({
             </Callout>
           ))}
           {view.plan.needs.length > 0 && (
-            <Callout tone="info" title="Still needed">
-              {view.plan.needs.join(" ")}
+            <Callout tone="warn" title="Still needed before you can apply">
+              <ul>
+                {view.plan.needs.map((n) => (
+                  <li key={n}>{needsText(n)}</li>
+                ))}
+              </ul>
             </Callout>
           )}
           {view.conflicts.map((c) => (
@@ -357,10 +398,7 @@ export default function SetupPreview({
             </Callout>
           ))}
           <p className="muted">
-            {view.plan.mode === "adopt"
-              ? "This device is already set up, so its Wi-Fi is kept."
-              : "This device is new."}{" "}
-            {kept} of {view.plan.items.length} changes ticked.
+            {modeLine(view.plan)} {kept} of {view.plan.items.length} changes ticked.
           </p>
           {groupItems(view.plan.items).map(([group, items]) => (
             <section key={group} className="setup-group">
@@ -438,7 +476,7 @@ export default function SetupPreview({
               </li>
             ))}
           </ol>
-          {password && (
+          {password && passwordApplied(run) && (
             <>
               <h3>Wi-Fi password</h3>
               <p className="muted">
@@ -446,6 +484,19 @@ export default function SetupPreview({
               </p>
               <SecretOnceCard value={password} saved={saved} onSaved={setSaved} />
             </>
+          )}
+          {password && run.status !== "applying" && !passwordApplied(run) && (
+            <Callout tone="warn" title="No Wi-Fi password was set">
+              The Wi-Fi step did not finish, so the password made for this run was not put on the
+              device and is discarded. A new one is made when you try again.
+              {failedStage(run) && (
+                <>
+                  {" "}
+                  Failed step: <b>{failedStage(run)?.name}</b>
+                  {failedStage(run)?.detail ? " (" + failedStage(run)?.detail + ")" : ""}.
+                </>
+              )}
+            </Callout>
           )}
           {(run.status === "done" || run.status === "partial") && showNoCableLinkCard && (
             <Card
@@ -456,7 +507,7 @@ export default function SetupPreview({
               action={
                 <Button
                   size="sm"
-                  disabled={Boolean(password && !saved)}
+                  disabled={Boolean(password && passwordApplied(run) && !saved)}
                   onClick={() => {
                     setOpen(false);
                     setRun(null);
@@ -476,9 +527,21 @@ export default function SetupPreview({
             </Card>
           )}
           <div className="modal-actions">
+            {(run.status === "failed" || run.status === "partial") && (
+              <Button
+                onClick={() => {
+                  setRun(null);
+                  setPassword("");
+                  setSaved(false);
+                  setStep(1);
+                }}
+              >
+                Back to the questions
+              </Button>
+            )}
             <Button
               variant="primary"
-              disabled={Boolean(password && !saved)}
+              disabled={Boolean(password && passwordApplied(run) && !saved)}
               onClick={() => {
                 setOpen(false);
                 setRun(null);
@@ -536,7 +599,7 @@ export default function SetupPreview({
           step={step}
           dirty={step > 1 || Boolean(country || ssid)}
           onClose={() => {
-            if (password && !saved) return; // the password is shown once; do not lose it
+            if (password && passwordApplied(run) && !saved) return; // the password is shown once; do not lose it
             setOpen(false);
             setRun(null);
             setPassword("");

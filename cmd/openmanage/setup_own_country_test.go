@@ -19,3 +19,24 @@ func TestOwnRadioCountry(t *testing.T) {
 		}
 	}
 }
+
+func TestSetupHostname(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		in      string
+		want    string
+		changed bool
+	}{
+		{"Hall AP 2", "hall-ap-2", true},
+		{"hall-ap-2", "hall-ap-2", false},
+		{"  Living_room.AP  ", "living-room-ap", true},
+		{"Café AP", "caf-ap", true},
+		{"---", "", true},
+		{"", "", false},
+	} {
+		got, changed := setupHostname(c.in)
+		if got != c.want || changed != c.changed {
+			t.Errorf("%q: got %q,%v want %q,%v", c.in, got, changed, c.want, c.changed)
+		}
+	}
+}

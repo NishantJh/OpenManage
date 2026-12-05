@@ -1,6 +1,9 @@
 package main
 
-import "sort"
+import (
+	"sort"
+	"strings"
+)
 
 // One-button setup, slice OB0 (docs/one-button-setup.md sections 3, 4 and 6). Pure code: given a
 // stored device config and a few answers it builds the plan a person reviews. It reads nothing
@@ -143,10 +146,15 @@ func buildSetupPlan(role string, cfg uciConfig, userPackages int, in setupAnswer
 }
 
 func (b *planBuilder) system(in setupAnswers) {
-	if in.Name == "" {
+	host, changed := setupHostname(in.Name)
+	if host == "" {
 		b.plan.Needs = append(b.plan.Needs, "name")
 	} else {
-		b.set("System", "Device name", "system.@system[0].hostname", in.Name, "Becomes the host name and the room label.")
+		reason := "Becomes the host name and the room label."
+		if changed {
+			reason = "A host name may only use letters, digits and hyphens, so \"" + strings.TrimSpace(in.Name) + "\" is written as " + host + "."
+		}
+		b.set("System", "Device name", "system.@system[0].hostname", host, reason)
 	}
 	if in.Timezone != "" {
 		b.set("System", "Time zone", "system.@system[0].timezone", in.Timezone, "From your browser, so logs and schedules show your time.")
@@ -418,4 +426,31 @@ func deriveNetworkProfile(cfgs []uciConfig) (networkProfile, []string) {
 	p.Roaming11v = vote("steering hints", func(c uciConfig) string { return firstNet(c, "bss_transition") }) == "1"
 	p.Roaming11r = vote("fast roaming", func(c uciConfig) string { return firstNet(c, "ieee80211r") }) == "1"
 	return p, conflicts
+}
+
+// setupHostname turns the name a person typed ("Hall AP 2") into a valid host name ("hall-ap-2"):
+// letters and digits stay, spaces, dots and underscores become hyphens, anything else is dropped,
+// hyphens are collapsed and trimmed, and the result is cut to 63 characters. changed says the
+// result differs from what was typed. An empty result means no usable name was given.
+func setupHostname(name string) (host string, changed bool) {
+	name = strings.TrimSpace(name)
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(name) {
+		switch {
+		case (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9'):
+			b.WriteRune(r)
+			dash = false
+		case r == ' ' || r == '-' || r == '_' || r == '.':
+			if b.Len() > 0 && !dash {
+				b.WriteByte('-')
+				dash = true
+			}
+		}
+	}
+	host = strings.Trim(b.String(), "-")
+	if len(host) > 63 {
+		host = strings.Trim(host[:63], "-")
+	}
+	return host, host != name
 }
