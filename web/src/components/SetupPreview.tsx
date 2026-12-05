@@ -595,6 +595,7 @@ export default function SetupPreview({
                 setOpen(false);
                 setRun(null);
                 setPassword("");
+                loadLastRun();
                 onDone?.();
               }}
             >
@@ -659,7 +660,9 @@ export default function SetupPreview({
           footer={
             step < 3
               ? "Nothing changes on the device until you press Apply."
-              : "You can close this once the password is saved. The setup keeps running on the server."
+              : run?.undone
+                ? "The setup was undone. You can close this."
+                : "You can close this once the password is saved. The setup keeps running on the server."
           }
           step={step}
           dirty={step > 1 || Boolean(country || ssid)}
@@ -668,6 +671,7 @@ export default function SetupPreview({
             setOpen(false);
             setRun(null);
             setPassword("");
+            loadLastRun();
           }}
         >
           {stepsBody}
