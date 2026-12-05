@@ -14,5 +14,5 @@ export function useFeatureGates(): FeatureGates | null {
   return gates;
 }
 
-export const NOT_AVAILABLE_REASON =
-  "Still being tested on real hardware. It turns on in a later release.";
+export const notAvailableReason = (what: string) =>
+  `${what} is still being tested on real hardware. It turns on in a later release.`;

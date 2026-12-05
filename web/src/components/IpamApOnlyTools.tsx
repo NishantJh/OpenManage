@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Radar, Upload } from "lucide-react";
 import { apiJSON } from "../api";
-import { NOT_AVAILABLE_REASON, useFeatureGates } from "../featureGates";
+import { notAvailableReason, useFeatureGates } from "../featureGates";
 import type { Device } from "../types";
 import { Button, Callout, Card, Segmented, Select, Skeleton, TextArea, TextInput } from "./ui";
 
@@ -81,9 +81,9 @@ export default function IpamApOnlyTools() {
     }
   }
 
-  const na = (
+  const na = (what: string) => (
     <Callout tone="info" title="Not available yet">
-      {NOT_AVAILABLE_REASON}
+      {notAvailableReason(what)}
     </Callout>
   );
   return (
@@ -97,7 +97,7 @@ export default function IpamApOnlyTools() {
         {!gates ? (
           <Skeleton rows={2} />
         ) : !on ? (
-          na
+          na("The ping sweep")
         ) : (
           <div className="ui-stack">
             <div className="ui-controls-row">
@@ -145,7 +145,7 @@ export default function IpamApOnlyTools() {
         {!gates ? (
           <Skeleton rows={2} />
         ) : !on ? (
-          na
+          na("Lease import")
         ) : (
           <div className="ui-stack">
             <Segmented

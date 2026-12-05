@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Network, Play, Undo2, Wifi } from "lucide-react";
 import { apiJSON } from "../../api";
 import { startPoll } from "../../useApi";
-import { NOT_AVAILABLE_REASON, useFeatureGates } from "../../featureGates";
+import { notAvailableReason, useFeatureGates } from "../../featureGates";
 import type { Device, Vlan2Run } from "../../types";
 import {
   Button,
@@ -170,10 +170,10 @@ function RunActions({
   );
 }
 
-function NotAvailable() {
+function NotAvailable({ what }: { what: string }) {
   return (
     <Callout tone="info" title="Not available yet">
-      {NOT_AVAILABLE_REASON}
+      {notAvailableReason(what)}
     </Callout>
   );
 }
@@ -191,7 +191,7 @@ function MDNSCard({ unlocked, routerRuns }: { unlocked: boolean; routerRuns: Rou
       subtitle="Lets phones find printers, Chromecasts and AirPlay across the main network and one VLAN. Off unless you turn it on here."
     >
       {!unlocked ? (
-        <NotAvailable />
+        <NotAvailable what="The mDNS reflector" />
       ) : (
         <div className="ui-stack">
           <p className="muted">
@@ -265,7 +265,7 @@ function APGuestCard({ unlocked, apDevices }: { unlocked: boolean; apDevices: De
       subtitle="For an access point connected by Wi-Fi (no cable). Guests get their own network on that AP only. Guests behind it get a second NAT and no fast roaming."
     >
       {!unlocked ? (
-        <NotAvailable />
+        <NotAvailable what="The guest zone on a Wi-Fi-linked access point" />
       ) : (
         <div className="ui-stack">
           <p className="muted">

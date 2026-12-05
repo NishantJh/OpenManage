@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Bot } from "lucide-react";
 import { apiJSON } from "../api";
-import { NOT_AVAILABLE_REASON, useFeatureGates } from "../featureGates";
+import { notAvailableReason, useFeatureGates } from "../featureGates";
 import { Callout, Card, Skeleton, Toggle } from "./ui";
 
 type BotDevice = { device_id: string; device_name: string; role: string; allow_create: boolean };
@@ -45,7 +45,7 @@ export default function GuestBotDevices() {
         <Skeleton rows={2} />
       ) : !on ? (
         <Callout tone="info" title="Not available yet">
-          {NOT_AVAILABLE_REASON}
+          {notAvailableReason("Letting the bot make guest networks")}
         </Callout>
       ) : (
         <div className="ui-stack">
