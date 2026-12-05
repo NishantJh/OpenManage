@@ -62,6 +62,17 @@ docker compose pull app && docker compose up -d
 
 Database changes run automatically when the new version starts. Your data lives in the `openmanage_db` volume, so an upgrade does not delete it.
 
+#### Coming from an older build-from-source setup
+
+Older copies of `compose.yaml` built the app on your machine (`build: .`). The current one pulls the published image instead. Your data volumes keep their names, so nothing is lost, but check these:
+
+- **Run it from the same folder as before.** Compose names volumes after the folder (for example `openmanage_openmanage_db`). A different folder means a new, empty database and a new setup screen. Check with `docker volume ls`.
+- **Keep the same `POSTGRES_PASSWORD`.** PostgreSQL sets the password only when it first creates the volume. A changed value in `.env` makes the app fail to sign in to the database. Put the old value back.
+- **Keep the same `.env` and recovery key.** Do not copy `.env.example` over your `.env`.
+- Still building from source? Add `-f compose.build.yaml` (see [development](dev/development.md)).
+
+To start again from nothing, take a [backup](operations.md#backup-and-recovery) first, then run `docker compose down -v`. **The `-v` deletes the database and the saved encryption key for good.**
+
 ## Windows (installer, runs as a service)
 
 Use this for a Windows PC that stays on. Download `OpenManage-<version>-windows-x64-setup.exe` and `SHA256SUMS.txt` from the [Releases](https://github.com/NishantJh/OpenManage/releases) page, compare the hash, and run it as administrator. Windows may show "Windows protected your PC", because the build is not code-signed yet. Choose **More info**, then **Run anyway**.
