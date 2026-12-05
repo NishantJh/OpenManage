@@ -848,6 +848,9 @@ func (a *app) finishConfigChangeBatch(runCtx context.Context, batch configChange
 		}
 		if err == nil {
 			batch.configChangeRecord = updated
+			if outcome == "applied" {
+				a.recordSetupUndone(saveCtx, userID, batch.DeviceID, batch.ID)
+			}
 		}
 	}
 	if err != nil {

@@ -31,6 +31,12 @@ const verbs: Record<string, string> = {
   "device.setup.done": "set up",
   "device.setup.partial": "set up (with a leftover difference)",
   "device.setup.failed": "tried to set up",
+  "device.setup.undone": "undid the setup of",
+  "device.config_batch.preview": "prepared a settings change for",
+  "device.config_batch.undo_previewed": "prepared an undo for",
+  "device.config_batch.applied": "applied a settings change on",
+  "device.config_batch.rolled_back": "rolled back a settings change on",
+  "device.config_batch.failed": "could not apply a settings change on",
 };
 
 // The sentence split in two so a feed can set the object name in bold.

@@ -123,11 +123,13 @@ export default function SetupUndo({
     result ??= { ok: true, done, total: ids.length, text: "Setup undone. The device is back as it was before." };
     setOutcome(result);
     setRunning(false);
-    onFinished?.(result);
   }
 
   function close() {
     if (running) return;
+    // The parent refreshes only now: it may drop this button once the run is undone, and the
+    // dialog (with its result) must stay until the person has read it.
+    if (outcome) onFinished?.(outcome);
     setOpen(false);
     setOutcome(null);
     setSteps([]);

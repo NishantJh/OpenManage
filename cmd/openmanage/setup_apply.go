@@ -652,3 +652,37 @@ func (a *app) fillSetupRunUndo(ctx context.Context, deviceID string, run *setupR
 	}
 	run.Undone = applied > 0 && undone == applied
 }
+
+// recordSetupUndone writes one "setup undone" audit row when the applied batch is the last
+// (oldest) batch of a setup run to be put back. Best effort and separate from the batch's own
+// transaction: a failure here never touches the apply result.
+func (a *app) recordSetupUndone(ctx context.Context, userID, deviceID string, undoBatchID int64) {
+	var orig *int64
+	if err := a.db.QueryRow(ctx, `SELECT undo_of FROM config_changes WHERE id=$1`, undoBatchID).Scan(&orig); err != nil || orig == nil {
+		return
+	}
+	var runID int64
+	err := a.db.QueryRow(ctx, `SELECT r.id FROM setup_runs r WHERE r.device_id=$2 AND EXISTS (
+		SELECT 1 FROM jsonb_array_elements(r.stages) s
+		WHERE s->>'change_id' = ($1::bigint)::text OR COALESCE(s->'change_ids','[]'::jsonb) @> to_jsonb($1::bigint))
+		ORDER BY r.id DESC LIMIT 1`, *orig, deviceID).Scan(&runID)
+	if err != nil {
+		return // not a setup batch
+	}
+	var oldest int64
+	if err := a.db.QueryRow(ctx, `SELECT COALESCE(MIN(c.id),0) FROM config_changes c
+		WHERE c.device_id=$2 AND c.status='applied' AND c.undo_of IS NULL AND c.id IN (
+			SELECT (s->>'change_id')::bigint FROM setup_runs r, jsonb_array_elements(r.stages) s WHERE r.id=$1 AND s->>'change_id' IS NOT NULL
+			UNION SELECT x::bigint FROM setup_runs r, jsonb_array_elements(r.stages) s, jsonb_array_elements_text(COALESCE(s->'change_ids','[]'::jsonb)) x WHERE r.id=$1)`,
+		runID, deviceID).Scan(&oldest); err != nil || oldest != *orig {
+		return
+	}
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return
+	}
+	defer tx.Rollback(ctx)
+	if insertAuditEvent(ctx, tx, userID, "device.setup.undone", "device", deviceID, map[string]any{"run_id": runID}) == nil {
+		_ = tx.Commit(ctx)
+	}
+}

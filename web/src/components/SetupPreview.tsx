@@ -298,6 +298,7 @@ export default function SetupPreview({
   }
   // The latest run with its Undo state: read on mount (device page card) and again when a run ends.
   const [lastRun, setLastRun] = useState<SetupRun | null>(null);
+  const [justUndone, setJustUndone] = useState(false);
   function loadLastRun(wantId?: number) {
     void apiJSON<SetupRun[]>(
       "/api/devices/" + device.id + "/setup-runs",
@@ -494,7 +495,7 @@ export default function SetupPreview({
       )}
       {step === 3 && run && (
         <>
-          {run.status !== "applying" && (
+          {run.status !== "applying" && !run.undone && (
             <Callout tone={runHeadline(run).tone}>
               {runHeadline(run).text}
               {run.status !== "done" && " " + run.detail}
@@ -519,8 +520,12 @@ export default function SetupPreview({
               />
             </Callout>
           )}
-          {run.undone && <Callout tone="ok">Setup undone. The device is back as it was.</Callout>}
-          {password && passwordApplied(run) && (
+          {run.undone && (
+            <Callout tone="ok" title="Setup undone">
+              The device is back as it was before this setup. The Wi-Fi password made for it is gone.
+            </Callout>
+          )}
+          {password && passwordApplied(run) && !run.undone && (
             <>
               <h3>Wi-Fi password</h3>
               <p className="muted">
@@ -529,7 +534,7 @@ export default function SetupPreview({
               <SecretOnceCard value={password} saved={saved} onSaved={setSaved} />
             </>
           )}
-          {password && run.status !== "applying" && !passwordApplied(run) && (
+          {password && run.status !== "applying" && !run.undone && !passwordApplied(run) && (
             <Callout tone="warn" title="No Wi-Fi password was set">
               The Wi-Fi step did not finish, so the password made for this run was not put on the
               device and is discarded. A new one is made when you try again.
@@ -551,7 +556,7 @@ export default function SetupPreview({
               action={
                 <Button
                   size="sm"
-                  disabled={Boolean(password && passwordApplied(run) && !saved)}
+                  disabled={Boolean(password && passwordApplied(run) && !run.undone && !saved)}
                   onClick={() => {
                     setOpen(false);
                     setRun(null);
@@ -585,7 +590,7 @@ export default function SetupPreview({
             )}
             <Button
               variant="primary"
-              disabled={Boolean(password && passwordApplied(run) && !saved)}
+              disabled={Boolean(password && passwordApplied(run) && !run.undone && !saved)}
               onClick={() => {
                 setOpen(false);
                 setRun(null);
@@ -630,10 +635,14 @@ export default function SetupPreview({
               deviceName={device.name}
               run={lastRun}
               size="sm"
-              onFinished={() => loadLastRun()}
+              onFinished={(o) => {
+                if (o.ok) setJustUndone(true);
+                loadLastRun();
+              }}
             />
           </div>
         )}
+        {!open && justUndone && <Callout tone="ok">Setup undone. The device is back as it was.</Callout>}
         <p className="muted">
           {compact
             ? "Nothing changes until you press Apply."
@@ -655,7 +664,7 @@ export default function SetupPreview({
           step={step}
           dirty={step > 1 || Boolean(country || ssid)}
           onClose={() => {
-            if (password && passwordApplied(run) && !saved) return; // the password is shown once; do not lose it
+            if (password && passwordApplied(run) && !run?.undone && !saved) return; // the password is shown once; do not lose it
             setOpen(false);
             setRun(null);
             setPassword("");
