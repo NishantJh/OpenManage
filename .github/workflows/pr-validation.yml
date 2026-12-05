@@ -100,6 +100,11 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v7
+      - name: Clean up leaked smoke volumes
+        # A cancelled or killed smoke run can leave its stack behind. Remove only
+        # volumes from the smoke project prefix; lab, Immich and user data are skipped.
+        if: always()
+        run: bash scripts/ci-volume-cleanup.sh
       - uses: actions/setup-go@v7
         if: needs.scope.outputs.docs_only != 'true'
         with:
@@ -224,6 +229,14 @@ jobs:
       - name: Run disposable end-to-end smoke test
         if: needs.scope.outputs.docs_only != 'true'
         run: bash scripts/smoke-test.sh
+
+      - name: Clean up leaked smoke volumes
+        if: always()
+        run: bash scripts/ci-volume-cleanup.sh
+
+      - name: Prune old build cache
+        if: always()
+        run: docker builder prune --filter until=72h -f
 
       - name: Fail fast, cancel other checks
         if: failure() && github.event_name == 'pull_request'

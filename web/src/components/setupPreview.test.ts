@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { groupItems, nextApProfile, runHeadline, stageWord } from "./SetupPreview";
-import type { SetupItem } from "./SetupPreview";
+import {
+  failedStage,
+  groupItems,
+  modeLine,
+  needsText,
+  nextApProfile,
+  passwordApplied,
+  runHeadline,
+  stageWord,
+} from "./SetupPreview";
+import type { SetupItem, SetupRun } from "./SetupPreview";
 
 const mk = (key: string, group: string): SetupItem => ({
   key,
@@ -39,5 +48,45 @@ describe("setup run words", () => {
     expect(stageWord("applied")).toBe("done");
     expect(stageWord("skipped")).toBe("not needed");
     expect(stageWord("waiting")).toBe("waiting");
+  });
+});
+
+const run = (wifi: string): SetupRun => ({
+  id: 1,
+  status: wifi === "applied" ? "done" : "failed",
+  detail: "",
+  stages: [
+    { name: "Device and radios", status: "applied", detail: "" },
+    { name: "Wi-Fi networks", status: wifi, detail: wifi === "failed" ? "no passphrase" : "" },
+    { name: "Network address", status: "skipped", detail: "" },
+  ],
+});
+
+describe("passwordApplied", () => {
+  it("is true only once the Wi-Fi step applied", () => {
+    expect(passwordApplied(run("applied"))).toBe(true);
+    expect(passwordApplied(run("failed"))).toBe(false);
+    expect(passwordApplied(run("applying"))).toBe(false);
+    expect(passwordApplied(null)).toBe(false);
+  });
+  it("names the failed step", () => {
+    expect(failedStage(run("failed"))?.name).toBe("Wi-Fi networks");
+    expect(failedStage(run("applied"))).toBeUndefined();
+  });
+});
+
+describe("plan wording", () => {
+  const plan = (mode: "fresh" | "adopt", kept: string[]) =>
+    ({ mode, kept: kept.map((label) => ({ label, reason: "" })) }) as never;
+  it("does not claim the Wi-Fi is kept when the device has none", () => {
+    expect(modeLine(plan("adopt", []))).not.toContain("Wi-Fi is kept");
+    expect(modeLine(plan("adopt", ["Wi-Fi networks already on this device"]))).toContain(
+      "Wi-Fi is kept",
+    );
+    expect(modeLine(plan("fresh", []))).toBe("This device is new.");
+  });
+  it("explains each missing answer", () => {
+    expect(needsText("ssid")).toContain("no Wi-Fi network yet");
+    expect(needsText("whatever")).toBe("whatever");
   });
 });

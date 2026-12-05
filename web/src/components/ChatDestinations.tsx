@@ -12,6 +12,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
+import { focusAttr } from "../focus";
 import GuestBotDevices from "./GuestBotDevices";
 import type { BotChatRole, ChatDestination, GuestBotStatus, MonitoringSettings } from "../types";
 import {
@@ -626,7 +627,7 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
   }
   const botDest = openBot ? items.find((d) => d.id === openBot) : undefined;
   return (
-    <div className="table-card chat-destinations">
+    <div className="table-card chat-destinations" {...focusAttr("guest-bot")}>
       <header className="ui-card-head">
         <span className="ui-tile ui-tile-amber">
           <Bell size={16} aria-hidden="true" />

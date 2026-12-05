@@ -95,6 +95,18 @@ describe("ChannelPicker", () => {
     expect(html).not.toContain("Allow DFS channels");
   });
 
+  it("says the rules could not be read, not a country problem, in Simple", () => {
+    const html = view({
+      dfsAllowed: true,
+      simple: true,
+      dfsRegion: "unknown",
+      onRecheckDfs: () => {},
+    });
+    expect(html).toContain("could not read this device&#x27;s radar rules");
+    expect(html).not.toContain("country setting");
+    expect(html).toContain("Check again");
+  });
+
   it("fails closed when the radar region could not be read", () => {
     const html = view({ dfsAllowed: true, simple: false, dfsRegion: "unknown" });
     expect(html).toContain('disabled=""');

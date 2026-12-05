@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -58,6 +59,37 @@ func batchItemsRestorable(items []configBatchItem) bool {
 
 type batchUndoRequest struct {
 	AcknowledgeDisruption bool `json:"acknowledge_disruption"`
+	// SetupRun is the AP setup run this batch belongs to. It allows putting back what setup
+	// unlocked (SSID, encryption) and is refused unless the run really applied this batch.
+	SetupRun int64 `json:"setup_run,omitempty"`
+}
+
+// setupUndoableSQL is batchUndoableSQL without the "unlocked an existing locked value" refusal:
+// setup rewrites the fresh device's SSID and encryption, and undoing the whole run restores them.
+var setupUndoableSQL = strings.Replace(batchUndoableSQL,
+	"\n\tAND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(c.batch_changes) i WHERE i->>'unlock_existing'='true')", "", 1)
+
+// setupRunOwnsChange reports whether the run belongs to the device and applied this change.
+func (a *app) setupRunOwnsChange(ctx context.Context, deviceID string, runID, changeID int64) bool {
+	var raw []byte
+	if err := a.db.QueryRow(ctx, `SELECT stages FROM setup_runs WHERE id=$1 AND device_id=$2`, runID, deviceID).Scan(&raw); err != nil {
+		return false
+	}
+	var stages []setupStage
+	if json.Unmarshal(raw, &stages) != nil {
+		return false
+	}
+	for _, st := range stages {
+		if st.ChangeID == changeID {
+			return true
+		}
+		for _, id := range st.ChangeIDs {
+			if id == changeID {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // undoBatchPreview serves POST /api/devices/{id}/config-change-batches/{change}/undo.
@@ -78,9 +110,19 @@ func (a *app) undoBatchPreview(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), healthCheckTimeout)
 	defer cancel()
+	undoable := batchUndoableSQL
+	var opts []undoOptions
+	if req.SetupRun != 0 {
+		if !a.setupRunOwnsChange(ctx, deviceID, req.SetupRun, changeID) {
+			writeError(w, http.StatusConflict, "this change is not part of that setup")
+			return
+		}
+		undoable = setupUndoableSQL
+		opts = append(opts, undoOptions{RestoreLocked: true})
+	}
 	var raw []byte
 	err = a.db.QueryRow(ctx, `SELECT batch_changes FROM config_changes c
-		WHERE c.id=$1 AND c.device_id=$3 AND c.batch_changes IS NOT NULL AND `+batchUndoableSQL,
+		WHERE c.id=$1 AND c.device_id=$3 AND c.batch_changes IS NOT NULL AND `+undoable,
 		changeID, practiceUndoWindow.Seconds(), deviceID).Scan(&raw)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusConflict, "this change cannot be undone (not applied, not made in the editor, already undone, replaced by a later change, or too old)")
@@ -96,7 +138,7 @@ func (a *app) undoBatchPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	batch, status, msg := a.previewBatchUndo(ctx, user.ID, deviceID, changeID, "", items, req.AcknowledgeDisruption, "device.config_batch.undo_previewed")
+	batch, status, msg := a.previewBatchUndo(ctx, user.ID, deviceID, changeID, "", items, req.AcknowledgeDisruption, "device.config_batch.undo_previewed", opts...)
 	if status != 0 {
 		writeError(w, status, msg)
 		return

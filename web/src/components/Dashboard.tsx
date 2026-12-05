@@ -230,6 +230,7 @@ export default function Dashboard({
                 existing={wizardDevice}
                 defaultRole={wizardRole}
                 defaultAddress={wizardAddress}
+                devices={devices}
                 onPrepareAp={() => {
                   setShowWizard(false);
                   setShowPrepare(true);
