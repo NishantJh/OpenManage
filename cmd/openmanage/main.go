@@ -1559,7 +1559,14 @@ func withDeadline(timeout time.Duration, h func(http.ResponseWriter, *http.Reque
 // longWriteGrace leaves room to write the response after a long request's own deadline.
 const longWriteGrace = 5 * time.Second
 
+// writeJSONTestHook is nil in production. Tests set it to inspect the value before encoding.
+var writeJSONTestHook func(any)
+
 func writeJSON(w http.ResponseWriter, status int, v any) {
+	v = normalizeJSON(v)
+	if writeJSONTestHook != nil {
+		writeJSONTestHook(v)
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
