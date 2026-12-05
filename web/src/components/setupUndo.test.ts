@@ -24,7 +24,9 @@ describe("setup undo", () => {
   it("asks for the device name only when the address stage applied", () => {
     expect(setupUndoNeedsName(run() as never)).toBe(false);
     expect(
-      setupUndoNeedsName(run({ stages: [{ name: "Network address", status: "applied" }] }) as never),
+      setupUndoNeedsName(
+        run({ stages: [{ name: "Network address", status: "applied" }] }) as never,
+      ),
     ).toBe(true);
   });
   it("words the result", () => {
