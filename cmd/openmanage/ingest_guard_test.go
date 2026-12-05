@@ -319,7 +319,7 @@ var readOperationBucket = map[string]string{
 
 // writeOperations are sent through runWrite and change the device or its rpcd session.
 var writeOperations = map[string]bool{
-	"opUCISet": true, "opUCIAdd": true, "opUCIDelete": true, "opUCIOrder": true, "opUCIApply": true, "opUCIConfirm": true, "opUCIRollback": true,
+	"opUCISet": true, "opUCIAdd": true, "opUCIDelete": true, "opUCIRevert": true, "opUCIOrder": true, "opUCIApply": true, "opUCIConfirm": true, "opUCIRollback": true,
 	"opSessionCreate": true, "opSessionGrant": true, "opSessionDestroy": true,
 }
 

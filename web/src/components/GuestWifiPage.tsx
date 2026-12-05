@@ -3,6 +3,7 @@ import { useOptionalNetworkState } from "../networkState";
 import type { Device, NetworkState, Role } from "../types";
 import GuestWifiQR from "./GuestWifiQR";
 import RouterRequiredCard from "./RouterRequiredCard";
+import GuestVlanCheck from "./guest/GuestVlanCheck";
 import SharedGuestNetwork from "./guest/SharedGuestNetwork";
 import SettingsLink from "./SettingsLink";
 
@@ -41,6 +42,7 @@ export default function GuestWifiPage({
       ) : (
         <div className="notice">Only administrators and operators can show the guest Wi-Fi QR.</div>
       )}
+      {role === "admin" && !apOnly && <GuestVlanCheck />}
       {role === "admin" && (
         <SettingsLink tab="notifications">
           Device alerts and the chat destinations for guest QR codes

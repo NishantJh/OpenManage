@@ -17,6 +17,26 @@ The VLAN wizard builds the plan for you. It tests the tagged path first. Then it
 - **Applies the plan to the router and access points,** with a rollback and an undo.
 - **Moves a Wi-Fi network (SSID) to a VLAN.**
 - **Keeps the wizard simple.** You pick a purpose, check the plan, and apply it.
+- **Covers smart-home devices.** For Home Assistant and discovery limits, see [IoT VLAN and Home Assistant](iot-vlan-home-assistant.md).
+
+## Firewall defaults per type
+
+Each new network gets its own firewall zone. The router's admin pages are never reachable from it.
+
+| Type | Internet | Reaches home LAN | Home LAN reaches it |
+|---|---|---|---|
+| Guest | Yes | No | No |
+| IoT | Yes | Only Home Assistant (ports 1883, 6053, 8123), if you give its address | Yes |
+| Cameras | No | Only your NVR, if you give its address | Yes |
+| Custom | Your choice | Your choice: Home Assistant, NVR and your own `address:port` rules | Your choice |
+
+Replies to allowed connections always pass. Custom starts with everything off and lets you add your own rules. Guest is fixed and takes no extra rules.
+
+## Home Assistant and device discovery
+
+- Home Assistant on the main LAN reaches IoT devices, because the LAN may start connections to IoT.
+- mDNS discovery (HomeKit, ESPHome, Chromecast) crosses networks only when you turn on the mDNS reflector (avahi) option. It is off by default.
+- SSDP/UPnP and broadcast discovery (some Sonos, Hue v1, DLNA) do not cross networks. Add those devices by IP address.
 
 ## What it never does
 

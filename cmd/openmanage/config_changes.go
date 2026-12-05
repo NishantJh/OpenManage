@@ -59,8 +59,12 @@ var (
 	opUCIGet = ubusWriteOperation("uci_get", "Read value", `read -r p && ubus call uci get "$p"`)
 	// The DHCP reservation and settings workflows (dhcp_reservations.go, settings_section_ops.go)
 	// add, delete and reorder sections, and read scoped sections/hosts. Parameters come via stdin only.
-	opUCIAdd       = ubusWriteOperation("uci_add", "Stage new section", `read -r p && ubus call uci add "$p"`)
-	opUCIDelete    = ubusWriteOperation("uci_delete", "Stage section removal", `read -r p && ubus call uci delete "$p"`)
+	opUCIAdd    = ubusWriteOperation("uci_add", "Stage new section", `read -r p && ubus call uci add "$p"`)
+	opUCIDelete = ubusWriteOperation("uci_delete", "Stage section removal", `read -r p && ubus call uci delete "$p"`)
+	// opUCIRevert drops the changes a failed staging left in the config's delta file, so a later
+	// change does not see a half-staged state (a section that "is not found" because an earlier
+	// failed run staged its removal).
+	opUCIRevert    = ubusWriteOperation("uci_revert", "Discard staged changes", `read -r p && ubus call uci revert "$p"`)
 	opUCIOrder     = ubusWriteOperation("uci_order", "Reorder UCI sections", `read -r p && ubus call uci order "$p"`)
 	opUCIGetConfig = func() operation {
 		op := ubusWriteOperation("uci_get_config", "Read UCI package sections", `read -r p && ubus call uci get "$p"`)
@@ -80,7 +84,7 @@ var (
 )
 
 // changeOperations lists every operation the workflow can run, for role checks.
-var changeOperations = []operation{opSessionCreate, opSessionGrant, opUCISet, opUCIApply, opUCIConfirm, opUCIRollback, opSessionDestroy, opUCIGet, opUCIAdd, opUCIDelete, opUCIOrder, opUCIGetConfig, opUCIGetHosts, opUCIGetInterfaces}
+var changeOperations = []operation{opSessionCreate, opSessionGrant, opUCISet, opUCIApply, opUCIConfirm, opUCIRollback, opSessionDestroy, opUCIGet, opUCIAdd, opUCIDelete, opUCIRevert, opUCIOrder, opUCIGetConfig, opUCIGetHosts, opUCIGetInterfaces}
 
 type configChangeRecord struct {
 	ID         int64      `json:"id"`

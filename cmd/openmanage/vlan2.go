@@ -232,9 +232,17 @@ func (a *app) previewVLAN2MDNS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if state.Status == avahiStatusMissing {
-		writeError(w, http.StatusConflict, "avahi is not installed on the router; install avahi-daemon or avahi-nodbus-daemon from Updates > Packages first")
+		writeError(w, http.StatusConflict, "avahi is not installed on the router; install avahi-nodbus-daemon (or avahi-daemon) from Updates > Packages first")
 		return
 	}
+	// Avahi is already installed: drop the install hint, it would only confuse.
+	kept := findings[:0]
+	for _, f := range findings {
+		if f.Code != "mdns_package" {
+			kept = append(kept, f)
+		}
+	}
+	findings = kept
 	spec := avahiPlanFromState(state, []string{lanDev, netDev})
 	if !validAvahiInterfaces(spec.Interfaces) {
 		writeError(w, http.StatusBadRequest, "the interface names for the main network and "+routerRun.Name+" are not usable")
@@ -667,4 +675,17 @@ func (a *app) runVLAN2MDNS(ctx context.Context, run vlan2Run, ops []vlanApplyOp,
 		guards = g
 	}
 	return "applied, verified over a fresh connection, and confirmed", guards
+}
+
+// getFeatureGates serves GET /api/feature-gates. Always registered, so pages can say plainly
+// when a feature still in lab testing is not available. It only reports compile-time gates.
+func (a *app) getFeatureGates(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "feature_gates") {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{
+		"vlan2":            vlan2Unlocked,
+		"ap_only":          apOnlyUnlocked,
+		"guest_bot_create": guestBotCreateUnlocked,
+	})
 }

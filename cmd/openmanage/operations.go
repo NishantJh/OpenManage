@@ -114,6 +114,10 @@ type operationResult struct {
 	Output   string `json:"output,omitempty"`
 	Error    string `json:"error,omitempty"`
 	Duration int64  `json:"duration_ms"`
+	// Stderr is the device's own error text (bounded) for a failed command. It never goes to the
+	// API; callers that surface it must trim it and use it only for operations whose errors
+	// cannot echo a secret (a section name, not a value).
+	Stderr string `json:"-"`
 }
 
 // errConnectionDropped is the result when the link closes before the command reports an
@@ -291,7 +295,8 @@ func (s *deviceSession) executeRaw(op operation, stdin []byte) ([]byte, operatio
 
 	stdout := &boundedBuffer{limit: op.OutputLimit}
 	session.Stdout = stdout
-	session.Stderr = &boundedBuffer{limit: operationErrLimit}
+	stderr := &boundedBuffer{limit: operationErrLimit}
+	session.Stderr = stderr
 	if stdin != nil {
 		session.Stdin = bytes.NewReader(stdin)
 	}
@@ -313,6 +318,7 @@ func (s *deviceSession) executeRaw(op operation, stdin []byte) ([]byte, operatio
 	case strings.Contains(err.Error(), "output limit exceeded"):
 		return finish("error", "device output exceeded the allowed limit")
 	default:
+		result.Stderr = strings.TrimSpace(stderr.buf.String())
 		return finish("error", "command failed or is unsupported by this firmware")
 	}
 }

@@ -18,6 +18,14 @@ var (
 	darkGatedRoutes = map[string]bool{
 		"/api/usage/flows":                               !liveFlowsUnlocked,
 		"/api/router/check":                              !apOnlyUnlocked,
+		"/api/network/vlan2/mdns/preview":                !vlan2Unlocked,
+		"/api/network/vlan2/ap-guest/preview":            !vlan2Unlocked,
+		"/api/network/vlan2/runs":                        !vlan2Unlocked,
+		"/api/network/vlan2/runs/{x}/apply":              !vlan2Unlocked,
+		"/api/network/vlan2/runs/{x}/undo":               !vlan2Unlocked,
+		"/api/guest-bot/devices":                         !guestBotCreateUnlocked,
+		"/api/ipam/sweep":                                !apOnlyUnlocked,
+		"/api/ipam/leases/import":                        !apOnlyUnlocked,
 		"/api/guest-wifi/wizard":                         true, // demo-only until backend lands
 		"/api/devices/{x}/ap-speed":                      !apSpeedUnlocked,
 		"/api/devices/{x}/ap-speed/install":              !apSpeedUnlocked,

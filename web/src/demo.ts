@@ -4289,6 +4289,21 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       return [200, { ok: true }];
     }
   }
+  if (p === "/api/feature-gates" && method === "GET")
+    return [200, { vlan2: false, ap_only: false, guest_bot_create: false }];
+  if (p === "/api/guest-network/preview" && method === "POST")
+    return [
+      200,
+      {
+        ready: true,
+        read_only: true,
+        steps: [
+          { kind: "router", text: "Add the guest network and its firewall on the router." },
+          { kind: "path_test", text: "Test that guest traffic reaches each access point." },
+        ],
+        skipped: [],
+      },
+    ];
   if (p === "/api/guest-bot" && method === "GET")
     return [200, { killed: false, enabled_destinations: 0, allowed_chats: 0, running_pollers: 0 }];
   if (/^\/api\/bot-chats\/[^/]+$/.test(p) && method === "GET") return [200, []];

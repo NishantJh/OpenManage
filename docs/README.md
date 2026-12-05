@@ -20,6 +20,7 @@ Each feature page says what the feature does, how to use it, and what it never d
 | Wi-Fi and map | [wifi](features/wifi.md) | [wifi design](dev/design/wifi.md) |
 | Guest Wi-Fi | [guest-wifi](features/guest-wifi.md) | [guest design](dev/design/guest-wifi.md) |
 | VLANs | [vlans](features/vlans.md) | [vlans design](dev/design/vlans.md) |
+| IoT VLAN and Home Assistant | [iot-vlan-home-assistant](features/iot-vlan-home-assistant.md) | [vlans design](dev/design/vlans.md) |
 | Usage | [usage](features/usage.md) | [bandwidth design](dev/design/bandwidth.md) |
 | Security | [security](features/security.md) | [key rotation](dev/design/key-rotation.md) |
 | RADIUS (optional) | [radius](radius.md) | |
@@ -33,3 +34,5 @@ These features are finished in code. They stay off until they pass a test on rea
 ## Contributors
 
 Start with [dev/README.md](dev/README.md). The project rules are in [AGENTS.md](../AGENTS.md), and the plan is in [plan.md](../plan.md).
+
+Maintainers: [release guide](release.md) covers the tag, the Windows check, and checksums.
