@@ -177,13 +177,6 @@ func (a *app) fcDeleteRun(ctx context.Context, id string) {
 	a.deleteFirstContactRun(ctx, id)
 }
 
-func (a *app) fcMACExists(ctx context.Context, mac string) (bool, error) {
-	if a.firstContactDeps != nil && a.firstContactDeps.macExists != nil {
-		return a.firstContactDeps.macExists(ctx, mac)
-	}
-	return a.deviceFactMACExists(ctx, mac)
-}
-
 // macDeviceRef is the managed device that already owns a hardware address.
 type macDeviceRef struct{ ID, Name, Address string }
 
@@ -789,15 +782,6 @@ func (a *app) firstContactManagedAddresses(ctx context.Context) map[string]bool 
 		}
 	}
 	return out
-}
-
-func (a *app) deviceFactMACExists(ctx context.Context, mac string) (bool, error) {
-	if a.db == nil {
-		return false, nil
-	}
-	var exists bool
-	err := a.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM device_facts WHERE lower(mac)=lower($1))`, mac).Scan(&exists)
-	return exists, err
 }
 
 func (a *app) storeAdoptedDevice(ctx context.Context, userID string, req bootstrapRequest, ciphertext []byte, mac string, follow bool) (device, error) {
