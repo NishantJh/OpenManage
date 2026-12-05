@@ -3,6 +3,8 @@ package main
 import (
 	"sort"
 	"strings"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/settingscatalog"
 )
 
 // One-button setup, slice OB0 (docs/one-button-setup.md sections 3, 4 and 6). Pure code: given a
@@ -434,6 +436,9 @@ func deriveNetworkProfile(cfgs []uciConfig) (networkProfile, []string) {
 // result differs from what was typed. An empty result means no usable name was given.
 func setupHostname(name string) (host string, changed bool) {
 	name = strings.TrimSpace(name)
+	if settingscatalog.HostnamePattern.MatchString(name) {
+		return name, false // already a valid host name: keep it exactly as typed
+	}
 	var b strings.Builder
 	dash := false
 	for _, r := range strings.ToLower(name) {

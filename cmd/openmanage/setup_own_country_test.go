@@ -29,6 +29,7 @@ func TestSetupHostname(t *testing.T) {
 	}{
 		{"Hall AP 2", "hall-ap-2", true},
 		{"hall-ap-2", "hall-ap-2", false},
+		{"Hall", "Hall", false},
 		{"  Living_room.AP  ", "living-room-ap", true},
 		{"Café AP", "caf-ap", true},
 		{"---", "", true},
