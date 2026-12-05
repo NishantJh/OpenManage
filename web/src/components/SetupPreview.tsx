@@ -5,6 +5,7 @@ import { useOptionalNetworkState } from "../networkState";
 import type { Device, MeshView } from "../types";
 import { Button, Callout, Card, Checkbox, Field, FlowShell, SecretOnceCard, TextInput } from "./ui";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
+import SetupUndo, { setupUndoOffered } from "./SetupUndo";
 import WifiLinkFlow from "./mesh/WifiLinkFlow";
 import { apHasNoCable, wifiLinkGateOpen } from "./mesh/wifiLinkHelpers";
 
@@ -30,6 +31,11 @@ export type SetupRun = {
   status: "applying" | "done" | "partial" | "failed";
   detail: string;
   stages: SetupStage[];
+  // Filled by GET /setup-runs: what Undo may still put back (see SetupUndo).
+  undo_ids?: number[];
+  can_undo?: boolean;
+  undone?: boolean;
+  created_at?: string;
 };
 
 // What to tell the person about a run that is over.
@@ -290,6 +296,34 @@ export default function SetupPreview({
       setBusy(false);
     }
   }
+  // The latest run with its Undo state: read on mount (device page card) and again when a run ends.
+  const [lastRun, setLastRun] = useState<SetupRun | null>(null);
+  const [justUndone, setJustUndone] = useState(false);
+  const [closeNote, setCloseNote] = useState(false);
+  function loadLastRun(wantId?: number) {
+    void apiJSON<SetupRun[]>(
+      "/api/devices/" + device.id + "/setup-runs",
+      "GET",
+      undefined,
+      "Could not read the setup",
+    )
+      .then((runs) => {
+        setLastRun(runs.find((x) => x.status !== "applying") ?? null);
+        const mine = wantId ? runs.find((x) => x.id === wantId) : undefined;
+        if (mine) setRun(mine);
+      })
+      .catch(() => undefined);
+  }
+  useEffect(() => {
+    loadLastRun();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [device.id]);
+  const runEnded = run && run.status !== "applying" ? run.id : 0;
+  const runHasUndoInfo = run?.can_undo !== undefined;
+  useEffect(() => {
+    if (runEnded && !runHasUndoInfo) loadLastRun(runEnded);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runEnded, runHasUndoInfo]);
   // Follow the run until it ends. The server keeps going if this window is closed.
   useEffect(() => {
     if (!run || run.status !== "applying") return;
@@ -462,7 +496,7 @@ export default function SetupPreview({
       )}
       {step === 3 && run && (
         <>
-          {run.status !== "applying" && (
+          {run.status !== "applying" && !run.undone && (
             <Callout tone={runHeadline(run).tone}>
               {runHeadline(run).text}
               {run.status !== "done" && " " + run.detail}
@@ -476,7 +510,29 @@ export default function SetupPreview({
               </li>
             ))}
           </ol>
-          {password && passwordApplied(run) && (
+          {closeNote && !saved && password && passwordApplied(run) && (
+            <Callout tone="warn" title="Save the Wi-Fi password first">
+              It is shown once and OpenManage does not keep it. Tick that you saved it, then close.
+            </Callout>
+          )}
+          {setupUndoOffered(run) && (
+            <Callout tone="info" title="Not what you wanted?">
+              <p>Undo puts the device back as it was before this setup.</p>
+              <SetupUndo
+                deviceId={device.id}
+                deviceName={device.name}
+                run={run}
+                onFinished={() => loadLastRun(run.id)}
+              />
+            </Callout>
+          )}
+          {run.undone && (
+            <Callout tone="ok" title="Setup undone">
+              The device is back as it was before this setup. The Wi-Fi password made for it is
+              gone.
+            </Callout>
+          )}
+          {password && passwordApplied(run) && !run.undone && (
             <>
               <h3>Wi-Fi password</h3>
               <p className="muted">
@@ -485,7 +541,7 @@ export default function SetupPreview({
               <SecretOnceCard value={password} saved={saved} onSaved={setSaved} />
             </>
           )}
-          {password && run.status !== "applying" && !passwordApplied(run) && (
+          {password && run.status !== "applying" && !run.undone && !passwordApplied(run) && (
             <Callout tone="warn" title="No Wi-Fi password was set">
               The Wi-Fi step did not finish, so the password made for this run was not put on the
               device and is discarded. A new one is made when you try again.
@@ -507,7 +563,7 @@ export default function SetupPreview({
               action={
                 <Button
                   size="sm"
-                  disabled={Boolean(password && passwordApplied(run) && !saved)}
+                  disabled={Boolean(password && passwordApplied(run) && !run.undone && !saved)}
                   onClick={() => {
                     setOpen(false);
                     setRun(null);
@@ -541,11 +597,12 @@ export default function SetupPreview({
             )}
             <Button
               variant="primary"
-              disabled={Boolean(password && passwordApplied(run) && !saved)}
+              disabled={Boolean(password && passwordApplied(run) && !run.undone && !saved)}
               onClick={() => {
                 setOpen(false);
                 setRun(null);
                 setPassword("");
+                loadLastRun();
                 onDone?.();
               }}
             >
@@ -578,6 +635,24 @@ export default function SetupPreview({
           </Button>
         }
       >
+        {!open && lastRun && setupUndoOffered(lastRun) && (
+          <div className="ui-inline-actions">
+            <span className="muted">Last setup can be undone.</span>
+            <SetupUndo
+              deviceId={device.id}
+              deviceName={device.name}
+              run={lastRun}
+              size="sm"
+              onFinished={(o) => {
+                if (o.ok) setJustUndone(true);
+                loadLastRun();
+              }}
+            />
+          </div>
+        )}
+        {!open && justUndone && !setupUndoOffered(lastRun) && (
+          <Callout tone="ok">Setup undone. The device is back as it was.</Callout>
+        )}
         <p className="muted">
           {compact
             ? "Nothing changes until you press Apply."
@@ -594,15 +669,22 @@ export default function SetupPreview({
           footer={
             step < 3
               ? "Nothing changes on the device until you press Apply."
-              : "You can close this once the password is saved. The setup keeps running on the server."
+              : run?.undone
+                ? "The setup was undone. You can close this."
+                : "You can close this once the password is saved. The setup keeps running on the server."
           }
           step={step}
-          dirty={step > 1 || Boolean(country || ssid)}
+          dirty={step < 3 && (step > 1 || Boolean(country || ssid))}
           onClose={() => {
-            if (password && passwordApplied(run) && !saved) return; // the password is shown once; do not lose it
+            if (password && passwordApplied(run) && !run?.undone && !saved) {
+              // The password is shown once; do not lose it. Say why the window stays open.
+              setCloseNote(true);
+              return;
+            }
             setOpen(false);
             setRun(null);
             setPassword("");
+            loadLastRun();
           }}
         >
           {stepsBody}
