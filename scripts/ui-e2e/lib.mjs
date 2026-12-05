@@ -25,7 +25,7 @@ export async function launch(w = 1440, h = 900, scheme = "light", state) {
   page.on("console", m => { if (m.type() === "error") page.consoleErrors.push(m.text().slice(0, 160)); });
   return { browser, ctx, page };
 }
-export const shot = async (page, name) => { const f = path.join(SHOTS, `${String(++shotN).padStart(3, "0")}-${name}.png`); await page.screenshot({ path: f }); return f; };
+export const shot = async (page, name) => { const f = path.join(SHOTS, `${String(++shotN).padStart(3, "0")}-${name.replace(/[^A-Za-z0-9._-]+/g, "_")}.png`); await page.screenshot({ path: f }); return f; };
 export const bodyText = async (page, sel = "body") => (await page.locator(sel).first().innerText().catch(() => "")).replace(/\n+/g, " | ");
 // Record one row: id, step, status (PASS|FAIL|NOTE|NOT-RUN), detail.
 export function rec(id, step, status, detail = "", file = "") { results.push({ id, step, status, detail, file }); console.log(`${status.padEnd(7)} ${id} ${step}${detail ? " :: " + detail : ""}`); }
