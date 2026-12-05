@@ -18,6 +18,7 @@ import { useOptionalUIPrefs } from "../useUIPrefs";
 import EasyApStep1, { AddressModeChoice } from "./EasyApStep1";
 import EasyApStep2 from "./EasyApStep2";
 import EasyApStep3 from "./EasyApStep3";
+import { LuciStartupShots } from "./LuciStartupShots";
 import EasyApStep4, { type CheckStep } from "./EasyApStep4";
 import {
   EASY_STEPS,
@@ -148,6 +149,9 @@ export default function PrepareDevice({
   const [subnetPrompt, setSubnetPrompt] = useState("");
   const [manualAddress, setManualAddress] = useState("");
   const [adoptBusy, setAdoptBusy] = useState(false);
+  const [scannedSubnet, setScannedSubnet] = useState("");
+  // A known hardware address: offer to reconnect the old record (keeps name and backups).
+  const [reAdoptOffer, setReAdoptOffer] = useState<FirstContactFoundDevice | null>(null);
   const [adopted, setAdopted] = useState<{
     device: Device;
     found?: FirstContactFoundDevice;
@@ -289,6 +293,7 @@ export default function PrepareDevice({
           "Could not look for the new device.",
         );
         setLastScanned(res.scanned);
+        if (res.subnet) setScannedSubnet(res.subnet);
         const { disposition } = classifyFindResult(res, ignoredMacs);
         if (disposition === "found") {
           setFindResult(res);
@@ -315,8 +320,11 @@ export default function PrepareDevice({
           setFallbackMode(null);
           setFindDone(false);
         } else if (disposition === "type_address") {
+          // Nothing answered in the range we guessed: ask for the network range first (the PC,
+          // the server and the new device may be on different networks); typing the address
+          // is the second choice on that screen.
           setFindResult(res);
-          setFallbackMode("type_address");
+          setFallbackMode("need_subnet");
           setFindDone(true);
           setStep(4);
         } else if (disposition === "done_empty") {
@@ -369,22 +377,21 @@ export default function PrepareDevice({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [easyFollowActive, step, step3TimedOut, findDone, fallbackMode, findResult, adopted, runFind]);
 
-  async function adoptDevice(foundDevice: FirstContactFoundDevice) {
+  async function adoptDevice(foundDevice: FirstContactFoundDevice, keepExisting = false) {
     if (!plan?.setup_run_id) return;
     setAdoptBusy(true);
     setError("");
+    setReAdoptOffer(null);
     try {
       const dev = await post<FirstContactAdoptResult>("/api/first-contact/adopt", {
         setup_run_id: plan.setup_run_id,
         mac: foundDevice.mac,
+        ...(keepExisting ? { keep_existing: true } : {}),
       });
-      if (simple && !dev.warning) {
-        if (onAdopted) onAdopted(dev);
-        else onReady(dev.address, "access_point");
-      } else {
-        setAdopted({ device: dev, found: foundDevice, warning: dev.warning });
-      }
+      // Always show the result screen: it offers to set the root password of a fresh device.
+      setAdopted({ device: dev, found: foundDevice, warning: dev.warning });
     } catch (e) {
+      if ((e as { code?: string }).code === "device_mac_exists") setReAdoptOffer(foundDevice);
       setError(e instanceof Error ? e.message : "Could not add the device.");
     } finally {
       setAdoptBusy(false);
@@ -513,9 +520,10 @@ export default function PrepareDevice({
             }}
             onFallbackManual={() => {
               setError("");
-              setFallbackMode("type_address");
+              setFallbackMode("need_subnet");
               setStep(4);
             }}
+            scannedSubnet={scannedSubnet}
           />
         )}
         {step === 4 && (
@@ -555,6 +563,13 @@ export default function PrepareDevice({
             check={check}
             checkBusy={busy}
             error={error}
+            scannedSubnet={scannedSubnet}
+            reAdoptOffer={reAdoptOffer}
+            onReAdopt={(d) => void adoptDevice(d, true)}
+            onDismissReAdopt={() => {
+              setReAdoptOffer(null);
+              setError("");
+            }}
             onAdopt={(d) => void adoptDevice(d)}
             onRejectOne={(mac) => {
               setIgnoredMacs((prev) => [...prev, mac]);
@@ -735,6 +750,9 @@ export default function PrepareDevice({
                 {luci?.steps.map((s) => (
                   <li key={s}>{s}</li>
                 ))}
+                <li>
+                  <LuciStartupShots />
+                </li>
                 <li>
                   Unplug the device from this PC and plug it into your network. Then open the same
                   box again, delete the lines you pasted, and click Submit.

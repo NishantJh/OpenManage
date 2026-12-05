@@ -19,6 +19,7 @@ export default function EasyApStep3({
   onCheckNow,
   onRetrySearch,
   onFallbackManual,
+  scannedSubnet = "",
 }: {
   plan: FirstContactPlan;
   disconnect: DisconnectPlan;
@@ -31,6 +32,7 @@ export default function EasyApStep3({
   onCheckNow: () => void;
   onRetrySearch: () => void;
   onFallbackManual: () => void;
+  scannedSubnet?: string;
 }) {
   const timedOut = elapsedSec >= FIND_TIMEOUT_SEC;
   const stoppedEarly = findDone && !timedOut;
@@ -70,8 +72,9 @@ export default function EasyApStep3({
             {lastScanned !== null
               ? `Checked ${lastScanned} addresses on your network and no new OpenWrt device answered.`
               : "Finished scanning your network and no new OpenWrt device answered."}{" "}
-            Check the cable and tips below, try searching again, or type its address from your
-            router's device list.
+            {scannedSubnet ? `The range searched was ${scannedSubnet}. ` : ""}
+            Check the cable and tips below, try searching again, or search a different network
+            range.
           </p>
         </Callout>
       )}
@@ -79,8 +82,9 @@ export default function EasyApStep3({
       {timedOut && (
         <Callout tone="warn" title="Did not find it after 5 minutes">
           <p>
-            OpenManage paused automatic searching. Check the cable and tips below, try searching
-            again, or type its address from your router's device list.
+            OpenManage paused automatic searching
+            {scannedSubnet ? ` (range searched: ${scannedSubnet})` : ""}. Check the cable and tips
+            below, try searching again, or search a different network range.
           </p>
         </Callout>
       )}
@@ -94,6 +98,10 @@ export default function EasyApStep3({
                 <b>not the Internet/WAN port</b>.
               </li>
               <li>Wait two minutes for the new device to finish restarting and get an address.</li>
+              <li>
+                OpenManage searches from the computer it runs on, so the new device must be on a
+                network that computer can reach. If it is on a different range, search that range.
+              </li>
             </ul>
           </Callout>
           {plan.undo_command && (
@@ -122,7 +130,7 @@ export default function EasyApStep3({
               {timedOut ? "Try again" : "Check again"}
             </Button>
             <Button variant="primary" onClick={onFallbackManual}>
-              Type its address instead
+              Search another network range
             </Button>
           </>
         )}
