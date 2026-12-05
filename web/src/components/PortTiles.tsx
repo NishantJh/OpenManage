@@ -52,5 +52,3 @@ export function portTileCount(rows: UsageInterface[]): number {
   );
   return rows.length + (hasUplinkRow ? 0 : 1);
 }
-
-
