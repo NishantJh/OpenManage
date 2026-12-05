@@ -592,7 +592,7 @@ func firstContactProbeAt(ctx context.Context, address, hostPort string, privateP
 			}
 			_ = conn.SetDeadline(time.Time{})
 			client = ssh.NewClient(sshConn, channels, requests)
-			if !keyOffered {
+			if !keyOffered && !keyInstalledOnDevice(ctx, client, signer) {
 				_ = client.Close()
 				return firstContactFound{}, errKeyNotUsed
 			}
