@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -849,9 +850,18 @@ func (a *app) claimGuestNetworkUndo(ctx context.Context, runID int64) (guestNetw
 	return run, 0, ""
 }
 
+// guestRemovalMu serializes guest network removals (see runGuestNetworkRemoval).
+var guestRemovalMu sync.Mutex
+
 // runGuestNetworkRemoval deletes the sections the run created, one device at a time, and
 // clears the guest labels. It returns the first failure's detail, or "" when all are gone.
 func (a *app) runGuestNetworkRemoval(ctx context.Context, run *guestNetworkRun, userID string) string {
+	// One removal at a time. The kill switch request and the per-minute expiry loop can both
+	// remove the same network; a second run would stage its delete while the first one's is
+	// still pending in the device's delta file, get "Not found", and its revert would discard
+	// the first run's staged delete.
+	guestRemovalMu.Lock()
+	defer guestRemovalMu.Unlock()
 	sortGuestDevices(run.Entries)
 	for i := range run.Entries {
 		entry := &run.Entries[i]
@@ -869,6 +879,14 @@ func (a *app) runGuestNetworkRemoval(ctx context.Context, run *guestNetworkRun, 
 		if err != nil {
 			return entry.DeviceName + ": could not open a verified SSH session to the device"
 		}
+		if guestSectionsGone(session, entry.Radios) {
+			// Already removed (an earlier run finished first): nothing to stage, only the labels.
+			session.Close()
+			if err := a.setGuestLabels(ctx, entry, userID, run.SSID, true); err != nil {
+				return entry.DeviceName + ": the guest label could not be cleared"
+			}
+			continue
+		}
 		status, detail := runStagedApply(stagedApplySpec{
 			Session:      session,
 			Grants:       [][]string{{"wireless", "read"}, {"wireless", "write"}},
@@ -880,6 +898,9 @@ func (a *app) runGuestNetworkRemoval(ctx context.Context, run *guestNetworkRun, 
 			Open:        deps.open,
 			Stage: func(rpcID string) string {
 				for _, rad := range entry.Radios {
+					if guestSectionsGone(session, []guestRadioPlan{rad}) {
+						continue // already removed; deleting it again would answer "Not found"
+					}
 					if res := session.runWrite(opUCIDelete, map[string]string{"ubus_rpc_session": rpcID, "config": "wireless", "section": rad.Section}); res.Status != "ok" {
 						// Say why (the device's own words for a section name, no secret) so a lab
 						// run can tell a permission error from a missing section.
