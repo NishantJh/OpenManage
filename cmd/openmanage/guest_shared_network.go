@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -848,9 +850,18 @@ func (a *app) claimGuestNetworkUndo(ctx context.Context, runID int64) (guestNetw
 	return run, 0, ""
 }
 
+// guestRemovalMu serializes guest network removals (see runGuestNetworkRemoval).
+var guestRemovalMu sync.Mutex
+
 // runGuestNetworkRemoval deletes the sections the run created, one device at a time, and
 // clears the guest labels. It returns the first failure's detail, or "" when all are gone.
 func (a *app) runGuestNetworkRemoval(ctx context.Context, run *guestNetworkRun, userID string) string {
+	// One removal at a time. The kill switch request and the per-minute expiry loop can both
+	// remove the same network; a second run would stage its delete while the first one's is
+	// still pending in the device's delta file, get "Not found", and its revert would discard
+	// the first run's staged delete.
+	guestRemovalMu.Lock()
+	defer guestRemovalMu.Unlock()
 	sortGuestDevices(run.Entries)
 	for i := range run.Entries {
 		entry := &run.Entries[i]
@@ -868,16 +879,34 @@ func (a *app) runGuestNetworkRemoval(ctx context.Context, run *guestNetworkRun, 
 		if err != nil {
 			return entry.DeviceName + ": could not open a verified SSH session to the device"
 		}
+		if guestSectionsGone(session, entry.Radios) {
+			// Already removed (an earlier run finished first): nothing to stage, only the labels.
+			session.Close()
+			if err := a.setGuestLabels(ctx, entry, userID, run.SSID, true); err != nil {
+				return entry.DeviceName + ": the guest label could not be cleared"
+			}
+			continue
+		}
 		status, detail := runStagedApply(stagedApplySpec{
 			Session:      session,
 			Grants:       [][]string{{"wireless", "read"}, {"wireless", "write"}},
 			Touched:      []string{"wireless"},
 			GrantFailMsg: "could not grant access to the Wi-Fi settings; nothing was removed",
-			Open:         deps.open,
+			// The guest interfaces vanish on purpose; without this the health check sees the
+			// hostapd objects gone and rolls the removal back.
+			RemovesWifi: true,
+			Open:        deps.open,
 			Stage: func(rpcID string) string {
 				for _, rad := range entry.Radios {
+					if guestSectionsGone(session, []guestRadioPlan{rad}) {
+						continue // already removed; deleting it again would answer "Not found"
+					}
 					if res := session.runWrite(opUCIDelete, map[string]string{"ubus_rpc_session": rpcID, "config": "wireless", "section": rad.Section}); res.Status != "ok" {
-						return "the device refused to remove the section " + rad.Section + "; nothing was removed"
+						// Say why (the device's own words for a section name, no secret) so a lab
+						// run can tell a permission error from a missing section.
+						why := deviceReason(res)
+						log.Printf("guest network removal: device %s: delete of %s failed: %s", entry.DeviceID, rad.Section, why)
+						return "the device refused to remove the section " + rad.Section + " (" + why + "); nothing was removed"
 					}
 				}
 				return ""
@@ -977,4 +1006,28 @@ func (a *app) listGuestNetworkRuns(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, runs)
+}
+
+// deviceReason is a short, single-line reason for a failed device command: the device's
+// stderr (or output) when it gave one, else the app's own error text. Control characters are
+// dropped and the text is capped, so it is safe to log and to show in a run's detail.
+func deviceReason(res operationResult) string {
+	text := res.Stderr
+	if text == "" {
+		text = res.Output
+	}
+	if text == "" {
+		text = res.Error
+	}
+	text = strings.Map(func(r rune) rune {
+		if r < 32 || r == 127 {
+			return ' '
+		}
+		return r
+	}, text)
+	text = strings.Join(strings.Fields(text), " ")
+	if len(text) > 160 {
+		text = text[:160]
+	}
+	return text
 }

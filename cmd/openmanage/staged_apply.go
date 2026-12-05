@@ -147,12 +147,22 @@ func beginStagedApply(s *stagedApplySpec) (h *stagedApplyHandle, outcome, detail
 		destroy()
 		return nil, "failed", s.GrantFailMsg, time.Time{}
 	}
+	// A failed stage (or a failed apply below) must not leave its half-staged changes in the
+	// config's delta file: the next change would find them and, for example, report a section it
+	// meant to delete as not found.
+	revert := func() {
+		for _, config := range s.Touched {
+			session.runWrite(opUCIRevert, map[string]string{"ubus_rpc_session": rpc.ID, "config": config})
+		}
+	}
 	if msg := s.Stage(rpc.ID); msg != "" {
+		revert()
 		destroy()
 		return nil, "failed", msg, time.Time{}
 	}
 	if s.BeforeApply != nil {
 		if msg := s.BeforeApply(); msg != "" {
+			revert()
 			destroy()
 			return nil, "failed", msg, time.Time{}
 		}

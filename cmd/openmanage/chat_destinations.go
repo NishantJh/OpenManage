@@ -41,13 +41,15 @@ type chatSecret struct {
 }
 
 type chatDestination struct {
-	ID             string    `json:"id"`
-	Kind           string    `json:"kind"`
-	Label          string    `json:"label"`
-	Disabled       bool      `json:"disabled"`
-	AcceptCommands bool      `json:"accept_commands"`
-	BotKeyText     bool      `json:"bot_key_text"`
-	CreatedAt      time.Time `json:"created_at"`
+	ID             string `json:"id"`
+	Kind           string `json:"kind"`
+	Label          string `json:"label"`
+	Disabled       bool   `json:"disabled"`
+	AcceptCommands bool   `json:"accept_commands"`
+	BotKeyText     bool   `json:"bot_key_text"`
+	// TokenRejected is true while Telegram refuses the bot token; the poller is stopped.
+	TokenRejected bool      `json:"token_rejected"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 func chatDestinationAAD(id string) string { return "openmanage:chat-destination:v1:" + id }
@@ -183,7 +185,7 @@ func (a *app) listChatDestinations(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "list_chat_destinations") {
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT id, kind, label, disabled, accept_commands, bot_key_text, created_at
+	rows, err := a.db.Query(r.Context(), `SELECT id, kind, label, disabled, accept_commands, bot_key_text, token_rejected_at IS NOT NULL, created_at
 		FROM chat_destinations ORDER BY created_at, id`)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not list chat destinations")
@@ -193,7 +195,7 @@ func (a *app) listChatDestinations(w http.ResponseWriter, r *http.Request) {
 	out := []chatDestination{}
 	for rows.Next() {
 		var d chatDestination
-		if err := rows.Scan(&d.ID, &d.Kind, &d.Label, &d.Disabled, &d.AcceptCommands, &d.BotKeyText, &d.CreatedAt); err != nil {
+		if err := rows.Scan(&d.ID, &d.Kind, &d.Label, &d.Disabled, &d.AcceptCommands, &d.BotKeyText, &d.TokenRejected, &d.CreatedAt); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not list chat destinations")
 			return
 		}
@@ -334,9 +336,9 @@ func (a *app) updateChatDestination(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	var d chatDestination
-	err = tx.QueryRow(r.Context(), `SELECT id, kind, label, disabled, accept_commands, bot_key_text, created_at
+	err = tx.QueryRow(r.Context(), `SELECT id, kind, label, disabled, accept_commands, bot_key_text, token_rejected_at IS NOT NULL, created_at
 		FROM chat_destinations WHERE id=$1 FOR UPDATE`, id).
-		Scan(&d.ID, &d.Kind, &d.Label, &d.Disabled, &d.AcceptCommands, &d.BotKeyText, &d.CreatedAt)
+		Scan(&d.ID, &d.Kind, &d.Label, &d.Disabled, &d.AcceptCommands, &d.BotKeyText, &d.TokenRejected, &d.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "chat destination not found")
 		return
@@ -380,7 +382,7 @@ func (a *app) updateChatDestination(w http.ResponseWriter, r *http.Request) {
 			writeChatKeyError(w, err)
 			return
 		}
-		if _, err := tx.Exec(r.Context(), `UPDATE chat_destinations SET label=$2, disabled=$3, accept_commands=$4, bot_key_text=$5, secret_ciphertext=$6, updated_at=NOW() WHERE id=$1`, id, d.Label, d.Disabled, d.AcceptCommands, d.BotKeyText, ct); err != nil {
+		if _, err := tx.Exec(r.Context(), `UPDATE chat_destinations SET label=$2, disabled=$3, accept_commands=$4, bot_key_text=$5, secret_ciphertext=$6, token_rejected_at=NULL, updated_at=NOW() WHERE id=$1`, id, d.Label, d.Disabled, d.AcceptCommands, d.BotKeyText, ct); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not update the chat destination")
 			return
 		}
