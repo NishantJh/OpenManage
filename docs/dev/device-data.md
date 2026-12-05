@@ -257,6 +257,8 @@ His rule (2026-11-15): every piece of data OpenManage learns, from devices, from
 
 ### 9.1 Buckets
 
+
+Windows service (2026-12-05): no store bucket or fact. File-backed only: `setup-code.txt` (the live first-run code, written only while no user exists and the service runs, removed on a later start once a user exists) and `app.log` in the data folder, ACL SYSTEM, Administrators and NetworkService. The code is not written to `app.log`.
 Page gap token (2026-12-03): layout only; no new store bucket or fact.
 Roaming advisor list polish (2026-12-03): display only. Grouping and layout run in the browser on the existing `GET /api/wifi/advisor` response; no new store bucket or fact.
 

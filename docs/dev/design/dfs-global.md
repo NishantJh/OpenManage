@@ -59,7 +59,7 @@ Per-channel flags (allowed, `no IR`, radar, max power, CAC time) from `iw phy` s
 
 **G3a, server side (no device writes):**
 - **Bundled copy in the repo.** `internal/regdb/` holds the upstream release files (`regulatory.db`, `.p7s`, version) and `releases.json`: an ordered list of known upstream releases with their sha256. Updated by PR like code; CI only verifies (no network fetch at build, builds stay reproducible).
-- **Optional online check** (Expert switch, off by default, O3). Weekly fetch of the release tarball and its `.tar.sign` from the kernel.org mirror. Accept only if: the PGP signature verifies against maintainer keys pinned in the binary; the inner `.p7s` verifies against the pinned maintainer public keys (key match, certificate expiry ignored, since upstream certs can be old); the release date is newer than every known one (no downgrade); it parses. Anything else: keep the old copy, one log line, Expert shows the reason. An accepted release goes into one additive `regdb_releases` table and is re-verified on every use. Key rotation arrives only through an OpenManage release.
+- **Online check** (Expert switch, ON by default, owner decision O3 2026-12-05). Weekly fetch of the release tarball and its `.tar.sign` from the kernel.org mirror. Accept only if: the PGP signature verifies against maintainer keys pinned in the binary; the inner `.p7s` verifies against the pinned maintainer public keys (key match, certificate expiry ignored, since upstream certs can be old); the release date is newer than every known one (no downgrade); it parses. Anything else: keep the old copy, one log line, Expert shows the reason. An accepted release goes into one additive `regdb_releases` table and is re-verified on every use. Key rotation arrives only through an OpenManage release.
 - **Parsing:** every preview and diff is built by parsing the signed binary `regulatory.db`, never the unsigned `db.txt`. Dependencies (PKCS#7, OpenPGP, xz) are picked and audited in G3a, or a minimal verifier is written; record the choice here.
 
 **G3b, install on a device** (user-started or by an opt-in rule; only after G0 answers the open facts):
@@ -122,10 +122,10 @@ Order: G0 and G1 first (G1 is the biggest win), G2, G3a, then G3b and G4 only af
 ## 9. Owner decisions (defaults applied, 2026-12-04)
 
 The owner said to go with the review's suggestions, so these defaults stand until the owner says otherwise:
-1. O1: Layer 4 is in, `verified` entries only.
+1. O1: Layer 4 is in, `verified` entries only. **Owner confirmed 2026-12-05.**
 2. O2: gazette read 2026-12-05: DFS and/or TPC is mandatory in 5250-5350 and 5470-5725, but **no radar standard is named** (dfs-global §3). The text does not support ETSI, FCC or JP by itself, but TEC ER TEC5943418 accepts ETSI EN 301 893 or FCC 15.407 as alternatives and does not itself pick a radar region (Codex review finding, accepted by owner as a known inference); IN maps to DFS-ETSI (owner-supplied research, TEC site not verified by us). **Decided 2026-12-05: apply now. IN gets a `verified` note, region `DFS-ETSI`**, citing G.S.R. 1048(E) plus TEC ER TEC5943418; power limits stay as in the gazette (§3). The WPC/TEC query ([dfs-india-wpc-query](dfs-india-wpc-query.md)) is optional confirmation; if the reply says otherwise, revert the note.
    O1 (Layer 4 per-country fix, `verified` only) is the default and nothing in code gates it yet (G4 unbuilt). Open, not decided here: O3 (weekly online rules check default) keep the defaults above until the owner says otherwise.
-3. O3: The online rule check is off by default (Expert switch). The bundled copy updates with each release.
+3. O3: **Owner decided 2026-12-05: the weekly online rule check is ON by default** (Expert switch can turn it off; it only downloads and verifies, installing on a device stays user-started). The bundled copy also updates with each release. Not built yet (G3a).
 
 ## 10. Hard rules
 
