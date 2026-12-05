@@ -183,7 +183,7 @@ export default function AppShell({
           {
             id: "feat-sqm",
             group: "Actions" as const,
-            label: "Smart queue (SQM)",
+            label: "SQM (smart queue)",
             hint: "Stops lag when the line is busy",
             keywords: "sqm cake bufferbloat lag latency queue router",
             run: () => {
@@ -209,6 +209,14 @@ export default function AppShell({
           },
         ]
       : []),
+    {
+      id: "feat-dfs",
+      group: "Actions" as const,
+      label: "DFS channels",
+      hint: "Wi-Fi",
+      keywords: "dfs radar 5ghz channel wi-fi",
+      run: () => navigate("/wifi?tab=channels"),
+    },
     {
       id: "feat-live",
       group: "Actions" as const,

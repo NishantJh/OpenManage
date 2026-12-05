@@ -7300,7 +7300,7 @@ progress.easy-spinner:indeterminate {
 /* Home "More you can do": tiles that name a feature and say what it is for. */
 .home-feature-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 10px;
 }
 .home-feature-grid .home-feature-tile {

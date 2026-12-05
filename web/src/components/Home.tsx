@@ -814,7 +814,7 @@ export default function Home({
           <div className="home-feature-grid">
             {[
               {
-                term: "Smart queue (SQM)",
+                term: "SQM (smart queue)",
                 text: "Keeps calls and video smooth when the Internet line is busy.",
                 go: () => {
                   const r = devices.find((d) => d.role === "router");
@@ -833,6 +833,11 @@ export default function Home({
                   const ap = devices.find((d) => d.role === "access_point");
                   navigate(ap ? "/devices/" + ap.id : "/devices");
                 },
+              },
+              {
+                term: "DFS channels",
+                text: "Use the less crowded 5 GHz channels, with radar checks built in.",
+                go: () => navigate("/wifi?tab=channels"),
               },
               {
                 term: "Live connections",
