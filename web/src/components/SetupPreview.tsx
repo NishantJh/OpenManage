@@ -5,6 +5,7 @@ import { useOptionalNetworkState } from "../networkState";
 import type { Device, MeshView } from "../types";
 import { Button, Callout, Card, Checkbox, Field, FlowShell, SecretOnceCard, TextInput } from "./ui";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
+import SetupUndo, { setupUndoOffered } from "./SetupUndo";
 import WifiLinkFlow from "./mesh/WifiLinkFlow";
 import { apHasNoCable, wifiLinkGateOpen } from "./mesh/wifiLinkHelpers";
 
@@ -30,6 +31,11 @@ export type SetupRun = {
   status: "applying" | "done" | "partial" | "failed";
   detail: string;
   stages: SetupStage[];
+  // Filled by GET /setup-runs: what Undo may still put back (see SetupUndo).
+  undo_ids?: number[];
+  can_undo?: boolean;
+  undone?: boolean;
+  created_at?: string;
 };
 
 // What to tell the person about a run that is over.
@@ -290,6 +296,32 @@ export default function SetupPreview({
       setBusy(false);
     }
   }
+  // The latest run with its Undo state: read on mount (device page card) and again when a run ends.
+  const [lastRun, setLastRun] = useState<SetupRun | null>(null);
+  function loadLastRun(wantId?: number) {
+    void apiJSON<SetupRun[]>(
+      "/api/devices/" + device.id + "/setup-runs",
+      "GET",
+      undefined,
+      "Could not read the setup",
+    )
+      .then((runs) => {
+        setLastRun(runs.find((x) => x.status !== "applying") ?? null);
+        const mine = wantId ? runs.find((x) => x.id === wantId) : undefined;
+        if (mine) setRun(mine);
+      })
+      .catch(() => undefined);
+  }
+  useEffect(() => {
+    loadLastRun();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [device.id]);
+  const runEnded = run && run.status !== "applying" ? run.id : 0;
+  const runHasUndoInfo = run?.can_undo !== undefined;
+  useEffect(() => {
+    if (runEnded && !runHasUndoInfo) loadLastRun(runEnded);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runEnded, runHasUndoInfo]);
   // Follow the run until it ends. The server keeps going if this window is closed.
   useEffect(() => {
     if (!run || run.status !== "applying") return;
@@ -476,6 +508,18 @@ export default function SetupPreview({
               </li>
             ))}
           </ol>
+          {setupUndoOffered(run) && (
+            <Callout tone="info" title="Not what you wanted?">
+              <p>Undo puts the device back as it was before this setup.</p>
+              <SetupUndo
+                deviceId={device.id}
+                deviceName={device.name}
+                run={run}
+                onFinished={() => loadLastRun(run.id)}
+              />
+            </Callout>
+          )}
+          {run.undone && <Callout tone="ok">Setup undone. The device is back as it was.</Callout>}
           {password && passwordApplied(run) && (
             <>
               <h3>Wi-Fi password</h3>
@@ -578,6 +622,18 @@ export default function SetupPreview({
           </Button>
         }
       >
+        {!open && lastRun && setupUndoOffered(lastRun) && (
+          <div className="ui-inline-actions">
+            <span className="muted">Last setup can be undone.</span>
+            <SetupUndo
+              deviceId={device.id}
+              deviceName={device.name}
+              run={lastRun}
+              size="sm"
+              onFinished={() => loadLastRun()}
+            />
+          </div>
+        )}
         <p className="muted">
           {compact
             ? "Nothing changes until you press Apply."

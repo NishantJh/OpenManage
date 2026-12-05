@@ -39,16 +39,23 @@ type setupStage struct {
 	Status   string `json:"status"` // waiting, applying, applied, failed, skipped
 	Detail   string `json:"detail"`
 	ChangeID int64  `json:"change_id,omitempty"`
+	// ChangeIDs holds every settings batch the stage applied (a stage may run in chunks), oldest first.
+	ChangeIDs []int64 `json:"change_ids,omitempty"`
 }
 
 type setupRun struct {
-	ID         int64        `json:"id"`
-	DeviceID   string       `json:"device_id"`
-	Status     string       `json:"status"`
-	Detail     string       `json:"detail"`
-	Stages     []setupStage `json:"stages"`
-	CreatedAt  time.Time    `json:"created_at"`
-	FinishedAt *time.Time   `json:"finished_at"`
+	ID       int64        `json:"id"`
+	DeviceID string       `json:"device_id"`
+	Status   string       `json:"status"`
+	Detail   string       `json:"detail"`
+	Stages   []setupStage `json:"stages"`
+	// UndoIDs are the applied batches of this run not yet undone, newest first (the order to undo them in).
+	UndoIDs []int64 `json:"undo_ids"`
+	// CanUndo is true when the newest of them can be undone now (nothing later changed the same settings).
+	CanUndo    bool       `json:"can_undo"`
+	Undone     bool       `json:"undone"`
+	CreatedAt  time.Time  `json:"created_at"`
+	FinishedAt *time.Time `json:"finished_at"`
 }
 
 const setupChunkItems = 40
@@ -383,6 +390,7 @@ func (a *app) runSetupApply(ctx context.Context, runID int64, userID, deviceID, 
 			extra, hasSecrets = batchSecrets{}, false
 			if changeID != 0 {
 				run[i].ChangeID = changeID
+				run[i].ChangeIDs = append(run[i].ChangeIDs, changeID)
 			}
 			if status != "applied" {
 				run[i].Status, run[i].Detail = "failed", detail
@@ -590,5 +598,57 @@ func (a *app) listSetupRuns(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not list setup runs")
 		return
 	}
+	rows.Close()
+	for i := range out {
+		a.fillSetupRunUndo(r.Context(), id, &out[i])
+	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// fillSetupRunUndo marks which of a finished run's batches can still be undone. It reuses the
+// settings-editor rule (batchUndoableSQL), so a run is only offered for undo when that engine
+// would accept it. A read error just leaves the run without an Undo.
+func (a *app) fillSetupRunUndo(ctx context.Context, deviceID string, run *setupRun) {
+	run.UndoIDs = []int64{}
+	if run.Status == "applying" {
+		return
+	}
+	var ids []int64
+	for _, st := range run.Stages {
+		if len(st.ChangeIDs) > 0 {
+			ids = append(ids, st.ChangeIDs...)
+		} else if st.ChangeID != 0 && st.Status == "applied" {
+			ids = append(ids, st.ChangeID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	rows, err := a.db.Query(ctx, `SELECT c.id,
+		EXISTS (SELECT 1 FROM config_changes u WHERE u.undo_of=c.id AND u.status IN ('applying','applied')),
+		(`+batchUndoableSQL+`)
+		FROM config_changes c WHERE c.id = ANY($1) AND c.device_id=$3 AND c.status='applied' ORDER BY c.id DESC`,
+		ids, practiceUndoWindow.Seconds(), deviceID)
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	applied, undone := 0, 0
+	for rows.Next() {
+		var cid int64
+		var done, ok bool
+		if rows.Scan(&cid, &done, &ok) != nil {
+			return
+		}
+		applied++
+		if done {
+			undone++
+			continue
+		}
+		if len(run.UndoIDs) == 0 {
+			run.CanUndo = ok
+		}
+		run.UndoIDs = append(run.UndoIDs, cid)
+	}
+	run.Undone = applied > 0 && undone == applied
 }

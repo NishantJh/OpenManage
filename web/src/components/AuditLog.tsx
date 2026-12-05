@@ -14,6 +14,7 @@ import { useNetworkState } from "../networkState";
 import { STATE_REFRESHED_EVENT } from "../stateRefresh";
 import type { AuditEvent, ConfigCheckProblem, Device, DeviceChange, Role } from "../types";
 import { activityCategoryLabel, activityKind, activityText } from "../activity";
+import SetupUndo, { setupUndoOffered, type UndoableRun } from "./SetupUndo";
 import type { ActivityKind } from "../activity";
 import {
   ActivityFeed,
@@ -98,6 +99,39 @@ export default function AuditLog({
   const [problems, setProblems] = useState<ConfigCheckProblem[]>([]);
   const [changesError, setChangesError] = useState("");
   const [busyKeepId, setBusyKeepId] = useState("");
+  // Setup runs of devices with a recent setup event, so the feed can offer Undo on the one it can still undo.
+  const [setupRuns, setSetupRuns] = useState<Record<string, UndoableRun[]>>({});
+  const setupDevices = Array.from(
+    new Set(
+      audit
+        .filter((e) => /^device\.setup\.(done|partial|failed)$/.test(e.action) && e.resource_id)
+        .map((e) => e.resource_id),
+    ),
+  )
+    .slice(0, 5)
+    .join(",");
+  const loadSetupRuns = useCallback(async () => {
+    if (role !== "admin" || !setupDevices) return;
+    const next: Record<string, UndoableRun[]> = {};
+    await Promise.all(
+      setupDevices.split(",").map(async (id) => {
+        try {
+          next[id] = await apiJSON<UndoableRun[]>(
+            "/api/devices/" + encodeURIComponent(id) + "/setup-runs",
+            "GET",
+            undefined,
+            "Could not read the setup",
+          );
+        } catch {
+          /* no Undo offered for this device */
+        }
+      }),
+    );
+    setSetupRuns(next);
+  }, [role, setupDevices]);
+  useEffect(() => {
+    void loadSetupRuns();
+  }, [loadSetupRuns, version]);
 
   const loadChanges = useCallback(async () => {
     try {
@@ -150,6 +184,20 @@ export default function AuditLog({
   };
 
   const names = Object.fromEntries(devices.map((d) => [d.id, d.name]));
+  function setupUndoAction(ev: AuditEvent) {
+    if (!/^device\.setup\.(done|partial|failed)$/.test(ev.action)) return undefined;
+    const run = setupRuns[ev.resource_id]?.find((r) => r.id === Number(ev.details?.run_id));
+    if (!run || !setupUndoOffered(run)) return undefined;
+    return (
+      <SetupUndo
+        deviceId={ev.resource_id}
+        deviceName={names[ev.resource_id] ?? "this device"}
+        run={run}
+        size="sm"
+        onFinished={() => void loadSetupRuns()}
+      />
+    );
+  }
   const allEntries = mergeActivityFeed(audit, changes);
   const visible = allEntries.filter((e) => matchesFeedEntry(e, kind));
   const counts = Object.fromEntries(
@@ -249,6 +297,7 @@ export default function AuditLog({
                         text: activityText(entry.event, names),
                         time: timeAgo(entry.event.created_at),
                         tone: activityKind(entry.event.action),
+                        action: setupUndoAction(entry.event),
                       }
                     : {
                         id: "c-" + entry.change.id,
