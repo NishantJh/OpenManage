@@ -231,7 +231,7 @@ func capabilities(recs []deviceRecord) deviceCapabilities {
 				if r.Key == "hostapd-utils" {
 					c.HostapdUtils = true
 				}
-				if r.Key == "wpad" || r.Key == "wpad-openssl" || r.Key == "wpad-wolfssl" || r.Key == "wpad-mbedtls" {
+				if r.Key == "wpad" || isFullWpadName(r.Key) {
 					c.FullWpad = true
 				}
 			}

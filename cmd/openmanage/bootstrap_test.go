@@ -27,6 +27,9 @@ func startPasswordSSHServer(t *testing.T, password string) (addr, fingerprint st
 			return nil, io.ErrUnexpectedEOF
 		},
 	}
+	if password == "" { // a fresh device: SSH lets everyone in without a password
+		config.NoClientAuth = true
+	}
 	config.AddHostKey(signer)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -87,6 +90,27 @@ func TestInstallManagementKeyDeliversKeyOverStdin(t *testing.T) {
 	}
 }
 
+func TestInstallManagementKeyEmptyPassword(t *testing.T) {
+	_, line, _ := generateManagementKey()
+	// Fresh device (no root password): an empty password installs the key.
+	addr, fp, received := startPasswordSSHServer(t, "")
+	if status, code, msg := installManagementKey(context.Background(), addr, "root", nil, fp, line, ""); code != "" {
+		t.Fatalf("install failed: %d %s %s", status, code, msg)
+	}
+	if got := strings.TrimSpace(<-received); got != line {
+		t.Fatalf("server received %q", got)
+	}
+	// A typed password on a device that never asks for one is still refused.
+	if _, code, _ := installManagementKey(context.Background(), addr, "root", []byte("x"), fp, line, ""); code != bootstrapCodeNoPassword {
+		t.Fatalf("typed password on open device code = %q", code)
+	}
+	// A device that has a password rejects an empty one with a clear message.
+	addr2, fp2, _ := startPasswordSSHServer(t, "right")
+	if _, code, msg := installManagementKey(context.Background(), addr2, "root", nil, fp2, line, ""); code != bootstrapCodePasswordBad || !strings.Contains(msg, "has a root password") {
+		t.Fatalf("empty password on locked device: %q %q", code, msg)
+	}
+}
+
 func TestInstallManagementKeyFailures(t *testing.T) {
 	addr, fp, _ := startPasswordSSHServer(t, "right")
 	_, line, _ := generateManagementKey()
@@ -133,8 +157,8 @@ func TestBootstrapRequiresAdminAndValidInput(t *testing.T) {
 		t.Fatalf("operator got %d", c)
 	}
 	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
-	if c := do("admin", `{"address":"192.168.1.2","password":"","expected_fingerprint":"SHA256:x"}`); c != http.StatusBadRequest {
-		t.Fatalf("empty password got %d", c)
+	if c := do("admin", `{"address":"192.168.1.2","password":"p","expected_fingerprint":"x"}`); c != http.StatusBadRequest {
+		t.Fatalf("bad fingerprint got %d", c)
 	}
 	if c := do("admin", `{"address":"8.8.8.8","password":"p","expected_fingerprint":"SHA256:x"}`); c != http.StatusUnprocessableEntity {
 		t.Fatalf("public address got %d", c)

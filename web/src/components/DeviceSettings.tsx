@@ -27,6 +27,7 @@ import WatchcatCard from "./WatchcatCard";
 import IGMPSnoopingCard from "./IGMPSnoopingCard";
 import TrustedCertCard from "./TrustedCertCard";
 import FasterRoutingCard from "./FasterRoutingCard";
+import SqmOfferCard from "./sqm/SqmOfferCard";
 import SqmTunerCard from "./sqm/SqmTunerCard";
 import { currentUploadFromSettings, isSqmGateOpen } from "./sqm/sqmTunerHelpers";
 import {
@@ -55,6 +56,7 @@ import {
 import SettingInput from "../settings/SettingInput";
 import SectionList from "../settings/SectionList";
 import OpenPortCard from "../settings/OpenPortCard";
+import DeviceSecretsCard from "./DeviceSecretsCard";
 import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
 import SettingsHistory from "../settings/SettingsHistory";
 import { sectionBand } from "./deviceRadios";
@@ -114,6 +116,7 @@ export default function DeviceSettings({
     [reviewOpen, setReviewOpen] = useState(false),
     [loadingSchema, setLoadingSchema] = useState(true),
     [loadingSettings, setLoadingSettings] = useState(false),
+    [reloadTick, setReloadTick] = useState(0),
     [error, setError] = useState("");
   const pickerRef = useRef<HTMLDetailsElement>(null);
   const phone = useMediaQuery(PHONE_QUERY);
@@ -284,13 +287,26 @@ export default function DeviceSettings({
     setMessage(null);
     setAckDisruption(false);
     setAckRouterMove(false);
-    apiJSON<DeviceSettings>(
-      "/api/devices/" + encodeURIComponent(deviceId) + "/settings",
-      "GET",
-      undefined,
-      "Could not read device settings",
-      { signal: controller.signal },
-    )
+    const getSettings = () =>
+      apiJSON<DeviceSettings>(
+        "/api/devices/" + encodeURIComponent(deviceId) + "/settings",
+        "GET",
+        undefined,
+        "Could not read device settings",
+        { signal: controller.signal },
+      );
+    // A device added just now has no stored configuration yet: read it once, and if that read
+    // fails, show its real error instead of the generic "not read yet".
+    getSettings()
+      .catch(() =>
+        apiJSON(
+          "/api/devices/" + encodeURIComponent(deviceId) + "/refresh",
+          "POST",
+          undefined,
+          "Could not read the device",
+          { signal: controller.signal },
+        ).then(getSettings),
+      )
       .then((data) => {
         setSettings(data);
         onRead?.({ at: data.read_at, source: data.read_source });
@@ -327,7 +343,7 @@ export default function DeviceSettings({
         if (!controller.signal.aborted) setLoadingSettings(false);
       });
     return () => controller.abort();
-  }, [deviceId, onRead]);
+  }, [deviceId, onRead, reloadTick]);
 
   useEffect(() => {
     if (!deviceId || role !== "admin") return;
@@ -811,8 +827,13 @@ export default function DeviceSettings({
       {error && (
         <div className="error">
           {error}
-          <Button size="sm" variant="secondary" onClick={() => selectDevice(deviceId)}>
-            Retry
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={loadingSettings}
+            onClick={() => setReloadTick((n) => n + 1)}
+          >
+            {loadingSettings ? "Reading…" : "Retry"}
           </Button>
         </div>
       )}
@@ -933,6 +954,15 @@ export default function DeviceSettings({
                 {current?.key === "wireless" && settings.wifi_capabilities?.wpad_reason && (
                   <Callout tone="info">{settings.wifi_capabilities.wpad_reason}</Callout>
                 )}
+                {role === "admin" && current?.key === "system" && selectedDevice && (
+                  <DeviceSecretsCard
+                    deviceId={deviceId}
+                    deviceName={selectedDevice.name}
+                    settings={settings}
+                    simple={simple}
+                    onChanged={() => void refreshSettings(true)}
+                  />
+                )}
                 {!simple && role === "admin" && current?.key === "system" && (
                   <>
                     <WatchcatCard deviceId={deviceId} />
@@ -952,6 +982,18 @@ export default function DeviceSettings({
                     onApplied={() => void refreshSettings()}
                   />
                 )}
+                {isSqmGateOpen(schema) &&
+                  role === "admin" &&
+                  current?.key === "sqm" &&
+                  selectedDevice?.role === "router" && (
+                    <SqmOfferCard
+                      role={role}
+                      devices={devices}
+                      device={selectedDevice}
+                      variant="settings"
+                      onApplied={() => void refreshSettings(true)}
+                    />
+                  )}
                 {isSqmGateOpen(schema) &&
                   role === "admin" &&
                   current?.key === "sqm" &&
@@ -1050,6 +1092,7 @@ export default function DeviceSettings({
                                     dfsNote={dfs.regions[f.section]?.note}
                                     onAllowDfs={() => void allowDfsChannels()}
                                     allowDfsBusy={dfsSwitchBusy}
+                                    onRecheckDfs={() => setDfsReload((n) => n + 1)}
                                     rulesSlot={
                                       dfs.regions[f.section]?.fix ? (
                                         <DfsRulesCard

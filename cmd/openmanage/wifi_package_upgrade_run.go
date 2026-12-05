@@ -103,7 +103,7 @@ func wifiPackagePreflight(session *deviceSession, want string, mayRefreshLists b
 	pf.Preview = wifiPackagePreview{
 		Manager: manifest.PackageManager, Release: manifest.Release,
 		OverlayFreeKB: manifest.OverlayFreeKB, OverlayTotalKB: manifest.OverlayTotalKB,
-		MinFlashKB: wifiPkgMinFlashKB, MinTmpKB: wifiPkgMinTmpKB, Checks: []upgradeCheck{},
+		MinFlashKB: wifiPkgMinFlashKB, MinTmpKB: wifiPkgMinTmpKB, Checks: []upgradeCheck{}, AlsoUpgraded: []wifiPackageChange{},
 	}
 	variant, checks := wifiVariantFor(manifest, want)
 	pf.Variant = variant
@@ -131,7 +131,9 @@ func wifiPackagePreflight(session *deviceSession, want string, mayRefreshLists b
 				}
 			}
 			drift, check := wifiApkDriftCheck(res.Status, res.Output, manifest.Packages, variant.Target)
-			pf.Preview.AlsoUpgraded = drift
+			if drift != nil { // never null in JSON: the page reads .length
+				pf.Preview.AlsoUpgraded = drift
+			}
 			if res.Status != "ok" && !mayRefreshLists {
 				check = upgradeCheck{Name: "package dependency simulation", Status: "warning",
 					Detail: "the package lists may be missing (a fresh device); they are refreshed when the upgrade starts, which then checks again"}
@@ -156,11 +158,20 @@ func wifiPackagePreflight(session *deviceSession, want string, mayRefreshLists b
 		}
 	}
 	pf.Preview.WifiUp, pf.Preview.Hostapd, pf.Preview.BSSTransition = pf.Baseline.Up, pf.Baseline.Hostapd, pf.Baseline.BSSTrans
-	if pf.Baseline.OK && pf.Baseline.Hostapd == 0 && pf.Baseline.Up == 0 && wifiOffByConfig(sec["wireless"]) {
+	if pf.Baseline.OK && pf.Baseline.Hostapd == 0 {
+		// No access point interface exists (a fresh or factory-reset device, or radios switched off),
+		// whatever else the radios report, so a swap cannot cut any client off. The swap then checks the packages only; there is no Wi-Fi to read back.
 		pf.Baseline.Off = true
-		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "ok", Detail: "Wi-Fi is switched off in the config (a fresh device), so there is nothing to lose; the swap only checks the packages"})
+		// Say what the live read-back shows; the config is only added when it agrees with it.
+		why := "No Wi-Fi network is broadcasting on this device"
+		if pf.Baseline.Up > 0 {
+			why += " (" + strconv.Itoa(pf.Baseline.Up) + " radio(s) up, no access point interface)"
+		} else if wifiOffByConfig(sec["wireless"]) {
+			why = "Wi-Fi is switched off in the config (a fresh device)"
+		}
+		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "ok", Detail: why + ", so there is nothing to lose; the swap only checks the packages"})
 	} else if !pf.Baseline.OK || pf.Baseline.Hostapd < 1 || pf.Baseline.Up < 1 {
-		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "failed", Detail: "Wi-Fi is not running on this device now, so a read-back after the swap could not show it recovering"})
+		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "failed", Detail: "Wi-Fi is partly running on this device (" + wifiBaselineText(pf.Baseline) + "), so a read-back after the swap could not show it recovering"})
 	} else {
 		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "ok", Detail: "Wi-Fi is up with " + strconv.Itoa(pf.Baseline.Hostapd) + " access point interface(s)"})
 	}
@@ -240,7 +251,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	}
 	ops, ok := wifiStageOperations(pf.Manifest.PackageManager, pf.Variant.Current, pf.Variant.CurrentVersion, pf.Variant.Target)
 	if !ok {
-		return finish("failed", "not changed: the package manager or package pair is not supported")
+		return finish("failed", "Not changed. This device has no supported package manager (apk or opkg), so its Wi-Fi software cannot be replaced from here.")
 	}
 	script, ok := wifiSwapScript(wifiPkgDir, pf.Manifest.PackageManager, pf.Variant.Current, pf.Variant.Target)
 	if !ok {
@@ -261,6 +272,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 		cctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		if s, err := open(cctx); err == nil {
+			s.runWriteRaw(wifiCacheCleanOperation(pf.Manifest.PackageManager), nil)
 			s.runWriteRaw(opWifiPkgCleanup, nil)
 			s.Close()
 		}
@@ -275,7 +287,8 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	step("refreshing the package lists")
 	if r := session.runWriteRaw(ops.Feeds, nil); r.Status != "ok" {
 		checks = append(checks, upgradeCheck{Name: "package lists", Status: "failed", Detail: "the package feeds could not be refreshed"})
-		return stopped("not changed: the package feeds could not be reached, so the packages could not be obtained")
+		why := wifiFeedProblem(diagnoseWifiFeeds(session.run(wifiFeedDiagOperation).Output), pf.Manifest.PackageManager, pf.Manifest.Release)
+		return stopped("Not changed. " + why)
 	}
 	step("downloading the full Wi-Fi package and its dependencies")
 	if r := session.runWriteRaw(ops.StageNew, nil); r.Status != "ok" {
@@ -353,6 +366,11 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 		dec.independent = true
 	}
 	checks = append(checks, dec.checks...)
+	if dec.manifest != nil && pf.Manifest.OverlayFreeKB > 0 && dec.manifest.OverlayFreeKB > 0 {
+		used := pf.Manifest.OverlayFreeKB - dec.manifest.OverlayFreeKB
+		checks = append(checks, upgradeCheck{Name: "flash used by the swap", Status: "ok",
+			Detail: strconv.FormatInt(used, 10) + " KiB of flash (" + strconv.FormatInt(dec.manifest.OverlayFreeKB, 10) + " KiB free now)"})
+	}
 
 	switch dec.action {
 	case wifiDecisionAccept:
@@ -368,7 +386,18 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	case wifiDecisionNoChange:
 		checks = append(checks, upgradeCheck{Name: "staged files", Status: "failed", Detail: "the staged files no longer matched their recorded hashes; the script stopped before changing anything"})
 		return finish("failed", "not changed: the staged files did not match their hashes")
-	case wifiDecisionRollbackFailed:
+	case wifiDecisionRollbackFailed, wifiDecisionUnknown:
+		// Report the real final state, not the worst case: read the inventory once more. When the old
+		// package is still installed and the new one is not, nothing is changed.
+		if restored := wifiOldStillInstalled(ctx, open, pf, h.Inventory); restored {
+			checks = append(checks, upgradeCheck{Name: "final state", Status: "ok", Detail: pf.Variant.Current + " is still installed and " + pf.Variant.Target + " is not"})
+			return finish("rolled_back", "the swap did not complete, and the previous "+pf.Variant.Current+" is installed and the new package is not. Check that Wi-Fi works on the device")
+		}
+		if dec.action == wifiDecisionUnknown {
+			keepStaged = true
+			checks = append(checks, upgradeCheck{Name: "result", Status: "failed", Detail: "the final state of the swap could not be confirmed"})
+			return finish("failed", "the outcome of the swap could not be confirmed; check the device. The staged files stay in "+wifiPkgDir+" until the device reboots.")
+		}
 		keepStaged = true
 		checks = append(checks, upgradeCheck{Name: "rollback", Status: "failed", Detail: "the previous package could not be restored. The staged files stay in " + wifiPkgDir + " until the device reboots. Wired SSH access is not affected."})
 		return finish("failed", "the swap and the automatic rollback both failed; Wi-Fi on this device may be down. Reinstall "+pf.Variant.Current+" from the staged files, or restore the device from its backup.")
@@ -377,6 +406,30 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 		checks = append(checks, upgradeCheck{Name: "result", Status: "failed", Detail: "the final state of the swap could not be confirmed"})
 		return finish("failed", "the outcome of the swap could not be confirmed; check the device. The staged files stay in "+wifiPkgDir+" until the device reboots.")
 	}
+}
+
+// wifiOldStillInstalled reads the device's package inventory and reports whether the previous
+// Wi-Fi package is installed and the new one is not.
+func wifiOldStillInstalled(ctx context.Context, open wifiOpener, pf wifiPreflight, store func(firmwareManifest, bool)) bool {
+	s, err := open(ctx)
+	if err != nil {
+		return false
+	}
+	defer s.Close()
+	inv := s.run(firmwareInventoryOperation)
+	m, perr := parseFirmwareInventory(inv.Output)
+	if inv.Status != "ok" || perr != nil {
+		return false
+	}
+	if store != nil { // the store keeps every inventory a job reads (docs/device-data.md S4)
+		store(m, true)
+	}
+	oldIn, newIn := false, false
+	for _, p := range m.Packages {
+		oldIn = oldIn || p.Name == pf.Variant.Current
+		newIn = newIn || p.Name == pf.Variant.Target
+	}
+	return oldIn && !newIn
 }
 
 type wifiDecision struct {
@@ -477,4 +530,12 @@ func wifiSpaceFailed(checks []upgradeCheck) bool {
 		}
 	}
 	return false
+}
+
+// wifiBaselineText says what the read-back found, so a refusal can be explained and checked.
+func wifiBaselineText(b wifiReadback) string {
+	if !b.OK {
+		return "the Wi-Fi state could not be read"
+	}
+	return strconv.Itoa(b.Up) + " radio(s) up, " + strconv.Itoa(b.Hostapd) + " access point interface(s)"
 }

@@ -464,7 +464,7 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 			}
 		}
 		if routerPort == "" || uplink == "" {
-			add("blocker", "ap_path_unknown", ap.ID, ap.Name, "OpenManage could not match this access point to a port. Ping it once, then plan again. Also check the router is listed by its LAN address.")
+			add("blocker", "ap_path_unknown", ap.ID, ap.Name, "OpenManage could not match this access point to a port. Use the button here to reach it once, then plan again. Also check the router is listed by its LAN address.")
 			continue
 		}
 		linkKind := ap.Obs.Kinds[uplink]
