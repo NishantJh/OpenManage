@@ -21,6 +21,7 @@ export default function SettingInput({
   rulesSlot,
   onAllowDfs,
   allowDfsBusy = false,
+  onRecheckDfs,
 }: {
   field: SettingField;
   value: string;
@@ -37,6 +38,7 @@ export default function SettingInput({
   rulesSlot?: ReactNode;
   onAllowDfs?: () => void;
   allowDfsBusy?: boolean;
+  onRecheckDfs?: () => void;
 }) {
   if (field.key === "system.timezone")
     return <TimezoneInput value={value} onChange={onChange} disabled={disabled} />;
@@ -127,6 +129,7 @@ export default function SettingInput({
           rulesSlot={rulesSlot}
           onAllowDfs={onAllowDfs}
           allowDfsBusy={allowDfsBusy}
+          onRecheckDfs={onRecheckDfs}
           onChange={onChange}
         />
       </>

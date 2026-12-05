@@ -3,7 +3,7 @@ import type { ReactNode, Ref } from "react";
 import { ChevronDown, RefreshCw } from "lucide-react";
 import { useDialog } from "./dialog";
 import { readDevicesNow } from "../../stateRefresh";
-import { focusAttr } from "../../focus";
+import { focusAttr, focusIdFromURL } from "../../focus";
 import { DeviceArt, artKind } from "./DeviceArt";
 import type { DeviceArtState } from "./DeviceArt";
 import { Illustration } from "./Illustration";
@@ -143,6 +143,8 @@ export function Card({
   const bodyId = useId();
   const [open, setOpen] = useState(() => {
     if (!collapsible) return true;
+    // A deep link (?focus=<id>) to this card opens it, so the target is not folded away.
+    if (focusId && focusIdFromURL() === focusId) return true;
     try {
       const v = localStorage.getItem("om_card_" + collapsible.id);
       if (v === "1" || v === "0") return v === "1";

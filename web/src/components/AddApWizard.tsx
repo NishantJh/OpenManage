@@ -47,6 +47,10 @@ const wizardGuidance: Record<string, string> = {
     "The device's identity changed between the two steps. Start again, and only continue if you trust the network you are on.",
 };
 
+function takenMessage(d: Device) {
+  return `${d.name} (${d.address}) is already added. Open it from the device list, or remove it first to add it again.`;
+}
+
 export default function AddApWizard({
   existing,
   defaultRole = "access_point",
@@ -56,6 +60,7 @@ export default function AddApWizard({
   role: userRole = "admin",
   simple = true,
   initialMeshGroups,
+  devices = [],
   onClose,
   onAdded,
   onAdvanced,
@@ -68,6 +73,8 @@ export default function AddApWizard({
   role?: Role;
   simple?: boolean;
   initialMeshGroups?: MeshGroupList | null;
+  /** Devices already added, so an address that is taken is flagged before any probe. */
+  devices?: Device[];
   onClose: () => void;
   onAdded: (d: Device) => void;
   onAdvanced: () => void;
@@ -175,8 +182,15 @@ export default function AddApWizard({
     const data = await r.json().catch(() => ({}));
     return { ok: r.ok, data };
   }
+  const taken = existing
+    ? undefined
+    : devices.find((d) => d.address.trim().toLowerCase() === address.trim().toLowerCase());
   async function find(e: FormEvent) {
     e.preventDefault();
+    if (taken) {
+      setError({ message: takenMessage(taken), code: "device_exists" });
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -454,6 +468,11 @@ export default function AddApWizard({
               maxLength={45}
             />
           </Field>
+          {taken && (
+            <Callout tone="warn" title="Already added">
+              {takenMessage(taken)}
+            </Callout>
+          )}
         </>
       )}
       {step === 2 && (
