@@ -10,7 +10,7 @@ services:
       DATABASE_URL: "postgres://openmanage@db:5432/openmanage?sslmode=disable"
       # Keep the password separate from the URI so reserved URL characters remain valid.
       PGPASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
-      OPENMANAGE_ADMIN_USERNAME: "${OPENMANAGE_ADMIN_USERNAME:-admin}"
+      OPENMANAGE_ADMIN_USERNAME: "${OPENMANAGE_ADMIN_USERNAME:-}"
       OPENMANAGE_ADMIN_PASSWORD: "${OPENMANAGE_ADMIN_PASSWORD:-}"
       OPENMANAGE_COOKIE_SECURE: "${OPENMANAGE_COOKIE_SECURE:-false}"
       OPENMANAGE_TRUSTED_PROXY: "${OPENMANAGE_TRUSTED_PROXY:-}"
