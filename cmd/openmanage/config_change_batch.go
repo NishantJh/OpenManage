@@ -38,6 +38,9 @@ type configBatchInput struct {
 	// Remove deletes the option instead of setting it; Value must be empty. Only
 	// fields marked Removable accept it.
 	Remove bool `json:"remove,omitempty"`
+	// Restore marks the value as the original one an undo puts back, so a value the editor does not
+	// offer (an open network's "none") is accepted. Set by the server only, never read from a request.
+	Restore bool `json:"-"`
 	// L3 section operations: Op is ""/"set", "unset", "add_section", "delete_section",
 	// "edit_section", or "reorder".
 	// Section and Order always use real UCI section IDs (cfgXXXXXX or named IDs), never @type[n].
@@ -68,6 +71,7 @@ type configBatchItem struct {
 	NewValue       string `json:"new_value"`
 	UnlockExisting bool   `json:"unlock_existing,omitempty"`
 	Remove         bool   `json:"remove,omitempty"`
+	Restore        bool   `json:"restore,omitempty"`
 	// AddressChange marks a network address field; the apply request must carry the typed
 	// device name. Management marks the interface that carries the management address, so
 	// the engine verifies a reconnect at the new address and disables the generic undo.
@@ -181,7 +185,7 @@ func validateConfigBatchLimits(in configBatchRequest, maxItems, maxGroups int) (
 			if !f.Removable || change.Value != "" {
 				return false, "this setting cannot be removed through this workflow"
 			}
-		} else if msg := f.Validate(change.Value); msg != "" {
+		} else if msg := validateBatchValue(f, change.Value, change.Restore); msg != "" {
 			return false, msg
 		}
 	}
@@ -552,7 +556,7 @@ func buildConfigBatchItemsWithSections(cfg uciConfig, liveSections map[string][]
 		if !settingUnlockMatches(f, oldValue, change.UnlockExisting) {
 			return nil, http.StatusBadRequest, "unlock status does not match this setting's current value"
 		}
-		items = append(items, configBatchItem{Setting: f.Key, Label: f.Label, OldValue: oldValue, NewValue: change.Value, UnlockExisting: change.UnlockExisting, Remove: change.Remove})
+		items = append(items, configBatchItem{Setting: f.Key, Label: f.Label, OldValue: oldValue, NewValue: change.Value, UnlockExisting: change.UnlockExisting, Remove: change.Remove, Restore: change.Restore})
 	}
 	return items, 0, ""
 }
@@ -844,6 +848,9 @@ func (a *app) finishConfigChangeBatch(runCtx context.Context, batch configChange
 		}
 		if err == nil {
 			batch.configChangeRecord = updated
+			if outcome == "applied" {
+				a.recordSetupUndone(saveCtx, userID, batch.DeviceID, batch.ID)
+			}
 		}
 	}
 	if err != nil {
@@ -1006,7 +1013,7 @@ func (a *app) runConfigChangeBatchWithSecrets(ctx context.Context, batch *config
 			if !f.Removable || item.NewValue != "" || item.OldValue == "" {
 				return "failed", "a setting can no longer be removed; nothing was applied"
 			}
-		} else if msg := f.Validate(item.NewValue); msg != "" {
+		} else if msg := validateBatchValue(f, item.NewValue, item.Restore); msg != "" {
 			return "failed", "a setting no longer passes validation; nothing was applied"
 		}
 		fields[i] = f
@@ -1025,7 +1032,7 @@ func (a *app) runConfigChangeBatchWithSecrets(ctx context.Context, batch *config
 	if msg := sectionGuardMessage(target.Address, batch.Changes); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
-	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, batch.DeviceID).Variant, cfg, batch.Changes); msg != "" {
+	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, batch.DeviceID).Variant, cfg, batch.Changes, secrets.Wifi); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
 	// Re-check the DFS switch at apply time when the gate is open: a DFS channel accepted at
@@ -1331,4 +1338,13 @@ func batchAllConfigs(fields []settingField, changes []configBatchItem) []string 
 	}
 	sort.Strings(out)
 	return out
+}
+
+// validateBatchValue checks a value for a batch. A restoring undo may put back an open network
+// (encryption "none"), which the editor never offers; nothing else is relaxed.
+func validateBatchValue(f settingField, v string, restore bool) string {
+	if restore && f.Config == "wireless" && f.Option == "encryption" && v == "none" {
+		return ""
+	}
+	return f.Validate(v)
 }

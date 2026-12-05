@@ -54,7 +54,7 @@ export default function AdminPasswordPrompt() {
           value={password}
           onChange={setPassword}
         />
-        <div className="tools">
+        <div className="modal-actions">
           <Button variant="primary" type="submit" disabled={!password}>
             Confirm
           </Button>

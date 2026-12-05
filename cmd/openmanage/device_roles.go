@@ -3,6 +3,8 @@ package main
 import (
 	"net/http"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 func validDeviceRole(role string) bool { return role == "access_point" || role == "router" }
@@ -73,14 +75,24 @@ func (a *app) updateDeviceRole(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Role     *string `json:"role"`
 		DHCPHost *bool   `json:"dhcp_host"`
+		Name     *string `json:"name"`
 	}
-	if err := decodeJSONBody(w, r, deviceBodyLimit, &in); err != nil || (in.Role == nil && in.DHCPHost == nil) {
-		writeError(w, http.StatusBadRequest, "request must set role or dhcp_host")
+	if err := decodeJSONBody(w, r, deviceBodyLimit, &in); err != nil || (in.Role == nil && in.DHCPHost == nil && in.Name == nil) {
+		writeError(w, http.StatusBadRequest, "request must set role, dhcp_host or name")
 		return
 	}
 	if in.Role != nil && !validDeviceRole(*in.Role) {
 		writeError(w, http.StatusBadRequest, "role must be access_point or router")
 		return
+	}
+	// The display name is OpenManage's own record; it never touches the device.
+	if in.Name != nil {
+		n := strings.TrimSpace(*in.Name)
+		if n == "" || utf8.RuneCountInString(n) > 128 || strings.ContainsFunc(n, unicode.IsControl) {
+			writeError(w, http.StatusBadRequest, "the name must be 1 to 128 characters with no control characters")
+			return
+		}
+		in.Name = &n
 	}
 	user := r.Context().Value(userContextKey).(authUser)
 	tx, err := a.db.Begin(r.Context())
@@ -90,8 +102,8 @@ func (a *app) updateDeviceRole(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	var d device
-	err = tx.QueryRow(r.Context(), `UPDATE devices SET role=COALESCE($2,role), dhcp_host=COALESCE($3,dhcp_host) WHERE id=$1
-		RETURNING `+deviceColumns, id, in.Role, in.DHCPHost).
+	err = tx.QueryRow(r.Context(), `UPDATE devices SET role=COALESCE($2,role), dhcp_host=COALESCE($3,dhcp_host), name=COALESCE($4,name) WHERE id=$1
+		RETURNING `+deviceColumns, id, in.Role, in.DHCPHost, in.Name).
 		Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.HasKey, &d.WifiAbsent)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "device not found")
@@ -103,7 +115,7 @@ func (a *app) updateDeviceRole(w http.ResponseWriter, r *http.Request) {
 	}
 	defer a.invalidateNetworkState()
 	if err = insertAuditEvent(r.Context(), tx, user.ID, "device.update_role", "device", d.ID,
-		map[string]any{"role": d.Role, "dhcp_host": d.DHCPHost}); err == nil {
+		map[string]any{"role": d.Role, "dhcp_host": d.DHCPHost, "name": d.Name}); err == nil {
 		err = tx.Commit(r.Context())
 	}
 	if err != nil {

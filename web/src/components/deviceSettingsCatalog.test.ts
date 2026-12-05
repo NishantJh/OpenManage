@@ -59,6 +59,7 @@ describe("device settings catalog", () => {
     expect(sectionLabel("dhcp", "dnsmasq")).toBe("Names");
     expect(sectionLabel("interfaces", "wan")).toBe("Internet (WAN)");
     expect(sectionLabel("wireless", "radio0")).toBe("Radio 1");
+    expect(sectionLabel("wireless", "default_radio1")).toBe("Wi-Fi on radio 2");
     expect(sectionLabel("wireless", "@wifi-iface[0]")).toBe("Wi-Fi networks");
   });
 
