@@ -288,6 +288,9 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 		register(pattern, withDeadline(timeout, h))
 	}
 	handle("GET /api/healthz", a.health)
+	handle("GET /api/update", a.getUpdate)
+	handleLong("POST /api/update/prepare", updateFetchTO, a.prepareUpdate)
+	handleLong("GET /api/update/installer", updateFetchTO, a.downloadUpdate)
 	handle("POST /api/auth/login", a.login)
 	handle("GET /api/setup/status", a.setupStatus)
 	handle("POST /api/setup", a.setupFirstRun)
