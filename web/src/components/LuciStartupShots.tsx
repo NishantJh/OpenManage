@@ -2,7 +2,6 @@
 // Local Startup is, and where the pasted lines go (above "exit 0"). They are simplified
 // drawings, not captures of a real device, so the menu can differ a little by version.
 
-const BG = "#f4f5f7";
 const INK = "#1f2933";
 const MUTED = "#6b7785";
 const ACCENT = "#e5484d";
@@ -15,7 +14,7 @@ function Frame({ label, children }: { label: string; children: React.ReactNode }
         role="img"
         aria-label={label}
         width="100%"
-        style={{ maxWidth: 480, border: "1px solid #c9d0d8", borderRadius: 8, background: BG }}
+        className="luci-shot-svg"
       >
         {children}
       </svg>

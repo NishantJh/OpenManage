@@ -7290,3 +7290,9 @@ progress.easy-spinner:indeterminate {
   margin-top: 4px;
   font-size: 0.85em;
 }
+.luci-shot-svg {
+  max-width: 480px;
+  border: 1px solid #c9d0d8;
+  border-radius: 8px;
+  background: #f4f5f7;
+}
