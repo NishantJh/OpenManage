@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -303,5 +305,54 @@ func TestGuestBotCreateCommandIgnoredWhileLocked(t *testing.T) {
 	a.handleGuestBotUpdate(context.Background(), "dest", testBotToken, map[string]string{botTestChatIDText: "qr_and_create"}, false, client, u)
 	if requests != 0 {
 		t.Fatalf("a locked command sent %d requests", requests)
+	}
+}
+
+func TestGuestBotPollerStopsOnRejectedToken(t *testing.T) {
+	a, _, adminID, _ := dbGuestBotApp(t)
+	ctx := context.Background()
+	rec := httptest.NewRecorder()
+	a.createChatDestination(rec, chatReq("POST", "/", "", "admin", adminID,
+		`{"kind":"telegram","label":"Family","bot_token":"`+testBotToken+`","chat_id":"`+testChatID+`","accept_commands":true}`))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create destination: %d %s", rec.Code, rec.Body.String())
+	}
+	var dest chatDestination
+	if err := json.Unmarshal(rec.Body.Bytes(), &dest); err != nil {
+		t.Fatal(err)
+	}
+	var polls int32
+	srv, _ := tlsChatServer(t, func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&polls, 1)
+		w.WriteHeader(http.StatusUnauthorized)
+	})
+	old := telegramAPIBase
+	telegramAPIBase = srv.URL
+	t.Cleanup(func() { telegramAPIBase = old })
+
+	h := &botPollerHandle{cancel: func() {}}
+	done := make(chan struct{})
+	go func() { a.runGuestBotPoller(ctx, dest.ID, h); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the poller kept running after Telegram rejected the token")
+	}
+	if polls != 1 {
+		t.Fatalf("polls = %d, want 1", polls)
+	}
+	items, err := a.attentionGuestBotItems(ctx, time.Now())
+	if err != nil || len(items) != 1 || items[0].Severity != "problem" || items[0].Source != "guest_bot" {
+		t.Fatalf("items=%v err=%v", items, err)
+	}
+	// Saving a new token clears the mark.
+	rec = httptest.NewRecorder()
+	a.updateChatDestination(rec, chatReq("PATCH", "/", dest.ID, "admin", adminID,
+		`{"bot_token":"`+testBotToken+`","chat_id":"`+testChatID+`"}`))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update: %d %s", rec.Code, rec.Body.String())
+	}
+	if items, _ := a.attentionGuestBotItems(ctx, time.Now()); len(items) != 0 {
+		t.Fatalf("mark not cleared: %v", items)
 	}
 }
