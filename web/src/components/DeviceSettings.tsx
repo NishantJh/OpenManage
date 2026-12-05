@@ -116,6 +116,7 @@ export default function DeviceSettings({
     [reviewOpen, setReviewOpen] = useState(false),
     [loadingSchema, setLoadingSchema] = useState(true),
     [loadingSettings, setLoadingSettings] = useState(false),
+    [reloadTick, setReloadTick] = useState(0),
     [error, setError] = useState("");
   const pickerRef = useRef<HTMLDetailsElement>(null);
   const phone = useMediaQuery(PHONE_QUERY);
@@ -286,13 +287,26 @@ export default function DeviceSettings({
     setMessage(null);
     setAckDisruption(false);
     setAckRouterMove(false);
-    apiJSON<DeviceSettings>(
-      "/api/devices/" + encodeURIComponent(deviceId) + "/settings",
-      "GET",
-      undefined,
-      "Could not read device settings",
-      { signal: controller.signal },
-    )
+    const getSettings = () =>
+      apiJSON<DeviceSettings>(
+        "/api/devices/" + encodeURIComponent(deviceId) + "/settings",
+        "GET",
+        undefined,
+        "Could not read device settings",
+        { signal: controller.signal },
+      );
+    // A device added just now has no stored configuration yet: read it once, and if that read
+    // fails, show its real error instead of the generic "not read yet".
+    getSettings()
+      .catch(() =>
+        apiJSON(
+          "/api/devices/" + encodeURIComponent(deviceId) + "/refresh",
+          "POST",
+          undefined,
+          "Could not read the device",
+          { signal: controller.signal },
+        ).then(getSettings),
+      )
       .then((data) => {
         setSettings(data);
         onRead?.({ at: data.read_at, source: data.read_source });
@@ -329,7 +343,7 @@ export default function DeviceSettings({
         if (!controller.signal.aborted) setLoadingSettings(false);
       });
     return () => controller.abort();
-  }, [deviceId, onRead]);
+  }, [deviceId, onRead, reloadTick]);
 
   useEffect(() => {
     if (!deviceId || role !== "admin") return;
@@ -813,8 +827,13 @@ export default function DeviceSettings({
       {error && (
         <div className="error">
           {error}
-          <Button size="sm" variant="secondary" onClick={() => selectDevice(deviceId)}>
-            Retry
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={loadingSettings}
+            onClick={() => setReloadTick((n) => n + 1)}
+          >
+            {loadingSettings ? "Reading…" : "Retry"}
           </Button>
         </div>
       )}

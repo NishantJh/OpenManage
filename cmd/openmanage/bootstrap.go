@@ -191,9 +191,9 @@ func (a *app) bootstrapDevice(w http.ResponseWriter, r *http.Request) {
 	if req.Name == "" {
 		req.Name = req.Address
 	}
-	if !validDeviceRole(req.Role) || len(req.Name) > maxDeviceFieldLength || len(req.Username) > 128 || len(password) == 0 || len(password) > 512 ||
+	if !validDeviceRole(req.Role) || len(req.Name) > maxDeviceFieldLength || len(req.Username) > 128 || len(password) > 512 ||
 		!strings.HasPrefix(req.ExpectedFingerprint, "SHA256:") || len(req.ExpectedFingerprint) > 100 {
-		writeErrorCode(w, http.StatusBadRequest, enrollCodeInvalidRequest, "Address, password, and the confirmed host-key fingerprint are required")
+		writeErrorCode(w, http.StatusBadRequest, enrollCodeInvalidRequest, "Address and the confirmed host-key fingerprint are required")
 		return
 	}
 	req.DeviceID = strings.TrimSpace(req.DeviceID)
@@ -356,6 +356,9 @@ func runKeyCommand(ctx context.Context, hostPort, username string, password []by
 			case isSSHTransportFailure(err):
 				return http.StatusBadGateway, enrollCodeUnreachable, "Connected to TCP/22, but the SSH handshake did not complete"
 			default:
+				if len(password) == 0 {
+					return http.StatusUnprocessableEntity, bootstrapCodePasswordBad, "This device has a root password set. Enter it, then try again"
+				}
 				return http.StatusUnprocessableEntity, bootstrapCodePasswordBad, "The device rejected the username or password"
 			}
 		}
@@ -363,7 +366,10 @@ func runKeyCommand(ctx context.Context, hostPort, username string, password []by
 		defer client.Close()
 		stop := context.AfterFunc(ctx, func() { _ = client.Close() })
 		defer stop()
-		if !passwordAsked {
+		// A fresh OpenWrt device has no root password, so SSH lets the client in without one: that
+		// is the expected path when the administrator left the password empty. When a password
+		// was typed but never asked for, refuse as before (the typed password would be unused).
+		if !passwordAsked && len(password) > 0 {
 			return http.StatusUnprocessableEntity, bootstrapCodeNoPassword, "The device let OpenManage in without a password; set a root password first"
 		}
 		session, err := client.NewSession()

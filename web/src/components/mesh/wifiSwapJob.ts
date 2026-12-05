@@ -7,7 +7,11 @@ const FINAL = ["done", "failed", "rolled_back", "cancelled"];
 // Starts the automatic (Simple mode) Wi-Fi software switch on one device and waits for the end.
 // Returns "" when it finished, otherwise a plain sentence for the user. Wi-Fi restarts briefly, so
 // callers only run this after an explicit click.
-export async function runWifiSwapJob(deviceID: string, target: string): Promise<string> {
+export async function runWifiSwapJob(
+  deviceID: string,
+  target: string,
+  onStep?: (step: string) => void,
+): Promise<string> {
   const base = "/api/devices/" + deviceID + "/wifi-package-upgrades";
   const job = await apiJSON<WifiPackageUpgrade>(
     base,
@@ -29,8 +33,17 @@ export async function runWifiSwapJob(deviceID: string, target: string): Promise<
     if (cur) {
       status = cur.status;
       detail = cur.detail;
+      if (cur.step && onStep) onStep(cur.step);
     }
   }
   if (status === "done") return "";
-  return (detail || "The update did not finish.") + " The old software was kept or restored.";
+  return (
+    sentence(detail || "The update did not finish") + " The old software was kept or restored."
+  );
+}
+
+// Makes sure a device message ends like a sentence, so two messages never run together.
+export function sentence(t: string): string {
+  const s = t.trim();
+  return s && !/[.!?]$/.test(s) ? s + "." : s;
 }

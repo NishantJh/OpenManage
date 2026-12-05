@@ -310,6 +310,7 @@ var readOperationBucket = map[string]string{
 	"portProbeSendOperation":      "not stored: one frame whose source MAC is used only for this run",
 	"portProbeFDBOperation":       "network_link_evidence: the learned port is stored as source=probe evidence by recordPortProbe, then the resolver writes network_links",
 	"wifiReadbackOperation":       "not stored as a record: read-back after the swap; its outcome is kept on the wifi_package_upgrades run",
+	"wifiFeedDiagOperation":       "not stored as a record: read-only cause of a failed package list refresh; shown once as the job's failure text",
 	"wifiStatusOperation":         "not stored as a record: Wi-Fi up/down after the swap; its outcome is kept on the wifi_package_upgrades run",
 	"opUCIGet":                    "not stored: one option re-read right before a single-setting write; the apply stores the full config",
 	"opUCIGetHosts":               "not stored: a slice of the dhcp config for a preview or an automatic check; the store holds the full config and refuses partial text (R28)",

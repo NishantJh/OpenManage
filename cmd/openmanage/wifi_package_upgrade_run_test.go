@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -32,9 +33,12 @@ type fakeWifiAP struct {
 
 	driftNeedsLists, listsFresh           bool // apk simulation fails until the lists are refreshed
 	failFeeds, failStageNew, failStageOld bool
+	feedDiag                              string // output of the feed diagnostic when feeds fail
 	oldFileVersion                        string // version of the downloaded old file; empty = installed version
 	newKB, oldKB                          int
 
+	started         bool   // the swap script was started
+	neither         bool   // after a failed rollback no Wi-Fi package is installed at all
 	swapOutcome     string // status the script ends with: ok, rolled-back, rollback-failed, stage-corrupt
 	rollbackOutcome string // status after the explicit rollback command
 	status          string
@@ -60,6 +64,9 @@ func (f *fakeWifiAP) installed() string {
 	pkg := oldPkg + flags
 	if f.swapped && !f.rolledBack {
 		pkg = newPkg + flags
+	}
+	if f.neither && f.started {
+		pkg = "hostapd-common\t1\t" + flags
 	}
 	return pkg + "\nlibc\t1.2.5-r4\t" + flags + "\ndropbear\t2024.85-r0\t" + flags
 }
@@ -127,6 +134,11 @@ func (f *fakeWifiAP) handle(cmd string, stdin []byte) (string, uint32) {
 		if f.failStageOld {
 			return "", 1
 		}
+	case wifiCacheCleanOperation(f.manager).command:
+		f.calls = append(f.calls, "cache-clean")
+	case wifiFeedDiagOperation.command:
+		f.calls = append(f.calls, "feed-diag")
+		return f.feedDiag, 0
 	case opWifiPkgHash.command:
 		f.calls = append(f.calls, "hash")
 	case opWifiPkgWriteScript.command:
@@ -134,6 +146,7 @@ func (f *fakeWifiAP) handle(cmd string, stdin []byte) (string, uint32) {
 		f.script = string(stdin)
 	case opWifiPkgStart.command:
 		f.calls = append(f.calls, "start-swap")
+		f.started = true
 		f.status = f.swapOutcome
 		f.swapped = f.swapOutcome == "ok"
 		f.rolledBack = f.swapOutcome == "rolled-back" || f.swapOutcome == "rollback-failed"
@@ -231,7 +244,7 @@ func TestRunWifiPackageUpgrade(t *testing.T) {
 			if res.Status != "failed" || begun {
 				t.Fatalf("status=%s begun=%v: %+v", res.Status, begun, res)
 			}
-			if !strings.Contains(res.Detail, "not changed") {
+			if !strings.Contains(strings.ToLower(res.Detail), "not changed") {
 				t.Errorf("detail must say nothing changed: %q", res.Detail)
 			}
 			for _, banned := range []string{"write-script", "start-swap", "start-rollback"} {
@@ -266,14 +279,13 @@ func TestRunWifiPackageUpgradeRefusals(t *testing.T) {
 		"wifi-only uplink":     {func(f *fakeWifiAP) { f.uplink = "default phy0-sta0 wireless" }, "wired uplink"},
 		"mesh interface":       {func(f *fakeWifiAP) { f.wireless += "\nwireless.mesh0=wifi-iface\nwireless.mesh0.mode='mesh'" }, "wired uplink"},
 		"low flash":            {func(f *fakeWifiAP) { f.overlayFreeKB = wifiPkgMinFlashKB - 1 }, "flash space"},
-		"wifi not running":     {func(f *fakeWifiAP) { f.wifiBefore = "up=0 hostapd=0 bss=0" }, "Wi-Fi is up"},
 		"low /tmp before load": {func(f *fakeWifiAP) { f.tmpFreeKB = wifiPkgMinTmpKB - 1 }, "temporary space"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFakeWifiAP("opkg")
 			c.setup(f)
 			res := runFakeWifi(t, f, wifiUpgradeHooks{})
-			if res.Status != "failed" || !strings.Contains(res.Detail, "not changed") {
+			if res.Status != "failed" || !strings.Contains(strings.ToLower(res.Detail), "not changed") {
 				t.Fatalf("%+v", res)
 			}
 			for _, banned := range []string{"cleanup", "mkdir", "feeds", "stage-new", "write-script", "start-swap"} {
@@ -332,6 +344,7 @@ func TestRunWifiPackageUpgradeRollbacks(t *testing.T) {
 	t.Run("rollback fails and the staged files are kept", func(t *testing.T) {
 		f := newFakeWifiAP("opkg")
 		f.swapOutcome = "rollback-failed"
+		f.neither = true
 		res := runFakeWifi(t, f, wifiUpgradeHooks{})
 		if res.Status != "failed" || !strings.Contains(res.Detail, "rollback both failed") {
 			t.Fatalf("%+v", res)
@@ -343,11 +356,19 @@ func TestRunWifiPackageUpgradeRollbacks(t *testing.T) {
 			t.Error("staged files are the only way back and must be kept")
 		}
 	})
+	t.Run("a failed rollback that left the old package installed is reported as that", func(t *testing.T) {
+		f := newFakeWifiAP("opkg")
+		f.swapOutcome = "rollback-failed" // the old package is still there (f.swapped stays false)
+		res := runFakeWifi(t, f, wifiUpgradeHooks{})
+		if res.Status != "rolled_back" || strings.Contains(res.Detail, "both failed") {
+			t.Fatalf("%+v", res)
+		}
+	})
 	t.Run("corrupt staged files change nothing", func(t *testing.T) {
 		f := newFakeWifiAP("opkg")
 		f.swapOutcome = "stage-corrupt"
 		res := runFakeWifi(t, f, wifiUpgradeHooks{})
-		if res.Status != "failed" || !strings.Contains(res.Detail, "not changed") {
+		if res.Status != "failed" || !strings.Contains(strings.ToLower(res.Detail), "not changed") {
 			t.Fatalf("%+v", res)
 		}
 	})
@@ -357,6 +378,7 @@ func TestRunWifiPackageUpgradeRollbacks(t *testing.T) {
 		defer func() { wifiSwapStartGrace = old }()
 		f := newFakeWifiAP("opkg")
 		f.swapOutcome = "" // the script never reports
+		f.neither = true
 		res := runFakeWifi(t, f, wifiUpgradeHooks{})
 		if res.Status != "failed" || !strings.Contains(res.Detail, "could not be confirmed") || f.called("start-rollback") {
 			t.Fatalf("%+v calls=%v", res, f.calls)
@@ -632,6 +654,103 @@ func TestRunWifiPackageUpgradeFreshDeviceWifiOff(t *testing.T) {
 	}
 }
 
+// Wi-Fi configured on but not running (factory-reset radios, a crashed hostapd) cannot be cut off
+// by a swap either: the card must offer the install instead of staying blank.
+func TestRunWifiPackageUpgradeWifiNotRunning(t *testing.T) {
+	f := newFakeWifiAP("opkg")
+	f.wifiBefore, f.wifiAfter = "up=0 hostapd=0 bss=0", "up=0 hostapd=0 bss=0"
+	res := runFakeWifi(t, f, wifiUpgradeHooks{BeginSwap: func() (context.Context, bool) { return context.Background(), true }})
+	if res.Status != "done" || !strings.Contains(f.script, "WIFI_OFF=1 #") {
+		t.Fatalf("%+v", res)
+	}
+}
+
+// Radios that report "up" while no access point interface exists (nothing is serving clients) are
+// still safe to swap under: the factory-reset AX23 looked like this.
+func TestRunWifiPackageUpgradeRadioUpNoAccessPoint(t *testing.T) {
+	f := newFakeWifiAP("opkg")
+	f.wifiBefore, f.wifiAfter = "up=2 hostapd=0 bss=0", "up=2 hostapd=0 bss=0"
+	res := runFakeWifi(t, f, wifiUpgradeHooks{BeginSwap: func() (context.Context, bool) { return context.Background(), true }})
+	if res.Status != "done" {
+		t.Fatalf("%+v", res)
+	}
+}
+
+// The on-device settle step must not wait for access point interfaces that never existed: radios
+// up with no wifi-iface (a reset device, or a wizard that stopped half way) gave a false
+// "rollback failed" after six minutes. Run the real function under sh with a stubbed read-back.
+func TestSwapScriptSettleIgnoresMissingAccessPoints(t *testing.T) {
+	script, ok := wifiSwapScript(wifiPkgDir, "opkg", "wpad-basic-mbedtls", "wpad-mbedtls")
+	if !ok {
+		t.Fatal("no script")
+	}
+	i := strings.Index(script, "settle() {")
+	j := strings.Index(script[i:], "\n}\n")
+	if i < 0 || j < 0 {
+		t.Fatal("settle not found")
+	}
+	fn := script[i : i+j+3]
+	run := func(base, now string) error {
+		prog := "rb() { " + now + "; }\nsleep() { :; }\n" + base + "\n" + fn + "\nsettle 1\n"
+		return exec.Command("sh", "-c", prog).Run()
+	}
+	// radios up, no access point interface at start: nothing to wait for, even with WIFI_OFF=0.
+	if err := run("WIFI_OFF=0; BASE_UP=2; BASE_H=0", "UP=2; H=0; B=0"); err != nil {
+		t.Errorf("settle must pass with no access points at start: %v", err)
+	}
+	// access points existed and are gone: still a failure.
+	if err := run("WIFI_OFF=0; BASE_UP=2; BASE_H=2", "UP=0; H=0; B=0"); err == nil {
+		t.Error("settle must fail when the access points did not come back")
+	}
+}
+
+func TestWifiOldStillInstalled(t *testing.T) {
+	f := newFakeWifiAP("opkg")
+	dial := startFakeSSH(t, f.handle)
+	open := func(context.Context) (*deviceSession, error) { return dial() }
+	pf := wifiPreflight{Variant: wifiVariant{Current: "wpad-basic-mbedtls", Target: "wpad-mbedtls"}}
+	if !wifiOldStillInstalled(context.Background(), open, pf, nil) {
+		t.Error("the old package is installed and the new one is not")
+	}
+	f.mu.Lock()
+	f.swapped = true
+	f.mu.Unlock()
+	if wifiOldStillInstalled(context.Background(), open, pf, nil) {
+		t.Error("after a swap the new package is installed")
+	}
+}
+
+func TestWifiJobCleansPackageCaches(t *testing.T) {
+	for _, mgr := range []string{"opkg"} {
+		f := newFakeWifiAP(mgr)
+		res := runFakeWifi(t, f, wifiUpgradeHooks{BeginSwap: func() (context.Context, bool) { return context.Background(), true }})
+		if res.Status != "done" || !f.called("cache-clean") {
+			t.Fatalf("%s: %+v calls=%v", mgr, res, f.calls)
+		}
+		found := false
+		for _, c := range res.Checks {
+			found = found || c.Name == "flash used by the swap"
+		}
+		if !found {
+			t.Errorf("%s: the flash used by the swap must be reported", mgr)
+		}
+	}
+	if !strings.Contains(wifiCacheCleanOperation("apk").command, "/var/cache/apk") {
+		t.Error("apk cache not cleaned")
+	}
+}
+
+func TestIsFullWpadName(t *testing.T) {
+	for name, want := range map[string]bool{
+		"wpad-basic-mbedtls": false, "wpad-basic-wolfssl": false, "wpad-mini": false,
+		"wpad-mbedtls": true, "wpad-openssl": true, "wpad-mesh-openssl": true, "hostapd-common": false,
+	} {
+		if got := isFullWpadName(name); got != want {
+			t.Errorf("%s: got %v want %v", name, got, want)
+		}
+	}
+}
+
 func TestWifiOffByConfig(t *testing.T) {
 	cases := map[string]struct {
 		cfg  string
@@ -689,6 +808,51 @@ func TestWifiPreviewDoesNotRefreshLists(t *testing.T) {
 	for _, ch := range pf.Preview.Checks {
 		if ch.Name == "package dependency simulation" && ch.Status != "warning" {
 			t.Errorf("want warning, got %+v", ch)
+		}
+	}
+}
+
+// A failed feed refresh is explained by what the device itself shows, never guessed.
+func TestWifiUpgradeFeedFailureNamesTheCause(t *testing.T) {
+	mk := func(route, dns, fetch string) string {
+		return "@@clock\n2026\n@@route\n" + route + "\n@@url\nhttps://downloads.openwrt.org/releases/24.10.0/packages/x/base/Packages.gz\n@@dns\n" + dns + "\n@@fetch\n" + fetch + "\n"
+	}
+	for name, c := range map[string]struct{ diag, want string }{
+		"no internet": {mk("no", "fail", "dns"), "no internet connection"},
+		"dns":         {mk("yes", "fail", "dns"), "DNS fails"},
+		"wrong feed":  {mk("yes", "ok", "404"), "wrong or retired path"},
+		"unclear":     {"", "no single cause was found"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeWifiAP("apk")
+			f.failFeeds, f.feedDiag = true, c.diag
+			res := runFakeWifi(t, f, wifiUpgradeHooks{})
+			if res.Status != "failed" || !strings.HasPrefix(res.Detail, "Not changed. ") || !strings.Contains(res.Detail, c.want) || !f.called("feed-diag") {
+				t.Fatalf("status=%s detail=%q", res.Status, res.Detail)
+			}
+			if f.called("stage-new") || f.called("start-swap") {
+				t.Fatal("nothing may be downloaded or swapped after the feeds failed")
+			}
+		})
+	}
+}
+
+// The preview is read by the page as arrays: none of them may encode as JSON null.
+func TestWifiPreviewListsAreNeverNull(t *testing.T) {
+	for _, mgr := range []string{"opkg", "apk"} {
+		f := newFakeWifiAP(mgr)
+		session, err := startFakeSSH(t, f.handle)()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer session.Close()
+		pf, msg := wifiPackagePreflight(session, "", false)
+		if msg != "" {
+			t.Fatalf("%s: %s", mgr, msg)
+		}
+		b, _ := json.Marshal(pf.Preview)
+		if strings.Contains(string(b), "null") {
+			t.Errorf("%s: preview has a null: %s", mgr, b)
 		}
 	}
 }

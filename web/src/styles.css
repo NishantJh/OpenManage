@@ -7332,3 +7332,10 @@ progress.easy-spinner:indeterminate {
   font-size: var(--fs-label);
   white-space: normal;
 }
+
+.ui-device-rename {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
