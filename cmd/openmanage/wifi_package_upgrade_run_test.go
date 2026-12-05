@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -36,6 +37,8 @@ type fakeWifiAP struct {
 	oldFileVersion                        string // version of the downloaded old file; empty = installed version
 	newKB, oldKB                          int
 
+	started         bool   // the swap script was started
+	neither         bool   // after a failed rollback no Wi-Fi package is installed at all
 	swapOutcome     string // status the script ends with: ok, rolled-back, rollback-failed, stage-corrupt
 	rollbackOutcome string // status after the explicit rollback command
 	status          string
@@ -61,6 +64,9 @@ func (f *fakeWifiAP) installed() string {
 	pkg := oldPkg + flags
 	if f.swapped && !f.rolledBack {
 		pkg = newPkg + flags
+	}
+	if f.neither && f.started {
+		pkg = "hostapd-common\t1\t" + flags
 	}
 	return pkg + "\nlibc\t1.2.5-r4\t" + flags + "\ndropbear\t2024.85-r0\t" + flags
 }
@@ -138,6 +144,7 @@ func (f *fakeWifiAP) handle(cmd string, stdin []byte) (string, uint32) {
 		f.script = string(stdin)
 	case opWifiPkgStart.command:
 		f.calls = append(f.calls, "start-swap")
+		f.started = true
 		f.status = f.swapOutcome
 		f.swapped = f.swapOutcome == "ok"
 		f.rolledBack = f.swapOutcome == "rolled-back" || f.swapOutcome == "rollback-failed"
@@ -335,6 +342,7 @@ func TestRunWifiPackageUpgradeRollbacks(t *testing.T) {
 	t.Run("rollback fails and the staged files are kept", func(t *testing.T) {
 		f := newFakeWifiAP("opkg")
 		f.swapOutcome = "rollback-failed"
+		f.neither = true
 		res := runFakeWifi(t, f, wifiUpgradeHooks{})
 		if res.Status != "failed" || !strings.Contains(res.Detail, "rollback both failed") {
 			t.Fatalf("%+v", res)
@@ -344,6 +352,14 @@ func TestRunWifiPackageUpgradeRollbacks(t *testing.T) {
 		f.mu.Unlock()
 		if last == "cleanup" {
 			t.Error("staged files are the only way back and must be kept")
+		}
+	})
+	t.Run("a failed rollback that left the old package installed is reported as that", func(t *testing.T) {
+		f := newFakeWifiAP("opkg")
+		f.swapOutcome = "rollback-failed" // the old package is still there (f.swapped stays false)
+		res := runFakeWifi(t, f, wifiUpgradeHooks{})
+		if res.Status != "rolled_back" || strings.Contains(res.Detail, "both failed") {
+			t.Fatalf("%+v", res)
 		}
 	})
 	t.Run("corrupt staged files change nothing", func(t *testing.T) {
@@ -360,6 +376,7 @@ func TestRunWifiPackageUpgradeRollbacks(t *testing.T) {
 		defer func() { wifiSwapStartGrace = old }()
 		f := newFakeWifiAP("opkg")
 		f.swapOutcome = "" // the script never reports
+		f.neither = true
 		res := runFakeWifi(t, f, wifiUpgradeHooks{})
 		if res.Status != "failed" || !strings.Contains(res.Detail, "could not be confirmed") || f.called("start-rollback") {
 			t.Fatalf("%+v calls=%v", res, f.calls)
@@ -654,6 +671,50 @@ func TestRunWifiPackageUpgradeRadioUpNoAccessPoint(t *testing.T) {
 	res := runFakeWifi(t, f, wifiUpgradeHooks{BeginSwap: func() (context.Context, bool) { return context.Background(), true }})
 	if res.Status != "done" {
 		t.Fatalf("%+v", res)
+	}
+}
+
+// The on-device settle step must not wait for access point interfaces that never existed: radios
+// up with no wifi-iface (a reset device, or a wizard that stopped half way) gave a false
+// "rollback failed" after six minutes. Run the real function under sh with a stubbed read-back.
+func TestSwapScriptSettleIgnoresMissingAccessPoints(t *testing.T) {
+	script, ok := wifiSwapScript(wifiPkgDir, "opkg", "wpad-basic-mbedtls", "wpad-mbedtls")
+	if !ok {
+		t.Fatal("no script")
+	}
+	i := strings.Index(script, "settle() {")
+	j := strings.Index(script[i:], "\n}\n")
+	if i < 0 || j < 0 {
+		t.Fatal("settle not found")
+	}
+	fn := script[i : i+j+3]
+	run := func(base, now string) error {
+		prog := "rb() { " + now + "; }\nsleep() { :; }\n" + base + "\n" + fn + "\nsettle 1\n"
+		return exec.Command("sh", "-c", prog).Run()
+	}
+	// radios up, no access point interface at start: nothing to wait for, even with WIFI_OFF=0.
+	if err := run("WIFI_OFF=0; BASE_UP=2; BASE_H=0", "UP=2; H=0; B=0"); err != nil {
+		t.Errorf("settle must pass with no access points at start: %v", err)
+	}
+	// access points existed and are gone: still a failure.
+	if err := run("WIFI_OFF=0; BASE_UP=2; BASE_H=2", "UP=0; H=0; B=0"); err == nil {
+		t.Error("settle must fail when the access points did not come back")
+	}
+}
+
+func TestWifiOldStillInstalled(t *testing.T) {
+	f := newFakeWifiAP("opkg")
+	dial := startFakeSSH(t, f.handle)
+	open := func(context.Context) (*deviceSession, error) { return dial() }
+	pf := wifiPreflight{Variant: wifiVariant{Current: "wpad-basic-mbedtls", Target: "wpad-mbedtls"}}
+	if !wifiOldStillInstalled(context.Background(), open, pf) {
+		t.Error("the old package is installed and the new one is not")
+	}
+	f.mu.Lock()
+	f.swapped = true
+	f.mu.Unlock()
+	if wifiOldStillInstalled(context.Background(), open, pf) {
+		t.Error("after a swap the new package is installed")
 	}
 }
 

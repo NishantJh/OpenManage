@@ -750,10 +750,13 @@ do_swap() { @SWAP@; }
 do_back() { @BACK@; }
 wifi_restart() { /etc/init.d/wpad restart >/dev/null 2>&1; sleep 2; wifi reload >/dev/null 2>&1; }
 # settle waits up to 152 s for Wi-Fi to come back as it was; $1=1 also needs BSS transition.
+# It reads the live state (BASE_* come from this run's own read), never a stored config.
 # A 5 GHz radio on a DFS channel listens for at least 60 s (longer on weather-radar
 # channels) before it transmits, so 60 s would roll back swaps that worked.
 settle() {
-if [ "$WIFI_OFF" = 1 ] && [ "$BASE_H" -lt 1 ] && [ "$BASE_UP" -lt 1 ]; then return 0; fi
+# No access point interface existed when the script started (fresh or reset device, radios up or
+# not): there is no Wi-Fi to bring back, so only the packages are checked (by OpenManage).
+if [ "$BASE_H" -lt 1 ]; then return 0; fi
 i=0
 while [ "$i" -lt 38 ]; do
 rb

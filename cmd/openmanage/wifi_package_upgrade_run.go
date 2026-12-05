@@ -377,7 +377,18 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	case wifiDecisionNoChange:
 		checks = append(checks, upgradeCheck{Name: "staged files", Status: "failed", Detail: "the staged files no longer matched their recorded hashes; the script stopped before changing anything"})
 		return finish("failed", "not changed: the staged files did not match their hashes")
-	case wifiDecisionRollbackFailed:
+	case wifiDecisionRollbackFailed, wifiDecisionUnknown:
+		// Report the real final state, not the worst case: read the inventory once more. When the old
+		// package is still installed and the new one is not, nothing is changed.
+		if restored := wifiOldStillInstalled(ctx, open, pf); restored {
+			checks = append(checks, upgradeCheck{Name: "final state", Status: "ok", Detail: pf.Variant.Current + " is still installed and " + pf.Variant.Target + " is not"})
+			return finish("rolled_back", "the swap did not complete, and the previous "+pf.Variant.Current+" is installed and the new package is not. Check that Wi-Fi works on the device")
+		}
+		if dec.action == wifiDecisionUnknown {
+			keepStaged = true
+			checks = append(checks, upgradeCheck{Name: "result", Status: "failed", Detail: "the final state of the swap could not be confirmed"})
+			return finish("failed", "the outcome of the swap could not be confirmed; check the device. The staged files stay in "+wifiPkgDir+" until the device reboots.")
+		}
 		keepStaged = true
 		checks = append(checks, upgradeCheck{Name: "rollback", Status: "failed", Detail: "the previous package could not be restored. The staged files stay in " + wifiPkgDir + " until the device reboots. Wired SSH access is not affected."})
 		return finish("failed", "the swap and the automatic rollback both failed; Wi-Fi on this device may be down. Reinstall "+pf.Variant.Current+" from the staged files, or restore the device from its backup.")
@@ -386,6 +397,27 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 		checks = append(checks, upgradeCheck{Name: "result", Status: "failed", Detail: "the final state of the swap could not be confirmed"})
 		return finish("failed", "the outcome of the swap could not be confirmed; check the device. The staged files stay in "+wifiPkgDir+" until the device reboots.")
 	}
+}
+
+// wifiOldStillInstalled reads the device's package inventory and reports whether the previous
+// Wi-Fi package is installed and the new one is not.
+func wifiOldStillInstalled(ctx context.Context, open wifiOpener, pf wifiPreflight) bool {
+	s, err := open(ctx)
+	if err != nil {
+		return false
+	}
+	defer s.Close()
+	inv := s.run(firmwareInventoryOperation)
+	m, perr := parseFirmwareInventory(inv.Output)
+	if inv.Status != "ok" || perr != nil {
+		return false
+	}
+	oldIn, newIn := false, false
+	for _, p := range m.Packages {
+		oldIn = oldIn || p.Name == pf.Variant.Current
+		newIn = newIn || p.Name == pf.Variant.Target
+	}
+	return oldIn && !newIn
 }
 
 type wifiDecision struct {

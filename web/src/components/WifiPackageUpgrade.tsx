@@ -310,6 +310,12 @@ export default function WifiPackageUpgrade({
                   : ""}
               </p>
             )}
+            {running && (
+              <p className="muted">
+                Downloading takes a few minutes. After the swap starts, Wi-Fi can take up to about 3
+                minutes to settle. You can leave this page; the result stays here.
+              </p>
+            )}
             {job.detail && <p>{job.detail}</p>}
             {job.old_package && (
               <p>
