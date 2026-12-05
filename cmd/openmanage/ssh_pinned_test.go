@@ -145,3 +145,59 @@ func TestDialPinnedSSHRejectsLoginWithoutKeyAuthentication(t *testing.T) {
 		t.Fatalf("classified as %q", code)
 	}
 }
+
+// Blank root password plus the setup key already pasted into authorized_keys:
+// the device is accepted even though "none" auth let the client in first.
+func TestDialPinnedSSHAcceptsNoneAuthWhenKeyInstalled(t *testing.T) {
+	t.Parallel()
+	signer, _ := generatedSigner(t)
+	hostSigner, _ := generatedSigner(t)
+	config := &ssh.ServerConfig{NoClientAuth: true}
+	config.AddHostKey(hostSigner)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	line := string(ssh.MarshalAuthorizedKey(signer.PublicKey()))
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				sconn, chans, reqs, err := ssh.NewServerConn(conn, config)
+				if err != nil {
+					return
+				}
+				defer sconn.Close()
+				go ssh.DiscardRequests(reqs)
+				for ch := range chans {
+					c, creqs, err := ch.Accept()
+					if err != nil {
+						return
+					}
+					go func() {
+						for r := range creqs {
+							if r.Type == "exec" {
+								_ = r.Reply(true, nil)
+								_, _ = c.Write([]byte(line))
+								_, _ = c.SendRequest("exit-status", false, []byte{0, 0, 0, 0})
+								_ = c.Close()
+								return
+							}
+							_ = r.Reply(false, nil)
+						}
+					}()
+				}
+			}()
+		}
+	}()
+	client, err := dialPinnedSSH(context.Background(), ln.Addr().String(), "root", signer, ssh.FingerprintSHA256(hostSigner.PublicKey()), time.Now().Add(5*time.Second))
+	if err != nil {
+		t.Fatalf("expected accept, got %v", err)
+	}
+	client.Close()
+}
