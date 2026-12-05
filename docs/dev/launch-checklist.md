@@ -6,8 +6,9 @@ Rule (owner, 2026-11-25): before launch finish UI leftovers, Map, VLAN phase 2, 
 
 ## State 2026-12-02
 - Built and merged, dark: VLAN V8-V10, B3a/B3b, E4, AO0-AO7 + easy AP setup (AE1-AE4), OB3-OB6, DFS + India IN1-IN3, mesh join MJ1-MJ3, mesh apply LM1-LM4, Map M1-M6, PWA, Go test speed phase 2.
+- Gates open 2026-12-05 (lab L7 PASS): `guestBotCreateUnlocked` (create, QR, audit, 2nd refused, kill switch ok; untested: expiry, rate limit, non-opted-in device).
 - Gates open 2026-12-03 (lab PASS): `wifiLinkUnlocked` (L12), `apSpeedUnlocked` (L16), `liveFlowsUnlocked` (L5). Map has no gate (live).
-- Gates still closed: `apOnlyUnlocked`, `dfsUnlocked`, `guestBotCreateUnlocked`, `routerSetupUnlocked`, `swconfigUnlocked`. `vlan2Unlocked` waits for L6 (V9 + V10). Opened 2026-12-03 after lab PASS: `sqmUnlocked`, `meshJoinUnlocked`.
+- Gates still closed: `apOnlyUnlocked`, `dfsUnlocked`, `routerSetupUnlocked`, `swconfigUnlocked`. `vlan2Unlocked` stays closed: V9 retest ok, V10 guest zone never lab-passed (undo fix PR 994 unmerged, retest pending). Opened 2026-12-03 after lab PASS: `sqmUnlocked`, `meshJoinUnlocked`.
 - Lab 2026-11-29: L2 FAIL (India DFS), L4 FAIL, L11 FAIL, L3 PASS; L12 PASS with bugs (2026-12-01); L1 steps 4 and 9, L5-L10, L15 not run.
 - Open PRs: #897 (VLAN follow-ups, ours), dependabot #906-#908, old draft #21.
 
