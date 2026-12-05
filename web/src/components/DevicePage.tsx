@@ -56,7 +56,7 @@ import WifiPackageUpgrade from "./WifiPackageUpgrade";
 import WpadAtAdd from "./mesh/WpadAtAdd";
 import WifiLinkFlow from "./mesh/WifiLinkFlow";
 import WifiLinkHealthCard from "./mesh/WifiLinkHealthCard";
-import { shouldShowLinkByWifiAction } from "./mesh/wifiLinkHelpers";
+import { linkByWifiUnavailableReason, shouldShowLinkByWifiAction } from "./mesh/wifiLinkHelpers";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 import { PHONE_QUERY, useMediaQuery } from "./ui/media";
 import {
@@ -218,7 +218,10 @@ export default function DevicePage({
       } catch {
         /* checks are optional */
       }
-      if (device.role === "access_point" && meshViewProp === undefined) {
+      if (
+        (device.role === "access_point" || device.role === "router") &&
+        meshViewProp === undefined
+      ) {
         try {
           const mv = await apiJSON<MeshView>(
             "/api/network/mesh",
@@ -763,6 +766,18 @@ export default function DevicePage({
                   <p className="muted">
                     Use a cable if you can. Start a guided check to bridge this access point over
                     Wi-Fi.
+                  </p>
+                </Card>
+              )}
+              {linkByWifiUnavailableReason(role, device, effectiveMeshView) && (
+                <Card
+                  icon={<Wifi size={16} aria-hidden="true" />}
+                  tone="gray"
+                  title="Link by Wi-Fi"
+                  subtitle="Not available for this device."
+                >
+                  <p className="muted">
+                    {linkByWifiUnavailableReason(role, device, effectiveMeshView)}
                   </p>
                 </Card>
               )}

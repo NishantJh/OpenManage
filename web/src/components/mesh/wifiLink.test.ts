@@ -208,10 +208,12 @@ describe("OB6 Link by Wi-Fi gate-off and entry points", () => {
     expect(adminHtml).toContain("Use a cable if you can");
 
     const opHtml = renderDevicePage(apDevice, "operator", unlocked);
-    expect(opHtml).not.toContain("Link by Wi-Fi");
+    expect(opHtml).not.toContain("Use a cable if you can");
+    expect(opHtml).toContain("Only administrators can link an access point by Wi-Fi.");
 
     const routerHtml = renderDevicePage(routerDevice, "admin", unlocked);
-    expect(routerHtml).not.toContain("Link by Wi-Fi");
+    expect(routerHtml).not.toContain("Use a cable if you can");
+    expect(routerHtml).toContain("Link by Wi-Fi is for access points.");
   });
 
   it("shows the no-cable Wi-Fi link card in SetupPreview with cable suggested first when unlocked and uncabled", () => {

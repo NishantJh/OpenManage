@@ -14,6 +14,7 @@ import {
   QrCode,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   Zap,
   Router,
   TriangleAlert,
@@ -801,6 +802,57 @@ export default function Home({
           </Card>
         </div>
       </div>
+
+      {(role === "admin" || role === "operator") && devices.length > 0 && (
+        <Card
+          className="home-widget home-features"
+          icon={<Sparkles size={16} />}
+          tone="violet"
+          title="More you can do"
+          subtitle="Tools that are easy to miss."
+        >
+          <div className="home-feature-grid">
+            {[
+              {
+                term: "SQM (smart queue)",
+                text: "Keeps calls and video smooth when the Internet line is busy.",
+                go: () => {
+                  const r = devices.find((d) => d.role === "router");
+                  navigate(r ? "/settings/" + r.id : "/settings");
+                },
+              },
+              {
+                term: "Mesh",
+                text: "Join an access point over Wi-Fi when no cable reaches.",
+                go: onAdd,
+              },
+              {
+                term: "AP speed test",
+                text: "Test the speed between two access points.",
+                go: () => {
+                  const ap = devices.find((d) => d.role === "access_point");
+                  navigate(ap ? "/devices/" + ap.id : "/devices");
+                },
+              },
+              {
+                term: "DFS channels",
+                text: "Use the less crowded 5 GHz channels, with radar checks built in.",
+                go: () => navigate("/wifi?tab=channels"),
+              },
+              {
+                term: "Live connections",
+                text: "See what is talking to the Internet right now.",
+                go: () => navigate("/usage"),
+              },
+            ].map((f) => (
+              <Button key={f.term} variant="tile" className="home-feature-tile" onClick={f.go}>
+                <span className="home-feature-term">{f.term}</span>
+                <span className="home-feature-text">{f.text}</span>
+              </Button>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Under the two columns, so the kept usage chart never makes either column taller. */}
       <Card

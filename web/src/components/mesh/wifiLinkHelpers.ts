@@ -44,6 +44,21 @@ export function shouldShowLinkByWifiAction(
   );
 }
 
+// Why Link by Wi-Fi is not offered for this device, in plain words; null when it is offered
+// (or the feature is off server-side, so there is nothing to explain).
+export function linkByWifiUnavailableReason(
+  role: Role,
+  device: Pick<Device, "role" | "has_key">,
+  view: MeshView | null | undefined,
+): string | null {
+  if (!wifiLinkGateOpen(view) || shouldShowLinkByWifiAction(role, device, view)) return null;
+  if (device.role !== "access_point")
+    return "Link by Wi-Fi is for access points. A router keeps its cable to the Internet.";
+  if (!device.has_key)
+    return "OpenManage must manage this access point first. Finish adding it with its SSH key.";
+  return "Only administrators can link an access point by Wi-Fi.";
+}
+
 export function shouldShowLinkHealthCard(
   device: Pick<Device, "role">,
   view: MeshView | null | undefined,
