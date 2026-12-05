@@ -53,6 +53,7 @@ Production runs as Docker Compose in a Proxmox LXC (compose is image-only: `dock
 - **CI volume cleanup (2026-12-05):** smoke jobs remove only `openmanage-smoke-*` volumes at start and end, and prune build cache older than 72 h.
 - **IoT VLAN doc (2026-12-05):** user page on IoT VLAN and Home Assistant, firewall defaults and discovery limits.
 - **Release guide (2026-12-05):** docs/release.md covers the tag, Release Windows workflow, Windows Sandbox check and checksums.
+- **Go coverage (2026-12-05):** table tests for autochannel, vlanplan and advisor; coverage 0→92.9%, 6.7→24.5%, 19.9→53.5%.
 
 ## 3. Planned, not built
 
