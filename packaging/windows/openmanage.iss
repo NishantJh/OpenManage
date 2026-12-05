@@ -56,7 +56,8 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""O
 Filename: "{app}\openmanage.exe"; Parameters: "service install --listen 0.0.0.0:8080"; Flags: runhidden; Tasks: lan; StatusMsg: "Installing the OpenManage service..."
 Filename: "{app}\openmanage.exe"; Parameters: "service install"; Flags: runhidden; Tasks: not lan; StatusMsg: "Installing the OpenManage service..."
 Filename: "{sys}\sc.exe"; Parameters: "start OpenManage"; Flags: runhidden; StatusMsg: "Starting OpenManage..."
-Filename: "{app}\OpenManage.url"; Description: "Open OpenManage in my browser"; Flags: postinstall shellexec skipifsilent nowait
+; Wait until the app answers (first start creates the database), then open the browser.
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -Command ""for($i=0;$i -lt 120;$i++){try{Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8080/api/healthz -TimeoutSec 2 | Out-Null;break}catch{Start-Sleep 1}};Start-Process http://127.0.0.1:8080"""; Description: "Open OpenManage in my browser"; Flags: postinstall skipifsilent nowait runhidden
 
 [UninstallRun]
 Filename: "{app}\openmanage.exe"; Parameters: "service uninstall"; Flags: runhidden; RunOnceId: "RemoveService"
