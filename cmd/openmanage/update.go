@@ -255,6 +255,7 @@ func prepareUpdate(ctx context.Context, rel updateRelease) (string, error) {
 	}
 	defer resp.Body.Close()
 	dest := updateSetupPath()
+	// nosemgrep: rules.go.lang.correctness.permissions.incorrect-default-permission -- a folder needs the execute bit; 0700 is owner only
 	if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
 		return "", errors.New("could not create the updates folder")
 	}
