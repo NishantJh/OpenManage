@@ -627,6 +627,11 @@ export default function Usage({
           </div>
         )}
       </Card>
+      <LiveConnectionsCard
+        role={role}
+        enabled={usage?.live_connections_enabled}
+        className="usage-section"
+      />
       <Card
         icon={<Globe size={16} />}
         tone="cyan"
@@ -901,11 +906,6 @@ export default function Usage({
           </Table>
         </div>
       </Card>
-      <LiveConnectionsCard
-        role={role}
-        enabled={usage?.live_connections_enabled}
-        className="usage-section"
-      />
       {dialog}
     </div>
   );

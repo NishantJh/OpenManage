@@ -7296,3 +7296,39 @@ progress.easy-spinner:indeterminate {
   border-radius: 8px;
   background: #f4f5f7;
 }
+
+/* Home "More you can do": tiles that name a feature and say what it is for. */
+.home-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+.home-feature-grid .home-feature-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 56px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--text-2);
+  text-align: left;
+  white-space: normal;
+}
+.home-feature-grid .home-feature-tile:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.home-feature-term {
+  display: block;
+  font-weight: 600;
+}
+.home-feature-text {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-label);
+  white-space: normal;
+}

@@ -287,7 +287,7 @@ func updateAvahiConf(deps avahiDeps, expectHash string, transform func(string) s
 	}
 	if cur.Status == avahiStatusMissing {
 		note("read", "missing")
-		return refuse("avahi-daemon is not installed on the router; install it from Updates > Packages first")
+		return refuse("avahi is not installed on the router; install avahi-daemon or avahi-nodbus-daemon from Updates > Packages first")
 	}
 	note("read", "ok")
 	if expectHash != "" && pskHash([]byte(cur.Content)) != expectHash {
@@ -339,7 +339,7 @@ func updateAvahiConf(deps avahiDeps, expectHash string, transform func(string) s
 	note("service", "ok")
 	if enable {
 		if r := session.execute(opAvahiRunning, nil); r.Status != "ok" {
-			return fail("running", "avahi-daemon did not start with the new settings")
+			return fail("running", "avahi-daemon did not start with the new settings; if the D-Bus build is installed, check logread for D-Bus name errors, or swap to avahi-nodbus-daemon (they conflict)")
 		}
 		note("running", "ok")
 	}

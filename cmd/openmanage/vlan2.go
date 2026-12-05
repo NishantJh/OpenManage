@@ -232,7 +232,7 @@ func (a *app) previewVLAN2MDNS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if state.Status == avahiStatusMissing {
-		writeError(w, http.StatusConflict, "avahi-daemon is not installed on the router; install it from Updates > Packages first")
+		writeError(w, http.StatusConflict, "avahi is not installed on the router; install avahi-daemon or avahi-nodbus-daemon from Updates > Packages first")
 		return
 	}
 	spec := avahiPlanFromState(state, []string{lanDev, netDev})

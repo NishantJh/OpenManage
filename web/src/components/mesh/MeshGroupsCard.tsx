@@ -59,7 +59,11 @@ export function MeshGroupsCardView({
         <EmptyState
           icon={<Network size={20} />}
           tone="indigo"
-          title="No mesh groups yet. Add an access point to start or join a mesh."
+          title={
+            list.can_start_new
+              ? "No mesh groups yet. Add an access point to start or join a mesh."
+              : "Mesh needs at least two access points managed by OpenManage. Add another access point to use it."
+          }
         />
       ) : (
         <div className="mesh-groups-list">

@@ -13,6 +13,9 @@ import (
 // ingestReaderNotStored lists functions that read a device (session.run) and do not end in
 // ingest or capture, with the reason (docs/device-data.md 9.2 rule 1).
 var ingestReaderNotStored = map[string]string{
+	"readDFSRules":                    "G4-lite: one-shot read of the regulatory database state, shown once in the radar-rules card; the Wi-Fi config it reads is stored (ingestLiveExport); the radar region itself is stored by the channel scan (wifi_channel_state)",
+	"runDFSRulesApply":                "G4-lite: read-back after a regulatory.db install, judged once for the confirm-or-restore decision; the channel scan stores the region on its next read",
+	"runDFSRulesUndo":                 "G4-lite: read-back after a regulatory.db restore, shown once; the channel scan stores the region on its next read",
 	"guestHostapdCLIPresent":          "read-only hostapd_cli presence check before one guest key write",
 	"readUsageFlows":                  "B3a live view: conntrack read shown once from a 10 s memory cache; docs/device-data.md says it stores nothing",
 	"setRouterDevicePassword":         "OB3 dark: sets the root password and reads back only yes/no; the password is shown once, never stored",
@@ -252,6 +255,8 @@ func TestEveryFullConfigReadIsStored(t *testing.T) {
 // fails TestEveryReadOperationHasABucket until it is listed here, so "where does this fact
 // go?" is answered when the read is written. Writes (opUCISet, opUCIApply, ...) are not reads.
 var readOperationBucket = map[string]string{
+	"dfsRulesReadOperation":       "not stored: one-shot regulatory.db state for the radar-rules card (G4-lite); the region is stored by the channel scan",
+	"dfsRulesFetchOperation":      "not stored: binary copy of regulatory.db, parsed once to build the one-byte fix",
 	"settingsExportOperation":     "config: full export, ingestLiveExport (checked per read by TestEveryFullConfigReadIsStored)",
 	"configExportOperation":       "config: full export, ingestConfigRead (checked per read by TestEveryFullConfigReadIsStored)",
 	"configStampOperation":        "devices.config_stamp: digests of /etc/config files; a changed stamp triggers a full export",

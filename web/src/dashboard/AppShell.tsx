@@ -178,6 +178,53 @@ export default function AppShell({
       label: "Back up a device",
       run: () => navigate("/backups"),
     },
+    ...(role === "admin"
+      ? [
+          {
+            id: "feat-sqm",
+            group: "Actions" as const,
+            label: "SQM (smart queue)",
+            hint: "Stops lag when the line is busy",
+            keywords: "sqm cake bufferbloat lag latency queue router",
+            run: () => {
+              const r = devices.find((d) => d.role === "router");
+              navigate(r ? "/settings/" + r.id : "/settings");
+            },
+          },
+          {
+            id: "feat-mesh",
+            group: "Actions" as const,
+            label: "Mesh: join an access point",
+            hint: "Add device",
+            keywords: "mesh wds 802.11s backhaul wireless ap wi-fi link",
+            run: onAddDevice,
+          },
+          {
+            id: "feat-speed",
+            group: "Actions" as const,
+            label: "AP speed test",
+            hint: "Pick an access point",
+            keywords: "iperf throughput speed link ap",
+            run: () => navigate("/devices"),
+          },
+        ]
+      : []),
+    {
+      id: "feat-dfs",
+      group: "Actions" as const,
+      label: "DFS channels",
+      hint: "Wi-Fi",
+      keywords: "dfs radar 5ghz channel wi-fi",
+      run: () => navigate("/wifi?tab=channels"),
+    },
+    {
+      id: "feat-live",
+      group: "Actions" as const,
+      label: "Live connections",
+      hint: "Usage",
+      keywords: "flows conntrack sessions active connections",
+      run: () => navigate("/usage"),
+    },
     {
       id: "act-keys",
       group: "Actions" as const,
