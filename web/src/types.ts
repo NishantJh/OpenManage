@@ -1666,6 +1666,9 @@ export type AutoChannelRadio = {
   dfs_region?: string;
   country?: string;
   dfs_note?: string;
+  // "available": a reviewed rule can fix it; "none": no rule, share a solution (dfs_issue_url).
+  dfs_fix?: "available" | "none" | "";
+  dfs_issue_url?: string;
 };
 export type AutoChannelChange = {
   id: number;

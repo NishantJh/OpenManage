@@ -318,6 +318,8 @@ var permissions = map[string][]string{
 	"undo_device_igmp_snooping":                 rolesAdmin,
 	"get_device_https_cert":                     rolesAdmin,
 	"preview_device_https_cert":                 rolesAdmin,
+	"apply_dfs_rules":                           rolesAdmin,
+	"read_dfs_rules":                            rolesAdmin,
 	"apply_device_https_cert":                   rolesAdmin,
 	"apply_device_https_acme":                   rolesAdmin,
 	"apply_device_https_redirect":               rolesAdmin,

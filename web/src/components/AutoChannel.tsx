@@ -4,6 +4,7 @@ import { AlertTriangle, Info, Radio, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { AutoChannelRadar, AutoChannelRadio, AutoChannelStatus } from "../types";
 import { radarLine } from "./radarLine";
+import { DfsRulesCard } from "./DfsRulesCard";
 import { Button, Callout, Checkbox, Field, TextInput } from "./ui";
 import { useAutoChannelPreview } from "./useAutoChannelPreview";
 
@@ -146,6 +147,10 @@ export default function AutoChannel({
   );
   const noRules = noRulesRadios[0];
   const noRulesNames = [...new Set(noRulesRadios.map((r) => r.device_name))].join(", ");
+  // One fix card per device (radios of a device share one country).
+  const fixRadios = noRulesRadios.filter(
+    (r, i, all) => r.dfs_fix && all.findIndex((o) => o.device_id === r.device_id) === i,
+  );
   const preview = checkState.preview;
   return (
     <div className="table-card wifi-roaming">
@@ -198,12 +203,25 @@ export default function AutoChannel({
         {unlocked && noRules && (
           <small>
             {simple
-              ? `DFS is not available on ${noRulesNames} with its country setting. A fix is planned.`
+              ? `DFS is not available on ${noRulesNames} with its country setting.`
               : `${noRulesNames}: ` +
                 noRules.dfs_note +
                 (noRules.dfs_region === "UNSET" ? " The device reports DFS-UNSET." : "")}
           </small>
         )}
+        {unlocked &&
+          fixRadios.map((r) => (
+            <DfsRulesCard
+              key={r.device_id}
+              deviceId={r.device_id}
+              deviceName={r.device_name}
+              country={r.country ?? ""}
+              fix={r.dfs_fix ?? ""}
+              issueUrl={r.dfs_issue_url}
+              simple={simple}
+              onChanged={() => void load()}
+            />
+          ))}
         {unlocked && !noRules && (
           <small>
             This switch also decides whether the device Settings tab offers DFS channels. A channel

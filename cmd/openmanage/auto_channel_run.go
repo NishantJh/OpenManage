@@ -599,9 +599,10 @@ func (a *app) autoChannelStatus(w http.ResponseWriter, r *http.Request) {
 				if dfsUnlocked {
 					note = dfsRegionNote(acRegDomain{Country: country, DFS: region})
 				}
+				fix, issue := dfsRadioFix(country, region)
 				radios = append(radios, map[string]any{"device_id": id, "device_name": name, "radio": radio, "band": band, "channel": ch,
 					"action": action, "reason": reason, "cost_now": now, "cost_best": best, "checked_at": checked, "last_changed_at": changed,
-					"dfs_region": region, "country": country, "dfs_note": note})
+					"dfs_region": region, "country": country, "dfs_note": note, "dfs_fix": fix, "dfs_issue_url": issue})
 			}
 		}
 		rows.Close()

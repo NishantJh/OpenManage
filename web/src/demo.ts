@@ -6870,6 +6870,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
                       country: "IN",
                       dfs_note:
                         "This device's country (IN) has no radar rules in its regulatory database, so DFS channels cannot be used.",
+                      dfs_fix: "available",
                     } satisfies T.AutoChannelRadio,
                   ]
                 : []),
@@ -6889,6 +6890,39 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           },
     ];
   }
+  m = p.match(/^\/api\/devices\/([^/]+)\/wifi\/dfs-rules$/);
+  if (m && method === "GET")
+    return [
+      200,
+      {
+        state: "fix_available",
+        country: "IN",
+        region: "UNSET",
+        fix_region: "ETSI",
+        reason:
+          "This device's regulatory database has no radar rules for India. OpenManage can add them (ETSI) from the published rule. Country and power limits do not change.",
+        note: {
+          rule: "G.S.R. 1048(E), 22 Oct 2018, rule 3",
+          rule_url: "https://indiacode.ecourtsindia.com/",
+          region_source:
+            "TEC essential requirements accept ETSI EN 301 893 or FCC 15.407; DFS-ETSI",
+          tpc: "TPC is optional below 500 mW e.i.r.p.",
+          reviewed: "2026-12-05",
+        },
+      },
+    ];
+  if (m && method === "POST")
+    return [
+      200,
+      {
+        state: "applied",
+        country: "IN",
+        region: "ETSI",
+        reason: "",
+        done: true,
+        message: "Radar rules are on for IN (ETSI).",
+      },
+    ];
   if (p === "/api/wifi/auto-channel/preview" && method === "POST")
     return [202, { id: 1, status: "running", created_at: now() }];
   m = p.match(/^\/api\/wifi\/auto-channel\/preview\/([0-9]+)$/);

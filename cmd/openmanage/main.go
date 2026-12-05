@@ -472,6 +472,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/wifi/auto-channel", a.autoChannelStatus)
 	handle("PUT /api/wifi/auto-channel", a.updateAutoChannel)
 	handle("POST /api/wifi/auto-channel/preview", a.previewAutoChannel)
+	handle("GET /api/devices/{id}/wifi/dfs-rules", a.deviceDFSRulesStatus)
+	handleLong("POST /api/devices/{id}/wifi/dfs-rules", 3*time.Minute, a.deviceDFSRulesApply)
 	handle("GET /api/wifi/auto-channel/preview/{id}", a.getAutoChannelPreview)
 	handleLong("POST /api/wifi/auto-channel/changes/{id}/revert", acRequestTimeout, a.revertAutoChannel)
 	handle("POST /api/wifi/roaming-profile/preview", a.previewRoamingProfile)
