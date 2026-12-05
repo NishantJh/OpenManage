@@ -1053,9 +1053,9 @@ func (a *app) putGuestBot(w http.ResponseWriter, r *http.Request) {
 	a.signalGuestBotReload()
 	expired := 0
 	if *in.Killed {
-		// Stop first, then clean up. The sweep is bounded so a slow device cannot hold the
+		// Stop first, then clean up. The sweep is bounded (20s, under the 30s server WriteTimeout so the reply still goes out) so a slow device cannot hold the
 		// request forever; any row left behind is still selected by the expiry loop.
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 20*time.Second)
 		expired = a.expireBotGuestKeys(ctx)
 		if guestBotCreateUnlocked {
 			a.expireBotGuestNetworks(ctx, true)
