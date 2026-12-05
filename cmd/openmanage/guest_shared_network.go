@@ -874,7 +874,10 @@ func (a *app) runGuestNetworkRemoval(ctx context.Context, run *guestNetworkRun, 
 			Grants:       [][]string{{"wireless", "read"}, {"wireless", "write"}},
 			Touched:      []string{"wireless"},
 			GrantFailMsg: "could not grant access to the Wi-Fi settings; nothing was removed",
-			Open:         deps.open,
+			// The guest interfaces vanish on purpose; without this the health check sees the
+			// hostapd objects gone and rolls the removal back.
+			RemovesWifi: true,
+			Open:        deps.open,
 			Stage: func(rpcID string) string {
 				for _, rad := range entry.Radios {
 					if res := session.runWrite(opUCIDelete, map[string]string{"ubus_rpc_session": rpcID, "config": "wireless", "section": rad.Section}); res.Status != "ok" {
