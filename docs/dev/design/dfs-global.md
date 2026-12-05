@@ -123,7 +123,7 @@ Order: G0 and G1 first (G1 is the biggest win), G2, G3a, then G3b and G4 only af
 
 The owner said to go with the review's suggestions, so these defaults stand until the owner says otherwise:
 1. O1: Layer 4 is in, `verified` entries only.
-2. O2: gazette read 2026-12-05: DFS and/or TPC is mandatory in 5250-5350 and 5470-5725, but **no radar standard is named** (dfs-global §3). The text does not support ETSI, FCC or JP by itself, so IN stays "No fix yet" and no `verified` IN note ships. Owner picks: (a) accept ETSI as a labelled assumption (all other regdb `DFS-ETSI` countries and India's type-approval practice are indirect evidence only), or (b) ask WPC/TEC in writing which radar test standard applies. Recommendation: (b), then upstream patch.
+2. O2: gazette read 2026-12-05: DFS and/or TPC is mandatory in 5250-5350 and 5470-5725, but **no radar standard is named** (dfs-global §3). The text does not support ETSI, FCC or JP by itself, so IN stays "No fix yet" and no `verified` IN note ships. Owner picked (b) 2026-12-05: ask WPC/TEC, draft in [dfs-india-wpc-query](dfs-india-wpc-query.md); IN stays "No fix yet" until answered.
    Open, not decided here: O1 (allow the per-country Layer 4 fix) and O3 (weekly online rules check default) keep the defaults above until the owner says otherwise.
 3. O3: The online rule check is off by default (Expert switch). The bundled copy updates with each release.
 
