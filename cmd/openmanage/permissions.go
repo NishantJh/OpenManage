@@ -210,6 +210,7 @@ var permissions = map[string][]string{
 	"first_contact_check":                       rolesAdmin,
 	"first_contact_find":                        rolesAdmin,
 	"first_contact_adopt":                       rolesAdmin,
+	"first_contact_root_password":               rolesAdmin,
 	"preview_firmware_rollout":                  rolesAdmin,
 	"preview_roaming_profile":                   rolesAdmin,
 	"preview_secret_change":                     rolesAdmin,

@@ -226,6 +226,15 @@ describe("firstContactHelpers (AE4 pure logic)", () => {
     });
     expect(sparePort[0]).toContain("Keep your home network connected on this PC");
     expect(sparePort[sparePort.length - 1]).toContain("device web-page steps");
+
+    const onePort = buildStep2Instructions({
+      subnetOverlaps: false,
+      secondPortOk: false,
+      way: "command",
+    });
+    expect(onePort[0]).toContain("one network port");
+    expect(onePort.some((s) => s.includes("another computer"))).toBe(true);
+    expect(sparePort.some((s) => s.includes("another computer"))).toBe(false);
   });
 
   it("classifies async /find results per H1 and H2", () => {
@@ -437,7 +446,7 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
         onNext: noop,
       }),
     );
-    expect(unknownHtml).toContain("Is your home network 192.168.1.x?");
+    expect(unknownHtml).toContain("Is this PC on a 192.168.1.x network");
     expect(unknownHtml).toContain("Answer the question above");
     expect(unknownHtml).not.toContain("One line to copy");
     expect(unknownHtml).not.toContain("ap_address_mode");
@@ -462,7 +471,7 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
         onNext: noop,
       }),
     );
-    expect(noOverlapSparePortHtml).not.toContain("Is your home network 192.168.1.x?");
+    expect(noOverlapSparePortHtml).not.toContain("Is this PC on a 192.168.1.x network");
     expect(noOverlapSparePortHtml).toContain("Does this PC have a spare network port?");
     expect(noOverlapSparePortHtml).not.toContain(
       "You will leave your home network in the next step",
@@ -554,7 +563,7 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
     expect(doneEmptyHtml).toContain("Nothing found yet");
     expect(doneEmptyHtml).toContain("Checked 254 addresses");
     expect(doneEmptyHtml).toContain("Check again");
-    expect(doneEmptyHtml).toContain("Type its address instead");
+    expect(doneEmptyHtml).toContain("Search another network range");
 
     const timeoutHtml = renderToStaticMarkup(
       createElement(EasyApStep3, {
@@ -566,7 +575,7 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
     );
     expect(timeoutHtml).toContain("Did not find it after 5 minutes");
     expect(timeoutHtml).toContain("Try again");
-    expect(timeoutHtml).toContain("Type its address instead");
+    expect(timeoutHtml).toContain("Search another network range");
   });
 
   it("Step 4 covers single hit, two-hit chooser, need_subnet (H1), type_address, adopt warning (M4), and Expert Keep this address", () => {
@@ -629,9 +638,32 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
         onSwitchToTypeAddress: noop,
       }),
     );
-    expect(needSubnetHtml).toContain("What network range does your router use?");
+    expect(needSubnetHtml).toContain("What network range does the new device use?");
     expect(needSubnetHtml).toContain("Search that network");
     expect(needSubnetHtml).toContain("Type the device&#x27;s address instead");
+
+    const afterScanHtml = renderToStaticMarkup(
+      createElement(EasyApStep4, {
+        ...common,
+        simple: true,
+        found: [],
+        fallbackMode: "need_subnet",
+        scannedSubnet: "192.168.1.0/24",
+        onSwitchToTypeAddress: noop,
+      }),
+    );
+    expect(afterScanHtml).toContain("Nothing answered in 192.168.1.0/24");
+
+    const reAdoptHtml = renderToStaticMarkup(
+      createElement(EasyApStep4, {
+        ...common,
+        simple: true,
+        found: [hit1],
+        reAdoptOffer: hit1,
+        error: "hall-ap already has this hardware address.",
+      }),
+    );
+    expect(reAdoptHtml).toContain("Reconnect and keep backups");
 
     const typeAddressHtml = renderToStaticMarkup(
       createElement(EasyApStep4, {
