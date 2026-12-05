@@ -3,6 +3,7 @@ package regdb
 import (
 	"bytes"
 	"encoding/binary"
+	"os"
 	"testing"
 )
 
@@ -160,5 +161,43 @@ func TestVerifyCatchesOtherChanges(t *testing.T) {
 	}
 	if err := Verify(in, in, "IN", DFSETSI); err == nil {
 		t.Fatal("an unchanged file must fail verification")
+	}
+}
+
+// The real AX23 file (OpenWrt 25.12.6, wireless-regdb-2026.09.03): India has DFS-flagged rules
+// and no radar region, and the patch must change India alone.
+func TestPatchRealAX23Database(t *testing.T) {
+	in, err := os.ReadFile("../../../docs/tests/fixtures/ax23-regulatory.db")
+	if err != nil {
+		t.Skip("fixture missing")
+	}
+	db, err := Parse(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := db.Countries["IN"]; c == nil || c.Region != DFSUnset || !c.HasDFSRules() {
+		t.Fatalf("IN = %+v", c)
+	}
+	if db.Countries["DE"].Region != DFSETSI {
+		t.Fatal("DE should be ETSI")
+	}
+	out, err := Patch(in, "IN", DFSETSI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if Region(out, "IN") != "ETSI" {
+		t.Fatalf("IN = %s", Region(out, "IN"))
+	}
+	changed := 0
+	for k, c := range db.Countries {
+		if k != "IN" && Region(out, k) != RegionName(c.Region) {
+			changed++
+		}
+	}
+	if changed != 0 {
+		t.Fatalf("%d other countries changed", changed)
+	}
+	if len(out) > len(in)+4096 {
+		t.Fatalf("grew %d -> %d", len(in), len(out))
 	}
 }
