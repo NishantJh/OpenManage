@@ -34,3 +34,5 @@ These features are finished in code. They stay off until they pass a test on rea
 ## Contributors
 
 Start with [dev/README.md](dev/README.md). The project rules are in [AGENTS.md](../AGENTS.md), and the plan is in [plan.md](../plan.md).
+
+Maintainers: [release guide](release.md) covers the tag, the Windows check, and checksums.
