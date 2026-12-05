@@ -1113,7 +1113,7 @@ func TestFirstContactAdoptDBUpsertsMACAndRefusesDuplicate(t *testing.T) {
 		t.Fatalf("address_mode=%q err=%v", mode, err)
 	}
 
-	// Second run trying to adopt the same MAC must return 409 device_exists.
+	// Second run trying to adopt the same MAC must return 409 device_mac_exists.
 	run2, err := a.getOrCreateFirstContactRun(ctx, userID, "ap", "follow")
 	if err != nil {
 		t.Fatal(err)
@@ -1123,7 +1123,7 @@ func TestFirstContactAdoptDBUpsertsMACAndRefusesDuplicate(t *testing.T) {
 	}})
 	rec = httptest.NewRecorder()
 	a.firstContactAdoptHandler(rec, attentionTestRequest(http.MethodPost, "/api/first-contact/adopt", userID, roleAdmin, `{"setup_run_id":"`+run2.ID+`","mac":"aa:bb:cc:99:88:77"}`))
-	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"device_exists"`) {
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"device_mac_exists"`) {
 		t.Fatalf("duplicate MAC status=%d body=%s", rec.Code, rec.Body.String())
 	}
 }
