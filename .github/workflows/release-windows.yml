@@ -113,7 +113,8 @@ jobs:
           Get-Content dist/SHA256SUMS.txt
       - name: Build installer
         run: |
-          choco install innosetup --version 6.4.3 --no-progress -y
+          # Inno Setup 6 is preinstalled on windows-latest; install a pinned one only if missing.
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --version 6.4.3 --no-progress -y }
           $ver = $env:REF_NAME -replace '^v', ''
           if ($env:REF_NAME -notmatch '^v[0-9A-Za-z._-]+$') { $ver = 'dev' }
           New-Item -ItemType Directory -Force dist | Out-Null
