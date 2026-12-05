@@ -21,6 +21,7 @@ export type VlanWizardForm = {
   homeAssistantIP: string;
   nvrIP: string;
   nvrPorts: string;
+  extraPinholes?: string;
   accessPorts: string[];
   acknowledgeDisconnect: boolean;
 };
@@ -38,6 +39,8 @@ export function buildPlanPayload(form: VlanWizardForm): Record<string, unknown> 
   if (form.homeAssistantIP.trim()) body.home_assistant_ip = form.homeAssistantIP.trim();
   if (form.nvrIP.trim()) body.nvr_ip = form.nvrIP.trim();
   if (form.nvrPorts.trim()) body.nvr_ports = form.nvrPorts.trim();
+  if (form.preset !== "guest" && form.extraPinholes?.trim())
+    body.extra_pinholes = form.extraPinholes.trim();
   if (form.preset !== "guest") {
     body.internet = form.internet;
     body.lan_reach = form.lanReach;

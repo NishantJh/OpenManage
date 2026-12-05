@@ -175,6 +175,7 @@ var permissions = map[string][]string{
 	"list_v_l_a_n_path_tests":                   rolesAdmin,
 	"list_v_l_a_n_s_s_i_d":                      rolesAdmin,
 	"list_v_l_a_n2":                             rolesAdmin,
+	"feature_gates":                             rolesAdmin,
 	"list_wifi_optimize":                        rolesAdmin,
 	"list_wifi_package_upgrades":                rolesOperate,
 	"list_wifi_secrets":                         rolesAdmin,

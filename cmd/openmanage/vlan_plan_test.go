@@ -475,6 +475,34 @@ func TestBuildVLANPlanPresetFirewall(t *testing.T) {
 	if _, ok := planChange(custom.Devices[0].Changes, "firewall.custom_ntp"); !ok {
 		t.Fatal("every network gets NTP to the router")
 	}
+	// Custom: the user's own pinholes and the NVR pinhole work; Guest stays locked.
+	reach := true
+	own, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "custom", LANReach: &reach,
+		NVRIP: "192.168.1.60", ExtraPinholes: "192.168.1.50:8123, 192.168.1.51:5353/udp"}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if c, ok := planChange(own.Devices[0].Changes, "firewall.custom_nvr_554.dest_ip"); !ok || c.New != "192.168.1.60" {
+		t.Fatalf("custom NVR pinhole %#v", c)
+	}
+	if c, ok := planChange(own.Devices[0].Changes, "firewall.custom_pin_2.proto"); !ok || c.New != "udp" {
+		t.Fatalf("custom own pinhole %#v", c)
+	}
+	if _, ok := planChange(own.Devices[0].Changes, "firewall.fwd_custom_wan"); ok {
+		t.Fatal("own pinholes must not open the Internet")
+	}
+	guestPin, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "guest", ExtraPinholes: "192.168.1.50:8123"}, time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if _, ok := planChange(guestPin.Devices[0].Changes, "firewall.guest_pin_1"); ok {
+		t.Fatal("guest must stay locked: no pinholes")
+	}
+	for _, bad := range []string{"8.8.8.8:53", "192.168.1.50", "192.168.1.50:99999", "192.168.1.50:80/icmp"} {
+		if _, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "custom", ExtraPinholes: bad}, time.Now()); msg == "" {
+			t.Fatalf("bad pinhole %q accepted", bad)
+		}
+	}
 	services, msg := buildVLANPlan(vlanPlanTestInputs(), vlanPlanRequest{Preset: "guest",
 		DNSServers:  []vlanServiceTarget{{Address: "192.168.1.10", Port: 53}, {Address: "192.168.1.10", Port: 5353}},
 		DHCPServers: []vlanServiceTarget{{Address: "10.0.0.54"}},
