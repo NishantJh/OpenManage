@@ -62,7 +62,9 @@ export function eligibleSqmRouter(
     ? targetDevice.role === "router"
       ? targetDevice
       : null
-    : (devices.find((d) => d.role === "router") ?? null);
+    : (devices.find((d) => d.role === "router" && d.has_key && d.status === "online") ??
+      devices.find((d) => d.role === "router") ??
+      null);
   if (!router || !router.has_key || router.status !== "online") return null;
   if (!hasWanUp(router.id, networkState)) return null;
   return router;
@@ -82,6 +84,7 @@ export function shouldShowSqmOffer({
   state,
   dismissed = false,
   flowOpen = false,
+  force = false,
 }: {
   role: Role;
   gateOpen: boolean;
@@ -90,10 +93,13 @@ export function shouldShowSqmOffer({
   state: SqmOfferState | null;
   dismissed?: boolean;
   flowOpen?: boolean;
+  // The user asked for it on this page (Settings > Smart queue): "Not now" no longer hides it.
+  force?: boolean;
 }): boolean {
   if (role !== "admin" || !gateOpen || !router) return false;
   if (flowOpen) return true;
-  if (dismissed || !state || state.not_now || !state.enabled) return false;
+  if (!state || !state.enabled) return false;
+  if (!force && (dismissed || state.not_now)) return false;
   if (!hasWanUp(router.id, networkState, state)) return false;
   if (isSqmAlreadyOn(state)) return false;
   return true;

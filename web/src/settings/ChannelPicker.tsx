@@ -24,6 +24,8 @@ export type ChannelPickerProps = {
   // Turns on the admin "Allow DFS channels" switch. Offered as a button when it is off.
   onAllowDfs?: () => void;
   allowDfsBusy?: boolean;
+  // Reads the radar rules again. Offered when they could not be read (not when the country has none).
+  onRecheckDfs?: () => void;
   onChange: (value: string) => void;
 };
 
@@ -39,6 +41,7 @@ export function ChannelPickerView({
   rulesSlot,
   onAllowDfs,
   allowDfsBusy = false,
+  onRecheckDfs,
   onChange,
 }: ChannelPickerProps) {
   if (!dfsUnlocked) return null;
@@ -92,9 +95,16 @@ export function ChannelPickerView({
       {noRules && !rulesSlot && (
         <small className="field-help">
           {simple
-            ? "DFS is not available with your country setting."
+            ? dfsRegion === "UNSET"
+              ? "DFS is not available with your country setting."
+              : "OpenManage could not read this device's radar rules, so DFS channels are off. Check that the device is online, then check again."
             : reason + (dfsRegion === "UNSET" ? " The device reports DFS-UNSET." : "")}
         </small>
+      )}
+      {dfsRegion === "unknown" && onRecheckDfs && (
+        <Button size="sm" variant="secondary" onClick={onRecheckDfs}>
+          Check again
+        </Button>
       )}
       {noRules && rulesSlot}
       {needsSwitch && (

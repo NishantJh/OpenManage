@@ -245,6 +245,16 @@ describe("OB4 SQM offer gate and eligibility", () => {
     ).toBe(false);
   });
 
+  it("force shows the offer on Settings after Not now, never past a closed gate", () => {
+    const base = { role: "admin" as const, router: routerDevice, networkState: makeNetworkState() };
+    const snoozed = { ...makeSqmState(), not_now: true };
+    expect(shouldShowSqmOffer({ ...base, gateOpen: true, state: snoozed })).toBe(false);
+    expect(shouldShowSqmOffer({ ...base, gateOpen: true, state: snoozed, force: true })).toBe(true);
+    expect(shouldShowSqmOffer({ ...base, gateOpen: false, state: snoozed, force: true })).toBe(
+      false,
+    );
+  });
+
   it("checks GET /api/config-schema safely without calling device SQM routes while locked", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(

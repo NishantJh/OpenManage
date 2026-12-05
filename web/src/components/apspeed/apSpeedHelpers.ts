@@ -26,7 +26,7 @@ export function canRunApSpeed(role: Role, device: Device, devices: Device[]): bo
 export function linkLabel(link: ApSpeedLink): string {
   if (link === "wired") return "Cable";
   if (link === "wifi") return "Wi-Fi link";
-  return "Link not known";
+  return "Link type not detected";
 }
 
 // Plain-words grade; the server verdict may carry a hint after a colon.

@@ -27,6 +27,7 @@ import WatchcatCard from "./WatchcatCard";
 import IGMPSnoopingCard from "./IGMPSnoopingCard";
 import TrustedCertCard from "./TrustedCertCard";
 import FasterRoutingCard from "./FasterRoutingCard";
+import SqmOfferCard from "./sqm/SqmOfferCard";
 import SqmTunerCard from "./sqm/SqmTunerCard";
 import { currentUploadFromSettings, isSqmGateOpen } from "./sqm/sqmTunerHelpers";
 import {
@@ -55,6 +56,7 @@ import {
 import SettingInput from "../settings/SettingInput";
 import SectionList from "../settings/SectionList";
 import OpenPortCard from "../settings/OpenPortCard";
+import DeviceSecretsCard from "./DeviceSecretsCard";
 import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
 import SettingsHistory from "../settings/SettingsHistory";
 import { sectionBand } from "./deviceRadios";
@@ -952,6 +954,15 @@ export default function DeviceSettings({
                 {current?.key === "wireless" && settings.wifi_capabilities?.wpad_reason && (
                   <Callout tone="info">{settings.wifi_capabilities.wpad_reason}</Callout>
                 )}
+                {role === "admin" && current?.key === "system" && selectedDevice && (
+                  <DeviceSecretsCard
+                    deviceId={deviceId}
+                    deviceName={selectedDevice.name}
+                    settings={settings}
+                    simple={simple}
+                    onChanged={() => void refreshSettings(true)}
+                  />
+                )}
                 {!simple && role === "admin" && current?.key === "system" && (
                   <>
                     <WatchcatCard deviceId={deviceId} />
@@ -971,6 +982,18 @@ export default function DeviceSettings({
                     onApplied={() => void refreshSettings()}
                   />
                 )}
+                {isSqmGateOpen(schema) &&
+                  role === "admin" &&
+                  current?.key === "sqm" &&
+                  selectedDevice?.role === "router" && (
+                    <SqmOfferCard
+                      role={role}
+                      devices={devices}
+                      device={selectedDevice}
+                      variant="settings"
+                      onApplied={() => void refreshSettings(true)}
+                    />
+                  )}
                 {isSqmGateOpen(schema) &&
                   role === "admin" &&
                   current?.key === "sqm" &&
@@ -1069,6 +1092,7 @@ export default function DeviceSettings({
                                     dfsNote={dfs.regions[f.section]?.note}
                                     onAllowDfs={() => void allowDfsChannels()}
                                     allowDfsBusy={dfsSwitchBusy}
+                                    onRecheckDfs={() => setDfsReload((n) => n + 1)}
                                     rulesSlot={
                                       dfs.regions[f.section]?.fix ? (
                                         <DfsRulesCard

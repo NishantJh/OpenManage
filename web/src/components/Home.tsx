@@ -58,6 +58,8 @@ import ClaimCheckCard from "./ClaimCheckCard";
 import FinishSetupCard from "./FinishSetupCard";
 import HomeApOnlyCard from "./HomeApOnlyCard";
 import SqmOfferCard from "./sqm/SqmOfferCard";
+import { eligibleSqmRouter } from "./sqm/sqmHelpers";
+import { canRunApSpeed } from "./apspeed/apSpeedHelpers";
 import TidyUpCard from "./TidyUpCard";
 import WelcomeFlow from "./WelcomeFlow";
 import { WELCOME_KEY, shouldShowWelcome } from "../welcome";
@@ -817,8 +819,11 @@ export default function Home({
                 term: "SQM (smart queue)",
                 text: "Keeps calls and video smooth when the Internet line is busy.",
                 go: () => {
-                  const r = devices.find((d) => d.role === "router");
-                  navigate(r ? "/settings/" + r.id : "/settings");
+                  // The router that can take it now: online and enrolled, else any router.
+                  const r =
+                    eligibleSqmRouter(role, devices, networkState) ??
+                    devices.find((d) => d.role === "router");
+                  navigate(r ? "/settings/" + r.id + "?page=sqm" : "/settings");
                 },
               },
               {
@@ -830,8 +835,14 @@ export default function Home({
                 term: "AP speed test",
                 text: "Test the speed between two access points.",
                 go: () => {
-                  const ap = devices.find((d) => d.role === "access_point");
-                  navigate(ap ? "/devices/" + ap.id : "/devices");
+                  // A device that can run it now (online, enrolled, with a peer), else any AP.
+                  const ap =
+                    devices.find(
+                      (d) => d.role === "access_point" && canRunApSpeed(role, d, devices),
+                    ) ??
+                    devices.find((d) => canRunApSpeed(role, d, devices)) ??
+                    devices.find((d) => d.role === "access_point");
+                  navigate(ap ? "/devices/" + ap.id + "?focus=ap-speed" : "/devices");
                 },
               },
               {
@@ -839,6 +850,24 @@ export default function Home({
                 text: "Use the less crowded 5 GHz channels, with radar checks built in.",
                 go: () => navigate("/wifi?tab=channels"),
               },
+              ...(devices.some((d) => d.role === "router")
+                ? [
+                    {
+                      term: "VLANs, IoT and mDNS",
+                      text: "Keep smart-home gear and guests on their own network, and let casting still work.",
+                      go: () => navigate("/network/plan"),
+                    },
+                  ]
+                : []),
+              ...(role === "admin"
+                ? [
+                    {
+                      term: "Guest Wi-Fi bot",
+                      text: "Send a guest Wi-Fi QR from Telegram or Discord.",
+                      go: () => navigate("/preferences?tab=notifications&focus=guest-bot"),
+                    },
+                  ]
+                : []),
               {
                 term: "Live connections",
                 text: "See what is talking to the Internet right now.",

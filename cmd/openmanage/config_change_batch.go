@@ -1025,7 +1025,7 @@ func (a *app) runConfigChangeBatchWithSecrets(ctx context.Context, batch *config
 	if msg := sectionGuardMessage(target.Address, batch.Changes); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
-	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, batch.DeviceID).Variant, cfg, batch.Changes); msg != "" {
+	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, batch.DeviceID).Variant, cfg, batch.Changes, secrets.Wifi); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
 	// Re-check the DFS switch at apply time when the gate is open: a DFS channel accepted at
