@@ -120,6 +120,15 @@ func wifiPackagePreflight(session *deviceSession, want string) (wifiPreflight, s
 				Detail: "the package manager could not check additional package changes; the upgrade is blocked"})
 		} else {
 			res := session.run(op)
+			if res.Status != "ok" {
+				// A fresh device has no package lists, so apk cannot simulate anything. Refreshing
+				// the lists changes no package; try once more after it.
+				if ops, ok := wifiStageOperations(manifest.PackageManager, variant.Current, variant.CurrentVersion, variant.Target); ok {
+					if session.runWriteRaw(ops.Feeds, nil).Status == "ok" {
+						res = session.run(op)
+					}
+				}
+			}
 			drift, check := wifiApkDriftCheck(res.Status, res.Output, manifest.Packages, variant.Target)
 			pf.Preview.AlsoUpgraded = drift
 			pf.Preview.Checks = append(pf.Preview.Checks, check)

@@ -30,6 +30,7 @@ type fakeWifiAP struct {
 	wifiBefore    string
 	wifiAfter     string
 
+	driftNeedsLists, listsFresh           bool // apk simulation fails until the lists are refreshed
 	failFeeds, failStageNew, failStageOld bool
 	oldFileVersion                        string // version of the downloaded old file; empty = installed version
 	newKB, oldKB                          int
@@ -112,6 +113,7 @@ func (f *fakeWifiAP) handle(cmd string, stdin []byte) (string, uint32) {
 		f.calls = append(f.calls, "mkdir")
 	case ops.Feeds.command:
 		f.calls = append(f.calls, "feeds")
+		f.listsFresh = true
 		if f.failFeeds {
 			return "", 1
 		}
@@ -139,6 +141,12 @@ func (f *fakeWifiAP) handle(cmd string, stdin []byte) (string, uint32) {
 		f.calls = append(f.calls, "start-rollback")
 		f.status = f.rollbackOutcome
 		f.rolledBack = f.rollbackOutcome == "rolled-back"
+	case "apk add --simulate wpad-mbedtls '!wpad-basic-mbedtls' </dev/null 2>/dev/null":
+		f.calls = append(f.calls, "drift")
+		if f.driftNeedsLists && !f.listsFresh {
+			return "", 1
+		}
+		return "", 0
 	default:
 		f.calls = append(f.calls, "UNKNOWN: "+cmd)
 		return "", 127
@@ -645,5 +653,21 @@ func TestWifiOffByConfig(t *testing.T) {
 	}
 	if wifiReadbackGood(wifiReadback{OK: true}, wifiReadback{OK: true}, true) {
 		t.Error("on baseline still needs hostapd")
+	}
+}
+
+// A fresh device has no apk package lists: the dependency simulation fails until `apk update`.
+func TestWifiPreflightRefreshesListsOnFreshApk(t *testing.T) {
+	f := newFakeWifiAP("apk")
+	f.driftNeedsLists = true
+	res := runFakeWifi(t, f, wifiUpgradeHooks{})
+	ok := false
+	for _, ch := range res.Checks {
+		if ch.Name == "package dependency simulation" && ch.Status == "ok" {
+			ok = true
+		}
+	}
+	if !ok || !f.called("feeds") {
+		t.Fatalf("simulation must pass after a list refresh: %+v", res.Checks)
 	}
 }
