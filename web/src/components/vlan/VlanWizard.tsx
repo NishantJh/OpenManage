@@ -17,6 +17,7 @@ import {
   StatusPill,
   TextInput,
 } from "../ui";
+import CheckDeviceButton, { needsReach } from "./CheckDeviceButton";
 import HoracoSwitchRecipe from "./HoracoSwitchRecipe";
 import {
   WIZARD_STEPS,
@@ -447,6 +448,16 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
             blockers.map((f, i) => (
               <div key={f.code + i} className="error">
                 <AlertTriangle size={15} /> {f.text}
+                {needsReach(f.code, f.device_id) && (
+                  <>
+                    {" "}
+                    <CheckDeviceButton
+                      deviceId={f.device_id ?? ""}
+                      deviceName={f.device_name}
+                      onDone={() => void buildAndAdvance()}
+                    />
+                  </>
+                )}
               </div>
             ))
           ) : (

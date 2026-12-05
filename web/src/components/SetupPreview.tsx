@@ -68,6 +68,10 @@ export function nextApProfile(v: SetupPlanView | null) {
   return { country: p.Country, ssids: p.SSIDs ?? [] };
 }
 
+function isReadFirst(e: unknown) {
+  return e instanceof Error && e.message.toLowerCase().includes("read this device first");
+}
+
 export function stageWord(status: string): string {
   switch (status) {
     case "applied":
@@ -126,6 +130,9 @@ export default function SetupPreview({
   const [known, setKnown] = useState<SetupPlanView | null>(null);
   const [off, setOff] = useState<Record<string, boolean>>({});
   const [error, setError] = useState("");
+  // The server plans from what it has stored; before the first read it says so, and a button
+  // here reads the device (the same read as Devices > Refresh) instead of sending the person away.
+  const [needsRead, setNeedsRead] = useState(false);
   const [busy, setBusy] = useState(false);
   const [ack, setAck] = useState(false);
   const [run, setRun] = useState<SetupRun | null>(initialRun);
@@ -176,8 +183,27 @@ export default function SetupPreview({
     try {
       // A first look with no answers: only to learn what the other access points agree on.
       setKnown(await ask({ name: device.name, address: device.address }));
-    } catch {
+    } catch (e) {
       setKnown(null);
+      if (isReadFirst(e)) setNeedsRead(true);
+    }
+  }
+  async function readDevice() {
+    setBusy(true);
+    setError("");
+    try {
+      await apiJSON(
+        "/api/devices/" + device.id + "/refresh",
+        "POST",
+        {},
+        "Could not read the device",
+      );
+      setNeedsRead(false);
+      await openCard();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not read the device.");
+    } finally {
+      setBusy(false);
     }
   }
   useEffect(() => {
@@ -201,6 +227,7 @@ export default function SetupPreview({
       setOff({});
       setStep(2);
     } catch (e) {
+      if (isReadFirst(e)) setNeedsRead(true);
       setError(e instanceof Error ? e.message : "Could not build the plan.");
     } finally {
       setBusy(false);
@@ -287,7 +314,16 @@ export default function SetupPreview({
               <TextInput value={router} onChange={setRouter} placeholder="192.168.1.1" />
             </Field>
           )}
-          {error && <Callout tone="warn">{error}</Callout>}
+          {needsRead ? (
+            <Callout tone="info" title="Read this device first">
+              <p>OpenManage plans from what it has stored, and it has not read this device yet.</p>
+              <Button size="sm" variant="primary" busy={busy} onClick={() => void readDevice()}>
+                Read this device now
+              </Button>
+            </Callout>
+          ) : (
+            error && <Callout tone="warn">{error}</Callout>
+          )}
           <div className="modal-actions">
             <Button
               onClick={() => {
