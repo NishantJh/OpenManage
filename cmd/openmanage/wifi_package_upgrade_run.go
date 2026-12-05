@@ -389,7 +389,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	case wifiDecisionRollbackFailed, wifiDecisionUnknown:
 		// Report the real final state, not the worst case: read the inventory once more. When the old
 		// package is still installed and the new one is not, nothing is changed.
-		if restored := wifiOldStillInstalled(ctx, open, pf); restored {
+		if restored := wifiOldStillInstalled(ctx, open, pf, h.Inventory); restored {
 			checks = append(checks, upgradeCheck{Name: "final state", Status: "ok", Detail: pf.Variant.Current + " is still installed and " + pf.Variant.Target + " is not"})
 			return finish("rolled_back", "the swap did not complete, and the previous "+pf.Variant.Current+" is installed and the new package is not. Check that Wi-Fi works on the device")
 		}
@@ -410,7 +410,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 
 // wifiOldStillInstalled reads the device's package inventory and reports whether the previous
 // Wi-Fi package is installed and the new one is not.
-func wifiOldStillInstalled(ctx context.Context, open wifiOpener, pf wifiPreflight) bool {
+func wifiOldStillInstalled(ctx context.Context, open wifiOpener, pf wifiPreflight, store func(firmwareManifest, bool)) bool {
 	s, err := open(ctx)
 	if err != nil {
 		return false
@@ -420,6 +420,9 @@ func wifiOldStillInstalled(ctx context.Context, open wifiOpener, pf wifiPrefligh
 	m, perr := parseFirmwareInventory(inv.Output)
 	if inv.Status != "ok" || perr != nil {
 		return false
+	}
+	if store != nil { // the store keeps every inventory a job reads (docs/device-data.md S4)
+		store(m, true)
 	}
 	oldIn, newIn := false, false
 	for _, p := range m.Packages {

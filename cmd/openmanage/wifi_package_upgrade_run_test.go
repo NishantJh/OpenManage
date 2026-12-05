@@ -709,13 +709,13 @@ func TestWifiOldStillInstalled(t *testing.T) {
 	dial := startFakeSSH(t, f.handle)
 	open := func(context.Context) (*deviceSession, error) { return dial() }
 	pf := wifiPreflight{Variant: wifiVariant{Current: "wpad-basic-mbedtls", Target: "wpad-mbedtls"}}
-	if !wifiOldStillInstalled(context.Background(), open, pf) {
+	if !wifiOldStillInstalled(context.Background(), open, pf, nil) {
 		t.Error("the old package is installed and the new one is not")
 	}
 	f.mu.Lock()
 	f.swapped = true
 	f.mu.Unlock()
-	if wifiOldStillInstalled(context.Background(), open, pf) {
+	if wifiOldStillInstalled(context.Background(), open, pf, nil) {
 		t.Error("after a swap the new package is installed")
 	}
 }
