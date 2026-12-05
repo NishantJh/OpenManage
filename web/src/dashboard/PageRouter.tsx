@@ -268,7 +268,10 @@ export default function PageRouter({
           onAddRouter={onAddRouter}
           routerSetupUnlocked={routerSetupUnlocked}
           onSetupRouter={onSetupRouter}
-          onChanged={onChanged}
+          onChanged={() => {
+            onChanged();
+            void onRefreshDevices();
+          }}
         />
       )}
       {page === "devices" && !deviceRoute && (

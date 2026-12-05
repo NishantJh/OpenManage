@@ -32,6 +32,7 @@ type fakeWifiAP struct {
 
 	driftNeedsLists, listsFresh           bool // apk simulation fails until the lists are refreshed
 	failFeeds, failStageNew, failStageOld bool
+	feedDiag                              string // output of the feed diagnostic when feeds fail
 	oldFileVersion                        string // version of the downloaded old file; empty = installed version
 	newKB, oldKB                          int
 
@@ -127,6 +128,9 @@ func (f *fakeWifiAP) handle(cmd string, stdin []byte) (string, uint32) {
 		if f.failStageOld {
 			return "", 1
 		}
+	case wifiFeedDiagOperation.command:
+		f.calls = append(f.calls, "feed-diag")
+		return f.feedDiag, 0
 	case opWifiPkgHash.command:
 		f.calls = append(f.calls, "hash")
 	case opWifiPkgWriteScript.command:
@@ -690,5 +694,30 @@ func TestWifiPreviewDoesNotRefreshLists(t *testing.T) {
 		if ch.Name == "package dependency simulation" && ch.Status != "warning" {
 			t.Errorf("want warning, got %+v", ch)
 		}
+	}
+}
+
+// A failed feed refresh is explained by what the device itself shows, never guessed.
+func TestWifiUpgradeFeedFailureNamesTheCause(t *testing.T) {
+	mk := func(route, dns, fetch string) string {
+		return "@@clock\n2026\n@@route\n" + route + "\n@@url\nhttps://downloads.openwrt.org/releases/24.10.0/packages/x/base/Packages.gz\n@@dns\n" + dns + "\n@@fetch\n" + fetch + "\n"
+	}
+	for name, c := range map[string]struct{ diag, want string }{
+		"no internet": {mk("no", "fail", "dns"), "no internet connection"},
+		"dns":         {mk("yes", "fail", "dns"), "DNS fails"},
+		"wrong feed":  {mk("yes", "ok", "404"), "wrong or retired path"},
+		"unclear":     {"", "no single cause was found"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeWifiAP("apk")
+			f.failFeeds, f.feedDiag = true, c.diag
+			res := runFakeWifi(t, f, wifiUpgradeHooks{})
+			if res.Status != "failed" || !strings.HasPrefix(res.Detail, "Not changed. ") || !strings.Contains(res.Detail, c.want) || !f.called("feed-diag") {
+				t.Fatalf("status=%s detail=%q", res.Status, res.Detail)
+			}
+			if f.called("stage-new") || f.called("start-swap") {
+				t.Fatal("nothing may be downloaded or swapped after the feeds failed")
+			}
+		})
 	}
 }

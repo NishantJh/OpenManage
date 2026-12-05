@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Button, Callout } from "../ui";
 import { apiJSON } from "../../api";
 import { runWifiSwapJob, sentence } from "./wifiSwapJob";
+import { navigate } from "../../nav";
+import { wpadOfferFor } from "./wpadAtAddState";
 import type { Device, WifiPackagePreview } from "../../types";
 
 // The build every new wireless device gets, so a mesh or roaming switch never comes up later.
@@ -13,11 +15,12 @@ const DEFAULT_BUILD = "wpad-mesh-openssl";
 // words and nothing changes. Nothing is asked about packages, and nothing starts without the click.
 export default function WpadAtAdd({ device }: { device: Device }) {
   const router = device.role === "router";
-  const [state, setState] = useState<"checking" | "none" | "offer" | "nospace" | "busy" | "done">(
-      "checking",
-    ),
+  const [state, setState] = useState<
+      "checking" | "none" | "offer" | "nospace" | "wifioff" | "blocked" | "busy" | "done"
+    >("checking"),
     [error, setError] = useState(""),
-    [step, setStep] = useState("");
+    [step, setStep] = useState(""),
+    [blocker, setBlocker] = useState("");
 
   useEffect(() => {
     let live = true;
@@ -31,14 +34,9 @@ export default function WpadAtAdd({ device }: { device: Device }) {
           "",
         );
         if (!live) return;
-        if (p.full || /^wpad-mesh-/.test(p.current_package)) setState("none");
-        else if (p.eligible) setState("offer");
-        else
-          setState(
-            p.checks.some((c) => c.status === "failed" && /space/.test(c.name))
-              ? "nospace"
-              : "none",
-          );
+        const o = wpadOfferFor(p);
+        setBlocker(o.blocker);
+        setState(o.state);
       } catch {
         if (live) setState("none"); // unreadable device: say nothing, never block adding
       }
@@ -70,6 +68,30 @@ export default function WpadAtAdd({ device }: { device: Device }) {
       <Callout tone="info" title="Wi-Fi software">
         There is not enough free space on this device for the full Wi-Fi software, so Wi-Fi links
         and some roaming extras will not be available on it. Nothing was changed.
+      </Callout>
+    );
+  if (state === "wifioff")
+    return (
+      <Callout tone="info" title="Wi-Fi software">
+        Wi-Fi is not turned on for this device yet. Turn Wi-Fi on first, then install the full Wi-Fi
+        software.{" "}
+        <a
+          href={"/settings/" + encodeURIComponent(device.id) + "?page=wireless"}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            navigate("/settings/" + encodeURIComponent(device.id) + "?page=wireless");
+          }}
+        >
+          Open Wireless settings
+        </a>
+      </Callout>
+    );
+  if (state === "blocked")
+    return (
+      <Callout tone="info" title="Wi-Fi software">
+        The full Wi-Fi software cannot be installed on this device right now: {sentence(blocker)}{" "}
+        Nothing was changed.
       </Callout>
     );
   if (state === "done")
