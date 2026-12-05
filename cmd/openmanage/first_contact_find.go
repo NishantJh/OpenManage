@@ -250,6 +250,9 @@ func (a *app) reAdoptDevice(ctx context.Context, userID, deviceID string, req bo
 	}
 	defer a.invalidateNetworkState()
 	if err == nil {
+		err = bumpStateVersion(ctx, tx)
+	}
+	if err == nil {
 		err = insertAuditEvent(ctx, tx, userID, "device.re_adopted", "device", d.ID, map[string]string{
 			"host_key_fingerprint": req.ExpectedFingerprint, "address": req.Address,
 		})

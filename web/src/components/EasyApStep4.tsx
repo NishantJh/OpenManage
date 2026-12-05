@@ -19,12 +19,15 @@ export type CheckStep = { key: string; label: string; ok: boolean; reason?: stri
 
 // A factory-fresh device has an empty root password: offer to set a strong one, shown once.
 function RootPasswordPrompt({ deviceId }: { deviceId: string }) {
-  const [state, setState] = useState<"checking" | "none" | "needed" | "done">("checking");
+  const [state, setState] = useState<"checking" | "none" | "needed" | "failed" | "done">(
+    "checking",
+  );
   const [password, setPassword] = useState("");
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
     apiJSON<{ password_set: boolean }>(
@@ -34,23 +37,24 @@ function RootPasswordPrompt({ deviceId }: { deviceId: string }) {
       "Could not check the device password.",
     )
       .then((r) => live && setState(r.password_set ? "none" : "needed"))
-      .catch(() => live && setState("none"));
+      .catch(() => live && setState("failed"));
     return () => {
       live = false;
     };
-  }, [deviceId]);
+  }, [deviceId, tries]);
 
   async function setIt() {
     setBusy(true);
     setErr("");
     try {
-      const r = await apiJSON<{ password_set: boolean; password?: string }>(
+      const r = await apiJSON<{ password_set: boolean; password?: string; warning?: string }>(
         "/api/first-contact/root-password",
         "POST",
         { device_id: deviceId, set: true },
         "Could not set the device password.",
       );
       if (r.password) setPassword(r.password);
+      if (r.warning) setErr(r.warning);
       setState("done");
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not set the device password.");
@@ -59,6 +63,25 @@ function RootPasswordPrompt({ deviceId }: { deviceId: string }) {
     }
   }
 
+  if (state === "failed") {
+    return (
+      <Callout tone="warn" title="Could not check the device password">
+        <p>
+          A new device may still have no password. Check again, or set one in the device web page
+          (System, then Administration).
+        </p>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setState("checking");
+            setTries((n) => n + 1);
+          }}
+        >
+          Check again
+        </Button>
+      </Callout>
+    );
+  }
   if (state === "needed") {
     return (
       <Callout tone="warn" title="This device has no password yet">
@@ -80,6 +103,7 @@ function RootPasswordPrompt({ deviceId }: { deviceId: string }) {
         <p>
           Use it with the user name <code>root</code> on the device web page. It is not shown again.
         </p>
+        {err && <p>{err}</p>}
         <SecretOnceCard value={password} saved={saved} onSaved={setSaved} />
       </Callout>
     );

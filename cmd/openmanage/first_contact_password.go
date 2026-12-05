@@ -56,12 +56,18 @@ func (a *app) firstContactRootPasswordHandler(w http.ResponseWriter, r *http.Req
 		writeError(w, http.StatusBadGateway, "the device did not accept the password")
 		return
 	}
+	// The write succeeded, so the password is returned even if the read-back fails: a retry
+	// would see a password set and could never show this one again.
+	warning := ""
 	if res := session.run(opRootPasswordState); res.Status != "ok" || !strings.Contains(res.Output, "root_password_set=yes") {
-		writeError(w, http.StatusBadGateway, "could not confirm the password was set")
-		return
+		warning = "OpenManage could not confirm the password. Save it, then try signing in to the device web page with it."
 	}
 	actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	a.fcAudit(actx, user.ID, "first_contact.root_password", "device", in.DeviceID, map[string]any{})
-	writeJSON(w, http.StatusOK, map[string]any{"password_set": true, "password": password})
+	out := map[string]any{"password_set": true, "password": password}
+	if warning != "" {
+		out["warning"] = warning
+	}
+	writeJSON(w, http.StatusOK, out)
 }
