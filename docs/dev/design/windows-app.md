@@ -1,6 +1,6 @@
 # Windows app: portable and installer
 
-Status: plan, 2026-12-04. Nothing built yet. Launch is 2026-12-05.
+Status: 2026-12-05. W1-W6 built (portable zip, service, installer). W3 Sandbox test and a first real installer run are the owner's. Service runs as NetworkService (PostgreSQL refuses admin accounts); the setup code goes to `setup-code.txt` in the data folder (no console). The release workflow smoke-tests the silent install, restart, stop and uninstall on a GitHub runner.
 
 ## Today
 

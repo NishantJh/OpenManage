@@ -62,6 +62,17 @@ docker compose pull app && docker compose up -d
 
 Database changes run automatically when the new version starts. Your data lives in the `openmanage_db` volume, so an upgrade does not delete it.
 
+## Windows (installer, runs as a service)
+
+Use this for a Windows PC that stays on. Download `OpenManage-<version>-windows-x64-setup.exe` and `SHA256SUMS.txt` from the [Releases](https://github.com/NishantJh/OpenManage/releases) page, compare the hash, and run it as administrator. Windows may show "Windows protected your PC", because the build is not code-signed yet. Choose **More info**, then **Run anyway**.
+
+- **It runs by itself.** OpenManage installs as the Windows service "OpenManage" (starts with Windows, no sign-in needed) and brings its own PostgreSQL 17. It still stops when the PC sleeps.
+- **Setup code:** the one-time code is in `C:\ProgramData\OpenManage\setup-code.txt`. The Start menu item **OpenManage data and logs** opens that folder. Then open **Open OpenManage** and finish setup.
+- **Who can connect:** by default only this PC. Tick "Allow other devices on my network" in the installer to listen on port 8080 and open Windows Firewall for Private networks only.
+- **Your data** is in `C:\ProgramData\OpenManage`. Back it up, with your recovery key. Uninstalling keeps it unless you choose to delete it.
+- **Upgrade:** run the new setup over the old one. It stops the service, replaces the files and starts it again.
+- **Command line (advanced):** `openmanage.exe service install [--listen ADDR]` and `openmanage.exe service uninstall`, as administrator.
+
 ## Windows (portable zip)
 
 Use this if you want to run OpenManage directly on a Windows PC. The zip includes its own PostgreSQL 17, so you install nothing else.
