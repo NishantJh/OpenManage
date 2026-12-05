@@ -46,6 +46,7 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
   const [homeAssistantIP, setHomeAssistantIP] = useState("");
   const [nvrIP, setNVRIP] = useState("");
   const [nvrPorts, setNVRPorts] = useState("");
+  const [extraPinholes, setExtraPinholes] = useState("");
   const [accessPortsText, setAccessPortsText] = useState("");
   const [ackDisconnect, setAckDisconnect] = useState(false);
 
@@ -105,6 +106,7 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
       homeAssistantIP,
       nvrIP,
       nvrPorts,
+      extraPinholes,
       accessPorts,
       acknowledgeDisconnect: ackDisconnect,
     });
@@ -429,6 +431,34 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
                 <TextInput value={nvrPorts} placeholder="554" onChange={setNVRPorts} />
               </Field>
             </div>
+          )}
+          {preset === "custom" && (
+            <>
+              <div className="network-plan-checks">
+                <Checkbox checked={internet} onChange={setInternet} label="Internet access" />
+                <Checkbox
+                  checked={lanReach}
+                  onChange={setLANReach}
+                  label="This network may reach the Home Assistant and NVR addresses above"
+                />
+                <Checkbox
+                  checked={lanReaches}
+                  onChange={setLANReaches}
+                  label="The main LAN may reach this network"
+                />
+              </div>
+              <Field label="Your own rules (optional)">
+                <TextInput
+                  value={extraPinholes}
+                  placeholder="192.168.1.50:8123, 192.168.1.51:5353/udp"
+                  onChange={setExtraPinholes}
+                />
+              </Field>
+              <p className="muted">
+                Each entry lets this network start connections to one home address and port. The
+                whole home network is never opened.
+              </p>
+            </>
           )}
           <div className="ui-controls-row">
             <Button variant="primary" busy={busy} onClick={() => void buildAndAdvance()}>

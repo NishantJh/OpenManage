@@ -55,9 +55,12 @@ type Request struct {
 	LANReach   *bool  `json:"lan_reach,omitempty"`
 	LANReaches *bool  `json:"lan_reaches,omitempty"`
 	// Firewall pinhole targets, as in docs/vlans.md "Firewall rules per preset".
-	HomeAssistantIP       string             `json:"home_assistant_ip,omitempty"`
-	NVRIP                 string             `json:"nvr_ip,omitempty"`
-	NVRPorts              string             `json:"nvr_ports,omitempty"`
+	HomeAssistantIP string `json:"home_assistant_ip,omitempty"`
+	NVRIP           string `json:"nvr_ip,omitempty"`
+	NVRPorts        string `json:"nvr_ports,omitempty"`
+	// ExtraPinholes are the user's own LAN targets as "address:port[/tcp|udp]", comma
+	// separated (up to eight). Any preset except guest; this is how Custom adds its rules.
+	ExtraPinholes         string             `json:"extra_pinholes,omitempty"`
 	DNSServers            []ServiceTarget    `json:"dns_servers,omitempty"`
 	NTPServers            []ServiceTarget    `json:"ntp_servers,omitempty"`
 	DHCPServers           []ServiceTarget    `json:"dhcp_servers,omitempty"`
@@ -227,6 +230,13 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 	if msg != "" {
 		return Plan{}, msg
 	}
+	extraPinholes, msg := parseVLANExtraPinholes(req.ExtraPinholes)
+	if msg != "" {
+		return Plan{}, msg
+	}
+	if preset.Key == "guest" {
+		extraPinholes = nil // Guest stays locked: no path to the LAN.
+	}
 	dnsServers, msg := normalizeVLANServiceTargets(req.DNSServers, 53)
 	if msg != "" {
 		return Plan{}, msg
@@ -267,8 +277,8 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 	if preset.Key == "custom" && !preset.Internet && !preset.LANReach && !preset.LANReaches {
 		add("note", "custom_locked", "", "", "Custom starts with only the locked router rows and DNS, DHCP and NTP. Pick Internet or LAN access to add those rules.")
 	}
-	if preset.Key == "custom" && preset.LANReach && haIP == "" {
-		add("note", "custom_lan", "", "", "LAN access is limited to pinholes; add the Home Assistant address to create them. The whole LAN is never opened.")
+	if preset.Key == "custom" && preset.LANReach && haIP == "" && nvrIP == "" && len(extraPinholes) == 0 {
+		add("note", "custom_lan", "", "", "LAN access is limited to pinholes; add the Home Assistant address, an NVR address or your own pinholes to create them. The whole LAN is never opened.")
 	}
 
 	// V1 topology supplies readiness and the wired/wireless link verdicts.
@@ -503,7 +513,7 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 
 	// Build each device's change set.
 	fwOpts := FirewallOptions{
-		HAIP: haIP, NVRIP: nvrIP, NVRPorts: nvrPorts,
+		HAIP: haIP, NVRIP: nvrIP, NVRPorts: nvrPorts, Extra: extraPinholes,
 		DNS: dnsServers, NTP: ntpServers, DHCP: dhcpServers, Gateway: FirstHost(subnet),
 		AccessPorts: req.AccessPorts, AcknowledgeDisconnect: req.AcknowledgeDisconnect,
 	}
@@ -830,6 +840,7 @@ type FirewallOptions struct {
 	HAIP                  string
 	NVRIP                 string
 	NVRPorts              []int
+	Extra                 []ExtraPinhole
 	DNS                   []ServiceTarget
 	NTP                   []ServiceTarget
 	DHCP                  []ServiceTarget
@@ -1125,9 +1136,11 @@ func planFirewall(after Config, fw FirewallInfo, p Preset, name string, opts Fir
 		})
 		d.Summary = append(d.Summary, fmt.Sprintf("Add firewall zone %s (input and forward rejected; router settings locked off).", name))
 	}
-	addForwarding(after, fw, name, "wan", p.Internet, d)
+	// The main LAN and Internet zones are found from the router's own firewall, not
+	// assumed: a router may name them differently.
+	addForwarding(after, fw, name, zoneOfNetwork(fw, "wan", "wan6"), p.Internet, d)
 	if p.LANReaches {
-		addForwarding(after, fw, "lan", name, true, d)
+		addForwarding(after, fw, zoneOfNetwork(fw, "lan"), name, true, d)
 	}
 	addRule(after, name+"_dhcp", map[string]string{"src": name, "proto": "udp", "dest_port": "67", "target": "ACCEPT"}, d,
 		"Allow DHCP from the router.")
@@ -1149,13 +1162,82 @@ func planFirewall(after Config, fw FirewallInfo, p Preset, name string, opts Fir
 			}
 		}
 	}
-	if p.Key == "cameras" && opts.NVRIP != "" {
+	// Cameras always get the NVR pinhole when one is chosen. Custom gets it when its
+	// "may reach chosen targets" choice is on, like Home Assistant above.
+	if (p.Key == "cameras" || (p.Key == "custom" && p.LANReach)) && opts.NVRIP != "" {
 		for _, port := range opts.NVRPorts {
 			addRule(after, name+"_nvr_"+strconv.Itoa(port), map[string]string{
 				"src": name, "dest_ip": opts.NVRIP, "proto": "tcp", "dest_port": strconv.Itoa(port), "target": "ACCEPT",
 			}, d, fmt.Sprintf("Allow cameras to the NVR at %s (port %d).", opts.NVRIP, port))
 		}
 	}
+	for i, e := range opts.Extra {
+		addRule(after, name+"_pin_"+strconv.Itoa(i+1), map[string]string{
+			"src": name, "dest_ip": e.Address, "proto": e.Proto, "dest_port": strconv.Itoa(e.Port), "target": "ACCEPT",
+		}, d, fmt.Sprintf("Allow this network to %s (%s port %d).", e.Address, e.Proto, e.Port))
+	}
+}
+
+// ExtraPinhole is one user-chosen LAN target for a new network.
+type ExtraPinhole struct {
+	Address string
+	Port    int
+	Proto   string
+}
+
+// parseVLANExtraPinholes reads "address:port[/tcp|udp]" entries, comma or newline
+// separated. Empty is valid. Addresses must be private IPv4, so a typo cannot open a
+// path to the Internet.
+func parseVLANExtraPinholes(raw string) ([]ExtraPinhole, string) {
+	fields := strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == '\n' || r == ';' })
+	var out []ExtraPinhole
+	seen := map[string]bool{}
+	for _, f := range fields {
+		f = strings.TrimSpace(f)
+		if f == "" {
+			continue
+		}
+		proto := "tcp"
+		if i := strings.LastIndex(f, "/"); i >= 0 {
+			proto = strings.ToLower(strings.TrimSpace(f[i+1:]))
+			f = strings.TrimSpace(f[:i])
+		}
+		if proto != "tcp" && proto != "udp" {
+			return nil, "own pinholes use tcp or udp, like 192.168.1.50:8123/tcp"
+		}
+		host, portText, ok := strings.Cut(f, ":")
+		port, err := strconv.Atoi(strings.TrimSpace(portText))
+		if !ok || err != nil || port < 1 || port > 65535 {
+			return nil, "own pinholes look like 192.168.1.50:8123 or 192.168.1.50:5353/udp"
+		}
+		ip, msg := parseVLANAddress(host)
+		if msg != "" || ip == "" {
+			return nil, "own pinhole addresses must be private IPv4 addresses"
+		}
+		key := ip + ":" + portText + "/" + proto
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, ExtraPinhole{Address: ip, Port: port, Proto: proto})
+		if len(out) > 8 {
+			return nil, "at most eight own pinholes"
+		}
+	}
+	return out, ""
+}
+
+// zoneOfNetwork names the firewall zone that carries one of the given networks, falling
+// back to the first network name (the OpenWrt default zone name).
+func zoneOfNetwork(fw FirewallInfo, networks ...string) string {
+	for _, n := range networks {
+		for _, z := range fw.Zones {
+			if containsToken(z.Networks, n) {
+				return z.Name
+			}
+		}
+	}
+	return networks[0]
 }
 
 // addVLANServiceRules allows one user-run service server (DNS, NTP or DHCP) on its

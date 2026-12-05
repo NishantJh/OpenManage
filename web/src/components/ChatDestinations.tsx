@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import { focusAttr } from "../focus";
+import GuestBotDevices from "./GuestBotDevices";
 import type { BotChatRole, ChatDestination, GuestBotStatus, MonitoringSettings } from "../types";
 import { Button, Callout, DataTable, Field, Menu, Select, TextInput, useConfirm } from "./ui";
 
@@ -676,6 +677,7 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
           </Button>
         </Callout>
       ) : null}
+      <GuestBotDevices />
       {items
         .filter((d) => d.token_rejected && !d.disabled)
         .map((d) => (

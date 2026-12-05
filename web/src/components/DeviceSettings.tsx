@@ -56,6 +56,7 @@ import {
 import SettingInput from "../settings/SettingInput";
 import SectionList from "../settings/SectionList";
 import OpenPortCard from "../settings/OpenPortCard";
+import DeviceSecretsCard from "./DeviceSecretsCard";
 import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
 import SettingsHistory from "../settings/SettingsHistory";
 import { sectionBand } from "./deviceRadios";
@@ -933,6 +934,15 @@ export default function DeviceSettings({
               <>
                 {current?.key === "wireless" && settings.wifi_capabilities?.wpad_reason && (
                   <Callout tone="info">{settings.wifi_capabilities.wpad_reason}</Callout>
+                )}
+                {role === "admin" && current?.key === "system" && selectedDevice && (
+                  <DeviceSecretsCard
+                    deviceId={deviceId}
+                    deviceName={selectedDevice.name}
+                    settings={settings}
+                    simple={simple}
+                    onChanged={() => void refreshSettings(true)}
+                  />
                 )}
                 {!simple && role === "admin" && current?.key === "system" && (
                   <>

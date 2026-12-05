@@ -43,6 +43,7 @@ import IpamTidy from "./IpamTidy";
 import IpamReservationHistory from "./IpamReservationHistory";
 import IpamPlanPanel, { PlanAutoRules } from "./IpamPlan";
 import IpamCheckQueue from "./IpamCheckQueue";
+import IpamApOnlyTools from "./IpamApOnlyTools";
 import IpamConflictFix from "./IpamConflictFix";
 import "./ipam.css";
 import IpamReservations, { type ReservationDraft } from "./IpamReservations";
@@ -546,6 +547,7 @@ export default function Ipam({
             onDone={() => void load()}
             onReserve={reserve}
           />
+          {isAdmin && <IpamApOnlyTools />}
           {view && view.conflicts.some((c) => c.severity === "note") && (
             <details>
               <summary className="muted">
