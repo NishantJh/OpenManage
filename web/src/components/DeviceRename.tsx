@@ -64,7 +64,7 @@ export default function DeviceRename({
         value={name}
         onChange={setName}
         maxLength={128}
-        ariaLabel="Device name"
+        ariaLabel="Device name (what you want to call it)"
       />
       <Button size="sm" type="submit" disabled={busy || !name.trim()}>
         {busy ? "Saving…" : "Save name"}

@@ -469,7 +469,7 @@ export default function AddApWizard({
               exactly this key.
             </small>
           </div>
-          <Field label="Name" help="Optional.">
+          <Field label="Device name (what you want to call it)" help="Optional.">
             <TextInput
               value={name}
               onChange={setName}
