@@ -48,15 +48,36 @@ describe("ChannelPicker", () => {
     const html = view({ dfsAllowed: false, simple: false });
     expect(html).toContain('aria-label="Channel 100, radar check about 1 minute"');
     expect(html).toContain('disabled=""');
-    expect(html).toContain("DFS channels are disabled");
-    expect(html).toContain("Allow DFS channels");
+    expect(html).toContain("switched off");
+  });
+
+  it("offers a one-click prompt to turn DFS on when the switch is off, in Simple and Expert", () => {
+    for (const simple of [true, false]) {
+      const html = view({ dfsAllowed: false, simple, onAllowDfs: () => {} });
+      expect(html).toContain("Turn on DFS channels");
+      expect(html).toContain("radio stays silent for about a minute");
+    }
+    expect(view({ dfsAllowed: true, onAllowDfs: () => {} })).not.toContain("Turn on DFS channels");
+    expect(view({ dfsAllowed: false, dfsRegion: "UNSET", onAllowDfs: () => {} })).not.toContain(
+      "Turn on DFS channels",
+    );
+  });
+
+  it("shows the fix slot instead of the bare no-rules line when one is given", () => {
+    const html = view({
+      dfsAllowed: true,
+      dfsRegion: "UNSET",
+      rulesSlot: createElement("div", { className: "slot-here" }, "Share a solution on GitHub"),
+    });
+    expect(html).toContain("Share a solution on GitHub");
+    expect(html).not.toContain("DFS-UNSET");
   });
 
   it("hides DFS channels in Simple when the country has no radar rules", () => {
     const html = view({ dfsAllowed: true, simple: true, dfsRegion: "UNSET", dfsNote: "" });
     expect(html).toContain("Channel 36");
     expect(html).not.toContain("Channel 100");
-    expect(html).toContain("DFS is not available with your country setting. A fix is planned.");
+    expect(html).toContain("DFS is not available with your country setting.");
   });
 
   it("shows the DFS-UNSET fact and disables DFS channels in Expert", () => {

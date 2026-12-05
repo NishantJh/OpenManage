@@ -26,6 +26,7 @@ import HomeAssistantSettings from "./HomeAssistantSettings";
 import HomeAssistantPlacement from "./HomeAssistantPlacement";
 import UsersSection from "./UsersSection";
 import StatusLogsCard from "./devices/StatusLogsCard";
+import UpdateCard from "./UpdateCard";
 import type { SettingsTab } from "./SettingsLink";
 
 const tabs: { key: SettingsTab; label: string; icon: ReactNode }[] = [
@@ -189,6 +190,9 @@ export default function AppSettings({
           </section>
           <section className="audit-section">
             <StatusLogsCard />
+          </section>
+          <section className="audit-section">
+            <UpdateCard />
           </section>
         </>
       )}

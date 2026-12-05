@@ -153,6 +153,7 @@ jobs:
           cache-from: type=registry,ref=ghcr.io/nishantjh/openmanage:buildcache
           cache-to: type=registry,ref=ghcr.io/nishantjh/openmanage:buildcache,mode=min
           provenance: mode=max
+          build-args: VERSION=${{ steps.tip.outputs.version || 'dev' }}
       # Keyless signature on the digest, bound to this workflow run (verify command: README).
       - name: Sign the image
         if: steps.seen.outputs.skip != 'true'

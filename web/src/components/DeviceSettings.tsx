@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { apiJSON } from "../api";
 import type {
+  AutoChannelSettings,
   AutoChannelStatus,
   ConfigChangeBatchRecord,
   Device,
@@ -57,6 +58,7 @@ import OpenPortCard from "../settings/OpenPortCard";
 import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
 import SettingsHistory from "../settings/SettingsHistory";
 import { sectionBand } from "./deviceRadios";
+import { DfsRulesCard } from "./DfsRulesCard";
 import { matchesSectionQuery, replacesDefaultRoute } from "../settings/sectionUtils";
 import {
   deviceFromPath,
@@ -125,8 +127,13 @@ export default function DeviceSettings({
   const [dfs, setDfs] = useState<{
     unlocked: boolean;
     allowed: boolean;
-    regions: Record<string, { region: string; note: string }>;
-  }>({ unlocked: false, allowed: false, regions: {} });
+    settings: AutoChannelSettings | null;
+    regions: Record<
+      string,
+      { region: string; note: string; country: string; fix: string; issueUrl: string }
+    >;
+  }>({ unlocked: false, allowed: false, settings: null, regions: {} });
+  const [dfsSwitchBusy, setDfsSwitchBusy] = useState(false);
   // Stops the batch status poll when this page unmounts.
   const pollAbort = useRef(new AbortController());
   useEffect(() => {
@@ -134,6 +141,7 @@ export default function DeviceSettings({
     pollAbort.current = ctl;
     return () => ctl.abort();
   }, []);
+  const [dfsReload, setDfsReload] = useState(0);
   useEffect(() => {
     if (role !== "admin") return;
     let alive = true;
@@ -145,18 +153,62 @@ export default function DeviceSettings({
     )
       .then((s) => {
         if (!alive) return;
-        const regions: Record<string, { region: string; note: string }> = {};
+        const regions: Record<
+          string,
+          { region: string; note: string; country: string; fix: string; issueUrl: string }
+        > = {};
         for (const r of s.radios) {
           if (r.device_id === deviceId && r.dfs_region)
-            regions[r.radio] = { region: r.dfs_region, note: r.dfs_note ?? "" };
+            regions[r.radio] = {
+              region: r.dfs_region,
+              note: r.dfs_note ?? "",
+              country: r.country ?? "",
+              fix: r.dfs_fix ?? "",
+              issueUrl: r.dfs_issue_url ?? "",
+            };
         }
-        setDfs({ unlocked: s.dfs_unlocked, allowed: s.settings.allow_dfs, regions });
+        setDfs({
+          unlocked: s.dfs_unlocked,
+          allowed: s.settings.allow_dfs,
+          settings: s.settings,
+          regions,
+        });
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [role, deviceId]);
+  }, [role, deviceId, dfsReload]);
+  // Turns on the one admin "Allow DFS channels" switch from the channel picker, keeping every
+  // other auto channel option exactly as it is.
+  async function allowDfsChannels() {
+    const cur = dfs.settings;
+    if (!cur) return;
+    setDfsSwitchBusy(true);
+    try {
+      await apiJSON(
+        "/api/wifi/auto-channel",
+        "PUT",
+        {
+          enabled: cur.enabled,
+          allow_dfs: true,
+          quiet_enabled: cur.quiet_enabled,
+          quiet_start: cur.quiet_start,
+          quiet_end: cur.quiet_end,
+          acknowledged_drop: false,
+        },
+        "Could not turn on DFS channels",
+      );
+      setDfsReload((n) => n + 1);
+    } catch (e) {
+      setMessage({
+        text: e instanceof Error ? e.message : "Could not turn on DFS channels",
+        tone: "error",
+      });
+    } finally {
+      setDfsSwitchBusy(false);
+    }
+  }
   const [ackDisruption, setAckDisruption] = useState(false),
     [ackRouterMove, setAckRouterMove] = useState(false),
     [busy, setBusy] = useState(false),
@@ -996,6 +1048,23 @@ export default function DeviceSettings({
                                       (dfs.unlocked ? "unknown" : undefined)
                                     }
                                     dfsNote={dfs.regions[f.section]?.note}
+                                    onAllowDfs={() => void allowDfsChannels()}
+                                    allowDfsBusy={dfsSwitchBusy}
+                                    rulesSlot={
+                                      dfs.regions[f.section]?.fix ? (
+                                        <DfsRulesCard
+                                          deviceId={deviceId}
+                                          deviceName={
+                                            devices.find((d) => d.id === deviceId)?.name ?? ""
+                                          }
+                                          country={dfs.regions[f.section].country}
+                                          fix={dfs.regions[f.section].fix}
+                                          issueUrl={dfs.regions[f.section].issueUrl}
+                                          simple={simple}
+                                          onChanged={() => setDfsReload((n) => n + 1)}
+                                        />
+                                      ) : undefined
+                                    }
                                     onChange={(value) => {
                                       setDrafts((d) => ({ ...d, [f.key]: value }));
                                       setPreview(null);
