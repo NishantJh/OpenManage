@@ -275,8 +275,9 @@ func TestBatchApplyLimit(t *testing.T) {
 	if batchWantsDFSWindow([]configBatchItem{{Setting: "wireless.radio1.channel", NewValue: "36"}}, true) {
 		t.Fatal("non-DFS channel asked for the DFS window")
 	}
-	// The gate is closed in this build, so the normal response limit still applies.
-	if got := batchApplyLimit(dfs); got != configBatchApplyTimeout {
+	// The gate is open in this build, so the DFS window plus one minute is the limit; the
+	// closed-gate limit is the normal response limit.
+	if got := batchApplyLimitFor(dfs, false); got != configBatchApplyTimeout {
 		t.Fatalf("closed gate limit = %v", got)
 	}
 	// With the gate open the DFS window plus one minute is the limit.

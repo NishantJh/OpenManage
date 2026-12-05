@@ -1,0 +1,15 @@
+[
+  {
+    "country": "IN",
+    "name": "India",
+    "region": "ETSI",
+    "state": "verified",
+    "rule": "G.S.R. 1048(E), 22 Oct 2018, rule 3: DFS and/or TPC mandatory in 5250-5350 and 5470-5725 MHz",
+    "rule_url": "https://indiacode.ecourtsindia.com/rules/the-use-of-wireless-access-system-including-radio-local-area-network-b289ae20/",
+    "region_source": "TEC essential requirements TEC5943418 accept ETSI EN 301 893 or FCC 15.407; India names no radar table of its own, so DFS-ETSI (CAC 60 s, channel move 10 s, non-occupancy 30 min)",
+    "tpc": "TPC is optional below 500 mW e.i.r.p.; the regulatory database already limits power to the gazette values",
+    "reviewer": "Nishant",
+    "reviewed": "2026-12-05",
+    "upstream": "https://lists.infradead.org/pipermail/wireless-regdb/2025-July/001756.html"
+  }
+]

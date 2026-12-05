@@ -1,5 +1,5 @@
 name: Release Windows
-# Builds the portable Windows zip (openmanage.exe + bundled PostgreSQL 17) on version tags.
+# Builds the portable Windows zip and the installer (openmanage.exe + bundled PostgreSQL 17) on version tags.
 # workflow_dispatch builds and smoke-tests only (no release upload); use it to pin the
 # PostgreSQL checksum in packaging/windows/postgres.txt.
 on:
@@ -111,11 +111,48 @@ jobs:
           $h = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLower()
           "$h  $name" | Out-File -Encoding ascii dist/SHA256SUMS.txt
           Get-Content dist/SHA256SUMS.txt
+      - name: Build installer
+        run: |
+          # Inno Setup 6 is preinstalled on windows-latest; install a pinned one only if missing.
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --version 6.4.3 --no-progress -y }
+          $ver = $env:REF_NAME -replace '^v', ''
+          if ($env:REF_NAME -notmatch '^v[0-9A-Za-z._-]+$') { $ver = 'dev' }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "/DStageDir=$((Resolve-Path stage/OpenManage).Path)" "/DOutDir=$((Resolve-Path dist).Path)" packaging/windows/openmanage.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
+          Get-ChildItem dist/*-setup.exe | ForEach-Object { $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); "$h  $($_.Name)" | Out-File -Append -Encoding ascii dist/SHA256SUMS.txt }
+          Get-Content dist/SHA256SUMS.txt
+      - name: Installer smoke test (silent install, service healthy, restart, uninstall)
+        run: |
+          $setup = (Get-ChildItem dist/*-setup.exe | Select-Object -First 1).FullName
+          function Wait-Healthy {
+            for ($i = 0; $i -lt 120; $i++) {
+              try { if ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8080/api/healthz -TimeoutSec 3).StatusCode -eq 200) { return } } catch {}
+              Start-Sleep 1
+            }
+            Get-Content "$env:ProgramData/OpenManage/app.log", "$env:ProgramData/OpenManage/pg.log" -ErrorAction SilentlyContinue | Write-Host
+            throw 'OpenManage service did not become healthy in 120 s'
+          }
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$PWD/setup.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content setup.log | Write-Host; throw "setup exit $($p.ExitCode)" }
+          $svc = Get-Service OpenManage
+          if ($svc.StartType -ne 'Automatic') { throw "start type $($svc.StartType)" }
+          Wait-Healthy
+          if (-not (Test-Path "$env:ProgramData/OpenManage/setup-code.txt")) { throw 'setup-code.txt missing' }
+          Restart-Service OpenManage
+          Wait-Healthy
+          Stop-Service OpenManage
+          Start-Sleep 5
+          if (Get-Process postgres -ErrorAction SilentlyContinue) { throw 'Postgres still running after service stop' }
+          $u = Get-ChildItem "${env:ProgramFiles}/OpenManage/unins*.exe" | Select-Object -First 1
+          Start-Process $u.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          if (Get-Service OpenManage -ErrorAction SilentlyContinue) { throw 'service still registered after uninstall' }
+          if (-not (Test-Path "$env:ProgramData/OpenManage")) { throw 'data folder was deleted by a silent uninstall' }
       - name: Upload to the GitHub release
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view $env:REF_NAME 2>$null
-          if ($LASTEXITCODE -ne 0) { gh release create $env:REF_NAME --title $env:REF_NAME --notes "Windows portable zip: unzip, run openmanage.exe. See docs/install.md." }
-          gh release upload $env:REF_NAME (Get-ChildItem dist/*.zip) dist/SHA256SUMS.txt --clobber
+          if ($LASTEXITCODE -ne 0) { gh release create $env:REF_NAME --title $env:REF_NAME --notes "Windows: setup.exe (service) or portable zip. See docs/install.md." }
+          gh release upload $env:REF_NAME (Get-ChildItem dist/*.zip) (Get-ChildItem dist/*-setup.exe) dist/SHA256SUMS.txt --clobber

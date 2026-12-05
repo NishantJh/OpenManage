@@ -475,6 +475,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/wifi/auto-channel", a.autoChannelStatus)
 	handle("PUT /api/wifi/auto-channel", a.updateAutoChannel)
 	handle("POST /api/wifi/auto-channel/preview", a.previewAutoChannel)
+	handle("GET /api/devices/{id}/wifi/dfs-rules", a.deviceDFSRulesStatus)
+	handleLong("POST /api/devices/{id}/wifi/dfs-rules", 3*time.Minute, a.deviceDFSRulesApply)
 	handle("GET /api/wifi/auto-channel/preview/{id}", a.getAutoChannelPreview)
 	handleLong("POST /api/wifi/auto-channel/changes/{id}/revert", acRequestTimeout, a.revertAutoChannel)
 	handle("POST /api/wifi/roaming-profile/preview", a.previewRoamingProfile)
@@ -693,9 +695,17 @@ func main() {
 	if handled, code := runKeyRotationCommand(os.Args[1:], os.Stdout, os.Stderr); handled {
 		os.Exit(code)
 	}
+	// Windows service commands (service install|uninstall|run); a no-op elsewhere.
+	if handled, code := runServiceCommand(os.Args[1:], os.Stdout, os.Stderr); handled {
+		os.Exit(code)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	runApp(ctx)
+}
 
+// runApp runs the whole app until ctx is cancelled. The Windows service calls it too.
+func runApp(ctx context.Context) {
 	dsn := env("DATABASE_URL", "postgres://openmanage:openmanage@localhost:5432/openmanage?sslmode=disable")
 	// Windows zip: start the bundled PostgreSQL when DATABASE_URL is unset (bundled.go).
 	bundledConn, stopBundled, bundledErr := setupBundledMode(ctx)
@@ -811,7 +821,7 @@ func main() {
 	}
 	go func() {
 		log.Printf("OpenManage listening on %s", srv.Addr)
-		if bundledConn != "" {
+		if bundledConn != "" && !runningAsService {
 			go openBrowserOnce(dataDir(), "http://"+browserHost(srv.Addr))
 		}
 		if e := srv.ListenAndServe(); e != nil && !errors.Is(e, http.ErrServerClosed) {

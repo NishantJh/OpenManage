@@ -262,6 +262,9 @@ type wifiReadback struct {
 	Hostapd  int // hostapd ubus objects, one per AP interface
 	BSSTrans int // of those, objects that offer BSS transition requests
 	OK       bool
+	// Off is set on a baseline when Wi-Fi is down because the configuration turns every radio
+	// off (a fresh device). There is nothing to lose or to read back, so the swap is allowed.
+	Off bool
 }
 
 var wifiReadbackPattern = regexp.MustCompile(`^up=(\d{1,3}) hostapd=(\d{1,3}) bss=(\d{1,3})$`)
@@ -280,10 +283,56 @@ func parseWifiReadback(line string) wifiReadback {
 // wifiReadbackGood: Wi-Fi is at least as up as before, every AP interface has a
 // hostapd object, and (for the new build) each of them offers BSS transition.
 func wifiReadbackGood(now, baseline wifiReadback, needTransition bool) bool {
+	if baseline.Off {
+		return now.OK
+	}
 	if !now.OK || !baseline.OK || now.Hostapd < 1 || now.Hostapd < baseline.Hostapd || now.Up < baseline.Up {
 		return false
 	}
 	return !needTransition || now.BSSTrans >= now.Hostapd
+}
+
+// wifiOffByConfig reports whether the wireless config leaves no network switched on: every
+// wifi-iface is disabled, or sits on a disabled radio. An empty config counts as off. A fresh
+// OpenWrt ships this way, and a swap there cannot cut anything off.
+func wifiOffByConfig(wirelessLines []string) bool {
+	type sec struct{ typ, device, disabled string }
+	secs := map[string]*sec{}
+	for _, line := range wirelessLines {
+		key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
+		rest, found := strings.CutPrefix(key, "wireless.")
+		if !ok || !found || rest == "" {
+			continue
+		}
+		value = strings.Trim(value, "'\"")
+		name, opt, _ := strings.Cut(rest, ".")
+		s := secs[name]
+		if s == nil {
+			if len(secs) >= 64 {
+				continue
+			}
+			s = &sec{}
+			secs[name] = s
+		}
+		switch opt {
+		case "":
+			s.typ = value
+		case "device":
+			s.device = value
+		case "disabled":
+			s.disabled = value
+		}
+	}
+	for _, s := range secs {
+		if s.typ != "wifi-iface" || s.disabled == "1" {
+			continue
+		}
+		if d := secs[s.device]; d != nil && d.disabled == "1" {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 // ---- uplink heuristic ----
@@ -696,6 +745,7 @@ apk_unpin() {
 for f in "$D/$1"/*.apk; do n=${f##*/}; n=${n%_*}; sed -i "s|^$n><.*|$n|" @WORLD@; done
 sed -i "/^!$2\$/d" @WORLD@
 }
+WIFI_OFF=0 # set to 1 by OpenManage when every radio is off in the config (fresh device)
 do_swap() { @SWAP@; }
 do_back() { @BACK@; }
 wifi_restart() { /etc/init.d/wpad restart >/dev/null 2>&1; sleep 2; wifi reload >/dev/null 2>&1; }
@@ -703,6 +753,7 @@ wifi_restart() { /etc/init.d/wpad restart >/dev/null 2>&1; sleep 2; wifi reload 
 # A 5 GHz radio on a DFS channel listens for at least 60 s (longer on weather-radar
 # channels) before it transmits, so 60 s would roll back swaps that worked.
 settle() {
+if [ "$WIFI_OFF" = 1 ] && [ "$BASE_H" -lt 1 ] && [ "$BASE_UP" -lt 1 ]; then return 0; fi
 i=0
 while [ "$i" -lt 38 ]; do
 rb

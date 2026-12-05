@@ -109,6 +109,8 @@ Device page tabs (Expert; Status and Tools built 2026-11-24): Overview · Settin
 
 ### 1.4 Where each planned feature goes
 
+
+Windows service (2026-12-05): no new page. Service mode has no console, so the first-run setup page still asks for the setup code, and the code is in `setup-code.txt` in the data folder (Start menu: OpenManage data and logs). The installer opens the existing setup page once the app answers.
 Page gap token (2026-12-03): every page stacks its blocks (header, tabs, banners, cards, stat-tile grids, tables, callouts) with one `--page-gap`, owned by `.content` / `.ui-page-stack`; Time in rooms gets By room / By device subheads. Details and guard rule (p) in [ui.md](ui.md) spacing row.
 Dialog layers (2026-11-26): confirm prompts (`Modal confirm`, `--z-confirm` 65) always sit above wizards and sheets (60), below toasts (70); fixes the password prompt hiding behind Add device ([ui.md](ui.md)).
 Add access point wizard (`AddApWizard.tsx` + `AddWizardMeshStep.tsx`, **MJ2 built dark**): steps are `Find the device` -> `Confirm and sign in` -> `Where it is plugged in` (APs) -> `Join a mesh` (APs when gate is open and another AP exists: No / Join group / Start new, Cable or Wi-Fi, partner AP + room name, plan, Done hand-off to `SetupPreview` / `RoamingProfile` / `LinkByWifiCard` in the same `FlowShell`, growing the step count by the chosen steps only) -> `RADIUS` (when enabled). See [ui.md](ui.md) 12 item 6a.
