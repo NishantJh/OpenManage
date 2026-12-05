@@ -777,3 +777,33 @@ func (a *app) attentionHTTPSCertItems(ctx context.Context, now time.Time) ([]att
 	}
 	return out, rows.Err()
 }
+
+// attentionGuestBotItems raises a problem for each Telegram bot whose token Telegram
+// rejected. A bad token cannot send a Telegram reply, so the app is the only place to say it.
+func (a *app) attentionGuestBotItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
+	rows, err := a.db.Query(ctx, `SELECT id::text, label, token_rejected_at FROM chat_destinations
+		WHERE kind='telegram' AND NOT disabled AND accept_commands AND token_rejected_at IS NOT NULL
+		ORDER BY label, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []attentionItem{}
+	for rows.Next() {
+		var id, label string
+		var at time.Time
+		if err := rows.Scan(&id, &label, &at); err != nil {
+			return nil, err
+		}
+		out = append(out, attentionItem{
+			Key:      "guest_bot_token:" + id,
+			Severity: "problem",
+			Source:   "guest_bot",
+			Title:    "Telegram rejected the bot token",
+			Detail:   "The bot \"" + label + "\" cannot receive commands. Paste a new token from BotFather to turn it back on.",
+			Since:    at,
+			Action:   attentionAction{Kind: "navigate", Path: "/preferences", Label: "Open bot settings"},
+		})
+	}
+	return out, rows.Err()
+}

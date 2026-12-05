@@ -147,7 +147,7 @@ func (a *app) syncGuestBotPollers(ctx context.Context) {
 	enabled := map[string]bool{}
 	if !killed {
 		rows, err := a.db.Query(ctx, `SELECT id::text FROM chat_destinations
-			WHERE kind='telegram' AND NOT disabled AND accept_commands ORDER BY id`)
+			WHERE kind='telegram' AND NOT disabled AND accept_commands AND token_rejected_at IS NULL ORDER BY id`)
 		if err != nil {
 			log.Printf("guest bot: could not list enabled destinations; stopping every poller")
 			m.stopAll()
@@ -210,6 +210,16 @@ func (a *app) runGuestBotPoller(ctx context.Context, destinationID string, handl
 		}
 		updates, err := telegramBotGetUpdates(ctx, client, telegramAPIBase, token, offset)
 		if ctx.Err() != nil {
+			return
+		}
+		if errors.Is(err, errBotTokenRejected) {
+			// A bad token cannot send a reply, so say so in the app and stop polling. Saving a
+			// new token clears the mark and the supervisor starts the poller again.
+			log.Printf("guest bot %s: %v; stopping this poller", destinationID, err)
+			if _, e := a.db.Exec(context.WithoutCancel(ctx), `UPDATE chat_destinations SET token_rejected_at=NOW() WHERE id=$1 AND token_rejected_at IS NULL`, destinationID); e != nil {
+				log.Printf("guest bot %s: could not record the rejected token", destinationID)
+			}
+			a.attention.invalidate()
 			return
 		}
 		if err != nil {
@@ -1053,9 +1063,9 @@ func (a *app) putGuestBot(w http.ResponseWriter, r *http.Request) {
 	a.signalGuestBotReload()
 	expired := 0
 	if *in.Killed {
-		// Stop first, then clean up. The sweep is bounded so a slow device cannot hold the
+		// Stop first, then clean up. The sweep is bounded (75s, inside the route's 90s handleLong budget so the reply still goes out) so a slow device cannot hold the
 		// request forever; any row left behind is still selected by the expiry loop.
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 75*time.Second)
 		expired = a.expireBotGuestKeys(ctx)
 		if guestBotCreateUnlocked {
 			a.expireBotGuestNetworks(ctx, true)

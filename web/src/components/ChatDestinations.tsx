@@ -675,6 +675,14 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
           </Button>
         </Callout>
       ) : null}
+      {items
+        .filter((d) => d.token_rejected && !d.disabled)
+        .map((d) => (
+          <Callout key={d.id} tone="error">
+            Telegram rejected the bot token for {d.label}, so it stopped listening. Paste a new
+            token from BotFather to turn it back on.
+          </Callout>
+        ))}
       {loading ? (
         <small>Loading...</small>
       ) : items.length === 0 ? (
