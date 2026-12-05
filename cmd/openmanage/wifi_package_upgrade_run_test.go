@@ -671,3 +671,24 @@ func TestWifiPreflightRefreshesListsOnFreshApk(t *testing.T) {
 		t.Fatalf("simulation must pass after a list refresh: %+v", res.Checks)
 	}
 }
+
+// The preview must stay read-only: no apk update, and a missing list is a warning, not a write.
+func TestWifiPreviewDoesNotRefreshLists(t *testing.T) {
+	f := newFakeWifiAP("apk")
+	f.driftNeedsLists = true
+	dial := startFakeSSH(t, f.handle)
+	session, err := dial()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	pf, msg := wifiPackagePreflight(session, "", false)
+	if msg != "" || f.called("feeds") {
+		t.Fatalf("preview wrote: %q %v", msg, f.calls)
+	}
+	for _, ch := range pf.Preview.Checks {
+		if ch.Name == "package dependency simulation" && ch.Status != "warning" {
+			t.Errorf("want warning, got %+v", ch)
+		}
+	}
+}
