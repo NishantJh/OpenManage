@@ -3,7 +3,7 @@ package regnotes
 import "testing"
 
 func TestEveryNoteIsCitedAndReviewed(t *testing.T) {
-	for _, n := range All() {
+	for _, n := range notes {
 		if len(n.Country) != 2 || n.Rule == "" || n.RuleURL == "" || n.RegionSource == "" || n.Reviewer == "" || n.Reviewed == "" {
 			t.Errorf("note %q is missing a citation or review: %+v", n.Country, n)
 		}

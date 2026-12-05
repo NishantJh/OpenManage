@@ -48,12 +48,3 @@ func Verified(country string) (Note, bool) {
 	}
 	return n, true
 }
-
-// All returns every note, for tests.
-func All() []Note {
-	out := make([]Note, 0, len(notes))
-	for _, n := range notes {
-		out = append(out, n)
-	}
-	return out
-}
