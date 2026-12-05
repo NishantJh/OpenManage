@@ -676,3 +676,16 @@ func (a *app) runVLAN2MDNS(ctx context.Context, run vlan2Run, ops []vlanApplyOp,
 	}
 	return "applied, verified over a fresh connection, and confirmed", guards
 }
+
+// getFeatureGates serves GET /api/feature-gates. Always registered, so pages can say plainly
+// when a feature still in lab testing is not available. It only reports compile-time gates.
+func (a *app) getFeatureGates(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "feature_gates") {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{
+		"vlan2":            vlan2Unlocked,
+		"ap_only":          apOnlyUnlocked,
+		"guest_bot_create": guestBotCreateUnlocked,
+	})
+}

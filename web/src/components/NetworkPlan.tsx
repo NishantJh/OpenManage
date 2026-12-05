@@ -41,6 +41,7 @@ import {
 import ConfigDiff from "./ConfigDiff";
 import HoracoSwitchRecipe from "./vlan/HoracoSwitchRecipe";
 import VlanWizard from "./vlan/VlanWizard";
+import VlanExtras from "./vlan/VlanExtras";
 import { buildSsidPreviewPayload } from "./vlan/vlanWizardHelpers";
 import LinkByWifiCard from "./mesh/LinkByWifiCard";
 import RouterRequiredCard from "./RouterRequiredCard";
@@ -1184,6 +1185,8 @@ export default function NetworkPlan({
               )}
             </Card>
           )}
+
+          <VlanExtras routerRuns={appliedRouterRuns} apDevices={apDevices} />
 
           {(appliedAPRuns.length > 0 || appliedRouterRuns.length > 0) && (
             <Card
