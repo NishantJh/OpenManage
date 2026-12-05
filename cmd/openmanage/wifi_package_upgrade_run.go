@@ -142,7 +142,10 @@ func wifiPackagePreflight(session *deviceSession, want string) (wifiPreflight, s
 		}
 	}
 	pf.Preview.WifiUp, pf.Preview.Hostapd, pf.Preview.BSSTransition = pf.Baseline.Up, pf.Baseline.Hostapd, pf.Baseline.BSSTrans
-	if !pf.Baseline.OK || pf.Baseline.Hostapd < 1 || pf.Baseline.Up < 1 {
+	if pf.Baseline.OK && pf.Baseline.Hostapd == 0 && pf.Baseline.Up == 0 && wifiOffByConfig(sec["wireless"]) {
+		pf.Baseline.Off = true
+		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "ok", Detail: "Wi-Fi is switched off in the config (a fresh device), so there is nothing to lose; the swap only checks the packages"})
+	} else if !pf.Baseline.OK || pf.Baseline.Hostapd < 1 || pf.Baseline.Up < 1 {
 		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "failed", Detail: "Wi-Fi is not running on this device now, so a read-back after the swap could not show it recovering"})
 	} else {
 		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "ok", Detail: "Wi-Fi is up with " + strconv.Itoa(pf.Baseline.Hostapd) + " access point interface(s)"})
@@ -228,6 +231,9 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	script, ok := wifiSwapScript(wifiPkgDir, pf.Manifest.PackageManager, pf.Variant.Current, pf.Variant.Target)
 	if !ok {
 		return finish("failed", "not changed: the swap script could not be built")
+	}
+	if pf.Baseline.Off {
+		script = strings.Replace(script, "WIFI_OFF=0 #", "WIFI_OFF=1 #", 1)
 	}
 
 	// From here on there may be a staging directory to remove, unless the device is
