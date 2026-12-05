@@ -1,9 +1,3 @@
-export const statusLabel = {
-  online: "Online",
-  offline: "Offline",
-  unknown: "Not enrolled",
-  degraded: "Degraded",
-};
 export const enrollGuidance: Record<string, string> = {
   encryption_key_missing:
     "The server has no OPENMANAGE_ENCRYPTION_KEY. Generate one with `openssl rand -base64 32`, add it to .env, back it up, and restart OpenManage.",

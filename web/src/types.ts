@@ -1448,15 +1448,6 @@ export interface GuestPassKey {
   expires_at: string;
   removed_at: string | null;
 }
-export type GuestPassCreated = {
-  id: string;
-  device_id: string;
-  section: string;
-  ssid: string;
-  key: string;
-  expires_at: string;
-  reload: "ok" | "pending";
-};
 export interface GuestPassPreview {
   networks: GuestPassNetwork[];
   snapshot_captured_at: string | null;
