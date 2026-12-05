@@ -16,6 +16,7 @@ import {
   timeAgo,
   useAutoClear,
   useConfirm,
+  Modal,
   Field,
   Select,
   TextInput,
@@ -306,29 +307,23 @@ export default function UsersSection({
         </div>
       </Card>
       {showAdd && (
-        <div
-          className="overlay"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setShowAdd(false);
-          }}
+        <Modal
+          title="Add a person"
+          subtitle="Share the password with them through a trusted channel."
+          onClose={() => setShowAdd(false)}
+          action={
+            <Button
+              variant="ghost"
+              size="sm"
+              className="close"
+              ariaLabel="Close"
+              onClick={() => setShowAdd(false)}
+            >
+              ×
+            </Button>
+          }
         >
-          <form className="modal" onSubmit={add}>
-            <div className="modal-head">
-              <div>
-                <div className="eyebrow">ACCESS</div>
-                <h2>Add a person</h2>
-                <p>Share the password with them through a trusted channel.</p>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="close"
-                ariaLabel="Close"
-                onClick={() => setShowAdd(false)}
-              >
-                ×
-              </Button>
-            </div>
+          <form className="ui-stack" onSubmit={add}>
             <Field label="Username" help="Letters, digits, dots, dashes and underscores.">
               <TextInput
                 required
@@ -373,7 +368,7 @@ export default function UsersSection({
               </Button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
       {resetTarget && (
         <PasswordModal
