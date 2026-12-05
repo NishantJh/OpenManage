@@ -543,7 +543,9 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/bot-chats/{destination}", a.createBotChatRole)
 	handle("DELETE /api/bot-chats/{destination}/{chat}", a.deleteBotChatRole)
 	handle("GET /api/guest-bot", a.getGuestBot)
-	handle("PUT /api/guest-bot", a.putGuestBot)
+	// The kill switch removes live guest networks over SSH before it answers, which takes far
+	// longer than apiRequestTimeout, so it gets its own budget (the sweep is capped below it).
+	handleLong("PUT /api/guest-bot", 90*time.Second, a.putGuestBot)
 	if guestBotCreateUnlocked {
 		handle("GET /api/guest-bot/devices", a.listGuestBotDevices)
 		handle("PUT /api/guest-bot/devices", a.putGuestBotDevice)

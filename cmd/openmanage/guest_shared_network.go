@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -877,7 +878,11 @@ func (a *app) runGuestNetworkRemoval(ctx context.Context, run *guestNetworkRun, 
 			Stage: func(rpcID string) string {
 				for _, rad := range entry.Radios {
 					if res := session.runWrite(opUCIDelete, map[string]string{"ubus_rpc_session": rpcID, "config": "wireless", "section": rad.Section}); res.Status != "ok" {
-						return "the device refused to remove the section " + rad.Section + "; nothing was removed"
+						// Say why (the device's own words for a section name, no secret) so a lab
+						// run can tell a permission error from a missing section.
+						why := deviceReason(res)
+						log.Printf("guest network removal: device %s: delete of %s failed: %s", entry.DeviceID, rad.Section, why)
+						return "the device refused to remove the section " + rad.Section + " (" + why + "); nothing was removed"
 					}
 				}
 				return ""
@@ -977,4 +982,28 @@ func (a *app) listGuestNetworkRuns(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, runs)
+}
+
+// deviceReason is a short, single-line reason for a failed device command: the device's
+// stderr (or output) when it gave one, else the app's own error text. Control characters are
+// dropped and the text is capped, so it is safe to log and to show in a run's detail.
+func deviceReason(res operationResult) string {
+	text := res.Stderr
+	if text == "" {
+		text = res.Output
+	}
+	if text == "" {
+		text = res.Error
+	}
+	text = strings.Map(func(r rune) rune {
+		if r < 32 || r == 127 {
+			return ' '
+		}
+		return r
+	}, text)
+	text = strings.Join(strings.Fields(text), " ")
+	if len(text) > 160 {
+		text = text[:160]
+	}
+	return text
 }

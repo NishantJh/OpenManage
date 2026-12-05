@@ -356,3 +356,16 @@ func TestGuestBotPollerStopsOnRejectedToken(t *testing.T) {
 		t.Fatalf("mark not cleared: %v", items)
 	}
 }
+
+func TestDeviceReason(t *testing.T) {
+	got := deviceReason(operationResult{Stderr: "Command failed:\n Permission denied\x00 ", Error: "x"})
+	if got != "Command failed: Permission denied" {
+		t.Fatalf("got %q", got)
+	}
+	if got := deviceReason(operationResult{Error: "command failed or is unsupported by this firmware"}); !strings.Contains(got, "unsupported") {
+		t.Fatalf("fallback: %q", got)
+	}
+	if got := deviceReason(operationResult{Stderr: strings.Repeat("a", 500)}); len(got) != 160 {
+		t.Fatalf("len %d", len(got))
+	}
+}
