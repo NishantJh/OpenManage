@@ -147,7 +147,7 @@ func (a *app) syncGuestBotPollers(ctx context.Context) {
 	enabled := map[string]bool{}
 	if !killed {
 		rows, err := a.db.Query(ctx, `SELECT id::text FROM chat_destinations
-			WHERE kind='telegram' AND NOT disabled AND accept_commands ORDER BY id`)
+			WHERE kind='telegram' AND NOT disabled AND accept_commands AND token_rejected_at IS NULL ORDER BY id`)
 		if err != nil {
 			log.Printf("guest bot: could not list enabled destinations; stopping every poller")
 			m.stopAll()
@@ -210,6 +210,16 @@ func (a *app) runGuestBotPoller(ctx context.Context, destinationID string, handl
 		}
 		updates, err := telegramBotGetUpdates(ctx, client, telegramAPIBase, token, offset)
 		if ctx.Err() != nil {
+			return
+		}
+		if errors.Is(err, errBotTokenRejected) {
+			// A bad token cannot send a reply, so say so in the app and stop polling. Saving a
+			// new token clears the mark and the supervisor starts the poller again.
+			log.Printf("guest bot %s: %v; stopping this poller", destinationID, err)
+			if _, e := a.db.Exec(context.WithoutCancel(ctx), `UPDATE chat_destinations SET token_rejected_at=NOW() WHERE id=$1 AND token_rejected_at IS NULL`, destinationID); e != nil {
+				log.Printf("guest bot %s: could not record the rejected token", destinationID)
+			}
+			a.attention.invalidate()
 			return
 		}
 		if err != nil {

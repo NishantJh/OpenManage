@@ -134,6 +134,7 @@ Old plan.md section numbers stay valid for existing references, including code c
 | 17       | Guided care                                                                            | [guided-care](docs/dev/guided-care.md)                                            |
 | 18       | Unified network state                                                                  | [device-data](docs/dev/device-data.md)                                            |
 | 2, 6, 16 | Retired (no live reference)                                                            | none                                                                          |
+- Bot token rejected (401) 2026-12-05: poller stops, `token_rejected_at` (mig 116), red callout on bot settings + bell problem item; saving a new token clears it. Untested in lab.
 - Gate opened 2026-12-05 (L7 PASS): `guestBotCreateUnlocked`. `vlan2Unlocked` closed (V10 not lab-passed).
 - Gates opened 2026-12-03 (lab PASS): `wifiLinkUnlocked`, `apSpeedUnlocked`, `liveFlowsUnlocked`.
 - Page gap token app-wide 2026-12-03: `.content`/`.ui-page-stack` own `--page-gap`, tile grids + stacked tables same, guard rule (p).
