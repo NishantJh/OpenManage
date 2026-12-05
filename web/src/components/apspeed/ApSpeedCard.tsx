@@ -103,7 +103,7 @@ export default function ApSpeedCard({
       icon={<Gauge size={16} aria-hidden="true" />}
       tone="violet"
       title={AP_SPEED_COPY.title}
-      subtitle={`From ${device.name}`}
+      subtitle={`${AP_SPEED_COPY.subtitle} · from ${device.name}`}
     >
       <p>{AP_SPEED_COPY.body}</p>
       {error && <Callout tone="error">{error}</Callout>}

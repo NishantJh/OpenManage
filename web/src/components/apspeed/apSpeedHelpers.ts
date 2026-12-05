@@ -2,7 +2,8 @@ import { apiFetch, apiJSON } from "../../api";
 import type { Device, Role, ApSpeedLink, ApSpeedResult, ApSpeedState } from "../../types";
 
 export const AP_SPEED_COPY = {
-  title: "Test the speed between two devices",
+  title: "AP speed test",
+  subtitle: "Test the speed between two devices",
   body: "Runs a short test between this device and another one, over the cable or the Wi-Fi link that joins them. It uses the whole link for about 20 seconds, so Wi-Fi clients on these devices may feel it slow down. Nobody is disconnected.",
   firstTime:
     "The first time, a small test tool (iperf3) is installed on each device that does not have it yet. You confirm each install.",
