@@ -54,6 +54,7 @@ Production runs as Docker Compose in a Proxmox LXC (compose is image-only: `dock
 - **IoT VLAN doc (2026-12-05):** user page on IoT VLAN and Home Assistant, firewall defaults and discovery limits.
 - **Release guide (2026-12-05):** docs/release.md covers the tag, Release Windows workflow, Windows Sandbox check and checksums.
 - **Crash containment (2026-12-05):** device tabs and Home cards wrapped in WidgetBoundary; vitest/jsdom test proves a throwing card keeps its siblings.
+- **No null lists (2026-12-05):** `writeJSON` normalizes nil slices/maps to `[]`/`{}`; test walks 31 main GET endpoints with an empty database.
 - **Lint cleanup (2026-12-05):** removed unused exports (guidance statusLabel, GuestPassCreated, portGridColumns, floorplan StartFn/doorStateChoices); oxlint, tsc, vet, staticcheck and deadcode clean.
 - **Accessibility (2026-12-05):** stable pages audited with axe (0 violations); add-person, add-destination and backup-download dialogs trap focus and close on Esc.
 - **Go coverage (2026-12-05):** table tests for autochannel, vlanplan and advisor; coverage 0→92.9%, 6.7→24.5%, 19.9→53.5%.
