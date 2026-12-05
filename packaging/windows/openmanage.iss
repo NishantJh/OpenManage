@@ -40,6 +40,9 @@ Name: "{commonappdata}\OpenManage"
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion createallsubdirs
 
+[Files]
+Source: "open-when-ready.ps1"; DestDir: "{app}"; Flags: ignoreversion
+
 [INI]
 Filename: "{app}\OpenManage.url"; Section: "InternetShortcut"; Key: "URL"; String: "http://127.0.0.1:8080"
 
@@ -57,7 +60,7 @@ Filename: "{app}\openmanage.exe"; Parameters: "service install --listen 0.0.0.0:
 Filename: "{app}\openmanage.exe"; Parameters: "service install"; Flags: runhidden; Tasks: not lan; StatusMsg: "Installing the OpenManage service..."
 Filename: "{sys}\sc.exe"; Parameters: "start OpenManage"; Flags: runhidden; StatusMsg: "Starting OpenManage..."
 ; Wait until the app answers (first start creates the database), then open the browser.
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -Command ""for($i=0;$i -lt 120;$i++){try{Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8080/api/healthz -TimeoutSec 2 | Out-Null;break}catch{Start-Sleep 1}};Start-Process http://127.0.0.1:8080"""; Description: "Open OpenManage in my browser"; Flags: postinstall skipifsilent nowait runhidden
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\open-when-ready.ps1"""; Description: "Open OpenManage in my browser"; Flags: postinstall skipifsilent nowait runhidden
 
 [UninstallRun]
 Filename: "{app}\openmanage.exe"; Parameters: "service uninstall"; Flags: runhidden; RunOnceId: "RemoveService"
