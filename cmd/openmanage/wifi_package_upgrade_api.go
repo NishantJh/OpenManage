@@ -114,7 +114,7 @@ func (a *app) getWifiPackagePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer session.Close()
-	pf, msg := wifiPackagePreflight(session, want)
+	pf, msg := wifiPackagePreflight(session, want, false)
 	if msg != "" {
 		writeError(w, http.StatusBadGateway, msg)
 		return

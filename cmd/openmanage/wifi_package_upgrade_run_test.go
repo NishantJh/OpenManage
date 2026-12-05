@@ -30,6 +30,7 @@ type fakeWifiAP struct {
 	wifiBefore    string
 	wifiAfter     string
 
+	driftNeedsLists, listsFresh           bool // apk simulation fails until the lists are refreshed
 	failFeeds, failStageNew, failStageOld bool
 	oldFileVersion                        string // version of the downloaded old file; empty = installed version
 	newKB, oldKB                          int
@@ -112,6 +113,7 @@ func (f *fakeWifiAP) handle(cmd string, stdin []byte) (string, uint32) {
 		f.calls = append(f.calls, "mkdir")
 	case ops.Feeds.command:
 		f.calls = append(f.calls, "feeds")
+		f.listsFresh = true
 		if f.failFeeds {
 			return "", 1
 		}
@@ -139,6 +141,12 @@ func (f *fakeWifiAP) handle(cmd string, stdin []byte) (string, uint32) {
 		f.calls = append(f.calls, "start-rollback")
 		f.status = f.rollbackOutcome
 		f.rolledBack = f.rollbackOutcome == "rolled-back"
+	case "apk add --simulate wpad-mbedtls '!wpad-basic-mbedtls' </dev/null 2>/dev/null":
+		f.calls = append(f.calls, "drift")
+		if f.driftNeedsLists && !f.listsFresh {
+			return "", 1
+		}
+		return "", 0
 	default:
 		f.calls = append(f.calls, "UNKNOWN: "+cmd)
 		return "", 127
@@ -606,5 +614,81 @@ func TestWifiExtraAckProblem(t *testing.T) {
 	}
 	if wifiExtraAckProblem(extra, true) != "" || wifiExtraAckProblem(nil, false) != "" {
 		t.Fatal("acknowledged drift or no drift must pass")
+	}
+}
+
+// A fresh device has every radio switched off, so Wi-Fi is down by config. The swap must still
+// run (nothing to lose), and the read-back must not demand hostapd afterwards.
+func TestRunWifiPackageUpgradeFreshDeviceWifiOff(t *testing.T) {
+	f := newFakeWifiAP("opkg")
+	f.wireless = "wireless.radio0=wifi-device\nwireless.radio0.disabled='1'\nwireless.default_radio0=wifi-iface\nwireless.default_radio0.device='radio0'\nwireless.default_radio0.mode='ap'"
+	f.wifiBefore, f.wifiAfter = "up=0 hostapd=0 bss=0", "up=0 hostapd=0 bss=0"
+	res := runFakeWifi(t, f, wifiUpgradeHooks{BeginSwap: func() (context.Context, bool) { return context.Background(), true }})
+	if res.Status != "done" {
+		t.Fatalf("%+v", res)
+	}
+	if !strings.Contains(f.script, "WIFI_OFF=1 #") {
+		t.Error("script must know Wi-Fi was off")
+	}
+}
+
+func TestWifiOffByConfig(t *testing.T) {
+	cases := map[string]struct {
+		cfg  string
+		want bool
+	}{
+		"empty":          {"", true},
+		"radio disabled": {"wireless.r0=wifi-device\nwireless.r0.disabled='1'\nwireless.i0=wifi-iface\nwireless.i0.device='r0'", true},
+		"iface disabled": {"wireless.r0=wifi-device\nwireless.i0=wifi-iface\nwireless.i0.device='r0'\nwireless.i0.disabled='1'", true},
+		"radio on":       {"wireless.r0=wifi-device\nwireless.i0=wifi-iface\nwireless.i0.device='r0'", false},
+		"one of two on":  {"wireless.r0=wifi-device\nwireless.r0.disabled='1'\nwireless.r1=wifi-device\nwireless.i0=wifi-iface\nwireless.i0.device='r0'\nwireless.i1=wifi-iface\nwireless.i1.device='r1'", false},
+	}
+	for name, c := range cases {
+		if got := wifiOffByConfig(strings.Split(c.cfg, "\n")); got != c.want {
+			t.Errorf("%s: got %v", name, got)
+		}
+	}
+	if !wifiReadbackGood(wifiReadback{OK: true}, wifiReadback{OK: true, Off: true}, true) {
+		t.Error("off baseline must accept any good read")
+	}
+	if wifiReadbackGood(wifiReadback{OK: true}, wifiReadback{OK: true}, true) {
+		t.Error("on baseline still needs hostapd")
+	}
+}
+
+// A fresh device has no apk package lists: the dependency simulation fails until `apk update`.
+func TestWifiPreflightRefreshesListsOnFreshApk(t *testing.T) {
+	f := newFakeWifiAP("apk")
+	f.driftNeedsLists = true
+	res := runFakeWifi(t, f, wifiUpgradeHooks{})
+	ok := false
+	for _, ch := range res.Checks {
+		if ch.Name == "package dependency simulation" && ch.Status == "ok" {
+			ok = true
+		}
+	}
+	if !ok || !f.called("feeds") {
+		t.Fatalf("simulation must pass after a list refresh: %+v", res.Checks)
+	}
+}
+
+// The preview must stay read-only: no apk update, and a missing list is a warning, not a write.
+func TestWifiPreviewDoesNotRefreshLists(t *testing.T) {
+	f := newFakeWifiAP("apk")
+	f.driftNeedsLists = true
+	dial := startFakeSSH(t, f.handle)
+	session, err := dial()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	pf, msg := wifiPackagePreflight(session, "", false)
+	if msg != "" || f.called("feeds") {
+		t.Fatalf("preview wrote: %q %v", msg, f.calls)
+	}
+	for _, ch := range pf.Preview.Checks {
+		if ch.Name == "package dependency simulation" && ch.Status != "warning" {
+			t.Errorf("want warning, got %+v", ch)
+		}
 	}
 }

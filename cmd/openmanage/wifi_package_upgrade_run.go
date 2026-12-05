@@ -93,7 +93,7 @@ type wifiPreflight struct {
 // wifiPackagePreflight reads the device (read-only) and decides whether the upgrade is
 // possible. It is used by the preview endpoint and again by the job itself, so the job
 // never relies on what the page showed earlier.
-func wifiPackagePreflight(session *deviceSession, want string) (wifiPreflight, string) {
+func wifiPackagePreflight(session *deviceSession, want string, mayRefreshLists bool) (wifiPreflight, string) {
 	inv := session.run(firmwareInventoryOperation)
 	manifest, err := parseFirmwareInventory(inv.Output)
 	if inv.Status != "ok" || err != nil {
@@ -120,8 +120,22 @@ func wifiPackagePreflight(session *deviceSession, want string) (wifiPreflight, s
 				Detail: "the package manager could not check additional package changes; the upgrade is blocked"})
 		} else {
 			res := session.run(op)
+			if res.Status != "ok" && mayRefreshLists {
+				// A fresh device has no package lists, so apk cannot simulate anything. Refreshing
+				// the lists changes no package; try once more after it. Only the started job does
+				// this: the preview must stay read-only.
+				if ops, ok := wifiStageOperations(manifest.PackageManager, variant.Current, variant.CurrentVersion, variant.Target); ok {
+					if session.runWriteRaw(ops.Feeds, nil).Status == "ok" {
+						res = session.run(op)
+					}
+				}
+			}
 			drift, check := wifiApkDriftCheck(res.Status, res.Output, manifest.Packages, variant.Target)
 			pf.Preview.AlsoUpgraded = drift
+			if res.Status != "ok" && !mayRefreshLists {
+				check = upgradeCheck{Name: "package dependency simulation", Status: "warning",
+					Detail: "the package lists may be missing (a fresh device); they are refreshed when the upgrade starts, which then checks again"}
+			}
 			pf.Preview.Checks = append(pf.Preview.Checks, check)
 		}
 	}
@@ -142,7 +156,10 @@ func wifiPackagePreflight(session *deviceSession, want string) (wifiPreflight, s
 		}
 	}
 	pf.Preview.WifiUp, pf.Preview.Hostapd, pf.Preview.BSSTransition = pf.Baseline.Up, pf.Baseline.Hostapd, pf.Baseline.BSSTrans
-	if !pf.Baseline.OK || pf.Baseline.Hostapd < 1 || pf.Baseline.Up < 1 {
+	if pf.Baseline.OK && pf.Baseline.Hostapd == 0 && pf.Baseline.Up == 0 && wifiOffByConfig(sec["wireless"]) {
+		pf.Baseline.Off = true
+		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "ok", Detail: "Wi-Fi is switched off in the config (a fresh device), so there is nothing to lose; the swap only checks the packages"})
+	} else if !pf.Baseline.OK || pf.Baseline.Hostapd < 1 || pf.Baseline.Up < 1 {
 		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "failed", Detail: "Wi-Fi is not running on this device now, so a read-back after the swap could not show it recovering"})
 	} else {
 		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "ok", Detail: "Wi-Fi is up with " + strconv.Itoa(pf.Baseline.Hostapd) + " access point interface(s)"})
@@ -199,7 +216,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	defer closeSession()
 
 	step("checking the device")
-	pf, msg := wifiPackagePreflight(session, h.Want)
+	pf, msg := wifiPackagePreflight(session, h.Want, true)
 	if msg != "" {
 		return stopped(msg)
 	}
@@ -228,6 +245,9 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	script, ok := wifiSwapScript(wifiPkgDir, pf.Manifest.PackageManager, pf.Variant.Current, pf.Variant.Target)
 	if !ok {
 		return finish("failed", "not changed: the swap script could not be built")
+	}
+	if pf.Baseline.Off {
+		script = strings.Replace(script, "WIFI_OFF=0 #", "WIFI_OFF=1 #", 1)
 	}
 
 	// From here on there may be a staging directory to remove, unless the device is

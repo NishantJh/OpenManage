@@ -272,6 +272,13 @@ func (b *planBuilder) apNetwork(in setupAnswers) {
 	b.set(g, "Announce IPv6", "dhcp.lan.ra", "disabled", "An access point that announces IPv6 breaks clients as badly as a second DHCP server.")
 	b.set(g, "IPv6 address handout", "dhcp.lan.dhcpv6", "disabled", "Same reason: the router does this.")
 	b.set(g, "IPv6 neighbour relay", "dhcp.lan.ndp", "disabled", "Same reason: the router does this.")
+	if b.cfg["network.lan.proto"] == "dhcp" {
+		// Follow mode (the easy AP wizard): the router hands this AP its address and gateway, so
+		// there is nothing to set and no address to ask for. Writing a static address here would
+		// fail ("not static") and break the follow setup.
+		b.plan.Notes = append(b.plan.Notes, "This access point takes its address from the router, so setup leaves the address, gateway and DNS alone.")
+		return
+	}
 	if in.Address == "" {
 		b.plan.Needs = append(b.plan.Needs, "address")
 	} else {
