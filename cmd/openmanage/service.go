@@ -12,8 +12,6 @@ import (
 // Windows service support (installer build). See docs/dev/design/windows-app.md.
 // The commands exist on every OS so they can be tested; only Windows can run them.
 
-const serviceName = "OpenManage"
-
 // runningAsService is true while the Windows service control manager runs us.
 var runningAsService bool
 

@@ -15,6 +15,7 @@ import (
 	"golang.org/x/sys/windows/svc/mgr"
 )
 
+const serviceName = "OpenManage"
 const serviceDisplayName = "OpenManage"
 const serviceDescription = "Self-hosted control plane for OpenWrt devices (web UI on port 8080)."
 
