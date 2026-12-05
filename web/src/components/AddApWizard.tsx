@@ -516,9 +516,11 @@ export default function AddApWizard({
               network unencrypted. Use HTTPS before entering it.
             </div>
           )}
-          <Field label="Device root password" help="Used once, then discarded.">
+          <Field
+            label="Device root password"
+            help="Used once, then discarded. Fresh OpenWrt? Leave it empty."
+          >
             <TextInput
-              required
               type="password"
               autoComplete="off"
               autoFocus
