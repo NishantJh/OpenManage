@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -62,6 +63,7 @@ type firstContactFindResponse struct {
 	Scanned  int                 `json:"scanned"`
 	Done     bool                `json:"done"`
 	Fallback string              `json:"fallback,omitempty"`
+	Subnet   string              `json:"subnet,omitempty"` // range being searched, so the UI can say it
 }
 
 type firstContactAdoptResponse struct {
@@ -83,6 +85,8 @@ type firstContactDeps struct {
 	loadRun           func(ctx context.Context, id string) (firstContactRun, []byte, error)
 	deleteRun         func(ctx context.Context, id string)
 	macExists         func(ctx context.Context, mac string) (bool, error)
+	macDevice         func(ctx context.Context, mac string) (macDeviceRef, bool, error)
+	reAdopt           func(ctx context.Context, userID, deviceID string, req bootstrapRequest, ciphertext []byte, mac string, follow bool) (device, error)
 	storeAdopted      func(ctx context.Context, userID string, req bootstrapRequest, ciphertext []byte, mac string, follow bool) (device, error)
 	loadFollow        func(ctx context.Context, deviceID string) (followDevice, bool, error)
 	incFollowMiss     func(ctx context.Context, deviceID string) error
@@ -178,6 +182,90 @@ func (a *app) fcMACExists(ctx context.Context, mac string) (bool, error) {
 		return a.firstContactDeps.macExists(ctx, mac)
 	}
 	return a.deviceFactMACExists(ctx, mac)
+}
+
+// macDeviceRef is the managed device that already owns a hardware address.
+type macDeviceRef struct{ ID, Name, Address string }
+
+// fcMACDevice finds the managed device that already has this MAC.
+func (a *app) fcMACDevice(ctx context.Context, mac string) (macDeviceRef, bool, error) {
+	if a.firstContactDeps != nil {
+		if a.firstContactDeps.macDevice != nil {
+			return a.firstContactDeps.macDevice(ctx, mac)
+		}
+		if a.firstContactDeps.macExists != nil {
+			ok, err := a.firstContactDeps.macExists(ctx, mac)
+			return macDeviceRef{}, ok, err
+		}
+	}
+	if a.db == nil {
+		return macDeviceRef{}, false, nil
+	}
+	var ref macDeviceRef
+	err := a.db.QueryRow(ctx, `SELECT d.id::text, d.name, d.address FROM device_facts f JOIN devices d ON d.id=f.device_id WHERE lower(f.mac)=lower($1) LIMIT 1`, mac).Scan(&ref.ID, &ref.Name, &ref.Address)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return macDeviceRef{}, false, nil
+	}
+	return ref, err == nil, err
+}
+
+func (a *app) fcReAdopt(ctx context.Context, userID, deviceID string, req bootstrapRequest, ciphertext []byte, mac string, follow bool) (device, error) {
+	if a.firstContactDeps != nil && a.firstContactDeps.reAdopt != nil {
+		return a.firstContactDeps.reAdopt(ctx, userID, deviceID, req, ciphertext, mac, follow)
+	}
+	return a.reAdoptDevice(ctx, userID, deviceID, req, ciphertext, mac, follow)
+}
+
+// reAdoptDevice points an existing device record (same MAC) at a factory-reset device: new
+// address, new management key and host key, same name, backups and history. Nothing is deleted.
+func (a *app) reAdoptDevice(ctx context.Context, userID, deviceID string, req bootstrapRequest, ciphertext []byte, mac string, follow bool) (device, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	tx, err := a.db.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return device{}, err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext('device-address:' || $1))", req.Address); err != nil {
+		return device{}, err
+	}
+	var taken int
+	if err := tx.QueryRow(ctx, "SELECT count(*) FROM devices WHERE address=$1 AND id<>$2", req.Address, deviceID).Scan(&taken); err != nil {
+		return device{}, err
+	}
+	if taken > 0 {
+		return device{}, errDeviceAddressTaken
+	}
+	var d device
+	err = tx.QueryRow(ctx, `UPDATE devices SET address=$2, status='online', role=$3, last_seen_at=NOW() WHERE id=$1 RETURNING id::text,name,address,model,firmware,status,last_seen_at,created_at,FALSE,role,dhcp_host,FALSE`,
+		deviceID, req.Address, req.Role).
+		Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.WifiAbsent)
+	if err == nil {
+		_, err = tx.Exec(ctx, `INSERT INTO device_credentials (device_id, username, private_key_ciphertext, host_key_fingerprint, updated_at) VALUES ($1,$2,$3,$4,NOW())
+			ON CONFLICT (device_id) DO UPDATE SET username=EXCLUDED.username, private_key_ciphertext=EXCLUDED.private_key_ciphertext, host_key_fingerprint=EXCLUDED.host_key_fingerprint, updated_at=NOW()`,
+			d.ID, req.Username, ciphertext, req.ExpectedFingerprint)
+	}
+	if err == nil && follow {
+		_, err = tx.Exec(ctx, `UPDATE devices SET address_mode='follow',follow_misses=0 WHERE id=$1`, d.ID)
+	}
+	defer a.invalidateNetworkState()
+	if err == nil {
+		err = insertAuditEvent(ctx, tx, userID, "device.re_adopted", "device", d.ID, map[string]string{
+			"host_key_fingerprint": req.ExpectedFingerprint, "address": req.Address,
+		})
+	}
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
+	if err != nil {
+		return device{}, err
+	}
+	d.Enrollable = true
+	d.HasKey = true
+	if mac != "" {
+		a.ingestDeviceMAC(ctx, "first_contact", d.ID, mac)
+	}
+	return d, nil
 }
 
 func (a *app) fcStoreAdopted(ctx context.Context, userID string, req bootstrapRequest, ciphertext []byte, mac string, follow bool) (device, error) {
@@ -774,6 +862,7 @@ func (a *app) firstContactFindHandler(w http.ResponseWriter, r *http.Request) {
 
 	skipIPs := a.fcManagedAddresses(r.Context())
 	resp, scanCtx, shouldStart := a.firstContactScans.beginScan(run.ID, subnet, run.ExpiresAt, a.fcNow())
+	resp.Subnet = subnet
 	if !shouldStart {
 		writeJSON(w, http.StatusOK, resp)
 		return
@@ -828,6 +917,9 @@ func (a *app) firstContactAdoptHandler(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		SetupRunID string `json:"setup_run_id"`
 		MAC        string `json:"mac"`
+		// KeepExisting re-adopts a factory-reset device into its old record (same MAC), so its
+		// name, backups and history stay. Without it a known MAC answers 409 device_mac_exists.
+		KeepExisting bool `json:"keep_existing"`
 	}
 	if err := decodeJSONBody(w, r, 2048, &in); err != nil || !validUUID(in.SetupRunID) {
 		writeError(w, http.StatusBadRequest, "setup_run_id and mac are required")
@@ -854,12 +946,21 @@ func (a *app) firstContactAdoptHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "SSH enrollment is disabled: the server encryption key is not configured")
 		return
 	}
-	if exists, err := a.fcMACExists(r.Context(), mac); err != nil {
+	existing, exists, err := a.fcMACDevice(r.Context(), mac)
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not check existing devices")
 		return
-	} else if exists {
-		writeErrorCode(w, http.StatusConflict, "device_exists", "A device with this hardware address already exists.")
+	}
+	if exists && !in.KeepExisting {
+		msg := "A device with this hardware address is already managed"
+		if existing.Name != "" {
+			msg = existing.Name + " already has this hardware address"
+		}
+		writeErrorCode(w, http.StatusConflict, "device_mac_exists", msg+". If it was factory reset, reconnect it to keep its name and backups.")
 		return
+	}
+	if !exists {
+		in.KeepExisting = false
 	}
 	hostPort, reachable := a.fcTargetAddr(found.Address)
 	if !reachable {
@@ -910,7 +1011,13 @@ func (a *app) firstContactAdoptHandler(w http.ResponseWriter, r *http.Request) {
 		Name: name, Address: found.Address, Role: "access_point", Username: "root",
 		ExpectedFingerprint: found.HostKeyFingerprint,
 	}
-	d, err := a.fcStoreAdopted(ctx, user.ID, req, ciphertext, found.MAC, run.AddressMode == "follow")
+	var d device
+	if in.KeepExisting {
+		req.DeviceID = existing.ID
+		d, err = a.fcReAdopt(ctx, user.ID, existing.ID, req, ciphertext, found.MAC, run.AddressMode == "follow")
+	} else {
+		d, err = a.fcStoreAdopted(ctx, user.ID, req, ciphertext, found.MAC, run.AddressMode == "follow")
+	}
 	if errors.Is(err, errDeviceAddressTaken) {
 		removeInstalledManagementKey()
 		writeErrorCode(w, http.StatusConflict, "device_exists", "A device with this address already exists.")
@@ -926,6 +1033,9 @@ func (a *app) firstContactAdoptHandler(w http.ResponseWriter, r *http.Request) {
 	warning := firstContactRemoveAndVerifySetupKey(ctx, hostPort, signer, found.HostKeyFingerprint, d.ID, run.PublicKey)
 	a.fcDeleteRun(ctx, run.ID)
 	details := map[string]any{"address": found.Address, "mac_hint": maskMAC(found.MAC)}
+	if in.KeepExisting {
+		details["re_adopt"] = true
+	}
 	if warning != "" {
 		details["warning"] = warning
 	}

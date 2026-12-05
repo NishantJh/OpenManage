@@ -72,7 +72,7 @@ export async function apiJSON<T>(
 ): Promise<T> {
   const r = await apiFetch(path, method, body, opts);
   const text = await r.text();
-  let data: { error?: string } = {};
+  let data: { error?: string; code?: string } = {};
   if (text) {
     try {
       data = JSON.parse(text);
@@ -85,7 +85,7 @@ export async function apiJSON<T>(
     // keep its own message, which is not an expired session.
     if (r.status === 401 && !path.startsWith("/api/auth/login"))
       throw Object.assign(Error("Your session expired. Sign in again."), { status: r.status });
-    throw Object.assign(Error(data.error || fallback), { status: r.status });
+    throw Object.assign(Error(data.error || fallback), { status: r.status, code: data.code });
   }
   return data as T;
 }

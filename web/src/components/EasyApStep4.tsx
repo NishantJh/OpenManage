@@ -4,15 +4,88 @@ import type {
   FirstContactFoundDevice,
   FirstContactPlan,
 } from "../types";
+import { useEffect, useState } from "react";
+import { apiJSON } from "../api";
 import {
   extractOmApHostname,
   formatFoundSentence,
   formatKeepAddressLine,
 } from "./firstContactHelpers";
 import { Button, Callout, CopyBlock, Field, TextInput } from "./ui";
+import { SecretOnceCard } from "./ui/SecretOnceCard";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 
 export type CheckStep = { key: string; label: string; ok: boolean; reason?: string };
+
+// A factory-fresh device has an empty root password: offer to set a strong one, shown once.
+function RootPasswordPrompt({ deviceId }: { deviceId: string }) {
+  const [state, setState] = useState<"checking" | "none" | "needed" | "done">("checking");
+  const [password, setPassword] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    apiJSON<{ password_set: boolean }>(
+      "/api/first-contact/root-password",
+      "POST",
+      { device_id: deviceId },
+      "Could not check the device password.",
+    )
+      .then((r) => live && setState(r.password_set ? "none" : "needed"))
+      .catch(() => live && setState("none"));
+    return () => {
+      live = false;
+    };
+  }, [deviceId]);
+
+  async function setIt() {
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await apiJSON<{ password_set: boolean; password?: string }>(
+        "/api/first-contact/root-password",
+        "POST",
+        { device_id: deviceId, set: true },
+        "Could not set the device password.",
+      );
+      if (r.password) setPassword(r.password);
+      setState("done");
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not set the device password.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (state === "needed") {
+    return (
+      <Callout tone="warn" title="This device has no password yet">
+        <p>
+          A new OpenWrt device lets anyone on your network sign in to its web page. Set a password
+          now. OpenManage makes a strong one and shows it once. It never stores it. Management keeps
+          using its key.
+        </p>
+        {err && <p>{err}</p>}
+        <Button variant="primary" busy={busy} onClick={() => void setIt()}>
+          Set a password for me
+        </Button>
+      </Callout>
+    );
+  }
+  if (state === "done" && password) {
+    return (
+      <Callout tone="ok" title="Device password set. Save it now">
+        <p>
+          Use it with the user name <code>root</code> on the device web page. It is not shown again.
+        </p>
+        <SecretOnceCard value={password} saved={saved} onSaved={setSaved} />
+      </Callout>
+    );
+  }
+  return null;
+}
 
 export default function EasyApStep4({
   plan,
@@ -21,6 +94,10 @@ export default function EasyApStep4({
   selectedMac,
   onSelectMac,
   fallbackMode,
+  scannedSubnet = "",
+  reAdoptOffer = null,
+  onReAdopt,
+  onDismissReAdopt,
   subnetInput = "",
   onSubnetInputChange,
   onSubmitSubnet,
@@ -48,6 +125,10 @@ export default function EasyApStep4({
   selectedMac: string;
   onSelectMac: (mac: string) => void;
   fallbackMode: FirstContactFindFallback | null;
+  scannedSubnet?: string;
+  reAdoptOffer?: FirstContactFoundDevice | null;
+  onReAdopt?: (d: FirstContactFoundDevice) => void;
+  onDismissReAdopt?: () => void;
   subnetInput?: string;
   onSubnetInputChange?: (subnet: string) => void;
   onSubmitSubnet?: () => void;
@@ -79,6 +160,8 @@ export default function EasyApStep4({
           access point setup.
         </Callout>
 
+        <RootPasswordPrompt deviceId={adopted.device.id} />
+
         {adopted.warning && (
           <Callout tone="warn" title="Setup key check">
             {adopted.warning}
@@ -109,9 +192,19 @@ export default function EasyApStep4({
     return (
       <>
         <h3 className="easy-step-title">Tell us your network range</h3>
+        {scannedSubnet && (
+          <Callout tone="info" title={`Nothing answered in ${scannedSubnet}`}>
+            That was only a guess from your known devices. The new device may be on another range,
+            for example if your router uses 192.168.2.x or 10.0.0.x.
+          </Callout>
+        )}
         <Field
-          label="What network range does your router use? (for example, 192.168.1.0/24)"
-          help="OpenManage could not detect your router's address range automatically."
+          label="What network range does the new device use? (for example, 192.168.2.0/24)"
+          help={
+            scannedSubnet
+              ? "Look at your router's device list or its LAN settings. OpenManage searches from the computer it runs on, so that computer must reach this range."
+              : "OpenManage could not detect your router's address range automatically."
+          }
         >
           <TextInput
             value={subnetInput}
@@ -234,6 +327,20 @@ export default function EasyApStep4({
             )}
           </dl>
         </div>
+        {reAdoptOffer && (
+          <Callout tone="warn" title="This device is already in OpenManage">
+            <p>
+              It has the same hardware address as a device you manage, so it was probably factory
+              reset. Reconnect it to the old record to keep its name, backups and history.
+            </p>
+            <div className="modal-actions">
+              <Button onClick={() => onDismissReAdopt?.()}>Cancel</Button>
+              <Button variant="primary" busy={adoptBusy} onClick={() => onReAdopt?.(reAdoptOffer)}>
+                Reconnect and keep backups
+              </Button>
+            </div>
+          </Callout>
+        )}
         {error && <Callout tone="warn">{error}</Callout>}
         <div className="modal-actions">
           <Button disabled={adoptBusy} onClick={() => onRejectOne(d.mac)}>
@@ -294,6 +401,20 @@ export default function EasyApStep4({
             );
           })}
         </div>
+        {reAdoptOffer && (
+          <Callout tone="warn" title="This device is already in OpenManage">
+            <p>
+              It has the same hardware address as a device you manage, so it was probably factory
+              reset. Reconnect it to the old record to keep its name, backups and history.
+            </p>
+            <div className="modal-actions">
+              <Button onClick={() => onDismissReAdopt?.()}>Cancel</Button>
+              <Button variant="primary" busy={adoptBusy} onClick={() => onReAdopt?.(reAdoptOffer)}>
+                Reconnect and keep backups
+              </Button>
+            </div>
+          </Callout>
+        )}
         {error && <Callout tone="warn">{error}</Callout>}
         <div className="modal-actions">
           <Button disabled={adoptBusy} onClick={() => onRejectAll(found.map((d) => d.mac))}>

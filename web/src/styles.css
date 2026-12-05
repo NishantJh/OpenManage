@@ -7278,3 +7278,15 @@ progress.easy-spinner:indeterminate {
   font-size: var(--fs-label);
   color: var(--muted);
 }
+
+.luci-shots {
+  display: grid;
+  gap: var(--space-3, 12px);
+}
+.luci-shot {
+  margin: 0;
+}
+.luci-shot figcaption {
+  margin-top: 4px;
+  font-size: 0.85em;
+}

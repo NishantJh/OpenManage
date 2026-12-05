@@ -886,7 +886,7 @@ func TestFirstContactAdoptRollbackConflictAndWarning(t *testing.T) {
 		}
 	})
 
-	t.Run("duplicate MAC in device_facts returns 409 device_exists", func(t *testing.T) {
+	t.Run("duplicate MAC in device_facts returns 409 device_mac_exists", func(t *testing.T) {
 		host := newFakeFCHost(t, "", pubLine)
 		a := &app{
 			firstContactDeps: &firstContactDeps{
@@ -900,11 +900,45 @@ func TestFirstContactAdoptRollbackConflictAndWarning(t *testing.T) {
 		a.firstContactScans.set(runID, []firstContactFound{{Address: "192.168.1.50", MAC: mac, HostKeyFingerprint: host.fingerprint}})
 		rec := httptest.NewRecorder()
 		a.firstContactAdoptHandler(rec, attentionTestRequest(http.MethodPost, "/api/first-contact/adopt", "u1", roleAdmin, `{"setup_run_id":"`+runID+`","mac":"`+mac+`"}`))
-		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"device_exists"`) {
+		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"device_mac_exists"`) {
 			t.Fatalf("duplicate MAC status=%d body=%s", rec.Code, rec.Body.String())
 		}
 		if len(host.recordedCommands()) != 0 {
 			t.Fatal("duplicate MAC must be refused before SSH key install")
+		}
+	})
+
+	t.Run("keep_existing re-adopts the old record instead of inserting", func(t *testing.T) {
+		host := newFakeFCHost(t, "", pubLine)
+		oldID := "77777777-7777-4777-8777-777777777777"
+		var reAdoptedID string
+		storeCalled := false
+		a := &app{
+			firstContactDeps: &firstContactDeps{
+				targetAddr: func(string) (string, bool) { return host.addr, true },
+				loadRun: func(_ context.Context, id string) (firstContactRun, []byte, error) {
+					return firstContactRun{ID: id, AddressMode: "follow", PublicKey: pubLine, ExpiresAt: time.Now().Add(time.Hour)}, append([]byte(nil), privPEM...), nil
+				},
+				deleteRun: func(context.Context, string) {},
+				macDevice: func(context.Context, string) (macDeviceRef, bool, error) {
+					return macDeviceRef{ID: oldID, Name: "hall-ap", Address: "192.168.2.9"}, true, nil
+				},
+				storeAdopted: func(context.Context, string, bootstrapRequest, []byte, string, bool) (device, error) {
+					storeCalled = true
+					return device{}, nil
+				},
+				reAdopt: func(_ context.Context, _, id string, req bootstrapRequest, _ []byte, _ string, _ bool) (device, error) {
+					reAdoptedID = id
+					return device{ID: id, Name: "hall-ap", Address: req.Address, Role: req.Role, HasKey: true}, nil
+				},
+				audit: func(context.Context, string, string, string, string, map[string]any) {},
+			},
+		}
+		a.firstContactScans.set(runID, []firstContactFound{{Address: "192.168.1.50", MAC: mac, HostKeyFingerprint: host.fingerprint}})
+		rec := httptest.NewRecorder()
+		a.firstContactAdoptHandler(rec, attentionTestRequest(http.MethodPost, "/api/first-contact/adopt", "u1", roleAdmin, `{"setup_run_id":"`+runID+`","mac":"`+mac+`","keep_existing":true}`))
+		if rec.Code != http.StatusCreated || reAdoptedID != oldID || storeCalled {
+			t.Fatalf("re-adopt status=%d id=%q store=%v body=%s", rec.Code, reAdoptedID, storeCalled, rec.Body.String())
 		}
 	})
 

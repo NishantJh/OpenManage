@@ -1,5 +1,6 @@
 import type { FirstContactAddressMode, FirstContactPlan } from "../types";
 import type { DisconnectPlan } from "./firstContactHelpers";
+import { LuciStartupShots } from "./LuciStartupShots";
 import { Button, Callout, CopyBlock, Disclosure, Field, Segmented, Select } from "./ui";
 
 export function AddressModeChoice({
@@ -87,10 +88,13 @@ export default function EasyApStep1({
 
       {disconnect.needsOverlapQuestion && (
         <fieldset className="easy-question">
-          <legend className="ui-field-label">Is your home network 192.168.1.x?</legend>
+          <legend className="ui-field-label">
+            Is this PC on a 192.168.1.x network (Wi-Fi or cable)?
+          </legend>
           <p className="ui-field-help">
-            A brand-new device starts at 192.168.1.1, so we check whether your home network uses the
-            same range.
+            A brand-new device starts at 192.168.1.1, so the PC must not be on that same range at
+            the same time. Check this PC's network address if you are not sure. OpenManage cannot
+            see it, because OpenManage may run on another computer.
           </p>
           <div className="easy-choice-row">
             <Button
@@ -139,8 +143,8 @@ export default function EasyApStep1({
           {disconnect.showDisconnectWarning && (
             <Callout tone="warn" title="You will leave your home network in the next step">
               {disconnect.subnetOverlaps
-                ? "Your home network uses 192.168.1.x, the same as a brand-new device. Wait until Step 2 to disconnect so you can copy this line first."
-                : "If this PC only has one network port and uses a cable for your home network, unplug that cable in Step 2 before connecting the new device."}
+                ? "This PC is on 192.168.1.x, the same range as a brand-new device. Wait until Step 2 to disconnect (Wi-Fi off, home cable out) so you can copy this line first."
+                : "If this PC has only one network port, or no Wi-Fi, it will leave your home network in Step 2 while it is cabled to the new device. Copy the line now. If OpenManage runs on another computer, this page cannot load new data until you reconnect in Step 3."}
             </Callout>
           )}
 
@@ -180,6 +184,7 @@ export default function EasyApStep1({
                   <li key={s}>{s}</li>
                 ))}
               </ol>
+              <LuciStartupShots />
             </div>
           </Disclosure>
 
