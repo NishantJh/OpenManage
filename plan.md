@@ -92,7 +92,7 @@ Production runs as Docker Compose in a Proxmox LXC (compose is image-only: `dock
 
 Nothing is marked verified without device evidence; each result is labelled Proven on device, Lab only or Not run, with date and device. Checklists: [docs/dev/roadmap.md](docs/dev/roadmap.md#4-tests-remaining).
 
-- **UI end-to-end tests** (2026-12-05, plan): [ui-e2e-plan](docs/tests/ui-e2e-plan.md), suites A-F from a fresh install, UI only, on the lab; runs pending.
+- **UI end-to-end tests** (2026-12-05, plan): [ui-e2e-plan](docs/tests/ui-e2e-plan.md), suites A-F from a fresh install, UI only, on the lab. Suite A done 2026-12-06 ([report](docs/tests/ui-e2e-a-2026-12-06.md)): 3 Major, 3 Minor findings, fixes pending; B-F pending.
 
 - **Deploy** ([operations](docs/operations.md)): production rollout of recent releases; signed-image verification.
 - **UI lab findings** (2026-12-05, fix/ui-lab-findings): SQM enable on its own Settings page, Home tiles deep-link (SQM, AP speed) and add VLAN/IoT/mDNS and guest bot, radio tab names, cabled AP link, duplicate-IP notice, DFS unreadable-rules message, VLAN plan "reach device" button, plain "no release found" on Updates, AP setup "Read this device now" button, own-country default, Wi-Fi name asked when none, hostname auto-converted, generated Wi-Fi password staged for open networks, password hidden after a failed run built; lab re-test through the UI not run.
