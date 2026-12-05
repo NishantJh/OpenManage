@@ -103,7 +103,7 @@ func wifiPackagePreflight(session *deviceSession, want string, mayRefreshLists b
 	pf.Preview = wifiPackagePreview{
 		Manager: manifest.PackageManager, Release: manifest.Release,
 		OverlayFreeKB: manifest.OverlayFreeKB, OverlayTotalKB: manifest.OverlayTotalKB,
-		MinFlashKB: wifiPkgMinFlashKB, MinTmpKB: wifiPkgMinTmpKB, Checks: []upgradeCheck{},
+		MinFlashKB: wifiPkgMinFlashKB, MinTmpKB: wifiPkgMinTmpKB, Checks: []upgradeCheck{}, AlsoUpgraded: []wifiPackageChange{},
 	}
 	variant, checks := wifiVariantFor(manifest, want)
 	pf.Variant = variant
@@ -131,7 +131,9 @@ func wifiPackagePreflight(session *deviceSession, want string, mayRefreshLists b
 				}
 			}
 			drift, check := wifiApkDriftCheck(res.Status, res.Output, manifest.Packages, variant.Target)
-			pf.Preview.AlsoUpgraded = drift
+			if drift != nil { // never null in JSON: the page reads .length
+				pf.Preview.AlsoUpgraded = drift
+			}
 			if res.Status != "ok" && !mayRefreshLists {
 				check = upgradeCheck{Name: "package dependency simulation", Status: "warning",
 					Detail: "the package lists may be missing (a fresh device); they are refreshed when the upgrade starts, which then checks again"}

@@ -753,3 +753,23 @@ func TestWifiUpgradeFeedFailureNamesTheCause(t *testing.T) {
 		})
 	}
 }
+
+// The preview is read by the page as arrays: none of them may encode as JSON null.
+func TestWifiPreviewListsAreNeverNull(t *testing.T) {
+	for _, mgr := range []string{"opkg", "apk"} {
+		f := newFakeWifiAP(mgr)
+		session, err := startFakeSSH(t, f.handle)()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer session.Close()
+		pf, msg := wifiPackagePreflight(session, "", false)
+		if msg != "" {
+			t.Fatalf("%s: %s", mgr, msg)
+		}
+		b, _ := json.Marshal(pf.Preview)
+		if strings.Contains(string(b), "null") {
+			t.Errorf("%s: preview has a null: %s", mgr, b)
+		}
+	}
+}

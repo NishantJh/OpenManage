@@ -3,6 +3,7 @@ import { startPoll } from "../useApi";
 import { useEffect, useRef, useState } from "react";
 import { Wifi } from "lucide-react";
 import { apiJSON } from "../api";
+import { normalizeWifiPreview } from "./wifiPreviewShape";
 import type { Device, WifiPackagePreview, WifiPackageUpgrade as Upgrade } from "../types";
 
 const kib = (kb: number) =>
@@ -89,7 +90,7 @@ export default function WifiPackageUpgrade({
         undefined,
         "Could not check the device",
       );
-      if (current.current === id) setPreview(p);
+      if (current.current === id) setPreview(normalizeWifiPreview(p));
     } catch (e) {
       if (current.current === id) setError(msg(e, "Could not check the device"));
     } finally {
@@ -147,7 +148,7 @@ export default function WifiPackageUpgrade({
     preview.eligible &&
     !preview.full &&
     (simple ||
-      (typed === device.name && applyNow && (!preview?.also_upgraded.length || extraAck))) &&
+      (typed === device.name && applyNow && (!preview?.also_upgraded?.length || extraAck))) &&
     ack &&
     !busy &&
     !running;
@@ -315,9 +316,9 @@ export default function WifiPackageUpgrade({
                 {job.old_package} {job.old_version} → {job.new_package}
               </p>
             )}
-            {job.checks.length > 0 && (
+            {(job.checks ?? []).length > 0 && (
               <ul className="check-list">
-                {job.checks.map((c, i) => (
+                {(job.checks ?? []).map((c, i) => (
                   <li key={i} className={"check-" + c.status}>
                     <b>{tag[c.status] ?? c.status}</b> {c.name}: {c.detail}
                   </li>
