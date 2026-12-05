@@ -29,7 +29,7 @@ You can change settings for one device, or for several at once. The areas are:
 - System
 - Firewall (raw UCI is read-only, so you cannot break the firewall by typing into it)
 
-Shared Wi-Fi keys and passphrases can be applied to several devices together.
+Shared Wi-Fi keys and passphrases can be applied to several devices together. For the smart queue, see [Smart queue (SQM)](smart-queue.md).
 
 Every change follows the same safe path:
 
