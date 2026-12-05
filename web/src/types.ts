@@ -1082,6 +1082,7 @@ export type ChatDestination = {
   disabled: boolean;
   accept_commands: boolean;
   bot_key_text: boolean;
+  token_rejected?: boolean;
   created_at: string;
 };
 export type BotChatRole = {

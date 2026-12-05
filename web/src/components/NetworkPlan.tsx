@@ -127,6 +127,7 @@ export default function NetworkPlan({
   const [homeAssistantIP, setHomeAssistantIP] = useState("");
   const [nvrIP, setNVRIP] = useState("");
   const [nvrPorts, setNVRPorts] = useState("");
+  const [extraPinholes, setExtraPinholes] = useState("");
   const [dnsServers, setDNSServers] = useState("");
   const [ntpServers, setNTPServers] = useState("");
   const [dhcpServers, setDHCPServers] = useState("");
@@ -246,6 +247,7 @@ export default function NetworkPlan({
     if (homeAssistantIP.trim()) body.home_assistant_ip = homeAssistantIP.trim();
     if (nvrIP.trim()) body.nvr_ip = nvrIP.trim();
     if (nvrPorts.trim()) body.nvr_ports = nvrPorts.trim();
+    if (preset !== "guest" && extraPinholes.trim()) body.extra_pinholes = extraPinholes.trim();
     if (serviceTargets(dnsServers).length) body.dns_servers = serviceTargets(dnsServers);
     if (serviceTargets(ntpServers).length) body.ntp_servers = serviceTargets(ntpServers);
     if (serviceTargets(dhcpServers).length) body.dhcp_servers = serviceTargets(dhcpServers);
@@ -700,6 +702,18 @@ export default function NetworkPlan({
                 <TextInput value={nvrPorts} placeholder="554" onChange={setNVRPorts} />
               </Field>
             </div>
+          )}
+          {preset !== "guest" && (
+            <Field
+              label="Your own rules (optional)"
+              help="address:port or address:port/udp, comma separated. Each lets this network start connections to that one home address."
+            >
+              <TextInput
+                value={extraPinholes}
+                placeholder="192.168.1.50:8123, 192.168.1.51:5353/udp"
+                onChange={setExtraPinholes}
+              />
+            </Field>
           )}
           <Disclosure title="Advanced: wired access ports on this VLAN (V6, opt-in)">
             <div className="ui-controls-row">

@@ -98,7 +98,7 @@ func MDNSInterfaces(cfg Config, name string) (lanDev, netDev string) {
 // PlanMDNSReflector adds the opt-in mDNS reflector (V9) for one existing network: a
 // firewall rule that lets the network's multicast reach the router, and the avahi
 // reflector (a file edit done by the caller) for the LAN and the new network. It never installs a package;
-// the plan says to install avahi-daemon from the package catalog first. Nothing starts until
+// the plan says to install avahi-nodbus-daemon from the package catalog first. Nothing starts until
 // the administrator applies this preview.
 func PlanMDNSReflector(router *Input, name string, findings *[]Finding) Device {
 	d := Device{DeviceID: router.ID, DeviceName: router.Name, Role: "router", Status: "ready", Summary: []string{}, Changes: []Change{}}
@@ -126,7 +126,7 @@ func PlanMDNSReflector(router *Input, name string, findings *[]Finding) Device {
 	// /etc/avahi/avahi-daemon.conf as a file (see MDNSInterfaces), so only the firewall
 	// rule is a UCI change here.
 	d.Summary = append(d.Summary, "Turn on the avahi mDNS reflector for "+lanDev+" and "+netDev+" (edits /etc/avahi/avahi-daemon.conf).")
-	add("note", "mdns_package", "Install avahi-daemon from the package catalog on the router first (Updates > Packages). The reflector is off until this preview is applied.")
+	add("note", "mdns_package", "Install avahi-nodbus-daemon from the package catalog on the router first (Updates > Packages). It needs no D-Bus, which the full avahi-daemon build requires and some OpenWrt releases fail to start. The two conflict, so install only one. The reflector is off until this preview is applied.")
 	add("note", "mdns_warning", "Casting and printer discovery may cross networks once the reflector is on. It is off by default and can be undone.")
 	d.Changes = ucicfg.Diff(router.Cfg, after)
 	if len(d.Changes) == 0 {
