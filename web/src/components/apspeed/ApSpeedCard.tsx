@@ -99,6 +99,7 @@ export default function ApSpeedCard({
   return (
     <Card
       collapsible={{ id: "ap-speed" }}
+      focusId="ap-speed"
       className="ap-speed-card"
       icon={<Gauge size={16} aria-hidden="true" />}
       tone="violet"

@@ -27,6 +27,7 @@ import WatchcatCard from "./WatchcatCard";
 import IGMPSnoopingCard from "./IGMPSnoopingCard";
 import TrustedCertCard from "./TrustedCertCard";
 import FasterRoutingCard from "./FasterRoutingCard";
+import SqmOfferCard from "./sqm/SqmOfferCard";
 import SqmTunerCard from "./sqm/SqmTunerCard";
 import { currentUploadFromSettings, isSqmGateOpen } from "./sqm/sqmTunerHelpers";
 import {
@@ -956,6 +957,18 @@ export default function DeviceSettings({
                   role === "admin" &&
                   current?.key === "sqm" &&
                   selectedDevice?.role === "router" && (
+                    <SqmOfferCard
+                      role={role}
+                      devices={devices}
+                      device={selectedDevice}
+                      variant="settings"
+                      onApplied={() => void refreshSettings(true)}
+                    />
+                  )}
+                {isSqmGateOpen(schema) &&
+                  role === "admin" &&
+                  current?.key === "sqm" &&
+                  selectedDevice?.role === "router" && (
                     <SqmTunerCard
                       device={selectedDevice}
                       role={role}
@@ -1050,6 +1063,7 @@ export default function DeviceSettings({
                                     dfsNote={dfs.regions[f.section]?.note}
                                     onAllowDfs={() => void allowDfsChannels()}
                                     allowDfsBusy={dfsSwitchBusy}
+                                    onRecheckDfs={() => setDfsReload((n) => n + 1)}
                                     rulesSlot={
                                       dfs.regions[f.section]?.fix ? (
                                         <DfsRulesCard
