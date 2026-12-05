@@ -99,3 +99,29 @@ describe("activityText", () => {
     );
   });
 });
+
+describe("activityText plain wording", () => {
+  it("says a rename as old to new", () => {
+    const e = event("device.rename", { details: { name: "Hall AP", old_name: "ap1" } });
+    expect(activityText(e)).toBe("ana renamed ap1 to Hall AP");
+  });
+  it("keeps a rename without an old name readable", () => {
+    expect(activityText(event("device.rename", { details: { name: "Hall AP" } }))).toBe(
+      "ana renamed Hall AP",
+    );
+  });
+  it("uses plain words for terse setup lines", () => {
+    expect(activityText(event("device.bootstrapped", { details: { name: "Hall AP" } }))).toBe(
+      "ana added and connected Hall AP",
+    );
+    expect(activityText(event("setup.first_run", { resource_type: "user" }))).toBe(
+      "ana set up OpenManage",
+    );
+    expect(
+      activityText(event("device.health_check.failed", { details: { name: "Hall AP" } })),
+    ).toBe("ana could not check Hall AP");
+  });
+  it("files first-run setup under people", () => {
+    expect(activityKind("setup.first_run")).toBe("people");
+  });
+});

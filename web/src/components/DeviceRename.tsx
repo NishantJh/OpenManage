@@ -72,6 +72,11 @@ export default function DeviceRename({
       <Button size="sm" variant="secondary" disabled={busy} onClick={() => setOpen(false)}>
         Cancel
       </Button>
+      {!name.trim() && !error && (
+        <span className="health-error" role="alert">
+          Give the device a name to save it.
+        </span>
+      )}
       {error && (
         <span className="health-error" role="alert">
           {error}

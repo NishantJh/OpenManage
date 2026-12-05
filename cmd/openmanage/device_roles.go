@@ -101,6 +101,11 @@ func (a *app) updateDeviceRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
+	var oldName string
+	if err = tx.QueryRow(r.Context(), `SELECT name FROM devices WHERE id=$1 FOR UPDATE`, id).Scan(&oldName); err != nil {
+		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
 	var d device
 	err = tx.QueryRow(r.Context(), `UPDATE devices SET role=COALESCE($2,role), dhcp_host=COALESCE($3,dhcp_host), name=COALESCE($4,name) WHERE id=$1
 		RETURNING `+deviceColumns, id, in.Role, in.DHCPHost, in.Name).
@@ -114,8 +119,12 @@ func (a *app) updateDeviceRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer a.invalidateNetworkState()
-	if err = insertAuditEvent(r.Context(), tx, user.ID, "device.update_role", "device", d.ID,
-		map[string]any{"role": d.Role, "dhcp_host": d.DHCPHost, "name": d.Name}); err == nil {
+	action, details := "device.update_role", map[string]any{"role": d.Role, "dhcp_host": d.DHCPHost, "name": d.Name}
+	if in.Name != nil && in.Role == nil && in.DHCPHost == nil {
+		// A rename is its own event so the Activity list can say so in plain words.
+		action, details = "device.rename", map[string]any{"name": d.Name, "old_name": oldName}
+	}
+	if err = insertAuditEvent(r.Context(), tx, user.ID, action, "device", d.ID, details); err == nil {
 		err = tx.Commit(r.Context())
 	}
 	if err != nil {

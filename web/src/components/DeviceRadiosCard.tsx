@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Antenna, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { DeviceSettings, Role, WifiClient } from "../types";
@@ -19,6 +19,35 @@ export default function DeviceRadiosCard({
   const [settings, setSettings] = useState<DeviceSettings | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const autoRead = useRef(false);
+
+  // Reads the device's settings into the store (the same read as the Refresh on other pages).
+  const readFromDevice = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      await apiJSON(
+        "/api/devices/" + encodeURIComponent(deviceId) + "/refresh",
+        "POST",
+        undefined,
+        "Could not read the Wi-Fi settings from the device",
+      );
+      setSettings(
+        await apiJSON<DeviceSettings>(
+          "/api/devices/" + encodeURIComponent(deviceId) + "/settings",
+          "GET",
+          undefined,
+          "Could not read the stored Wi-Fi radios",
+        ),
+      );
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Could not read the Wi-Fi settings from the device",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [deviceId]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -33,10 +62,20 @@ export default function DeviceRadiosCard({
         ),
       );
     } catch (e) {
+      // Nothing stored yet (a device just added): read it from the device once, no click needed.
+      if ((e as { status?: number }).status === 404 && !autoRead.current) {
+        autoRead.current = true;
+        await readFromDevice();
+        return;
+      }
       setError(e instanceof Error ? e.message : "Could not read the stored Wi-Fi radios");
     } finally {
       setLoading(false);
     }
+  }, [deviceId, readFromDevice]);
+
+  useEffect(() => {
+    autoRead.current = false;
   }, [deviceId]);
 
   useEffect(() => {
@@ -52,16 +91,15 @@ export default function DeviceRadiosCard({
       title="Wi-Fi radios"
       subtitle="Band, channel and width, from the stored settings."
       action={
-        error ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={<RefreshCw size={14} />}
-            onClick={() => void load()}
-          >
-            Retry
-          </Button>
-        ) : undefined
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={<RefreshCw size={14} />}
+          disabled={loading}
+          onClick={() => void readFromDevice()}
+        >
+          {error ? "Retry" : "Refresh"}
+        </Button>
       }
     >
       {error && <Callout tone="warn" title={error} />}
