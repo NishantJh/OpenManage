@@ -270,7 +270,6 @@ func TestRunWifiPackageUpgradeRefusals(t *testing.T) {
 		"wifi-only uplink":     {func(f *fakeWifiAP) { f.uplink = "default phy0-sta0 wireless" }, "wired uplink"},
 		"mesh interface":       {func(f *fakeWifiAP) { f.wireless += "\nwireless.mesh0=wifi-iface\nwireless.mesh0.mode='mesh'" }, "wired uplink"},
 		"low flash":            {func(f *fakeWifiAP) { f.overlayFreeKB = wifiPkgMinFlashKB - 1 }, "flash space"},
-		"wifi not running":     {func(f *fakeWifiAP) { f.wifiBefore = "up=0 hostapd=0 bss=0" }, "Wi-Fi is up"},
 		"low /tmp before load": {func(f *fakeWifiAP) { f.tmpFreeKB = wifiPkgMinTmpKB - 1 }, "temporary space"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -633,6 +632,28 @@ func TestRunWifiPackageUpgradeFreshDeviceWifiOff(t *testing.T) {
 	}
 	if !strings.Contains(f.script, "WIFI_OFF=1 #") {
 		t.Error("script must know Wi-Fi was off")
+	}
+}
+
+// Wi-Fi configured on but not running (factory-reset radios, a crashed hostapd) cannot be cut off
+// by a swap either: the card must offer the install instead of staying blank.
+func TestRunWifiPackageUpgradeWifiNotRunning(t *testing.T) {
+	f := newFakeWifiAP("opkg")
+	f.wifiBefore, f.wifiAfter = "up=0 hostapd=0 bss=0", "up=0 hostapd=0 bss=0"
+	res := runFakeWifi(t, f, wifiUpgradeHooks{BeginSwap: func() (context.Context, bool) { return context.Background(), true }})
+	if res.Status != "done" || !strings.Contains(f.script, "WIFI_OFF=1 #") {
+		t.Fatalf("%+v", res)
+	}
+}
+
+func TestIsFullWpadName(t *testing.T) {
+	for name, want := range map[string]bool{
+		"wpad-basic-mbedtls": false, "wpad-basic-wolfssl": false, "wpad-mini": false,
+		"wpad-mbedtls": true, "wpad-openssl": true, "wpad-mesh-openssl": true, "hostapd-common": false,
+	} {
+		if got := isFullWpadName(name); got != want {
+			t.Errorf("%s: got %v want %v", name, got, want)
+		}
 	}
 }
 

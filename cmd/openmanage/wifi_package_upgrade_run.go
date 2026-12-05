@@ -156,9 +156,15 @@ func wifiPackagePreflight(session *deviceSession, want string, mayRefreshLists b
 		}
 	}
 	pf.Preview.WifiUp, pf.Preview.Hostapd, pf.Preview.BSSTransition = pf.Baseline.Up, pf.Baseline.Hostapd, pf.Baseline.BSSTrans
-	if pf.Baseline.OK && pf.Baseline.Hostapd == 0 && pf.Baseline.Up == 0 && wifiOffByConfig(sec["wireless"]) {
+	if pf.Baseline.OK && pf.Baseline.Hostapd == 0 && pf.Baseline.Up == 0 {
+		// Wi-Fi is not running (a fresh or factory-reset device, or radios switched off), so a swap
+		// cannot cut anyone off. The swap then checks the packages only; there is no Wi-Fi to read back.
 		pf.Baseline.Off = true
-		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "ok", Detail: "Wi-Fi is switched off in the config (a fresh device), so there is nothing to lose; the swap only checks the packages"})
+		why := "Wi-Fi is not running on this device"
+		if wifiOffByConfig(sec["wireless"]) {
+			why = "Wi-Fi is switched off in the config (a fresh device)"
+		}
+		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "ok", Detail: why + ", so there is nothing to lose; the swap only checks the packages"})
 	} else if !pf.Baseline.OK || pf.Baseline.Hostapd < 1 || pf.Baseline.Up < 1 {
 		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "failed", Detail: "Wi-Fi is not running on this device now, so a read-back after the swap could not show it recovering"})
 	} else {
