@@ -270,6 +270,8 @@ var permissions = map[string][]string{
 	"undo_roaming_profile":                      rolesAdmin,
 	"undo_shared_settings":                      rolesAdmin,
 	"undo_wifi_optimize":                        rolesAdmin,
+	"check_updates":                             rolesAdmin,
+	"prepare_update":                            rolesAdmin,
 	"update_auto_channel":                       rolesAdmin,
 	"update_chat_destination":                   rolesAdmin,
 	"update_device_role":                        rolesOperate,

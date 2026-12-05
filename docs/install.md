@@ -80,7 +80,7 @@ Keep the console window open while you use OpenManage. Closing it stops OpenMana
 - **Your data** is in the `data` folder next to `openmanage.exe`. Back it up, with your recovery key. To keep it somewhere else, set `OPENMANAGE_DATA_DIR`.
 - **Who can connect:** by default only this PC (`127.0.0.1:8080`), so Windows Firewall does not ask. To allow other devices on your network, set `LISTEN_ADDR` (for example `0.0.0.0:8080`) before you start it.
 - **Port in use:** set `LISTEN_ADDR` to a free port, for example `127.0.0.1:8081`.
-- **Upgrade:** close OpenManage, then unzip the new version over the old folder. `data` is kept, and database changes run on start.
+- **Upgrade:** in OpenManage open Settings, General, Updates and choose Check for updates (it never checks on its own). Or close OpenManage, then unzip the new version over the old folder. `data` is kept, and database changes run on start.
 - **Your own database:** set `DATABASE_URL` and OpenManage uses that PostgreSQL 17 instead of the bundled one.
 - **Antivirus:** if PostgreSQL logs access errors (`data\pg.log`), exclude the `data` folder from scanning.
 
