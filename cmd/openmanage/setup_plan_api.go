@@ -31,6 +31,13 @@ func setupRoleOf(deviceRole string) string {
 
 // storedUserPackages counts the device's stored packages marked user-installed, and whether a
 // full wpad (not mini or basic) is among them.
+// isFullWpadName is true for a wpad build that can do 802.11k/v/r. wpad-basic-mbedtls ends in its TLS
+// library, so a suffix test once took it for a full build and the setup plan then asked for 802.11v
+// on a package that cannot do it. Use the one classifier.
+func isFullWpadName(name string) bool {
+	return strings.HasPrefix(name, "wpad-") && variantOfPackage(name) == variantFull
+}
+
 func (a *app) storedPackageFacts(ctx context.Context, deviceID string) (userInstalled int, fullWpad bool, err error) {
 	rows, err := a.db.Query(ctx, `SELECT key, fields->>'user_installed' FROM device_records WHERE device_id=$1 AND category='device' AND entity='package'`, deviceID)
 	if err != nil {
@@ -46,7 +53,7 @@ func (a *app) storedPackageFacts(ctx context.Context, deviceID string) (userInst
 		if user != nil && *user == "true" {
 			userInstalled++
 		}
-		if strings.HasPrefix(name, "wpad-") && !strings.HasSuffix(name, "-mini") && !strings.HasSuffix(name, "-basic") {
+		if isFullWpadName(name) {
 			fullWpad = true
 		}
 	}

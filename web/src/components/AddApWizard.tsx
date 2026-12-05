@@ -392,6 +392,8 @@ export default function AddApWizard({
           (step === 1 && Boolean(address) && !existing) ||
           (step === 3 && isAp && Boolean(plugTarget || plugPort)))
       }
+      stopLabel={deviceAdded ? "Finish" : undefined}
+      stopHint={deviceAdded ? "The device is already added. This skips the rest." : undefined}
       onClose={() => {
         if (deviceAdded && added) onAdded(added);
         else onClose();
@@ -486,7 +488,7 @@ export default function AddApWizard({
               exactly this key.
             </small>
           </div>
-          <Field label="Name" help="Optional.">
+          <Field label="Device name (what you want to call it)" help="Optional.">
             <TextInput
               value={name}
               onChange={setName}
@@ -533,9 +535,11 @@ export default function AddApWizard({
               network unencrypted. Use HTTPS before entering it.
             </div>
           )}
-          <Field label="Device root password" help="Used once, then discarded.">
+          <Field
+            label="Device root password"
+            help="Used once, then discarded. Fresh OpenWrt? Leave it empty."
+          >
             <TextInput
-              required
               type="password"
               autoComplete="off"
               autoFocus
@@ -548,6 +552,10 @@ export default function AddApWizard({
       )}
       {step === 3 && isAp && added && (
         <>
+          <p className="muted">
+            <b>Device added.</b> The steps below are optional. Finish or Skip keeps the device and
+            leaves them for later.
+          </p>
           <WpadAtAdd device={added} />
           <p className="muted">
             Optional. Pick the router or a switch you recorded, so the Connections picture and the
