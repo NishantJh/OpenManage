@@ -43,6 +43,7 @@ import HoracoSwitchRecipe from "./vlan/HoracoSwitchRecipe";
 import VlanWizard from "./vlan/VlanWizard";
 import VlanExtras from "./vlan/VlanExtras";
 import { buildSsidPreviewPayload } from "./vlan/vlanWizardHelpers";
+import CheckDeviceButton, { needsReach } from "./vlan/CheckDeviceButton";
 import LinkByWifiCard from "./mesh/LinkByWifiCard";
 import RouterRequiredCard from "./RouterRequiredCard";
 
@@ -811,6 +812,16 @@ export default function NetworkPlan({
                   <div key={f.code + i} className={f.severity === "blocker" ? "error" : "warning"}>
                     {findingIcon(f)} {f.device_name && <b>{f.device_name}: </b>}
                     {f.text}
+                    {needsReach(f.code, f.device_id) && (
+                      <>
+                        {" "}
+                        <CheckDeviceButton
+                          deviceId={f.device_id ?? ""}
+                          deviceName={f.device_name}
+                          onDone={() => void build()}
+                        />
+                      </>
+                    )}
                   </div>
                 ))}
               </div>

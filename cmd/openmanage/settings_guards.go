@@ -301,7 +301,10 @@ func settingsGuardMessage(role string, dhcpHost bool, cfg uciConfig, items []con
 // -mini, -basic, or unknown (#786 fail-closed). It also refuses writing bss_transition=0
 // (which crashes wpad-basic radios) and prevents switching an open/OWE interface to PSK/SAE
 // without a passphrase.
-func wifiSecurityGuard(wpad hostapdVariant, cfg uciConfig, items []configBatchItem) string {
+//
+// staged lists, per Wi-Fi section, a passphrase that is written in the same batch (setup
+// supplies one for each new network): such a section has its key, so it may leave open mode.
+func wifiSecurityGuard(wpad hostapdVariant, cfg uciConfig, items []configBatchItem, staged ...map[string]string) string {
 	for _, item := range items {
 		f, ok := settingsField(item.Setting)
 		if !ok || f.Config != "wireless" {
@@ -348,6 +351,11 @@ func wifiSecurityGuard(wpad hostapdVariant, cfg uciConfig, items []configBatchIt
 		if (cur == "" || cur == "none" || cur == "owe") && next != "" && next != "none" && next != "owe" {
 			hasKey := strings.TrimSpace(cfg["wireless."+f.Section+".key"]) != "" ||
 				strings.TrimSpace(cfg["wireless."+f.Section+".sae_password"]) != ""
+			for _, m := range staged {
+				if strings.TrimSpace(m[f.Section]) != "" {
+					hasKey = true
+				}
+			}
 			if !hasKey {
 				return "switching from open or OWE to a password-protected mode needs a passphrase; set one on the device first"
 			}

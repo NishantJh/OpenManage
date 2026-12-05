@@ -54,6 +54,7 @@ import MaintenanceCard from "./MaintenanceCard";
 import DevicePortsCard from "./DevicePortsCard";
 import WifiPackageUpgrade from "./WifiPackageUpgrade";
 import WpadAtAdd from "./mesh/WpadAtAdd";
+import DeviceRename from "./DeviceRename";
 import WifiLinkFlow from "./mesh/WifiLinkFlow";
 import WifiLinkHealthCard from "./mesh/WifiLinkHealthCard";
 import { linkByWifiUnavailableReason, shouldShowLinkByWifiAction } from "./mesh/wifiLinkHelpers";
@@ -380,6 +381,7 @@ export default function DevicePage({
         <div className="ui-device-title">
           <div className="ui-device-name">
             <h1 id="device-title">{device.name}</h1>
+            {canWrite && !compactHeader && <DeviceRename device={device} onChanged={onChanged} />}
             <StatusPill tone={statusTone[device.status]}>{statusText[device.status]}</StatusPill>
             {!compactHeader && device.config_drift && <StatusPill tone="warn">Changed</StatusPill>}
             {!compactHeader && (

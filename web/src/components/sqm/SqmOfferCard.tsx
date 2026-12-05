@@ -17,7 +17,7 @@ export type SqmOfferCardProps = {
   devices: Device[];
   device?: Device;
   networkState?: NetworkState | null;
-  variant?: "home" | "devices" | "device";
+  variant?: "home" | "devices" | "device" | "settings";
   onApplied?: () => void;
   initialGateOpen?: boolean;
   initialState?: SqmOfferState | null;
@@ -86,6 +86,7 @@ export default function SqmOfferCard({
     state,
     dismissed,
     flowOpen,
+    force: variant === "settings",
   });
 
   if (!visible || !router || !state) return null;
@@ -124,14 +125,16 @@ export default function SqmOfferCard({
           <Button variant="primary" onClick={() => setFlowOpen(true)}>
             {SQM_OFFER_COPY.turnOnLabel}
           </Button>
-          <Button
-            variant="secondary"
-            busy={notNowBusy}
-            disabled={notNowBusy}
-            onClick={() => void handleNotNow()}
-          >
-            {SQM_OFFER_COPY.notNowLabel}
-          </Button>
+          {variant !== "settings" && (
+            <Button
+              variant="secondary"
+              busy={notNowBusy}
+              disabled={notNowBusy}
+              onClick={() => void handleNotNow()}
+            >
+              {SQM_OFFER_COPY.notNowLabel}
+            </Button>
+          )}
           <Button
             variant="ghost"
             ariaExpanded={explainOpen}

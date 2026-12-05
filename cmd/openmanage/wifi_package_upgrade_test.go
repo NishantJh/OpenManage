@@ -330,7 +330,7 @@ remove|del)
 install|add)
   for a in "$@"; do
   case "$a" in
-  */new/*) [ -e "$S/fail_install_new" ] && exit 1; echo new > "$S/variant"; exit 0;;
+  */new/*) [ -e "$S/fail_install_new" ] && exit 1; echo new > "$S/variant"; touch "$S/seen_new"; exit 0;;
   */old/*) [ -e "$S/fail_install_old" ] && exit 1; echo old > "$S/variant"; exit 0;;
   esac
   done
@@ -344,10 +344,12 @@ S="$STATE"
 v=$(cat "$S/variant")
 if [ "$1" = call ]; then
   if [ -e "$S/wifi_down_$v" ]; then exit 0; fi
+  if [ -e "$S/wifi_down_late" ] && [ -e "$S/seen_new" ]; then exit 0; fi
   echo '{ "radio0": { "up": true } }'; exit 0
 fi
 if [ "$1" = list ]; then
   if [ -e "$S/wifi_down_$v" ]; then exit 0; fi
+  if [ -e "$S/wifi_down_late" ] && [ -e "$S/seen_new" ]; then exit 0; fi
   echo hostapd.wlan0; exit 0
 fi
 if [ "$1" = -v ]; then
@@ -447,7 +449,9 @@ func TestWifiSwapScript(t *testing.T) {
 				{"no BSS transition after the swap", func(r wifiScriptRun) { r.flag(t, "nobss") }, "rolled-back", "old", nil},
 				{"wifi stays down with the new package", func(r wifiScriptRun) { r.flag(t, "wifi_down_new") }, "rolled-back", "old", nil},
 				{"new fails and the old cannot be put back", func(r wifiScriptRun) { r.flag(t, "fail_install_new"); r.flag(t, "fail_install_old") }, "rollback-failed", map[string]string{"opkg": "none", "apk": "old"}[manager], nil},
-				{"wifi does not come back after rollback", func(r wifiScriptRun) { r.flag(t, "nobss"); r.flag(t, "wifi_down_old") }, "rollback-failed", "old", nil},
+				{"wifi does not come back after rollback", func(r wifiScriptRun) { r.flag(t, "nobss"); r.flag(t, "wifi_down_late") }, "rollback-failed", "old", nil},
+				// Radios up but no access point interface at the start (a reset device): nothing to bring back.
+				{"no access point interface at the start", func(r wifiScriptRun) { r.flag(t, "wifi_down_old") }, "ok", "new", nil},
 			}
 			for _, c := range cases {
 				t.Run(c.name, func(t *testing.T) {

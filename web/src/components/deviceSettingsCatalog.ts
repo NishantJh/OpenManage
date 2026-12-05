@@ -87,8 +87,12 @@ export function sectionLabel(pageKey: string, group: string) {
     return group.includes("dnsmasq") ? "Names" : "Addresses handed out";
   }
   if (pageKey === "wireless") {
-    const radio = /radio(\d+)/.exec(group);
+    // The radio itself is the section named radioN. A Wi-Fi network on it is named after the
+    // radio too (default_radio0, wifinet0 ...), so it gets its own plain label, not "Radio N".
+    const radio = /^radio(\d+)$/.exec(group);
     if (radio) return "Radio " + (Number(radio[1]) + 1);
+    const onRadio = /radio(\d+)/.exec(group);
+    if (onRadio) return "Wi-Fi on radio " + (Number(onRadio[1]) + 1);
     if (group.startsWith("@wifi-iface")) return "Wi-Fi networks";
     return titleSection(group);
   }

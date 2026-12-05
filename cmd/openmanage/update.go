@@ -126,6 +126,8 @@ func updateKind() string {
 	return "other"
 }
 
+var errNoRelease = errors.New("no release found yet")
+
 func fetchLatestRelease(ctx context.Context) (updateRelease, error) {
 	ctx, cancel := context.WithTimeout(ctx, updateCheckTO)
 	defer cancel()
@@ -137,6 +139,10 @@ func fetchLatestRelease(ctx context.Context) (updateRelease, error) {
 		return updateRelease{}, errors.New("could not reach GitHub")
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		// No release published yet, or the repository is private: nothing to update to.
+		return updateRelease{}, errNoRelease
+	}
 	if resp.StatusCode != http.StatusOK {
 		return updateRelease{}, fmt.Errorf("GitHub answered %d", resp.StatusCode)
 	}
@@ -191,6 +197,10 @@ func (a *app) getUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	rel, err := cachedRelease(r.Context(), r.URL.Query().Get("refresh") == "1")
 	if err != nil {
+		if errors.Is(err, errNoRelease) {
+			writeError(w, http.StatusNotFound, "No release found yet. There is nothing to update to.")
+			return
+		}
 		writeError(w, http.StatusBadGateway, "Could not check for updates: "+err.Error()+".")
 		return
 	}

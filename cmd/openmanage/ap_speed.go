@@ -186,7 +186,7 @@ func apSpeedPathLink(links []networkLink, x, y string) string {
 		}
 		return order, hops
 	}
-	_, hx := climb(x)
+	ox, hx := climb(x)
 	oy, hy := climb(y)
 	for _, k := range oy {
 		px, ok := hx[k]
@@ -207,6 +207,17 @@ func apSpeedPathLink(links []networkLink, x, y string) string {
 			}
 		}
 		return word
+	}
+	// No shared ancestor: both sit behind something the inventory does not hold (an unmanaged
+	// switch, say). If each has a known uplink and every known hop is cable, the path is cable.
+	topX, topY := hx[ox[len(ox)-1]], hy[oy[len(oy)-1]]
+	if len(topX) > 0 && len(topY) > 0 {
+		for _, m := range append(append([]string{}, topX...), topY...) {
+			if linkWord(m) != "wired" {
+				return "unknown"
+			}
+		}
+		return "wired"
 	}
 	return "unknown"
 }

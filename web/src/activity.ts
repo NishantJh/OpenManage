@@ -27,6 +27,19 @@ const verbs: Record<string, string> = {
   "wifi.roaming_profile.apply": "turned on roaming helpers for",
   "wifi.auto_channel.apply": "changed the channel on",
   "device.maintenance.reboot": "rebooted",
+  "device.setup.start": "started setup of",
+  "device.setup.done": "set up",
+  "device.setup.partial": "set up (with a leftover difference)",
+  "device.setup.failed": "tried to set up",
+  "device.config_snapshot": "read the settings of",
+  "device.config_snapshot.failed": "could not read the settings of",
+  "device.config_drift.acknowledge": "kept the outside changes on",
+  "device.setup.undone": "undid the setup of",
+  "device.config_batch.preview": "prepared a settings change for",
+  "device.config_batch.undo_previewed": "prepared an undo for",
+  "device.config_batch.applied": "applied a settings change on",
+  "device.config_batch.rolled_back": "rolled back a settings change on",
+  "device.config_batch.failed": "could not apply a settings change on",
 };
 
 // The sentence split in two so a feed can set the object name in bold.

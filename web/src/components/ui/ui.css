@@ -3020,6 +3020,12 @@ details.table-card > .ui-table-wrap {
   display: flex;
   justify-content: center;
 }
+@media (max-width: 400px) {
+  .wifi-suggest-actions .ui-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 @media (max-width: 900px) {
   .wifi-suggest {
     grid-template-columns: 1fr;

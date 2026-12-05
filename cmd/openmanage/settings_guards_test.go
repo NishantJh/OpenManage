@@ -251,6 +251,16 @@ func TestWifiSecurityGuardAndCapabilities(t *testing.T) {
 	if msg := wifiSecurityGuard(variantFull, oweNoKey, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "psk2"}}); !strings.Contains(msg, "needs a passphrase") {
 		t.Fatalf("owe -> psk2 with empty key expected passphrase refusal, got %q", msg)
 	}
+	// A passphrase written in the same batch (setup on a fresh AP) satisfies the guard, for that
+	// section only.
+	staged := map[string]string{"w0": "generated-pass"}
+	if msg := wifiSecurityGuard(variantFull, oweNoKey, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "psk2"}}, staged); msg != "" {
+		t.Fatalf("open -> psk2 with a staged passphrase unexpected error: %q", msg)
+	}
+	other := map[string]string{"w1": "generated-pass"}
+	if msg := wifiSecurityGuard(variantFull, oweNoKey, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "psk2"}}, other); !strings.Contains(msg, "needs a passphrase") {
+		t.Fatalf("a passphrase staged for another section must not count, got %q", msg)
+	}
 	oweWithKey := uciConfig{"wireless.w0.encryption": "owe", "wireless.w0.key": "secretpass"}
 	if msg := wifiSecurityGuard(variantFull, oweWithKey, []configBatchItem{{Setting: "wireless.w0.encryption", NewValue: "psk2"}}); msg != "" {
 		t.Fatalf("owe -> psk2 with key unexpected error: %q", msg)

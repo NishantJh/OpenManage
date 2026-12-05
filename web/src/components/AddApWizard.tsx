@@ -47,6 +47,10 @@ const wizardGuidance: Record<string, string> = {
     "The device's identity changed between the two steps. Start again, and only continue if you trust the network you are on.",
 };
 
+function takenMessage(d: Device) {
+  return `${d.name} (${d.address}) is already added. Open it from the device list, or remove it first to add it again.`;
+}
+
 export default function AddApWizard({
   existing,
   defaultRole = "access_point",
@@ -56,6 +60,7 @@ export default function AddApWizard({
   role: userRole = "admin",
   simple = true,
   initialMeshGroups,
+  devices = [],
   onClose,
   onAdded,
   onAdvanced,
@@ -68,6 +73,8 @@ export default function AddApWizard({
   role?: Role;
   simple?: boolean;
   initialMeshGroups?: MeshGroupList | null;
+  /** Devices already added, so an address that is taken is flagged before any probe. */
+  devices?: Device[];
   onClose: () => void;
   onAdded: (d: Device) => void;
   onAdvanced: () => void;
@@ -175,8 +182,15 @@ export default function AddApWizard({
     const data = await r.json().catch(() => ({}));
     return { ok: r.ok, data };
   }
+  const taken = existing
+    ? undefined
+    : devices.find((d) => d.address.trim().toLowerCase() === address.trim().toLowerCase());
   async function find(e: FormEvent) {
     e.preventDefault();
+    if (taken) {
+      setError({ message: takenMessage(taken), code: "device_exists" });
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -378,6 +392,8 @@ export default function AddApWizard({
           (step === 1 && Boolean(address) && !existing) ||
           (step === 3 && isAp && Boolean(plugTarget || plugPort)))
       }
+      stopLabel={deviceAdded ? "Finish" : undefined}
+      stopHint={deviceAdded ? "The device is already added. This skips the rest." : undefined}
       onClose={() => {
         if (deviceAdded && added) onAdded(added);
         else onClose();
@@ -454,6 +470,11 @@ export default function AddApWizard({
               maxLength={45}
             />
           </Field>
+          {taken && (
+            <Callout tone="warn" title="Already added">
+              {takenMessage(taken)}
+            </Callout>
+          )}
         </>
       )}
       {step === 2 && (
@@ -467,7 +488,7 @@ export default function AddApWizard({
               exactly this key.
             </small>
           </div>
-          <Field label="Name" help="Optional.">
+          <Field label="Device name (what you want to call it)" help="Optional.">
             <TextInput
               value={name}
               onChange={setName}
@@ -514,9 +535,11 @@ export default function AddApWizard({
               network unencrypted. Use HTTPS before entering it.
             </div>
           )}
-          <Field label="Device root password" help="Used once, then discarded.">
+          <Field
+            label="Device root password"
+            help="Used once, then discarded. Fresh OpenWrt? Leave it empty."
+          >
             <TextInput
-              required
               type="password"
               autoComplete="off"
               autoFocus
@@ -529,6 +552,10 @@ export default function AddApWizard({
       )}
       {step === 3 && isAp && added && (
         <>
+          <p className="muted">
+            <b>Device added.</b> The steps below are optional. Finish or Skip keeps the device and
+            leaves them for later.
+          </p>
           <WpadAtAdd device={added} />
           <p className="muted">
             Optional. Pick the router or a switch you recorded, so the Connections picture and the
