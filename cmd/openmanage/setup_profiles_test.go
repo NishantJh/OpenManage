@@ -264,3 +264,24 @@ func TestTwoAPsDisagreeingAreReported(t *testing.T) {
 		t.Errorf("agreeing devices gave %v", none)
 	}
 }
+
+// An AP adopted in follow mode takes its address by DHCP: setup must neither ask for an address
+// nor plan a static one.
+func TestFollowModeAPSkipsAddress(t *testing.T) {
+	t.Parallel()
+	cfg := strings.Replace(freshAX23, "option proto 'static'\n\toption ipaddr '192.168.1.1'\n\toption netmask '255.255.255.0'", "option proto 'dhcp'", 1)
+	in := apAnswers()
+	in.Address, in.GatewayDNS = "", ""
+	p := buildSetupPlan(setupRoleAP, mustCfg(t, cfg), 0, in)
+	if len(p.Needs) != 0 {
+		t.Fatalf("needs = %v", p.Needs)
+	}
+	for _, k := range []string{"network.lan.ipaddr", "network.lan.gateway", "network.lan.dns"} {
+		if _, ok := planValue(p, k); ok {
+			t.Errorf("%s must not be planned in follow mode", k)
+		}
+	}
+	if _, ok := planValue(p, "dhcp.lan.ignore"); !ok {
+		t.Error("DHCP-off still planned")
+	}
+}
