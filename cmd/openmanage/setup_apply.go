@@ -626,7 +626,7 @@ func (a *app) fillSetupRunUndo(ctx context.Context, deviceID string, run *setupR
 	}
 	rows, err := a.db.Query(ctx, `SELECT c.id,
 		EXISTS (SELECT 1 FROM config_changes u WHERE u.undo_of=c.id AND u.status IN ('applying','applied')),
-		(`+batchUndoableSQL+`)
+		(`+setupUndoableSQL+`)
 		FROM config_changes c WHERE c.id = ANY($1) AND c.device_id=$3 AND c.status='applied' ORDER BY c.id DESC`,
 		ids, practiceUndoWindow.Seconds(), deviceID)
 	if err != nil {

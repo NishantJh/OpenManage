@@ -85,7 +85,7 @@ export default function SetupUndo({
         const preview = await apiJSON<ConfigChangeBatchRecord>(
           base + ids[i] + "/undo",
           "POST",
-          { acknowledge_disruption: true },
+          { acknowledge_disruption: true, setup_run: run.id },
           "Could not prepare the undo",
         );
         let data = await apiJSON<ConfigChangeBatchRecord>(
