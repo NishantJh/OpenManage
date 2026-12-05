@@ -233,6 +233,11 @@ export default function AddApWizard({
       }
       setPassword("");
       const dev = data as Device;
+      // Read the settings once so the device page has its Wi-Fi radios straight away. The add
+      // already worked, so a failed read is left for the device page's Refresh.
+      void apiFetch("/api/devices/" + encodeURIComponent(dev.id) + "/refresh", "POST").catch(
+        () => {},
+      );
       if (isAp) {
         setAdded(dev);
         setStep(3);

@@ -316,6 +316,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("PUT /api/devices/{id}/wiring", a.putDeviceWiring)
 	handle("PATCH /api/devices/{id}/wiring/ports", a.patchDevicePortLabel)
 	handle("POST /api/devices/{id}/enroll", a.enrollDevice)
+	handle("POST /api/devices/{id}/host-key", a.checkDeviceHostKey)
+	handle("POST /api/devices/{id}/host-key/accept", a.acceptDeviceHostKey)
 	handle("POST /api/device-bootstrap/probe", a.bootstrapProbe)
 	handle("POST /api/device-bootstrap", a.bootstrapDevice)
 	handle("POST /api/devices/{id}/health-check", a.runDeviceHealthCheck)

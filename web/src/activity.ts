@@ -8,6 +8,13 @@ const verbs: Record<string, string> = {
   "user.disable": "turned off user",
   "device.create": "added",
   "device.enrolled": "enrolled",
+  "device.bootstrapped": "added and connected",
+  "device.rename": "renamed",
+  "device.update_role": "changed the role or name of",
+  "device.health_check": "checked",
+  "device.health_check.failed": "could not check",
+  "device.host_key_accepted": "accepted the new SSH key of",
+  "setup.first_run": "set up OpenManage",
   "device.remove": "removed",
   "device.removed": "removed",
   "backup.create": "saved a backup of",
@@ -61,6 +68,8 @@ export function activityParts(
   const bare = /^d\d+$/i.test(raw) || /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(raw);
   const noSubject = e.action === "login" || e.action === "logout" || e.action.startsWith("auth.");
   const subject = noSubject ? "" : bare ? (names[raw] ?? "") : raw;
+  if (e.action === "device.rename" && typeof detail.old_name === "string" && detail.old_name)
+    return { before: `${e.username} renamed ${detail.old_name} to`, subject };
   const words = e.action.split(/[._]/).filter(Boolean);
   const tail = words.slice(1).join(" ").replace(/_/g, " ");
   const verb = verbs[e.action] ?? (tail || words[0] || "did something");
@@ -83,6 +92,7 @@ export function activityKind(action: string): Exclude<ActivityKind, "all"> {
     action === "login" ||
     action === "logout" ||
     action.startsWith("user.") ||
+    action.startsWith("setup.") ||
     action.startsWith("auth.") ||
     action.startsWith("people.")
   )

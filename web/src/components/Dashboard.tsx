@@ -12,6 +12,7 @@ import { useEnrollment } from "../dashboard/useEnrollment";
 import { useAddDevice } from "../dashboard/useAddDevice";
 import { useRemoveDevice } from "../dashboard/useRemoveDevice";
 import HealthModal from "./HealthModal";
+import HostKeyModal from "./HostKeyModal";
 import EnrollModal from "./EnrollModal";
 import AddApWizard from "./AddApWizard";
 import RadiusSetupSteps, { wideModal } from "./RadiusSetupSteps";
@@ -163,6 +164,22 @@ export default function Dashboard({
                   health.setHealthResult(null);
                 }}
                 onRunAgain={() => void runHealthCheck(healthDevice)}
+              />
+            )}
+            {health.hostKeyDevice && (
+              <HostKeyModal
+                device={health.hostKeyDevice}
+                onClose={() => health.setHostKeyDevice(null)}
+                onAccepted={() => {
+                  const d = health.hostKeyDevice;
+                  health.setHostKeyDevice(null);
+                  if (d) void runHealthCheck(d);
+                }}
+                onReconnect={() => {
+                  const d = health.hostKeyDevice;
+                  health.setHostKeyDevice(null);
+                  if (d) openEnrollment(d);
+                }}
               />
             )}
             {enrollingDevice && (

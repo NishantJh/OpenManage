@@ -28,7 +28,12 @@ describe("wpadOfferFor", () => {
     expect(wpadOfferFor(other as WifiPackagePreview)).toEqual({
       state: "blocked",
       blocker: "could not read",
+      noInternet: false,
     });
+  });
+  it("says no internet when a package-server check failed", () => {
+    const p = { ...base, checks: [chk("full package download", "failed", "x")] };
+    expect(wpadOfferFor(p as WifiPackagePreview).noInternet).toBe(true);
   });
 });
 

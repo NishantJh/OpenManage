@@ -104,7 +104,10 @@ export default function Setup({ onDone }: { onDone: () => void }) {
           required
           minLength={12}
           value={password}
-          onChange={setPassword}
+          onChange={(v) => {
+            setPassword(v);
+            setError("");
+          }}
         />
         <TextInput
           label="Password again"
@@ -113,7 +116,10 @@ export default function Setup({ onDone }: { onDone: () => void }) {
           required
           minLength={12}
           value={again}
-          onChange={setAgain}
+          onChange={(v) => {
+            setAgain(v);
+            setError("");
+          }}
         />
         <Button type="submit" variant="primary" className="auth-submit" busy={busy}>
           {busy ? authLabels.settingUp : authLabels.setupAction}
