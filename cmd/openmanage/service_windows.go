@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"golang.org/x/sys/windows/svc"
@@ -165,4 +166,25 @@ func (h *serviceHandler) Execute(_ []string, requests <-chan svc.ChangeRequest, 
 			}
 		}
 	}
+}
+
+// serviceDataDir is the data folder for the service: OPENMANAGE_DATA_DIR, else ProgramData\OpenManage.
+func serviceDataDir(getenv func(string) string) string {
+	if v := strings.TrimSpace(getenv("OPENMANAGE_DATA_DIR")); v != "" {
+		return v
+	}
+	pd := strings.TrimSpace(getenv("ProgramData"))
+	if pd == "" {
+		pd = `C:\ProgramData`
+	}
+	return strings.TrimRight(pd, `\/`) + `\OpenManage`
+}
+
+// serviceArgs is the command line that follows the exe path in the service entry.
+func serviceArgs(listen string) []string {
+	a := []string{"service", "run"}
+	if listen != "" {
+		a = append(a, "--listen", listen)
+	}
+	return a
 }
