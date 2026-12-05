@@ -201,3 +201,33 @@ func TestPatchRealAX23Database(t *testing.T) {
 		t.Fatalf("grew %d -> %d", len(in), len(out))
 	}
 }
+
+// Other devices carry other builds of the file. Whatever the bytes, Patch must never panic and
+// must either refuse or return a file that Verify accepts.
+func TestPatchNeverPanicsOnDamagedOrOtherVersions(t *testing.T) {
+	in, err := os.ReadFile("../../../docs/tests/fixtures/ax23-regulatory.db")
+	if err != nil {
+		in = sample()
+	}
+	check := func(name string, data []byte) {
+		out, err := Patch(data, "IN", DFSETSI)
+		if err == nil {
+			if verr := Verify(data, out, "IN", DFSETSI); verr != nil {
+				t.Errorf("%s: patched file fails verification: %v", name, verr)
+			}
+		}
+	}
+	for n := 0; n < len(in); n += 7 {
+		check("truncated", in[:n])
+	}
+	for i := 0; i < len(in); i += 3 {
+		d := append([]byte(nil), in...)
+		d[i] ^= 0xFF
+		check("flipped", d)
+	}
+	other := append([]byte(nil), in...)
+	other[7] = 21 // a future file version: refuse, never guess
+	if _, err := Patch(other, "IN", DFSETSI); err == nil {
+		t.Error("an unknown database version must be refused")
+	}
+}
