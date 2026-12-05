@@ -17,6 +17,7 @@ The VLAN wizard builds the plan for you. It tests the tagged path first. Then it
 - **Applies the plan to the router and access points,** with a rollback and an undo.
 - **Moves a Wi-Fi network (SSID) to a VLAN.**
 - **Keeps the wizard simple.** You pick a purpose, check the plan, and apply it.
+- **Covers smart-home devices.** For Home Assistant and discovery limits, see [IoT VLAN and Home Assistant](iot-vlan-home-assistant.md).
 
 ## Firewall defaults per type
 
