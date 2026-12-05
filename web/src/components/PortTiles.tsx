@@ -53,26 +53,4 @@ export function portTileCount(rows: UsageInterface[]): number {
   return rows.length + (hasUplinkRow ? 0 : 1);
 }
 
-// The widest row of tiles in the bay, so a card with more ports can grow horizontally instead of
-// shrinking the tiles or wrapping them.
-export function portGridColumns(rows: UsageInterface[]): number {
-  const physical = physicalPorts(rows);
-  const radios = rows.filter((r) => r.kind === "wifi").length;
-  const wan = rows.filter((r) => r.kind === "wan");
-  const isAP = wan.length === 0;
-  const bridge = rows.find((r) => r.kind === "bridge");
-  const meta = rows[0];
-  const portCount = meta?.port_count ?? 0;
-  const uplinkRow = isAP
-    ? (rows.find((r) => Boolean(meta?.uplink_local_port) && r.name === meta!.uplink_local_port) ??
-      bridge)
-    : undefined;
-  const wanPorts = new Set(wan.map((r) => meta?.uplink_local_port || r.name));
-  const rest = physical.filter(
-    (r) => r.name !== uplinkRow?.name && !(!isAP && wanPorts.has(r.name)),
-  );
-  const ethernet = wan.length + rest.length;
-  const uplink = uplinkRow || isAP ? 1 : 0;
-  const unknown = Math.max(0, portCount - ethernet - uplink);
-  return Math.max(ethernet + uplink + unknown, radios, 1);
-}
+
