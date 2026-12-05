@@ -4,7 +4,16 @@ import { apiJSON } from "../../api";
 import { startPoll } from "../../useApi";
 import { NOT_AVAILABLE_REASON, useFeatureGates } from "../../featureGates";
 import type { Device, Vlan2Run } from "../../types";
-import { Button, Callout, Card, Checkbox, Select, TextInput } from "../ui";
+import {
+  Button,
+  Callout,
+  Card,
+  Checkbox,
+  Select,
+  SecretOnceCard,
+  Skeleton,
+  TextInput,
+} from "../ui";
 import ConfigDiff from "../ConfigDiff";
 
 type RouterRun = { id: number; name: string; vlan_id: number; preset: string };
@@ -247,6 +256,7 @@ function APGuestCard({ unlocked, apDevices }: { unlocked: boolean; apDevices: De
   const [pass, setPass] = useState("");
   const [ack, setAck] = useState(false);
   const [reconnect, setReconnect] = useState(false);
+  const [pwSaved, setPwSaved] = useState(false);
   return (
     <Card
       icon={<Wifi size={18} />}
@@ -309,9 +319,7 @@ function APGuestCard({ unlocked, apDevices }: { unlocked: boolean; apDevices: De
             </>
           )}
           {flow.run?.passphrase && (
-            <Callout tone="warn" title="Guest Wi-Fi password (shown once)">
-              <code>{flow.run.passphrase}</code>
-            </Callout>
+            <SecretOnceCard value={flow.run.passphrase} saved={pwSaved} onSaved={setPwSaved} />
           )}
           <RunActions
             flow={flow}
@@ -334,7 +342,14 @@ export default function VlanExtras({
   routerRuns: RouterRun[];
   apDevices: Device[];
 }) {
-  const unlocked = useFeatureGates()?.vlan2 ?? false;
+  const gates = useFeatureGates();
+  const unlocked = gates?.vlan2 ?? false;
+  if (!gates)
+    return (
+      <Card icon={<Network size={18} />} title="Extra VLAN tools" tone="green">
+        <Skeleton rows={2} />
+      </Card>
+    );
   return (
     <>
       <MDNSCard unlocked={unlocked} routerRuns={routerRuns} />

@@ -3,7 +3,7 @@ import { Radar, Upload } from "lucide-react";
 import { apiJSON } from "../api";
 import { NOT_AVAILABLE_REASON, useFeatureGates } from "../featureGates";
 import type { Device } from "../types";
-import { Button, Callout, Card, Select, TextInput } from "./ui";
+import { Button, Callout, Card, Segmented, Select, Skeleton, TextArea, TextInput } from "./ui";
 
 type Sweep = { subnet: string; addresses: { ip: string; mac_hint?: string }[] };
 type Imported = { count: number; imported_at: string | null; source: string };
@@ -11,7 +11,8 @@ type Imported = { count: number; imported_at: string | null; source: string };
 // AO3 and AO7 for AP-only homes: a one-click ping sweep from an access point and an optional
 // lease import. Both are read-only on the network and shown to the admin only.
 export default function IpamApOnlyTools() {
-  const on = useFeatureGates()?.ap_only ?? false;
+  const gates = useFeatureGates();
+  const on = gates?.ap_only ?? false;
   const [aps, setAPs] = useState<Device[]>([]);
   const [ap, setAP] = useState("");
   const [subnet, setSubnet] = useState("");
@@ -93,7 +94,9 @@ export default function IpamApOnlyTools() {
         tone="pink"
         subtitle="One click: an access point pings its own home network once and lists who answers. Read-only, nothing is stored."
       >
-        {!on ? (
+        {!gates ? (
+          <Skeleton rows={2} />
+        ) : !on ? (
           na
         ) : (
           <div className="ui-stack">
@@ -139,27 +142,28 @@ export default function IpamApOnlyTools() {
         tone="pink"
         subtitle="Optional. Paste the lease list from a router OpenManage does not manage to show names in Addresses. Names only; nothing is changed on any device."
       >
-        {!on ? (
+        {!gates ? (
+          <Skeleton rows={2} />
+        ) : !on ? (
           na
         ) : (
           <div className="ui-stack">
-            <Select
+            <Segmented
               label="Format"
               value={format}
               onChange={setFormat}
               options={[
-                { value: "openwrt", label: "OpenWrt (/tmp/dhcp.leases)" },
+                { value: "openwrt", label: "OpenWrt" },
                 { value: "dnsmasq", label: "dnsmasq" },
                 { value: "isc", label: "ISC dhcpd" },
               ]}
             />
-            <textarea
-              className="ui-input"
+            <TextArea
+              label="Lease list"
               rows={6}
-              aria-label="Lease list"
               placeholder="Paste the lease file here (up to 4 MB)"
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={setText}
             />
             <Button
               variant="secondary"

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Bot } from "lucide-react";
 import { apiJSON } from "../api";
 import { NOT_AVAILABLE_REASON, useFeatureGates } from "../featureGates";
-import { Callout, Card, Checkbox } from "./ui";
+import { Callout, Card, Skeleton, Toggle } from "./ui";
 
 type BotDevice = { device_id: string; device_name: string; role: string; allow_create: boolean };
 
@@ -41,7 +41,9 @@ export default function GuestBotDevices() {
       tone="violet"
       subtitle="Off for every device until you tick it. The bot can then create a guest Wi-Fi network on a device when you ask in chat."
     >
-      {!on ? (
+      {!gates ? (
+        <Skeleton rows={2} />
+      ) : !on ? (
         <Callout tone="info" title="Not available yet">
           {NOT_AVAILABLE_REASON}
         </Callout>
@@ -49,11 +51,12 @@ export default function GuestBotDevices() {
         <div className="ui-stack">
           {rows.length === 0 && <p className="muted">No devices yet.</p>}
           {rows.map((r) => (
-            <Checkbox
+            <Toggle
               key={r.device_id}
               checked={r.allow_create}
               onChange={(v) => void toggle(r, v)}
               label={`${r.device_name} (${r.role.replace("_", " ")})`}
+              stateText={r.allow_create ? "Bot may create" : "Off"}
             />
           ))}
           {error && <Callout tone="error">{error}</Callout>}
