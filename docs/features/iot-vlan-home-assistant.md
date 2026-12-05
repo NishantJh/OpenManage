@@ -25,7 +25,7 @@ The wizard starts from one of four presets. These are the defaults; the plan sho
 | Cameras | No (you can allow it) | Yes | Only the NVR pinhole | Optional pinhole to the NVR. |
 | Custom | You choose | You choose | You choose | Starts with only the locked rows: DNS, DHCP and NTP to the router. You add the rest. |
 
-Every new network also gets the same locked rows: replies pass, DNS, DHCP and NTP to the router are allowed, router admin pages and SSH are blocked, and IPv6 is off.
+Every new network also gets the same locked rows: DNS, DHCP and NTP to the router are allowed, and the zone rejects input, so router admin pages and SSH stay closed.
 
 ## Where to find it
 Open **Connections**, then the **VLAN plan** tab. Pick **Smart home / IoT** as the network purpose and enter the Home Assistant address. The mDNS option is coming soon; it is not on the main build yet.
