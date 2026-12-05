@@ -299,6 +299,7 @@ export default function SetupPreview({
   // The latest run with its Undo state: read on mount (device page card) and again when a run ends.
   const [lastRun, setLastRun] = useState<SetupRun | null>(null);
   const [justUndone, setJustUndone] = useState(false);
+  const [closeNote, setCloseNote] = useState(false);
   function loadLastRun(wantId?: number) {
     void apiJSON<SetupRun[]>(
       "/api/devices/" + device.id + "/setup-runs",
@@ -509,6 +510,11 @@ export default function SetupPreview({
               </li>
             ))}
           </ol>
+          {closeNote && !saved && password && passwordApplied(run) && (
+            <Callout tone="warn" title="Save the Wi-Fi password first">
+              It is shown once and OpenManage does not keep it. Tick that you saved it, then close.
+            </Callout>
+          )}
           {setupUndoOffered(run) && (
             <Callout tone="info" title="Not what you wanted?">
               <p>Undo puts the device back as it was before this setup.</p>
@@ -522,7 +528,8 @@ export default function SetupPreview({
           )}
           {run.undone && (
             <Callout tone="ok" title="Setup undone">
-              The device is back as it was before this setup. The Wi-Fi password made for it is gone.
+              The device is back as it was before this setup. The Wi-Fi password made for it is
+              gone.
             </Callout>
           )}
           {password && passwordApplied(run) && !run.undone && (
@@ -643,7 +650,9 @@ export default function SetupPreview({
             />
           </div>
         )}
-        {!open && justUndone && <Callout tone="ok">Setup undone. The device is back as it was.</Callout>}
+        {!open && justUndone && !setupUndoOffered(lastRun) && (
+          <Callout tone="ok">Setup undone. The device is back as it was.</Callout>
+        )}
         <p className="muted">
           {compact
             ? "Nothing changes until you press Apply."
@@ -665,9 +674,13 @@ export default function SetupPreview({
                 : "You can close this once the password is saved. The setup keeps running on the server."
           }
           step={step}
-          dirty={step > 1 || Boolean(country || ssid)}
+          dirty={step < 3 && (step > 1 || Boolean(country || ssid))}
           onClose={() => {
-            if (password && passwordApplied(run) && !run?.undone && !saved) return; // the password is shown once; do not lose it
+            if (password && passwordApplied(run) && !run?.undone && !saved) {
+              // The password is shown once; do not lose it. Say why the window stays open.
+              setCloseNote(true);
+              return;
+            }
             setOpen(false);
             setRun(null);
             setPassword("");

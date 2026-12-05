@@ -21,7 +21,9 @@ type StepState = "waiting" | "working" | "done" | "failed";
 
 // Undo is offered when the server says the newest batch can still go back.
 export function setupUndoOffered(run: UndoableRun | null | undefined): boolean {
-  return Boolean(run && run.status !== "applying" && run.can_undo && (run.undo_ids?.length ?? 0) > 0);
+  return Boolean(
+    run && run.status !== "applying" && run.can_undo && (run.undo_ids?.length ?? 0) > 0,
+  );
 }
 
 // Setup moved the address when its address stage applied; the engine then wants the typed name.
@@ -40,15 +42,20 @@ export default function SetupUndo({
   run,
   onFinished,
   size = "md",
+  startOpen = false,
+  onDismiss,
 }: {
   deviceId: string;
   deviceName: string;
   run: UndoableRun;
   onFinished?: (o: SetupUndoOutcome) => void;
   size?: "sm" | "md";
+  // startOpen + onDismiss: the parent owns the dialog (Activity rows re-render while it runs).
+  startOpen?: boolean;
+  onDismiss?: () => void;
 }) {
   const ids = run.undo_ids ?? [];
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [typed, setTyped] = useState("");
   const [running, setRunning] = useState(false);
   const [steps, setSteps] = useState<StepState[]>([]);
@@ -101,7 +108,9 @@ export default function SetupUndo({
             ok: false,
             done,
             total: ids.length,
-            text: undoOutcomeText(data.status, data.detail) + " The device was left as it was before this step.",
+            text:
+              undoOutcomeText(data.status, data.detail) +
+              " The device was left as it was before this step.",
           };
           break;
         }
@@ -120,7 +129,12 @@ export default function SetupUndo({
       setSteps([...st]);
     }
     setSteps([...st]);
-    result ??= { ok: true, done, total: ids.length, text: "Setup undone. The device is back as it was before." };
+    result ??= {
+      ok: true,
+      done,
+      total: ids.length,
+      text: "Setup undone. The device is back as it was before.",
+    };
     setOutcome(result);
     setRunning(false);
   }
@@ -134,20 +148,18 @@ export default function SetupUndo({
     setOutcome(null);
     setSteps([]);
     setTyped("");
+    onDismiss?.();
   }
 
   return (
     <>
-      <Button size={size} variant="secondary" onClick={() => setOpen(true)}>
-        <Undo2 size={14} aria-hidden="true" /> Undo setup
-      </Button>
+      {!startOpen && (
+        <Button size={size} variant="secondary" onClick={() => setOpen(true)}>
+          <Undo2 size={14} aria-hidden="true" /> Undo setup
+        </Button>
+      )}
       {open && (
-        <Modal
-          confirm
-          title="Undo this setup?"
-          subtitle={deviceName}
-          onClose={close}
-        >
+        <Modal confirm title="Undo this setup?" subtitle={deviceName} onClose={close}>
           {!running && !outcome && (
             <>
               <p>
@@ -179,15 +191,22 @@ export default function SetupUndo({
             <>
               <ol className="setup-stages" aria-live="polite">
                 {steps.map((s, i) => (
-                  <li key={ids[i]}>
-                    <b>Step {i + 1} of {steps.length}</b>:{" "}
-                    {s === "waiting" ? "waiting" : s === "working" ? "undoing…" : s === "done" ? "undone" : "failed"}
+                  <li key={i}>
+                    <b>
+                      Step {i + 1} of {steps.length}
+                    </b>
+                    :{" "}
+                    {s === "waiting"
+                      ? "waiting"
+                      : s === "working"
+                        ? "undoing…"
+                        : s === "done"
+                          ? "undone"
+                          : "failed"}
                   </li>
                 ))}
               </ol>
-              {outcome && (
-                <Callout tone={outcome.ok ? "ok" : "error"}>{outcome.text}</Callout>
-              )}
+              {outcome && <Callout tone={outcome.ok ? "ok" : "error"}>{outcome.text}</Callout>}
               {outcome && (
                 <div className="modal-actions">
                   <Button variant="primary" onClick={close}>
