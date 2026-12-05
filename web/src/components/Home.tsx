@@ -420,15 +420,24 @@ export default function Home({
       <div className="home-cols">
         <div className="home-col home-col-main">
           {apOnly && (
-            <HomeApOnlyCard
-              role={role}
-              simple={simple}
-              routerKind={routerKind}
-              devices={devices}
-              onAddRouter={onAddRouter ?? (() => navigate("/devices"))}
-            />
+            <WidgetBoundary name="AP-only mode">
+              <HomeApOnlyCard
+                role={role}
+                simple={simple}
+                routerKind={routerKind}
+                devices={devices}
+                onAddRouter={onAddRouter ?? (() => navigate("/devices"))}
+              />
+            </WidgetBoundary>
           )}
-          <SqmOfferCard role={role} devices={devices} networkState={networkState} variant="home" />
+          <WidgetBoundary name="Smooth internet offer">
+            <SqmOfferCard
+              role={role}
+              devices={devices}
+              networkState={networkState}
+              variant="home"
+            />
+          </WidgetBoundary>
           {tunerGateOpen &&
             role === "admin" &&
             routerDevice &&
@@ -539,66 +548,70 @@ export default function Home({
             </div>
           </div>
 
-          <Card
-            className={cardClass("home-o-devices", "devices")}
-            icon={<Router size={16} />}
-            tone="indigo"
-            title="Your devices"
-            action={
-              <a href="/devices" className="ui-card-link" onClick={go("/devices")}>
-                All devices <ArrowUpRight size={14} />
-              </a>
-            }
-          >
-            {devices.length === 0 ? (
-              <p className="muted">{loading ? "Loading..." : "No devices yet."}</p>
-            ) : (
-              <ul className="home-devlist">
-                {devices.map((d) => (
-                  <li key={d.id}>
-                    <a href={"/devices/" + d.id} onClick={go("/devices/" + d.id)}>
-                      <span className="home-dev-art">
-                        <DeviceArt
-                          kind={artKind(d.role, d.model)}
-                          state={
-                            d.status === "offline"
-                              ? "offline"
-                              : d.status === "online" && !d.config_drift
-                                ? "online"
-                                : "attention"
-                          }
-                          size={40}
-                        />
-                      </span>
-                      <span className="home-dev-name">
-                        <b title={d.name}>{d.name}</b>
-                        <small title={d.model || undefined}>
-                          {d.model || (d.role === "router" ? "Router" : "Access point")}
-                        </small>
-                      </span>
-                      <span className="home-dev-meta">
-                        {d.status === "offline"
-                          ? "Last seen " + timeAgo(d.last_seen_at)
-                          : clients
-                            ? (clientsBy[d.id] ?? 0) + " clients"
-                            : ""}
-                      </span>
-                      {d.status === "offline" ? (
-                        <StatusPill tone="bad">Offline</StatusPill>
-                      ) : d.config_drift ? (
-                        <StatusPill tone="warn">Changed outside</StatusPill>
-                      ) : updateReadyIds.has(d.id) ? (
-                        <StatusPill tone="info">Update ready</StatusPill>
-                      ) : (
-                        <StatusPill tone={statusTone[d.status]}>{statusText[d.status]}</StatusPill>
-                      )}
-                      <ChevronRight size={16} aria-hidden />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+          <WidgetBoundary name="Your devices">
+            <Card
+              className={cardClass("home-o-devices", "devices")}
+              icon={<Router size={16} />}
+              tone="indigo"
+              title="Your devices"
+              action={
+                <a href="/devices" className="ui-card-link" onClick={go("/devices")}>
+                  All devices <ArrowUpRight size={14} />
+                </a>
+              }
+            >
+              {devices.length === 0 ? (
+                <p className="muted">{loading ? "Loading..." : "No devices yet."}</p>
+              ) : (
+                <ul className="home-devlist">
+                  {devices.map((d) => (
+                    <li key={d.id}>
+                      <a href={"/devices/" + d.id} onClick={go("/devices/" + d.id)}>
+                        <span className="home-dev-art">
+                          <DeviceArt
+                            kind={artKind(d.role, d.model)}
+                            state={
+                              d.status === "offline"
+                                ? "offline"
+                                : d.status === "online" && !d.config_drift
+                                  ? "online"
+                                  : "attention"
+                            }
+                            size={40}
+                          />
+                        </span>
+                        <span className="home-dev-name">
+                          <b title={d.name}>{d.name}</b>
+                          <small title={d.model || undefined}>
+                            {d.model || (d.role === "router" ? "Router" : "Access point")}
+                          </small>
+                        </span>
+                        <span className="home-dev-meta">
+                          {d.status === "offline"
+                            ? "Last seen " + timeAgo(d.last_seen_at)
+                            : clients
+                              ? (clientsBy[d.id] ?? 0) + " clients"
+                              : ""}
+                        </span>
+                        {d.status === "offline" ? (
+                          <StatusPill tone="bad">Offline</StatusPill>
+                        ) : d.config_drift ? (
+                          <StatusPill tone="warn">Changed outside</StatusPill>
+                        ) : updateReadyIds.has(d.id) ? (
+                          <StatusPill tone="info">Update ready</StatusPill>
+                        ) : (
+                          <StatusPill tone={statusTone[d.status]}>
+                            {statusText[d.status]}
+                          </StatusPill>
+                        )}
+                        <ChevronRight size={16} aria-hidden />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </WidgetBoundary>
 
           <WidgetBoundary name="Finish setting up">
             <div className={cardClass("home-widget", "finish")}>
@@ -620,102 +633,104 @@ export default function Home({
         </div>
 
         <div className="home-col home-col-side">
-          <div className={cardClass("ui-home-kpis home-o-tiles", "tiles")}>
-            <KpiTile
-              label="Online"
-              value={
-                <>
-                  {loading || loadError ? "-" : online}
-                  <span className="ui-kpi-sub"> / {devices.length}</span>
-                </>
-              }
-              icon={<Router size={18} />}
-              tone="green"
-              footer={
-                offline ? (
-                  <StatusPill tone="bad">
-                    {devices.find((d) => d.status === "offline")?.name ?? offline + " offline"}
-                  </StatusPill>
-                ) : (
-                  <StatusPill tone="ok">All reachable</StatusPill>
-                )
-              }
-            />
-            <KpiTile
-              label="Wi-Fi clients"
-              value={clientsNow === null ? "-" : clientsNow}
-              icon={<Smartphone size={18} />}
-              tone="violet"
-              footer={
-                qualitySummary ? (
-                  <div className="home-wifi-kpi-foot">
+          <WidgetBoundary name="Home summary">
+            <div className={cardClass("ui-home-kpis home-o-tiles", "tiles")}>
+              <KpiTile
+                label="Online"
+                value={
+                  <>
+                    {loading || loadError ? "-" : online}
+                    <span className="ui-kpi-sub"> / {devices.length}</span>
+                  </>
+                }
+                icon={<Router size={18} />}
+                tone="green"
+                footer={
+                  offline ? (
+                    <StatusPill tone="bad">
+                      {devices.find((d) => d.status === "offline")?.name ?? offline + " offline"}
+                    </StatusPill>
+                  ) : (
+                    <StatusPill tone="ok">All reachable</StatusPill>
+                  )
+                }
+              />
+              <KpiTile
+                label="Wi-Fi clients"
+                value={clientsNow === null ? "-" : clientsNow}
+                icon={<Smartphone size={18} />}
+                tone="violet"
+                footer={
+                  qualitySummary ? (
+                    <div className="home-wifi-kpi-foot">
+                      <span>
+                        {clientsNow === null
+                          ? "Client tracking is off"
+                          : bandSplit || "Connected to your access points"}
+                      </span>
+                      <div className="home-wifi-quality-row">
+                        <StatusPill tone={qualitySummary.tone}>
+                          Wi-Fi: {qualitySummary.label}
+                        </StatusPill>
+                        {!simple && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            ariaHasPopup="dialog"
+                            onClick={() => setQualityOpen(true)}
+                          >
+                            Why?
+                          </Button>
+                        )}
+                      </div>
+                      {qualitySummary.partial && (
+                        <span className="home-wifi-quality-note">
+                          Based on coverage and stability
+                        </span>
+                      )}
+                      {simple && qualitySummary.word === "fair" && qualitySummary.cause && (
+                        <span className="home-wifi-quality-note">{qualitySummary.cause}</span>
+                      )}
+                    </div>
+                  ) : (
                     <span>
                       {clientsNow === null
                         ? "Client tracking is off"
                         : bandSplit || "Connected to your access points"}
                     </span>
-                    <div className="home-wifi-quality-row">
-                      <StatusPill tone={qualitySummary.tone}>
-                        Wi-Fi: {qualitySummary.label}
-                      </StatusPill>
-                      {!simple && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          ariaHasPopup="dialog"
-                          onClick={() => setQualityOpen(true)}
-                        >
-                          Why?
-                        </Button>
-                      )}
-                    </div>
-                    {qualitySummary.partial && (
-                      <span className="home-wifi-quality-note">
-                        Based on coverage and stability
-                      </span>
-                    )}
-                    {simple && qualitySummary.word === "fair" && qualitySummary.cause && (
-                      <span className="home-wifi-quality-note">{qualitySummary.cause}</span>
-                    )}
-                  </div>
-                ) : (
-                  <span>
-                    {clientsNow === null
-                      ? "Client tracking is off"
-                      : bandSplit || "Connected to your access points"}
-                  </span>
-                )
-              }
-            />
-            {hasUsage && (
-              <KpiTile
-                label="Data today"
-                value={<>{bytesText(todayRx + todayTx)}</>}
-                icon={<ArrowUpDown size={18} />}
-                tone="teal"
-                footer={<Sparkline values={today.map((d) => d.rx + d.tx)} />}
+                  )
+                }
               />
-            )}
-            <KpiTile
-              label="Updates"
-              value={
-                loading || attention.state.phase !== "ready"
-                  ? "-"
-                  : updatesReady.length
-                    ? updatesReady.length + " ready"
-                    : "None"
-              }
-              icon={<Download size={18} />}
-              tone="orange"
-              footer={
-                <span>
-                  {updatesReady[0]?.devices?.[0]?.name
-                    ? updatesReady[0].devices[0].name
-                    : "Everything is up to date"}
-                </span>
-              }
-            />
-          </div>
+              {hasUsage && (
+                <KpiTile
+                  label="Data today"
+                  value={<>{bytesText(todayRx + todayTx)}</>}
+                  icon={<ArrowUpDown size={18} />}
+                  tone="teal"
+                  footer={<Sparkline values={today.map((d) => d.rx + d.tx)} />}
+                />
+              )}
+              <KpiTile
+                label="Updates"
+                value={
+                  loading || attention.state.phase !== "ready"
+                    ? "-"
+                    : updatesReady.length
+                      ? updatesReady.length + " ready"
+                      : "None"
+                }
+                icon={<Download size={18} />}
+                tone="orange"
+                footer={
+                  <span>
+                    {updatesReady[0]?.devices?.[0]?.name
+                      ? updatesReady[0].devices[0].name
+                      : "Everything is up to date"}
+                  </span>
+                }
+              />
+            </div>
+          </WidgetBoundary>
 
           <Card
             className={cardClass("home-o-do", "do")}
@@ -804,97 +819,103 @@ export default function Home({
       </div>
 
       {(role === "admin" || role === "operator") && devices.length > 0 && (
-        <Card
-          className="home-widget home-features"
-          icon={<Sparkles size={16} />}
-          tone="violet"
-          title="More you can do"
-          subtitle="Tools that are easy to miss."
-        >
-          <div className="home-feature-grid">
-            {[
-              {
-                term: "SQM (smart queue)",
-                text: "Keeps calls and video smooth when the Internet line is busy.",
-                go: () => {
-                  const r = devices.find((d) => d.role === "router");
-                  navigate(r ? "/settings/" + r.id : "/settings");
+        <WidgetBoundary name="More you can do">
+          <Card
+            className="home-widget home-features"
+            icon={<Sparkles size={16} />}
+            tone="violet"
+            title="More you can do"
+            subtitle="Tools that are easy to miss."
+          >
+            <div className="home-feature-grid">
+              {[
+                {
+                  term: "SQM (smart queue)",
+                  text: "Keeps calls and video smooth when the Internet line is busy.",
+                  go: () => {
+                    const r = devices.find((d) => d.role === "router");
+                    navigate(r ? "/settings/" + r.id : "/settings");
+                  },
                 },
-              },
-              {
-                term: "Mesh",
-                text: "Join an access point over Wi-Fi when no cable reaches.",
-                go: onAdd,
-              },
-              {
-                term: "AP speed test",
-                text: "Test the speed between two access points.",
-                go: () => {
-                  const ap = devices.find((d) => d.role === "access_point");
-                  navigate(ap ? "/devices/" + ap.id : "/devices");
+                {
+                  term: "Mesh",
+                  text: "Join an access point over Wi-Fi when no cable reaches.",
+                  go: onAdd,
                 },
-              },
-              {
-                term: "DFS channels",
-                text: "Use the less crowded 5 GHz channels, with radar checks built in.",
-                go: () => navigate("/wifi?tab=channels"),
-              },
-              {
-                term: "Live connections",
-                text: "See what is talking to the Internet right now.",
-                go: () => navigate("/usage"),
-              },
-            ].map((f) => (
-              <Button key={f.term} variant="tile" className="home-feature-tile" onClick={f.go}>
-                <span className="home-feature-term">{f.term}</span>
-                <span className="home-feature-text">{f.text}</span>
-              </Button>
-            ))}
-          </div>
-        </Card>
+                {
+                  term: "AP speed test",
+                  text: "Test the speed between two access points.",
+                  go: () => {
+                    const ap = devices.find((d) => d.role === "access_point");
+                    navigate(ap ? "/devices/" + ap.id : "/devices");
+                  },
+                },
+                {
+                  term: "DFS channels",
+                  text: "Use the less crowded 5 GHz channels, with radar checks built in.",
+                  go: () => navigate("/wifi?tab=channels"),
+                },
+                {
+                  term: "Live connections",
+                  text: "See what is talking to the Internet right now.",
+                  go: () => navigate("/usage"),
+                },
+              ].map((f) => (
+                <Button key={f.term} variant="tile" className="home-feature-tile" onClick={f.go}>
+                  <span className="home-feature-term">{f.term}</span>
+                  <span className="home-feature-text">{f.text}</span>
+                </Button>
+              ))}
+            </div>
+          </Card>
+        </WidgetBoundary>
       )}
 
       {/* Under the two columns, so the kept usage chart never makes either column taller. */}
-      <Card
-        className={cardClass("home-usage", "usage")}
-        icon={<ChartColumn size={16} />}
-        tone="cyan"
-        title="Network usage"
-        subtitle="All devices, last 24 hours"
-        action={
-          <Button size="sm" variant="ghost" onClick={() => navigate("/usage")}>
-            Open Usage <ArrowUpRight size={14} />
-          </Button>
-        }
-      >
-        {hasUsage ? (
-          <>
-            <div className="ui-home-chart">
-              <AreaLine values={wan.map((d) => d.rx + d.tx)} />
-            </div>
-            <div className="ui-home-legend">
-              <StatusPill tone="info">Download</StatusPill>
-              <StatusPill tone="ok">Upload</StatusPill>
-              <span>Peak {bytesText(Math.max(...wan.map((d) => d.rx + d.tx), 0))} in one hour</span>
-            </div>
-          </>
-        ) : (
-          <EmptyState
-            picture="usage"
-            tone="cyan"
-            title={
-              canSeeUsage
-                ? "Usage tracking is off. Turn it on to see traffic for your network."
-                : "An administrator can turn on usage tracking."
-            }
-            action={
-              canSeeUsage ? (
-                <Button onClick={() => navigate("/usage")}>Open Usage</Button>
-              ) : undefined
-            }
-          />
-        )}
-      </Card>
+      <WidgetBoundary name="Network usage">
+        <Card
+          className={cardClass("home-usage", "usage")}
+          icon={<ChartColumn size={16} />}
+          tone="cyan"
+          title="Network usage"
+          subtitle="All devices, last 24 hours"
+          action={
+            <Button size="sm" variant="ghost" onClick={() => navigate("/usage")}>
+              Open Usage <ArrowUpRight size={14} />
+            </Button>
+          }
+        >
+          {hasUsage ? (
+            <>
+              <div className="ui-home-chart">
+                <AreaLine values={wan.map((d) => d.rx + d.tx)} />
+              </div>
+              <div className="ui-home-legend">
+                <StatusPill tone="info">Download</StatusPill>
+                <StatusPill tone="ok">Upload</StatusPill>
+                <span>
+                  Peak {bytesText(Math.max(...wan.map((d) => d.rx + d.tx), 0))} in one hour
+                </span>
+              </div>
+            </>
+          ) : (
+            <EmptyState
+              picture="usage"
+              tone="cyan"
+              title={
+                canSeeUsage
+                  ? "Usage tracking is off. Turn it on to see traffic for your network."
+                  : "An administrator can turn on usage tracking."
+              }
+              action={
+                canSeeUsage ? (
+                  <Button onClick={() => navigate("/usage")}>Open Usage</Button>
+                ) : undefined
+              }
+            />
+          )}
+        </Card>
+      </WidgetBoundary>
 
       {/* Expert only, folded by default: arranging Home is rare, so it stays out of the way. */}
       {customize && (
