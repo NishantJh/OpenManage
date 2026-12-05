@@ -259,6 +259,7 @@ func prepareUpdate(ctx context.Context, rel updateRelease) (string, error) {
 		return "", errors.New("could not create the updates folder")
 	}
 	tmp := dest + ".part"
+	// #nosec G304 -- fixed file name under the data directory, no user input.
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return "", errors.New("could not write the installer")
