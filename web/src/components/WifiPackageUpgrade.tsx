@@ -34,7 +34,8 @@ export default function WifiPackageUpgrade({
   const [preview, setPreview] = useState<WifiPackagePreview | null>(null),
     [jobs, setJobs] = useState<Upgrade[]>([]),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [hiddenJob, setHiddenJob] = useState<number | null>(null);
   const [typed, setTyped] = useState(""),
     [applyNow, setApplyNow] = useState(false),
     [ack, setAck] = useState(false),
@@ -81,6 +82,8 @@ export default function WifiPackageUpgrade({
   }, [running]);
   async function check() {
     const id = device.id;
+    // A fresh check starts a fresh picture: an old "Last upgrade: done" line must not sit above it.
+    if (!running) setHiddenJob(job?.id ?? null);
     setBusy(true);
     setError("");
     try {
@@ -292,7 +295,7 @@ export default function WifiPackageUpgrade({
           </div>
         </div>
       )}
-      {job && (
+      {job && (running || job.id !== hiddenJob) && (
         <div className="table-card upgrade-status">
           <div className="table-meta">
             <span>

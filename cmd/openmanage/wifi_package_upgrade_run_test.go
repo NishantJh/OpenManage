@@ -134,6 +134,8 @@ func (f *fakeWifiAP) handle(cmd string, stdin []byte) (string, uint32) {
 		if f.failStageOld {
 			return "", 1
 		}
+	case wifiCacheCleanOperation(f.manager).command:
+		f.calls = append(f.calls, "cache-clean")
 	case wifiFeedDiagOperation.command:
 		f.calls = append(f.calls, "feed-diag")
 		return f.feedDiag, 0
@@ -715,6 +717,26 @@ func TestWifiOldStillInstalled(t *testing.T) {
 	f.mu.Unlock()
 	if wifiOldStillInstalled(context.Background(), open, pf) {
 		t.Error("after a swap the new package is installed")
+	}
+}
+
+func TestWifiJobCleansPackageCaches(t *testing.T) {
+	for _, mgr := range []string{"opkg"} {
+		f := newFakeWifiAP(mgr)
+		res := runFakeWifi(t, f, wifiUpgradeHooks{BeginSwap: func() (context.Context, bool) { return context.Background(), true }})
+		if res.Status != "done" || !f.called("cache-clean") {
+			t.Fatalf("%s: %+v calls=%v", mgr, res, f.calls)
+		}
+		found := false
+		for _, c := range res.Checks {
+			found = found || c.Name == "flash used by the swap"
+		}
+		if !found {
+			t.Errorf("%s: the flash used by the swap must be reported", mgr)
+		}
+	}
+	if !strings.Contains(wifiCacheCleanOperation("apk").command, "/var/cache/apk") {
+		t.Error("apk cache not cleaned")
 	}
 }
 

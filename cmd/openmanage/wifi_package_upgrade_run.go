@@ -162,8 +162,11 @@ func wifiPackagePreflight(session *deviceSession, want string, mayRefreshLists b
 		// No access point interface exists (a fresh or factory-reset device, or radios switched off),
 		// whatever else the radios report, so a swap cannot cut any client off. The swap then checks the packages only; there is no Wi-Fi to read back.
 		pf.Baseline.Off = true
-		why := "Wi-Fi is not running on this device"
-		if wifiOffByConfig(sec["wireless"]) {
+		// Say what the live read-back shows; the config is only added when it agrees with it.
+		why := "No Wi-Fi network is broadcasting on this device"
+		if pf.Baseline.Up > 0 {
+			why += " (" + strconv.Itoa(pf.Baseline.Up) + " radio(s) up, no access point interface)"
+		} else if wifiOffByConfig(sec["wireless"]) {
 			why = "Wi-Fi is switched off in the config (a fresh device)"
 		}
 		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "ok", Detail: why + ", so there is nothing to lose; the swap only checks the packages"})
@@ -269,6 +272,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 		cctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		if s, err := open(cctx); err == nil {
+			s.runWriteRaw(wifiCacheCleanOperation(pf.Manifest.PackageManager), nil)
 			s.runWriteRaw(opWifiPkgCleanup, nil)
 			s.Close()
 		}
@@ -362,6 +366,11 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 		dec.independent = true
 	}
 	checks = append(checks, dec.checks...)
+	if dec.manifest != nil && pf.Manifest.OverlayFreeKB > 0 && dec.manifest.OverlayFreeKB > 0 {
+		used := pf.Manifest.OverlayFreeKB - dec.manifest.OverlayFreeKB
+		checks = append(checks, upgradeCheck{Name: "flash used by the swap", Status: "ok",
+			Detail: strconv.FormatInt(used, 10) + " KiB of flash (" + strconv.FormatInt(dec.manifest.OverlayFreeKB, 10) + " KiB free now)"})
+	}
 
 	switch dec.action {
 	case wifiDecisionAccept:

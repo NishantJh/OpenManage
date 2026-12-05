@@ -513,6 +513,17 @@ var wifiStagedListOperation = operation{
 		"; echo @@isize; " + wifiInstalledSizeShell + " echo \"new $(sz " + wifiPkgDir + "/new)\"; echo \"old $(sz " + wifiPkgDir + "/old)\"; echo @@tmp; df -k /tmp; true",
 }
 
+// wifiCacheCleanOperation removes what the package manager keeps after the staged install: apk's
+// download cache and opkg's downloaded files and lists. Best effort; the installed packages are not
+// touched, and later installs fetch fresh lists.
+func wifiCacheCleanOperation(manager string) operation {
+	cmd := "rm -f /var/cache/apk/* /etc/apk/cache/* 2>/dev/null; true"
+	if manager == "opkg" {
+		cmd = "rm -f /var/opkg-lists/* /tmp/*.ipk 2>/dev/null; true"
+	}
+	return packageOperation("wifi_package_cache_clean_"+manager, "Remove package manager caches", cmd, healthCheckTimeout)
+}
+
 var (
 	opWifiPkgCleanup = packageOperation("wifi_package_cleanup", "Remove staged Wi-Fi packages", "rm -rf "+wifiPkgDir, healthCheckTimeout)
 	// mkdir fails if the directory exists, so a local process cannot pre-create it.
