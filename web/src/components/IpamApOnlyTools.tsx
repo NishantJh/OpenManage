@@ -1,0 +1,188 @@
+import { useEffect, useState } from "react";
+import { Radar, Upload } from "lucide-react";
+import { apiJSON } from "../api";
+import { NOT_AVAILABLE_REASON, useFeatureGates } from "../featureGates";
+import type { Device } from "../types";
+import { Button, Callout, Card, Select, TextInput } from "./ui";
+
+type Sweep = { subnet: string; addresses: { ip: string; mac_hint?: string }[] };
+type Imported = { count: number; imported_at: string | null; source: string };
+
+// AO3 and AO7 for AP-only homes: a one-click ping sweep from an access point and an optional
+// lease import. Both are read-only on the network and shown to the admin only.
+export default function IpamApOnlyTools() {
+  const on = useFeatureGates()?.ap_only ?? false;
+  const [aps, setAPs] = useState<Device[]>([]);
+  const [ap, setAP] = useState("");
+  const [subnet, setSubnet] = useState("");
+  const [sweep, setSweep] = useState<Sweep | null>(null);
+  const [format, setFormat] = useState("openwrt");
+  const [text, setText] = useState("");
+  const [imported, setImported] = useState<Imported | null>(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (!on) return;
+    apiJSON<Device[]>("/api/devices", "GET", undefined, "Could not load devices")
+      .then((d) => setAPs(d.filter((x) => x.role === "access_point")))
+      .catch(() => {});
+    apiJSON<Imported>("/api/ipam/leases/import", "GET", undefined, "Could not load imports")
+      .then(setImported)
+      .catch(() => {});
+  }, [on]);
+
+  async function run() {
+    setBusy("sweep");
+    setError("");
+    try {
+      setSweep(
+        await apiJSON<Sweep>(
+          "/api/ipam/sweep",
+          "POST",
+          { device_id: ap, subnet: subnet.trim() },
+          "Could not run the sweep",
+        ),
+      );
+    } catch (e) {
+      setSweep(null);
+      setError(e instanceof Error ? e.message : "Could not run the sweep");
+    } finally {
+      setBusy("");
+    }
+  }
+  async function doImport() {
+    setBusy("import");
+    setError("");
+    setNotice("");
+    try {
+      const r = await apiJSON<{ imported: number; skipped: unknown[] | number }>(
+        "/api/ipam/leases/import",
+        "POST",
+        { format, text },
+        "Could not import",
+      );
+      setNotice(`Imported ${r.imported} leases.`);
+      setText("");
+      setImported(
+        await apiJSON<Imported>(
+          "/api/ipam/leases/import",
+          "GET",
+          undefined,
+          "Could not load imports",
+        ),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not import");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const na = (
+    <Callout tone="info" title="Not available yet">
+      {NOT_AVAILABLE_REASON}
+    </Callout>
+  );
+  return (
+    <>
+      <Card
+        icon={<Radar size={16} />}
+        title="Find devices (ping sweep)"
+        tone="pink"
+        subtitle="One click: an access point pings its own home network once and lists who answers. Read-only, nothing is stored."
+      >
+        {!on ? (
+          na
+        ) : (
+          <div className="ui-stack">
+            <div className="ui-controls-row">
+              <Select
+                label="From access point"
+                value={ap}
+                onChange={setAP}
+                options={[
+                  { value: "", label: "Choose an access point" },
+                  ...aps.map((d) => ({ value: d.id, label: d.name })),
+                ]}
+              />
+              <TextInput
+                label="Its own network (private /24)"
+                placeholder="192.168.1.0/24"
+                value={subnet}
+                onChange={setSubnet}
+              />
+            </div>
+            <Button
+              variant="secondary"
+              disabled={!ap || !subnet.trim()}
+              busy={busy === "sweep"}
+              onClick={() => void run()}
+            >
+              Run sweep
+            </Button>
+            {sweep && (
+              <p className="muted">
+                {sweep.addresses.length} addresses answered on {sweep.subnet}:{" "}
+                {sweep.addresses
+                  .map((a) => a.ip + (a.mac_hint ? ` (${a.mac_hint})` : ""))
+                  .join(", ")}
+              </p>
+            )}
+          </div>
+        )}
+      </Card>
+      <Card
+        icon={<Upload size={16} />}
+        title="Import leases from your router"
+        tone="pink"
+        subtitle="Optional. Paste the lease list from a router OpenManage does not manage to show names in Addresses. Names only; nothing is changed on any device."
+      >
+        {!on ? (
+          na
+        ) : (
+          <div className="ui-stack">
+            <Select
+              label="Format"
+              value={format}
+              onChange={setFormat}
+              options={[
+                { value: "openwrt", label: "OpenWrt (/tmp/dhcp.leases)" },
+                { value: "dnsmasq", label: "dnsmasq" },
+                { value: "isc", label: "ISC dhcpd" },
+              ]}
+            />
+            <textarea
+              className="ui-input"
+              rows={6}
+              aria-label="Lease list"
+              placeholder="Paste the lease file here (up to 4 MB)"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+            <Button
+              variant="secondary"
+              disabled={!text.trim()}
+              busy={busy === "import"}
+              onClick={() => void doImport()}
+            >
+              Import leases
+            </Button>
+            {imported && imported.count > 0 && (
+              <p className="muted">
+                {imported.count} leases imported
+                {imported.imported_at
+                  ? " on " + new Date(imported.imported_at).toLocaleString()
+                  : ""}
+                . A new import replaces them.
+              </p>
+            )}
+            {notice && <div className="notice">{notice}</div>}
+          </div>
+        )}
+      </Card>
+      {error && <Callout tone="error">{error}</Callout>}
+    </>
+  );
+}
