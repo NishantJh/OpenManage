@@ -111,18 +111,18 @@ type dfsRulesView struct {
 
 func sectionsOf(out string) map[string]string {
 	secs := map[string]string{}
-	name := ""
+	var current string
 	var b strings.Builder
 	flush := func() {
-		if name != "" {
-			secs[name] = strings.TrimSpace(b.String())
+		if len(current) > 0 {
+			secs[current] = strings.TrimSpace(b.String())
 		}
 		b.Reset()
 	}
 	for _, line := range strings.Split(out, "\n") {
 		if strings.HasPrefix(line, "@@") {
 			flush()
-			name = strings.TrimSpace(line[2:])
+			current = strings.TrimSpace(line[2:])
 			continue
 		}
 		b.WriteString(line + "\n")
