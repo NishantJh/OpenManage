@@ -37,7 +37,7 @@ Order, each after its code lands:
 
 ## 3. Owner (Nishant)
 - Prod deploy of current main (unblocks L9).
-- DFS: decisions O1-O3 in [dfs-global](design/dfs-global.md#9-owner-decisions) (O2 = read G.S.R. 1048(E), India region).
+- DFS: decisions O1-O3 in [dfs-global](design/dfs-global.md#9-owner-decisions) (O2 = G.S.R. 1048(E) read 2026-12-05: no radar standard named; owner picks region).
 - Telegram bot token (L7). Switch recipe OK (L1). Main-router OK + desk time (L5, L10 replace). A spare device for L8.
 - License: terms final (no lawyer, his call 2026-12-03; another agent checks). Placeholders filled.
 
