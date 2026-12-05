@@ -42,6 +42,7 @@ var (
 		"/api/network/mesh-groups/stored%3A1/members/d3": !meshJoinUnlocked,
 		"/api/first-contact/find":                        !apOnlyUnlocked,
 		"/api/first-contact/adopt":                       !apOnlyUnlocked,
+		"/api/first-contact/root-password":               !apOnlyUnlocked,
 	}
 )
 

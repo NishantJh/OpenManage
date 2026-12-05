@@ -84,7 +84,12 @@ export function buildStep2Instructions({
     );
   } else if (!secondPortOk) {
     steps.push(
-      "If this PC uses a cable for your home network and has only one port, unplug that home cable first.",
+      "This PC has one network port, so unplug the cable that connects it to your home network first (and turn Wi-Fi off if it is on).",
+    );
+  }
+  if (subnetOverlaps || !secondPortOk) {
+    steps.push(
+      "While this PC is cabled to the new device it cannot reach OpenManage if OpenManage runs on another computer. That is fine: the line is already copied, and this page keeps its place. Reconnect in the next step.",
     );
   }
 

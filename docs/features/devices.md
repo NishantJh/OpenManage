@@ -10,6 +10,8 @@ You would generate SSH keys, copy them to each device, check the host fingerprin
 
 Click **Add a device**, follow the steps, and confirm the fingerprint. After that, health, reboots and alerts are buttons on the device page. You never have to type a command.
 
+For a brand-new access point, the wizard tells you whether this PC must leave its network (a PC with one cable port and no Wi-Fi will), shows where to paste the lines in the device web page, and searches for the device after you plug it into your router. If it finds nothing it asks for the network range. If you factory reset a device OpenManage already knows, it offers to reconnect the old record so its name and backups stay. A fresh device has no password, so the wizard offers to set one and shows it once.
+
 ![Add a device wizard](../images/add-device-wizard-light.webp)
 
 ## What it does

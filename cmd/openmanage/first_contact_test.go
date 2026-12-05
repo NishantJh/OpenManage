@@ -234,9 +234,10 @@ func TestPCNeedsDisconnectHint(t *testing.T) {
 		want        string
 	}{
 		{[]string{"192.168.1.0/24"}, []string{"10.0.0.5"}, "yes"},
-		{[]string{"10.0.0.0/24"}, []string{"192.168.1.5"}, "no"},
+		{[]string{"10.0.0.0/24"}, []string{"192.168.1.5"}, "yes"},
 		{nil, []string{"192.168.1.5"}, "yes"},
-		{nil, []string{"10.0.0.5"}, "no"},
+		{nil, []string{"10.0.0.5"}, "unknown"},
+		{[]string{"192.168.2.0/24"}, []string{"192.168.2.5"}, "unknown"},
 		{nil, []string{"not-an-address", "8.8.8.8"}, "unknown"},
 		{nil, nil, "unknown"},
 	}

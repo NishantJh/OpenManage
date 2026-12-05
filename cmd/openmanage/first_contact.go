@@ -175,21 +175,19 @@ func subnetsOverlapFreshDevice(subnets []string) string {
 	return "no"
 }
 
-// pcNeedsDisconnectHint uses stored AP subnets first, then managed device addresses' /24,
-// and says "unknown" when neither is available. It never inspects r.RemoteAddr (proxy/Docker
-// addresses are untrusted). The UI turns "unknown" into one yes/no question.
+// pcNeedsDisconnectHint says "yes" when a stored AP subnet or a managed device address sits in
+// the fresh device's 192.168.1.x range, and "unknown" otherwise. It never says "no": the
+// server cannot see which networks the PC is on (Wi-Fi, a second cable, a VPN), and the
+// OpenManage host may be on another network than the PC. The UI turns "unknown" into one
+// question about the PC. It never inspects r.RemoteAddr (proxy/Docker addresses are untrusted).
 func pcNeedsDisconnectHint(apSubnets, deviceAddresses []string) string {
-	if len(apSubnets) > 0 {
-		return subnetsOverlapFreshDevice(apSubnets)
+	if subnetsOverlapFreshDevice(apSubnets) == "yes" {
+		return "yes"
 	}
-	var devSubnets []string
 	for _, addr := range deviceAddresses {
-		if sub := firstContactSubnetOf(addr); sub != "" {
-			devSubnets = append(devSubnets, sub)
+		if sub := firstContactSubnetOf(addr); sub != "" && subnetOverlapsFreshDevice(sub) {
+			return "yes"
 		}
-	}
-	if len(devSubnets) > 0 {
-		return subnetsOverlapFreshDevice(devSubnets)
 	}
 	return "unknown"
 }

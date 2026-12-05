@@ -518,6 +518,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	if apOnlyUnlocked {
 		handle("POST /api/first-contact/find", a.firstContactFindHandler)
 		handle("POST /api/first-contact/adopt", a.firstContactAdoptHandler)
+		handle("POST /api/first-contact/root-password", a.firstContactRootPasswordHandler)
 	}
 	handle("POST /api/devices/{id}/template", a.applyDeviceTemplate)
 	handle("GET /api/devices/{id}/template/runs", a.listDeviceTemplateRuns)
@@ -689,9 +690,17 @@ func main() {
 	if handled, code := runKeyRotationCommand(os.Args[1:], os.Stdout, os.Stderr); handled {
 		os.Exit(code)
 	}
+	// Windows service commands (service install|uninstall|run); a no-op elsewhere.
+	if handled, code := runServiceCommand(os.Args[1:], os.Stdout, os.Stderr); handled {
+		os.Exit(code)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	runApp(ctx)
+}
 
+// runApp runs the whole app until ctx is cancelled. The Windows service calls it too.
+func runApp(ctx context.Context) {
 	dsn := env("DATABASE_URL", "postgres://openmanage:openmanage@localhost:5432/openmanage?sslmode=disable")
 	// Windows zip: start the bundled PostgreSQL when DATABASE_URL is unset (bundled.go).
 	bundledConn, stopBundled, bundledErr := setupBundledMode(ctx)
@@ -807,7 +816,7 @@ func main() {
 	}
 	go func() {
 		log.Printf("OpenManage listening on %s", srv.Addr)
-		if bundledConn != "" {
+		if bundledConn != "" && !runningAsService {
 			go openBrowserOnce(dataDir(), "http://"+browserHost(srv.Addr))
 		}
 		if e := srv.ListenAndServe(); e != nil && !errors.Is(e, http.ErrServerClosed) {

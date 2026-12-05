@@ -97,8 +97,15 @@ func hasUsers(ctx context.Context, db interface {
 // already exists.
 func announceFirstRunSetup(ctx context.Context, db *pgxpool.Pool) error {
 	exists, err := hasUsers(ctx, db)
-	if err != nil || exists {
+	if err != nil {
 		return err
+	}
+	codeFile := filepath.Join(dataDir(), "setup-code.txt")
+	if exists {
+		if runningAsService {
+			_ = os.Remove(codeFile) // no longer needed
+		}
+		return nil
 	}
 	code, err := randomToken(9) // 12 URL-safe characters
 	if err != nil {
@@ -107,7 +114,17 @@ func announceFirstRunSetup(ctx context.Context, db *pgxpool.Pool) error {
 	setupCodeState.Lock()
 	setupCodeState.code = code
 	setupCodeState.Unlock()
-	log.Printf("OpenManage first-run setup: open the web page and enter setup code %s", code)
+	if !runningAsService {
+		log.Printf("OpenManage first-run setup: open the web page and enter setup code %s", code)
+	}
+	if runningAsService {
+		// A service has no console, so the code also goes in a file the Start menu can open.
+		if werr := os.WriteFile(codeFile, []byte("OpenManage setup code: "+code+"\r\n"), 0o600); werr != nil {
+			log.Printf("write %s: %v", codeFile, werr)
+		} else {
+			log.Printf("OpenManage first-run setup: the setup code is in %s", codeFile)
+		}
+	}
 	return nil
 }
 

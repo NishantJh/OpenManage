@@ -2584,6 +2584,8 @@ export type FirstContactFindResult = {
   scanned: number;
   done: boolean;
   fallback?: FirstContactFindFallback;
+  /** Network range the server searched (or is searching). */
+  subnet?: string;
 };
 
 export type FirstContactAdoptResult = Device & {
