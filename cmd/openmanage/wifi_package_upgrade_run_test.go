@@ -231,7 +231,7 @@ func TestRunWifiPackageUpgrade(t *testing.T) {
 			if res.Status != "failed" || begun {
 				t.Fatalf("status=%s begun=%v: %+v", res.Status, begun, res)
 			}
-			if !strings.Contains(res.Detail, "not changed") {
+			if !strings.Contains(strings.ToLower(res.Detail), "not changed") {
 				t.Errorf("detail must say nothing changed: %q", res.Detail)
 			}
 			for _, banned := range []string{"write-script", "start-swap", "start-rollback"} {
@@ -273,7 +273,7 @@ func TestRunWifiPackageUpgradeRefusals(t *testing.T) {
 			f := newFakeWifiAP("opkg")
 			c.setup(f)
 			res := runFakeWifi(t, f, wifiUpgradeHooks{})
-			if res.Status != "failed" || !strings.Contains(res.Detail, "not changed") {
+			if res.Status != "failed" || !strings.Contains(strings.ToLower(res.Detail), "not changed") {
 				t.Fatalf("%+v", res)
 			}
 			for _, banned := range []string{"cleanup", "mkdir", "feeds", "stage-new", "write-script", "start-swap"} {
@@ -347,7 +347,7 @@ func TestRunWifiPackageUpgradeRollbacks(t *testing.T) {
 		f := newFakeWifiAP("opkg")
 		f.swapOutcome = "stage-corrupt"
 		res := runFakeWifi(t, f, wifiUpgradeHooks{})
-		if res.Status != "failed" || !strings.Contains(res.Detail, "not changed") {
+		if res.Status != "failed" || !strings.Contains(strings.ToLower(res.Detail), "not changed") {
 			t.Fatalf("%+v", res)
 		}
 	})

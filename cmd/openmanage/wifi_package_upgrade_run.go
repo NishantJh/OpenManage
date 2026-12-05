@@ -240,7 +240,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	}
 	ops, ok := wifiStageOperations(pf.Manifest.PackageManager, pf.Variant.Current, pf.Variant.CurrentVersion, pf.Variant.Target)
 	if !ok {
-		return finish("failed", "not changed: the package manager or package pair is not supported")
+		return finish("failed", "Not changed. This device has no supported package manager (apk or opkg), so its Wi-Fi software cannot be replaced from here.")
 	}
 	script, ok := wifiSwapScript(wifiPkgDir, pf.Manifest.PackageManager, pf.Variant.Current, pf.Variant.Target)
 	if !ok {
@@ -275,7 +275,8 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	step("refreshing the package lists")
 	if r := session.runWriteRaw(ops.Feeds, nil); r.Status != "ok" {
 		checks = append(checks, upgradeCheck{Name: "package lists", Status: "failed", Detail: "the package feeds could not be refreshed"})
-		return stopped("not changed: the package feeds could not be reached, so the packages could not be obtained")
+		why := wifiFeedProblem(diagnoseWifiFeeds(session.run(wifiFeedDiagOperation).Output), pf.Manifest.PackageManager, pf.Manifest.Release)
+		return stopped("Not changed. " + why)
 	}
 	step("downloading the full Wi-Fi package and its dependencies")
 	if r := session.runWriteRaw(ops.StageNew, nil); r.Status != "ok" {

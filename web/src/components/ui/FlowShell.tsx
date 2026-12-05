@@ -23,6 +23,8 @@ export type FlowShellProps = {
   step?: number; // 1-based current step
   dirty?: boolean;
   onClose?: () => void;
+  stopLabel?: string; // label of the top-right leave button (default "Stop")
+  stopHint?: string; // its tooltip, e.g. what leaving does
   onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
   className?: string;
   embedded?: boolean;
@@ -40,6 +42,8 @@ export function FlowShell({
   step = 1,
   dirty = false,
   onClose,
+  stopLabel = "Stop",
+  stopHint,
   onSubmit,
   className = "",
   embedded = false,
@@ -101,8 +105,13 @@ export function FlowShell({
               Step {Math.min(step, steps.length)} of {steps.length}
             </span>
             {onClose && (
-              <button type="button" className="ui-flow-stop" onClick={requestClose}>
-                <X size={15} aria-hidden /> Stop
+              <button
+                type="button"
+                className="ui-flow-stop"
+                title={stopHint}
+                onClick={requestClose}
+              >
+                <X size={15} aria-hidden /> {stopLabel}
               </button>
             )}
           </div>

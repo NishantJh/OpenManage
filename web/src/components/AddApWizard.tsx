@@ -378,6 +378,8 @@ export default function AddApWizard({
           (step === 1 && Boolean(address) && !existing) ||
           (step === 3 && isAp && Boolean(plugTarget || plugPort)))
       }
+      stopLabel={deviceAdded ? "Finish" : undefined}
+      stopHint={deviceAdded ? "The device is already added. This skips the rest." : undefined}
       onClose={() => {
         if (deviceAdded && added) onAdded(added);
         else onClose();
@@ -529,6 +531,10 @@ export default function AddApWizard({
       )}
       {step === 3 && isAp && added && (
         <>
+          <p className="muted">
+            <b>Device added.</b> The steps below are optional. Finish or Skip keeps the device and
+            leaves them for later.
+          </p>
           <WpadAtAdd device={added} />
           <p className="muted">
             Optional. Pick the router or a switch you recorded, so the Connections picture and the
