@@ -156,9 +156,9 @@ func wifiPackagePreflight(session *deviceSession, want string, mayRefreshLists b
 		}
 	}
 	pf.Preview.WifiUp, pf.Preview.Hostapd, pf.Preview.BSSTransition = pf.Baseline.Up, pf.Baseline.Hostapd, pf.Baseline.BSSTrans
-	if pf.Baseline.OK && pf.Baseline.Hostapd == 0 && pf.Baseline.Up == 0 {
-		// Wi-Fi is not running (a fresh or factory-reset device, or radios switched off), so a swap
-		// cannot cut anyone off. The swap then checks the packages only; there is no Wi-Fi to read back.
+	if pf.Baseline.OK && pf.Baseline.Hostapd == 0 {
+		// No access point interface exists (a fresh or factory-reset device, or radios switched off),
+		// whatever else the radios report, so a swap cannot cut any client off. The swap then checks the packages only; there is no Wi-Fi to read back.
 		pf.Baseline.Off = true
 		why := "Wi-Fi is not running on this device"
 		if wifiOffByConfig(sec["wireless"]) {
@@ -166,7 +166,7 @@ func wifiPackagePreflight(session *deviceSession, want string, mayRefreshLists b
 		}
 		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "ok", Detail: why + ", so there is nothing to lose; the swap only checks the packages"})
 	} else if !pf.Baseline.OK || pf.Baseline.Hostapd < 1 || pf.Baseline.Up < 1 {
-		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "failed", Detail: "Wi-Fi is not running on this device now, so a read-back after the swap could not show it recovering"})
+		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "failed", Detail: "Wi-Fi is partly running on this device (" + wifiBaselineText(pf.Baseline) + "), so a read-back after the swap could not show it recovering"})
 	} else {
 		pf.Preview.Checks = append(pf.Preview.Checks, upgradeCheck{Name: "Wi-Fi is up", Status: "ok", Detail: "Wi-Fi is up with " + strconv.Itoa(pf.Baseline.Hostapd) + " access point interface(s)"})
 	}
@@ -484,4 +484,12 @@ func wifiSpaceFailed(checks []upgradeCheck) bool {
 		}
 	}
 	return false
+}
+
+// wifiBaselineText says what the read-back found, so a refusal can be explained and checked.
+func wifiBaselineText(b wifiReadback) string {
+	if !b.OK {
+		return "the Wi-Fi state could not be read"
+	}
+	return strconv.Itoa(b.Up) + " radio(s) up, " + strconv.Itoa(b.Hostapd) + " access point interface(s)"
 }

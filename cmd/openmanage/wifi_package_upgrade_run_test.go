@@ -646,6 +646,17 @@ func TestRunWifiPackageUpgradeWifiNotRunning(t *testing.T) {
 	}
 }
 
+// Radios that report "up" while no access point interface exists (nothing is serving clients) are
+// still safe to swap under: the factory-reset AX23 looked like this.
+func TestRunWifiPackageUpgradeRadioUpNoAccessPoint(t *testing.T) {
+	f := newFakeWifiAP("opkg")
+	f.wifiBefore, f.wifiAfter = "up=2 hostapd=0 bss=0", "up=2 hostapd=0 bss=0"
+	res := runFakeWifi(t, f, wifiUpgradeHooks{BeginSwap: func() (context.Context, bool) { return context.Background(), true }})
+	if res.Status != "done" {
+		t.Fatalf("%+v", res)
+	}
+}
+
 func TestIsFullWpadName(t *testing.T) {
 	for name, want := range map[string]bool{
 		"wpad-basic-mbedtls": false, "wpad-basic-wolfssl": false, "wpad-mini": false,
