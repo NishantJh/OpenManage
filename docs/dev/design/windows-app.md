@@ -55,6 +55,7 @@ Rejected for launch: porting to SQLite (weeks), `embedded-postgres` libs that do
 - Runs OpenManage as a Windows service "OpenManage" (auto start, delayed), so it keeps working with no user signed in. Needs `golang.org/x/sys/windows/svc` support in the exe (`openmanage.exe service install|uninstall|run`).
 - Start menu: "Open OpenManage" (browser link to `http://127.0.0.1:8080`), "OpenManage logs" (opens data dir), uninstall.
 - Optional checkbox: "Allow other devices on my network" sets `LISTEN_ADDR=0.0.0.0:8080` and adds a firewall rule for Private networks only.
+- In-app update (Settings > General > Updates, admin, manual only): checks the latest GitHub release, downloads the setup, verifies SHA-256 against `SHA256SUMS.txt`, serves it to the browser; the admin runs it (UAC). The service is NetworkService, so it cannot install silently. Silent one-click would need a SYSTEM update task registered by the installer (follow-up). Portable shows the zip link, Docker shows the pull command.
 - Upgrade: run the new setup over the old one; it stops the service, replaces files, starts it. Same `AppId` GUID forever.
 - Power: warn that sleep stops collection; service does not keep the PC awake.
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { channelChoices } from "../dfsChannels";
 import { Button } from "../components/ui";
 
@@ -17,6 +18,12 @@ export type ChannelPickerProps = {
   // country has no radar rules, so DFS channels cannot start.
   dfsRegion?: string;
   dfsNote?: string;
+  // Shown under a radio with no radar rules: the fix card, or why DFS is off and how to share a
+  // solution (components/DfsRulesCard).
+  rulesSlot?: ReactNode;
+  // Turns on the admin "Allow DFS channels" switch. Offered as a button when it is off.
+  onAllowDfs?: () => void;
+  allowDfsBusy?: boolean;
   onChange: (value: string) => void;
 };
 
@@ -29,6 +36,9 @@ export function ChannelPickerView({
   dfsAllowed,
   dfsRegion = "",
   dfsNote = "",
+  rulesSlot,
+  onAllowDfs,
+  allowDfsBusy = false,
   onChange,
 }: ChannelPickerProps) {
   if (!dfsUnlocked) return null;
@@ -36,6 +46,7 @@ export function ChannelPickerView({
   if (choices.length === 0) return null;
   const noRules = dfsRegion === "UNSET" || dfsRegion === "unknown";
   const allow = dfsAllowed && !noRules;
+  const needsSwitch = !noRules && !dfsAllowed;
   const shown = choices.filter((c) => !c.dfs || allow || !simple);
   const reason = noRules
     ? dfsNote ||
@@ -78,18 +89,26 @@ export function ChannelPickerView({
           );
         })}
       </div>
-      {noRules && (
+      {noRules && !rulesSlot && (
         <small className="field-help">
           {simple
-            ? "DFS is not available with your country setting. A fix is planned."
+            ? "DFS is not available with your country setting."
             : reason + (dfsRegion === "UNSET" ? " The device reports DFS-UNSET." : "")}
         </small>
       )}
-      {!noRules && !dfsAllowed && !simple && (
-        <small className="field-help">
-          DFS channels are disabled. Turn on “Allow DFS channels” in Wi-Fi &gt; Channels to use
-          them.
-        </small>
+      {noRules && rulesSlot}
+      {needsSwitch && (
+        <div className="settings-dfs-prompt">
+          <small className="field-help">
+            DFS channels (marked “radar”) are switched off. They give more room and less
+            interference, but the radio stays silent for about a minute while it checks for radar.
+          </small>
+          {onAllowDfs && (
+            <Button size="sm" variant="primary" busy={allowDfsBusy} onClick={onAllowDfs}>
+              Turn on DFS channels
+            </Button>
+          )}
+        </div>
       )}
       {!noRules && dfsAllowed && (
         <small className="field-help">

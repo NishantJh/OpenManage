@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { SettingField } from "../types";
 import TimezoneInput from "../components/TimezoneInput";
 import { Select, TextInput } from "../components/ui";
@@ -17,6 +18,9 @@ export default function SettingInput({
   dfsAllowed = false,
   dfsRegion = "",
   dfsNote = "",
+  rulesSlot,
+  onAllowDfs,
+  allowDfsBusy = false,
 }: {
   field: SettingField;
   value: string;
@@ -30,6 +34,9 @@ export default function SettingInput({
   dfsAllowed?: boolean;
   dfsRegion?: string;
   dfsNote?: string;
+  rulesSlot?: ReactNode;
+  onAllowDfs?: () => void;
+  allowDfsBusy?: boolean;
 }) {
   if (field.key === "system.timezone")
     return <TimezoneInput value={value} onChange={onChange} disabled={disabled} />;
@@ -117,6 +124,9 @@ export default function SettingInput({
           dfsAllowed={dfsAllowed}
           dfsRegion={dfsRegion}
           dfsNote={dfsNote}
+          rulesSlot={rulesSlot}
+          onAllowDfs={onAllowDfs}
+          allowDfsBusy={allowDfsBusy}
           onChange={onChange}
         />
       </>
