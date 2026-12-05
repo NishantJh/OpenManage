@@ -208,3 +208,15 @@ func TestAvahiTimerRestoresWhenLinkLost(t *testing.T) {
 		t.Fatalf("timer did not restore: %+v", f)
 	}
 }
+
+func TestDeviceGateCoversVLAN2Runs(t *testing.T) {
+	found := false
+	for _, c := range deviceBusyChecks {
+		if c.kind == busyVLAN && strings.Contains(c.sql, "vlan2_runs") && strings.Contains(c.sql, "'undoing'") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("a running VLAN phase 2 apply or undo must block other jobs on the same device")
+	}
+}

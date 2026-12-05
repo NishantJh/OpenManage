@@ -50,6 +50,7 @@ var deviceBusyChecks = []busyCheck{
 	{busyVLAN, `SELECT EXISTS(SELECT 1 FROM vlan_apply_runs WHERE router_device_id=$1 AND status IN ('applying','undoing'))`, "a router VLAN apply is running on this device"},
 	{busyVLAN, `SELECT EXISTS(SELECT 1 FROM vlan_ap_apply_runs WHERE ap_device_id=$1 AND status IN ('applying','undoing'))`, "an access-point VLAN apply is running on this device"},
 	{busyVLAN, `SELECT EXISTS(SELECT 1 FROM vlan_ssid_runs WHERE ap_device_id=$1 AND status IN ('applying','undoing'))`, "a Wi-Fi mapping change is running on this device"},
+	{busyVLAN, `SELECT EXISTS(SELECT 1 FROM vlan2_runs WHERE device_id=$1 AND status IN ('applying','undoing'))`, "a VLAN phase 2 change is running on this device"},
 	{busyVLAN, `SELECT EXISTS(SELECT 1 FROM vlan_path_tests WHERE status='running' AND (router_device_id=$1 OR ap_device_id=$1))`, "a tagged-path test is running on this device"},
 	{busyTemplate, `SELECT EXISTS(SELECT 1 FROM template_runs WHERE target_id=$1 AND status='applying')`, "a template copy is running on this device"},
 }

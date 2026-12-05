@@ -137,3 +137,4 @@ Old plan.md section numbers stay valid for existing references, including code c
 - Gates opened 2026-12-03 (lab PASS): `wifiLinkUnlocked`, `apSpeedUnlocked`, `liveFlowsUnlocked`.
 - Page gap token app-wide 2026-12-03: `.content`/`.ui-page-stack` own `--page-gap`, tile grids + stacked tables same, guard rule (p).
 - AP LAN subnet reads CIDR and list `ipaddr` (OpenWrt 25.12) in guest planner, IPAM, router prefill 2026-12-04; lab retest V10. V10 adds a dnsmasq section when an AP has none (refuses if not installed or disabled) 2026-12-04.
+- V9 lab L6 fixes 2026-12-05: avahi hint names both variants + D-Bus start-failure advice (upstream evidence: dbus policy/user issue, not general); `vlan2_runs` added to device busy gate so V4 undo cannot overlap an mDNS apply/undo.
