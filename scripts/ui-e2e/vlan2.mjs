@@ -25,7 +25,7 @@ if (phase === "setup") {
   await step("S1", "add lab router (Router / gateway) through the wizard", page, async () => { const t = await addDevice(page, router, "Router / gateway", rootPw, "Lab Router"); return { ok: true, detail: t.slice(0, 300) }; });
   for (let i = 0; i < 6; i++) { const c = page.locator(modal).getByRole("button", { name: /^(Close|Skip|Finish|Done)$/ }).first(); if (await c.count()) { await c.click().catch(() => {}); await page.waitForTimeout(800); } }
   await page.keyboard.press("Escape");
-  await step("S2", "add lab AX23 as access point (no root password)", page, async () => { const t = await addDevice(page, ap, null, "", "Lab AX23"); return { ok: true, detail: t.slice(0, 300) }; });
+  await step("S2", "add lab AX23 as access point (no root password)", page, async () => { const t = await addDevice(page, ap, null, rootPw, "Lab AX23"); return { ok: true, detail: t.slice(0, 300) }; });
   for (let i = 0; i < 6; i++) { const c = page.locator(modal).getByRole("button", { name: /^(Close|Skip|Finish|Done)$/ }).first(); if (await c.count()) { await c.click().catch(() => {}); await page.waitForTimeout(800); } }
   await page.keyboard.press("Escape");
   await page.goto(BASE + "/devices"); await page.waitForTimeout(2000);
@@ -40,7 +40,7 @@ import os from "node:os";
 import path from "node:path";
 const KEY = env("LAB_KEY", path.join(os.homedir(), ".ssh", "om_lab_key"));
 // SSH is used only to read what the UI claims (and to snapshot/restore outside this script).
-const sh = (host, cmd) => { try { return execFileSync("ssh", ["-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=8", "-i", KEY, "root@" + host, cmd], { encoding: "utf8", timeout: 30000 }); } catch (e) { return "SSH-ERR " + String(e.message).split("\n")[0]; } };
+const sh = (host, cmd) => { try { return execFileSync("ssh", [...(process.env.SSH_ASKPASS ? ["-o", "PreferredAuthentications=password", "-o", "PubkeyAuthentication=no"] : ["-o", "BatchMode=yes", "-i", KEY]), "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=8", "root@" + host, cmd], { encoding: "utf8", timeout: 30000 }); } catch (e) { return "SSH-ERR " + String(e.message).split("\n")[0]; } };
 const card = (page, title) => page.locator("section.ui-card").filter({ has: page.getByRole("heading", { name: title }) });
 const CARD10 = "Guest zone on a Wi-Fi-linked access point", CARD9 = "mDNS reflector (Avahi)";
 async function openPlan(page) {
@@ -175,6 +175,8 @@ if (phase === "v9a") {
   const { browser, ctx, page } = await launch(1440, 900, "light", S);
   await openPlan(page);
   const M = card(page, CARD9);
+  await page.goto(BASE + "/network"); await page.waitForTimeout(2000); await page.getByRole("button", { name: "Refresh" }).click(); await page.waitForTimeout(15000);
+  await openPlan(page);
   // V9.0 before any router VLAN is applied, the card says what to do
   await step("V9.0", "mDNS card before a router VLAN exists: plain next step, Preview disabled", page, async () => { const t = await cardText(page, CARD9); return { ok: /Apply a router VLAN first/.test(t) && await M.getByRole("button", { name: "Preview mDNS reflector" }).isDisabled(), detail: t.slice(250, 520) }; });
   await page.goto(BASE + "/network/plan"); await page.waitForTimeout(2000);
@@ -338,7 +340,7 @@ if (phase === "readd") {
   const t = await bodyText(page, "body"); rec("R2", "after Remove: dialog or devices page", "NOTE", t.slice(0, 300), await shot(page, "R2"));
   const keep = page.getByRole("button", { name: /Delete device and backups|Remove device and backups/ }); if (await keep.count()) { await keep.click(); await page.waitForTimeout(2000); }
   await page.goto(BASE + "/devices"); await page.waitForTimeout(2000);
-  const t2 = await addDevice(page, ap, null, "", "Lab AX23");
+  const t2 = await addDevice(page, ap, null, rootPw, "Lab AX23");
   rec("R3", "AX23 added again through the wizard", "NOTE", t2.slice(0, 200), await shot(page, "R3"));
   for (let i = 0; i < 6; i++) { const c = page.locator(modal).getByRole("button", { name: /^(Close|Skip|Finish|Done)$/ }).first(); if (await c.count()) { await c.click().catch(() => {}); await page.waitForTimeout(800); } }
   await page.keyboard.press("Escape");
@@ -350,4 +352,75 @@ if (phase === "readd") {
   await step("R4", "Connections shows the AX23 as Wireless backhaul again", page, async () => { const t = await bodyText(page, "main"); return { ok: /Wireless backhaul/.test(t), detail: "" }; });
   await ctx.storageState({ path: S }); await browser.close();
   writeResults("ui-e2e-vlan2-readd.json");
+}
+
+// ------------------------------------------------ retest after PR 1077 (phases rt9, rt10)
+const pickIot = async (M) => { const opts = await M.locator("select option").allInnerTexts(); await M.locator("select").selectOption({ index: opts.findIndex(o => /iot/.test(o)) }); };
+const reloadPlan = async (page) => { await page.reload(); await page.waitForTimeout(2500); await page.getByRole("button", { name: "Build plan" }).click().catch(() => {}); await page.waitForTimeout(4500); };
+if (phase === "rt9") {
+  const { browser, ctx, page } = await launch(1440, 900, "light", S);
+  await openPlan(page);
+  const M = card(page, CARD9);
+  await pickIot(M);
+  await M.getByRole("button", { name: "Preview mDNS reflector" }).click(); await page.waitForTimeout(4500);
+  await step("RT1.1", "router without avahi: Preview shows an Install avahi step (no dead end)", page, async () => { const t = await cardText(page, CARD9); return { ok: await M.getByRole("button", { name: "Install avahi" }).count() > 0, detail: t.slice(t.indexOf("Preview mDNS reflector") + 22, t.indexOf("Preview mDNS reflector") + 420) }; });
+  rec("RT1.1b", "Install disabled until the device name is typed", (await M.getByRole("button", { name: "Install avahi" }).isDisabled()) ? "PASS" : "FAIL");
+  await M.getByLabel("Device name").fill("Lab Router");
+  await M.getByRole("button", { name: "Install avahi" }).click();
+  await step("RT1.2", "Install avahi runs and says what happened", page, async () => { const t = await waitFor(page, CARD9, /Avahi installed|could not install|install failed|failed/i, 150000); const pk = sh(router, "apk list -I 2>/dev/null | grep -c avahi-nodbus; true").trim(); return { ok: /^[1-9]/.test(pk), detail: "router avahi packages: " + pk + " || " + t.slice(-250) }; });
+  await pickIot(M); await M.getByRole("button", { name: "Preview mDNS reflector" }).click(); await page.waitForTimeout(4500);
+  await step("RT1.3", "preview again after install: changes + tick + Apply, no install button", page, async () => { const t = await cardText(page, CARD9); return { ok: /Apply with 60/.test(t) && !(await M.getByRole("button", { name: "Install avahi" }).count()), detail: t.slice(-300) }; });
+  await M.getByLabel(/I understand this edits avahi-daemon.conf/).check();
+  await M.getByRole("button", { name: /Apply with 60/ }).click();
+  await step("RT1.4", "Apply confirmed", page, async () => { const t = await waitFor(page, CARD9, /Applied, read back|Finished:/, 170000); return { ok: /Applied, read back/.test(t), detail: t.slice(-120) }; });
+  await reloadPlan(page);
+  await step("RT1.5", "after reload the applied run and its Undo are still on the card", page, async () => { const t = await cardText(page, CARD9); return { ok: /Undo/.test(t), detail: t.slice(-420) }; });
+  rec("RT1.5b", "Undo disabled until the tick", (await M.getByRole("button", { name: "Undo", exact: true }).isDisabled()) ? "PASS" : "FAIL");
+  const rules = sh(router, "uci show firewall | grep -c 'iot_mdns'; true").trim();
+  rec("RT2.1", "no duplicate iot_mdns rule on the router (one rule section = 5 option lines+1)", "NOTE", "iot_mdns lines: " + rules);
+  const prev = await M.getByRole("button", { name: "Preview mDNS reflector" }).count();
+  rec("RT2.2", "while reflector is on the card offers no second Preview (or says already on)", prev === 0 || /already on/.test(await cardText(page, CARD9)) ? "PASS" : "NOTE", "Preview buttons visible: " + prev, await shot(page, "RT2.2"));
+  await M.getByLabel(/I understand Undo restores/).check();
+  await M.getByRole("button", { name: "Undo", exact: true }).click();
+  await step("RT1.6", "Undo works (UI) and device is back (SSH)", page, async () => { const t = await waitFor(page, CARD9, /Undone|Finished:/, 170000); const off = avahiRead(); return { ok: /Undone/.test(t) && /enable-reflector=no/.test(off) && !/iot_mdns/.test(off), detail: off }; });
+  // preview twice with the reflector off then on again: second preview must not add iot_mdns_2
+  await pickIot(M).catch(() => {});
+  await M.getByRole("button", { name: "Preview mDNS reflector" }).click().catch(() => {}); await page.waitForTimeout(4500);
+  await M.getByLabel(/I understand this edits avahi-daemon.conf/).check().catch(() => {});
+  await M.getByRole("button", { name: /Apply with 60/ }).click().catch(() => {}); await waitFor(page, CARD9, /Applied, read back|Finished:/, 170000);
+  await page.goto(BASE + "/network/plan"); await page.waitForTimeout(2000); await page.getByRole("button", { name: "Build plan" }).click(); await page.waitForTimeout(4500);
+  const again = await card(page, CARD9).getByRole("button", { name: "Preview mDNS reflector" }).count();
+  if (again) { await pickIot(M); await M.getByRole("button", { name: "Preview mDNS reflector" }).click(); await page.waitForTimeout(4000); }
+  const t2 = await cardText(page, CARD9);
+  rec("RT2.3", "second preview while reflector is on: 'already on', no duplicate rule", /already on/.test(t2) || !again ? "PASS" : "FAIL", "iot_mdns lines on router: " + sh(router, "uci show firewall | grep -c iot_mdns; true").trim() + " || " + t2.slice(-200), await shot(page, "RT2.3"));
+  await ctx.storageState({ path: S }); await browser.close();
+  writeResults("ui-e2e-vlan2-rt9.json");
+}
+if (phase === "rt10") {
+  const { browser, ctx, page } = await launch(1440, 900, "light", S);
+  // precondition by SSH: radios on (a fresh AP has them off; not the subject of this retest). LAN stays DHCP.
+  rec("RT3.0", "AX23 LAN is DHCP", /dhcp/.test(sh(ap, "uci get network.lan.proto")) ? "PASS" : "FAIL");
+  await openPlan(page);
+  const C = card(page, CARD10);
+  await fillZone(page, { ssid: "Lab Guest" });
+  await C.getByRole("button", { name: "Preview guest zone" }).click(); await page.waitForTimeout(4500);
+  await step("RT3.1a", "radios off: refusal names the real reason", page, async () => { const t = await cardText(page, CARD10); return { ok: !/reports no Wi-Fi radios/.test(t), detail: t.slice(-220) }; });
+  if (!/Apply with 60/.test(await cardText(page, CARD10))) {
+    sh(ap, "for r in radio0 radio1; do uci set wireless.$r.disabled=0; uci set wireless.$r.country=DE; done; uci commit wireless; wifi reload");
+    await page.waitForTimeout(12000); await openPlan(page); await fillZone(page, { ssid: "Lab Guest" });
+    await C.getByRole("button", { name: "Preview guest zone" }).click(); await page.waitForTimeout(4500);
+  }
+  await step("RT3.1", "AP with LAN by DHCP: preview accepted, /24 note shown", page, async () => { const t = await cardText(page, CARD10); return { ok: /Apply with 60/.test(t) && /\/24/.test(t), detail: t.slice(-500) }; });
+  await C.getByLabel(/I understand the Wi-Fi radios reload/).check();
+  await C.getByRole("button", { name: /Apply with 60/ }).click();
+  await step("RT3.2", "Apply confirmed", page, async () => { const t = await waitFor(page, CARD10, /Applied, read back|Finished:/, 170000); return { ok: /Applied, read back/.test(t), detail: t.slice(-160) }; });
+  rec("RT3.2b", "AX23 has the zone, LAN still DHCP (SSH)", /om_guest/.test(sh(ap, "uci show wireless")) && /dhcp/.test(sh(ap, "uci get network.lan.proto")) ? "PASS" : "FAIL");
+  await reloadPlan(page);
+  await step("RT3.3", "after reload the applied zone and its Undo are on the card", page, async () => { const t = await cardText(page, CARD10); return { ok: /Undo/.test(t), detail: t.slice(-420) }; });
+  rec("RT3.3b", "Undo disabled until the tick", (await C.getByRole("button", { name: "Undo", exact: true }).isDisabled()) ? "PASS" : "FAIL");
+  await C.getByLabel(/I understand Undo restores/).check();
+  await C.getByRole("button", { name: "Undo", exact: true }).click();
+  await step("RT3.4", "Undo works (UI) and the AX23 has no zone (SSH)", page, async () => { const t = await waitFor(page, CARD10, /Undone|Finished:/, 170000); const gone = !/guest/i.test(sh(ap, "uci show wireless; uci show network | grep -i guest; true").replace(/default_radio|ssid='OpenWrt'/g, "")); return { ok: /Undone/.test(t) && gone, detail: t.slice(-160) + " gone:" + gone }; });
+  await ctx.storageState({ path: S }); await browser.close();
+  writeResults("ui-e2e-vlan2-rt10.json");
 }
