@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   applyProgressSteps,
   boolOptionLabels,
+  changeLabel,
+  changeValues,
   formatFieldValue,
   isStaleConfigError,
   niceLabel,
+  uniqueChanges,
 } from "./settingsHelpers";
 
 describe("settingsHelpers", () => {
@@ -39,6 +42,62 @@ describe("settingsHelpers", () => {
   it("formats section prefixes into plain labels", () => {
     expect(niceLabel("wan protocol")).toBe("Internet (WAN): Protocol");
     expect(niceLabel("lan netmask")).toBe("LAN: Netmask");
+  });
+
+  it("reads a Wi-Fi on/off change as a sentence", () => {
+    expect(
+      changeLabel({
+        setting: "wireless.default_radio0.disabled",
+        label: "Wi-Fi",
+        old_value: "1",
+        new_value: "0",
+      }),
+    ).toBe("Wi-Fi turned on");
+    expect(
+      changeLabel({
+        setting: "wireless.default_radio1.disabled",
+        label: "Wi-Fi",
+        old_value: "0",
+        new_value: "1",
+      }),
+    ).toBe("Wi-Fi turned off");
+    expect(
+      changeValues({
+        setting: "wireless.default_radio0.disabled",
+        old_value: "1",
+        new_value: "0",
+      }),
+    ).toBeNull();
+  });
+
+  it("keeps one row for the per-radio copies of a change", () => {
+    const changes = [
+      {
+        setting: "wireless.default_radio0.disabled",
+        label: "Wi-Fi",
+        old_value: "1",
+        new_value: "0",
+        config: "wireless",
+      },
+      {
+        setting: "wireless.default_radio1.disabled",
+        label: "Wi-Fi",
+        old_value: "1",
+        new_value: "0",
+        config: "wireless",
+      },
+      {
+        setting: "wireless.default_radio0.ssid",
+        label: "SSID",
+        old_value: "Old",
+        new_value: "New",
+        config: "wireless",
+      },
+    ];
+    expect(uniqueChanges(changes).map((c) => c.setting)).toEqual([
+      "wireless.default_radio0.disabled",
+      "wireless.default_radio0.ssid",
+    ]);
   });
 
   it("detects stale-config 409 while ignoring busy-device 409", () => {

@@ -29,7 +29,7 @@ func WirelessField(section, option string) (Field, bool) {
 		f = RequireUnlock(EnumField(key, "Encryption", "wireless", section, option, RiskDisruptive, "Wireless security mode. WPA3 (SAE) and open encrypted (OWE) need a full wpad package and may not support older smart-home devices. Changing it makes every client rejoin.", "psk2", "psk2+ccmp", "psk-mixed", "sae", "sae-mixed", "owe"))
 		f.SectionType = "wifi-iface"
 	case "disabled":
-		f = BoolField(key, "Interface disabled", "wireless", section, option, RiskDisruptive, "1 turns this network off, 0 turns it on.")
+		f = BoolField(key, "Wi-Fi", "wireless", section, option, RiskDisruptive, "Turn this Wi-Fi network on or off.")
 		f.SectionType = "wifi-iface"
 		f.Removable = true // a mesh-off fix undo restores "unset"
 	case "wds":

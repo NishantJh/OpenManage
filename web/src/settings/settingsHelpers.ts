@@ -1,4 +1,9 @@
-import type { ConfigChangeBatchRecord, DeviceSettings, SettingField } from "../types";
+import type {
+  ConfigBatchItem,
+  ConfigChangeBatchRecord,
+  DeviceSettings,
+  SettingField,
+} from "../types";
 import type { SubStepState } from "../components/ui";
 
 export function deviceFromPath(): string {
@@ -59,6 +64,58 @@ export function niceLabel(l: string): string {
     rest.charAt(0).toUpperCase() +
     rest.slice(1)
   );
+}
+
+// changeLabel is the plain line for one change in the history table. A Wi-Fi on/off change
+// reads as a sentence, not "Wi-Fi 1 → 0"; other changes keep their plain label.
+export function changeLabel(
+  change: Pick<ConfigBatchItem, "setting" | "label" | "old_value" | "new_value">,
+): string {
+  if (change.setting.endsWith(".disabled")) {
+    if (change.new_value === "0" && change.old_value !== "0") return "Wi-Fi turned on";
+    if (change.new_value === "1" && change.old_value !== "1") return "Wi-Fi turned off";
+    return "Wi-Fi changed";
+  }
+  return niceLabel(change.label);
+}
+
+// changeValues is the old → new line for the history table. A Wi-Fi on/off change already says
+// what happened, so it shows no raw values; the review drawer keeps the raw values.
+export function changeValues(
+  change: Pick<ConfigBatchItem, "setting" | "old_value" | "new_value">,
+): { old: string; next: string } | null {
+  if (change.setting.endsWith(".disabled")) return null;
+  return {
+    old: nice(change.old_value || "(not set)"),
+    next: nice(change.new_value || "(empty)"),
+  };
+}
+
+// changeKey groups the per-radio copies of one Wi-Fi change. The radio section is the only
+// part that differs, so the key uses the option and values, not the full setting.
+export function changeKey(change: ConfigBatchItem): string {
+  if (change.op) {
+    return [
+      change.op,
+      change.config ?? "",
+      change.section ?? "",
+      change.section_type ?? "",
+      change.setting,
+    ].join("|");
+  }
+  const option = change.setting.split(".").pop() ?? change.setting;
+  return [change.config ?? "", option, change.label, change.old_value, change.new_value].join("|");
+}
+
+// uniqueChanges keeps one row for the per-radio copies of the same change.
+export function uniqueChanges(changes: ConfigBatchItem[]): ConfigBatchItem[] {
+  const seen = new Set<string>();
+  return changes.filter((change) => {
+    const key = changeKey(change);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export function boolOptionLabels(option: string): { value: string; label: string }[] {

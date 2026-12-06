@@ -6,6 +6,18 @@ import { STATE_REFRESHED_EVENT } from "../stateRefresh";
 import type { ConfigCheckProblem, DeviceChange, Role } from "../types";
 import { Button, Callout, Card, EmptyState, ListRow, StatusPill, timeAgo } from "./ui";
 
+// uniqueRows collapses the per-radio copies of one change. Rows from one read share the same
+// device and time, and the radio copies share the same summary.
+function uniqueRows(changes: DeviceChange[]): DeviceChange[] {
+  const seen = new Set<string>();
+  return changes.filter((c) => {
+    const key = c.device_id + "|" + c.at + "|" + c.summary;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 // What changed on the devices, newest first, in plain words (docs/device-data.md S8). A change
 // made outside OpenManage stays marked New until someone chooses Keep it, which only marks it
 // as seen: nothing is written to the device.
@@ -62,7 +74,7 @@ export default function ChangesCard({
     }
   }
 
-  const rows = changes ?? [];
+  const rows = uniqueRows(changes ?? []);
   const firstNew = new Set<string>();
   const keepRow = new Set<number>();
   for (const c of rows) {
