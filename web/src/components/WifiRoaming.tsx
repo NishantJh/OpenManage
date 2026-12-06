@@ -1,6 +1,6 @@
-import { CheckCircle2, AlertTriangle, Info, RefreshCw } from "lucide-react";
+import { AlertTriangle, Info, RefreshCw } from "lucide-react";
 import type { RoamingReport } from "../types";
-import { Button, Callout, Checkbox, shortTime } from "./ui";
+import { Button, Callout, Checkbox, Disclosure, StatusPill, shortTime } from "./ui";
 
 const bandLabel: Record<string, string> = { "2g": "2.4 GHz", "5g": "5 GHz", "6g": "6 GHz" };
 
@@ -89,61 +89,67 @@ export default function WifiRoaming({
           roaming is enabled. Current Wi-Fi settings stay untouched and can be changed back anytime.
         </p>
       )}
-      {(report?.networks ?? []).map((n) => (
-        <div className="roaming-network" key={n.ssid}>
-          <div className="roaming-head">
-            <b>{n.ssid}</b>
-            {n.excluded ? (
-              <span className="status">
-                <Info size={14} /> Roaming not added
-              </span>
-            ) : n.uniform ? (
-              <span className="status online">
-                <CheckCircle2 size={14} /> Same everywhere
-              </span>
-            ) : (
-              <span className="status degraded">
-                <AlertTriangle size={14} /> Differs
-              </span>
-            )}
-          </div>
-          <Checkbox
-            checked={!!n.excluded}
-            onChange={(next) => onExclude(n.ssid, next)}
-            disabled={loading}
-            label={`Never add roaming to ${n.ssid}`}
-          />
-          {(n.issues ?? []).map((i) => (
-            <Callout
-              key={i.code}
-              tone={i.level === "problem" ? "error" : "info"}
-              icon={i.level === "problem" ? <AlertTriangle size={14} /> : <Info size={14} />}
-            >
-              {i.text}
-              {fixHint[i.code] && (
-                <small className="field-help">
-                  <b>What to do:</b> {fixHint[i.code]}
-                </small>
-              )}
-            </Callout>
+      {(report?.networks ?? []).length > 0 && (
+        <div className="roaming-net-grid">
+          {(report?.networks ?? []).map((n) => (
+            <article className="roaming-net-card" key={n.ssid}>
+              <div className="roaming-head">
+                <b>{n.ssid}</b>
+                {n.excluded ? (
+                  <StatusPill tone="mute">Roaming not added</StatusPill>
+                ) : n.uniform ? (
+                  <StatusPill tone="ok">Same everywhere</StatusPill>
+                ) : (
+                  <StatusPill tone="warn">Differs</StatusPill>
+                )}
+              </div>
+              <Checkbox
+                checked={!!n.excluded}
+                onChange={(next) => onExclude(n.ssid, next)}
+                disabled={loading}
+                label={`Never add roaming to ${n.ssid}`}
+              />
+              {(n.issues ?? []).map((i) => (
+                <Callout
+                  key={i.code}
+                  tone={i.level === "problem" ? "error" : "info"}
+                  icon={i.level === "problem" ? <AlertTriangle size={14} /> : <Info size={14} />}
+                >
+                  {i.text}
+                  {fixHint[i.code] && (
+                    <small className="field-help">
+                      <b>What to do:</b> {fixHint[i.code]}
+                    </small>
+                  )}
+                </Callout>
+              ))}
+              <div className="roaming-card-foot">
+                <Disclosure
+                  title={`Per-access-point details for ${n.ssid} (advanced)`}
+                  count={(n.members ?? []).length}
+                >
+                  <ul className="roaming-ap-list">
+                    {(n.members ?? []).map((m, idx) => (
+                      <li key={`${m.device_name}-${m.band}-${idx}`} className="roaming-ap-row">
+                        <span className="roaming-ap-name">{m.device_name}</span>
+                        <span className="roaming-ap-meta">
+                          {m.band && (
+                            <span className="roaming-chip">{bandLabel[m.band] ?? m.band}</span>
+                          )}
+                          <span className="roaming-chip">{m.encryption || "open"}</span>
+                          {m.fast_roaming && (
+                            <span className="roaming-chip roaming-chip-ok">802.11r</span>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </Disclosure>
+              </div>
+            </article>
           ))}
-          <details className="roaming-details">
-            <summary>{`Per-access-point details for ${n.ssid} (advanced)`}</summary>
-            <small>
-              {(n.members ?? [])
-                .map(
-                  (m) =>
-                    m.device_name +
-                    (m.band ? " · " + (bandLabel[m.band] ?? m.band) : "") +
-                    " · " +
-                    (m.encryption || "open") +
-                    (m.fast_roaming ? " · 802.11r" : ""),
-                )
-                .join("  |  ")}
-            </small>
-          </details>
         </div>
-      ))}
+      )}
     </div>
   );
 }

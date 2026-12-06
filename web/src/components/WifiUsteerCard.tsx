@@ -397,7 +397,11 @@ export default function WifiUsteerCard({
             rows={state.devices}
             empty="No Wi-Fi access points enrolled yet."
             columns={[
-              { key: "name", label: "DEVICE", render: (d) => <b>{d.device_name}</b> },
+              {
+                key: "name",
+                label: "DEVICE",
+                render: (d) => <b className="roaming-nowrap">{d.device_name}</b>,
+              },
               {
                 key: "usteer",
                 label: "USTEER",
@@ -421,7 +425,7 @@ export default function WifiUsteerCard({
               },
               {
                 key: "action",
-                label: "",
+                label: "DETAILS",
                 render: (d) =>
                   isAdmin && state.settings.enabled && !dirty && d.status !== "ok" ? (
                     <Button
