@@ -53,6 +53,7 @@ func sweepCommand(base string) string {
 type ipamSweepAddress struct {
 	IP      string `json:"ip"`
 	MACHint string `json:"mac_hint"`
+	Name    string `json:"name,omitempty"`
 }
 
 type ipamSweepResult struct {
@@ -147,6 +148,26 @@ func (a *app) runIPAMSweep(w http.ResponseWriter, r *http.Request) {
 	}
 	obs := parseVLANObservation(res.Output)
 	out := ipamSweepResult{Subnet: in.Subnet, DeviceID: in.DeviceID, Addresses: filterSweepNeighbours(obs.Neighbours, in.Subnet)}
+	// Imported lease names (AO7) are a name source only; join them onto the sweep line.
+	if len(out.Addresses) > 0 {
+		ips := make([]string, 0, len(out.Addresses))
+		for _, a := range out.Addresses {
+			ips = append(ips, a.IP)
+		}
+		names := map[string]string{}
+		if rows, err := a.db.Query(r.Context(), `SELECT ip, hostname FROM imported_leases WHERE hostname <> '' AND ip = ANY($1::text[])`, ips); err == nil {
+			for rows.Next() {
+				var ip, name string
+				if rows.Scan(&ip, &name) == nil {
+					names[ip] = name
+				}
+			}
+			rows.Close()
+		}
+		for i := range out.Addresses {
+			out.Addresses[i].Name = names[out.Addresses[i].IP]
+		}
+	}
 	user := r.Context().Value(userContextKey).(authUser)
 	tx, err := a.db.Begin(r.Context())
 	if err == nil {

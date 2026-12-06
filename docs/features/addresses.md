@@ -18,6 +18,7 @@ You get one list of your subnets and addresses across all your devices. Conflict
 - **Cleans up DHCP** and suggests a pool layout.
 - **Gives you one queue.** The **Check my addresses** queue holds everything that needs a look. You can mark an item **Skip** or **Later**.
 - **Optional automatic rules.** These are off by default. When you turn them on, they are rate limited, audited and can be undone. A rule never moves a device that is connected. It acts only after the same finding shows up on two checks, about 5 to 10 minutes apart. Its card says what it last found, or what it is waiting for.
+- **Works without an OpenWrt router.** When the main router is not managed, Addresses shows the networks seen on your access points, including a DHCP-client AP's own /24. The optional ping sweep lists who answers, with names from an imported lease list.
 
 Any change you start is previewed and can be undone, the same as all [settings](backups-and-settings.md).
 
