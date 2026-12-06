@@ -32,14 +32,14 @@ export function finishSetupItems(
       key: "backups",
       label: "Keep backups",
       hint: "Save each device's settings every day, so you can go back.",
-      to: "/backups",
+      to: "/preferences?tab=schedules&focus=backups",
       done: Boolean(mon?.backups_enabled),
     },
     {
       key: "alerts",
       label: "Get told when something breaks",
       hint: "Pick where messages go, like Telegram.",
-      to: "/preferences",
+      to: "/preferences?tab=notifications",
       done: Boolean(mon?.alert_destination_id) || Boolean(chats && chats.length > 0),
     },
     {

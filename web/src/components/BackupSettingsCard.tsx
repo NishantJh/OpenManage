@@ -73,6 +73,7 @@ export default function BackupSettingsCard({
     <Card
       icon={<HardDriveDownload size={20} />}
       title="Device backups"
+      focusId="backups"
       tone="blue"
       action={<StatusPill tone={enabled ? "ok" : "mute"}>{enabled ? "On" : "Off"}</StatusPill>}
     >
