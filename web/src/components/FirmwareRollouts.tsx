@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Rocket } from "lucide-react";
 import { startPoll } from "../useApi";
 import { apiJSON } from "../api";
+import { navigate } from "../nav";
 import type {
   Device,
   FirmwareHardwareQualification,
@@ -9,6 +10,7 @@ import type {
   FirmwareRelease,
   FirmwareRollout,
   FirmwareRolloutQualificationStatus,
+  FirmwareSettings,
   Role,
 } from "../types";
 import UpgradeJob from "./UpgradeJob";
@@ -96,6 +98,7 @@ export default function FirmwareRollouts({
     null,
   );
   const [releases, setReleases] = useState<FirmwareRelease[]>([]);
+  const [buildServerOff, setBuildServerOff] = useState(false);
   const [loading, setLoading] = useState(false),
     [busy, setBusy] = useState(false);
   const [error, setError] = useState(""),
@@ -161,21 +164,46 @@ export default function FirmwareRollouts({
   }
   useEffect(() => {
     if (!canRead) return;
+    let live = true;
     setLoading(true);
+    // The releases endpoint answers 409 while the build server is off, so read the existing
+    // firmware settings first and skip that call. The rollout list itself does not need it.
     void Promise.all([
       loadRollouts(),
-      apiJSON<{ releases: FirmwareRelease[] }>(
-        "/api/firmware/releases",
+      apiJSON<FirmwareSettings>(
+        "/api/firmware/settings",
         "GET",
         undefined,
-        "Could not load releases",
+        "Could not load firmware settings",
       )
-        .then((d) => {
-          setReleases(d.releases);
-          setVersion((v) => v || defaultRelease(d.releases));
+        .then((settings) => {
+          if (!live) return;
+          setBuildServerOff(!settings.build_server_enabled);
+          if (!settings.build_server_enabled) return;
+          return apiJSON<{ releases: FirmwareRelease[] }>(
+            "/api/firmware/releases",
+            "GET",
+            undefined,
+            "Could not load releases",
+          )
+            .then((d) => {
+              if (!live) return;
+              setReleases(d.releases);
+              setVersion((v) => v || defaultRelease(d.releases));
+            })
+            .catch((e) => {
+              if (live) setError(e instanceof Error ? e.message : "Could not load releases");
+            });
         })
-        .catch((e) => setError(e instanceof Error ? e.message : "Could not load releases")),
-    ]).finally(() => setLoading(false));
+        .catch((e) => {
+          if (live) setError(e instanceof Error ? e.message : "Could not load firmware settings");
+        }),
+    ]).finally(() => {
+      if (live) setLoading(false);
+    });
+    return () => {
+      live = false;
+    };
   }, [canRead]);
   useEffect(() => {
     if (selectedID !== null) {
@@ -367,6 +395,21 @@ export default function FirmwareRollouts({
   if (!canRead) return null;
   return (
     <section className="firmware-rollouts ui-stack">
+      {buildServerOff && (
+        <Callout tone="warn" className="backup-message">
+          Firmware build server is off. Turn it on in Settings &gt; Firmware.{" "}
+          <a
+            href="/firmware"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              navigate("/firmware");
+            }}
+          >
+            Open Updates
+          </a>
+        </Callout>
+      )}
       <Card
         icon={<Rocket size={16} aria-hidden="true" />}
         tone="orange"

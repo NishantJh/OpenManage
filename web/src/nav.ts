@@ -33,6 +33,12 @@ export const advancedPages: PageKey[] = [
   "firmwareRollouts",
 ];
 
+// isExpertOnlyPage says whether a page is hidden from tabs in Simple mode but still reachable
+// by direct URL. The page shows a notice and a switch to Expert mode when opened this way.
+export function isExpertOnlyPage(page: PageKey): boolean {
+  return advancedPages.includes(page);
+}
+
 // Pages only administrators can use (hidden from tabs and the palette for others).
 export const adminOnlyPages: PageKey[] = ["deviceSettings", "appSettings", "people"];
 

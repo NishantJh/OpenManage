@@ -49,9 +49,12 @@ import {
 import { normalizeTimezone } from "../timezone";
 import {
   catalogGroupName,
+  fieldHelp,
+  fieldLabel,
   filterCatalog,
   orderCatalog,
   panelSections,
+  sectionLabel,
 } from "./deviceSettingsCatalog";
 import SettingInput from "../settings/SettingInput";
 import SectionList from "../settings/SectionList";
@@ -1042,13 +1045,15 @@ export default function DeviceSettings({
                             f.group &&
                             f.group !== visiblePageFields[i - 1]?.group && (
                               <div className="settings-field-group">
-                                <b>{f.group}</b>
+                                <b>{sectionLabel(current?.key ?? "", f.group)}</b>
                               </div>
                             )}
                           <FieldRow
-                            label={niceLabel(f.label)}
+                            label={niceLabel(fieldLabel(current?.key ?? "", f, simple))}
                             help={
-                              edited ? "Was " + fieldValue(settings, f) + ". " + f.help : f.help
+                              edited
+                                ? "Was " + fieldValue(settings, f) + ". " + fieldHelp(f, simple)
+                                : fieldHelp(f, simple)
                             }
                             technical={f.key}
                             showTechnical={!simple}
