@@ -8,7 +8,7 @@ You would set up 802.11s or WDS by hand on every access point, match the mesh ID
 
 ## With OpenManage
 
-A mesh links access points to each other **over Wi-Fi**, for rooms a cable cannot reach. If your access point is already cabled to the router or a switch, you do not need one: roaming between rooms works with the same Wi-Fi name and fast roaming (**Wi-Fi**, **Roaming**). The wizard says so when you pick where the access point is plugged in, and offers **No, just add it** first.
+A mesh links access points to each other **over Wi-Fi**, for rooms a cable cannot reach. If your access point is already cabled to the router or a switch, you do not need one: roaming between rooms works with the same Wi-Fi name and fast roaming (**Wi-Fi**, **Roaming**). The wizard checks this itself (it reads whether the access point reaches your router over a cable or Wi-Fi), falls back to your **Plugged into** answer when it cannot tell, and says so on the mesh step, and offers **No, just add it** first.
 
 Add the access point first with **Add a device**. In the wizard, choose **Join a mesh?**, then **By Wi-Fi**. The **Mesh** card on the **Wi-Fi** page shows the groups you already have, and the **VLAN plan** page has the same **Link by Wi-Fi** card.
 
