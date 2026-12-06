@@ -338,16 +338,6 @@ footer a {
   gap: 12px;
   align-items: start;
 }
-.modal-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 9px;
-  margin-top: 22px;
-}
-.modal-actions .primary {
-  min-width: 120px;
-}
 @media (max-width: 1100px) {
   .sidebar {
     width: 220px;
