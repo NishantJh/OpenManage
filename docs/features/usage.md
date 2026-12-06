@@ -18,4 +18,4 @@ Open **Usage**.
 
 Data is collected only while OpenManage is running.
 
-A live connections view is built, but it is switched off until it passes lab testing.
+For the open connections on the main router right now, see [Live connections](live-connections.md).

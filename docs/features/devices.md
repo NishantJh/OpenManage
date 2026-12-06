@@ -22,7 +22,7 @@ For a brand-new access point, the wizard tells you whether this PC must leave it
 - **Sends alerts to your phone** through ntfy or Gotify. Telegram and Discord are used for guest QR codes. See [guest Wi-Fi](guest-wifi.md).
 - **Keeps a record.** Each change is logged with who made it and when. The audit trail is kept for 90 days. Roles control who can do what.
 - **Shows the topology.** Device pictures and a topology view show what is plugged into what. The Map, Usage and Addresses pages use the same place for each device, so the names and positions match everywhere.
-- **Speed tests between two devices** are planned, but not yet available. They wait for lab testing. When they arrive, a small tool called `iperf3` is installed on each device that does not have it, after you type the device's name to confirm. The test uses the link for about 20 seconds. Nobody is disconnected.
+- **Speed tests between two devices.** On an access point's page, the **AP speed test** card tests the link to another device. A small tool called `iperf3` is installed on each device that does not have it, after you type the device's name to confirm. The test uses the link for about 20 seconds. Nobody is disconnected. See [AP speed test](ap-speed-test.md).
 
 ## How to use it
 
