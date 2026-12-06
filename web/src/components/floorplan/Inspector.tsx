@@ -35,7 +35,7 @@ import {
   WALL_SIDES,
 } from "./geometry";
 import type { WallSide } from "./geometry";
-import type { Sel } from "./useDragEdit";
+import type { Sel, Tool } from "./useDragEdit";
 import { areaText } from "./units";
 import type { Unit } from "./units";
 
@@ -48,6 +48,7 @@ export default function Inspector({
   floorRooms,
   firstFloor = "",
   sel,
+  tool,
   unit,
   nameOf,
   patchRoom,
@@ -69,6 +70,7 @@ export default function Inspector({
   floorRooms: FloorRoom[];
   firstFloor?: string;
   sel: Sel;
+  tool: Tool;
   unit: Unit;
   nameOf: (id: string) => string;
   patchRoom: (id: string, p: Partial<FloorRoom>) => void;
@@ -375,7 +377,13 @@ export default function Inspector({
                   unit,
                 )} in all.`
               : "No rooms yet."}{" "}
-            Pick Draw room and drag on the map, or click a room to change it.
+            {tool === "draw"
+              ? "Drag on the map to draw a room."
+              : tool === "door"
+                ? "Click a room wall to place a door."
+                : tool === "wall"
+                  ? "Drag on the map to draw a wall."
+                  : "Pick Draw room and drag on the map, or click a room to change it."}
           </p>
           <PictureControls {...{ unit, plan, latch, ...pic }} />
           <Button variant="secondary" onClick={onTemplate}>
