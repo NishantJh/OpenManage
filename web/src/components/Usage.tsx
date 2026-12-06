@@ -320,12 +320,12 @@ function DeviceUsageCard({
     .filter(Boolean)
     .join(" · ");
   return (
-    <section className="usage-device-card">
+    <article className="usage-device-card">
       <header className="usage-device-head">
         <span
           className={"ui-tile " + (device?.role === "router" ? "ui-tile-blue" : "ui-tile-violet")}
         >
-          {device?.role === "router" ? <RouterIcon size={20} /> : <Wifi size={20} />}
+          {device?.role === "router" ? <RouterIcon size={17} /> : <Wifi size={17} />}
         </span>
         <div className="usage-device-title">
           <span className="usage-device-name">
@@ -380,7 +380,7 @@ function DeviceUsageCard({
         </div>
         <span>{Math.round(((rx + tx) / Math.max(1, fleetPeak)) * 100)}% of the busiest device</span>
       </div>
-    </section>
+    </article>
   );
 }
 
