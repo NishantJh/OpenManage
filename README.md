@@ -10,7 +10,7 @@ You run it on one machine that stays on, next to a PostgreSQL database. You do n
 
 [![CI](https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml/badge.svg)](https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml)
 
-> **A note on how this was built.** OpenManage was written with AI help, with a person checking the work. It has been tested on one real home network: one OpenWrt main router and four OpenWrt access points on different hardware. Safety was a goal from the first day, but this is still young software. **Back up your devices before you change anything.**
+> **A note on how this was built.** OpenManage was written with AI help, with a person checking the work. It has been tested on one real home network and a lab: OpenWrt routers and access points on a few kinds of hardware. Other hardware may behave differently. Safety was a goal from the first day, but this is still young software. **Back up your devices before you change anything.**
 
 ## Who it is for
 
@@ -75,10 +75,12 @@ Each feature has its own page with what it does, how to use it, and what it neve
 - **[Guest Wi-Fi](docs/features/guest-wifi.md)**, **[VLANs](docs/features/vlans.md)** and **[Usage](docs/features/usage.md)**.
 - **[Security](docs/features/security.md):** typed operations only, encrypted secrets, roles, and optional two-step login.
 - **[RADIUS (optional)](docs/radius.md):** a built-in RADIUS server. It is off by default.
+- **[Smart queue](docs/features/smart-queue.md)**, **[Mesh](docs/features/mesh.md)**, **[DFS channels](docs/features/dfs-channels.md)**, **[AP speed test](docs/features/ap-speed-test.md)** and **[Live connections](docs/features/live-connections.md)**.
+- **[No OpenWrt router](docs/features/ap-only.md):** manage just your OpenWrt access points. Easy AP setup, ping sweep and lease import.
 
 ### Built, but switched off for now
 
-Some features are finished in code but have not yet been tested on real hardware. They stay off until they pass that test, so they cannot touch your network early. They include easy mesh creation, one-button setup, VLAN phase 2 (switch configuration), and DFS channels (with an India fix). The [docs map](docs/README.md) lists them all.
+Some features are finished in code but have not yet passed a test on real hardware. They stay off so they cannot touch your network early: bot-created guest networks, VLAN phase 2 (switch configuration), and router setup from scratch. The [docs map](docs/README.md) lists them.
 
 ## Install
 
@@ -122,7 +124,7 @@ Download the portable zip (it includes its own database) from the [Releases](htt
 
 ## License
 
-OpenManage is dual licensed. You can use it under [AGPL-3.0](LICENSE), or buy a [commercial license](COMMERCIAL.md). To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md).
+OpenManage is dual licensed. Use it free under [AGPL-3.0](LICENSE), or buy a [commercial license](COMMERCIAL.md) (USD 50, one time). Using it unmodified on your own network needs no commercial license. To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, read [SECURITY.md](SECURITY.md).
 
 ### Trademarks and third-party software
 

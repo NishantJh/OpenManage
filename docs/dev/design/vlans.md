@@ -243,7 +243,7 @@ Each step is one small PR, tested in the lab first, then on the AX23 and main ro
 - Container lab: V1-V4 with two OpenWrt containers (router and AP) on a Docker bridge; plain-bridge path only. 2026-11-10: the exact V3 payloads pass over a VLAN-transparent bridge and over a Linux bridge with VLAN 1 untagged/PVID plus VLAN 20 tagged, and fail through an access-only port. Equal 60 s rollback timers also produced a false failure when the AP apply was slow; V3 now uses 120 s on the router and 90 s on the AP.
 - OpenWrt VM: rollback after a deliberately broken router apply.
 - AX23 (DSA): the core V1-V5b chain through upstream switch 192.168.1.2. Step-by-step sequence and expected results are in roadmap.md.
-- Main router (NanoPi R5S, 25.12): V4 only after the AX23 run passes, at Nishant's desk.
+- Main router (NanoPi R5S, 25.12): V4 only after the AX23 run passes, at the maintainer's bench.
 
 ### Decisions (Nishant, 2026-11-09)
 

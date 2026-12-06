@@ -265,7 +265,7 @@ Status: planned. Spare router arrives in a few days. No device changes yet.
 ```
 Internet
    |
-[Main router 192.168.1.1]  --- home LAN 192.168.1.0/24 (OpenManage 192.168.1.142)
+[Main router 192.168.1.1]  --- home LAN 192.168.1.0/24 (OpenManage host)
    |  static route: 192.168.2.0/24 via <spare WAN IP>
 [Spare router]  WAN = port on home LAN (DHCP reservation)
    |  LAN = 192.168.2.1/24, own DHCP
@@ -304,7 +304,7 @@ Save and apply. Do not change any other main router setting.
 ### 3. Spare router: allow OpenManage in
 
 Spare router, LuCI: Network > Firewall > Traffic Rules > Add. Source zone: wan,
-source address: `192.168.1.142`, destination port: `22 80`, action: accept.
+source address: the OpenManage host address, destination port: `22 80`, action: accept.
 Do not open WAN to anything else.
 
 Note: OpenManage reaches the lab device at `192.168.2.x` through the main
@@ -337,7 +337,7 @@ Do not reuse home SSIDs or passwords. Do not change home SSIDs.
 
 ### 7. Verify before any test
 
-From the home LAN PC, then from the OpenManage host (`192.168.1.142`):
+From the home LAN PC, then from the OpenManage host (the OpenManage host):
 
 ```
 ping 192.168.2.1          # spare router LAN

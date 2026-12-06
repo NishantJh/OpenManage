@@ -2,7 +2,7 @@
 // Needs a FRESH stack (OM_BASE, OM_SETUP_CODE) and a lab AP reachable from the stack (DEV_AP). The AP must be in the
 // state "Wi-Fi off, no root password, wpad-basic" (a fresh flash or `firstboot`). Snapshot it first and restore it after
 // (`sysupgrade -b` / `sysupgrade -r`, then diff `uci show` and the package list): this script never does that.
-// Usage: OM_BASE=http://127.0.0.1:18105 OM_SETUP_CODE=... DEV_AP=192.168.2.130 node scripts/ui-e2e/e.mjs
+// Usage: OM_BASE=http://127.0.0.1:18105 OM_SETUP_CODE=... DEV_AP=<lab-ap> node scripts/ui-e2e/e.mjs
 // Run it from a directory where `playwright` or `playwright-core` resolves. Writes ui-e2e-e-results.json.
 import { launch, BASE, env, step, rec, shot, bodyText, createAdmin, signIn, openWizard, addConnect, writeResults } from "./lib.mjs";
 

@@ -28,13 +28,14 @@ Each feature page says what the feature does, how to use it, and what it never d
 | Usage | [usage](features/usage.md) | [bandwidth design](dev/design/bandwidth.md) |
 | Live connections | [live-connections](features/live-connections.md) | [bandwidth design](dev/design/bandwidth.md) |
 | Security | [security](features/security.md) | [key rotation](dev/design/key-rotation.md) |
+| No OpenWrt router | [ap-only](features/ap-only.md) | [AP-only design](dev/design/ap-only-mode.md) |
 | RADIUS (optional) | [radius](radius.md) | |
 
 For developers, the [API reference](api.md) lists every route.
 
 ## Built, but switched off for now
 
-These features are finished in code. They stay off until they pass a test on real hardware: AP-only mode and easy AP setup, bot-created guest networks, VLAN phase 2 (switch configuration), and router setup from scratch. Design notes are in [dev/design/](dev/design/).
+These features are finished in code. They stay off until they pass a test on real hardware: bot-created guest networks, VLAN phase 2 (switch configuration), and router setup from scratch. Design notes are in [dev/design/](dev/design/).
 
 ## Contributors
 
