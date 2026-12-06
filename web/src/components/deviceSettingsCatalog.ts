@@ -100,6 +100,35 @@ export function sectionLabel(pageKey: string, group: string) {
   return knownSections[group] ?? titleSection(group);
 }
 
+// A raw UCI path such as "network.lan.proto" is never a label in Simple mode. The first
+// segment must start with a letter, so an address such as 192.168.1.1 is not mistaken for one.
+const uciPathPattern = /^[a-z][a-z0-9_]*(?:\.[a-z0-9_@[\]-]+){2,}$/i;
+
+export function isRawUciPath(text: string): boolean {
+  return uciPathPattern.test(text.trim());
+}
+
+// fieldLabel is the plain label a settings row shows. A missing label, or a raw UCI path in
+// Simple mode, falls back to the section name; Expert mode keeps the path as secondary text.
+export function fieldLabel(
+  pageKey: string,
+  field: Pick<SettingField, "key" | "label" | "group" | "section">,
+  simple: boolean,
+): string {
+  const label = field.label?.trim() ?? "";
+  if (label && !(simple && isRawUciPath(label))) return label;
+  if (!simple) return label || field.key;
+  const section = field.group || field.section;
+  return section ? sectionLabel(pageKey, section) : "Setting";
+}
+
+// fieldHelp keeps a Simple-mode row from showing an empty help line.
+export function fieldHelp(field: Pick<SettingField, "help">, simple: boolean): string {
+  const help = field.help?.trim() ?? "";
+  if (help) return help;
+  return simple ? "Shown as it is on the device." : "";
+}
+
 export type PanelSection = { key: string; label: string };
 
 // The right panel gets a tab row only when every field has a section and there are at least
