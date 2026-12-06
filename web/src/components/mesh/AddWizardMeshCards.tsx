@@ -445,7 +445,12 @@ export function MeshHandoffView({
           title="Set up this access point"
           subtitle="Review the settings OpenManage will copy from your network."
         >
-          <SetupPreview device={device} inline onDone={next ? onNextStep : onFinish} />
+          <SetupPreview
+            device={device}
+            inline
+            simple={simple}
+            onDone={next ? onNextStep : onFinish}
+          />
         </Card>
       )}
       {current.step === "roaming_profile" && (

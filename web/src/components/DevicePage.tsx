@@ -751,6 +751,7 @@ export default function DevicePage({
                     <SetupPreview
                       device={device}
                       compact
+                      simple={simple}
                       meshView={effectiveMeshView}
                       onOpenWifiLink={() => setWifiLinkOpen(true)}
                     />
