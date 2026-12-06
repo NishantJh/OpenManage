@@ -157,3 +157,4 @@ Old plan.md section numbers stay valid for existing references, including code c
 - V9 lab L6 fixes 2026-12-05: avahi hint names both variants + D-Bus start-failure advice (upstream evidence: dbus policy/user issue, not general); `vlan2_runs` added to device busy gate so V4 undo cannot overlap an mDNS apply/undo.
 - mDNS hint prefers avahi-nodbus-daemon (D-Bus build crash-loops on 25.12), install hint dropped when avahi already present. `vlan2Unlocked` stays closed until UI cards + UI lab test.
 - Suite D majors 2026-12-06: Addresses empty after router add fixed (wizard ticks DHCP host for a router, Addresses page has a DHCP host picker); Settings SQM fields read the queue section by type (named `eth1` or `@queue[0]`). Lab UI retest passed (PR 1031).
+- Add-device wizard and Add a device dialog name field now reads "What do you want to call this device?" (2026-12-06).
