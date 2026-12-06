@@ -14,7 +14,7 @@ export function AddressModeChoice({
 }) {
   return (
     <div className="easy-mode-box">
-      <Field label="Address mode (ap_address_mode)">
+      <Field label="Address mode">
         <Segmented
           label="Address mode"
           value={addressMode}

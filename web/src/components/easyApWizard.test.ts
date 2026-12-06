@@ -9,6 +9,7 @@ import EasyApStep3 from "./EasyApStep3";
 import EasyApStep4 from "./EasyApStep4";
 import {
   EXPECTED_TERMINAL_OUTPUT,
+  adoptedDeviceName,
   buildStep2Instructions,
   classifyFindResult,
   keepPollingAfterTypeAddress,
@@ -18,6 +19,7 @@ import {
   formatElapsed,
   formatFoundSentence,
   formatKeepAddressLine,
+  foundDeviceName,
   isEasyApUnlocked,
 } from "./firstContactHelpers";
 import { NetworkStateContext, type NetworkStateValue } from "../networkState";
@@ -235,6 +237,36 @@ describe("firstContactHelpers (AE4 pure logic)", () => {
     expect(onePort[0]).toContain("one network port");
     expect(onePort.some((s) => s.includes("another computer"))).toBe(true);
     expect(sparePort.some((s) => s.includes("another computer"))).toBe(false);
+
+    const overlapSpare = buildStep2Instructions({
+      subnetOverlaps: true,
+      secondPortOk: true,
+      way: "command",
+    });
+    expect(overlapSpare.some((s) => s.includes("another computer"))).toBe(false);
+  });
+
+  it("names a found or adopted device by hostname or model, never the address twice", () => {
+    expect(foundDeviceName({ hostname: "OM-AP-123456", model: "Archer AX23" }, followPlan)).toBe(
+      "OM-AP-123456",
+    );
+    expect(foundDeviceName({ hostname: "", model: "Archer AX23" }, followPlan)).toBe(
+      "OM-AP-123456",
+    );
+    expect(foundDeviceName({ hostname: "", model: "Archer AX23" }, null)).toBe("Archer AX23");
+    expect(foundDeviceName({ hostname: "", model: "" }, null)).toBe("OpenWrt access point");
+    expect(
+      adoptedDeviceName(
+        {
+          device: { name: "192.168.2.130", address: "192.168.2.130" },
+          found: { hostname: "OM-AP-123456", model: "" },
+        },
+        followPlan,
+      ),
+    ).toBe("OM-AP-123456");
+    expect(
+      adoptedDeviceName({ device: { name: "Hall AP", address: "192.168.2.130" } }, followPlan),
+    ).toBe("Hall AP");
   });
 
   it("classifies async /find results per H1 and H2", () => {
@@ -389,13 +421,52 @@ describe("Locked vs unlocked parity (PrepareDevice & AddApWizard)", () => {
       ),
     );
     expect(html).toContain("Prepare a new device");
-    expect(html).toContain("ap_address_mode");
+    expect(html).toContain("Address mode");
+    expect(html).not.toContain("ap_address_mode");
     expect(html).toContain("Static address");
     expect(html).not.toContain("Looking for it");
   });
 });
 
 describe("Easy AP 4-step cards (AE4 unlocked)", () => {
+  it("keeps the counter on step 3 while asking for the network range", () => {
+    const html = renderToStaticMarkup(
+      withProviders(
+        apOnlyNetState,
+        true,
+        createElement(PrepareDevice, {
+          initialStep: 3,
+          initialPlan: followPlan,
+          initialFindResult: { found: [], scanned: 0, done: true, fallback: "need_subnet" },
+          onClose: noop,
+          onReady: noop,
+        }),
+      ),
+    );
+    expect(html).toContain("Step 3 of 4");
+    expect(html).toContain("Tell us your network range");
+    expect(html).not.toContain("Step 4 of 4");
+  });
+
+  it("shows the type-address fallback on step 3 without moving the counter", () => {
+    const html = renderToStaticMarkup(
+      withProviders(
+        apOnlyNetState,
+        true,
+        createElement(PrepareDevice, {
+          initialStep: 3,
+          initialPlan: followPlan,
+          initialFallback: "type_address",
+          onClose: noop,
+          onReady: noop,
+        }),
+      ),
+    );
+    expect(html).toContain("Step 3 of 4");
+    expect(html).toContain("Find it in your router&#x27;s list");
+    expect(html).not.toContain("Looking for it");
+  });
+
   it("renders all 4 progress dots and zero raw buttons across Steps 1-4", () => {
     for (const step of [1, 2, 3, 4]) {
       const html = renderToStaticMarkup(
@@ -491,7 +562,8 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
         onChange: noop,
       }),
     );
-    expect(expertHtml).toContain("ap_address_mode");
+    expect(expertHtml).toContain("Address mode");
+    expect(expertHtml).not.toContain("ap_address_mode");
     expect(expertHtml).toContain("Follow router (recommended)");
     expect(expertHtml).toContain("Static address");
   });
@@ -627,6 +699,9 @@ describe("Easy AP 4-step cards (AE4 unlocked)", () => {
     expect(twoHitsHtml).toContain("Choose");
     expect(twoHitsHtml).toContain("Add it");
     expect(twoHitsHtml).toContain("None of these are mine");
+    expect(twoHitsHtml).toContain("OM-AP-123456");
+    expect(twoHitsHtml).toContain("OM-AP-654321");
+    expect(twoHitsHtml).not.toContain("OpenWrt");
 
     const needSubnetHtml = renderToStaticMarkup(
       createElement(EasyApStep4, {
