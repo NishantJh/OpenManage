@@ -4363,6 +4363,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         skipped: [],
       },
     ];
+  if (p === "/api/guest-bot/networks" && method === "GET") return [200, []];
   if (p === "/api/guest-bot" && method === "GET")
     return [200, { killed: false, enabled_destinations: 0, allowed_chats: 0, running_pollers: 0 }];
   if (/^\/api\/bot-chats\/[^/]+$/.test(p) && method === "GET") return [200, []];

@@ -429,3 +429,78 @@ func (a *app) putGuestBotDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, guestBotDeviceView{DeviceID: in.DeviceID, DeviceName: name, AllowCreate: *in.AllowCreate})
 }
+
+// ---- Live bot-created networks: list and remove ---------------------------------------
+
+type guestBotNetworkView struct {
+	ID         int64     `json:"id"`
+	DeviceID   string    `json:"device_id"`
+	DeviceName string    `json:"device_name"`
+	SSID       string    `json:"ssid"`
+	CreatedAt  time.Time `json:"created_at"`
+	ExpiresAt  time.Time `json:"expires_at"`
+}
+
+func (a *app) listGuestBotNetworks(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "get_guest_bot_networks") {
+		return
+	}
+	rows, err := a.db.Query(r.Context(), `SELECT n.id, n.device_id::text, d.name, n.ssid, n.created_at, n.expires_at
+		FROM guest_bot_networks n JOIN devices d ON d.id=n.device_id
+		WHERE n.removed_at IS NULL ORDER BY n.id`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the bot guest networks")
+		return
+	}
+	defer rows.Close()
+	out := []guestBotNetworkView{}
+	for rows.Next() {
+		var v guestBotNetworkView
+		if err := rows.Scan(&v.ID, &v.DeviceID, &v.DeviceName, &v.SSID, &v.CreatedAt, &v.ExpiresAt); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read the bot guest networks")
+			return
+		}
+		out = append(out, v)
+	}
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the bot guest networks")
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// deleteGuestBotNetwork removes one live bot-created network now, the same way expiry does.
+func (a *app) deleteGuestBotNetwork(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "delete_guest_bot_networks") {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid network id")
+		return
+	}
+	var runID int64
+	var deviceID string
+	err = a.db.QueryRow(r.Context(), `SELECT run_id, device_id::text FROM guest_bot_networks WHERE id=$1 AND removed_at IS NULL`, id).Scan(&runID, &deviceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "network not found or already removed")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the bot guest network")
+		return
+	}
+	if !a.removeBotGuestNetwork(r.Context(), id, runID) {
+		writeError(w, http.StatusBadGateway, "could not remove the guest network; the device may be unreachable. It will be retried.")
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	tx, err := a.db.Begin(r.Context())
+	if err == nil {
+		defer tx.Rollback(r.Context())
+		if insertAuditEvent(r.Context(), tx, user.ID, "guest_bot.network_removed", "device", deviceID, map[string]any{"network_id": id}) == nil {
+			_ = tx.Commit(r.Context())
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"removed": true})
+}

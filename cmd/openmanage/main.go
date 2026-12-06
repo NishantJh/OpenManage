@@ -556,6 +556,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	if guestBotCreateUnlocked {
 		handle("GET /api/guest-bot/devices", a.listGuestBotDevices)
 		handle("PUT /api/guest-bot/devices", a.putGuestBotDevice)
+		handle("GET /api/guest-bot/networks", a.listGuestBotNetworks)
+		handleLong("DELETE /api/guest-bot/networks/{id}", 90*time.Second, a.deleteGuestBotNetwork)
 	}
 	handle("GET /api/network/topology", a.getNetworkTopology)
 	handle("POST /api/network/topology/refresh", a.refreshNetworkTopology)
