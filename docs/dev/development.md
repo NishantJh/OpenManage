@@ -398,3 +398,5 @@ Failure modes:
 - The 10 second TTL bounds the cost of many tabs. Writes drop the cache on the server (`invalidateNetworkState`, called by ingest and by the write handlers), so a read after a write is rebuilt. In the browser (N5, built) `NetworkStateProvider` mounts once above `Dashboard` in `App`, the dashboard device list (`useDevices`) follows the snapshot instead of fetching `/api/devices` itself, and `refresh()` is coalesced: a call made while a read runs makes it go once more afterwards, so it is never answered by a read that began before the write.
 
 What this is not: a second service, a WebSocket, an event bus or a cache in the browser. It is one read-only endpoint over the tables the polls already maintain.
+
+- The retry guard runs in PR Validation after the layout guard: `node scripts/ui-retry-guard.mjs --serve <demo-dist>` (needs `playwright`). Locally against a dev server: `OM_BASE=http://localhost:5173 node scripts/ui-retry-guard.mjs`.

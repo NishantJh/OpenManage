@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -180,6 +181,13 @@ var buildServer = newBuildServerClient()
 // profile does not exist there.
 var errBuildServerNotFound = errors.New("not found on the build server")
 
+// Why the build server could not be read. The messages keep the old wording where it applied.
+var (
+	errBuildServerUnreachable = errors.New("could not reach the build server")
+	errBuildServerTimeout     = errors.New("could not reach the build server: it did not answer in time")
+	errBuildServerDNS         = errors.New("could not reach the build server: its name did not resolve")
+)
+
 func (c *buildServerClient) getJSON(ctx context.Context, rawURL string, out any) error {
 	c.mu.Lock()
 	hit, ok := c.cache[rawURL]
@@ -196,7 +204,15 @@ func (c *buildServerClient) getJSON(ctx context.Context, rawURL string, out any)
 	req.Header.Set("User-Agent", "OpenManage")
 	resp, err := c.http.Do(req) // #nosec G704 -- see above
 	if err != nil {
-		return errors.New("could not reach the build server")
+		var dnsErr *net.DNSError
+		var netErr net.Error
+		switch {
+		case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout()):
+			return errBuildServerTimeout
+		case errors.As(err, &dnsErr):
+			return errBuildServerDNS
+		}
+		return errBuildServerUnreachable
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusNotFound {

@@ -2132,6 +2132,7 @@ export type AttentionView = {
   items: AttentionItem[];
   dismissed: (AttentionItem & { dismissed_until: string })[];
   unavailable?: string[];
+  unavailable_reasons?: { source: string; label: string; reason: string }[];
   generated_at: string;
 };
 export type DiagVerdict = {
