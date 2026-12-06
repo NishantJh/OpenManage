@@ -2,6 +2,7 @@ import { apiJSON } from "../../api";
 import { isApOnlyMode } from "../../networkMode";
 import type { StatusTone } from "../ui";
 import type {
+  ConfigChangeBatchRecord,
   Device,
   DeviceSettingsSchema,
   NetworkState,
@@ -118,6 +119,30 @@ export function latencyGrade(idleMs: number, loadedMs: number): SqmGrade {
   if (inc <= 60) return { letter: "D", increase_ms: inc, detail: "Noticeable lag under load." };
   if (inc <= 100) return { letter: "E", increase_ms: inc, detail: "Heavy lag under load." };
   return { letter: "F", increase_ms: inc, detail: "The link is still congested under load." };
+}
+
+const GRADE_RANK: Record<string, number> = { A: 0, B: 1, C: 2, D: 3, E: 4, F: 5 };
+
+export type SqmVerdict = "better" | "same" | "worse" | "unknown";
+
+// Compares the before and after loaded-lag grades. "worse" needs a lower grade and at least
+// 8 ms more lag, so run-to-run jitter at a grade edge is not called a regression.
+export function sqmVerdict(before?: SqmSpeedTest | null, after?: SqmSpeedTest | null): SqmVerdict {
+  if (!before || !after) return "unknown";
+  const b = latencyGrade(before.idle_ms, before.loaded_ms);
+  const a = latencyGrade(after.idle_ms, after.loaded_ms);
+  if (!b.letter || !a.letter) return "unknown";
+  const rb = GRADE_RANK[b.letter] ?? 0;
+  const ra = GRADE_RANK[a.letter] ?? 0;
+  if (ra > rb && a.increase_ms - b.increase_ms >= 8) return "worse";
+  if (ra < rb) return "better";
+  return "same";
+}
+
+// True when the quiet-versus-busy test already scored A: smooth internet has nothing to fix.
+export function isAlreadySmooth(speed?: SqmSpeedTest | null): boolean {
+  if (!speed || speed.metered) return false;
+  return latencyGrade(speed.idle_ms, speed.loaded_ms).letter === "A";
 }
 
 export function gradeTone(letter: string): StatusTone {
@@ -283,5 +308,40 @@ export async function completeApplyAndCheck({
       afterSpeed: null,
       afterError: e instanceof Error ? e.message : "Could not run the after check",
     };
+  }
+}
+
+// Turns smooth internet off again by undoing the apply batch: preview the undo, apply it,
+// and wait for the result. Rejects with a plain message when the router kept its settings.
+export async function undoSqmApply(deviceId: string, changeId: number): Promise<void> {
+  const base = `/api/devices/${encodeURIComponent(deviceId)}/config-change-batches/`;
+  const preview = await apiJSON<ConfigChangeBatchRecord>(
+    `${base}${changeId}/undo`,
+    "POST",
+    { acknowledge_disruption: true },
+    "Could not prepare turning smooth internet off",
+  );
+  let res = await apiJSON<ConfigChangeBatchRecord>(
+    `${base}${preview.id}/apply`,
+    "POST",
+    undefined,
+    "Could not turn smooth internet off",
+  );
+  for (let i = 0; res.status === "applying" && i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 3000));
+    const list = await apiJSON<ConfigChangeBatchRecord[]>(
+      base.slice(0, -1),
+      "GET",
+      undefined,
+      "Could not read the result",
+    );
+    res = list.find((b) => b.id === preview.id) ?? res;
+  }
+  if (res.status !== "applied") {
+    throw new Error(
+      res.status === "applying"
+        ? "Still turning off. Check Settings > Smart queue in a minute."
+        : `Smooth internet was not turned off: ${res.detail || res.status}`,
+    );
   }
 }
