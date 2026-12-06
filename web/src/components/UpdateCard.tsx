@@ -78,8 +78,13 @@ export default function UpdateCard() {
         </Button>
         {info && (
           <p>
-            Installed: <b>{current ?? "development build"}</b>. Latest release: <b>{info.latest}</b>
-            .{" "}
+            Installed: <b>{current ?? "development build"}</b>.
+            {info.latest ? (
+              <>
+                {" "}
+                Latest release: <b>{info.latest}</b>.
+              </>
+            ) : null}{" "}
             {info.update_available
               ? "A newer version is available."
               : current

@@ -75,7 +75,7 @@ export default function WifiRoaming({
           Could not read live: {stale.join(", ")}. Using the last saved snapshot where one exists.
         </Callout>
       ) : null}
-      {report && report.networks.length === 0 && !loading && (
+      {report && (report.networks ?? []).length === 0 && !loading && (
         <Callout tone="info">
           No Wi-Fi networks found yet.{" "}
           {report.live
@@ -83,13 +83,13 @@ export default function WifiRoaming({
             : "Take a snapshot of each access point first."}
         </Callout>
       )}
-      {report && report.networks.length > 0 && (
+      {report && (report.networks ?? []).length > 0 && (
         <p className="fp-note">
           Use "Never add roaming" on networks with older or smart-home devices that disconnect when
           roaming is enabled. Current Wi-Fi settings stay untouched and can be changed back anytime.
         </p>
       )}
-      {report?.networks.map((n) => (
+      {(report?.networks ?? []).map((n) => (
         <div className="roaming-network" key={n.ssid}>
           <div className="roaming-head">
             <b>{n.ssid}</b>

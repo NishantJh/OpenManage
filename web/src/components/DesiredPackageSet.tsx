@@ -393,16 +393,16 @@ export default function DesiredPackageSet({
           <Card
             className="desired-history"
             icon={<History size={16} aria-hidden="true" />}
-            title={"Revision history (" + (data?.revisions.length ?? 0) + ")"}
+            title={"Revision history (" + (data?.revisions?.length ?? 0) + ")"}
             subtitle="Latest 50 revisions"
             tone="slate"
           >
-            {!data?.revisions.length ? (
+            {!data?.revisions?.length ? (
               <p className="empty-line">No revisions recorded yet.</p>
             ) : (
               <DataTable<NonNullable<typeof data>["revisions"][number]>
                 rowKey={(r) => r.revision}
-                rows={data.revisions}
+                rows={data.revisions ?? []}
                 columns={[
                   {
                     key: "rev",
@@ -436,9 +436,9 @@ export default function DesiredPackageSet({
                     label: "Contents",
                     render: (r) => (
                       <small>
-                        {r.official_packages.length} official additions ·{" "}
-                        {r.removed_defaults.length} default removals · {r.sources.length} custom
-                        sources
+                        {(r.official_packages ?? []).length} official additions ·{" "}
+                        {(r.removed_defaults ?? []).length} default removals ·{" "}
+                        {(r.sources ?? []).length} custom sources
                       </small>
                     ),
                   },

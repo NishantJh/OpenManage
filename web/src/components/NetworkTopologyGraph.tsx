@@ -146,7 +146,8 @@ export default function NetworkTopologyGraph({
       if (c.mac_hint && enrolledHints.has(c.mac_hint)) continue;
       const label = c.name.trim() || "Unnamed device";
       addClient(row.device_id, {
-        key: "wired-" + row.name + "-" + (c.ip || c.mac_hint || "") + "-" + ci,
+        key:
+          "wired-" + row.device_id + "-" + row.name + "-" + (c.ip || c.mac_hint || "") + "-" + ci,
         label,
         sub: clip("Wired · " + port, 25),
         detail: "Wired · " + port + (c.ip ? " · " + c.ip : ""),

@@ -157,7 +157,15 @@ export function TwoStepModal({
     );
   }
   return (
-    <Modal title="Two-step login" onClose={onClose}>
+    <Modal
+      title="Two-step login"
+      onClose={onClose}
+      action={
+        <Button variant="ghost" size="sm" className="close" ariaLabel="Close" onClick={onClose}>
+          ×
+        </Button>
+      }
+    >
       {body}
       {error && <div className="error">{error}</div>}
     </Modal>
@@ -225,6 +233,11 @@ export function ApiTokensModal({ onClose }: { onClose: () => void }) {
       title="API tokens"
       subtitle="Read-only. Shown once. Never reach passwords or backups."
       onClose={onClose}
+      action={
+        <Button variant="ghost" size="sm" className="close" ariaLabel="Close" onClick={onClose}>
+          ×
+        </Button>
+      }
     >
       {fresh && (
         <div>
