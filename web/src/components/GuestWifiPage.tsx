@@ -42,7 +42,11 @@ export default function GuestWifiPage({
       ) : (
         <div className="notice">Only administrators and operators can show the guest Wi-Fi QR.</div>
       )}
-      {role === "admin" && !apOnly && <GuestVlanCheck />}
+      {role === "admin" && !apOnly && (
+        <section className="audit-section">
+          <GuestVlanCheck />
+        </section>
+      )}
       {role === "admin" && (
         <SettingsLink tab="notifications">
           Device alerts and the chat destinations for guest QR codes
