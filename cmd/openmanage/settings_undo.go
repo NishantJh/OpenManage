@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -19,14 +18,13 @@ import (
 
 // batchUndoableSQL is the condition (on config_changes aliased c, with $2 = window seconds
 // in the list query) for a settings-editor batch that may still be undone: applied, made in
-// the editor, not itself an undo, inside the window, not already undone, not one that unlocked an existing locked value (SSID, encryption), and
+// the editor, not itself an undo, inside the window, not already undone, and
 // not superseded by a later applied batch or standalone change to one of the same settings.
 // A later change that was itself undone (or is the undo of a later change) does not supersede:
 // its net effect is nothing, so a setup batch can be undone after roaming was undone.
 const batchUndoableSQL = `c.status='applied' AND c.editor_batch AND c.undo_of IS NULL AND c.fix_code IS NULL
 	AND c.finished_at > NOW() - make_interval(secs => $2)
 	AND NOT EXISTS (SELECT 1 FROM config_changes u WHERE u.undo_of=c.id AND u.status IN ('applying','applied'))
-	AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(c.batch_changes) i WHERE i->>'unlock_existing'='true')
 	AND NOT EXISTS (SELECT 1 FROM config_changes n WHERE n.device_id=c.device_id AND n.id>c.id AND n.status='applied'
 		AND NOT (n.undo_of IS NOT NULL AND n.undo_of>c.id)
 		AND NOT EXISTS (SELECT 1 FROM config_changes nu WHERE nu.undo_of=n.id AND nu.status IN ('applying','applied'))
@@ -64,10 +62,10 @@ type batchUndoRequest struct {
 	SetupRun int64 `json:"setup_run,omitempty"`
 }
 
-// setupUndoableSQL is batchUndoableSQL without the "unlocked an existing locked value" refusal:
-// setup rewrites the fresh device's SSID and encryption, and undoing the whole run restores them.
-var setupUndoableSQL = strings.Replace(batchUndoableSQL,
-	"\n\tAND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(c.batch_changes) i WHERE i->>'unlock_existing'='true')", "", 1)
+// setupUndoableSQL is the rule for undoing a whole setup run. A batch that unlocked an existing
+// locked value (SSID, encryption) is undoable from history too: the person unlocked it on purpose,
+// so putting the old value back is what Undo means (undoBatchPreview sets RestoreLocked).
+var setupUndoableSQL = batchUndoableSQL
 
 // setupRunOwnsChange reports whether the run belongs to the device and applied this change.
 func (a *app) setupRunOwnsChange(ctx context.Context, deviceID string, runID, changeID int64) bool {
@@ -136,6 +134,12 @@ func (a *app) undoBatchPreview(w http.ResponseWriter, r *http.Request) {
 	if jsonErr := json.Unmarshal(raw, &items); jsonErr != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the change")
 		return
+	}
+	for _, it := range items {
+		if it.UnlockExisting {
+			opts = append(opts, undoOptions{RestoreLocked: true})
+			break
+		}
 	}
 	user := r.Context().Value(userContextKey).(authUser)
 	batch, status, msg := a.previewBatchUndo(ctx, user.ID, deviceID, changeID, "", items, req.AcknowledgeDisruption, "device.config_batch.undo_previewed", opts...)

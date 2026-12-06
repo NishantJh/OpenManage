@@ -53,12 +53,11 @@ func settingFieldMust(t *testing.T, key string) settingField {
 	return f
 }
 
-func TestSetupUndoableSQLDropsOnlyTheUnlockRule(t *testing.T) {
-	if strings.Contains(setupUndoableSQL, "unlock_existing") {
-		t.Fatal("setup undo SQL still refuses unlocked batches")
-	}
-	if !strings.Contains(batchUndoableSQL, "unlock_existing") {
-		t.Fatal("settings undo SQL lost its unlock rule")
+func TestUndoableSQLAllowsUnlockedBatches(t *testing.T) {
+	for _, q := range []string{setupUndoableSQL, batchUndoableSQL} {
+		if strings.Contains(q, "unlock_existing") {
+			t.Fatal("undo SQL still refuses batches that unlocked a locked value (E-2)")
+		}
 	}
 	if !strings.Contains(setupUndoableSQL, "undo_of IS NULL") || !strings.Contains(setupUndoableSQL, "u.undo_of=c.id") {
 		t.Fatal("setup undo SQL lost another rule")

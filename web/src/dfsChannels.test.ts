@@ -4,7 +4,9 @@ import {
   NON_DFS_5GHZ_CHANNELS,
   channelChoices,
   dfsApplyText,
+  dfsRegionIsKnown,
   isDFSChannel,
+  regionFromLive,
 } from "./dfsChannels";
 
 describe("dfsChannels", () => {
@@ -41,5 +43,29 @@ describe("dfsChannels", () => {
   it("counts the radar check down without claiming it finished", () => {
     expect(dfsApplyText(40)).toBe("Checking for radar, about 40 s");
     expect(dfsApplyText(0)).toContain("Still checking for radar");
+  });
+});
+
+describe("regionFromLive", () => {
+  const st = (state: string, region = "ETSI") => ({
+    state,
+    country: "DE",
+    region,
+    reason: "why",
+    issue_url: "u",
+  });
+  it("a device with ETSI rules is usable, not unreadable", () => {
+    expect(regionFromLive(st("ready")).region).toBe("ETSI");
+    expect(dfsRegionIsKnown(regionFromLive(st("ready")))).toBe(true);
+  });
+  it("maps no-rules states to UNSET with the right fix", () => {
+    expect(regionFromLive(st("fix_available", "UNSET"))).toMatchObject({
+      region: "UNSET",
+      fix: "available",
+    });
+    expect(regionFromLive(st("no_info", "UNSET"))).toMatchObject({ fix: "none", issueUrl: "u" });
+  });
+  it("keeps unknown only when the read really failed", () => {
+    expect(regionFromLive(st("unknown", "unknown")).region).toBe("unknown");
   });
 });
