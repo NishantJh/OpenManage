@@ -185,3 +185,14 @@ func TestSweepCommandNoFractionalSleep(t *testing.T) {
 		t.Fatal("BusyBox sleep rejects fractions")
 	}
 }
+
+func TestIPAMConflictFullMACsAdminOnly(t *testing.T) {
+	t.Parallel()
+	v := ipamView{Conflicts: []ipamConflict{{Kind: "x", MACHints: []string{"aa:bb:cc:••:••:••"}, MACs: []string{"aa:bb:cc:00:00:01"}}}}
+	if got := ipamForRole(v, roleAdmin).Conflicts[0].MACs; len(got) != 1 || got[0] != "aa:bb:cc:00:00:01" {
+		t.Fatalf("admin must see the full MAC, got %v", got)
+	}
+	if got := ipamForRole(v, "viewer").Conflicts[0].MACs; got != nil {
+		t.Fatalf("viewer must not see a full MAC, got %v", got)
+	}
+}

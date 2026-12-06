@@ -12,6 +12,7 @@ You get one list of your subnets and addresses across all your devices. Conflict
 
 ## What it does
 
+- **Shows each device's MAC.** Admins see the full MAC on every row (the same as LuCI); other roles see it partly hidden.
 - **Finds devices with a ping sweep (admin).** The result is a table: address, full MAC (the same as LuCI shows), name if OpenManage knows one, and maker. Other roles never see it.
 - **Lists subnets and addresses.** It keeps the last poll across restarts, so the list is there as soon as OpenManage starts.
 - **Finds conflicts.** A conflict is two devices with the same address. Each conflict comes with an explanation and a suggested fix.

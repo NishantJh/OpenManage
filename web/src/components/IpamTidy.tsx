@@ -1,7 +1,9 @@
+import { fullMacAt } from "./ipamMac";
 import { useEffect, useState } from "react";
 import { apiFetch, apiJSON } from "../api";
 import { can } from "../permissions";
 import type {
+  IpamAddress,
   IpamAuto,
   IpamAutoChange,
   IpamPlanAuto,
@@ -99,11 +101,14 @@ export default function IpamTidy({
   hostname,
   onDraft,
   onChanged,
+  addresses,
 }: {
   routers: IpamRouter[];
   hostname: (ip: string) => string;
   onDraft: (d: ReservationDraft) => void;
   onChanged: () => void;
+  /** The Addresses view rows; for admins they carry full MACs shown in the log. */
+  addresses?: IpamAddress[];
 }) {
   const [auto, setAuto] = useState<IpamAuto | null>(null),
     [plan, setPlan] = useState<IpamPlanAuto | null>(null),
@@ -370,7 +375,11 @@ export default function IpamTidy({
               },
               { key: "router", label: "Router", render: (c) => c.router },
               { key: "ip", label: "Address", render: (c) => <code>{c.ip}</code> },
-              { key: "mac", label: "Device", render: (c) => <code>{c.mac_hint}</code> },
+              {
+                key: "mac",
+                label: "Device",
+                render: (c) => <code>{fullMacAt(addresses, c.ip, c.mac_hint)}</code>,
+              },
               { key: "action", label: "Action", render: (c) => c.action },
               {
                 key: "status",

@@ -1,3 +1,4 @@
+import { macText } from "./ipamMac";
 import { ipamConflictFocus, ipamPoolFocus } from "../attentionTarget";
 import { focusAttr } from "../focus";
 import {
@@ -277,7 +278,7 @@ export default function Ipam({
       key={c.kind + (c.ip ?? "") + i}
       tone={c.severity === "problem" ? "red" : c.severity === "warning" ? "amber" : "blue"}
       title={(severityLabel[c.severity] ?? c.severity) + (c.ip ? ": " + c.ip : "")}
-      subtitle={c.message + (c.mac_hints?.length ? " (" + c.mac_hints.join(", ") + ")" : "")}
+      subtitle={c.message + (c.mac_hints?.length ? " (" + macText(c.macs, c.mac_hints) + ")" : "")}
       action={
         isAdmin && dhcpCapable && c.fix ? (
           <Button size="sm" variant="secondary" onClick={() => setFixKey(fixId(c))}>
@@ -316,6 +317,7 @@ export default function Ipam({
             a.label ?? "",
             a.note ?? "",
             a.subnet,
+            ...(a.macs ?? []),
             ...(a.mac_hints ?? [a.mac_hint]),
             ...a.seen_on,
             ...a.sources.map((s) => sourceLabel[s] ?? s),
@@ -568,7 +570,10 @@ export default function Ipam({
           <div className="section-head">
             <div>
               <h2>Addresses</h2>
-              <p>Each address and which sources know about it. MACs are partly hidden.</p>
+              <p>
+                Each address and which sources know about it.
+                {isAdmin ? "" : " MACs are partly hidden."}
+              </p>
               <StateFreshness />
             </div>
             <div className="tools">
@@ -656,11 +661,31 @@ export default function Ipam({
                         <strong>{a.label}</strong>
                       </div>
                     )}
+                    {(a.macs?.length || a.mac_hint) && (
+                      <div className="muted ipam-mac-inline">
+                        <code className="ipam-mac">
+                          {macText(a.macs, a.mac_hints ?? (a.mac_hint ? [a.mac_hint] : []))}
+                        </code>
+                      </div>
+                    )}
                     {a.attachment && <div className="muted">{a.attachment}</div>}
                     {a.note && <div className="muted ipam-note">{a.note}</div>}
                     {(a.label || a.note) && <UserFactLine kind="ipam_note" id={a.ip} />}
                   </>
                 ),
+              },
+              {
+                key: "mac",
+                label: "MAC",
+                className: "ipam-mac-col",
+                render: (a) =>
+                  a.macs?.length || a.mac_hints?.length || a.mac_hint ? (
+                    <code className="ipam-mac">
+                      {macText(a.macs, a.mac_hints ?? (a.mac_hint ? [a.mac_hint] : []))}
+                    </code>
+                  ) : (
+                    <span className="muted">–</span>
+                  ),
               },
               {
                 key: "status",
@@ -804,15 +829,18 @@ export default function Ipam({
               <>
                 {openRow === a.ip && (
                   <tr>
-                    <td colSpan={showRowActions ? 5 : 4} className="muted">
+                    <td colSpan={showRowActions ? 6 : 5} className="muted">
                       <div>
                         MAC:{" "}
-                        {(a.mac_hints ?? (a.mac_hint ? [a.mac_hint] : [])).map((h, i) => (
+                        {(a.macs?.length
+                          ? a.macs
+                          : (a.mac_hints ?? (a.mac_hint ? [a.mac_hint] : []))
+                        ).map((h, i) => (
                           <code className="ipam-mac" key={i}>
                             {h}
                           </code>
                         ))}
-                        {!(a.mac_hints?.length || a.mac_hint) && "–"}
+                        {!(a.macs?.length || a.mac_hints?.length || a.mac_hint) && "–"}
                         {a.device_guess ? ` · Looks like: ${a.device_guess}` : ""}
                       </div>
                       <div>
@@ -895,7 +923,7 @@ export default function Ipam({
                           },
                           {
                             key: "mac",
-                            label: "MAC hint",
+                            label: "MAC",
                             render: (r) => <code>{r.mac}</code>,
                           },
                           {
@@ -1094,6 +1122,7 @@ export default function Ipam({
                 hostname={hostOf}
                 onDraft={reserve}
                 onChanged={() => void load()}
+                addresses={view?.addresses}
               />
               <details>
                 <summary className="muted more-options-summary">

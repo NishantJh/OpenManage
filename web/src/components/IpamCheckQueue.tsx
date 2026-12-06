@@ -1,3 +1,4 @@
+import { macText } from "./ipamMac";
 import { useEffect, useState } from "react";
 import { apiJSON } from "../api";
 import { can } from "../permissions";
@@ -177,7 +178,7 @@ export default function IpamCheckQueue({
               <Callout tone={cur.severity === "problem" ? "error" : "warn"} title={cur.title}>
                 {cur.message +
                   (cur.conflict.mac_hints?.length
-                    ? " (" + cur.conflict.mac_hints.join(", ") + ")"
+                    ? " (" + macText(cur.conflict.macs, cur.conflict.mac_hints) + ")"
                     : "")}
               </Callout>
               {isAdmin && !apOnly && cur.conflict.fix && (
