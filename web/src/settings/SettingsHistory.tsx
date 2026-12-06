@@ -1,7 +1,13 @@
 import { History, Undo2 } from "lucide-react";
 import type { ConfigChangeBatchRecord } from "../types";
 import { Button, shortTime } from "../components/ui";
-import { batchStatusText, batchStatusTone, nice, niceLabel } from "./settingsHelpers";
+import {
+  batchStatusText,
+  batchStatusTone,
+  changeLabel,
+  changeValues,
+  uniqueChanges,
+} from "./settingsHelpers";
 
 export default function SettingsHistory({
   history,
@@ -34,25 +40,31 @@ export default function SettingsHistory({
             {history.slice(0, 10).map((change) => (
               <tr key={change.id}>
                 <td>
-                  {change.changes.map((c, idx) => (
-                    <div className="settings-history-item" key={`${c.setting}-${c.section ?? idx}`}>
-                      <b>{niceLabel(c.label)}</b>
-                      {c.op ? (
-                        <span className="config-value">
-                          {c.op === "add_section"
-                            ? `Added ${c.created_section ?? c.section_type ?? "section"}`
-                            : c.op === "delete_section"
-                              ? `Removed ${c.section}`
-                              : `Reordered ${c.section_type ?? "sections"}`}
-                        </span>
-                      ) : (
-                        <>
-                          <span className="config-value">{nice(c.old_value || "(not set)")}</span> →{" "}
-                          <span className="config-value">{nice(c.new_value || "(empty)")}</span>
-                        </>
-                      )}
-                    </div>
-                  ))}
+                  {uniqueChanges(change.changes).map((c, idx) => {
+                    const values = changeValues(c);
+                    return (
+                      <div
+                        className="settings-history-item"
+                        key={`${c.setting}-${c.section ?? idx}`}
+                      >
+                        <b>{changeLabel(c)}</b>
+                        {c.op ? (
+                          <span className="config-value">
+                            {c.op === "add_section"
+                              ? `Added ${c.created_section ?? c.section_type ?? "section"}`
+                              : c.op === "delete_section"
+                                ? `Removed ${c.section}`
+                                : `Reordered ${c.section_type ?? "sections"}`}
+                          </span>
+                        ) : values ? (
+                          <>
+                            <span className="config-value">{values.old}</span> →{" "}
+                            <span className="config-value">{values.next}</span>
+                          </>
+                        ) : null}
+                      </div>
+                    );
+                  })}
                 </td>
                 <td>
                   <span className={"status " + batchStatusTone[change.status]}>

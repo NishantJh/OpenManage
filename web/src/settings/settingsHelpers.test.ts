@@ -3,9 +3,14 @@ import type { ConfigChangeBatchRecord } from "../types";
 import {
   applyProgressSteps,
   boolOptionLabels,
+  changeLabel,
+  changeValue,
+  changeValues,
   formatFieldValue,
   isStaleConfigError,
   niceLabel,
+  niceValue,
+  uniqueChanges,
   reviewTitle,
 } from "./settingsHelpers";
 
@@ -41,6 +46,71 @@ describe("settingsHelpers", () => {
   it("formats section prefixes into plain labels", () => {
     expect(niceLabel("wan protocol")).toBe("Internet (WAN): Protocol");
     expect(niceLabel("lan netmask")).toBe("LAN: Netmask");
+  });
+
+  it("uses the open-network wording only for Wi-Fi encryption", () => {
+    expect(niceValue("encryption", "none")).toBe("Open (no password)");
+    expect(niceValue("linklayer", "none")).toBe("None");
+    expect(changeValue({ setting: "sqm.@queue[0].linklayer" }, "none")).toBe("None");
+    expect(changeValue({ setting: "wireless.default_radio0.encryption" }, "none")).toBe(
+      "Open (no password)",
+    );
+  });
+
+  it("reads a Wi-Fi on/off change as a sentence", () => {
+    expect(
+      changeLabel({
+        setting: "wireless.default_radio0.disabled",
+        label: "Wi-Fi",
+        old_value: "1",
+        new_value: "0",
+      }),
+    ).toBe("Wi-Fi turned on");
+    expect(
+      changeLabel({
+        setting: "wireless.default_radio1.disabled",
+        label: "Wi-Fi",
+        old_value: "0",
+        new_value: "1",
+      }),
+    ).toBe("Wi-Fi turned off");
+    expect(
+      changeValues({
+        setting: "wireless.default_radio0.disabled",
+        old_value: "1",
+        new_value: "0",
+      }),
+    ).toBeNull();
+  });
+
+  it("keeps one row for the per-radio copies of a change", () => {
+    const changes = [
+      {
+        setting: "wireless.default_radio0.disabled",
+        label: "Wi-Fi",
+        old_value: "1",
+        new_value: "0",
+        config: "wireless",
+      },
+      {
+        setting: "wireless.default_radio1.disabled",
+        label: "Wi-Fi",
+        old_value: "1",
+        new_value: "0",
+        config: "wireless",
+      },
+      {
+        setting: "wireless.default_radio0.ssid",
+        label: "SSID",
+        old_value: "Old",
+        new_value: "New",
+        config: "wireless",
+      },
+    ];
+    expect(uniqueChanges(changes).map((c) => c.setting)).toEqual([
+      "wireless.default_radio0.disabled",
+      "wireless.default_radio0.ssid",
+    ]);
   });
 
   it("titles the review drawer without a zero count", () => {

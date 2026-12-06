@@ -20,8 +20,8 @@ import {
 } from "../components/ui";
 import {
   applyProgressSteps,
+  changeValue,
   formatFieldValue,
-  nice,
   niceLabel,
   rawFieldValue,
   reviewTitle,
@@ -234,17 +234,22 @@ export default function SettingsReviewDrawer({
                     {c.op ? (
                       <span className="config-value">
                         {c.op === "add_section"
-                          ? `Add ${c.section_type ?? "section"}: ${nice(c.new_value || "(empty)")}`
+                          ? `Add ${c.section_type ?? "section"}: ${changeValue(c, c.new_value || "(empty)")}`
                           : c.op === "delete_section"
                             ? `Delete ${c.section}`
                             : c.op === "edit_section"
-                              ? `Edit ${c.section}: ${nice(c.old_value || "(empty)")} → ${nice(c.new_value || "(empty)")}`
+                              ? `Edit ${c.section}: ${changeValue(c, c.old_value || "(empty)")} → ${changeValue(c, c.new_value || "(empty)")}`
                               : `Reorder ${c.section_type ?? "sections"} (${c.order?.length ?? 0})`}
                       </span>
                     ) : (
                       <>
-                        <span className="config-value">{nice(c.old_value || "(not set)")}</span> →{" "}
-                        <span className="config-value">{nice(c.new_value || "(empty)")}</span>
+                        <span className="config-value">
+                          {changeValue(c, c.old_value || "(not set)")}
+                        </span>{" "}
+                        →{" "}
+                        <span className="config-value">
+                          {changeValue(c, c.new_value || "(empty)")}
+                        </span>
                       </>
                     )}
                   </div>

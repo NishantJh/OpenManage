@@ -561,6 +561,13 @@ func fieldChange(dev string, o, n deviceRecord, field string) deviceChange {
 	case n.Category == "wifi" && n.Entity == "radio" && field == "channel":
 		c.Summary = fmt.Sprintf("Channel %s → %s on %s %s radio", showVal(ov), showVal(nv), dev, bandName(n.Fields["band"]))
 		c.Old, c.New = ov, nv
+	case n.Category == "wifi" && n.Entity == "network on AP" && field == "disabled":
+		state := "on"
+		if nv == "1" {
+			state = "off"
+		}
+		c.Summary = fmt.Sprintf("%s turned %s (%s)", recordLabel(n), state, dev)
+		c.Old, c.New = ov, nv
 	case n.Category == "device" && n.Entity == "device" && field == "release":
 		c.Summary = fmt.Sprintf("Release %s → %s on %s", showVal(ov), showVal(nv), dev)
 		c.Old, c.New = ov, nv

@@ -529,3 +529,13 @@ func TestLoadedLatencyRunsRealLoad(t *testing.T) {
 		t.Fatalf("no sustained load: down=%d up=%d", c.downLoads, c.upLoads)
 	}
 }
+
+func TestSQMAlreadyOn(t *testing.T) {
+	t.Parallel()
+	if !sqmAlreadyOn(uciConfig{"sqm.eth1": "queue", "sqm.eth1.enabled": "1"}) {
+		t.Fatal("enabled named queue must count")
+	}
+	if sqmAlreadyOn(uciConfig{"sqm.eth1": "queue", "sqm.eth1.enabled": "0"}) || sqmAlreadyOn(uciConfig{}) {
+		t.Fatal("disabled or missing queue must not count")
+	}
+}

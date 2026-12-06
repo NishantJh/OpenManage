@@ -1,4 +1,9 @@
-import type { ConfigChangeBatchRecord, DeviceSettings, SettingField } from "../types";
+import type {
+  ConfigBatchItem,
+  ConfigChangeBatchRecord,
+  DeviceSettings,
+  SettingField,
+} from "../types";
 import type { SubStepState } from "../components/ui";
 
 export function deviceFromPath(): string {
@@ -21,7 +26,6 @@ export const friendly: Record<string, string> = {
   sae: "WPA3",
   "sae-mixed": "WPA2/WPA3 mixed",
   owe: "Open encrypted (OWE)",
-  none: "Open (no password)",
   HT20: "20 MHz",
   HT40: "40 MHz",
   VHT20: "20 MHz",
@@ -39,6 +43,20 @@ export const friendly: Record<string, string> = {
 };
 
 export const nice = (v: string) => friendly[v] ?? v;
+
+// niceValue is the plain value for one option. "none" means "open, no password" only for
+// Wi-Fi encryption; on other options (SQM link layer) it is simply "None".
+export function niceValue(option: string, value: string): string {
+  if (value === "none") return option === "encryption" ? "Open (no password)" : "None";
+  return nice(value);
+}
+
+// changeValue reads the option from a batch change's setting key, so the same value can read
+// differently on different options.
+export function changeValue(change: Pick<ConfigBatchItem, "setting">, value: string): string {
+  const option = change.setting.split(".").pop() ?? "";
+  return niceValue(option, value);
+}
 
 // Network labels from the API start with the raw UCI section ("lan protocol"); show "LAN: Protocol".
 export const sectionNames: Record<string, string> = {
@@ -59,6 +77,58 @@ export function niceLabel(l: string): string {
     rest.charAt(0).toUpperCase() +
     rest.slice(1)
   );
+}
+
+// changeLabel is the plain line for one change in the history table. A Wi-Fi on/off change
+// reads as a sentence, not "Wi-Fi 1 → 0"; other changes keep their plain label.
+export function changeLabel(
+  change: Pick<ConfigBatchItem, "setting" | "label" | "old_value" | "new_value">,
+): string {
+  if (change.setting.endsWith(".disabled")) {
+    if (change.new_value === "0" && change.old_value !== "0") return "Wi-Fi turned on";
+    if (change.new_value === "1" && change.old_value !== "1") return "Wi-Fi turned off";
+    return "Wi-Fi changed";
+  }
+  return niceLabel(change.label);
+}
+
+// changeValues is the old → new line for the history table. A Wi-Fi on/off change already says
+// what happened, so it shows no raw values; the review drawer keeps the raw values.
+export function changeValues(
+  change: Pick<ConfigBatchItem, "setting" | "old_value" | "new_value">,
+): { old: string; next: string } | null {
+  if (change.setting.endsWith(".disabled")) return null;
+  return {
+    old: changeValue(change, change.old_value || "(not set)"),
+    next: changeValue(change, change.new_value || "(empty)"),
+  };
+}
+
+// changeKey groups the per-radio copies of one Wi-Fi change. The radio section is the only
+// part that differs, so the key uses the option and values, not the full setting.
+export function changeKey(change: ConfigBatchItem): string {
+  if (change.op) {
+    return [
+      change.op,
+      change.config ?? "",
+      change.section ?? "",
+      change.section_type ?? "",
+      change.setting,
+    ].join("|");
+  }
+  const option = change.setting.split(".").pop() ?? change.setting;
+  return [change.config ?? "", option, change.label, change.old_value, change.new_value].join("|");
+}
+
+// uniqueChanges keeps one row for the per-radio copies of the same change.
+export function uniqueChanges(changes: ConfigBatchItem[]): ConfigBatchItem[] {
+  const seen = new Set<string>();
+  return changes.filter((change) => {
+    const key = changeKey(change);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export function boolOptionLabels(option: string): { value: string; label: string }[] {
@@ -95,7 +165,7 @@ export function formatFieldValue(
     const match = boolOptionLabels(field.option).find((o) => o.value === value);
     if (match) return match.label;
   }
-  return nice(value);
+  return niceValue(field.option, value);
 }
 
 export function fieldValue(settings: DeviceSettings | null, field: SettingField): string {

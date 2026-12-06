@@ -519,6 +519,12 @@ func sqmQueueSection(cfg uciConfig) (string, bool) {
 	return named[0], true
 }
 
+// sqmAlreadyOn reports a queue section that is enabled in the live configuration.
+func sqmAlreadyOn(cfg uciConfig) bool {
+	section, found := sqmQueueSection(cfg)
+	return found && cfg["sqm."+section+".enabled"] == "1"
+}
+
 // sqmWANInterface is the device that carries WAN traffic. On PPPoE the shaped device is
 // pppoe-wan, not the Ethernet port.
 func sqmWANInterface(cfg uciConfig) string {
@@ -905,6 +911,11 @@ func (a *app) applySQM(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		status, msg := settingsReadError(err)
 		writeError(w, status, msg)
+		return
+	}
+	// The live config wins over the stored one: never overwrite a queue the owner already runs.
+	if sqmAlreadyOn(cfg) {
+		writeError(w, http.StatusConflict, "smooth internet is already on for this router; change its speeds in Settings instead")
 		return
 	}
 	packages := map[string]bool{}

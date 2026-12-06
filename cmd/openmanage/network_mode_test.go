@@ -112,3 +112,11 @@ func TestRouterKindClaim(t *testing.T) {
 		}
 	}
 }
+
+func TestDeriveNetworkModeDHCPClientAPWithWANSections(t *testing.T) {
+	cfgs := map[string]uciConfig{"a": {"network.lan.proto": "dhcp", "network.wan": "interface", "network.wan6": "interface", "dhcp.lan": "dhcp"}}
+	info := deriveNetworkMode([]networkModeDevice{{ID: "a", Role: "access_point"}}, cfgs, true, "unknown")
+	if info.Mode != "ap_only" {
+		t.Fatalf("mode %q: %s", info.Mode, info.Reason)
+	}
+}

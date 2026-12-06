@@ -10,7 +10,7 @@ import (
 )
 
 // AO3 "Find everything on my network" sweep (docs/ap-only-mode.md). One click, read-only:
-// one access point pings its own LAN subnet, one address every 50 ms, then reads the
+// one access point pings its own LAN subnet, a short pause after every 20 pings (BusyBox sleep takes whole seconds), then reads the
 // neighbour table. It never writes a setting, never installs a package and never leaves
 // the AP's own subnet. The schedule is a later UI step; this is the click path.
 
@@ -21,7 +21,7 @@ const (
 )
 
 var ipamSweepOperation = withSweepOutput(withTimeout(ipamSweepTimeout, readOperation("subnet_sweep", "Find devices on the network",
-	`b=192.168.1; i=1; while [ $i -le 254 ]; do ping -c 1 -W 1 $b.$i >/dev/null 2>&1 & i=$((i+1)); sleep 0.05; done; wait; `+
+	`b=192.168.1; i=1; while [ $i -le 254 ]; do ping -c 1 -W 1 $b.$i >/dev/null 2>&1 & i=$((i+1)); if [ $((i % 20)) -eq 0 ]; then sleep 1; fi; done; wait; `+
 		`awk 'NR>1 && $4 ~ /:/ && $4 != "00:00:00:00:00:00" {print "neigh", $1, $4}' /proc/net/arp 2>/dev/null; true`)))
 
 func withSweepOutput(op operation) operation {
@@ -112,6 +112,15 @@ func (a *app) runIPAMSweep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	apSubnet, ok := apLANSubnet(cfg, in.DeviceID, name)
+	if !ok {
+		// An AP that gets its address by DHCP has no static LAN address in its config: use the
+		// address OpenManage already manages it at, which is on its own LAN.
+		var address string
+		_ = a.db.QueryRow(r.Context(), `SELECT address FROM devices WHERE id=$1`, in.DeviceID).Scan(&address)
+		if s := apDHCPSubnet(cfg, address); s != "" {
+			apSubnet, ok = ipamSubnet{CIDR: s}, true
+		}
+	}
 	if !ok || apSubnet.CIDR != in.Subnet {
 		writeError(w, http.StatusBadRequest, "the sweep may only scan this device's own LAN subnet")
 		return
@@ -153,4 +162,18 @@ func (a *app) runIPAMSweep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// apDHCPSubnet returns the private /24 of an AP whose LAN is a DHCP client, taken from the
+// address the AP is managed at. It returns "" for a static LAN (apLANSubnet handles that),
+// for a non-private or non-IPv4 address, or when the address is not a plain host address.
+func apDHCPSubnet(cfg uciConfig, address string) string {
+	if cfg["network.lan.proto"] != "dhcp" {
+		return ""
+	}
+	ip := net.ParseIP(strings.TrimSpace(address))
+	if ip == nil || ip.To4() == nil || !ip.IsPrivate() {
+		return ""
+	}
+	return ip.To4().Mask(net.CIDRMask(24, 32)).String() + "/24"
 }
