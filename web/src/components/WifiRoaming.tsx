@@ -1,6 +1,6 @@
 import { AlertTriangle, Info, RefreshCw } from "lucide-react";
 import type { RoamingReport } from "../types";
-import { Button, Callout, Checkbox, Disclosure, StatusPill, shortTime } from "./ui";
+import { Button, Callout, Checkbox, DataTable, Disclosure, StatusPill, shortTime } from "./ui";
 
 const bandLabel: Record<string, string> = { "2g": "2.4 GHz", "5g": "5 GHz", "6g": "6 GHz" };
 
@@ -128,22 +128,33 @@ export default function WifiRoaming({
                   title={`Per-access-point details for ${n.ssid} (advanced)`}
                   count={(n.members ?? []).length}
                 >
-                  <ul className="roaming-ap-list">
-                    {(n.members ?? []).map((m, idx) => (
-                      <li key={`${m.device_name}-${m.band}-${idx}`} className="roaming-ap-row">
-                        <span className="roaming-ap-name">{m.device_name}</span>
-                        <span className="roaming-ap-meta">
-                          {m.band && (
-                            <span className="roaming-chip">{bandLabel[m.band] ?? m.band}</span>
-                          )}
-                          <span className="roaming-chip">{m.encryption || "open"}</span>
-                          {m.fast_roaming && (
-                            <span className="roaming-chip roaming-chip-ok">802.11r</span>
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  <DataTable
+                    ariaLabel={`Access points serving ${n.ssid}`}
+                    rowKey={(m) => `${m.device_name}-${m.band}-${m.encryption}`}
+                    rows={n.members ?? []}
+                    columns={[
+                      { key: "ap", label: "Access point", render: (m) => <b>{m.device_name}</b> },
+                      {
+                        key: "band",
+                        label: "Band",
+                        render: (m) => (m.band ? (bandLabel[m.band] ?? m.band) : "—"),
+                      },
+                      {
+                        key: "sec",
+                        label: "Security",
+                        render: (m) => m.encryption || "open",
+                      },
+                      {
+                        key: "r",
+                        label: "802.11r",
+                        render: (m) => (
+                          <StatusPill tone={m.fast_roaming ? "ok" : "mute"} dot={false}>
+                            {m.fast_roaming ? "On" : "Off"}
+                          </StatusPill>
+                        ),
+                      },
+                    ]}
+                  />
                 </Disclosure>
               </div>
             </article>

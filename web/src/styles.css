@@ -3259,7 +3259,7 @@ td:nth-child(4) {
   padding-top: 4px;
 }
 .roaming-setting-line {
-  padding: 8px 10px;
+  padding: 10px 14px;
   border-radius: var(--r-ctl);
   background: var(--surface);
   border: 1px solid var(--line-soft);
