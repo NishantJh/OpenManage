@@ -43,6 +43,8 @@ const (
 	// SourceProbe is a forwarding table read right after an active port probe (C3p). It is
 	// fresh, direct evidence, but it is still an inferring source, never a user answer.
 	SourceProbe = "probe"
+	// SourceLLDP is a direct Layer-2 neighbour report from lldpd (lldpcli).
+	SourceLLDP = "lldp"
 )
 
 // DefaultStaleAfter keeps a device's forwarding table usable for as long as evidence rows

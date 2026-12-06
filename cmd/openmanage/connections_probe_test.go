@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -287,5 +288,86 @@ func TestPortProbeRefusesBusyDevice(t *testing.T) {
 	_ = a.db.QueryRow(context.Background(), `SELECT count(*) FROM audit_events WHERE action='network.probe'`).Scan(&audits)
 	if audits != 0 {
 		t.Fatalf("a refused probe was audited %d times", audits)
+	}
+}
+
+func TestPortProbeSendWithPeersAndLLDPParsing(t *testing.T) {
+	t.Parallel()
+	op := portProbeSendOperationWithPeers([]string{
+		"192.168.1.2",
+		"192.168.1.2",         // duplicate
+		"192.168.1.3; rm -rf", // injection rejected
+		"127.0.0.1",           // loopback rejected
+		"224.0.0.1",           // multicast rejected
+		"fe80::1",             // IPv6 rejected
+		"192.168.1.4",
+	})
+	if !strings.Contains(op.command, "ping -c 1 -W 1 -I $b 192.168.1.2") ||
+		!strings.Contains(op.command, "ping -c 1 -W 1 -I $b 192.168.1.4") {
+		t.Fatalf("expected validated unicast peer pings, got:\n%s", op.command)
+	}
+	if strings.Contains(op.command, "rm -rf") || strings.Contains(op.command, "127.0.0.1") || strings.Contains(op.command, "224.0.0.1") {
+		t.Fatalf("unsafe or disallowed peer IP leaked into command:\n%s", op.command)
+	}
+	if strings.Count(op.command, "192.168.1.2") != 1 {
+		t.Fatalf("expected deduplicated peer IP, got:\n%s", op.command)
+	}
+	for name, script := range map[string]string{
+		"sendWithPeers": op.command,
+		"fdbWithLLDP":   portProbeFDBOperation.command,
+	} {
+		cmd := exec.Command("sh", "-n", "-c", script)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%s has invalid POSIX shell syntax: %v\n%s", name, err, out)
+		}
+	}
+
+	raw := strings.Join([]string{
+		"@@bridge br-lan",
+		"aa:bb:cc:00:00:02 dev lan2 vlan 1 master br-lan",
+		"@@lldp",
+		lldpOnePeer,
+	}, "\n")
+	fdb, peers := parsePortProbeFDBAndLLDP(raw)
+	if fdb["aa:bb:cc:00:00:02"] != "lan2" {
+		t.Fatalf("fdb = %+v, want aa:bb:cc:00:00:02 -> lan2", fdb)
+	}
+	if len(peers) != 1 || peers[0].LocalPort != "eth0" || peers[0].PortID != "lan1" {
+		t.Fatalf("peers = %+v, want 1 peer on eth0 -> lan1", peers)
+	}
+
+	// Verify probeConnections forwards peer IPs to sendPeers and records LLDP neighbours.
+	var gotPeerIPs [][]string
+	a := &app{}
+	now := time.Now().UTC()
+	devices := []portProbeDevice{
+		{ID: "d1", Name: "Router", Role: "router", Address: "192.168.1.1"},
+		{ID: "d2", Name: "AP1", Role: "access_point", Address: "192.168.1.2"},
+	}
+	res := a.probeConnections(context.Background(), devices, portProbeDeps{
+		load: func(_ context.Context, id string) (deviceTarget, error) {
+			return deviceTarget{ID: id}, nil
+		},
+		sendPeers: func(_ context.Context, target deviceTarget, peerIPs []string) (string, string, string) {
+			gotPeerIPs = append(gotPeerIPs, peerIPs)
+			if target.ID == "d1" {
+				return "aa:bb:cc:00:00:01", "ping", ""
+			}
+			return "aa:bb:cc:00:00:02", "ping", ""
+		},
+		fdbAndLLDP: func(_ context.Context, target deviceTarget) (map[string]string, []lldpPeer, error) {
+			if target.ID == "d1" {
+				return map[string]string{"aa:bb:cc:00:00:02": "lan2"}, peers, nil
+			}
+			return map[string]string{"aa:bb:cc:00:00:01": "lan1"}, nil, nil
+		},
+		now:  func() time.Time { return now },
+		wait: func(time.Duration) {},
+	}, now)
+	if len(gotPeerIPs) != 2 || len(gotPeerIPs[0]) != 1 || gotPeerIPs[0][0] != "192.168.1.2" || gotPeerIPs[1][0] != "192.168.1.1" {
+		t.Fatalf("peerIPs = %+v, want each device to receive the other's IP", gotPeerIPs)
+	}
+	if len(res.lldpByID["d1"]) != 1 || res.lldpByID["d1"][0].LocalPort != "eth0" {
+		t.Fatalf("lldpByID = %+v, want d1 LLDP peer on eth0", res.lldpByID)
 	}
 }
