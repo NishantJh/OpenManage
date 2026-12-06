@@ -1318,3 +1318,19 @@ export function isGroupFree(
   }
   return true;
 }
+
+// An L-shaped room as two touching rectangles that share one group, so it reads as one room.
+// `x`,`y` is the top-left of the L's bounding box; the leg runs down the left side.
+export function lShapeParts(
+  id: string,
+  name: string,
+  x: number,
+  y: number,
+): Pick<FloorRoom, "id" | "name" | "x" | "y" | "w" | "h" | "group">[] {
+  const group = `g_${id}`.slice(0, 40);
+  const arm = 5 * FT;
+  return [
+    { id: id + "a", name, group, x, y, w: arm, h: 12 * FT },
+    { id: id + "b", name, group, x: x + arm, y: y + 12 * FT - arm, w: 7 * FT, h: arm },
+  ];
+}

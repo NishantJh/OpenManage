@@ -30,6 +30,7 @@ Advisor cards say "No phone is struggling yet; this is a setup tip" when no devi
 
 The coloured range on the map is an estimate, worked out from the walls and doors you draw. It is not a measurement.
 
+- **Room shapes.** **Draw room** makes a rectangle. For an L-shaped room, press **L-shaped room**: it adds two joined rectangles. Drag or resize either part to fit. To make any other shape, draw rectangles that touch, pick one, then press **Join into one room**. Joined parts count as one room, with no wall between them. **Split** separates a part again.
 - **Walls.** For each side of a room, pick a material: open, glass, drywall, wood, brick, concrete, tinted glass or metal. To draw a wall that is not a room edge, use the **Wall** tool.
 - **Doors.** Place a door with the **Door** tool, then say what it is made of: wood, heavy wood, glass, metal or fire door, or no door. A new door starts as wood and open. **Click a door on the map to open or close it.** The range redraws straight away.
 - **Floors.** If your building has more than one floor, turn on **Show reach from other floors**. This adds the signal that leaks through the floor above or below. Set the floor type (concrete or wood) in Expert mode.

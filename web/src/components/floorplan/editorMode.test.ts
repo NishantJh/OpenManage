@@ -140,6 +140,7 @@ describe("EditorToolbar and Inspector active tool cues", () => {
         done: () => {},
         unplaced: [],
         placeDevice: () => {},
+        addLRoom: () => {},
         showPicture: () => {},
       }),
     );
