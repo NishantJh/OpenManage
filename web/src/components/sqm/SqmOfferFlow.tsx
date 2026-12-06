@@ -4,7 +4,14 @@ import { Button, Callout, FlowShell, Segmented } from "../ui";
 import { DeviceArt, artKind } from "../ui/DeviceArt";
 import SqmOfferPreview from "./SqmOfferPreview";
 import SqmOfferResult from "./SqmOfferResult";
-import { postSqmApply, postSqmSpeedTest, runSpeedTestAndPreview } from "./sqmHelpers";
+import {
+  isAlreadySmooth,
+  latencyGrade,
+  postSqmApply,
+  postSqmSpeedTest,
+  runSpeedTestAndPreview,
+  undoSqmApply,
+} from "./sqmHelpers";
 
 export type MeteredChoice = "no" | "yes";
 
@@ -56,6 +63,10 @@ export default function SqmOfferFlow({
   const [afterProgress, setAfterProgress] = useState(15);
   const [afterSpeed, setAfterSpeed] = useState<SqmSpeedTest | null>(initialAfterSpeed);
   const [afterError, setAfterError] = useState("");
+  const [undoBusy, setUndoBusy] = useState(false);
+  const [undoError, setUndoError] = useState("");
+  const [undone, setUndone] = useState(false);
+  const [forceOn, setForceOn] = useState(false);
   const testAbortRef = useRef<AbortController | null>(null);
   const afterAbortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
@@ -178,12 +189,32 @@ export default function SqmOfferFlow({
     }
   }
 
+  async function handleUndo() {
+    const changeId = applyResult?.change_id;
+    if (!changeId) return;
+    setUndoBusy(true);
+    setUndoError("");
+    try {
+      await undoSqmApply(router.id, changeId);
+      if (!mountedRef.current) return;
+      setUndone(true);
+      onApplied(state);
+    } catch (e) {
+      if (!mountedRef.current) return;
+      setUndoError(e instanceof Error ? e.message : "Could not turn smooth internet off.");
+    } finally {
+      if (mountedRef.current) setUndoBusy(false);
+    }
+  }
+
   function handleSkipAfter() {
     afterAbortRef.current?.abort();
     setAfterBusy(false);
   }
 
   const isMetered = meteredChoice === "yes";
+  // A busy link that already stays smooth has nothing to fix: do not offer the change.
+  const alreadySmooth = step === 3 && !forceOn && isAlreadySmooth(beforeSpeed);
 
   return (
     <FlowShell
@@ -282,7 +313,24 @@ export default function SqmOfferFlow({
         </div>
       )}
 
-      {step === 3 && (
+      {alreadySmooth && beforeSpeed && (
+        <div className="sqm-step-body">
+          <Callout tone="ok" title="Your internet already stays smooth">
+            Under a busy link the lag rose only{" "}
+            {latencyGrade(beforeSpeed.idle_ms, beforeSpeed.loaded_ms).increase_ms} ms (Grade A).
+            Turning on smooth internet would only lower your top speed, so we left your router
+            alone.
+          </Callout>
+          <div className="modal-actions">
+            <Button onClick={() => setForceOn(true)}>Turn it on anyway</Button>
+            <Button variant="primary" onClick={onClose}>
+              Done
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {step === 3 && !alreadySmooth && (
         <SqmOfferPreview
           routerName={router.name}
           state={state}
@@ -313,6 +361,10 @@ export default function SqmOfferFlow({
           onSkipAfter={handleSkipAfter}
           onRetryAfter={() => void runAfterCheck()}
           onDone={onClose}
+          onUndo={() => void handleUndo()}
+          undoBusy={undoBusy}
+          undoError={undoError}
+          undone={undone}
         />
       )}
     </FlowShell>
