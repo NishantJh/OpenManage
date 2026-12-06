@@ -193,320 +193,330 @@ export default function WifiUsteerCard({
         </Button>
       }
     >
-      {error && <Callout tone="error">{error}</Callout>}
-      {warning && <Callout tone="warn">{warning}</Callout>}
-      {notice && <Callout tone="ok">{notice}</Callout>}
-      {state?.auto_tune_paused && <Callout tone="warn">{state.auto_tune_paused}</Callout>}
+      <div className="ui-stack">
+        {error && <Callout tone="error">{error}</Callout>}
+        {warning && <Callout tone="warn">{warning}</Callout>}
+        {notice && <Callout tone="ok">{notice}</Callout>}
+        {state?.auto_tune_paused && <Callout tone="warn">{state.auto_tune_paused}</Callout>}
 
-      {!state ? (
-        <p className="muted">
-          {loading
-            ? "Loading usteer steering settings…"
-            : "Could not load settings. Use Refresh to retry."}
-        </p>
-      ) : (
-        <>
-          <div className="ui-stack">
-            <Checkbox
-              label="Manage steering with usteer and 802.11k neighbour sync (nrsyncd)"
-              checked={enabled}
-              onChange={setEnabled}
-              disabled={!isAdmin || busy !== ""}
-              help={
-                enabled
-                  ? "Observe-only and soft hints by default."
-                  : "Off. Any usteer package already on APs remains installed until removed or reconfigured."
-              }
-            />
-            {!simple && (
-              <>
-                <Checkbox
-                  label="Soft 802.11v roaming requests (ask to move)"
-                  checked={askToMove}
-                  onChange={setAskToMove}
-                  disabled={!isAdmin || !enabled || busy !== ""}
-                  help="Lets access points politely suggest a stronger AP to 802.11v devices without dropping them."
-                />
-                <Checkbox
-                  label="Prefer 5 GHz / 6 GHz (band steering)"
-                  checked={bandSteering}
-                  onChange={setBandSteering}
-                  disabled={!isAdmin || !enabled || busy !== ""}
-                  help="Steers dual-band clients toward 5 GHz and 6 GHz radios when signal strength is good."
-                />
-                <Checkbox
-                  label="Auto-tune thresholds daily"
-                  checked={autoTune}
-                  onChange={setAutoTune}
-                  disabled={!isAdmin || !enabled || busy !== ""}
-                  help="Makes at most one small threshold step per day (every 3+ days of evidence) and pauses if roaming trouble rises. Never enables hard kick."
-                />
-                <Checkbox
-                  label="Hard kick (disconnect weak clients)"
-                  checked={hardKick}
-                  onChange={(v) => {
-                    setHardKick(v);
-                    if (!v) setAckKick(false);
-                  }}
-                  disabled={!isAdmin || !enabled || busy !== ""}
-                  help="Off by default. Forces weak devices off an AP; smart-home plugs or older phones may drop."
-                />
-                {hardKick && (
+        {!state ? (
+          <p className="muted">
+            {loading
+              ? "Loading usteer steering settings…"
+              : "Could not load settings. Use Refresh to retry."}
+          </p>
+        ) : (
+          <>
+            <div className="ui-stack">
+              <Checkbox
+                label="Manage steering with usteer and 802.11k neighbour sync (nrsyncd)"
+                checked={enabled}
+                onChange={setEnabled}
+                disabled={!isAdmin || busy !== ""}
+                help={
+                  enabled
+                    ? "Observe-only and soft hints by default."
+                    : "Off. Any usteer package already on APs remains installed until removed or reconfigured."
+                }
+              />
+              {!simple && (
+                <>
                   <Checkbox
-                    checked={ackKick}
-                    onChange={setAckKick}
-                    disabled={!isAdmin || busy !== ""}
-                    label="I understand weak clients may be briefly disconnected when hard kick is enabled."
+                    label="Soft 802.11v roaming requests (ask to move)"
+                    checked={askToMove}
+                    onChange={setAskToMove}
+                    disabled={!isAdmin || !enabled || busy !== ""}
+                    help="Lets access points politely suggest a stronger AP to 802.11v devices without dropping them."
                   />
-                )}
-
-                <div className="ui-controls-row">
-                  <Field label="Roaming trigger SNR (dB)" help="Higher hints earlier (10–35 dB).">
-                    <TextInput
-                      type="number"
-                      min={10}
-                      max={35}
-                      value={roamTriggerSNR}
-                      onChange={setRoamTriggerSNR}
-                      invalid={triggerInvalid}
-                      disabled={!isAdmin || !enabled || busy !== ""}
-                    />
-                  </Field>
-                  <Field
-                    label="Scan threshold SNR (dB)"
-                    help="Scan neighbours below this SNR (15–45 dB)."
-                  >
-                    <TextInput
-                      type="number"
-                      min={15}
-                      max={45}
-                      value={roamScanSNR}
-                      onChange={setRoamScanSNR}
-                      invalid={scanInvalid}
-                      disabled={!isAdmin || !enabled || busy !== ""}
-                    />
-                  </Field>
-                </div>
-
-                {isAdmin && enabled && !dirty && (
-                  <>
+                  <Checkbox
+                    label="Prefer 5 GHz / 6 GHz (band steering)"
+                    checked={bandSteering}
+                    onChange={setBandSteering}
+                    disabled={!isAdmin || !enabled || busy !== ""}
+                    help="Steers dual-band clients toward 5 GHz and 6 GHz radios when signal strength is good."
+                  />
+                  <Checkbox
+                    label="Auto-tune thresholds daily"
+                    checked={autoTune}
+                    onChange={setAutoTune}
+                    disabled={!isAdmin || !enabled || busy !== ""}
+                    help="Makes at most one small threshold step per day (every 3+ days of evidence) and pauses if roaming trouble rises. Never enables hard kick."
+                  />
+                  <Checkbox
+                    label="Hard kick (disconnect weak clients)"
+                    checked={hardKick}
+                    onChange={(v) => {
+                      setHardKick(v);
+                      if (!v) setAckKick(false);
+                    }}
+                    disabled={!isAdmin || !enabled || busy !== ""}
+                    help="Off by default. Forces weak devices off an AP; smart-home plugs or older phones may drop."
+                  />
+                  {hardKick && (
                     <Checkbox
-                      label={
-                        simple
-                          ? "Also help phones switch to the nearest access point"
-                          : "Also enable 802.11k (and 802.11v on full wpad) on AP SSIDs"
-                      }
-                      checked={apply11k}
-                      onChange={(v) => {
-                        setApply11k(v);
-                        if (!v) setAck11k(false);
-                      }}
-                      disabled={busy !== ""}
-                      help={
-                        simple
-                          ? "Only done where the access point supports it."
-                          : "Writes ieee80211k=1 (and bss_transition=1 only where full wpad is confirmed; never writes bss_transition=0 on limited builds)."
-                      }
+                      checked={ackKick}
+                      onChange={setAckKick}
+                      disabled={!isAdmin || busy !== ""}
+                      label="I understand weak clients may be briefly disconnected when hard kick is enabled."
                     />
-                    {apply11k && (
+                  )}
+
+                  <div className="ui-controls-row">
+                    <Field label="Roaming trigger SNR (dB)" help="Higher hints earlier (10–35 dB).">
+                      <TextInput
+                        type="number"
+                        min={10}
+                        max={35}
+                        value={roamTriggerSNR}
+                        onChange={setRoamTriggerSNR}
+                        invalid={triggerInvalid}
+                        disabled={!isAdmin || !enabled || busy !== ""}
+                      />
+                    </Field>
+                    <Field
+                      label="Scan threshold SNR (dB)"
+                      help="Scan neighbours below this SNR (15–45 dB)."
+                    >
+                      <TextInput
+                        type="number"
+                        min={15}
+                        max={45}
+                        value={roamScanSNR}
+                        onChange={setRoamScanSNR}
+                        invalid={scanInvalid}
+                        disabled={!isAdmin || !enabled || busy !== ""}
+                      />
+                    </Field>
+                  </div>
+
+                  {isAdmin && enabled && !dirty && (
+                    <>
                       <Checkbox
                         label={
                           simple
-                            ? "Wi-Fi restarts for a moment on each access point. Go ahead."
-                            : "I understand updating wireless 802.11k/v options briefly reloads Wi-Fi on each access point."
+                            ? "Also help phones switch to the nearest access point"
+                            : "Also enable 802.11k (and 802.11v on full wpad) on AP SSIDs"
                         }
-                        checked={ack11k}
-                        onChange={setAck11k}
+                        checked={apply11k}
+                        onChange={(v) => {
+                          setApply11k(v);
+                          if (!v) setAck11k(false);
+                        }}
                         disabled={busy !== ""}
+                        help={
+                          simple
+                            ? "Only done where the access point supports it."
+                            : "Writes ieee80211k=1 (and bss_transition=1 only where full wpad is confirmed; never writes bss_transition=0 on limited builds)."
+                        }
                       />
-                    )}
-                  </>
-                )}
-              </>
-            )}
-
-            {isAdmin && (
-              <>
-                <div className="tools">
-                  <Button
-                    variant="secondary"
-                    disabled={busy !== "" || hardKickNeedsAck || triggerInvalid || scanInvalid}
-                    onClick={() => void saveSettings()}
-                  >
-                    {busy === "save" ? "Saving…" : "Save steering settings"}
-                  </Button>
-                  <Button
-                    variant="primary"
-                    disabled={
-                      busy !== "" || !state.settings.enabled || dirty || (apply11k && !ack11k)
-                    }
-                    onClick={() =>
-                      void callPost(
-                        "all",
-                        "/api/wifi/usteer/setup",
-                        {
-                          apply_wireless_11k: apply11k,
-                          acknowledge_wireless_opt_in: ack11k,
-                        },
-                        "Applied usteer and 802.11k neighbour sharing (nrsyncd) to access points.",
-                        "Could not set up usteer and nrsyncd",
-                      )
-                    }
-                  >
-                    {busy === "all" ? "Applying to APs…" : "Install & apply to APs"}
-                  </Button>
-                </div>
-                {dirty && state.settings.enabled && (
-                  <small className="muted">Save your changes before applying them to APs.</small>
-                )}
-              </>
-            )}
-          </div>
-
-          {state.suggestion && (
-            <Callout
-              tone="info"
-              title={`Suggested tuning: ${state.suggestion.label} (${state.suggestion.old_value} → ${state.suggestion.new_value} ${state.suggestion.unit})`}
-              icon={<SlidersHorizontal size={14} />}
-            >
-              <p>{state.suggestion.reason}</p>
-              {isAdmin && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy !== "" || dirty}
-                  onClick={() =>
-                    void callPost(
-                      "tune",
-                      "/api/wifi/usteer/tune/apply",
-                      state.suggestion,
-                      "Applied suggested usteer threshold.",
-                      "Could not apply tuning suggestion",
-                    )
-                  }
-                >
-                  {busy === "tune" ? "Applying…" : "Apply suggested value"}
-                </Button>
+                      {apply11k && (
+                        <Checkbox
+                          label={
+                            simple
+                              ? "Wi-Fi restarts for a moment on each access point. Go ahead."
+                              : "I understand updating wireless 802.11k/v options briefly reloads Wi-Fi on each access point."
+                          }
+                          checked={ack11k}
+                          onChange={setAck11k}
+                          disabled={busy !== ""}
+                        />
+                      )}
+                    </>
+                  )}
+                </>
               )}
-            </Callout>
-          )}
 
-          <DataTable
-            ariaLabel="Per-device usteer and neighbour sync setup"
-            rowKey={(d) => d.device_id}
-            rows={state.devices}
-            empty="No Wi-Fi access points enrolled yet."
-            columns={[
-              { key: "name", label: "DEVICE", render: (d) => <b>{d.device_name}</b> },
-              {
-                key: "usteer",
-                label: "USTEER",
-                render: (d) =>
-                  d.usteer_running ? "Running" : d.usteer_installed ? "Stopped" : "Not installed",
-              },
-              {
-                key: "nrsyncd",
-                label: "802.11K SYNC",
-                render: (d) =>
-                  d.nrsyncd_running ? "Running" : d.nrsyncd_installed ? "Stopped" : "Not installed",
-              },
-              {
-                key: "status",
-                label: "STATUS",
-                render: (d) => (
-                  <StatusPill tone={statusTone[d.status] ?? "mute"}>
-                    {statusLabel[d.status] ?? d.status}
-                  </StatusPill>
-                ),
-              },
-              {
-                key: "action",
-                label: "",
-                render: (d) =>
-                  isAdmin && state.settings.enabled && !dirty && d.status !== "ok" ? (
+              {isAdmin && (
+                <>
+                  <div className="tools">
                     <Button
-                      size="sm"
                       variant="secondary"
-                      icon={<RotateCcw size={13} />}
-                      disabled={busy !== ""}
+                      disabled={busy !== "" || hardKickNeedsAck || triggerInvalid || scanInvalid}
+                      onClick={() => void saveSettings()}
+                    >
+                      {busy === "save" ? "Saving…" : "Save steering settings"}
+                    </Button>
+                    <Button
+                      variant="primary"
+                      disabled={
+                        busy !== "" || !state.settings.enabled || dirty || (apply11k && !ack11k)
+                      }
                       onClick={() =>
                         void callPost(
-                          d.device_id,
+                          "all",
                           "/api/wifi/usteer/setup",
-                          { device_id: d.device_id },
-                          "Retried steering setup on device.",
+                          {
+                            apply_wireless_11k: apply11k,
+                            acknowledge_wireless_opt_in: ack11k,
+                          },
+                          "Applied usteer and 802.11k neighbour sharing (nrsyncd) to access points.",
                           "Could not set up usteer and nrsyncd",
                         )
                       }
                     >
-                      {busy === d.device_id ? "Retrying…" : "Retry"}
+                      {busy === "all" ? "Applying to APs…" : "Install & apply to APs"}
                     </Button>
-                  ) : (
-                    <small className="muted">
-                      {d.detail || (d.checked_at ? shortTime(d.checked_at) : "Never checked")}
-                    </small>
-                  ),
-              },
-            ]}
-          />
+                  </div>
+                  {dirty && state.settings.enabled && (
+                    <small className="muted">Save your changes before applying them to APs.</small>
+                  )}
+                </>
+              )}
+            </div>
 
-          {state.history.length > 0 && (
-            <Disclosure title="Tuning history" count={state.history.length}>
-              <DataTable
-                ariaLabel="usteer tuning history"
-                rowKey={(h) => String(h.id)}
-                rows={state.history}
-                columns={[
-                  {
-                    key: "change",
-                    label: "CHANGE",
-                    render: (h) => (
-                      <>
-                        <b>{h.setting}</b>{" "}
-                        <code>
-                          {h.old_value} → {h.new_value}
-                        </code>
-                        {h.reason && <small>{h.reason}</small>}
-                      </>
+            {state.suggestion && (
+              <Callout
+                tone="info"
+                title={`Suggested tuning: ${state.suggestion.label} (${state.suggestion.old_value} → ${state.suggestion.new_value} ${state.suggestion.unit})`}
+                icon={<SlidersHorizontal size={14} />}
+              >
+                <p>{state.suggestion.reason}</p>
+                {isAdmin && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy !== "" || dirty}
+                    onClick={() =>
+                      void callPost(
+                        "tune",
+                        "/api/wifi/usteer/tune/apply",
+                        state.suggestion,
+                        "Applied suggested usteer threshold.",
+                        "Could not apply tuning suggestion",
+                      )
+                    }
+                  >
+                    {busy === "tune" ? "Applying…" : "Apply suggested value"}
+                  </Button>
+                )}
+              </Callout>
+            )}
+
+            <DataTable
+              ariaLabel="Per-device usteer and neighbour sync setup"
+              rowKey={(d) => d.device_id}
+              rows={state.devices}
+              empty="No Wi-Fi access points enrolled yet."
+              columns={[
+                {
+                  key: "name",
+                  label: "DEVICE",
+                  render: (d) => <b className="roaming-nowrap">{d.device_name}</b>,
+                },
+                {
+                  key: "usteer",
+                  label: "USTEER",
+                  render: (d) =>
+                    d.usteer_running ? "Running" : d.usteer_installed ? "Stopped" : "Not installed",
+                },
+                {
+                  key: "nrsyncd",
+                  label: "802.11K SYNC",
+                  render: (d) =>
+                    d.nrsyncd_running
+                      ? "Running"
+                      : d.nrsyncd_installed
+                        ? "Stopped"
+                        : "Not installed",
+                },
+                {
+                  key: "status",
+                  label: "STATUS",
+                  render: (d) => (
+                    <StatusPill tone={statusTone[d.status] ?? "mute"}>
+                      {statusLabel[d.status] ?? d.status}
+                    </StatusPill>
+                  ),
+                },
+                {
+                  key: "action",
+                  label: "DETAILS",
+                  render: (d) =>
+                    isAdmin && state.settings.enabled && !dirty && d.status !== "ok" ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon={<RotateCcw size={13} />}
+                        disabled={busy !== ""}
+                        onClick={() =>
+                          void callPost(
+                            d.device_id,
+                            "/api/wifi/usteer/setup",
+                            { device_id: d.device_id },
+                            "Retried steering setup on device.",
+                            "Could not set up usteer and nrsyncd",
+                          )
+                        }
+                      >
+                        {busy === d.device_id ? "Retrying…" : "Retry"}
+                      </Button>
+                    ) : (
+                      <small className="muted">
+                        {d.detail || (d.checked_at ? shortTime(d.checked_at) : "Never checked")}
+                      </small>
                     ),
-                  },
-                  { key: "source", label: "SOURCE", render: (h) => h.source },
-                  { key: "when", label: "WHEN", render: (h) => shortTime(h.created_at) },
-                  {
-                    key: "undo",
-                    label: "",
-                    render: (h) =>
-                      isAdmin &&
-                      h.id === latestAppliedId &&
-                      h.status === "applied" &&
-                      h.source !== "undo" ? (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          icon={<Undo2 size={13} />}
-                          disabled={busy !== "" || !state.settings.enabled || dirty}
-                          onClick={() =>
-                            void callPost(
-                              "undo-" + h.id,
-                              `/api/wifi/usteer/tune/${h.id}/undo`,
-                              {},
-                              "Restored previous usteer threshold.",
-                              "Could not undo tuning step",
-                            )
-                          }
-                        >
-                          Undo
-                        </Button>
-                      ) : (
-                        <small className="muted">{h.status}</small>
+                },
+              ]}
+            />
+
+            {state.history.length > 0 && (
+              <Disclosure title="Tuning history" count={state.history.length}>
+                <DataTable
+                  ariaLabel="usteer tuning history"
+                  rowKey={(h) => String(h.id)}
+                  rows={state.history}
+                  columns={[
+                    {
+                      key: "change",
+                      label: "CHANGE",
+                      render: (h) => (
+                        <>
+                          <b>{h.setting}</b>{" "}
+                          <code>
+                            {h.old_value} → {h.new_value}
+                          </code>
+                          {h.reason && <small>{h.reason}</small>}
+                        </>
                       ),
-                  },
-                ]}
-              />
-            </Disclosure>
-          )}
-        </>
-      )}
+                    },
+                    { key: "source", label: "SOURCE", render: (h) => h.source },
+                    { key: "when", label: "WHEN", render: (h) => shortTime(h.created_at) },
+                    {
+                      key: "undo",
+                      label: "",
+                      render: (h) =>
+                        isAdmin &&
+                        h.id === latestAppliedId &&
+                        h.status === "applied" &&
+                        h.source !== "undo" ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            icon={<Undo2 size={13} />}
+                            disabled={busy !== "" || !state.settings.enabled || dirty}
+                            onClick={() =>
+                              void callPost(
+                                "undo-" + h.id,
+                                `/api/wifi/usteer/tune/${h.id}/undo`,
+                                {},
+                                "Restored previous usteer threshold.",
+                                "Could not undo tuning step",
+                              )
+                            }
+                          >
+                            Undo
+                          </Button>
+                        ) : (
+                          <small className="muted">{h.status}</small>
+                        ),
+                    },
+                  ]}
+                />
+              </Disclosure>
+            )}
+          </>
+        )}
+      </div>
     </Card>
   );
 }

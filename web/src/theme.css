@@ -1698,11 +1698,12 @@ a {
 
 /* Roaming findings: the action line sits under the message, same tone. */
 .wifi-roaming .error .field-help,
-.wifi-roaming .notice .field-help {
+.wifi-roaming .notice .field-help,
+.wifi-roaming .ui-callout .field-help {
   display: block;
-  margin-top: 5px;
+  margin-top: 6px;
   color: inherit;
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 /* Review actions for configuration drift. */

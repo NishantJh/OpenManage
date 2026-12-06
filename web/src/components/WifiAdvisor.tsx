@@ -26,7 +26,14 @@ export default function WifiAdvisor({
   const [report, setReport] = useState<AdvisorReport | null>(null),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
-    [updated, setUpdated] = useState("");
+    [updated, setUpdated] = useState(""),
+    [localTrigger, setLocalTrigger] = useState(0);
+  function triggerOptimize() {
+    setLocalTrigger((n) => n + 1);
+    const el = document.getElementById("optimize-panel");
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    el?.focus({ preventScroll: true });
+  }
   async function load() {
     setLoading(true);
     setError("");
@@ -56,8 +63,11 @@ export default function WifiAdvisor({
       <div id="optimize-panel" tabIndex={-1}>
         <OptimizePanel
           role={role}
-          autoTrigger={autoFixTrigger}
-          onAutoTriggered={onAutoFixTriggered}
+          autoTrigger={autoFixTrigger + localTrigger}
+          onAutoTriggered={() => {
+            setLocalTrigger(0);
+            onAutoFixTriggered?.();
+          }}
         />
       </div>
       <div className="advisor-meta">
@@ -91,45 +101,55 @@ export default function WifiAdvisor({
         </Callout>
       )}
       {report && report.types.length > 0 && (
-        <details className="roaming-details">
-          <summary>Roaming by device type</summary>
-          <small>
-            Type is guessed from each device's name, so renaming a device fixes a wrong guess.
-            "Clinging" means connected to a weak access point while a much stronger one was in
-            range.
-          </small>
-          <DataTable<AdvisorTypeStat>
-            rowKey={(t) => t.type}
-            rows={report.types}
-            columns={[
-              { key: "type", label: "Type", render: (t) => t.label },
-              { key: "clients", label: "Devices", render: (t) => t.clients },
-              { key: "roams", label: "Roams", render: (t) => t.roams },
-              { key: "bf", label: "Back and forth", render: (t) => t.back_and_forth },
-              {
-                key: "sticky",
-                label: "Clinging hours",
-                render: (t) => `${t.sticky_hours} of ${t.connected_hours} (${t.sticky_percent}%)`,
-              },
-            ]}
-          />
-        </details>
+        <div className="roaming-section-pad">
+          <Disclosure title="Roaming by device type" count={report.types.length}>
+            <div className="ui-stack">
+              <small className="muted">
+                Type is guessed from each device's name, so renaming a device fixes a wrong guess.
+                "Clinging" means connected to a weak access point while a much stronger one was in
+                range.
+              </small>
+              <DataTable<AdvisorTypeStat>
+                rowKey={(t) => t.type}
+                rows={report.types}
+                columns={[
+                  { key: "type", label: "Type", render: (t) => t.label },
+                  { key: "clients", label: "Devices", render: (t) => t.clients },
+                  { key: "roams", label: "Roams", render: (t) => t.roams },
+                  { key: "bf", label: "Back and forth", render: (t) => t.back_and_forth },
+                  {
+                    key: "sticky",
+                    label: "Clinging hours",
+                    render: (t) =>
+                      `${t.sticky_hours} of ${t.connected_hours} (${t.sticky_percent}%)`,
+                  },
+                ]}
+              />
+            </div>
+          </Disclosure>
+        </div>
       )}
-      {report &&
-        groupSuggestions(report.suggestions).map((g) => (
-          <Suggestion
-            key={g.map((x) => x.code + x.title + (x.setting ?? "") + x.detail).join("|")}
-            group={g}
-          />
-        ))}
+      {report && report.suggestions.length > 0 && (
+        <div className="roaming-cards-grid">
+          {groupSuggestions(report.suggestions).map((g) => (
+            <Suggestion
+              key={g.map((x) => x.code + x.title + (x.setting ?? "") + x.detail).join("|")}
+              group={g}
+              onApply={role === "admin" ? triggerOptimize : undefined}
+            />
+          ))}
+        </div>
+      )}
       {role === "admin" && !simple && (
-        <RadioPlanPreview
-          onOpenOptimize={() => {
-            const el = document.getElementById("optimize-panel");
-            el?.scrollIntoView({ behavior: "smooth", block: "start" });
-            el?.focus({ preventScroll: true });
-          }}
-        />
+        <div className="roaming-section-pad">
+          <RadioPlanPreview
+            onOpenOptimize={() => {
+              const el = document.getElementById("optimize-panel");
+              el?.scrollIntoView({ behavior: "smooth", block: "start" });
+              el?.focus({ preventScroll: true });
+            }}
+          />
+        </div>
       )}
     </div>
   );
@@ -165,7 +185,7 @@ function sharedText(group: AdvisorSuggestion[]) {
   };
 }
 
-function Suggestion({ group }: { group: AdvisorSuggestion[] }) {
+function Suggestion({ group, onApply }: { group: AdvisorSuggestion[]; onApply?: () => void }) {
   const s = group[0];
   const many = group.length > 1;
   const shared = many ? sharedText(group) : null;
@@ -176,8 +196,10 @@ function Suggestion({ group }: { group: AdvisorSuggestion[] }) {
   // Several findings often cover the same hours: say the span once, not per finding.
   const sameSpan = many && !!spanOf(s) && group.every((g) => spanOf(g) === spanOf(s));
   return (
-    <div
-      className={"advisor-item " + (s.severity === "warning" ? "adv-warn" : "adv-note")}
+    <article
+      className={
+        "roaming-card " + (s.severity === "warning" ? "roaming-card-warn" : "roaming-card-info")
+      }
       {...focusAttr("advisor:" + s.code)}
     >
       <div className="roaming-head">
@@ -212,14 +234,26 @@ function Suggestion({ group }: { group: AdvisorSuggestion[] }) {
         <p>{s.detail}</p>
       )}
       {s.kind === "setting" && s.setting && (
-        <p>
+        <p className="roaming-setting-line">
           <b>Suggested setting:</b> {s.setting}
         </p>
+      )}
+      {s.kind === "setting" && s.code !== "neighbor_sync_missing" && onApply && (
+        <div className="tools">
+          <Button
+            variant={s.severity === "warning" ? "primary" : "secondary"}
+            size="sm"
+            onClick={onApply}
+          >
+            Review &amp; apply
+          </Button>
+        </div>
       )}
       {s.code === "neighbor_sync_missing" && (
         <p>
           <Button
             variant="secondary"
+            size="sm"
             onClick={() =>
               document
                 .getElementById("steering-setup")
@@ -235,17 +269,21 @@ function Suggestion({ group }: { group: AdvisorSuggestion[] }) {
           This needs a change in the building, so nothing is applied here.
         </small>
       )}
-      <Disclosure title="Evidence" count={many ? group.length : undefined}>
-        {sameSpan && (
-          <small>
-            {s.title}, and similar: {when(s.evidence.from)} to {when(s.evidence.to)}.
-          </small>
-        )}
-        {group.map((g) => (
-          <Evidence key={g.title + g.detail} s={g} showSpan={!sameSpan} />
-        ))}
-      </Disclosure>
-    </div>
+      <div className="roaming-card-foot">
+        <Disclosure title="Evidence" count={many ? group.length : undefined}>
+          <div className="roaming-evidence-stack">
+            {sameSpan && (
+              <small className="muted">
+                {s.title}, and similar: {when(s.evidence.from)} to {when(s.evidence.to)}.
+              </small>
+            )}
+            {group.map((g) => (
+              <Evidence key={g.title + g.detail} s={g} showSpan={!sameSpan} />
+            ))}
+          </div>
+        </Disclosure>
+      </div>
+    </article>
   );
 }
 
@@ -283,11 +321,17 @@ function Evidence({ s, showSpan }: { s: AdvisorSuggestion; showSpan: boolean }) 
         )}
       </small>
       {figures.length > 0 && (
-        <small>
-          {figures
-            .map((f) => f.label + ": " + f.value + (f.unit ? " " + f.unit : ""))
-            .join("  |  ")}
-        </small>
+        <div className="roaming-metrics">
+          {figures.map((f, idx) => (
+            <span className="roaming-metric" key={`${f.label}-${idx}`}>
+              <span className="roaming-metric-label">{f.label}</span>
+              <b>
+                {f.value}
+                {f.unit ? ` ${f.unit}` : ""}
+              </b>
+            </span>
+          ))}
+        </div>
       )}
     </div>
   );

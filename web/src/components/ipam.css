@@ -116,3 +116,16 @@
 .ipam-fix-open {
   margin-top: var(--space-2);
 }
+
+/* The MAC has its own column on a wide screen; on a phone it sits under the name. */
+.ipam-mac-inline {
+  display: none;
+}
+@media (max-width: 760px) {
+  .ipam-mac-col {
+    display: none;
+  }
+  .ipam-mac-inline {
+    display: block;
+  }
+}

@@ -109,9 +109,9 @@ export default function LearnedRoaming() {
           Learned from the last 30 days of signal and roaming history. Suggestions only until you
           apply one.
         </span>
-        <span className="tools">
-          <small className="muted">{updated ? "Updated " + updated : ""}</small>
-          <Button variant="secondary" onClick={() => void load()} disabled={loading}>
+        <span className="advisor-meta-tools">
+          {updated && <small className="muted">Updated {updated}</small>}
+          <Button variant="secondary" size="sm" onClick={() => void load()} disabled={loading}>
             <RefreshCw size={14} className={loading ? "spin" : ""} />{" "}
             {loading ? "Refreshing…" : "Refresh"}
           </Button>
@@ -130,128 +130,146 @@ export default function LearnedRoaming() {
           {n}
         </Callout>
       ))}
-      {r?.suggestions.map((s) => (
-        // One suggestion row, and the run preview beside it as a sibling row: never a card
-        // inside a card inside a card (audit P9).
-        <Fragment key={s.ssid}>
-          <div className="advisor-item">
-            <div className="roaming-head">
-              <b>{s.title}</b>
-              <StatusPill tone="mute" dot={false}>
-                {s.ssid}
-              </StatusPill>
-            </div>
-            <p>{s.detail}</p>
-            <small>
-              Suggested: {s.setting}. Access points: {s.access_points.join(", ")}. Applying uses the
-              roaming profile: preview each access point, one confirmation, a backup and undo.
-            </small>
-            <small>
-              {s.evidence
-                .map((f) => f.label + ": " + f.value + (f.unit ? " " + f.unit : ""))
-                .join("  |  ")}
-            </small>
-            <div className="tools">
-              <Button
-                variant="secondary"
-                onClick={() => void previewSuggestion(s.ssid)}
-                disabled={!!busy || !!pending}
-              >
-                {busy === s.ssid || pending?.ssid === s.ssid
-                  ? "Reading access points…"
-                  : "Apply to all access points"}
-              </Button>
-            </div>
-          </div>
-          {run && run.ssid === s.ssid && (
-            <div className="roaming-network">
-              <div className="roaming-head">
-                <b>{run.ssid}</b>
-                <small>
-                  {ready.length} access point{ready.length === 1 ? "" : "s"} will change
-                  {run.entries.some((e) => e.status === "skipped") ? " · some are skipped" : ""}
+      {((r?.suggestions?.length ?? 0) > 0 || (r?.comparisons?.length ?? 0) > 0) && (
+        <div className="roaming-cards-grid">
+          {r?.suggestions.map((s) => (
+            <Fragment key={s.ssid}>
+              <article className="roaming-card roaming-card-info">
+                <div className="roaming-head">
+                  <b>{s.title}</b>
+                  <StatusPill tone="mute" dot={false}>
+                    {s.ssid}
+                  </StatusPill>
+                </div>
+                <p>{s.detail}</p>
+                <small className="muted">
+                  Suggested: {s.setting}. Access points: {s.access_points.join(", ")}. Applying uses
+                  the roaming profile: preview each access point, one confirmation, a backup and
+                  undo.
                 </small>
-              </div>
-              {run.warnings.map((w) => (
-                <Callout tone="warn" key={w} icon={<AlertTriangle size={14} />}>
-                  {w}
-                </Callout>
-              ))}
-              <ul>
-                {run.entries.map((e) => (
-                  <li key={e.device_id}>
-                    {e.device_name}:{" "}
-                    {e.status === "ready"
-                      ? "will change"
-                      : e.status === "unchanged"
-                        ? "already set"
-                        : e.reason || e.status}
-                  </li>
-                ))}
-              </ul>
-              {run.status === "previewed" && ready.length > 0 ? (
-                <>
-                  <Checkbox
-                    checked={ack}
-                    onChange={setAck}
-                    label="I understand each access point's Wi-Fi restarts briefly and devices reconnect."
-                  />
-                  <div className="tools">
-                    <Button
-                      variant="secondary"
-                      onClick={() => void applyRun()}
-                      disabled={!ack || busy === "apply"}
-                    >
-                      {busy === "apply" ? "Applying…" : "Apply roaming profile"}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => setRun(null)}
-                      disabled={busy === "apply"}
-                    >
-                      Cancel
-                    </Button>
+                {s.evidence.length > 0 && (
+                  <div className="roaming-metrics">
+                    {s.evidence.map((f, idx) => (
+                      <span className="roaming-metric" key={`${f.label}-${idx}`}>
+                        <span className="roaming-metric-label">{f.label}</span>
+                        <b>
+                          {f.value}
+                          {f.unit ? ` ${f.unit}` : ""}
+                        </b>
+                      </span>
+                    ))}
                   </div>
-                </>
-              ) : (
-                <Callout tone="info" icon={<Info size={14} />}>
-                  Nothing to apply for this network.
-                </Callout>
+                )}
+                <div className="roaming-card-foot">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => void previewSuggestion(s.ssid)}
+                    disabled={!!busy || !!pending}
+                  >
+                    {busy === s.ssid || pending?.ssid === s.ssid
+                      ? "Reading access points…"
+                      : "Apply to all access points"}
+                  </Button>
+                </div>
+              </article>
+              {run && run.ssid === s.ssid && (
+                <article className="roaming-card">
+                  <div className="roaming-head">
+                    <b>{run.ssid}</b>
+                    <small className="muted">
+                      {ready.length} access point{ready.length === 1 ? "" : "s"} will change
+                      {run.entries.some((e) => e.status === "skipped") ? " · some are skipped" : ""}
+                    </small>
+                  </div>
+                  {run.warnings.map((w) => (
+                    <Callout tone="warn" key={w} icon={<AlertTriangle size={14} />}>
+                      {w}
+                    </Callout>
+                  ))}
+                  <ul className="roaming-change-list">
+                    {run.entries.map((e) => (
+                      <li key={e.device_id}>
+                        <b>{e.device_name}:</b>{" "}
+                        {e.status === "ready"
+                          ? "will change"
+                          : e.status === "unchanged"
+                            ? "already set"
+                            : e.reason || e.status}
+                      </li>
+                    ))}
+                  </ul>
+                  {run.status === "previewed" && ready.length > 0 ? (
+                    <div className="ui-stack">
+                      <Checkbox
+                        checked={ack}
+                        onChange={setAck}
+                        label="I understand each access point's Wi-Fi restarts briefly and devices reconnect."
+                      />
+                      <div className="tools">
+                        <Button
+                          variant="primary"
+                          onClick={() => void applyRun()}
+                          disabled={!ack || busy === "apply"}
+                        >
+                          {busy === "apply" ? "Applying…" : "Apply roaming profile"}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          onClick={() => setRun(null)}
+                          disabled={busy === "apply"}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <Callout tone="info" icon={<Info size={14} />}>
+                      Nothing to apply for this network.
+                    </Callout>
+                  )}
+                </article>
               )}
-            </div>
-          )}
-        </Fragment>
-      ))}
-      {r?.comparisons.map((c) => (
-        <div className="advisor-item" key={c.run_id}>
-          <div className="roaming-head">
-            <b>
-              {c.ssid}: roaming profile applied {shortDate(c.applied_at)}
-            </b>
-            <span
-              className={
-                "status " +
-                (c.status === "better" ? "online" : c.status === "worse" ? "degraded" : "")
-              }
-            >
-              {c.status === "waiting"
-                ? "Collecting"
-                : c.status === "better"
-                  ? "Better"
-                  : c.status === "worse"
-                    ? "Worse"
-                    : "About the same"}
-            </span>
-          </div>
-          <p>{c.detail}</p>
-          <small>
-            Before: {c.before.trouble_per_day}/day trouble over {c.before.days} days (
-            {c.before.bounces} back-and-forth roams, {c.before.sticky_hours} client-hours on a weak
-            access point). After: {c.after.trouble_per_day}/day over {c.after_days} days (
-            {c.after.bounces} and {c.after.sticky_hours}). Covers all networks, not only {c.ssid}.
-          </small>
+            </Fragment>
+          ))}
+          {r?.comparisons.map((c) => (
+            <article className="roaming-card" key={c.run_id}>
+              <div className="roaming-head">
+                <b>
+                  {c.ssid}: roaming profile applied {shortDate(c.applied_at)}
+                </b>
+                <StatusPill
+                  tone={c.status === "better" ? "ok" : c.status === "worse" ? "warn" : "mute"}
+                >
+                  {c.status === "waiting"
+                    ? "Collecting"
+                    : c.status === "better"
+                      ? "Better"
+                      : c.status === "worse"
+                        ? "Worse"
+                        : "About the same"}
+                </StatusPill>
+              </div>
+              <p>{c.detail}</p>
+              <div className="roaming-metrics">
+                <span className="roaming-metric">
+                  <span className="roaming-metric-label">Before ({c.before.days}d)</span>
+                  <b>{c.before.trouble_per_day}/day</b>
+                </span>
+                <span className="roaming-metric">
+                  <span className="roaming-metric-label">After ({c.after_days}d)</span>
+                  <b>{c.after.trouble_per_day}/day</b>
+                </span>
+              </div>
+              <small className="muted">
+                Before: {c.before.bounces} back-and-forth roams, {c.before.sticky_hours}{" "}
+                client-hours on a weak AP. After: {c.after.bounces} and {c.after.sticky_hours}.
+                Covers all networks, not only {c.ssid}.
+              </small>
+            </article>
+          ))}
         </div>
-      ))}
+      )}
     </div>
   );
 }
