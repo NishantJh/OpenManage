@@ -196,6 +196,7 @@ var permissions = map[string][]string{
 	"router_setup_probe":                        rolesAdmin,
 	"get_ap_speed":                              rolesAdmin,
 	"install_ap_speed":                          rolesAdmin,
+	"install_vlan2_avahi":                       rolesAdmin,
 	"run_ap_speed":                              rolesAdmin,
 	"get_sqm":                                   rolesAdmin,
 	"check_sqm":                                 rolesAdmin,

@@ -118,15 +118,19 @@ func PlanMDNSReflector(router *Input, name string, findings *[]Finding) Device {
 		return block("The interface names for the main network and " + name + " could not be read.")
 	}
 	after := CloneUCI(router.Cfg)
-	addRule(after, name+"_mdns", map[string]string{
-		"src": name, "proto": "udp", "dest_port": "5353", "target": "ACCEPT",
-	}, &d, fmt.Sprintf("Allow mDNS (5353/udp) from %s to the router so the reflector can answer.", name))
+	if mdnsRuleExists(router.Cfg, name) {
+		d.Summary = append(d.Summary, "The mDNS firewall rule for "+name+" is already there.")
+	} else {
+		addRule(after, name+"_mdns", map[string]string{
+			"src": name, "proto": "udp", "dest_port": "5353", "target": "ACCEPT",
+		}, &d, fmt.Sprintf("Allow mDNS (5353/udp) from %s to the router so the reflector can answer.", name))
+	}
 
 	// avahi-daemon is the reflector. It has no UCI config on OpenWrt: the caller edits
 	// /etc/avahi/avahi-daemon.conf as a file (see MDNSInterfaces), so only the firewall
 	// rule is a UCI change here.
 	d.Summary = append(d.Summary, "Turn on the avahi mDNS reflector for "+lanDev+" and "+netDev+" (edits /etc/avahi/avahi-daemon.conf).")
-	add("note", "mdns_package", "Install avahi-nodbus-daemon from the package catalog on the router first (Updates > Packages). It needs no D-Bus, which the full avahi-daemon build requires and some OpenWrt releases fail to start. The two conflict, so install only one. The reflector is off until this preview is applied.")
+	add("note", "mdns_package", "Install avahi-nodbus-daemon on the router first. It needs no D-Bus, which the full avahi-daemon build requires and some OpenWrt releases fail to start. The two conflict, so install only one. The reflector is off until this preview is applied.")
 	add("note", "mdns_warning", "Casting and printer discovery may cross networks once the reflector is on. It is off by default and can be undone.")
 	d.Changes = ucicfg.Diff(router.Cfg, after)
 	if len(d.Changes) == 0 {
@@ -166,7 +170,17 @@ func firewallEnabled(cfg Config) bool {
 // forwarding, NAT and block rules all target this zone, never a hardcoded "lan".
 func uplinkZoneForAP(ap *Input) (name, section string, ok bool) {
 	uplink := ""
+	// A wireless backhaul uses wwan; a stock, unused wan must not win over it.
 	for _, sec := range ucicfg.Sections(ap.Cfg, "network", "interface") {
+		if sec == "wwan" {
+			uplink = sec
+			break
+		}
+	}
+	for _, sec := range ucicfg.Sections(ap.Cfg, "network", "interface") {
+		if uplink != "" {
+			break
+		}
 		proto := ap.Cfg["network."+sec+".proto"]
 		if sec == "wan" || sec == "wan6" || sec == "wwan" || proto == "pppoe" {
 			uplink = sec
@@ -177,7 +191,7 @@ func uplinkZoneForAP(ap *Input) (name, section string, ok bool) {
 			break
 		}
 	}
-	if uplink == "" && ap.Cfg["network.lan.proto"] == "static" {
+	if uplink == "" && (ap.Cfg["network.lan.proto"] == "static" || ap.Cfg["network.lan.proto"] == "dhcp") {
 		uplink = "lan"
 	}
 	if uplink == "" {
@@ -232,6 +246,14 @@ func PlanAPGuestZone(ap *Input, opts APGuestOptions, findings *[]Finding) Device
 		return block("Choose a private IPv4 subnet for the guest network.")
 	}
 	lan := LANSubnet(ap.Cfg)
+	if lan == nil {
+		// A normal access point takes its LAN address by DHCP, so the UCI file has none.
+		// Use the address OpenManage reaches it at; the prefix is not known, so assume /24.
+		if ip := net.ParseIP(strings.TrimSpace(ap.Address)); ip != nil && ip.To4() != nil && ap.Cfg["network.lan.proto"] == "dhcp" {
+			lan = &net.IPNet{IP: ip.To4().Mask(net.CIDRMask(24, 32)), Mask: net.CIDRMask(24, 32)}
+			add("note", "ap_lan_assumed", fmt.Sprintf("The access point gets its LAN address by DHCP. Guests are kept away from %s (a /24 around %s); if your home network is larger, give the access point a fixed address first.", lan, ap.Address))
+		}
+	}
 	if lan == nil {
 		return block("The access point's LAN address could not be read, so the guest zone cannot be kept away from the home network.")
 	}
@@ -346,4 +368,16 @@ func PlanAPGuestZone(ap *Input, opts APGuestOptions, findings *[]Finding) Device
 	}
 	add("note", "ap_guest_plain", "Guests on this access point use their own subnet and NAT. There is no fast roaming for guests between access points, and the guest traffic is double NATed.")
 	return d
+}
+
+// mdnsRuleExists reports whether the firewall already has the 5353/udp accept rule from
+// this network, so a second preview does not stack a duplicate (iot_mdns_2).
+func mdnsRuleExists(cfg Config, network string) bool {
+	for _, sec := range ucicfg.Sections(cfg, "firewall", "rule") {
+		p := "firewall." + sec + "."
+		if cfg[p+"src"] == network && cfg[p+"dest_port"] == "5353" && cfg[p+"proto"] == "udp" && cfg[p+"target"] == "ACCEPT" && cfg[p+"dest"] == "" {
+			return true
+		}
+	}
+	return false
 }

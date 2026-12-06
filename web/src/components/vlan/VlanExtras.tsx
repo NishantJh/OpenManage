@@ -16,7 +16,13 @@ import {
 } from "../ui";
 import ConfigDiff from "../ConfigDiff";
 
-type RouterRun = { id: number; name: string; vlan_id: number; preset: string };
+type RouterRun = {
+  id: number;
+  name: string;
+  vlan_id: number;
+  preset: string;
+  router_name?: string;
+};
 
 const done = ["applied", "failed", "rolled_back", "undone", "expired"];
 
@@ -29,6 +35,39 @@ function useVlan2Run(kind: Vlan2Run["kind"]) {
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
 
+  // Come back to an applied (or running) change after a reload or a visit elsewhere, so
+  // its Undo stays reachable. Only the newest unfinished or applied run of this kind.
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const list = await apiJSON<Vlan2Run[]>(
+          "/api/network/vlan2/runs",
+          "GET",
+          undefined,
+          "Could not load runs",
+        );
+        if (!live) return;
+        const row = (list ?? []).find(
+          (x) => x.kind === kind && ["applied", "applying", "undoing"].includes(x.status),
+        );
+        if (!row) return;
+        setRun(
+          (prev) => prev ?? { ...row, changes: row.changes ?? [], findings: row.findings ?? [] },
+        );
+        if (row.status === "applying" || row.status === "undoing") {
+          stop.current = startPoll(() => void check(row.id), 2000);
+        }
+      } catch {
+        /* the card still works without it */
+      }
+    })();
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind]);
+
   async function check(id: number) {
     try {
       const list = await apiJSON<Vlan2Run[]>(
@@ -39,7 +78,12 @@ function useVlan2Run(kind: Vlan2Run["kind"]) {
       );
       const row = list.find((x) => x.id === id);
       if (!row) return;
-      setRun((prev) => ({ ...row, passphrase: prev?.passphrase }));
+      setRun((prev) => ({
+        ...row,
+        changes: row.changes ?? [],
+        findings: row.findings ?? [],
+        passphrase: prev?.passphrase,
+      }));
       if (done.includes(row.status)) {
         stop.current?.();
         stop.current = null;
@@ -114,6 +158,7 @@ function RunActions({
   body?: unknown;
 }) {
   const { run } = flow;
+  const [confirmUndo, setConfirmUndo] = useState(false);
   if (!run) return null;
   const working = run.status === "applying" || run.status === "undoing";
   return (
@@ -149,9 +194,15 @@ function RunActions({
       )}
       {run.status === "applied" && (
         <div className="ui-controls-row">
+          <Checkbox
+            label="I understand Undo restores the earlier setup and reloads the device's Wi-Fi or avahi, so clients may reconnect."
+            checked={confirmUndo}
+            onChange={setConfirmUndo}
+          />
           <Button
             variant="secondary"
             icon={<Undo2 size={15} />}
+            disabled={!confirmUndo}
             busy={flow.busy}
             onClick={() => void flow.undo(body)}
           >
@@ -183,6 +234,30 @@ function MDNSCard({ unlocked, routerRuns }: { unlocked: boolean; routerRuns: Rou
   const [source, setSource] = useState("");
   const [ack, setAck] = useState(false);
   const eligible = routerRuns.filter((r) => r.preset !== "guest" && r.preset !== "isolated");
+  const [installName, setInstallName] = useState("");
+  const [installing, setInstalling] = useState(false);
+  const [installMsg, setInstallMsg] = useState("");
+  const chosen = eligible.find((r) => String(r.id) === source);
+  const needsAvahi = flow.error.includes("avahi is not installed");
+  async function installAvahi() {
+    setInstalling(true);
+    setInstallMsg("");
+    try {
+      await apiJSON(
+        "/api/network/vlan2/mdns/install-avahi",
+        "POST",
+        { router_run_id: Number(source), confirm_name: installName.trim() },
+        "Could not install avahi",
+      );
+      setInstallMsg("Avahi installed. Preview the mDNS reflector again.");
+      setInstallName("");
+      flow.reset();
+    } catch (e) {
+      setInstallMsg(e instanceof Error ? e.message : "Could not install avahi");
+    } finally {
+      setInstalling(false);
+    }
+  }
   return (
     <Card
       icon={<Network size={18} />}
@@ -196,8 +271,8 @@ function MDNSCard({ unlocked, routerRuns }: { unlocked: boolean; routerRuns: Rou
         <div className="ui-stack">
           <p className="muted">
             Needs <code>avahi-nodbus-daemon</code> (recommended, no D-Bus needed) or{" "}
-            <code>avahi-daemon</code> installed on the router from Updates &gt; Packages first. This
-            card never installs it. Only the main network and the chosen VLAN are bridged. Not
+            <code>avahi-daemon</code> on the router. If it is missing, an Install button appears
+            after you press Preview. Only the main network and the chosen VLAN are bridged. Not
             offered for guest or isolated networks.
           </p>
           {!flow.run && (
@@ -234,6 +309,25 @@ function MDNSCard({ unlocked, routerRuns }: { unlocked: boolean; routerRuns: Rou
                 Preview mDNS reflector
               </Button>
               {flow.error && <Callout tone="error">{flow.error}</Callout>}
+              {needsAvahi && chosen && (
+                <div className="ui-stack">
+                  <p className="muted">
+                    Install <code>avahi-nodbus-daemon</code> from the router's own package feed (it
+                    needs internet on the router). Type the device name to confirm:{" "}
+                    <strong>{chosen.router_name ?? "the router"}</strong>.
+                  </p>
+                  <TextInput label="Device name" value={installName} onChange={setInstallName} />
+                  <Button
+                    variant="secondary"
+                    disabled={!installName.trim()}
+                    busy={installing}
+                    onClick={() => void installAvahi()}
+                  >
+                    Install avahi
+                  </Button>
+                </div>
+              )}
+              {installMsg && <div className="notice">{installMsg}</div>}
             </>
           )}
           <RunActions

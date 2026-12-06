@@ -179,3 +179,4 @@ Old plan.md section numbers stay valid for existing references, including code c
 - Add-device wizard and Add a device dialog name field now reads "What do you want to call this device?" (2026-12-06).
 - 2026-12-06 no-Wi-Fi router: setup plan skips Wi-Fi/rename when ignored or unused; hide-Wi-Fi menu always on; plain On/Off values. Lab UI retest pending.
 - Docs gate status fixed to code 2026-12-06 (docs/fix-feature-status): guest Wi-Fi on; bot-create, VLAN phase 2, swconfig, router setup closed.
+- VLAN2 Majors fixed 2026-12-06 (fix/vlan2-majors): runs + Undo restored after reload, Install avahi button, no duplicate mDNS rule, V10 works on DHCP-LAN AP, wwan uplink preferred; undo needs a tick. Lab retest then gate flip pending.

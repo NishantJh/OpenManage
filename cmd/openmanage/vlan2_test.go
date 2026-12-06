@@ -490,3 +490,79 @@ func TestVLAN2APGuestRefusesDnsmasqNotInstalled(t *testing.T) {
 		t.Fatalf("status=%q reason=%q", d.Status, d.Reason)
 	}
 }
+
+func TestVLAN2MDNSPlanSkipsExistingRule(t *testing.T) {
+	t.Parallel()
+	cfg := vlan2TestConfig()
+	cfg["firewall.iot_mdns"] = "rule"
+	cfg["firewall.iot_mdns.src"] = "iot"
+	cfg["firewall.iot_mdns.proto"] = "udp"
+	cfg["firewall.iot_mdns.dest_port"] = "5353"
+	cfg["firewall.iot_mdns.target"] = "ACCEPT"
+	input := vlan2TestInput(cfg)
+	findings := []vlanPlanFinding{}
+	d := vlanplan.PlanMDNSReflector(&input, "iot", &findings)
+	for _, c := range d.Changes {
+		if strings.Contains(c.Path, "iot_mdns_2") {
+			t.Fatalf("duplicate rule added: %s", c.Path)
+		}
+	}
+	if len(d.Changes) != 0 {
+		t.Fatalf("changes = %d, want 0 (rule already there)", len(d.Changes))
+	}
+}
+
+func TestVLAN2APGuestDHCPLanUsesAddress(t *testing.T) {
+	t.Parallel()
+	cfg := vlan2TestConfig()
+	delete(cfg, "network.lan.ipaddr")
+	delete(cfg, "network.lan.netmask")
+	cfg["network.lan.proto"] = "dhcp"
+	input := vlan2TestInput(cfg)
+	subnet, _ := vlanplan.ParseSubnet("192.168.99.0/24")
+	opts := vlanplan.APGuestOptions{Name: "guest", Subnet: subnet, SSID: "Guests", Encryption: "sae-mixed", WirelessBackhaul: true}
+	findings := []vlanPlanFinding{}
+	if d := vlanplan.PlanAPGuestZone(&input, opts, &findings); d.Status != "blocked" {
+		t.Fatalf("no address must stay blocked, got %q", d.Status)
+	}
+	input.Address = "192.168.2.130"
+	findings = []vlanPlanFinding{}
+	d := vlanplan.PlanAPGuestZone(&input, opts, &findings)
+	if d.Status != "ready" {
+		t.Fatalf("status = %q (%s)", d.Status, d.Reason)
+	}
+}
+
+func TestVLAN2APGuestUplinkPrefersWwan(t *testing.T) {
+	t.Parallel()
+	cfg := vlan2TestConfig()
+	cfg["network.wan"] = "interface"
+	cfg["network.wan.proto"] = "dhcp"
+	cfg["network.wwan"] = "interface"
+	cfg["network.wwan.proto"] = "dhcp"
+	cfg["firewall.zwan"] = "zone"
+	cfg["firewall.zwan.name"] = "wan"
+	cfg["firewall.zwan.network"] = "wan wan6"
+	cfg["firewall.zww"] = "zone"
+	cfg["firewall.zww.name"] = "wwanz"
+	cfg["firewall.zww.network"] = "wwan"
+	input := vlan2TestInput(cfg)
+	subnet, _ := vlanplan.ParseSubnet("192.168.99.0/24")
+	findings := []vlanPlanFinding{}
+	d := vlanplan.PlanAPGuestZone(&input, vlanplan.APGuestOptions{Name: "guest", Subnet: subnet, SSID: "G", Encryption: "sae-mixed", WirelessBackhaul: true}, &findings)
+	if d.Status != "ready" {
+		t.Fatalf("status = %q (%s)", d.Status, d.Reason)
+	}
+	masq := false
+	for _, c := range d.Changes {
+		if c.Path == "firewall.zww.masq" {
+			masq = true
+		}
+		if c.Path == "firewall.zwan.masq" {
+			t.Fatalf("NAT goes on the unused wan zone, not the wwan zone")
+		}
+	}
+	if !masq {
+		t.Fatalf("no NAT on the wwan zone")
+	}
+}
