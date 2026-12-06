@@ -92,6 +92,7 @@ import {
   isFree,
   isGroupConnected,
   joinRooms,
+  lShapeParts,
   latch,
   placeDots,
   placedAt,
@@ -834,6 +835,23 @@ export default function MapPage({
     setSel({ kind: "room", id });
     setFocusRoom(id);
   }
+  // One click adds an L-shaped room: two joined rectangles the user can then resize by part.
+  function addLRoom() {
+    const id = "r" + Date.now().toString(36),
+      n = view.rooms.length + 1,
+      x = Math.min(MAX - 12 * FT, Math.max(0, ...view.rooms.map((r) => r.x + r.w)));
+    const walls = roomWallsForDefault(plan.default_wall);
+    const parts = lShapeParts(id, "Room " + n, x, 0).map((p) => ({
+      ...p,
+      ...(activeFloor ? { floor: activeFloor } : {}),
+      ...(walls ? { walls } : {}),
+    }));
+    change({ ...plan, rooms: [...plan.rooms, ...parts] });
+    setEditing(true);
+    setTool("select");
+    setSel({ kind: "room", id: parts[0].id });
+    setFocusRoom(parts[0].id);
+  }
   async function applyAllWalls(scope: WallScope, material: WallMaterial) {
     const preview = planBulkWallChange(view.rooms, scope, material, firstFloor);
     if (preview.walls === 0) return;
@@ -1365,6 +1383,7 @@ export default function MapPage({
                 done,
                 unplaced,
                 placeDevice,
+                addLRoom,
               }}
               retry={() => void retry()}
               showPicture={() => setSel(null)}

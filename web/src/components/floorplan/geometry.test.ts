@@ -511,3 +511,12 @@ describe("clusterDots", () => {
     expect(r.singles).toHaveLength(3);
   });
 });
+
+describe("lShapeParts", () => {
+  it("makes two touching parts that form one connected group", async () => {
+    const { lShapeParts, isGroupConnected, roomGroups } = await import("./geometry");
+    const parts = lShapeParts("rx", "Hall", 0, 0) as never[];
+    expect(isGroupConnected(parts)).toBe(true);
+    expect(roomGroups(parts)).toHaveLength(1);
+  });
+});

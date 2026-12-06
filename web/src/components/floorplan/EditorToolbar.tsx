@@ -2,6 +2,7 @@ import {
   DoorOpen,
   Minus,
   Image as ImageIcon,
+  CornerDownRight,
   MousePointer2,
   Redo2,
   Square,
@@ -30,6 +31,7 @@ export default function EditorToolbar({
   done,
   unplaced,
   placeDevice,
+  addLRoom,
   showPicture,
 }: {
   tool: Tool;
@@ -46,6 +48,7 @@ export default function EditorToolbar({
   done: () => void;
   unplaced: Device[];
   placeDevice: (id: string) => void;
+  addLRoom: () => void;
   showPicture: () => void;
 }) {
   const text =
@@ -76,6 +79,14 @@ export default function EditorToolbar({
           icon={<Square size={15} />}
         >
           Draw room
+        </Button>
+        <Button
+          variant="secondary"
+          title="Add an L-shaped room; drag its two parts to reshape it"
+          onClick={addLRoom}
+          icon={<CornerDownRight size={15} />}
+        >
+          L-shaped room
         </Button>
         <Button
           variant="secondary"
