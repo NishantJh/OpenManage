@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ConfigChangeBatchRecord } from "../types";
 import {
   applyProgressSteps,
   boolOptionLabels,
@@ -8,6 +9,7 @@ import {
   isStaleConfigError,
   niceLabel,
   uniqueChanges,
+  reviewTitle,
 } from "./settingsHelpers";
 
 describe("settingsHelpers", () => {
@@ -98,6 +100,29 @@ describe("settingsHelpers", () => {
       "wireless.default_radio0.disabled",
       "wireless.default_radio0.ssid",
     ]);
+  });
+
+  it("titles the review drawer without a zero count", () => {
+    expect(reviewTitle({ applyPhase: "idle", preview: null, totalCount: 0 })).toBe(
+      "Review changes",
+    );
+    expect(reviewTitle({ applyPhase: "idle", preview: null, totalCount: 1 })).toBe(
+      "Review 1 change",
+    );
+    expect(reviewTitle({ applyPhase: "idle", preview: null, totalCount: 3 })).toBe(
+      "Review 3 changes",
+    );
+    const undo = (count: number) =>
+      ({
+        undo_of: 1,
+        changes: Array.from({ length: count }, () => ({})),
+      }) as unknown as ConfigChangeBatchRecord;
+    expect(reviewTitle({ applyPhase: "idle", preview: undo(1), totalCount: 0 })).toBe(
+      "Undo last change",
+    );
+    expect(reviewTitle({ applyPhase: "idle", preview: undo(2), totalCount: 0 })).toBe(
+      "Undo 2 changes",
+    );
   });
 
   it("detects stale-config 409 while ignoring busy-device 409", () => {

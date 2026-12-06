@@ -417,6 +417,26 @@ describe("OB5 SqmTunerCard and dark gate parity", () => {
 
     expect(currentUploadFromSettings(deviceSettings)).toBe(20000);
 
+    const namedSettings: DeviceSettings = {
+      ...deviceSettings,
+      packages: {
+        sqm: {
+          version: "1",
+          sections: [
+            {
+              name: "eth1",
+              type: "queue",
+              options: [
+                { name: "download", value: "90000", secret: false },
+                { name: "upload", value: "18000", secret: false },
+              ],
+            },
+          ],
+        },
+      },
+    };
+    expect(currentUploadFromSettings(namedSettings)).toBe(18000);
+
     const lockedDefaultHtml = renderToStaticMarkup(
       createElement(DeviceSettingsPage, {
         devices: [routerDevice, apDevice],

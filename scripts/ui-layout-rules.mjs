@@ -327,5 +327,23 @@ export function inspect(expectedTitle) {
       }
     }
   }
+  // (q) dialog action rows keep a gap under the field above. A button inside a dialog that sits
+  // less than 12 px below an input, select, textarea or password box it overlaps horizontally
+  // (flush or overlapping) is a finding: the Confirm-under-password regression.
+  for (const dlg of document.querySelectorAll("[role='dialog'], .ui-modal")) {
+    if (!vis(dlg)) continue;
+    const fields = [...dlg.querySelectorAll(".ui-input, .ui-select, textarea, .ui-pw-wrap")].filter(vis);
+    for (const btn of dlg.querySelectorAll("button, .ui-btn")) {
+      if (!vis(btn) || btn.closest(".ui-pw-wrap") || btn.closest(".ui-modal-head")) continue;
+      const b = btn.getBoundingClientRect();
+      for (const f of fields) {
+        const r = f.getBoundingClientRect();
+        if (b.left >= r.right || r.left >= b.right) continue; // not stacked
+        if (b.bottom <= r.top) continue; // button above the field
+        if (b.top - r.bottom < 12 && b.top >= r.top)
+          out.push(`dialog button too close to field (${Math.round(b.top - r.bottom)}px): ${label(btn)} under ${label(f)}`);
+      }
+    }
+  }
   return [...new Set(out)];
 }

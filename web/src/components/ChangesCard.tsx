@@ -6,12 +6,20 @@ import { STATE_REFRESHED_EVENT } from "../stateRefresh";
 import type { ConfigCheckProblem, DeviceChange, Role } from "../types";
 import { Button, Callout, Card, EmptyState, ListRow, StatusPill, timeAgo } from "./ui";
 
-// uniqueRows collapses the per-radio copies of one change. Rows from one read share the same
-// device and time, and the radio copies share the same summary.
-function uniqueRows(changes: DeviceChange[]): DeviceChange[] {
+// plainSummary hides a UCI path from Simple mode. A secret SQM change becomes one plain
+// sentence; other secret changes stay generic. Expert keeps the server's summary.
+export function plainSummary(summary: string): string {
+  if (/sqm\.[a-z0-9_@[\]-]+/i.test(summary)) return "Smart queue settings changed";
+  if (summary.includes("(value not shown)")) return "A setting changed";
+  return summary;
+}
+
+// groupRows collapses the per-key and per-radio copies of one change set. Rows from one read
+// share the device and time; Simple mode groups by the plain sentence.
+export function groupRows(changes: DeviceChange[], simple: boolean): DeviceChange[] {
   const seen = new Set<string>();
   return changes.filter((c) => {
-    const key = c.device_id + "|" + c.at + "|" + c.summary;
+    const key = c.device_id + "|" + c.at + "|" + (simple ? plainSummary(c.summary) : c.summary);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -25,10 +33,12 @@ export default function ChangesCard({
   deviceId,
   role,
   limit = 20,
+  simple = false,
 }: {
   deviceId?: string;
   role: Role;
   limit?: number;
+  simple?: boolean;
 }) {
   const { version } = useNetworkState();
   const [changes, setChanges] = useState<DeviceChange[] | null>(null);
@@ -74,7 +84,7 @@ export default function ChangesCard({
     }
   }
 
-  const rows = uniqueRows(changes ?? []);
+  const rows = groupRows(changes ?? [], simple);
   const firstNew = new Set<string>();
   const keepRow = new Set<number>();
   for (const c of rows) {
@@ -121,7 +131,7 @@ export default function ChangesCard({
               title={
                 <span className="ui-cluster">
                   {c.outside && !c.reviewed && <StatusPill tone="warn">New</StatusPill>}
-                  <span>{c.summary}</span>
+                  <span>{simple ? plainSummary(c.summary) : c.summary}</span>
                 </span>
               }
               subtitle={

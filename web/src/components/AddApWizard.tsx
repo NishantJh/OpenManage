@@ -30,6 +30,7 @@ type WizardWiring = {
   uplink_name: string;
   uplink_port: string;
   local_port: string;
+  detected_uplink?: "wired" | "wireless" | "";
 };
 const insecurePage =
   typeof location !== "undefined" &&
@@ -97,8 +98,9 @@ export default function AddApWizard({
     ),
     [switches, setSwitches] = useState<NetworkSwitch[]>([]),
     [plugTarget, setPlugTarget] = useState(""),
+    [detectedUplink, setDetectedUplink] = useState<"wired" | "wireless" | "">(""),
     [plugPort, setPlugPort] = useState(""),
-    [dhcpHost, setDhcpHost] = useState(existing?.dhcp_host ?? false),
+    [dhcpChoice, setDhcpChoice] = useState<boolean | null>(existing?.dhcp_host ?? null),
     [password, setPassword] = useState(""),
     [trusted, setTrusted] = useState(false),
     [busy, setBusy] = useState(false),
@@ -106,8 +108,32 @@ export default function AddApWizard({
     [meshGroups, setMeshGroups] = useState<MeshGroupList | null>(initialMeshGroups ?? null),
     [chosenMeshSteps, setChosenMeshSteps] = useState<MeshGroupStep[]>([]),
     [meshHandoffIdx, setMeshHandoffIdx] = useState<number | null>(null);
+  // OpenWrt routers run dnsmasq DHCP by default, so a router starts ticked; an access point
+  // does not. Once the user chooses, their choice stays.
+  const dhcpHost = dhcpChoice ?? role === "router";
+  const setDhcpHost = (v: boolean) => setDhcpChoice(v);
   const wantsRadius = radiusOn && alsoRadius;
   const isAp = role === "access_point";
+  // Cabled = what the device itself reported (uplink probe at add time); the "Plugged into"
+  // answer only fills in when nothing was detected.
+  const cabled = detectedUplink ? detectedUplink === "wired" : Boolean(plugTarget);
+  useEffect(() => {
+    if (!added?.id || !isAp || step < meshStep) return;
+    let alive = true;
+    void apiJSON<WizardWiring>(
+      "/api/devices/" + encodeURIComponent(added.id) + "/wiring",
+      "GET",
+      undefined,
+      "Could not read the wiring",
+    )
+      .then((w) => {
+        if (alive) setDetectedUplink(w.detected_uplink ?? "");
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [added?.id, isAp, step]); // eslint-disable-line react-hooks/exhaustive-deps
   const showMeshStep = isAp && isMeshStepVisible(meshGroups);
   const meshStep = 4;
   const radiusStep = isAp ? (showMeshStep ? 5 + chosenMeshSteps.length : 4) : 3;
@@ -493,7 +519,7 @@ export default function AddApWizard({
               exactly this key.
             </small>
           </div>
-          <Field label="Device name (what you want to call it)" help="Optional.">
+          <Field label="What do you want to call this device?" help="Optional.">
             <TextInput
               value={name}
               onChange={setName}
@@ -596,7 +622,7 @@ export default function AddApWizard({
       {step === meshStep && showMeshStep && added && (
         <AddWizardMeshStep
           device={added}
-          cablePresent={Boolean(plugTarget)}
+          cablePresent={cabled}
           role={userRole}
           simple={simple}
           finishLabel={wantsRadius ? "Continue to RADIUS" : "Finish"}

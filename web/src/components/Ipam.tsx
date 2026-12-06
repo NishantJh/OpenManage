@@ -23,6 +23,7 @@ import {
 import StateFreshness from "./StateFreshness";
 import UserFactLine from "./UserFactLine";
 import RouterRequiredCard from "./RouterRequiredCard";
+import DhcpHostPicker from "./DhcpHostPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MoreHorizontal, Network } from "lucide-react";
 import { apiJSON } from "../api";
@@ -540,6 +541,9 @@ export default function Ipam({
               {n}
             </Callout>
           ))}
+          {isAdmin && !apOnly && view && routers.length === 0 && (
+            <DhcpHostPicker onChanged={() => void load()} />
+          )}
           <IpamCheckQueue
             isAdmin={isAdmin}
             apOnly={apOnly}
@@ -915,6 +919,9 @@ export default function Ipam({
                   title="No router is marked as handing out addresses yet."
                   action={<Button onClick={() => changeTab("overview")}>Check my DHCP</Button>}
                 />
+              )}
+              {isAdmin && !apOnly && view && routers.length === 0 && (
+                <DhcpHostPicker onChanged={() => void load()} />
               )}
               {isAdmin && routers.length > 0 && (
                 <div ref={formRef} className="ipam-gap-3">
