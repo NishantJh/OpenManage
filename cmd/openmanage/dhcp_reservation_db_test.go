@@ -126,6 +126,12 @@ func TestReservationOnlyOnDHCPHost(t *testing.T) {
 	db := newEnrollmentTestDB(t)
 	deviceID, userID := seedDeviceAndUser(t, db)
 	ctx := context.Background()
+	// With another device holding the router role and DHCP host flag the install is in router mode, so the
+	// non-router device under test is refused by the DHCP-host rule (422), not by AP-only
+	// mode (409 router_required).
+	if _, err := db.Exec(ctx, "INSERT INTO devices(name,address,role,dhcp_host) VALUES('real-router','192.168.1.254','router',true)"); err != nil {
+		t.Fatal(err)
+	}
 	a := &app{db: db}
 	key, _ := encryptionKey()
 
