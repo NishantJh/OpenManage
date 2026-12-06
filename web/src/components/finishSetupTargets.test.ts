@@ -21,12 +21,13 @@ const control: Record<string, { file: string; marker: string }> = {
 };
 
 describe("finish setup targets", () => {
-  const items = finishSetupItems(null, null, null, null);
+  const items = finishSetupItems({ enabled: true } as never, null, null, null);
   for (const i of items) {
     it(i.key + " opens a page with the setup control", () => {
       const u = new URL(i.to, "http://x");
       expect(pages.some((p) => p.path === u.pathname)).toBe(true);
       const c = control[i.key];
+
       expect(src(c.file)).toContain(c.marker);
       if (u.pathname === "/preferences") {
         const tab = u.searchParams.get("tab");
@@ -48,11 +49,18 @@ describe("finish setup targets", () => {
 describe("finish setup ticks read real config", () => {
   const done = (key: string, ...a: Parameters<typeof finishSetupItems>) =>
     finishSetupItems(...a).find((i) => i.key === key)!.done;
-  it("alerts: any destination, alert target or digest ticks it", () => {
-    expect(done("alerts", null, [{}], null, null)).toBe(true);
-    expect(done("alerts", { alert_destination_id: "x" } as never, [], null, null)).toBe(true);
-    expect(done("alerts", { digest_enabled: true } as never, [], null, null)).toBe(true);
-    expect(done("alerts", {} as never, [], null, null)).toBe(false);
+  it("alerts: needs checks on and a channel; links to the missing half", () => {
+    const get = (mon: object, chats: unknown[]) =>
+      finishSetupItems(mon as never, chats, null, null).find((i) => i.key === "alerts")!;
+    expect(get({ enabled: true }, [{}]).done).toBe(true);
+    expect(get({ enabled: true, alert_destination_id: "x" }, []).done).toBe(true);
+    expect(get({ enabled: false }, [{}]).done).toBe(false);
+    expect(get({ enabled: false }, [{}]).to).toContain("tab=schedules");
+    expect(get({ enabled: true }, []).to).toContain("tab=notifications");
+  });
+  it("the checks link lands on the checks card", () => {
+    expect(src("MonitoringScheduleCard.tsx")).toContain('focusId="monitoring-schedule"');
+    expect(settings).toContain("<MonitoringScheduleCard");
   });
   it("map: image, room or placement ticks it", () => {
     const plan = (o: object) => ({ rooms: [], placements: [], ...o }) as never;

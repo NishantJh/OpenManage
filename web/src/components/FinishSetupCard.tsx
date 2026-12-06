@@ -45,13 +45,17 @@ export function finishSetupItems(
     {
       key: "alerts",
       label: "Get told when something breaks",
-      hint: "Pick where messages go, like Telegram.",
-      to: "/preferences?tab=notifications",
-      // Any notification channel counts, enabled or not: the person already set it up.
+      // A message needs both: automatic checks running (Settings > Schedules) and a place to
+      // send it (Settings > Notifications). Point at whichever half is missing.
+      hint: !mon?.enabled
+        ? "Turn on automatic checks, then pick where messages go, like Telegram."
+        : "Checks are on. Now pick where messages go, like Telegram.",
+      to: !mon?.enabled
+        ? "/preferences?tab=schedules&focus=monitoring-schedule"
+        : "/preferences?tab=notifications",
       done:
-        Boolean(mon?.alert_destination_id) ||
-        Boolean(mon?.digest_enabled) ||
-        Boolean(chats && chats.length > 0),
+        Boolean(mon?.enabled) &&
+        (Boolean(mon?.alert_destination_id) || Boolean(chats && chats.length > 0)),
     },
     {
       key: "map",
