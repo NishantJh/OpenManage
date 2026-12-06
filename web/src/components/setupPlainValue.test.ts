@@ -8,6 +8,7 @@ describe("plainPlanValue", () => {
   });
   it("turns switches into On/Off and keeps other values", () => {
     expect(plainPlanValue("dhcp.lan.ignore", "1")).toBe("On");
+    expect(plainPlanValue("firewall.@defaults[0].flow_offloading", "1")).toBe("On");
     expect(plainPlanValue("network.lan.ipaddr", "1")).toBe("1");
   });
 });
