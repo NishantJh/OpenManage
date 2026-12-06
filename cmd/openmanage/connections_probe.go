@@ -222,11 +222,6 @@ func parsePortProbeSend(out string) probeSend {
 // skipped). swconfig ARL entries are used only when the bridge table shows nothing but CPU or
 // conduit ports, and are prefixed as `swN:<port>` so they cannot collide with kernel port
 // names. Multicast, local and permanent entries are skipped.
-func parsePortProbeFDB(text string) map[string]string {
-	fdb, _ := parsePortProbeFDBAndLLDP(text)
-	return fdb
-}
-
 func parsePortProbeFDBAndLLDP(text string) (map[string]string, []lldpPeer) {
 	type arlBlock struct {
 		prefix  string

@@ -52,7 +52,7 @@ func TestPortProbeSendOperationTriesBusyBoxPingFirst(t *testing.T) {
 }
 
 func TestParsePortProbeFDBShapes(t *testing.T) {
-	out := parsePortProbeFDB(`brport lan2 1
+	out, _ := parsePortProbeFDBAndLLDP(`brport lan2 1
 @@bridge br-lan
 aa:bb:cc:00:00:01 dev lan1 master br-lan
 aa:bb:cc:00:00:02 dev wlan0 self
@@ -85,7 +85,7 @@ func TestParsePortProbeFDBSwconfigFallback(t *testing.T) {
 	t.Parallel()
 	// When bridge fdb only sees the CPU/conduit port (e.g. eth0.1), swconfig ARL fills in
 	// swN:<port> entries so they cannot collide with kernel interface names.
-	conduitOnly := parsePortProbeFDB(`conduit eth0
+	conduitOnly, _ := parsePortProbeFDBAndLLDP(`conduit eth0
 @@bridge br-lan
 aa:bb:cc:00:00:01 dev eth0.1 master br-lan
 @@arl switch0
@@ -106,7 +106,7 @@ Port 3: MAC aa:bb:cc:00:00:02 VID 1
 	}
 
 	// Non-br-lan bridge name is also filtered out of bridge fdb entries.
-	customBridge := parsePortProbeFDB(`brport lan3 2
+	customBridge, _ := parsePortProbeFDBAndLLDP(`brport lan3 2
 @@bridge br-xyz
 aa:bb:cc:00:00:10 dev br-xyz master br-xyz
 aa:bb:cc:00:00:11 dev lan4 master br-xyz
