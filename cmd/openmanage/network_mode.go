@@ -93,6 +93,11 @@ func deriveNetworkMode(devices []networkModeDevice, cfgs map[string]uciConfig, u
 			info.Reason = "A device has no stored configuration yet, so its role cannot be checked; router mode is kept until it is read."
 			return info
 		}
+		// Stock OpenWrt keeps wan/wan6 sections even on a plain AP. A device whose own LAN is
+		// a DHCP client gets its address from another device, so it cannot be the router.
+		if cfg["network.lan.proto"] == "dhcp" {
+			continue
+		}
 		if cfgHasWAN(cfg) || cfgServesDHCP(cfg) {
 			info.RouterID = d.ID
 			info.Reason = "A device looks like a router but has no role; answer the role question first."

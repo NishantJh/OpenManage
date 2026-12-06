@@ -151,3 +151,29 @@ func TestAPLANSubnetList(t *testing.T) {
 		t.Errorf("got %+v %v", s, ok)
 	}
 }
+
+func TestAPDHCPSubnet(t *testing.T) {
+	dhcp := uciConfig{"network.lan.proto": "dhcp"}
+	if got := apDHCPSubnet(dhcp, "192.168.2.130"); got != "192.168.2.0/24" {
+		t.Fatalf("got %q", got)
+	}
+	for _, c := range []struct {
+		cfg  uciConfig
+		addr string
+	}{
+		{uciConfig{"network.lan.proto": "static"}, "192.168.2.130"},
+		{dhcp, "8.8.8.8"},
+		{dhcp, "fe80::1"},
+		{dhcp, "ap.local"},
+	} {
+		if got := apDHCPSubnet(c.cfg, c.addr); got != "" {
+			t.Fatalf("%v %q: got %q", c.cfg, c.addr, got)
+		}
+	}
+}
+
+func TestSweepCommandNoFractionalSleep(t *testing.T) {
+	if strings.Contains(sweepCommand("192.168.1"), "sleep 0.") {
+		t.Fatal("BusyBox sleep rejects fractions")
+	}
+}
