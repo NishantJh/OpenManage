@@ -54,6 +54,7 @@ type practiceDevice struct {
 	Cfg        uciConfig
 	Status     string
 	LastSeen   *time.Time
+	WifiAbsent bool // the user hides Wi-Fi warnings for this device
 }
 
 var severityRank = map[string]int{"problem": 0, "warning": 1, "note": 2}
@@ -73,7 +74,12 @@ func analyzePractice(devices []practiceDevice) practiceReport {
 			t := d.CapturedAt
 			report.OldestSnap = &t
 		}
-		report.Findings = append(report.Findings, practiceChecks(d)...)
+		for _, f := range practiceChecks(d) {
+			if d.WifiAbsent && isWifiPracticeCode(f.Code) {
+				continue
+			}
+			report.Findings = append(report.Findings, f)
+		}
 	}
 	sort.SliceStable(report.Findings, func(i, j int) bool {
 		a, b := report.Findings[i], report.Findings[j]
@@ -329,7 +335,7 @@ func (a *app) practiceDismiss(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) loadPracticeDevices(ctx context.Context, key []byte) ([]practiceDevice, int, string) {
-	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.role, d.status, d.last_seen_at
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.role, d.status, d.last_seen_at, d.wifi_absent
 		FROM devices d JOIN device_credentials c ON c.device_id=d.id
 		ORDER BY d.name`)
 	if err != nil {
@@ -339,7 +345,7 @@ func (a *app) loadPracticeDevices(ctx context.Context, key []byte) ([]practiceDe
 	var ids []string
 	for rows.Next() {
 		var d practiceDevice
-		if err := rows.Scan(&d.ID, &d.Name, &d.Role, &d.Status, &d.LastSeen); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.Role, &d.Status, &d.LastSeen, &d.WifiAbsent); err != nil {
 			rows.Close()
 			return nil, http.StatusInternalServerError, "could not read devices"
 		}
@@ -360,4 +366,9 @@ func (a *app) loadPracticeDevices(ctx context.Context, key []byte) ([]practiceDe
 		}
 	}
 	return devices, 0, ""
+}
+
+// isWifiPracticeCode marks the findings that are about Wi-Fi, which the user hides per device.
+func isWifiPracticeCode(code string) bool {
+	return strings.HasPrefix(code, "wifi_") || strings.HasPrefix(code, "mesh_")
 }

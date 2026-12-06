@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"sort"
 	"strconv"
 	"strings"
@@ -71,6 +72,21 @@ type setupAnswers struct {
 	Mesh          bool   `json:"mesh"`           // this AP will join a mesh; all nodes need one full wpad
 	UplinkInWAN   bool   `json:"uplink_in_wan"`  // an AP cabled into its WAN port
 	UplinkChecked bool   `json:"uplink_checked"` // false: the check has not been made
+	WifiAbsent    bool   `json:"-"`              // the user hides Wi-Fi for this device; set from the device row
+}
+
+// wifiPlanned says whether setup may touch Wi-Fi at all. It does not when the user marked the device
+// as having no (used) Wi-Fi, or when the device is already set up (adopt mode) and none of its
+// access-point networks is switched on: enabling or rewriting a network someone switched off is
+// never setup's call.
+func (b *planBuilder) wifiPlanned(in setupAnswers) bool {
+	if in.WifiAbsent {
+		return false
+	}
+	if b.plan.Mode == setupFresh {
+		return true
+	}
+	return len(apNetworks(b.cfg)) > 0 || len(apNetworksOrAll(b.cfg)) == 0
 }
 
 // isFreshDevice applies the fingerprint of section 6.1: hostname OpenWrt, LAN 192.168.1.1, no
@@ -150,6 +166,10 @@ func buildSetupPlan(role string, cfg uciConfig, userPackages int, in setupAnswer
 
 func (b *planBuilder) system(in setupAnswers) {
 	host, changed := setupHostname(in.Name)
+	if cur := b.cfg["system.@system[0].hostname"]; b.plan.Mode == setupAdopt && cur != "" && cur != "OpenWrt" {
+		b.keep("Device name "+cur, "Already named; setup never renames a device.")
+		host = cur
+	}
 	if host == "" {
 		b.plan.Needs = append(b.plan.Needs, "name")
 	} else {
@@ -180,10 +200,18 @@ func (b *planBuilder) accessPoint(in setupAnswers) {
 	if !in.UplinkChecked {
 		b.plan.Notes = append(b.plan.Notes, "The uplink port has not been checked yet: the cable to your network must be in a LAN port.")
 	}
-	b.radios(in)
-	b.networks(in)
-	b.roaming(in)
+	if b.wifiPlanned(in) {
+		b.radios(in)
+		b.networks(in)
+		b.roaming(in)
+	} else {
+		b.wifiSkipped()
+	}
 	b.apNetwork(in)
+}
+
+func (b *planBuilder) wifiSkipped() {
+	b.keep("Wi-Fi", "Not used on this device, so setup leaves it as it is.")
 }
 
 // radios sets country, channels and widths per radio from the band rules (section 4.2).
@@ -257,7 +285,7 @@ func htmodeFor(current, band string, width int) string {
 
 // networks creates the home Wi-Fi on a fresh device. In adopt mode it keeps what exists.
 func (b *planBuilder) networks(in setupAnswers) {
-	existing := apNetworks(b.cfg)
+	existing := apNetworksOrAll(b.cfg)
 	if b.plan.Mode == setupAdopt && len(existing) > 0 {
 		b.keep("Wi-Fi networks already on this device", "Adopt mode: shown and kept; only missing items are added.")
 		return
@@ -281,12 +309,18 @@ func (b *planBuilder) networks(in setupAnswers) {
 
 // roaming turns on 11k and 11v when wpad can do them, and leaves 11r off for one access point.
 func (b *planBuilder) roaming(in setupAnswers) {
+	if len(apNetworksOrAll(b.cfg)) == 0 {
+		return // no network to tune, so no package hint either
+	}
 	if !in.FullWpad {
 		b.plan.Notes = append(b.plan.Notes, "Fast-roaming options need a full wpad package. Setup still works without; the Wi-Fi package upgrade is a separate click.")
 		return
 	}
 	for _, name := range apNetworksOrAll(b.cfg) {
 		p := "wireless." + name + "."
+		if b.plan.Mode == setupAdopt && b.cfg[p+"disabled"] == "1" {
+			continue // a network someone switched off stays untouched
+		}
 		g := "Wi-Fi network " + name
 		b.set(g, "Neighbour reports (11k)", p+"ieee80211k", "1", "Helps phones pick a better access point.")
 		b.set(g, "Steering hints (11v)", p+"bss_transition", "1", "Lets the network suggest a better access point.")
@@ -381,9 +415,13 @@ func (b *planBuilder) router(in setupAnswers) {
 	b.plan.Notes = append(b.plan.Notes, "The device password is made at apply time and shown once.")
 	b.keep("Firewall defaults and SSH on the home network only", "Nothing is opened to the internet.")
 	if in.Country != "" || len(uciSections(b.cfg, "wireless", "wifi-device")) > 0 {
-		b.radios(in)
-		b.networks(in)
-		b.roaming(in)
+		if b.wifiPlanned(in) {
+			b.radios(in)
+			b.networks(in)
+			b.roaming(in)
+		} else {
+			b.wifiSkipped()
+		}
 	}
 }
 
@@ -487,4 +525,13 @@ func setupHostname(name string) (host string, changed bool) {
 		host = strings.Trim(host[:63], "-")
 	}
 	return host, host != name
+}
+
+// deviceWifiAbsent reads the user's "hide Wi-Fi" flag; a read error counts as not set.
+func (a *app) deviceWifiAbsent(ctx context.Context, id string) bool {
+	var absent bool
+	if a.db.QueryRow(ctx, `SELECT wifi_absent FROM devices WHERE id=$1`, id).Scan(&absent) != nil {
+		return false
+	}
+	return absent
 }

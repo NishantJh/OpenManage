@@ -159,6 +159,7 @@ func (a *app) previewSetupPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.FullWpad = in.FullWpad || fullWpad
+	in.WifiAbsent = a.deviceWifiAbsent(r.Context(), id)
 	if in.GatewayDNS == "" && role == setupRoleAP {
 		in.GatewayDNS = a.routerAddress(r.Context(), sc.Cfg, in.Address)
 	}

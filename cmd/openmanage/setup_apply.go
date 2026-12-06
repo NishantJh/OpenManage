@@ -214,6 +214,7 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.FullWpad = in.FullWpad || fullWpad
+	in.WifiAbsent = a.deviceWifiAbsent(ctx, id)
 	if in.GatewayDNS == "" {
 		in.GatewayDNS = a.routerAddress(ctx, cfg, in.Address)
 	}
@@ -550,6 +551,7 @@ func (a *app) setupLeftovers(ctx context.Context, deviceID, role string, in setu
 		return nil, "could not read the stored packages"
 	}
 	in.FullWpad = in.FullWpad || fullWpad
+	in.WifiAbsent = a.deviceWifiAbsent(ctx, deviceID)
 	if in.GatewayDNS == "" {
 		in.GatewayDNS = a.routerAddress(ctx, cfg, in.Address)
 	}
