@@ -3369,6 +3369,18 @@ td:nth-child(4) {
 .roaming-nowrap {
   white-space: nowrap;
 }
+.channel-quiet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 220px));
+  gap: 12px;
+  align-items: end;
+}
+.channel-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
 .wifi-roaming .roaming-network {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

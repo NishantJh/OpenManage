@@ -1,11 +1,10 @@
-import { shortTime } from "./ui";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Radio, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { AutoChannelRadar, AutoChannelRadio, AutoChannelStatus } from "../types";
 import { radarLine } from "./radarLine";
 import { DfsRulesCard } from "./DfsRulesCard";
-import { Button, Callout, Checkbox, Field, TextInput } from "./ui";
+import { Button, Callout, Checkbox, Field, StatusPill, TextInput, shortTime } from "./ui";
 import { useAutoChannelPreview } from "./useAutoChannelPreview";
 
 const bandLabel: Record<string, string> = { "5g": "5 GHz", "6g": "6 GHz" };
@@ -17,29 +16,47 @@ const actionText: Record<string, string> = {
   change: "Will change",
   skip: "Left alone",
 };
+const actionTone: Record<string, "ok" | "warn" | "mute"> = {
+  keep: "ok",
+  change: "warn",
+  waiting: "warn",
+  deferred: "warn",
+  cooldown: "mute",
+  skip: "mute",
+};
 const DROP_WARNING =
   "Devices connected to a radio lose Wi-Fi for a few seconds each time its channel changes, and for about a minute on a DFS channel (if you allow DFS). This can happen at any hour unless you set quiet hours. SSIDs and passwords never change.";
 
 function RadioRow({ r, radar }: { r: AutoChannelRadio; radar?: AutoChannelRadar[] }) {
   return (
-    <div className="roaming-network">
+    <article className="roaming-net-card">
       <div className="roaming-head">
         <b>{r.device_name}</b>
-        <small>
-          {bandLabel[r.band] ?? r.band} · channel {r.channel || "?"}
-          {r.action === "change" && r.target ? ` → ${r.target}` : ""}
-        </small>
-        <span className="status">
-          <i />
+        <StatusPill tone={actionTone[r.action] ?? "mute"}>
           {actionText[r.action] ?? r.action}
+        </StatusPill>
+      </div>
+      <div className="roaming-metrics">
+        <span className="roaming-metric">
+          <span className="roaming-metric-label">Band</span>
+          <b>{bandLabel[r.band] ?? r.band}</b>
+        </span>
+        <span className="roaming-metric">
+          <span className="roaming-metric-label">Channel</span>
+          <b>
+            {r.channel || "?"}
+            {r.action === "change" && r.target ? ` → ${r.target}` : ""}
+          </b>
         </span>
       </div>
-      {r.reason && <small>{r.reason}</small>}
-      {r.dfs_note && <small>{r.dfs_note}</small>}
+      {r.reason && <p>{r.reason}</p>}
+      {r.dfs_note && <small className="muted">{r.dfs_note}</small>}
       {radar?.map((ev) => (
-        <small key={ev.channel}>{radarLine(ev)}</small>
+        <small className="muted" key={ev.channel}>
+          {radarLine(ev)}
+        </small>
       ))}
-    </div>
+    </article>
   );
 }
 
@@ -131,7 +148,7 @@ export default function AutoChannel({
     return (
       <div className="table-card wifi-roaming">
         {error ? (
-          <div className="error">{error}</div>
+          <Callout tone="error">{error}</Callout>
         ) : (
           <div className="table-meta">
             <span>Loading…</span>
@@ -175,100 +192,102 @@ export default function AutoChannel({
           {unlocked && dfs ? "3 minute" : "60 second"} automatic rollback.
         </span>
       </div>
-      {(error || checkState.error) && <div className="error">{error || checkState.error}</div>}
+      {(error || checkState.error) && (
+        <Callout tone="error">{error || checkState.error}</Callout>
+      )}
       {checkState.checking && (
-        <div className="notice">
-          <Info size={14} /> Checking every radio. This can take a few minutes; you can leave this
-          page and the result is kept.
-        </div>
+        <Callout tone="info" icon={<Info size={14} />}>
+          Checking every radio. This can take a few minutes; you can leave this page and the result
+          is kept.
+        </Callout>
       )}
       <Callout tone="warn" icon={<AlertTriangle size={14} />}>
         {DROP_WARNING}
       </Callout>
       {st.paused && on && (
-        <div className="notice">
-          <Info size={14} /> {st.paused}
-        </div>
+        <Callout tone="info" icon={<Info size={14} />}>
+          {st.paused}
+        </Callout>
       )}
-      <div className="roaming-network">
-        <Checkbox
-          checked={dfs}
-          onChange={setDfs}
-          disabled={busy}
-          label={
-            unlocked
-              ? "Allow DFS channels (5 GHz radar channels; also lets the device Settings tab pick them; the radio is silent for about a minute while it checks for radar)"
-              : "Allow DFS channels (5 GHz radar channels; the radio is silent for about a minute while it checks for radar)"
-          }
-        />
-        {unlocked && noRules && (
-          <small>
-            {simple
-              ? `DFS is not available on ${noRulesNames} with its country setting.`
-              : `${noRulesNames}: ` +
-                noRules.dfs_note +
-                (noRules.dfs_region === "UNSET" ? " The device reports DFS-UNSET." : "")}
-          </small>
-        )}
-        {unlocked &&
-          fixRadios.map((r) => (
-            <DfsRulesCard
-              key={r.device_id}
-              deviceId={r.device_id}
-              deviceName={r.device_name}
-              country={r.country ?? ""}
-              fix={r.dfs_fix ?? ""}
-              issueUrl={r.dfs_issue_url}
-              simple={simple}
-              onChanged={() => void load()}
-              onApplied={(msg, name) =>
-                setRulesOn((p) => ({ msg, names: [...new Set([...p.names, name])] }))
-              }
-            />
-          ))}
-        {unlocked && rulesOn.names.length > 0 && (
-          <Callout tone="ok">
-            {rulesOn.msg.replace(/\.$/, "")} on {rulesOn.names.join(", ")}.{" "}
-            {dfs
-              ? "Allow DFS channels is on, so DFS channels can be used now."
-              : "Tick Allow DFS channels above, then Save options."}
-          </Callout>
-        )}
-        {unlocked && !noRules && (
-          <small>
-            This switch also decides whether the device Settings tab offers DFS channels. A channel
-            the device reports unavailable is refused there.
-          </small>
-        )}
-        <Checkbox
-          checked={quiet}
-          onChange={setQuiet}
-          disabled={busy}
-          label="Do not scan or change channels during quiet hours"
-        />
-        {quiet && (
-          <div className="ui-controls-row">
-            <Field label="Quiet hours start">
-              <TextInput
-                type="time"
-                ariaLabel="Quiet hours start"
-                value={qs}
-                onChange={setQs}
-                disabled={busy}
+      <div className="roaming-profile-body">
+        <div className="ui-stack">
+          <Checkbox
+            checked={dfs}
+            onChange={setDfs}
+            disabled={busy}
+            label={
+              unlocked
+                ? "Allow DFS channels (5 GHz radar channels; also lets the device Settings tab pick them; the radio is silent for about a minute while it checks for radar)"
+                : "Allow DFS channels (5 GHz radar channels; the radio is silent for about a minute while it checks for radar)"
+            }
+            help={
+              unlocked && noRules
+                ? simple
+                  ? `DFS is not available on ${noRulesNames} with its country setting.`
+                  : `${noRulesNames}: ` +
+                    noRules.dfs_note +
+                    (noRules.dfs_region === "UNSET" ? " The device reports DFS-UNSET." : "")
+                : unlocked && !noRules
+                  ? "This switch also decides whether the device Settings tab offers DFS channels. A channel the device reports unavailable is refused there."
+                  : undefined
+            }
+          />
+          {unlocked &&
+            fixRadios.map((r) => (
+              <DfsRulesCard
+                key={r.device_id}
+                deviceId={r.device_id}
+                deviceName={r.device_name}
+                country={r.country ?? ""}
+                fix={r.dfs_fix ?? ""}
+                issueUrl={r.dfs_issue_url}
+                simple={simple}
+                onChanged={() => void load()}
+                onApplied={(msg, name) =>
+                  setRulesOn((p) => ({ msg, names: [...new Set([...p.names, name])] }))
+                }
               />
-            </Field>
-            <Field label="Quiet hours end">
-              <TextInput
-                type="time"
-                ariaLabel="Quiet hours end"
-                value={qe}
-                onChange={setQe}
-                disabled={busy}
-              />
-            </Field>
-            <small>Server time</small>
-          </div>
-        )}
+            ))}
+          {unlocked && rulesOn.names.length > 0 && (
+            <Callout tone="ok">
+              {rulesOn.msg.replace(/\.$/, "")} on {rulesOn.names.join(", ")}.{" "}
+              {dfs
+                ? "Allow DFS channels is on, so DFS channels can be used now."
+                : "Tick Allow DFS channels above, then Save options."}
+            </Callout>
+          )}
+          <Checkbox
+            checked={quiet}
+            onChange={setQuiet}
+            disabled={busy}
+            label="Do not scan or change channels during quiet hours"
+          />
+          {quiet && (
+            <div className="ui-stack">
+              <div className="channel-quiet-grid">
+                <Field label="Quiet hours start">
+                  <TextInput
+                    type="time"
+                    ariaLabel="Quiet hours start"
+                    value={qs}
+                    onChange={setQs}
+                    disabled={busy}
+                  />
+                </Field>
+                <Field label="Quiet hours end">
+                  <TextInput
+                    type="time"
+                    ariaLabel="Quiet hours end"
+                    value={qe}
+                    onChange={setQe}
+                    disabled={busy}
+                  />
+                </Field>
+              </div>
+              <small className="muted">Uses server time.</small>
+            </div>
+          )}
+        </div>
         <div className="tools">
           {!on && !confirming && (
             <Button
@@ -284,36 +303,42 @@ export default function AutoChannel({
           )}
           {on && (
             <>
+              <Button
+                variant="primary"
+                onClick={() => void check()}
+                disabled={busy || checkState.checking}
+              >
+                {checkState.checking ? "Checking…" : "Check now (changes nothing)"}
+              </Button>
               <Button variant="secondary" onClick={() => void save(true, false)} disabled={busy}>
                 Save options
               </Button>
               <Button variant="secondary" onClick={() => void save(false, false)} disabled={busy}>
                 Turn off
               </Button>
-              <Button
-                variant="secondary"
-                onClick={() => void check()}
-                disabled={busy || checkState.checking}
-              >
-                {checkState.checking ? "Checking…" : "Check now (changes nothing)"}
-              </Button>
             </>
           )}
         </div>
         {on && (
-          <small>
-            On. Last check{" "}
-            {st.settings.last_run_at ? shortTime(st.settings.last_run_at) : "not yet"}. Turning it
-            off keeps the channels as they are; you can undo any change below.
-          </small>
+          <div className="channel-status-line">
+            <StatusPill tone="ok">On</StatusPill>
+            <small className="muted">
+              Last check {st.settings.last_run_at ? shortTime(st.settings.last_run_at) : "not yet"}.
+              Turning it off keeps the channels as they are; you can undo any change below.
+            </small>
+          </div>
         )}
       </div>
       {confirming && !on && (
-        <div className="roaming-network" role="alertdialog" aria-label="Confirm auto channel">
-          <div className="warning">
-            <AlertTriangle size={14} /> <b>Devices will briefly disconnect.</b> {DROP_WARNING}{" "}
-            Checking also makes each radio look away from its channel for a moment.
-          </div>
+        <div
+          className="roaming-profile-section"
+          role="alertdialog"
+          aria-label="Confirm auto channel"
+        >
+          <Callout tone="warn" icon={<AlertTriangle size={14} />}>
+            <b>Devices will briefly disconnect.</b> Checking also makes each radio look away from
+            its channel for a moment.
+          </Callout>
           <Checkbox
             checked={ack}
             onChange={setAck}
@@ -330,69 +355,103 @@ export default function AutoChannel({
         </div>
       )}
       {preview && (
-        <div className="roaming-network">
+        <div className="roaming-profile-section">
           <b>Check result (nothing was changed)</b>
           {preview.note && (
-            <div className="notice">
-              <Info size={14} /> {preview.note}
+            <Callout tone="info" icon={<Info size={14} />}>
+              {preview.note}
+            </Callout>
+          )}
+          {preview.radios.length === 0 ? (
+            <small className="muted">No 5 GHz or 6 GHz radios found.</small>
+          ) : (
+            <div className="roaming-net-grid roaming-net-grid-flush">
+              {preview.radios.map((r) => (
+                <RadioRow key={r.device_id + r.radio} r={r} />
+              ))}
             </div>
           )}
-          {preview.radios.length === 0 && <small>No 5 GHz or 6 GHz radios found.</small>}
-          {preview.radios.map((r) => (
-            <RadioRow key={r.device_id + r.radio} r={r} />
-          ))}
         </div>
       )}
       {!preview && on && st.radios.length > 0 && (
-        <div className="roaming-network">
+        <div className="roaming-profile-section">
           <b>Radios</b>
-          {st.radios.map((r) => (
-            <RadioRow
-              key={r.device_id + r.radio}
-              r={r}
-              radar={
-                r.band === "5g" ? st.radar?.filter((ev) => ev.device_id === r.device_id) : undefined
-              }
-            />
-          ))}
+          <div className="roaming-net-grid roaming-net-grid-flush">
+            {st.radios.map((r) => (
+              <RadioRow
+                key={r.device_id + r.radio}
+                r={r}
+                radar={
+                  r.band === "5g"
+                    ? st.radar?.filter((ev) => ev.device_id === r.device_id)
+                    : undefined
+                }
+              />
+            ))}
+          </div>
         </div>
       )}
       {st.changes.length > 0 && (
-        <div className="roaming-network">
+        <div className="roaming-profile-section">
           <b>Recent changes</b>
-          {st.changes.map((c) => (
-            <div className="roaming-network" key={c.id}>
-              <div className="roaming-head">
-                <b>{c.device_name}</b>
-                <small>
-                  {bandLabel[c.band] ?? c.band} · channel {c.from} → {c.to}
-                  {c.kind === "revert" ? " (undo)" : ""}
-                </small>
-                <span className={"status " + (c.status === "applied" ? "online" : "offline")}>
-                  <i />
-                  {c.status === "applied"
-                    ? "Done"
-                    : c.status === "rolled_back"
-                      ? "Rolled back"
-                      : "Failed"}
-                </span>
-                <small>{shortTime(c.created_at)}</small>
-              </div>
-              {c.reason && <small>{c.reason}</small>}
-              {c.status === "applied" && (
-                <small>Devices on this radio reconnected after the change.</small>
-              )}
-              {c.status !== "applied" && c.detail && <small>{c.detail}</small>}
-              {c.kind === "auto" && c.status === "applied" && !c.reverted_at && (
-                <div className="tools">
-                  <button className="secondary" onClick={() => void revert(c.id)} disabled={busy}>
-                    <Undo2 size={14} /> Put back channel {c.from}
-                  </button>
+          <div className="roaming-net-grid roaming-net-grid-flush">
+            {st.changes.map((c) => (
+              <article className="roaming-net-card" key={c.id}>
+                <div className="roaming-head">
+                  <b>{c.device_name}</b>
+                  <StatusPill tone={c.status === "applied" ? "ok" : "bad"}>
+                    {c.status === "applied"
+                      ? "Done"
+                      : c.status === "rolled_back"
+                        ? "Rolled back"
+                        : "Failed"}
+                  </StatusPill>
                 </div>
-              )}
-              {c.reverted_at && <small>Put back on {shortTime(c.reverted_at)}.</small>}
-            </div>
-          ))}
+                <div className="roaming-metrics">
+                  <span className="roaming-metric">
+                    <span className="roaming-metric-label">Band</span>
+                    <b>{bandLabel[c.band] ?? c.band}</b>
+                  </span>
+                  <span className="roaming-metric">
+                    <span className="roaming-metric-label">Channel</span>
+                    <b>
+                      {c.from} → {c.to}
+                      {c.kind === "revert" ? " (undo)" : ""}
+                    </b>
+                  </span>
+                  <span className="roaming-metric">
+                    <span className="roaming-metric-label">When</span>
+                    <b>{shortTime(c.created_at)}</b>
+                  </span>
+                </div>
+                {c.reason && <p>{c.reason}</p>}
+                {c.status === "applied" && (
+                  <small className="muted">
+                    Devices on this radio reconnected after the change.
+                  </small>
+                )}
+                {c.status !== "applied" && c.detail && (
+                  <small className="muted">{c.detail}</small>
+                )}
+                {c.kind === "auto" && c.status === "applied" && !c.reverted_at && (
+                  <div className="roaming-card-foot">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<Undo2 size={14} />}
+                      onClick={() => void revert(c.id)}
+                      disabled={busy}
+                    >
+                      Put back channel {c.from}
+                    </Button>
+                  </div>
+                )}
+                {c.reverted_at && (
+                  <small className="muted">Put back on {shortTime(c.reverted_at)}.</small>
+                )}
+              </article>
+            ))}
+          </div>
         </div>
       )}
     </div>
