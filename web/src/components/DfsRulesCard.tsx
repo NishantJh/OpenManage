@@ -92,8 +92,8 @@ export function DfsRulesCard({
       <div className="dfs-rules-card">
         <small>
           {simple
-            ? `DFS channels are off for ${country}: OpenManage has no reviewed radar rule for it yet.`
-            : `Country ${country} has DFS-flagged channels but no radar region in the device's regulatory database, and OpenManage has no reviewed rule for it.`}{" "}
+            ? `${deviceName}: DFS channels are off for ${country}, OpenManage has no reviewed radar rule for it yet.`
+            : `${deviceName}: country ${country} has DFS-flagged channels but no radar region in the device's regulatory database, and OpenManage has no reviewed rule for it.`}{" "}
           If you know which rules your country follows, tell us and it can be added.
         </small>
         {issueUrl && (
@@ -137,8 +137,8 @@ export function DfsRulesCard({
         <>
           <small>
             {simple
-              ? `DFS channels are off for ${country} because this device has no radar rules for it. OpenManage can add them from the published rule.`
-              : `${country}: no radar region in the device's regulatory database. A reviewed rule exists, so OpenManage can set it.`}
+              ? `${deviceName}: DFS channels are off for ${country} because this device has no radar rules for it. OpenManage can add them from the published rule.`
+              : `${deviceName}, ${country}: no radar region in the device's regulatory database. A reviewed rule exists, so OpenManage can set it.`}
           </small>
           <Button variant="primary" size="sm" busy={busy} onClick={() => void load()}>
             Turn on radar rules…
