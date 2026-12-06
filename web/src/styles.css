@@ -7305,21 +7305,78 @@ progress.easy-spinner:indeterminate {
   align-items: flex-start;
   gap: 2px;
   min-height: 56px;
-  padding: 10px;
-  border: 1px solid var(--line);
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--ft, var(--primary)) 28%, var(--line));
   border-radius: var(--r-ctl);
-  background: var(--surface);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--ft, var(--primary)) 9%, var(--surface)),
+    var(--surface) 70%
+  );
   color: var(--text-2);
   text-align: left;
   white-space: normal;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
 }
 .home-feature-grid .home-feature-tile:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-2);
+  border-color: var(--ft, var(--line-strong));
   color: var(--text);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--ft, var(--primary)) 18%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-feature-grid .home-feature-tile {
+    transition: none;
+  }
+  .home-feature-grid .home-feature-tile:hover {
+    transform: none;
+  }
+}
+.home-feature-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ft, var(--primary)) 16%, var(--surface));
+  color: var(--ft-ink, var(--ft, var(--primary)));
+}
+.home-feature-tile.home-feature-cyan {
+  --ft: var(--cyan);
+  --ft-ink: color-mix(in srgb, var(--cyan) 60%, var(--text));
+}
+.home-feature-tile.home-feature-violet {
+  --ft: var(--violet);
+  --ft-ink: var(--violet-ink);
+}
+.home-feature-tile.home-feature-orange {
+  --ft: var(--orange);
+  --ft-ink: color-mix(in srgb, var(--orange) 60%, var(--text));
+}
+.home-feature-tile.home-feature-teal {
+  --ft: var(--teal);
+  --ft-ink: var(--teal-ink);
+}
+.home-feature-tile.home-feature-indigo {
+  --ft: var(--indigo);
+  --ft-ink: var(--indigo-ink);
+}
+.home-feature-tile.home-feature-pink {
+  --ft: var(--pink);
+  --ft-ink: var(--pink-ink);
+}
+.home-feature-tile.home-feature-ok {
+  --ft: var(--ok);
+  --ft-ink: var(--ok-ink);
 }
 .home-feature-term {
   display: block;
+  color: var(--text);
   font-weight: 600;
 }
 .home-feature-text {
