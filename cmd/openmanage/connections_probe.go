@@ -25,6 +25,7 @@ const (
 	portProbeGap        = time.Second
 	portProbeStepLimit  = 12 * time.Second
 	portProbeOutputCap  = 64 << 10
+	portProbeMaxPeers   = 16
 )
 
 var errPortProbeRead = errors.New("the forwarding table could not be read")
@@ -38,38 +39,76 @@ var errPortProbeRead = errors.New("the forwarding table could not be read")
 // first ping attempt must not pass -b. A ping that sent the frame prints "packets
 // transmitted" even when no host answers, which is why the output is checked instead of the
 // exit status.
-var portProbeSendOperation = operation{
-	Name: "port_probe_send", Label: "Port probe", Class: operationRead, Roles: rolesOperate,
-	Timeout: 10 * time.Second, OutputLimit: 1024, Audit: auditBestEffort,
-	command: `b=""; if [ -d /sys/class/net/br-lan ]; then b=br-lan; ` +
-		`else for d in /sys/class/net/br-*; do [ -d "$d/brif" ] && { b=${d##*/}; break; }; done; fi; ` +
-		`[ -n "$b" ] || { echo nobridge; exit 0; }; ` +
-		`mac=$(cat /sys/class/net/$b/address 2>/dev/null); ` +
-		`ip=$(ip -4 addr show $b 2>/dev/null | awk '/inet /{print $2; exit}' | cut -d/ -f1); ` +
-		`[ -n "$ip" ] || { echo "noip $mac"; exit 0; }; ` +
-		`if command -v arping >/dev/null 2>&1; then ` +
-		`out=$(arping -U -c 1 -I $b "$ip" 2>&1); ` +
-		`case "$out" in *Sent*|*sent*) echo "sent arping $mac"; exit 0;; esac; fi; ` +
-		`if command -v ping >/dev/null 2>&1; then ` +
-		`out=$(ping -c 1 -W 1 -I $b 255.255.255.255 2>&1); ` +
-		`case "$out" in *transmitted*) echo "sent ping $mac"; exit 0;; esac; ` +
-		`out=$(ping -c 1 -W 1 -b -I $b 255.255.255.255 2>&1); ` +
-		`case "$out" in *transmitted*) echo "sent ping $mac"; exit 0;; esac; ` +
-		`echo "sendfailed $mac"; exit 0; fi; ` +
-		`echo "nosender $mac"`,
+var portProbeSendOperation = portProbeSendOperationWithPeers(nil)
+
+// portProbeSendOperationWithPeers builds the probe-send command and optionally adds fast
+// single-packet unicast pings to validated peer IPv4 addresses so both ends of every link
+// populate their FDB even when broadcast ICMP is ignored or hardware offload is active.
+func portProbeSendOperationWithPeers(peerIPs []string) operation {
+	var unicast strings.Builder
+	seen := map[string]bool{}
+	count := 0
+	for _, raw := range peerIPs {
+		if count >= portProbeMaxPeers {
+			break
+		}
+		ip := net.ParseIP(strings.TrimSpace(raw))
+		if ip == nil {
+			continue
+		}
+		v4 := ip.To4()
+		if v4 == nil || v4.IsLoopback() || v4.IsUnspecified() || v4.IsMulticast() {
+			continue
+		}
+		s := v4.String()
+		if seen[s] {
+			continue
+		}
+		seen[s] = true
+		count++
+		unicast.WriteString(`ping -c 1 -W 1 -I $b `)
+		unicast.WriteString(s)
+		unicast.WriteString(` >/dev/null 2>&1 || true; `)
+	}
+	nudge := ""
+	if unicast.Len() > 0 {
+		nudge = `if command -v ping >/dev/null 2>&1; then ` + unicast.String() + `fi; `
+	}
+	return operation{
+		Name: "port_probe_send", Label: "Port probe", Class: operationRead, Roles: rolesOperate,
+		Timeout: 10 * time.Second, OutputLimit: 1024, Audit: auditBestEffort,
+		command: `b=""; if [ -d /sys/class/net/br-lan ]; then b=br-lan; ` +
+			`else for d in /sys/class/net/br-*; do [ -d "$d/brif" ] && { b=${d##*/}; break; }; done; fi; ` +
+			`[ -n "$b" ] || { echo nobridge; exit 0; }; ` +
+			`mac=$(cat /sys/class/net/$b/address 2>/dev/null); ` +
+			`ip=$(ip -4 addr show $b 2>/dev/null | awk '/inet /{print $2; exit}' | cut -d/ -f1); ` +
+			`[ -n "$ip" ] || { echo "noip $mac"; exit 0; }; ` +
+			nudge +
+			`if command -v arping >/dev/null 2>&1; then ` +
+			`out=$(arping -U -c 1 -I $b "$ip" 2>&1); ` +
+			`case "$out" in *Sent*|*sent*) echo "sent arping $mac"; exit 0;; esac; fi; ` +
+			`if command -v ping >/dev/null 2>&1; then ` +
+			`out=$(ping -c 1 -W 1 -I $b 255.255.255.255 2>&1); ` +
+			`case "$out" in *transmitted*) echo "sent ping $mac"; exit 0;; esac; ` +
+			`out=$(ping -c 1 -W 1 -b -I $b 255.255.255.255 2>&1); ` +
+			`case "$out" in *transmitted*) echo "sent ping $mac"; exit 0;; esac; ` +
+			`echo "sendfailed $mac"; exit 0; fi; ` +
+			`echo "nosender $mac"`,
+	}
 }
 
 // portProbeFDBOperation reads the LAN bridge's forwarding table on an enrolled device. It
 // prefers `bridge fdb`, falls back to `brctl showmacs` (emitting brport mappings so numeric
-// port numbers resolve to kernel interface names), and also reads a swconfig switch ARL
-// table where the driver offers one (parser in swconfig_arl.go). The output is tagged per
-// source so the Go side can parse all three shapes.
+// port numbers resolve to kernel interface names), reads a swconfig switch ARL table where
+// the driver offers one (parser in swconfig_arl.go), and reads LLDP neighbours when lldpcli
+// is installed (parser in lldp.go). The output is tagged per source so the Go side can parse
+// all four shapes.
 var portProbeFDBOperation = operation{
 	Name: "port_probe_fdb", Label: "Forwarding table", Class: operationRead, Roles: rolesOperate,
 	Timeout: 15 * time.Second, OutputLimit: portProbeOutputCap, Audit: auditBestEffort,
 	command: `b=""; if [ -d /sys/class/net/br-lan/brif ]; then b=/sys/class/net/br-lan; ` +
 		`else for d in /sys/class/net/br-*; do [ -d "$d/brif" ] && { b="$d"; break; }; done; fi; ` +
-		`[ -n "$b" ] || exit 0; bn=${b##*/}; ` +
+		`[ -n "$b" ] && { bn=${b##*/}; ` +
 		`for p in "$b"/brif/*; do [ -e "$p/port_no" ] && echo "brport ${p##*/} $(($(cat "$p/port_no")))"; done; ` +
 		`for p in /sys/class/net/*; do [ -e "$p/dsa/tagging" ] && echo "conduit ${p##*/}"; done; ` +
 		`if command -v bridge >/dev/null 2>&1; then echo "@@bridge $bn"; bridge fdb show br "$bn" 2>/dev/null; ` +
@@ -77,51 +116,64 @@ var portProbeFDBOperation = operation{
 		`if command -v swconfig >/dev/null 2>&1; then ` +
 		`for s in $(swconfig list 2>/dev/null | sed -n 's/^\([^:]*\):.*/\1/p'); do ` +
 		`if swconfig dev "$s" help 2>/dev/null | grep -q 'arl_table'; then echo "@@arl $s"; ` +
-		`swconfig dev "$s" get arl_table 2>/dev/null; fi; done; fi; true`,
+		`swconfig dev "$s" get arl_table 2>/dev/null; fi; done; fi; }; ` +
+		`if command -v lldpcli >/dev/null 2>&1; then echo "@@lldp"; lldpcli -f json show neighbors 2>/dev/null; fi; true`,
 }
 
 // portProbeDeps are the device-side actions, replaceable in tests.
 type portProbeDeps struct {
-	load func(ctx context.Context, id string) (deviceTarget, error)
-	send func(ctx context.Context, target deviceTarget) (mac, method, reason string)
-	fdb  func(ctx context.Context, target deviceTarget) (map[string]string, error)
-	now  func() time.Time
-	wait func(time.Duration)
+	load       func(ctx context.Context, id string) (deviceTarget, error)
+	send       func(ctx context.Context, target deviceTarget) (mac, method, reason string)
+	sendPeers  func(ctx context.Context, target deviceTarget, peerIPs []string) (mac, method, reason string)
+	fdb        func(ctx context.Context, target deviceTarget) (map[string]string, error)
+	fdbAndLLDP func(ctx context.Context, target deviceTarget) (map[string]string, []lldpPeer, error)
+	now        func() time.Time
+	wait       func(time.Duration)
 }
 
 func (a *app) portProbeDeps() portProbeDeps {
 	if a.probeDeps != nil {
 		return *a.probeDeps
 	}
+	sendFn := func(ctx context.Context, target deviceTarget, peerIPs []string) (string, string, string) {
+		s, err := openDeviceSession(ctx, target, portProbeStepLimit)
+		if err != nil {
+			return "", "", "could not open a verified SSH session"
+		}
+		defer s.Close()
+		res := s.run(portProbeSendOperationWithPeers(peerIPs))
+		if res.Status != "ok" {
+			return "", "", "the device did not answer the probe"
+		}
+		p := parsePortProbeSend(res.Output)
+		return p.mac, p.method, p.reason
+	}
+	fdbFn := func(ctx context.Context, target deviceTarget) (map[string]string, []lldpPeer, error) {
+		s, err := openDeviceSession(ctx, target, portProbeStepLimit)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer s.Close()
+		res := s.run(portProbeFDBOperation)
+		if res.Status != "ok" {
+			return nil, nil, errPortProbeRead
+		}
+		fdb, peers := parsePortProbeFDBAndLLDP(res.Output)
+		return fdb, peers, nil
+	}
 	return portProbeDeps{
 		load: a.loadDeviceTarget,
 		send: func(ctx context.Context, target deviceTarget) (string, string, string) {
-			s, err := openDeviceSession(ctx, target, portProbeStepLimit)
-			if err != nil {
-				return "", "", "could not open a verified SSH session"
-			}
-			defer s.Close()
-			res := s.run(portProbeSendOperation)
-			if res.Status != "ok" {
-				return "", "", "the device did not answer the probe"
-			}
-			p := parsePortProbeSend(res.Output)
-			return p.mac, p.method, p.reason
+			return sendFn(ctx, target, nil)
 		},
+		sendPeers: sendFn,
 		fdb: func(ctx context.Context, target deviceTarget) (map[string]string, error) {
-			s, err := openDeviceSession(ctx, target, portProbeStepLimit)
-			if err != nil {
-				return nil, err
-			}
-			defer s.Close()
-			res := s.run(portProbeFDBOperation)
-			if res.Status != "ok" {
-				return nil, errPortProbeRead
-			}
-			return parsePortProbeFDB(res.Output), nil
+			fdb, _, err := fdbFn(ctx, target)
+			return fdb, err
 		},
-		now:  time.Now,
-		wait: time.Sleep,
+		fdbAndLLDP: fdbFn,
+		now:        time.Now,
+		wait:       time.Sleep,
 	}
 }
 
@@ -170,7 +222,7 @@ func parsePortProbeSend(out string) probeSend {
 // skipped). swconfig ARL entries are used only when the bridge table shows nothing but CPU or
 // conduit ports, and are prefixed as `swN:<port>` so they cannot collide with kernel port
 // names. Multicast, local and permanent entries are skipped.
-func parsePortProbeFDB(text string) map[string]string {
+func parsePortProbeFDBAndLLDP(text string) (map[string]string, []lldpPeer) {
 	type arlBlock struct {
 		prefix  string
 		entries []arlEntry
@@ -179,6 +231,7 @@ func parsePortProbeFDB(text string) map[string]string {
 	brports := map[int]string{}
 	conduits := map[string]bool{}
 	var arls []arlBlock
+	var peers []lldpPeer
 	source := ""
 	bridgeName := ""
 	lines := strings.Split(text, "\n")
@@ -203,6 +256,18 @@ func parsePortProbeFDB(text string) map[string]string {
 						prefix:  arlPrefix(f[1], len(arls)),
 						entries: entries,
 					})
+				}
+				i = j - 1
+			case len(f) >= 1 && f[0] == "@@lldp":
+				source = f[0]
+				j := i + 1
+				var raw strings.Builder
+				for ; j < len(lines) && !strings.HasPrefix(strings.TrimSpace(lines[j]), "@@"); j++ {
+					raw.WriteString(lines[j])
+					raw.WriteByte('\n')
+				}
+				if parsed := parseLLDPNeighbours(raw.String()); len(parsed) > 0 {
+					peers = append(peers, parsed...)
 				}
 				i = j - 1
 			}
@@ -269,7 +334,7 @@ func parsePortProbeFDB(text string) map[string]string {
 			}
 		}
 	}
-	return out
+	return out, peers
 }
 
 // bridgeOnlyCPUOrConduit reports whether every port seen in the bridge table is a CPU/conduit
@@ -343,13 +408,13 @@ func isMulticastMAC(mac string) bool {
 
 // portProbeDevice is one enrolled device with a credential that can be probed.
 type portProbeDevice struct {
-	ID, Name, Role string
+	ID, Name, Role, Address string
 }
 
 // probeDevices lists devices with a stored SSH credential. A device without one has no way
 // to send the frame or be read, so including it would only produce a false "not probed".
 func (a *app) probeDevices(ctx context.Context) ([]portProbeDevice, error) {
-	rows, err := a.db.Query(ctx, `SELECT d.id::text,d.name,d.role FROM devices d
+	rows, err := a.db.Query(ctx, `SELECT d.id::text,d.name,d.role,COALESCE(d.address,'') FROM devices d
 		JOIN device_credentials c ON c.device_id=d.id ORDER BY d.name,d.id`)
 	if err != nil {
 		return nil, err
@@ -358,7 +423,7 @@ func (a *app) probeDevices(ctx context.Context) ([]portProbeDevice, error) {
 	var out []portProbeDevice
 	for rows.Next() {
 		var d portProbeDevice
-		if err := rows.Scan(&d.ID, &d.Name, &d.Role); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.Role, &d.Address); err != nil {
 			return nil, err
 		}
 		out = append(out, d)
@@ -383,6 +448,7 @@ type portProbeResponse struct {
 
 	evidence []linkEvidence
 	macByID  map[string]string
+	lldpByID map[string][]lldpPeer
 }
 
 // runPortProbe is the handler. It refuses while a device is busy, rate limits to one run per
@@ -454,7 +520,7 @@ func (a *app) probeBusy(ctx context.Context, devices []portProbeDevice) string {
 // rows the run saw. It never returns an error: a device that cannot take part is reported and
 // the rest continue.
 func (a *app) probeConnections(ctx context.Context, devices []portProbeDevice, deps portProbeDeps, now time.Time) portProbeResponse {
-	res := portProbeResponse{RanAt: now, macByID: map[string]string{}}
+	res := portProbeResponse{RanAt: now, macByID: map[string]string{}, lldpByID: map[string][]lldpPeer{}}
 	resultByID := map[string]*portProbeDeviceResult{}
 	for _, d := range devices {
 		r := &portProbeDeviceResult{DeviceID: d.ID, Name: d.Name}
@@ -466,6 +532,16 @@ func (a *app) probeConnections(ctx context.Context, devices []portProbeDevice, d
 		if err != nil {
 			return nil, false
 		}
+		if deps.fdbAndLLDP != nil {
+			fdb, peers, err := deps.fdbAndLLDP(ctx, target)
+			if err != nil {
+				return nil, false
+			}
+			if len(peers) > 0 && len(res.lldpByID[id]) == 0 {
+				res.lldpByID[id] = peers
+			}
+			return fdb, true
+		}
 		fdb, err := deps.fdb(ctx, target)
 		return fdb, err == nil
 	}
@@ -475,7 +551,18 @@ func (a *app) probeConnections(ctx context.Context, devices []portProbeDevice, d
 			resultByID[sender.ID].Reason = "this device could not be opened"
 			continue
 		}
-		mac, method, reason := deps.send(ctx, target)
+		var mac, method, reason string
+		if deps.sendPeers != nil {
+			peerIPs := make([]string, 0, len(devices)-1)
+			for _, other := range devices {
+				if other.ID != sender.ID && other.Address != "" {
+					peerIPs = append(peerIPs, other.Address)
+				}
+			}
+			mac, method, reason = deps.sendPeers(ctx, target, peerIPs)
+		} else {
+			mac, method, reason = deps.send(ctx, target)
+		}
 		if mac == "" || method == "" {
 			resultByID[sender.ID].Reason = reason
 			continue
@@ -528,26 +615,75 @@ func (a *app) recordPortProbe(ctx context.Context, userID string, res portProbeR
 		return 0, err
 	}
 	in.Now = now
+	knownMACs := map[string]string{}
+	for _, d := range in.Devices {
+		if m, ok := normalizeMAC(d.MAC); ok {
+			knownMACs[m] = d.ID
+		}
+	}
+	for id, mac := range res.macByID {
+		if m, ok := normalizeMAC(mac); ok {
+			knownMACs[m] = id
+		}
+	}
+	allEvidence := append([]linkEvidence(nil), res.evidence...)
+	lldpParents := map[string]bool{}
+	for receiverID, peers := range res.lldpByID {
+		for _, peer := range peers {
+			if !usageIfaceName.MatchString(peer.LocalPort) {
+				continue
+			}
+			childID, ok := matchLLDPPeer(peer, knownMACs)
+			if !ok || childID == receiverID {
+				continue
+			}
+			childPort := ""
+			if usageIfaceName.MatchString(peer.PortID) {
+				childPort = peer.PortID
+			}
+			allEvidence = append(allEvidence, linkEvidence{
+				ChildKind: linkDevice, ChildID: childID, ChildPort: childPort,
+				ParentKind: linkDevice, ParentID: receiverID, ParentPort: peer.LocalPort,
+				Source: connections.SourceLLDP, ObservedAt: now,
+			})
+			lldpParents[receiverID] = true
+		}
+	}
 	probeFDB := map[string]map[string]string{}
-	for _, e := range res.evidence {
+	for _, e := range allEvidence {
 		if probeFDB[e.ParentID] == nil {
 			probeFDB[e.ParentID] = map[string]string{}
 		}
-		probeFDB[e.ParentID][e.ChildID] = e.ParentPort
+		if e.Source == connections.SourceLLDP || probeFDB[e.ParentID][e.ChildID] == "" {
+			probeFDB[e.ParentID][e.ChildID] = e.ParentPort
+		}
 	}
 	for i := range in.Devices {
 		d := &in.Devices[i]
 		entries := map[string]string{}
 		if seen, ok := probeFDB[d.ID]; ok {
 			for child, port := range seen {
-				if mac := res.macByID[child]; mac != "" {
+				mac := res.macByID[child]
+				if mac == "" {
+					for m, id := range knownMACs {
+						if id == child {
+							mac = m
+							break
+						}
+					}
+				}
+				if mac != "" {
 					entries[mac] = port
 				}
 			}
 			d.FDB = entries
 			d.ReadAt = now
 			d.MAC = ownMAC(d.MAC, res.macByID[d.ID])
-			d.Source = connections.SourceProbe
+			if lldpParents[d.ID] {
+				d.Source = connections.SourceLLDP
+			} else {
+				d.Source = connections.SourceProbe
+			}
 			continue
 		}
 		d.FDB = map[string]string{}
@@ -561,7 +697,7 @@ func (a *app) recordPortProbe(ctx context.Context, userID string, res portProbeR
 		return 0, err
 	}
 	defer tx.Rollback(ctx)
-	for _, e := range res.evidence {
+	for _, e := range allEvidence {
 		if err := addLinkEvidence(ctx, tx, e); err != nil {
 			return 0, err
 		}
@@ -571,7 +707,7 @@ func (a *app) recordPortProbe(ctx context.Context, userID string, res portProbeR
 		return 0, err
 	}
 	if err := insertAuditEvent(ctx, tx, userID, "network.probe", "network", "probe", map[string]any{
-		"devices": len(res.Devices), "probed": res.Probed, "not_probed": res.NotProbed, "paths": len(res.evidence),
+		"devices": len(res.Devices), "probed": res.Probed, "not_probed": res.NotProbed, "paths": len(allEvidence),
 	}); err != nil {
 		return 0, err
 	}

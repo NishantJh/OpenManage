@@ -307,7 +307,6 @@ var readOperationBucket = map[string]string{
 	"opTriageDNS":                 "not stored: triage text shown once (allowed kind)",
 	"wifiProbeOperation":          "not stored as a record: preflight check of the Wi-Fi package swap; its outcome is kept as a check line on the wifi_package_upgrades run",
 	"wifiStagedListOperation":     "not stored as a record: safety check of the staged files; its outcome is kept as a step on the wifi_package_upgrades run",
-	"portProbeSendOperation":      "not stored: one frame whose source MAC is used only for this run",
 	"portProbeFDBOperation":       "network_link_evidence: the learned port is stored as source=probe evidence by recordPortProbe, then the resolver writes network_links",
 	"wifiReadbackOperation":       "not stored as a record: read-back after the swap; its outcome is kept on the wifi_package_upgrades run",
 	"wifiFeedDiagOperation":       "not stored as a record: read-only cause of a failed package list refresh; shown once as the job's failure text",

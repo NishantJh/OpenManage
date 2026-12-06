@@ -180,3 +180,4 @@ Old plan.md section numbers stay valid for existing references, including code c
 - 2026-12-06 no-Wi-Fi router: setup plan skips Wi-Fi/rename when ignored or unused; hide-Wi-Fi menu always on; plain On/Off values. Lab UI retest pending.
 - Home Retry fix 2026-12-06 (fix/home-retry-checks): Retry forces a re-run with busy + result, failed checks show a plain reason, firmware check timeout 3 s to 8 s, `scripts/ui-retry-guard.mjs` dead-button guard in CI. Lab UI check pending.
 - Docs gate status fixed to code 2026-12-06 (docs/fix-feature-status): guest Wi-Fi on; bot-create, VLAN phase 2, swconfig, router setup closed.
+- Home Retry fix 2026-12-06 (fix/home-retry-checks): Retry forces a re-run with busy + result, failed checks show a plain reason, firmware check timeout 3 s to 8 s, `scripts/ui-retry-guard.mjs` dead-button guard in CI. Lab UI check pending.
