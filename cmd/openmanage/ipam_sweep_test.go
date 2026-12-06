@@ -104,6 +104,11 @@ func TestBuildIPAMViewAPOnly(t *testing.T) {
 	if !found {
 		t.Fatalf("no AP-only note: %v", v.Notes)
 	}
+	for _, n := range v.Notes {
+		if strings.Contains(n, "No device is marked as the DHCP host") {
+			t.Fatalf("AP-only mode must not show the router note: %v", v.Notes)
+		}
+	}
 	if len(v.Addresses) != 1 {
 		t.Fatalf("addresses = %+v", v.Addresses)
 	}

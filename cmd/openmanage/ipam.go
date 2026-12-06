@@ -670,7 +670,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 		v.Addresses[i].FixedIP = r.FixedIP
 	}
 
-	if len(in.Routers) == 0 {
+	if len(in.Routers) == 0 && v.NetworkMode != "ap_only" {
 		v.Notes = append(v.Notes, "No device is marked as the DHCP host, so subnets, reservations and leases are not available. Mark the router that runs DHCP as the DHCP host.")
 	}
 	if missingSnapshot {
@@ -844,7 +844,17 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 		if !d.dhcpHost {
 			if in.NetworkMode == "ap_only" {
 				if cfg, _, found, err := a.latestSnapshotConfig(ctx, d.id); err == nil && found {
-					if s, ok := apLANSubnet(cfg, d.id, d.name); ok && !seenAPSubnet[s.CIDR] {
+					s, ok := apLANSubnet(cfg, d.id, d.name)
+					if !ok {
+						// A DHCP-client AP has no static LAN address; its managed /24 is the
+						// subnet it was given.
+						if cidr := apDHCPSubnet(cfg, d.address); cidr != "" {
+							if _, n, err := net.ParseCIDR(cidr); err == nil {
+								s, ok = ipamSubnet{DeviceID: d.id, DeviceName: d.name, Interface: "lan", CIDR: cidr, network: n}, true
+							}
+						}
+					}
+					if ok && !seenAPSubnet[s.CIDR] {
 						seenAPSubnet[s.CIDR] = true
 						in.APSubnets = append(in.APSubnets, s)
 					}
