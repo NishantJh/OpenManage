@@ -7,6 +7,7 @@ import type { Role, UserRecord } from "../types";
 import PasswordModal from "./PasswordModal";
 import {
   Button,
+  Callout,
   Card,
   DataTable,
   EmptyState,
@@ -39,6 +40,7 @@ export default function UsersSection({
     [message, setMessage] = useState<{ text: string; tone: "notice" | "error" } | null>(null),
     [busyId, setBusyId] = useState("");
   const [showAdd, setShowAdd] = useState(false),
+    [addError, setAddError] = useState(""),
     [form, setForm] = useState<{ username: string; role: Role; password: string }>({
       username: "",
       role: "operator",
@@ -98,6 +100,7 @@ export default function UsersSection({
   async function add(e: FormEvent) {
     e.preventDefault();
     setSaving(true);
+    setAddError("");
     setMessage(null);
     try {
       const pw = await askAdminPassword("Adding a person gives them access.");
@@ -117,10 +120,9 @@ export default function UsersSection({
       setMessage({ tone: "notice", text: data.username + " added." });
       onChanged();
     } catch (e) {
-      setMessage({ tone: "error", text: e instanceof Error ? e.message : "Could not add person" });
+      setAddError(e instanceof Error ? e.message : "Could not add person");
     } finally {
       setSaving(false);
-      setForm((prev) => ({ ...prev, password: "" }));
     }
   }
   return (
@@ -310,20 +312,29 @@ export default function UsersSection({
         <Modal
           title="Add a person"
           subtitle="Share the password with them through a trusted channel."
-          onClose={() => setShowAdd(false)}
+          onClose={() => {
+            setAddError("");
+            setForm((prev) => ({ ...prev, password: "" }));
+            setShowAdd(false);
+          }}
           action={
             <Button
               variant="ghost"
               size="sm"
               className="close"
               ariaLabel="Close"
-              onClick={() => setShowAdd(false)}
+              onClick={() => {
+                setAddError("");
+                setForm((prev) => ({ ...prev, password: "" }));
+                setShowAdd(false);
+              }}
             >
               ×
             </Button>
           }
         >
           <form className="ui-stack" onSubmit={add}>
+            {addError && <Callout tone="error">{addError}</Callout>}
             <Field label="Username" help="Letters, digits, dots, dashes and underscores.">
               <TextInput
                 required
@@ -360,7 +371,14 @@ export default function UsersSection({
               />
             </Field>
             <div className="modal-actions">
-              <Button variant="secondary" onClick={() => setShowAdd(false)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setAddError("");
+                  setForm((prev) => ({ ...prev, password: "" }));
+                  setShowAdd(false);
+                }}
+              >
                 Cancel
               </Button>
               <Button variant="primary" type="submit" busy={saving} icon={<Plus size={15} />}>

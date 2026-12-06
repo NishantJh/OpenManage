@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -276,11 +277,25 @@ func (a *app) failOptimizeApply(runID int64, selected []int64, detail, userID st
 		WHERE id=$1 AND status='applying'`, runID, detail); err != nil {
 		return
 	}
-	_, _ = tx.Exec(ctx, `UPDATE wifi_optimize_items SET status='failed',detail=$3
-		WHERE run_id=$1 AND id=ANY($2) AND status='planned'`, runID, selected, detail)
+	if _, err = tx.Exec(ctx, `UPDATE wifi_optimize_items SET status='failed',detail=$3
+		WHERE run_id=$1 AND id=ANY($2) AND status='planned'`, runID, selected, detail); err != nil {
+		_ = tx.Rollback(ctx)
+		if _, fbErr := a.db.Exec(ctx, `UPDATE wifi_optimize_runs SET status='failed',detail=$2,finished_at=NOW()
+			WHERE id=$1 AND status='applying'`, runID, detail); fbErr != nil {
+			log.Printf("optimize apply: fallback run status update failed: %v", fbErr)
+		}
+		return
+	}
 	if userID != "" {
-		_ = insertAuditEvent(ctx, tx, userID, "wifi.optimize.apply", "wifi_optimize", strconv.FormatInt(runID, 10),
-			map[string]any{"run_id": runID, "phase": "refused", "items": selected})
+		if err = insertAuditEvent(ctx, tx, userID, "wifi.optimize.apply", "wifi_optimize", strconv.FormatInt(runID, 10),
+			map[string]any{"run_id": runID, "phase": "refused", "items": selected}); err != nil {
+			_ = tx.Rollback(ctx)
+			if _, fbErr := a.db.Exec(ctx, `UPDATE wifi_optimize_runs SET status='failed',detail=$2,finished_at=NOW()
+				WHERE id=$1 AND status='applying'`, runID, detail); fbErr != nil {
+				log.Printf("optimize apply: fallback run status update failed: %v", fbErr)
+			}
+			return
+		}
 	}
 	commitRunFinish(ctx, tx, "optimize apply")
 }

@@ -402,6 +402,7 @@ func (a *app) createGuestPass(ctx context.Context, deviceID, section string, lif
 	}
 	tx, err := a.db.Begin(ctx)
 	if err == nil {
+		defer tx.Rollback(ctx)
 		err = insertAuditEvent(ctx, tx, userID, "guest_pass.create", "device", deviceID, details)
 	}
 	if err == nil {
@@ -539,6 +540,7 @@ func (a *app) removeGuestPassKey(w http.ResponseWriter, r *http.Request) {
 	}
 	tx, err := a.db.Begin(ctx)
 	if err == nil {
+		defer tx.Rollback(ctx)
 		_, err = tx.Exec(ctx, `UPDATE guest_pass_keys SET removed_at=NOW() WHERE id=$1`, keyID)
 	}
 	if err == nil {

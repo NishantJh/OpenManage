@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Rocket } from "lucide-react";
 import { startPoll } from "../useApi";
 import { apiJSON } from "../api";
@@ -140,7 +140,9 @@ export default function FirmwareRollouts({
       setError(e instanceof Error ? e.message : "Could not load update plans");
     }
   }
+  const detailSeq = useRef(0);
   async function loadDetail(id: number) {
+    const seq = ++detailSeq.current;
     try {
       const [campaign, qualificationStatus] = await Promise.all([
         apiJSON<FirmwareRollout>(
@@ -156,9 +158,11 @@ export default function FirmwareRollouts({
           "Could not load hardware qualification status",
         ),
       ]);
+      if (seq !== detailSeq.current) return;
       setDetail(campaign);
       setQualification(qualificationStatus);
     } catch (e) {
+      if (seq !== detailSeq.current) return;
       setError(e instanceof Error ? e.message : "Could not load the selected update plan");
     }
   }
@@ -211,6 +215,7 @@ export default function FirmwareRollouts({
       setQualification(null);
       void loadDetail(selectedID);
     } else {
+      detailSeq.current++;
       setDetail(null);
       setQualification(null);
     }
