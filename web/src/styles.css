@@ -955,13 +955,18 @@ tr.selected td {
 .fp-ap.offline {
   stroke: var(--muted);
 }
+.fp-ap.fp-ap-router {
+  stroke: var(--muted);
+  stroke-dasharray: 4 2;
+}
 .fp-ap-icon {
   color: var(--violet);
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
 }
-.fp-ap-icon.off {
+.fp-ap-icon.off,
+.fp-ap-icon.fp-ap-router {
   color: var(--muted);
 }
 .fp-ap-pill {
@@ -5098,7 +5103,7 @@ td:nth-child(4) {
 }
 .fp-door-gap {
   stroke: var(--surface);
-  stroke-width: 6px;
+  stroke-width: 9px;
   vector-effect: non-scaling-stroke;
 }
 .fp-door-jamb {
@@ -5358,6 +5363,23 @@ td:nth-child(4) {
   grid-template-columns: 52px 20px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
+}
+.fp-wall-list li.fp-wall-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.fp-wall-list-row > .ui-btn:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
+}
+.fp-wall-list-row > .ui-btn:first-child span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .fp-wall-swatch {
   flex: none;

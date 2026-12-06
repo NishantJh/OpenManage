@@ -346,8 +346,30 @@ func (a *app) floorPlanReadAPSignals(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load the floor plan")
 		return
 	}
+	absent := map[string]bool{}
+	rows, err := a.db.Query(r.Context(), `SELECT id::text FROM devices WHERE wifi_absent`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load devices")
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not load devices")
+			return
+		}
+		absent[id] = true
+	}
+	if err := rows.Err(); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load devices")
+		return
+	}
 	var ids []string
 	for _, p := range layout.Placements {
+		if absent[p.DeviceID] {
+			continue
+		}
 		ids = append(ids, p.DeviceID)
 	}
 	sort.Strings(ids)

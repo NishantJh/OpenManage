@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { FloorPlan } from "../../types";
 import EditorToolbar from "./EditorToolbar";
 import Inspector from "./Inspector";
+import RoomDetail from "./RoomDetail";
 import {
   canDragPlanImage,
   isPanBlocked,
@@ -155,5 +156,105 @@ describe("EditorToolbar and Inspector active tool cues", () => {
     expect(renderInspector("select")).toContain(
       "Pick Draw room and drag on the map, or click a room to change it.",
     );
+  });
+
+  it("shows Drawn walls list with Delete button when sel is null and floorWalls exist", () => {
+    const html = renderToStaticMarkup(
+      createElement(Inspector, {
+        card: { current: null },
+        plan: emptyPlan,
+        floorRooms: [],
+        floorWalls: [{ id: "w1", x1: 0, y1: 0, x2: 3, y2: 0, material: "brick" }],
+        sel: null,
+        tool: "select",
+        unit: "m",
+        nameOf: () => "",
+        patchRoom: () => {},
+        onSetWall: () => {},
+        deleteRoom: () => {},
+        patchDoor: () => {},
+        deleteDoor: () => {},
+        patchWall: () => {},
+        deleteWall: () => {},
+        onSelectWall: () => {},
+        removeAp: () => {},
+        onTemplate: () => {},
+        pic: {
+          imgBusy: false,
+          uploadImage: async () => {},
+          cropping: false,
+          applyCrop: () => {},
+          setDraft: () => {},
+          canEdit: true,
+          startCrop: () => {},
+          change: () => {},
+          adjust: false,
+          setAdjust: () => {},
+          removeImage: async () => {},
+        },
+      }),
+    );
+    expect(html).toContain("Drawn walls");
+    expect(html).toContain("Brick · 3 m");
+    expect(html).toContain("Delete");
+  });
+
+  it("shows Router (no Wi-Fi) in Inspector and RoomDetail for wifi_absent devices", () => {
+    const planWithRouter: FloorPlan = {
+      rooms: [{ id: "r1", name: "Hall", x: 0, y: 0, w: 4, h: 4 }],
+      placements: [{ device_id: "router-1", x: 2, y: 2 }],
+    };
+    const inspectorHtml = renderToStaticMarkup(
+      createElement(Inspector, {
+        card: { current: null },
+        plan: planWithRouter,
+        floorRooms: planWithRouter.rooms,
+        sel: { kind: "ap", id: "router-1" },
+        tool: "select",
+        unit: "m",
+        nameOf: () => "Main router",
+        wifiAbsent: (id) => id === "router-1",
+        patchRoom: () => {},
+        onSetWall: () => {},
+        deleteRoom: () => {},
+        patchDoor: () => {},
+        deleteDoor: () => {},
+        patchWall: () => {},
+        deleteWall: () => {},
+        removeAp: () => {},
+        onTemplate: () => {},
+        pic: {
+          imgBusy: false,
+          uploadImage: async () => {},
+          cropping: false,
+          applyCrop: () => {},
+          setDraft: () => {},
+          canEdit: true,
+          startCrop: () => {},
+          change: () => {},
+          adjust: false,
+          setAdjust: () => {},
+          removeImage: async () => {},
+        },
+      }),
+    );
+    expect(inspectorHtml).toContain("Router (no Wi-Fi)");
+    expect(inspectorHtml).toContain("Wired router — does not broadcast Wi-Fi.");
+    expect(inspectorHtml).not.toContain("<h3>Access point</h3>");
+
+    const detailHtml = renderToStaticMarkup(
+      createElement(RoomDetail, {
+        room: planWithRouter.rooms[0],
+        unit: "m",
+        aps: [{ id: "router-1", name: "Main router", wifiAbsent: true }],
+        devices: [],
+        canEdit: true,
+        onCalibrate: () => {},
+        onEditWalls: () => {},
+      }),
+    );
+    expect(detailHtml).toContain("Main router (no Wi-Fi)");
+    expect(detailHtml).toContain("lucide-router");
+    expect(detailHtml).not.toContain("lucide-wifi");
   });
 });

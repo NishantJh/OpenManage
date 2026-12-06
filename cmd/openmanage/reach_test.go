@@ -379,3 +379,52 @@ func padReach(l floorLayout) floorLayout {
 	l.Placements = append(append([]floorPlacement{}, l.Placements...), floorPlacement{DeviceID: "pad", X: 60, Y: 60})
 	return l
 }
+
+func TestReachFreeWallSplitByCollinearDoors(t *testing.T) {
+	t.Parallel()
+	// Vertical free wall along x=4 collinear with an open doorway on room A's east wall.
+	roomsV := []floorRoom{
+		{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 10, Walls: &floorWalls{N: "open", E: "open", S: "open", W: "open"}},
+		{ID: "b", Name: "B", X: 4, Y: 0, W: 16, H: 10, Walls: &floorWalls{N: "open", E: "open", S: "open", W: "open"}},
+	}
+	for _, tc := range []struct {
+		name string
+		door floorDoor
+	}{
+		{"doorway material none", floorDoor{ID: "d1", Room: "a", Side: "e", At: 4.55, Width: 0.9, Material: "none"}},
+		{"open wood door", floorDoor{ID: "d1", Room: "a", Side: "e", At: 4.55, Width: 0.9, Material: "wood", State: "open"}},
+	} {
+		layout := floorLayout{
+			Rooms: roomsV,
+			Doors: []floorDoor{tc.door},
+			Walls: []freeWall{{ID: "w1", X1: 4, Y1: 0, X2: 4, Y2: 10, Material: "brick"}},
+		}
+		res := estimateReachLinks(padReach(layout), []reachAPInput{{ID: "ap", X: 2, Y: 5}}, 24, nil, nil)
+		wantOpen := math.Pow(10, (reachP0TwoFour-coverageGoodDBM)/(10*reachPathLossN))
+		wantBrick := math.Pow(10, (reachP0TwoFour-6-coverageGoodDBM)/(10*reachPathLossN))
+		reachRayNear(t, res.APs[0].Rays["strong"][0], wantOpen, 0.03, tc.name+" east ray through doorway")
+		reachRayNear(t, res.APs[0].Rays["strong"][9], wantBrick, 0.03, tc.name+" SE ray through solid free wall")
+	}
+
+	// Horizontal free wall along y=5 collinear with an open doorway on room A's south wall.
+	horizLayout := floorLayout{
+		Rooms: []floorRoom{
+			{ID: "a", Name: "A", X: 0, Y: 0, W: 10, H: 5, Walls: &floorWalls{N: "open", E: "open", S: "open", W: "open"}},
+		},
+		Doors: []floorDoor{{ID: "d2", Room: "a", Side: "s", At: 4.55, Width: 0.9, Material: "none"}},
+		Walls: []freeWall{
+			{ID: "wh", X1: 0, Y1: 5, X2: 10, Y2: 5, Material: "brick"},
+			{ID: "wd", X1: 1, Y1: 1, X2: 3, Y2: 3, Material: "brick"},
+		},
+	}
+	walls := reachRoomWalls(horizLayout)
+	if loss := pathLoss(5, 3, 5, 7, walls, 24); loss != 0 {
+		t.Fatalf("horizontal free wall through open doorway = %.1f dB, want 0", loss)
+	}
+	if loss := pathLoss(2, 3, 2, 7, walls, 24); loss != 6 {
+		t.Fatalf("horizontal free wall solid part = %.1f dB, want 6", loss)
+	}
+	if loss := pathLoss(1, 3, 3, 1, walls, 24); loss != 6 {
+		t.Fatalf("diagonal free wall = %.1f dB, want 6", loss)
+	}
+}
