@@ -274,7 +274,7 @@ export default function DevicePage({
           ? "The device has not changed since its newest backup, so no new copy was stored."
           : "Backup stored.",
       });
-      setLastBackup(r.backup.captured_at);
+      if (r?.backup?.captured_at) setLastBackup(r.backup.captured_at);
       onChanged();
     } catch (e) {
       setBackupMsg({ tone: "error", text: e instanceof Error ? e.message : "Backup failed" });

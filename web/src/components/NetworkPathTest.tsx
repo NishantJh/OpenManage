@@ -194,10 +194,10 @@ export default function NetworkPathTest({
   if (!isAdmin)
     return <div className="notice">Only administrators can run a tagged-path test.</div>;
 
-  const warned = preview?.findings.some((f) => f.code === "lan_drop") ?? false;
-  const blockers = preview?.findings.filter((f) => f.severity === "blocker") ?? [];
-  const notes =
-    preview?.findings.filter((f) => f.severity === "note" || f.severity === "warning") ?? [];
+  const findings = preview?.findings ?? [];
+  const warned = findings.some((f) => f.code === "lan_drop");
+  const blockers = findings.filter((f) => f.severity === "blocker");
+  const notes = findings.filter((f) => f.severity === "note" || f.severity === "warning");
   return (
     <div className="network-path-test">
       <Card

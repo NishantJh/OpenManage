@@ -349,15 +349,15 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
           tone="amber"
         >
           <div className="upgrade-body">
-            <p>{review.info.description || "No description."}</p>
+            <p>{review.info?.description || "No description."}</p>
             <p>
-              {review.format.toUpperCase()} · {review.arch} · {kib(review.size)} · from{" "}
+              {(review.format || "").toUpperCase()} · {review.arch} · {kib(review.size)} · from{" "}
               <code>{review.origin}</code>
             </p>
             <p>
               Depends on:{" "}
-              {review.info.depends.length
-                ? review.info.depends.map((d) => <code key={d}>{d} </code>)
+              {(review.info?.depends ?? []).length
+                ? (review.info?.depends ?? []).map((d) => <code key={d}>{d} </code>)
                 : "nothing listed"}
             </p>
             <p>

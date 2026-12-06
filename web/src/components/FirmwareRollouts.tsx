@@ -386,10 +386,11 @@ export default function FirmwareRollouts({
   const canAdvance = Boolean(canAdmin && selected?.status === "awaiting_batch");
   const canPause = Boolean(canAdmin && selected && activeStatuses.includes(selected.status));
   const canResume = Boolean(canAdmin && selected?.status === "paused");
+  const selectedDevices = selected?.devices ?? [];
   const canCancel = Boolean(
     canAdmin &&
     selected &&
-    !selected.devices.some((d) => d.upgrade_id || (d.requeued_count ?? 0) > 0) &&
+    !selectedDevices.some((d) => d.upgrade_id || (d.requeued_count ?? 0) > 0) &&
     selected.status !== "complete" &&
     selected.status !== "cancelled",
   );
@@ -599,12 +600,12 @@ export default function FirmwareRollouts({
                   </div>
                   <div>
                     <small>DEVICES</small>
-                    <b>{selected.devices.length}</b>
+                    <b>{selectedDevices.length}</b>
                   </div>
                   <div>
                     <small>UPDATED FIRST</small>
                     <b>
-                      {selected.devices.find((d) => d.device_id === selected.canary_device_id)
+                      {selectedDevices.find((d) => d.device_id === selected.canary_device_id)
                         ?.device_name ?? selected.canary_device_id}
                     </b>
                   </div>
@@ -739,7 +740,7 @@ export default function FirmwareRollouts({
                         {gap.device_ids
                           .map(
                             (id) =>
-                              selected.devices.find((d) => d.device_id === id)?.device_name ??
+                              selectedDevices.find((d) => d.device_id === id)?.device_name ??
                               short(id),
                           )
                           .join(", ")}
@@ -880,7 +881,7 @@ export default function FirmwareRollouts({
                   <span>● &nbsp; Order of devices</span>
                   <span>Now: {currentBatchLabel}</span>
                 </div>
-                {selected.devices.map((member) => (
+                {selectedDevices.map((member) => (
                   <article
                     className={
                       "rollout-member" +
