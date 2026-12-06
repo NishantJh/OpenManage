@@ -75,6 +75,9 @@ func TestSecurityHeadersAreApplied(t *testing.T) {
 	if res.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatal("missing X-Content-Type-Options")
 	}
+	if !strings.Contains(res.Header().Get("Content-Security-Policy"), "img-src 'self' data: blob:") {
+		t.Fatal("CSP must allow blob: images (guest QR is shown from a blob URL)")
+	}
 	if res.Header().Get("Content-Security-Policy") == "" {
 		t.Fatal("missing Content-Security-Policy")
 	}

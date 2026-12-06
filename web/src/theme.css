@@ -142,7 +142,7 @@
   --warn-ink: #b54708;
   --bad-ink: #b42318;
   --info-ink: #175cd3;
-  /* Floor-plan content keeps its light canvas in both themes. */
+  /* Floor-plan content follows the canvas theme. */
   --fp-room-fill: #e7e9ef;
   --fp-room-stroke: #9aa1b4;
   --fp-room-name: #4a5166;
@@ -570,7 +570,10 @@
   --warn-ink: #f2b84b;
   --bad-ink: #ff7373;
   --info-ink: #6ba8ff;
-  /* Wi-Fi reach zone palette (dark): SVG floor canvas stays light, legend adopts dark surface contrast. */
+  /* Floor-plan content follows the dark canvas. */
+  --fp-room-name: var(--text-soft);
+  --fp-room-size: var(--muted);
+  /* Wi-Fi reach zone palette (dark): the SVG floor canvas follows the dark surface. */
   --reach-strong: rgba(16, 185, 129, 0.36);
   --reach-usable: rgba(251, 191, 36, 0.32);
   --reach-weak: rgba(248, 90, 62, 0.3);

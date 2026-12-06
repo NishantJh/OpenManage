@@ -7,6 +7,28 @@ import type {
 } from "../types";
 import { rawFieldValue } from "./settingsHelpers";
 
+// The catalog names the SQM section @queue[0], but stock sqm-scripts ships a named section
+// (sqm.eth1). Read the section by type, the same pick the server makes: anonymous first,
+// then named in name order. With no queue section the fallback stays (shows "Not on this device").
+export function sqmQueueSectionName(settings: DeviceSettings | null): string | null {
+  const queues = (settings?.packages["sqm"]?.sections ?? []).filter((s) => s.type === "queue");
+  const anon = queues.find((s) => s.name.startsWith("@"));
+  if (anon) return anon.name;
+  const named = queues.map((s) => s.name).sort();
+  return named[0] ?? null;
+}
+
+export function retargetSqmFields(
+  fields: SettingField[],
+  settings: DeviceSettings | null,
+): SettingField[] {
+  const section = sqmQueueSectionName(settings);
+  if (!section) return fields;
+  return fields.map((f) =>
+    f.config === "sqm" ? { ...f, section, key: `sqm.${section}.${f.option}` } : f,
+  );
+}
+
 export function fieldsForPage(
   pageKey: string,
   settings: DeviceSettings | null,
@@ -21,6 +43,8 @@ export function fieldsForPage(
       return settings?.dhcp_fields ?? [];
     case "firewall":
       return settings?.firewall_fields ?? [];
+    case "sqm":
+      return retargetSqmFields(fallback ?? [], settings);
     default:
       return fallback ?? [];
   }

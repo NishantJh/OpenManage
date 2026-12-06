@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { SettingField } from "../types";
 import {
   catalogGroupName,
+  fieldHelp,
+  fieldLabel,
   filterCatalog,
+  isRawUciPath,
   orderCatalog,
   panelSections,
   sectionLabel,
@@ -81,5 +84,38 @@ describe("device settings catalog", () => {
     expect(
       panelSections("firewall", [field("lan", "Input"), field("wan", "Input")]).map((s) => s.label),
     ).toEqual(["LAN zone", "Internet (WAN) zone"]);
+  });
+
+  it("never shows a raw UCI path as a Simple-mode label", () => {
+    const fields = [
+      field("lan", "lan protocol", "How this interface gets its address.", "network.lan.proto"),
+      field(
+        "lan",
+        "network.lan.proto",
+        "How this interface gets its address.",
+        "network.lan.proto",
+      ),
+      field(undefined, "network.lan.proto", "", "network.lan.proto"),
+      field("dnsmasq", "", "", "dhcp.dnsmasq.domain"),
+    ];
+    for (const f of fields) {
+      expect(isRawUciPath(fieldLabel("interfaces", f, true))).toBe(false);
+    }
+    expect(fieldLabel("interfaces", fields[1], true)).toBe("LAN");
+    expect(fieldLabel("interfaces", fields[2], true)).toBe("Setting");
+    expect(fieldLabel("interfaces", fields[1], false)).toBe("network.lan.proto");
+  });
+
+  it("recognises UCI paths but not addresses or plain labels", () => {
+    expect(isRawUciPath("network.lan.proto")).toBe(true);
+    expect(isRawUciPath("wireless.@wifi-iface[0].ssid")).toBe(true);
+    expect(isRawUciPath("192.168.1.1")).toBe(false);
+    expect(isRawUciPath("LAN: Protocol")).toBe(false);
+  });
+
+  it("gives a Simple-mode row help text when the server sends none", () => {
+    expect(fieldHelp({ help: "" }, true)).toBe("Shown as it is on the device.");
+    expect(fieldHelp({ help: "Keep it." }, true)).toBe("Keep it.");
+    expect(fieldHelp({ help: "" }, false)).toBe("");
   });
 });

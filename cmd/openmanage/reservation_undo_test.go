@@ -166,12 +166,12 @@ func TestHistoryListsCanUndoOnlyForUndoableChanges(t *testing.T) {
 	if _, err := db.Exec(ctx, `DELETE FROM config_changes WHERE id=$1`, standaloneID); err != nil {
 		t.Fatal(err)
 	}
-	// A batch that unlocked an existing locked value is not offered Undo (undoInputs would refuse).
+	// A batch that unlocked an existing locked value is offered Undo (the person unlocked it on purpose).
 	if _, err := db.Exec(ctx, `UPDATE config_changes SET batch_changes='[{"setting":"wireless.w0.ssid","label":"SSID","old_value":"a","new_value":"b","unlock_existing":true}]' WHERE id=$1`, batchID); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(listBatches(), `"can_undo":true`) {
-		t.Fatalf("unlocked batch offered undo: %s", listBatches())
+	if !strings.Contains(listBatches(), `"can_undo":true`) {
+		t.Fatalf("unlocked batch not offered undo: %s", listBatches())
 	}
 	if _, err := db.Exec(ctx, `UPDATE config_changes SET batch_changes=$2 WHERE id=$1`, batchID, items); err != nil {
 		t.Fatal(err)
