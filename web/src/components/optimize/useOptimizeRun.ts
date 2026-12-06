@@ -109,10 +109,9 @@ export function useOptimizeRun() {
           run: prev.run,
           message: e instanceof Error ? e.message : "Could not apply the Wi-Fi changes",
         }));
-        if (state.run) poll(state.run.id, "applying");
       }
     },
-    [poll, state.run, take],
+    [take],
   );
 
   const undo = useCallback(
@@ -133,10 +132,9 @@ export function useOptimizeRun() {
           run: prev.run,
           message: e instanceof Error ? e.message : "Could not undo the Wi-Fi changes",
         }));
-        if (state.run) poll(state.run.id, "undoing");
       }
     },
-    [poll, state.run, take],
+    [take],
   );
 
   const reload = useCallback(

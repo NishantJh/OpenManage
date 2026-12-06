@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Activity, ChartColumn, Globe, Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
@@ -418,7 +418,9 @@ export default function Usage({
   const { confirm, dialog } = useConfirm();
   const isAdmin = role === "admin",
     canView = role === "admin" || role === "operator";
+  const loadSeq = useRef(0);
   async function load(h = hours) {
+    const seq = ++loadSeq.current;
     if (!canView) {
       setLoading(false);
       return;
@@ -441,13 +443,15 @@ export default function Usage({
           "Could not load device usage",
         ),
       ]);
+      if (seq !== loadSeq.current) return;
       setUsage(u);
       setClients(c);
       setDevUsage(d);
     } catch (e) {
+      if (seq !== loadSeq.current) return;
       setError(e instanceof Error ? e.message : "Could not load usage");
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }
   useEffect(() => {

@@ -354,9 +354,9 @@ func usteerSetupOperation(vals map[string]string) operation {
 		"u_inst=0; [ -f /etc/init.d/usteer ] && u_inst=1\n" +
 		"n_inst=0; [ -f /etc/init.d/nrsyncd ] && n_inst=1\n" +
 		"u_run=0; ubus call usteer get_clients >/dev/null 2>&1 && u_run=1\n" +
-		"[ \"$u_run\" = 1 ] || (ubus call usteer local_info >/dev/null 2>&1 && u_run=1)\n" +
+		"[ \"$u_run\" = 1 ] || { ubus call usteer local_info >/dev/null 2>&1 && u_run=1; }\n" +
 		"n_run=0; ubus call nrsyncd status >/dev/null 2>&1 && n_run=1\n" +
-		"m_run=0; ubus call service list '{\"name\":\"umdns\"}' 2>/dev/null | grep -q '\"running\": true' && m_run=1\n" +
+		"m_run=0; ubus call service list '\\''{\"name\":\"umdns\"}'\\'' 2>/dev/null | grep -q '\\''\"running\": true'\\'' && m_run=1\n" +
 		"echo usteer_installed=$u_inst usteer_running=$u_run nrsyncd_installed=$n_inst nrsyncd_running=$n_run umdns_running=$m_run config_applied=$cfg_ok\n" +
 		"'"
 	return operation{

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -58,7 +59,7 @@ type captureResult struct {
 }
 
 func configSnapshotAAD(deviceID string) string {
-	return "openmanage:config-snapshot:v1:" + deviceID
+	return "openmanage:config-snapshot:v1:" + strings.ToLower(deviceID)
 }
 
 // configDigest is keyed so equal digests reveal nothing to someone without the key.

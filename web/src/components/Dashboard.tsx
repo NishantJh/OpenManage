@@ -337,6 +337,7 @@ export default function Dashboard({
                 form={addDevice.form}
                 setForm={addDevice.setForm}
                 saving={addDevice.saving}
+                error={addDevice.addError}
                 add={addDevice.add}
                 onClose={() => setShowAdd(false)}
               />

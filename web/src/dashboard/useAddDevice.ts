@@ -16,20 +16,26 @@ export function useAddDevice({
   loadAudit: () => Promise<void>;
   setNotice: (text: string) => void;
 }) {
-  const [showAdd, setShowAdd] = useState(false),
+  const [showAdd, setShowAddRaw] = useState(false),
     [form, setForm] = useState<DeviceForm>(emptyForm),
     [saving, setSaving] = useState(false),
+    [addError, setAddError] = useState(""),
     [radiusShown, setRadiusShown] = useState<{ device: Device; secret: string } | null>(null);
+  function setShowAdd(open: boolean) {
+    setAddError("");
+    setShowAddRaw(open);
+  }
   async function add(e: FormEvent) {
     e.preventDefault();
     setSaving(true);
+    setAddError("");
     setNotice("");
     try {
       const { radius, ...body } = form;
       const data = await apiJSON<Device>("/api/devices", "POST", body, "Could not add device");
       setDevices((prev) => [data, ...prev]);
       setForm(emptyForm);
-      setShowAdd(false);
+      setShowAddRaw(false);
       setNotice("Device added to inventory.");
       void loadAudit();
       if (radius) {
@@ -50,10 +56,10 @@ export function useAddDevice({
         }
       }
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Could not add device");
+      setAddError(e instanceof Error ? e.message : "Could not add device");
     } finally {
       setSaving(false);
     }
   }
-  return { showAdd, setShowAdd, form, setForm, saving, radiusShown, setRadiusShown, add };
+  return { showAdd, setShowAdd, form, setForm, saving, addError, radiusShown, setRadiusShown, add };
 }

@@ -74,13 +74,17 @@ export default function WifiPassphraseCard({
       setError(e instanceof Error ? e.message : "Could not list Wi-Fi networks");
     }
   }, [ssid]);
+  const option = options.find((o) => o.key === selected);
+  const selectedDeviceID = option?.deviceID ?? "";
   const loadHistory = useCallback(async () => {
-    const first = options[0];
-    if (!first) return;
+    if (!selectedDeviceID) {
+      setHistory([]);
+      return;
+    }
     try {
       setHistory(
         await apiJSON<WifiSecretChange[]>(
-          "/api/devices/" + first.deviceID + "/wifi-secret",
+          "/api/devices/" + selectedDeviceID + "/wifi-secret",
           "GET",
           undefined,
           "Could not load passphrase changes",
@@ -89,18 +93,18 @@ export default function WifiPassphraseCard({
     } catch {
       /* history is optional */
     }
-  }, [options]);
+  }, [selectedDeviceID]);
   useEffect(() => {
     void load();
   }, [load]);
   useEffect(() => {
+    setHistory([]);
     void loadHistory();
   }, [loadHistory]);
   useEffect(() => {
     if (!preview || preview.status !== "applying") return;
     return startPoll(() => void loadHistory(), 3000);
   }, [preview?.id, preview?.status, loadHistory]);
-  const option = options.find((o) => o.key === selected);
   const loadKey = useCallback(async () => {
     if (!option) throw new Error("No network chosen");
     const r = await apiJSON<{ key: string }>(

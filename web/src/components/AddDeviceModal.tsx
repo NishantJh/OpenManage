@@ -2,7 +2,7 @@ import { Plus, AlertTriangle } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiFetch } from "../api";
-import { Checkbox, Field, FlowShell, Segmented, TextInput } from "./ui";
+import { Callout, Checkbox, Field, FlowShell, Segmented, TextInput } from "./ui";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 export type DeviceForm = {
   name: string;
@@ -18,12 +18,14 @@ export default function AddDeviceModal({
   form,
   setForm,
   saving,
+  error,
   add,
   onClose,
 }: {
   form: DeviceForm;
   setForm: (f: DeviceForm) => void;
   saving: boolean;
+  error?: string;
   add: (e: FormEvent) => void;
   onClose: () => void;
 }) {
@@ -47,6 +49,7 @@ export default function AddDeviceModal({
       onClose={() => onClose()}
       onSubmit={add}
     >
+      {error && <Callout tone="error">{error}</Callout>}
       <Field label="What do you want to call this device?">
         <TextInput
           required

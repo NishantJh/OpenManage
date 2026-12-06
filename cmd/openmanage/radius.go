@@ -9,6 +9,7 @@ import (
 	"errors"
 	"log"
 	"net"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -41,7 +42,7 @@ const (
 )
 
 func radiusSecretAAD(deviceID string) string {
-	return "openmanage:radius-secret:v1:" + deviceID
+	return "openmanage:radius-secret:v1:" + strings.ToLower(deviceID)
 }
 
 type radiusServer struct {

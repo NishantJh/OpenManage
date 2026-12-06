@@ -172,7 +172,7 @@ func practiceChecks(d practiceDevice) []practiceFinding {
 	radiosNoCountry := map[string]bool{}
 	for _, name := range sectionsOfType(cfg, "wireless", "wifi-iface") {
 		p := "wireless." + name
-		if cfg[p+".mode"] != "ap" {
+		if m := cfg[p+".mode"]; m != "" && m != "ap" {
 			continue
 		}
 		if dis, ok := uciBoolValue(cfg[p+".disabled"]); ok && dis {

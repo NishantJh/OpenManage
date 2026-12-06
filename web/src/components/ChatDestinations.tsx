@@ -383,7 +383,8 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(""),
-    [showAdd, setShowAdd] = useState(false);
+    [showAdd, setShowAdd] = useState(false),
+    [addError, setAddError] = useState("");
   const [bot, setBot] = useState<GuestBotStatus | null>(null),
     [openBot, setOpenBot] = useState("");
   const empty = {
@@ -475,6 +476,7 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
   async function add(e: FormEvent) {
     e.preventDefault();
     setBusy("add");
+    setAddError("");
     setError("");
     const label = form.label.trim();
     const body =
@@ -500,8 +502,7 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
       onChanged();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add the chat destination");
-      setForm((f) => ({ ...f, bot_token: "", chat_id: "", webhook_url: "", token: "" }));
+      setAddError(err instanceof Error ? err.message : "Could not add the chat destination");
     } finally {
       setBusy("");
     }
@@ -820,20 +821,27 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
         <Modal
           title="Add a chat destination"
           subtitle="The token or webhook is stored encrypted and is never shown again."
-          onClose={() => setShowAdd(false)}
+          onClose={() => {
+            setAddError("");
+            setShowAdd(false);
+          }}
           action={
             <Button
               variant="secondary"
               type="button"
               className="close"
               ariaLabel="Close"
-              onClick={() => setShowAdd(false)}
+              onClick={() => {
+                setAddError("");
+                setShowAdd(false);
+              }}
             >
               ×
             </Button>
           }
         >
           <form className="ui-stack" onSubmit={add} autoComplete="off">
+            {addError && <Callout tone="error">{addError}</Callout>}
             <Field label="Service">
               <Select
                 value={form.kind}

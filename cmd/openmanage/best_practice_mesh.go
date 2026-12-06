@@ -26,7 +26,8 @@ func meshSections(cfg uciConfig) []string {
 			continue
 		}
 		wds, _ := uciBoolValue(cfg[p+".wds"])
-		if cfg[p+".mode"] == "mesh" || (cfg[p+".mode"] == "ap" && wds) {
+		mode := cfg[p+".mode"]
+		if mode == "mesh" || ((mode == "" || mode == "ap") && wds) {
 			out = append(out, name)
 		}
 	}
