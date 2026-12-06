@@ -1,11 +1,15 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { pages } from "../nav";
 import { finishSetupItems } from "./FinishSetupCard";
 
 // Each "Finish setting up" Open button must land on a real page, on the Settings tab that
 // holds the control for that task, and that control must exist in the source.
-const src = (f: string) => readFileSync(new URL("./" + f, import.meta.url), "utf8");
+const files = import.meta.glob("./**/*.tsx", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
+const src = (f: string) => files["./" + f] ?? "";
 const settings = src("AppSettings.tsx");
 
 // Source marker proving the target page has the control to do the task.
@@ -39,4 +43,27 @@ describe("finish setup targets", () => {
         expect(src(c.file)).toContain(`focusId="${u.searchParams.get("focus")}"`);
     });
   }
+});
+
+describe("finish setup ticks read real config", () => {
+  const done = (key: string, ...a: Parameters<typeof finishSetupItems>) =>
+    finishSetupItems(...a).find((i) => i.key === key)!.done;
+  it("alerts: any destination, alert target or digest ticks it", () => {
+    expect(done("alerts", null, [{}], null, null)).toBe(true);
+    expect(done("alerts", { alert_destination_id: "x" } as never, [], null, null)).toBe(true);
+    expect(done("alerts", { digest_enabled: true } as never, [], null, null)).toBe(true);
+    expect(done("alerts", {} as never, [], null, null)).toBe(false);
+  });
+  it("map: image, room or placement ticks it", () => {
+    const plan = (o: object) => ({ rooms: [], placements: [], ...o }) as never;
+    expect(done("map", null, null, plan({ rooms: [{}] }), null)).toBe(true);
+    expect(done("map", null, null, plan({ image: {} }), null)).toBe(true);
+    expect(done("map", null, null, plan({}), null)).toBe(false);
+  });
+  it("guest: groups or an applied shared network ticks it", () => {
+    expect(done("guest", null, null, null, { groups: [{}] } as never)).toBe(true);
+    const run = (o: object) => [{ status: "applied", undone: false, ...o }] as never;
+    expect(done("guest", null, null, null, { groups: [] }, run({}))).toBe(true);
+    expect(done("guest", null, null, null, { groups: [] }, run({ undone: true }))).toBe(false);
+  });
 });
