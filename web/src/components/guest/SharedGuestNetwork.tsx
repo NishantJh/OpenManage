@@ -3,7 +3,7 @@ import { Home, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../../api";
 import { radioRestartOutcome } from "../../outcomes";
 import type { Device, GuestNetworkRun, Role } from "../../types";
-import { Button, Callout, Card, Checkbox, EmptyState, Field, TextInput } from "../ui";
+import { Button, Callout, Card, Checkbox, EmptyState, Field, TextInput, useConfirm } from "../ui";
 
 // Shared guest network (E5, docs/guest-wi-fi.md). A guest SSID on the home LAN with client
 // isolation on. No VLAN, no zone, no new subnet; guests share the home network, and the card
@@ -21,6 +21,7 @@ export default function SharedGuestNetwork({ devices, role }: { devices: Device[
   const [busy, setBusy] = useState(false);
   const [ack, setAck] = useState(false);
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const { confirm, dialog } = useConfirm();
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -101,6 +102,21 @@ export default function SharedGuestNetwork({ devices, role }: { devices: Device[
   }
 
   async function doUndo(run: GuestNetworkRun) {
+    const names = run.entries
+      .filter((e) => e.status === "applied")
+      .map((e) => e.device_name)
+      .join(", ");
+    const ok = await confirm({
+      title: "Remove guest network?",
+      body:
+        "Remove " +
+        run.ssid +
+        (names ? " from " + names : "") +
+        "? Guests on it lose Wi-Fi, and the QR code and pass keys stop working.",
+      confirmLabel: "Remove network",
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     setError("");
     setNotice(null);
@@ -126,6 +142,7 @@ export default function SharedGuestNetwork({ devices, role }: { devices: Device[
 
   return (
     <section className="audit-section">
+      {dialog}
       {error ? (
         <Callout tone="error">{error}</Callout>
       ) : notice ? (

@@ -3,6 +3,8 @@ import type { ConfigChangeBatchRecord, DeviceSettings, SettingsPageSchema } from
 import {
   buildBatchPreviewPayload,
   computeChangedFields,
+  fieldsForPage,
+  retargetSqmFields,
   mergeRefreshedSettings,
   pollBatchOutcome,
 } from "./settingsBasket";
@@ -150,5 +152,37 @@ describe("settingsBasket", () => {
     expect(calls).toBe(2);
     expect(outcome?.status).toBe("rolled_back");
     expect(outcome?.detail).toBe("verification failed");
+  });
+});
+
+describe("SQM fields follow the queue section by type", () => {
+  const base = sampleSettings();
+  const sqmField = {
+    ...base.fields![0],
+    key: "sqm.@queue[0].enabled",
+    config: "sqm",
+    section: "@queue[0]",
+    option: "enabled",
+  };
+  const withSqm = (name: string, type = "queue"): DeviceSettings => ({
+    ...base,
+    packages: {
+      ...base.packages,
+      sqm: { version: "v1", sections: [{ name, type, options: [] }] },
+    },
+  });
+
+  it("uses a named section", () => {
+    const out = retargetSqmFields([sqmField], withSqm("eth1"));
+    expect(out[0].section).toBe("eth1");
+    expect(out[0].key).toBe("sqm.eth1.enabled");
+  });
+  it("keeps the anonymous section", () => {
+    expect(fieldsForPage("sqm", withSqm("@queue[0]"), [sqmField])[0].key).toBe(
+      "sqm.@queue[0].enabled",
+    );
+  });
+  it("leaves fields alone with no queue section", () => {
+    expect(retargetSqmFields([sqmField], withSqm("x", "other"))).toEqual([sqmField]);
   });
 });
