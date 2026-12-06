@@ -1,4 +1,9 @@
-import type { ConfigChangeBatchRecord, DeviceSettings, SettingField } from "../types";
+import type {
+  ConfigBatchItem,
+  ConfigChangeBatchRecord,
+  DeviceSettings,
+  SettingField,
+} from "../types";
 import type { SubStepState } from "../components/ui";
 
 export function deviceFromPath(): string {
@@ -21,7 +26,6 @@ export const friendly: Record<string, string> = {
   sae: "WPA3",
   "sae-mixed": "WPA2/WPA3 mixed",
   owe: "Open encrypted (OWE)",
-  none: "Open (no password)",
   HT20: "20 MHz",
   HT40: "40 MHz",
   VHT20: "20 MHz",
@@ -39,6 +43,20 @@ export const friendly: Record<string, string> = {
 };
 
 export const nice = (v: string) => friendly[v] ?? v;
+
+// niceValue is the plain value for one option. "none" means "open, no password" only for
+// Wi-Fi encryption; on other options (SQM link layer) it is simply "None".
+export function niceValue(option: string, value: string): string {
+  if (value === "none") return option === "encryption" ? "Open (no password)" : "None";
+  return nice(value);
+}
+
+// changeValue reads the option from a batch change's setting key, so the same value can read
+// differently on different options.
+export function changeValue(change: Pick<ConfigBatchItem, "setting">, value: string): string {
+  const option = change.setting.split(".").pop() ?? "";
+  return niceValue(option, value);
+}
 
 // Network labels from the API start with the raw UCI section ("lan protocol"); show "LAN: Protocol".
 export const sectionNames: Record<string, string> = {
@@ -95,7 +113,7 @@ export function formatFieldValue(
     const match = boolOptionLabels(field.option).find((o) => o.value === value);
     if (match) return match.label;
   }
-  return nice(value);
+  return niceValue(field.option, value);
 }
 
 export function fieldValue(settings: DeviceSettings | null, field: SettingField): string {
