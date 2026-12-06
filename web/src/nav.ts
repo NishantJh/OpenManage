@@ -136,6 +136,10 @@ function currentPage(): PageKey {
   return pages.find((x) => x.path === p)?.key ?? "home";
 }
 
+// A sidebar section link asks its page to return to the section's first view, even when the
+// address is already the section's first page.
+export const SECTION_HOME_EVENT = "openmanage:section-home";
+
 export function navigate(path: string) {
   if (window.location.pathname + window.location.search + window.location.hash !== path)
     window.history.pushState(null, "", path);
