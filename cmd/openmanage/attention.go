@@ -346,14 +346,6 @@ func (a *app) cachedAttention(ctx context.Context, force bool) ([]attentionItem,
 	return items, unavailable, a.attention.at, nil
 }
 
-// buildAttention collects the sources. Devices are required: without them the feed would
-// silently look healthy. A failing optional source is logged (by name only), reported in
-// `unavailable`, and skipped so one broken check cannot hide the rest.
-func (a *app) buildAttention(ctx context.Context) ([]attentionItem, []string, error) {
-	items, unavailable, _, err := a.buildAttentionDetailed(ctx)
-	return items, unavailable, err
-}
-
 // attentionReasons returns the plain reasons the last build recorded.
 func (a *app) attentionReasons() []attentionFailure {
 	a.attention.mu.Lock()
@@ -361,6 +353,9 @@ func (a *app) attentionReasons() []attentionFailure {
 	return append([]attentionFailure(nil), a.attention.reasons...)
 }
 
+// buildAttentionDetailed collects the sources. Devices are required: without them the feed would
+// silently look healthy. A failing optional source is logged (by name only), reported in
+// `unavailable`, and skipped so one broken check cannot hide the rest.
 func (a *app) buildAttentionDetailed(ctx context.Context) ([]attentionItem, []string, []attentionFailure, error) {
 	now := time.Now()
 	items, err := a.attentionDeviceItems(ctx, now)
