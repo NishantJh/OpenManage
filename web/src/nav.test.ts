@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { advancedPages, deviceTabPath, mergeLegacyPath, pages, pathOf, sectionOf } from "./nav";
+import {
+  advancedPages,
+  deviceTabPath,
+  isExpertOnlyPage,
+  mergeLegacyPath,
+  pages,
+  pathOf,
+  sectionOf,
+} from "./nav";
 
 describe("deviceTabPath", () => {
   it("builds the overview address", () => {
@@ -46,6 +54,14 @@ describe("page tables", () => {
     for (const key of advancedPages) {
       expect(keys.has(key)).toBe(true);
     }
+  });
+
+  it("marks exactly the advanced pages as expert-only", () => {
+    for (const page of pages) {
+      expect(isExpertOnlyPage(page.key)).toBe(advancedPages.includes(page.key));
+    }
+    expect(isExpertOnlyPage("firmwareRollouts")).toBe(true);
+    expect(isExpertOnlyPage("firmware")).toBe(false);
   });
 
   it("has unique paths that start with a slash", () => {
