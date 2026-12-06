@@ -216,6 +216,20 @@ function Suggestion({ group }: { group: AdvisorSuggestion[] }) {
           <b>Suggested setting:</b> {s.setting}
         </p>
       )}
+      {s.code === "neighbor_sync_missing" && (
+        <p>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              document
+                .getElementById("steering-setup")
+                ?.scrollIntoView({ behavior: "smooth", block: "start" })
+            }
+          >
+            Go to neighbour sharing setup
+          </Button>
+        </p>
+      )}
       {s.kind === "physical" && (
         <small className="muted">
           This needs a change in the building, so nothing is applied here.
@@ -249,13 +263,24 @@ function Evidence({ s, showSpan }: { s: AdvisorSuggestion; showSpan: boolean }) 
             {when(ev.from)} to {when(ev.to)}.{" "}
           </>
         )}
-        Devices affected: {ev?.client_count ?? 0}
-        {clients.length > 0 &&
-          " (" +
-            clients.map((c) => (c.label ? c.label + " " : "") + (c.mac ?? c.mac_hint)).join(", ") +
-            ((ev?.client_count ?? 0) > clients.length ? ", …" : "") +
-            ")"}
-        . Access points: {(s.devices ?? []).join(", ")}.
+        {(ev?.client_count ?? 0) > 0 ? (
+          <>
+            Phones and other devices affected: {ev?.client_count}
+            {clients.length > 0 &&
+              " (" +
+                clients
+                  .map((c) => (c.label ? c.label + " " : "") + (c.mac ?? c.mac_hint))
+                  .join(", ") +
+                ((ev?.client_count ?? 0) > clients.length ? ", …" : "") +
+                ")"}
+            . Access points: {(s.devices ?? []).join(", ")}.
+          </>
+        ) : (
+          <>
+            Applies to access points {(s.devices ?? []).join(", ")}. No phone is struggling yet;
+            this is a setup tip.
+          </>
+        )}
       </small>
       {figures.length > 0 && (
         <small>
