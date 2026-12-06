@@ -1,0 +1,1 @@
+Auto channel DFS hint (build screenshots, demo `?stress`). before-* = three APs with no radar rules; after-* = after "Turn on radar rules" on AP1-AP3: one combined line, no "DFS is not available" contradiction, no repeated hints. Old bug (stale region, 3 identical hints) could not be mocked in demo.

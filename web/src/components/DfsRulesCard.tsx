@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { apiJSON } from "../api";
+import { navigate } from "../nav";
 import { Button, Callout, Field, TextInput } from "./ui";
 
 // Radar rules for a country the device's regulatory database does not cover (dfs-global G4-lite).
@@ -28,6 +29,9 @@ export type DfsRulesCardProps = {
   issueUrl?: string;
   simple: boolean;
   onChanged?: () => void;
+  // When set, the caller shows one combined "rules are on" line for all devices, so this card
+  // does not print its own.
+  onApplied?: (message: string, deviceName: string) => void;
 };
 
 export function DfsRulesCard({
@@ -38,6 +42,7 @@ export function DfsRulesCard({
   issueUrl,
   simple,
   onChanged,
+  onApplied,
 }: DfsRulesCardProps) {
   const [st, setSt] = useState<DfsRulesStatus | null>(null);
   const [typed, setTyped] = useState("");
@@ -71,6 +76,7 @@ export function DfsRulesCard({
         "The device did not take the change",
       );
       setDone(r.message ?? "Done.");
+      if (action === "apply") onApplied?.(r.message ?? "Radar rules are on.", deviceName);
       setSt(null);
       setTyped("");
       onChanged?.();
@@ -110,11 +116,22 @@ export function DfsRulesCard({
   const applied = st?.state === "applied";
   return (
     <div className="dfs-rules-card">
-      {done && (
+      {done && !onApplied && (
         <Callout tone="ok">
-          {done} Turn on DFS channels in Wi-Fi &gt; Channels, then pick one.
+          {done} Turn on DFS channels in{" "}
+          <a
+            href="/wifi?tab=channels"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate("/wifi?tab=channels");
+            }}
+          >
+            Wi-Fi &gt; Channels
+          </a>
+          , then pick one.
         </Callout>
       )}
+      {done && onApplied && <small>{done}</small>}
       {error && <Callout tone="error">{error}</Callout>}
       {!st && !done && (
         <>

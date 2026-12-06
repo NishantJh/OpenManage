@@ -56,7 +56,8 @@ export default function AutoChannel({
     [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false),
     [ack, setAck] = useState(false);
-  const [dfs, setDfs] = useState(false),
+  const [rulesOn, setRulesOn] = useState<{ msg: string; names: string[] }>({ msg: "", names: [] }),
+    [dfs, setDfs] = useState(false),
     [quiet, setQuiet] = useState(false),
     [qs, setQs] = useState("00:00"),
     [qe, setQe] = useState("06:00");
@@ -220,8 +221,19 @@ export default function AutoChannel({
               issueUrl={r.dfs_issue_url}
               simple={simple}
               onChanged={() => void load()}
+              onApplied={(msg, name) =>
+                setRulesOn((p) => ({ msg, names: [...new Set([...p.names, name])] }))
+              }
             />
           ))}
+        {unlocked && rulesOn.names.length > 0 && (
+          <Callout tone="ok">
+            {rulesOn.msg.replace(/\.$/, "")} on {rulesOn.names.join(", ")}.{" "}
+            {dfs
+              ? "Allow DFS channels is on, so DFS channels can be used now."
+              : "Tick Allow DFS channels above, then Save options."}
+          </Callout>
+        )}
         {unlocked && !noRules && (
           <small>
             This switch also decides whether the device Settings tab offers DFS channels. A channel
