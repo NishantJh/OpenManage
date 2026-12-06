@@ -59,7 +59,11 @@ func (a *app) loadAppliedFixes(ctx context.Context) ([]appliedFix, error) {
 
 // undoInputs builds the restoring changes for a fix against the live configuration. The
 // string result is a refusal reason, empty when the undo is possible.
-func undoInputsWithSections(cfg uciConfig, live map[string][]uciConfigSection, fix []configBatchItem) ([]configBatchInput, bool, string) {
+func undoInputsWithSections(cfg uciConfig, live map[string][]uciConfigSection, fix []configBatchItem, opts ...undoOptions) ([]configBatchInput, bool, string) {
+	var opt undoOptions
+	if len(opts) > 0 {
+		opt = opts[0]
+	}
 	var inputs []configBatchInput
 	disruptive := false
 	start := len(fix) - 1
@@ -141,11 +145,16 @@ func undoInputsWithSections(cfg uciConfig, live map[string][]uciConfigSection, f
 				return nil, false, "the original value cannot be restored here; use the settings editor"
 			}
 			in.Remove = true
-		} else if f.Validate(item.OldValue) != "" {
+		} else if validateBatchValue(f, item.OldValue, opt.RestoreLocked) != "" {
 			return nil, false, "the original value is not accepted by the settings editor"
+		} else if f.Validate(item.OldValue) != "" {
+			in.Restore = true
 		}
 		if requiresExistingValueUnlock(f, current) {
-			return nil, false, "the setting is locked; use the settings editor"
+			if !opt.RestoreLocked {
+				return nil, false, "the setting is locked; use the settings editor"
+			}
+			in.UnlockExisting = true
 		}
 		if undoDisturbsClients(f) {
 			disruptive = true
@@ -220,7 +229,7 @@ func (a *app) practiceUndoPreview(w http.ResponseWriter, r *http.Request) {
 // previewBatchUndo reads the live device and records a preview that restores the old values
 // of an applied settings batch. It changes nothing on the device. A non-zero status is the
 // refusal. fixCode is empty for a plain settings-editor batch.
-func (a *app) previewBatchUndo(ctx context.Context, userID, deviceID string, origID int64, fixCode string, orig []configBatchItem, ack bool, auditAction string) (configChangeBatch, int, string) {
+func (a *app) previewBatchUndo(ctx context.Context, userID, deviceID string, origID int64, fixCode string, orig []configBatchItem, ack bool, auditAction string, opts ...undoOptions) (configChangeBatch, int, string) {
 	var none configChangeBatch
 	key, err := encryptionKey()
 	if err != nil {
@@ -238,7 +247,7 @@ func (a *app) previewBatchUndo(ctx context.Context, userID, deviceID string, ori
 			return none, http.StatusBadGateway, "could not read section IDs from the device"
 		}
 	}
-	changes, disruptive, why := undoInputsWithSections(cfg, liveSections, orig)
+	changes, disruptive, why := undoInputsWithSections(cfg, liveSections, orig, opts...)
 	if why != "" {
 		return none, http.StatusConflict, why
 	}
@@ -281,4 +290,11 @@ func (a *app) previewBatchUndo(ctx context.Context, userID, deviceID string, ori
 		return none, http.StatusInternalServerError, failMsg
 	}
 	return configChangeBatch{configChangeRecord: record, Changes: items, DisruptionAcknowledged: needsAck}, 0, ""
+}
+
+// undoOptions relax the undo of a whole setup run. RestoreLocked lets an undo put back a value the
+// editor locks (SSID, encryption) and an open network's "none": the person confirmed the undo of
+// the setup that changed them, so the original is what they asked for.
+type undoOptions struct {
+	RestoreLocked bool
 }

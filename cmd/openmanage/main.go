@@ -316,6 +316,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("PUT /api/devices/{id}/wiring", a.putDeviceWiring)
 	handle("PATCH /api/devices/{id}/wiring/ports", a.patchDevicePortLabel)
 	handle("POST /api/devices/{id}/enroll", a.enrollDevice)
+	handle("POST /api/devices/{id}/host-key", a.checkDeviceHostKey)
+	handle("POST /api/devices/{id}/host-key/accept", a.acceptDeviceHostKey)
 	handle("POST /api/device-bootstrap/probe", a.bootstrapProbe)
 	handle("POST /api/device-bootstrap", a.bootstrapDevice)
 	handle("POST /api/devices/{id}/health-check", a.runDeviceHealthCheck)
@@ -584,6 +586,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/network/vlan-ssid-applies/{id}/apply", a.applyVLANSSID)
 	handle("POST /api/network/vlan-ssid-applies/{id}/undo", a.undoVLANSSID)
 	handle("GET /api/network/vlan-ssid-applies", a.listVLANSSID)
+	handle("GET /api/feature-gates", a.getFeatureGates)
 	if vlan2Unlocked {
 		handle("POST /api/network/vlan2/mdns/preview", a.previewVLAN2MDNS)
 		handle("POST /api/network/vlan2/ap-guest/preview", a.previewVLAN2APGuest)
@@ -1556,7 +1559,14 @@ func withDeadline(timeout time.Duration, h func(http.ResponseWriter, *http.Reque
 // longWriteGrace leaves room to write the response after a long request's own deadline.
 const longWriteGrace = 5 * time.Second
 
+// writeJSONTestHook is nil in production. Tests set it to inspect the value before encoding.
+var writeJSONTestHook func(any)
+
 func writeJSON(w http.ResponseWriter, status int, v any) {
+	v = normalizeJSON(v)
+	if writeJSONTestHook != nil {
+		writeJSONTestHook(v)
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)

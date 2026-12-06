@@ -26,6 +26,7 @@ func TestLiveReadsReachTheStore(t *testing.T) {
 		"readConfigCheck":          "outside-change check; its text is ingested by the poll caller",
 		"wifiPackagePreflight":     "free function; callers ingest pf.Manifest",
 		"decideWifiOutcome":        "free function; returns the manifest, caller ingests",
+		"wifiOldStillInstalled":    "stores the inventory through the run hook it is given (h.Inventory)",
 		"takeFirmwareInventory":    "ingests via ingestInventoryFacts after its own transaction",
 		"captureSnapshotAs":        "ends in ingestConfigExportAs",
 		"captureFirmwareInventory": "calls takeFirmwareInventory",

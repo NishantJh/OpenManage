@@ -35,13 +35,6 @@ export type Drag = {
   extent: { x: number; y: number };
 };
 export type Dot = { c: WifiClient; x: number; y: number; room: string };
-export type StartFn = (
-  e: React.PointerEvent,
-  kind: DragKind,
-  key: string,
-  ox: number,
-  oy: number,
-) => void;
 
 export const FULL_CROP: ImageCrop = { x: 0, y: 0, w: 1, h: 1 },
   CROP_MIN = 0.05;
@@ -259,10 +252,6 @@ export const doorChoices: { value: DoorMaterial; label: string }[] = [
   { value: "glass", label: "Glass" },
   { value: "metal", label: "Metal or fire door" },
   { value: "none", label: "No door (doorway)" },
-];
-export const doorStateChoices: { value: DoorState; label: string }[] = [
-  { value: "open", label: "Open" },
-  { value: "closed", label: "Closed" },
 ];
 // Old plans carry only kind: doorway = no door, door = wood (shut), glass = glass (shut).
 export function doorMaterialOf(d: FloorDoor): DoorMaterial {

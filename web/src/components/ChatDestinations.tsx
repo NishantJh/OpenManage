@@ -12,8 +12,20 @@ import {
   UserPlus,
 } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
+import { focusAttr } from "../focus";
+import GuestBotDevices from "./GuestBotDevices";
 import type { BotChatRole, ChatDestination, GuestBotStatus, MonitoringSettings } from "../types";
-import { Button, Callout, DataTable, Field, Menu, Select, TextInput, useConfirm } from "./ui";
+import {
+  Button,
+  Callout,
+  DataTable,
+  Field,
+  Menu,
+  Modal,
+  Select,
+  TextInput,
+  useConfirm,
+} from "./ui";
 
 type Kind = "telegram" | "discord" | "ntfy" | "gotify";
 const KIND_NAME: Record<Kind, string> = {
@@ -615,7 +627,7 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
   }
   const botDest = openBot ? items.find((d) => d.id === openBot) : undefined;
   return (
-    <div className="table-card chat-destinations">
+    <div className="table-card chat-destinations" {...focusAttr("guest-bot")}>
       <header className="ui-card-head">
         <span className="ui-tile ui-tile-amber">
           <Bell size={16} aria-hidden="true" />
@@ -675,6 +687,7 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
           </Button>
         </Callout>
       ) : null}
+      <GuestBotDevices />
       {items
         .filter((d) => d.token_rejected && !d.disabled)
         .map((d) => (
@@ -804,29 +817,23 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
         </div>
       )}
       {showAdd && (
-        <div
-          className="overlay"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setShowAdd(false);
-          }}
+        <Modal
+          title="Add a chat destination"
+          subtitle="The token or webhook is stored encrypted and is never shown again."
+          onClose={() => setShowAdd(false)}
+          action={
+            <Button
+              variant="secondary"
+              type="button"
+              className="close"
+              ariaLabel="Close"
+              onClick={() => setShowAdd(false)}
+            >
+              ×
+            </Button>
+          }
         >
-          <form className="modal" onSubmit={add} autoComplete="off">
-            <div className="modal-head">
-              <div>
-                <div className="eyebrow">WI-FI</div>
-                <h2>Add a chat destination</h2>
-                <p>The token or webhook is stored encrypted and is never shown again.</p>
-              </div>
-              <Button
-                variant="secondary"
-                type="button"
-                className="close"
-                ariaLabel="Close"
-                onClick={() => setShowAdd(false)}
-              >
-                ×
-              </Button>
-            </div>
+          <form className="ui-stack" onSubmit={add} autoComplete="off">
             <Field label="Service">
               <Select
                 value={form.kind}
@@ -967,7 +974,7 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
               </Button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
       {dialog}
     </div>

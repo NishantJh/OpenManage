@@ -3,6 +3,7 @@ import { startPoll } from "../useApi";
 import { useEffect, useRef, useState } from "react";
 import { Wifi } from "lucide-react";
 import { apiJSON } from "../api";
+import { normalizeWifiPreview } from "./wifiPreviewShape";
 import type { Device, WifiPackagePreview, WifiPackageUpgrade as Upgrade } from "../types";
 
 const kib = (kb: number) =>
@@ -33,7 +34,8 @@ export default function WifiPackageUpgrade({
   const [preview, setPreview] = useState<WifiPackagePreview | null>(null),
     [jobs, setJobs] = useState<Upgrade[]>([]),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [hiddenJob, setHiddenJob] = useState<number | null>(null);
   const [typed, setTyped] = useState(""),
     [applyNow, setApplyNow] = useState(false),
     [ack, setAck] = useState(false),
@@ -80,6 +82,8 @@ export default function WifiPackageUpgrade({
   }, [running]);
   async function check() {
     const id = device.id;
+    // A fresh check starts a fresh picture: an old "Last upgrade: done" line must not sit above it.
+    if (!running) setHiddenJob(job?.id ?? null);
     setBusy(true);
     setError("");
     try {
@@ -89,7 +93,7 @@ export default function WifiPackageUpgrade({
         undefined,
         "Could not check the device",
       );
-      if (current.current === id) setPreview(p);
+      if (current.current === id) setPreview(normalizeWifiPreview(p));
     } catch (e) {
       if (current.current === id) setError(msg(e, "Could not check the device"));
     } finally {
@@ -147,7 +151,7 @@ export default function WifiPackageUpgrade({
     preview.eligible &&
     !preview.full &&
     (simple ||
-      (typed === device.name && applyNow && (!preview?.also_upgraded.length || extraAck))) &&
+      (typed === device.name && applyNow && (!preview?.also_upgraded?.length || extraAck))) &&
     ack &&
     !busy &&
     !running;
@@ -291,7 +295,7 @@ export default function WifiPackageUpgrade({
           </div>
         </div>
       )}
-      {job && (
+      {job && (running || job.id !== hiddenJob) && (
         <div className="table-card upgrade-status">
           <div className="table-meta">
             <span>
@@ -309,15 +313,21 @@ export default function WifiPackageUpgrade({
                   : ""}
               </p>
             )}
+            {running && (
+              <p className="muted">
+                Downloading takes a few minutes. After the swap starts, Wi-Fi can take up to about 3
+                minutes to settle. You can leave this page; the result stays here.
+              </p>
+            )}
             {job.detail && <p>{job.detail}</p>}
             {job.old_package && (
               <p>
                 {job.old_package} {job.old_version} → {job.new_package}
               </p>
             )}
-            {job.checks.length > 0 && (
+            {(job.checks ?? []).length > 0 && (
               <ul className="check-list">
-                {job.checks.map((c, i) => (
+                {(job.checks ?? []).map((c, i) => (
                   <li key={i} className={"check-" + c.status}>
                     <b>{tag[c.status] ?? c.status}</b> {c.name}: {c.detail}
                   </li>

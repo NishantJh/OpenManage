@@ -124,7 +124,12 @@ export default function HealthModal({
                       {item.status === "ok" ? "Passed" : "Failed"} · {item.duration_ms} ms
                     </span>
                   </div>
-                  {item.output && <pre>{item.output}</pre>}
+                  {item.output && (
+                    <details className="health-raw">
+                      <summary>Technical details</summary>
+                      <pre>{item.output}</pre>
+                    </details>
+                  )}
                   {item.error && <p className="health-error">{plainError(item.error)}</p>}
                 </section>
               ))}

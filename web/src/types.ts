@@ -1448,15 +1448,6 @@ export interface GuestPassKey {
   expires_at: string;
   removed_at: string | null;
 }
-export type GuestPassCreated = {
-  id: string;
-  device_id: string;
-  section: string;
-  ssid: string;
-  key: string;
-  expires_at: string;
-  reload: "ok" | "pending";
-};
 export interface GuestPassPreview {
   networks: GuestPassNetwork[];
   snapshot_captured_at: string | null;
@@ -2792,4 +2783,29 @@ export type ApSpeedState = {
   enabled: boolean;
   installed: boolean;
   results: ApSpeedResult[];
+};
+
+export type Vlan2Run = {
+  id: number;
+  kind: "mdns" | "ap_guest";
+  device_id: string;
+  device_name: string;
+  network: string;
+  vlan_id?: number;
+  subnet?: string;
+  ssid?: string;
+  status:
+    | "previewed"
+    | "applying"
+    | "applied"
+    | "failed"
+    | "undoing"
+    | "undone"
+    | "rolled_back"
+    | "expired";
+  detail?: string;
+  changes: ConfigChange[];
+  findings: NetworkPlanFinding[];
+  /** Only on the ap-guest preview response; shown once, never stored. */
+  passphrase?: string;
 };

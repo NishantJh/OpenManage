@@ -54,6 +54,7 @@ import MaintenanceCard from "./MaintenanceCard";
 import DevicePortsCard from "./DevicePortsCard";
 import WifiPackageUpgrade from "./WifiPackageUpgrade";
 import WpadAtAdd from "./mesh/WpadAtAdd";
+import DeviceRename from "./DeviceRename";
 import WifiLinkFlow from "./mesh/WifiLinkFlow";
 import WifiLinkHealthCard from "./mesh/WifiLinkHealthCard";
 import { linkByWifiUnavailableReason, shouldShowLinkByWifiAction } from "./mesh/wifiLinkHelpers";
@@ -69,6 +70,7 @@ import {
   Menu,
   StatusPill,
   Tabs,
+  WidgetBoundary,
   timeAgo,
   Chevron,
 } from "./ui";
@@ -379,6 +381,7 @@ export default function DevicePage({
         <div className="ui-device-title">
           <div className="ui-device-name">
             <h1 id="device-title">{device.name}</h1>
+            {canWrite && !compactHeader && <DeviceRename device={device} onChanged={onChanged} />}
             <StatusPill tone={statusTone[device.status]}>{statusText[device.status]}</StatusPill>
             {!compactHeader && device.config_drift && <StatusPill tone="warn">Changed</StatusPill>}
             {!compactHeader && (
@@ -564,298 +567,307 @@ export default function DevicePage({
       </div>
 
       {tab === "overview" && (
-        <div className="ui-device-overview">
-          {device.config_drift && (
-            <Card
-              icon={<GitCompareArrows size={17} />}
-              tone="amber"
-              title="Changed outside OpenManage"
-              subtitle="Its settings differ from the last saved snapshot."
-              action={
-                <Button
-                  size="sm"
-                  variant="primary"
-                  icon={<Eye size={14} />}
-                  onClick={() => onReviewChanges(device)}
-                >
-                  Review changes
-                </Button>
-              }
-            >
-              <p className="muted">
-                Review the diff before the next change, or restore a known backup.
-              </p>
-            </Card>
-          )}
-          <div className="ui-home-split ui-device-split">
-            <div className="ui-device-col">
-              {readyUpdate && (
-                <div className="ui-firmware-ready">
-                  <span className="ui-tile ui-tile-blue">
-                    <Download size={18} />
-                  </span>
-                  <div>
-                    <b>Firmware {readyUpdate.version} is ready for this device</b>
-                    <p>
-                      Takes about 4 minutes. Wi-Fi here is off while it restarts. A backup is taken
-                      first.
-                    </p>
-                  </div>
-                  <Button
-                    variant="primary"
-                    onClick={() => navigate(deviceTabPath(device.id, "updates"))}
-                  >
-                    Review update
-                  </Button>
-                </div>
-              )}
-              {(role === "admin" || role === "operator") && (
-                <DevicePortsCard device={device} role={role} />
-              )}
+        <WidgetBoundary name="Device overview">
+          <div className="ui-device-overview">
+            {device.config_drift && (
               <Card
-                icon={<Users size={16} />}
-                tone="green"
-                title="Connected now"
-                subtitle={
-                  connectedRows.length
-                    ? `${wifiRows.length} on Wi-Fi, ${wiredRows.length} by cable`
-                    : "Client tracking may be off"
-                }
+                icon={<GitCompareArrows size={17} />}
+                tone="amber"
+                title="Changed outside OpenManage"
+                subtitle="Its settings differ from the last saved snapshot."
                 action={
-                  <Button size="sm" variant="ghost" onClick={() => navigate("/wifi?tab=clients")}>
-                    All clients
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    icon={<Eye size={14} />}
+                    onClick={() => onReviewChanges(device)}
+                  >
+                    Review changes
                   </Button>
                 }
               >
-                {phone ? (
-                  <div className="ui-client-list">
-                    {connectedRows.map((r) => (
-                      <div className="ui-client-row" key={r.key}>
-                        <b>{r.name}</b>
-                        <span className="ui-client-today num">
-                          {r.today === null ? "—" : bytesText(r.today)}
-                        </span>
-                        <span className="ui-client-how">
-                          {r.how}
-                          {!r.wired && r.signal !== null && (
-                            <>
-                              {" · "}
-                              <SignalBars dbm={r.signal} />
-                            </>
-                          )}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <DataTable
-                    rows={connectedRows}
-                    rowKey={(r) => r.key}
-                    empty={
-                      <EmptyState
-                        icon={<Users size={20} />}
-                        tone="green"
-                        title={
-                          device.wifi_absent
-                            ? "This device has no Wi-Fi radios or wired clients."
-                            : "No connected clients in the last poll."
-                        }
-                      />
-                    }
-                    columns={[
-                      {
-                        key: "client",
-                        label: "Device",
-                        className: "ui-table-name",
-                        render: (r) => <b>{r.name}</b>,
-                      },
-                      {
-                        key: "how",
-                        label: "How",
-                        render: (r) => <span className="muted">{r.how}</span>,
-                      },
-                      {
-                        key: "signal",
-                        label: "Signal",
-                        render: (r) =>
-                          r.wired ? (
-                            <span className="muted">Wired</span>
-                          ) : r.signal === null ? (
-                            <span className="muted">—</span>
-                          ) : (
-                            <SignalBars dbm={r.signal} />
-                          ),
-                      },
-                      {
-                        key: "today",
-                        label: "Today",
-                        render: (r) =>
-                          r.today === null ? (
-                            <span className="muted">—</span>
-                          ) : (
-                            <span className="num">{bytesText(r.today)}</span>
-                          ),
-                      },
-                    ]}
-                  />
-                )}
+                <p className="muted">
+                  Review the diff before the next change, or restore a known backup.
+                </p>
               </Card>
-            </div>
-            <div className="ui-device-col">
-              <DeviceRadiosCard deviceId={device.id} clients={clients} role={role} />
-              <DeviceHealthCard
-                checks={checks}
-                detail={healthDetail}
-                busy={healthBusy}
-                onRun={() => onHealthCheck(device)}
-              />
-              <WifiLinkHealthCard
-                device={device}
-                role={role}
-                meshView={effectiveMeshView}
-                onOpenFlow={() => setWifiLinkOpen(true)}
-              />
-              <ChangesCard deviceId={device.id} role={role} limit={4} />
-              <ApSpeedCard role={role} device={device} devices={devices} />
-              {device.role === "router" && (
-                <SqmOfferCard
-                  role={role}
-                  devices={devices}
-                  device={device}
-                  networkState={networkState}
-                  variant="device"
-                  onApplied={onChanged}
-                />
-              )}
-              {role === "admin" &&
-                device.has_key &&
-                (routerSetupUnlocked && device.role === "router" && onSetupRouter ? (
-                  <Card
-                    icon={<Wand2 size={17} />}
-                    tone="violet"
-                    title="Set up this router"
-                    subtitle="Guided internet, home address range, Wi-Fi and device password."
-                    action={
-                      <Button size="sm" onClick={() => onSetupRouter(device)}>
-                        Set up this router
-                      </Button>
-                    }
-                  >
-                    <p className="muted">Nothing changes until you confirm the preview.</p>
-                  </Card>
-                ) : (
-                  <SetupPreview
-                    device={device}
-                    compact
-                    meshView={effectiveMeshView}
-                    onOpenWifiLink={() => setWifiLinkOpen(true)}
-                  />
-                ))}
-              {shouldShowLinkByWifiAction(role, device, effectiveMeshView) && (
+            )}
+            <div className="ui-home-split ui-device-split">
+              <div className="ui-device-col">
+                {readyUpdate && (
+                  <div className="ui-firmware-ready">
+                    <span className="ui-tile ui-tile-blue">
+                      <Download size={18} />
+                    </span>
+                    <div>
+                      <b>Firmware {readyUpdate.version} is ready for this device</b>
+                      <p>
+                        Takes about 4 minutes. Wi-Fi here is off while it restarts. A backup is
+                        taken first.
+                      </p>
+                    </div>
+                    <Button
+                      variant="primary"
+                      onClick={() => navigate(deviceTabPath(device.id, "updates"))}
+                    >
+                      Review update
+                    </Button>
+                  </div>
+                )}
+                {(role === "admin" || role === "operator") && (
+                  <DevicePortsCard device={device} role={role} />
+                )}
                 <Card
-                  icon={<Wifi size={16} aria-hidden="true" />}
-                  tone="violet"
-                  title="Link by Wi-Fi"
-                  subtitle="Connect wirelessly when no cable reaches this spot."
+                  icon={<Users size={16} />}
+                  tone="green"
+                  title="Connected now"
+                  subtitle={
+                    connectedRows.length
+                      ? `${wifiRows.length} on Wi-Fi, ${wiredRows.length} by cable`
+                      : "Client tracking may be off"
+                  }
                   action={
-                    <Button size="sm" onClick={() => setWifiLinkOpen(true)}>
-                      Link by Wi-Fi
+                    <Button size="sm" variant="ghost" onClick={() => navigate("/wifi?tab=clients")}>
+                      All clients
                     </Button>
                   }
                 >
-                  <p className="muted">
-                    Use a cable if you can. Start a guided check to bridge this access point over
-                    Wi-Fi.
-                  </p>
+                  {phone ? (
+                    <div className="ui-client-list">
+                      {connectedRows.map((r) => (
+                        <div className="ui-client-row" key={r.key}>
+                          <b>{r.name}</b>
+                          <span className="ui-client-today num">
+                            {r.today === null ? "—" : bytesText(r.today)}
+                          </span>
+                          <span className="ui-client-how">
+                            {r.how}
+                            {!r.wired && r.signal !== null && (
+                              <>
+                                {" · "}
+                                <SignalBars dbm={r.signal} />
+                              </>
+                            )}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <DataTable
+                      rows={connectedRows}
+                      rowKey={(r) => r.key}
+                      empty={
+                        <EmptyState
+                          icon={<Users size={20} />}
+                          tone="green"
+                          title={
+                            device.wifi_absent
+                              ? "This device has no Wi-Fi radios or wired clients."
+                              : "No connected clients in the last poll."
+                          }
+                        />
+                      }
+                      columns={[
+                        {
+                          key: "client",
+                          label: "Device",
+                          className: "ui-table-name",
+                          render: (r) => <b>{r.name}</b>,
+                        },
+                        {
+                          key: "how",
+                          label: "How",
+                          render: (r) => <span className="muted">{r.how}</span>,
+                        },
+                        {
+                          key: "signal",
+                          label: "Signal",
+                          render: (r) =>
+                            r.wired ? (
+                              <span className="muted">Wired</span>
+                            ) : r.signal === null ? (
+                              <span className="muted">—</span>
+                            ) : (
+                              <SignalBars dbm={r.signal} />
+                            ),
+                        },
+                        {
+                          key: "today",
+                          label: "Today",
+                          render: (r) =>
+                            r.today === null ? (
+                              <span className="muted">—</span>
+                            ) : (
+                              <span className="num">{bytesText(r.today)}</span>
+                            ),
+                        },
+                      ]}
+                    />
+                  )}
                 </Card>
-              )}
-              {linkByWifiUnavailableReason(role, device, effectiveMeshView) && (
-                <Card
-                  icon={<Wifi size={16} aria-hidden="true" />}
-                  tone="gray"
-                  title="Link by Wi-Fi"
-                  subtitle="Not available for this device."
-                >
-                  <p className="muted">
-                    {linkByWifiUnavailableReason(role, device, effectiveMeshView)}
-                  </p>
-                </Card>
-              )}
-              {canWrite && <MaintenanceCard device={device} />}
+              </div>
+              <div className="ui-device-col">
+                <DeviceRadiosCard deviceId={device.id} clients={clients} role={role} />
+                <DeviceHealthCard
+                  checks={checks}
+                  detail={healthDetail}
+                  busy={healthBusy}
+                  onRun={() => onHealthCheck(device)}
+                />
+                <WifiLinkHealthCard
+                  device={device}
+                  role={role}
+                  meshView={effectiveMeshView}
+                  onOpenFlow={() => setWifiLinkOpen(true)}
+                />
+                <ChangesCard deviceId={device.id} role={role} limit={4} />
+                <ApSpeedCard role={role} device={device} devices={devices} />
+                {device.role === "router" && (
+                  <SqmOfferCard
+                    role={role}
+                    devices={devices}
+                    device={device}
+                    networkState={networkState}
+                    variant="device"
+                    onApplied={onChanged}
+                  />
+                )}
+                {role === "admin" &&
+                  device.has_key &&
+                  (routerSetupUnlocked && device.role === "router" && onSetupRouter ? (
+                    <Card
+                      icon={<Wand2 size={17} />}
+                      tone="violet"
+                      title="Set up this router"
+                      subtitle="Guided internet, home address range, Wi-Fi and device password."
+                      action={
+                        <Button size="sm" onClick={() => onSetupRouter(device)}>
+                          Set up this router
+                        </Button>
+                      }
+                    >
+                      <p className="muted">Nothing changes until you confirm the preview.</p>
+                    </Card>
+                  ) : (
+                    <SetupPreview
+                      device={device}
+                      compact
+                      meshView={effectiveMeshView}
+                      onOpenWifiLink={() => setWifiLinkOpen(true)}
+                    />
+                  ))}
+                {shouldShowLinkByWifiAction(role, device, effectiveMeshView) && (
+                  <Card
+                    icon={<Wifi size={16} aria-hidden="true" />}
+                    tone="violet"
+                    title="Link by Wi-Fi"
+                    subtitle="Connect wirelessly when no cable reaches this spot."
+                    action={
+                      <Button size="sm" onClick={() => setWifiLinkOpen(true)}>
+                        Link by Wi-Fi
+                      </Button>
+                    }
+                  >
+                    <p className="muted">
+                      Use a cable if you can. Start a guided check to bridge this access point over
+                      Wi-Fi.
+                    </p>
+                  </Card>
+                )}
+                {linkByWifiUnavailableReason(role, device, effectiveMeshView) && (
+                  <Card
+                    icon={<Wifi size={16} aria-hidden="true" />}
+                    tone="gray"
+                    title="Link by Wi-Fi"
+                    subtitle="Not available for this device."
+                  >
+                    <p className="muted">
+                      {linkByWifiUnavailableReason(role, device, effectiveMeshView)}
+                    </p>
+                  </Card>
+                )}
+                {canWrite && <MaintenanceCard device={device} />}
+              </div>
             </div>
-          </div>
 
-          {!device.has_key && (
-            <Card
-              icon={<CircleCheck size={16} />}
-              tone="green"
-              title="Connect this device to manage it"
-              subtitle="Once connected you can see its settings, back it up and update it."
-            >
-              <Button
-                variant="primary"
-                icon={<KeyRound size={16} />}
-                onClick={() => onEnroll(device)}
+            {!device.has_key && (
+              <Card
+                icon={<CircleCheck size={16} />}
+                tone="green"
+                title="Connect this device to manage it"
+                subtitle="Once connected you can see its settings, back it up and update it."
               >
-                Connect device
-              </Button>
-            </Card>
-          )}
-        </div>
+                <Button
+                  variant="primary"
+                  icon={<KeyRound size={16} />}
+                  onClick={() => onEnroll(device)}
+                >
+                  Connect device
+                </Button>
+              </Card>
+            )}
+          </div>
+        </WidgetBoundary>
       )}
 
-      {tab === "settings" &&
-        (role === "admin" ? (
-          <DeviceSettings
-            devices={devices}
-            role={role}
-            simple={simple}
-            onAddRouter={onAddRouter}
-            onRead={setSettingsRead}
-          />
-        ) : (
-          <div className="notice">Device settings are available to administrators.</div>
-        ))}
+      {tab === "settings" && (
+        <WidgetBoundary name="Device settings">
+          {role === "admin" ? (
+            <DeviceSettings
+              devices={devices}
+              role={role}
+              simple={simple}
+              onAddRouter={onAddRouter}
+              onRead={setSettingsRead}
+            />
+          ) : (
+            <div className="notice">Device settings are available to administrators.</div>
+          )}
+        </WidgetBoundary>
+      )}
       {tab === "status" && <StatusTab deviceId={device.id} role={role} />}
       {tab === "tools" && <ToolsTab deviceId={device.id} />}
       {tab === "backups" && (
-        <DeviceBackups
-          devices={single}
-          role={role}
-          settings={savedSettings}
-          onChanged={onChanged}
-        />
-      )}
-      {tab === "updates" && (
-        <>
-          <DeviceFirmware
-            view="update"
+        <WidgetBoundary name="Device backups">
+          <DeviceBackups
             devices={single}
             role={role}
-            singleDevice
+            settings={savedSettings}
             onChanged={onChanged}
           />
-          {role === "admin" && device.has_key && device.role === "router" && (
-            <WpadAtAdd device={device} />
-          )}
-          {role === "admin" && device.has_key && device.role !== "router" && (
-            <WifiPackageUpgrade device={device} onChanged={onChanged} simple={simple} />
-          )}
-          <details className="table-card plan-details">
-            <summary className="table-meta">
-              <span className="plan-details-title">
-                <Package size={15} /> Advanced: installed software
-              </span>
-              <span className="plan-details-hint">
-                <span className="plan-details-copy">
-                  Packages, feeds and the desired package set
+        </WidgetBoundary>
+      )}
+      {tab === "updates" && (
+        <WidgetBoundary name="Device firmware">
+          <>
+            <DeviceFirmware
+              view="update"
+              devices={single}
+              role={role}
+              singleDevice
+              onChanged={onChanged}
+            />
+            {role === "admin" && device.has_key && device.role === "router" && (
+              <WpadAtAdd device={device} />
+            )}
+            {role === "admin" && device.has_key && device.role !== "router" && (
+              <WifiPackageUpgrade device={device} onChanged={onChanged} simple={simple} />
+            )}
+            <details className="table-card plan-details">
+              <summary className="table-meta">
+                <span className="plan-details-title">
+                  <Package size={15} /> Advanced: installed software
                 </span>
-                <Chevron />
-              </span>
-            </summary>
-            <DeviceFirmware view="advanced" devices={single} role={role} onChanged={onChanged} />
-          </details>
-        </>
+                <span className="plan-details-hint">
+                  <span className="plan-details-copy">
+                    Packages, feeds and the desired package set
+                  </span>
+                  <Chevron />
+                </span>
+              </summary>
+              <DeviceFirmware view="advanced" devices={single} role={role} onChanged={onChanged} />
+            </details>
+          </>
+        </WidgetBoundary>
       )}
       <ActivityWindow
         device={device}
