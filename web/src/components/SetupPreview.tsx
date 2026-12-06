@@ -283,7 +283,8 @@ export default function SetupPreview({
         {
           ...answers.current,
           skip: Object.keys(off).filter((k) => off[k]),
-          acknowledge_disruption: ack,
+          // The checkbox is hidden when only the name changes; the server still wants the flag.
+          acknowledge_disruption: ack || !planNeedsAck(view?.plan.items ?? [], off),
         },
         "Could not start the setup",
       );
