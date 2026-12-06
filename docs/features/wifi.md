@@ -18,7 +18,7 @@ Advisor cards say "No phone is struggling yet; this is a setup tip" when no devi
 ## What it does
 
 - **Roaming check.** OpenManage looks at how your devices hand off between access points. You can apply a roaming profile with one click. The profile turns on 802.11k neighbour sharing and steering.
-- **Floor plan map.** Place your devices on the map, see clients and their roaming history, and calibrate rooms. See [Map: walls, doors and range](#map-walls-doors-and-range) below.
+- **Floor plan map.** Devices not on the map yet show a notice with **Place on map**; it opens edit mode, then use **Add access point**. If the access points answer but list no connected device, the Devices tab says so. Place your devices on the map, see clients and their roaming history, and calibrate rooms. See [Map: walls, doors and range](#map-walls-doors-and-range) below.
 - **Channel suggestions.** Advice is based on data OpenManage collects from your own network. Automatic channel updates are optional. They only run while OpenManage is running. See the [install notes](../install.md#windows-portable-zip).
 - **DFS channels.** Optional 5 GHz radar channels, with a country check and a radar wait. See [DFS channels](dfs-channels.md).
 - **Mesh.** Join access points into one Wi-Fi group, with or without a cable. See [Mesh](mesh.md).
