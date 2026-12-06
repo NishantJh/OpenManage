@@ -407,7 +407,7 @@ func (a *app) watchRecoveredWifiUpgrade(ctx context.Context, id int64, open wifi
 		res.Detail = "the swap and the automatic rollback both failed; Wi-Fi on this device may be down. The staged files stay in " + wifiPkgDir + " until the device reboots."
 	case "stage-corrupt":
 		keep = false
-		res.Detail = "not changed: the staged files did not match their hashes"
+		res.Detail = "Not changed: the staged files did not match their hashes"
 	default:
 		res.Detail = "the server restarted during the swap and its outcome could not be confirmed in time. Check the AP: its Wi-Fi and installed wpad package."
 	}
