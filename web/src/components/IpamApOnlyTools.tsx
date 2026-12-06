@@ -5,8 +5,14 @@ import { notAvailableReason, useFeatureGates } from "../featureGates";
 import type { Device } from "../types";
 import { Button, Callout, Card, Segmented, Select, Skeleton, TextArea, TextInput } from "./ui";
 
-type Sweep = { subnet: string; addresses: { ip: string; mac_hint?: string }[] };
+type Sweep = { subnet: string; addresses: { ip: string; name?: string; mac_hint?: string }[] };
 type Imported = { count: number; imported_at: string | null; source: string };
+
+// One sweep hit: the address, then the imported name and masked MAC when known.
+export function sweepLabel(a: { ip: string; name?: string; mac_hint?: string }): string {
+  const detail = [a.name, a.mac_hint].filter(Boolean).join(", ");
+  return detail ? `${a.ip} (${detail})` : a.ip;
+}
 
 // AO3 and AO7 for AP-only homes: a one-click ping sweep from an access point and an optional
 // lease import. Both are read-only on the network and shown to the admin only.
@@ -135,9 +141,7 @@ export default function IpamApOnlyTools() {
             {sweep && (
               <p className="muted">
                 {sweep.addresses.length} addresses answered on {sweep.subnet}:{" "}
-                {sweep.addresses
-                  .map((a) => a.ip + (a.mac_hint ? ` (${a.mac_hint})` : ""))
-                  .join(", ")}
+                {sweep.addresses.map(sweepLabel).join(", ")}
               </p>
             )}
           </div>
