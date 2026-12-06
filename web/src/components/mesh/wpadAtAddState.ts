@@ -1,5 +1,10 @@
 import type { WifiPackagePreview } from "../../types";
 
+// Any installed full wpad (wpad, wpad-openssl/-wolfssl/-mbedtls, or a wpad-mesh-* build) already does
+// 802.11k/v/r and SAE. A mesh build is only needed when a mesh is started, and that flow switches it
+// itself, so a full build is never offered a swap at add time.
+export const isFullWpad = (n: string) => /^wpad(-mesh)?(-(openssl|wolfssl|mbedtls))?$/.test(n);
+
 export type WpadOffer = "none" | "offer" | "nospace" | "wifioff" | "blocked";
 
 // What the add-device card shows for one read-only preview: nothing, the install offer, or a plain
@@ -9,7 +14,7 @@ export function wpadOfferFor(p: WifiPackagePreview): {
   blocker: string;
   noInternet?: boolean;
 } {
-  if (p.full || /^wpad-mesh-/.test(p.current_package)) return { state: "none", blocker: "" };
+  if (p.full || isFullWpad(p.current_package)) return { state: "none", blocker: "" };
   if (p.eligible) return { state: "offer", blocker: "" };
   const failed = (p.checks ?? []).filter((c) => c.status === "failed");
   if (failed.some((c) => /space/.test(c.name))) return { state: "nospace", blocker: "" };
