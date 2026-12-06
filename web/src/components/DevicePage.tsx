@@ -726,7 +726,7 @@ export default function DevicePage({
                   meshView={effectiveMeshView}
                   onOpenFlow={() => setWifiLinkOpen(true)}
                 />
-                <ChangesCard deviceId={device.id} role={role} limit={4} />
+                <ChangesCard deviceId={device.id} role={role} limit={4} simple={simple} />
                 <ApSpeedCard role={role} device={device} devices={devices} />
                 {device.role === "router" && (
                   <SqmOfferCard
