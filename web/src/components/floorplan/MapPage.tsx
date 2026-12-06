@@ -60,6 +60,13 @@ import { reachAt, withOtherFloorAPs } from "../coverage/reach";
 import { useReach } from "../coverage/useReach";
 import type { ReachBand } from "../coverage/useReach";
 import type { Sel, Tool } from "./useDragEdit";
+import {
+  isPanBlocked,
+  selectEditorTool,
+  setImageAdjustMode,
+  startImageCropMode,
+  type EditorMode,
+} from "./editorMode";
 import TrackingSettings from "./TrackingSettings";
 import {
   DOOR_DEFAULT_W,
@@ -627,20 +634,17 @@ export default function MapPage({
   };
   // The canvas is held still while dragging so the pointer-to-plan mapping does not shift under the cursor.
   const { x: extentX, y: extentY } = drag?.extent ?? fit;
-  const pz = usePanZoom(
-      svg,
-      -PAD,
-      -PAD,
-      extentX + PAD,
-      extentY + PAD,
-      (t) =>
-        adjust ||
-        cropping ||
-        (canEdit &&
+  const pz = usePanZoom(svg, -PAD, -PAD, extentX + PAD, extentY + PAD, (t) =>
+      isPanBlocked({
+        adjust,
+        cropping,
+        editing,
+        tool,
+        canEdit,
+        hitEditable:
           t instanceof Element &&
-          Boolean(
-            t.closest(".fp-room,.fp-room-part,.fp-room-name,.fp-ap-g,.fp-handle,.fp-door-g"),
-          )),
+          Boolean(t.closest(".fp-room,.fp-room-part,.fp-room-name,.fp-ap-g,.fp-handle,.fp-door-g")),
+      }),
     ),
     px = pz.vw / Math.max(width, 200),
     P = (n: number) => n * px; // P(n): n screen pixels in plan units
@@ -763,9 +767,19 @@ export default function MapPage({
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   });
+  function applyMode(next: EditorMode) {
+    setTool(next.tool);
+    setAdjust(next.adjust);
+    setDraft(next.draft);
+  }
+  function pickTool(next: Tool) {
+    applyMode(selectEditorTool(next));
+  }
+  function toggleAdjust(next: boolean) {
+    applyMode(setImageAdjustMode({ tool, adjust, draft }, next));
+  }
   function startCrop() {
-    setAdjust(false);
-    setDraft({ ...cr });
+    applyMode(startImageCropMode(cr));
   }
   function applyCrop() {
     if (!img || !draft) return;
@@ -862,9 +876,7 @@ export default function MapPage({
     ) {
       setEditing(false);
       setSel(null);
-      setTool("select");
-      setAdjust(false);
-      setDraft(null);
+      pickTool("select");
     }
   }
   useEditorKeys({
@@ -875,7 +887,7 @@ export default function MapPage({
     change,
     undo,
     redo,
-    setTool,
+    setTool: pickTool,
     setSel,
     deleteRoom,
     removeAp,
@@ -889,9 +901,7 @@ export default function MapPage({
     if (phone) {
       setEditing(false);
       setSel(null);
-      setTool("select");
-      setAdjust(false);
-      setDraft(null);
+      pickTool("select");
     }
   }, [phone]);
   async function resetCal(id: string) {
@@ -1168,8 +1178,7 @@ export default function MapPage({
           }),
         true,
       );
-      setDraft(null);
-      setAdjust(true);
+      applyMode(setImageAdjustMode({ tool, adjust, draft }, true));
       setMessage({
         tone: "notice",
         text: "Plan image uploaded. Set its width or drag its corner so it lines up, then draw the rooms over it.",
@@ -1344,7 +1353,7 @@ export default function MapPage({
             <EditorToolbar
               {...{
                 tool,
-                setTool,
+                setTool: pickTool,
                 canUndo,
                 canRedo,
                 undo,
@@ -1611,6 +1620,7 @@ export default function MapPage({
               floorRooms: view.rooms,
               firstFloor,
               sel,
+              tool,
               unit,
               nameOf,
               patchRoom,
@@ -1636,7 +1646,7 @@ export default function MapPage({
               startCrop,
               change,
               adjust,
-              setAdjust,
+              setAdjust: toggleAdjust,
               removeImage,
             }}
           />
@@ -1751,7 +1761,7 @@ export default function MapPage({
           onEmpty={() => {
             setWizard(false);
             setEditing(true);
-            setTool("draw");
+            pickTool("draw");
           }}
           onFineTune={() => {
             setWizard(false);

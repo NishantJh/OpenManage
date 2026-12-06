@@ -24,6 +24,12 @@
   background: var(--surface-3);
   color: var(--text);
 }
+.ui-btn-secondary.active,
+.ui-btn-secondary.active:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
 /* tile: an unstyled clickable surface; the caller's className draws it (port cards) */
 .ui-btn-tile,
 .ui-btn-tile:hover {
