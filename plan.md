@@ -179,3 +179,4 @@ Old plan.md section numbers stay valid for existing references, including code c
 - SQM wizard fix 2026-12-06 (fix/sqm-honest-grade): loaded-lag test now runs real download+upload load on a reused connection (old one pinged a 0-byte file, grade was noise); wizard skips when Before is A, warns and offers Undo when After is worse, never says "on" unverified. Lab UI retest on PPPoE router pending.
 - Add-device wizard and Add a device dialog name field now reads "What do you want to call this device?" (2026-12-06).
 - 2026-12-06 no-Wi-Fi router: setup plan skips Wi-Fi/rename when ignored or unused; hide-Wi-Fi menu always on; plain On/Off values. Lab UI retest pending.
+- Home Retry fix 2026-12-06 (fix/home-retry-checks): Retry forces a re-run with busy + result, failed checks show a plain reason, firmware check timeout 3 s to 8 s, `scripts/ui-retry-guard.mjs` dead-button guard in CI. Lab UI check pending.

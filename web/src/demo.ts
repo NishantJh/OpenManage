@@ -1996,6 +1996,7 @@ const attentionDemoItems: T.AttentionItem[] = [
     dismissible: true,
   },
 ];
+let attentionDemoCalls = 0;
 let attentionDismissed: Record<string, string> = {};
 // One demo connection question so the Connections page and the feed show C5 without a server.
 const connectionDemoAsk: T.ConnectionAsk = {
@@ -5650,7 +5651,31 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     const dismissed = base
       .filter((i) => i.key in attentionDismissed && i.severity === "note")
       .map((i) => ({ ...i, dismissed_until: attentionDismissed[i.key] }));
-    return [200, { items, dismissed, generated_at: now() } satisfies T.AttentionView];
+    // ?checks=failed keeps the firmware check failing; ?checks=flaky fails once, so Retry clears it.
+    const mode = new URLSearchParams(location.search).get("checks");
+    attentionDemoCalls++;
+    const failing = mode === "failed" || (mode === "flaky" && attentionDemoCalls <= 1);
+    return [
+      200,
+      {
+        items,
+        dismissed,
+        ...(failing
+          ? {
+              unavailable: ["firmware"],
+              unavailable_reasons: [
+                {
+                  source: "firmware",
+                  label: "Firmware updates",
+                  reason:
+                    "This OpenManage server cannot reach the firmware release server. Check its internet connection or firewall.",
+                },
+              ],
+            }
+          : {}),
+        generated_at: now(),
+      } satisfies T.AttentionView,
+    ];
   }
   if (p === "/api/connections/asks") {
     return [

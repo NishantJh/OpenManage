@@ -544,7 +544,7 @@ export default function Home({
                     state={attentionState}
                     role={role}
                     devices={devices}
-                    onReload={() => void attention.reload()}
+                    onReload={() => attention.reload(true)}
                     onDismiss={attention.dismiss}
                     onRestore={attention.restore}
                     onReviewChanges={onReviewChanges}
