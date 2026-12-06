@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HealthDetail } from "../types";
-import { healthNumbers } from "./deviceHealth";
+import { deviceReadText, healthNumbers, newestReadAt } from "./deviceHealth";
 
 const base: HealthDetail = {
   mem_total_kb: 262144,
@@ -35,5 +35,48 @@ describe("healthNumbers", () => {
 
   it("keeps a busy processor at 100 percent", () => {
     expect(healthNumbers({ ...base, load: [8, 4, 2], cpus: 2 }).processor).toBe(100);
+  });
+});
+
+describe("deviceReadText", () => {
+  const now = Date.parse("2026-12-06T12:00:00Z");
+
+  it("uses the newest read for an online device", () => {
+    expect(
+      deviceReadText({
+        status: "online",
+        lastSeenAt: "2026-12-06T11:29:00Z",
+        readAt: "2026-12-06T11:59:50Z",
+        now,
+      }),
+    ).toBe("Updated just now");
+    expect(
+      deviceReadText({
+        status: "online",
+        lastSeenAt: "2026-12-06T11:59:50Z",
+        readAt: "2026-12-06T11:29:00Z",
+        now,
+      }),
+    ).toBe("Updated just now");
+  });
+
+  it("says Last seen only when offline", () => {
+    expect(
+      deviceReadText({
+        status: "offline",
+        lastSeenAt: "2026-12-06T11:29:00Z",
+        readAt: "2026-12-06T11:59:50Z",
+        now,
+      }),
+    ).toBe("Last seen 31 min ago");
+  });
+
+  it("picks the later of the poll and read times", () => {
+    expect(newestReadAt("2026-12-06T11:29:00Z", "2026-12-06T11:59:50Z")).toBe(
+      "2026-12-06T11:59:50Z",
+    );
+    expect(newestReadAt("2026-12-06T11:59:50Z", "2026-12-06T11:29:00Z")).toBe(
+      "2026-12-06T11:59:50Z",
+    );
   });
 });

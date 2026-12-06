@@ -46,6 +46,7 @@ import ActivityWindow from "./ActivityWindow";
 import DeviceBackups from "./DeviceBackups";
 import DeviceFirmware from "./DeviceFirmware";
 import DeviceHealthCard from "./DeviceHealthCard";
+import { deviceReadText, newestReadAt } from "./deviceHealth";
 import DeviceRadiosCard from "./DeviceRadiosCard";
 import DeviceSettings from "./DeviceSettings";
 import StatusTab from "./devices/StatusTab";
@@ -350,7 +351,7 @@ export default function DevicePage({
     device.model,
     device.address,
     "Updated " +
-      timeAgo(settingsRead?.at ?? device.last_seen_at) +
+      timeAgo(newestReadAt(device.last_seen_at, settingsRead?.at)) +
       (readSource ? ", from " + readSource : ""),
   ]
     .filter(Boolean)
@@ -393,7 +394,13 @@ export default function DevicePage({
           <p className="ui-device-meta">
             {compactHeader
               ? compactMeta
-              : (device.model || "Model not set") + " · Last seen " + timeAgo(device.last_seen_at)}
+              : (device.model || "Model not set") +
+                " · " +
+                deviceReadText({
+                  status: device.status,
+                  lastSeenAt: device.last_seen_at,
+                  readAt: settingsRead?.at,
+                })}
           </p>
           {!compactHeader && (
             <dl className="ui-device-facts">
