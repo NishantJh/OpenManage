@@ -147,7 +147,7 @@ export default function IpamApOnlyTools() {
         icon={<Upload size={16} />}
         title="Import leases from your router"
         tone="pink"
-        subtitle="Optional. Paste the lease list from a router OpenManage does not manage to show names in Addresses. Names only; nothing is changed on any device."
+        subtitle="Optional. Paste the lease list from a router OpenManage does not manage to show names in Addresses. Names only, and only for devices already seen on your network (run the sweep first); nothing is changed on any device."
       >
         {!gates ? (
           <Skeleton rows={2} />

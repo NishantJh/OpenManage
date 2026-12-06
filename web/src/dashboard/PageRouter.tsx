@@ -255,6 +255,7 @@ export default function PageRouter({
       )}
       {deviceRoute && (
         <DevicePage
+          key={deviceRoute.id}
           device={devices.find((x) => x.id === deviceRoute.id)}
           loading={loading}
           tab={deviceRoute.tab}

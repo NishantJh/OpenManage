@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -27,7 +28,7 @@ const (
 )
 
 func reservationAAD(deviceID string) string {
-	return "openmanage:dhcp-reservation:v1:" + deviceID
+	return "openmanage:dhcp-reservation:v1:" + strings.ToLower(deviceID)
 }
 
 // reservationStored is the JSON kept in config_changes.reservation_change.

@@ -201,16 +201,22 @@ func validACMEDomain(raw string) bool {
 }
 
 func probeDeviceHTTPS(ctx context.Context, devAddr, wantFingerprint string) string {
-	dialer := &net.Dialer{Timeout: httpsCertTimeout}
-	cfg := &tls.Config{
-		InsecureSkipVerify: true, // #nosec G402 -- self-signed device cert is pinned: the leaf SHA-256 must equal the stored fingerprint (below)
-		MinVersion:         tls.VersionTLS12,
+	dialer := &tls.Dialer{
+		NetDialer: &net.Dialer{Timeout: httpsCertTimeout},
+		Config: &tls.Config{
+			InsecureSkipVerify: true, // #nosec G402 -- self-signed device cert is pinned: the leaf SHA-256 must equal the stored fingerprint (below)
+			MinVersion:         tls.VersionTLS12,
+		},
 	}
-	conn, err := tls.DialWithDialer(dialer, "tcp", net.JoinHostPort(devAddr, "443"), cfg)
+	rawConn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(devAddr, "443"))
 	if err != nil {
 		return "HTTPS connection on port 443 failed"
 	}
-	defer conn.Close()
+	defer rawConn.Close()
+	conn, ok := rawConn.(*tls.Conn)
+	if !ok {
+		return "HTTPS connection on port 443 failed"
+	}
 	state := conn.ConnectionState()
 	if len(state.PeerCertificates) == 0 {
 		return "device returned no TLS certificate on port 443"
@@ -222,7 +228,6 @@ func probeDeviceHTTPS(ctx context.Context, devAddr, wantFingerprint string) stri
 	if hex.EncodeToString(sum[:]) != wantFingerprint {
 		return "device presented a different certificate on port 443"
 	}
-	_ = ctx
 	return ""
 }
 
