@@ -193,19 +193,20 @@ export default function WifiUsteerCard({
         </Button>
       }
     >
-      {error && <Callout tone="error">{error}</Callout>}
-      {warning && <Callout tone="warn">{warning}</Callout>}
-      {notice && <Callout tone="ok">{notice}</Callout>}
-      {state?.auto_tune_paused && <Callout tone="warn">{state.auto_tune_paused}</Callout>}
+      <div className="ui-stack">
+        {error && <Callout tone="error">{error}</Callout>}
+        {warning && <Callout tone="warn">{warning}</Callout>}
+        {notice && <Callout tone="ok">{notice}</Callout>}
+        {state?.auto_tune_paused && <Callout tone="warn">{state.auto_tune_paused}</Callout>}
 
-      {!state ? (
-        <p className="muted">
-          {loading
-            ? "Loading usteer steering settings…"
-            : "Could not load settings. Use Refresh to retry."}
-        </p>
-      ) : (
-        <>
+        {!state ? (
+          <p className="muted">
+            {loading
+              ? "Loading usteer steering settings…"
+              : "Could not load settings. Use Refresh to retry."}
+          </p>
+        ) : (
+          <>
           <div className="ui-stack">
             <Checkbox
               label="Manage steering with usteer and 802.11k neighbour sync (nrsyncd)"
@@ -511,6 +512,7 @@ export default function WifiUsteerCard({
           )}
         </>
       )}
+      </div>
     </Card>
   );
 }

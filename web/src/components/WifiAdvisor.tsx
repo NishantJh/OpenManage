@@ -26,7 +26,14 @@ export default function WifiAdvisor({
   const [report, setReport] = useState<AdvisorReport | null>(null),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
-    [updated, setUpdated] = useState("");
+    [updated, setUpdated] = useState(""),
+    [localTrigger, setLocalTrigger] = useState(0);
+  function triggerOptimize() {
+    setLocalTrigger((n) => n + 1);
+    const el = document.getElementById("optimize-panel");
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+    el?.focus({ preventScroll: true });
+  }
   async function load() {
     setLoading(true);
     setError("");
@@ -56,8 +63,11 @@ export default function WifiAdvisor({
       <div id="optimize-panel" tabIndex={-1}>
         <OptimizePanel
           role={role}
-          autoTrigger={autoFixTrigger}
-          onAutoTriggered={onAutoFixTriggered}
+          autoTrigger={autoFixTrigger + localTrigger}
+          onAutoTriggered={() => {
+            setLocalTrigger(0);
+            onAutoFixTriggered?.();
+          }}
         />
       </div>
       <div className="advisor-meta">
@@ -124,6 +134,7 @@ export default function WifiAdvisor({
             <Suggestion
               key={g.map((x) => x.code + x.title + (x.setting ?? "") + x.detail).join("|")}
               group={g}
+              onApply={role === "admin" ? triggerOptimize : undefined}
             />
           ))}
         </div>
@@ -173,7 +184,13 @@ function sharedText(group: AdvisorSuggestion[]) {
   };
 }
 
-function Suggestion({ group }: { group: AdvisorSuggestion[] }) {
+function Suggestion({
+  group,
+  onApply,
+}: {
+  group: AdvisorSuggestion[];
+  onApply?: () => void;
+}) {
   const s = group[0];
   const many = group.length > 1;
   const shared = many ? sharedText(group) : null;
@@ -225,6 +242,17 @@ function Suggestion({ group }: { group: AdvisorSuggestion[] }) {
         <p className="roaming-setting-line">
           <b>Suggested setting:</b> {s.setting}
         </p>
+      )}
+      {s.kind === "setting" && s.code !== "neighbor_sync_missing" && onApply && (
+        <div className="tools">
+          <Button
+            variant={s.severity === "warning" ? "primary" : "secondary"}
+            size="sm"
+            onClick={onApply}
+          >
+            Review &amp; apply
+          </Button>
+        </div>
       )}
       {s.code === "neighbor_sync_missing" && (
         <p>
