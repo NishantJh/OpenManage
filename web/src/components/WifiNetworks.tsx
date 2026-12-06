@@ -6,7 +6,7 @@ import WifiPassphraseCard from "./WifiPassphraseCard";
 import WifiScheduleDrawer from "./WifiScheduleDrawer";
 import SmartHomeNetworkDrawer from "./SmartHomeNetworkDrawer";
 import { roamingStatus } from "./wifiRoamingStatus";
-import type { RoamingNetwork, RoamingReport, WifiSchedule } from "../types";
+import type { Device, RoamingNetwork, RoamingReport, WifiSchedule } from "../types";
 import {
   Button,
   Callout,
@@ -33,6 +33,7 @@ function NetworkCard({
   n,
   schedule,
   isAdmin,
+  devices,
   onOpenRoaming,
   onOpenSchedule,
   onChanged,
@@ -40,6 +41,7 @@ function NetworkCard({
   n: RoamingNetwork;
   schedule: WifiSchedule | null;
   isAdmin: boolean;
+  devices: Device[];
   onOpenRoaming: () => void;
   onOpenSchedule: (ssid: string) => void;
   onChanged: () => void;
@@ -152,7 +154,9 @@ function NetworkCard({
           />
         </div>
       )}
-      {passOpen && <WifiPassphraseCard bare ssid={n.ssid} onChanged={onChanged} />}
+      {passOpen && (
+        <WifiPassphraseCard bare ssid={n.ssid} devices={devices} onChanged={onChanged} />
+      )}
     </Card>
   );
 }
@@ -163,6 +167,7 @@ function NetworkCard({
 // QR cannot be built here.
 export default function WifiNetworks({
   isAdmin,
+  devices,
   report,
   loading,
   error,
@@ -171,6 +176,7 @@ export default function WifiNetworks({
   onChanged,
 }: {
   isAdmin: boolean;
+  devices: Device[];
   report: RoamingReport | null;
   loading: boolean;
   error: string;
@@ -248,6 +254,7 @@ export default function WifiNetworks({
           n={n}
           schedule={bySSID.get(n.ssid) ?? null}
           isAdmin={isAdmin}
+          devices={devices}
           onOpenRoaming={onOpenRoaming}
           onOpenSchedule={setSchedSSID}
           onChanged={onChanged}

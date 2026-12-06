@@ -164,6 +164,7 @@ export default function WifiPage({
               <div className="ui-device-col">
                 <WifiNetworks
                   isAdmin={isAdmin}
+                  devices={devices}
                   report={report}
                   loading={reportLoading}
                   error={reportError}
