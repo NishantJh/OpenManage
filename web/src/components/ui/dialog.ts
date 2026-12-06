@@ -1,5 +1,16 @@
 import { useEffect, useRef } from "react";
 
+// focusAfterClose picks where focus goes when a dialog closes: back to the trigger when it is
+// still in the document, otherwise a stable app landmark. A trigger can be gone when a keyboard
+// shortcut opened the dialog from an element that has since been removed.
+export function focusAfterClose(
+  previous: HTMLElement | null,
+  fallback: HTMLElement | null,
+): HTMLElement | null {
+  if (previous?.isConnected) return previous;
+  return fallback;
+}
+
 // Dialog behaviour for the `.modal` markup: Escape closes, focus moves into the dialog on open
 // and returns to the trigger on close, and Tab is trapped inside. Attach the returned ref to the
 // modal element (give it role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}).
@@ -43,7 +54,8 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose: () =>
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      previous?.focus?.();
+      const fallback = document.querySelector<HTMLElement>("#main-content, .global-search-btn");
+      focusAfterClose(previous, fallback)?.focus();
     };
   }, []);
   return ref;
