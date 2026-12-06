@@ -159,7 +159,17 @@ func TestUsteerSetupOperationAndOutputParser(t *testing.T) {
 	if !strings.Contains(op.command, "opkg update") || !strings.Contains(op.command, "need=\"$need nrsyncd\"") {
 		t.Fatalf("opkg update must run whenever either package is missing: %s", op.command)
 	}
+	if !strings.Contains(op.command, "no_wifi_radios=1") || !strings.Contains(op.command, "/sys/class/ieee80211") {
+		t.Fatalf("usteerSetupOperation must skip devices without Wi-Fi radios: %s", op.command)
+	}
+	if !strings.Contains(op.command, "[ -f /etc/init.d/nrsyncd ]") || !strings.Contains(op.command, "need=\"$need umdns\"") {
+		t.Fatalf("usteerSetupOperation must detect pre-installed nrsyncd and ensure umdns: %s", op.command)
+	}
 
+	noWifi := parseUsteerSetupOutput("no_wifi_radios=1")
+	if !noWifi.NoWifiRadios || noWifi.Status != "pending" || !strings.Contains(noWifi.Detail, "no Wi-Fi radios") {
+		t.Fatalf("expected no_wifi_radios skip, got %+v", noWifi)
+	}
 	ok := parseUsteerSetupOutput("usteer_installed=1 usteer_running=1 nrsyncd_installed=1 nrsyncd_running=1 umdns_running=1 config_applied=1")
 	if ok.Status != "ok" || !ok.UsteerRunning || !ok.NrsyncdRunning || !ok.UmdnsRunning || !ok.ConfigApplied {
 		t.Fatalf("expected ok, got %+v", ok)

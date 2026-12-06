@@ -1,4 +1,4 @@
-import { Button, Callout, Checkbox, Disclosure, Select, shortTime } from "./ui";
+import { Button, Callout, Checkbox, Disclosure, Select, StatusPill, shortTime } from "./ui";
 import { startPoll } from "../useApi";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Info, Undo2 } from "lucide-react";
@@ -63,12 +63,12 @@ function upgradeNote(e: RoamingEntry, historical = false) {
   );
 }
 
-function entryTone(e: RoamingEntry) {
-  if (e.status === "applied") return (e.warnings?.length ?? 0) > 0 ? "degraded" : "online";
-  if (e.status === "unchanged") return "online";
+function entryTone(e: RoamingEntry): "ok" | "warn" | "bad" {
+  if (e.status === "applied") return (e.warnings?.length ?? 0) > 0 ? "warn" : "ok";
+  if (e.status === "unchanged") return "ok";
   if (e.status === "failed" || e.status === "rolled_back" || e.status === "unreadable")
-    return "offline";
-  return "degraded";
+    return "bad";
+  return "warn";
 }
 
 function EntryCard({ e, historical = false }: { e: RoamingEntry; historical?: boolean }) {
@@ -77,30 +77,27 @@ function EntryCard({ e, historical = false }: { e: RoamingEntry; historical?: bo
       ? "Done with notes"
       : (statusText[e.status] ?? e.status);
   return (
-    <div className="roaming-network">
+    <article className="roaming-net-card">
       <div className="roaming-head">
         <b>{e.device_name}</b>
-        <span className={"status " + entryTone(e)}>
-          <i />
-          {label}
-        </span>
-        <small>
-          {historical && "At the time: "}
-          {e.package ? (
-            <>
-              Wi-Fi package: {e.package} ({e.variant})
-            </>
-          ) : (
-            <>Wi-Fi package: unknown</>
-          )}
-          {e.space && (
-            <>
-              {" "}
-              · free flash {kb(e.space.flash_free_kb)} · free /tmp {kb(e.space.tmp_free_kb)}
-            </>
-          )}
-        </small>
+        <StatusPill tone={entryTone(e)}>{label}</StatusPill>
       </div>
+      <small className="muted">
+        {historical && "At the time: "}
+        {e.package ? (
+          <>
+            Wi-Fi package: {e.package} ({e.variant})
+          </>
+        ) : (
+          <>Wi-Fi package: unknown</>
+        )}
+        {e.space && (
+          <>
+            {" "}
+            · free flash {kb(e.space.flash_free_kb)} · free /tmp {kb(e.space.tmp_free_kb)}
+          </>
+        )}
+      </small>
       {e.reason && (
         <Callout tone="info" icon={<Info size={14} />}>
           {e.reason}
@@ -114,11 +111,12 @@ function EntryCard({ e, historical = false }: { e: RoamingEntry; historical?: bo
       ))}
       {upgradeNote(e, historical)}
       {e.sections.map((s) => (
-        <div key={s.section}>
+        <div key={s.section} className="roaming-change-group">
           <small>
-            <b>{s.band ? (bandLabel[s.band] ?? s.band) : s.section}</b> ({s.section})
+            <b>{s.band ? (bandLabel[s.band] ?? s.band) : s.section}</b>{" "}
+            <span className="muted">({s.section})</span>
           </small>
-          <ul>
+          <ul className="roaming-change-list">
             {s.changes.map((c) => (
               <li key={c.option}>
                 {optionName[c.option] ?? c.option}:{" "}
@@ -135,8 +133,8 @@ function EntryCard({ e, historical = false }: { e: RoamingEntry; historical?: bo
           </ul>
         </div>
       ))}
-      {e.detail && <small>{e.detail}</small>}
-    </div>
+      {e.detail && <small className="muted">{e.detail}</small>}
+    </article>
   );
 }
 
@@ -277,6 +275,9 @@ export default function RoamingProfile({ onChanged }: { onChanged?: () => void }
     preview?.ssid ?? ssid,
     preview?.entries.filter((e) => e.status === "ready").length ?? 0,
   );
+  const historyRuns = runs.filter(
+    (r) => !["previewed", "expired", "previewing", "nothing_to_do"].includes(r.status),
+  );
   return (
     <div className="table-card wifi-roaming">
       <div className="table-meta">
@@ -287,52 +288,58 @@ export default function RoamingProfile({ onChanged }: { onChanged?: () => void }
         </span>
       </div>
       {error && <Callout tone="error">{error}</Callout>}
-      <div className="roaming-network">
-        <div className="tools">
-          <Select
-            label="Network"
-            value={ssid}
-            onChange={(v) => {
-              setSsid(v);
-              setPreview(null);
-            }}
-            disabled={busy || !!running}
-            options={
-              ssids.length === 0
-                ? [{ value: "", label: "No networks found" }]
-                : ssids.map((s) => ({ value: s, label: s }))
-            }
-          />
+      <div className="roaming-profile-body">
+        <div className="roaming-profile-bar">
+          <div className="roaming-profile-select">
+            <Select
+              label="Network"
+              value={ssid}
+              onChange={(v) => {
+                setSsid(v);
+                setPreview(null);
+              }}
+              disabled={busy || !!running}
+              options={
+                ssids.length === 0
+                  ? [{ value: "", label: "No networks found" }]
+                  : ssids.map((s) => ({ value: s, label: s }))
+              }
+            />
+          </div>
           <Button
-            variant="secondary"
+            variant={preview ? "secondary" : "primary"}
             onClick={() => void doPreview()}
             disabled={busy || !ssid || !!running || previewId !== null}
           >
             {previewId !== null ? "Reading access points…" : "Preview roaming profile"}
           </Button>
         </div>
-        <small>
+        <small className="muted">
           The network list comes from saved snapshots. Preview reads each access point live and
           changes nothing. Access points are changed one at a time, each with an automatic 60 second
           rollback if it stops responding.
         </small>
       </div>
       {preview && (
-        <div className="roaming-network">
+        <div className="roaming-profile-section">
           <div className="roaming-head">
             <b>{preview.ssid}</b>
-            <small>Mobility domain {preview.mobility_domain}</small>
+            <StatusPill tone="mute" dot={false}>
+              Mobility domain {preview.mobility_domain}
+            </StatusPill>
           </div>
           {preview.warnings.map((w) => (
             <Callout tone="info" key={w} icon={<AlertTriangle size={14} />}>
               {w}
             </Callout>
           ))}
-          {preview.entries.map((e) => (
-            <EntryCard key={e.device_id} e={e} />
-          ))}
+          <div className="roaming-net-grid roaming-net-grid-flush">
+            {preview.entries.map((e) => (
+              <EntryCard key={e.device_id} e={e} />
+            ))}
+          </div>
           {canApply ? (
-            <>
+            <div className="ui-stack">
               <Checkbox checked={ack} onChange={setAck} label={outcome.notice} />
               <Disclosure title="Technical details">{outcome.technical}</Disclosure>
               <div className="tools">
@@ -340,7 +347,7 @@ export default function RoamingProfile({ onChanged }: { onChanged?: () => void }
                   Apply roaming profile
                 </Button>
               </div>
-            </>
+            </div>
           ) : (
             <Callout tone="info" icon={<Info size={14} />}>
               {blocked
@@ -350,40 +357,36 @@ export default function RoamingProfile({ onChanged }: { onChanged?: () => void }
           )}
         </div>
       )}
-      {runs.length > 0 && (
-        <div className="roaming-network">
+      {historyRuns.length > 0 && (
+        <div className="roaming-profile-section">
           <b>History</b>
-          {runs
-            .filter(
-              (r) => !["previewed", "expired", "previewing", "nothing_to_do"].includes(r.status),
-            )
-            .map((r) => {
+          <div className="roaming-history-list">
+            {historyRuns.map((r) => {
               const notes = r.entries.some((e) => (e.warnings?.length ?? 0) > 0);
               const runLabel =
                 r.status === "applied" && notes
                   ? "Done with notes"
                   : (statusText[r.status] ?? r.status);
-              const runTone =
+              const runTone: "ok" | "warn" | "bad" =
                 r.status === "applied"
                   ? notes
-                    ? "degraded"
-                    : "online"
+                    ? "warn"
+                    : "ok"
                   : r.status === "applying"
-                    ? "degraded"
-                    : "offline";
+                    ? "warn"
+                    : "bad";
               return (
-                <div className="roaming-network" key={r.id}>
+                <article className="roaming-net-card" key={r.id}>
                   <div className="roaming-head">
                     <b>
                       {r.kind === "undo" ? "Undo" : "Apply"} · {r.ssid}
                     </b>
-                    <span className={"status " + runTone}>
-                      <i />
-                      {runLabel}
-                    </span>
-                    <small>{shortTime(r.finished_at ?? r.started_at ?? r.created_at)}</small>
+                    <StatusPill tone={runTone}>{runLabel}</StatusPill>
+                    <small className="muted">
+                      {shortTime(r.finished_at ?? r.started_at ?? r.created_at)}
+                    </small>
                   </div>
-                  {r.detail && <small>{r.detail}</small>}
+                  {r.detail && <small className="muted">{r.detail}</small>}
                   {r.warnings
                     .filter((w) => !dismissed.has(r.id + ":" + w))
                     .map((w) => (
@@ -399,12 +402,17 @@ export default function RoamingProfile({ onChanged }: { onChanged?: () => void }
                         </Button>
                       </Callout>
                     ))}
-                  <details open={r.status === "applying"}>
-                    <summary>Access points</summary>
-                    {r.entries.map((e) => (
-                      <EntryCard key={e.device_id} e={e} historical />
-                    ))}
-                  </details>
+                  <Disclosure
+                    title="Access points"
+                    count={r.entries.length}
+                    open={r.status === "applying"}
+                  >
+                    <div className="roaming-net-grid roaming-net-grid-flush">
+                      {r.entries.map((e) => (
+                        <EntryCard key={e.device_id} e={e} historical />
+                      ))}
+                    </div>
+                  </Disclosure>
                   {r.kind === "apply" && r.can_undo && undoing !== r.id && (
                     <div className="tools">
                       <Button
@@ -422,35 +430,38 @@ export default function RoamingProfile({ onChanged }: { onChanged?: () => void }
                   )}
                   {r.kind === "apply" && undoing === r.id && (
                     <Callout tone="info">
-                      <div>
-                        This puts every option the profile changed back to its original value
-                        (options that were not set are removed), one access point at a time.
-                      </div>
-                      <Checkbox checked={undoAck} onChange={setUndoAck} label={outcome.notice} />
-                      <div className="tools">
-                        <Button
-                          variant="primary"
-                          onClick={() => void doUndo(r.id)}
-                          disabled={!undoAck || busy}
-                        >
-                          Undo now
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          onClick={() => setUndoing(null)}
-                          disabled={busy}
-                        >
-                          Cancel
-                        </Button>
+                      <div className="ui-stack">
+                        <div>
+                          This puts every option the profile changed back to its original value
+                          (options that were not set are removed), one access point at a time.
+                        </div>
+                        <Checkbox checked={undoAck} onChange={setUndoAck} label={outcome.notice} />
+                        <div className="tools">
+                          <Button
+                            variant="primary"
+                            onClick={() => void doUndo(r.id)}
+                            disabled={!undoAck || busy}
+                          >
+                            Undo now
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            onClick={() => setUndoing(null)}
+                            disabled={busy}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
                       </div>
                     </Callout>
                   )}
                   {r.kind === "apply" && !r.can_undo && r.undo_blocked_reason && (
-                    <small>{r.undo_blocked_reason}</small>
+                    <small className="muted">{r.undo_blocked_reason}</small>
                   )}
-                </div>
+                </article>
               );
             })}
+          </div>
         </div>
       )}
     </div>

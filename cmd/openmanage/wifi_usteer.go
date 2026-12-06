@@ -58,6 +58,7 @@ type usteerDeviceSetup struct {
 	NrsyncdRunning   bool       `json:"nrsyncd_running"`
 	UmdnsRunning     bool       `json:"umdns_running,omitempty"`
 	ConfigApplied    bool       `json:"config_applied"`
+	NoWifiRadios     bool       `json:"-"`
 	Detail           string     `json:"detail"`
 	CheckedAt        *time.Time `json:"checked_at"`
 }
@@ -318,17 +319,23 @@ func usteerSetupOperation(vals map[string]string) operation {
 		fmt.Fprintf(&uciCmds, "uci set usteer.@usteer[0].%s=%s\n", k, vals[k])
 	}
 	cmd := "sh -c '\n" +
+		"if ! uci -q show wireless 2>/dev/null | grep -q \"=wifi-device\" && ! ls /sys/class/ieee80211/* >/dev/null 2>&1; then\n" +
+		"  echo no_wifi_radios=1\n" +
+		"  exit 0\n" +
+		"fi\n" +
 		"need=\"\"\n" +
 		"if command -v apk >/dev/null 2>&1; then\n" +
-		"  apk info -e usteer >/dev/null 2>&1 || need=\"$need usteer\"\n" +
-		"  apk info -e nrsyncd >/dev/null 2>&1 || need=\"$need nrsyncd\"\n" +
+		"  [ -f /etc/init.d/usteer ] || apk info -e usteer >/dev/null 2>&1 || need=\"$need usteer\"\n" +
+		"  [ -f /etc/init.d/nrsyncd ] || apk info -e nrsyncd >/dev/null 2>&1 || need=\"$need nrsyncd\"\n" +
+		"  [ -f /etc/init.d/umdns ] || apk info -e umdns >/dev/null 2>&1 || need=\"$need umdns\"\n" +
 		"  if [ -n \"$need\" ]; then\n" +
 		"    apk update >/dev/null 2>&1 || echo \"INSTALL_ERR:update\"\n" +
 		"    for p in $need; do apk add \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; done\n" +
 		"  fi\n" +
 		"elif command -v opkg >/dev/null 2>&1; then\n" +
-		"  opkg status usteer 2>/dev/null | grep -q \"Status: install\" || need=\"$need usteer\"\n" +
-		"  opkg status nrsyncd 2>/dev/null | grep -q \"Status: install\" || need=\"$need nrsyncd\"\n" +
+		"  [ -f /etc/init.d/usteer ] || opkg status usteer 2>/dev/null | grep -q \"Status: install\" || need=\"$need usteer\"\n" +
+		"  [ -f /etc/init.d/nrsyncd ] || opkg status nrsyncd 2>/dev/null | grep -q \"Status: install\" || need=\"$need nrsyncd\"\n" +
+		"  [ -f /etc/init.d/umdns ] || opkg status umdns 2>/dev/null | grep -q \"Status: install\" || need=\"$need umdns\"\n" +
 		"  if [ -n \"$need\" ]; then\n" +
 		"    opkg update >/dev/null 2>&1 || echo \"INSTALL_ERR:update\"\n" +
 		"    for p in $need; do opkg install \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; done\n" +
@@ -343,19 +350,27 @@ func usteerSetupOperation(vals map[string]string) operation {
 		"  /etc/init.d/usteer enable >/dev/null 2>&1 || true\n" +
 		"  /etc/init.d/usteer restart >/dev/null 2>&1 || true\n" +
 		"fi\n" +
-		"if [ -f /etc/init.d/nrsyncd ]; then\n" +
-		"  /etc/init.d/nrsyncd enable >/dev/null 2>&1 || true\n" +
-		"  /etc/init.d/nrsyncd restart >/dev/null 2>&1 || true\n" +
-		"fi\n" +
 		"if [ -f /etc/init.d/umdns ]; then\n" +
 		"  /etc/init.d/umdns enable >/dev/null 2>&1 || true\n" +
 		"  /etc/init.d/umdns restart >/dev/null 2>&1 || true\n" +
 		"fi\n" +
+		"if [ -f /etc/init.d/nrsyncd ]; then\n" +
+		"  /etc/init.d/nrsyncd enable >/dev/null 2>&1 || true\n" +
+		"  /etc/init.d/nrsyncd restart >/dev/null 2>&1 || true\n" +
+		"fi\n" +
 		"u_inst=0; [ -f /etc/init.d/usteer ] && u_inst=1\n" +
 		"n_inst=0; [ -f /etc/init.d/nrsyncd ] && n_inst=1\n" +
-		"u_run=0; ubus call usteer get_clients >/dev/null 2>&1 && u_run=1\n" +
-		"[ \"$u_run\" = 1 ] || { ubus call usteer local_info >/dev/null 2>&1 && u_run=1; }\n" +
-		"n_run=0; ubus call nrsyncd status >/dev/null 2>&1 && n_run=1\n" +
+		"u_run=0; n_run=0\n" +
+		"if [ \"$u_inst\" = 1 ] || [ \"$n_inst\" = 1 ]; then\n" +
+		"  i=0\n" +
+		"  while [ $i -lt 5 ]; do\n" +
+		"    [ \"$u_inst\" = 1 ] && [ \"$u_run\" = 0 ] && { ubus call usteer get_clients >/dev/null 2>&1 || ubus call usteer local_info >/dev/null 2>&1; } && u_run=1\n" +
+		"    [ \"$n_inst\" = 1 ] && [ \"$n_run\" = 0 ] && ubus call nrsyncd status >/dev/null 2>&1 && n_run=1\n" +
+		"    { [ \"$u_inst\" = 0 ] || [ \"$u_run\" = 1 ]; } && { [ \"$n_inst\" = 0 ] || [ \"$n_run\" = 1 ]; } && break\n" +
+		"    sleep 1\n" +
+		"    i=$((i+1))\n" +
+		"  done\n" +
+		"fi\n" +
 		"m_run=0; ubus call service list '\\''{\"name\":\"umdns\"}'\\'' 2>/dev/null | grep -q '\\''\"running\": true'\\'' && m_run=1\n" +
 		"echo usteer_installed=$u_inst usteer_running=$u_run nrsyncd_installed=$n_inst nrsyncd_running=$n_run umdns_running=$m_run config_applied=$cfg_ok\n" +
 		"'"
@@ -394,7 +409,14 @@ func parseUsteerSetupOutput(out string) usteerDeviceSetup {
 			res.UmdnsRunning = on
 		case "config_applied":
 			res.ConfigApplied = on
+		case "no_wifi_radios":
+			res.NoWifiRadios = on
 		}
+	}
+	if res.NoWifiRadios {
+		res.Status = "pending"
+		res.Detail = "Skipped: device has no Wi-Fi radios."
+		return res
 	}
 	errSuffix := ""
 	if len(installErrs) > 0 {
