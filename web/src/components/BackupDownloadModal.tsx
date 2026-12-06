@@ -1,10 +1,10 @@
 import { shortTime } from "./ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Download } from "lucide-react";
 import { apiFetch } from "../api";
 import type { Device, DeviceBackup } from "../types";
-import { Button, Field, TextInput } from "./ui";
+import { Button, Field, TextInput, useDialog } from "./ui";
 
 // A backup archive is root-equivalent for the device (it holds its password hashes, keys and
 // Wi-Fi passphrases), so the administrator re-enters their password for every download.
@@ -23,6 +23,8 @@ export default function BackupDownloadModal({
   const [password, setPassword] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const titleId = useId(),
+    dialogRef = useDialog<HTMLFormElement>(onClose);
   const insecure = !window.isSecureContext,
     abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
@@ -72,11 +74,19 @@ export default function BackupDownloadModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <form className="modal" onSubmit={submit}>
+      <form
+        ref={dialogRef}
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onSubmit={submit}
+      >
         <div className="modal-head">
           <div>
             <div className="eyebrow">BACKUP</div>
-            <h2>Download backup</h2>
+            <h2 id={titleId}>Download backup</h2>
             <p>
               {device.name} · {shortTime(backup.captured_at)}
             </p>

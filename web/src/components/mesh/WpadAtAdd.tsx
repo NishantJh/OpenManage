@@ -20,7 +20,9 @@ export default function WpadAtAdd({ device }: { device: Device }) {
     >("checking"),
     [error, setError] = useState(""),
     [step, setStep] = useState(""),
-    [blocker, setBlocker] = useState("");
+    [blocker, setBlocker] = useState(""),
+    [noInternet, setNoInternet] = useState(false),
+    [recheck, setRecheck] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -36,6 +38,7 @@ export default function WpadAtAdd({ device }: { device: Device }) {
         if (!live) return;
         const o = wpadOfferFor(p);
         setBlocker(o.blocker);
+        setNoInternet(Boolean(o.noInternet));
         setState(o.state);
       } catch {
         if (live) setState("none"); // unreadable device: say nothing, never block adding
@@ -44,7 +47,7 @@ export default function WpadAtAdd({ device }: { device: Device }) {
     return () => {
       live = false;
     };
-  }, [device.id]);
+  }, [device.id, recheck]);
 
   async function install() {
     setState("busy");
@@ -90,8 +93,22 @@ export default function WpadAtAdd({ device }: { device: Device }) {
   if (state === "blocked")
     return (
       <Callout tone="info" title="Wi-Fi software">
-        The full Wi-Fi software cannot be installed on this device right now: {sentence(blocker)}{" "}
+        The full Wi-Fi software cannot be installed on this device right now:{" "}
+        {noInternet
+          ? "the device could not reach the package servers. It may have no internet."
+          : sentence(blocker)}{" "}
         Nothing was changed.
+        <div className="mesh-retry-row">
+          <Button
+            size="sm"
+            onClick={() => {
+              setState("checking");
+              setRecheck((n) => n + 1);
+            }}
+          >
+            Check again
+          </Button>
+        </div>
       </Callout>
     );
   if (state === "done")

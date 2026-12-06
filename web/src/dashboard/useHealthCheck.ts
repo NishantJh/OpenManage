@@ -19,7 +19,9 @@ export function useHealthCheck({
     // Kept per device for this tab, so the Overview Health card shows the numbers a check read
     // without asking the device again. Nothing is persisted.
     [healthDetails, setHealthDetails] = useState<Record<string, HealthDetail>>({}),
-    [healthBusy, setHealthBusy] = useState(false);
+    [healthBusy, setHealthBusy] = useState(false),
+    // Set when a check meets a changed SSH identity; the dialog offers to accept the new key.
+    [hostKeyDevice, setHostKeyDevice] = useState<Device | null>(null);
   async function runHealthCheck(d: Device) {
     setHealthDevice(d);
     setHealthResult(null);
@@ -45,8 +47,9 @@ export function useHealthCheck({
       void load(true);
       void loadAudit();
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Health check failed");
       setHealthDevice(null);
+      if ((e as { code?: string }).code === "host_key_changed") setHostKeyDevice(d);
+      else setNotice(e instanceof Error ? e.message : "Health check failed");
     } finally {
       setHealthBusy(false);
     }
@@ -58,6 +61,8 @@ export function useHealthCheck({
     setHealthResult,
     healthDetails,
     healthBusy,
+    hostKeyDevice,
+    setHostKeyDevice,
     runHealthCheck,
   };
 }

@@ -41,6 +41,7 @@ Production runs as Docker Compose in a Proxmox LXC (compose is image-only: `dock
 
 - **No-cable mesh (MC1, 2026-12-04):** Link by Wi-Fi can apply with no setup cable (`no_cable_ids` + typed mesh ID): all nodes armed with own 5-min rollback, peer+frames verify on every node, cabled confirmed first; one node must stay cabled ([one-button-setup](docs/dev/design/one-button-setup.md) 8.3 item 6). Lab found `parseMeshScan` dropped "-8.00" (Atoi); fixed with ParseFloat. Lab retest pending.
 - **V10 undo fix (2026-12-04):** undo that removes `om_dnsmasq` no longer fails the dnsmasq health watch (`RemovesDnsmasq`); lab retest V10 undo pending.
+- **Undo for AP setup (2026-12-05):** setup run keeps every batch id; `GET /setup-runs` adds `undo_ids`/`can_undo`/`undone` (same rule as Settings undo); "Undo setup" (confirm, per-step progress, result; type name if address moved) on the wizard result, the device setup card and Activity setup rows. Lab fix: undo of a run restores the fresh AP's locked SSID and open encryption (`setup_run` flag, server-only `Restore`); Settings history undo unchanged. Lab retest passed 2026-12-05; undone view hides the password card, "Setup undone" row in Activity.
 - **Undo fixes (2026-12-04):** AP setup batches are editor batches (Settings history undo, no more 409; works after roaming was undone first); mesh undo from the app (`mesh_apply_undo`, `POST /api/network/mesh/undo`, Undo Wi-Fi link button); lab retest pending.
 - **Mesh join wizard fixes (2026-12-03):** setup-plan uses the AP's own subnet router + keeps prefix, refresh reads packages early, member pending to ready on link read, delete mesh group; SQM/setup undo 409 = #946; lab re-verify pending.
 - **Package guards read store (2026-12-03):** Wi-Fi/acme/watchcat guards read `device/package`, inventory only fallback; fixes setup-apply "Wi-Fi package not read" after plain refresh.
@@ -51,7 +52,13 @@ Production runs as Docker Compose in a Proxmox LXC (compose is image-only: `dock
 - **Lab bug fixes (2026-12-02):** LB3-LB6 (C3p sender on stock 25.12, SQM queue section, refresh packages, refresh keeps the speed test); retest L4 (C3p finds the AX23 port), L11 (speed test survives apply + refresh, SQM apply undo from Settings history; LB6 root cause + undo fixed 2026-12-03; undo skips no-op rows and needs no Wi-Fi ack for SQM, any settings-history undo, lab retest pending), L12 (wpad check reads the refreshed package list).
 - **CI volume cleanup (2026-12-05):** smoke jobs remove only `openmanage-smoke-*` volumes at start and end, and prune build cache older than 72 h.
 - **IoT VLAN doc (2026-12-05):** user page on IoT VLAN and Home Assistant, firewall defaults and discovery limits.
+- **Feature guides (2026-12-05):** user pages for SQM, mesh, AP speed test, live connections and DFS channels.
 - **Release guide (2026-12-05):** docs/release.md covers the tag, Release Windows workflow, Windows Sandbox check and checksums.
+- **Crash containment (2026-12-05):** device tabs and Home cards wrapped in WidgetBoundary; vitest/jsdom test proves a throwing card keeps its siblings.
+- **No null lists (2026-12-05):** `writeJSON` normalizes nil slices/maps to `[]`/`{}`; test walks 31 main GET endpoints with an empty database.
+- **Lint cleanup (2026-12-05):** removed unused exports (guidance statusLabel, GuestPassCreated, portGridColumns, floorplan StartFn/doorStateChoices); oxlint, tsc, vet, staticcheck and deadcode clean.
+- **Accessibility (2026-12-05):** stable pages audited with axe (0 violations); add-person, add-destination and backup-download dialogs trap focus and close on Esc.
+- **Go coverage (2026-12-05):** table tests for autochannel, vlanplan and advisor; coverage 0→92.9%, 6.7→24.5%, 19.9→53.5%.
 
 ## 3. Planned, not built
 

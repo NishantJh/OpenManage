@@ -339,6 +339,7 @@ var permissions = map[string][]string{
 	"bootstrap_probe":             rolesAdmin,
 	"bootstrap_device":            rolesAdmin,
 	"enroll_device":               rolesAdmin,
+	"accept_host_key":             rolesAdmin,
 }
 
 // canDo reports whether role may perform action. An unknown action is refused.

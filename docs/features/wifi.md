@@ -18,6 +18,8 @@ Run **Check roaming**, then apply a roaming profile with one button. Channel adv
 - **Roaming check.** OpenManage looks at how your devices hand off between access points. You can apply a roaming profile with one click. The profile turns on 802.11k neighbour sharing and steering.
 - **Floor plan map.** Place your devices on the map, see clients and their roaming history, and calibrate rooms. See [Map: walls, doors and range](#map-walls-doors-and-range) below.
 - **Channel suggestions.** Advice is based on data OpenManage collects from your own network. Automatic channel updates are optional. They only run while OpenManage is running. See the [install notes](../install.md#windows-portable-zip).
+- **DFS channels.** Optional 5 GHz radar channels, with a country check and a radar wait. See [DFS channels](dfs-channels.md).
+- **Mesh.** Join access points into one Wi-Fi group, with or without a cable. See [Mesh](mesh.md).
 - **Home Assistant hints.** Tips for placing devices, plus smart-home and Zigbee advice.
 - **Schedules and WPA3 options** for your Wi-Fi networks.
 - **Showing a network's password.** Administrators can see the password. On a network card, choose **Password**, then press the eye button. It hides again after 30 seconds, and the copy button copies it. Each reveal is written to the Activity log, but the password itself is not. LuCI works the same way: it shows the key to administrators.
