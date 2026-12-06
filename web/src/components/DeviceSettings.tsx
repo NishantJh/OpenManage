@@ -63,7 +63,8 @@ import DeviceSecretsCard from "./DeviceSecretsCard";
 import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
 import SettingsHistory from "../settings/SettingsHistory";
 import { sectionBand } from "./deviceRadios";
-import { DfsRulesCard } from "./DfsRulesCard";
+import { DfsRulesCard, type DfsRulesStatus } from "./DfsRulesCard";
+import { dfsRegionIsKnown, regionFromLive, type DfsRegionInfo } from "../dfsChannels";
 import { matchesSectionQuery, replacesDefaultRoute } from "../settings/sectionUtils";
 import {
   deviceFromPath,
@@ -148,6 +149,33 @@ export default function DeviceSettings({
     return () => ctl.abort();
   }, []);
   const [dfsReload, setDfsReload] = useState(0);
+  // One live read of the device's radar rules. It fills in radios whose stored region is
+  // missing, "unknown" or UNSET (the stored one can predate a country change or a fix).
+  const [dfsLive, setDfsLive] = useState<DfsRegionInfo | null>(null);
+  useEffect(() => {
+    if (role !== "admin" || !dfs.unlocked) return;
+    let alive = true;
+    void apiJSON<DfsRulesStatus>(
+      `/api/devices/${deviceId}/wifi/dfs-rules`,
+      "GET",
+      undefined,
+      "Could not read the radar rules",
+    )
+      .then((st) => {
+        if (alive) setDfsLive(regionFromLive(st));
+      })
+      .catch(() => {
+        if (alive) setDfsLive(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [role, deviceId, dfs.unlocked, dfsReload]);
+  const dfsInfo = (section: string): DfsRegionInfo | undefined => {
+    const stored = dfs.regions[section];
+    if (dfsRegionIsKnown(stored) || !dfsLive) return stored;
+    return dfsLive;
+  };
   useEffect(() => {
     if (role !== "admin") return;
     let alive = true;
@@ -1091,23 +1119,23 @@ export default function DeviceSettings({
                                     dfsUnlocked={dfs.unlocked}
                                     dfsAllowed={dfs.allowed}
                                     dfsRegion={
-                                      dfs.regions[f.section]?.region ??
+                                      dfsInfo(f.section)?.region ??
                                       (dfs.unlocked ? "unknown" : undefined)
                                     }
-                                    dfsNote={dfs.regions[f.section]?.note}
+                                    dfsNote={dfsInfo(f.section)?.note}
                                     onAllowDfs={() => void allowDfsChannels()}
                                     allowDfsBusy={dfsSwitchBusy}
                                     onRecheckDfs={() => setDfsReload((n) => n + 1)}
                                     rulesSlot={
-                                      dfs.regions[f.section]?.fix ? (
+                                      dfsInfo(f.section)?.fix ? (
                                         <DfsRulesCard
                                           deviceId={deviceId}
                                           deviceName={
                                             devices.find((d) => d.id === deviceId)?.name ?? ""
                                           }
-                                          country={dfs.regions[f.section].country}
-                                          fix={dfs.regions[f.section].fix}
-                                          issueUrl={dfs.regions[f.section].issueUrl}
+                                          country={dfsInfo(f.section)?.country ?? ""}
+                                          fix={dfsInfo(f.section)?.fix ?? ""}
+                                          issueUrl={dfsInfo(f.section)?.issueUrl}
                                           simple={simple}
                                           onChanged={() => setDfsReload((n) => n + 1)}
                                         />

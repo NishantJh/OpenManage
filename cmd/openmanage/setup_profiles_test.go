@@ -285,3 +285,41 @@ func TestFollowModeAPSkipsAddress(t *testing.T) {
 		t.Error("DHCP-off still planned")
 	}
 }
+
+func TestSetupKeepsWiFi6Mode(t *testing.T) {
+	t.Parallel()
+	cfg := strings.NewReplacer(
+		"option band '2g'", "option band '2g'\n\toption htmode 'HE20'",
+		"option band '5g'", "option band '5g'\n\toption htmode 'HE80'",
+	).Replace(freshAX23)
+	p := buildSetupPlan(setupRoleAP, mustCfg(t, cfg), 0, apAnswers())
+	// Already HE20 / HE80: nothing to change, and never a drop to HT/VHT.
+	for _, k := range []string{"wireless.radio0.htmode", "wireless.radio1.htmode"} {
+		if got, ok := planValue(p, k); ok {
+			t.Errorf("%s = %q, want unchanged", k, got)
+		}
+	}
+	in := apAnswers()
+	in.SecondAPNear = true
+	p = buildSetupPlan(setupRoleAP, mustCfg(t, cfg), 0, in)
+	if got, _ := planValue(p, "wireless.radio1.htmode"); got != "HE40" {
+		t.Errorf("second AP near htmode = %q, want HE40", got)
+	}
+}
+
+func TestHtmodeFor(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		cur, band string
+		w         int
+		want      string
+	}{
+		{"", "2g", 20, "HT20"}, {"", "5g", 80, "VHT80"}, {"NOHT", "5g", 80, "VHT80"},
+		{"HT40", "2g", 20, "HT20"}, {"he80", "5g", 80, "HE80"}, {"VHT160", "5g", 40, "VHT40"},
+		{"EHT80", "5g", 80, "EHT80"}, {"HT20", "5g", 80, "HT40"},
+	} {
+		if got := htmodeFor(c.cur, c.band, c.w); got != c.want {
+			t.Errorf("htmodeFor(%q,%s,%d) = %q, want %q", c.cur, c.band, c.w, got, c.want)
+		}
+	}
+}

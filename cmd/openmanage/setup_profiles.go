@@ -2,6 +2,7 @@ package main
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/NishantJh/OpenManage/cmd/openmanage/settingscatalog"
@@ -208,22 +209,50 @@ func (b *planBuilder) radios(in setupAnswers) {
 				ch = "1"
 			}
 			b.set("Wi-Fi radio "+name, "Channel", p+"channel", ch, "Channels 1, 6 and 11 do not overlap.")
-			b.set("Wi-Fi radio "+name, "Width", p+"htmode", "HT20", "40 MHz on 2.4 GHz hurts neighbours and speed.")
+			b.set("Wi-Fi radio "+name, "Width", p+"htmode", htmodeFor(b.cfg["wireless."+name+".htmode"], band, 20), "40 MHz on 2.4 GHz hurts neighbours and speed. The Wi-Fi generation the radio already uses is kept.")
 		case "5g":
 			ch := in.Channel5
 			if ch == "" {
 				ch = "36"
 			}
-			width := "VHT80"
+			w := 80
 			if in.SecondAPNear {
-				width = "VHT40"
+				w = 40
 			}
+			width := htmodeFor(b.cfg["wireless."+name+".htmode"], band, w)
 			b.set("Wi-Fi radio "+name, "Channel", p+"channel", ch, "A channel without radar rules (no DFS), so clients are not dropped.")
 			b.set("Wi-Fi radio "+name, "Width", p+"htmode", width, "80 MHz is fastest; 40 MHz leaves room for a second access point.")
 		default:
 			b.plan.Skipped = append(b.plan.Skipped, templateSkip{Label: "Radio " + name, Reason: "Band not recognised, so no channel is chosen. 6 GHz stays off in this version."})
 		}
 	}
+}
+
+// htmodeFor picks a channel width without lowering the Wi-Fi generation. OpenWrt writes the
+// radio's best mode when it detects the hardware (HE on Wi-Fi 6, VHT on Wi-Fi 5, HT on Wi-Fi 4),
+// so the current htmode prefix is the device's own capability. Only the width changes. With no
+// readable current mode the old defaults apply: HT on 2.4 GHz, VHT on 5 GHz.
+func htmodeFor(current, band string, width int) string {
+	cur := strings.ToUpper(strings.TrimSpace(current))
+	family := ""
+	for _, f := range []string{"EHT", "HE", "VHT", "HT"} {
+		if strings.HasPrefix(cur, f) {
+			if rest := cur[len(f):]; rest != "" && rest[0] >= '0' && rest[0] <= '9' {
+				family = f
+				break
+			}
+		}
+	}
+	if family == "" {
+		family = "HT"
+		if band == "5g" {
+			family = "VHT"
+		}
+	}
+	if family == "HT" && width > 40 {
+		width = 40
+	}
+	return family + strconv.Itoa(width)
 }
 
 // networks creates the home Wi-Fi on a fresh device. In adopt mode it keeps what exists.

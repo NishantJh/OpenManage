@@ -35,3 +35,45 @@ export function dfsApplyText(secondsLeft: number): string {
   if (secondsLeft > 0) return `Checking for radar, about ${secondsLeft} s`;
   return "Still checking for radar. The radio stays off until the check finishes.";
 }
+
+export type DfsRegionInfo = {
+  region: string;
+  note: string;
+  country: string;
+  fix: string;
+  issueUrl: string;
+};
+
+// A radio's stored radar region only exists after the auto channel run has seen it, and it can
+// be older than a country change or a radar-rules fix. Those stored words are not proof.
+export function dfsRegionIsKnown(info: DfsRegionInfo | undefined): boolean {
+  return info?.region === "ETSI" || info?.region === "FCC" || info?.region === "JP";
+}
+
+// regionFromLive turns one live read of the device's radar rules (GET .../wifi/dfs-rules) into
+// the picker's per-radio info, so a radio with no stored state is not shown as unreadable.
+export function regionFromLive(st: {
+  state: string;
+  country: string;
+  region: string;
+  reason: string;
+  issue_url?: string;
+}): DfsRegionInfo {
+  const base = { country: st.country, note: "", fix: "", issueUrl: "" };
+  switch (st.state) {
+    case "ready":
+    case "applied":
+      return { ...base, region: st.region };
+    case "fix_available":
+    case "reset":
+      return { ...base, region: "UNSET", fix: "available" };
+    case "blocked":
+      return { ...base, region: "UNSET", fix: "available", note: st.reason };
+    case "no_info":
+      return { ...base, region: "UNSET", fix: "none", issueUrl: st.issue_url ?? "" };
+    case "no_country":
+      return { ...base, region: "UNSET", note: st.reason };
+    default:
+      return { ...base, region: "unknown" };
+  }
+}
