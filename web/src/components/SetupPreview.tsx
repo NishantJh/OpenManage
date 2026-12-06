@@ -123,6 +123,43 @@ export function stageWord(status: string): string {
   }
 }
 
+const securityWords: Record<string, string> = {
+  psk2: "WPA2 password",
+  "psk2+ccmp": "WPA2 password (AES)",
+  "psk-mixed": "WPA2/WPA3 password",
+  sae: "WPA3 password",
+  "sae-mixed": "WPA2/WPA3 password",
+  owe: "Open encrypted (OWE)",
+  none: "Open (no password)",
+};
+
+const widthWords: Record<string, string> = {
+  HT20: "20 MHz",
+  HT40: "40 MHz",
+  VHT20: "20 MHz",
+  VHT40: "40 MHz",
+  VHT80: "80 MHz",
+  VHT160: "160 MHz",
+  HE20: "20 MHz (Wi-Fi 6)",
+  HE40: "40 MHz (Wi-Fi 6)",
+  HE80: "80 MHz (Wi-Fi 6)",
+  HE160: "160 MHz (Wi-Fi 6)",
+};
+
+// plainPlanValue turns a UCI value into the words a person reads in Simple mode. Expert keeps
+// the raw value.
+export function plainPlanValue(key: string, value: string): string {
+  if (key.endsWith(".disabled")) return value === "1" ? "Off" : "On";
+  if (key.endsWith(".encryption")) return securityWords[value] ?? value;
+  if (key.endsWith(".htmode")) return widthWords[value] ?? value;
+  if (
+    (key.endsWith(".ra") || key.endsWith(".dhcpv6") || key.endsWith(".ndp")) &&
+    value === "disabled"
+  )
+    return "Off";
+  return value;
+}
+
 export function groupItems(items: SetupItem[]): [string, SetupItem[]][] {
   const out: [string, SetupItem[]][] = [];
   for (const it of items) {
@@ -137,6 +174,7 @@ export default function SetupPreview({
   device,
   compact = false,
   inline = false,
+  simple = false,
   onDone,
   meshView: meshViewProp,
   hasCableLink,
@@ -148,6 +186,7 @@ export default function SetupPreview({
   device: Device;
   compact?: boolean;
   inline?: boolean;
+  simple?: boolean;
   onDone?: () => void;
   meshView?: MeshView | null;
   hasCableLink?: boolean;
@@ -444,8 +483,23 @@ export default function SetupPreview({
                   onChange={(v) => setOff({ ...off, [it.key]: !v })}
                   label={
                     <span>
-                      {it.label}: <b>{it.sealed ? "asked when applying" : it.after}</b>
-                      {it.before && !it.sealed && <span className="muted"> (now {it.before})</span>}
+                      {it.label}:{" "}
+                      <b>
+                        {it.sealed
+                          ? "asked when applying"
+                          : simple
+                            ? plainPlanValue(it.key, it.after)
+                            : it.after}
+                      </b>
+                      {it.before && !it.sealed && (
+                        <span className="muted">
+                          {it.before === it.after
+                            ? " (unchanged)"
+                            : simple
+                              ? ` (was ${plainPlanValue(it.key, it.before)})`
+                              : ` (now ${it.before})`}
+                        </span>
+                      )}
                     </span>
                   }
                   help={it.reason}
