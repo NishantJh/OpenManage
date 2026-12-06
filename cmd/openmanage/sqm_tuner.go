@@ -181,12 +181,16 @@ func (a *app) storeSpeedHistory(ctx context.Context, deviceID string, res speedT
 }
 
 // currentSQMRates reads the shaped rates from the plan items, or 0 when SQM is not set up.
+// The queue section may be named (sqm.eth1) or anonymous (sqm.@queue[0]).
 func currentSQMRates(plan sqmPlan) (down, up int) {
 	for _, it := range plan.Items {
-		switch it.Key {
-		case "sqm.@queue[0].download":
+		if !strings.HasPrefix(it.Key, "sqm.") {
+			continue
+		}
+		switch {
+		case strings.HasSuffix(it.Key, ".download"):
 			down = atoi(it.After)
-		case "sqm.@queue[0].upload":
+		case strings.HasSuffix(it.Key, ".upload"):
 			up = atoi(it.After)
 		}
 	}
