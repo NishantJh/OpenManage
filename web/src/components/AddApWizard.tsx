@@ -98,7 +98,7 @@ export default function AddApWizard({
     [switches, setSwitches] = useState<NetworkSwitch[]>([]),
     [plugTarget, setPlugTarget] = useState(""),
     [plugPort, setPlugPort] = useState(""),
-    [dhcpHost, setDhcpHost] = useState(existing?.dhcp_host ?? false),
+    [dhcpChoice, setDhcpChoice] = useState<boolean | null>(existing?.dhcp_host ?? null),
     [password, setPassword] = useState(""),
     [trusted, setTrusted] = useState(false),
     [busy, setBusy] = useState(false),
@@ -106,6 +106,10 @@ export default function AddApWizard({
     [meshGroups, setMeshGroups] = useState<MeshGroupList | null>(initialMeshGroups ?? null),
     [chosenMeshSteps, setChosenMeshSteps] = useState<MeshGroupStep[]>([]),
     [meshHandoffIdx, setMeshHandoffIdx] = useState<number | null>(null);
+  // OpenWrt routers run dnsmasq DHCP by default, so a router starts ticked; an access point
+  // does not. Once the user chooses, their choice stays.
+  const dhcpHost = dhcpChoice ?? role === "router";
+  const setDhcpHost = (v: boolean) => setDhcpChoice(v);
   const wantsRadius = radiusOn && alsoRadius;
   const isAp = role === "access_point";
   const showMeshStep = isAp && isMeshStepVisible(meshGroups);
