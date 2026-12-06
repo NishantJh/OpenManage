@@ -9,7 +9,7 @@ import type {
   MonitoringSettings,
   Role,
 } from "../types";
-import { advancedPages, sectionOf, usePage, useDeviceRoute } from "../nav";
+import { isExpertOnlyPage, sectionOf, usePage, useDeviceRoute } from "../nav";
 import type { PageKey } from "../nav";
 import type { useAttention } from "../components/attention/useAttention";
 import { sectionIcons, sectionTones } from "../components/Sidebar";
@@ -133,12 +133,14 @@ export default function PageRouter({
   auditLoading,
   auditError,
   onChanged,
+  onSimpleChange,
   routerSetupUnlocked = false,
   onSetupRouter,
 }: {
   username: string;
   role: Role;
   simple: boolean;
+  onSimpleChange: (simple: boolean) => void;
   devices: Device[];
   filtered: Device[];
   loading: boolean;
@@ -185,7 +187,7 @@ export default function PageRouter({
           .filter((id): id is string => Boolean(id))
       : [],
   );
-  const showAdvancedCallout = simple && advancedPages.includes(page);
+  const showAdvancedCallout = simple && isExpertOnlyPage(page);
   const topBanner = error ? (
     <Callout tone="error" icon={<AlertTriangle size={15} />}>
       <span>{error}</span>
@@ -209,7 +211,10 @@ export default function PageRouter({
     </Callout>
   ) : showAdvancedCallout ? (
     <Callout tone="info" icon={<Info size={15} />}>
-      This is an advanced page. Simple mode hides it from the menu, but you can keep using it here.
+      <span>This page is for Expert mode.</span>
+      <Button variant="secondary" size="sm" onClick={() => onSimpleChange(false)}>
+        Switch to Expert
+      </Button>
     </Callout>
   ) : null;
   return (
