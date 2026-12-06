@@ -192,9 +192,7 @@ export default function AutoChannel({
           {unlocked && dfs ? "3 minute" : "60 second"} automatic rollback.
         </span>
       </div>
-      {(error || checkState.error) && (
-        <Callout tone="error">{error || checkState.error}</Callout>
-      )}
+      {(error || checkState.error) && <Callout tone="error">{error || checkState.error}</Callout>}
       {checkState.checking && (
         <Callout tone="info" icon={<Info size={14} />}>
           Checking every radio. This can take a few minutes; you can leave this page and the result
@@ -430,9 +428,7 @@ export default function AutoChannel({
                     Devices on this radio reconnected after the change.
                   </small>
                 )}
-                {c.status !== "applied" && c.detail && (
-                  <small className="muted">{c.detail}</small>
-                )}
+                {c.status !== "applied" && c.detail && <small className="muted">{c.detail}</small>}
                 {c.kind === "auto" && c.status === "applied" && !c.reverted_at && (
                   <div className="roaming-card-foot">
                     <Button

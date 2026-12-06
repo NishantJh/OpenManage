@@ -120,7 +120,8 @@ export default function WifiAdvisor({
                   {
                     key: "sticky",
                     label: "Clinging hours",
-                    render: (t) => `${t.sticky_hours} of ${t.connected_hours} (${t.sticky_percent}%)`,
+                    render: (t) =>
+                      `${t.sticky_hours} of ${t.connected_hours} (${t.sticky_percent}%)`,
                   },
                 ]}
               />
@@ -184,13 +185,7 @@ function sharedText(group: AdvisorSuggestion[]) {
   };
 }
 
-function Suggestion({
-  group,
-  onApply,
-}: {
-  group: AdvisorSuggestion[];
-  onApply?: () => void;
-}) {
+function Suggestion({ group, onApply }: { group: AdvisorSuggestion[]; onApply?: () => void }) {
   const s = group[0];
   const many = group.length > 1;
   const shared = many ? sharedText(group) : null;
