@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   applyProgressSteps,
   boolOptionLabels,
+  changeValue,
   formatFieldValue,
   isStaleConfigError,
   niceLabel,
+  niceValue,
 } from "./settingsHelpers";
 
 describe("settingsHelpers", () => {
@@ -39,6 +41,15 @@ describe("settingsHelpers", () => {
   it("formats section prefixes into plain labels", () => {
     expect(niceLabel("wan protocol")).toBe("Internet (WAN): Protocol");
     expect(niceLabel("lan netmask")).toBe("LAN: Netmask");
+  });
+
+  it("uses the open-network wording only for Wi-Fi encryption", () => {
+    expect(niceValue("encryption", "none")).toBe("Open (no password)");
+    expect(niceValue("linklayer", "none")).toBe("None");
+    expect(changeValue({ setting: "sqm.@queue[0].linklayer" }, "none")).toBe("None");
+    expect(changeValue({ setting: "wireless.default_radio0.encryption" }, "none")).toBe(
+      "Open (no password)",
+    );
   });
 
   it("detects stale-config 409 while ignoring busy-device 409", () => {

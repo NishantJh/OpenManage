@@ -1,7 +1,7 @@
 import { History, Undo2 } from "lucide-react";
 import type { ConfigChangeBatchRecord } from "../types";
 import { Button, shortTime } from "../components/ui";
-import { batchStatusText, batchStatusTone, nice, niceLabel } from "./settingsHelpers";
+import { batchStatusText, batchStatusTone, changeValue, niceLabel } from "./settingsHelpers";
 
 export default function SettingsHistory({
   history,
@@ -47,8 +47,13 @@ export default function SettingsHistory({
                         </span>
                       ) : (
                         <>
-                          <span className="config-value">{nice(c.old_value || "(not set)")}</span> →{" "}
-                          <span className="config-value">{nice(c.new_value || "(empty)")}</span>
+                          <span className="config-value">
+                            {changeValue(c, c.old_value || "(not set)")}
+                          </span>{" "}
+                          →{" "}
+                          <span className="config-value">
+                            {changeValue(c, c.new_value || "(empty)")}
+                          </span>
                         </>
                       )}
                     </div>

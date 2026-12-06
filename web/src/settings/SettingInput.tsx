@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { SettingField } from "../types";
 import TimezoneInput from "../components/TimezoneInput";
 import { Select, TextInput } from "../components/ui";
-import { boolOptionLabels, nice, niceLabel } from "./settingsHelpers";
+import { boolOptionLabels, niceLabel, niceValue } from "./settingsHelpers";
 import ChannelPicker from "./ChannelPicker";
 
 export default function SettingInput({
@@ -58,11 +58,11 @@ export default function SettingInput({
             : [
                 {
                   value,
-                  label: value ? nice(value) + " (current)" : "Choose a value",
+                  label: value ? niceValue(field.option, value) + " (current)" : "Choose a value",
                   disabled: !value,
                 },
               ]),
-          ...options.map((option) => ({ value: option, label: nice(option) })),
+          ...options.map((option) => ({ value: option, label: niceValue(field.option, option) })),
         ]}
       />
     );
