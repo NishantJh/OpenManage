@@ -106,9 +106,9 @@ func vlan2FinalStatus(undo, ok bool) string {
 	return "failed"
 }
 
-func vlan2Input(cfg uciConfig, id, name, role string) vlanPlanInput {
+func vlan2Input(cfg uciConfig, id, name, role, address string) vlanPlanInput {
 	return vlanPlanInput{
-		ID: id, Name: name, Role: role, Reachable: true,
+		ID: id, Name: name, Role: role, Address: address, Reachable: true,
 		Cfg: cfg, Net: parseNetworkConfig(cfg), Firewall: vlanplan.ParseFirewallConfig(cfg),
 	}
 }
@@ -219,7 +219,7 @@ func (a *app) previewVLAN2MDNS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	findings := []vlanPlanFinding{}
-	input := vlan2Input(cfg, routerRun.RouterDeviceID, routerRun.RouterName, "router")
+	input := vlan2Input(cfg, routerRun.RouterDeviceID, routerRun.RouterName, "router", "")
 	plan := vlanplan.PlanMDNSReflector(&input, routerRun.Name, &findings)
 	if plan.Status == "blocked" {
 		writeError(w, http.StatusBadRequest, plan.Reason)
@@ -232,7 +232,7 @@ func (a *app) previewVLAN2MDNS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if state.Status == avahiStatusMissing {
-		writeError(w, http.StatusConflict, "avahi is not installed on the router; install avahi-nodbus-daemon (or avahi-daemon) from Updates > Packages first")
+		writeError(w, http.StatusConflict, "avahi is not installed on the router; install avahi-nodbus-daemon (or avahi-daemon) first (the VLAN plan page has an Install button)")
 		return
 	}
 	// Avahi is already installed: drop the install hint, it would only confuse.
@@ -319,8 +319,8 @@ func (a *app) previewVLAN2APGuest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	var name, role string
-	err := a.db.QueryRow(r.Context(), `SELECT name, role FROM devices WHERE id=$1`, in.APDeviceID).Scan(&name, &role)
+	var name, role, address string
+	err := a.db.QueryRow(r.Context(), `SELECT name, role, address FROM devices WHERE id=$1`, in.APDeviceID).Scan(&name, &role, &address)
 	if err == pgx.ErrNoRows {
 		writeError(w, http.StatusNotFound, "device not found")
 		return
@@ -367,7 +367,7 @@ func (a *app) previewVLAN2APGuest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	findings := []vlanPlanFinding{}
-	input := vlan2Input(cfg, in.APDeviceID, name, role)
+	input := vlan2Input(cfg, in.APDeviceID, name, role, address)
 	dnsmasqMissing := false
 	if pkgs, ok := a.devicePackageNames(r.Context(), in.APDeviceID); ok {
 		dnsmasqMissing = true

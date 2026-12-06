@@ -287,7 +287,7 @@ func updateAvahiConf(deps avahiDeps, expectHash string, transform func(string) s
 	}
 	if cur.Status == avahiStatusMissing {
 		note("read", "missing")
-		return refuse("avahi is not installed on the router; install avahi-daemon or avahi-nodbus-daemon from Updates > Packages first")
+		return refuse("avahi is not installed on the router; install avahi-daemon or avahi-nodbus-daemon first (the VLAN plan page has an Install button)")
 	}
 	note("read", "ok")
 	if expectHash != "" && pskHash([]byte(cur.Content)) != expectHash {

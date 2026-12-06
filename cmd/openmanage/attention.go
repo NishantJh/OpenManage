@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"regexp"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -18,8 +20,10 @@ import (
 // cache, so one user hiding an item never hides it for anyone else.
 
 const (
-	attentionCacheTTL       = 30 * time.Second
-	attentionBuildTimeout   = 20 * time.Second
+	attentionCacheTTL     = 30 * time.Second
+	attentionBuildTimeout = 20 * time.Second
+	// Retry may rebuild at most this often.
+	attentionRefreshFloor   = 2 * time.Second
 	attentionDismissBodyMax = 1024
 	attentionMaxDismissDays = 30
 )
@@ -77,7 +81,9 @@ type attentionResponse struct {
 	Items       []attentionItem      `json:"items"`
 	Dismissed   []attentionDismissed `json:"dismissed"`
 	Unavailable []string             `json:"unavailable,omitempty"`
-	GeneratedAt time.Time            `json:"generated_at"`
+	// Reasons says, in plain words, why each unavailable check could not run.
+	Reasons     []attentionFailure `json:"unavailable_reasons,omitempty"`
+	GeneratedAt time.Time          `json:"generated_at"`
 }
 
 // attentionCache holds the base feed. It is not keyed by user because the items contain no
@@ -87,6 +93,14 @@ type attentionCache struct {
 	at          time.Time
 	items       []attentionItem
 	unavailable []string
+	reasons     []attentionFailure
+}
+
+// attentionFailure is one check that could not run, with a plain reason for the user.
+type attentionFailure struct {
+	Source string `json:"source"`
+	Label  string `json:"label"`
+	Reason string `json:"reason"`
 }
 
 // invalidate drops the cached feed so the next read rebuilds it.
@@ -119,7 +133,8 @@ func (a *app) listAttention(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load dismissed items")
 		return
 	}
-	items, unavailable, at, err := a.cachedAttention(r.Context())
+	items, unavailable, at, err := a.cachedAttention(r.Context(), r.URL.Query().Get("refresh") == "1")
+	reasons := a.attentionReasons()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not build the attention list")
 		return
@@ -161,7 +176,7 @@ func (a *app) listAttention(w http.ResponseWriter, r *http.Request) {
 		visible = append(visible, item)
 	}
 	hidden = append(hidden, askHidden...)
-	writeJSON(w, http.StatusOK, attentionResponse{Items: visible, Dismissed: hidden, Unavailable: unavailable, GeneratedAt: at})
+	writeJSON(w, http.StatusOK, attentionResponse{Items: visible, Dismissed: hidden, Unavailable: unavailable, Reasons: reasons, GeneratedAt: at})
 }
 
 // dismissAttention serves POST /api/attention/{key}/dismiss with {"days": 1..30}.
@@ -187,7 +202,7 @@ func (a *app) dismissAttention(w http.ResponseWriter, r *http.Request) {
 	}
 	user := r.Context().Value(userContextKey).(authUser)
 	ctx := r.Context()
-	items, _, _, err := a.cachedAttention(ctx)
+	items, _, _, err := a.cachedAttention(ctx, false)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the attention list")
 		return
@@ -306,33 +321,48 @@ func (a *app) loadAttentionDismissals(ctx context.Context, userID string) (map[s
 // was computed. A cache miss computes the feed while holding the lock, so one slow source
 // cannot stampede the database. The build uses a detached context: a caller that disconnects
 // should not leave the cache empty for the next caller.
-func (a *app) cachedAttention(ctx context.Context) ([]attentionItem, []string, time.Time, error) {
+// force (the Retry button) skips the cache, but never rebuilds more than once per
+// attentionRefreshFloor, so a double click or a busy page cannot stampede the sources.
+func (a *app) cachedAttention(ctx context.Context, force bool) ([]attentionItem, []string, time.Time, error) {
 	a.attention.mu.Lock()
 	defer a.attention.mu.Unlock()
-	if !a.attention.at.IsZero() && time.Since(a.attention.at) < attentionCacheTTL {
+	ttl := attentionCacheTTL
+	if force {
+		ttl = attentionRefreshFloor
+	}
+	if !a.attention.at.IsZero() && time.Since(a.attention.at) < ttl {
 		return a.attention.items, a.attention.unavailable, a.attention.at, nil
 	}
 	buildCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), attentionBuildTimeout)
 	defer cancel()
-	items, unavailable, err := a.buildAttention(buildCtx)
+	items, unavailable, reasons, err := a.buildAttentionDetailed(buildCtx)
 	if err != nil {
 		return nil, nil, time.Time{}, err
 	}
+	a.attention.reasons = reasons
 	a.attention.at = time.Now()
 	a.attention.items = items
 	a.attention.unavailable = unavailable
 	return items, unavailable, a.attention.at, nil
 }
 
-// buildAttention collects the sources. Devices are required: without them the feed would
+// attentionReasons returns the plain reasons the last build recorded.
+func (a *app) attentionReasons() []attentionFailure {
+	a.attention.mu.Lock()
+	defer a.attention.mu.Unlock()
+	return append([]attentionFailure(nil), a.attention.reasons...)
+}
+
+// buildAttentionDetailed collects the sources. Devices are required: without them the feed would
 // silently look healthy. A failing optional source is logged (by name only), reported in
 // `unavailable`, and skipped so one broken check cannot hide the rest.
-func (a *app) buildAttention(ctx context.Context) ([]attentionItem, []string, error) {
+func (a *app) buildAttentionDetailed(ctx context.Context) ([]attentionItem, []string, []attentionFailure, error) {
 	now := time.Now()
 	items, err := a.attentionDeviceItems(ctx, now)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
+	var reasons []attentionFailure
 	unavailable := []string{}
 	sources := []struct {
 		name string
@@ -357,11 +387,52 @@ func (a *app) buildAttention(ctx context.Context) ([]attentionItem, []string, er
 		if err != nil {
 			log.Printf("attention: the %s source could not be read", source.name)
 			unavailable = append(unavailable, source.name)
+			reasons = append(reasons, attentionFailureFor(source.name, err))
 			continue
 		}
 		items = append(items, more...)
 	}
-	return sortAttention(items), unavailable, nil
+	return sortAttention(items), unavailable, reasons, nil
+}
+
+var attentionSourceLabels = map[string]string{
+	"firmware": "Firmware updates", "drift": "Outside changes", "config_check": "Configuration check",
+	"best_practice": "Best-practice check", "ipam": "Addresses", "advisor": "Wi-Fi advisor",
+	"backups": "Backups", "guest_keys": "Guest keys", "setup": "Setup", "watchcat": "Watchcat",
+	"igmp": "Multicast", "https_cert": "HTTPS certificate", "guest_bot": "Guest bot", "connections": "Connections",
+}
+
+// attentionFailureFor turns a source error into a plain reason. Only fixed wording is used,
+// never the raw error, so no address or secret can leak into the feed.
+func attentionFailureFor(source string, err error) attentionFailure {
+	label := attentionSourceLabels[source]
+	if label == "" {
+		label = source
+	}
+	reason := "OpenManage could not read this check. Try again; if it keeps failing, see the server log."
+	if source == "firmware" {
+		switch {
+		case errors.Is(err, errBuildServerTimeout):
+			reason = "The firmware release server did not answer in time. Check this server's internet connection."
+		case errors.Is(err, errBuildServerDNS):
+			reason = "This OpenManage server cannot look up the firmware release server's name. Check its DNS and internet."
+		case errors.Is(err, errBuildServerUnreachable):
+			reason = "This OpenManage server cannot reach the firmware release server. Check its internet connection or firewall."
+		case errors.Is(err, errBuildServerNotFound):
+			reason = "The firmware release server has no release list at the saved address. Check the address in Updates."
+		default:
+			var m string
+			if err != nil {
+				m = err.Error()
+			}
+			if strings.Contains(m, "HTTP ") {
+				reason = "The firmware release server answered with an error. Try again in a few minutes."
+			} else if strings.Contains(m, "address is invalid") {
+				reason = "The saved firmware release server address is not valid. Fix it in Updates."
+			}
+		}
+	}
+	return attentionFailure{Source: source, Label: label, Reason: reason}
 }
 
 // sortAttention orders by severity, then by how long the condition has been present

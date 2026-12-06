@@ -2315,6 +2315,10 @@ details[open] > summary .ui-chev {
 .ui-table-wrap {
   max-width: 100%;
 }
+/* A row menu opens inside the scrolling wrapper; with one or two rows it would be clipped. */
+.ui-table-wrap:has(.ui-menu) {
+  min-height: 200px;
+}
 .ui-chips {
   flex-wrap: wrap;
 }

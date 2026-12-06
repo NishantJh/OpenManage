@@ -36,7 +36,7 @@ import {
 } from "./geometry";
 import type { WallSide } from "./geometry";
 import type { Sel, Tool } from "./useDragEdit";
-import { areaText } from "./units";
+import { areaText, lenText } from "./units";
 import type { Unit } from "./units";
 
 type Pic = Parameters<typeof PictureControls>[0];
@@ -46,11 +46,13 @@ export default function Inspector({
   card,
   plan,
   floorRooms,
+  floorWalls = [],
   firstFloor = "",
   sel,
   tool,
   unit,
   nameOf,
+  wifiAbsent,
   patchRoom,
   onSetWall,
   deleteRoom,
@@ -61,6 +63,7 @@ export default function Inspector({
   deleteDoor,
   patchWall,
   deleteWall,
+  onSelectWall,
   removeAp,
   onTemplate,
   pic,
@@ -68,11 +71,13 @@ export default function Inspector({
   card: RefObject<HTMLDivElement | null>;
   plan: Plan;
   floorRooms: FloorRoom[];
+  floorWalls?: FreeWall[];
   firstFloor?: string;
   sel: Sel;
   tool: Tool;
   unit: Unit;
   nameOf: (id: string) => string;
+  wifiAbsent?: (id: string) => boolean;
   patchRoom: (id: string, p: Partial<FloorRoom>) => void;
   onSetWall: (id: string, side: WallSide, value: WallMaterial) => void;
   deleteRoom: (id: string) => void;
@@ -83,6 +88,7 @@ export default function Inspector({
   deleteDoor: (id: string) => void;
   patchWall: (id: string, p: Partial<FreeWall>) => void;
   deleteWall: (id: string) => void;
+  onSelectWall?: (id: string) => void;
   removeAp: (id: string) => void;
   onTemplate: () => void;
   pic: Omit<Pic, "unit" | "plan" | "latch">;
@@ -344,10 +350,13 @@ export default function Inspector({
         </>
       ) : ap ? (
         <>
-          <h3>Access point</h3>
+          <h3>{wifiAbsent?.(ap.device_id) ? "Router (no Wi-Fi)" : "Access point"}</h3>
           <p>
             <b>{nameOf(ap.device_id)}</b>
           </p>
+          {wifiAbsent?.(ap.device_id) && (
+            <p className="fp-note">Wired router — does not broadcast Wi-Fi.</p>
+          )}
           <p className="fp-note">
             {(() => {
               const r = plan.rooms.find((r) => inRoom(r, ap.x, ap.y, 0.01));
@@ -386,6 +395,45 @@ export default function Inspector({
                   : "Pick Draw room and drag on the map, or click a room to change it."}
           </p>
           <PictureControls {...{ unit, plan, latch, ...pic }} />
+          {floorWalls.length > 0 && (
+            <div className="fp-walls-editor">
+              <b>Drawn walls</b>
+              <ul className="fp-wall-list">
+                {floorWalls.map((w) => {
+                  const matLabel =
+                    wallChoices.find((c) => c.value === w.material)?.label ?? w.material;
+                  const length = lenText(Math.hypot(w.x2 - w.x1, w.y2 - w.y1), unit);
+                  return (
+                    <li key={w.id} className="fp-wall-list-row">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onSelectWall?.(w.id)}
+                        ariaLabel={`Select ${matLabel} wall (${length})`}
+                      >
+                        <span
+                          className={"fp-wall-swatch fp-wall-" + w.material}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {matLabel} · {length}
+                        </span>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={<Trash2 size={14} />}
+                        ariaLabel={`Delete ${matLabel} wall (${length})`}
+                        onClick={() => deleteWall(w.id)}
+                      >
+                        Delete
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
           <Button variant="secondary" onClick={onTemplate}>
             Start over with a template
           </Button>

@@ -556,6 +556,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	if guestBotCreateUnlocked {
 		handle("GET /api/guest-bot/devices", a.listGuestBotDevices)
 		handle("PUT /api/guest-bot/devices", a.putGuestBotDevice)
+		handle("GET /api/guest-bot/networks", a.listGuestBotNetworks)
+		handleLong("DELETE /api/guest-bot/networks/{id}", 90*time.Second, a.deleteGuestBotNetwork)
 	}
 	handle("GET /api/network/topology", a.getNetworkTopology)
 	handle("POST /api/network/topology/refresh", a.refreshNetworkTopology)
@@ -593,6 +595,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 		handle("POST /api/network/vlan2/runs/{id}/apply", a.applyVLAN2)
 		handle("POST /api/network/vlan2/runs/{id}/undo", a.undoVLAN2)
 		handle("GET /api/network/vlan2/runs", a.listVLAN2)
+		handleLong("POST /api/network/vlan2/mdns/install-avahi", packageJobTimeout, a.installVLAN2Avahi)
 	}
 	handle("GET /api/ipam", a.listIPAM)
 	if apOnlyUnlocked {

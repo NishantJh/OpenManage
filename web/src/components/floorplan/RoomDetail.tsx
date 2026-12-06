@@ -1,4 +1,4 @@
-import { Wifi } from "lucide-react";
+import { Router, Wifi } from "lucide-react";
 import { Button, StatusPill } from "../ui";
 import type { FloorRoom, RoomPresenceHint } from "../../types";
 import { effectiveWallMaterial, sideJoinState, wallSideName, WALL_SIDES } from "./geometry";
@@ -27,7 +27,7 @@ export default function RoomDetail({
   totalArea?: number;
   firstFloor?: string;
   unit: Unit;
-  aps: { id: string; name: string }[];
+  aps: { id: string; name: string; wifiAbsent?: boolean }[];
   devices: { id: string; name: string; connected: boolean }[];
   presenceHint?: RoomPresenceHint;
   canEdit: boolean;
@@ -66,8 +66,11 @@ export default function RoomDetail({
           <ul className="fp-detail-list">
             {aps.map((a) => (
               <li key={a.id}>
-                <Wifi size={14} />
-                <span>{a.name}</span>
+                {a.wifiAbsent ? <Router size={14} /> : <Wifi size={14} />}
+                <span>
+                  {a.name}
+                  {a.wifiAbsent ? " (no Wi-Fi)" : ""}
+                </span>
               </li>
             ))}
           </ul>
