@@ -907,6 +907,11 @@ func (a *app) applySQM(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
+	// The live config wins over the stored one: never overwrite a queue the owner already runs.
+	if section, found := sqmQueueSection(cfg); found && cfg["sqm."+section+".enabled"] == "1" {
+		writeError(w, http.StatusConflict, "smooth internet is already on for this router; change its speeds in Settings instead")
+		return
+	}
 	packages := map[string]bool{}
 	for _, name := range state.Packages {
 		packages[name] = true
