@@ -14,6 +14,7 @@ import {
   effectiveWallMaterial,
   exposedWallIntervals,
   fitRoomName,
+  freeWallSegments,
   guessedRoom,
   handlePos,
   hitWallForDoor,
@@ -518,5 +519,54 @@ describe("lShapeParts", () => {
     const parts = lShapeParts("rx", "Hall", 0, 0) as never[];
     expect(isGroupConnected(parts)).toBe(true);
     expect(roomGroups(parts)).toHaveLength(1);
+  });
+});
+
+describe("freeWallSegments", () => {
+  it("splits an axis-aligned free wall around a collinear doorway", () => {
+    const door: FloorDoor = {
+      id: "d1",
+      room: "a",
+      side: "e",
+      at: 1.5,
+      width: 0.9,
+      material: "none",
+    };
+    const vert = { id: "w1", x1: 4, y1: 0, x2: 4, y2: 4, material: "brick" as const };
+    expect(freeWallSegments(vert, [door], [A, B])).toEqual([
+      { x1: 4, y1: 0, x2: 4, y2: 1.5 },
+      { x1: 4, y1: 2.4, x2: 4, y2: 4 },
+    ]);
+
+    const hDoor: FloorDoor = {
+      id: "d2",
+      room: "a",
+      side: "s",
+      at: 1,
+      width: 1,
+      material: "wood",
+      state: "open",
+    };
+    const horiz = { id: "w2", x1: 0, y1: 4, x2: 4, y2: 4, material: "drywall" as const };
+    expect(freeWallSegments(horiz, [hDoor], [A])).toEqual([
+      { x1: 0, y1: 4, x2: 1, y2: 4 },
+      { x1: 2, y1: 4, x2: 4, y2: 4 },
+    ]);
+  });
+
+  it("keeps diagonal and non-collinear free walls intact", () => {
+    const door: FloorDoor = {
+      id: "d1",
+      room: "a",
+      side: "e",
+      at: 1.5,
+      width: 0.9,
+      material: "none",
+    };
+    const diag = { id: "w3", x1: 0, y1: 0, x2: 4, y2: 4, material: "brick" as const };
+    expect(freeWallSegments(diag, [door], [A])).toEqual([{ x1: 0, y1: 0, x2: 4, y2: 4 }]);
+
+    const parallel = { id: "w4", x1: 2, y1: 0, x2: 2, y2: 4, material: "brick" as const };
+    expect(freeWallSegments(parallel, [door], [A])).toEqual([{ x1: 2, y1: 0, x2: 2, y2: 4 }]);
   });
 });

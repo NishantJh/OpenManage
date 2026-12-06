@@ -113,7 +113,10 @@ export default function EditorToolbar({
           icon={<Wifi size={15} />}
           items={
             unplaced.length
-              ? unplaced.map((d) => ({ label: d.name, onSelect: () => placeDevice(d.id) }))
+              ? unplaced.map((d) => ({
+                  label: d.wifi_absent ? d.name + " (no Wi-Fi)" : d.name,
+                  onSelect: () => placeDevice(d.id),
+                }))
               : [{ label: "All devices are on the map", onSelect: () => {}, disabled: true }]
           }
         />

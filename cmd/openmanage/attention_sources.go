@@ -25,7 +25,7 @@ const (
 	attentionStaleBackupAfter = 31 * 24 * time.Hour
 	attentionBackupGrace      = 24 * time.Hour
 	attentionIPAMConflictCap  = 12
-	attentionFirmwareTimeout  = 3 * time.Second
+	attentionFirmwareTimeout  = 8 * time.Second
 	// A guest key still on a device this long after expiry is stuck (expiry runs every minute).
 	attentionGuestKeyGrace = 15 * time.Minute
 )

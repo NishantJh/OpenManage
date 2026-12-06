@@ -42,14 +42,30 @@ export default function AttentionCard({
   state: Load<AttentionView>;
   role: Role;
   devices: Device[];
-  onReload: () => void;
+  onReload: () => Promise<void>;
   onDismiss: (key: string, days: number) => Promise<void>;
   onRestore: (key: string) => Promise<void>;
   onReviewChanges: (d: Device) => void;
 }) {
   const [busyKey, setBusyKey] = useState("");
   const [actionError, setActionError] = useState("");
+  const [retrying, setRetrying] = useState(false);
+  const [retryNote, setRetryNote] = useState("");
   const [justHidden, setJustHidden] = useState<{ key: string; title: string } | null>(null);
+
+  // Retry re-runs the checks on the server, shows it is working, then says what happened.
+  async function retry() {
+    setRetrying(true);
+    setRetryNote("");
+    try {
+      await onReload();
+      setRetryNote("Checked again just now.");
+    } catch (e) {
+      setRetryNote(e instanceof Error ? e.message : "Could not check again");
+    } finally {
+      setRetrying(false);
+    }
+  }
 
   if (state.phase === "loading") {
     return (
@@ -79,7 +95,7 @@ export default function AttentionCard({
         >
           <span>{state.message}</span>
           <div className="ui-inline-actions">
-            <Button size="sm" onClick={onReload}>
+            <Button size="sm" busy={retrying} onClick={() => void retry()}>
               Retry
             </Button>
           </div>
@@ -158,12 +174,30 @@ export default function AttentionCard({
       <div className="ui-stack">
         {view.unavailable && view.unavailable.length > 0 && (
           <Callout tone="warn" icon={<TriangleAlert size={15} />}>
-            <span>Some checks could not run: {view.unavailable.join(", ")}.</span>
-            <div className="ui-inline-actions">
-              <Button size="sm" onClick={onReload}>
-                Retry
-              </Button>
+            <div className="ui-stack">
+              <span>Some checks could not run: {view.unavailable.join(", ")}.</span>
+              {(view.unavailable_reasons ?? []).map((r) => (
+                <span key={r.source} data-testid={"check-reason-" + r.source}>
+                  <strong>{r.label}:</strong> {r.reason}
+                </span>
+              ))}
             </div>
+            <div className="ui-inline-actions">
+              <Button size="sm" busy={retrying} onClick={() => void retry()}>
+                {retrying ? "Checking" : "Retry"}
+              </Button>
+              {retryNote && <span role="status">{retryNote}</span>}
+            </div>
+          </Callout>
+        )}
+
+        {retryNote && !(view.unavailable && view.unavailable.length > 0) && (
+          <Callout tone="info" icon={<Info size={15} />}>
+            <span role="status">
+              {retryNote === "Checked again just now."
+                ? "Checked again just now. All checks ran."
+                : retryNote}
+            </span>
           </Callout>
         )}
 

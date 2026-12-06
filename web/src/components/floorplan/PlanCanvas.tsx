@@ -19,6 +19,7 @@ import {
   doorLabel,
   doorMaterialOf,
   fitRoomName,
+  freeWallSegments,
   placedAt,
   roomGroups,
   unionOutlinePath,
@@ -67,6 +68,7 @@ export default function PlanCanvas({
   scaleLen,
   unit,
   online,
+  wifiAbsent,
   editing,
   tool,
   sel,
@@ -110,6 +112,7 @@ export default function PlanCanvas({
   scaleLen: number;
   unit: Unit;
   online: (id: string) => boolean;
+  wifiAbsent?: (id: string) => boolean;
   editing: boolean;
   tool: Tool;
   sel: Sel;
@@ -193,9 +196,11 @@ export default function PlanCanvas({
   const hoverGroup = hoverRoom
     ? groups.find((g) => g.parts.some((p) => p.id === hoverRoom))
     : undefined;
-  const onlinePlacements = plan.placements.filter((a) => online(a.device_id));
+  const onlinePlacements = plan.placements.filter(
+    (a) => online(a.device_id) && !wifiAbsent?.(a.device_id),
+  );
   const reachPlacements = reach
-    ? withOtherFloorAPs(reach.view, onlinePlacements, online)
+    ? withOtherFloorAPs(reach.view, onlinePlacements, (id) => online(id) && !wifiAbsent?.(id))
     : onlinePlacements;
   const reachBounds = {
     x: -PAD,
@@ -213,7 +218,8 @@ export default function PlanCanvas({
     const list = plan.placements.map((a) => {
       const name = nameOf(a.device_id),
         w = P(name.length * 6.6 + 16),
-        on = online(a.device_id);
+        on = online(a.device_id),
+        noWifi = Boolean(wifiAbsent?.(a.device_id));
       let ly = a.y + P(22);
       while (
         labels.some((l) => Math.abs(l.y - ly) < P(18) && a.x - w / 2 < l.x1 && a.x + w / 2 > l.x0)
@@ -224,7 +230,7 @@ export default function PlanCanvas({
         { x: a.x - P(14), y: a.y - P(14), w: P(28), h: P(28) },
         { x: a.x - w / 2, y: ly - P(9), w, h: P(18) },
       );
-      return { a, name, w, ly, on };
+      return { a, name, w, ly, on, noWifi };
     });
     return { list, obstacles };
   })();
@@ -250,7 +256,7 @@ export default function PlanCanvas({
             editing &&
             tool === "select" &&
             !(e.target as Element).closest(
-              ".fp-room,.fp-room-part,.fp-room-name,.fp-ap-g,.fp-handle,.fp-door-g",
+              ".fp-room,.fp-room-part,.fp-room-name,.fp-ap-g,.fp-handle,.fp-door-g,.fp-free-wall",
             )
           )
             select(null);
@@ -652,14 +658,17 @@ export default function PlanCanvas({
                   }
                 >
                   <title>{"Wall: " + w.material.replace("_", " ")}</title>
-                  <line
-                    x1={w.x1}
-                    y1={w.y1}
-                    x2={w.x2}
-                    y2={w.y2}
-                    className={"fp-wall fp-wall-shared fp-wall-" + w.material}
-                    pointerEvents="none"
-                  />
+                  {freeWallSegments(w, plan.doors ?? [], plan.rooms).map((seg, i) => (
+                    <line
+                      key={i}
+                      x1={seg.x1}
+                      y1={seg.y1}
+                      x2={seg.x2}
+                      y2={seg.y2}
+                      className={"fp-wall fp-wall-shared fp-wall-" + w.material}
+                      pointerEvents="none"
+                    />
+                  ))}
                   <line
                     x1={w.x1}
                     y1={w.y1}
@@ -945,7 +954,7 @@ export default function PlanCanvas({
             </g>
           );
         })}
-        {apItems.list.map(({ a, name, w, ly, on }) => (
+        {apItems.list.map(({ a, name, w, ly, on, noWifi }) => (
           <g
             key={a.device_id}
             className={
@@ -955,15 +964,32 @@ export default function PlanCanvas({
             }
             onPointerDown={(e) => tool === "select" && ed.start(e, "ap", a.device_id, a.x, a.y)}
           >
-            <circle cx={a.x} cy={a.y} r={P(14)} className={on ? "fp-ap online" : "fp-ap offline"} />
-            <Wifi
-              x={a.x - P(7)}
-              y={a.y - P(7)}
-              width={P(14)}
-              height={P(14)}
-              className={on ? "fp-ap-icon" : "fp-ap-icon off"}
-              pointerEvents="none"
+            {noWifi && <title>{`${name} (router, no Wi-Fi)`}</title>}
+            <circle
+              cx={a.x}
+              cy={a.y}
+              r={P(14)}
+              className={(on ? "fp-ap online" : "fp-ap offline") + (noWifi ? " fp-ap-router" : "")}
             />
+            {noWifi ? (
+              <Router
+                x={a.x - P(7)}
+                y={a.y - P(7)}
+                width={P(14)}
+                height={P(14)}
+                className={(on ? "fp-ap-icon" : "fp-ap-icon off") + " fp-ap-router"}
+                pointerEvents="none"
+              />
+            ) : (
+              <Wifi
+                x={a.x - P(7)}
+                y={a.y - P(7)}
+                width={P(14)}
+                height={P(14)}
+                className={on ? "fp-ap-icon" : "fp-ap-icon off"}
+                pointerEvents="none"
+              />
+            )}
             <rect
               x={a.x - w / 2}
               y={ly - P(9)}

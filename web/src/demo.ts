@@ -1996,6 +1996,7 @@ const attentionDemoItems: T.AttentionItem[] = [
     dismissible: true,
   },
 ];
+let attentionDemoCalls = 0;
 let attentionDismissed: Record<string, string> = {};
 // One demo connection question so the Connections page and the feed show C5 without a server.
 const connectionDemoAsk: T.ConnectionAsk = {
@@ -2565,7 +2566,8 @@ function demoReach(path: string): T.ReachView {
     first = floor.floors?.[0]?.id ?? "",
     shown = q.get("floor") ?? first,
     rooms = floor.rooms.filter((r) => (r.floor || first) === shown),
-    onFloor = floor.placements.filter((p) => (p.floor || first) === shown),
+    wifiOn = (id: string) => !devices.find((d) => d.id === id)?.wifi_absent,
+    onFloor = floor.placements.filter((p) => (p.floor || first) === shown && wifiOn(p.device_id)),
     roomFloor = new Map(floor.rooms.map((r) => [r.id, r.floor || first])),
     doors = (floor.doors ?? []).filter(
       (d) => (d.floor || roomFloor.get(d.room) || first) === shown,
@@ -2708,8 +2710,16 @@ function demoReach(path: string): T.ReachView {
       for (const [lo, hi] of rem[i][s]) emit(horiz, coord, lo, hi, loss);
     }
   });
-  for (const w of (floor.walls ?? []).filter((x) => (x.floor || first) === shown))
-    segs.push({ x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, loss: wallLoss(w.material) });
+  for (const w of (floor.walls ?? []).filter((x) => (x.floor || first) === shown)) {
+    const loss = wallLoss(w.material);
+    if (Math.abs(w.y1 - w.y2) <= eps) {
+      emit(true, (w.y1 + w.y2) / 2, Math.min(w.x1, w.x2), Math.max(w.x1, w.x2), loss);
+    } else if (Math.abs(w.x1 - w.x2) <= eps) {
+      emit(false, (w.x1 + w.x2) / 2, Math.min(w.y1, w.y2), Math.max(w.y1, w.y2), loss);
+    } else {
+      segs.push({ x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, loss });
+    }
+  }
   const cap = Math.min(
     40,
     Math.max(
@@ -2775,7 +2785,7 @@ function demoReach(path: string): T.ReachView {
           .filter((j) => j >= 0 && j < ids.length)
           .flatMap((j) =>
             floor.placements
-              .filter((p) => (p.floor || first) === ids[j])
+              .filter((p) => (p.floor || first) === ids[j] && wifiOn(p.device_id))
               .map((p) => ({ p, j, off: -slabDb(slab(ids[Math.min(j, here)])) })),
           )
       : [];
@@ -4291,7 +4301,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     }
   }
   if (p === "/api/feature-gates" && method === "GET")
-    return [200, { vlan2: false, ap_only: demoHas("sweep"), guest_bot_create: false }];
+    return [200, { vlan2: false, ap_only: demoHas("sweep"), guest_bot_create: true }];
   // ?sweep previews the AP-only ping sweep table (full MAC, maker, known name).
   if (p === "/api/ipam/sweep" && method === "POST")
     return [
@@ -4363,6 +4373,13 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         skipped: [],
       },
     ];
+  if (p === "/api/guest-bot/networks" && method === "GET") return [200, []];
+  if (p === "/api/guest-bot/devices" && method === "GET")
+    return [
+      200,
+      [{ device_id: "d1", device_name: "Main Router", role: "router", allow_create: false }],
+    ];
+  if (p === "/api/guest-bot/devices" && method === "PUT") return [200, body ?? {}];
   if (p === "/api/guest-bot" && method === "GET")
     return [200, { killed: false, enabled_destinations: 0, allowed_chats: 0, running_pollers: 0 }];
   if (/^\/api\/bot-chats\/[^/]+$/.test(p) && method === "GET") return [200, []];
@@ -5708,7 +5725,31 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     const dismissed = base
       .filter((i) => i.key in attentionDismissed && i.severity === "note")
       .map((i) => ({ ...i, dismissed_until: attentionDismissed[i.key] }));
-    return [200, { items, dismissed, generated_at: now() } satisfies T.AttentionView];
+    // ?checks=failed keeps the firmware check failing; ?checks=flaky fails once, so Retry clears it.
+    const mode = new URLSearchParams(location.search).get("checks");
+    attentionDemoCalls++;
+    const failing = mode === "failed" || (mode === "flaky" && attentionDemoCalls <= 1);
+    return [
+      200,
+      {
+        items,
+        dismissed,
+        ...(failing
+          ? {
+              unavailable: ["firmware"],
+              unavailable_reasons: [
+                {
+                  source: "firmware",
+                  label: "Firmware updates",
+                  reason:
+                    "This OpenManage server cannot reach the firmware release server. Check its internet connection or firewall.",
+                },
+              ],
+            }
+          : {}),
+        generated_at: now(),
+      } satisfies T.AttentionView,
+    ];
   }
   if (p === "/api/connections/asks") {
     return [
