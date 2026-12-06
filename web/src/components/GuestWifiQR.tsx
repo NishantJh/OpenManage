@@ -33,7 +33,15 @@ async function loadWifiKey(deviceID: string, section: string): Promise<string> {
 // Shows one join-Wi-Fi QR per guest network, merged from every device that carries it.
 // Nothing is sent to a device. The image is held only as a blob URL in memory while shown;
 // the passphrase is inside the image and is never displayed as text.
-export default function GuestWifiQR({ devices, role }: { devices: Device[]; role: string }) {
+export default function GuestWifiQR({
+  devices,
+  role,
+  refreshKey = 0,
+}: {
+  devices: Device[];
+  role: string;
+  refreshKey?: number;
+}) {
   const [data, setData] = useState<GuestWifiGroups | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
@@ -58,6 +66,7 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
     let live = true;
     setLoading(true);
     setError("");
+    setShown(null);
     apiJSON<GuestWifiGroups>("/api/guest-wifi", "GET", undefined, "Could not load guest networks")
       .then((d) => {
         if (live) setData(d);
@@ -71,7 +80,7 @@ export default function GuestWifiQR({ devices, role }: { devices: Device[]; role
     return () => {
       live = false;
     };
-  }, [devices.map((d) => d.id).join()]);
+  }, [devices.map((d) => d.id).join(), refreshKey]);
 
   const groups = data?.groups ?? [];
   const representative = (g: GuestWifiGroup) =>

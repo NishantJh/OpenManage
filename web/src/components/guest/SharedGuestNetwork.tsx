@@ -9,7 +9,15 @@ import { Button, Callout, Card, Checkbox, EmptyState, Field, TextInput, useConfi
 // isolation on. No VLAN, no zone, no new subnet; guests share the home network, and the card
 // says so plainly. The SSID's section carries a user fact that makes the QR and pass keys
 // treat it as a guest network.
-export default function SharedGuestNetwork({ devices, role }: { devices: Device[]; role: Role }) {
+export default function SharedGuestNetwork({
+  devices,
+  role,
+  onChanged,
+}: {
+  devices: Device[];
+  role: Role;
+  onChanged?: () => void;
+}) {
   const isAdmin = role === "admin";
   const [runs, setRuns] = useState<GuestNetworkRun[]>([]);
   const [loading, setLoading] = useState(true);
@@ -86,6 +94,7 @@ export default function SharedGuestNetwork({ devices, role }: { devices: Device[
       setAck(false);
       setPassphrase("");
       setRuns((prev) => [run, ...prev.filter((r) => r.id !== run.id)]);
+      onChanged?.();
       if (run.status === "applied") {
         setNotice({ tone: "ok", text: "The guest network " + run.ssid + " is on every device." });
       } else {
@@ -128,6 +137,7 @@ export default function SharedGuestNetwork({ devices, role }: { devices: Device[
         "Could not remove the shared guest network",
       );
       setRuns((prev) => prev.map((r) => (r.id === done.id ? done : r)));
+      onChanged?.();
       setNotice({ tone: "ok", text: "The guest network " + run.ssid + " was removed." });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not remove the shared guest network");

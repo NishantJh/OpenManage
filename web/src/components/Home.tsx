@@ -15,6 +15,10 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Gauge,
+  Network,
+  Radar,
+  Waypoints,
   Zap,
   Router,
   TriangleAlert,
@@ -833,6 +837,8 @@ export default function Home({
               {[
                 {
                   term: "SQM (smart queue)",
+                  tone: "cyan",
+                  icon: <Zap size={18} />,
                   text: "Keeps calls and video smooth when the Internet line is busy.",
                   go: () => {
                     // The router that can take it now: online and enrolled, else any router.
@@ -844,11 +850,15 @@ export default function Home({
                 },
                 {
                   term: "Mesh",
+                  tone: "violet",
+                  icon: <Waypoints size={18} />,
                   text: "Join an access point over Wi-Fi when no cable reaches.",
                   go: onAdd,
                 },
                 {
                   term: "AP speed test",
+                  tone: "orange",
+                  icon: <Gauge size={18} />,
                   text: "Test the speed between two access points.",
                   go: () => {
                     // A device that can run it now (online, enrolled, with a peer), else any AP.
@@ -863,6 +873,8 @@ export default function Home({
                 },
                 {
                   term: "DFS channels",
+                  tone: "teal",
+                  icon: <Radar size={18} />,
                   text: "Use the less crowded 5 GHz channels, with radar checks built in.",
                   go: () => navigate("/wifi?tab=channels"),
                 },
@@ -870,6 +882,8 @@ export default function Home({
                   ? [
                       {
                         term: "VLANs, IoT and mDNS",
+                        tone: "indigo",
+                        icon: <Network size={18} />,
                         text: "Keep smart-home gear and guests on their own network, and let casting still work.",
                         go: () => navigate("/network/plan"),
                       },
@@ -879,6 +893,8 @@ export default function Home({
                   ? [
                       {
                         term: "Guest Wi-Fi bot",
+                        tone: "pink",
+                        icon: <QrCode size={18} />,
                         text: "Send a guest Wi-Fi QR from Telegram or Discord.",
                         go: () => navigate("/preferences?tab=notifications&focus=guest-bot"),
                       },
@@ -886,11 +902,21 @@ export default function Home({
                   : []),
                 {
                   term: "Live connections",
+                  tone: "ok",
+                  icon: <Activity size={18} />,
                   text: "See what is talking to the Internet right now.",
                   go: () => navigate("/usage"),
                 },
               ].map((f) => (
-                <Button key={f.term} variant="tile" className="home-feature-tile" onClick={f.go}>
+                <Button
+                  key={f.term}
+                  variant="tile"
+                  className={"home-feature-tile home-feature-" + f.tone}
+                  onClick={f.go}
+                >
+                  <span className="home-feature-chip" aria-hidden="true">
+                    {f.icon}
+                  </span>
                   <span className="home-feature-term">{f.term}</span>
                   <span className="home-feature-text">{f.text}</span>
                 </Button>

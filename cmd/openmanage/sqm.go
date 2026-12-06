@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -209,11 +210,11 @@ func runSpeedTest(ctx context.Context, client speedTestClient, hosts []speedTest
 			}
 		}
 		if h.Ping != "" {
-			if idle, lerr := client.Latency(ctx, h.Ping); lerr == nil {
+			if idle, lerr := idleLatency(ctx, client, h.Ping); lerr == nil {
 				res.IdleMs = int(idle.Milliseconds())
 			}
 			if !metered {
-				if loaded, lerr := loadedLatency(ctx, client, h.Ping); lerr == nil {
+				if loaded, lerr := loadedLatency(ctx, client, h); lerr == nil {
 					res.LoadedMs = int(loaded.Milliseconds())
 				}
 			}
@@ -233,23 +234,76 @@ func mbps(bytes int64, d time.Duration) float64 {
 	return float64(bytes) * 8 / d.Seconds() / 1e6
 }
 
-// loadedLatency measures latency while a download runs, so the grade reflects a busy link.
-func loadedLatency(ctx context.Context, client speedTestClient, pingURL string) (time.Duration, error) {
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		_, _, _ = client.Download(ctx, pingURL, 4<<20)
-	}()
-	time.Sleep(200 * time.Millisecond)
-	var total time.Duration
-	var n int
+// loadedWindow is how long the link is kept busy while latency is sampled. A variable so
+// tests can shorten it.
+var loadedWindow = 6 * time.Second
+
+// idleLatency is the median of five pings after one warm-up ping, so a cold connection
+// (DNS, TCP and TLS set-up) does not inflate the "quiet link" number.
+func idleLatency(ctx context.Context, client speedTestClient, pingURL string) (time.Duration, error) {
+	_, _ = client.Latency(ctx, pingURL)
+	var samples []time.Duration
 	for i := 0; i < 5; i++ {
 		if d, err := client.Latency(ctx, pingURL); err == nil {
+			samples = append(samples, d)
+		}
+	}
+	if len(samples) == 0 {
+		return 0, errors.New("no idle latency sample")
+	}
+	sort.Slice(samples, func(i, j int) bool { return samples[i] < samples[j] })
+	return samples[len(samples)/2], nil
+}
+
+// loadedLatency measures latency while the link is really busy: a sustained download (and
+// upload when the host has an upload endpoint) runs for loadedWindow while pings are sampled
+// on a reused connection. The first second is ramp-up and is not sampled. A zero-byte "ping"
+// file is not load, so the load comes from the host's download and upload URLs.
+func loadedLatency(ctx context.Context, client speedTestClient, h speedTestHost) (time.Duration, error) {
+	loadCtx, stop := context.WithTimeout(ctx, loadedWindow)
+	defer stop()
+	downURL := h.Down
+	if strings.Contains(downURL, "%d") {
+		downURL = fmt.Sprintf(downURL, int64(50<<20))
+	}
+	var wg sync.WaitGroup
+	loop := func(run func() (int64, error)) {
+		defer wg.Done()
+		for loadCtx.Err() == nil {
+			started := time.Now()
+			if _, err := run(); err != nil {
+				return
+			}
+			if time.Since(started) < 10*time.Millisecond {
+				time.Sleep(10 * time.Millisecond)
+			}
+		}
+	}
+	wg.Add(1)
+	go loop(func() (int64, error) {
+		n, _, err := client.Download(loadCtx, downURL, 50<<20)
+		return n, err
+	})
+	if h.Up != "" {
+		wg.Add(1)
+		go loop(func() (int64, error) {
+			n, _, err := client.Upload(loadCtx, h.Up, 4<<20)
+			return n, err
+		})
+	}
+	ramp := loadedWindow / 6
+	time.Sleep(ramp)
+	var total time.Duration
+	var n int
+	for loadCtx.Err() == nil {
+		if d, err := client.Latency(loadCtx, h.Ping); err == nil {
 			total += d
 			n++
 		}
+		time.Sleep(150 * time.Millisecond)
 	}
-	<-done
+	stop()
+	wg.Wait()
 	if n == 0 {
 		return 0, errors.New("no loaded latency sample")
 	}
@@ -276,8 +330,9 @@ func safeSpeedHTTPClient() *http.Client {
 	return &http.Client{
 		Timeout: 30 * time.Second,
 		Transport: &http.Transport{
-			DialContext:       dialer.DialContext,
-			DisableKeepAlives: true,
+			DialContext:         dialer.DialContext,
+			MaxIdleConnsPerHost: 4,
+			IdleConnTimeout:     5 * time.Second,
 		},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 3 {

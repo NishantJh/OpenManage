@@ -38,6 +38,15 @@ describe("usage device row header wrapping and pill layout (P2)", () => {
     expect(usageSource).toContain("<StatusPill");
   });
 
+  it("uses compact unified telemetry strip and container sizing on usage device cards", () => {
+    expect(ruleBody(styles, ".usage-device-card")).toContain("container-type: inline-size;");
+    expect(ruleBody(styles, ".usage-device-stats")).toContain(
+      "grid-template-columns: repeat(3, minmax(0, 1fr));",
+    );
+    expect(ruleBody(styles, ".usage-device-stats span")).toContain("font-size: 11px;");
+    expect(ruleBody(styles, ".usage-meter span")).toContain("font-size: 11px;");
+  });
+
   it("applies unbroken-name wrapping to similar device-row headers", () => {
     expect(ruleBody(styles, ".live-flow-device-name")).toContain("overflow-wrap: anywhere;");
     expect(ruleBody(styles, ".network-switch-text")).toContain("overflow-wrap: anywhere;");

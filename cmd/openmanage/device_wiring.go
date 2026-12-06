@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"regexp"
 	"strings"
@@ -16,6 +17,25 @@ type wiringResponse struct {
 	Name      string `json:"uplink_name"`
 	Port      string `json:"uplink_port"`
 	LocalPort string `json:"local_port"`
+	// DetectedUplink is read-only: what the last uplink probe saw. "wired" (a cable reaches
+	// the gateway), "wireless" (a Wi-Fi link does), or "" when unknown. Ignored on PUT.
+	DetectedUplink string `json:"detected_uplink,omitempty"`
+}
+
+// detectedUplinkFrom turns stored uplink-probe fields into "wired", "wireless" or "". A
+// bridge counts only when the gateway port behind it is known to be wired or wireless.
+func detectedUplinkFrom(fields map[string]string) string {
+	switch fields["default_kind"] {
+	case "wired":
+		return "wired"
+	case "wireless":
+		return "wireless"
+	case "bridge":
+		if k := fields["port_kind"]; k == "wired" || k == "wireless" {
+			return k
+		}
+	}
+	return ""
 }
 
 func (a *app) getDeviceWiring(w http.ResponseWriter, r *http.Request) {
@@ -37,6 +57,14 @@ func (a *app) getDeviceWiring(w http.ResponseWriter, r *http.Request) {
 		FROM devices d WHERE d.id=$1`, deviceID).Scan(&out.PortCount, &out.Uplink, &out.Name, &out.Port, &out.LocalPort); err != nil {
 		writeError(w, http.StatusNotFound, "device not found")
 		return
+	}
+	var raw []byte
+	if a.db.QueryRow(r.Context(), `SELECT fields::text FROM device_records WHERE device_id=$1 AND category='wifi' AND entity=$2 LIMIT 1`,
+		deviceID, entityMeshUplink).Scan(&raw) == nil {
+		var f map[string]string
+		if json.Unmarshal(raw, &f) == nil {
+			out.DetectedUplink = detectedUplinkFrom(f)
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

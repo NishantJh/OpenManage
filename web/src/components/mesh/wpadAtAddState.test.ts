@@ -17,6 +17,13 @@ describe("wpadOfferFor", () => {
   it("is silent when a full build is already there", () => {
     expect(wpadOfferFor({ ...base, current_package: "wpad-mesh-openssl" }).state).toBe("none");
   });
+  it("is silent for any full wpad, even when eligible for the mesh build", () => {
+    for (const n of ["wpad-openssl", "wpad-wolfssl", "wpad-mbedtls", "wpad", "wpad-mesh-wolfssl"])
+      expect(wpadOfferFor({ ...base, eligible: true, current_package: n }).state).toBe("none");
+    expect(
+      wpadOfferFor({ ...base, eligible: true, current_package: "wpad-basic-openssl" }).state,
+    ).toBe("offer");
+  });
   it("says Wi-Fi is off instead of showing nothing", () => {
     const p = { ...base, checks: [chk("Wi-Fi is up", "failed")] } as WifiPackagePreview;
     expect(wpadOfferFor(p).state).toBe("wifioff");

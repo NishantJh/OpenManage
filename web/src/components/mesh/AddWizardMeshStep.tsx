@@ -227,6 +227,7 @@ export default function AddWizardMeshStep({
       <MeshJoinCard
         list={list}
         selection={selection}
+        cablePresent={cablePresent}
         onSelect={(val) => {
           setSelection(val);
           updateChosenSteps(val, backhaul);
