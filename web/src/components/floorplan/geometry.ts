@@ -6,6 +6,7 @@ import type {
   FloorPlan as Plan,
   FloorRoom,
   FloorWalls,
+  FreeWall,
   ImageCrop,
   WallMaterial,
   WifiClient,
@@ -885,6 +886,42 @@ export function wallLines(
     }
   });
   return { own, shared };
+}
+
+// Splits an axis-aligned free wall against any collinear doors (matching reach.go's 0.01 m
+// tolerance) so the visible wall stroke leaves doorways open; diagonal walls stay intact.
+export function freeWallSegments(
+  wall: FreeWall,
+  doors: FloorDoor[],
+  rooms: FloorRoom[],
+): { x1: number; y1: number; x2: number; y2: number }[] {
+  const horiz = Math.abs(wall.y1 - wall.y2) <= EPS;
+  const vert = !horiz && Math.abs(wall.x1 - wall.x2) <= EPS;
+  if (!horiz && !vert) {
+    return [{ x1: wall.x1, y1: wall.y1, x2: wall.x2, y2: wall.y2 }];
+  }
+  const coord = horiz ? (wall.y1 + wall.y2) / 2 : (wall.x1 + wall.x2) / 2;
+  const lo = horiz ? Math.min(wall.x1, wall.x2) : Math.min(wall.y1, wall.y2);
+  const hi = horiz ? Math.max(wall.x1, wall.x2) : Math.max(wall.y1, wall.y2);
+  let spans: Interval[] = [[lo, hi]];
+  let cut = false;
+  for (const d of doors) {
+    const g = doorGeometry(d, rooms);
+    if (!g || g.horiz !== horiz) continue;
+    const dCoord = horiz ? g.y1 : g.x1;
+    if (Math.abs(dCoord - coord) > EPS) continue;
+    const dLo = horiz ? g.x1 : g.y1;
+    const dHi = horiz ? g.x2 : g.y2;
+    if (dHi <= lo + EPS || dLo >= hi - EPS) continue;
+    cut = true;
+    spans = subtractInterval(spans, dLo, dHi);
+  }
+  if (!cut) {
+    return [{ x1: wall.x1, y1: wall.y1, x2: wall.x2, y2: wall.y2 }];
+  }
+  return spans.map(([s0, s1]) =>
+    horiz ? { x1: s0, y1: coord, x2: s1, y2: coord } : { x1: coord, y1: s0, x2: coord, y2: s1 },
+  );
 }
 
 export type SharedNeighbour = { room: FloorRoom; side: WallSide; shared: SharedWall };

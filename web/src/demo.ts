@@ -2566,7 +2566,8 @@ function demoReach(path: string): T.ReachView {
     first = floor.floors?.[0]?.id ?? "",
     shown = q.get("floor") ?? first,
     rooms = floor.rooms.filter((r) => (r.floor || first) === shown),
-    onFloor = floor.placements.filter((p) => (p.floor || first) === shown),
+    wifiOn = (id: string) => !devices.find((d) => d.id === id)?.wifi_absent,
+    onFloor = floor.placements.filter((p) => (p.floor || first) === shown && wifiOn(p.device_id)),
     roomFloor = new Map(floor.rooms.map((r) => [r.id, r.floor || first])),
     doors = (floor.doors ?? []).filter(
       (d) => (d.floor || roomFloor.get(d.room) || first) === shown,
@@ -2709,8 +2710,16 @@ function demoReach(path: string): T.ReachView {
       for (const [lo, hi] of rem[i][s]) emit(horiz, coord, lo, hi, loss);
     }
   });
-  for (const w of (floor.walls ?? []).filter((x) => (x.floor || first) === shown))
-    segs.push({ x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, loss: wallLoss(w.material) });
+  for (const w of (floor.walls ?? []).filter((x) => (x.floor || first) === shown)) {
+    const loss = wallLoss(w.material);
+    if (Math.abs(w.y1 - w.y2) <= eps) {
+      emit(true, (w.y1 + w.y2) / 2, Math.min(w.x1, w.x2), Math.max(w.x1, w.x2), loss);
+    } else if (Math.abs(w.x1 - w.x2) <= eps) {
+      emit(false, (w.x1 + w.x2) / 2, Math.min(w.y1, w.y2), Math.max(w.y1, w.y2), loss);
+    } else {
+      segs.push({ x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2, loss });
+    }
+  }
   const cap = Math.min(
     40,
     Math.max(
@@ -2776,7 +2785,7 @@ function demoReach(path: string): T.ReachView {
           .filter((j) => j >= 0 && j < ids.length)
           .flatMap((j) =>
             floor.placements
-              .filter((p) => (p.floor || first) === ids[j])
+              .filter((p) => (p.floor || first) === ids[j] && wifiOn(p.device_id))
               .map((p) => ({ p, j, off: -slabDb(slab(ids[Math.min(j, here)])) })),
           )
       : [];

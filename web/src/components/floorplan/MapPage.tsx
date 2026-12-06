@@ -235,6 +235,7 @@ export default function MapPage({
   const zoomedRoom = zoomedGroup?.primary,
     zoomWasOn = useRef(false);
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const wifiAbsent = (id: string) => Boolean(devices.find((d) => d.id === id)?.wifi_absent);
   const reach = useReach(reachOn && !editing, band, activeFloor, crossFloor);
   const reachData = !editing && reach.state.phase === "ready" ? reach.state.data : null;
   // Motion only where it helps: fewer than nine access points, a visible tab, no reduced-motion.
@@ -245,8 +246,8 @@ export default function MapPage({
       ? (x: number, y: number) => {
           const active = withOtherFloorAPs(
             reachData,
-            view.placements.filter((a) => online(a.device_id)),
-            online,
+            view.placements.filter((a) => online(a.device_id) && !wifiAbsent(a.device_id)),
+            (id) => online(id) && !wifiAbsent(id),
           );
           const hit = reachAt(reachData, active, x, y);
           return hit ? "About " + Math.round(hit.dbm) + " dBm, " + hit.label.toLowerCase() : null;
@@ -644,7 +645,11 @@ export default function MapPage({
         canEdit,
         hitEditable:
           t instanceof Element &&
-          Boolean(t.closest(".fp-room,.fp-room-part,.fp-room-name,.fp-ap-g,.fp-handle,.fp-door-g")),
+          Boolean(
+            t.closest(
+              ".fp-room,.fp-room-part,.fp-room-name,.fp-ap-g,.fp-handle,.fp-door-g,.fp-free-wall",
+            ),
+          ),
       }),
     ),
     px = pz.vw / Math.max(width, 200),
@@ -1235,7 +1240,8 @@ export default function MapPage({
     }
   }
 
-  const apOf = (id: string) => view.placements.find((a) => a.device_id === id);
+  const apOf = (id: string) =>
+    view.placements.find((a) => a.device_id === id && !wifiAbsent(a.device_id));
   const apFor = (c: WifiClient) => apOf(placedAt(c)) ?? apOf(c.device_id);
   // A calibrated match, an HA area mapping or a pin forces the room (R6); the dot then needs no
   // access point on the plan. The pin is a manual choice and applies while the device is connected
@@ -1510,6 +1516,7 @@ export default function MapPage({
                 scaleLen,
                 unit,
                 online,
+                wifiAbsent,
                 editing,
                 tool,
                 sel,
@@ -1637,11 +1644,13 @@ export default function MapPage({
               card,
               plan,
               floorRooms: view.rooms,
+              floorWalls: view.walls ?? [],
               firstFloor,
               sel,
               tool,
               unit,
               nameOf,
+              wifiAbsent,
               patchRoom,
               onSetWall: setWall,
               deleteRoom,
@@ -1652,6 +1661,7 @@ export default function MapPage({
               deleteDoor,
               patchWall,
               deleteWall,
+              onSelectWall: (id: string) => setSel({ kind: "wall", id }),
               removeAp,
               onTemplate: () => setWizard(true),
             }}
@@ -1700,7 +1710,7 @@ export default function MapPage({
                 onOverrides={setLossOverrides}
                 floors={floors}
                 onSlab={setSlab}
-                placed={plan.placements.length}
+                placed={plan.placements.filter((a) => !wifiAbsent(a.device_id)).length}
                 nameOf={nameOf}
                 onRead={() => void reach.reload()}
               />
@@ -1725,7 +1735,11 @@ export default function MapPage({
                 unit={unit}
                 aps={view.placements
                   .filter((a) => zoomedGroup.parts.some((p) => inRoom(p, a.x, a.y, EPS)))
-                  .map((a) => ({ id: a.device_id, name: nameOf(a.device_id) }))}
+                  .map((a) => ({
+                    id: a.device_id,
+                    name: nameOf(a.device_id),
+                    wifiAbsent: wifiAbsent(a.device_id),
+                  }))}
                 devices={dots
                   .filter((d) => zoomedGroup.parts.some((p) => inRoom(p, d.x, d.y, EPS)))
                   .map((d) => ({
@@ -1768,7 +1782,7 @@ export default function MapPage({
       {presence}
       {wizard && (
         <SetupWizard
-          devices={devices}
+          devices={devices.filter((d) => !d.wifi_absent)}
           unit={unit}
           hasRooms={plan.rooms.length > 0}
           onApply={(p) => change({ ...plan, ...p, doors: undefined })}

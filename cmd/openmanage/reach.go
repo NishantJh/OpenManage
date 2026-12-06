@@ -334,7 +334,15 @@ func reachRoomWalls(l floorLayout) []reachWall {
 		}
 	}
 	for _, w := range l.Walls {
-		out = append(out, reachWall{w.X1, w.Y1, w.X2, w.Y2, w.Material})
+		if math.Abs(w.Y1-w.Y2) <= reachWallEPS {
+			lo, hi := math.Min(w.X1, w.X2), math.Max(w.X1, w.X2)
+			out = appendWallWithDoors(out, true, (w.Y1+w.Y2)/2, lo, hi, w.Material, doors)
+		} else if math.Abs(w.X1-w.X2) <= reachWallEPS {
+			lo, hi := math.Min(w.Y1, w.Y2), math.Max(w.Y1, w.Y2)
+			out = appendWallWithDoors(out, false, (w.X1+w.X2)/2, lo, hi, w.Material, doors)
+		} else {
+			out = append(out, reachWall{w.X1, w.Y1, w.X2, w.Y2, w.Material})
+		}
 	}
 	return out
 }
@@ -600,8 +608,14 @@ func (a *app) floorPlanReach(w http.ResponseWriter, r *http.Request) {
 		bandRecord = "2g"
 	}
 	withBand := map[string]bool{}
-	rows, err := a.db.Query(r.Context(), `SELECT DISTINCT device_id::text FROM device_records
-		WHERE category='wifi' AND entity='radio' AND fields->>'band'=$1`, bandRecord)
+	rows, err := a.db.Query(r.Context(), `SELECT DISTINCT r.device_id::text
+		FROM device_records r
+		JOIN devices d ON d.id = r.device_id
+		WHERE r.category='wifi'
+		  AND r.entity='radio'
+		  AND r.fields->>'band'=$1
+		  AND NOT d.wifi_absent
+		  AND COALESCE(r.fields->>'disabled', '0') NOT IN ('1', 'true')`, bandRecord)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load devices")
 		return
