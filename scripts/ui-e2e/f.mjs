@@ -1,6 +1,6 @@
 // Suite F (reduced): multi-device journeys with one real AP (lab AX23) and one virtual router. Fresh stack (stack.sh up f ...).
 // Usage: OM_BASE=... OM_SETUP_CODE=... DEV_R25PW=virtual-router-ip AX23_IP=ip OM_ROOT_PW=... node scripts/ui-e2e/f.mjs
-// The lab router (192.168.2.1) is NOT used. Snapshot the AX23 before and restore after (see the report).
+// The lab router (<lab-router>) is NOT used. Snapshot the AX23 before and restore after (see the report).
 import { launch, BASE, ADMIN_PW, env, step, rec, shot, bodyText, createAdmin, signIn, openWizard, addConnect, writeResults, results } from "./lib.mjs";
 const code = env("OM_SETUP_CODE"), vip = env("DEV_R25PW"), ax = env("AX23_IP"), rootPw = env("OM_ROOT_PW", "pw-e2e-root1");
 if (!code || !vip || !ax) { console.error("set OM_SETUP_CODE, DEV_R25PW, AX23_IP"); process.exit(2); }

@@ -2,7 +2,7 @@
 // Needs a FRESH stack (OM_BASE, OM_SETUP_CODE), the lab router reachable from it (DEV_ROUTER) and its root password in
 // OM_ROOT_PW (a throwaway one set for the run). Snapshot the router first and restore it after (`sysupgrade -b` / `-r`, then
 // diff `uci show` and the package list): this script never does that.
-// Usage: OM_BASE=http://127.0.0.1:18104 OM_SETUP_CODE=... DEV_ROUTER=192.168.2.1 OM_ROOT_PW=... node scripts/ui-e2e/d.mjs
+// Usage: OM_BASE=http://127.0.0.1:18104 OM_SETUP_CODE=... DEV_ROUTER=<lab-router> OM_ROOT_PW=... node scripts/ui-e2e/d.mjs
 // Run it from a directory where `playwright` or `playwright-core` resolves. Writes ui-e2e-d-results.json.
 import { launch, BASE, env, step, bodyText, createAdmin, signIn, openWizard, addConnect, writeResults } from "./lib.mjs";
 

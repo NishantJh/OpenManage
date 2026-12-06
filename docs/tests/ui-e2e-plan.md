@@ -12,7 +12,7 @@ Earlier UI runs used a copy of the lab database with devices already added. They
 
 1. **Fresh stack.** Own compose project `om-e2e-<suite>`, own free port, own volumes, only `POSTGRES_PASSWORD` set. Never copy a database or `.env`. Build from current `main` (note the commit). Tear down with `docker compose -p om-e2e-<suite> down -v`. Never prod, never the main router (192.168.1.1) or the switch.
 2. **UI only.** Every step is a click or a typed value in Chromium (Playwright, role and label locators, no `page.request`, no API calls, no URL typing except the first page). SSH to a device is allowed only to snapshot, to set up a failure (for example block WAN), to check what the UI claims, and to restore. A step done only by API or SSH counts as **not run**.
-3. **Lab device lock.** A suite holds its devices from start to end. Lab router (192.168.2.1) and lab AX23 (192.168.2.3) each have one holder at a time. Tell the coordinator at start and end.
+3. **Lab device lock.** A suite holds its devices from start to end. Lab router (<lab-router>) and lab AX23 (<lab-ap>) each have one holder at a time. Tell the coordinator at start and end.
 4. **Snapshot and restore.** Before the first write: `sysupgrade -b /tmp/pre-<suite>.tar.gz` copied off the device, plus `uci show` and `apk list -I` (or `opkg list-installed`) saved. After the suite (also after a failed run): restore with `sysupgrade -r` and reboot if needed, then diff `uci show` and the package list against the snapshot. Any leftover difference is a finding. The restore keeps `/etc/dropbear` keys, so the long-lived lab OpenManage still trusts the device. Owner gave blanket OK for these writes on the lab router and AX23 (2026-12-05).
 5. **Matrix.** Each journey runs once fully at 1440 light Expert. Then repeat the visible steps (not the device writes) at 390 dark Simple, plus a spot check at 390 light Expert and 1440 dark Simple. Screenshot each step (`deviceScaleFactor: 1`), and look at every screenshot.
 6. **Action contract.** Every action that changes something is checked against all of these:
@@ -84,7 +84,7 @@ Stack with two virtual devices added through the UI (one router, one AP role).
 5. In-app update check: no network and normal (plain messages).
 6. Read-only API tokens: create, copy once, revoke.
 
-### D. Router journeys (lab router 192.168.2.1)
+### D. Router journeys (lab router <lab-router>)
 
 Add the lab router to a fresh stack through the UI (rule 1). Then:
 
@@ -97,7 +97,7 @@ Add the lab router to a fresh stack through the UI (rule 1). Then:
 7. Usage and live connections: data appears, operator role sees the plain refusal.
 8. Checks and Backups for this device: run, restore a config backup (C1, C5).
 
-### E. Access point journeys (lab AX23 192.168.2.3)
+### E. Access point journeys (lab AX23 <lab-ap>)
 
 1. **Fresh AP.** After the snapshot, `firstboot -y && reboot` on the AX23 (no root password, default `wpad-basic-*`, Wi-Fi off, no Wi-Fi name). Add it as an access point through the UI: easy AP setup steps, Wi-Fi name asked when none, generated password shown once, `wpad` swap with and without internet, Stop mid-swap, Retry. Also with a root password set before adding.
 2. Wi-Fi page: change network name (hostile values, 32 bytes, empty refused), password (8 and 63 chars, confirm warns clients rejoin), WPA2, WPA3, WPA3 mixed and OWE (gated by `wpad` build), hidden network, on-times (R10, Pause now), channel and width, auto channel, roaming profile and Undo.

@@ -1,5 +1,7 @@
 # Contributing
 
+Thanks for helping. Read [docs/dev/README.md](docs/dev/README.md) and [AGENTS.md](AGENTS.md) first: they list the checks to run and the safety rules. Keep pull requests small and focused. Report security problems privately, see [SECURITY.md](SECURITY.md).
+
 OpenManage is AGPL-3.0-or-later with a paid commercial license ([COMMERCIAL.md](COMMERCIAL.md)).
 
 By opening a pull request you confirm:
