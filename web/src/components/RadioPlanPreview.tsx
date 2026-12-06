@@ -73,7 +73,9 @@ export default function RadioPlanPreview({ onOpenOptimize }: { onOpenOptimize: (
               <div key={b.device_id} className="ui-stack">
                 <b>
                   {b.device_name}{" "}
-                  <small className="muted">{b.role === "router" ? "Router" : "Access point"}</small>
+                  <small className="muted">
+                    · {b.role === "router" ? "Router" : "Access point"}
+                  </small>
                 </b>
                 <DataTable<AdvisorRadioItem>
                   ariaLabel={"Radio changes for " + b.device_name}

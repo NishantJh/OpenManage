@@ -31,3 +31,7 @@ From the home page, choose **Add a device** and follow the guided steps. When th
 ## What it never does
 
 It never runs arbitrary commands. It never changes a device you did not ask it to change. It never disconnects clients unless you opt in.
+
+## Home "Needs you": some checks could not run
+
+If a check cannot run (for example the firmware check cannot reach the release server), the card says which one and why, in plain words. Press Retry: it runs the checks again, shows "Checking", then "Checked again just now." or the error. A slow internet link used to trip the firmware check; it now waits 8 seconds.

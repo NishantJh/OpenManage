@@ -1996,6 +1996,7 @@ const attentionDemoItems: T.AttentionItem[] = [
     dismissible: true,
   },
 ];
+let attentionDemoCalls = 0;
 let attentionDismissed: Record<string, string> = {};
 // One demo connection question so the Connections page and the feed show C5 without a server.
 const connectionDemoAsk: T.ConnectionAsk = {
@@ -4300,7 +4301,65 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     }
   }
   if (p === "/api/feature-gates" && method === "GET")
-    return [200, { vlan2: false, ap_only: false, guest_bot_create: false }];
+    return [200, { vlan2: false, ap_only: demoHas("sweep"), guest_bot_create: true }];
+  // ?sweep previews the AP-only ping sweep table (full MAC, maker, known name).
+  if (p === "/api/ipam/sweep" && method === "POST")
+    return [
+      200,
+      {
+        subnet: body?.subnet ?? "192.168.1.0/24",
+        device_id: body?.device_id ?? "d2",
+        addresses: [
+          {
+            ip: "192.168.1.1",
+            mac: "d6:cd:9a:41:07:12",
+            mac_hint: "d6:cd:9a:••:••:••",
+            private: true,
+            name: "Router",
+          },
+          {
+            ip: "192.168.1.6",
+            mac: "60:be:b4:2a:90:c3",
+            mac_hint: "60:be:b4:••:••:••",
+            vendor: "Apple",
+            name: "Mia's iPhone",
+          },
+          {
+            ip: "192.168.1.12",
+            mac: "02:4b:19:7e:d0:55",
+            mac_hint: "02:4b:19:••:••:••",
+            private: true,
+          },
+          {
+            ip: "192.168.1.47",
+            mac: "f6:94:1f:08:aa:31",
+            mac_hint: "f6:94:1f:••:••:••",
+            private: true,
+          },
+          {
+            ip: "192.168.1.100",
+            mac: "bc:24:11:5d:2e:9a",
+            mac_hint: "bc:24:11:••:••:••",
+            vendor: "Proxmox",
+            name: "openmanage",
+          },
+          { ip: "192.168.1.149", mac: "10:66:6a:c3:51:0e", mac_hint: "10:66:6a:••:••:••" },
+          {
+            ip: "192.168.1.215",
+            mac: "00:04:4b:19:8c:70",
+            mac_hint: "00:04:4b:••:••:••",
+            vendor: "NVIDIA",
+            name: "Living room TV",
+          },
+          {
+            ip: "192.168.1.222",
+            mac: "dc:a6:32:b1:4f:08",
+            mac_hint: "dc:a6:32:••:••:••",
+            vendor: "Raspberry Pi",
+          },
+        ],
+      },
+    ];
   if (p === "/api/guest-network/preview" && method === "POST")
     return [
       200,
@@ -4314,6 +4373,13 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         skipped: [],
       },
     ];
+  if (p === "/api/guest-bot/networks" && method === "GET") return [200, []];
+  if (p === "/api/guest-bot/devices" && method === "GET")
+    return [
+      200,
+      [{ device_id: "d1", device_name: "Main Router", role: "router", allow_create: false }],
+    ];
+  if (p === "/api/guest-bot/devices" && method === "PUT") return [200, body ?? {}];
   if (p === "/api/guest-bot" && method === "GET")
     return [200, { killed: false, enabled_destinations: 0, allowed_chats: 0, running_pollers: 0 }];
   if (/^\/api\/bot-chats\/[^/]+$/.test(p) && method === "GET") return [200, []];
@@ -5659,7 +5725,31 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     const dismissed = base
       .filter((i) => i.key in attentionDismissed && i.severity === "note")
       .map((i) => ({ ...i, dismissed_until: attentionDismissed[i.key] }));
-    return [200, { items, dismissed, generated_at: now() } satisfies T.AttentionView];
+    // ?checks=failed keeps the firmware check failing; ?checks=flaky fails once, so Retry clears it.
+    const mode = new URLSearchParams(location.search).get("checks");
+    attentionDemoCalls++;
+    const failing = mode === "failed" || (mode === "flaky" && attentionDemoCalls <= 1);
+    return [
+      200,
+      {
+        items,
+        dismissed,
+        ...(failing
+          ? {
+              unavailable: ["firmware"],
+              unavailable_reasons: [
+                {
+                  source: "firmware",
+                  label: "Firmware updates",
+                  reason:
+                    "This OpenManage server cannot reach the firmware release server. Check its internet connection or firewall.",
+                },
+              ],
+            }
+          : {}),
+        generated_at: now(),
+      } satisfies T.AttentionView,
+    ];
   }
   if (p === "/api/connections/asks") {
     return [

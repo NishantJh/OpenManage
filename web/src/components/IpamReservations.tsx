@@ -1,3 +1,4 @@
+import { macText } from "./ipamMac";
 import { shortTime } from "./ui";
 import { Button, Callout, Checkbox, Field, Select, TextInput } from "./ui";
 import type { DhcpReservationRecord, IpamAddress, IpamRouter } from "../types";
@@ -36,7 +37,7 @@ function Side({ label, v }: { label: string; v: DhcpReservationRecord["old"] }) 
         <code>{v.ip}</code>
         {v.name && <> · {v.name}</>}
       </div>
-      <div className="muted">{v.mac_hints.join(", ")}</div>
+      <div className="muted">{macText(v.macs, v.mac_hints)}</div>
     </div>
   );
 }

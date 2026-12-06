@@ -41,6 +41,9 @@ type ipamConflict struct {
 	Severity string   `json:"severity"`
 	Message  string   `json:"message"`
 	MACHints []string `json:"mac_hints,omitempty"`
+	// MACs are the full addresses behind MACHints, in the same order. Administrators only
+	// (ipamForRole drops them for every other role).
+	MACs []string `json:"macs,omitempty"`
 	// IPs lists every address of a duplicate-hostname or duplicate-MAC conflict, for the
 	// guided fix and the queue item id.
 	IPs []string `json:"ips,omitempty"`
@@ -128,7 +131,7 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 		sort.Slice(ips, func(i, j int) bool { return ipSortKey(ips[i]) < ipSortKey(ips[j]) })
 		out = append(out, ipamConflict{Kind: conflictMACMultipleRes, IP: ips[0], Severity: severityProblem,
 			Message:  "One device address (MAC) is reserved in more than one DHCP host entry, for: " + joinIPs(ips) + ".",
-			MACHints: []string{maskMAC(m)}, IPs: ips, num: ipSortKey(ips[0]), mac: m})
+			MACHints: []string{maskMAC(m)}, MACs: []string{m}, IPs: ips, num: ipSortKey(ips[0]), mac: m})
 	}
 
 	names := map[string][]*ipamRow{}
@@ -138,7 +141,7 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 		if rowMACConflict(r) {
 			c := ipamConflict{Kind: conflictIPMultipleMACs, IP: ip, Subnet: r.Subnet, Severity: severityProblem,
 				Message:  ip + " is claimed by more than one device address (MAC).",
-				MACHints: maskedSorted(r.macs), num: r.num}
+				MACHints: maskedSorted(r.macs), MACs: sortedMACs(r.macs), num: r.num}
 			if len(r.res) > 0 && !resDisjoint(r) {
 				// Already reserved: the router gives the address to the reserved device only, so
 				// the other device moves when its lease renews. Worth knowing, not a problem.
@@ -184,11 +187,11 @@ func detectIPAMConflicts(rows []*ipamRow, subnetOf map[uint32]*ipamSubnet, res [
 			}
 			out = append(out, ipamConflict{Kind: conflictFixedIPInPool, IP: ip, Subnet: r.Subnet, Severity: severityNote,
 				Message:  msg,
-				MACHints: maskedSorted(r.macs), num: r.num})
+				MACHints: maskedSorted(r.macs), MACs: sortedMACs(r.macs), num: r.num})
 		case !r.FixedIP:
 			out = append(out, ipamConflict{Kind: conflictUnrecordedClient, IP: ip, Subnet: r.Subnet, Severity: severityNote,
 				Message:  ip + " was seen on the network but has no reservation or lease.",
-				MACHints: maskedSorted(r.macs), num: r.num})
+				MACHints: maskedSorted(r.macs), MACs: sortedMACs(r.macs), num: r.num})
 		}
 	}
 

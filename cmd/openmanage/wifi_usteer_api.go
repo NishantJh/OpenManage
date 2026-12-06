@@ -38,10 +38,19 @@ func (a *app) loadUsteerSettings(ctx context.Context) (usteerSettings, error) {
 
 func (a *app) deviceHasWifiRadios(ctx context.Context, deviceID string) bool {
 	sc, ok, _ := a.stateConfigOf(ctx, deviceID)
-	if !ok {
-		return true
+	if ok {
+		return len(wirelessRadios(sc.Cfg)) > 0
 	}
-	return len(wirelessRadios(sc.Cfg)) > 0
+	if a.db != nil {
+		var noRadios bool
+		err := a.db.QueryRow(ctx, `SELECT COALESCE(fields->>'no_wifi_radios', '') = 'true'
+			FROM device_state WHERE device_id=$1 AND category='services' AND entity=$2 AND key='usteer'`,
+			deviceID, entityUsteerSetup).Scan(&noRadios)
+		if err == nil && noRadios {
+			return false
+		}
+	}
+	return true
 }
 
 func (a *app) loadUsteerDeviceSetups(ctx context.Context) ([]usteerDeviceSetup, error) {
@@ -330,6 +339,20 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 		checkedAt := time.Now().UTC()
 		parsed.CheckedAt = &checkedAt
 		setup = parsed
+		if setup.NoWifiRadios {
+			_, _ = a.db.Exec(ctx, `DELETE FROM wifi_usteer_setup WHERE device_id=$1`, deviceID)
+			a.ingestRecords(ctx, source, deviceID, recordWrite{
+				Records: []deviceRecord{{
+					Category: "services",
+					Entity:   entityUsteerSetup,
+					Key:      "usteer",
+					Fields:   map[string]string{"no_wifi_radios": "true"},
+				}},
+				Replace:   func(c, e string) bool { return c == "services" && e == entityUsteerSetup },
+				OwnChange: true,
+			})
+			return setup, nil
+		}
 		if setup.ConfigApplied {
 			// Read back the live export as OpenManage's own change so the outside-change check
 			// never flags /etc/config/usteer drift on the next status poll.
@@ -511,9 +534,15 @@ func (a *app) setupWifiUsteer(w http.ResponseWriter, r *http.Request) {
 	var failed []string
 	var notes []string
 	for _, d := range targets {
-		if _, err := a.setupOneUsteerDevice(r.Context(), d.ID, d.Name, ingestSourceManual, user.ID, set); err != nil {
-			failed = append(failed, d.Name)
+		setup, err := a.setupOneUsteerDevice(r.Context(), d.ID, d.Name, ingestSourceManual, user.ID, set)
+		if setup.NoWifiRadios {
 			continue
+		}
+		if err != nil {
+			failed = append(failed, d.Name)
+			if !(setup.Status == "partial" && setup.UsteerInstalled && setup.UsteerRunning && setup.ConfigApplied) {
+				continue
+			}
 		}
 		if in.ApplyWireless11k {
 			note, err := a.apply11kWirelessOptIn(r.Context(), d.ID, user.ID)

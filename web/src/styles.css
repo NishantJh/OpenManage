@@ -3187,6 +3187,205 @@ td:nth-child(4) {
   font-size: 12px;
   margin-top: 6px;
 }
+.wifi-roaming > .fp-note {
+  margin: 0;
+  padding: 12px 18px 2px;
+  color: var(--muted);
+}
+.wifi-page .wifi-roaming > .ui-callout,
+.wifi-page .wifi-advisor > .ui-callout {
+  margin: 12px 18px;
+}
+.wifi-page .optimize-panel .ui-callout,
+.wifi-roaming .roaming-net-card .ui-callout,
+.wifi-roaming .roaming-profile-section .ui-callout,
+.wifi-advisor .roaming-card .ui-callout,
+.wifi-page .ui-card-body .ui-callout {
+  margin: 0;
+}
+.wifi-page .ui-callout {
+  align-items: flex-start;
+}
+.wifi-page .ui-callout-icon {
+  margin-top: 2px;
+}
+.roaming-section-pad {
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.roaming-cards-grid,
+.roaming-net-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+  padding: 14px 18px 18px;
+  border-top: 1px solid var(--line-soft);
+}
+.roaming-net-grid-flush {
+  padding: 0;
+  border-top: 0;
+}
+.roaming-card,
+.roaming-net-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.roaming-card-warn {
+  border-left: 3px solid var(--warn);
+}
+.roaming-card-info {
+  border-left: 3px solid var(--info);
+}
+.roaming-card p,
+.roaming-net-card p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: 1.55;
+}
+.roaming-card .roaming-head,
+.roaming-net-card .roaming-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.roaming-card-foot {
+  margin-top: auto;
+  padding-top: 4px;
+}
+.roaming-setting-line {
+  padding: 10px 14px;
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+}
+.roaming-evidence-stack {
+  display: grid;
+  gap: 10px;
+}
+.roaming-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.roaming-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line-soft);
+  background: var(--surface);
+  font-size: var(--fs-label);
+  color: var(--text);
+}
+.roaming-metric-label {
+  color: var(--muted);
+}
+.roaming-ap-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.roaming-ap-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border-radius: var(--r-ctl);
+  border: 1px solid var(--line-soft);
+  background: var(--surface);
+}
+.roaming-ap-name {
+  font-weight: 600;
+  color: var(--text);
+  font-size: var(--fs-small);
+}
+.roaming-ap-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.roaming-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.roaming-chip-ok {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+.roaming-profile-body {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+}
+.roaming-profile-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.roaming-profile-select {
+  flex: 0 1 260px;
+  min-width: 180px;
+}
+.roaming-profile-section {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px 18px;
+  border-top: 1px solid var(--line-soft);
+}
+.roaming-history-list {
+  display: grid;
+  gap: 12px;
+}
+.roaming-change-group {
+  display: grid;
+  gap: 4px;
+}
+.roaming-change-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: var(--fs-small);
+}
+.roaming-nowrap {
+  white-space: nowrap;
+}
+.channel-quiet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 220px));
+  gap: 12px;
+  align-items: end;
+}
+.channel-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
 .wifi-roaming .roaming-network {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -4060,7 +4259,7 @@ td:nth-child(4) {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 12px 18px 0;
+  padding: 0;
 }
 .optimize-head p {
   margin: 0;
@@ -4114,6 +4313,7 @@ td:nth-child(4) {
   align-items: start;
   gap: 10px;
   flex: 1 1 100%;
+  padding: 16px 18px 12px;
 }
 .optimize-list {
   list-style: none;

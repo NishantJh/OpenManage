@@ -1,3 +1,4 @@
+import { macText } from "./ipamMac";
 import { shortTime } from "./ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Undo2 } from "lucide-react";
@@ -36,7 +37,7 @@ function Side({ label, v }: { label: string; v: DhcpReservationRecord["old"] }) 
         <code>{v.ip}</code>
         {v.name && <> · {v.name}</>}
       </div>
-      <div className="muted">{v.mac_hints.join(", ")}</div>
+      <div className="muted">{macText(v.macs, v.mac_hints)}</div>
     </div>
   );
 }
@@ -137,7 +138,9 @@ export default function IpamReservationHistory({
                 ) : (
                   <>
                     {(c.new ?? c.old)?.name || <span className="muted">No name</span>}
-                    <div className="muted">{(c.new ?? c.old)?.mac_hints.join(", ")}</div>
+                    <div className="muted">
+                      {macText((c.new ?? c.old)?.macs, (c.new ?? c.old)?.mac_hints)}
+                    </div>
                   </>
                 )}
                 <small className="muted">on {name(c.device_id)}</small>

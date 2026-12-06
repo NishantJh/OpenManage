@@ -919,10 +919,12 @@ export type IpamConflict = {
   severity: "problem" | "warning" | "note";
   message: string;
   mac_hints?: string[];
+  /** Full MACs behind mac_hints, admins only. */
+  macs?: string[];
   ips?: string[];
   fix?: IpamFix;
 };
-export type DhcpHostView = { name: string; ip: string; mac_hints: string[] };
+export type DhcpHostView = { name: string; ip: string; mac_hints: string[]; macs?: string[] };
 export type DhcpReservationRecord = {
   id: number;
   device_id: string;
@@ -2130,6 +2132,7 @@ export type AttentionView = {
   items: AttentionItem[];
   dismissed: (AttentionItem & { dismissed_until: string })[];
   unavailable?: string[];
+  unavailable_reasons?: { source: string; label: string; reason: string }[];
   generated_at: string;
 };
 export type DiagVerdict = {

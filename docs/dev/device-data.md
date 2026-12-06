@@ -391,3 +391,5 @@ No device data. `user_totp` (sealed secret, last used step), `user_recovery_code
 | S5 (updated)      | Readers move to typed records, not to `config_snapshots`.                                                                               | Grep: `parseUCIExport` called only in `devicestate_parse.go` and config history.                                                                                                     |
 
 Package guards (2026-12-03): `devicePackageNames` (`settings_view.go`) reads `device / package` first and `firmware_inventories` only as fallback. Used by `deviceWifiPackageInfo` (settings, VLAN SSID, usteer, setup-apply), `deviceHasPackage` (HTTPS cert acme, watchcat). A plain refresh writes only the store bucket, so these no longer say "Wi-Fi package not read" without an inventory row.
+
+- Attention feed (2026-12-06): `unavailable_reasons` is a derived, per-build value (not stored); the firmware check reads the public release list with an 8 s timeout, cached 1 h in memory. No new store bucket.

@@ -3,9 +3,31 @@ import { Radar, Upload } from "lucide-react";
 import { apiJSON } from "../api";
 import { notAvailableReason, useFeatureGates } from "../featureGates";
 import type { Device } from "../types";
-import { Button, Callout, Card, Segmented, Select, Skeleton, TextArea, TextInput } from "./ui";
+import {
+  Button,
+  Callout,
+  Card,
+  DataTable,
+  Segmented,
+  Select,
+  Skeleton,
+  TextArea,
+  TextInput,
+} from "./ui";
 
-type Sweep = { subnet: string; addresses: { ip: string; name?: string; mac_hint?: string }[] };
+export type SweepAddress = {
+  ip: string;
+  mac?: string;
+  mac_hint?: string;
+  vendor?: string;
+  private?: boolean;
+  name?: string;
+};
+type Sweep = { subnet: string; addresses: SweepAddress[] };
+
+/** The maker column: the maker, or why there is none. */
+export const sweepMaker = (a: SweepAddress) =>
+  a.vendor || (a.private ? "Private Wi-Fi address" : "Unknown");
 type Imported = { count: number; imported_at: string | null; source: string };
 
 // One sweep hit: the address, then the imported name and masked MAC when known.
@@ -139,10 +161,34 @@ export default function IpamApOnlyTools() {
               Run sweep
             </Button>
             {sweep && (
-              <p className="muted">
-                {sweep.addresses.length} addresses answered on {sweep.subnet}:{" "}
-                {sweep.addresses.map(sweepLabel).join(", ")}
-              </p>
+              <div className="sweep-result">
+                <p className="muted">
+                  {sweep.addresses.length} {sweep.addresses.length === 1 ? "address" : "addresses"}{" "}
+                  answered on {sweep.subnet}.
+                </p>
+                <DataTable<SweepAddress>
+                  ariaLabel="Devices that answered the sweep"
+                  rowKey={(a) => a.ip}
+                  rows={sweep.addresses}
+                  empty="Nothing answered."
+                  columns={[
+                    {
+                      key: "ip",
+                      label: "Address",
+                      className: "sweep-ip",
+                      render: (a) => <code>{a.ip}</code>,
+                    },
+                    {
+                      key: "mac",
+                      label: "MAC",
+                      className: "sweep-mac",
+                      render: (a) => <code>{a.mac ?? a.mac_hint ?? "—"}</code>,
+                    },
+                    { key: "name", label: "Name", render: (a) => a.name || "—" },
+                    { key: "vendor", label: "Maker", render: (a) => sweepMaker(a) },
+                  ]}
+                />
+              </div>
             )}
           </div>
         )}

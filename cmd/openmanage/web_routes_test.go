@@ -24,6 +24,8 @@ var (
 		"/api/network/vlan2/runs/{x}/apply":              !vlan2Unlocked,
 		"/api/network/vlan2/runs/{x}/undo":               !vlan2Unlocked,
 		"/api/guest-bot/devices":                         !guestBotCreateUnlocked,
+		"/api/guest-bot/networks":                        !guestBotCreateUnlocked,
+		"/api/guest-bot/networks/{x}":                    !guestBotCreateUnlocked,
 		"/api/ipam/sweep":                                !apOnlyUnlocked,
 		"/api/ipam/leases/import":                        !apOnlyUnlocked,
 		"/api/guest-wifi/wizard":                         true, // demo-only until backend lands

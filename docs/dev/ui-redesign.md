@@ -431,3 +431,5 @@ Answered by Nishant, 2026-11-16.
 | 7   | Start building (UX0-UX3)?                                                                      | Yes, 2026-11-17 (UX0 merged; UX1-UX3 in progress)              |
 
 LB fixes (2026-12-02): the Status tab's Counters view shows "The firewall reported no counters." when fw4 has no named counters (the read returns an empty list, never null). No new screens or controls.
+
+- Home "Needs you" card: failed checks list a plain reason each, Retry re-runs them (2026-12-06). No new page or control.
