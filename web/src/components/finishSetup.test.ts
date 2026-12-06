@@ -14,7 +14,7 @@ describe("finishSetupItems", () => {
   });
   it("ticks each step from stored data", () => {
     const items = finishSetupItems(
-      mon({ backups_enabled: true, alert_destination_id: "x" }),
+      mon({ backups_enabled: true, enabled: true, alert_destination_id: "x" }),
       [{}],
       plan(2),
       guest(1),
@@ -22,7 +22,12 @@ describe("finishSetupItems", () => {
     expect(items.every((i) => i.done)).toBe(true);
   });
   it("counts a chat destination as alerts set up", () => {
-    const items = finishSetupItems(mon({ backups_enabled: false }), [{}], plan(0), guest(0));
+    const items = finishSetupItems(
+      mon({ backups_enabled: false, enabled: true }),
+      [{}],
+      plan(0),
+      guest(0),
+    );
     expect(items.find((i) => i.key === "alerts")?.done).toBe(true);
   });
 });

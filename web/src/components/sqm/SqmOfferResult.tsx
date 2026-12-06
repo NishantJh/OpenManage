@@ -6,6 +6,7 @@ import {
   gradeTone,
   latencyGrade,
   speedRatioLabel,
+  sqmVerdict,
 } from "./sqmHelpers";
 
 export type SqmOfferResultProps = {
@@ -22,6 +23,11 @@ export type SqmOfferResultProps = {
   onSkipAfter: () => void;
   onRetryAfter: () => void;
   onDone: () => void;
+  // Offered when the after check shows no gain. Absent in older callers.
+  onUndo?: () => void;
+  undoBusy?: boolean;
+  undoError?: string;
+  undone?: boolean;
 };
 
 export default function SqmOfferResult({
@@ -38,6 +44,10 @@ export default function SqmOfferResult({
   onSkipAfter,
   onRetryAfter,
   onDone,
+  onUndo,
+  undoBusy = false,
+  undoError = "",
+  undone = false,
 }: SqmOfferResultProps) {
   if (afterBusy) {
     return (
@@ -78,11 +88,32 @@ export default function SqmOfferResult({
     ? "Lag under load stayed at this same grade."
     : afterGrade.detail;
 
+  const verdict = metered ? "unknown" : sqmVerdict(beforeSpeed, afterSpeed);
+  const worse = verdict === "worse" && !undone;
+  const unverified = !metered && verdict === "unknown" && !undone;
+
   return (
     <div className="sqm-step-body">
-      <Callout tone="ok" title={`Smooth internet is on for ${routerName}`}>
-        Your router now keeps calls and games responsive when other devices download large files.
-      </Callout>
+      {undone ? (
+        <Callout tone="ok" title={`Smooth internet is off again for ${routerName}`}>
+          Your router is back to how it was before. You can try again from Settings.
+        </Callout>
+      ) : worse ? (
+        <Callout tone="warn" title="Smooth internet is on, but it did not help">
+          The busy-link check scored Grade {afterGrade.letter} after, against Grade{" "}
+          {beforeGrade.letter} before. We suggest turning it off. If you keep it, check with an
+          online bufferbloat test first.
+        </Callout>
+      ) : unverified ? (
+        <Callout tone="info" title={`Smooth internet is on for ${routerName}`}>
+          We could not confirm it helped because the after check did not finish. Try the check
+          again, or turn it off if your internet feels slower.
+        </Callout>
+      ) : (
+        <Callout tone="ok" title={`Smooth internet is on for ${routerName}`}>
+          Your router now keeps calls and games responsive when other devices download large files.
+        </Callout>
+      )}
 
       {metered ? (
         <Callout tone="info">
@@ -164,9 +195,16 @@ export default function SqmOfferResult({
         </dl>
       </Disclosure>
 
+      {undoError && <Callout tone="error">{undoError}</Callout>}
+
       <div className="modal-actions">
-        <Button variant="primary" onClick={onDone}>
-          Done
+        {(worse || unverified) && onUndo && applyResult?.change_id ? (
+          <Button variant={worse ? "primary" : "secondary"} onClick={onUndo} disabled={undoBusy}>
+            {undoBusy ? "Turning off…" : "Turn smooth internet off"}
+          </Button>
+        ) : null}
+        <Button variant={worse && onUndo ? "secondary" : "primary"} onClick={onDone}>
+          {worse && onUndo ? "Keep it on" : "Done"}
         </Button>
       </div>
     </div>

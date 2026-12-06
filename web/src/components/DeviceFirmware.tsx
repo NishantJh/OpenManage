@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, ListChecks, Package, PackageSearch, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
-import { navigate } from "../nav";
+import { navigate, SECTION_HOME_EVENT } from "../nav";
 import type {
   Device,
   FirmwareInventory,
@@ -114,6 +114,17 @@ export default function DeviceFirmware({
       .then(setSettings)
       .catch(() => {});
   }, []);
+  // The sidebar's Updates link returns to the device cards even when the address is already
+  // /firmware and the page stays mounted.
+  useEffect(() => {
+    const onHome = (e: Event) => {
+      if ((e as CustomEvent).detail !== "updates") return;
+      setPicked(false);
+      setFlowStep(1);
+    };
+    window.addEventListener(SECTION_HOME_EVENT, onHome);
+    return () => window.removeEventListener(SECTION_HOME_EVENT, onHome);
+  }, []);
   const current = useRef(""),
     device = enrolled.find((d) => d.id === deviceId) ?? null,
     canRead = role === "admin" || role === "operator";
@@ -217,8 +228,8 @@ export default function DeviceFirmware({
   const controls = (
     <div className="ui-controls-row">
       {view === "update" && !scopedSingle && (
-        <Button variant="ghost" onClick={() => setPicked(false)}>
-          All devices
+        <Button variant="secondary" onClick={() => setPicked(false)}>
+          Back to devices
         </Button>
       )}
       {devices.length > 1 && (

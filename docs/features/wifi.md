@@ -10,6 +10,8 @@ You would install `usteer` and `nrsyncd` by hand, write roaming settings for eac
 
 Run **Check roaming**, then apply a roaming profile with one button. Channel advice comes from your own network's data. The map shows where your clients are.
 
+Advisor cards say "No phone is struggling yet; this is a setup tip" when no device is affected. The neighbour report sync card has a button that jumps to the setup section.
+
 ![Roaming advisor](../images/wifi-roaming-light.webp)
 ![Map](../images/map-light.webp)
 

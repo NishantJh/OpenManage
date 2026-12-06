@@ -164,6 +164,7 @@ export default function WifiPage({
               <div className="ui-device-col">
                 <WifiNetworks
                   isAdmin={isAdmin}
+                  devices={devices}
                   report={report}
                   loading={reportLoading}
                   error={reportError}
@@ -259,9 +260,11 @@ export default function WifiPage({
               title="Steering and 802.11k neighbour sharing"
               desc="Share 802.11k neighbour reports across access points (nrsyncd) and guide roaming with usteer. Observe-only and soft hints by default; hard disconnect is opt-in."
             >
-              <WidgetBoundary name="Steering and 802.11k neighbour sharing">
-                <WifiUsteerCard role={role} simple={simple} onChanged={onChanged} />
-              </WidgetBoundary>
+              <div id="steering-setup">
+                <WidgetBoundary name="Steering and 802.11k neighbour sharing">
+                  <WifiUsteerCard role={role} simple={simple} onChanged={onChanged} />
+                </WidgetBoundary>
+              </div>
             </Section>
             <Section
               title="Roaming check"

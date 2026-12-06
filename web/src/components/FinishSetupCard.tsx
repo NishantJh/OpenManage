@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
 import { apiFetch } from "../api";
 import { navigate } from "../nav";
-import type { FloorPlan, GuestWifiGroups, MonitoringSettings, Role } from "../types";
+import type {
+  FloorPlan,
+  GuestNetworkRun,
+  GuestWifiGroups,
+  MonitoringSettings,
+  Role,
+} from "../types";
 import { Button, Card } from "./ui";
 
 // "Finish setting up": four optional next steps after the first device is in. Each tick comes
@@ -26,35 +32,49 @@ export function finishSetupItems(
   chats: unknown[] | null,
   plan: FloorPlan | null,
   guest: GuestWifiGroups | null,
+  runs: GuestNetworkRun[] | null = null,
 ): Item[] {
   return [
     {
       key: "backups",
       label: "Keep backups",
       hint: "Save each device's settings every day, so you can go back.",
-      to: "/backups",
+      to: "/preferences?tab=schedules&focus=backups",
       done: Boolean(mon?.backups_enabled),
     },
     {
       key: "alerts",
       label: "Get told when something breaks",
-      hint: "Pick where messages go, like Telegram.",
-      to: "/preferences",
-      done: Boolean(mon?.alert_destination_id) || Boolean(chats && chats.length > 0),
+      // A message needs both: automatic checks running (Settings > Schedules) and a place to
+      // send it (Settings > Notifications). Point at whichever half is missing.
+      hint: !mon?.enabled
+        ? "Turn on automatic checks, then pick where messages go, like Telegram."
+        : "Checks are on. Now pick where messages go, like Telegram.",
+      to: !mon?.enabled
+        ? "/preferences?tab=schedules&focus=monitoring-schedule"
+        : "/preferences?tab=notifications",
+      done:
+        Boolean(mon?.enabled) &&
+        (Boolean(mon?.alert_destination_id) || Boolean(chats && chats.length > 0)),
     },
     {
       key: "map",
       label: "Put your devices on a map",
       hint: "Upload a floor plan and drag each device to its room.",
       to: "/floor-plan",
-      done: Boolean(plan && plan.placements.length > 0),
+      // A plan picture, a room or a placed device all mean the map is in use.
+      done: Boolean(plan && (plan.placements.length > 0 || plan.rooms.length > 0 || plan.image)),
     },
     {
       key: "guest",
       label: "Add a guest Wi-Fi",
       hint: "A separate Wi-Fi name and password for visitors.",
       to: "/guest-wifi",
-      done: Boolean(guest && guest.groups.length > 0),
+      // Per-device guest networks, or a shared guest network that was applied and not undone.
+      done: Boolean(
+        (guest && guest.groups.length > 0) ||
+        runs?.some((r) => !r.undone && (r.status === "applied" || r.status === "partial")),
+      ),
     },
   ];
 }
@@ -72,15 +92,16 @@ export default function FinishSetupCard({ role }: { role: Role }) {
     if (role !== "admin" || hidden) return;
     let live = true;
     void (async () => {
-      const [mon, chats, plan, guest] = await Promise.all([
+      const [mon, chats, plan, guest, runs] = await Promise.all([
         get<MonitoringSettings>("/api/monitoring/settings"),
         get<unknown[]>("/api/chat-destinations"),
         get<FloorPlan>("/api/floor-plan"),
         get<GuestWifiGroups>("/api/guest-wifi"),
+        get<GuestNetworkRun[]>("/api/guest-wifi/shared/runs"),
       ]);
       // Any failed read means we cannot tell: show nothing rather than a wrong tick.
       if (live && mon && chats && plan && guest)
-        setItems(finishSetupItems(mon, chats, plan, guest));
+        setItems(finishSetupItems(mon, chats, plan, guest, runs));
     })();
     return () => {
       live = false;

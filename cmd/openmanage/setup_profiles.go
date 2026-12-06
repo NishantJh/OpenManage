@@ -201,7 +201,7 @@ func (b *planBuilder) radios(in setupAnswers) {
 		if in.Country != "" {
 			b.set("Wi-Fi radio "+name, "Country", p+"country", in.Country, "The law sets radio power and channels per country.")
 		}
-		b.set("Wi-Fi radio "+name, "Radio on", p+"disabled", "0", "A fresh radio ships off.")
+		b.set("Wi-Fi radio "+name, "Radio", p+"disabled", "0", "A fresh radio ships off.")
 		switch band {
 		case "2g":
 			ch := in.Channel24
@@ -274,7 +274,7 @@ func (b *planBuilder) networks(in setupAnswers) {
 		g := "Wi-Fi network " + name
 		b.set(g, "Network name", p+"ssid", in.SSID, "The name your devices will see.")
 		b.set(g, "Security", p+"encryption", "psk2+ccmp", "WPA2 works on old and new devices; WPA3-only breaks some clients.")
-		b.set(g, "Network on", p+"disabled", "0", "A fresh network ships off.")
+		b.set(g, "Network", p+"disabled", "0", "A fresh network ships off.")
 		b.sealed(g, "Password", p+"key", "Generated and shown once, or typed by you; never kept in the plan.")
 	}
 }

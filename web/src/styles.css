@@ -309,14 +309,14 @@ footer a {
   color: var(--gray-99);
   margin: 0;
 }
-.modal label:not(.ui-field):not(.ui-check) {
+.modal label:not(.ui-field):not(.ui-check):not(.ui-choice-card) {
   display: block;
   color: var(--gray-124);
   font-size: 11px;
   font-weight: 600;
   margin-bottom: 15px;
 }
-.modal input:not(.ui-input):not([type="checkbox"]) {
+.modal input:not(.ui-input):not([type="checkbox"]):not([type="radio"]) {
   display: block;
   width: 100%;
   margin-top: 7px;
@@ -3585,13 +3585,14 @@ td:nth-child(4) {
 
 .usage-devices {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 14px;
   align-items: start;
 }
 .usage-device-card {
+  container-type: inline-size;
   width: auto;
-  background: var(--surface-2);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   box-shadow: var(--shadow-card);
@@ -3600,21 +3601,28 @@ td:nth-child(4) {
 .usage-device-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 15px 16px;
+  gap: 10px;
+  padding: 11px 14px;
   border-bottom: 1px solid var(--line-soft);
+}
+.usage-device-head .ui-tile {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  flex: none;
 }
 .usage-device-title {
   flex: 1 1 auto;
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
+  gap: 1px;
 }
 .usage-device-name {
   min-width: 0;
   font-weight: 700;
-  font-size: 14.5px;
+  font-size: 14px;
+  line-height: 1.25;
   color: var(--text);
   text-align: left;
   overflow-wrap: anywhere;
@@ -3634,33 +3642,38 @@ td:nth-child(4) {
 }
 .usage-device-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  padding: 14px 16px 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line-soft);
 }
 .usage-device-stats > div {
-  background: var(--surface-3);
-  border: 1px solid var(--line-soft);
-  border-radius: 10px;
+  display: grid;
+  gap: 1px;
   padding: 8px 12px;
+  min-width: 0;
+}
+.usage-device-stats > div + div {
+  border-inline-start: 1px solid var(--line-soft);
 }
 .usage-device-stats b {
   display: block;
-  font-size: 15px;
+  font-size: 13.5px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
 }
 .usage-device-stats span {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--muted);
 }
 .usage-meter {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 16px 14px;
+  gap: 8px;
+  padding: 9px 14px 11px;
 }
 .usage-meter-bar {
   flex: 1;
-  height: 5px;
+  height: 4px;
   border-radius: 99px;
   background: var(--surface-3);
   overflow: hidden;
@@ -3672,16 +3685,14 @@ td:nth-child(4) {
   background: linear-gradient(90deg, var(--primary), var(--cyan));
 }
 .usage-meter span {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--muted);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 @media (max-width: 620px) {
   .usage-device-card {
     width: 100%;
-  }
-  .usage-device-stats {
-    grid-template-columns: repeat(3, 1fr);
   }
 }
 
@@ -3994,15 +4005,7 @@ td:nth-child(4) {
 
 /* Light mode: the port faceplate and bay need a darker layer to read as hardware. */
 :root:not([data-theme="dark"]) .usage-device-card {
-  background: #fff;
-  border-color: #e2e8f0;
-  box-shadow:
-    0 1px 2px rgba(16, 24, 40, 0.05),
-    0 8px 24px rgba(16, 24, 40, 0.06);
-}
-:root:not([data-theme="dark"]) .usage-device-stats > div {
-  background: #f4f7fb;
-  border-color: #e2e8f0;
+  border-color: var(--line-strong);
 }
 
 /* Dark mode: darker recessed bay, raised tiles and a colour tint per interface kind. */
@@ -4492,7 +4495,7 @@ td:nth-child(4) {
 }
 
 .usage-device-ports {
-  margin: 14px 16px 0;
+  margin: 10px 12px 0;
 }
 
 .fp-side .ui-tabs {
@@ -7302,21 +7305,78 @@ progress.easy-spinner:indeterminate {
   align-items: flex-start;
   gap: 2px;
   min-height: 56px;
-  padding: 10px;
-  border: 1px solid var(--line);
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--ft, var(--primary)) 28%, var(--line));
   border-radius: var(--r-ctl);
-  background: var(--surface);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--ft, var(--primary)) 9%, var(--surface)),
+    var(--surface) 70%
+  );
   color: var(--text-2);
   text-align: left;
   white-space: normal;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
 }
 .home-feature-grid .home-feature-tile:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-2);
+  border-color: var(--ft, var(--line-strong));
   color: var(--text);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--ft, var(--primary)) 18%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-feature-grid .home-feature-tile {
+    transition: none;
+  }
+  .home-feature-grid .home-feature-tile:hover {
+    transform: none;
+  }
+}
+.home-feature-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ft, var(--primary)) 16%, var(--surface));
+  color: var(--ft-ink, var(--ft, var(--primary)));
+}
+.home-feature-tile.home-feature-cyan {
+  --ft: var(--cyan);
+  --ft-ink: color-mix(in srgb, var(--cyan) 60%, var(--text));
+}
+.home-feature-tile.home-feature-violet {
+  --ft: var(--violet);
+  --ft-ink: var(--violet-ink);
+}
+.home-feature-tile.home-feature-orange {
+  --ft: var(--orange);
+  --ft-ink: color-mix(in srgb, var(--orange) 60%, var(--text));
+}
+.home-feature-tile.home-feature-teal {
+  --ft: var(--teal);
+  --ft-ink: var(--teal-ink);
+}
+.home-feature-tile.home-feature-indigo {
+  --ft: var(--indigo);
+  --ft-ink: var(--indigo-ink);
+}
+.home-feature-tile.home-feature-pink {
+  --ft: var(--pink);
+  --ft-ink: var(--pink-ink);
+}
+.home-feature-tile.home-feature-ok {
+  --ft: var(--ok);
+  --ft-ink: var(--ok-ink);
 }
 .home-feature-term {
   display: block;
+  color: var(--text);
   font-weight: 600;
 }
 .home-feature-text {

@@ -185,10 +185,10 @@ export default function UpgradePlan({
             <div>
               <b>Build server is off</b>
               <p>
-                Upgrade plans use the OpenWrt build server at <b>{host}</b>, which lists the
-                releases and the packages each one offers. Turning it on lets OpenManage ask it
-                about each device's target and model. Your package list is sent only when an image
-                is built, which is a later step.
+                Optional. To list releases and build an image, OpenManage sends this device's model
+                and current release to <b>{host}</b>; nothing else leaves your network. Without it,
+                Updates still shows each device's version and saved package list, but cannot prepare
+                or build an image.
               </p>
               {role === "admin" ? (
                 <div className="snapshot-controls">

@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { Role, UsageFlowsView, UsageFlowTop } from "../types";
+import type { Device, Role, UsageFlowsView, UsageFlowTop } from "../types";
 import LiveConnectionsCard from "./LiveConnectionsCard";
 import {
   anyOffloadedFlows,
@@ -66,9 +66,18 @@ function renderCard(
   enabled: boolean | undefined,
   initialState?: LiveConnectionsState,
   initialExpanded?: string[],
+  devices: Device[] = [],
+  onAddRouter?: () => void,
 ): string {
   return renderToStaticMarkup(
-    createElement(LiveConnectionsCard, { role, enabled, initialState, initialExpanded }),
+    createElement(LiveConnectionsCard, {
+      role,
+      enabled,
+      initialState,
+      initialExpanded,
+      devices,
+      onAddRouter,
+    }),
   );
 }
 
@@ -107,6 +116,31 @@ describe("LiveConnectionsCard", () => {
     expect(html).toContain("Live connections are not available yet");
     expect(html).toContain("Show now");
     expect(html).not.toContain("739");
+  });
+
+  it("offers a read or add-device action when live connections are unavailable", () => {
+    const unavailable: UsageFlowsView = {
+      available: false,
+      accounting: false,
+      total_connections: 0,
+      read_at: "0001-01-01T00:00:00Z",
+      devices: [],
+    };
+    const router = [{ id: "r1", role: "router" } as unknown as Device];
+    const withRouter = renderCard("admin", true, { phase: "ready", data: unavailable }, [], router);
+    expect(withRouter).toContain("Read the router now");
+    expect(withRouter).not.toContain("Add device");
+
+    const withoutRouter = renderCard(
+      "admin",
+      true,
+      { phase: "ready", data: unavailable },
+      [],
+      [],
+      () => {},
+    );
+    expect(withoutRouter).toContain("Add device");
+    expect(withoutRouter).not.toContain("Read the router now");
   });
 
   it("renders the accounting-off notice and omits guessed byte sizes", () => {
