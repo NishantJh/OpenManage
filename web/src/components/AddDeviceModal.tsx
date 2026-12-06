@@ -47,7 +47,7 @@ export default function AddDeviceModal({
       onClose={() => onClose()}
       onSubmit={add}
     >
-      <Field label="Device name">
+      <Field label="What do you want to call this device?">
         <TextInput
           required
           autoFocus
