@@ -274,7 +274,7 @@ export default function PlanCanvas({
       >
         <defs>
           <pattern id="fp-grid" width="1" height="1" patternUnits="userSpaceOnUse">
-            <path d="M1 0H0V1" fill="none" stroke="var(--rgba-15-18-26-a0070)" strokeWidth="0.02" />
+            <path d="M1 0H0V1" fill="none" stroke="var(--line-soft)" strokeWidth="0.02" />
           </pattern>
           <radialGradient id="fp-glow-on">
             <stop offset="0" stopColor="var(--green-01)" stopOpacity=".6" />
