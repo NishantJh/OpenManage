@@ -174,3 +174,7 @@ Opus review of this plan against settings-full, one-button-setup, device-data, u
 | 13 | Low | Health "lookup via gateway" wrong when DNS is AdGuard or Pi-hole | Use the AP's DNS server (4) |
 | 14 | Low | AP's own DHCP/RA could be switched on in settings | Refused in this mode (4) |
 | 15 | Low | No fallback when the router cannot reserve | Static + warning (decision 8) |
+
+## Lab findings 2026-12-06 (AX23, UI)
+
+Sweep on a DHCP-client AP uses the address the AP is managed at (its /24), and the UI prefills it. A device whose `network.lan.proto` is `dhcp` is never judged a router, so stock `wan`/`wan6` sections do not block AP-only mode. The sweep pauses 1 s after every 20 pings (BusyBox `sleep` takes whole seconds). Lease import still untested.

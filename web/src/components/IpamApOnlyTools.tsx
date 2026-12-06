@@ -104,7 +104,14 @@ export default function IpamApOnlyTools() {
               <Select
                 label="From access point"
                 value={ap}
-                onChange={setAP}
+                onChange={(id) => {
+                  setAP(id);
+                  // Prefill the access point's own /24 from the address it is managed at.
+                  const m = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/.exec(
+                    aps.find((d) => d.id === id)?.address ?? "",
+                  );
+                  if (m) setSubnet(m[1] + ".0/24");
+                }}
                 options={[
                   { value: "", label: "Choose an access point" },
                   ...aps.map((d) => ({ value: d.id, label: d.name })),
