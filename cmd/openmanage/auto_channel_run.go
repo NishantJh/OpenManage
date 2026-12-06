@@ -291,6 +291,9 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 		rep.Note += "Auto channel was turned off or quiet hours began during the scan; scanning stopped. "
 	}
 	if dry {
+		// A dry run changes no channel and no streak, but the radar region it just read is a
+		// plain fact about the device: store it so the Channels card is not left on an old one.
+		a.saveACRegions(ctx, decisions)
 		return rep, nil
 	}
 	a.saveACState(ctx, decisions)
@@ -334,6 +337,19 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 		}
 	}
 	return rep, nil
+}
+
+// saveACRegions stores only the radar region and country read this cycle, for radios that
+// already have a state row. A failed read ("unknown" or empty) never replaces a good value.
+func (a *app) saveACRegions(ctx context.Context, decisions []autochannel.Decision) {
+	for _, d := range decisions {
+		r := d.Radio
+		if r.DFSRegion == "" || r.DFSRegion == "unknown" {
+			continue
+		}
+		_, _ = a.db.Exec(ctx, `UPDATE wifi_channel_state SET dfs_region=$3, country=$4 WHERE device_id=$1 AND radio=$2`,
+			r.DeviceID, r.Radio, r.DFSRegion, r.Country)
+	}
 }
 
 func (a *app) saveACState(ctx context.Context, decisions []autochannel.Decision) {

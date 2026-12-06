@@ -423,6 +423,10 @@ func (a *app) deviceDFSRulesApply(w http.ResponseWriter, r *http.Request) {
 	status := http.StatusOK
 	if !out.Done {
 		status = http.StatusBadGateway
+	} else if out.Region != "" {
+		// The Channels card reads the stored region of the last channel check. Refresh it now so
+		// it does not keep saying "DFS is not available" until the next hourly check.
+		a.storeDFSRegion(ctx, deviceID, out.Region)
 	}
 	writeJSON(w, status, out)
 }
@@ -507,4 +511,14 @@ func dfsRadioFix(country, region string) (fix, issueURL string) {
 		return "available", ""
 	}
 	return "none", dfsIssueURL(country, region)
+}
+
+// storeDFSRegion records the radar region the device reported after a rules change, for every
+// radio of that device, so the stored view matches the device without waiting for a check.
+func (a *app) storeDFSRegion(ctx context.Context, deviceID, region string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	defer cancel()
+	if _, err := a.db.Exec(ctx, `UPDATE wifi_channel_state SET dfs_region=$2 WHERE device_id=$1`, deviceID, region); err != nil {
+		log.Printf("dfs region store failed: %v", err)
+	}
 }

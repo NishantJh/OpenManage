@@ -471,6 +471,7 @@ const settings: T.MonitoringSettings = {
 };
 // Stress profile (?stress): 5 access points with 30-character names, many attention items, so
 // layout checks see the largest case a real network can produce. See scripts/ui-layout-guard.mjs.
+const demoDfsApplied = new Set<string>();
 const demoStress = typeof location !== "undefined" && location.search.includes("stress");
 if (demoStress) {
   devices = [
@@ -6870,24 +6871,29 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
                 reason: "The least congested channel it can use.",
               } satisfies T.AutoChannelRadio,
               ...(demoStress
-                ? [
-                    {
-                      device_id: "d3",
-                      device_name: "Upstairs AP",
-                      radio: "radio0",
-                      band: "5g",
-                      channel: 36,
-                      action: "keep",
-                      cost_now: 8.1,
-                      cost_best: 8.1,
-                      reason: "The least congested channel it can use.",
-                      dfs_region: "UNSET",
-                      country: "IN",
-                      dfs_note:
-                        "This device's country (IN) has no radar rules in its regulatory database, so DFS channels cannot be used.",
-                      dfs_fix: "available",
-                    } satisfies T.AutoChannelRadio,
-                  ]
+                ? ["d3", "d4", "d5"].map(
+                    (id, i) =>
+                      ({
+                        device_id: id,
+                        device_name: "AP" + (i + 1),
+                        radio: "radio0",
+                        band: "5g",
+                        channel: 36,
+                        action: "keep",
+                        cost_now: 8.1,
+                        cost_best: 8.1,
+                        reason: "The least congested channel it can use.",
+                        ...(demoDfsApplied.has(id)
+                          ? { dfs_region: "ETSI", country: "IN" }
+                          : {
+                              dfs_region: "UNSET",
+                              country: "IN",
+                              dfs_note:
+                                "This device's country (IN) has no radar rules in its regulatory database, so DFS channels cannot be used.",
+                              dfs_fix: "available",
+                            }),
+                      }) satisfies T.AutoChannelRadio,
+                  )
                 : []),
             ],
             changes: [],
@@ -6926,7 +6932,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         },
       },
     ];
-  if (m && method === "POST")
+  if (m && method === "POST") {
+    demoDfsApplied.add(m[1]);
     return [
       200,
       {
@@ -6938,6 +6945,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         message: "Radar rules are on for IN (ETSI).",
       },
     ];
+  }
   if (p === "/api/wifi/auto-channel/preview" && method === "POST")
     return [202, { id: 1, status: "running", created_at: now() }];
   m = p.match(/^\/api\/wifi\/auto-channel\/preview\/([0-9]+)$/);
