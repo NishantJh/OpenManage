@@ -153,7 +153,7 @@ async function addRouter(page, ip, pw, name, id, label) {
   await page.goto(BASE + "/devices"); await page.waitForTimeout(1500);
   await page.getByText("AP 😀").filter({ visible: true }).first().click(); await page.waitForTimeout(1500);
   await page.getByRole("button", { name: "Run check" }).first().click(); await page.waitForTimeout(8000);
-  const hk = async () => (await bodyText(page, ".health-modal")) + " " + (await bodyText(page, "[role=alert], [role=status], .toast, .ui-toast"));
+  const hk = async () => (await bodyText(page, ".health-modal, [role=dialog], .ui-modal")) + " " + (await bodyText(page, "[role=alert], [role=status], .toast, .ui-toast"));
   await step("A3.17", "host key changed after adding: refused with a plain explanation (not a silent no-op)", page, async () => { const t = await hk(); return { ok: /host key|fingerprint|identity|key (has )?changed|not the same device/i.test(t), detail: "dialog/alerts text: '" + t.trim().slice(0, 300) + "'; device badge: " + (await bodyText(page, "main")).match(/Online|Offline|Unreachable/)?.[0] }; });
   await step("A3.18", "a way to accept the new key is offered", page, async () => ({ ok: (await page.getByRole("button", { name: /accept|trust|verify|new key|re-?enroll|reconnect/i }).count()) > 0, detail: "buttons: " + (await page.locator("main button").allInnerTexts()).filter(Boolean).slice(0, 14).join(" / ") }));
   await closeHealth(page);
@@ -204,7 +204,7 @@ async function addRouter(page, ip, pw, name, id, label) {
   await step("A6.2", "Cancel on the remove dialog keeps the device", page, async () => ({ ok: (await bodyText(page, "main")).includes("No Net") }));
   await page.getByRole("button", { name: "More actions" }).click(); await page.getByRole("menuitem", { name: /remove device/i }).click(); await page.waitForTimeout(500);
   await page.getByRole("button", { name: "Remove permanently" }).click(); await page.waitForTimeout(2000);
-  await step("A6.3", "C3: removed device is gone from Devices and the sidebar count without reload", page, async () => { await page.goto(BASE + "/devices"); await page.waitForTimeout(1000); const t = await bodyText(page); return { ok: !t.includes("No Net") && /Devices\s*\|?\s*3/.test(t), detail: t.slice(t.indexOf("Devices"), t.indexOf("Devices") + 40) }; });
+  await step("A6.3", "C3: removed device is gone from Devices and the sidebar count without reload", page, async () => { await page.goto(BASE + "/devices"); await page.waitForTimeout(1000); const t = await bodyText(page); return { ok: !t.includes("No Net") && /Total\s*\|?\s*3/.test(t), detail: t.slice(t.indexOf("Total"), t.indexOf("Total") + 30) /* sidebar badge shows "need you" when something needs attention: not a device count */ }; });
   await addRouter(page, IP.nonet, rootPw, "No Net", "A6.4", "same device added again with the same name");
   await step("A6.5", "re-added device has no old data (backups, checks, history)", page, async () => { await page.goto(BASE + "/devices"); await page.waitForTimeout(1200); await page.getByText("No Net").filter({ visible: true }).first().click(); await page.waitForTimeout(1500); const t = await bodyText(page, "main"); return { ok: /Last backup\s*\|\s*None yet/.test(t) && !/No Net.*earlier/.test(t), detail: t.slice(0, 220) }; });
   await browser.close();
