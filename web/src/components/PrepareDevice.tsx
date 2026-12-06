@@ -310,7 +310,7 @@ export default function PrepareDevice({
               "Could not search that network range. Enter a private IPv4 subnet such as 192.168.1.0/24.",
             );
           }
-          setStep(4);
+          setStep(3);
         } else if (
           disposition === "type_address" &&
           keepPollingAfterTypeAddress((Date.now() - searchStartedAt.current) / 1000)
@@ -326,7 +326,7 @@ export default function PrepareDevice({
           setFindResult(res);
           setFallbackMode("need_subnet");
           setFindDone(true);
-          setStep(4);
+          setStep(3);
         } else if (disposition === "done_empty") {
           setFindResult(res);
           setFallbackMode(null);
@@ -454,7 +454,7 @@ export default function PrepareDevice({
         subtitle="Prepare a brand-new OpenWrt device in four steps, then plug it into your router."
         art={<DeviceArt kind="ap-desk" size={72} />}
         steps={[...EASY_STEPS]}
-        step={step}
+        step={activeFallback === "need_subnet" ? 3 : step}
         dirty={step > 1 && !adopted}
         footer="OpenManage only prepares the new device's address so your router can adopt it safely."
         onClose={handleClose}
@@ -499,7 +499,7 @@ export default function PrepareDevice({
             }}
           />
         )}
-        {step === 3 && (
+        {step === 3 && !activeFallback && (
           <EasyApStep3
             plan={plan}
             disconnect={disconnect}
@@ -521,12 +521,12 @@ export default function PrepareDevice({
             onFallbackManual={() => {
               setError("");
               setFallbackMode("need_subnet");
-              setStep(4);
+              setStep(3);
             }}
             scannedSubnet={scannedSubnet}
           />
         )}
-        {step === 4 && (
+        {(step === 4 || (step === 3 && activeFallback)) && (
           <EasyApStep4
             plan={plan}
             simple={simple}

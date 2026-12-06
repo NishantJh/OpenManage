@@ -87,7 +87,7 @@ export function buildStep2Instructions({
       "This PC has one network port, so unplug the cable that connects it to your home network first (and turn Wi-Fi off if it is on).",
     );
   }
-  if (subnetOverlaps || !secondPortOk) {
+  if (!secondPortOk) {
     steps.push(
       "While this PC is cabled to the new device it cannot reach OpenManage if OpenManage runs on another computer. That is fine: the line is already copied, and this page keeps its place. Reconnect in the next step.",
     );
@@ -172,6 +172,32 @@ export function keepPollingAfterTypeAddress(elapsedSec: number): boolean {
 /** Builds the single-hit confirmation prompt required by Step 4. */
 export function formatFoundSentence(d: Pick<FirstContactFoundDevice, "mac" | "address">): string {
   return `Found a new OpenWrt device (MAC ${d.mac}) at ${d.address}. Add it?`;
+}
+
+// foundDeviceName prefers the device's own hostname, then the temporary OM-AP name the setup
+// line sets, then the model. It never falls back to the address.
+export function foundDeviceName(
+  d: Pick<FirstContactFoundDevice, "hostname" | "model">,
+  plan: FirstContactPlan | null | undefined,
+): string {
+  if (d.hostname) return d.hostname;
+  const planned = extractOmApHostname(plan);
+  if (planned && planned !== "OM-AP-xxxxxx") return planned;
+  return d.model || "OpenWrt access point";
+}
+
+// adoptedDeviceName is the name shown after adopt. The stored name is the address when the
+// device reported no hostname, so fall back to the found hostname or model.
+export function adoptedDeviceName(
+  adopted: {
+    device: Pick<Device, "name" | "address">;
+    found?: Pick<FirstContactFoundDevice, "hostname" | "model"> | null;
+  },
+  plan: FirstContactPlan | null | undefined,
+): string {
+  const name = adopted.device.name;
+  if (name && name !== adopted.device.address) return name;
+  return foundDeviceName(adopted.found ?? { hostname: "", model: "" }, plan);
 }
 
 /** Builds the Expert "Keep this address" router reservation line after adopt. */

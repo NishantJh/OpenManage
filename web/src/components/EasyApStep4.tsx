@@ -7,9 +7,11 @@ import type {
 import { useEffect, useState } from "react";
 import { apiJSON } from "../api";
 import {
+  adoptedDeviceName,
   extractOmApHostname,
   formatFoundSentence,
   formatKeepAddressLine,
+  foundDeviceName,
 } from "./firstContactHelpers";
 import { Button, Callout, CopyBlock, Field, TextInput } from "./ui";
 import { SecretOnceCard } from "./ui/SecretOnceCard";
@@ -176,12 +178,13 @@ export default function EasyApStep4({
 }) {
   if (adopted) {
     const keepLine = formatKeepAddressLine(adopted.device, adopted.found);
+    const name = adoptedDeviceName(adopted, plan);
     return (
       <div className="ui-stack">
         <h3 className="easy-step-title">Access point added</h3>
-        <Callout tone="ok" title={adopted.device.name}>
-          {adopted.device.name} at <code>{adopted.device.address}</code> is enrolled and ready for
-          access point setup.
+        <Callout tone="ok" title={name}>
+          {name} at <code>{adopted.device.address}</code> is enrolled and ready for access point
+          setup.
         </Callout>
 
         <RootPasswordPrompt deviceId={adopted.device.id} />
@@ -326,7 +329,7 @@ export default function EasyApStep4({
             <div>
               <dt>Name</dt>
               <dd>
-                <code>{d.hostname || "OpenWrt"}</code>
+                <code>{foundDeviceName(d, plan)}</code>
               </dd>
             </div>
             <div>
@@ -394,7 +397,7 @@ export default function EasyApStep4({
                 <div className="easy-found-meta">
                   <b>{d.model || "OpenWrt access point"}</b>
                   <span className="muted">
-                    {d.hostname || "OpenWrt"} · <code>{d.address}</code> · <code>{d.mac}</code>
+                    {foundDeviceName(d, plan)} · <code>{d.address}</code> · <code>{d.mac}</code>
                   </span>
                   {!simple && d.host_key_fingerprint && (
                     <small className="muted">
