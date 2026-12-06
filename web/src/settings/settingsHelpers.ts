@@ -156,6 +156,29 @@ export function isStaleConfigError(err: unknown): boolean {
 
 export type ApplyPhase = "idle" | "applying" | "applied" | "rolled_back" | "failed";
 
+// reviewTitle is the drawer title. An undo counts the changes it will revert; a zero count is
+// hidden instead of reading "Review 0 changes".
+export function reviewTitle({
+  applyPhase,
+  preview,
+  totalCount,
+}: {
+  applyPhase: ApplyPhase;
+  preview: ConfigChangeBatchRecord | null;
+  totalCount: number;
+}): string {
+  if (applyPhase === "applying") return "Applying changes";
+  if (applyPhase === "applied") return "Changes kept";
+  if (applyPhase === "rolled_back") return "Changes rolled back";
+  if (preview?.undo_of) {
+    const count = preview.changes.length;
+    return count > 1 ? `Undo ${count} changes` : "Undo last change";
+  }
+  if (preview) return "Settings preview";
+  if (totalCount > 0) return `Review ${totalCount} change${totalCount === 1 ? "" : "s"}`;
+  return "Review changes";
+}
+
 export function applyProgressSteps(
   phase: Exclude<ApplyPhase, "idle">,
 ): { label: string; state: SubStepState }[] {

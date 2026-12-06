@@ -1,5 +1,13 @@
 import { Fragment } from "react";
-import { navigate, pathOf, sectionOf, sections, usePage, advancedPages } from "../nav";
+import {
+  navigate,
+  pathOf,
+  sectionOf,
+  sections,
+  usePage,
+  advancedPages,
+  SECTION_HOME_EVENT,
+} from "../nav";
 import type { SectionKey } from "../nav";
 import {
   House,
@@ -116,6 +124,7 @@ export default function Sidebar({
                   onClick={(e) => {
                     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                     e.preventDefault();
+                    window.dispatchEvent(new CustomEvent(SECTION_HOME_EVENT, { detail: s.key }));
                     navigate(to);
                   }}
                 >
@@ -161,6 +170,7 @@ export default function Sidebar({
                     onClick={(e) => {
                       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                       e.preventDefault();
+                      window.dispatchEvent(new CustomEvent(SECTION_HOME_EVENT, { detail: s.key }));
                       navigate(to);
                     }}
                   >

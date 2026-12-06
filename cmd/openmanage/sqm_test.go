@@ -486,3 +486,46 @@ func TestSQMApplyBatchItemsAreRestorable(t *testing.T) {
 		t.Fatalf("SQM batch cannot be undone: %+v", items)
 	}
 }
+
+func init() { loadedWindow = 300 * time.Millisecond }
+
+// recordingSpeedClient counts the bytes asked for as load, so the test proves the loaded
+// pass puts real traffic on the link instead of pinging a zero-byte file.
+type recordingSpeedClient struct {
+	mu        sync.Mutex
+	downLoads int
+	upLoads   int
+}
+
+func (r *recordingSpeedClient) Download(_ context.Context, url string, limit int64) (int64, time.Duration, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if limit >= 10<<20 {
+		r.downLoads++
+	}
+	return limit, 50 * time.Millisecond, nil
+}
+func (r *recordingSpeedClient) Upload(_ context.Context, _ string, size int64) (int64, time.Duration, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.upLoads++
+	return size, 50 * time.Millisecond, nil
+}
+func (r *recordingSpeedClient) Latency(context.Context, string) (time.Duration, error) {
+	return 25 * time.Millisecond, nil
+}
+
+func TestLoadedLatencyRunsRealLoad(t *testing.T) {
+	t.Parallel()
+	c := &recordingSpeedClient{}
+	h := speedTestHost{Name: "x", Down: "https://x/__down?bytes=%d", Up: "https://x/up", Ping: "https://x/__down?bytes=0"}
+	d, err := loadedLatency(context.Background(), c, h)
+	if err != nil || d != 25*time.Millisecond {
+		t.Fatalf("loaded = %v, %v", d, err)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.downLoads == 0 || c.upLoads == 0 {
+		t.Fatalf("no sustained load: down=%d up=%d", c.downLoads, c.upLoads)
+	}
+}

@@ -24,6 +24,12 @@
   background: var(--surface-3);
   color: var(--text);
 }
+.ui-btn-secondary.active,
+.ui-btn-secondary.active:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
 /* tile: an unstyled clickable surface; the caller's className draws it (port cards) */
 .ui-btn-tile,
 .ui-btn-tile:hover {
@@ -188,6 +194,14 @@
 }
 .ui-controls-row:has(> .ui-field) > .ui-btn-sm {
   margin-top: calc(var(--row-label-h) + (var(--row-ctl-h) - 32px) / 2);
+}
+/* A plain tools row with a labelled field: line the button up with the control, not the label. */
+.tools:has(> .ui-field) {
+  --row-label-h: calc(var(--fs-label) * 1.45 + 5px);
+  --row-ctl-h: var(--ctl-h-md, 40px);
+}
+.tools:has(> .ui-field) > :not(.ui-field) {
+  margin-top: calc(var(--row-label-h) + (var(--row-ctl-h) - var(--ctl-h)) / 2);
 }
 .ui-field-label {
   min-width: 0;
@@ -1460,6 +1474,19 @@ details[open] > summary .ui-chev {
 }
 .ui-modal-body {
   padding: 16px 22px 22px;
+}
+/* Dialog action row (Confirm / Cancel). Lives in the kit, on tokens, so every dialog form gets
+   the same gap under its last field: the row never sits flush against an input. The layout
+   guard (rule q) fails any dialog button closer than --space-3 to a field above it. */
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+.modal-actions .primary {
+  min-width: 120px;
 }
 
 .ui-table-wrap {

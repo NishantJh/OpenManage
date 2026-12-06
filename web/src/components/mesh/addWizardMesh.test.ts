@@ -471,4 +471,23 @@ describe("AddWizardMeshStep & AddApWizard (MJ2)", () => {
     expect(joinStressHtml).toContain("Join Group 8 Extended Long Mesh Name 40 Chars");
     expect(joinStressHtml).toContain("Start a new mesh");
   });
+
+  it("join card explains mesh is Wi-Fi and says a cabled AP needs none", () => {
+    const base = {
+      device: newAp,
+      initialList: sampleList,
+      initialPhase: "join" as const,
+      onSkip: noop,
+      onComplete: noop,
+    };
+    const cabled = renderToStaticMarkup(
+      createElement(AddWizardMeshStep, { ...base, cablePresent: true }),
+    );
+    expect(cabled).toContain("over Wi-Fi");
+    expect(cabled).toContain("This access point is cabled, so it does not need a mesh");
+    const uncabled = renderToStaticMarkup(
+      createElement(AddWizardMeshStep, { ...base, cablePresent: false }),
+    );
+    expect(uncabled).not.toContain("is cabled, so it does not need");
+  });
 });

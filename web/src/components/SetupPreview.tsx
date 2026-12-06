@@ -6,7 +6,6 @@ import type { Device, MeshView } from "../types";
 import { Button, Callout, Card, Checkbox, Field, FlowShell, SecretOnceCard, TextInput } from "./ui";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 import SetupUndo, { setupUndoOffered } from "./SetupUndo";
-import { plainPlanValue, planTouchesWifi, planNeedsAck } from "./setupPlainValue";
 import WifiLinkFlow from "./mesh/WifiLinkFlow";
 import { apHasNoCable, wifiLinkGateOpen } from "./mesh/wifiLinkHelpers";
 
@@ -124,6 +123,43 @@ export function stageWord(status: string): string {
   }
 }
 
+const securityWords: Record<string, string> = {
+  psk2: "WPA2 password",
+  "psk2+ccmp": "WPA2 password (AES)",
+  "psk-mixed": "WPA2/WPA3 password",
+  sae: "WPA3 password",
+  "sae-mixed": "WPA2/WPA3 password",
+  owe: "Open encrypted (OWE)",
+  none: "Open (no password)",
+};
+
+const widthWords: Record<string, string> = {
+  HT20: "20 MHz",
+  HT40: "40 MHz",
+  VHT20: "20 MHz",
+  VHT40: "40 MHz",
+  VHT80: "80 MHz",
+  VHT160: "160 MHz",
+  HE20: "20 MHz (Wi-Fi 6)",
+  HE40: "40 MHz (Wi-Fi 6)",
+  HE80: "80 MHz (Wi-Fi 6)",
+  HE160: "160 MHz (Wi-Fi 6)",
+};
+
+// plainPlanValue turns a UCI value into the words a person reads in Simple mode. Expert keeps
+// the raw value.
+export function plainPlanValue(key: string, value: string): string {
+  if (key.endsWith(".disabled")) return value === "1" ? "Off" : "On";
+  if (key.endsWith(".encryption")) return securityWords[value] ?? value;
+  if (key.endsWith(".htmode")) return widthWords[value] ?? value;
+  if (
+    (key.endsWith(".ra") || key.endsWith(".dhcpv6") || key.endsWith(".ndp")) &&
+    value === "disabled"
+  )
+    return "Off";
+  return value;
+}
+
 export function groupItems(items: SetupItem[]): [string, SetupItem[]][] {
   const out: [string, SetupItem[]][] = [];
   for (const it of items) {
@@ -138,6 +174,7 @@ export default function SetupPreview({
   device,
   compact = false,
   inline = false,
+  simple = false,
   onDone,
   meshView: meshViewProp,
   hasCableLink,
@@ -149,6 +186,7 @@ export default function SetupPreview({
   device: Device;
   compact?: boolean;
   inline?: boolean;
+  simple?: boolean;
   onDone?: () => void;
   meshView?: MeshView | null;
   hasCableLink?: boolean;
@@ -283,8 +321,7 @@ export default function SetupPreview({
         {
           ...answers.current,
           skip: Object.keys(off).filter((k) => off[k]),
-          // The checkbox is hidden when only the name changes; the server still wants the flag.
-          acknowledge_disruption: ack || !planNeedsAck(view?.plan.items ?? [], off),
+          acknowledge_disruption: ack,
         },
         "Could not start the setup",
       );
@@ -447,9 +484,21 @@ export default function SetupPreview({
                   label={
                     <span>
                       {it.label}:{" "}
-                      <b>{it.sealed ? "asked when applying" : plainPlanValue(it.key, it.after)}</b>
+                      <b>
+                        {it.sealed
+                          ? "asked when applying"
+                          : simple
+                            ? plainPlanValue(it.key, it.after)
+                            : it.after}
+                      </b>
                       {it.before && !it.sealed && (
-                        <span className="muted"> (now {plainPlanValue(it.key, it.before)})</span>
+                        <span className="muted">
+                          {it.before === it.after
+                            ? " (unchanged)"
+                            : simple
+                              ? ` (was ${plainPlanValue(it.key, it.before)})`
+                              : ` (now ${it.before})`}
+                        </span>
                       )}
                     </span>
                   }
@@ -474,23 +523,15 @@ export default function SetupPreview({
               Go back and type your router's address.
             </Callout>
           )}
-          {planTouchesWifi(view.plan.items, off) && (
-            <Callout tone="warn" title="Wi-Fi restarts">
-              Phones and computers on this access point's Wi-Fi reconnect once. A new password is
-              made for each new network and shown to you once.
-            </Callout>
-          )}
-          {planNeedsAck(view.plan.items, off) && (
-            <Checkbox
-              checked={ack}
-              onChange={setAck}
-              label={
-                planTouchesWifi(view.plan.items, off)
-                  ? "I understand the Wi-Fi restarts and devices reconnect"
-                  : "I understand the network restarts briefly and devices reconnect"
-              }
-            />
-          )}
+          <Callout tone="warn" title="Wi-Fi restarts">
+            Phones and computers on this access point's Wi-Fi reconnect once. A new password is made
+            for each new network and shown to you once.
+          </Callout>
+          <Checkbox
+            checked={ack}
+            onChange={setAck}
+            label="I understand the Wi-Fi restarts and devices reconnect"
+          />
           {error && <Callout tone="error">{error}</Callout>}
           <div className="modal-actions">
             <Button onClick={() => setStep(1)}>Back</Button>
@@ -498,10 +539,7 @@ export default function SetupPreview({
               variant="primary"
               busy={busy}
               disabled={
-                (planNeedsAck(view.plan.items, off) && !ack) ||
-                kept === 0 ||
-                view.plan.blocked.length > 0 ||
-                view.plan.needs.length > 0
+                !ack || kept === 0 || view.plan.blocked.length > 0 || view.plan.needs.length > 0
               }
               onClick={() => void apply()}
             >

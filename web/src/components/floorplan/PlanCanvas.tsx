@@ -31,6 +31,7 @@ import type { PanZoom } from "./usePanZoom";
 import type { Unit } from "./units";
 import type { Dot, DragKind, Guides, ImgView, WiredFocus } from "./geometry";
 import type { Draft, Sel, Tool, WallDraft } from "./useDragEdit";
+import { canDragPlanImage } from "./editorMode";
 type StartFn = (e: React.PointerEvent, kind: DragKind, key: string, ox: number, oy: number) => void;
 
 // A hover card placed at a point of the plan (fx, fy are fractions of the canvas).
@@ -346,7 +347,10 @@ export default function PlanCanvas({
                   height={P(10)}
                   rx={P(2)}
                   className="fp-handle show img"
-                  onPointerDown={(e) => ed.start(e, "cropa", "crop", 0, 0)}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    ed.start(e, "cropa", "crop", 0, 0);
+                  }}
                 >
                   <title>Drag to move the top-left edge of the crop</title>
                 </rect>
@@ -357,7 +361,10 @@ export default function PlanCanvas({
                   height={P(10)}
                   rx={P(2)}
                   className="fp-handle show img"
-                  onPointerDown={(e) => ed.start(e, "cropb", "crop", 0, 0)}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    ed.start(e, "cropb", "crop", 0, 0);
+                  }}
                 >
                   <title>Drag to move the bottom-right edge of the crop</title>
                 </rect>
@@ -371,7 +378,12 @@ export default function PlanCanvas({
                   height={img.h}
                   overflow="hidden"
                   className="fp-plan-image"
-                  onPointerDown={(e) => adjust && ed.start(e, "image", "img", img.x, img.y)}
+                  onPointerDown={(e) => {
+                    if (canDragPlanImage({ adjust, cropping, tool })) {
+                      e.stopPropagation();
+                      ed.start(e, "image", "img", img.x, img.y);
+                    }
+                  }}
                 >
                   <image
                     href={"/api/floor-plan/image?v=" + (img.version ?? "")}
@@ -399,7 +411,10 @@ export default function PlanCanvas({
                       height={P(10)}
                       rx={P(2)}
                       className="fp-handle show img"
-                      onPointerDown={(e) => ed.start(e, "imgsize", "img", 0, 0)}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        ed.start(e, "imgsize", "img", 0, 0);
+                      }}
                     >
                       <title>Drag to scale the image</title>
                     </rect>
