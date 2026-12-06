@@ -21,6 +21,7 @@ var (
 		"/api/network/vlan2/mdns/preview":                !vlan2Unlocked,
 		"/api/network/vlan2/ap-guest/preview":            !vlan2Unlocked,
 		"/api/network/vlan2/runs":                        !vlan2Unlocked,
+		"/api/network/vlan2/mdns/install-avahi":          !vlan2Unlocked,
 		"/api/network/vlan2/runs/{x}/apply":              !vlan2Unlocked,
 		"/api/network/vlan2/runs/{x}/undo":               !vlan2Unlocked,
 		"/api/guest-bot/devices":                         !guestBotCreateUnlocked,

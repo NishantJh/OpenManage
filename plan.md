@@ -181,3 +181,4 @@ Old plan.md section numbers stay valid for existing references, including code c
 - Home Retry fix 2026-12-06 (fix/home-retry-checks): Retry forces a re-run with busy + result, failed checks show a plain reason, firmware check timeout 3 s to 8 s, `scripts/ui-retry-guard.mjs` dead-button guard in CI. Lab UI check pending.
 - Docs gate status fixed to code 2026-12-06 (docs/fix-feature-status): guest Wi-Fi on; bot-create, VLAN phase 2, swconfig, router setup closed.
 - Home Retry fix 2026-12-06 (fix/home-retry-checks): Retry forces a re-run with busy + result, failed checks show a plain reason, firmware check timeout 3 s to 8 s, `scripts/ui-retry-guard.mjs` dead-button guard in CI. Lab UI check pending.
+- VLAN2 Majors fixed 2026-12-06 (fix/vlan2-majors): runs + Undo restored after reload, Install avahi button, no duplicate mDNS rule, V10 works on DHCP-LAN AP, wwan uplink preferred; undo needs a tick. Lab retest then gate flip pending.

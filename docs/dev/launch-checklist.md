@@ -8,7 +8,7 @@ Rule (owner, 2026-11-25): before launch finish UI leftovers, Map, VLAN phase 2, 
 - Built and merged, dark: VLAN V8-V10, B3a/B3b, E4, AO0-AO7 + easy AP setup (AE1-AE4), OB3-OB6, DFS + India IN1-IN3, mesh join MJ1-MJ3, mesh apply LM1-LM4, Map M1-M6, PWA, Go test speed phase 2.
 - `guestBotCreateUnlocked` OPEN 2026-12-06: lab UI e2e passed (opt-in, create, list, Remove now, kill switch, 5/h, 24 h and 4 h expiry); F1 menu clip and F2 late-run-after-resume fixed. Real Telegram not tested (fake server); 4 h keep-with-guest (E3) not run.
 - Gates open 2026-12-03 (lab PASS): `wifiLinkUnlocked` (L12), `apSpeedUnlocked` (L16), `liveFlowsUnlocked` (L5). Map has no gate (live).
-- Gates closed (checked against `cmd/openmanage/*_gate.go`, 2026-12-06): `routerSetupUnlocked`, `swconfigUnlocked`, `vlan2Unlocked`. Open: `guestBotCreateUnlocked` (2026-12-06), `apOnlyUnlocked` (2026-12-06), `dfsUnlocked` (2026-12-05), `sqmUnlocked` and `meshJoinUnlocked` (2026-12-03). `vlan2Unlocked` stays closed: V9 retest ok, V10 guest zone never lab-passed (undo fix PR 994 unmerged, retest pending).
+- Gates closed (checked against `cmd/openmanage/*_gate.go`, 2026-12-06): `routerSetupUnlocked`, `swconfigUnlocked`, `vlan2Unlocked`. Open: `guestBotCreateUnlocked` (2026-12-06), `apOnlyUnlocked` (2026-12-06), `dfsUnlocked` (2026-12-05), `sqmUnlocked` and `meshJoinUnlocked` (2026-12-03). `vlan2Unlocked` stays closed: V9 retest ok, lab UI e2e 2026-12-06 found 4 Majors (fixed in fix/vlan2-majors, retest pending).
 - Lab 2026-11-29: L2 FAIL (India DFS), L4 FAIL, L11 FAIL, L3 PASS; L12 PASS with bugs (2026-12-01); L1 steps 4 and 9, L5-L10, L15 not run.
 - Open PRs: #897 (VLAN follow-ups, ours), dependabot #906-#908, old draft #21.
 
