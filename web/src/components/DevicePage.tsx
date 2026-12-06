@@ -76,7 +76,6 @@ import {
 } from "./ui";
 import { bytesText } from "./ui/format";
 import { firmwareReadyFromAttention } from "./deviceFirmwareReady";
-import { showWifiAbsentCard } from "./wifiAbsent";
 
 const tabs: { key: DeviceTab; label: string; icon: ReactNode }[] = [
   { key: "overview", label: "Overview", icon: <LayoutDashboard size={16} /> },
@@ -157,7 +156,6 @@ export default function DevicePage({
   const sharedUsage = useSharedUsage();
   const usage = (sharedUsage?.interfaces ?? []).filter((i) => i.device_id === device?.id);
   const [usageClients, setUsageClients] = useState<ClientUsage[]>([]);
-  const usageEnabled = sharedUsage?.enabled ?? false;
   const [checks, setChecks] = useState<MonitoringCheck[]>([]);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
   const phone = useMediaQuery(PHONE_QUERY);
@@ -330,14 +328,9 @@ export default function DevicePage({
     }
   }
   const connectedRows = [...wifiRows, ...wiredRows];
-  const radioCount = usage.filter((i) => i.kind === "wifi").length;
-  const showWifiCard =
-    role === "admin" &&
-    showWifiAbsentCard({
-      wifiAbsent: device.wifi_absent,
-      radiosKnown: usageEnabled && usage.length > 0,
-      radios: radioCount,
-    });
+  // Any device the admin manages may be marked as not using Wi-Fi; the choice always stays reachable,
+  // whatever the last poll saw (a router can have radios and still not use them).
+  const showWifiCard = role === "admin";
   const readyUpdate = firmwareReadyFromAttention(attentionItems, device.id);
   const compactHeader = tab === "settings";
   const readSource =
@@ -486,7 +479,9 @@ export default function DevicePage({
                   ...(showWifiCard
                     ? [
                         {
-                          label: device.wifi_absent ? "Show Wi-Fi warnings" : "Hide Wi-Fi warnings",
+                          label: device.wifi_absent
+                            ? "Show Wi-Fi warnings"
+                            : "No Wi-Fi used: hide Wi-Fi warnings",
                           onSelect: () => onSetWifiAbsent(device, !device.wifi_absent),
                         },
                       ]

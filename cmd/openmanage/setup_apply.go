@@ -167,10 +167,6 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid setup request")
 		return
 	}
-	if !in.AcknowledgeDisruption {
-		writeError(w, http.StatusBadRequest, "tick the confirmation: the Wi-Fi restarts and devices on it reconnect")
-		return
-	}
 	var deviceRole, name string
 	if err := a.db.QueryRow(r.Context(), `SELECT role,name FROM devices WHERE id=$1`, id).Scan(&deviceRole, &name); err != nil {
 		writeError(w, http.StatusNotFound, "device not found")
@@ -214,6 +210,7 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.FullWpad = in.FullWpad || fullWpad
+	in.WifiAbsent = a.deviceWifiAbsent(ctx, id)
 	if in.GatewayDNS == "" {
 		in.GatewayDNS = a.routerAddress(ctx, cfg, in.Address)
 	}
@@ -235,6 +232,10 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 	skip := map[string]bool{}
 	for _, k := range in.Skip {
 		skip[k] = true
+	}
+	if !in.AcknowledgeDisruption && planNeedsAck(plan.Items, skip) {
+		writeError(w, http.StatusBadRequest, "tick the confirmation: the Wi-Fi restarts and devices on it reconnect")
+		return
 	}
 	stages := splitSetupPlan(cfg, plan.Items, skip)
 	changes := len(stages.Device) + len(stages.Networks) + len(stages.Address) + len(stages.Secrets) + len(stages.NetworkSecrets)
@@ -550,6 +551,7 @@ func (a *app) setupLeftovers(ctx context.Context, deviceID, role string, in setu
 		return nil, "could not read the stored packages"
 	}
 	in.FullWpad = in.FullWpad || fullWpad
+	in.WifiAbsent = a.deviceWifiAbsent(ctx, deviceID)
 	if in.GatewayDNS == "" {
 		in.GatewayDNS = a.routerAddress(ctx, cfg, in.Address)
 	}
@@ -685,4 +687,15 @@ func (a *app) recordSetupUndone(ctx context.Context, userID, deviceID string, un
 	if insertAuditEvent(ctx, tx, userID, "device.setup.undone", "device", deviceID, map[string]any{"run_id": runID}) == nil {
 		_ = tx.Commit(ctx)
 	}
+}
+
+// planNeedsAck is true when a ticked plan item changes more than the host name; then the network or
+// Wi-Fi restarts and the person must agree to it. A plan that only renames needs no confirmation.
+func planNeedsAck(items []setupItem, skip map[string]bool) bool {
+	for _, it := range items {
+		if !skip[it.Key] && !strings.HasPrefix(it.Key, "system.") {
+			return true
+		}
+	}
+	return false
 }

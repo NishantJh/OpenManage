@@ -6,6 +6,7 @@ import type { Device, MeshView } from "../types";
 import { Button, Callout, Card, Checkbox, Field, FlowShell, SecretOnceCard, TextInput } from "./ui";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 import SetupUndo, { setupUndoOffered } from "./SetupUndo";
+import { plainPlanValue, planTouchesWifi, planNeedsAck } from "./setupPlainValue";
 import WifiLinkFlow from "./mesh/WifiLinkFlow";
 import { apHasNoCable, wifiLinkGateOpen } from "./mesh/wifiLinkHelpers";
 
@@ -444,8 +445,11 @@ export default function SetupPreview({
                   onChange={(v) => setOff({ ...off, [it.key]: !v })}
                   label={
                     <span>
-                      {it.label}: <b>{it.sealed ? "asked when applying" : it.after}</b>
-                      {it.before && !it.sealed && <span className="muted"> (now {it.before})</span>}
+                      {it.label}:{" "}
+                      <b>{it.sealed ? "asked when applying" : plainPlanValue(it.key, it.after)}</b>
+                      {it.before && !it.sealed && (
+                        <span className="muted"> (now {plainPlanValue(it.key, it.before)})</span>
+                      )}
                     </span>
                   }
                   help={it.reason}
@@ -469,15 +473,23 @@ export default function SetupPreview({
               Go back and type your router's address.
             </Callout>
           )}
-          <Callout tone="warn" title="Wi-Fi restarts">
-            Phones and computers on this access point's Wi-Fi reconnect once. A new password is made
-            for each new network and shown to you once.
-          </Callout>
-          <Checkbox
-            checked={ack}
-            onChange={setAck}
-            label="I understand the Wi-Fi restarts and devices reconnect"
-          />
+          {planTouchesWifi(view.plan.items, off) && (
+            <Callout tone="warn" title="Wi-Fi restarts">
+              Phones and computers on this access point's Wi-Fi reconnect once. A new password is
+              made for each new network and shown to you once.
+            </Callout>
+          )}
+          {planNeedsAck(view.plan.items, off) && (
+            <Checkbox
+              checked={ack}
+              onChange={setAck}
+              label={
+                planTouchesWifi(view.plan.items, off)
+                  ? "I understand the Wi-Fi restarts and devices reconnect"
+                  : "I understand the network restarts briefly and devices reconnect"
+              }
+            />
+          )}
           {error && <Callout tone="error">{error}</Callout>}
           <div className="modal-actions">
             <Button onClick={() => setStep(1)}>Back</Button>
@@ -485,7 +497,10 @@ export default function SetupPreview({
               variant="primary"
               busy={busy}
               disabled={
-                !ack || kept === 0 || view.plan.blocked.length > 0 || view.plan.needs.length > 0
+                (planNeedsAck(view.plan.items, off) && !ack) ||
+                kept === 0 ||
+                view.plan.blocked.length > 0 ||
+                view.plan.needs.length > 0
               }
               onClick={() => void apply()}
             >

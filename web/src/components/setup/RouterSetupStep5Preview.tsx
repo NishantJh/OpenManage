@@ -3,6 +3,7 @@ import type { Device, RouterSetupProbe } from "../../types";
 import { Button, Callout, Checkbox, Disclosure, Field, StatusPill, TextInput } from "../ui";
 import { groupItems } from "../SetupPreview";
 import type { SetupPlanView } from "../SetupPreview";
+import { plainPlanValue } from "../setupPlainValue";
 import { canApplyRouterSetup, summarizePlanGroup } from "./routerSetupHelpers";
 
 export default function RouterSetupStep5Preview({
@@ -113,8 +114,14 @@ export default function RouterSetupStep5Preview({
                 <li key={it.key}>
                   <span>{it.label}</span>
                   <span className="router-diff-val">
-                    {it.before && !it.sealed && <del className="muted">{it.before}</del>}
-                    <b>{it.sealed ? "Configured securely at apply" : it.after}</b>
+                    {it.before && !it.sealed && (
+                      <del className="muted">{plainPlanValue(it.key, it.before)}</del>
+                    )}
+                    <b>
+                      {it.sealed
+                        ? "Configured securely at apply"
+                        : plainPlanValue(it.key, it.after)}
+                    </b>
                   </span>
                 </li>
               ))}
@@ -138,7 +145,8 @@ export default function RouterSetupStep5Preview({
                 onChange={(checked) => onToggleItem(it.key, checked)}
                 label={
                   <span>
-                    {it.label}: <b>{it.sealed ? "applied securely" : it.after}</b>
+                    {it.label}:{" "}
+                    <b>{it.sealed ? "applied securely" : plainPlanValue(it.key, it.after)}</b>
                   </span>
                 }
                 help={it.reason}
