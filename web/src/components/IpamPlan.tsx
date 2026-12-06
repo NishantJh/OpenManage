@@ -92,6 +92,8 @@ export default function IpamPlanPanel({
   const roles = plan?.roles ?? [],
     proposals = plan?.proposals ?? [];
   const hostname = (ip: string) => addresses.find((a) => a.ip === ip)?.hostname ?? "";
+  // Admins get the full MAC on the address row; everyone else keeps the masked hint.
+  const macOf = (ip: string, hint: string) => addresses.find((a) => a.ip === ip)?.macs?.[0] ?? hint;
   return (
     <div className="ipam-plan">
       <div className="section-head ipam-gap-6">
@@ -217,7 +219,7 @@ export default function IpamPlanPanel({
                 render: (p) => (
                   <>
                     {hostname(p.current_ip) || <span className="muted">no name</span>}{" "}
-                    <code>{p.mac_hint}</code>
+                    <code>{macOf(p.current_ip, p.mac_hint)}</code>
                   </>
                 ),
               },

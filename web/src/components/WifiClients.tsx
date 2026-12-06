@@ -65,7 +65,7 @@ export default function WifiClients({ devices }: { devices: Device[] }) {
             render: (c) => (
               <div>
                 <b>{c.label || c.name || "Unnamed device"}</b>
-                <small className="muted mono">{c.mac_hint}</small>
+                <small className="muted mono">{c.mac ?? c.mac_hint}</small>
                 {c.label && <UserFactLine kind="client" id={c.id} />}
               </div>
             ),

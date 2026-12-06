@@ -57,6 +57,9 @@ type dhcpHostView struct {
 	Name     string   `json:"name"`
 	IP       string   `json:"ip"`
 	MACHints []string `json:"mac_hints"`
+	// MACs are the full addresses. Reservation changes are write operations, which only
+	// administrators may run or list, so the admin sees what LuCI shows.
+	MACs []string `json:"macs,omitempty"`
 }
 
 type dhcpReservationRecord struct {
@@ -93,7 +96,7 @@ func hostView(v *dhcpHostValues) *dhcpHostView {
 	if v == nil {
 		return nil
 	}
-	return &dhcpHostView{Name: v.Name, IP: v.IP, MACHints: maskedHints(v.MACs)}
+	return &dhcpHostView{Name: v.Name, IP: v.IP, MACHints: maskedHints(v.MACs), MACs: v.MACs}
 }
 
 func sealReservation(key []byte, deviceID string, plan reservationPlan) (string, error) {

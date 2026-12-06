@@ -51,12 +51,12 @@ func TestReservationPreviewIsStoredSealedAndAudited(t *testing.T) {
 		t.Fatalf("setting %q audit %s", setting, audit)
 	}
 
-	// The history lists it with masked MACs; other config-change lists keep working.
+	// The history lists it with the full MAC for the admin (like LuCI); other config-change lists keep working.
 	rr := httptest.NewRecorder()
 	req := userRequest(http.MethodGet, "/x", "", "admin")
 	req.SetPathValue("id", deviceID)
 	a.listDHCPReservationChanges(rr, req)
-	if rr.Code != http.StatusOK || strings.Contains(strings.ToLower(rr.Body.String()), "aa:bb:cc:dd:ee:ff") || !strings.Contains(rr.Body.String(), "secret-cam") {
+	if rr.Code != http.StatusOK || !strings.Contains(strings.ToLower(rr.Body.String()), "aa:bb:cc:dd:ee:ff") || !strings.Contains(rr.Body.String(), "secret-cam") {
 		t.Fatalf("history %d %s", rr.Code, rr.Body.String())
 	}
 	for name, h := range map[string]http.HandlerFunc{"batches": a.listConfigChangeBatches} {

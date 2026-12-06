@@ -730,6 +730,7 @@ func ipamForRole(v ipamView, role string) ipamView {
 		out.Conflicts = make([]ipamConflict, len(v.Conflicts))
 		for i, c := range v.Conflicts {
 			c.Fix = nil // the guided fix is a reservation change: administrators only
+			c.MACs = nil
 			out.Conflicts[i] = c
 		}
 	}
