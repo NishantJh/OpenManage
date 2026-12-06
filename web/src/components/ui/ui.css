@@ -3614,3 +3614,45 @@ details.table-card > .ui-table-wrap {
     height: 44px;
   }
 }
+
+/* Ping sweep result: on a phone each row becomes a card, so there is no sideways scroll. */
+@media (max-width: 760px) {
+  .sweep-result .ui-table {
+    min-width: 0;
+  }
+  .sweep-result .ui-table thead {
+    display: none;
+  }
+  .sweep-result .ui-table,
+  .sweep-result .ui-table tbody,
+  .sweep-result .ui-table tr,
+  .sweep-result .ui-table td {
+    display: block;
+    width: 100%;
+  }
+  .sweep-result .ui-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .sweep-result .ui-table tr:last-child {
+    border-bottom: 0;
+  }
+  .sweep-result .ui-table td {
+    width: auto;
+    padding: 0;
+    border: 0;
+    color: var(--text-2);
+  }
+  .sweep-result .ui-table td.sweep-ip {
+    font-weight: 600;
+    color: var(--text);
+  }
+  .sweep-result .ui-table td.sweep-mac {
+    flex: 1 1 100%;
+    order: 3;
+  }
+}

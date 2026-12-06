@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sweepLabel } from "./IpamApOnlyTools";
+import { sweepLabel, sweepMaker } from "./IpamApOnlyTools";
 
 describe("sweepLabel", () => {
   it("shows the imported name and masked MAC", () => {
@@ -13,5 +13,13 @@ describe("sweepLabel", () => {
       "192.168.2.10 (aa:bb:cc:••:••:••)",
     );
     expect(sweepLabel({ ip: "192.168.2.11" })).toBe("192.168.2.11");
+  });
+});
+
+describe("sweepMaker", () => {
+  it("names the maker, or says why there is none", () => {
+    expect(sweepMaker({ ip: "192.168.1.6", vendor: "Apple" })).toBe("Apple");
+    expect(sweepMaker({ ip: "192.168.1.12", private: true })).toBe("Private Wi-Fi address");
+    expect(sweepMaker({ ip: "192.168.1.149" })).toBe("Unknown");
   });
 });

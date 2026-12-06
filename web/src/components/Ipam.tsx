@@ -83,7 +83,7 @@ export function apOnlyReservationCandidates(addresses: IpamAddress[]) {
     .map((a) => ({
       ip: a.ip,
       name: a.hostname || a.label || a.name_suggestion || a.device_guess || "Unnamed device",
-      mac: a.mac_hint || "—",
+      mac: a.macs?.[0] ?? (a.mac_hint || "—"),
       subnet: a.subnet,
     }));
 }

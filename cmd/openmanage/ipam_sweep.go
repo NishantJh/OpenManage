@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -53,7 +54,13 @@ func sweepCommand(base string) string {
 type ipamSweepAddress struct {
 	IP      string `json:"ip"`
 	MACHint string `json:"mac_hint"`
-	Name    string `json:"name,omitempty"`
+	// MAC is the full address. The sweep is admin only, so the admin sees what LuCI shows.
+	MAC string `json:"mac"`
+	// Vendor is the maker from the address prefix; empty for a private (random) address.
+	Vendor  string `json:"vendor,omitempty"`
+	Private bool   `json:"private,omitempty"`
+	// Name is what OpenManage already knows for this address (reservation, lease, device).
+	Name string `json:"name,omitempty"`
 }
 
 type ipamSweepResult struct {
@@ -64,7 +71,7 @@ type ipamSweepResult struct {
 
 // filterSweepNeighbours keeps only addresses inside the swept /24. /proc/net/arp covers
 // every interface on the device, so the answer must not leak another subnet.
-func filterSweepNeighbours(neigh map[string]string, subnet string) []ipamSweepAddress {
+func filterSweepNeighbours(neigh map[string]string, subnet string, names map[string]string) []ipamSweepAddress {
 	_, n, err := net.ParseCIDR(subnet)
 	if err != nil {
 		return nil
@@ -75,11 +82,20 @@ func filterSweepNeighbours(neigh map[string]string, subnet string) []ipamSweepAd
 		if parsed == nil || !n.Contains(parsed) {
 			continue
 		}
-		out = append(out, ipamSweepAddress{IP: ip, MACHint: maskMAC(mac)})
+		nm, ok := normalizeMAC(mac)
+		if !ok {
+			continue
+		}
+		row := ipamSweepAddress{IP: ip, MACHint: maskMAC(nm), MAC: nm, Private: isPrivateMAC(nm), Name: names[ip]}
+		if !row.Private {
+			row.Vendor = planOUIMaker[nm[:8]]
+		}
+		out = append(out, row)
 		if len(out) >= ipamSweepMax {
 			break
 		}
 	}
+	sort.Slice(out, func(i, j int) bool { return ipSortKey(out[i].IP) < ipSortKey(out[j].IP) })
 	return out
 }
 
@@ -147,25 +163,31 @@ func (a *app) runIPAMSweep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	obs := parseVLANObservation(res.Output)
-	out := ipamSweepResult{Subnet: in.Subnet, DeviceID: in.DeviceID, Addresses: filterSweepNeighbours(obs.Neighbours, in.Subnet)}
-	// Imported lease names (AO7) are a name source only; join them onto the sweep line.
+	out := ipamSweepResult{Subnet: in.Subnet, DeviceID: in.DeviceID, Addresses: filterSweepNeighbours(obs.Neighbours, in.Subnet, a.sweepKnownNames(r.Context()))}
+	// Imported lease names (AO7) are a name source only; fill any address still unnamed.
 	if len(out.Addresses) > 0 {
 		ips := make([]string, 0, len(out.Addresses))
-		for _, a := range out.Addresses {
-			ips = append(ips, a.IP)
+		for _, addr := range out.Addresses {
+			if addr.Name == "" {
+				ips = append(ips, addr.IP)
+			}
 		}
-		names := map[string]string{}
-		if rows, err := a.db.Query(r.Context(), `SELECT ip, hostname FROM imported_leases WHERE hostname <> '' AND ip = ANY($1::text[])`, ips); err == nil {
-			for rows.Next() {
-				var ip, name string
-				if rows.Scan(&ip, &name) == nil {
-					names[ip] = name
+		if len(ips) > 0 {
+			names := map[string]string{}
+			if rows, err := a.db.Query(r.Context(), `SELECT ip, hostname FROM imported_leases WHERE hostname <> '' AND ip = ANY($1::text[])`, ips); err == nil {
+				for rows.Next() {
+					var ip, name string
+					if rows.Scan(&ip, &name) == nil {
+						names[ip] = name
+					}
+				}
+				rows.Close()
+			}
+			for i := range out.Addresses {
+				if out.Addresses[i].Name == "" {
+					out.Addresses[i].Name = names[out.Addresses[i].IP]
 				}
 			}
-			rows.Close()
-		}
-		for i := range out.Addresses {
-			out.Addresses[i].Name = names[out.Addresses[i].IP]
 		}
 	}
 	user := r.Context().Value(userContextKey).(authUser)
@@ -197,4 +219,24 @@ func apDHCPSubnet(cfg uciConfig, address string) string {
 		return ""
 	}
 	return ip.To4().Mask(net.CIDRMask(24, 32)).String() + "/24"
+}
+
+// sweepKnownNames maps an address to the name OpenManage already has for it. Best effort:
+// without a name the table still shows the address, MAC and maker.
+func (a *app) sweepKnownNames(ctx context.Context) map[string]string {
+	out := map[string]string{}
+	in, status, _ := a.loadIPAMInputs(ctx)
+	if status != 0 {
+		return out
+	}
+	for _, row := range buildIPAMView(in).Addresses {
+		name := row.Hostname
+		if name == "" {
+			name = row.Label
+		}
+		if name != "" {
+			out[row.IP] = name
+		}
+	}
+	return out
 }

@@ -66,9 +66,12 @@ func TestFilterSweepNeighbours(t *testing.T) {
 		"10.0.0.5":     "aa:bb:cc:00:00:03",
 		"not-an-ip":    "aa:bb:cc:00:00:04",
 	}
-	got := filterSweepNeighbours(neigh, "192.168.1.0/24")
+	got := filterSweepNeighbours(neigh, "192.168.1.0/24", map[string]string{"192.168.1.5": "Printer"})
 	if len(got) != 2 {
 		t.Fatalf("addresses = %+v", got)
+	}
+	if got[0].IP != "192.168.1.5" || got[0].MAC != "aa:bb:cc:00:00:01" || got[0].Name != "Printer" || got[1].IP != "192.168.1.99" {
+		t.Fatalf("want full MAC, known name, sorted by IP: %+v", got)
 	}
 	for _, a := range got {
 		if !strings.HasPrefix(a.IP, "192.168.1.") {

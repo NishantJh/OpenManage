@@ -178,3 +178,5 @@ Opus review of this plan against settings-full, one-button-setup, device-data, u
 ## Lab findings 2026-12-06 (AX23, UI)
 
 Sweep on a DHCP-client AP uses the address the AP is managed at (its /24), and the UI prefills it. A device whose `network.lan.proto` is `dhcp` is never judged a router, so stock `wan`/`wan6` sections do not block AP-only mode. The sweep pauses 1 s after every 20 pings (BusyBox `sleep` takes whole seconds). Lease import still untested.
+
+**Sweep result table (2026-12-06).** `POST /api/ipam/sweep` (admin only) returns, per answering address, `mac` (full, like LuCI), `mac_hint`, `vendor` (OUI maker, empty for private addresses), `private` and `name` (what the Addresses view already knows), sorted by IP. The Addresses "Find devices" card shows a kit table (Address, MAC, Name, Maker); on a phone each row is a card. Images: `designs/ui-v3/sweep-table/`. The Addresses copy list and Address plan proposals also show the admin full MAC. Still masked for admins (full MAC not stored): Automatic log, conflict hints, reservation history.
