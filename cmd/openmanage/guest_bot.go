@@ -194,6 +194,9 @@ func (a *app) runGuestBotPoller(ctx context.Context, destinationID string, handl
 	defer a.guestBot.forget(destinationID, handle)
 	client := newGuestBotClient()
 	var offset int64
+	// Commands sent before this poller started (for example while the kill switch was on)
+	// are dropped, never run late. A little grace covers clock skew with Telegram.
+	startedAt := time.Now().Add(-5 * time.Second).Unix()
 	backoff := guestBotRetryStart
 	for {
 		token, roles, keyText, err := a.loadGuestBotDestination(ctx, destinationID)
@@ -234,6 +237,9 @@ func (a *app) runGuestBotPoller(ctx context.Context, destinationID string, handl
 		for _, u := range updates {
 			if u.UpdateID >= offset {
 				offset = u.UpdateID + 1
+			}
+			if u.Message != nil && u.Message.Date < startedAt {
+				continue
 			}
 			a.handleGuestBotUpdate(ctx, destinationID, token, roles, keyText, client, u)
 		}

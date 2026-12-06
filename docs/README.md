@@ -35,7 +35,7 @@ For developers, the [API reference](api.md) lists every route.
 
 ## Built, but switched off for now
 
-These features are finished in code. They stay off until they pass a test on real hardware through the web interface: bot-created guest networks (`guestBotCreateUnlocked`), VLAN phase 2 (mDNS reflector and AP guest zone, `vlan2Unlocked`), VLAN switch configuration (`swconfigUnlocked`), and router setup from scratch (`routerSetupUnlocked`). Guest Wi-Fi itself (QR codes, shared guest network, temporary guest keys) is on. Design notes are in [dev/design/](dev/design/).
+These features are finished in code. They stay off until they pass a test on real hardware through the web interface: VLAN phase 2 (mDNS reflector and AP guest zone, `vlan2Unlocked`), VLAN switch configuration (`swconfigUnlocked`), and router setup from scratch (`routerSetupUnlocked`). Guest Wi-Fi itself (QR codes, shared guest network, temporary guest keys) is on. Design notes are in [dev/design/](dev/design/).
 
 ## Contributors
 

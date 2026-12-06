@@ -229,7 +229,7 @@ func (a *app) runGuestBotCreate(ctx context.Context, destinationID, token string
 		reply("The guest network is up, but the QR code could not be generated.")
 		return "sent", int(guestBotCreateMaxLife / time.Second)
 	}
-	caption := "Guest Wi-Fi: " + run.SSID + " on " + device.Name + ". Works for up to 24 hours, or 4 hours after the last guest leaves."
+	caption := "Guest Wi-Fi: " + run.SSID + " on " + device.Name + ". Works for up to 24 hours."
 	if keyText {
 		caption += "\nPassword: " + pass
 	}
