@@ -5,15 +5,6 @@ scanFromRecords # G10, wired later (Wi-Fi advisor)
 app.loadStoredScan # G10, wired later (Wi-Fi advisor)
 swconfigHasARL # G11 helper of the probe, not used by the wired shell read
 swconfigARLCommand # G11 helper of the probe, not used by the wired shell read
-parseLLDPNeighbours # G12, wired later (Connections LLDP evidence)
-matchLLDPPeer # G12, wired later (Connections LLDP evidence)
-lldpText # G12 helper of the parser above
-lldpInterfaces # G12 helper of the parser above
-lldpObjects # G12 helper of the parser above
-lldpPeersFor # G12 helper of the parser above
-lldpID # G12 helper of the parser above
-lldpIDType # G12 helper of the parser above
-lldpMacs # G12 helper of the parser above
 loadLinks # C1, wired later (C3 links API)
 addLinkEvidence # C1, wired later (C3 polls write evidence)
 PlanSwconfigVLAN # V8, wired after a swconfig lab device
