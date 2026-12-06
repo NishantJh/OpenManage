@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Activity, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
-import type { Role, UsageFlowsView } from "../types";
+import { readDevicesNow } from "../stateRefresh";
+import type { Device, Role, UsageFlowsView } from "../types";
 import { bytesText } from "./ui/format";
 import {
   Button,
@@ -33,6 +34,8 @@ export type LiveConnectionsCardProps = {
   className?: string;
   initialState?: LiveConnectionsState;
   initialExpanded?: string[];
+  devices?: Device[];
+  onAddRouter?: () => void;
 };
 
 const FLOWS_ENDPOINT = "/api/usage/flows";
@@ -46,6 +49,8 @@ export default function LiveConnectionsCard({
   className = "",
   initialState,
   initialExpanded = [],
+  devices = [],
+  onAddRouter,
 }: LiveConnectionsCardProps) {
   const [state, setState] = useState<LiveConnectionsState>(initialState ?? { phase: "idle" });
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(initialExpanded));
@@ -86,6 +91,13 @@ export default function LiveConnectionsCard({
     setState(next);
   }
 
+  // The same device read every Refresh button uses, then the live view again.
+  async function readRouter() {
+    await readDevicesNow();
+    await showNow();
+  }
+
+  const hasRouter = devices.some((d) => d.role === "router");
   const headerAction =
     state.phase === "idle" ? undefined : (
       <Button
@@ -145,6 +157,9 @@ export default function LiveConnectionsCard({
           data={currentData}
           expanded={expanded}
           onToggle={(key) => setExpanded((cur) => toggleExpandedDevice(cur, key))}
+          onRead={() => void readRouter()}
+          hasRouter={hasRouter}
+          onAddRouter={onAddRouter}
         />
       )}
     </Card>
@@ -155,10 +170,16 @@ function LiveConnectionsBody({
   data,
   expanded,
   onToggle,
+  onRead,
+  hasRouter,
+  onAddRouter,
 }: {
   data: UsageFlowsView;
   expanded: ReadonlySet<string>;
   onToggle: (key: string) => void;
+  onRead: () => void;
+  hasRouter: boolean;
+  onAddRouter?: () => void;
 }) {
   const kind = liveConnectionsViewKind(data);
   if (kind === "unavailable") {
@@ -167,6 +188,17 @@ function LiveConnectionsBody({
         icon={<Activity size={20} aria-hidden="true" />}
         tone="gray"
         title="Live connections are not available yet. No router with an Internet port has been read, or the router has no connection table."
+        action={
+          hasRouter ? (
+            <Button variant="primary" onClick={onRead}>
+              Read the router now
+            </Button>
+          ) : onAddRouter ? (
+            <Button variant="secondary" onClick={onAddRouter}>
+              Add device
+            </Button>
+          ) : undefined
+        }
       />
     );
   }

@@ -580,6 +580,8 @@ export default function Usage({
           role={role}
           enabled={usage.live_connections_enabled}
           className="usage-section"
+          devices={devices}
+          onAddRouter={onAddRouter}
         />
       </div>
     );
@@ -631,6 +633,8 @@ export default function Usage({
         role={role}
         enabled={usage?.live_connections_enabled}
         className="usage-section"
+        devices={devices}
+        onAddRouter={onAddRouter}
       />
       <Card
         icon={<Globe size={16} />}
