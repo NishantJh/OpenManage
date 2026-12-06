@@ -131,7 +131,7 @@ func (a *app) maybeSendDigest(ctx context.Context) {
 	if !digestDue(now, weekday, hour) {
 		return
 	}
-	items, unavailable, _, err := a.cachedAttention(ctx)
+	items, unavailable, _, err := a.cachedAttention(ctx, false)
 	if err != nil {
 		return
 	}
