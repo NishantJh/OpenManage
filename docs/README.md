@@ -15,13 +15,18 @@ Each feature page says what the feature does, how to use it, and what it never d
 |---|---|---|
 | Devices | [devices](features/devices.md) | [operations](operations.md) |
 | Backups and settings | [backups-and-settings](features/backups-and-settings.md) | [settings design](dev/design/settings.md) |
+| Smart queue (SQM) | [smart-queue](features/smart-queue.md) | [one-button setup](dev/design/one-button-setup.md) |
 | Firmware | [firmware](features/firmware.md) | [firmware design](dev/design/firmware.md) |
 | Addresses | [addresses](features/addresses.md) | [addresses design](dev/design/addresses.md) |
 | Wi-Fi and map | [wifi](features/wifi.md) | [wifi design](dev/design/wifi.md) |
+| Mesh | [mesh](features/mesh.md) | [one-button setup](dev/design/one-button-setup.md) |
+| DFS channels | [dfs-channels](features/dfs-channels.md) | [wifi design](dev/design/wifi.md) |
+| AP speed test | [ap-speed-test](features/ap-speed-test.md) | [AP speed test design](dev/design/ap-speed-test.md) |
 | Guest Wi-Fi | [guest-wifi](features/guest-wifi.md) | [guest design](dev/design/guest-wifi.md) |
 | VLANs | [vlans](features/vlans.md) | [vlans design](dev/design/vlans.md) |
 | IoT VLAN and Home Assistant | [iot-vlan-home-assistant](features/iot-vlan-home-assistant.md) | [vlans design](dev/design/vlans.md) |
 | Usage | [usage](features/usage.md) | [bandwidth design](dev/design/bandwidth.md) |
+| Live connections | [live-connections](features/live-connections.md) | [bandwidth design](dev/design/bandwidth.md) |
 | Security | [security](features/security.md) | [key rotation](dev/design/key-rotation.md) |
 | RADIUS (optional) | [radius](radius.md) | |
 
@@ -29,7 +34,7 @@ For developers, the [API reference](api.md) lists every route.
 
 ## Built, but switched off for now
 
-These features are finished in code. They stay off until they pass a test on real hardware: AP-only mode and easy AP setup, DFS channels (including the India fix), the live connections view, bot-created guest networks, SQM, Wi-Fi link and mesh join, VLAN phase 2 (switch configuration), and router setup from scratch. Design notes are in [dev/design/](dev/design/).
+These features are finished in code. They stay off until they pass a test on real hardware: AP-only mode and easy AP setup, bot-created guest networks, VLAN phase 2 (switch configuration), and router setup from scratch. Design notes are in [dev/design/](dev/design/).
 
 ## Contributors
 

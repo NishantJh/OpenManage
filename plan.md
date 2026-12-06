@@ -52,6 +52,7 @@ Production runs as Docker Compose in a Proxmox LXC (compose is image-only: `dock
 - **Lab bug fixes (2026-12-02):** LB3-LB6 (C3p sender on stock 25.12, SQM queue section, refresh packages, refresh keeps the speed test); retest L4 (C3p finds the AX23 port), L11 (speed test survives apply + refresh, SQM apply undo from Settings history; LB6 root cause + undo fixed 2026-12-03; undo skips no-op rows and needs no Wi-Fi ack for SQM, any settings-history undo, lab retest pending), L12 (wpad check reads the refreshed package list).
 - **CI volume cleanup (2026-12-05):** smoke jobs remove only `openmanage-smoke-*` volumes at start and end, and prune build cache older than 72 h.
 - **IoT VLAN doc (2026-12-05):** user page on IoT VLAN and Home Assistant, firewall defaults and discovery limits.
+- **Feature guides (2026-12-05):** user pages for SQM, mesh, AP speed test, live connections and DFS channels.
 - **Release guide (2026-12-05):** docs/release.md covers the tag, Release Windows workflow, Windows Sandbox check and checksums.
 - **Crash containment (2026-12-05):** device tabs and Home cards wrapped in WidgetBoundary; vitest/jsdom test proves a throwing card keeps its siblings.
 - **No null lists (2026-12-05):** `writeJSON` normalizes nil slices/maps to `[]`/`{}`; test walks 31 main GET endpoints with an empty database.
