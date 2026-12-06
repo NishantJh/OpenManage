@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiJSON } from "../api";
-import { Callout } from "./ui";
+import { Callout, Toggle } from "./ui";
 import type { Device } from "../types";
 
 // Shown on the Addresses page while no device is marked as the DHCP host. Lists the
@@ -44,28 +44,18 @@ export default function DhcpHostPicker({ onChanged }: { onChanged: () => void })
   return (
     <Callout tone="info">
       <b>Which device hands out addresses (DHCP)?</b>
-      <p style={{ margin: "6px 0" }}>
+      <p>
         Switch on the router that runs DHCP. Addresses, reservations and the address check start
         working. Nothing is changed on the device.
       </p>
       {sorted.map((d) => (
-        <div key={d.id} style={{ display: "flex", alignItems: "center", gap: 10, margin: "6px 0" }}>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={d.dhcp_host}
-            aria-label={"DHCP host: " + d.name}
-            className={"fp-switch" + (d.dhcp_host ? " on" : "")}
-            disabled={busy === d.id}
-            onClick={() => void mark(d)}
-          >
-            <span />
-          </button>
-          <span>
-            {d.name}
-            {d.role === "router" ? " (router)" : ""}
-          </span>
-        </div>
+        <Toggle
+          key={d.id}
+          label={d.name + (d.role === "router" ? " (router)" : "")}
+          checked={d.dhcp_host}
+          disabled={busy === d.id}
+          onChange={() => void mark(d)}
+        />
       ))}
       {error && <p className="health-error">{error}</p>}
     </Callout>
