@@ -27,11 +27,13 @@ import {
 export function MeshJoinCard({
   list,
   selection,
+  cablePresent = false,
   onSelect,
   onSkip,
   onContinue,
 }: {
   list: MeshGroupList;
+  cablePresent?: boolean;
   selection: string;
   onSelect: (value: string) => void;
   onSkip: () => void;
@@ -41,7 +43,9 @@ export function MeshJoinCard({
     {
       value: "none",
       title: "No, just add it",
-      description: "Finish adding without joining a mesh group.",
+      description: cablePresent
+        ? "Recommended. A cabled access point does not need a mesh."
+        : "Finish adding without joining a mesh group.",
     },
     ...list.groups.map((g) => ({
       value: g.id,
@@ -53,7 +57,7 @@ export function MeshJoinCard({
           {
             value: "new",
             title: "Start a new mesh",
-            description: "Pair this access point with one you already manage.",
+            description: "Link this access point over Wi-Fi to one you already manage.",
           },
         ]
       : []),
@@ -63,9 +67,17 @@ export function MeshJoinCard({
     <div className="mesh-step-wrap">
       <h1 className="mesh-step-title">Join a mesh?</h1>
       <p className="muted mesh-step-sub">
-        Optional. Put this access point into a Wi-Fi group so devices roam between rooms.
+        Optional. A mesh links access points to each other over Wi-Fi, for rooms a cable cannot
+        reach.
       </p>
       <section className="ui-card mesh-step-card">
+        {cablePresent && (
+          <Callout tone="info">
+            This access point is cabled, so it does not need a mesh. Roaming between rooms works
+            anyway: use the same Wi-Fi name on every access point and turn on fast roaming under
+            Wi-Fi, Roaming.
+          </Callout>
+        )}
         <RadioChoiceGroup
           legend="Mesh group"
           name="mesh-group-choice"

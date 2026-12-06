@@ -309,14 +309,14 @@ footer a {
   color: var(--gray-99);
   margin: 0;
 }
-.modal label:not(.ui-field):not(.ui-check) {
+.modal label:not(.ui-field):not(.ui-check):not(.ui-choice-card) {
   display: block;
   color: var(--gray-124);
   font-size: 11px;
   font-weight: 600;
   margin-bottom: 15px;
 }
-.modal input:not(.ui-input):not([type="checkbox"]) {
+.modal input:not(.ui-input):not([type="checkbox"]):not([type="radio"]) {
   display: block;
   width: 100%;
   margin-top: 7px;
