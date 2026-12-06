@@ -37,7 +37,7 @@ type wifiUpgradeHooks struct {
 // packages and the caller did not acknowledge that.
 func wifiExtraAckProblem(alsoUpgraded []wifiPackageChange, acknowledged bool) string {
 	if len(alsoUpgraded) > 0 && !acknowledged {
-		return "not changed: other packages would be upgraded too and that was not acknowledged"
+		return "Not changed: other packages would be upgraded too and that was not acknowledged"
 	}
 	return ""
 }
@@ -238,13 +238,13 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	res.OldPackage, res.OldVersion, res.NewPackage = pf.Variant.Current, pf.Variant.CurrentVersion, pf.Variant.Target
 	res.OverlayFreeKB, res.TmpFreeKB = pf.Preview.OverlayFreeKB, pf.Preview.TmpFreeKB
 	if pf.Variant.Full {
-		return finish("failed", "not changed: the device already has a full Wi-Fi package")
+		return finish("failed", "Not changed: the device already has a full Wi-Fi package")
 	}
 	if !pf.Preview.Eligible {
 		if wifiSpaceFailed(pf.Preview.Checks) {
 			return stopped(wifiNoSpaceMessage)
 		}
-		return stopped("not changed: a safety check failed")
+		return stopped("Not changed: a safety check failed")
 	}
 	if m := wifiExtraAckProblem(pf.Preview.AlsoUpgraded, h.AcknowledgedExtra); m != "" {
 		return stopped(m)
@@ -255,7 +255,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	}
 	script, ok := wifiSwapScript(wifiPkgDir, pf.Manifest.PackageManager, pf.Variant.Current, pf.Variant.Target)
 	if !ok {
-		return finish("failed", "not changed: the swap script could not be built")
+		return finish("failed", "Not changed: the swap script could not be built")
 	}
 	if pf.Baseline.Off {
 		script = strings.Replace(script, "WIFI_OFF=0 #", "WIFI_OFF=1 #", 1)
@@ -282,7 +282,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	session.runWriteRaw(opWifiPkgCleanup, nil)
 	staged = true
 	if r := session.runWriteRaw(opWifiPkgMkdir, nil); r.Status != "ok" {
-		return stopped("not changed: could not create the staging directory")
+		return stopped("Not changed: could not create the staging directory")
 	}
 	step("refreshing the package lists")
 	if r := session.runWriteRaw(ops.Feeds, nil); r.Status != "ok" {
@@ -293,26 +293,33 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 	step("downloading the full Wi-Fi package and its dependencies")
 	if r := session.runWriteRaw(ops.StageNew, nil); r.Status != "ok" {
 		checks = append(checks, upgradeCheck{Name: "full package download", Status: "failed", Detail: "the package manager could not download " + pf.Variant.Target})
-		return stopped("not changed: the full package could not be downloaded or verified")
+		return stopped("Not changed: the full package could not be downloaded or verified")
 	}
 	step("downloading the installed version for rollback")
 	if r := session.runWriteRaw(ops.StageOld, nil); r.Status != "ok" {
 		checks = append(checks, upgradeCheck{Name: "old package download", Status: "failed", Detail: "the package manager could not download the installed " + pf.Variant.Current + " for rollback"})
-		return stopped("not changed: the installed version could not be downloaded, so it could not be restored if needed")
+		return stopped("Not changed: the installed version could not be downloaded, so it could not be restored if needed")
 	}
 	step("verifying the downloaded files")
 	list := session.run(wifiStagedListOperation)
 	if list.Status != "ok" {
-		return stopped("not changed: the staged files could not be listed")
+		return stopped("Not changed: the staged files could not be listed")
 	}
 	listing := parseStagedListing(list.Output)
 	vchecks := verifyStaged(listing, pf.Variant, pf.Manifest.Packages)
 	checks = append(checks, vchecks...)
 	if checksFailed(vchecks) {
-		return stopped("not changed: the staged packages did not verify")
+		why := "the staged packages did not verify"
+		for _, c := range vchecks {
+			if c.Status == "failed" && c.Detail != "" {
+				why += " (" + c.Detail + ")"
+				break
+			}
+		}
+		return stopped("Not changed: " + why)
 	}
 	if r := session.runWriteRaw(opWifiPkgHash, nil); r.Status != "ok" {
-		return stopped("not changed: the staged files could not be hashed")
+		return stopped("Not changed: the staged files could not be hashed")
 	}
 	res.StagedNewKB, res.StagedOldKB, res.TmpFreeKB = listing.NewKB, listing.OldKB, listing.TmpFreeKB
 	schecks := wifiPackageStagedSpace(listing.NewKB, listing.OldKB, listing.NewInstKB, listing.OldInstKB, pf.Manifest.OverlayFreeKB, listing.TmpFreeKB)
@@ -321,7 +328,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 		return stopped(wifiNoSpaceMessage)
 	}
 	if r := session.runWriteRaw(opWifiPkgWriteScript, []byte(script)); r.Status != "ok" {
-		return stopped("not changed: the swap script could not be written")
+		return stopped("Not changed: the swap script could not be written")
 	}
 	if ctx.Err() != nil {
 		return stopped("")
@@ -385,7 +392,7 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 		return finish("rolled_back", why+"; the previous "+pf.Variant.Current+" was restored automatically")
 	case wifiDecisionNoChange:
 		checks = append(checks, upgradeCheck{Name: "staged files", Status: "failed", Detail: "the staged files no longer matched their recorded hashes; the script stopped before changing anything"})
-		return finish("failed", "not changed: the staged files did not match their hashes")
+		return finish("failed", "Not changed: the staged files did not match their hashes")
 	case wifiDecisionRollbackFailed, wifiDecisionUnknown:
 		// Report the real final state, not the worst case: read the inventory once more. When the old
 		// package is still installed and the new one is not, nothing is changed.

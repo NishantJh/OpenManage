@@ -6,6 +6,7 @@ import {
   needsText,
   nextApProfile,
   passwordApplied,
+  plainPlanValue,
   runHeadline,
   stageWord,
 } from "./SetupPreview";
@@ -25,6 +26,19 @@ describe("groupItems", () => {
     const g = groupItems([mk("a", "Wi-Fi"), mk("b", "Network"), mk("c", "Wi-Fi")]);
     expect(g.map(([n]) => n)).toEqual(["Wi-Fi", "Network"]);
     expect(g[0][1].map((i) => i.key)).toEqual(["a", "c"]);
+  });
+});
+
+describe("plainPlanValue", () => {
+  it("turns UCI values into plain words", () => {
+    expect(plainPlanValue("wireless.radio0.disabled", "0")).toBe("On");
+    expect(plainPlanValue("wireless.radio0.disabled", "1")).toBe("Off");
+    expect(plainPlanValue("wireless.default_radio0.encryption", "psk2+ccmp")).toBe(
+      "WPA2 password (AES)",
+    );
+    expect(plainPlanValue("wireless.radio0.htmode", "HE20")).toBe("20 MHz (Wi-Fi 6)");
+    expect(plainPlanValue("dhcp.lan.ra", "disabled")).toBe("Off");
+    expect(plainPlanValue("system.hostname", "hall-ap")).toBe("hall-ap");
   });
 });
 

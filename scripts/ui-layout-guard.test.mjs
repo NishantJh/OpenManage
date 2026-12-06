@@ -212,3 +212,12 @@ test("(p) sibling blocks must stack with the page gap; tile grids use it too", a
   );
   assert.ok(!clean.some((f) => f.startsWith("stack gap") || f.startsWith("stat tile")), clean.join("; "));
 });
+
+test("(q) dialog button flush under a field fires; a gap stays quiet", async () => {
+  const dlg = (gap) =>
+    `<div role="dialog" style="width:400px;padding:20px"><label class="ui-field"><span>Your password</span><input class="ui-input" style="height:40px;width:300px;display:block"></label><div style="margin-top:${gap}px"><button class="ui-btn">Confirm</button></div></div>`;
+  const bad = await findingsOf(browser, dlg(0));
+  assert.ok(bad.some((f) => f.startsWith("dialog button too close")), bad.join("; "));
+  const clean = await findingsOf(browser, dlg(20));
+  assert.ok(!clean.some((f) => f.startsWith("dialog button too close")), clean.join("; "));
+});

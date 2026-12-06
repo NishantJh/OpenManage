@@ -24,6 +24,7 @@ import {
   formatFieldValue,
   niceLabel,
   rawFieldValue,
+  reviewTitle,
   type ApplyPhase,
 } from "./settingsHelpers";
 
@@ -130,18 +131,7 @@ export default function SettingsReviewDrawer({
   const hasDfsChange = Boolean(
     preview?.changes.some((c) => c.setting.endsWith(".channel") && isDFSChannel(c.new_value)),
   );
-  const title =
-    applyPhase === "applying"
-      ? "Applying changes"
-      : applyPhase === "applied"
-        ? "Changes kept"
-        : applyPhase === "rolled_back"
-          ? "Changes rolled back"
-          : preview
-            ? preview.undo_of
-              ? "Undo preview"
-              : "Settings preview"
-            : `Review ${totalCount} change${totalCount === 1 ? "" : "s"}`;
+  const title = reviewTitle({ applyPhase, preview, totalCount });
 
   return (
     <Drawer title={title} onClose={onClose}>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { startPoll } from "../useApi";
 import { KeyRound } from "lucide-react";
 import { apiJSON } from "../api";
-import type { RoamingReport, WifiSecretChange } from "../types";
+import type { Device, RoamingReport, WifiSecretChange } from "../types";
 import {
   Button,
   Callout,
@@ -28,15 +28,19 @@ type Option = {
 export default function WifiPassphraseCard({
   onChanged,
   ssid,
+  devices,
   bare = false,
 }: {
   onChanged?: () => void;
   // ssid: only this network's access points; bare: no card, for the network card (UX7).
   ssid?: string;
+  devices: Device[];
   bare?: boolean;
 }) {
   const [options, setOptions] = useState<Option[]>([]),
-    [selected, setSelected] = useState("");
+    [selected, setSelected] = useState(""),
+    [missing, setMissing] = useState<string[]>([]),
+    [capturing, setCapturing] = useState(false);
   const [passphrase, setPassphrase] = useState(""),
     [preview, setPreview] = useState<WifiSecretChange | null>(null),
     [generated, setGenerated] = useState("");
@@ -69,6 +73,7 @@ export default function WifiPassphraseCard({
                 encryption: m.encryption,
               });
       setOptions(opts);
+      setMissing(r.devices_without_snapshot ?? []);
       setSelected((s) => s || opts[0]?.key || "");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not list Wi-Fi networks");
@@ -100,6 +105,36 @@ export default function WifiPassphraseCard({
     if (!preview || preview.status !== "applying") return;
     return startPoll(() => void loadHistory(), 3000);
   }, [preview?.id, preview?.status, loadHistory]);
+  // The same snapshot action the Wi-Fi page's empty state uses. A fresh AP has no saved
+  // configuration yet, so the passphrase card cannot list its networks until one is taken.
+  async function captureSnapshots() {
+    const targets = missing
+      .map((name) => devices.find((d) => d.name === name))
+      .filter((d): d is Device => Boolean(d));
+    if (!targets.length) {
+      setError("Could not match the access points to devices.");
+      return;
+    }
+    setCapturing(true);
+    setError("");
+    setNotice("");
+    try {
+      for (const device of targets) {
+        await apiJSON(
+          "/api/devices/" + device.id + "/config-snapshots",
+          "POST",
+          undefined,
+          "Could not take the snapshot",
+        );
+      }
+      await load();
+      onChanged?.();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not take the snapshot");
+    } finally {
+      setCapturing(false);
+    }
+  }
   const option = options.find((o) => o.key === selected);
   const loadKey = useCallback(async () => {
     if (!option) throw new Error("No network chosen");
@@ -164,7 +199,21 @@ export default function WifiPassphraseCard({
       {error && <Callout tone="error">{error}</Callout>}
       {notice && <Callout tone="info">{notice}</Callout>}
       {options.length === 0 ? (
-        <p className="muted">No access-point network is known yet. Capture a snapshot first.</p>
+        <div className="ui-stack">
+          <p className="muted">No access-point network is known yet. Capture a snapshot first.</p>
+          {missing.length > 0 && (
+            <div className="snapshot-controls">
+              <Button
+                size="sm"
+                variant="secondary"
+                busy={capturing}
+                onClick={() => void captureSnapshots()}
+              >
+                Capture snapshot
+              </Button>
+            </div>
+          )}
+        </div>
       ) : (
         <>
           <div className="ui-controls-row">

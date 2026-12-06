@@ -10,6 +10,17 @@ import (
 	"time"
 )
 
+func TestCurrentSQMRatesNamedSection(t *testing.T) {
+	plan := sqmPlan{Items: []setupItem{
+		{Key: "sqm.eth1.download", After: "90000"},
+		{Key: "sqm.eth1.upload", After: "18000"},
+	}}
+	down, up := currentSQMRates(plan)
+	if down != 90000 || up != 18000 {
+		t.Fatalf("currentSQMRates = %d/%d, want 90000/18000", down, up)
+	}
+}
+
 func TestBuildSQMTunerSuggestionRaise(t *testing.T) {
 	history := []speedTestResult{
 		{DownMbps: 120, IdleMs: 10, LoadedMs: 20},
