@@ -166,7 +166,7 @@ Old plan.md section numbers stay valid for existing references, including code c
 | 18       | Unified network state                                                                  | [device-data](docs/dev/device-data.md)                                            |
 | 2, 6, 16 | Retired (no live reference)                                                            | none                                                                          |
 - Bot token rejected (401) 2026-12-05: poller stops, `token_rejected_at` (mig 116), red callout on bot settings + bell problem item; saving a new token clears it. Untested in lab.
-- `guestBotCreateUnlocked` closed (no UI path yet); `vlan2Unlocked` closed (V10 not lab-passed).
+- `guestBotCreateUnlocked` closed (no UI path yet); `vlan2Unlocked` OPEN 2026-12-06 (lab UI e2e + retest pass; Wi-Fi-linked AP untested).
 - Gates opened 2026-12-03 (lab PASS): `wifiLinkUnlocked`, `apSpeedUnlocked`, `liveFlowsUnlocked`.
 - Page gap token app-wide 2026-12-03: `.content`/`.ui-page-stack` own `--page-gap`, tile grids + stacked tables same, guard rule (p).
 - AP LAN subnet reads CIDR and list `ipaddr` (OpenWrt 25.12) in guest planner, IPAM, router prefill 2026-12-04; lab retest V10. V10 adds a dnsmasq section when an AP has none (refuses if not installed or disabled) 2026-12-04.
@@ -182,3 +182,4 @@ Old plan.md section numbers stay valid for existing references, including code c
 - Docs gate status fixed to code 2026-12-06 (docs/fix-feature-status): guest Wi-Fi on; bot-create, VLAN phase 2, swconfig, router setup closed.
 - Home Retry fix 2026-12-06 (fix/home-retry-checks): Retry forces a re-run with busy + result, failed checks show a plain reason, firmware check timeout 3 s to 8 s, `scripts/ui-retry-guard.mjs` dead-button guard in CI. Lab UI check pending.
 - VLAN2 Majors fixed 2026-12-06 (fix/vlan2-majors): runs + Undo restored after reload, Install avahi button, no duplicate mDNS rule, V10 works on DHCP-LAN AP, wwan uplink preferred; undo needs a tick. Lab retest then gate flip pending.
+- `vlan2Unlocked` opened (feat/vlan2-gate-open): V9/V10 lab UI e2e + retest pass 2026-12-06; Minors in ext handoff.

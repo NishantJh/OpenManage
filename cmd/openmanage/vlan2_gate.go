@@ -5,4 +5,4 @@ package main
 // from the environment or the browser. While false the new routes are not registered and
 // every page behaves exactly as before; Claude flips it after the lab step in
 // docs/handoffs/lab-launch.md.
-const vlan2Unlocked = false
+const vlan2Unlocked = true
