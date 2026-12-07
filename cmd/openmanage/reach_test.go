@@ -428,3 +428,32 @@ func TestReachFreeWallSplitByCollinearDoors(t *testing.T) {
 		t.Fatalf("diagonal free wall = %.1f dB, want 6", loss)
 	}
 }
+
+func TestEstimateReachAPOnAndInsetConcreteWall(t *testing.T) {
+	t.Parallel()
+	// A 12m x 4m room with concrete walls all around and an adjacent room across the north wall.
+	layout := floorLayout{Rooms: []floorRoom{
+		{ID: "a", Name: "Living", X: 0, Y: 0, W: 12, H: 4,
+			Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+		{ID: "b", Name: "Hall", X: 0, Y: -6, W: 12, H: 6,
+			Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+	}}
+	wantConcreteNorth := math.Pow(10, (reachP0Five-wallLoss("concrete", 5)-coverageGoodDBM)/(10*reachPathLossN))
+
+	// AP placed directly on the north concrete wall (y = r.Y = 0): rays skimming along the wall
+	// (east/west) and entering the room (south) must not take wall loss at the AP origin.
+	onWall := estimateReachLinks(padReach(layout), []reachAPInput{{ID: "ap", X: 6, Y: 0}}, 5, nil, nil)
+	raysOn := onWall.APs[0].Rays["strong"]
+	reachRayNear(t, raysOn[0], 6.0, 0.02, "on-wall east along north concrete wall")
+	reachRayNear(t, raysOn[reachRayCount/2], 6.0, 0.02, "on-wall west along north concrete wall")
+	reachRayNear(t, raysOn[reachRayCount/4], 4.0, 0.02, "on-wall south across room")
+
+	// AP inset 0.15 m inside the north concrete wall (y = 0.15): interior rays reach all room
+	// walls unobstructed (Strong across the room), while north across the wall is attenuated.
+	inset := estimateReachLinks(padReach(layout), []reachAPInput{{ID: "ap", X: 6, Y: 0.15}}, 5, nil, nil)
+	raysIn := inset.APs[0].Rays["strong"]
+	reachRayNear(t, raysIn[0], 6.0, 0.02, "inset east to east wall")
+	reachRayNear(t, raysIn[reachRayCount/2], 6.0, 0.02, "inset west to west wall")
+	reachRayNear(t, raysIn[reachRayCount/4], 3.85, 0.02, "inset south to south wall")
+	reachRayNear(t, raysIn[3*reachRayCount/4], wantConcreteNorth, 0.03, "inset north attenuated across concrete wall")
+}

@@ -77,6 +77,7 @@ import {
   MAX,
   PAD,
   REFRESH_MS,
+  WALL_INSET,
   applyBulkWallChange,
   clampDoorsForRoom,
   doorAtFromPoint,
@@ -1159,7 +1160,7 @@ export default function MapPage({
   function placeDevice(id: string) {
     const load = (r: FloorRoom) => view.placements.filter((a) => inRoom(r, a.x, a.y, EPS)).length,
       r = [...view.rooms].sort((a, b) => load(a) - load(b))[0],
-      pos = r ? { x: r.x + r.w / 2, y: r.y } : { x: 1, y: 1 };
+      pos = r ? { x: r.x + r.w / 2, y: r.y + Math.min(WALL_INSET, r.h / 2) } : { x: 1, y: 1 };
     change({
       ...plan,
       placements: [
