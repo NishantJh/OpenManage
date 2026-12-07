@@ -1,6 +1,9 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -22,6 +25,13 @@ const (
 	usteerMaxBandSteerSNR   = -45
 	usteerTuneStepDB        = 2
 	usteerAutoTuneInterval  = 24 * time.Hour
+
+	nrsyncdVersion      = "1.0.5"
+	nrsyncdPinnedURL    = "https://github.com/Fail-Safe/nrsyncd/archive/refs/tags/v1.0.5.tar.gz"
+	nrsyncdPinnedSHA256 = "0bb7f9e9233582b32d7033879b3eaa30cefcdc924d95d93762a5d3391adcb6cb"
+	nrsyncdMaxTarBytes  = 2 << 20 // 2 MiB
+	nrsyncdStageDir     = "/tmp/.om-nrsyncd"
+	nrsyncdStageTarPath = nrsyncdStageDir + "/nrsyncd.tar.gz"
 )
 
 type usteerSettings struct {
@@ -365,7 +375,7 @@ func usteerSetupOperation(vals map[string]string) operation {
 		"  i=0\n" +
 		"  while [ $i -lt 5 ]; do\n" +
 		"    [ \"$u_inst\" = 1 ] && [ \"$u_run\" = 0 ] && { ubus call usteer get_clients >/dev/null 2>&1 || ubus call usteer local_info >/dev/null 2>&1; } && u_run=1\n" +
-		"    [ \"$n_inst\" = 1 ] && [ \"$n_run\" = 0 ] && ubus call nrsyncd status >/dev/null 2>&1 && n_run=1\n" +
+		"    [ \"$n_inst\" = 1 ] && [ \"$n_run\" = 0 ] && { ubus call nrsyncd status >/dev/null 2>&1 || ubus call service list '\\''{\"name\":\"nrsyncd\"}'\\'' 2>/dev/null | grep -q '\\''\"running\": true'\\''; } && n_run=1\n" +
 		"    { [ \"$u_inst\" = 0 ] || [ \"$u_run\" = 1 ]; } && { [ \"$n_inst\" = 0 ] || [ \"$n_run\" = 1 ]; } && break\n" +
 		"    sleep 1\n" +
 		"    i=$((i+1))\n" +
@@ -432,8 +442,10 @@ func parseUsteerSetupOutput(out string) usteerDeviceSetup {
 		if !res.UsteerInstalled || !res.UsteerRunning {
 			missing = append(missing, "usteer")
 		}
-		if !res.NrsyncdInstalled || !res.NrsyncdRunning {
-			missing = append(missing, "nrsyncd (802.11k sync; not in stock 25.12 feed until a custom source or package is added)")
+		if !res.NrsyncdInstalled {
+			missing = append(missing, "nrsyncd (not in stock OpenWrt feeds; server needs HTTPS access to GitHub for nrsyncd v"+nrsyncdVersion+", or add a confirmed nrsyncd package in Updates → Software and packages, then Retry)")
+		} else if !res.NrsyncdRunning {
+			missing = append(missing, "nrsyncd (installed but not running)")
 		}
 		if !res.ConfigApplied {
 			missing = append(missing, "UCI config")
@@ -469,4 +481,120 @@ func build11kWirelessItems(cfg uciConfig, wpad hostapdVariant) ([]configBatchInp
 		notes = append(notes, "802.11k neighbour reports enabled; 802.11v (bss_transition) was left untouched because this device does not run a confirmed full wpad package.")
 	}
 	return items, notes
+}
+
+var usteerPkgEnvOperation = operation{
+	Name: "usteer_pkg_env", Label: "Read device package manager and architecture",
+	Class: operationRead, Roles: rolesAdmin,
+	Timeout: healthCheckTimeout, OutputLimit: 4 * 1024, Audit: auditBestEffort,
+	command: "sh -c 'pm=\"\"; command -v apk >/dev/null 2>&1 && pm=apk; [ -z \"$pm\" ] && command -v opkg >/dev/null 2>&1 && pm=opkg; " +
+		"arch=$(sed -n \"s/^DISTRIB_ARCH='\\''\\(.*\\)'\\''$/\\1/p\" /etc/openwrt_release 2>/dev/null); " +
+		"[ -z \"$arch\" ] && arch=$(opkg print-architecture 2>/dev/null | awk '\\''{a=$2} END{print a}'\\''); " +
+		"[ -z \"$arch\" ] && arch=$(apk --print-arch 2>/dev/null || uname -m); " +
+		"echo \"pm=$pm arch=$arch\"'",
+}
+
+var opNrsyncdStage = operation{
+	Name: "opNrsyncdStage", Label: "Stage pinned nrsyncd v" + nrsyncdVersion + " archive",
+	Class: operationWrite, Roles: rolesAdmin,
+	Timeout: 45 * time.Second, OutputLimit: 8 * 1024, Audit: auditTransactional,
+	command: "sh -c 'umask 077; rm -rf " + nrsyncdStageDir + " && mkdir -m 700 " + nrsyncdStageDir + " && cat > " + nrsyncdStageTarPath + "'",
+}
+
+var opNrsyncdInstall = operation{
+	Name: "opNrsyncdInstall", Label: "Verify and install pinned nrsyncd v" + nrsyncdVersion,
+	Class: operationWrite, Roles: rolesAdmin,
+	Timeout: 90 * time.Second, OutputLimit: 32 * 1024, Audit: auditTransactional,
+	command: "sh -c '\n" +
+		"cleanup() { rm -rf " + nrsyncdStageDir + "; }\n" +
+		"trap cleanup EXIT INT TERM\n" +
+		"got=$(sha256sum " + nrsyncdStageTarPath + " 2>/dev/null | awk '\\''{print $1}'\\'')\n" +
+		"[ \"$got\" = \"" + nrsyncdPinnedSHA256 + "\" ] || { echo \"sha256 mismatch\"; exit 1; }\n" +
+		"tar xzf " + nrsyncdStageTarPath + " -C " + nrsyncdStageDir + " || exit 1\n" +
+		"sh " + nrsyncdStageDir + "/nrsyncd-" + nrsyncdVersion + "/scripts/install.sh --deps-auto-yes --no-start --add-sysupgrade </dev/null 2>&1\n" +
+		"'",
+}
+
+var opNrsyncdCleanup = operation{
+	Name: "opNrsyncdCleanup", Label: "Remove staged nrsyncd files",
+	Class: operationWrite, Roles: rolesAdmin,
+	Timeout: healthCheckTimeout, OutputLimit: 4 * 1024, Audit: auditBestEffort,
+	command: "rm -rf " + nrsyncdStageDir,
+}
+
+func parseUsteerPkgEnv(out string) (pm, arch string) {
+	for _, f := range strings.Fields(out) {
+		k, v, ok := strings.Cut(f, "=")
+		if !ok {
+			continue
+		}
+		switch k {
+		case "pm":
+			pm = v
+		case "arch":
+			arch = v
+		}
+	}
+	return pm, arch
+}
+
+func usteerPkgFormatForPM(pm string) string {
+	switch pm {
+	case "apk":
+		return "apk"
+	case "opkg":
+		return "ipk"
+	default:
+		return ""
+	}
+}
+
+func selectConfirmedNrsyncdSource(candidates []packageSource, pm, deviceArch string) (packageSource, bool) {
+	wantFormat := usteerPkgFormatForPM(pm)
+	if wantFormat == "" {
+		return packageSource{}, false
+	}
+	var best packageSource
+	found := false
+	for _, c := range candidates {
+		if c.Name != "nrsyncd" || c.Status != "confirmed" || c.Format != wantFormat {
+			continue
+		}
+		if c.Arch != "all" && c.Arch != "noarch" && (deviceArch == "" || c.Arch != deviceArch) {
+			continue
+		}
+		if !found || confirmedSourceAfter(c, best) {
+			best = c
+			found = true
+		}
+	}
+	return best, found
+}
+
+func confirmedSourceAfter(a, b packageSource) bool {
+	switch {
+	case a.ConfirmedAt != nil && b.ConfirmedAt != nil:
+		if !a.ConfirmedAt.Equal(*b.ConfirmedAt) {
+			return a.ConfirmedAt.After(*b.ConfirmedAt)
+		}
+	case a.ConfirmedAt != nil && b.ConfirmedAt == nil:
+		return true
+	case a.ConfirmedAt == nil && b.ConfirmedAt != nil:
+		return false
+	}
+	return a.ID > b.ID
+}
+
+func verifyPinnedNrsyncdTarball(data []byte) error {
+	if len(data) == 0 {
+		return errors.New("downloaded nrsyncd archive is empty")
+	}
+	if len(data) > nrsyncdMaxTarBytes {
+		return errors.New("downloaded nrsyncd archive exceeds 2 MiB limit")
+	}
+	sum := sha256.Sum256(data)
+	if hex.EncodeToString(sum[:]) != nrsyncdPinnedSHA256 {
+		return errors.New("downloaded nrsyncd archive SHA-256 mismatch")
+	}
+	return nil
 }

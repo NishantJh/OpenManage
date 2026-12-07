@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Radio, RefreshCw, RotateCcw, SlidersHorizontal, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
+import { navigate, pathOf } from "../nav";
 import type { Role, UsteerState } from "../types";
 import {
   Button,
@@ -40,29 +41,35 @@ export default function WifiUsteerCard({
   role,
   simple = false,
   onChanged,
+  initialState,
 }: {
   role: Role;
   simple?: boolean;
   onChanged: () => void;
+  initialState?: UsteerState;
 }) {
   const isAdmin = role === "admin";
-  const [state, setState] = useState<UsteerState | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<UsteerState | null>(initialState ?? null);
+  const [loading, setLoading] = useState(!initialState);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [warning, setWarning] = useState("");
+  const [warning, setWarning] = useState(initialState?.warning ?? "");
   const [notice, setNotice] = useState("");
 
-  const [enabled, setEnabled] = useState(false);
-  const [askToMove, setAskToMove] = useState(false);
-  const [bandSteering, setBandSteering] = useState(false);
-  const [autoTune, setAutoTune] = useState(false);
-  const [hardKick, setHardKick] = useState(false);
-  const [ackKick, setAckKick] = useState(false);
+  const [enabled, setEnabled] = useState(initialState?.settings.enabled ?? false);
+  const [askToMove, setAskToMove] = useState(initialState?.settings.ask_to_move ?? false);
+  const [bandSteering, setBandSteering] = useState(initialState?.settings.band_steering ?? false);
+  const [autoTune, setAutoTune] = useState(initialState?.settings.auto_tune ?? false);
+  const [hardKick, setHardKick] = useState(initialState?.settings.hard_kick ?? false);
+  const [ackKick, setAckKick] = useState(Boolean(initialState?.settings.hard_kick_acknowledged_at));
   const [apply11k, setApply11k] = useState(false);
   const [ack11k, setAck11k] = useState(false);
-  const [roamScanSNR, setRoamScanSNR] = useState("25");
-  const [roamTriggerSNR, setRoamTriggerSNR] = useState("20");
+  const [roamScanSNR, setRoamScanSNR] = useState(
+    String(initialState?.settings.roam_scan_snr ?? 25),
+  );
+  const [roamTriggerSNR, setRoamTriggerSNR] = useState(
+    String(initialState?.settings.roam_trigger_snr ?? 20),
+  );
 
   useAutoClear(Boolean(notice), () => setNotice(""));
 
@@ -99,7 +106,7 @@ export default function WifiUsteerCard({
   }
 
   useEffect(() => {
-    void load();
+    if (!initialState) void load();
   }, []);
 
   const triggerNum = parseSNR(roamTriggerSNR, 10, 35);
@@ -392,6 +399,20 @@ export default function WifiUsteerCard({
               </Callout>
             )}
 
+            {state.devices.some((d) => d.status !== "ok" && !d.nrsyncd_installed) && (
+              <Callout tone="info" title="nrsyncd is not in stock OpenWrt feeds">
+                <p>
+                  <code>usteer</code> can run now. OpenManage installs pinned <code>nrsyncd</code>{" "}
+                  v1.0.5 automatically when the server has HTTPS access to GitHub, or you can add a
+                  confirmed <code>nrsyncd</code> <code>.apk</code> or <code>.ipk</code> package in{" "}
+                  <b>Updates → Software and packages</b> and click <b>Retry</b>.
+                </p>
+                <Button size="sm" variant="secondary" onClick={() => navigate(pathOf("firmware"))}>
+                  Open Updates
+                </Button>
+              </Callout>
+            )}
+
             <DataTable
               ariaLabel="Per-device usteer and neighbour sync setup"
               rowKey={(d) => d.device_id}
@@ -431,30 +452,41 @@ export default function WifiUsteerCard({
                 {
                   key: "action",
                   label: "DETAILS",
-                  render: (d) =>
-                    isAdmin && state.settings.enabled && !dirty && d.status !== "ok" ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon={<RotateCcw size={13} />}
-                        disabled={busy !== ""}
-                        onClick={() =>
-                          void callPost(
-                            d.device_id,
-                            "/api/wifi/usteer/setup",
-                            { device_id: d.device_id },
-                            "Retried steering setup on device.",
-                            "Could not set up usteer and nrsyncd",
-                          )
-                        }
-                      >
-                        {busy === d.device_id ? "Retrying…" : "Retry"}
-                      </Button>
-                    ) : (
-                      <small className="muted">
-                        {d.detail || (d.checked_at ? shortTime(d.checked_at) : "Never checked")}
-                      </small>
-                    ),
+                  render: (d) => {
+                    const showRetry =
+                      isAdmin && state.settings.enabled && !dirty && d.status !== "ok";
+                    const detailText =
+                      d.detail ||
+                      (!showRetry
+                        ? d.checked_at
+                          ? shortTime(d.checked_at)
+                          : "Never checked"
+                        : "");
+                    return (
+                      <div className="usteer-detail-cell">
+                        {detailText && <small className="muted">{detailText}</small>}
+                        {showRetry && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            icon={<RotateCcw size={13} />}
+                            disabled={busy !== ""}
+                            onClick={() =>
+                              void callPost(
+                                d.device_id,
+                                "/api/wifi/usteer/setup",
+                                { device_id: d.device_id },
+                                "Retried steering setup on device.",
+                                "Could not set up usteer and nrsyncd",
+                              )
+                            }
+                          >
+                            {busy === d.device_id ? "Retrying…" : "Retry"}
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  },
                 },
               ]}
             />

@@ -1,0 +1,85 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { UsteerState } from "../types";
+import WifiUsteerCard from "./WifiUsteerCard";
+
+function makeState(devices: UsteerState["devices"]): UsteerState {
+  return {
+    settings: {
+      enabled: true,
+      band_steering: false,
+      ask_to_move: true,
+      hard_kick: false,
+      auto_tune: false,
+      roam_scan_snr: 25,
+      roam_trigger_snr: 20,
+      min_snr: 0,
+      band_steering_min_snr: -60,
+    },
+    devices,
+    history: [],
+  };
+}
+
+describe("WifiUsteerCard", () => {
+  it("shows failure detail alongside Retry and renders nrsyncd guidance callout", () => {
+    const detail =
+      "Incomplete setup: nrsyncd (not in stock OpenWrt feeds; server needs HTTPS access to GitHub for nrsyncd v1.0.5, or add a confirmed nrsyncd package in Updates → Software and packages, then Retry) not ready.";
+    const html = renderToStaticMarkup(
+      createElement(WifiUsteerCard, {
+        role: "admin",
+        onChanged: () => {},
+        initialState: makeState([
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            status: "partial",
+            usteer_installed: true,
+            usteer_running: true,
+            nrsyncd_installed: false,
+            nrsyncd_running: false,
+            config_applied: true,
+            detail,
+            checked_at: "2026-12-07T01:00:00Z",
+          },
+        ]),
+      }),
+    );
+
+    expect(html).toContain("nrsyncd is not in stock OpenWrt feeds");
+    expect(html).toContain("Open Updates");
+    expect(html).toContain("Incomplete setup: nrsyncd");
+    expect(html).toContain("Retry");
+  });
+
+  it("hides nrsyncd callout and Retry when all devices are ready", () => {
+    const html = renderToStaticMarkup(
+      createElement(WifiUsteerCard, {
+        role: "admin",
+        onChanged: () => {},
+        initialState: makeState([
+          {
+            device_id: "d2",
+            device_name: "Living room AP",
+            status: "ok",
+            usteer_installed: true,
+            usteer_running: true,
+            nrsyncd_installed: true,
+            nrsyncd_running: true,
+            config_applied: true,
+            detail: "usteer and 802.11k neighbour sync (nrsyncd) are installed and running.",
+            checked_at: "2026-12-07T01:00:00Z",
+          },
+        ]),
+      }),
+    );
+
+    expect(html).not.toContain("nrsyncd is not in stock OpenWrt feeds");
+    expect(html).not.toContain("Open Updates");
+    expect(html).toContain(
+      "usteer and 802.11k neighbour sync (nrsyncd) are installed and running.",
+    );
+    expect(html).not.toContain(">Retry<");
+  });
+});

@@ -44,6 +44,7 @@ var ingestReaderNotStored = map[string]string{
 	"readApplyHealth":                 "safety re-check around one apply: running state before and after is compared and dropped; the apply stores its own read after confirm",
 	"readDeviceLogs":                  "log text is never stored (L22): scrubbed and capped, shown once, and dropped",
 	"runDeviceTool":                   "diagnostic output is shown once and dropped; the validated target is audited (L23)",
+	"installConfirmedNrsyncdSource":   "read-only package manager and arch check before matching a confirmed nrsyncd package source; caller setupOneUsteerDevice ingests setup state",
 }
 
 func isIngestCall(name string) bool {
@@ -315,6 +316,7 @@ var readOperationBucket = map[string]string{
 	"opUCIGetHosts":               "not stored: a slice of the dhcp config for a preview or an automatic check; the store holds the full config and refuses partial text (R28)",
 	"opUCIGetInterfaces":          "not stored: a slice of the network config for a preview or an automatic check; the store holds the full config and refuses partial text (R28)",
 	"opUCIGetConfig":              "not stored: live section IDs and order for batch section ops; the apply stores the full config",
+	"usteerPkgEnvOperation":       "not stored: one-shot package manager and arch check to match a confirmed nrsyncd package source during usteer setup",
 }
 
 // writeOperations are sent through runWrite and change the device or its rpcd session.
