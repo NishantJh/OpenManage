@@ -36,6 +36,7 @@ Replies to allowed connections always pass. Custom starts with everything off an
 
 - Home Assistant on the main LAN reaches IoT devices, because the LAN may start connections to IoT.
 - mDNS discovery (HomeKit, ESPHome, Chromecast) crosses networks only when you turn on the mDNS reflector (avahi) option. It is off by default. If avahi is missing, the card offers an Install button.
+- The mDNS reflector and the guest network on an access point (VLAN phase 2) are on since 2026-12-07. The access-point guest zone is untested on an access point that is itself linked by Wi-Fi; the app refuses it unless the access point reports a Wi-Fi backhaul link, and you can undo it.
 - SSDP/UPnP and broadcast discovery (some Sonos, Hue v1, DLNA) do not cross networks. Add those devices by IP address.
 
 ## What it never does

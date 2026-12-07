@@ -80,7 +80,7 @@ Each feature has its own page with what it does, how to use it, and what it neve
 
 ### Built, but switched off for now
 
-Some features are finished in code but have not yet passed a test through the web interface on real hardware. They stay off so they cannot touch your network early: bot-created guest networks (chat command that creates a guest network), VLAN phase 2 (mDNS reflector and the access-point guest zone), VLAN switch configuration, and router setup from scratch. Guest Wi-Fi itself (QR codes, the shared guest network and temporary guest keys) is on. The [docs map](docs/README.md) lists them.
+Some features are finished in code but have not yet passed a test through the web interface on real hardware. They stay off so they cannot touch your network early: VLAN switch configuration and router setup from scratch. Guest Wi-Fi (QR codes, the shared guest network, temporary guest keys and bot-created guest networks) and VLAN phase 2 (mDNS reflector and the access-point guest zone) are on. The [docs map](docs/README.md) lists them.
 
 ## Install
 
