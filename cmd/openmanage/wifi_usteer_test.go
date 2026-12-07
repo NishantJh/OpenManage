@@ -1,9 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -165,6 +169,9 @@ func TestUsteerSetupOperationAndOutputParser(t *testing.T) {
 	if !strings.Contains(op.command, "[ -f /etc/init.d/nrsyncd ]") || !strings.Contains(op.command, "need=\"$need umdns\"") {
 		t.Fatalf("usteerSetupOperation must detect pre-installed nrsyncd and ensure umdns: %s", op.command)
 	}
+	if !strings.Contains(op.command, `ubus call service list '\''{"name":"nrsyncd"}'\''`) || !strings.Contains(op.command, `"running": true`) {
+		t.Fatalf("usteerSetupOperation must include procd service status fallback for nrsyncd: %s", op.command)
+	}
 
 	noWifi := parseUsteerSetupOutput("no_wifi_radios=1")
 	if !noWifi.NoWifiRadios || noWifi.Status != "pending" || !strings.Contains(noWifi.Detail, "no Wi-Fi radios") {
@@ -175,8 +182,12 @@ func TestUsteerSetupOperationAndOutputParser(t *testing.T) {
 		t.Fatalf("expected ok, got %+v", ok)
 	}
 	partial := parseUsteerSetupOutput("INSTALL_ERR:nrsyncd\nusteer_installed=1 usteer_running=1 nrsyncd_installed=0 nrsyncd_running=0 config_applied=1")
-	if partial.Status != "partial" || !strings.Contains(partial.Detail, "25.12") || !strings.Contains(partial.Detail, "Package install errors: nrsyncd") {
-		t.Fatalf("expected partial with 25.12 feed warning + package install error, got %+v", partial)
+	if partial.Status != "partial" || !strings.Contains(partial.Detail, "Updates → Software and packages") || !strings.Contains(partial.Detail, "nrsyncd v1.0.5") || !strings.Contains(partial.Detail, "Package install errors: nrsyncd") {
+		t.Fatalf("expected partial with actionable guidance + package install error, got %+v", partial)
+	}
+	stopped := parseUsteerSetupOutput("usteer_installed=1 usteer_running=1 nrsyncd_installed=1 nrsyncd_running=0 config_applied=1")
+	if stopped.Status != "partial" || !strings.Contains(stopped.Detail, "installed but not running") {
+		t.Fatalf("expected partial installed-but-not-running detail, got %+v", stopped)
 	}
 	failed := parseUsteerSetupOutput("usteer_installed=0 usteer_running=0 nrsyncd_installed=0 nrsyncd_running=0 config_applied=0")
 	if failed.Status != "failed" {
@@ -250,5 +261,131 @@ func TestUsteerHandlerRBAC(t *testing.T) {
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("%s for operator returned %d, want 403", tc.name, rec.Code)
 		}
+	}
+}
+
+func TestSelectConfirmedNrsyncdSource(t *testing.T) {
+	t.Parallel()
+	if pm, arch := parseUsteerPkgEnv("pm=apk arch=aarch64_cortex-a53"); pm != "apk" || arch != "aarch64_cortex-a53" {
+		t.Fatalf("parseUsteerPkgEnv = (%q, %q)", pm, arch)
+	}
+	if usteerPkgFormatForPM("apk") != "apk" || usteerPkgFormatForPM("opkg") != "ipk" || usteerPkgFormatForPM("unknown") != "" {
+		t.Fatal("unexpected usteerPkgFormatForPM mapping")
+	}
+
+	tOld := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	tNew := tOld.Add(time.Hour)
+	candidates := []packageSource{
+		{ID: 1, Name: "other", Status: "confirmed", Format: "apk", Arch: "all", ConfirmedAt: &tNew},
+		{ID: 2, Name: "nrsyncd", Status: "pending", Format: "apk", Arch: "all", ConfirmedAt: &tNew},
+		{ID: 3, Name: "nrsyncd", Status: "confirmed", Format: "ipk", Arch: "aarch64_cortex-a53", ConfirmedAt: &tNew},
+		{ID: 4, Name: "nrsyncd", Status: "confirmed", Format: "apk", Arch: "x86_64", ConfirmedAt: &tNew},
+		{ID: 5, Name: "nrsyncd", Status: "confirmed", Format: "apk", Arch: "all", ConfirmedAt: &tOld},
+		{ID: 6, Name: "nrsyncd", Status: "confirmed", Format: "apk", Arch: "aarch64_cortex-a53", ConfirmedAt: &tNew},
+	}
+
+	got, ok := selectConfirmedNrsyncdSource(candidates, "apk", "aarch64_cortex-a53")
+	if !ok || got.ID != 6 {
+		t.Fatalf("selectConfirmedNrsyncdSource(apk, aarch64_cortex-a53) = (%+v, %v), want ID 6", got, ok)
+	}
+	gotNoarch, ok := selectConfirmedNrsyncdSource([]packageSource{
+		{ID: 7, Name: "nrsyncd", Status: "confirmed", Format: "ipk", Arch: "noarch", ConfirmedAt: &tOld},
+	}, "opkg", "mips_24kc")
+	if !ok || gotNoarch.ID != 7 {
+		t.Fatalf("selectConfirmedNrsyncdSource(opkg, mips_24kc) = (%+v, %v), want ID 7", gotNoarch, ok)
+	}
+	if _, ok := selectConfirmedNrsyncdSource(candidates, "opkg", "mips_24kc"); ok {
+		t.Fatal("expected no match for mismatched arch")
+	}
+	if _, ok := selectConfirmedNrsyncdSource(candidates, "", "aarch64_cortex-a53"); ok {
+		t.Fatal("expected no match for empty package manager")
+	}
+}
+
+func TestPinnedNrsyncdOpsAndVerification(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(nrsyncdPinnedURL, "v"+nrsyncdVersion+".tar.gz") {
+		t.Fatalf("unexpected pinned URL %q", nrsyncdPinnedURL)
+	}
+	if opNrsyncdStage.Class != operationWrite || !strings.Contains(opNrsyncdStage.command, "/tmp/.om-nrsyncd/nrsyncd.tar.gz") {
+		t.Fatalf("unexpected opNrsyncdStage: %+v", opNrsyncdStage)
+	}
+	if opNrsyncdInstall.Class != operationWrite {
+		t.Fatalf("opNrsyncdInstall must be write operation")
+	}
+	for _, want := range []string{
+		nrsyncdPinnedSHA256,
+		"/tmp/.om-nrsyncd/nrsyncd-" + nrsyncdVersion + "/scripts/install.sh",
+		"--deps-auto-yes",
+		"--no-start",
+		"--add-sysupgrade",
+		"rm -rf /tmp/.om-nrsyncd",
+		"trap cleanup EXIT",
+	} {
+		if !strings.Contains(opNrsyncdInstall.command, want) {
+			t.Fatalf("opNrsyncdInstall missing %q: %s", want, opNrsyncdInstall.command)
+		}
+	}
+	if strings.Contains(opNrsyncdInstall.command, "--fix-wireless") {
+		t.Fatalf("opNrsyncdInstall must never pass --fix-wireless: %s", opNrsyncdInstall.command)
+	}
+	if !strings.Contains(opNrsyncdCleanup.command, "rm -rf /tmp/.om-nrsyncd") {
+		t.Fatalf("unexpected opNrsyncdCleanup: %s", opNrsyncdCleanup.command)
+	}
+	if !strings.Contains(usteerPkgEnvOperation.command, "opkg print-architecture") || usteerPkgEnvOperation.Class != operationRead {
+		t.Fatalf("unexpected usteerPkgEnvOperation: %+v", usteerPkgEnvOperation)
+	}
+
+	if err := verifyPinnedNrsyncdTarball(nil); err == nil {
+		t.Fatal("expected empty tarball to fail")
+	}
+	if err := verifyPinnedNrsyncdTarball([]byte("not-nrsyncd")); err == nil || !strings.Contains(err.Error(), "SHA-256 mismatch") {
+		t.Fatalf("expected SHA-256 mismatch error, got %v", err)
+	}
+	if err := verifyPinnedNrsyncdTarball(bytes.Repeat([]byte("a"), nrsyncdMaxTarBytes+1)); err == nil {
+		t.Fatal("expected oversized tarball to fail")
+	}
+
+	// Verify redirect host allowlist.
+	for _, u := range []string{
+		"https://github.com/Fail-Safe/nrsyncd/archive/refs/tags/v1.0.5.tar.gz",
+		"https://codeload.github.com/Fail-Safe/nrsyncd/tar.gz/refs/tags/v1.0.5",
+		"https://objects.githubusercontent.com/something",
+	} {
+		parsed, _ := url.Parse(u)
+		if !nrsyncdRedirectAllowed(parsed) {
+			t.Fatalf("expected %s to be allowed", u)
+		}
+	}
+	for _, u := range []string{
+		"http://github.com/a/b",
+		"https://evil.example/a/b",
+	} {
+		parsed, _ := url.Parse(u)
+		if nrsyncdRedirectAllowed(parsed) {
+			t.Fatalf("expected %s to be refused", u)
+		}
+	}
+
+	// Verify fetchPinnedNrsyncdTarball rejects bad hash and bad status from HTTP server.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/bad-hash" {
+			_, _ = w.Write([]byte("wrong-payload"))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+
+	if _, err := fetchPinnedNrsyncdTarball(context.Background(), srv.Client(), srv.URL+"/missing"); err == nil || !strings.Contains(err.Error(), "HTTP 404") {
+		t.Fatalf("expected HTTP 404 error, got %v", err)
+	}
+	if _, err := fetchPinnedNrsyncdTarball(context.Background(), srv.Client(), srv.URL+"/bad-hash"); err == nil || !strings.Contains(err.Error(), "SHA-256 mismatch") {
+		t.Fatalf("expected SHA-256 mismatch from server, got %v", err)
+	}
+
+	// Sanity check pinned hash format (64 lowercase hex chars).
+	if len(nrsyncdPinnedSHA256) != hex.EncodedLen(sha256.Size) {
+		t.Fatalf("invalid pinned SHA-256 length: %d", len(nrsyncdPinnedSHA256))
 	}
 }

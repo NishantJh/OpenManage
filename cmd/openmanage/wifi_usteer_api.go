@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -16,7 +19,7 @@ import (
 
 // usteer + 802.11k neighbour sharing HTTP handlers, store persistence, and daily auto-tune scheduler.
 
-const usteerDeviceTimeout = 45 * time.Second
+const usteerDeviceTimeout = 120 * time.Second
 
 func (a *app) loadUsteerSettings(ctx context.Context) (usteerSettings, error) {
 	s := defaultUsteerSettings()
@@ -61,6 +64,7 @@ func (a *app) loadUsteerDeviceSetups(ctx context.Context) ([]usteerDeviceSetup, 
 		FROM devices d
 		LEFT JOIN wifi_usteer_setup s ON s.device_id=d.id
 		WHERE EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=d.id)
+		  AND NOT d.wifi_absent
 		ORDER BY CASE WHEN d.role='router' THEN 1 ELSE 0 END, d.name`)
 	if err != nil {
 		return nil, err
@@ -300,6 +304,135 @@ func (a *app) checkUsteerDeviceIdle(ctx context.Context, deviceID string) string
 	return msg
 }
 
+var nrsyncdFetchClient = &http.Client{
+	Timeout: 45 * time.Second,
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) > 5 {
+			return errors.New("too many redirects fetching nrsyncd")
+		}
+		if !nrsyncdRedirectAllowed(req.URL) {
+			return errors.New("refused redirect away from GitHub while fetching nrsyncd")
+		}
+		return nil
+	},
+}
+
+func nrsyncdRedirectAllowed(u *url.URL) bool {
+	return u != nil && u.Scheme == "https" && (u.Host == "github.com" || u.Host == "codeload.github.com" || strings.HasSuffix(u.Host, ".githubusercontent.com"))
+}
+
+func fetchPinnedNrsyncdTarball(ctx context.Context, client *http.Client, rawURL string) ([]byte, error) {
+	if client == nil {
+		client = nrsyncdFetchClient
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, errors.New("invalid nrsyncd download URL")
+	}
+	req.Header.Set("User-Agent", "OpenManage")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, errors.New("could not download pinned nrsyncd v" + nrsyncdVersion + " from GitHub")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("GitHub returned HTTP %d for pinned nrsyncd v%s", resp.StatusCode, nrsyncdVersion)
+	}
+	if resp.ContentLength > nrsyncdMaxTarBytes {
+		return nil, errors.New("downloaded nrsyncd archive exceeds 2 MiB limit")
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, nrsyncdMaxTarBytes+1))
+	if err != nil {
+		return nil, errors.New("interrupted while downloading pinned nrsyncd archive")
+	}
+	if err := verifyPinnedNrsyncdTarball(data); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+func (a *app) installConfirmedNrsyncdSource(ctx context.Context, session *deviceSession, _ string) (bool, string) {
+	if a.db == nil {
+		return false, ""
+	}
+	envRes := session.run(usteerPkgEnvOperation)
+	if envRes.Status != "ok" {
+		return false, ""
+	}
+	pm, arch := parseUsteerPkgEnv(envRes.Output)
+	wantFmt := usteerPkgFormatForPM(pm)
+	if wantFmt == "" {
+		return false, ""
+	}
+
+	rows, err := a.db.Query(ctx, `SELECT id, name, version, arch, format, sha256, status, confirmed_at
+		FROM package_sources
+		WHERE name = 'nrsyncd' AND status = 'confirmed' AND format = $1
+		ORDER BY confirmed_at DESC NULLS LAST, id DESC`, wantFmt)
+	if err != nil {
+		return false, ""
+	}
+	var candidates []packageSource
+	for rows.Next() {
+		var s packageSource
+		if err := rows.Scan(&s.ID, &s.Name, &s.Version, &s.Arch, &s.Format, &s.SHA256, &s.Status, &s.ConfirmedAt); err != nil {
+			rows.Close()
+			return false, ""
+		}
+		candidates = append(candidates, s)
+	}
+	if rows.Err() != nil {
+		rows.Close()
+		return false, ""
+	}
+	rows.Close()
+
+	src, ok := selectConfirmedNrsyncdSource(candidates, pm, arch)
+	if !ok {
+		return false, ""
+	}
+	format, ok := installFormats[src.Format]
+	if !ok {
+		return false, ""
+	}
+
+	var file []byte
+	if err := a.db.QueryRow(ctx, `SELECT file FROM package_sources WHERE id = $1 AND status = 'confirmed' AND sha256 = $2`, src.ID, src.SHA256).Scan(&file); err != nil {
+		return false, "could not load confirmed nrsyncd package source"
+	}
+
+	session.runWriteRaw(opPackageCleanup, nil)
+	defer session.runWriteRaw(opPackageCleanup, nil)
+
+	if res := session.runWriteRaw(format.stage, file); res.Status != "ok" {
+		return false, "could not stage confirmed nrsyncd package: " + res.Error
+	}
+	hashRes := session.runWriteRaw(format.hash, nil)
+	if hashRes.Status != "ok" || !strings.HasPrefix(strings.TrimSpace(hashRes.Output), src.SHA256) {
+		return false, "staged nrsyncd package hash mismatch"
+	}
+	if instRes := session.runWriteRaw(format.install, nil); instRes.Status != "ok" {
+		return false, "confirmed nrsyncd package install failed: " + instRes.Error
+	}
+	return true, ""
+}
+
+func installPinnedNrsyncd(ctx context.Context, session *deviceSession) (bool, string) {
+	data, err := fetchPinnedNrsyncdTarball(ctx, nrsyncdFetchClient, nrsyncdPinnedURL)
+	if err != nil {
+		return false, err.Error()
+	}
+	defer session.runWriteRaw(opNrsyncdCleanup, nil)
+
+	if res := session.runWriteRaw(opNrsyncdStage, data); res.Status != "ok" {
+		return false, "could not stage pinned nrsyncd archive: " + res.Error
+	}
+	if res := session.runWriteRaw(opNrsyncdInstall, nil); res.Status != "ok" {
+		return false, "pinned nrsyncd install failed: " + res.Error
+	}
+	return true, ""
+}
+
 func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, userID string, set usteerSettings) (usteerDeviceSetup, error) {
 	now := time.Now().UTC()
 	setup := usteerDeviceSetup{DeviceID: deviceID, DeviceName: name, Status: "failed", CheckedAt: &now}
@@ -317,7 +450,7 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 		a.saveUsteerDeviceSetup(ctx, setup)
 		return setup, errors.New(setup.Detail)
 	}
-	session, err := openDeviceSession(dctx, target, usteerDeviceTimeout)
+	session, err := openDeviceSession(dctx, target, 45*time.Second)
 	if err != nil {
 		setup.Detail = "Could not open a verified SSH session to the device."
 		a.saveUsteerDeviceSetup(ctx, setup)
@@ -334,6 +467,21 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 		}
 	} else {
 		parsed := parseUsteerSetupOutput(res.Output)
+		if !parsed.NoWifiRadios && !parsed.NrsyncdInstalled {
+			installed, reason := a.installConfirmedNrsyncdSource(dctx, session, deviceID)
+			if !installed && reason == "" {
+				installed, reason = installPinnedNrsyncd(dctx, session)
+			}
+			if installed {
+				if reRes := session.runWriteFixed(op); reRes.Status == "ok" {
+					parsed = parseUsteerSetupOutput(reRes.Output)
+				} else if reRes.Error != "" {
+					parsed.Detail = reRes.Error
+				}
+			} else if reason != "" {
+				parsed.Detail = strings.TrimSuffix(parsed.Detail, ".") + " (" + reason + ")."
+			}
+		}
 		parsed.DeviceID = deviceID
 		parsed.DeviceName = name
 		checkedAt := time.Now().UTC()
@@ -491,7 +639,7 @@ func (a *app) setupWifiUsteer(w http.ResponseWriter, r *http.Request) {
 	var targets []devRow
 	if in.DeviceID != "" {
 		var name string
-		if err := a.db.QueryRow(r.Context(), `SELECT name FROM devices WHERE id=$1 AND EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=devices.id)`, in.DeviceID).Scan(&name); err != nil {
+		if err := a.db.QueryRow(r.Context(), `SELECT name FROM devices WHERE id=$1 AND EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=devices.id) AND NOT wifi_absent`, in.DeviceID).Scan(&name); err != nil {
 			writeError(w, http.StatusNotFound, "enrolled device not found")
 			return
 		}
@@ -501,7 +649,7 @@ func (a *app) setupWifiUsteer(w http.ResponseWriter, r *http.Request) {
 		}
 		targets = append(targets, devRow{ID: strings.ToLower(in.DeviceID), Name: name})
 	} else {
-		rows, err := a.db.Query(r.Context(), `SELECT id::text, name FROM devices WHERE EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=devices.id) ORDER BY CASE WHEN role='router' THEN 1 ELSE 0 END, name`)
+		rows, err := a.db.Query(r.Context(), `SELECT id::text, name FROM devices WHERE EXISTS (SELECT 1 FROM device_credentials dc WHERE dc.device_id=devices.id) AND NOT wifi_absent ORDER BY CASE WHEN role='router' THEN 1 ELSE 0 END, name`)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "could not load devices")
 			return
