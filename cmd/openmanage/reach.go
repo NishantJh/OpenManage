@@ -348,7 +348,8 @@ func reachRoomWalls(l floorLayout) []reachWall {
 }
 
 // rayHit returns the distance at which a ray from (ax, ay) with unit direction (dx, dy) meets
-// the wall. Parallel collinear overlap counts once, at the near end of the overlap.
+// the wall. Parallel collinear overlap ahead of the origin counts once, at the near end
+// (ignoring a wall the origin itself sits on).
 func rayHit(ax, ay, dx, dy float64, w reachWall) (float64, bool) {
 	sx, sy := w.X2-w.X1, w.Y2-w.Y1
 	qx, qy := w.X1-ax, w.Y1-ay
@@ -362,14 +363,14 @@ func rayHit(ax, ay, dx, dy float64, w reachWall) (float64, bool) {
 		if t1 > t2 {
 			t1, t2 = t2, t1
 		}
-		if t2 <= 0 {
+		if t2 <= 0 || t1 <= reachWallEPS {
 			return 0, false
 		}
-		return math.Max(t1, 1e-6), true
+		return t1, true
 	}
 	t := (qx*sy - qy*sx) / den
 	u := (qx*dy - qy*dx) / den
-	if t <= 0 || u < -1e-9 || u > 1+1e-9 {
+	if t <= 1e-6 || u < -1e-9 || u > 1+1e-9 {
 		return 0, false
 	}
 	return t, true

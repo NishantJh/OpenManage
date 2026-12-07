@@ -100,7 +100,9 @@ export function reachRadius(rays: number[]): number {
   return rays.reduce((s, d) => s + d, 0) / rays.length;
 }
 
-// Worst band across a room's (or joined room group's) centres and corners.
+// Worst band across a room's (or joined room group's) centres and inset corners. Corners are
+// inset slightly inside the walls so boundary wall attenuation doesn't falsely label an AP's
+// own room Weak.
 export function groupReachBand(
   view: ReachView,
   placements: FloorPlacement[],
@@ -108,12 +110,14 @@ export function groupReachBand(
 ): { label: ReachBandLabel; key: ReachBandKey; dbm: number } | null {
   const pts: [number, number][] = [];
   for (const room of parts) {
+    const ix = Math.min(0.35, room.w / 4);
+    const iy = Math.min(0.35, room.h / 4);
     pts.push(
       [room.x + room.w / 2, room.y + room.h / 2],
-      [room.x, room.y],
-      [room.x + room.w, room.y],
-      [room.x, room.y + room.h],
-      [room.x + room.w, room.y + room.h],
+      [room.x + ix, room.y + iy],
+      [room.x + room.w - ix, room.y + iy],
+      [room.x + ix, room.y + room.h - iy],
+      [room.x + room.w - ix, room.y + room.h - iy],
     );
   }
   let worst: { label: ReachBandLabel; dbm: number } | null = null;

@@ -160,6 +160,71 @@ describe("roomReachBand and chip layout", () => {
     });
   });
 
+  it("reads Strong for a concrete-walled room with an inset AP and Weak behind the wall", () => {
+    const room: FloorRoom = {
+      id: "r-concrete",
+      name: "Living room",
+      x: 0,
+      y: 0,
+      w: 16,
+      h: 4,
+      walls: { n: "concrete", e: "concrete", s: "concrete", w: "concrete" },
+    };
+    const behindWall: FloorRoom = {
+      id: "r-behind",
+      name: "Hall",
+      x: 16,
+      y: 0,
+      w: 6,
+      h: 4,
+      walls: { n: "concrete", e: "concrete", s: "concrete", w: "concrete" },
+    };
+    const ap = { device_id: "ap1", x: 8, y: 0.15 };
+    const floors = { strong: -65, usable: -75, weak: -82 };
+    const concreteLoss = 16;
+    const p0 = -40;
+    const dist = (loss: number, floor: number) => Math.pow(10, (p0 - loss - floor) / 22);
+    const raysFor = (floor: number) =>
+      Array.from({ length: 72 }, (_, k) => {
+        const a = (2 * Math.PI * k) / 72;
+        const dx = Math.cos(a);
+        const dy = Math.sin(a);
+        const tx = dx > 1e-9 ? (16 - ap.x) / dx : dx < -1e-9 ? (0 - ap.x) / dx : Infinity;
+        const ty = dy > 1e-9 ? (4 - ap.y) / dy : dy < -1e-9 ? (0 - ap.y) / dy : Infinity;
+        const tWall = Math.min(tx, ty);
+        const dFree = dist(0, floor);
+        const dWall = dist(concreteLoss, floor);
+        if (dFree <= tWall) return dFree;
+        if (dWall <= tWall) return tWall;
+        return dWall;
+      });
+    const concreteView: ReachView = {
+      band: "5",
+      floors,
+      note: "Estimate, not a measurement",
+      aps: [
+        {
+          device_id: "ap1",
+          p0_used: p0,
+          adjusted_by: 0,
+          rays: {
+            strong: raysFor(floors.strong),
+            usable: raysFor(floors.usable),
+            weak: raysFor(floors.weak),
+          },
+        },
+      ],
+    };
+    expect(roomReachBand(concreteView, [ap], room)).toMatchObject({
+      label: "Strong",
+      key: "strong",
+    });
+    expect(roomReachBand(concreteView, [ap], behindWall)).toMatchObject({
+      label: "Weak",
+      key: "weak",
+    });
+  });
+
   it("shows chip in spacious rooms, hides in small rooms, and avoids AP obstacles", () => {
     const px = 0.02; // 50 px per metre
     // 5m x 4m room -> 250px x 200px: fits comfortably at centre.
