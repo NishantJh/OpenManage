@@ -1,27 +1,25 @@
 # Firmware
 
-Part of the [docs](../README.md). For the design behind it, see the [firmware design](../dev/design/firmware.md).
+Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its own. You always start a firmware change.
 
-## Without OpenManage
+## Where to find it
 
-You would find the right image for your hardware, check its hash, copy it over with `scp`, and run `sysupgrade`, choosing between `-n` (no settings) and `-k` (keep settings). Then you would reinstall your packages.
+- **Updates** in the sidebar: the devices, their versions and the upgrades available.
+- A device's **Firmware** tab: start an upgrade plan for that device.
+- **Updates > Rollouts**: upgrade several devices in stages. Expert mode.
+- **Updates > Software** and **Updates > Extra packages**: package sets and custom package sources for each device. Expert mode.
 
-## With OpenManage
+## How to use it
 
-Start an upgrade plan. It shows you the package differences, prepares and checks the image, takes a backup, and waits for you to type the device name before it flashes anything.
+1. Open the upgrade plan. It shows the package differences, so you see what will change.
+2. OpenManage prepares the image, checks its hash, and takes a backup. The backup is pinned.
+3. To flash, type the device name in the confirm step. Nothing is flashed until you do.
+4. For a rollout, the first device is a canary. It upgrades alone, and you check it. After that, at most two devices upgrade at once.
 
-## What it does
+## Safety and limits
 
-- Shows each device's current version and any upgrades that are available.
-- Builds an **upgrade plan** with a package diff, so you see exactly what will change before you agree to it.
-- Prepares images and checks their hashes before they are used.
-- Takes a **pre-flash backup** and keeps it pinned. The backup is your saved configuration. OpenManage can restore it over SSH while the device is still reachable. It does not restore firmware.
-- Asks you to **confirm the flash by typing the device name.** This stops a click on the wrong device from flashing it.
-- Supports **staged rollouts**. The first device is a canary: it upgrades alone and you check it. After that, no more than two devices upgrade at once.
-- Tracks package sets and custom package sources for each device.
+- The pre-flash backup holds your configuration. OpenManage can restore it over SSH while the device is reachable. It does not restore firmware.
+- Official builds come from an external build server. Turn it on in **Updates > Extra packages** first. Until then, the package lists come from the device's own image copy.
+- OpenManage cannot recover a device that has been bricked. Keep a recovery method for your hardware, such as a serial console or your router's recovery mode, before you upgrade.
 
-## What it never does
-
-It never flashes a device on its own. You always start a firmware change yourself.
-
-OpenManage cannot recover a device that has been bricked. Keep a recovery method for your hardware, such as a serial console or your router's own recovery mode, before you upgrade.
+Design notes: ../dev/design/firmware.md

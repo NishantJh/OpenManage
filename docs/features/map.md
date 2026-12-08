@@ -1,0 +1,28 @@
+# Map
+
+Draw your home's rooms, walls and doors, place your access points, and see an estimate of Wi-Fi range on each floor. The coloured range is an estimate worked out from the walls and doors you draw. It is not a measurement.
+
+## Where to find it
+
+- **Map** in the sidebar. The toolbar has **Select**, **Draw room**, **L-shaped room**, **Door**, **Wall**, **Add access point**, the plan picture, **Undo**, **Redo** and **Units**.
+- The side panel has two tabs: **Room** and **Walls**.
+- In Expert mode, the **Walls** tab adds the fit to your building, the floor type, and **Read AP signals**.
+- **Show reach from other floors** is a map option for multi-floor homes.
+
+## How to use it
+
+1. Press **Draw room** and drag on the map. For an L-shaped room, press **L-shaped room** and drag its two parts.
+2. To make another shape, draw rectangles that touch, select one, and press **Join into one room**. **Split** separates a part again.
+3. Press **Wall** to draw a wall that is not a room edge. For each room side, pick a wall material: open, drywall, glass, wood, brick, concrete, tinted or energy-saving glass, or metal.
+4. Press **Door**, then click a wall to place a door. Choose wood, heavy wood, glass, metal or fire door, or no door. Click a door on the map to open or close it. The range redraws at once.
+5. In Expert mode, on the **Walls** tab, press **Read AP signals**. Access points that can hear each other add readings. Tick **Also scan for a fresh list** only if you want a new scan.
+
+## Safety and limits
+
+- The range is an estimate. A signal varies by 5 to 8 dB from moment to moment. Furniture is not counted.
+- The line under the map says "Checked against N readings" or "Using typical values". After you calibrate rooms, expect the good edge to be within about 2 to 3 metres.
+- Reading access points is passive. Nothing is disconnected. An active scan skips any radio that has devices connected.
+- Set the floor type (concrete or wood) on the **Walls** tab in Expert mode.
+- The map never changes SSIDs or passwords.
+
+Design notes: ../dev/design/map.md
