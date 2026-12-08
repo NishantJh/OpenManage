@@ -39,6 +39,13 @@ var Pages = []Page{
 			IntField("dhcp.lan.limit", "Limit", "dhcp", "lan", "limit", 1, 254, RiskDisruptive, "Number of addresses in the DHCP pool."),
 			Removable(BoolField("dhcp.lan.ignore", "DHCP server off on LAN", "dhcp", "lan", "ignore", RiskDisruptive, "1 stops this device handing out addresses on the LAN, 0 turns it back on.")),
 			LeaseTimeField("dhcp.lan.leasetime", "dhcp", "lan"),
+			// L15 resolver options. Names and aliases are catalog sections (sections.go).
+			Removable(IntField("dhcp.dnsmasq.cachesize", "DNS cache size", "dhcp", "dnsmasq", "cachesize", 0, 10000, RiskSafe, "Number of DNS answers kept. 0 turns the cache off.")),
+			Removable(BoolField("dhcp.dnsmasq.rebind_protection", "Rebind protection", "dhcp", "dnsmasq", "rebind_protection", RiskDisruptive, "Reject upstream DNS answers that point into the local network.")),
+			Removable(BoolField("dhcp.dnsmasq.domainneeded", "Ignore plain names", "dhcp", "dnsmasq", "domainneeded", RiskSafe, "Do not send names without a dot to the upstream DNS servers.")),
+			Removable(BoolField("dhcp.dnsmasq.boguspriv", "Block private reverse lookups", "dhcp", "dnsmasq", "boguspriv", RiskSafe, "Do not send reverse lookups for private addresses upstream.")),
+			Removable(BoolField("dhcp.dnsmasq.expandhosts", "Add the domain to local names", "dhcp", "dnsmasq", "expandhosts", RiskSafe, "Append the local domain to plain host names.")),
+			Removable(BoolField("dhcp.dnsmasq.authoritative", "Authoritative DHCP", "dhcp", "dnsmasq", "authoritative", RiskDisruptive, "Answer DHCP requests as the only DHCP server on the network.")),
 		},
 	},
 	{
@@ -53,6 +60,14 @@ var Pages = []Page{
 			Removable(StringField("system.zonename", "Zone name", "system", "@system[0]", "zonename", RiskSafe, "IANA zone name, e.g. Asia/Kolkata.")),
 			Removable(BoolField("system.ntp.enabled", "NTP enabled", "system", "ntp", "enabled", RiskSafe, "Synchronise the clock over the network.")),
 			Removable(ListField("system.ntp.server", "NTP servers", "system", "ntp", "server", RiskSafe, "One hostname or IP per line.", ValidNTPServer)),
+			// L10: description and logging.
+			Removable(StringField("system.description", "Description", "system", "@system[0]", "description", RiskSafe, "Free text shown next to this device in LuCI.")),
+			Removable(NewField("system.log_ip", "Send logs to", "system", "@system[0]", "log_ip", KindString, RiskSafe, "Another computer that collects this device's logs (IP address or name).", validLogHost)),
+			Removable(IntField("system.log_port", "Log server port", "system", "@system[0]", "log_port", 1, 65535, RiskSafe, "Port of the log server. 514 is usual.")),
+			Removable(EnumField("system.log_proto", "Log protocol", "system", "@system[0]", "log_proto", RiskSafe, "How logs are sent to the log server.", "udp", "tcp")),
+			Removable(IntField("system.log_size", "Log buffer size (KiB)", "system", "@system[0]", "log_size", 16, 65536, RiskSafe, "Size of the in-memory log.")),
+			Removable(IntField("system.conloglevel", "Console log level", "system", "@system[0]", "conloglevel", 1, 8, RiskSafe, "1 shows only emergencies, 8 shows debug messages.")),
+			Removable(IntField("system.cronloglevel", "Scheduled task log level", "system", "@system[0]", "cronloglevel", 0, 9, RiskSafe, "How much the task scheduler writes to the log. 5 is normal.")),
 			EnumField("dropbear.password_auth", "Password login", "dropbear", "@dropbear[0]", "PasswordAuth", RiskManagement, "Allow password login over SSH. Disabling it can lock out management access.", "on", "off"),
 			EnumField("dropbear.root_password_auth", "Root password login", "dropbear", "@dropbear[0]", "RootPasswordAuth", RiskManagement, "Allow root to log in with a password over SSH.", "on", "off"),
 			IntField("dropbear.port", "SSH port", "dropbear", "@dropbear[0]", "Port", 1, 65535, RiskManagement, "Port dropbear listens on."),
@@ -81,4 +96,12 @@ var Pages = []Page{
 		Key: "advanced", Label: "Raw UCI", Group: "Advanced", Packages: []string{},
 		Fields: []Field{},
 	},
+}
+
+// validLogHost accepts an IP address or a dotted host name.
+func validLogHost(v string) string {
+	if net.ParseIP(v) != nil || ValidNTPServer(v) == "" {
+		return ""
+	}
+	return "Send logs to must be an IP address or a host name"
 }

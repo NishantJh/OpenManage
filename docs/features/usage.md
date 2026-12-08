@@ -1,21 +1,23 @@
 # Usage
 
-Part of the [docs](../README.md). For the design behind it, see the [bandwidth design](../dev/design/bandwidth.md).
+See the traffic per interface, per device and per Wi-Fi client. OpenManage collects the numbers only while it runs.
 
-## Without OpenManage
+## Where to find it
 
-You would use `nlbwmon`, `iftop`, or read the interface counters by hand.
+- **Usage** in the sidebar.
+- To turn tracking on, open a device's page, go to the **Overview** tab and press **Turn on usage tracking** in the **Ports** card.
+- For connections open right now, see the **Live connections** card on the same page. See [Live connections](live-connections.md).
 
-## With OpenManage
+## How to use it
 
-Open **Usage**.
+1. Turn on usage tracking for the router.
+2. Open **Usage**. The numbers appear after the next few readings, about every 5 minutes.
+3. Read the traffic by interface, by device or by Wi-Fi client.
 
-## What it shows
+## Safety and limits
 
-- Traffic per interface
-- Traffic per device
-- Traffic per Wi-Fi client
+- Data is collected only while OpenManage is running.
+- Data expires after 30 days. You can also delete it.
+- Only administrators can turn tracking on. Other users see "An administrator can turn it on."
 
-Data is collected only while OpenManage is running.
-
-For the open connections on the main router right now, see [Live connections](live-connections.md).
+Design notes: ../dev/design/bandwidth.md

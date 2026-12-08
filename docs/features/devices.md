@@ -1,38 +1,34 @@
 # Devices
 
-Part of the [docs](../README.md). For the details behind the scenes, see [operations](../operations.md) and the [API](../api.md).
+Add OpenWrt devices, see their health, and run named maintenance actions. Each device has one page with its settings, status, tools, backups and firmware.
 
-## Without OpenManage
+## Where to find it
 
-You would generate SSH keys, copy them to each device, check the host fingerprint by hand, and edit files under `/etc/config`. To check on health, you would run `logread` and `ubus` by hand, one device at a time.
-
-## With OpenManage
-
-Click **Add a device**, follow the steps, and confirm the fingerprint. After that, health, reboots and alerts are buttons on the device page. You never have to type a command.
-
-For a brand-new access point, the wizard tells you whether this PC must leave its network (a PC with one cable port and no Wi-Fi will), shows where to paste the lines in the device web page, and searches for the device after you plug it into your router. If it finds nothing it asks for the network range without moving the step counter backwards. The device is named by its hostname or model, not its address twice. If you factory reset a device OpenManage already knows, it offers to reconnect the old record so its name and backups stay. A fresh device has no password, so the wizard offers to set one and shows it once.
-
-![Add a device wizard](../images/add-device-wizard-light.webp)
-
-## What it does
-
-- **Adds a device in one guided flow.** OpenManage connects over SSH and remembers the device's host key. If the key later changes, OpenManage notices, so a swapped or spoofed device does not go unseen.
-- **Shows health at a glance.** You see whether a device is online, its uptime, load, memory, and how many Wi-Fi clients it has. Monitoring is opt-in per device, so you choose which devices are watched.
-- **Checks the network too.** **Run check** also tests the internet connection (WAN state, gateway and internet ping), name lookups (own and upstream servers, made-up answers, DNS leaks, DNSSEC when on), the clock (time sync) and unexpected restarts. Simple mode says what is wrong and how to fix it; Expert shows the numbers. Devices that are online are re-checked every 15 minutes in the background. Only built-in device tools are used; nothing is installed. Targets reached: the gateway, 1.1.1.1, 9.9.9.9, and the device's own DNS servers. DHCP and Wi-Fi checks are in their own pages.
-- **Runs named maintenance actions,** such as reboot. The browser never sends a free-form command. The server runs only the named actions it knows about.
-- **Sends alerts to your phone** through ntfy or Gotify. Telegram and Discord are used for guest QR codes. See [guest Wi-Fi](guest-wifi.md).
-- **Keeps a record.** Each change is logged with who made it and when. The audit trail is kept for 90 days. Roles control who can do what.
-- **Shows the topology.** Device pictures and a topology view show what is plugged into what. The Map, Usage and Addresses pages use the same place for each device, so the names and positions match everywhere.
-- **Speed tests between two devices.** On an access point's page, the **AP speed test** card tests the link to another device. A small tool called `iperf3` is installed on each device that does not have it, after you type the device's name to confirm. The test uses the link for about 20 seconds. Nobody is disconnected. See [AP speed test](ap-speed-test.md).
+- **Devices** in the sidebar. The **Add a device** button is also on **Home** and in the command palette.
+- The device page has the tabs **Overview**, **Settings**, **Status**, **Tools**, **Backups** and **Firmware**.
+- **Tools**: **Find this device** and the maintenance actions, such as reboot.
+- **Devices > Checks**: health checks for all devices.
+- **Settings > Schedules**: the **Automatic checks** switch and its interval. It is one switch for all devices.
 
 ## How to use it
 
-From the home page, choose **Add a device** and follow the guided steps. When the device is added, the next step is usually [backups and settings](backups-and-settings.md), so you have a backup before you change anything.
+1. Press **Add a device** and enter the device address.
+2. Check the host key fingerprint shown in step 2, then confirm it.
+3. Enter the root password. A fresh device has no password. The wizard then offers to set one and shows it once.
+4. For a new access point, the wizard tells you where to paste the lines in the device web page, and searches for the device after you plug it in.
+5. Read a backup before you change anything. See [Backups and settings](backups-and-settings.md).
 
-## What it never does
+If a check cannot run, the card **Needs you** on Home says which check and why. Press **Retry**.
 
-It never runs arbitrary commands. It never changes a device you did not ask it to change. It never disconnects clients unless you opt in.
+**Run check** also tests the internet connection (WAN state, gateway and internet ping), name lookups (own and upstream servers, made-up answers, DNS leaks, DNSSEC when on), the clock and unexpected restarts. Simple mode says what is wrong and how to fix it; Expert shows the numbers. Online devices are re-checked every 15 minutes in the background. Only built-in device tools are used. Targets: the gateway, 1.1.1.1, 9.9.9.9 and the device's own DNS servers.
 
-## Home "Needs you": some checks could not run
+## Safety and limits
 
-If a check cannot run (for example the firmware check cannot reach the release server), the card says which one and why, in plain words. Press Retry: it runs the checks again, shows "Checking", then "Checked again just now." or the error. A slow internet link used to trip the firmware check; it now waits 8 seconds.
+- The browser never sends a command. The server runs only the named actions it knows.
+- The host key is pinned. If it changes, OpenManage refuses the device and shows the new fingerprint. You decide whether to accept it.
+- Automatic checks are one switch for all devices, not one per device.
+- Alerts go to the destination you choose. See [Notifications](notifications.md).
+- Each change is logged with who made it. The audit trail is kept for 90 days. Roles control who can do what.
+- Clients are never disconnected unless you opt in.
+
+Design notes: ../dev/device-data.md

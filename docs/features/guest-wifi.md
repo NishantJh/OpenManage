@@ -1,22 +1,24 @@
 # Guest Wi-Fi
 
-Part of the [docs](../README.md). For the design behind it, see the [guest design](../dev/design/guest-wifi.md).
+Share a guest network with a QR code, send the code to a chat, and create temporary keys that expire on their own.
 
-## Without OpenManage
+## Where to find it
 
-You would set up a guest network by hand on each access point, build the QR code string yourself, and print it out.
+- **Guest Wi-Fi** in the sidebar. Create the guest network with **Create the guest network**.
+- For each guest network: **Show QR** draws the code on screen, and **Send to chat** sends it to a chat destination.
+- **Temporary guest passes**: time-limited keys for this guest network.
 
-## With OpenManage
+## How to use it
 
-Pick the guest network. Then show or send its QR code, or create a temporary key that expires.
+1. Press **Create the guest network** and pick the access points.
+2. Press **Show QR** and let visitors scan the code. Visitors do not need the password text.
+3. To send the code, press **Send to chat**, pick the destination, and press **Send**. Chat destinations are set up in [Notifications](notifications.md).
+4. For a visitor who stays a short time, create a temporary pass. It expires by itself.
 
-## What it does
+## Safety and limits
 
-- **Shows a QR code** for an existing guest network. You can display it on screen, or send it to Telegram or Discord.
-- **Creates temporary guest keys** that expire on their own. Use these for visitors who will be around for a short time.
-- **Optional Telegram bot** for guest access.
-- **Shows the guest password to administrators.** Press the eye button to see it as text, and the copy button to copy it. It hides again after 30 seconds. Each reveal is logged. Visitors do not need the text. They can scan the QR code.
+- A guest network without a VLAN shares your home network, so guests can reach your devices. The page says so. To keep guests apart, use a guest [VLAN](vlans.md).
+- Administrators can reveal the password with the eye button. It hides after 30 seconds, and the copy button copies it. Each reveal is logged.
+- Removing a guest network asks for confirmation first.
 
-## A note on separation
-
-A guest network without a VLAN is possible. The page tells you plainly that in this case guests share your home network, so they can reach your devices. If you want guests kept apart, use a guest [VLAN](vlans.md).
+Design notes: ../dev/design/guest-wifi.md

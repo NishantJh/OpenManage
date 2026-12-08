@@ -1,44 +1,43 @@
 # VLANs
 
-Part of the [docs](../README.md). For the design behind it, see the [VLANs design](../dev/design/vlans.md).
+Put a group of devices on its own network, with its own firewall zone. The VLAN wizard builds the plan, tests the path, applies it in a safe order, and can undo it afterwards.
 
-## Without OpenManage
+## Where to find it
 
-You would plan the bridge VLAN tables, then edit the `network` and `wireless` configs on the router and on every access point, in the right order. You would also have to avoid locking yourself out partway through.
+- **Connections > VLAN plan**: the wizard. Start with **Network purpose**.
+- **Connections > Path test** (Expert mode): the tagged path test on its own.
 
-## With OpenManage
+## How to use it
 
-The VLAN wizard builds the plan for you. It tests the tagged path first. Then it applies the changes in a safe order, and you can undo them afterwards.
-
-## What it does
-
-- **Finds your current VLANs** and builds a plan from them.
-- **Tests the tagged path before anything changes.** Run this test before the router step. After the VLAN exists, the test refuses to run again and says "VLAN N already exists". That is expected.
-- **Applies the plan to the router and access points,** with a rollback and an undo.
-- **Moves a Wi-Fi network (SSID) to a VLAN.**
-- **Keeps the wizard simple.** You pick a purpose, check the plan, and apply it.
-- **Covers smart-home devices.** For Home Assistant and discovery limits, see [IoT VLAN and Home Assistant](iot-vlan-home-assistant.md).
+1. Choose a network purpose and give it a name. The VLAN number is optional.
+2. Read the plan. It lists the firewall rules before anything changes.
+3. Run the path test before the router step. After the VLAN exists, the test refuses to run again and says "VLAN N already exists". That is expected.
+4. Apply on the router. The 60-second rollback is armed. Then apply on each access point.
+5. Optional: apply a Wi-Fi network (SSID) on the VLAN in the plan.
+6. To undo, use the undo in the plan's history.
 
 ## Firewall defaults per type
 
-Each new network gets its own firewall zone. The router's admin pages are never reachable from it.
+Each new network gets its own firewall zone. The router's admin pages are never reachable from it. Replies to allowed connections always pass.
 
-| Type | Internet | Reaches home LAN | Home LAN reaches it |
+| Type | Internet | Reaches the home LAN | The home LAN reaches it |
 |---|---|---|---|
 | Guest | Yes | No | No |
 | IoT | Yes | Only Home Assistant (ports 1883, 6053, 8123), if you give its address | Yes |
 | Cameras | No | Only your NVR, if you give its address | Yes |
 | Custom | Your choice | Your choice: Home Assistant, NVR and your own `address:port` rules | Your choice |
 
-Replies to allowed connections always pass. Custom starts with everything off and lets you add your own rules. Guest is fixed and takes no extra rules.
+Custom starts with everything off, and you add your own rules. Guest is fixed and takes no extra rules.
 
-## Home Assistant and device discovery
+## Discovery and access points
 
-- Home Assistant on the main LAN reaches IoT devices, because the LAN may start connections to IoT.
-- mDNS discovery (HomeKit, ESPHome, Chromecast) crosses networks only when you turn on the mDNS reflector (avahi) option. It is off by default. If avahi is missing, the card offers an Install button.
-- The mDNS reflector and the guest network on an access point (VLAN phase 2) are on since 2026-12-07. The access-point guest zone is untested on an access point that is itself linked by Wi-Fi; the app refuses it unless the access point reports a Wi-Fi backhaul link, and you can undo it.
-- SSDP/UPnP and broadcast discovery (some Sonos, Hue v1, DLNA) do not cross networks. Add those devices by IP address.
+- Home Assistant and device discovery are described in [IoT VLAN and Home Assistant](iot-vlan-home-assistant.md).
+- The mDNS reflector card on the VLAN plan page is off until you turn it on.
+- The guest network on an access point needs an access point that reports a Wi-Fi backhaul link. The app refuses it otherwise. You can undo it.
 
-## What it never does
+## Safety and limits
 
-It does not configure a **switch**. For a switch, the wizard shows you written steps to follow by hand.
+- OpenManage does not configure a switch. For a switch, the wizard shows the steps to set by hand.
+- SSDP, UPnP and broadcast discovery do not cross networks. Add those devices by IP address.
+
+Design notes: ../dev/design/vlans.md
