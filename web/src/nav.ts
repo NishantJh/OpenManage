@@ -16,6 +16,7 @@ export const pages = [
   { path: "/firmware/packages", key: "firmwarePackages", label: "Extra packages" },
   { path: "/wifi", key: "wifi", label: "Wi-Fi" },
   { path: "/guest-wifi", key: "guestWifi", label: "Guest Wi-Fi" },
+  { path: "/port-forwarding", key: "portForwarding", label: "Port forwarding" },
   { path: "/network", key: "network", label: "Connections" },
   { path: "/network/plan", key: "networkPlan", label: "VLAN plan" },
   { path: "/network/path-test", key: "networkPathTest", label: "Path test" },
@@ -40,7 +41,12 @@ export function isExpertOnlyPage(page: PageKey): boolean {
 }
 
 // Pages only administrators can use (hidden from tabs and the palette for others).
-export const adminOnlyPages: PageKey[] = ["deviceSettings", "appSettings", "people"];
+export const adminOnlyPages: PageKey[] = [
+  "deviceSettings",
+  "appSettings",
+  "people",
+  "portForwarding",
+];
 
 export type SectionKey =
   | "home"
@@ -50,6 +56,7 @@ export type SectionKey =
   | "updates"
   | "wifi"
   | "guests"
+  | "portForwarding"
   | "addresses"
   | "network"
   | "activity"
@@ -76,6 +83,12 @@ export const sections: {
   { key: "wifi", label: "Wi-Fi", group: "network", pages: ["wifi"] },
   { key: "guests", label: "Guest Wi-Fi", group: "network", pages: ["guestWifi"] },
   { key: "addresses", label: "Addresses", group: "network", pages: ["ipam"] },
+  {
+    key: "portForwarding",
+    label: "Port forwarding",
+    group: "network",
+    pages: ["portForwarding"],
+  },
   {
     key: "network",
     label: "Connections",

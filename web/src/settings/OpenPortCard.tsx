@@ -18,7 +18,7 @@ export default function OpenPortCard({
   busy,
   onQueueOp,
 }: {
-  section: CatalogSection;
+  section: CatalogSection | null;
   deviceId: string;
   settings: DeviceSettings;
   role: string;
@@ -69,6 +69,10 @@ export default function OpenPortCard({
     destZone || zoneNames.find((z) => /lan/i.test(z)) || zoneNames[1] || zoneNames[0] || "lan";
 
   function add() {
+    if (!section) {
+      setError("This device has no port forward settings to change.");
+      return;
+    }
     const destination = manualIP.trim() || client;
     if (!name.trim()) {
       setError("Give this port forward a name.");

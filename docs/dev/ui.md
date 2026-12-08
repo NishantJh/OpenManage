@@ -68,7 +68,7 @@ Rules:
 **Sidebar** (`web/src/nav.ts`, `components/Sidebar.tsx`), 11 items in three groups:
 
 - Overview: Home, Devices, Map, Usage.
-- Network: Wi-Fi, Guest Wi-Fi, Addresses, Connections.
+- Network: Wi-Fi, Guest Wi-Fi, Addresses, Connections, Port forwarding (router only).
 - Care: Updates, Activity, Settings.
 
 **Sizes.** Sidebar 248 px. Icon rail 68 px (`--sidebar-w` in `parts.css`). Expert can fold the sidebar to the rail, saved in `om_rail`. Every user gets the rail from 761 to 1100 px. The code value is 68 px; older text that says 64 px is wrong.
@@ -91,6 +91,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Map | `/floor-plan` | Floors shown as tabs in the page header |
 | Usage | `/usage` | One page |
 | Wi-Fi | `/wifi` | Networks, Clients, Roaming, Channels |
+| Port forwarding | `/port-forwarding` | Open a port card, list of forwards |
 | Guest Wi-Fi | `/guest-wifi` | One page |
 | Addresses | `/addresses` | One page with tabs |
 | Connections | `/network` | Picture |
