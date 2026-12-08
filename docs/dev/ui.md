@@ -133,34 +133,9 @@ The v2 mocks (home, devices, device, firmware, wifi) were removed once built; sc
 | D8  | No feature removed; moving is fine. Safety rules unchanged (typed device name, no forced disconnect, SSIDs and passwords never change silently).                                                                                                                                                                                                                                                                                   | Project rules.                                                                                                             |
 | D9  | **App Settings lives at `/preferences`.** `/settings` and `/settings/<id>` stay the device settings picker and tab; `/backups` stays device backups.                                                                                                                                                                                                                                                                               | F2 keeps those device URLs, so reusing `/settings` for the app page would collide with the device tab and break bookmarks. |
 
-### 2. Flow audit (demo walk-through of every page, 2026-11-09)
+### 2. Flow audit
 
-What blocks "anyone can use it":
-
-| #   | Problem today                                                                                                                                                                                                      | Fix in v2                                                                                                                                                                                                                                                                                                                                                                                                 |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F1  | **Settings are scattered**: check interval on Checks, backup schedule and snapshots on Backups, timezone/NTP and Home Assistant under Wi-Fi > Advanced, device alerts (ntfy/Gotify/Telegram) under Wi-Fi > Guests. | New **Settings** page with tabs: General (timezone, NTP for all devices), Schedules (backups, snapshots, checks), Notifications (alerts and chat destinations), Integrations (Home Assistant). Old places show a one-line link "Change in Settings".                                                                                                                                                      |
-| F2  | **Device settings and Backups tabs open with an empty device picker**, duplicating the device page tabs.                                                                                                           | Devices section tabs become **Devices · Checks · Addresses**. Settings and Backups live on the device page only. `/settings` and `/backups` open a "Pick a device" card grid (not a dropdown), then go to that device's tab; each card is the mockup Devices card: art panel, name with status pill, model and role, address and firmware. The app-wide Settings page is separate at `/preferences` (D9). |
-| F3  | **Wi-Fi page has no Wi-Fi in its Overview** (shows device counts), and the same "turn on fast roaming" advice appears in three panels (roaming check, learned settings, advisor). Advanced mixes unrelated things. | Wi-Fi rework, section 7.                                                                                                                                                                                                                                                                                                                                                                                  |
-| F4  | **Devices table actions are four unlabeled icons** (check, key, backup, delete) with delete next to them.                                                                                                          | Row click opens the device. One labelled "Open" button. Delete moves to the device page ⋯ menu with typed confirm.                                                                                                                                                                                                                                                                                        |
-| F5  | **Activity shows raw codes** (`device.create`, `snapshot.capture`, `{}`, `device d1`).                                                                                                                             | Plain sentences with names and an icon per kind ("Nishant added **Living room AP**"), grouped by day, filter chips.                                                                                                                                                                                                                                                                                       |
-| F6  | **Machine dates** (`11/9/2026, 12:06:14 PM`).                                                                                                                                                                      | Relative time ("2 min ago"), full date in a tooltip.                                                                                                                                                                                                                                                                                                                                                      |
-| F7  | **Off switches styled as primary** ("Disable monitoring", "Disable scheduled backups" in the accent colour).                                                                                                       | Toggles with a label and state ("Scheduled backups: On"). Primary colour only for the main forward action.                                                                                                                                                                                                                                                                                                |
-| F8  | **Empty states are dead ends** ("No inventory yet", "No router is marked as the DHCP host", "No roles yet").                                                                                                       | Every empty state names the next step and has a button for it ("Read from device", "Mark the DHCP host", "Add a role").                                                                                                                                                                                                                                                                                   |
-| F9  | **Long paragraphs under every title** and repeated "Nothing is changed".                                                                                                                                           | One line per card. Safety facts move to the confirm step, where they matter.                                                                                                                                                                                                                                                                                                                              |
-| F10 | **Demo mode crashes** on the device page, Map, Rollouts & software and the device Firmware tab (mock data missing for operations, room calibration and package sources).                                           | U0 fixed the demo data (2026-11-09), so every slice can show before/after screenshots. Demo-only; real API unaffected.                                                                                                                                                                                                                                                                                    |
-| F11 | Footer "Early development", Password/Sign out buttons in the bar, page subtitle repeated as card subtitle.                                                                                                         | Removed / moved into the account menu.                                                                                                                                                                                                                                                                                                                                                                    |
-
-Main user journeys, after v2 (each must work in at most 3 clicks from Home):
-
-1. _Is everything OK?_ Home: KPIs + Needs you list, each item with one button.
-2. _Fix a device that changed or went offline:_ Needs you item → Review / Check → device page.
-3. _Update firmware:_ Firmware updates → 4-step strip, one primary button per step, typed name at the end.
-4. _Restore a backup:_ Devices → device → Backups tab → Restore (password). A backup without an Ed25519 host key shows a CANNOT RESTORE tag and a disabled Restore button with the reason as its title. Giving OpenManage a login for a device, adding an access point and rebooting a device each ask for your OpenManage password first (`askAdminPassword`, sent as `admin_password`).
-5. _Give a guest Wi-Fi:_ Guest Wi-Fi → Show QR (or send it to a chat).
-6. _Fix bad roaming:_ Wi-Fi → Suggestions card → Preview fix → confirm.
-7. _Reserve an address:_ Devices → Addresses → Reserve.
-8. _Change a schedule or alert:_ Settings.
+Closed. Every item of the 2026-11-09 audit is built; current flows are in the page sections below and in each feature doc.
 
 ### 3. Tokens
 
@@ -352,26 +327,7 @@ Both routes have a caller in `web/src` (route/caller test from A1 passes); demo 
 
 ### Build history
 
-Slices U0-U13 are all built and merged (2026-11-09 to 2026-11-10); the later review slices are in reviews.md. One slice was one PR with before/after screenshots at 1440 and 390 px in demo mode and no feature removed.
-
-| #   | Slice                                                                                 |
-| --- | ------------------------------------------------------------------------------------- |
-| U0  | Demo data fix (F10): every page renders with `VITE_DEMO=1`                            |
-| U1  | Tokenize colours (hex only in token blocks)                                           |
-| U2  | Light palette, font and theme toggle                                                  |
-| U3  | UI kit (components above) incl. Toggle, DevicePicker, relative-time helper            |
-| U4  | Shell: coloured sidebar, groups, Usage and Settings entries, top bar, PageHeader      |
-| U5  | Settings page at `/preferences` (F1)                                                  |
-| U6  | Home                                                                                  |
-| U7  | Devices section: list, Checks, Addresses; `/settings` and `/backups` use DevicePicker |
-| U8  | Device page                                                                           |
-| U9  | Firmware updates restyle (flash confirm unchanged)                                    |
-| U10 | Wi-Fi rework: Networks, Clients, merged Suggestions, Advanced dissolved               |
-| U11 | Activity sentences and feed, People                                                   |
-| U12 | Map, settings editor, modals, login                                                   |
-| U13 | Cleanup, phone and dark pass                                                          |
-
-Remaining: a real-device UI check (desktop and phone) and a public `COMMERCIAL.md` for the sidebar link. Backend L3 section ops (`add_section`, `delete_section`, `reorder` by real ID, 64/16 limits) add zero UI controls; Phase 2 shell (`L6–L8`) will expose Add/Delete/Reorder UI.
+U0–U13 and the later review slices are built and merged. Built status lives in the feature docs and [ui-redesign.md](ui-redesign.md) open slices.
 
 ### Mobile
 
@@ -598,27 +554,6 @@ export class WidgetBoundary extends Component<
 
 `ConfirmDialog` (S3.1): use `Modal` and `useDialog` from `ui/kit.tsx` and `ui/dialog.ts`. Props: `{ title: string; body: ReactNode; confirmLabel: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }`. Cancel button is the first focusable element. Confirm button text is the action name.
 
-#### Worked example: S2.1 (avatar contrast)
-
-Problem: `.ui-avatar` text `--pink` (#ee46bc) on `--pink-soft` (#fdeaf7) = 2.93:1.
-
-1. Open `web/src/theme.css`. In the light block (`:root`, near line 83) add `--pink-ink: #a3157a;` on the line after `--pink:`. In the dark block (`[data-theme="dark"]`, near line 472) add `--pink-ink: #f9a8d4;`.
-2. Make the same change for `--violet-ink: #5b3fd9;` (light, after `--violet:` near line 77) and `--violet-ink: #c4b5fd;` (dark). Use `--indigo-ink: #4338ca;` / `#a5b4fc` for `--indigo` the same way.
-3. Open `web/src/components/ui/ui.css` line 252. Change `.ui-avatar` `color:var(--pink)` to `color:var(--pink-ink)`. Keep `background:var(--pink-soft)`.
-4. Add `--primary-text: #2f4be0;` (light, after `--primary-soft:` near line 71) and `--primary-text: #8fb0ff;` (dark). Do not reuse `--primary-ink`: it is white button text. Open `web/src/styles.css` lines 577-579 and `web/src/components/ui/ui.css:103` (`.ui-feed-avatar`). Change `color:var(--primary)` to `var(--primary-text)`, `var(--indigo)` to `var(--indigo-ink)`, `var(--violet)` to `var(--violet-ink)`. Lines 580-581 (teal, warn) pass today; leave them. The rgba backgrounds stay (they are existing literals; S12.4 tokenizes them later).
-5. Open `web/src/theme.css` line 1521 (`.account-btn .avatar`) and set its `color` to `var(--primary-text)`.
-6. Light values above were checked against their soft backgrounds: pink-ink 6.2:1, violet-ink 5.8:1, indigo-ink 6.9:1, primary-text 5.8:1. Check: `cd web && npm run build`. Then run axe in the browser on `/`, `/people`, `/activity` in light and dark (Playwright + axe-core). Expected: no `color-contrast` violations on `.avatar`, `.ui-avatar`, `.ui-feed-avatar`.
-7. Done when the axe check above is clean and the screenshots show no visual change except slightly darker initials.
-
-If a value above fails the 4.5:1 check on its soft background, use a darker value and re-run axe. Do not change backgrounds to pass.
-
-#### Rules for weaker models
-
-- Do not invent tokens. Only add a token when a slice names it, and add it to both light and dark blocks.
-- Do not change behaviour in a styling slice. If a slice needs a behaviour change, STOP and report.
-- Do not add a dependency. If one seems needed, STOP and report.
-- One slice per PR. Do not fix other things you notice; list them in the PR body under "Noticed, not changed".
-
 ### One slice = one thread = one PR
 
 - Model: Sonnet. No Opus review (styling/layout only). Do not touch the firmware typed-name confirm.
@@ -628,10 +563,6 @@ If a value above fails the 4.5:1 check on its soft background, use a darker valu
 - No feature removed. Moving is fine; old URLs must keep working.
 - Update plan.md in the same PR.
 - Ask Nishant before merging (not docs-only).
-
-### Prompt template for a slice thread
-
-> Build UI slice <name> for OpenManage. Read docs/dev/ui.md (Design system and Build history). Sonnet, one PR, screenshots before/after, plan.md 6b updated. Caveman replies.
 
 ### Known facts
 
