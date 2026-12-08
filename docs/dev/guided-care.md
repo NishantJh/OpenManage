@@ -413,7 +413,7 @@ CREATE TABLE IF NOT EXISTS guest_network_runs (
   - verdicts `[{code,severity,text,evidence,action}]` and one recommended next step.
 - Rules are deterministic and tested: far AP while a stronger one was in range; many disconnects; no lease; guest isolation; known sticky type; weak signal for most of the window.
 - UI: "Why?" on each client row opens a drawer with the verdict; links to the AP, room and relevant preview.
-- **Quality word (G7 built: #511, #524, #528; link-rate and retry inputs still planned, QS2).** One word per client, good, fair or poor, with the main reason ("far from its access point", "2.4 GHz only", "many retries"), from stored signal, link rates and retries. Retries and rates need `iw dev <if> station dump` added to the client poll and stored in the Clients bucket. Derived, not stored ([device-data](device-data.md) 9.2 rule 5); own formula, thresholds in one place with tests. Simple shows the word only, Expert adds the numbers. Feeds G5 coverage advice. Idea from the openUF review.
+- **Quality word (G7 built: #511, #524, #528; link-rate and retry inputs built 2026-11-29, QS2).** One word per client, good, fair or poor, with the main reason ("far from its access point", "2.4 GHz only", "many retries"), from stored signal, link rates and retries. Retries and rates come from `iw dev <if> station dump` in the client poll, stored per client-hour. Derived, not stored ([device-data](device-data.md) 9.2 rule 5); own formula, thresholds in one place with tests. Simple shows the word only, Expert adds the numbers. Feeds G5 coverage advice. Idea from the openUF review.
 
 **G7b. Runbooks**
 
