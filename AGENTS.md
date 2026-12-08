@@ -92,7 +92,7 @@ End every task with a short report: what changed (files), checks run with exact 
 ## Documentation discipline
 
 - plan.md is the single plan (summary, done, planned, tests remaining); update it when milestones change. Keep detail in the topic docs, not in plan.md, and prefer extending a topic doc over adding a file. Work follows its pillar order; section numbers ("Section 3 workflow", "plan.md Section 11") are stable references, not the order. Never remove a built feature without the owner's say-so; moving it in the UI is fine.
-- Every new feature or change (design or code) also updates, in the same PR, [docs/dev/ui-redesign.md](docs/dev/ui-redesign.md) (where it goes in the UI, section 1.4) and [docs/dev/device-data.md](docs/dev/device-data.md) (which store bucket each new fact uses, section 9.1), so they fit without breaking the plan (owner rule 2026-11-17).
+- Every new feature or change (design or code) also updates, in the same PR, [docs/dev/ui-redesign.md](docs/dev/ui-redesign.md) (where it goes in the UI, section 1) and [docs/dev/device-data.md](docs/dev/device-data.md) (which store bucket each new fact uses, section 9.1), so they fit without breaking the plan (owner rule 2026-11-17).
 - A user-visible feature change also updates its page in [docs/features/](docs/features/) (plain words, "instead of the terminal" first).
 - Keep docs concise and close to the code. No large source excerpts; explain interfaces, invariants, commands and failure modes.
 
