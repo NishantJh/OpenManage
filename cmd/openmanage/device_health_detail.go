@@ -66,6 +66,8 @@ const (
 	healthWarnMemPct     = 90
 	healthWarnStoragePct = 85
 	healthWarnTempC      = 80.0
+	// healthWarnLoadPerCPU is the 5 minute load per core that means work is queuing.
+	healthWarnLoadPerCPU = 1.5
 	maxHealthServices    = 16
 )
 
@@ -156,6 +158,9 @@ func parseHealthDetail(out string) healthDetail {
 	}
 	if d.TemperatureC != nil && *d.TemperatureC >= healthWarnTempC {
 		d.Warnings = append(d.Warnings, "Temperature is high")
+	}
+	if len(d.Load) == 3 && d.CPUs > 0 && d.Load[1] >= healthWarnLoadPerCPU*float64(d.CPUs) {
+		d.Warnings = append(d.Warnings, "CPU has been busy for minutes")
 	}
 	for _, s := range d.Services {
 		if !s.Running {

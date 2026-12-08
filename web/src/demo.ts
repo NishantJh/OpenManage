@@ -3561,6 +3561,51 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.HealthResponse,
     ];
   }
+  m = p.match(/^\/api\/devices\/([^/]+)\/network-check$/);
+  if (m) {
+    const net: T.HealthNet = {
+      checked_at: now(),
+      findings: [
+        { id: "wan", severity: "ok", title: "Internet connection is up" },
+        { id: "internet", severity: "ok", title: "Internet reachable" },
+        { id: "dns", severity: "ok", title: "Name lookups work" },
+        {
+          id: "dns-leak",
+          severity: "warn",
+          title: "Name lookups may also go to the internet provider",
+          fix: 'You set your own DNS server, but the provider\'s servers are still used too. Turn off "use provider DNS" (ignore resolv file) so only your server sees your lookups.',
+        },
+        { id: "ntp", severity: "ok", title: "Clock is correct" },
+        {
+          id: "reboots",
+          severity: "info",
+          title: "Restarted in the last day",
+        },
+      ],
+      wan_iface: "wan",
+      wan_proto: "pppoe",
+      wan_up: true,
+      wan_uptime_s: 93600,
+      wan_addr: "49.37.1.2",
+      ip_changes_7d: 1,
+      gateway: "10.64.64.64",
+      gateway_ping: { sent: true, loss_pct: 0, avg_ms: 6.2 },
+      internet_ping: { sent: true, loss_pct: 0, avg_ms: 12.5 },
+      ipv6_ping: { sent: false, loss_pct: 0 },
+      dns: [
+        { server: "127.0.0.1", name: "openwrt.org", ok: true, ms: 20 },
+        { server: "10.0.0.53", name: "openwrt.org", ok: true, ms: 30 },
+        { server: "1.1.1.1", name: "om-check.invalid", ok: false, ms: 20 },
+      ],
+      dnssec: "off",
+      ntp_skew_s: 1,
+      ntp_running: true,
+      uptime_s: 5000,
+      reboots_24h: 1,
+      reboots_7d: 1,
+    };
+    return [200, method === "GET" ? { result: net } : net];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/backups$/);
   if (m && demoHas("ob3-router")) {
     const devId = m[1];

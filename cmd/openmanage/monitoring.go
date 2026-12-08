@@ -348,6 +348,7 @@ func (a *app) runDueMonitoringChecks(ctx context.Context) {
 	a.withMonitorLock(ctx, monitorAdvisoryLock, func(lockConn *pgxpool.Conn, settings monitoringSettings) {
 		if settings.Enabled {
 			a.runMonitoringBatch(ctx, lockConn, settings)
+			a.runNetworkBatch(ctx, lockConn)
 		}
 		if settings.SnapshotsEnabled {
 			a.runSnapshotBatch(ctx, lockConn, settings)

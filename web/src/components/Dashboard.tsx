@@ -159,6 +159,10 @@ export default function Dashboard({
                 healthDevice={healthDevice}
                 healthResult={healthResult}
                 healthBusy={healthBusy}
+                net={health.netResult}
+                netBusy={health.netBusy}
+                netFailed={health.netFailed}
+                simple={uiPrefs.simple}
                 onClose={() => {
                   health.setHealthDevice(null);
                   health.setHealthResult(null);

@@ -18,6 +18,7 @@ For a brand-new access point, the wizard tells you whether this PC must leave it
 
 - **Adds a device in one guided flow.** OpenManage connects over SSH and remembers the device's host key. If the key later changes, OpenManage notices, so a swapped or spoofed device does not go unseen.
 - **Shows health at a glance.** You see whether a device is online, its uptime, load, memory, and how many Wi-Fi clients it has. Monitoring is opt-in per device, so you choose which devices are watched.
+- **Checks the network too.** **Run check** also tests the internet connection (WAN state, gateway and internet ping), name lookups (own and upstream servers, made-up answers, DNS leaks, DNSSEC when on), the clock (time sync) and unexpected restarts. Simple mode says what is wrong and how to fix it; Expert shows the numbers. Devices that are online are re-checked every 15 minutes in the background. Only built-in device tools are used; nothing is installed. Targets reached: the gateway, 1.1.1.1, 9.9.9.9, and the device's own DNS servers. DHCP and Wi-Fi checks are in their own pages.
 - **Runs named maintenance actions,** such as reboot. The browser never sends a free-form command. The server runs only the named actions it knows about.
 - **Sends alerts to your phone** through ntfy or Gotify. Telegram and Discord are used for guest QR codes. See [guest Wi-Fi](guest-wifi.md).
 - **Keeps a record.** Each change is logged with who made it and when. The audit trail is kept for 90 days. Roles control who can do what.

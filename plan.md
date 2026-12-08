@@ -180,3 +180,4 @@ Old plan.md section numbers stay valid for existing references, including code c
 - Docs gate status fixed to code 2026-12-06 (docs/fix-feature-status): guest Wi-Fi on; bot-create and VLAN phase 2 opened 2026-12-06/07 (#1076, #1078); swconfig, router setup closed.
 - VLAN2 Majors fixed 2026-12-06 (fix/vlan2-majors): runs + Undo restored after reload, Install avahi button, no duplicate mDNS rule, V10 works on DHCP-LAN AP, wwan uplink preferred; undo needs a tick. Lab retest then gate flip pending.
 - `vlan2Unlocked` opened (feat/vlan2-gate-open): V9/V10 lab UI e2e + retest pass 2026-12-06; Minors in ext handoff.
+- Health network checks 2026-12-08 (feat/health-network-checks): Run check dialog gets a Network section (WAN, ping, DNS incl. hijack/leak/DNSSEC, NTP clock, restarts), 15 min background lane, store `device / network health`; Go + Vitest green, lab UI e2e + CI pending (runners offline).
