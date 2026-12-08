@@ -56,8 +56,8 @@ The status is the design and build state, not a device result. No row is device-
 | Software | Yes | Yes | Device page Software tab | Advanced | – | Built |
 | Startup (services) | Yes | Yes | Settings > Services | Advanced | L19 | Partial (three fixed restarts today) |
 | Scheduled Tasks | Yes | Yes | Settings > Services > Scheduled tasks | Expert | L20 | Not built |
-| Mount Points | Yes | Yes | Settings > Storage | Advanced | L19 | Not built |
-| LED Configuration | Yes | Yes | Settings > Lights (plus "Find this device", L23) | Advanced | L19 | Not built |
+| Mount Points | Yes | Yes | Settings > Storage | Advanced | L19 | Built 2026-12-08 (catalog section, protected folders refused; lab pending) |
+| LED Configuration | Yes | Yes | Settings > Lights (plus "Find this device", L23) | Advanced | L19 | Built 2026-12-08 (existing LEDs only, trigger + start state; lab pending) |
 | Backup / Flash Firmware | Yes | Yes | Backups, Firmware | Simple | – | Built |
 | Reboot | Yes | Yes | Device page | Simple | – | Built |
 

@@ -59,6 +59,16 @@ var Pages = []Page{
 		},
 	},
 	{
+		// Mount points (L19) are a typed catalog section.
+		Key: "storage", Label: "Storage", Group: "System", Packages: []string{"fstab"},
+		Fields: []Field{},
+	},
+	{
+		// Lights (L19): one typed catalog section per LED.
+		Key: "lights", Label: "Lights", Group: "System", Packages: []string{"system"},
+		Fields: []Field{},
+	},
+	{
 		// Static routes and routing rules are edited as typed catalog sections (L16).
 		Key: "routes", Label: "Routes", Group: "Network", Packages: []string{"network"},
 		Fields: []Field{},

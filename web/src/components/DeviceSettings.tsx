@@ -402,7 +402,10 @@ export default function DeviceSettings({
   // Simple mode hides the Raw UCI menu entry and the routes page (L16 is Advanced only);
   // a direct ?page=advanced link still opens it.
   const pages = simple
-    ? allPages.filter((p) => p.key !== "advanced" && p.key !== "routes")
+    ? allPages.filter(
+        (p) =>
+          p.key !== "advanced" && p.key !== "routes" && p.key !== "storage" && p.key !== "lights",
+      )
     : allPages;
   const current = allPages.find((p) => p.key === pageKey) ?? pages[0];
   const selectedDevice = devices.find((d) => d.id === deviceId);
