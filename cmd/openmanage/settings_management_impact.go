@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -42,8 +43,12 @@ func managementImpact(cfg uciConfig, items []configBatchItem, address string, ta
 		res.Refuse = msg
 		return res
 	}
-	after := applyBatchToConfig(cfg, items)
 	before := lockoutFacts(cfg, address, nil)
+	if msg := networkSectionGuard(cfg, items, before); msg != "" {
+		res.Refuse = msg
+		return res
+	}
+	after := applyBatchToConfig(cfg, items)
 	post := lockoutFacts(after, address, before.ifaces)
 
 	if msg := lockoutRefusal(before, post); msg != "" {
@@ -647,4 +652,127 @@ func (a *app) takenAddresses(ctx context.Context, deviceID string, cfg uciConfig
 		}
 	}
 	return taken
+}
+
+// interfaceNamePattern is what netifd accepts for a network name: short, lower case, no dots.
+var interfaceNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,14}$`)
+
+// managementMoveOptions are the interface options whose change moves or breaks the address
+// OpenManage connects to. They only change through the address fields, which verify a
+// reconnect at the new address; a section edit has no such check.
+var managementMoveOptions = []string{"ipaddr", "netmask", "gateway", "proto", "device", "ifname"}
+
+// networkSectionGuard (L12/L13) judges adding, editing and deleting network interfaces and
+// bridges: a valid new name, no moving the management interface by a section edit, and no
+// deleting something another setting still uses (a Wi-Fi network, DHCP pool, firewall zone,
+// route, SSH listener, or the interface on a bridge).
+func networkSectionGuard(cfg uciConfig, items []configBatchItem, path pathFacts) string {
+	isMgmt := func(name string) bool {
+		for _, i := range path.ifaces {
+			if i == name {
+				return true
+			}
+		}
+		return false
+	}
+	for _, it := range items {
+		if !isSectionOpItem(it) || it.Config != "network" {
+			continue
+		}
+		switch it.SectionType {
+		case "interface":
+			switch it.Op {
+			case "add_section":
+				if !interfaceNamePattern.MatchString(it.Section) || it.Section == "loopback" || it.Section == "globals" {
+					return "give the new network a short lower-case name (letters, digits, underscore; at most 15)"
+				}
+				if cfg["network."+it.Section] != "" {
+					return "this device already has a network called " + it.Section
+				}
+				if it.Values["proto"] == "static" && it.Values["ipaddr"] == "" {
+					return "a network with a fixed address needs that address"
+				}
+			case "edit_section":
+				if isMgmt(it.Section) {
+					for _, opt := range managementMoveOptions {
+						if v, ok := it.Values[opt]; ok && v != cfg["network."+it.Section+"."+opt] {
+							return "this is the network OpenManage manages the device through; change its address, protocol or port with the address fields so the move is verified"
+						}
+					}
+				}
+			case "delete_section":
+				if isMgmt(it.Section) {
+					return "this is the network OpenManage manages the device through and cannot be removed"
+				}
+				if who := interfaceInUse(cfg, it.Section); who != "" {
+					return "network " + it.Section + " is still used by " + who + "; remove that first"
+				}
+			}
+		case "device":
+			if it.Op == "delete_section" || (it.Op == "edit_section" && it.Values["name"] != "" && it.Values["name"] != cfg["network."+it.Section+".name"]) {
+				name := cfg["network."+it.Section+".name"]
+				for _, iface := range networkInterfaceNames(cfg) {
+					if cfg["network."+iface+".device"] == name {
+						return name + " is still used by network " + iface + "; move that network first"
+					}
+				}
+			}
+			if it.Op == "add_section" || it.Op == "edit_section" {
+				for _, name := range []string{it.Values["name"]} {
+					if name != "" && !interfaceDeviceName.MatchString(name) {
+						return "a bridge name uses letters, digits, dash, dot or underscore (at most 15)"
+					}
+				}
+			}
+		}
+	}
+	return ""
+}
+
+var interfaceDeviceName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._-]{0,14}$`)
+
+// interfaceInUse says what still refers to a network, in plain words, or "".
+func interfaceInUse(cfg uciConfig, name string) string {
+	var paths []string
+	for path := range cfg {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	has := func(list string) bool {
+		for _, n := range strings.Fields(list) {
+			if n == name {
+				return true
+			}
+		}
+		return false
+	}
+	for _, path := range paths {
+		parts := strings.Split(path, ".")
+		if len(parts) != 2 {
+			continue
+		}
+		switch cfg[path] {
+		case "wifi-iface":
+			if has(cfg[path+".network"]) {
+				return "Wi-Fi network " + cfg[path+".ssid"]
+			}
+		case "dhcp":
+			if cfg[path+".interface"] == name {
+				return "its DHCP server"
+			}
+		case "zone":
+			if has(cfg[path+".network"]) {
+				return "firewall zone " + cfg[path+".name"]
+			}
+		case "route", "route6":
+			if cfg[path+".interface"] == name {
+				return "a static route"
+			}
+		case "dropbear":
+			if has(cfg[path+".Interface"]) {
+				return "SSH"
+			}
+		}
+	}
+	return ""
 }
