@@ -24,7 +24,7 @@ And it must stay safer and simpler than LuCI: a newcomer sees a few plain cards;
 
 ## 2. Where we are
 
-Built (see settings.md): L0a–L0e safety fixes, L1 catalog package (`settingscatalog/*.go`), L2 store-backed read (`GET /api/devices/{id}/settings` reads `stateConfigOf`, zero SSH on open) + 10 typed records, L14 security choices (`psk2`, `sae`, `sae-mixed`, `owe` gated on full `wpad`), UX9 kit layout (`DeviceSettings.tsx`), `management_address.go` (including 25.12 CIDR), and sealed Wi-Fi passphrases (`wifi_secret.go`).
+Built (see settings.md, 2026-12-08 check): L0a–L0e safety fixes, L1 catalog package (`settingscatalog/*.go`), L2 store-backed read (`GET /api/devices/{id}/settings` reads `stateConfigOf`, zero SSH on open) + 10 typed records, L14 security choices (`psk2`, `sae`, `sae-mixed`, `owe` gated on full `wpad`), UX9 kit layout (`DeviceSettings.tsx`), `management_address.go` (including 25.12 CIDR), and sealed Wi-Fi passphrases (`wifi_secret.go`).
 
 Remaining gaps for L3–L24:
 
@@ -298,15 +298,9 @@ Rules:
 
 One PR each, sequential unless marked. Sonnet builds; an Opus review for L4 and any slice that changes the apply path. Each updates the plan.md line, api.md, demo data, and for screens gets 1440 and 390 px shots in both themes. Paths are under `cmd/openmanage/` unless they start with `web/`. "Lab" means `scripts/openwrt-lab-test.sh` on the VM; "radio" needs the spare-router lab or the AX23.
 
-### Phase 0: make today's editor safe (from the 2026-11-12 plan)
+### Phase 0: make today's editor safe (done)
 
-| Slice | Scope | Files | Done when |
-|---|---|---|---|
-| L0a **done** | PR A: stuck `applying` rows; recovery before the listener starts; `applied_at`; one age-bounded busy check per table | `shared_wifi.go`, `wifi_secret.go`, `config_change_batch.go`, `config_changes.go`, `dhcp_reservation_changes.go`, new migration | DB tests in the safety plan pass; no row is `applying` after a restart. No device needed. |
-| L0b **done** | PR C: lease-time, country, channel/width-vs-band validators; Wi-Fi `network` and interface `device` become choices; drop `dhcp.lan.interface` | `settings_schema.go`, `settings_guards.go` | Unit tests in the safety plan. No device needed. |
-| L0c **done** | P2-8 firewall fields by zone name; P2-9 redaction; P2-7 router move guard; P3-2 apply detached from the request | `settings_schema.go`, `uci.go`, `settings_guards.go`, `config_change_batch.go` | Fixture with zones in another order shows right names; redaction tests; closing the tab mid-apply still ends `applied`. |
-| L0d **built** (lab-proven 2026-11-21) | PR B: hold-off (5 s) and second verify (12 s after apply, fresh connection, only for network, wireless, firewall, dropbear) inside `runStagedApply`, so every caller gets it; confirm deadline = window minus 15 s; the window is the spec `Rollback` parameter. A DFS batch (gate open) passes its own 180 s window and the DFS-aware health step from DFS2. Unit tests with a fake clock. | `staged_apply.go`, `config_changes.go` (constants), lab script | Lab first: timings recorded. Lab: wrong netmask on the management interface ends `rolled_back`; hostname batch `applied` under 30 s. |
-| L0e **built** (lab-proven 2026-11-21) | PR D: live channel list per radio at preview and apply (existing `acInfoOperation`; disabled and "no IR" channels count as not allowed; unreadable list refuses; a batch that also changes the country is not judged against the old list), service health inside `runStagedApply` (dnsmasq and radios that were up before must be up again, polled to the confirm deadline), DFS refused at the editor preview (5 GHz 52-144; auto channel with its DFS switch applies through the same engine, so a batch that sets a DFS channel skips the service health check instead of being refused; with the DFS gate open, DFS2 replaces that skip with the DFS-aware health step). | `staged_apply.go`, new `apply_health.go`, `settings_guards.go` | Lab: batch that stops dnsmasq is `rolled_back`. Radio: bad channel refused at preview; radio-down rolled back. |
+L0a–L0e are built; see section 2.
 
 ### Phase 1: engine
 
