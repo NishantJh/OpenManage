@@ -63,7 +63,7 @@ func isConfigRecord(category, entity string) bool { return recordDomain(category
 func volatileRecord(category, entity string) bool {
 	return entity == entityLED || entity == entityResources || entity == entityRadioUp || entity == entityHealthDetail || entity == entityUsteerSetup ||
 		entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
-		entity == entityOwnBSSID || entity == entityAPReading ||
+		entity == entityOwnBSSID || entity == entityAPReading || entity == entityNetHealth ||
 		entity == entityStatusRoute || entity == entityStatusConnCount || entity == entityStatusCounter || entity == entityStatusProcessSum ||
 		(isPortObservation(category, entity) && entity != entityLiveRoute && entity != entityPortSum)
 }

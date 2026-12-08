@@ -20,6 +20,8 @@ Add OpenWrt devices, see their health, and run named maintenance actions. Each d
 
 If a check cannot run, the card **Needs you** on Home says which check and why. Press **Retry**.
 
+**Run check** also tests the internet connection (WAN state, gateway and internet ping), name lookups (own and upstream servers, made-up answers, DNS leaks, DNSSEC when on), the clock and unexpected restarts. Simple mode says what is wrong and how to fix it; Expert shows the numbers. Online devices are re-checked every 15 minutes in the background. Only built-in device tools are used. Targets: the gateway, 1.1.1.1, 9.9.9.9 and the device's own DNS servers.
+
 ## Safety and limits
 
 - The browser never sends a command. The server runs only the named actions it knows.

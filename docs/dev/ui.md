@@ -254,7 +254,7 @@ A slice marked Part has an open item in Open work.
 | UX3 | Command palette and shortcuts | Part (see Open work) |
 | UX4 | Home top card | Built |
 | UX5 | Devices cards and table; Addresses page | Built |
-| UX6 | Device header and tabs | Built (Software tab not built) |
+| UX6 | Device header and tabs | Built (Software tab not built). Run check dialog has a Network section |
 | UX7 | Wi-Fi Networks tab | Built |
 | UX8 | Guided flow kit (`FlowShell`, `CopyBlock`, `SubSteps`, `CheckButton`) | Part (see Open work) |
 | UX9 | Device Settings: `FieldRow` and `BasketBar` | Built |

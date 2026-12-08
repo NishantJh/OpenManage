@@ -118,6 +118,8 @@ The network state is one short-lived snapshot that pages share. It is read-only 
 ## Health and monitoring
 
 - `POST /api/devices/{id}/health-check`: runs a fixed set of read-only diagnostics on an enrolled device.
+- `POST /api/devices/{id}/network-check`: runs the fixed read-only network checks (WAN, gateway and internet ping, DNS, NTP clock, restarts) on an enrolled device, stores the result and returns plain findings plus the numbers.
+- `GET /api/devices/{id}/network-check`: the last stored network check (from the 15 minute background lane or a manual run); never contacts the device.
 - `GET /api/monitoring/settings`: the persisted monitoring settings.
 - `PUT /api/monitoring/settings`: sets `enabled` and `interval_seconds` (60 to 3600). Optional fields, each keeping its value when omitted:
   - `snapshots_enabled` and `snapshot_interval_seconds` (900 to 86400): scheduled configuration snapshots.
