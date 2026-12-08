@@ -40,18 +40,18 @@ Words: **Built** = shipped and on. **Open** = built and on, but a lab or real-de
 | 12 | Wi-Fi | Built R1-R6, R8-R12, QS1-QS4. Open: real-AP proof of R1-R9 and R1b, QS2 lab run, Wi-Fi package swap lab run. Planned: R7 Zigbee presence, usteer threshold changes |
 | 13 | Bandwidth | Built B0 code, B1, B2. Open B0 on 24.10, B2a, B3a, B3b (gate open) |
 | 14 | Central settings | Built S1 and device Settings tab (partial). Open W1, W3, W4, S4, F2-F4, T. Planned raw UCI writes, package install in Software |
-| 15 | Guest Wi-Fi | Built E1-E3, E5. Open E4 (gate open) |
+| 15 | Guest Wi-Fi | Built E1-E5 (E4 lab passed with a real bot token) |
 | 17 | Guided care | Built G1, G2, G5, G7, G8, S3a, S4a, S6a. Planned G3 trials, G4 autopilot, G6 wizard apply (S6b), G9, i18n |
 | 18 | Unified network state | Built S0-S14, N1-N3. Planned N4, observation and file-change buckets |
-| 19 | One-button setup and mesh | Built OB0-OB2, MC1. Open OB4, OB5, OB6, MJ1 (gates open), L11, L12. Closed OB3 |
-| 20 | AP-only mode | Built, gate open. Open AO1, AO4, AO5, AE1-AE4, L8 |
-| 21 | DFS channels | Built DFS1-DFS3, IN1-IN3, G4-lite (IN4 superseded). Open L2a-c. Planned G0-G3, G5, G6. Owner O1-O3 |
+| 19 | One-button setup and mesh | Built OB0-OB2, OB4-OB6, MJ1, MC1 (L11, L12 passed). Open: second-AP proof (OB2), live unplug test, LB5. Closed OB3 |
+| 20 | AP-only mode | Built AO0-AO7, AE1-AE4 (lab UI retest passed). Open: L8 on a fresh unenrolled device |
+| 21 | DFS channels | Built DFS1-DFS3, IN1-IN3, G4-lite (IN4 superseded); L2a and L2c passed. Open L2b. Planned G0-G3, G5, G6, O3 online check |
 | 22 | Connections | Built C0-C9, C3p, N3. Open F-1 (refresh) |
-| 23 | Map | Built M1-M6, WD1-WD6. Open L17, WD4 lab run |
+| 23 | Map | Built M1-M6, WD1-WD6 (L17 passed) |
 | 24 | Security and accounts | Built TOTP, read-only API tokens, first-run setup, key rotation |
 | 25 | Windows app and release | Built W1, W2, W4-W6. Open W3 (owner PC check). Planned updater, signing, tray, winget |
 | 26 | Faster routing | Built NO0-NO3. Planned NO4 (NSS/SFE) |
-| 27 | AP speed test | Built, gate open. Open L16 lab row |
+| 27 | AP speed test | Built (L16 passed). Open: cabled-pair link word retest |
 | 28 | UI | Built Simple/Expert, Ctrl+K, PWA. Open NB4 leftovers (UX11, UX12, UX15) |
 
 Retired numbers: 2, 6, 16. Code does not cite them. Section 8 is in section 12, and section 9 is in section 14.
@@ -128,7 +128,7 @@ Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. 
 
 Scope: usage tracking, live connections. User pages: [features/usage.md](docs/features/usage.md), [features/live-connections.md](docs/features/live-connections.md).
 
-- Status: Built usage tracking (B0 code). Open: B0 on OpenWrt 24.10, B2a, B3a and B3b live connections (gate `liveFlows` open, lab L5 not run).
+- Status: Built usage tracking (B0 code). Open: B0 on OpenWrt 24.10, B2a. B3a and B3b live connections built (L5 passed).
 - Design: [design/bandwidth.md](docs/dev/design/bandwidth.md).
 
 ## 14. Central settings
@@ -145,7 +145,7 @@ Scope: settings catalog, editor, device Settings tab, fleet settings and drift. 
 Scope: QR codes, shared guest network, temporary guest keys, bot-created guest network. User page: [features/guest-wifi.md](docs/features/guest-wifi.md).
 
 - Status: Built E1-E3, E5 (QR, shared network, temporary keys, guest VLAN). Bot-created network E4 is built and its gate `guestBotCreate` is open.
-- Open: E4 lab row (needs a bot token). Suite E items for QR download and temporary keys.
+- E4 lab row passed with a real bot token. Open: suite E items for QR download and temporary keys.
 - Design: [design/guest-wifi.md](docs/dev/design/guest-wifi.md).
 
 ## 17. Guided care
@@ -167,7 +167,7 @@ Scope: one state store that consumers read. Rules: [device-data.md](docs/dev/dev
 Scope: four-step AP setup, router setup, SQM offer, Link by Wi-Fi, mesh join, no-cable mesh. User pages: [features/mesh.md](docs/features/mesh.md), [features/smart-queue.md](docs/features/smart-queue.md). Design: [design/one-button-setup.md](docs/dev/design/one-button-setup.md).
 
 - Status: Built OB0-OB2, MC1 (SAE-only mesh). Closed: OB3 fresh router setup. Open gates: OB4 and OB5 (SQM, `sqmUnlocked`), OB6 (Link by Wi-Fi, 5 min rollback), MJ1-MJ3 (mesh join).
-- Open: lab L11 (SQM, fails on LB4-LB6), L12 (Link by Wi-Fi passed with bugs). Live unplug test for SAE mesh. LM1-4 slices are not in the repo.
+- L11 (SQM) and L12 (Link by Wi-Fi, LM1-LM4 fixed) passed. Open: live multi-AP unplug test for SAE mesh, LB5 (refresh reads installed packages), second-AP proof for OB2.
 - Note: Link by Wi-Fi uses a 5 min rollback window, not 60 s.
 
 ## 20. AP-only mode
@@ -175,14 +175,14 @@ Scope: four-step AP setup, router setup, SQM offer, Link by Wi-Fi, mesh join, no
 Scope: manage OpenWrt access points without a router. User page: [features/ap-only.md](docs/features/ap-only.md). Design: [design/ap-only-mode.md](docs/dev/design/ap-only-mode.md).
 
 - Status: Built AO0-AO7 and AE1-AE4, gate `apOnly` open.
-- Open: AO1, AO4, AO5 items. Sweep-prefer deferred. Lab L8 needs a fresh device.
+- Lab UI retest on the AX23 and router passed. Open: L8 with a fresh unenrolled device. Sweep-prefer deferred.
 
 ## 21. DFS channels
 
 Scope: DFS channel allow, country rules. User page: [features/dfs-channels.md](docs/features/dfs-channels.md). Design: [design/dfs.md](docs/dev/design/dfs.md).
 
 - Status: Built DFS1-DFS3, IN1-IN3, G4-lite regulatory fix (replaces IN4). Gate `dfs` open.
-- Open: lab L2a-c (India DFS). Planned: G0-G3, G5, G6, weekly online check (O3). Owner tasks O1-O3 (see Next).
+- L2a (DE) and L2c (IN with G4-lite) passed. Open: L2b revert-timer proof. Planned: G0-G3, G5, G6, weekly online check (O3). Owner tasks O1-O3 (see Next).
 
 ## 22. Connections
 
@@ -196,7 +196,7 @@ Scope: what is connected to what, ask cards, probe, path test. User page: [featu
 Scope: rooms, walls, doors, floors, reach estimate, AP readings. User page: [features/map.md](docs/features/map.md). Design: [design/map.md](docs/dev/design/map.md).
 
 - Status: Built M1-M6, WD1-WD6.
-- Open: WD4, L17 AP-to-AP readings (not run).
+- L17 AP-to-AP readings passed.
 
 ## 24. Security and accounts
 
@@ -225,7 +225,7 @@ Scope: flow offload on MediaTek PPE. Design: [design/offload.md](docs/dev/design
 Scope: AP-to-AP throughput test. User page: [features/ap-speed-test.md](docs/features/ap-speed-test.md). Design: [design/ap-speed-test.md](docs/dev/design/ap-speed-test.md).
 
 - Status: Built, gate `apSpeed` open.
-- Open: lab row L16 (not run).
+- L16 passed. Open: retest of the link word for a cabled pair.
 
 ## 28. UI
 
@@ -239,9 +239,9 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 
 Ordered. Do the first open item first.
 
-1. Lab rows, in order: L4, L11, L12, L2a-c, L8, L6, L10, L7, L16, L5, L1 (steps 4, 9), L9. Each row must pass before its gate opens. See [testing](docs/dev/testing.md).
+1. Lab rows still open, in order: L4 repeat, L2b, L8 (fresh device), L6 on a Wi-Fi-linked AP, L10, L15, L1 (steps 4, 9), L9. Each row must pass before its gate opens. See [testing](docs/dev/testing.md).
 2. Open findings: LB5 (refresh does not read installed packages), suite D-1 (add the router as DHCP server), D-2 (SQM fields), E-1 to E-3, E-5.
-3. Owner tasks: production deploy and verification. Make GHCR public and check cosign. Review license terms and the commercial license copy. Windows exe check (W3). DFS O1-O3. Telegram bot token for L7. Switch OK for L1. Spare device for L8.
+3. Owner tasks: production deploy and verification. Make GHCR public and check cosign. Review license terms and the commercial license copy. Windows exe check (W3). DFS O1-O3. Switch OK for L1. Spare device for L8.
 4. Public-repo readiness scan, then make the repo public.
 
 ## Idea pool

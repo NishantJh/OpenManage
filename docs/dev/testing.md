@@ -54,31 +54,31 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 | Row | Proves | Status |
 |---|---|---|
 | L1 | VLAN live test with a switch | Partly: steps 5 to 8 Pass (2026-11-29). Steps 4 and 9 (switch) Not run |
-| L2a | DFS, country DE: CAC timing, radar fallback | Not run (no record) |
+| L2a | DFS, country DE: CAC timing, radar fallback | Pass (`dfs` gate opened) |
 | L2b | Regulatory database update | Not run |
-| L2c | DFS, country IN | Fail (2026-11-29): no radar region in the stock database |
+| L2c | DFS, country IN | Pass (2026-12-05) with the G4-lite regulatory fix |
 | L3 | Round-12 apply, undo and reads | Pass (2026-11-29), with bugs. Leftovers open |
 | L4 | Restore after key rotation; connection probe | Fail (2026-11-29). Repeat pending |
-| L5 | Live connections: operator refused, flat CPU | Pass (2026-12-03). No report file in repo |
+| L5 | Live connections: operator refused, flat CPU | Pass (2026-12-03) |
 | L6 | VLAN phase 2: mDNS reflector and guest zone | Pass on a cabled AP (2026-12-06). Not run: guest zone on a Wi-Fi-linked AP; V8 switch planner (no device) |
-| L7 | Guest bot with a real chat token | Not run. Fake-server UI pass (2026-12-06) |
-| L8 | AP-only mode with a fresh unenrolled device | Not run: no spare device |
+| L7 | Guest bot with a real chat token (E4) | Pass |
+| L8 | AP-only mode with a fresh unenrolled device | UI retest on the lab AP and router passed (gate opened). Fresh-device run not done: no spare device |
 | L9 | Phone and PWA on the deployed build | Not run: needs production deploy |
 | L10 | Router setup on the lab VM router | Not run: VM offline |
-| L11 | SQM apply, grade moves, Not now | Fail (2026-11-29). Pass (2026-12-03) per launch checklist. Conflicts with LB5 (see 6) |
-| L12 | Wi-Fi link: join, unplug, forced rollback | Pass with bugs (2026-12-01). Gate state conflicts with the handoff |
+| L11 | SQM apply, grade moves, Not now | Pass (2026-12-03). LB5 still open (see 6) |
+| L12 | Wi-Fi link: join, unplug, forced rollback | Pass (2026-12-03) after LM1-LM4 fixes |
 | L13 | RADIUS with phones and EAP test tool | Not run (not v1) |
 | L14 | Build server script and Home Assistant add-on | Not run (not v1). Script not in repo |
 | L15 | 24.10 leftovers, chat delivery | Not run |
-| L16 | AP-to-AP speed test (iperf3, wired and Wi-Fi) | Pass (2026-12-03) per launch checklist |
-| L17 | Map AP-to-AP readings | Not run |
+| L16 | AP-to-AP speed test (iperf3, wired and Wi-Fi) | Pass (2026-12-03). Cabled-pair link word retest open |
+| L17 | Map AP-to-AP readings | Pass (2026-12-02) |
 
 ## 4 Not-run list
 
 - Lab router journeys: settings edits, Addresses queue, SQM with WAN blocked, software install, Updates plan.
 - Access point journeys: Wi-Fi software swap, WPA2 length limits, WPA3, OWE, hidden network, on-times, channel and width, roaming profile with undo, DFS country IN, guest QR download and print, temporary key, guest VLAN, Map, Find this device, reboot, health check.
 - Two-device rows: no-cable mesh, fleet settings and drift, VLAN plan and path test, AP-to-AP readings.
-- External services: chat delivery (Telegram, Discord, ntfy), firmware build server.
+- External services: Discord and ntfy delivery, firmware build server. Telegram bot passed in L7.
 - Fresh-install row 6 on an access point; F5 after its fix.
 - Every-button click, double click, Back mid-action, second tab, 390 light Simple, 1440 dark Simple, 390 light Expert (all suites).
 - Workspace (pins, Home reorder, columns), per-control role check, notification bell, gated feature tiles on Home.
@@ -125,15 +125,13 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 ## 6 Open handoff items
 
 - L1: owner supplies a tested switch recipe for steps 4 and 9.
-- L2a to L2c: DFS lab steps, then the India fix as set out in the DFS design. Owner decisions O1 to O3 are open.
+- L2b: revert-timer proof after a power cut in the window (DFS design).
 - L4: repeat after LB1 and LB3 land. Confirm restore after key rotation.
 - L6: V8 switch planner needs a switch. V10 on a Wi-Fi-linked AP is untested.
-- L7: real chat bot token from the owner.
 - L8: a spare unenrolled device for AP-only mode.
 - L9: production deploy, then the phone and PWA pass.
 - L10: lab VM router back online for router setup.
 - L11 and L12: reconcile gate records. The launch checklist says the gates are open; the lab handoff says L12 stays closed until LM1 to LM4 land.
-- L17: owner OK for the active scan.
 - Auto package swap: lab run waits for L12. Still to do: WAN-stays-up proof and low-space test.
 - LB5 fix, then LB6 and LB7 verification. LB1 to LB4 are done in code (LB2 log tail, LB4 SQM named section) and need a device re-run.
 - NB4 UX leftovers. Baseline count not rechecked.

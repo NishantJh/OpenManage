@@ -2,7 +2,7 @@
 
 Guest QR (E1, E2), temporary pass keys (E3), the chat bot (E3d, E4), the shared guest network (E5), and the open-encrypted option (OWE, planned). User page: [guest Wi-Fi](../../features/guest-wifi.md).
 
-Status: E1, E2, E3 (pass keys, bot), E4 (bot-created networks), and E5 are built and live. Pass keys are behind the flag `OPENMANAGE_GUEST_PASS_KEYS`, off by default. E4 is open (`guestBotCreateUnlocked` is true). OWE is planned.
+Status: E1, E2, E3 (pass keys, bot), E4 (bot-created networks), and E5 are built and live. Pass keys are behind the flag `OPENMANAGE_GUEST_PASS_KEYS`, off by default. E4 is on (`guestBotCreateUnlocked` is true) and passed its lab row with a real bot token. OWE is planned.
 
 ## Rules
 

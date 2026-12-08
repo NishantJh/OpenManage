@@ -2,7 +2,7 @@
 
 Floor plan with rooms, walls, doors, floors, and the Wi-Fi reach estimate. Also covers the map items M1-M6 and the AP-to-AP readings. User page: [map](../../features/map.md).
 
-Status: built and live: WD1, WD2, WD3, WD4, WD5, WD6, M1-M6. Open: the lab check L17 for WD4 on a real AP.
+Status: built and live: WD1, WD2, WD3, WD4, WD5, WD6, M1-M6. Lab L17 (WD4 on a real AP) passed.
 
 ## Rules
 
@@ -66,9 +66,7 @@ Optional `slab` per floor: concrete 15/20 dB (default), or wood 6/9. `GET /api/f
 
 ## Open work
 
-| id | Item | Needs |
-| --- | --- | --- |
-| L17 | WD4 on a real AP: AP scan output maps correctly; the fit changes | Lab AP |
+None.
 
 ## Decisions
 
