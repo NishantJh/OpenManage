@@ -618,7 +618,7 @@
   border-top: 1px solid var(--line-soft);
 }
 .settings-tech .settings-package + .settings-package {
-  margin-top: 0; /* flush with a separator, not the page-level stack gap */
+  margin-top: var(--page-gap); /* same stack gap as every card stack */
 }
 .settings-tech .settings-package:first-of-type {
   border-top: 0;
