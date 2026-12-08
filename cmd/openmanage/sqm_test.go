@@ -187,6 +187,8 @@ func TestSQMQueueSectionAddAndUndo(t *testing.T) {
 			}
 			out, _ := json.Marshal(map[string]any{"values": vals})
 			return string(out), 0
+		case cmd == opUCIEnsureConfig.command:
+			return "", 0
 		case cmd == opUCIAdd.command:
 			var p struct {
 				Type   string         `json:"type"`

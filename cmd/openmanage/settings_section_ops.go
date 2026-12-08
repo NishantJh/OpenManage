@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -272,6 +273,11 @@ func readUCIConfigPackagesOnSession(sess *deviceSession, pkgs []string) (map[str
 	for _, pkg := range pkgs {
 		res := sess.runWrite(opUCIGetConfig, map[string]string{"config": pkg})
 		if res.Status != "ok" {
+			// A package file the device does not have yet reads as empty.
+			if chk := sess.runReadInput(opUCIConfigExists, map[string]string{"config": pkg}); chk.Status == "ok" && chk.Output == "missing" {
+				out[pkg] = nil
+				continue
+			}
 			return nil, fmt.Errorf("could not read sections for %s", pkg)
 		}
 		secs, err := parseUCIGetConfigOutput(res.Output)
@@ -540,6 +546,9 @@ func sectionBatchItemMatchesLive(live map[string][]uciConfigSection, it configBa
 	return ""
 }
 
+// uciPackageNamePattern matches the package names opUCIEnsureConfig can create.
+var uciPackageNamePattern = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
+
 func stageSectionBatchItem(sess *deviceSession, rpcID string, it *configBatchItem) string {
 	switch it.Op {
 	case "add_section":
@@ -553,6 +562,12 @@ func stageSectionBatchItem(sess *deviceSession, rpcID string, it *configBatchIte
 		}
 		if len(it.Values) > 0 {
 			payload["values"] = sectionValuesToUCI(it.Values)
+		}
+		if !uciPackageNamePattern.MatchString(it.Config) {
+			return "invalid settings package"
+		}
+		if res := sess.runWrite(opUCIEnsureConfig, map[string]any{"config": it.Config}); res.Status != "ok" {
+			return "could not prepare the settings file on the device"
 		}
 		res := sess.runWrite(opUCIAdd, payload)
 		if res.Status != "ok" {
