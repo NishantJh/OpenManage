@@ -35,6 +35,10 @@ device-settings expert stress light 1440: page title is not the sidebar name
 device-settings expert stress light 390: page title is not the sidebar name
 device-settings simple stress light 1440: page title is not the sidebar name
 device-settings simple stress light 390: page title is not the sidebar name
+device-settings-access expert stress light 1440: page title is not the sidebar name
+device-settings-access expert stress light 390: page title is not the sidebar name
+device-settings-access simple stress light 1440: page title is not the sidebar name
+device-settings-access simple stress light 390: page title is not the sidebar name
 device-settings-firewall expert stress light 1440: page title is not the sidebar name
 device-settings-firewall expert stress light 390: page title is not the sidebar name
 device-settings-firewall simple stress light 1440: page title is not the sidebar name

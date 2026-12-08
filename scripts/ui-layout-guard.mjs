@@ -88,6 +88,7 @@ const extraPages = [
   ["device-settings", "/settings/d2"],
   ["device-settings-routes", "/settings/d2?page=routes"],
   ["device-settings-firewall", "/settings/d2?page=firewall"],
+  ["device-settings-access", "/settings/d2?page=access"],
   ["device-backups", "/devices/d2/backups"],
   ["device-firmware", "/devices/d2/updates"],
   ["settings-schedules", "/preferences?tab=schedules"],

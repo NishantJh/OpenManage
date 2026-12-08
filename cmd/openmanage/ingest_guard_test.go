@@ -257,6 +257,7 @@ func TestEveryFullConfigReadIsStored(t *testing.T) {
 // fails TestEveryReadOperationHasABucket until it is listed here, so "where does this fact
 // go?" is answered when the read is written. Writes (opUCISet, opUCIApply, ...) are not reads.
 var readOperationBucket = map[string]string{
+	"opReadAuthorizedKeys":        "system / ssh key and system / device access (storeDeviceAccess in readDeviceAccess)",
 	"dfsRulesReadOperation":       "not stored: one-shot regulatory.db state for the radar-rules card (G4-lite); the region is stored by the channel scan",
 	"dfsRulesFetchOperation":      "not stored: binary copy of regulatory.db, parsed once to build the one-byte fix",
 	"settingsExportOperation":     "config: full export, ingestLiveExport (checked per read by TestEveryFullConfigReadIsStored)",

@@ -74,7 +74,7 @@ func batchEditableField(f settingField) bool {
 		// NTP lists cannot affect clients; the upstream DNS list is allowed only with its
 		// strict IP/domain validator and the disruption acknowledgement.
 		// The upstream DNS list needs the disruption acknowledgement and a strict validator.
-		return f.Risk == riskSafe || (f.Config == "dhcp" && f.Option == "server")
+		return f.Risk == riskSafe || (f.Config == "dhcp" && f.Option == "server") || (f.Config == "uhttpd" && (f.Option == "listen_http" || f.Option == "listen_https"))
 	default:
 		return false
 	}

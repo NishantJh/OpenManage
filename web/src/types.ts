@@ -2842,3 +2842,24 @@ export type Vlan2Run = {
   /** Only on the ap-guest preview response; shown once, never stored. */
   passphrase?: string;
 };
+
+export type DeviceSSHKey = {
+  fingerprint: string;
+  type: string;
+  comment: string;
+  openmanage: boolean;
+  has_options?: boolean;
+};
+
+export type DeviceAccess = {
+  keys: DeviceSSHKey[];
+  unreadable: number;
+  password_set?: boolean;
+  known: boolean;
+};
+
+export type DevicePasswordResult = {
+  password_set: boolean;
+  password: string;
+  warning?: string;
+};
