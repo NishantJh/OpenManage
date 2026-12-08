@@ -253,7 +253,7 @@ func TestValidateEditSectionRefusals(t *testing.T) {
 	}{
 		{"malformed reference", configBatchInput{Op: "edit_section", Config: "network", Section: "@route[x]", SectionType: "route", Values: map[string]string{"gateway": "192.168.1.2"}}, "section ID"},
 		{"no values", configBatchInput{Op: "edit_section", Config: "network", Section: "cfg010001", SectionType: "route"}, "at least one option"},
-		{"unknown type", configBatchInput{Op: "edit_section", Config: "network", Section: "cfg010001", SectionType: "interface", Values: map[string]string{"ipaddr": "192.168.1.2"}}, "cannot be edited"},
+		{"unknown type", configBatchInput{Op: "edit_section", Config: "network", Section: "cfg010001", SectionType: "switch", Values: map[string]string{"ipaddr": "192.168.1.2"}}, "cannot be edited"},
 		{"secret option", configBatchInput{Op: "edit_section", Config: "network", Section: "cfg010001", SectionType: "route", Values: map[string]string{"secret_key": "x"}}, "sealed secret path"},
 		{"newline", configBatchInput{Op: "edit_section", Config: "network", Section: "cfg010001", SectionType: "route", Values: map[string]string{"gateway": "192.168.1.2\nrm -rf /"}}, "newlines"},
 		{"bad gateway", configBatchInput{Op: "edit_section", Config: "network", Section: "cfg010001", SectionType: "route", Values: map[string]string{"interface": "lan", "target": "10.0.0.0/8", "gateway": "not-an-ip"}}, "IPv4"},

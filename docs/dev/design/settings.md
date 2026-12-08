@@ -187,8 +187,8 @@ Status is the code on main, not a device result. "In review" means an open pull 
 | L9 | Expert > All settings | Open | Raw page has no fields (`settingscatalog/pages.go`). |
 | L10 | System > System | Built 2026-12-08 (name, zone, clock, description, log server and levels); lab UI test pending | |
 | L11 | Administration | Built 2026-12-08, lab UI test pending | Settings > Access: SSH login options, SSH network guard, web listen addresses, SSH keys (list, add, remove; OpenManage key protected), device password (made by OpenManage, shown once); HTTPS certificate built earlier. |
-| L12 | Network > Interfaces | Partial, in review | Add and delete in review. |
-| L13 | Bridges, global options, IGMP | Partial, in review | IGMP built; global options open. |
+| L12 | Network > Interfaces | Partial | Advanced add and delete of networks built 2026-12-08 (unit + demo, lab pending); Simple Internet card, zone assignment, IPv6 fields not built. |
+| L13 | Bridges, global options, IGMP | Partial | IGMP built; add, edit and delete bridges built 2026-12-08 (unit + demo, lab pending); global options open. |
 | L14 | Wireless radio and SSIDs | Partial | No SSID add or delete. |
 | L15 | DHCP, DNS, hostnames | Built 2026-12-08 (resolver options, local host names, name aliases); IPv6, SRV, MX, host records later; lab UI test pending | |
 | L16 | Routing | Built | Lab pending. |

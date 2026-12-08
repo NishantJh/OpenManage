@@ -44,9 +44,9 @@ func TestManagementImpactRefusals(t *testing.T) {
 		want       string // "" = allowed
 	}{
 		{"disable management interface", "router", []configBatchItem{edit("network", "lan", "interface", "disabled", "1")}, "remove or disable"},
-		{"delete management interface", "router", []configBatchItem{{Op: "delete_section", Config: "network", Section: "lan", SectionType: "interface"}}, "remove or disable"},
+		{"delete management interface", "router", []configBatchItem{{Op: "delete_section", Config: "network", Section: "lan", SectionType: "interface"}}, "cannot be removed"},
 		{"empty the management bridge", "router", []configBatchItem{{Op: "edit_section", Config: "network", Section: "brlan", SectionType: "device", Values: map[string]string{"ports": ""}}}, "no ports"},
-		{"delete the management bridge", "router", []configBatchItem{{Op: "delete_section", Config: "network", Section: "brlan", SectionType: "device"}}, "no ports"},
+		{"delete the management bridge", "router", []configBatchItem{{Op: "delete_section", Config: "network", Section: "brlan", SectionType: "device"}}, "still used"},
 		{"delete every SSH listener", "router", []configBatchItem{{Op: "delete_section", Config: "dropbear", Section: "@dropbear[0]", SectionType: "dropbear"}}, "every SSH listener"},
 		{"last SSH listener off", "router", []configBatchItem{edit("dropbear", "@dropbear[0]", "dropbear", "enable", "0")}, "last SSH listener"},
 		{"SSH moves to another network", "router", []configBatchItem{set("dropbear.interface", "guest")}, "does not exist"},
@@ -71,7 +71,7 @@ func TestManagementImpactRefusals(t *testing.T) {
 func TestManagementImpactDHCPAddressUsesLan(t *testing.T) {
 	cfg := impactFixture("dhcp-ap")
 	res := managementImpact(cfg, []configBatchItem{{Op: "delete_section", Config: "network", Section: "lan", SectionType: "interface"}}, "192.168.2.30", nil)
-	if !strings.Contains(res.Refuse, "remove or disable") {
+	if !strings.Contains(res.Refuse, "cannot be removed") {
 		t.Fatalf("a DHCP management interface must be found through lan: %q", res.Refuse)
 	}
 }
@@ -123,5 +123,41 @@ func TestManagementImpactKeepsAccessGuard(t *testing.T) {
 	res := managementImpact(impactFixture("router"), []configBatchItem{set("dropbear.interface", "wan")}, "192.168.2.1", nil)
 	if !strings.Contains(res.Refuse, "internet side") {
 		t.Fatalf("accessGuard folded in: %q", res.Refuse)
+	}
+}
+
+func TestNetworkSectionGuard(t *testing.T) {
+	cfg := impactFixture("router")
+	cfg["network.guest"], cfg["network.guest.proto"], cfg["network.guest.device"] = "interface", "static", "br-guest"
+	cfg["network.guest.ipaddr"] = "192.168.20.1/24"
+	cfg["network.brguest"], cfg["network.brguest.name"], cfg["network.brguest.type"], cfg["network.brguest.ports"] = "device", "br-guest", "bridge", "lan4"
+	cfg["wireless.g0"], cfg["wireless.g0.network"], cfg["wireless.g0.ssid"], cfg["wireless.g0.mode"] = "wifi-iface", "guest", "Guests", "ap"
+	del := func(sec, typ string) configBatchItem {
+		return configBatchItem{Op: "delete_section", Config: "network", Section: sec, SectionType: typ}
+	}
+	add := func(sec string, vals map[string]string) configBatchItem {
+		return configBatchItem{Op: "add_section", Config: "network", Section: sec, SectionType: "interface", Values: vals}
+	}
+	for _, c := range []struct {
+		name  string
+		items []configBatchItem
+		want  string
+	}{
+		{"add a valid network", []configBatchItem{add("iot", map[string]string{"proto": "static", "ipaddr": "192.168.30.1/24", "device": "br-iot"})}, ""},
+		{"bad name", []configBatchItem{add("My Net", nil)}, "short lower-case name"},
+		{"duplicate name", []configBatchItem{add("guest", nil)}, "already has"},
+		{"static without address", []configBatchItem{add("iot", map[string]string{"proto": "static"})}, "needs that address"},
+		{"delete network used by Wi-Fi", []configBatchItem{del("guest", "interface")}, "Wi-Fi network Guests"},
+		{"delete the management network", []configBatchItem{del("lan", "interface")}, "cannot be removed"},
+		{"delete bridge in use", []configBatchItem{del("brguest", "device")}, "still used by network guest"},
+		{"move management address by section edit", []configBatchItem{edit("network", "lan", "interface", "ipaddr", "192.168.9.1/24")}, "address fields"},
+		{"edit management mtu", []configBatchItem{edit("network", "lan", "interface", "mtu", "1400")}, ""},
+		{"edit guest address", []configBatchItem{edit("network", "guest", "interface", "ipaddr", "192.168.21.1/24")}, ""},
+		{"bridge ports change", []configBatchItem{edit("network", "brguest", "device", "ports", "lan4 lan3")}, ""},
+	} {
+		got := managementImpact(cfg, c.items, "192.168.2.1", nil)
+		if (c.want == "") != (got.Refuse == "") || !strings.Contains(got.Refuse, c.want) {
+			t.Errorf("%s: refuse %q, want %q", c.name, got.Refuse, c.want)
+		}
 	}
 }

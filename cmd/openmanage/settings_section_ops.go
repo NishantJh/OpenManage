@@ -35,6 +35,8 @@ var sectionOpAllowedTypes = map[string]bool{
 	"network/route6":    true,
 	"network/rule":      true,
 	"network/rule6":     true,
+	"network/interface": true,
+	"network/device":    true,
 	"dhcp/domain":       true,
 	"dhcp/cname":        true,
 	"dhcp/srvhost":      true,
@@ -166,6 +168,9 @@ func validateSectionValuesInput(values map[string]string) string {
 		}
 		if k == "auth_server" || k == "acct_server" || k == "auth_port" || k == "acct_port" || k == "nasid" {
 			return "RADIUS options remain disabled"
+		}
+		if k == "ports" { // a bridge's port list is one entry per line when read back
+			v = strings.ReplaceAll(v, "\n", " ")
 		}
 		if strings.ContainsAny(v, "\r\n\x00") {
 			return "option values cannot contain newlines or control characters"
@@ -400,7 +405,9 @@ func splitSectionEditValues(vals map[string]string) (set map[string]string, remo
 func sectionValuesToUCI(vals map[string]string) map[string]any {
 	out := make(map[string]any, len(vals))
 	for k, v := range vals {
-		if strings.Contains(v, "\n") {
+		if k == "ports" { // always a list: netifd reads a bridge's ports as one
+			out[k] = strings.Fields(v)
+		} else if strings.Contains(v, "\n") {
 			out[k] = strings.Split(v, "\n")
 		} else {
 			out[k] = v

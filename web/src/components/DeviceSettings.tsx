@@ -428,7 +428,9 @@ export default function DeviceSettings({
       (!query.trim() || matchesSectionQuery(query, s)) &&
       (!simple || !s.owner_link) &&
       // Port forwards are the Simple card (L18); the full list is Advanced only.
-      (!simple || s.type !== "redirect"),
+      (!simple || s.type !== "redirect") &&
+      // Adding and removing networks and bridges is Advanced (L12/L13).
+      (!simple || (s.type !== "interface" && s.type !== "device")),
   );
   const pendingFor = (key: string, packages: string[] = [], fallback?: typeof pageFields) =>
     (settings
