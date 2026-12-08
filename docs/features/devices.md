@@ -22,6 +22,8 @@ If a check cannot run, the card **Needs you** on Home says which check and why. 
 
 **Reset a device to factory settings** (administrators): on the device page, Maintenance, **Reset device to factory settings**. It offers an encrypted backup first, warns that the device loses its settings and password and leaves OpenManage, then asks you to tick the erase box, type the device name and re-enter your password. To manage it again, add it with the add-device wizard; it offers to reconnect the old record so the name and backups stay. The audit log notes whether a backup was on file.
 
+**Run check** also tests the internet connection (WAN state, gateway and internet ping), name lookups (own and upstream servers, made-up answers, DNS leaks, DNSSEC when on), the clock and unexpected restarts. Simple mode says what is wrong and how to fix it; Expert shows the numbers. Online devices are re-checked every 15 minutes in the background. Only built-in device tools are used. Targets: the gateway, 1.1.1.1, 9.9.9.9 and the device's own DNS servers.
+
 ## Safety and limits
 
 - The browser never sends a command. The server runs only the named actions it knows.

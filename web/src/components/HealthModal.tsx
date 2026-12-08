@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { RefreshCw, X } from "lucide-react";
-import type { Device, HealthDetail, HealthResponse, HealthStorage } from "../types";
+import type { Device, HealthDetail, HealthNet, HealthResponse, HealthStorage } from "../types";
+import { netRows } from "./healthNet";
 import { plainError } from "../plainError";
 import { Button, useDialog, shortTime } from "./ui";
 
@@ -51,16 +52,80 @@ function DetailPanel({ d }: { d: HealthDetail }) {
   );
 }
 
+function NetworkPanel({
+  net,
+  busy,
+  failed,
+  simple,
+}: {
+  net: HealthNet | null;
+  busy: boolean;
+  failed: boolean;
+  simple: boolean;
+}) {
+  return (
+    <section className="health-result" aria-label="Network checks">
+      <div className="health-result-head">
+        <div>
+          <b>Network</b>
+        </div>
+      </div>
+      {busy && (
+        <p className="health-net-wait">
+          <RefreshCw size={14} /> Checking the internet, name lookups and clock…
+        </p>
+      )}
+      {failed && !busy && (
+        <p className="health-error">The network checks could not run on this device.</p>
+      )}
+      {net && (net.findings ?? []).length === 0 && !busy && (
+        <p className="muted">Nothing to report.</p>
+      )}
+      {net && (
+        <ul className="health-net">
+          {(net.findings ?? []).map((f) => (
+            <li key={f.id} className={"health-net-" + f.severity}>
+              <span className="health-net-dot" aria-hidden />
+              <div>
+                <b>{f.title}</b>
+                {simple && f.fix && <small>{f.fix}</small>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {net && !simple && (
+        <dl className="health-detail">
+          {netRows(net).map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
+  );
+}
+
 export default function HealthModal({
   healthDevice,
   healthResult,
   healthBusy,
+  net,
+  netBusy,
+  netFailed,
+  simple,
   onClose,
   onRunAgain,
 }: {
   healthDevice: Device;
   healthResult: HealthResponse | null;
   healthBusy: boolean;
+  net: HealthNet | null;
+  netBusy: boolean;
+  netFailed: boolean;
+  simple: boolean;
   onClose: () => void;
   onRunAgain: () => void;
 }) {
@@ -114,6 +179,7 @@ export default function HealthModal({
             </div>
             <div className="health-results">
               {healthResult.detail && <DetailPanel d={healthResult.detail} />}
+              <NetworkPanel net={net} busy={netBusy} failed={netFailed} simple={simple} />
               {healthResult.results.map((item) => (
                 <section className="health-result" key={item.name}>
                   <div className="health-result-head">

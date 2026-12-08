@@ -321,6 +321,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/device-bootstrap/probe", a.bootstrapProbe)
 	handle("POST /api/device-bootstrap", a.bootstrapDevice)
 	handle("POST /api/devices/{id}/health-check", a.runDeviceHealthCheck)
+	handleLong("POST /api/devices/{id}/network-check", netCheckTimeout+5*time.Second, a.runDeviceNetworkCheck)
+	handle("GET /api/devices/{id}/network-check", a.getDeviceNetworkCheck)
 	handle("GET /api/devices/{id}/activity", a.deviceActivity)
 	handle("GET /api/maintenance-ops", a.listMaintenanceOps)
 	handle("GET /api/devices/{id}/maintenance-ops", a.listDeviceMaintenanceOps)
