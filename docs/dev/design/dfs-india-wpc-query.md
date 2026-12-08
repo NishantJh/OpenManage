@@ -1,10 +1,10 @@
 # Query to WPC/TEC: radar standard for India 5 GHz DFS (O2)
 
-Status: draft 2026-12-05, optional (IN already DFS-ETSI). Not sent. Answer goes in [dfs-global](dfs-global.md) §3 and §9.
+Status: optional. Draft 2026-12-05, not sent. India already uses DFS-ETSI, applied by the owner from TEC ER TEC5943418 on 2026-12-05. This query is only for written confirmation. Answer goes in [dfs-global](dfs-global.md) §3 and §9.
 
 ## Why
 
-G.S.R. 1048(E) (18 Oct 2018) makes DFS and/or TPC mandatory in 5250-5350 and 5470-5725 MHz but names no radar test standard, patterns or thresholds. Open-source Wi-Fi regulatory databases need a radar region (ETSI, FCC or JP) for India, and nobody can say which. Superseded 2026-12-05: owner applied DFS-ETSI from TEC ER TEC5943418; this query is now optional written confirmation.
+G.S.R. 1048(E) (18 Oct 2018) makes DFS and/or TPC mandatory in 5250-5350 and 5470-5725 MHz, but names no radar test standard. Open-source Wi-Fi regulatory databases need a radar region (ETSI, FCC or JP) for India.
 
 ## Draft text (email or portal)
 
@@ -20,11 +20,11 @@ Please confirm:
 3. Is DFS required, or is TPC alone acceptable, for a device under 500 mW e.i.r.p. in these bands?
 4. Is there a later notification or TEC technical standard that supersedes or details this?
 
-This is needed so open-source router software can apply the correct radar region for India. A reference to the governing document is enough.
+A reference to the governing document is enough.
 
 Thank you.
 [Name, city, date]
 
 ## Where to send
 
-Not verified. Check the WPC Wing, DoT page and the TEC contact list before sending; pick the current address, do not trust one from this doc.
+Not verified. Check the WPC Wing, DoT page and TEC contact list before sending. Pick the current address; do not trust one from this doc.
