@@ -316,3 +316,50 @@ func TestWifiSecurityGuardAndCapabilities(t *testing.T) {
 		t.Fatalf("unknown wpad capabilities must fail closed: %+v", caps)
 	}
 }
+
+func TestAccessGuard(t *testing.T) {
+	cfg := uciConfig{
+		"network.lan": "interface", "network.wan": "interface", "network.guest": "interface",
+		"firewall.z1": "zone", "firewall.z1.name": "wan", "firewall.z1.network": "wan guest",
+	}
+	item := func(key, val string, remove bool) []configBatchItem {
+		return []configBatchItem{{Setting: key, NewValue: val, Remove: remove}}
+	}
+	cases := []struct {
+		name  string
+		items []configBatchItem
+		bad   bool
+	}{
+		{"ssh on lan", item("dropbear.interface", "lan", false), false},
+		{"ssh on wan", item("dropbear.interface", "wan", false), true},
+		{"ssh on wan zone member", item("dropbear.interface", "guest", false), true},
+		{"ssh on missing net", item("dropbear.interface", "nope", false), true},
+		{"ssh interface removed", item("dropbear.interface", "", true), true},
+		{"web local", item("uhttpd.listen_https", "192.168.1.1:443", false), false},
+		{"web wildcard", item("uhttpd.listen_http", "0.0.0.0:80\n[::]:80", false), false},
+		{"web public", item("uhttpd.listen_http", "8.8.8.8:80", false), true},
+		{"password off", item("dropbear.password_auth", "off", false), false},
+	}
+	for _, c := range cases {
+		msg := accessGuard(cfg, c.items)
+		if (msg != "") != c.bad {
+			t.Errorf("%s: got %q, bad=%v", c.name, msg, c.bad)
+		}
+	}
+}
+
+func TestAccessFieldsEditable(t *testing.T) {
+	for key, want := range map[string]bool{
+		"dropbear.password_auth": true, "dropbear.interface": true, "uhttpd.listen_https": true,
+		"uhttpd.rfc1918_filter": true, "dropbear.port": false,
+	} {
+		f, ok := settingsField(key)
+		if !ok || batchEditableField(f) != want {
+			t.Errorf("%s editable=%v want %v (found %v)", key, batchEditableField(f), want, ok)
+		}
+	}
+	f, _ := settingsField("uhttpd.listen_http")
+	if f.Validate("192.168.1.1:80") != "" || f.Validate("host:80") == "" || f.Validate("1.1.1.1:0") == "" {
+		t.Error("listen validator wrong")
+	}
+}

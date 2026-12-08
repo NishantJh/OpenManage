@@ -49,9 +49,9 @@ The status is the design and build state, not a device result. No row is device-
 |---|---|---|---|---|---|---|
 | System (hostname, time, logging, description) | Yes | Yes | Settings > Name and time | Simple | L10 | Partial (name, zone, clock; logging and description missing) |
 | Administration > Router Password | Yes | Yes | Settings > Access > Device password | Advanced | L11 | Not built |
-| Administration > SSH Access | Yes | Yes | Settings > Access | Advanced | L11 | Partial (read-only, 3 fields) |
+| Administration > SSH Access | Yes | Yes | Settings > Access | Advanced | L11 | Built 2026-12-08 (password login, SSH network never internet-side, port read-only; unit + demo, lab pending) |
 | Administration > SSH-Keys | Yes | Yes | Settings > Access > SSH keys | Advanced | L11 | Not built |
-| Administration > HTTP(S) Access | Yes | Yes | Settings > Access > Device web page, Trusted certificate | Advanced | L11 | Not built |
+| Administration > HTTP(S) Access | Yes | Yes | Settings > Access > Device web page, Trusted certificate | Advanced | L11 | Partial (listen addresses, rebinding filter built 2026-12-08; certificate and HTTPS-only already built) |
 | Administration > Repo Public Keys | Yes | Yes | none | – | – | No slice |
 | Software | Yes | Yes | Device page Software tab | Advanced | – | Built |
 | Startup (services) | Yes | Yes | Settings > Services | Advanced | L19 | Partial (three fixed restarts today) |

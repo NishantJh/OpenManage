@@ -2,6 +2,7 @@ package settingscatalog
 
 import (
 	"net"
+	"strconv"
 )
 
 // SharedSettingKeys are the safe keys the fleet profile (plan.md Section 14, S1) may carry.
@@ -46,16 +47,30 @@ var Pages = []Page{
 		Fields: []Field{},
 	},
 	{
-		Key: "system", Label: "System", Group: "System", Packages: []string{"system", "dropbear"},
+		Key: "system", Label: "System", Group: "System", Packages: []string{"system"},
 		Fields: []Field{
 			HostnameField("system.hostname", "Hostname", "system", "@system[0]", "hostname", RiskSafe, "1-63 letters, digits and hyphens; no leading or trailing hyphen."),
 			Removable(StringField("system.timezone", "Timezone", "system", "@system[0]", "timezone", RiskSafe, "POSIX timezone string, a common city such as Asia/Kolkata, or a UTC offset such as UTC+5:30.")),
 			Removable(StringField("system.zonename", "Zone name", "system", "@system[0]", "zonename", RiskSafe, "IANA zone name, e.g. Asia/Kolkata.")),
 			Removable(BoolField("system.ntp.enabled", "NTP enabled", "system", "ntp", "enabled", RiskSafe, "Synchronise the clock over the network.")),
 			Removable(ListField("system.ntp.server", "NTP servers", "system", "ntp", "server", RiskSafe, "One hostname or IP per line.", ValidNTPServer)),
-			EnumField("dropbear.password_auth", "Password login", "dropbear", "@dropbear[0]", "PasswordAuth", RiskManagement, "Allow password login over SSH. Disabling it can lock out management access.", "on", "off"),
-			EnumField("dropbear.root_password_auth", "Root password login", "dropbear", "@dropbear[0]", "RootPasswordAuth", RiskManagement, "Allow root to log in with a password over SSH.", "on", "off"),
-			IntField("dropbear.port", "SSH port", "dropbear", "@dropbear[0]", "Port", 1, 65535, RiskManagement, "Port dropbear listens on."),
+		},
+	},
+	{
+		// L11: SSH and device web page. OpenManage reaches devices over SSH with its own key, so
+		// password login can be turned off safely; where SSH listens cannot move to the internet
+		// side (accessInterfaceGuard). The SSH port stays read-only: moving it needs the device
+		// record updated first. Keys and the device password have their own flows.
+		Key: "access", Label: "Access", Group: "System", Packages: []string{"dropbear", "uhttpd"},
+		Fields: []Field{
+			plain(EnumField("dropbear.password_auth", "Password login", "dropbear", "@dropbear[0]", "PasswordAuth", RiskDisruptive, "Allow password login over SSH. OpenManage uses its own key, so it keeps working when this is off.", "on", "off")),
+			plain(EnumField("dropbear.root_password_auth", "Root password login", "dropbear", "@dropbear[0]", "RootPasswordAuth", RiskDisruptive, "Allow the root account to log in with a password over SSH.", "on", "off")),
+			IntField("dropbear.port", "SSH port", "dropbear", "@dropbear[0]", "Port", 1, 65535, RiskManagement, "Port SSH listens on. Read-only here: OpenManage connects to this port."),
+			Removable(StringField("dropbear.interface", "SSH listens on", "dropbear", "@dropbear[0]", "Interface", RiskDisruptive, "Name of the local network SSH answers on. Never an internet-side network.")),
+			Removable(BoolField("dropbear.gatewayports", "SSH remote port forwards", "dropbear", "@dropbear[0]", "GatewayPorts", RiskDisruptive, "Let SSH users open ports for other computers on this device.")),
+			Removable(ListField("uhttpd.listen_http", "Web page (HTTP) listens on", "uhttpd", "main", "listen_http", RiskDisruptive, "One address:port per line, for example 192.168.1.1:80. Use the HTTPS card to redirect to HTTPS.", ValidListenAddress)),
+			Removable(ListField("uhttpd.listen_https", "Web page (HTTPS) listens on", "uhttpd", "main", "listen_https", RiskDisruptive, "One address:port per line, for example 192.168.1.1:443.", ValidListenAddress)),
+			Removable(BoolField("uhttpd.rfc1918_filter", "Block DNS rebinding", "uhttpd", "main", "rfc1918_filter", RiskSafe, "Refuse web page requests that arrive from the internet side with a private address.")),
 		},
 	},
 	{
@@ -81,4 +96,25 @@ var Pages = []Page{
 		Key: "advanced", Label: "Raw UCI", Group: "Advanced", Packages: []string{},
 		Fields: []Field{},
 	},
+}
+
+// ValidListenAddress accepts one uhttpd listen entry: IPv4 or [IPv6] or 0.0.0.0, a colon, a port.
+func ValidListenAddress(v string) string {
+	host, port, err := net.SplitHostPort(v)
+	if err != nil {
+		return "use address:port, for example 192.168.1.1:80 or [::]:80"
+	}
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+		return "the port must be 1-65535"
+	}
+	if net.ParseIP(host) == nil {
+		return "the address must be an IP address, 0.0.0.0 or [::]"
+	}
+	return ""
+}
+
+// plain marks a field whose name only contains a secret word (a flag, not a secret).
+func plain(f Field) Field {
+	f.PlainOption = true
+	return f
 }

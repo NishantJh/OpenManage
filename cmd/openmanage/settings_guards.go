@@ -293,6 +293,9 @@ func settingsGuardMessage(role string, dhcpHost bool, cfg uciConfig, items []con
 	if msg := radioBandGuard(cfg, items); msg != "" {
 		return msg
 	}
+	if msg := accessGuard(cfg, items); msg != "" {
+		return msg
+	}
 	return dhcpPoolRangeGuard(cfg, items)
 }
 
@@ -358,6 +361,64 @@ func wifiSecurityGuard(wpad hostapdVariant, cfg uciConfig, items []configBatchIt
 			}
 			if !hasKey {
 				return "switching from open or OWE to a password-protected mode needs a passphrase; set one on the device first"
+			}
+		}
+	}
+	return ""
+}
+
+// wanSideNetworks lists the networks that sit in a firewall zone named wan (or whose own
+// name starts with wan), so SSH can never be bound to the internet side.
+func wanSideNetworks(cfg uciConfig) map[string]bool {
+	out := map[string]bool{}
+	for path, typ := range cfg {
+		parts := strings.Split(path, ".")
+		if len(parts) == 2 && parts[0] == "network" && typ == "interface" && strings.HasPrefix(strings.ToLower(parts[1]), "wan") {
+			out[parts[1]] = true
+		}
+		if len(parts) == 2 && parts[0] == "firewall" && typ == "zone" && strings.EqualFold(cfg[path+".name"], "wan") {
+			for _, n := range strings.Fields(cfg[path+".network"]) {
+				out[n] = true
+			}
+		}
+	}
+	return out
+}
+
+// accessGuard (L11) keeps SSH off the internet side and on a network that exists. Removing
+// the SSH interface would make dropbear listen everywhere, so it is refused too. Web page
+// listeners must stay on local addresses.
+func accessGuard(cfg uciConfig, items []configBatchItem) string {
+	wan := wanSideNetworks(cfg)
+	for _, item := range items {
+		f, ok := settingsField(item.Setting)
+		if !ok {
+			continue
+		}
+		if f.Config == "dropbear" && f.Option == "Interface" {
+			if item.Remove {
+				return "SSH must keep a local network to listen on; removing it would open SSH on every network, including the internet side"
+			}
+			for _, name := range strings.Fields(item.NewValue) {
+				if wan[name] {
+					return "SSH cannot listen on the internet side (" + name + ")"
+				}
+				if cfg["network."+name] != "interface" {
+					return "SSH listens on a network that does not exist on this device: " + name
+				}
+			}
+			if strings.TrimSpace(item.NewValue) == "" {
+				return "choose the local network SSH listens on"
+			}
+		}
+		if f.Config == "uhttpd" && (f.Option == "listen_http" || f.Option == "listen_https") {
+			if !item.Remove {
+				for _, line := range strings.Split(item.NewValue, "\n") {
+					host, _, _ := net.SplitHostPort(strings.TrimSpace(line))
+					if ip := net.ParseIP(host); ip != nil && !ip.IsUnspecified() && !ip.IsPrivate() && !ip.IsLoopback() && !ip.IsLinkLocalUnicast() {
+						return "the web page can only listen on local addresses; " + host + " is a public address"
+					}
+				}
 			}
 		}
 	}
