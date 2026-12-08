@@ -11,6 +11,7 @@ import {
   StatusPill,
   TextArea,
   TextInput,
+  useConfirm,
 } from "./ui";
 import { ACCESS_WORDS as W, shortFingerprint } from "./deviceAccessWords";
 
@@ -26,6 +27,7 @@ export default function DeviceAccessCard({
   deviceName: string;
   simple: boolean;
 }) {
+  const { confirm, dialog } = useConfirm();
   const [access, setAccess] = useState<DeviceAccess | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -99,8 +101,16 @@ export default function DeviceAccessCard({
       setNotice("Key added.");
     });
 
-  const removeKey = (fingerprint: string) => {
-    if (!window.confirm(W.removeConfirm)) return;
+  const removeKey = async (fingerprint: string) => {
+    if (
+      !(await confirm({
+        title: "Remove this key?",
+        body: W.removeConfirm,
+        confirmLabel: "Remove key",
+        danger: true,
+      }))
+    )
+      return;
     void run(async () => {
       const next = await apiJSON<DeviceAccess>(
         `/api/devices/${deviceId}/ssh-keys/remove`,
@@ -241,6 +251,7 @@ export default function DeviceAccessCard({
           </Button>
         </>
       )}
+      {dialog}
     </Card>
   );
 }
