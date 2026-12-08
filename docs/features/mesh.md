@@ -29,7 +29,6 @@ Add the access point first with **Add a device**. In the wizard, choose **Join a
 - **The radios reload.** Clients reconnect briefly when the mesh is applied.
 - **Matching Wi-Fi packages.** Every node needs a matching `wpad-mesh-*` build. The card checks this and can swap the package; Simple mode picks the build for you.
 - **Access points only.** A router keeps its cable to the Internet.
-- **The no-cable mode is newer.** Its lab retest is pending. Treat the first run as a test.
 
 ## What it never does
 

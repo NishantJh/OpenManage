@@ -25,7 +25,6 @@ Open **Device settings**, pick your router, then **Smart queue (SQM)**. The Home
 - **The internet pauses for a few seconds** when SQM is applied or restarted. Wi-Fi stays connected.
 - **It needs the two packages.** If they are missing, the offer installs them first. A device with no free space or no package feed cannot finish.
 - **Auto is opt-in and bounded.** The tuner keeps the rate between 50% and 95% of the best measured speed, never runs while the device is busy, and never runs on a metered line.
-- **The enable flow is being reworked.** The offer and tuner are described here; the controls may move.
 
 ## What it never does
 
