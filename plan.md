@@ -135,7 +135,7 @@ Scope: usage tracking, live connections. User pages: [features/usage.md](docs/fe
 
 Scope: settings catalog, editor, device Settings tab, fleet settings and drift. User page: [features/backups-and-settings.md](docs/features/backups-and-settings.md).
 
-- Status: Built S1 and the device Settings tab (partial).
+- Status: Built S1 and the device Settings tab (partial). L19 Storage and Lights pages built 2026-12-08 (lab UI test pending).
 - Open: W1, W3, W4, S4, F2-F4, T (template). Fleet settings and drift run on two devices.
 - Planned: raw UCI writes, installing packages from the Software page, editor rework (safety PRs A-D), batch split.
 - Design: [design/settings.md](docs/dev/design/settings.md). LuCI parity table is in that file.
