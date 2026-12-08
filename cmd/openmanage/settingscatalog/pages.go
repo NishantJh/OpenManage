@@ -59,7 +59,7 @@ var Pages = []Page{
 	{
 		// L11: SSH and device web page. OpenManage reaches devices over SSH with its own key, so
 		// password login can be turned off safely; where SSH listens cannot move to the internet
-		// side (accessInterfaceGuard). The SSH port stays read-only: moving it needs the device
+		// side (accessGuard). The SSH port stays read-only: moving it needs the device
 		// record updated first. Keys and the device password have their own flows.
 		Key: "access", Label: "Access", Group: "System", Packages: []string{"dropbear", "uhttpd"},
 		Fields: []Field{
