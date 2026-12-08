@@ -1,6 +1,6 @@
 # OpenManage plan
 
-A lightweight, self-hosted control plane for OpenWrt devices. This file is the high-level picture: what it is, what works today, what is planned, and what still needs testing on real hardware. Slice-by-slice detail and the full test checklists are in [docs/dev/roadmap.md](docs/dev/roadmap.md); each topic has its own design doc (map at the end).
+A lightweight, self-hosted control plane for OpenWrt devices. This file is the high-level picture: what is built, what is open, what is planned. Details live in the linked docs; the topic map is at the end.
 
 ## 1. Summary
 
@@ -15,149 +15,115 @@ Principles:
 
 - **Lightweight.** One Go app plus PostgreSQL in Docker Compose. No device agent, Redis or extra service without a measured need.
 - **User-started changes.** Nothing is flashed, installed or reconfigured on its own, except opt-in rules that are limited, audited and undoable.
-- **Never break connectivity without opt-in.** SSIDs and passphrases never change, and clients are never forced to rejoin, without explicit consent.
+- **Never break connectivity without opt-in.** SSIDs and passphrases never change, and clients are never forced to rejoin, without consent.
 - **Typed operations only.** The browser never sends shell commands.
 - **Safe change workflow.** Every device write: preview with a diff, backup, apply with a 60 s automatic rollback, read-back over a fresh connection, confirm, audit.
 
-Production runs as Docker Compose in a Proxmox LXC (compose is image-only: `docker compose pull app && up -d`, no clone/build; dev builds use compose.build.yaml); WSL2 and an OpenWrt lab are test environments. IPAM writers lab-proven 2026-11-23 (lab-item3). Settings checklist lab-proven 2026-11-23 except W1 `/24` form (fixed in code, lab retest needed), country/width, template copy (lab-item4). Same-release flash with guest SSID and temp keys lab-proven 2026-11-24, `hostapd-utils` needed for E3c (lab-item7). Guest VLAN lab 2026-12-03: path test must run before router apply (wizard text fixed), `acknowledge_reconnect` documented. Lab proof 2026-11-21 covers base checks, safe apply, IPAM, alerts, mesh, guest PSK reload, firmware flash and restore (lab-proof).
+Production runs as Docker Compose in a Proxmox LXC (image-only: `docker compose pull app && up -d`). WSL2 and an OpenWrt lab are test environments. Lab proof status per area is in [roadmap](docs/dev/roadmap.md).
 
-- **User docs** (2026-12-04): README, install and feature guides rewritten in plain prose. Operations, API and RADIUS docs still need the same pass.
+## 2. Built
 
-## 2. Done
+| Area | Built | Docs |
+| --- | --- | --- |
+| Device management | Enrollment with pinned SSH host key, health, alerts, roles, audit, encrypted backups, drift detection, HTTPS | [operations](docs/operations.md) |
+| Firmware | Inventory, upgrade plans, pinned pre-flash backup, typed-name flash confirm, staged rollouts | [firmware](docs/dev/design/firmware.md) |
+| Addresses (IPAM) | Subnets, conflicts, reservations, guided fixes, role-based plan, opt-in rules | [addresses](docs/dev/design/addresses.md) |
+| Wi-Fi | Roaming, 802.11k and usteer, floor plan, calibration, channels, DFS advisor, WPA3/OWE | [wifi](docs/dev/design/wifi.md) |
+| Guest Wi-Fi | QR codes, send to Telegram or Discord, temporary keys, opt-in bot | [guest-wifi](docs/dev/design/guest-wifi.md) |
+| Bandwidth | Counters, per-client Wi-Fi bytes, Usage page, live connections | [bandwidth](docs/dev/design/bandwidth.md) |
+| Central settings | Per-device and fleet settings, drift, shared keys, best-practice checks with undo | [settings](docs/dev/design/settings.md) |
+| VLANs | Discovery, plan, tagged-path test, router and AP apply with undo | [vlans](docs/dev/design/vlans.md) |
+| Connections | Stored links, topology map, active port probe | [connections](docs/dev/design/connections.md) |
+| Interface | Light and dark UI, Simple and Expert modes, phone layouts, PWA shell | [ui](docs/dev/ui.md) |
+| Guided care | Attention feed, optimize, coverage, client verdicts | [guided-care](docs/dev/guided-care.md) |
+| Unified network state | One shared device-data store and update path | [device-data](docs/dev/device-data.md) |
+| One-button setup | AP and router setup from the store, SQM offer | [one-button-setup](docs/dev/design/one-button-setup.md) |
+| Mesh | Join or new group, cable or Wi-Fi, SAE-only, undo | [one-button-setup](docs/dev/design/one-button-setup.md) |
+| Map | Rooms, doors, walls, readings, L-shaped rooms | [map-walls-doors](docs/dev/design/map-walls-doors.md) |
+| Security | Secrets sealed, optional TOTP, read-only API tokens, key rotation | [key-rotation](docs/dev/design/key-rotation.md) |
+| Windows app | Launcher, installer, service, in-app update check | [windows-app](docs/dev/design/windows-app.md) |
 
-| Area                  | What works today                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Docs                                                                                                                 |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Device management     | One-step enrollment with a pinned SSH host key, health and opt-in monitoring, named maintenance operations, alerts (ntfy/Gotify), roles, audit trail, encrypted backups with password-gated restore, config snapshots with drift detection, HTTPS by default. Security review fixes merged.                                                                                                                                                                                                                                                                                                                                                         | [operations](docs/operations.md), [development](docs/dev/development.md), [api](docs/api.md), reviews |
-| Firmware              | Inventory, upgrade plans with package diff, prepared and hash-checked images, pinned pre-flash backup, flash confirmed by typing the device name, package sets and sources, staged rollouts. Proven on a physical Archer AX23, including a restore from backup.                                                                                                                                                                                                                                                                                                                                                                                     | [firmware](docs/dev/design/firmware.md)                                                                                         |
-| Addresses (IPAM)      | Subnets, address list (last poll kept across restarts), conflict detection, reservations, guided fixes per conflict, one "Check my addresses" queue with saved Skip/Later, one "Let OpenManage tidy addresses" card, DHCP cleanup and pool suggestion, role-based address plan, opt-in automatic rules, naming of unnamed reservations with a device guess.                                                                                                                                                                                                                                                                                                                                                                                                                          | [addresses](docs/dev/design/addresses.md)                                                                                       |
-| Wi-Fi                 | Roaming check and one-click roaming profile, automatic roaming fix button, 802.11k neighbour sharing (`nrsyncd`) and `usteer` steering with learned/auto-tune thresholds, floor plan with client tracking and roaming history, room calibration, Home Assistant hints, learned roaming settings, auto channel by congestion (skips 52-144 unless DFS allowed) with radar events on the Channels card and DFS advisor suggestions, advisor with one "apply all suggestions" action, full Wi-Fi package upgrade, per-network "never add roaming" (IoT), WPA3 (`sae`, `sae-mixed`) and open-encrypted (`owe`) security choices gated by `wpad` build with client-compatibility warnings. | [wifi](docs/dev/design/wifi.md)                                                                                                 |
-| Guest Wi-Fi           | QR codes for an existing guest network, send to Telegram or Discord, temporary guest keys, opt-in Telegram bot.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | [guest-wifi](docs/dev/design/guest-wifi.md)                                                                                     |
-| Bandwidth             | Interface counters, per-client Wi-Fi bytes, per-device totals, Usage page.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | [bandwidth](docs/dev/design/bandwidth.md)                                                                                       |
-| Central settings      | Per-device Settings (interfaces, DHCP and DNS, Wireless, System, Firewall, read-only raw UCI), fleet settings with drift, shared Wi-Fi keys and passphrases, best-practice checks with undo, new device from a template.                                                                                                                                                                                                                                                                                                                                                                                                                            | [settings](docs/dev/design/settings.md)                                                                                         |
-| VLANs                 | Discovery, plan, tagged-path test, router and AP apply with undo, SSID mapping. Switches are never configured; OpenManage prints instructions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | [vlans](docs/dev/design/vlans.md)                                                                                               |
-| Interface             | Redesigned light and dark UI, reviewed and polished page by page, phone-friendly layouts; floor-plan/RoomPresence wrapping, truncated-row titles, and zoomed legend clearance verified (P4, 2026-12-03).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | [ui](docs/dev/ui.md)                                                                                                     |
-| Guided care           | Attention feed, simple mode, optimize, coverage, client verdicts, guest share codes, guest wizard preview (apply waits for lab).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | [guided-care](docs/dev/guided-care.md)                                                                                   |
-| Unified network state | One shared snapshot of devices and clients; first page moved onto it; board facts (`/etc/board.json`, LEDs) stored with derived capabilities (S14); 24 h usage in the snapshot (N3); dashboard device list on the snapshot (N5); more pages read it instead of fetching (N6).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | [development](docs/dev/development.md)                                                                                   |
+Lab status and open tests: section 4.
 
-- **No-cable mesh (MC1, 2026-12-04):** Link by Wi-Fi can apply with no setup cable (`no_cable_ids` + typed mesh ID): all nodes armed with own 5-min rollback, peer+frames verify on every node, cabled confirmed first; one node must stay cabled ([one-button-setup](docs/dev/design/one-button-setup.md) 8.3 item 6). Lab found `parseMeshScan` dropped "-8.00" (Atoi); fixed with ParseFloat. Lab retest pending.
-- **V10 undo fix (2026-12-04):** undo that removes `om_dnsmasq` no longer fails the dnsmasq health watch (`RemovesDnsmasq`); lab retest V10 undo pending.
-- **Undo for AP setup (2026-12-05):** setup run keeps every batch id; `GET /setup-runs` adds `undo_ids`/`can_undo`/`undone` (same rule as Settings undo); "Undo setup" (confirm, per-step progress, result; type name if address moved) on the wizard result, the device setup card and Activity setup rows. Lab fix: undo of a run restores the fresh AP's locked SSID and open encryption (`setup_run` flag, server-only `Restore`); Settings history undo unchanged. Lab retest passed 2026-12-05; undone view hides the password card, "Setup undone" row in Activity.
-- **Undo fixes (2026-12-04):** AP setup batches are editor batches (Settings history undo, no more 409; works after roaming was undone first); mesh undo from the app (`mesh_apply_undo`, `POST /api/network/mesh/undo`, Undo Wi-Fi link button); lab retest pending.
-- **Mesh step clarity (2026-12-06):** Join-a-mesh copy says mesh = Wi-Fi link, cabled AP (detected from the uplink probe, "Plugged into" as fallback) gets a "no mesh needed, roaming works anyway" note; radio cards no longer broken by `.modal` input/label rules (all wizard radio cards).
-- **Mesh join wizard fixes (2026-12-03):** setup-plan uses the AP's own subnet router + keeps prefix, refresh reads packages early, member pending to ready on link read, delete mesh group; SQM/setup undo 409 = #946; lab re-verify pending.
-- **Package guards read store (2026-12-03):** Wi-Fi/acme/watchcat guards read `device/package`, inventory only fallback; fixes setup-apply "Wi-Fi package not read" after plain refresh.
-- **Lab bug fixes (2026-12-05):** setup apply on a fresh AP: wpad swap allowed when Wi-Fi is off by config (fresh device; script skips the hostapd wait), swap preflight runs `apk update` once when the dependency simulation fails (no package lists on a fresh device); AP plan skips address/gateway/DNS in DHCP-follow mode. Lab retest pending.
-- **Lab bug fixes (2026-12-02):** LB1, LB2, LB7 (backup digest on key rotation, log tail, empty nft counters); lab retest pending.
+## 3. Open and planned
 
-- **Lab bug fixes (2026-12-02):** LB3-LB6 (C3p sender on stock 25.12, SQM queue section, refresh packages, refresh keeps the speed test); retest L4 (C3p finds the AX23 port), L11 (speed test survives apply + refresh, SQM apply undo from Settings history; LB6 root cause + undo fixed 2026-12-03; undo skips no-op rows and needs no Wi-Fi ack for SQM, any settings-history undo, lab retest pending), L12 (wpad check reads the refreshed package list).
-- **CI volume cleanup (2026-12-05):** smoke jobs remove only `openmanage-smoke-*` volumes at start and end, and prune build cache older than 72 h.
-- **IoT VLAN doc (2026-12-05):** user page on IoT VLAN and Home Assistant, firewall defaults and discovery limits.
-- **Feature guides (2026-12-05):** user pages for SQM, mesh, AP speed test, live connections and DFS channels.
-- **Release guide (2026-12-05):** docs/release.md covers the tag, Release Windows workflow, Windows Sandbox check and checksums.
-- **Crash containment (2026-12-05):** device tabs and Home cards wrapped in WidgetBoundary; vitest/jsdom test proves a throwing card keeps its siblings.
-- **No null lists (2026-12-05):** `writeJSON` normalizes nil slices/maps to `[]`/`{}`; test walks 31 main GET endpoints with an empty database.
-- **Lint cleanup (2026-12-05):** removed unused exports (guidance statusLabel, GuestPassCreated, portGridColumns, floorplan StartFn/doorStateChoices); oxlint, tsc, vet, staticcheck and deadcode clean.
-- **Accessibility (2026-12-05):** stable pages audited with axe (0 violations); add-person, add-destination and backup-download dialogs trap focus and close on Esc.
-- **Go coverage (2026-12-05):** table tests for autochannel, vlanplan and advisor; coverage 0→92.9%, 6.7→24.5%, 19.9→53.5%.
+Status tags: **Dark** = code merged, gate closed. **Open** = gate open in code. **Planned** = not started. Gates live in `cmd/openmanage/*_gate.go`.
 
-## 3. Built on top, still open
-
-Status words: **Built** (code merged), **Dark** (code merged, gate closed), **Open** (gate open in code), **Planned** (not started). "Lab UI e2e pending" = not yet run end to end through the UI on the lab. Feature gates are in `cmd/openmanage/*_gate.go`.
-
-- **Device management** ([settings-full](docs/dev/settings-full.md), reviews): Built: security follow-ups (C2, C3, S11, S12, 90-day audit, password re-check on enroll and reboot), optional device HTTPS cert (L11), watchcat auto-restart (L19), opt-in IGMP snooping (L13), key rotation (`openmanage rotate-key`, [procedure](docs/dev/design/key-rotation.md)). Lab check pending for L11, L13, L19. Planned: SSH key rotation on devices, "Find this device" (blink light), status light on/off, board facts (switch kind, ports, lights), WireGuard as the only VPN.
-- **Firmware** ([firmware](docs/dev/design/firmware.md)): Built: Rollouts skips the releases call and links to Updates when the build server is off, Updates sidebar returns to device cards, "Back to devices" button, build-server opt-in explains what leaves the network (2026-12-06). Planned: self-hosted ASU mode. Not planned: fleet flashing, hardware recovery.
-- **Addresses** ([addresses](docs/dev/design/addresses.md)): Planned: new-device alerts, one name everywhere, free-address probe, history, rogue-DHCP detection, per-device DHCP options, wake-on-LAN. Improvements to built features continue.
-- **Wi-Fi** ([wifi](docs/dev/design/wifi.md)): Built: R7 Zigbee hints, R10 on-times and Pause, R11 smart-home preset and tuning advice, R12 DFS radar advisor, WPA3/OWE, 802.11k and `usteer`. Lab 2026-11-24: usteer, WPA3/OWE gate, R10, R11 proven; roam, R4, R5 apply-all not run. `nrsyncd` and auto channel lab-passed 2026-11-24 (60 s rollback expiry untested). Quality score: QS1 built 2026-11-25, QS2 built 2026-11-29, QS3-QS4 planned. Passphrase card can capture the first snapshot from empty state (2026-12-06).
-- **Map** ([map-walls-doors](docs/dev/design/map-walls-doors.md)): Built: door open/closed and material, metal and tinted-glass walls, wall loss fitted to readings, free walls, floor loss (WD1-WD3, WD5, WD6); AP-to-AP readings (WD4) and "Read AP signals" (WD4b, lab L17 pass 2026-12-02, live). Signal levels Strong ≥ -65, Good ≥ -75, Weak ≥ -82 dBm (2026-12-03). One-click L-shaped room (2026-12-06, UI e2e suite G passed on a fresh build). Draw-wall delete and doorway fixes built 2026-12-06.
-- **Guest Wi-Fi** ([guest-wifi](docs/dev/design/guest-wifi.md)): Built: QR codes, Telegram and Discord send, temporary keys, opt-in Telegram bot, shared guest network with no VLAN (E5, lab-proven 2026-11-24), guest card spacing (2026-12-06). Bot-created guest networks: gate `guestBotCreateUnlocked` **open** in code; UI under Settings > Notifications lab-tested through the UI 2026-12-06. Minor F3-F7 in ext handoff. Kill switch and undo fixes (L7) built.
-- **Bandwidth** ([bandwidth](docs/dev/design/bandwidth.md)): Built: interface counters, per-client Wi-Fi bytes, per-device totals, Usage page, live connections (B3a/B3b, gate `liveFlowsUnlocked` **open**), "Read the router now" or "Add device" when unavailable (2026-12-06). Lab 2026-11-24: FDB, hostapd `bytes`, nlbwmon direction, B2a/B2b (1 GB load, 100 % match) proven on main router; 24.10 probe proven.
-- **Central settings** ([settings](docs/dev/design/settings.md), reviews): Built: per-device Settings, fleet settings with drift, shared Wi-Fi keys and passphrases, best-practice checks with undo, templates, read-only raw UCI. 2026-12-06: plain labels in Simple mode, SQM link layer "None", plain "What changed" sentences, Undo drawer title counts changes. Planned: rest of the editor rework and its review safety fixes, Software page. Full checklist on AX23 and main router still open.
-- **Full device settings** ([settings-full](docs/dev/settings-full.md), [luci-parity](docs/dev/luci-parity.md)): Built: L0a-L0e, L1, L2 (L0d/L0e lab-proven 2026-11-21), L3 section ops (Docker/device confirm pending), L5 sealed secrets (DB/lab confirm and UI test pending), L6 shared basket, L7 `SectionForm`/`SectionList`, L16 routes and rules, L18 port forwards, L22 Status and L23 Tools tabs (lab pending). L24 parity checklist written. Planned: remaining slices to LuCI parity (paused until after v1).
-- **DFS** ([dfs-global](docs/dev/design/dfs-global.md), [dfs-india](docs/dev/design/dfs-india.md)): Built: DFS1-DFS3 and India IN1-IN3; launch path G4-lite built 2026-12-05 (IN radar region in `regulatory.db`, per-country `regnotes`, device-side revert timer, undo). Gate `dfsUnlocked` **open** in code. Lab L2c AX23 pass 2026-12-05. Planned: G1-G5 global slices; G3/G5 and O3 online rules check later.
-- **Connections** ([connections](docs/dev/design/connections.md)): Built: C0-C6, C8, C9, active port probe C3p (lab fixes 2026-12-03), topology review fixes T1-T5. Planned: no open slice in plan; check design doc.
-- **VLANs** ([vlans](docs/dev/design/vlans.md)): Built: Phase 1 (plan, Safety Rule 3 AP reachability gate, Horaco recipe, V6 access ports, V7 move SSID, Simple wizard), UI cards for V9, V10, E4, AO3 and guest VLAN check (2026-12-05). V9 mDNS reflector built, lab fix awaits retest. V10 AP-local guest zone gate `vlan2Unlocked` **open** (#1078; lab Majors fixed in #1077; untested on a Wi-Fi-linked AP). V8 swconfig planner **dark** (`swconfigUnlocked` false; needs a lab device). Planned: lab proof of V8 and mesh.
-- **UI redesign v3** ([ui-redesign](docs/dev/ui-redesign.md), [ui](docs/dev/ui.md)): Built: UX0-UX3, UX6, UX7, UX8 kit, Home, setup and shell, Map UX10b-d, audit leftovers, rounds 5-9 polish, Neon P1-P9, layout guard. Device page Status, Tools and Software tabs built, lab pending. Remaining slices: see design doc.
-- **Mobile UI** ([ui](docs/dev/ui.md#mobile)): Built: phone-first navigation and installable PWA shell (static assets and `/offline.html` only; `/api/*` and HTML never cached; HTTPS needed to install).
-- **Guided care** ([guided-care](docs/dev/guided-care.md)): Built: attention feed, simple mode, optimize, coverage, client verdicts, guest share codes, guest wizard preview. Planned: QS3-QS4 (see Wi-Fi). Guest wizard apply waits for lab.
-- **Unified network state** ([device-data](docs/dev/device-data.md), [development](docs/dev/development.md)): Built: slices S0-S13, store review R1-R30 fixed.
-- **CI storage** ([development.md](docs/dev/development.md#ci-runners)): Built: no GitHub artifacts or caches; layout-guard shots on runner disk; image cache in GHCR.
-- **Launch** ([launch-checklist](docs/dev/launch-checklist.md)): In progress. Lab run L2-L15 (2026-11-29): L3 pass; L2, L4, L11 failed (fixed in bug slices, retest pending). Remaining launch work in [ext-launch-neon-2](docs/dev/handoffs/ext-launch-neon-2.md) and [lab-launch](docs/dev/handoffs/lab-launch.md). Built: confirm layering (2026-11-26), login fixes (2026-12-02), Wi-Fi key reveal (2026-12-03), finish-setup links (2026-12-06; UI test pending), nrsyncd install from package sources with setup details (PR 1080, closed).
-- **One-button setup** ([one-button-setup](docs/dev/design/one-button-setup.md)): Built: OB0, OB0b (lab pass), OB1 (lab-proven 2026-11-21), OB2 (second-AP lab proof pending). Dark: OB3 router setup (`routerSetupUnlocked` false), OB5 SQM tuner (lives behind the SQM gate, `sqmUnlocked` open in code). OB4 SQM offer open in code. OB6 Link by Wi-Fi: `wifiLinkUnlocked` **open** in code (plan earlier said dark; confirm before launch). Planned: lab runs for OB3, OB5, OB6. Plain On/Off, security and width words in the AP plan (2026-12-06).
-- **AP speed test** ([ap-speed-test](docs/dev/design/ap-speed-test.md)): Built: iperf3 AP-to-AP test, gate `apSpeedUnlocked` **open**. Lab L16 retest pending (link word fix 2026-12-04).
-- **Mesh** (`meshJoinUnlocked` **open**): Built: Add-AP mesh join (join or new group, cable or Wi-Fi), MJ1 read-only groups, LM1-LM4 lab fixes, SAE-only mesh with 5-min rollback (`mesh_sae.go`), no-cable mesh (MC1, 2026-12-04), mesh undo. Lab retests pending. Planned: live multi-AP cable-unplug test.
-- **Faster routing and offload** ([offload](docs/dev/design/offload.md), [one-button-setup](docs/dev/design/one-button-setup.md) 8.4): Planned: opt-in NSS/SFE/PPE/flow offload with hardware recommendation (NO0-NO4). Built: auto package pick in Simple mode, full wpad-mesh at add time, swap space check by installed size.
-- **Security** ([security-review](docs/dev/development.md)): Built: earlier fixes hold; R8 secrets fix; two-step login (TOTP, optional); read-only API tokens. Planned before first public release: nothing listed beyond the review follow-ups.
-- **Goal review** ([design](docs/dev/design/ui-launch-polish-2026-12-02.md)): Built: UX8 guided flow shell, first-run web setup (N1a), two-step login, read-only tokens. Planned: device reset, Home Assistant add-on, Windows installer follow-ups.
-- **AP-only mode** ([ap-only-mode](docs/dev/design/ap-only-mode.md)): Built: AO0-AO7 and AE1-AE4. Gate `apOnlyUnlocked` **open** (2026-12-06; AX23 and router lab UI retest passed). Lab L8 re-test of easy 4-step AP setup pending. Deferred: "prefer sweep from another managed AP".
-- **Addresses sweep and admin MAC** (2026-12-06): Built: ping sweep table with full MAC, maker and name; admin full MAC in Addresses, plan, Wi-Fi clients.
-- **Code cleanup** (code review 2026-11-15): Built: slices A, B, C, W mostly done; Go test speed phase 1 and 2 done (2026-11-25, 2026-12-03). Planned: Notifications and CSS leftovers per their handoffs.
-- **Windows app** ([windows-app](docs/dev/design/windows-app.md)): Built: W1 launcher, W2 release CI, W4 docs, W5 service, W6 Inno installer, in-app update check (manual, verified installer download). Planned: W3 Sandbox test (owner). v2 backlog: opt-in updater sidecar (no docker.sock in app), silent Windows update via SYSTEM task. Later: signing, tray, winget.
-- **RADIUS** ([radius](docs/radius.md)): Built-in server at lab stage, parked. Planned: MAC auth, pushing AP settings, dynamic VLAN per user, client tests on iPhone, Android and Windows.
-- **Release** ([operations](docs/operations.md), [release](docs/release.md)): Planned until owner says release-ready. Repo goes public; AGPL-3.0-or-later plus paid commercial license; public container image.
+- **Device management:** Planned: SSH key rotation on devices, "Find this device", status light, board facts, WireGuard as the only VPN.
+- **Firmware:** Planned: self-hosted ASU mode. Not planned: fleet flashing, hardware recovery.
+- **Addresses:** Planned: new-device alerts, free-address probe, history, rogue-DHCP detection, per-device DHCP options, wake-on-LAN.
+- **Wi-Fi:** Planned: QS3-QS4 (quality score). Roam, R4 and R5 apply-all not yet lab-run.
+- **Map:** Built, no open items in plan.
+- **Guest Wi-Fi:** Open: bot-created guest networks (`guestBotCreateUnlocked`).
+- **Bandwidth:** Planned: items in the design doc.
+- **Central settings:** Planned: rest of the editor rework and review safety fixes.
+- **Full device settings** ([settings-full](docs/dev/settings-full.md), [luci-parity](docs/dev/luci-parity.md)): Planned: remaining slices to LuCI parity (paused until after v1).
+- **DFS** ([dfs-global](docs/dev/design/dfs-global.md)): Open: `dfsUnlocked`. Planned: global slices G1-G5.
+- **Connections:** no open slice in plan; see design doc.
+- **VLANs:** Dark: V8 swconfig planner (`swconfigUnlocked`, needs a lab device). Open: V10 AP guest zone (`vlan2Unlocked`). Planned: lab proof of V8 and mesh.
+- **UI redesign** ([ui-redesign](docs/dev/ui-redesign.md)): remaining slices per design doc.
+- **Launch** ([launch-checklist](docs/dev/launch-checklist.md)): in progress; remaining work in [ext-launch-neon-2](docs/dev/handoffs/ext-launch-neon-2.md) and [lab-launch](docs/dev/handoffs/lab-launch.md).
+- **One-button setup:** Dark: OB3 router setup (`routerSetupUnlocked`). Open: OB6 Link by Wi-Fi (`wifiLinkUnlocked`), confirm before launch. Planned: lab runs for OB3, OB5, OB6.
+- **Faster routing:** Planned: opt-in NSS/SFE/PPE/flow offload ([offload](docs/dev/design/offload.md)).
+- **Mesh:** Planned: live multi-AP cable-unplug test.
+- **Security:** Planned: device reset, Home Assistant add-on.
+- **AP-only mode** ([ap-only-mode](docs/dev/design/ap-only-mode.md)): Open: `apOnlyUnlocked`. Deferred: prefer sweep from another managed AP.
+- **Code cleanup:** Planned: Notifications and CSS leftovers per their handoffs.
+- **Windows app:** Planned: W3 Sandbox test (owner). v2: opt-in updater sidecar, silent update. Later: signing, tray, winget.
+- **RADIUS** ([radius](docs/radius.md)): parked at lab stage. Planned: MAC auth, AP settings push, dynamic VLAN per user, client tests.
+- **Release** ([operations](docs/operations.md), [release](docs/release.md)): Planned until the owner says release-ready. Repo goes public; AGPL-3.0-or-later plus paid commercial license.
 - **Deploy** ([operations](docs/operations.md)): Planned: production rollout of recent releases; signed-image verification.
 - **Not planned:** multi-site, non-OpenWrt devices (a foreign router is only recognised), switch configuration, flashing stock firmware, a terminal in the browser, host networking for the app.
-- **Idea pool** ([openUF review](docs/dev/design/openuf-review.md)): reviewed 2026-11-17; kept ideas are in topic docs above.
 
-## 4. Tests remaining
-
-Nothing is marked verified without device evidence; each result is labelled Proven on device, Lab only or Not run, with date and device. Checklists: [docs/dev/roadmap.md](docs/dev/roadmap.md#4-tests-remaining).
-
-- **UI end-to-end tests** (2026-12-05, plan): [ui-e2e-plan](docs/tests/ui-e2e-plan.md), suites A-F from a fresh install, UI only, on the lab. Done 2026-12-06: A ([report](docs/tests/ui-e2e-a-2026-12-06.md), PR 1019 fixes), B ([report](docs/tests/ui-e2e-b-2026-12-06.md)), C ([report](docs/tests/ui-e2e-c-2026-12-06.md), 0 Major, 6 Minor to handoff), D ([report](docs/tests/ui-e2e-d-2026-12-06.md), PR 1029, majors fixed by 1031), E ([report](docs/tests/ui-e2e-e-2026-12-06.md), PR 1026, majors fixed by 1027). A rerun on main passed (PRs 1019, 1021-1025 checked). F reduced run ([report](docs/tests/ui-e2e-f-2026-12-06.md)): AX23 + virtual only, router rows not run (sandbox blocked SSH); mesh, speed test, fleet write, rollout and VLAN rows still open for a lab session.
-
-- **Deploy** ([operations](docs/operations.md)): production rollout of recent releases; signed-image verification.
-- **UI lab findings** (2026-12-05, fix/ui-lab-findings): SQM enable on its own Settings page, Home tiles deep-link (SQM, AP speed) and add VLAN/IoT/mDNS and guest bot, radio tab names, cabled AP link, duplicate-IP notice, DFS unreadable-rules message, VLAN plan "reach device" button, plain "no release found" on Updates, AP setup "Read this device now" button, own-country default, Wi-Fi name asked when none, hostname auto-converted, generated Wi-Fi password staged for open networks, password hidden after a failed run built; lab re-test through the UI not run.
-- **Suite E Majors** (2026-12-06, fix/ax23-suite-e-majors): easy AP setup keeps the radio's Wi-Fi generation (HE/VHT/HT prefix, width only), Undo offered for SSID/encryption edits, DFS picker reads live radar rules when no stored region, guest QR allowed by CSP (`blob:`), Remove guest network asks first; lab UI retest on AX23 pending.
-- **Lab bug fixes:** rotate a key with two backups and restore one; read a busy log; open Counters on the AX23.
-- **Device management** ([operations](docs/operations.md)): health detail and maintenance operations on real devices; poll cost measured on the AX23. Lab 2026-11-21: passed items in lab-proof; `reload_firewall` fix (hidden when firewall not loaded) merged; health detail, maintenance ops and poll cost proven on lab AX23 2026-11-23 (lab item 2).
-- **Addresses** ([addresses](docs/dev/design/addresses.md)): reservation writers, automatic rules, guided fixes and naming on a real router (lab router first). A1 hand-made reservation preview/apply/undo proven on main router 2026-11-24 (main-router). IPAM Part 0 P3-P8 and P10 built 2026-11-24; P9 remains the lab check. I3b rule card now says why nothing happened yet (2026-12-03, lab L15: needs 2 separate checks); rule card and page now agree on devices whose MAC is reserved at another address.
-- **Wi-Fi** ([wifi](docs/dev/design/wifi.md), [firmware](docs/dev/design/firmware.md)): real access points for roaming, channels, calibration, advisor and Home Assistant hints.
-- **Guest Wi-Fi** ([guest-wifi](docs/dev/design/guest-wifi.md)): real Telegram bot; hostapd key reload on a real device; guest passphrase after a flash.
-- **Bandwidth** ([bandwidth](docs/dev/design/bandwidth.md)): main-router accuracy checks, 24.10 probe (lab item 6 done 2026-11-24: FDB, hostapd `bytes` and nlbwmon direction proven); main router 2026-11-24: B2a and B2b (1 GB load, 100 % match) proven, main-router). Usage first-read wait fixed.
-- **Central settings** ([settings](docs/dev/design/settings.md)): full checklist on the AX23 and main router (keys, passphrases, management address, DHCP/DNS guards, fleet Wi-Fi, templates).
-- **VLANs** ([vlans](docs/dev/design/vlans.md)): end-to-end live test on the AX23 and main router, including the failure drill. Router-only VLAN 20 apply/undo proven on main router 2026-11-24; switch, AX23 and phone steps not run; L1 found SSID-undo health and AP-undo guard bugs, fixed; the SSID preview now reads the package list live when no stored inventory names the Wi-Fi package. Lab run 2026-11-29 (report): steps 5-8 pass; switch steps 4 and 9 still not run.
-- **Launch docs 2026-12-06:** README/docs refreshed, ap-only feature page, SECURITY.md added, lab IPs scrubbed; public go/no-go in PR.
-- **Interface** ([ui](docs/dev/ui.md)): desktop and phone check after deploy. Roaming advisor list grouped + header aligned 2026-12-03. Launch polish 2026-12-02 done ([review](docs/dev/design/ui-launch-polish-2026-12-02.md)). Entry-point audit 2026-12-05: Ctrl K lists SQM, Mesh, AP speed test, Live connections; Live connections moved up on Usage; AP speed card titled "AP speed test". Home "More you can do" tiles now coloured per feature (icon chip, tint, hover lift) 2026-12-06; tiles (SQM, Mesh, AP speed test, DFS channels, Live connections); incapable devices now say why (Link by Wi-Fi note on device page, Mesh empty-state reason).
-- **RADIUS** ([radius](docs/radius.md)): iPhone, Android and Windows clients.
-
-## 5. Delivery rules
-
-Feature branch and small single-purpose PR for every change; CI green on the exact head before merge; plan updated when scope changes. Full rules: [AGENTS.md](AGENTS.md). PR validation skips web checks when web/ is untouched, Go checks when no Go files changed, and all heavy steps for docs-only PRs; batch small PRs. PR heavy CI runs only for the PR labelled `ci-go` (merge-queue head). `.claude/settings.json` allows `gh pr merge` and adding `ci-go` only, so auto mode needs no tap (2026-12-04).
-
-## Docs map
-
-User docs (tree): [README](README.md) -> [docs/README.md](docs/README.md) -> [docs/features/](docs/features/) (one page per feature, each links its design doc). Install: [docs/install.md](docs/install.md), [operations](docs/operations.md), [api](docs/api.md), [radius](docs/radius.md).
-README marketing rewrite (2026-12-02): wizards table, shots from final UI review gallery (docs/images/).
-
-Developer docs live under [docs/dev/](docs/dev/README.md): [development](docs/dev/development.md), [design/](docs/dev/design/) (one design + as-built doc per topic; owns design), `ui.md` (current pages), `ui-redesign.md` (slice history), `device-data.md` (store), [roadmap](docs/dev/roadmap.md) (slice lists, test checklists), [launch-checklist](docs/dev/launch-checklist.md), active [handoffs](docs/dev/handoffs/). Reviews, lab reports and old handoffs were removed 2026-12-02 (still in git history). Mockups: `docs/mockups/` (CI layout guard reads them).
-
-Legal: [LICENSE](LICENSE) (AGPL-3.0), [COMMERCIAL.md](COMMERCIAL.md), [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Gate status
-
-Read from code, 2026-12-08. Gate constants live in `cmd/openmanage/*_gate.go`.
+Gate status (from code, 2026-12-08):
 
 - **Open:** `guestBotCreateUnlocked`, `dfsUnlocked`, `vlan2Unlocked`, `liveFlowsUnlocked`, `apOnlyUnlocked`, `apSpeedUnlocked`, `meshJoinUnlocked`, `wifiLinkUnlocked`, `sqmUnlocked`.
 - **Closed:** `routerSetupUnlocked`, `swconfigUnlocked`.
-- **Lab not yet proven:** bot token rejection (401, `token_rejected_at`, mig 116) untested in lab; V10 AP guest zone on a Wi-Fi-linked AP untested; V9 mDNS fix awaits retest; minor findings in ext handoffs.
+
+## 4. Tests remaining
+
+Nothing is marked verified without device evidence. Each result is labelled Proven on device, Lab only or Not run, with date and device. Checklists: [roadmap](docs/dev/roadmap.md#4-tests-remaining).
+
+- **UI end-to-end** ([ui-e2e-plan](docs/tests/ui-e2e-plan.md)): suites A-F done 2026-12-06 (reports in docs/tests/). Open: F router rows, mesh, speed test, fleet write, rollout and VLAN rows, for a lab session.
+- **Lab retests pending:** no-cable mesh (MC1), V10 undo, AP setup undo retest, L16 AP speed test, Wi-Fi 60 s rollback expiry, SQM and AP setup fixes from 2026-12-02 to 12-06, `vlan2Unlocked` on a Wi-Fi-linked AP, bot token rejection.
+- **Device management:** lab checks pending for device HTTPS (L11), watchcat (L19), IGMP snooping (L13), secrets UI (L5), section ops (L3).
+- **Addresses:** IPAM P9 lab check; reservation writers and automatic rules on a real router.
+- **Central settings:** full checklist on AX23 and main router (keys, passphrases, management address, DHCP/DNS guards, fleet Wi-Fi, templates).
+- **VLANs:** switch steps 4 and 9; AX23 and phone steps.
+- **Bandwidth:** main-router accuracy checks beyond B2a/B2b.
+- **Deploy:** production rollout of recent releases.
+- **Interface:** desktop and phone check after deploy.
+- **RADIUS:** iPhone, Android and Windows clients.
+
+## 5. Delivery rules
+
+Feature branch and small single-purpose PR for every change; CI green on the exact head before merge; plan updated when scope changes. Full rules: [AGENTS.md](AGENTS.md). PR validation skips web checks when web/ is untouched, Go checks when no Go files changed, and all heavy steps for docs-only PRs. Heavy CI runs only for the PR labelled `ci-go`.
+
+## Docs map
+
+User docs: [README](README.md) -> [docs/README.md](docs/README.md) -> [docs/features/](docs/features/) (one page per feature, each links its design doc). Install: [docs/install.md](docs/install.md), [operations](docs/operations.md), [api](docs/api.md), [radius](docs/radius.md).
+
+Developer docs: [docs/dev/](docs/dev/README.md): [development](docs/dev/development.md), [design/](docs/dev/design/) (one design and as-built doc per topic), `ui.md` (current pages), `ui-redesign.md` (slice history), `device-data.md` (store).
+
+Legal: [LICENSE](LICENSE) (AGPL-3.0), [COMMERCIAL.md](COMMERCIAL.md), [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Stable section IDs
 
-Old plan.md section numbers stay valid for existing references, including code comments ("plan.md Section 11"). New writing links the topic doc directly.
+Old plan.md section numbers stay valid for code comments ("plan.md Section 11"). New writing links the topic doc directly.
 
-| ID       | Topic                                                                                  | Where it lives now                                                            |
-| -------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 1        | Device management (alerts, health, enrollment)                                         | [operations](docs/operations.md), [roadmap](docs/dev/roadmap.md) pillar 1         |
-| 3        | Safe change workflow (preview, diff, backup, 60 s rollback, read-back, confirm, audit) | Principles in section 1 above, [settings](docs/dev/design/settings.md)                   |
-| 4        | Key rotation                                                                           | [roadmap](docs/dev/roadmap.md) planned pillar 1 (SSH and encryption-key rotation) |
-| 5        | Firmware                                                                               | [firmware](docs/dev/design/firmware.md)                                                  |
-| 7        | RADIUS                                                                                 | [radius](docs/radius.md)                                                      |
-| 8, 12    | Wi-Fi and floor plan                                                                   | [wifi](docs/dev/design/wifi.md)                                                          |
-| 9, 14    | Central settings (secret writes included)                                              | [settings](docs/dev/design/settings.md)                                                  |
-| 10       | VLANs                                                                                  | [vlans](docs/dev/design/vlans.md)                                                        |
-| 11       | Addresses (IPAM)                                                                       | [addresses](docs/dev/design/addresses.md)                                                |
-| 13       | Bandwidth                                                                              | [bandwidth](docs/dev/design/bandwidth.md)                                                |
-| 15       | Guest Wi-Fi                                                                            | [guest-wifi](docs/dev/design/guest-wifi.md)                                              |
-| 17       | Guided care                                                                            | [guided-care](docs/dev/guided-care.md)                                            |
-| 18       | Unified network state                                                                  | [device-data](docs/dev/device-data.md)                                            |
-| 2, 6, 16 | Retired (no live reference)                                                            | none                                                                          |
-
+| ID | Topic | Where it lives now |
+| --- | --- | --- |
+| 1 | Device management | [operations](docs/operations.md), [roadmap](docs/dev/roadmap.md) |
+| 3 | Safe change workflow | Section 1 above, [settings](docs/dev/design/settings.md) |
+| 4 | Key rotation | [key-rotation](docs/dev/design/key-rotation.md) |
+| 5 | Firmware | [firmware](docs/dev/design/firmware.md) |
+| 7 | RADIUS | [radius](docs/radius.md) |
+| 8, 12 | Wi-Fi and floor plan | [wifi](docs/dev/design/wifi.md) |
+| 9, 14 | Central settings | [settings](docs/dev/design/settings.md) |
+| 10 | VLANs | [vlans](docs/dev/design/vlans.md) |
+| 11 | Addresses (IPAM) | [addresses](docs/dev/design/addresses.md) |
+| 13 | Bandwidth | [bandwidth](docs/dev/design/bandwidth.md) |
+| 15 | Guest Wi-Fi | [guest-wifi](docs/dev/design/guest-wifi.md) |
+| 17 | Guided care | [guided-care](docs/dev/guided-care.md) |
+| 18 | Unified network state | [device-data](docs/dev/device-data.md) |
+| 2, 6, 16 | Retired | none |
