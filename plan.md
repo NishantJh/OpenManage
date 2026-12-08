@@ -55,7 +55,7 @@ Status tags: **Dark** = code merged, gate closed. **Open** = gate open in code. 
 - **Wi-Fi:** Built: quality score QS1-QS4 (Home word, Expert drawer). Open: QS2 lab proof and D4 cut-off review. Roam, R4 and R5 apply-all not yet lab-run.
 - **Map:** Built, no open items in plan.
 - **Guest Wi-Fi:** Open: bot-created guest networks (`guestBotCreateUnlocked`).
-- **Bandwidth:** Planned: items in the design doc.
+- **Bandwidth** ([bandwidth](docs/dev/design/bandwidth.md)): Open: B0 24.10 accuracy run (no 24.10 device yet). Optional: B2d install nlbwmon from OpenManage, only if asked.
 - **Central settings:** Planned: rest of the editor rework and review safety fixes.
 - **Full device settings** ([settings-full](docs/dev/settings-full.md), [luci-parity](docs/dev/luci-parity.md)): Planned: remaining slices to LuCI parity (paused until after v1).
 - **DFS** ([dfs-global](docs/dev/design/dfs-global.md)): Open: `dfsUnlocked`. Planned: global slices G1-G5.
@@ -64,7 +64,7 @@ Status tags: **Dark** = code merged, gate closed. **Open** = gate open in code. 
 - **UI redesign** ([ui-redesign](docs/dev/ui-redesign.md)): remaining slices per design doc.
 - **Launch** ([launch-checklist](docs/dev/launch-checklist.md)): in progress; remaining work in [ext-launch-neon-2](docs/dev/handoffs/ext-launch-neon-2.md) and [lab-launch](docs/dev/handoffs/lab-launch.md).
 - **One-button setup:** Dark: OB3 router setup (`routerSetupUnlocked`). Open: OB6 Link by Wi-Fi (`wifiLinkUnlocked`), confirm before launch. Planned: lab runs for OB3, OB5, OB6.
-- **Faster routing:** Planned: opt-in NSS/SFE/PPE/flow offload ([offload](docs/dev/design/offload.md)).
+- **Faster routing** ([offload](docs/dev/design/offload.md)): Built: NO0-NO3 detect, recommend, opt-in UI, staged apply with rollback (NO3 lab pending). Planned: NO4 NSS and SFE recipes per chip, lab on a real NSS device.
 - **Mesh:** Planned: live multi-AP cable-unplug test.
 - **Security:** Planned: device reset, Home Assistant add-on.
 - **AP-only mode** ([ap-only-mode](docs/dev/design/ap-only-mode.md)): Open: `apOnlyUnlocked`. Deferred: prefer sweep from another managed AP.
@@ -90,7 +90,7 @@ Nothing is marked verified without device evidence. Each result is labelled Prov
 - **Addresses:** IPAM P9 lab check; reservation writers and automatic rules on a real router.
 - **Central settings:** full checklist on AX23 and main router (keys, passphrases, management address, DHCP/DNS guards, fleet Wi-Fi, templates).
 - **VLANs:** switch steps 4 and 9; AX23 and phone steps.
-- **Bandwidth:** main-router accuracy checks beyond B2a/B2b.
+- **Bandwidth:** B0 24.10 accuracy run pending (no 24.10 device); live connections (`liveFlowsUnlocked`) lab check.
 - **Deploy:** production rollout of recent releases.
 - **Interface:** desktop and phone check after deploy.
 - **RADIUS:** iPhone, Android and Windows clients.
