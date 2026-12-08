@@ -1,44 +1,48 @@
 # OpenManage documentation
 
-Start with the [README](../README.md) for a quick tour. Then read as much as you need.
+Start with the [README](../README.md).
 
-## Get started
+## For users
 
-- [Install](install.md): Docker Compose, the Windows `.exe`, first sign-in, and upgrades.
-- [Operations](operations.md): backups and recovery, HTTPS, monitoring, and upgrades in more depth.
+| Page | What it covers |
+|---|---|
+| [Install](install.md) | Docker, Windows, first sign-in, upgrades |
+| [Operations](operations.md) | Backups, recovery, HTTPS, monitoring |
+| [Devices](features/devices.md) | Device list, health, maintenance, factory reset |
+| [Backups and settings](features/backups-and-settings.md) | Settings changes, preview, backup, rollback |
+| [Addresses](features/addresses.md) | Conflicts, reservations, DHCP cleanup |
+| [Firmware](features/firmware.md) | Upgrade plans, staged rollouts |
+| [Wi-Fi](features/wifi.md) | Roaming, channels, Wi-Fi quality |
+| [Map](features/map.md) | Floor plan, walls, doors, reach |
+| [Connections](features/connections.md) | What is connected to what, path test |
+| [Mesh](features/mesh.md) | Link by Wi-Fi, no-cable mesh |
+| [Smart queue](features/smart-queue.md) | Queue settings |
+| [DFS channels](features/dfs-channels.md) | DFS channel use by country |
+| [AP speed test](features/ap-speed-test.md) | Access point to access point throughput |
+| [Guest Wi-Fi](features/guest-wifi.md) | QR codes, shared guest network, temporary keys |
+| [VLANs](features/vlans.md) | VLAN plans and path tests |
+| [IoT VLAN and Home Assistant](features/iot-vlan-home-assistant.md) | IoT network preset |
+| [Usage](features/usage.md) | Usage tracking |
+| [Live connections](features/live-connections.md) | Live traffic per device |
+| [Notifications](features/notifications.md) | Alert destinations and weekly digest |
+| [Security](features/security.md) | Sign-in, two-step login, tokens, roles, audit |
+| [Access points without a router](features/ap-only.md) | AP-only mode |
+| [RADIUS](features/radius.md) | WPA2-Enterprise sign-in |
 
-## Features
+## For administrators
 
-Each feature page says what the feature does, how to use it, and what it never does. Most link to a deeper design document for the people who want to know why it works the way it does.
+- [Install](install.md): Docker Compose and the Windows zip.
+- [Operations](operations.md): backups, encryption key, HTTPS, monitoring, upgrades.
+- [RADIUS setup](radius.md): server setup and access point steps.
+- [API](api.md): routes for scripts.
 
-| Feature | User guide | Design notes |
-|---|---|---|
-| Devices | [devices](features/devices.md) | [operations](operations.md) |
-| Backups and settings | [backups-and-settings](features/backups-and-settings.md) | [settings design](dev/design/settings.md) |
-| Smart queue (SQM) | [smart-queue](features/smart-queue.md) | [one-button setup](dev/design/one-button-setup.md) |
-| Firmware | [firmware](features/firmware.md) | [firmware design](dev/design/firmware.md) |
-| Addresses | [addresses](features/addresses.md) | [addresses design](dev/design/addresses.md) |
-| Wi-Fi and map | [wifi](features/wifi.md) | [wifi design](dev/design/wifi.md) |
-| Mesh | [mesh](features/mesh.md) | [one-button setup](dev/design/one-button-setup.md) |
-| DFS channels | [dfs-channels](features/dfs-channels.md) | [wifi design](dev/design/wifi.md) |
-| AP speed test | [ap-speed-test](features/ap-speed-test.md) | [AP speed test design](dev/design/ap-speed-test.md) |
-| Guest Wi-Fi | [guest-wifi](features/guest-wifi.md) | [guest design](dev/design/guest-wifi.md) |
-| VLANs | [vlans](features/vlans.md) | [vlans design](dev/design/vlans.md) |
-| IoT VLAN and Home Assistant | [iot-vlan-home-assistant](features/iot-vlan-home-assistant.md) | [vlans design](dev/design/vlans.md) |
-| Usage | [usage](features/usage.md) | [bandwidth design](dev/design/bandwidth.md) |
-| Live connections | [live-connections](features/live-connections.md) | [bandwidth design](dev/design/bandwidth.md) |
-| Security | [security](features/security.md) | [key rotation](dev/design/key-rotation.md) |
-| No OpenWrt router | [ap-only](features/ap-only.md) | [AP-only design](dev/design/ap-only-mode.md) |
-| RADIUS (optional) | [radius](radius.md) | |
+## Built, but switched off
 
-For developers, the [API reference](api.md) lists every route.
+These are finished in code and stay off until they pass a lab test through the web interface:
 
-## Built, but switched off for now
+- Fresh router setup (`routerSetupUnlocked`).
+- VLAN switch planner (`swconfigUnlocked`).
 
-These features are finished in code. They stay off until they pass a test on real hardware through the web interface: VLAN switch configuration (`swconfigUnlocked`), and router setup from scratch (`routerSetupUnlocked`). Guest Wi-Fi (QR codes, shared guest network, temporary guest keys, bot-created guest networks) and VLAN phase 2 (mDNS reflector and AP guest zone) are on. Design notes are in [dev/design/](dev/design/).
+## For developers
 
-## Contributors
-
-Start with [dev/README.md](dev/README.md). The project rules are in [AGENTS.md](../AGENTS.md), and the plan is in [plan.md](../plan.md).
-
-Maintainers: [release guide](release.md) covers the tag, the Windows check, and checksums.
+Start with [dev/README.md](dev/README.md). Project rules are in [AGENTS.md](../AGENTS.md). The plan is in [plan.md](../plan.md). Maintainers: the [release guide](dev/release.md).
