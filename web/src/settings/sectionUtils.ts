@@ -162,6 +162,12 @@ export function isRealSectionID(name: string): boolean {
   return Boolean(name) && !name.startsWith("@");
 }
 
+// `uci export` names an anonymous section @type[n]; the server resolves that to the real ID
+// from a live read when it plans the change, so a row with either kind of name can be edited.
+export function isSectionRef(name: string): boolean {
+  return isRealSectionID(name) || /^@[A-Za-z0-9_-]{1,64}\[\d{1,4}\]$/.test(name);
+}
+
 export function reorderIds(ids: string[], index: number, direction: "up" | "down"): string[] {
   const target = direction === "up" ? index - 1 : index + 1;
   if (index < 0 || target < 0 || index >= ids.length || target >= ids.length) return ids;

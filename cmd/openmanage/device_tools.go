@@ -153,7 +153,7 @@ var locateStartOperation = operation{
 	Name: "locate_led_start", Label: "Blink the status light", Class: operationWrite, Roles: rolesOperate,
 	Timeout: 15 * time.Second, OutputLimit: 1024, Audit: auditTransactional,
 	command: `read -r p && l=$(printf '%s' "$p" | jsonfilter -e '@.led' 2>/dev/null) && ` +
-		`case "$l" in ""|*[!A-Za-z0-9_.-]*) exit 2 ;; esac; d="/sys/class/leds/$l"; [ -d "$d" ] || exit 2; ` +
+		`case "$l" in ""|*[!A-Za-z0-9_.:-]*) exit 2 ;; esac; d="/sys/class/leds/$l"; [ -d "$d" ] || exit 2; ` +
 		`cur=$(sed -n 's/.*\[\(.*\)\].*/\1/p' "$d/trigger" 2>/dev/null); echo "previous=${cur:-none}"; ` +
 		`echo timer > "$d/trigger" && echo 200 > "$d/delay_on" && echo 200 > "$d/delay_off" && ` +
 		`{ [ -n "$cur" ] && (sleep ` + strconv.Itoa(locateSeconds) + `; echo "$cur" > "$d/trigger") >/dev/null 2>&1 & } ; true`,

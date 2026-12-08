@@ -4,12 +4,7 @@ import { navigate } from "../nav";
 import type { CatalogSection, DeviceSettings, PendingSectionOp } from "../types";
 import { Button, Callout, Card, Drawer } from "../components/ui";
 import SectionForm from "./SectionForm";
-import {
-  isRealSectionID,
-  reorderIds,
-  sectionOpConflictReason,
-  sectionRowTitle,
-} from "./sectionUtils";
+import { isSectionRef, reorderIds, sectionOpConflictReason, sectionRowTitle } from "./sectionUtils";
 
 function describeSectionOptions(
   section: CatalogSection,
@@ -105,7 +100,7 @@ export default function SectionList({
   }
 
   const realIDs = visibleRows.map((r) => r.name);
-  const allRealIDs = realIDs.length > 0 && realIDs.every(isRealSectionID);
+  const allRealIDs = realIDs.length > 0 && realIDs.every(isSectionRef);
   const canEdit = role === "admin" && !busy;
   const addConflict = sectionOpConflictReason(
     sectionOps,
@@ -126,12 +121,13 @@ export default function SectionList({
     section.type,
   );
 
-  function queueAdd(values: Record<string, string>) {
-    const label = values[section.title_from] || `New ${section.singular}`;
+  function queueAdd(values: Record<string, string>, name?: string) {
+    const label = name || values[section.title_from] || `New ${section.singular}`;
     onQueueOp({
       id: `add:${section.package}.${section.type}:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`,
       op: "add_section",
       config: section.package,
+      section: name || undefined,
       section_type: section.type,
       values,
       summary: `Add ${section.singular} “${label}”`,
@@ -202,7 +198,7 @@ export default function SectionList({
           {visibleRows.map((row, idx) => {
             const title = sectionRowTitle(section, row);
             const summary = describeSectionOptions(section, row.options);
-            const hasRealId = isRealSectionID(row.name);
+            const hasRealId = isSectionRef(row.name);
             const queuedEdit = pendingEdits.find((o) => o.section === row.name);
             return (
               <div className="settings-field" key={row.name}>
@@ -235,7 +231,7 @@ export default function SectionList({
                           disabled={!allRealIDs || idx === 0 || Boolean(reorderConflict)}
                           title={
                             !allRealIDs
-                              ? "Refresh settings from device for real section IDs"
+                              ? "Refresh settings from the device"
                               : reorderConflict || "Move up"
                           }
                           onClick={() => queueMove(idx, "up")}
@@ -254,7 +250,7 @@ export default function SectionList({
                           }
                           title={
                             !allRealIDs
-                              ? "Refresh settings from device for real section IDs"
+                              ? "Refresh settings from the device"
                               : reorderConflict || "Move down"
                           }
                           onClick={() => queueMove(idx, "down")}
@@ -270,11 +266,7 @@ export default function SectionList({
                         icon={<Pencil size={14} />}
                         ariaLabel={`Edit ${title}`}
                         disabled={!hasRealId || Boolean(queuedEdit) || pendingDeletes.has(row.name)}
-                        title={
-                          !hasRealId
-                            ? "Refresh settings from device for real section IDs"
-                            : "Edit in basket"
-                        }
+                        title={!hasRealId ? "Refresh settings from the device" : "Edit in basket"}
                         onClick={() =>
                           setEditRow({
                             id: row.name,
@@ -299,7 +291,7 @@ export default function SectionList({
                         disabled={!hasRealId || Boolean(deleteConflict) || Boolean(queuedEdit)}
                         title={
                           !hasRealId
-                            ? "Refresh settings from device for real section IDs"
+                            ? "Refresh settings from the device"
                             : deleteConflict ||
                               (queuedEdit
                                 ? "Remove the queued edit first"

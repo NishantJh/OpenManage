@@ -315,7 +315,7 @@ func (a *app) addDeviceSSHKey(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if res := session.runWriteRaw(opAddAuthorizedKey, []byte(line)); res.Status != "ok" {
+	if res := session.runWriteRaw(opAddAuthorizedKey, keyLineStdin(line)); res.Status != "ok" {
 		writeError(w, http.StatusBadGateway, "the device did not accept the key")
 		return
 	}
@@ -379,7 +379,7 @@ func (a *app) removeDeviceSSHKey(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if res := session.runWriteRaw(opRemoveAuthorizedKey, []byte(line)); res.Status != "ok" {
+	if res := session.runWriteRaw(opRemoveAuthorizedKey, keyLineStdin(line)); res.Status != "ok" {
 		writeError(w, http.StatusBadGateway, "the device did not remove the key")
 		return
 	}
@@ -459,4 +459,10 @@ func (a *app) auditAccessChange(ctx context.Context, userID, action, deviceID, f
 		details["fingerprint"] = fingerprint
 	}
 	a.fcAudit(actx, userID, action, "device", deviceID, details)
+}
+
+// keyLineStdin is the one key line the key scripts read with `read -r`. The shell's read
+// fails on a line with no newline, so the script would exit 1 before it touched the file.
+func keyLineStdin(line string) []byte {
+	return []byte(strings.TrimRight(line, "\r\n") + "\n")
 }
