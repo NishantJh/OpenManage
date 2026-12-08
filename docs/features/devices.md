@@ -6,7 +6,7 @@ Add OpenWrt devices, see their health, and run named maintenance actions. Each d
 
 - **Devices** in the sidebar. The **Add a device** button is also on **Home** and in the command palette.
 - The device page has the tabs **Overview**, **Settings**, **Status**, **Tools**, **Backups** and **Firmware**.
-- **Tools**: **Find this device** and the maintenance actions, such as reboot.
+- **Tools**: **Find this device** (blinks the status light, only if OpenManage found one) and the maintenance actions, such as reboot and factory reset.
 - **Devices > Checks**: health checks for all devices.
 - **Settings > Schedules**: the **Automatic checks** switch and its interval. It is one switch for all devices.
 
@@ -19,6 +19,8 @@ Add OpenWrt devices, see their health, and run named maintenance actions. Each d
 5. Read a backup before you change anything. See [Backups and settings](backups-and-settings.md).
 
 If a check cannot run, the card **Needs you** on Home says which check and why. Press **Retry**.
+
+**Reset a device to factory settings** (administrators): on the device page, Maintenance, **Reset device to factory settings**. It offers an encrypted backup first, warns that the device loses its settings and password and leaves OpenManage, then asks you to tick the erase box, type the device name and re-enter your password. To manage it again, add it with the add-device wizard; it offers to reconnect the old record so the name and backups stay. The audit log notes whether a backup was on file.
 
 **Run check** also tests the internet connection (WAN state, gateway and internet ping), name lookups (own and upstream servers, made-up answers, DNS leaks, DNSSEC when on), the clock and unexpected restarts. Simple mode says what is wrong and how to fix it; Expert shows the numbers. Online devices are re-checked every 15 minutes in the background. Only built-in device tools are used. Targets: the gateway, 1.1.1.1, 9.9.9.9 and the device's own DNS servers.
 

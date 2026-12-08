@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -109,6 +110,43 @@ func TestMaintenanceServiceProbeNeedsLoadedFirewall(t *testing.T) {
 	for _, m := range maintenanceOpsFor("admin", services) {
 		if m.Name == "reload_firewall" {
 			t.Fatal("reload_firewall must not be offered when the firewall is not loaded")
+		}
+	}
+}
+
+func TestFactoryResetNeedsEveryConfirmation(t *testing.T) {
+	t.Parallel()
+	m, ok := findMaintenanceOp("factory_reset")
+	if !ok || !m.Erases || !m.Admin || !m.NeedsName {
+		t.Fatalf("factory_reset must be admin, typed-name and erasing: %+v", m)
+	}
+	full := maintenanceRequest{ConfirmErase: true, ConfirmName: "ap1"}
+	cases := []struct {
+		name string
+		role string
+		in   maintenanceRequest
+		want int
+	}{
+		{"operator refused", "operator", full, http.StatusForbidden},
+		{"no erase tick", "admin", maintenanceRequest{ConfirmName: "ap1"}, http.StatusBadRequest},
+		{"wrong name", "admin", maintenanceRequest{ConfirmErase: true, ConfirmName: "x"}, http.StatusBadRequest},
+		{"all confirmed", "admin", full, 0},
+	}
+	for _, c := range cases {
+		if got, _ := checkMaintenanceRequest(m, c.role, "ap1", c.in); got != c.want {
+			t.Errorf("%s: got %d want %d", c.name, got, c.want)
+		}
+	}
+}
+
+// Every word must be a shell builtin or stock OpenWrt (firstboot, reboot) or BusyBox sleep.
+func TestFactoryResetCommandUsesOnlyStockTools(t *testing.T) {
+	t.Parallel()
+	m, _ := findMaintenanceOp("factory_reset")
+	allowed := map[string]bool{"sleep": true, "firstboot": true, "y": true, "reboot": true, "dev": true, "null": true}
+	for _, w := range regexp.MustCompile(`[A-Za-z][A-Za-z0-9_-]*`).FindAllString(m.op.command, -1) {
+		if !allowed[w] {
+			t.Errorf("factory reset command uses %q", w)
 		}
 	}
 }

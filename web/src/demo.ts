@@ -1335,6 +1335,15 @@ const maintenanceOps = [
     needs_name: false,
   },
   {
+    name: "factory_reset",
+    label: "Reset device to factory settings",
+    description:
+      "Erases every setting, Wi-Fi network and password on the device, then restarts it. The device leaves OpenManage until you set it up again.",
+    disruptive: false,
+    needs_name: true,
+    erases: true,
+  },
+  {
     name: "reboot",
     label: "Reboot device",
     description:
@@ -7543,7 +7552,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           },
         ];
   m = p.match(/^\/api\/devices\/([^/]+)\/maintenance-ops$/);
-  if (m) return [200, []];
+  if (m) return [200, maintenanceOps];
   if (p === "/api/status/settings") {
     if (method === "PUT" && typeof body?.logs_for_operators === "boolean") {
       demoStatusSettings = { logs_for_operators: body.logs_for_operators };
