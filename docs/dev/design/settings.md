@@ -185,12 +185,12 @@ Status is the code on main, not a device result. "In review" means an open pull 
 | L7 | Section list and form | Built | Owner links. |
 | L8 | Simple cards | Partial | |
 | L9 | Expert > All settings | Open | Raw page has no fields (`settingscatalog/pages.go`). |
-| L10 | System > System | Partial, in review | Name, zone, clock built. |
+| L10 | System > System | Built 2026-12-08 (name, zone, clock, description, log server and levels); lab UI test pending | |
 | L11 | Administration | Partial, in review | HTTPS built; password, SSH keys, listen in review. |
 | L12 | Network > Interfaces | Partial, in review | Add and delete in review. |
 | L13 | Bridges, global options, IGMP | Partial, in review | IGMP built; global options open. |
 | L14 | Wireless radio and SSIDs | Partial | No SSID add or delete. |
-| L15 | DHCP, DNS, hostnames | Partial, in review | |
+| L15 | DHCP, DNS, hostnames | Built 2026-12-08 (resolver options, local host names, name aliases); IPv6, SRV, MX, host records later; lab UI test pending | |
 | L16 | Routing | Built | Lab pending. |
 | L17 | Firewall General | Partial | Six zone options. |
 | L18 | Forwards, rules, NAT, IP sets | Partial | Port forwards built; client block, NAT, IP sets not built. |

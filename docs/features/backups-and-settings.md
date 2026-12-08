@@ -5,7 +5,7 @@ Back up each device, and change its settings safely. Every change gets a preview
 ## Where to find it
 
 - **Devices**, then a device, then the **Backups** tab. The **Backups** page lists the backups of every device.
-- **Devices**, then a device, then the **Settings** tab. Settings are grouped in areas: Interfaces, DHCP and DNS, Wireless, System and Firewall.
+- **Devices**, then a device, then the **Settings** tab. Settings are grouped in areas: Interfaces, DHCP and DNS (resolver options, plus **Local host names** and **Name aliases** under Names), Wireless, System (name, time, description, and sending logs to another computer) and Firewall.
 - **Settings > General**: the card **Time and NTP for all devices**. Devices that differ show **Adopt device value** or **Revert to profile**.
 - **Settings > Schedules**: the backup settings card (**Keep per device**) and the automatic backup schedule.
 - **Settings > Integrations**: one card per Home Assistant feature. Each card has a status pill: Not set up, Off, On, Connected or Failed.
