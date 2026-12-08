@@ -156,6 +156,8 @@ Every fact OpenManage learns goes into a bucket. Nothing is read and dropped. A 
 | User layer | Everything in section 8.1 | As listed in 8.1 | Every page |
 | Changes | What changed, when, from where. Digests only for secrets and files. | `device_changes`, `audit_events` (90 days), `secret_changes`. `device_file_changes` is **planned**. | Ingest, `setUserFact` |
 
+Port forwarding page reads `firewall / port forward` (UCI `firewall.redirect`) from the stored settings; no new bucket.
+
 ### 9.2 Rules
 
 1. **Every reader of a device or outside source ends in ingest**, or in `setUserFact` for user input. `ingest_guard_test.go` enforces this. The allow-list holds safety re-checks right before a write and triage output shown once.

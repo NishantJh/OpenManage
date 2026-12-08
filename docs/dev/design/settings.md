@@ -193,7 +193,7 @@ Status is the code on main, not a device result. "In review" means an open pull 
 | L15 | DHCP, DNS, hostnames | Built 2026-12-08 (resolver options, local host names, name aliases); IPv6, SRV, MX, host records later; lab UI test pending | |
 | L16 | Routing | Built | Lab pending. |
 | L17 | Firewall General | Partial | Six zone options. |
-| L18 | Forwards, rules, NAT, IP sets | Partial | Port forwards built; client block, NAT, IP sets not built. |
+| L18 | Forwards, rules, NAT, IP sets | Partial | Port forwards built (Network > Port forwarding, lab UI test pending); client block, NAT, IP sets not built. |
 | L19 | Startup, mounts, LEDs, watchcat | Partial | Watchcat, Storage (mounts) and Lights built 2026-12-08, lab UI test pending; services open. |
 | L20 | Scheduled tasks, rc.local, firewall.user | Not built | |
 | L21 | SQM, DDNS, UPnP, WireGuard | Partial | SQM built (gate open). |
