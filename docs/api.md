@@ -261,6 +261,8 @@ Audit actions: `wifi.roaming_profile.preview`, `.apply` and `.undo`. They carry 
   - Address changes must stay on the management interface, use a private unicast address that is unused, and stay out of active DHCP pools.
   - DHCP pool changes are refused on an access point that is not the DHCP host.
   - Routes and firewall rules are checked for paths that would carry management traffic off the device.
+  - A change that cuts the management path is refused with a plain reason (management interface or bridge removed or emptied, last SSH listener deleted or off, SSH no longer listening on the management network, firewall zone no longer accepting SSH, Wi-Fi uplink off). The check (`managementImpact`) also rejects an address used by another device, a stored lease or a reservation, and several addresses on the management interface.
+  - A batch that only touches the management path returns `impact` (plain reasons) and `clients_reconnect`; each item carries `management_path`, and apply needs `confirm_name`.
   - Secret fields, raw UCI edits and management-access fields are not writable through batches.
   - Preview is metadata-only and expires after 10 minutes. A DFS channel change adds a note about the radar wait.
 
