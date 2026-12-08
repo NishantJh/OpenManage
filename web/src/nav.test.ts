@@ -87,3 +87,12 @@ describe("mergeLegacyPath", () => {
     );
   });
 });
+
+describe("port forwarding page", () => {
+  it("has its own address in the Network group and is admin only", async () => {
+    const { adminOnlyPages } = await import("./nav");
+    expect(pathOf("portForwarding")).toBe("/port-forwarding");
+    expect(sectionOf("portForwarding").group).toBe("network");
+    expect(adminOnlyPages).toContain("portForwarding");
+  });
+});

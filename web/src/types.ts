@@ -81,6 +81,36 @@ export type HealthDetail = {
   services?: { name: string; running: boolean }[];
   warnings?: string[];
 };
+export type NetFinding = {
+  id: string;
+  severity: "ok" | "info" | "warn" | "bad";
+  title: string;
+  fix?: string;
+};
+export type NetPing = { sent: boolean; loss_pct: number; avg_ms?: number };
+export type HealthNet = {
+  checked_at: string;
+  findings: NetFinding[] | null;
+  wan_iface?: string;
+  wan_proto?: string;
+  wan_up: boolean;
+  wan_uptime_s?: number;
+  wan_addr?: string;
+  wan_private?: boolean;
+  wan_ipv6?: boolean;
+  ip_changes_7d: number;
+  gateway?: string;
+  gateway_ping: NetPing;
+  internet_ping: NetPing;
+  ipv6_ping: NetPing;
+  dns?: { server: string; name: string; ok: boolean; ms: number }[];
+  dnssec: "off" | "ok" | "broken" | "unknown";
+  ntp_skew_s?: number;
+  ntp_running?: boolean;
+  uptime_s?: number;
+  reboots_24h: number;
+  reboots_7d: number;
+};
 export type HealthResponse = {
   device_id: string;
   checked_at: string;

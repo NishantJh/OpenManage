@@ -1,0 +1,140 @@
+# Testing
+
+How OpenManage is tested by hand, through the browser, on virtual and lab devices. Status below is as of 2026-12-08. Go and frontend test commands are in [development](development.md).
+
+## 1 Rules
+
+1. **Fresh stack per suite.** Own compose project `om-e2e-<suite>`, own port and volumes, only `POSTGRES_PASSWORD` set. Never copy a database or `.env`. Tear down with `down -v`. Never run on production or on a main router.
+2. **UI only.** Every step is a click or a typed value in the browser. SSH is allowed only to snapshot, to set up a failure, to check what the UI claims, and to restore. A step done only by API or SSH is not run.
+3. **Device lock.** A suite holds its lab devices from start to end. One holder at a time. Announce the start and the end.
+4. **Snapshot and restore.** Before the first write, take `sysupgrade -b`, `uci show` and the package list. After the run, also after a failure, restore and diff against the snapshot. Any difference is a finding.
+5. **Matrix.** Each journey runs once at 1440 px, light, Expert. Repeat the visible steps (not device writes) at 390 px, dark, Simple. Spot-check 390 light Expert and 1440 dark Simple. Screenshot every step.
+6. **Action contract**, for every action that changes something:
+   - C1 Confirm first for anything that drops clients, reboots, flashes, deletes, or changes a Wi-Fi name or password. Say plainly what happens.
+   - C2 Show progress. Stop or Cancel really stops and leaves nothing half-done.
+   - C3 The new value shows without a reload on every page that shows it.
+   - C4 Activity gets one plain entry: no raw keys, UCI paths, ids, JSON or English-only error codes.
+   - C5 Undo, where promised, restores the device. Check it by SSH.
+   - C6 A failure gives a plain message and a next step. Retry really re-runs.
+   - C7 Simple mode reaches the same outcome, or says it is Expert only.
+7. **Hostile values** in every name and text field: `Living Room AP`, ` lead and trail `, `Büro 2`, `AP 😀`, a 32-byte Wi-Fi name, a 63-character name, an empty value, and `"quote' $x \`cmd\``. Pass: stored and shown exactly, or refused with a reason. Never run on a device.
+8. **Finding tags.** Each finding is **General** (any user can hit it), **Device class** (some chips, releases or countries; name them) or **Lab only**. Record the OpenWrt release, target, model, Wi-Fi driver, `wpad` variant, country and internet state. Fixes detect device state. They do not match the lab.
+9. **Every click.** Click every button, link, tab, toggle and row once. Also try a double click, Back or reload mid-action, Cancel and Esc on dialogs, a second tab, and a half-filled form.
+10. **Reachability.** A feature with no control a user can find from the sidebar, Home or a device page is a finding, even when its API works.
+
+**Severity:** Blocker (connection lost without opt-in, data lost, device left changed, crash, a journey impossible in the UI). Major (wrong result, missing confirmation or Undo, stale UI that misleads). Minor (wording, raw text, layout). Polish.
+
+**Report:** one per suite, `docs/tests/ui-e2e-<suite>-<date>.md`. Header: commit, devices with release and `wpad` variant, start and end time, restore diff. Then one table: `| ID | Step | Mode/theme/width | Expected | Actual | Screenshot | Severity | Scope | Source |`. Every not-run row says why.
+
+**Suites:** A fresh install and add device (virtual). B every page (virtual). C accounts, backups and settings (virtual). D router journeys (lab router). E access point journeys (lab AP). F multi-device (lab router and AP). Scripts live in `scripts/ui-e2e/`.
+
+## 2 Fresh-install checklist
+
+Last run: suite A rerun, 2026-12-06.
+
+| # | Step | Status |
+|---|---|---|
+| 1 | Setup, admin, recovery key shown once | Pass |
+| 2 | Home with no devices | Pass |
+| 3 | Add device, host key fingerprint shown | Pass |
+| 4 | Add with the right root password, config read | Pass |
+| 5 | Rename | Pass |
+| 6 | Wi-Fi software install step | Partly run: no-internet case only. A successful install is not run, because virtual devices have no radio |
+| F1 | No internet, feeds unreachable | Pass. Wording open (see 5) |
+| F2 | Wrong root password | Pass |
+| F3 | Host key changed | Pass after rerun |
+| F4 | Stop at each step | Pass |
+| F5 | Config read fails, Retry | Fix in code, not re-run |
+| F6 | Close browser mid-wizard | Pass |
+
+## 3 Lab rows
+
+Lab runs use one lab router and one lab access point, one run at a time. Status is as recorded in the launch checklist and the lab handoff.
+
+| Row | Proves | Status |
+|---|---|---|
+| L1 | VLAN live test with a switch | Partly: steps 5 to 8 Pass (2026-11-29). Steps 4 and 9 (switch) Not run |
+| L2a | DFS, country DE: CAC timing, radar fallback | Pass (`dfs` gate opened) |
+| L2b | Regulatory database update | Not run |
+| L2c | DFS, country IN | Pass (2026-12-05) with the G4-lite regulatory fix |
+| L3 | Round-12 apply, undo and reads | Pass (2026-11-29), with bugs. Leftovers open |
+| L4 | Restore after key rotation; connection probe | Fail (2026-11-29). Repeat pending |
+| L5 | Live connections: operator refused, flat CPU | Pass (2026-12-03) |
+| L6 | VLAN phase 2: mDNS reflector and guest zone | Pass on a cabled AP (2026-12-06). Not run: guest zone on a Wi-Fi-linked AP; V8 switch planner (no device) |
+| L7 | Guest bot with a real chat token (E4) | Pass |
+| L8 | AP-only mode with a fresh unenrolled device | UI retest on the lab AP and router passed (gate opened). Fresh-device run not done: no spare device |
+| L9 | Phone and PWA on the deployed build | Not run: needs production deploy |
+| L10 | Router setup on the lab VM router | Not run: VM offline |
+| L11 | SQM apply, grade moves, Not now | Pass (2026-12-03). LB5 still open (see 6) |
+| L12 | Wi-Fi link: join, unplug, forced rollback | Pass (2026-12-03) after LM1-LM4 fixes |
+| L13 | RADIUS with phones and EAP test tool | Not run (not v1) |
+| L14 | Build server script and Home Assistant add-on | Not run (not v1). Script not in repo |
+| L15 | 24.10 leftovers, chat delivery | Not run |
+| L16 | AP-to-AP speed test (iperf3, wired and Wi-Fi) | Pass (2026-12-03). Cabled-pair link word retest open |
+| L17 | Map AP-to-AP readings | Pass (2026-12-02) |
+
+## 4 Not-run list
+
+- Lab router journeys: settings edits, Addresses queue, SQM with WAN blocked, software install, Updates plan.
+- Access point journeys: Wi-Fi software swap, WPA2 length limits, WPA3, OWE, hidden network, on-times, channel and width, roaming profile with undo, DFS country IN, guest QR download and print, temporary key, guest VLAN, Map, Find this device, reboot, health check.
+- Two-device rows: no-cable mesh, fleet settings and drift, VLAN plan and path test, AP-to-AP readings.
+- External services: Discord and ntfy delivery, firmware build server. Telegram bot passed in L7.
+- Fresh-install row 6 on an access point; F5 after its fix.
+- Every-button click, double click, Back mid-action, second tab, 390 light Simple, 1440 dark Simple, 390 light Expert (all suites).
+- Workspace (pins, Home reorder, columns), per-control role check, notification bell, gated feature tiles on Home.
+
+## 5 Open findings
+
+| ID | Page | Finding | Severity |
+|---|---|---|---|
+| A-F6 | Add device, Wi-Fi step | No-internet message lacks "no internet" and a Retry | Minor |
+| A-N1 | Add device, recovery key | Reload loses the key | Polish |
+| A-R1 | Sidebar, Devices | Badge says 8 need you; Devices page says 0 | Minor |
+| A-R2 | Updates > Rollouts | Notice names "Settings > Firmware", which does not exist (code confirmed) | Minor |
+| B-F1 | Device settings | Raw UCI path under each label | Minor |
+| B-F2 | Updates > Rollouts | Each visit gets 409; lowercase text, no link | Minor |
+| B-F4 | Command palette | Focus lost on Esc | Polish |
+| B-F5 | Map | Canvas stays white in dark mode | Polish |
+| C-F1 | People | Disable acts with no confirmation | Minor |
+| C-F2 | People | Username rules shown only in a browser tooltip | Minor |
+| C-F3 | Appearance | Radio names repeat the group label | Minor |
+| C-F4 | Integrations | Send test disabled with no reason | Minor |
+| C-F5 | Backups, restore | Blocked on a device with no board data; technical wording | Polish |
+| C-F6 | Sign-in | Reused two-step code message | Polish |
+| D-1 | Addresses | "This device runs DHCP" unticked for a router; no page control to fix it (label still in code) | Major |
+| D-2 | Device settings, SQM | Fields show "Not on this device" after apply. Named-section fix in code; not re-run | Major |
+| D-3 | SQM undo preview | "Open (no password)" shown for link layer `none` | Minor |
+| D-4 | Device page, What changed | Raw UCI path | Minor |
+| D-5 | Usage, Live connections | "Not available yet" with no way to read (code confirmed) | Minor |
+| D-6 | Software | No UI to install or remove an official package | Minor |
+| D-8 | Device header | Last seen stale | Polish |
+| D-9 | Undo dialog | Title "Review 0 changes" | Polish |
+| E-1 | Easy AP setup plan | Wi-Fi 6 radio mode may be set to HT20/VHT80. Not confirmed in code | Major |
+| E-2 | Wireless, Undo | Previews an older change set; Wi-Fi goes down | Major |
+| E-3 | DFS card | "Could not read radar rules" while device reports DFS-ETSI (message confirmed in code) | Major |
+| E-4 | Guest Wi-Fi, Remove | No confirmation. Fixed in code (confirm present); not re-run | Major (fixed) |
+| E-5 | Guest Wi-Fi, Show QR | QR image broken; cause not isolated | Major |
+| E-6 to E-12 | Guest, Wi-Fi, device header | No refresh after create; "2 devices" wording; duplicate change rows; password shown once; no snapshot button on the default network; stale last seen | Minor |
+| E-10 | Easy setup | Generated password shown once only | Minor |
+| E-13, E-14 | Undo title; Expert UCI paths | Wording | Polish |
+| F-1 | Connections | "Unreadable" until Refresh after add | Minor |
+| F-2 | Rollouts notice | Same as A-R2 | Minor |
+| LB5 | Device refresh | Installed packages not read (no apk or opkg list in `devicestate_refresh.go`) | Open. Severity not recorded |
+| LB6, LB7 | Speed test kept; nft counters | Not verified in code | Unverified |
+
+## 6 Open handoff items
+
+- L1: owner supplies a tested switch recipe for steps 4 and 9.
+- L2b: revert-timer proof after a power cut in the window (DFS design).
+- L4: repeat after LB1 and LB3 land. Confirm restore after key rotation.
+- L6: V8 switch planner needs a switch. V10 on a Wi-Fi-linked AP is untested.
+- L8: a spare unenrolled device for AP-only mode.
+- L9: production deploy, then the phone and PWA pass.
+- L10: lab VM router back online for router setup.
+- L11 and L12: reconcile gate records. The launch checklist says the gates are open; the lab handoff says L12 stays closed until LM1 to LM4 land.
+- Auto package swap: lab run waits for L12. Still to do: WAN-stays-up proof and low-space test.
+- LB5 fix, then LB6 and LB7 verification. LB1 to LB4 are done in code (LB2 log tail, LB4 SQM named section) and need a device re-run.
+- NB4 UX leftovers. Baseline count not rechecked.
+- Topology fixes T1 to T4 are partly done. Held: wired-client resolve.
+- Test speed: 8 database test files do not call `t.Parallel()`. Race-detector gate not verified.
+- Release gates flip only with a passing row. Not v1: L13, L14.

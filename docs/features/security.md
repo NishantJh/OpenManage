@@ -1,26 +1,32 @@
 # Security
 
-Part of the [docs](../README.md). For more, see [operations](../operations.md) and the [key rotation design](../dev/design/key-rotation.md).
+OpenManage protects your devices and your data from the start. You turn on only the extra protection you want.
 
-## What is protected for you
+## Where to find it
 
-You do not need to set most of this up. It works from the start.
+- **Two-step login**: the account menu (your name at the top right) > **Two-step login**.
+- **API tokens**: the account menu > **API tokens**. Administrators only.
+- **Settings > People**: users and their roles.
+- **Activity** in the sidebar: the audit trail.
 
-- **Typed operations only.** The browser never sends shell commands. The server runs a fixed list of named actions.
-- **Pinned SSH host keys.** Each device's key is remembered, so a changed key is noticed.
-- **Encrypted secrets.** Device credentials and backups are encrypted with your recovery key. Keep that key safe. Without it, the encrypted data cannot be recovered.
-- **Roles and an audit trail.** The audit trail is kept for 90 days. You can also create read-only API tokens.
-- **Password re-checks.** OpenManage asks for your password again before a restore, an enrollment or a reboot.
-- **HTTPS by default,** behind a reverse proxy. Plain HTTP is only safe on a trusted LAN.
+## How to use it
 
-## Things you can turn on
+1. To turn on two-step login, open **Two-step login**, scan the key with an authenticator app, and enter the 6-digit code. Keep the recovery codes somewhere safe.
+2. Keep your recovery key safe. It is shown once, when the server is set up. Without it, the encrypted device data and backups cannot be recovered.
+3. For scripts that only read data, create an API token. The token is shown once. Copy it then.
 
-- **Two-step login (TOTP).** Turn this on in the settings if you want a code from an authenticator app each time you sign in.
+## What OpenManage does for you
 
-## Small things that help
+- The browser never sends a shell command. The server runs only a fixed list of named actions.
+- SSH host keys are pinned. A changed key is refused until you accept it.
+- Device credentials and backups are encrypted. A restore, an enrollment or a reboot asks for your password again.
+- Roles control what each user can do. Every change is logged in the audit trail, which is kept for 90 days.
+- Repeated wrong passwords lock the sign-in for a while.
+- HTTPS is the default, behind a reverse proxy. Plain HTTP is safe only on a trusted LAN.
 
-Every password box has an eye button, so you can check what you typed. If the server needs HTTPS and you opened the `http://` address, the sign-in page says so. It does not just say "session expired", which would be confusing.
+## Safety and limits
 
-## Found a security problem?
+- Plain HTTP is for a trusted LAN only.
+- To report a security problem, open a private security advisory on the GitHub repository. Do not open a public issue first. See the [security policy](../../SECURITY.md).
 
-Open a private security advisory on the GitHub repository. Please do not post it as a public issue first.
+Design notes: ../operations.md#protect-the-encryption-key

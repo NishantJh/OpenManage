@@ -1,47 +1,31 @@
 # Backups and settings
 
-Part of the [docs](../README.md). For the design behind it, see the [settings design](../dev/design/settings.md).
+Back up each device, and change its settings safely. Every change gets a preview, a backup, a 60-second rollback, a read-back and an undo. This works on one device or on many.
 
-## Without OpenManage
+## Where to find it
 
-You would SSH into each device, run `sysupgrade -b`, copy the file off the router with `scp`, and then hand-edit `uci` settings on every device. You would run `uci commit` and hope you do not lock yourself out. If something goes wrong, you would need your own rollback plan.
+- **Devices**, then a device, then the **Backups** tab. The **Backups** page lists the backups of every device.
+- **Devices**, then a device, then the **Settings** tab. Settings are grouped in areas: Interfaces, DHCP and DNS (resolver options, plus **Local host names** and **Name aliases** under Names), Wireless, Access (SSH login, SSH keys, device password, web page addresses), System (name, time, description, and sending logs to another computer), Storage (mount points for USB drives; system folders are refused), Lights (turn a light off) and Firewall. Storage and Lights show in Advanced and Expert.
+- **Settings > General**: the card **Time and NTP for all devices**. Devices that differ show **Adopt device value** or **Revert to profile**.
+- **Settings > Schedules**: the backup settings card (**Keep per device**) and the automatic backup schedule.
+- **Settings > Integrations**: one card per Home Assistant feature. Each card has a status pill: Not set up, Off, On, Connected or Failed.
 
-## With OpenManage
+## How to use it
 
-Pick the setting you want to change, read the preview, and click apply. OpenManage takes the backup, applies the change with a 60-second rollback, reads the result back over a fresh connection, and records everything. This works on one device or many.
+1. Open the setting you want. Read the preview of what will change.
+2. Press apply. OpenManage takes a backup first, then applies the change. If contact with the device is lost for 60 seconds, it rolls back by itself.
+3. OpenManage connects again and checks that the new values are there.
+4. To undo later, use **Undo** on the change in the recent changes list. Undo skips rows that did not change anything.
 
-![Settings](../images/backups-light.webp)
+To restore a backup, open the backup and press **Restore this backup**. The restore asks you to read what happens, then type the device name. The button stays off until the name matches. The restore also asks for your administrator password.
 
-## Backups
+## Safety and limits
 
-- Backups are encrypted and stored in the database.
-- Restoring a backup asks for your administrator password. This stops a restore from happening by accident.
-- You choose how many backups to keep, from 1 to 20. The backup taken before a firmware flash is kept automatically, so you always have one from before an upgrade.
-- OpenManage keeps config snapshots. If someone changes a device outside OpenManage, the device shows **drift**, so you can see that its settings no longer match what OpenManage last recorded.
+- Backups are encrypted and stored in the database. A download asks for your password and warns that the file holds secrets.
+- You can keep 1 to 20 backups per device. The backup taken before a firmware flash is always kept.
+- If a device changes outside OpenManage, it shows **drift**, so you can see that its settings no longer match the last record.
+- The Firewall area shows raw UCI read-only. You cannot break the firewall by typing into it.
+- Wi-Fi names and passwords change only when you change them as part of a setting you chose.
+- Undo does not cover the management address step or router setup.
 
-## Settings
-
-You can change settings for one device, or for several at once. The areas are:
-
-- Interfaces
-- DHCP and DNS
-- Wireless
-- System
-- Firewall (raw UCI is read-only, so you cannot break the firewall by typing into it)
-
-Shared Wi-Fi keys and passphrases can be applied to several devices together. For the smart queue, see [Smart queue (SQM)](smart-queue.md).
-
-Every change follows the same safe path:
-
-1. **Preview.** You see a diff of what will change.
-2. **Backup.** OpenManage takes a backup first.
-3. **Apply.** The change goes in. If you lose contact with the device within 60 seconds, it rolls back by itself.
-4. **Read back.** OpenManage connects again and checks that the new settings are really there.
-5. **Undo.** If you change your mind later, you can undo the change from the settings history. This includes smooth-internet (SQM) changes and **Set up this access point**. It does not cover the management address step or router setup. Undo skips rows that did not change anything. It removes options that were not set before. It only asks about Wi-Fi reconnects when Wi-Fi settings are part of the undo. Every step is recorded in the audit trail.
-
-SSIDs and passwords are never changed on their own. They change only when you change them as part of a setting you chose.
-
-### Where to look
-
-- **Settings > General** lists each device whose time setting differs from the shared one. Each row has an **Adopt** button, and each device has a **Revert** button.
-- **Settings > Integrations** has one card per Home Assistant feature. Each card shows a status pill in its top-right corner: Not set up, On, Connected or Failed. The setup guide stays folded until you open it.
+Design notes: ../dev/design/settings.md
