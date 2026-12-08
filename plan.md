@@ -135,7 +135,7 @@ Scope: usage tracking, live connections. User pages: [features/usage.md](docs/fe
 
 Scope: settings catalog, editor, device Settings tab, fleet settings and drift. User page: [features/backups-and-settings.md](docs/features/backups-and-settings.md).
 
-- Status: Built S1 and the device Settings tab (partial). L19 Storage and Lights pages built 2026-12-08 (lab UI run 2026-12-08: edit and delete of anonymous sections, Lights edit and Find this device fixed in fix/section-refs; Storage Add mount point needs the block-mount package, open).
+- Status: Built S1 and the device Settings tab (partial). L19 Storage and Lights pages built 2026-12-08 (lab UI run 2026-12-08: edit and delete of anonymous sections, Lights edit and Find this device fixed in fix/section-refs; Storage Add mount point on a device with no fstab now creates the file; lab retest pending).
 - Open: W1, W3, W4, S4, F2-F4, T (template). Fleet settings and drift run on two devices.
 - Planned: raw UCI writes, installing packages from the Software page, editor rework (safety PRs A-D), batch split.
 - Design: [design/settings.md](docs/dev/design/settings.md). LuCI parity table is in that file.

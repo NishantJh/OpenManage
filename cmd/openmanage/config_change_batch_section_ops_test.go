@@ -183,6 +183,8 @@ func TestSectionOpsFakeRouterAddMiddleDeleteAndUndo(t *testing.T) {
 		case cmd == opUCIApply.command:
 			secs = append([]uciConfigSection(nil), staged...)
 			return "{}", 0
+		case cmd == opUCIEnsureConfig.command:
+			return "", 0
 		case cmd == opSessionCreate.command, cmd == opSessionGrant.command, cmd == opUCIConfirm.command, cmd == opSessionDestroy.command:
 			return `{"ubus_rpc_session":"s1"}`, 0
 		default:
