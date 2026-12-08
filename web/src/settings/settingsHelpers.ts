@@ -168,8 +168,23 @@ export function formatFieldValue(
   return niceValue(field.option, value);
 }
 
+// A catalog field names its section by position (@dropbear[0]), but a device may name that
+// section (dropbear.main on OpenWrt 25.12). UCI counts every section of the type, named ones
+// included, so @type[n] is the n-th section of that type in package order.
+export function sectionForField(
+  settings: DeviceSettings | null,
+  field: Pick<SettingField, "config" | "section">,
+) {
+  const sections = settings?.packages[field.config]?.sections ?? [];
+  const exact = sections.find((s) => s.name === field.section);
+  if (exact) return exact;
+  const m = /^@([A-Za-z0-9_-]+)\[(\d+)\]$/.exec(field.section);
+  if (!m) return undefined;
+  return sections.filter((s) => s.type === m[1])[Number(m[2])];
+}
+
 export function fieldValue(settings: DeviceSettings | null, field: SettingField): string {
-  const section = settings?.packages[field.config]?.sections.find((s) => s.name === field.section);
+  const section = sectionForField(settings, field);
   if (!section) return "Not on this device";
   const option = section.options.find((o) => o.name === field.option);
   if (field.secret || option?.secret) return "Hidden · secret value";
@@ -179,7 +194,7 @@ export function fieldValue(settings: DeviceSettings | null, field: SettingField)
 }
 
 export function rawFieldValue(settings: DeviceSettings, field: SettingField): string | null {
-  const section = settings.packages[field.config]?.sections.find((s) => s.name === field.section);
+  const section = sectionForField(settings, field);
   if (!section) return null;
   const option = section.options.find((o) => o.name === field.option);
   if (option?.secret || field.secret) return null;
