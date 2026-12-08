@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Checkbox, Field, TextInput } from "./ui";
+import { Callout, Checkbox, Field, TextInput } from "./ui";
 import { Wrench } from "lucide-react";
 import { apiJSON } from "../api";
 import { askAdminPassword } from "./AdminPasswordPrompt";
@@ -11,6 +11,7 @@ type Op = {
   description: string;
   disruptive: boolean;
   needs_name: boolean;
+  erases?: boolean;
 };
 
 // Named maintenance actions. The server owns the command list; this only picks a name.
@@ -18,6 +19,8 @@ export default function MaintenanceCard({ device }: { device: Device }) {
   const [ops, setOps] = useState<Op[]>([]),
     [open, setOpen] = useState(""),
     [tick, setTick] = useState(false),
+    [eraseTick, setEraseTick] = useState(false),
+    [backedUp, setBackedUp] = useState(false),
     [typed, setTyped] = useState(""),
     [busy, setBusy] = useState(false),
     [msg, setMsg] = useState(""),
@@ -29,6 +32,8 @@ export default function MaintenanceCard({ device }: { device: Device }) {
     setOps([]);
     setOpen("");
     setTick(false);
+    setEraseTick(false);
+    setBackedUp(false);
     setTyped("");
     setMsg("");
     setError("");
@@ -65,14 +70,39 @@ export default function MaintenanceCard({ device }: { device: Device }) {
   function pick(n: string) {
     setOpen(open === n ? "" : n);
     setTick(false);
+    setEraseTick(false);
+    setBackedUp(false);
     setTyped("");
     setMsg("");
     setError("");
   }
+  async function backUp() {
+    setBusy(true);
+    setMsg("");
+    setError("");
+    try {
+      await apiJSON(
+        "/api/devices/" + device.id + "/backups",
+        "POST",
+        undefined,
+        "Backup failed. Fix this before you erase the device.",
+      );
+      setBackedUp(true);
+      setMsg("Encrypted backup stored. You can restore it after the reset from the Backups tab.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Backup failed");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function run(o: Op) {
     let adminPassword: string | undefined;
-    if (o.name === "reboot") {
-      const p = await askAdminPassword("Restarting " + device.name + " takes it offline.");
+    if (o.name === "reboot" || o.erases) {
+      const p = await askAdminPassword(
+        o.erases
+          ? "Resetting " + device.name + " erases it."
+          : "Restarting " + device.name + " takes it offline.",
+      );
       if (p === null) return;
       adminPassword = p;
     }
@@ -86,6 +116,7 @@ export default function MaintenanceCard({ device }: { device: Device }) {
         {
           op: o.name,
           confirm_disruptive: tick,
+          confirm_erase: eraseTick,
           confirm_name: typed,
           admin_password: adminPassword,
         },
@@ -99,7 +130,11 @@ export default function MaintenanceCard({ device }: { device: Device }) {
       setBusy(false);
     }
   }
-  const ready = !!sel && (!sel.disruptive || tick) && (!sel.needs_name || typed === device.name);
+  const ready =
+    !!sel &&
+    (!sel.disruptive || tick) &&
+    (!sel.erases || eraseTick) &&
+    (!sel.needs_name || typed === device.name);
   return (
     <section className="home-card">
       <h3>
@@ -127,6 +162,30 @@ export default function MaintenanceCard({ device }: { device: Device }) {
               onChange={setTick}
               label="I understand clients will disconnect"
             />
+          )}
+          {sel.erases && (
+            <>
+              <Callout tone="warn">
+                The device loses its settings, Wi-Fi networks and password, and OpenManage can no
+                longer manage it until you add it again. Take an encrypted backup first so you can
+                restore it.
+              </Callout>
+              <div style={{ margin: "8px 0" }}>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy || backedUp}
+                  onClick={() => void backUp()}
+                >
+                  {backedUp ? "Backed up" : "Back up first"}
+                </button>
+              </div>
+              <Checkbox
+                checked={eraseTick}
+                onChange={setEraseTick}
+                label="Erase this device and remove it from OpenManage management"
+              />
+            </>
           )}
           {sel.needs_name && (
             <Field

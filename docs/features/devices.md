@@ -19,6 +19,8 @@ For a brand-new access point, the wizard tells you whether this PC must leave it
 - **Adds a device in one guided flow.** OpenManage connects over SSH and remembers the device's host key. If the key later changes, OpenManage notices, so a swapped or spoofed device does not go unseen.
 - **Shows health at a glance.** You see whether a device is online, its uptime, load, memory, and how many Wi-Fi clients it has. Monitoring is opt-in per device, so you choose which devices are watched.
 - **Runs named maintenance actions,** such as reboot. The browser never sends a free-form command. The server runs only the named actions it knows about.
+- **Resets a device to factory settings** (admins). On the device page, Maintenance, **Reset device to factory settings**: it offers an encrypted backup first, warns that the device loses its settings and password and leaves OpenManage, asks you to tick the erase box, type the device name and re-enter your password. To manage it again, add it with the add-device wizard; it offers to reconnect the old record so name and backups stay. The audit log notes whether a backup was on file.
+- **Finds a device** by blinking its status light: Device page, Tools tab, **Find this device** (only if OpenManage found a light to blink).
 - **Sends alerts to your phone** through ntfy or Gotify. Telegram and Discord are used for guest QR codes. See [guest Wi-Fi](guest-wifi.md).
 - **Keeps a record.** Each change is logged with who made it and when. The audit trail is kept for 90 days. Roles control who can do what.
 - **Shows the topology.** Device pictures and a topology view show what is plugged into what. The Map, Usage and Addresses pages use the same place for each device, so the names and positions match everywhere.
