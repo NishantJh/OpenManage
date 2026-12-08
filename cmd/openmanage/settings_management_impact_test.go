@@ -161,3 +161,38 @@ func TestNetworkSectionGuard(t *testing.T) {
 		}
 	}
 }
+
+func TestFirewallZoneGuard(t *testing.T) {
+	cfg := impactFixture("router")
+	cfg["network.guest"], cfg["network.guest.proto"] = "interface", "none"
+	cfg["firewall.fw1"], cfg["firewall.fw1.src"], cfg["firewall.fw1.dest"] = "forwarding", "lan", "wan"
+	zadd := func(id string, vals map[string]string) configBatchItem {
+		return configBatchItem{Op: "add_section", Config: "firewall", Section: id, SectionType: "zone", Values: vals}
+	}
+	zdel := func(sec string) configBatchItem {
+		return configBatchItem{Op: "delete_section", Config: "firewall", Section: sec, SectionType: "zone"}
+	}
+	for _, c := range []struct {
+		name  string
+		items []configBatchItem
+		want  string
+	}{
+		{"add a zone for a free network", []configBatchItem{zadd("zg", map[string]string{"name": "guest", "network": "guest", "input": "REJECT"})}, ""},
+		{"bad name", []configBatchItem{zadd("zg", map[string]string{"name": "1 bad zone name!", "network": "guest"})}, "short name"},
+		{"duplicate name", []configBatchItem{zadd("zg", map[string]string{"name": "lan"})}, "already has a firewall zone"},
+		{"unknown network", []configBatchItem{zadd("zg", map[string]string{"name": "guest", "network": "nope"})}, "does not have"},
+		{"network already in a zone", []configBatchItem{zadd("zg", map[string]string{"name": "guest", "network": "wan"})}, "two zones"},
+		{"move a network between zones in one batch", []configBatchItem{
+			edit("firewall", "zw", "zone", "network", ""),
+			zadd("zg", map[string]string{"name": "guest", "network": "wan"})}, ""},
+		{"delete zone with forwarding", []configBatchItem{zdel("zw")}, "still used"},
+		{"delete the management zone", []configBatchItem{zdel("zl")}, "block SSH"},
+		{"rename zone with forwarding", []configBatchItem{edit("firewall", "zl", "zone", "name", "home")}, "cannot be renamed"},
+		{"close the management zone", []configBatchItem{edit("firewall", "zl", "zone", "input", "REJECT")}, "block SSH"},
+	} {
+		got := managementImpact(cfg, c.items, "192.168.2.1", nil)
+		if (c.want == "") != (got.Refuse == "") || !strings.Contains(got.Refuse, c.want) {
+			t.Errorf("%s: refuse %q, want %q", c.name, got.Refuse, c.want)
+		}
+	}
+}

@@ -26,6 +26,7 @@ type uciConfigSection struct {
 
 var sectionOpAllowedTypes = map[string]bool{
 	"firewall/rule":     true,
+	"firewall/zone":     true,
 	"firewall/redirect": true,
 	"firewall/nat":      true,
 	"firewall/ipset":    true,
@@ -107,7 +108,7 @@ func validateSectionValuesInput(values map[string]string) string {
 		if k == "auth_server" || k == "acct_server" || k == "auth_port" || k == "acct_port" || k == "nasid" {
 			return "RADIUS options remain disabled"
 		}
-		if k == "ports" { // a bridge's port list is one entry per line when read back
+		if isListSectionOption(k) { // a bridge's port list is one entry per line when read back
 			v = strings.ReplaceAll(v, "\n", " ")
 		}
 		if strings.ContainsAny(v, "\r\n\x00") {
@@ -343,7 +344,7 @@ func splitSectionEditValues(vals map[string]string) (set map[string]string, remo
 func sectionValuesToUCI(vals map[string]string) map[string]any {
 	out := make(map[string]any, len(vals))
 	for k, v := range vals {
-		if k == "ports" { // always a list: netifd reads a bridge's ports as one
+		if isListSectionOption(k) { // always a list: netifd reads a bridge's ports as one
 			out[k] = strings.Fields(v)
 		} else if strings.Contains(v, "\n") {
 			out[k] = strings.Split(v, "\n")
@@ -749,3 +750,7 @@ func invertSectionBatchItem(it configBatchItem) (configBatchInput, error) {
 		return configBatchInput{}, fmt.Errorf("unsupported section op %q", it.Op)
 	}
 }
+
+// isListSectionOption names the options that are always a UCI list: a bridge's ports and
+// the networks of a firewall zone. The browser shows them as words separated by spaces.
+func isListSectionOption(name string) bool { return name == "ports" || name == "network" }

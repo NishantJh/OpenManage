@@ -282,7 +282,7 @@ export default function SectionList({
                             values: Object.fromEntries(
                               row.options
                                 .filter((o) => o.value !== undefined)
-                                .map((o) => [o.name, o.value ?? ""]),
+                                .map((o) => [o.name, (o.value ?? "").replace(/\s*\n\s*/g, " ")]),
                             ),
                           })
                         }

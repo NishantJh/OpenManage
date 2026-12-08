@@ -1,0 +1,89 @@
+import type { DeviceSettings } from "../types";
+import { Card } from "../components/ui";
+
+const protoWords: Record<string, string> = {
+  dhcp: "Automatic (DHCP)",
+  dhcpv6: "Automatic IPv6 (DHCPv6)",
+  pppoe: "Internet login (PPPoE)",
+  static: "Fixed address",
+  none: "Not managed",
+};
+
+function opt(settings: DeviceSettings, config: string, section: string, name: string): string {
+  const row = settings.packages[config]?.sections.find((s) => s.name === section);
+  const o = row?.options.find((x) => x.name === name);
+  return o?.secret ? "" : (o?.value ?? "").replace(/\s*\n\s*/g, ", ");
+}
+
+// The internet-facing network: one that logs in (PPPoE), or the one called wan, or any
+// network that is not the local one and has its own port. Found from the device's own
+// configuration, never by a fixed name.
+export function findWanSection(settings: DeviceSettings): string | null {
+  const nets = (settings.packages.network?.sections ?? []).filter((s) => s.type === "interface");
+  const proto = (n: string) => opt(settings, "network", n, "proto");
+  const pppoe = nets.find((s) => proto(s.name) === "pppoe");
+  if (pppoe) return pppoe.name;
+  const named = nets.find((s) => /^wan\d*$/.test(s.name));
+  if (named) return named.name;
+  return null;
+}
+
+export function findLanSection(settings: DeviceSettings): string | null {
+  const nets = (settings.packages.network?.sections ?? []).filter((s) => s.type === "interface");
+  const lan = nets.find((s) => s.name === "lan") ?? nets.find((s) => s.name !== "loopback");
+  return lan?.name ?? null;
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  if (!value) return null;
+  return (
+    <div className="settings-summary-row">
+      <span>{label}</span>
+      <b>{value}</b>
+    </div>
+  );
+}
+
+// Simple-mode summary of the two networks people ask about first (L12). The values come
+// from the stored configuration. Changes use the fields below, so they go through the same
+// basket, preview, rollback and Undo as every other change.
+export default function SimpleNetworkCards({ settings }: { settings: DeviceSettings }) {
+  const wan = findWanSection(settings);
+  const lan = findLanSection(settings);
+  const pool = (settings.packages.dhcp?.sections ?? []).find(
+    (s) => s.type === "dhcp" && lan && opt(settings, "dhcp", s.name, "interface") === lan,
+  );
+  const poolStart = pool ? opt(settings, "dhcp", pool.name, "start") : "";
+  const poolLimit = pool ? opt(settings, "dhcp", pool.name, "limit") : "";
+  const poolOff = pool ? opt(settings, "dhcp", pool.name, "ignore") === "1" : false;
+  return (
+    <>
+      {wan && (
+        <Card title="Internet" subtitle="How this device connects to your provider.">
+          <Row
+            label="Connection"
+            value={protoWords[opt(settings, "network", wan, "proto")] ?? "Unknown"}
+          />
+          <Row label="Login name" value={opt(settings, "network", wan, "username")} />
+          <Row label="Address" value={opt(settings, "network", wan, "ipaddr")} />
+          <Row label="Provider DNS" value={opt(settings, "network", wan, "dns")} />
+        </Card>
+      )}
+      {lan && (
+        <Card title="Local network" subtitle="The network your devices join.">
+          <Row label="Device address" value={opt(settings, "network", lan, "ipaddr")} />
+          <Row
+            label="Addresses handed out"
+            value={
+              pool
+                ? poolOff
+                  ? "Off"
+                  : `${poolLimit || "?"} addresses, starting at .${poolStart || "?"}`
+                : ""
+            }
+          />
+        </Card>
+      )}
+    </>
+  );
+}
