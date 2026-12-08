@@ -18,6 +18,8 @@ var ingestReaderNotStored = map[string]string{
 	"runDFSRulesUndo":                 "G4-lite: read-back after a regulatory.db restore, shown once; the channel scan stores the region on its next read",
 	"guestHostapdCLIPresent":          "read-only hostapd_cli presence check before one guest key write",
 	"readUsageFlows":                  "B3a live view: conntrack read shown once from a 10 s memory cache; docs/device-data.md says it stores nothing",
+	"readDeviceAccess":                "L11: live admin read of key fingerprints, re-read before and after every key write; stored `system / ssh key` bucket is a later step",
+	"changeDevicePassword":            "L11: sets the root password and reads back only yes/no; the password is shown once, never stored",
 	"setRouterDevicePassword":         "OB3 dark: sets the root password and reads back only yes/no; the password is shown once, never stored",
 	"firstContactRootPasswordHandler": "L8 dark: reads only yes/no whether root has a password, sets one when empty; shown once, never stored",
 	"runIPAMSweep":                    "AO3 read-only /24 ping sweep behind apOnlyUnlocked: shown once to the admin, nothing stored",
@@ -256,6 +258,7 @@ func TestEveryFullConfigReadIsStored(t *testing.T) {
 // fails TestEveryReadOperationHasABucket until it is listed here, so "where does this fact
 // go?" is answered when the read is written. Writes (opUCISet, opUCIApply, ...) are not reads.
 var readOperationBucket = map[string]string{
+	"opReadAuthorizedKeys":        "not stored yet: live admin read of key fingerprints (L11); bucket `system / ssh key` planned",
 	"dfsRulesReadOperation":       "not stored: one-shot regulatory.db state for the radar-rules card (G4-lite); the region is stored by the channel scan",
 	"dfsRulesFetchOperation":      "not stored: binary copy of regulatory.db, parsed once to build the one-byte fix",
 	"settingsExportOperation":     "config: full export, ingestLiveExport (checked per read by TestEveryFullConfigReadIsStored)",

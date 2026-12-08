@@ -48,9 +48,9 @@ The status is the design and build state, not a device result. No row is device-
 | LuCI entry | 24.10 | 25.12 | OpenManage screen | Level | Slice | Status |
 |---|---|---|---|---|---|---|
 | System (hostname, time, logging, description) | Yes | Yes | Settings > Name and time | Simple | L10 | Partial (name, zone, clock; logging and description missing) |
-| Administration > Router Password | Yes | Yes | Settings > Access > Device password | Advanced | L11 | Not built |
+| Administration > Router Password | Yes | Yes | Settings > Access > Device password | Advanced | L11 | Built 2026-12-08 (OpenManage makes the password, shown once; admin password + typed name; unit + demo, lab pending) |
 | Administration > SSH Access | Yes | Yes | Settings > Access | Advanced | L11 | Built 2026-12-08 (password login, SSH network never internet-side, port read-only; unit + demo, lab pending) |
-| Administration > SSH-Keys | Yes | Yes | Settings > Access > SSH keys | Advanced | L11 | Not built |
+| Administration > SSH-Keys | Yes | Yes | Settings > Access > SSH keys | Advanced | L11 | Built 2026-12-08 (list by fingerprint, add, remove; OpenManage key protected; unit + demo, lab pending) |
 | Administration > HTTP(S) Access | Yes | Yes | Settings > Access > Device web page, Trusted certificate | Advanced | L11 | Partial (listen addresses, rebinding filter built 2026-12-08; certificate and HTTPS-only already built) |
 | Administration > Repo Public Keys | Yes | Yes | none | – | – | No slice |
 | Software | Yes | Yes | Device page Software tab | Advanced | – | Built |

@@ -25,6 +25,7 @@ import { deviceTabPath, navigate } from "../nav";
 import TemplateCopy from "./TemplateCopy";
 import WatchcatCard from "./WatchcatCard";
 import IGMPSnoopingCard from "./IGMPSnoopingCard";
+import DeviceAccessCard from "./DeviceAccessCard";
 import TrustedCertCard from "./TrustedCertCard";
 import FasterRoutingCard from "./FasterRoutingCard";
 import SqmOfferCard from "./sqm/SqmOfferCard";
@@ -997,7 +998,16 @@ export default function DeviceSettings({
                 {!simple && role === "admin" && current?.key === "system" && (
                   <>
                     <WatchcatCard deviceId={deviceId} />
-                    <TrustedCertCard deviceId={deviceId} />
+                  </>
+                )}
+                {role === "admin" && current?.key === "access" && selectedDevice && (
+                  <>
+                    <DeviceAccessCard
+                      deviceId={deviceId}
+                      deviceName={selectedDevice.name}
+                      simple={simple}
+                    />
+                    {!simple && <TrustedCertCard deviceId={deviceId} />}
                   </>
                 )}
                 {!simple && role === "admin" && current?.key === "interfaces" && (
