@@ -132,6 +132,14 @@ Developer docs live under [docs/dev/](docs/dev/README.md): [development](docs/de
 
 Legal: [LICENSE](LICENSE) (AGPL-3.0), [COMMERCIAL.md](COMMERCIAL.md), [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Gate status
+
+Read from code, 2026-12-08. Gate constants live in `cmd/openmanage/*_gate.go`.
+
+- **Open:** `guestBotCreateUnlocked`, `dfsUnlocked`, `vlan2Unlocked`, `liveFlowsUnlocked`, `apOnlyUnlocked`, `apSpeedUnlocked`, `meshJoinUnlocked`, `wifiLinkUnlocked`, `sqmUnlocked`.
+- **Closed:** `routerSetupUnlocked`, `swconfigUnlocked`.
+- **Lab not yet proven:** bot token rejection (401, `token_rejected_at`, mig 116) untested in lab; V10 AP guest zone on a Wi-Fi-linked AP untested; V9 mDNS fix awaits retest; minor findings in ext handoffs.
+
 ## Stable section IDs
 
 Old plan.md section numbers stay valid for existing references, including code comments ("plan.md Section 11"). New writing links the topic doc directly.
@@ -152,20 +160,4 @@ Old plan.md section numbers stay valid for existing references, including code c
 | 17       | Guided care                                                                            | [guided-care](docs/dev/guided-care.md)                                            |
 | 18       | Unified network state                                                                  | [device-data](docs/dev/device-data.md)                                            |
 | 2, 6, 16 | Retired (no live reference)                                                            | none                                                                          |
-- Bot token rejected (401) 2026-12-05: poller stops, `token_rejected_at` (mig 116), red callout on bot settings + bell problem item; saving a new token clears it. Untested in lab.
-- `guestBotCreateUnlocked` closed (no UI path yet); `vlan2Unlocked` OPEN 2026-12-06 (lab UI e2e + retest pass; Wi-Fi-linked AP untested).
-- Gates opened 2026-12-03 (lab PASS): `wifiLinkUnlocked`, `apSpeedUnlocked`, `liveFlowsUnlocked`.
-- Page gap token app-wide 2026-12-03: `.content`/`.ui-page-stack` own `--page-gap`, tile grids + stacked tables same, guard rule (p).
-- AP LAN subnet reads CIDR and list `ipaddr` (OpenWrt 25.12) in guest planner, IPAM, router prefill 2026-12-04; lab retest V10. V10 adds a dnsmasq section when an AP has none (refuses if not installed or disabled) 2026-12-04.
-- VLAN firewall defaults audit 2026-12-05: presets already matched design; fixed Custom (NVR pinhole was ignored, wizard had no Internet/LAN choices), added `extra_pinholes` own rules (not guest), LAN/WAN zones now found from the router's firewall, not assumed; docs note on HA and discovery (mDNS only with reflector; SSDP/broadcast don't cross).
-- V9 lab L6 fixes 2026-12-05: avahi hint names both variants + D-Bus start-failure advice (upstream evidence: dbus policy/user issue, not general); `vlan2_runs` added to device busy gate so V4 undo cannot overlap an mDNS apply/undo.
-- mDNS hint prefers avahi-nodbus-daemon (D-Bus build crash-loops on 25.12), install hint dropped when avahi already present. `vlan2Unlocked` stays closed until UI cards + UI lab test.
-- Suite D majors 2026-12-06: Addresses empty after router add fixed (wizard ticks DHCP host for a router, Addresses page has a DHCP host picker); Settings SQM fields read the queue section by type (named `eth1` or `@queue[0]`). Lab UI retest passed (PR 1031).
-- Dialog action row 2026-12-06: `.modal-actions` moved from legacy styles.css into kit ui.css on space tokens (gap under last field); layout guard rule q (dialog button <12px under a field) + CSS vitest. Could not reproduce flush Confirm on main (gap 20px at 1440/390, light/dark): likely stale build or cached CSS in the lab; recheck on new image.
-- SQM wizard fix 2026-12-06 (fix/sqm-honest-grade): loaded-lag test now runs real download+upload load on a reused connection (old one pinged a 0-byte file, grade was noise); wizard skips when Before is A, warns and offers Undo when After is worse, never says "on" unverified. Lab UI retest on PPPoE router pending.
-- Add-device wizard and Add a device dialog name field now reads "What do you want to call this device?" (2026-12-06).
-- 2026-12-06 no-Wi-Fi router: setup plan skips Wi-Fi/rename when ignored or unused; hide-Wi-Fi menu always on; plain On/Off values. Lab UI retest pending.
-- Home Retry fix 2026-12-06 (fix/home-retry-checks): Retry forces a re-run with busy + result, failed checks show a plain reason, firmware check timeout 3 s to 8 s, `scripts/ui-retry-guard.mjs` dead-button guard in CI. Lab UI check passed 2026-12-06.
-- Docs gate status fixed to code 2026-12-06 (docs/fix-feature-status): guest Wi-Fi on; bot-create and VLAN phase 2 opened 2026-12-06/07 (#1076, #1078); swconfig, router setup closed.
-- VLAN2 Majors fixed 2026-12-06 (fix/vlan2-majors): runs + Undo restored after reload, Install avahi button, no duplicate mDNS rule, V10 works on DHCP-LAN AP, wwan uplink preferred; undo needs a tick. Lab retest then gate flip pending.
-- `vlan2Unlocked` opened (feat/vlan2-gate-open): V9/V10 lab UI e2e + retest pass 2026-12-06; Minors in ext handoff.
+
