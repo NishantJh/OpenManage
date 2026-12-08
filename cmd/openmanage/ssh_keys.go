@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -99,21 +101,102 @@ type deviceAccessView struct {
 	Keys        []sshKeyView `json:"keys"`
 	Unreadable  int          `json:"unreadable"`
 	PasswordSet *bool        `json:"password_set,omitempty"`
+	// Known is false until the first read of this device has been stored.
+	Known bool `json:"known"`
 }
 
-// readDeviceAccess opens one session and reads the key file and the password state.
-func readDeviceAccess(ctx context.Context, session *deviceSession, own string) ([]sshKeyEntry, int, *bool, string) {
+// readDeviceAccess reads the key file and the password state in one session and stores both
+// (`system / ssh key`, `system / device access`), so every consumer reads the store.
+func (a *app) readDeviceAccess(ctx context.Context, source string, session *deviceSession, target deviceTarget) ([]sshKeyEntry, int, *bool, string) {
 	res := session.run(opReadAuthorizedKeys)
 	if res.Status != "ok" {
 		return nil, 0, nil, "could not read the SSH keys from the device"
 	}
-	keys, unreadable := parseAuthorizedKeys(res.Output, own)
+	keys, unreadable := parseAuthorizedKeys(res.Output, ownKeyFingerprint(target))
 	var set *bool
 	if pr := session.run(opRootPasswordState); pr.Status == "ok" {
 		v := strings.Contains(pr.Output, "root_password_set=yes")
 		set = &v
 	}
+	a.storeDeviceAccess(ctx, source, target.ID, keys, unreadable, set)
 	return keys, unreadable, set, ""
+}
+
+const (
+	sshKeyEntity       = "ssh key"
+	deviceAccessEntity = "device access"
+)
+
+func accessRecords(keys []sshKeyEntry, unreadable int, set *bool) []deviceRecord {
+	state := "unknown"
+	if set != nil {
+		state = "no"
+		if *set {
+			state = "yes"
+		}
+	}
+	recs := []deviceRecord{{Category: "system", Entity: deviceAccessEntity, Key: "root", Fields: map[string]string{
+		"password_set": state, "unreadable_lines": strconv.Itoa(unreadable),
+	}}}
+	for _, k := range keys {
+		recs = append(recs, deviceRecord{Category: "system", Entity: sshKeyEntity, Key: k.view.Fingerprint, Fields: map[string]string{
+			"type": k.view.Type, "comment": k.view.Comment, "openmanage": strconv.FormatBool(k.view.OpenManage),
+			"has_options": strconv.FormatBool(k.view.Options),
+		}})
+	}
+	return recs
+}
+
+func (a *app) storeDeviceAccess(ctx context.Context, source, deviceID string, keys []sshKeyEntry, unreadable int, set *bool) {
+	ictx, cancel := liveIngestCtx(ctx)
+	defer cancel()
+	err := a.ingestRecords(ictx, source, deviceID, recordWrite{
+		Records: accessRecords(keys, unreadable, set),
+		Replace: func(c, e string) bool { return c == "system" && (e == sshKeyEntity || e == deviceAccessEntity) },
+	})
+	if err != nil {
+		log.Printf("the access facts could not be stored for device %s", deviceID)
+	}
+}
+
+// loadDeviceAccessFromStore builds the Access view from the store only. known is false until
+// the first read.
+func (a *app) loadDeviceAccessFromStore(ctx context.Context, deviceID string) (deviceAccessView, error) {
+	rows, err := a.db.Query(ctx, `SELECT entity, key, fields FROM device_records
+		WHERE device_id=$1 AND category='system' AND entity IN ($2,$3) ORDER BY entity, key`, deviceID, sshKeyEntity, deviceAccessEntity)
+	if err != nil {
+		return deviceAccessView{}, err
+	}
+	defer rows.Close()
+	out := deviceAccessView{Keys: []sshKeyView{}}
+	for rows.Next() {
+		var entity, key string
+		var f map[string]string
+		if err := rows.Scan(&entity, &key, &f); err != nil {
+			return deviceAccessView{}, err
+		}
+		applyAccessRecord(&out, entity, key, f)
+	}
+	return out, rows.Err()
+}
+
+func applyAccessRecord(out *deviceAccessView, entity, key string, f map[string]string) {
+	switch entity {
+	case deviceAccessEntity:
+		out.Known = true
+		out.Unreadable, _ = strconv.Atoi(f["unreadable_lines"])
+		switch f["password_set"] {
+		case "yes":
+			v := true
+			out.PasswordSet = &v
+		case "no":
+			v := false
+			out.PasswordSet = &v
+		}
+	case sshKeyEntity:
+		out.Keys = append(out.Keys, sshKeyView{Fingerprint: key, Type: f["type"], Comment: f["comment"],
+			OpenManage: f["openmanage"] == "true", Options: f["has_options"] == "true"})
+	}
 }
 
 func ownKeyFingerprint(t deviceTarget) string {
@@ -142,8 +225,27 @@ func (a *app) openAccessSession(w http.ResponseWriter, r *http.Request) (deviceT
 	return target, session, true
 }
 
-// GET /api/devices/{id}/access: SSH keys (fingerprints only) and whether root has a password.
+// GET /api/devices/{id}/access: SSH keys (fingerprints only) and whether root has a password,
+// read from the store only. No SSH session is opened.
 func (a *app) getDeviceAccess(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "device_access_read") {
+		return
+	}
+	id := r.PathValue("id")
+	if !validUUID(id) {
+		writeError(w, http.StatusBadRequest, "invalid device id")
+		return
+	}
+	view, err := a.loadDeviceAccessFromStore(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load the access settings")
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+// POST /api/devices/{id}/access/refresh: one live read, stored, then returned from the store.
+func (a *app) refreshDeviceAccess(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "device_access_read") {
 		return
 	}
@@ -152,16 +254,20 @@ func (a *app) getDeviceAccess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer session.Close()
-	keys, unreadable, set, msg := readDeviceAccess(r.Context(), session, ownKeyFingerprint(target))
-	if msg != "" {
+	if _, _, _, msg := a.readDeviceAccess(r.Context(), ingestSourceRefresh, session, target); msg != "" {
 		writeError(w, http.StatusBadGateway, msg)
 		return
 	}
-	writeJSON(w, http.StatusOK, accessViewOf(keys, unreadable, set))
+	view, err := a.loadDeviceAccessFromStore(r.Context(), target.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load the access settings")
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
 }
 
 func accessViewOf(keys []sshKeyEntry, unreadable int, set *bool) deviceAccessView {
-	out := deviceAccessView{Keys: []sshKeyView{}, Unreadable: unreadable, PasswordSet: set}
+	out := deviceAccessView{Keys: []sshKeyView{}, Unreadable: unreadable, PasswordSet: set, Known: true}
 	for _, k := range keys {
 		out.Keys = append(out.Keys, k.view)
 	}
@@ -198,7 +304,7 @@ func (a *app) addDeviceSSHKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer session.Close()
-	keys, _, set, msg := readDeviceAccess(r.Context(), session, ownKeyFingerprint(target))
+	keys, _, set, msg := a.readDeviceAccess(r.Context(), ingestSourceApply, session, target)
 	if msg != "" {
 		writeError(w, http.StatusBadGateway, msg)
 		return
@@ -213,7 +319,7 @@ func (a *app) addDeviceSSHKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "the device did not accept the key")
 		return
 	}
-	after, unreadable2, _, msg := readDeviceAccess(r.Context(), session, ownKeyFingerprint(target))
+	after, unreadable2, _, msg := a.readDeviceAccess(r.Context(), ingestSourceApply, session, target)
 	if msg != "" || !hasFingerprint(after, fp) {
 		writeError(w, http.StatusBadGateway, "OpenManage could not confirm the key was added")
 		return
@@ -222,9 +328,10 @@ func (a *app) addDeviceSSHKey(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, accessViewOf(after, unreadable2, set))
 }
 
+// Removing a key needs no password re-check: it only takes access away, and OpenManage's own
+// key is refused. The click is confirmed in the page.
 type sshKeyRemoveRequest struct {
 	Fingerprint string `json:"fingerprint"`
-	Password    string `json:"password"`
 }
 
 // POST /api/devices/{id}/ssh-keys/remove: remove one key by fingerprint. OpenManage's own key is refused.
@@ -238,10 +345,6 @@ func (a *app) removeDeviceSSHKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, _ := r.Context().Value(userContextKey).(authUser)
-	if !a.verifyUserPassword(w, r, user.ID, in.Password, "your password is incorrect") {
-		return
-	}
-	in.Password = ""
 	target, session, ok := a.openAccessSession(w, r)
 	if !ok {
 		return
@@ -252,7 +355,7 @@ func (a *app) removeDeviceSSHKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "this is the key OpenManage uses to reach the device; removing it would cut management")
 		return
 	}
-	keys, _, set, msg := readDeviceAccess(r.Context(), session, own)
+	keys, _, set, msg := a.readDeviceAccess(r.Context(), ingestSourceApply, session, target)
 	if msg != "" {
 		writeError(w, http.StatusBadGateway, msg)
 		return
@@ -280,7 +383,7 @@ func (a *app) removeDeviceSSHKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "the device did not remove the key")
 		return
 	}
-	after, unreadable, _, msg := readDeviceAccess(r.Context(), session, own)
+	after, unreadable, _, msg := a.readDeviceAccess(r.Context(), ingestSourceApply, session, target)
 	if msg != "" || hasFingerprint(after, in.Fingerprint) {
 		writeError(w, http.StatusBadGateway, "OpenManage could not confirm the key was removed")
 		return
@@ -331,7 +434,7 @@ func (a *app) changeDevicePassword(w http.ResponseWriter, r *http.Request) {
 	// The write succeeded, so the password is returned even if the read-back fails: a retry
 	// would generate another one and this one could never be shown again.
 	out := map[string]any{"password_set": true, "password": password}
-	if res := session.run(opRootPasswordState); res.Status != "ok" || !strings.Contains(res.Output, "root_password_set=yes") {
+	if _, _, set, msg := a.readDeviceAccess(r.Context(), ingestSourceApply, session, target); msg != "" || set == nil || !*set {
 		out["warning"] = "OpenManage could not confirm the password. Save it, then try signing in to the device web page with it."
 	}
 	a.auditAccessChange(r.Context(), user.ID, "device.password_change", target.ID, "")

@@ -75,3 +75,36 @@ func TestAccessOpsAreFixedAndAdminOnly(t *testing.T) {
 		t.Error("non-admin can reach access actions")
 	}
 }
+
+func TestAccessRecordsRoundTrip(t *testing.T) {
+	own, ownFP := testPubLine(t, "openmanage")
+	other, _ := testPubLine(t, "laptop")
+	keys, bad := parseAuthorizedKeys(own+"\n"+other+"\n", ownFP)
+	yes := true
+	recs := accessRecords(keys, bad, &yes)
+	if len(recs) != 3 {
+		t.Fatalf("records=%d", len(recs))
+	}
+	view := deviceAccessView{Keys: []sshKeyView{}}
+	for _, r := range recs {
+		if r.Category != "system" || strings.Contains(strings.Join(mapValues(r.Fields), " "), "AAAAC3") {
+			t.Fatalf("bad record %+v", r)
+		}
+		applyAccessRecord(&view, r.Entity, r.Key, r.Fields)
+	}
+	if !view.Known || view.PasswordSet == nil || !*view.PasswordSet || len(view.Keys) != 2 || !view.Keys[0].OpenManage {
+		t.Fatalf("round trip lost data: %+v", view)
+	}
+	empty := deviceAccessView{Keys: []sshKeyView{}}
+	if empty.Known {
+		t.Fatal("empty view must be unknown")
+	}
+}
+
+func mapValues(m map[string]string) []string {
+	var out []string
+	for _, v := range m {
+		out = append(out, v)
+	}
+	return out
+}

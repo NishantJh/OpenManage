@@ -2825,6 +2825,7 @@ export type DeviceAccess = {
   keys: DeviceSSHKey[];
   unreadable: number;
   password_set?: boolean;
+  known: boolean;
 };
 
 export type DevicePasswordResult = {

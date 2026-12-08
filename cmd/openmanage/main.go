@@ -637,6 +637,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handleLong("POST /api/devices/{id}/igmp-snooping/apply", configBatchApplyTimeout, a.applyDeviceIGMPSnooping)
 	handleLong("POST /api/devices/{id}/igmp-snooping/undo", configBatchApplyTimeout, a.undoDeviceIGMPSnooping)
 	handle("GET /api/devices/{id}/access", a.getDeviceAccess)
+	handleLong("POST /api/devices/{id}/access/refresh", configBatchApplyTimeout, a.refreshDeviceAccess)
 	handleLong("POST /api/devices/{id}/ssh-keys", configBatchApplyTimeout, a.addDeviceSSHKey)
 	handleLong("POST /api/devices/{id}/ssh-keys/remove", configBatchApplyTimeout, a.removeDeviceSSHKey)
 	handleLong("POST /api/devices/{id}/device-password", configBatchApplyTimeout, a.changeDevicePassword)

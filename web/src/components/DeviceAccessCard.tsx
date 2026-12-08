@@ -39,14 +39,22 @@ export default function DeviceAccessCard({
   const load = useCallback(async () => {
     setError("");
     try {
-      setAccess(
-        await apiJSON<DeviceAccess>(
-          `/api/devices/${deviceId}/access`,
-          "GET",
+      let next = await apiJSON<DeviceAccess>(
+        `/api/devices/${deviceId}/access`,
+        "GET",
+        undefined,
+        "Could not read this device's access settings",
+      );
+      // The page reads the store; the first time (or on Refresh) ask the device once.
+      if (!next.known) {
+        next = await apiJSON<DeviceAccess>(
+          `/api/devices/${deviceId}/access/refresh`,
+          "POST",
           undefined,
           "Could not read this device's access settings",
-        ),
-      );
+        );
+      }
+      setAccess(next);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not read this device's access settings");
     }
@@ -60,8 +68,8 @@ export default function DeviceAccessCard({
     void load();
   }, [load]);
 
-  async function run(fn: () => Promise<void>) {
-    if (!pw) {
+  async function run(fn: () => Promise<void>, needsPassword = true) {
+    if (needsPassword && !pw) {
       setError(`Type ${W.yourPassword.toLowerCase()} first.`);
       return;
     }
@@ -97,12 +105,12 @@ export default function DeviceAccessCard({
       const next = await apiJSON<DeviceAccess>(
         `/api/devices/${deviceId}/ssh-keys/remove`,
         "POST",
-        { fingerprint, password: pw },
+        { fingerprint },
         "Could not remove the key",
       );
       setAccess(next);
       setNotice("Key removed.");
-    });
+    }, false);
   };
 
   const changePassword = () =>
@@ -137,14 +145,17 @@ export default function DeviceAccessCard({
           <CheckCircle2 size={15} /> {notice}
         </div>
       )}
-      <TextInput
-        type="password"
-        label={W.yourPassword}
-        value={pw}
-        onChange={setPw}
-        autoComplete="current-password"
-        help="Asked before every change on this card."
-      />
+
+      {(newKey.trim() !== "" || confirmName !== "") && (
+        <TextInput
+          type="password"
+          label={W.yourPassword}
+          value={pw}
+          onChange={setPw}
+          autoComplete="current-password"
+          help="Asked only when you add a key or make a new password."
+        />
+      )}
 
       <h4>{W.passwordTitle}</h4>
       <p className="muted">

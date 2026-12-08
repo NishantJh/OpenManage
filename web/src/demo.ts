@@ -2963,8 +2963,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         summary: "Restart if 1.1.1.1 does not answer for 30 minutes (check every 1 min).",
       } satisfies T.WatchcatPlan,
     ];
-  m = p.match(/^\/api\/devices\/([^/]+)\/access$/);
-  if (m && method === "GET")
+  m = p.match(/^\/api\/devices\/([^/]+)\/access(\/refresh)?$/);
+  if (m && (method === "GET" || method === "POST"))
     return [
       200,
       {
@@ -2984,10 +2984,14 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ],
         unreadable: 0,
         password_set: true,
+        known: true,
       } satisfies T.DeviceAccess,
     ];
   if (/^\/api\/devices\/[^/]+\/(ssh-keys|ssh-keys\/remove)$/.test(p) && method === "POST")
-    return [200, { keys: [], unreadable: 0, password_set: true } satisfies T.DeviceAccess];
+    return [
+      200,
+      { keys: [], unreadable: 0, password_set: true, known: true } satisfies T.DeviceAccess,
+    ];
   if (/^\/api\/devices\/[^/]+\/device-password$/.test(p) && method === "POST")
     return [
       200,
