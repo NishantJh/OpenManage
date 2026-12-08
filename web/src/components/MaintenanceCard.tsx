@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Callout, Checkbox, Field, TextInput } from "./ui";
+import { Button, Callout, Checkbox, Field, TextInput } from "./ui";
 import { Wrench } from "lucide-react";
 import { apiJSON } from "../api";
 import { askAdminPassword } from "./AdminPasswordPrompt";
@@ -170,16 +170,9 @@ export default function MaintenanceCard({ device }: { device: Device }) {
                 longer manage it until you add it again. Take an encrypted backup first so you can
                 restore it.
               </Callout>
-              <div style={{ margin: "8px 0" }}>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy || backedUp}
-                  onClick={() => void backUp()}
-                >
-                  {backedUp ? "Backed up" : "Back up first"}
-                </button>
-              </div>
+              <Button disabled={busy || backedUp} onClick={() => void backUp()}>
+                {backedUp ? "Backed up" : "Back up first"}
+              </Button>
               <Checkbox
                 checked={eraseTick}
                 onChange={setEraseTick}
