@@ -282,7 +282,8 @@ func htmodeWidth(htmode string) int {
 	return n
 }
 
-// settingsGuardMessage runs every typed guard for a device.
+// settingsGuardMessage runs every typed guard for a device. The management-path guards
+// (accessGuard and the rest of L4) run in managementImpact, which also knows the address.
 func settingsGuardMessage(role string, dhcpHost bool, cfg uciConfig, items []configBatchItem) string {
 	if msg := apDHCPGuard(role, dhcpHost, items); msg != "" {
 		return msg
@@ -291,9 +292,6 @@ func settingsGuardMessage(role string, dhcpHost bool, cfg uciConfig, items []con
 		return msg
 	}
 	if msg := radioBandGuard(cfg, items); msg != "" {
-		return msg
-	}
-	if msg := accessGuard(cfg, items); msg != "" {
 		return msg
 	}
 	return dhcpPoolRangeGuard(cfg, items)

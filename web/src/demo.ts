@@ -116,6 +116,23 @@ const demoOffloadStates: Record<string, T.DeviceOffloadState> = {
   },
 };
 
+// Demo copy of the server's L4 reasons: SSH or network changes touch the management path.
+function demoImpact(changes: { setting?: string; config?: string }[]): {
+  impact?: string[];
+  clients_reconnect?: boolean;
+} {
+  const impact: string[] = [];
+  for (const c of changes) {
+    const area = c.config ?? (c.setting ?? "").split(".")[0];
+    if (area === "dropbear") impact.push("changes SSH, the way OpenManage reaches this device");
+    if (area === "network") {
+      impact.push("changes the network this device is managed through");
+      impact.push("devices on this network reconnect");
+    }
+  }
+  return impact.length ? { impact: [...new Set(impact)], clients_reconnect: true } : {};
+}
+
 function demoOffloadFor(id: string): T.DeviceOffloadState {
   const query = typeof location !== "undefined" ? location.search : "";
   if (id === "d1" && query.includes("offload=sqm")) {
@@ -7633,6 +7650,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       status: "previewed",
       changes: (body?.changes ?? []) as T.ConfigBatchItem[],
       disruption_acknowledged: true,
+      ...demoImpact((body?.changes ?? []) as { setting?: string; config?: string }[]),
       detail: "",
       created_at: now(),
       expires_at: now(),

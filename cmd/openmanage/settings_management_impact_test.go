@@ -1,0 +1,127 @@
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+// impactFixture builds a typical device: a bridge with ports, a static LAN with the
+// management address, an optional PPPoE WAN and firewall, and one SSH listener.
+func impactFixture(kind string) uciConfig {
+	cfg := uciConfig{
+		"network.lan": "interface", "network.lan.proto": "static", "network.lan.device": "br-lan",
+		"network.lan.ipaddr": "192.168.2.1/24",
+		"network.brlan":      "device", "network.brlan.name": "br-lan", "network.brlan.type": "bridge",
+		"network.brlan.ports":   "lan1 lan2 lan3",
+		"dropbear.@dropbear[0]": "dropbear", "dropbear.@dropbear[0].Interface": "lan", "dropbear.@dropbear[0].Port": "22",
+	}
+	switch kind {
+	case "router": // NanoPi style: PPPoE WAN, firewall with lan/wan zones
+		cfg["network.wan"], cfg["network.wan.proto"], cfg["network.wan.device"] = "interface", "pppoe", "wan"
+		cfg["firewall.zl"], cfg["firewall.zl.name"], cfg["firewall.zl.network"], cfg["firewall.zl.input"] = "zone", "lan", "lan", "ACCEPT"
+		cfg["firewall.zw"], cfg["firewall.zw.name"], cfg["firewall.zw.network"], cfg["firewall.zw.input"] = "zone", "wan", "wan", "REJECT"
+	case "dhcp-ap": // AP whose address comes by DHCP: no ipaddr in the export
+		delete(cfg, "network.lan.ipaddr")
+		cfg["network.lan.proto"] = "dhcp"
+	case "uplink": // client-mode Wi-Fi uplink
+		cfg["wireless.radio0"] = "wifi-device"
+		cfg["wireless.up"], cfg["wireless.up.mode"], cfg["wireless.up.network"], cfg["wireless.up.device"] = "wifi-iface", "sta", "lan", "radio0"
+	}
+	return cfg
+}
+
+func edit(config, section, typ, option, value string) configBatchItem {
+	return configBatchItem{Op: "edit_section", Config: config, Section: section, SectionType: typ, Values: map[string]string{option: value}}
+}
+
+func set(setting, v string) configBatchItem { return configBatchItem{Setting: setting, NewValue: v} }
+
+func TestManagementImpactRefusals(t *testing.T) {
+	const addr = "192.168.2.1"
+	for _, c := range []struct {
+		name, kind string
+		items      []configBatchItem
+		want       string // "" = allowed
+	}{
+		{"disable management interface", "router", []configBatchItem{edit("network", "lan", "interface", "disabled", "1")}, "remove or disable"},
+		{"delete management interface", "router", []configBatchItem{{Op: "delete_section", Config: "network", Section: "lan", SectionType: "interface"}}, "remove or disable"},
+		{"empty the management bridge", "router", []configBatchItem{{Op: "edit_section", Config: "network", Section: "brlan", SectionType: "device", Values: map[string]string{"ports": ""}}}, "no ports"},
+		{"delete the management bridge", "router", []configBatchItem{{Op: "delete_section", Config: "network", Section: "brlan", SectionType: "device"}}, "no ports"},
+		{"delete every SSH listener", "router", []configBatchItem{{Op: "delete_section", Config: "dropbear", Section: "@dropbear[0]", SectionType: "dropbear"}}, "every SSH listener"},
+		{"last SSH listener off", "router", []configBatchItem{edit("dropbear", "@dropbear[0]", "dropbear", "enable", "0")}, "last SSH listener"},
+		{"SSH moves to another network", "router", []configBatchItem{set("dropbear.interface", "guest")}, "does not exist"},
+		{"lan zone stops accepting input", "router", []configBatchItem{{Op: "edit_section", Config: "firewall", Section: "zl", SectionType: "zone", Values: map[string]string{"input": "REJECT"}}}, "block SSH"},
+		{"lan zone loses the lan network", "router", []configBatchItem{{Op: "edit_section", Config: "firewall", Section: "zl", SectionType: "zone", Values: map[string]string{"network": "guest"}}}, "block SSH"},
+		{"reject rule for SSH", "router", []configBatchItem{{Op: "add_section", Config: "firewall", SectionType: "rule", Values: map[string]string{"src": "lan", "proto": "tcp", "dest_port": "22", "target": "REJECT"}}}, "block SSH"},
+		{"switch the uplink off", "uplink", []configBatchItem{edit("wireless", "radio0", "wifi-device", "disabled", "1")}, "Wi-Fi link"},
+		{"dhcp ap loses SSH listener", "dhcp-ap", []configBatchItem{edit("dropbear", "@dropbear[0]", "dropbear", "enable", "0")}, "last SSH listener"},
+		// Allowed, but management class.
+		{"move the management address", "router", []configBatchItem{set("network.lan.ipaddr", "192.168.9.1/24")}, ""},
+		{"accept rule keeps SSH open", "router", []configBatchItem{{Op: "edit_section", Config: "firewall", Section: "zl", SectionType: "zone", Values: map[string]string{"input": "REJECT"}}, {Op: "add_section", Config: "firewall", SectionType: "rule", Values: map[string]string{"src": "lan", "proto": "tcp", "dest_port": "22", "target": "ACCEPT"}}}, ""},
+		{"wan change is fine", "router", []configBatchItem{set("network.wan.proto", "dhcp")}, ""},
+		{"remove one bridge port", "router", []configBatchItem{{Op: "edit_section", Config: "network", Section: "brlan", SectionType: "device", Values: map[string]string{"ports": "lan1 lan2"}}}, ""},
+	} {
+		got := managementImpact(impactFixture(c.kind), c.items, addr, nil)
+		if (c.want == "") != (got.Refuse == "") || !strings.Contains(got.Refuse, c.want) {
+			t.Errorf("%s: refuse %q, want %q", c.name, got.Refuse, c.want)
+		}
+	}
+}
+
+func TestManagementImpactDHCPAddressUsesLan(t *testing.T) {
+	cfg := impactFixture("dhcp-ap")
+	res := managementImpact(cfg, []configBatchItem{{Op: "delete_section", Config: "network", Section: "lan", SectionType: "interface"}}, "192.168.2.30", nil)
+	if !strings.Contains(res.Refuse, "remove or disable") {
+		t.Fatalf("a DHCP management interface must be found through lan: %q", res.Refuse)
+	}
+}
+
+func TestManagementImpactFindsInterfaceBySubnet(t *testing.T) {
+	cfg := impactFixture("router")
+	// The device is managed at .50, inside lan's /24 but not its own address (an alias).
+	res := managementImpact(cfg, []configBatchItem{edit("network", "lan", "interface", "disabled", "1")}, "192.168.2.50", nil)
+	if !strings.Contains(res.Refuse, "remove or disable") {
+		t.Fatalf("subnet match: %q", res.Refuse)
+	}
+}
+
+func TestManagementImpactClassAndClients(t *testing.T) {
+	cfg := impactFixture("router")
+	res := managementImpact(cfg, []configBatchItem{set("network.lan.ipaddr", "192.168.9.1/24")}, "192.168.2.1", nil)
+	if !res.Management || !res.ClientsReconnect || len(res.Reasons) == 0 {
+		t.Fatalf("address move: %+v", res)
+	}
+	res = managementImpact(cfg, []configBatchItem{set("network.wan.proto", "dhcp")}, "192.168.2.1", nil)
+	if res.Management || res.ClientsReconnect {
+		t.Fatalf("a WAN change must not be management class: %+v", res)
+	}
+	res = managementImpact(cfg, []configBatchItem{edit("dropbear", "@dropbear[0]", "dropbear", "Port", "2222")}, "192.168.2.1", nil)
+	if !res.Management {
+		t.Fatalf("SSH change is management class: %+v", res)
+	}
+}
+
+func TestManagementImpactAddressClash(t *testing.T) {
+	cfg := impactFixture("router")
+	taken := map[string]string{"192.168.2.40": "Living room AP"}
+	res := managementImpact(cfg, []configBatchItem{set("network.lan.ipaddr", "192.168.2.40/24")}, "192.168.2.1", taken)
+	if !strings.Contains(res.Refuse, "Living room AP") {
+		t.Fatalf("clash: %q", res.Refuse)
+	}
+	// Keeping its own address is not a clash.
+	taken["192.168.2.1"] = "this device"
+	if res := managementImpact(cfg, []configBatchItem{set("network.lan.ipaddr", "192.168.2.1/16")}, "192.168.2.1", taken); res.Refuse != "" {
+		t.Fatalf("own address: %q", res.Refuse)
+	}
+	cfg["network.lan.ipaddr"] = "192.168.2.1/24\n192.168.2.2/24"
+	if res := managementImpact(cfg, []configBatchItem{set("network.lan.ipaddr", "192.168.2.1/24\n192.168.2.9/24")}, "192.168.2.1", nil); !strings.Contains(res.Refuse, "one address") {
+		t.Fatalf("multi-IP list: %q", res.Refuse)
+	}
+}
+
+func TestManagementImpactKeepsAccessGuard(t *testing.T) {
+	res := managementImpact(impactFixture("router"), []configBatchItem{set("dropbear.interface", "wan")}, "192.168.2.1", nil)
+	if !strings.Contains(res.Refuse, "internet side") {
+		t.Fatalf("accessGuard folded in: %q", res.Refuse)
+	}
+}
