@@ -21,11 +21,14 @@ type maintenanceOp struct {
 	Label       string `json:"label"`
 	Description string `json:"description"`
 	Disruptive  bool   `json:"disruptive"`
-	NeedsName   bool   `json:"needs_name"` // reboot: type the device name to confirm
-	DropsLink   bool   `json:"-"`          // may close the SSH link itself; a dropped link counts as sent
-	Admin       bool   `json:"-"`          // admin only; otherwise admin and operator
-	Service     string `json:"-"`          // empty means always available; otherwise the service must be running
-	op          operation
+	NeedsName   bool   `json:"needs_name"` // reboot, factory reset: type the device name to confirm
+	// Erases means the device loses its settings and password and leaves OpenManage until it is
+	// set up again; it needs its own explicit confirmation and a recent encrypted backup offer.
+	Erases    bool   `json:"erases"`
+	DropsLink bool   `json:"-"` // may close the SSH link itself; a dropped link counts as sent
+	Admin     bool   `json:"-"` // admin only; otherwise admin and operator
+	Service   string `json:"-"` // empty means always available; otherwise the service must be running
+	op        operation
 }
 
 func maintenanceOperation(name, label, command string) operation {
@@ -46,6 +49,13 @@ var maintenanceOps = []maintenanceOp{
 	{Name: "restart_wifi", Label: "Restart Wi-Fi", Disruptive: true, DropsLink: true, Service: "wifi",
 		Description: "Reloads the radios. Every Wi-Fi client on this device disconnects and reconnects.",
 		op:          maintenanceOperation("restart_wifi", "Restart Wi-Fi", "wifi reload")},
+	{Name: "factory_reset", Label: "Reset device to factory settings", NeedsName: true, Erases: true, Admin: true, DropsLink: true,
+		Description: "Erases every setting, Wi-Fi network and password on the device, then restarts it. " +
+			"The device leaves OpenManage until you set it up again.",
+		// firstboot is the stock OpenWrt reset script (it ships in base-files, not BusyBox). It is
+		// detached so its exit status reaches us before the link drops.
+		op: maintenanceOperation("factory_reset", "Reset device to factory settings",
+			"(sleep 2; firstboot -y && reboot) >/dev/null 2>&1 &")},
 	{Name: "reboot", Label: "Reboot device", Disruptive: true, NeedsName: true, Admin: true, DropsLink: true,
 		Description: "Restarts the device. It is offline for a minute or two and all clients disconnect.",
 		op:          maintenanceOperation("reboot", "Reboot device", "(sleep 2; reboot) >/dev/null 2>&1 &")},
@@ -135,7 +145,8 @@ type maintenanceRequest struct {
 	Op                string `json:"op"`
 	ConfirmDisruptive bool   `json:"confirm_disruptive"`
 	ConfirmName       string `json:"confirm_name"`
-	AdminPassword     string `json:"admin_password"` // reboot only: re-check of the signed-in user's password
+	ConfirmErase      bool   `json:"confirm_erase"`  // factory reset only: the user accepted that the device is wiped
+	AdminPassword     string `json:"admin_password"` // reboot and factory reset: re-check: re-check of the signed-in user's password
 }
 
 // checkMaintenanceRequest says why a request must be refused before touching the device.
@@ -145,6 +156,9 @@ func checkMaintenanceRequest(m maintenanceOp, role, deviceName string, in mainte
 	}
 	if m.Disruptive && !in.ConfirmDisruptive {
 		return http.StatusBadRequest, "this action disconnects clients; tick the confirmation box"
+	}
+	if m.Erases && !in.ConfirmErase {
+		return http.StatusBadRequest, "tick the box to confirm that the device is erased and leaves OpenManage"
 	}
 	if m.NeedsName && in.ConfirmName != deviceName {
 		return http.StatusBadRequest, "type the device name to confirm"
@@ -192,7 +206,7 @@ func (a *app) runMaintenanceOp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	if m.Name == "reboot" {
+	if m.Name == "reboot" || m.Erases {
 		if !canDo(user.Role, "run_admin_maintenance") {
 			writeError(w, http.StatusForbidden, "insufficient role for this action")
 			return
@@ -242,7 +256,16 @@ func (a *app) runMaintenanceOp(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Record the intent first: no unaudited action runs on a device.
-	if !a.recordMaintenance(ctx, user.ID, deviceID, target.Name, m.Name, "started", "") {
+	startNote := ""
+	if m.Erases {
+		// The audit log says whether a restorable backup existed when the device was wiped.
+		var backups int
+		startNote = "no_backup_on_file"
+		if err := a.db.QueryRow(ctx, `SELECT count(*) FROM device_backups WHERE device_id=$1`, deviceID).Scan(&backups); err == nil && backups > 0 {
+			startNote = "backup_on_file"
+		}
+	}
+	if !a.recordMaintenance(ctx, user.ID, deviceID, target.Name, m.Name, "started", startNote) {
 		writeError(w, http.StatusInternalServerError, "could not record the action in the audit log; nothing was run")
 		return
 	}

@@ -1,0 +1,1 @@
+Device reset: build shots of the Maintenance card with "Reset device to factory settings" open (demo build, Simple). Card is a new option in the existing Maintenance card; no separate mockup. Expert identical.

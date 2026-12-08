@@ -34,6 +34,7 @@ const verbs: Record<string, string> = {
   "wifi.roaming_profile.apply": "turned on roaming helpers for",
   "wifi.auto_channel.apply": "changed the channel on",
   "device.maintenance.reboot": "rebooted",
+  "device.maintenance.factory_reset": "reset to factory settings",
   "device.setup.start": "started setup of",
   "device.setup.done": "set up",
   "device.setup.partial": "set up (with a leftover difference)",

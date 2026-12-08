@@ -48,7 +48,7 @@ R-numbers in this table are store review items, not Wi-Fi R slices.
 | Read during a change | Not stored while a change, restore or flash holds the device, unless it is OpenManage's own change (R5). |
 | Churn | ARP changes do not move `state_version`. Lease changes do (R16). |
 | Live reads | Keep the live read where safety needs it, then ingest. Triage and the batch preview check are exempt. |
-| Writes with no read-back | Read the export (and packages, for installs) after the write, then ingest. |
+| Writes with no read-back | Read the export (and packages, for installs) after the write, then ingest. Factory reset (`maintenance_ops.go`) has no store fact: the device leaves management; its audit note says `backup_on_file` or `no_backup_on_file`. |
 | Applies, rollback, restore, flash | Ingest with the matching source. |
 
 ### 3.4 Refresh buttons
