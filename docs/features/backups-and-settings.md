@@ -14,6 +14,7 @@ Back up each device, and change its settings safely. Every change gets a preview
 
 1. Open the setting you want. Read the preview of what will change.
 2. Press apply. OpenManage takes a backup first, then applies the change. If contact with the device is lost for 60 seconds, it rolls back by itself.
+   Before applying, OpenManage checks whether the change could cut its own way to the device (the network, port or bridge it connects through, SSH, the firewall, a Wi-Fi link). If so, it refuses with a plain reason. A change that only touches that path shows why in the review and asks you to type the device name.
 3. OpenManage connects again and checks that the new values are there.
 4. To undo later, use **Undo** on the change in the recent changes list. Undo skips rows that did not change anything.
 

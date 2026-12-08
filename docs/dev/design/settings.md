@@ -179,7 +179,7 @@ Status is the code on main, not a device result. "In review" means an open pull 
 | L1 | (catalog engine) | Built | `settingscatalog/*.go`. |
 | L2 | All Settings pages | Built | Store read; zero SSH on GET. |
 | L3 | Section add, delete, reorder | Built | Device confirm pending. |
-| L4 | Lockout check | In review | `managementImpact` replaces `riskManagement`. |
+| L4 | Lockout check | Built 2026-12-08, lab rollback pass pending | `managementImpact` replaces `riskManagement`. The review drawer lists why a change touches the management path and asks for the device name. Server-side client tick not yet enforced. |
 | L5 | Secrets | Built | RADIUS refused. |
 | L6 | Settings shell and basket | Built | `web/src/settings/`. |
 | L7 | Section list and form | Built | Owner links. |

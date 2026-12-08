@@ -123,7 +123,9 @@ export default function SettingsReviewDrawer({
   // The stored preview knows what the server will ask for, including an undo preview whose
   // items are not in the local basket at all.
   const previewNeedsName = Boolean(
-    preview?.changes.some((c) => c.management || c.address_change || c.default_route),
+    preview?.changes.some(
+      (c) => c.management || c.address_change || c.default_route || c.management_path,
+    ),
   );
   const typedNameRequired = hasAddressChange || defaultRouteChange || previewNeedsName;
   // A DFS batch waits for the radar check; the apply card then shows its own countdown and a
@@ -266,6 +268,18 @@ export default function SettingsReviewDrawer({
                   This moves the device. OpenManage reconnects at the new address before confirming;
                   if it cannot, the rollback timer restores the old address. This batch cannot be
                   undone from history.
+                </div>
+              )}
+              {preview?.impact && preview.impact.length > 0 && (
+                <div className="notice" data-testid="impact-notice">
+                  <b>This change touches how OpenManage reaches this device:</b>
+                  <ul>
+                    {preview.impact.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                  Applying arms a 60-second rollback. It cannot be undone from history. Type the
+                  device name to confirm.
                 </div>
               )}
               {(defaultRouteChange || preview?.changes.some((c) => c.default_route)) && (

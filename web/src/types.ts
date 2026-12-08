@@ -290,11 +290,15 @@ export type ConfigBatchItem = {
   created_section?: string;
   default_route?: boolean;
   management?: boolean;
+  management_path?: boolean;
   address_change?: boolean;
 };
 export type ConfigChangeBatchRecord = ConfigChangeRecord & {
   changes: ConfigBatchItem[];
   disruption_acknowledged?: boolean;
+  /** Plain reasons the batch touches the management path or makes devices reconnect (preview only). */
+  impact?: string[];
+  clients_reconnect?: boolean;
   undo_of?: number;
   can_undo?: boolean;
 };
