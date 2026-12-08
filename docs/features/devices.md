@@ -10,7 +10,7 @@ You would generate SSH keys, copy them to each device, check the host fingerprin
 
 Click **Add a device**, follow the steps, and confirm the fingerprint. After that, health, reboots and alerts are buttons on the device page. You never have to type a command.
 
-For a brand-new access point, the wizard tells you whether this PC must leave its network (a PC with one cable port and no Wi-Fi will), shows where to paste the lines in the device web page, and searches for the device after you plug it into your router. If it finds nothing it asks for the network range without moving the step counter backwards. The device is named by its hostname or model, not its address twice. If you factory reset a device OpenManage already knows, it offers to reconnect the old record so its name and backups stay. A fresh device has no password, so the wizard offers to set one and shows it once.
+For a new access point, the wizard guides you through the steps and finds the device after you plug it into your router. If you factory reset a known device, it offers to reconnect the old record so its name and backups stay. A fresh device has no password, so the wizard offers to set one and shows it once.
 
 ![Add a device wizard](../images/add-device-wizard-light.webp)
 
@@ -32,6 +32,6 @@ From the home page, choose **Add a device** and follow the guided steps. When th
 
 It never runs arbitrary commands. It never changes a device you did not ask it to change. It never disconnects clients unless you opt in.
 
-## Home "Needs you": some checks could not run
+## Home "Needs you"
 
-If a check cannot run (for example the firmware check cannot reach the release server), the card says which one and why, in plain words. Press Retry: it runs the checks again, shows "Checking", then "Checked again just now." or the error. A slow internet link used to trip the firmware check; it now waits 8 seconds.
+If a check cannot run (for example the firmware check cannot reach the release server), the card says which one and why. Press Retry to run it again.

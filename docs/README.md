@@ -33,9 +33,9 @@ Each feature page says what the feature does, how to use it, and what it never d
 
 For developers, the [API reference](api.md) lists every route.
 
-## Built, but switched off for now
+## Still behind a switch
 
-These features are finished in code. They stay off until they pass a test on real hardware through the web interface: VLAN switch configuration (`swconfigUnlocked`), and router setup from scratch (`routerSetupUnlocked`). Guest Wi-Fi (QR codes, shared guest network, temporary guest keys, bot-created guest networks) and VLAN phase 2 (mDNS reflector and AP guest zone) are on. Design notes are in [dev/design/](dev/design/).
+VLAN switch configuration (`swconfigUnlocked`) and router setup from scratch (`routerSetupUnlocked`) stay off until they pass a test on real hardware through the web interface. Design notes are in [dev/design/](dev/design/).
 
 ## Contributors
 

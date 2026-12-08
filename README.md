@@ -78,9 +78,9 @@ Each feature has its own page with what it does, how to use it, and what it neve
 - **[Smart queue](docs/features/smart-queue.md)**, **[Mesh](docs/features/mesh.md)**, **[DFS channels](docs/features/dfs-channels.md)**, **[AP speed test](docs/features/ap-speed-test.md)** and **[Live connections](docs/features/live-connections.md)**.
 - **[No OpenWrt router](docs/features/ap-only.md):** manage just your OpenWrt access points. Easy AP setup, ping sweep and lease import.
 
-### Built, but switched off for now
+### Still behind a switch
 
-Some features are finished in code but have not yet passed a test through the web interface on real hardware. They stay off so they cannot touch your network early: VLAN switch configuration and router setup from scratch. Guest Wi-Fi (QR codes, the shared guest network, temporary guest keys and bot-created guest networks) and VLAN phase 2 (mDNS reflector and the access-point guest zone) are on. The [docs map](docs/README.md) lists them.
+VLAN switch configuration and router setup from scratch are finished in code but stay off until they pass a test on real hardware. The [docs map](docs/README.md) lists them.
 
 ## Install
 

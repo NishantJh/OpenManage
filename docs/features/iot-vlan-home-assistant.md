@@ -12,7 +12,7 @@ Without OpenManage: write a VLAN, a firewall zone and a set of rules by hand, th
 - **Keeps the router out of reach.** Devices on the IoT network cannot open the router's admin pages, OpenManage or SSH.
 
 ## Discovery across the VLAN
-- **mDNS** (HomeKit, ESPHome, Cast) does not cross a VLAN by itself. It crosses only when the mDNS option is turned on. That option is **coming soon**; it is not on the main build yet. When it arrives it uses an avahi reflector limited to the main LAN and the IoT network. On OpenWrt 25.12, install `avahi-nodbus-daemon`: the dbus build crash-loops.
+- **mDNS** (HomeKit, ESPHome, Cast) does not cross a VLAN by itself. Turn on the mDNS option and it crosses through an avahi reflector limited to the main LAN and the IoT network. On OpenWrt 25.12, install `avahi-nodbus-daemon`: the dbus build crash-loops.
 - **SSDP/UPnP and broadcast discovery** (some Sonos, Hue v1, DLNA) do not cross at all. Add those devices by IP in the app that needs them, or keep them on the main LAN.
 
 ## Firewall defaults per VLAN type
@@ -28,7 +28,7 @@ The wizard starts from one of four presets. These are the defaults; the plan sho
 Every new network also gets the same locked rows: DNS, DHCP and NTP to the router are allowed, and the zone rejects input, so router admin pages and SSH stay closed.
 
 ## Where to find it
-Open **Connections**, then the **VLAN plan** tab. Pick **Smart home / IoT** as the network purpose and enter the Home Assistant address. The mDNS option is coming soon; it is not on the main build yet.
+Open **Connections**, then the **VLAN plan** tab. Pick **Smart home / IoT** as the network purpose and enter the Home Assistant address. Turn on the mDNS option to let discovery cross.
 
 ## What it never does
 - Configure a switch. For switches it prints the ports to set by hand.
