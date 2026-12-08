@@ -49,10 +49,10 @@ Lab status and open tests: section 4.
 
 Status tags: **Dark** = code merged, gate closed. **Open** = gate open in code. **Planned** = not started. Gates live in `cmd/openmanage/*_gate.go`.
 
-- **Device management:** Planned: SSH key rotation on devices, "Find this device", status light, board facts, WireGuard as the only VPN.
+- **Device management:** Built: "Find this device" (blink status light, Tools tab). Planned: SSH key rotation on devices, board facts, WireGuard as the only VPN.
 - **Firmware:** Planned: self-hosted ASU mode. Not planned: fleet flashing, hardware recovery.
-- **Addresses:** Planned: new-device alerts, free-address probe, history, rogue-DHCP detection, per-device DHCP options, wake-on-LAN.
-- **Wi-Fi:** Planned: QS3-QS4 (quality score). Roam, R4 and R5 apply-all not yet lab-run.
+- **Addresses:** Built: free-address hint. Planned: new-device alerts, free-address probe, history, rogue-DHCP detection, per-device DHCP options, wake-on-LAN.
+- **Wi-Fi:** Built: quality score QS1-QS4 (Home word, Expert drawer). Open: QS2 lab proof and D4 cut-off review. Roam, R4 and R5 apply-all not yet lab-run.
 - **Map:** Built, no open items in plan.
 - **Guest Wi-Fi:** Open: bot-created guest networks (`guestBotCreateUnlocked`).
 - **Bandwidth:** Planned: items in the design doc.
