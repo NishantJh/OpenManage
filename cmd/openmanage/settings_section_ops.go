@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/NishantJh/OpenManage/cmd/openmanage/settingscatalog"
@@ -42,6 +43,8 @@ var sectionOpAllowedTypes = map[string]bool{
 	"dhcp/mxhost":       true,
 	"dhcp/hostrecord":   true,
 	"sqm/queue":         true,
+	"system/led":        true,
+	"fstab/mount":       true,
 }
 
 func isSectionOpKind(op string) bool {
@@ -67,6 +70,64 @@ func batchItemsHaveSectionOps(items []configBatchItem) bool {
 
 func validRealSectionID(s string) bool {
 	return s != "" && !strings.HasPrefix(s, "@") && uciSectionIDPattern.MatchString(s)
+}
+
+// sectionRefPattern matches a positional section reference such as @redirect[0]. `uci export`
+// names an anonymous section this way, so the stored settings carry no real cfgXXXXXX ID for
+// it. The server turns the reference into the real ID from the live read of the package
+// (resolveSectionRef) before it plans anything.
+var sectionRefPattern = regexp.MustCompile(`^@([A-Za-z0-9_-]{1,64})\[([0-9]{1,4})\]$`)
+
+func validSectionRef(s string) bool {
+	return validRealSectionID(s) || sectionRefPattern.MatchString(s)
+}
+
+// resolveSectionRef maps a positional @type[n] reference to the real section ID using the live
+// sections of the package. UCI counts every section of the type, named ones included, in
+// package order. A real ID passes through unchanged.
+func resolveSectionRef(secs []uciConfigSection, ref string) (string, bool) {
+	m := sectionRefPattern.FindStringSubmatch(ref)
+	if m == nil {
+		return ref, validRealSectionID(ref)
+	}
+	want, err := strconv.Atoi(m[2])
+	if err != nil {
+		return "", false
+	}
+	n := 0
+	for _, s := range secs {
+		if s.Type != m[1] {
+			continue
+		}
+		if n == want {
+			return s.ID, true
+		}
+		n++
+	}
+	return "", false
+}
+
+// resolveSectionRefs rewrites the positional references of one section operation in place.
+func resolveSectionRefs(secs []uciConfigSection, ch *configBatchInput) string {
+	if ch.Section != "" && ch.Op != "add_section" {
+		id, ok := resolveSectionRef(secs, ch.Section)
+		if !ok {
+			return "the selected section no longer exists on this device; refresh and try again"
+		}
+		ch.Section = id
+	}
+	if len(ch.Order) > 0 {
+		order := make([]string, len(ch.Order))
+		for i, ref := range ch.Order {
+			id, ok := resolveSectionRef(secs, ref)
+			if !ok {
+				return "one or more sections no longer exist on this device; refresh and try again"
+			}
+			order[i] = id
+		}
+		ch.Order = order
+	}
+	return ""
 }
 
 func sectionOpPackagesFromInputs(changes []configBatchInput) []string {
@@ -125,8 +186,8 @@ func validateSectionOpInput(ch configBatchInput) string {
 	if !uciSectionPattern.MatchString(ch.Config) {
 		return "invalid UCI package name for section operation"
 	}
-	if strings.HasPrefix(ch.Section, "@") {
-		return "section operations require a real section ID (such as cfg0a1b2c), not positional @type[n]"
+	if strings.HasPrefix(ch.Section, "@") && (ch.Op == "add_section" || !sectionRefPattern.MatchString(ch.Section)) {
+		return "section operations require a section ID (such as cfg0a1b2c) or a reference such as @redirect[0]"
 	}
 	switch ch.Op {
 	case "add_section":
@@ -146,8 +207,8 @@ func validateSectionOpInput(ch configBatchInput) string {
 		}
 		return ""
 	case "edit_section":
-		if !validRealSectionID(ch.Section) {
-			return "edit_section requires a valid real section ID"
+		if !validSectionRef(ch.Section) {
+			return "edit_section requires a valid section ID"
 		}
 		if !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
 			return "this UCI section type cannot be edited through batch section operations"
@@ -167,8 +228,8 @@ func validateSectionOpInput(ch configBatchInput) string {
 		}
 		return ""
 	case "delete_section":
-		if !validRealSectionID(ch.Section) {
-			return "delete_section requires a valid real section ID"
+		if !validSectionRef(ch.Section) {
+			return "delete_section requires a valid section ID"
 		}
 		if ch.SectionType != "" && !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
 			return "this UCI section type cannot be deleted through batch section operations"
@@ -183,8 +244,8 @@ func validateSectionOpInput(ch configBatchInput) string {
 		}
 		seen := map[string]bool{}
 		for _, id := range ch.Order {
-			if !validRealSectionID(id) {
-				return "reorder requires real section IDs (never positional @type[n])"
+			if !validSectionRef(id) {
+				return "reorder requires valid section IDs"
 			}
 			if seen[id] {
 				return "reorder section IDs must not repeat"
@@ -378,6 +439,9 @@ func formatValuesSummary(vals map[string]string) string {
 
 func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInput) (configBatchItem, int, string) {
 	secs := live[ch.Config]
+	if msg := resolveSectionRefs(secs, &ch); msg != "" {
+		return configBatchItem{}, http.StatusConflict, msg
+	}
 	switch ch.Op {
 	case "add_section":
 		if ch.Section != "" {

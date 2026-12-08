@@ -251,7 +251,7 @@ func TestValidateEditSectionRefusals(t *testing.T) {
 		in   configBatchInput
 		want string
 	}{
-		{"positional ID", configBatchInput{Op: "edit_section", Config: "network", Section: "@route[0]", SectionType: "route", Values: map[string]string{"gateway": "192.168.1.2"}}, "real section ID"},
+		{"malformed reference", configBatchInput{Op: "edit_section", Config: "network", Section: "@route[x]", SectionType: "route", Values: map[string]string{"gateway": "192.168.1.2"}}, "section ID"},
 		{"no values", configBatchInput{Op: "edit_section", Config: "network", Section: "cfg010001", SectionType: "route"}, "at least one option"},
 		{"unknown type", configBatchInput{Op: "edit_section", Config: "network", Section: "cfg010001", SectionType: "switch", Values: map[string]string{"ipaddr": "192.168.1.2"}}, "cannot be edited"},
 		{"secret option", configBatchInput{Op: "edit_section", Config: "network", Section: "cfg010001", SectionType: "route", Values: map[string]string{"secret_key": "x"}}, "sealed secret path"},

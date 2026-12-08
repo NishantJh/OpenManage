@@ -3,6 +3,7 @@ import type { CatalogSection, DeviceSettings } from "../types";
 import { filterCatalog } from "../components/deviceSettingsCatalog";
 import {
   isOptionVisible,
+  isSectionRef,
   matchesSectionQuery,
   reorderIds,
   replacesDefaultRoute,
@@ -153,5 +154,14 @@ describe("sectionUtils", () => {
     expect(replacesDefaultRoute("route6", { target: "::/0" })).toBe(true);
     expect(replacesDefaultRoute("route", { target: "10.0.0.0/8" })).toBe(false);
     expect(replacesDefaultRoute("redirect", { target: "0.0.0.0/0" })).toBe(false);
+  });
+});
+
+describe("isSectionRef", () => {
+  it("accepts real IDs and positional references, refuses the rest", () => {
+    expect(isSectionRef("cfg103837")).toBe(true);
+    expect(isSectionRef("@redirect[0]")).toBe(true);
+    expect(isSectionRef("@redirect[x]")).toBe(false);
+    expect(isSectionRef("")).toBe(false);
   });
 });

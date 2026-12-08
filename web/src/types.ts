@@ -256,6 +256,8 @@ export type CatalogSection = {
   can_delete: boolean;
   ordered: boolean;
   title_from: string;
+  name_label?: string;
+  name_help?: string;
   level: string;
   owner_link?: OwnerLink;
   options: CatalogOption[];
