@@ -108,3 +108,11 @@ func mapValues(m map[string]string) []string {
 	}
 	return out
 }
+
+func TestKeyLineStdinEndsWithOneNewline(t *testing.T) {
+	for _, in := range []string{"ssh-ed25519 AAAA laptop", "ssh-ed25519 AAAA laptop\r", "ssh-ed25519 AAAA laptop\n"} {
+		if got := string(keyLineStdin(in)); got != "ssh-ed25519 AAAA laptop\n" {
+			t.Errorf("keyLineStdin(%q) = %q", in, got)
+		}
+	}
+}
