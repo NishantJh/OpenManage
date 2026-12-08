@@ -202,9 +202,9 @@ h1 26/700 · KPI 30/700 · card title 16/700 · body 14/400 · secondary 13 · l
 
 Icons: Lucide, everywhere: nav, page header, every card header, tabs, buttons, list rows, empty states. 18px nav/tiles, 16px buttons/tabs.
 
-Round 9 U1 (2026-11-24) moved the remaining page buttons into `Button` and added the `Table` and `TableSortButton` primitives to the kit, so Usage, Users and the Dashboard hold no raw controls. The control gate baseline is now 47 buttons, 6 tables and 37 inline styles (the one remaining Usage style is a live percentage width).
+Pages use kit controls only (`Button`, `Table`, `TableSortButton`, `Field`, `Callout`). The control gate counts raw buttons, tables and inline styles; the baseline is in the gate script.
 
-Round 9 U2 (2026-11-24) is the wording pass: the Login screen says "OPENMANAGE" and "Sign in with your administrator account"; Settings People uses "person" for the account list, its column, add/disable messages and the add dialog; the two Integrations CA-certificate disclosures have distinct summaries, so the repeated-sentence guard finding is gone. NB4 (2026-11-25, finished 2026-12-02) finishes UX12/UX15 leftovers: Login, Setup, Ipam notes, FleetSettings, FirmwareRollouts, and PageRouter banners use kit controls (`TextInput`, `TextArea`, `Button`, `Callout`, `TableSortButton`); `web/src/components/ui/labels.ts` centralizes plain role, auth, appearance, and firmware/software/rollout status wording; headings stay inside cards and top page banners stay single; repeated field hints in `NetworkPlan`, `WifiRoaming`, and `WifiAdvisor` are deduplicated; and phone 44 px targets (`.ui-switch > button` cascade order, `input` min-height, `.port-note`, sort/zoom/tool buttons, card/settings links, summaries) plus `.auth-card`/`th`/status AA semantic token contrast are verified (layout-guard baseline 96 → 76, 0 small-target findings).
+Plain wording is centralised in `web/src/components/ui/labels.ts` (roles, auth, appearance, firmware, software and rollout status). Repeated field hints are removed. Phone 44 px targets and AA token contrast are checked by the layout guard (baseline in `scripts/ui-layout-baseline.txt`).
 
 ### 6. Shell
 
@@ -276,7 +276,7 @@ The layout must take every planned feature without a new menu shape. Rule: a fea
 
 ### 10. W10 screens: package removal and radio plan (placement decided 2026-11-15)
 
-Design for review slice W10 (code review, decision D3). Both routes are built; only the screens are missing. One Sonnet PR builds both with kit components only. Rules: section 8 placement rule, D4 (one way to change Wi-Fi in simple mode), plain words, one primary button per view.
+Status: built (2026-12-08 check: `PackageRemovalCard.tsx`, `RadioPlanPreview.tsx`). The spec below is the behaviour contract. Rules: section 8 placement rule, D4 (one way to change Wi-Fi in simple mode), plain words, one primary button per view.
 
 #### A. Remove a package you installed (`/api/devices/{id}/package-removals`)
 
@@ -340,7 +340,7 @@ U0–U13 and the later review slices are built and merged. Built status lives in
 
 ### 11. Planned changes (review before build, 2026-11-15)
 
-Nishant reviews these after the other UI work is built. Do not implement yet.
+Status: items 1-9 are built (each line says where). Item 7 and the "Wi-Fi air" chart (item 10) stay open until their data exists.
 
 1. **Addresses** (IPAM) gets its own top-level page. It covers the whole network, not one device, so it is no longer a device-page tab. (Built: `/addresses` is its own sidebar page and route.)
 2. **People** moves into Settings as a tab (with the phone UI work). Replaces the older People note. (Built 2026-11-21: People is a Settings tab at `/preferences?tab=people`; `/people` redirects there.)
@@ -354,7 +354,7 @@ Nishant reviews these after the other UI work is built. Do not implement yet.
 10. **Wi-Fi: "Air around you" channel chart.** Shows how busy each channel is on the Networks tab. Needs stored channel scans; today the card only links to Channels. (needs stored channel scans)
 11. **Nov-20 feature cards (one guided card at a time; plain words; zero unopted disconnects, existing SSIDs/passwords & RADIUS untouched, DFS refused, WireGuard-only VPN, no GPL/CDN):** Mesh SAE (`OB6`/`OB6a` `MeshWpadCard`, swap-first, 5-min rollback), NSS/flow offload (`NO0–NO4` Wired + Wi-Fi ticks, SQM conflict lock), WPA3/OWE (`L14` fail closed on unknown `wpad` + `hostapd` BSS check), Watchcat (`L19` Expert Services, off default, 3/24 h cap), HTTPS cert (`L11` Expert Access, L5 key, SSH untouched), 802.11k + `nrsyncd` (`#757` built; `#786` AX23 single-AP `nrsyncd` v1.0.5 verified, omit `bss_transition=0` on `wpad-basic`), and IGMP snooping (`L13` Expert bridge + multicast Home `GuidedCard` only). Full spec: [settings-full](settings-full.md#9-nov-20-feature-slices).
 
-### 12. One-button setup screens (planned, not built)
+### 12. One-button setup screens (status: most built)
 
 Design: one-button-setup. One guided card at a time, recommended answer pre-filled, plain words.
 
@@ -578,4 +578,5 @@ export class WidgetBoundary extends Component<
 - Faster routing (NO2): `FasterRoutingCard.tsx` renders in `DeviceSettings.tsx` under the Firewall panel in both Simple and Expert using kit controls only; `Usage.tsx` surfaces the offloading visibility note via `usageOffloadNote`.
 - AP-only mode (AO1, AO4/AE4 UI, AO5, dark behind server `apOnlyUnlocked`): `web/src/networkMode.ts` mirrors `network_mode.go`; default router mode and default demo routes stay unchanged. Under `network_mode === "ap_only"` (`?ap_only` in demo), `RouterRequiredCard` (`GuidedCard` muted variant), `HomeApOnlyCard` (with admin `"Check my router"`), the unmanaged `"Main router, not managed"` item in `DeviceCards`/`DevicesTable`, the `"Reserved on my router"` `Ipam.tsx` copy list, AP-only Command Palette shortcuts, the AO5 non-interactive foreign router node (`HomeHero`, `NetworkPicture`, `NetworkTopologyGraph`, `PlanCanvas`), and the AE4 easy 4-step AP wizard (`PrepareDevice.tsx`, `EasyApStep1`–`4.tsx`, entry from `AddApWizard.tsx`, gated on both `ap_only` and AE1 `setup_run_id`/`address_mode`; `?ao_find=two|none|need_subnet|slow` and `?ao_adopt_warn` in demo) render with kit controls and tokens only. AE4 mockup: `docs/mockups/ui-v3/html/ao-easy.html`.
 
+- 2026-12-08: W10 screens are built (`PackageRemovalCard.tsx` on Software, `RadioPlanPreview.tsx` on Roaming). Section 10 is the behaviour contract.
 - Retry and Refresh buttons (2026-12-06, fix/home-retry-checks): a button that re-fetches must show it is working (busy, disabled, spinner) and say what happened, even when the data did not change. Home "Needs you" Retry calls `GET /api/attention?refresh=1` (skips the 30 s cache, at most one rebuild per 2 s), shows busy, then "Checked again just now." or the error, and lists a plain reason per failed check (`unavailable_reasons`, fixed wording only). `scripts/ui-retry-guard.mjs` (PR Validation, after the layout guard) clicks every Retry/Refresh/Check again button on every route of the demo build, including Home with `/?checks=failed&expert`, and fails when nothing in the button's card changes. Use `RefreshButton` (kit) for new refresh controls. Images: `designs/ui-v3/home-retry-checks/`.
