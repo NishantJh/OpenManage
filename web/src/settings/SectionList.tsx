@@ -121,12 +121,13 @@ export default function SectionList({
     section.type,
   );
 
-  function queueAdd(values: Record<string, string>) {
-    const label = values[section.title_from] || `New ${section.singular}`;
+  function queueAdd(values: Record<string, string>, name?: string) {
+    const label = name || values[section.title_from] || `New ${section.singular}`;
     onQueueOp({
       id: `add:${section.package}.${section.type}:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`,
       op: "add_section",
       config: section.package,
+      section: name || undefined,
       section_type: section.type,
       values,
       summary: `Add ${section.singular} “${label}”`,

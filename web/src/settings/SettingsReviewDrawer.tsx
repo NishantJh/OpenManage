@@ -278,8 +278,10 @@ export default function SettingsReviewDrawer({
                       <li key={line}>{line}</li>
                     ))}
                   </ul>
-                  Applying arms a 60-second rollback. It cannot be undone from history. Type the
-                  device name to confirm.
+                  Applying arms a 60-second rollback.
+                  {typedNameRequired
+                    ? " It cannot be undone from history. Type the device name to confirm."
+                    : ""}
                 </div>
               )}
               {(defaultRouteChange || preview?.changes.some((c) => c.default_route)) && (
