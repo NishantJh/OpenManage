@@ -109,3 +109,31 @@ func TestSystemLoggingFields(t *testing.T) {
 		t.Error("log port range wrong")
 	}
 }
+
+func TestMountAndLightSections(t *testing.T) {
+	m, ok := LookupSection("fstab", "mount")
+	if !ok {
+		t.Fatal("mount section missing")
+	}
+	if msg := ValidateSectionValues(m, map[string]string{"target": "/mnt/usb", "uuid": "1234-ABCD", "options": "rw,noatime"}); msg != "" {
+		t.Fatalf("valid mount refused: %s", msg)
+	}
+	for _, bad := range []string{"/", "/overlay", "/etc", "/etc/config", "mnt/usb", "/mnt/../etc", "/rom"} {
+		if ValidateSectionValues(m, map[string]string{"target": bad}) == "" {
+			t.Errorf("target %q accepted", bad)
+		}
+	}
+	if ValidateSectionValues(m, map[string]string{"target": "/mnt/usb", "device": "sda1"}) == "" {
+		t.Error("bad device accepted")
+	}
+	if ValidateSectionOptionValues(m, map[string]string{"target": "/"}) == "" {
+		t.Error("edit to protected target accepted")
+	}
+	l, ok := LookupSection("system", "led")
+	if !ok || l.CanAdd || l.CanDelete {
+		t.Fatal("led section missing or addable")
+	}
+	if msg := ValidateSectionOptionValues(l, map[string]string{"trigger": "none"}); msg != "" {
+		t.Fatalf("light off refused: %s", msg)
+	}
+}
