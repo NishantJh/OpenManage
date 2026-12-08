@@ -40,6 +40,8 @@ type CatalogOption struct {
 	Restart     string            `json:"restart,omitempty"` // "none" | "service" | "wifi" | "interface"
 	Min         *int              `json:"min,omitempty"`
 	Max         *int              `json:"max,omitempty"`
+	// Check is an extra server-side rule (not sent to the browser).
+	Check func(string) string `json:"-"`
 }
 
 // CatalogSection describes one UCI section type rendered by generic L7 SectionForm/SectionList.
@@ -167,6 +169,75 @@ var sectionList = []CatalogSection{
 		Help:      "Fixed IP reservations are managed in Addresses so free-IP checks and conflicts stay consistent.",
 		Level:     "advanced",
 		OwnerLink: &OwnerLink{Label: "Manage in Addresses", Path: "/addresses?tab=reservations", Help: "Add, edit or remove fixed IP reservations in Addresses."},
+	},
+	{
+		Page:      "dhcp",
+		Package:   "dhcp",
+		Type:      "domain",
+		Label:     "Local host names",
+		Singular:  "host name",
+		Help:      "Give a name on your network to an address, so devices can be reached by name.",
+		CanAdd:    true,
+		CanDelete: true,
+		TitleFrom: "name",
+		Level:     "advanced",
+		Options: []CatalogOption{
+			{Name: "name", Label: "Name", Help: "Host name, for example printer.lan.", Kind: KindString, Required: true, Placeholder: "printer.lan", Level: "advanced", Restart: "service"},
+			{Name: "ip", Label: "Address", Help: "IPv4 address this name points to.", Kind: KindIPv4, Required: true, Placeholder: "192.168.1.20", Level: "advanced", Restart: "service"},
+		},
+	},
+	{
+		Page:      "dhcp",
+		Package:   "dhcp",
+		Type:      "cname",
+		Label:     "Name aliases",
+		Singular:  "alias",
+		Help:      "Make one name point to another name, for example nas.lan to server.lan.",
+		CanAdd:    true,
+		CanDelete: true,
+		TitleFrom: "cname",
+		Level:     "advanced",
+		Options: []CatalogOption{
+			{Name: "cname", Label: "Alias", Help: "The extra name.", Kind: KindString, Required: true, Placeholder: "nas.lan", Level: "advanced", Restart: "service"},
+			{Name: "target", Label: "Points to", Help: "The existing name it should lead to.", Kind: KindString, Required: true, Placeholder: "server.lan", Level: "advanced", Restart: "service"},
+		},
+	},
+	{
+		Page:      "storage",
+		Package:   "fstab",
+		Type:      "mount",
+		Label:     "Mount points",
+		Singular:  "mount point",
+		Help:      "Attach a USB drive or partition at a folder. A wrong entry can stop the device from booting cleanly, so system folders are refused.",
+		CanAdd:    true,
+		CanDelete: true,
+		TitleFrom: "target",
+		Level:     "advanced",
+		Options: []CatalogOption{
+			{Name: "target", Label: "Folder", Help: "Where the drive appears, for example /mnt/usb.", Kind: KindString, Required: true, Placeholder: "/mnt/usb", Level: "advanced", Restart: "service", Check: ValidMountTarget},
+			{Name: "uuid", Label: "Drive ID (UUID)", Help: "Preferred: the UUID of the partition, as shown by block info.", Kind: KindString, Placeholder: "1234-ABCD", Level: "advanced", Restart: "service"},
+			{Name: "device", Label: "Device", Help: "Used only when there is no UUID, for example /dev/sda1.", Kind: KindString, Placeholder: "/dev/sda1", Level: "advanced", Restart: "service", Check: validMountDevice},
+			{Name: "fstype", Label: "File system", Help: "Leave empty to detect it.", Kind: KindEnum, Options: []string{"ext4", "vfat", "ntfs", "exfat", "btrfs", "f2fs"}, Level: "advanced", Restart: "service"},
+			{Name: "options", Label: "Options", Help: "Mount options, for example rw,noatime.", Kind: KindString, Level: "advanced", Restart: "service", Check: validMountOptions},
+			{Name: "enabled", Label: "Mount at boot", Help: "Turn off to keep the entry without using it.", Kind: KindBool, Default: "1", Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Level: "advanced", Restart: "service"},
+		},
+	},
+	{
+		Page:      "lights",
+		Package:   "system",
+		Type:      "led",
+		Label:     "Lights",
+		Singular:  "light",
+		Help:      "What each light on the device shows. Choose Off to turn a light off; it stays off after a restart.",
+		CanAdd:    false,
+		CanDelete: false,
+		TitleFrom: "name",
+		Level:     "advanced",
+		Options: []CatalogOption{
+			{Name: "name", Label: "Name", Help: "Plain name of this light.", Kind: KindString, Level: "advanced", Restart: "none"},
+			{Name: "trigger", Label: "Shows", Help: "When the light is on.", Kind: KindEnum, Options: []string{"none", "default-on", "heartbeat", "netdev", "timer", "usbport", "phy0tpt", "phy1tpt"}, Words: map[string]string{"none": "Off", "default-on": "Always on", "heartbeat": "Heartbeat blink", "netdev": "Network activity", "timer": "Slow blink", "usbport": "USB drive plugged in", "phy0tpt": "Wi-Fi 1 traffic", "phy1tpt": "Wi-Fi 2 traffic"}, Level: "advanced", Restart: "none"},
+			{Name: "default", Label: "On at start", Help: "Whether the light is on before the device finishes starting.", Kind: KindBool, Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Level: "advanced", Restart: "none"},
+		},
 	},
 	{
 		Page:      "wireless",
@@ -710,6 +781,9 @@ func ValidateSectionOptionValues(sec CatalogSection, values map[string]string) s
 }
 
 func validateCatalogOptionValue(opt CatalogOption, v string) string {
+	if opt.Check != nil {
+		return opt.Check(v)
+	}
 	switch opt.Kind {
 	case KindEnum:
 		if len(opt.Options) > 0 {
@@ -762,6 +836,43 @@ func validateCatalogOptionValue(opt CatalogOption, v string) string {
 		if !sectionValuePlainPattern.MatchString(v) {
 			return opt.Label + " contains invalid characters"
 		}
+	}
+	return ""
+}
+
+// protectedMountTargets are folders a mount must never cover.
+var protectedMountTargets = []string{"/", "/overlay", "/rom", "/etc", "/bin", "/sbin", "/lib", "/usr", "/var", "/tmp", "/proc", "/sys", "/dev", "/root", "/www", "/boot"}
+
+// ValidMountTarget refuses folders that would hide the running system.
+func ValidMountTarget(v string) string {
+	const problem = "folder must be an absolute path such as /mnt/usb, and cannot be a system folder"
+	if !strings.HasPrefix(v, "/") || strings.Contains(v, "..") || !sectionValuePlainPattern.MatchString(v) {
+		return problem
+	}
+	clean := strings.TrimRight(v, "/")
+	if clean == "" {
+		return problem
+	}
+	for _, p := range protectedMountTargets {
+		if clean == p || (p != "/" && strings.HasPrefix(clean, p+"/") && p != "/var" && p != "/tmp") {
+			return problem
+		}
+	}
+	return ""
+}
+
+func validMountDevice(v string) string {
+	if !strings.HasPrefix(v, "/dev/") || !sectionValuePlainPattern.MatchString(v) {
+		return "device must look like /dev/sda1"
+	}
+	return ""
+}
+
+var mountOptionsPattern = regexp.MustCompile(`^[A-Za-z0-9_=,.-]{1,128}$`)
+
+func validMountOptions(v string) string {
+	if !mountOptionsPattern.MatchString(v) {
+		return "options may only hold letters, digits and , = . _ -"
 	}
 	return ""
 }

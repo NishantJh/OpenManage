@@ -1,33 +1,24 @@
 # Live connections
 
-Part of the [docs](../README.md). For the design behind it, see [bandwidth design](../dev/design/bandwidth.md).
+See the connections open on the main router right now, grouped by home device. Nothing is collected in the background and nothing is stored.
 
-## Without OpenManage
+## Where to find it
 
-You would read `/proc/net/nf_conntrack` on the router, or run `conntrack` or `ss` by hand, and guess which home device owns each connection.
+- **Usage** in the sidebar, then the **Live connections** card. Press **Show now**.
 
-## With OpenManage
+## How to use it
 
-Open **Usage**, then the **Live connections** card. Press **Show now**.
+1. Open **Usage** and find the **Live connections** card.
+2. Press **Show now**. The router is read once, on demand.
+3. For connection sizes in bytes, install `nlbwmon` on the main router. Without it, only connection counts show.
 
-## What it does
+## Safety and limits
 
-- **Shows the open connections on the main router right now,** grouped by home device.
-- **Names the service and port** when it can, and shows bytes since each connection opened.
-- **Reads on demand only.** Nothing is collected until you press **Show now**, and nothing is stored.
-- **Admin only.**
+- Main router only. Access points do not have the full connection table.
+- A snapshot, not a graph. The card does not poll.
+- Connections that are offloaded can read low. Flow offloading skips the router's byte counters.
+- The card shows the largest devices and their top destinations, not every connection.
+- Names come from your stored devices and leases. No reverse DNS is used.
+- If no router has been read yet, the card says so. Administrators only.
 
-## Limits
-
-- **The main router only.** It reads the router with the Internet port. Access points do not have the full table.
-- **A snapshot, not a graph.** It shows the connections at the moment you press the button. It does not poll.
-- **Byte sizes need accounting.** If byte accounting is off, only connection counts are shown. Install `nlbwmon` on the main router for sizes.
-- **Offloaded connections may read low.** Flow offloading skips the router's byte counters after setup.
-- **Top rows only.** The card shows the biggest devices and their top destinations, not every connection.
-- **No reverse DNS.** Names come from your stored devices and leases, not from the internet.
-
-## What it never does
-
-- Store the connection table.
-- Poll in the background.
-- Change any setting.
+Design notes: ../dev/design/bandwidth.md

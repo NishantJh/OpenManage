@@ -28,6 +28,7 @@ import SoftwareSources from "../components/SoftwareSources";
 import RoomPresence from "../components/RoomPresence";
 import WifiPage from "../components/WifiPage";
 import GuestWifiPage from "../components/GuestWifiPage";
+import PortForwardingPage from "../components/PortForwardingPage";
 import Ipam from "../components/Ipam";
 import Usage from "../components/Usage";
 import NetworkTopology from "../components/NetworkTopology";
@@ -46,6 +47,10 @@ const headings: Record<PageKey, [string, string]> = {
   guestWifi: [
     "Guest Wi-Fi",
     "Show the QR code for an existing guest network and send it to a chat.",
+  ],
+  portForwarding: [
+    "Port forwarding",
+    "Let something on the internet reach one device on your network. Changes go through review and Undo.",
   ],
   checks: ["Checks", "Scheduled health checks and their history."],
   ipam: [
@@ -325,6 +330,14 @@ export default function PageRouter({
       )}
       {page === "guestWifi" && (
         <GuestWifiPage devices={devices} role={role} simple={simple} onAddRouter={onAddRouter} />
+      )}
+      {page === "portForwarding" && (
+        <PortForwardingPage
+          devices={devices}
+          role={role}
+          simple={simple}
+          onAddRouter={onAddRouter}
+        />
       )}
       {page === "ipam" && <Ipam role={role} simple={simple} onAddRouter={onAddRouter} />}
       {page === "usage" && (

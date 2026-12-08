@@ -67,3 +67,73 @@ func TestValidateSectionValuesDependsAndPorts(t *testing.T) {
 		t.Fatal("expected owner-linked dhcp/host section edit to be refused")
 	}
 }
+
+func TestNamesSectionsValidate(t *testing.T) {
+	dom, ok := LookupSection("dhcp", "domain")
+	if !ok || !dom.CanAdd || !dom.CanDelete {
+		t.Fatal("domain section missing or not editable")
+	}
+	if msg := ValidateSectionValues(dom, map[string]string{"name": "printer.lan", "ip": "192.168.1.20"}); msg != "" {
+		t.Fatalf("valid name refused: %s", msg)
+	}
+	if msg := ValidateSectionValues(dom, map[string]string{"name": "printer.lan", "ip": "nope"}); msg == "" {
+		t.Fatal("bad address accepted")
+	}
+	if msg := ValidateSectionValues(dom, map[string]string{"ip": "192.168.1.20"}); msg == "" {
+		t.Fatal("missing name accepted")
+	}
+	cn, ok := LookupSection("dhcp", "cname")
+	if !ok {
+		t.Fatal("cname section missing")
+	}
+	if msg := ValidateSectionValues(cn, map[string]string{"cname": "nas.lan", "target": "server.lan"}); msg != "" {
+		t.Fatalf("valid alias refused: %s", msg)
+	}
+}
+
+func TestSystemLoggingFields(t *testing.T) {
+	for _, k := range []string{"system.description", "system.log_ip", "system.log_port", "system.log_proto", "system.log_size", "system.conloglevel", "system.cronloglevel", "dhcp.dnsmasq.cachesize", "dhcp.dnsmasq.rebind_protection"} {
+		if _, ok := Lookup(k); !ok {
+			t.Errorf("%s not in catalog", k)
+		}
+	}
+	f, _ := Lookup("system.log_ip")
+	if f.Validate("192.168.1.9") != "" || f.Validate("logs.example.com") != "" {
+		t.Error("valid log host refused")
+	}
+	if f.Validate("bad host!") == "" {
+		t.Error("bad log host accepted")
+	}
+	p, _ := Lookup("system.log_port")
+	if p.Validate("0") == "" || p.Validate("514") != "" {
+		t.Error("log port range wrong")
+	}
+}
+
+func TestMountAndLightSections(t *testing.T) {
+	m, ok := LookupSection("fstab", "mount")
+	if !ok {
+		t.Fatal("mount section missing")
+	}
+	if msg := ValidateSectionValues(m, map[string]string{"target": "/mnt/usb", "uuid": "1234-ABCD", "options": "rw,noatime"}); msg != "" {
+		t.Fatalf("valid mount refused: %s", msg)
+	}
+	for _, bad := range []string{"/", "/overlay", "/etc", "/etc/config", "mnt/usb", "/mnt/../etc", "/rom"} {
+		if ValidateSectionValues(m, map[string]string{"target": bad}) == "" {
+			t.Errorf("target %q accepted", bad)
+		}
+	}
+	if ValidateSectionValues(m, map[string]string{"target": "/mnt/usb", "device": "sda1"}) == "" {
+		t.Error("bad device accepted")
+	}
+	if ValidateSectionOptionValues(m, map[string]string{"target": "/"}) == "" {
+		t.Error("edit to protected target accepted")
+	}
+	l, ok := LookupSection("system", "led")
+	if !ok || l.CanAdd || l.CanDelete {
+		t.Fatal("led section missing or addable")
+	}
+	if msg := ValidateSectionOptionValues(l, map[string]string{"trigger": "none"}); msg != "" {
+		t.Fatalf("light off refused: %s", msg)
+	}
+}

@@ -102,6 +102,8 @@ export default function DeviceSettings({
   onRead,
   initialSchema,
   initialSettings,
+  focus,
+  initialDeviceId,
 }: {
   devices: Device[];
   role: string;
@@ -110,11 +112,17 @@ export default function DeviceSettings({
   onRead?: (read: { at: string; source: string } | null) => void;
   initialSchema?: DeviceSettingsSchema | null;
   initialSettings?: DeviceSettings | null;
+  // "port-forwarding" shows only the port-forward list and the Open a port card, with the
+  // same basket, review and Undo as Device settings (the /port-forwarding page).
+  focus?: "port-forwarding";
+  initialDeviceId?: string;
 }) {
-  const [deviceId, setDeviceId] = useState(deviceFromPath),
+  const [deviceId, setDeviceId] = useState(() => initialDeviceId ?? deviceFromPath()),
     [schema, setSchema] = useState<DeviceSettingsSchema | null>(initialSchema ?? null),
     [settings, setSettings] = useState<DeviceSettings | null>(initialSettings ?? null);
-  const [pageKey, setPageKey] = useState(() => pageFromQuery() || "interfaces"),
+  const [pageKey, setPageKey] = useState(() =>
+      focus ? "firewall" : pageFromQuery() || "interfaces",
+    ),
     [sectionKey, setSectionKey] = useState(""),
     [query, setQuery] = useState(""),
     [reviewOpen, setReviewOpen] = useState(false),
@@ -259,13 +267,14 @@ export default function DeviceSettings({
   const enrolled = useMemo(() => devices.filter((d) => d.has_key), [devices]);
 
   useEffect(() => {
+    if (focus) return;
     const onPop = () => {
       setDeviceId(deviceFromPath());
       setPageKey(pageFromQuery() || "interfaces");
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  }, [focus]);
 
   useEffect(() => {
     setSectionKey("");
@@ -402,7 +411,10 @@ export default function DeviceSettings({
   // Simple mode hides the Raw UCI menu entry and the routes page (L16 is Advanced only);
   // a direct ?page=advanced link still opens it.
   const pages = simple
-    ? allPages.filter((p) => p.key !== "advanced" && p.key !== "routes")
+    ? allPages.filter(
+        (p) =>
+          p.key !== "advanced" && p.key !== "routes" && p.key !== "storage" && p.key !== "lights",
+      )
     : allPages;
   const current = allPages.find((p) => p.key === pageKey) ?? pages[0];
   const selectedDevice = devices.find((d) => d.id === deviceId);
@@ -876,7 +888,40 @@ export default function DeviceSettings({
       {!loadingSchema && !schema && (
         <div className="notice">The settings schema is unavailable.</div>
       )}
-      {schema && (
+      {schema && focus === "port-forwarding" && deviceId && settings && selectedDevice && (
+        <div className="port-forwarding">
+          <OpenPortCard
+            section={
+              allCatalogSections.find((s) => s.package === "firewall" && s.type === "redirect") ??
+              null
+            }
+            deviceId={deviceId}
+            settings={settings}
+            role={role}
+            busy={busy}
+            onQueueOp={queueSectionOp}
+          />
+          {allCatalogSections
+            .filter((s) => s.package === "firewall" && s.type === "redirect")
+            .map((sec) => (
+              <SectionList
+                key={`${sec.package}.${sec.type}`}
+                section={sec}
+                settings={settings}
+                simple={simple}
+                role={role}
+                busy={busy}
+                sectionOps={sectionOps}
+                onQueueOp={queueSectionOp}
+                onRemoveQueuedOp={removeQueuedSectionOp}
+              />
+            ))}
+          {role === "admin" && (
+            <SettingsHistory history={history} busy={busy} onUndo={(id) => void undoBatch(id)} />
+          )}
+        </div>
+      )}
+      {schema && !focus && (
         <div className="settings-layout">
           <nav className="settings-menu" aria-label="Device settings sections">
             {phone ? (
@@ -1257,7 +1302,7 @@ export default function DeviceSettings({
         </div>
       )}
       {!reviewOpen && message && <div className={message.tone}>{message.text}</div>}
-      {role === "admin" && selectedDevice && (
+      {role === "admin" && selectedDevice && !focus && (
         <details className="settings-more">
           <summary>
             <Copy size={16} />{" "}

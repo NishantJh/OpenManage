@@ -1,27 +1,25 @@
-# Addresses (IPAM)
+# Addresses
 
-Part of the [docs](../README.md). For the design behind it, see the [addresses design](../dev/design/addresses.md).
+See every subnet and address across your devices in one list. Each conflict comes with a plain explanation and a fix. You can pin a device to an address with one click.
 
-## Without OpenManage
+## Where to find it
 
-You would read `/tmp/dhcp.leases` on each router, compare the lists by hand, and edit the host sections in `/etc/config/dhcp` one by one.
+- **Addresses** in the sidebar. Tabs: **Overview**, **Addresses**, **Reservations**, **Address plan**, **Automatic**.
+- **Overview > Check my addresses**: one queue of conflicts, DHCP checks and pool advice. It shows one card at a time.
+- **Overview > Find devices (ping sweep)**: lists the devices that answer on your network. Administrators only.
+- **Reservations > Find a free address for me**: a folded card that suggests an address outside the DHCP pool.
 
-## With OpenManage
+## How to use it
 
-You get one list of your subnets and addresses across all your devices. Conflicts are shown with a plain-words fix for each one. Reservations take one click.
+1. Open **Addresses** and read the list. Conflicts show first.
+2. Work through **Check my addresses**. Press **Apply** on a card to make a change. Press **Skip** to hide a card for you, or **Later** to hide it for seven days.
+3. To pin a device, add a reservation on the **Reservations** tab. Nothing is reserved until you add it.
 
-## What it does
+## Safety and limits
 
-- **Shows each device's MAC.** Admins see the full MAC on every row (the same as LuCI); other roles see it partly hidden.
-- **Finds devices with a ping sweep (admin).** The result is a table: address, full MAC (the same as LuCI shows), name if OpenManage knows one, and maker. Other roles never see it.
-- **Lists subnets and addresses.** It keeps the last poll across restarts, so the list is there as soon as OpenManage starts.
-- **Finds conflicts.** A conflict is two devices with the same address. Each conflict comes with an explanation and a suggested fix.
-- **Makes reservations.** You can pin a device to an address, so it always gets the same one.
-- **Cleans up DHCP** and suggests a pool layout.
-- **Gives you one queue.** The **Check my addresses** queue holds everything that needs a look. You can mark an item **Skip** or **Later**.
-- **Optional automatic rules.** These are off by default. When you turn them on, they are rate limited, audited and can be undone. A rule never moves a device that is connected. It acts only after the same finding shows up on two checks, about 5 to 10 minutes apart. Its card says what it last found, or what it is waiting for.
-- **Works without an OpenWrt router.** When the main router is not managed, Addresses shows the networks seen on your access points, including a DHCP-client AP's own /24. The optional ping sweep lists who answers, with names from an imported lease list.
+- Nothing changes until you press **Apply**. Every change can be previewed and undone, the same as [settings](backups-and-settings.md).
+- Automatic rules are off by default. When you turn one on, it is rate limited, audited and can be undone. It acts only after the same finding appears on two checks, about 5 to 10 minutes apart. It never moves a connected device.
+- The ping sweep is read-only. It runs only on a click and only on private networks.
+- Administrators see the full MAC address on each row. Other roles see part of it.
 
-Any change you start is previewed and can be undone, the same as all [settings](backups-and-settings.md).
-
-On the **Reservations** page, **Find a free address for me** is a folded card. Open it to get a suggested address outside the DHCP pool. Nothing is reserved until you add it yourself.
+Design notes: ../dev/design/addresses.md
