@@ -472,7 +472,8 @@ Five commands per hour per chat. Over-limit commands get no reply. The standing 
 
 - `GET /api/devices/{id}/activity`: recent activity for one device.
 - `GET /api/devices/{id}/nrsyncd`: whether `nrsyncd` is installed and running.
-- `GET /api/devices/{id}/status`: the last stored status summary (routes, connections, firewall counters, process count). `POST /api/devices/{id}/status/read` runs a user-started read that refreshes it. Uses fixed commands. Admin and operator.
+- `GET /api/devices/{id}/status`: the last stored status summary (routes, connections, firewall counters, process count). `POST /api/devices/{id}/status/read` runs a user-started read that refreshes it. Uses fixed commands. Admin and operator. The snapshot also lists `services` (init scripts that use rc.common: name, enabled, running, locked).
+- `POST /api/devices/{id}/services`: body `{"name","action"}` with action `start`, `stop`, `restart`, `reload`, `enable` or `disable`. Admin only. Audited before it runs, refused while the device is busy, rate limited. `network`, `dropbear` and boot scripts refuse stop, restart and disable; `firewall` refuses stop and disable. Returns the service state read back from the device.
 - `POST /api/devices/{id}/status/logs`: one scrubbed, capped read of the system or kernel log (`{kind, search, level, lines}`, up to 500 lines). Never stored. Admin, and operators only when `logs_for_operators` is on.
 - `GET /api/status/settings`, `PUT /api/status/settings`: the global `logs_for_operators` setting. Any role reads it. Admin writes it. Audited.
 - `GET /api/settings/best-practice`: best-practice checks from stored snapshots. Admin.

@@ -65,6 +65,11 @@ type CatalogSection struct {
 	Options   []CatalogOption `json:"options"`
 }
 
+var ip6hintPattern = regexp.MustCompile(`^[0-9a-fA-F]{1,8}$`)
+
+// ZoneNamePattern is what a firewall zone name may be: short, so fw4 can build its chain names.
+var ZoneNamePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,10}$`)
+
 var sectionList = []CatalogSection{
 	{
 		Page:      "firewall",
@@ -293,6 +298,100 @@ var sectionList = []CatalogSection{
 		OwnerLink: &OwnerLink{Label: "Manage in Connections", Path: "/network/plan", Help: "Configure VLANs and port mappings under Connections."},
 	},
 	{
+		Page:      "firewall",
+		Package:   "firewall",
+		Type:      "zone",
+		Label:     "Zones",
+		Singular:  "zone",
+		Help:      "A zone groups networks that share firewall rules. Each network belongs to one zone. The zone OpenManage manages this device through must keep letting it in.",
+		CanAdd:    true,
+		CanDelete: true,
+		TitleFrom: "name",
+		Level:     "advanced",
+		Options: []CatalogOption{
+			{
+				Name:        "name",
+				Label:       "Name",
+				Help:        "Short name, for example guest. Up to 11 letters, digits, dash or underscore.",
+				Kind:        KindString,
+				Required:    true,
+				Placeholder: "guest",
+				Level:       "advanced",
+				Restart:     "service",
+				Check: func(v string) string {
+					if !ZoneNamePattern.MatchString(v) {
+						return "zone name must start with a letter and be 1 to 11 letters, digits, dash or underscore"
+					}
+					return ""
+				},
+			},
+			{
+				Name:        "network",
+				Label:       "Networks in this zone",
+				Help:        "Network names separated by spaces, for example lan guest. A network can be in one zone only.",
+				Kind:        KindString,
+				Placeholder: "lan",
+				Level:       "advanced",
+				Restart:     "service",
+			},
+			{
+				Name:    "input",
+				Label:   "Traffic to this device",
+				Help:    "What happens to traffic from this zone aimed at the device itself.",
+				Kind:    KindEnum,
+				Options: []string{"ACCEPT", "REJECT", "DROP"},
+				Words:   map[string]string{"ACCEPT": "Allow", "REJECT": "Refuse (tell the sender)", "DROP": "Drop quietly"},
+				Default: "REJECT",
+				Level:   "advanced",
+				Restart: "service",
+			},
+			{
+				Name:    "output",
+				Label:   "Traffic from this device",
+				Help:    "What happens to traffic the device sends into this zone.",
+				Kind:    KindEnum,
+				Options: []string{"ACCEPT", "REJECT", "DROP"},
+				Words:   map[string]string{"ACCEPT": "Allow", "REJECT": "Refuse (tell the sender)", "DROP": "Drop quietly"},
+				Default: "ACCEPT",
+				Level:   "advanced",
+				Restart: "service",
+			},
+			{
+				Name:    "forward",
+				Label:   "Traffic between networks in this zone",
+				Help:    "What happens to traffic that goes from one network of this zone to another.",
+				Kind:    KindEnum,
+				Options: []string{"ACCEPT", "REJECT", "DROP"},
+				Words:   map[string]string{"ACCEPT": "Allow", "REJECT": "Refuse (tell the sender)", "DROP": "Drop quietly"},
+				Default: "REJECT",
+				Level:   "advanced",
+				Restart: "service",
+			},
+			{
+				Name:    "masq",
+				Label:   "Share one internet address (NAT)",
+				Help:    "On for the zone that faces the internet.",
+				Kind:    KindBool,
+				Default: "0",
+				Options: []string{"0", "1"},
+				Words:   map[string]string{"0": "No", "1": "Yes"},
+				Level:   "advanced",
+				Restart: "service",
+			},
+			{
+				Name:    "mtu_fix",
+				Label:   "Fix packet size (MSS clamping)",
+				Help:    "On for the zone that faces the internet when some sites hang.",
+				Kind:    KindBool,
+				Default: "0",
+				Options: []string{"0", "1"},
+				Words:   map[string]string{"0": "No", "1": "Yes"},
+				Level:   "expert",
+				Restart: "service",
+			},
+		},
+	},
+	{
 		Page:      "interfaces",
 		Package:   "network",
 		Type:      "interface",
@@ -312,8 +411,8 @@ var sectionList = []CatalogSection{
 				Help:     "Static: you choose the address. DHCP: another device gives it. PPPoE: internet login (set the password in the guided setup). Unmanaged: the device leaves it alone.",
 				Kind:     KindEnum,
 				Required: true,
-				Options:  []string{"static", "dhcp", "pppoe", "none"},
-				Words:    map[string]string{"static": "Fixed address", "dhcp": "From a DHCP server", "pppoe": "PPPoE login", "none": "Unmanaged"},
+				Options:  []string{"static", "dhcp", "dhcpv6", "pppoe", "none"},
+				Words:    map[string]string{"static": "Fixed address", "dhcp": "From a DHCP server", "dhcpv6": "IPv6 from the provider", "pppoe": "PPPoE login", "none": "Unmanaged"},
 				Default:  "static",
 				Level:    "advanced",
 				Restart:  "interface",
@@ -352,6 +451,71 @@ var sectionList = []CatalogSection{
 				Help:    "The password is never entered here.",
 				Kind:    KindString,
 				Depends: []DependsCond{{Option: "proto", In: []string{"pppoe"}}},
+				Level:   "advanced",
+				Restart: "interface",
+			},
+			{
+				Name:    "ip6assign",
+				Label:   "IPv6 prefix to hand out",
+				Help:    "Size of the IPv6 block this network gets from the provider's prefix, for example 64. Leave empty for no IPv6 on this network.",
+				Kind:    KindInt,
+				Min:     intPtr(1),
+				Max:     intPtr(64),
+				Level:   "advanced",
+				Restart: "interface",
+			},
+			{
+				Name:        "ip6hint",
+				Label:       "IPv6 subnet number",
+				Help:        "Hexadecimal number that picks which block of the prefix this network uses, for example 1a.",
+				Kind:        KindString,
+				Placeholder: "1a",
+				Level:       "expert",
+				Restart:     "interface",
+				Check: func(v string) string {
+					if !ip6hintPattern.MatchString(v) {
+						return "IPv6 subnet number must be 1 to 8 hexadecimal digits"
+					}
+					return ""
+				},
+			},
+			{
+				Name:    "ip6addr",
+				Label:   "IPv6 address",
+				Help:    "Fixed IPv6 address with prefix, for example 2001:db8::1/64.",
+				Kind:    "ipv6cidr",
+				Depends: []DependsCond{{Option: "proto", In: []string{"static"}}},
+				Level:   "advanced",
+				Restart: "interface",
+			},
+			{
+				Name:    "ip6gw",
+				Label:   "IPv6 gateway",
+				Help:    "Next hop for a fixed-address network.",
+				Kind:    "ipv6",
+				Depends: []DependsCond{{Option: "proto", In: []string{"static"}}},
+				Level:   "advanced",
+				Restart: "interface",
+			},
+			{
+				Name:    "reqprefix",
+				Label:   "IPv6 prefix to ask for",
+				Help:    "auto lets the provider decide; no asks for none; a number asks for that prefix size.",
+				Kind:    KindEnum,
+				Options: []string{"auto", "no", "48", "52", "56", "60", "62", "64"},
+				Words:   map[string]string{"auto": "Provider decides", "no": "None"},
+				Depends: []DependsCond{{Option: "proto", In: []string{"dhcpv6"}}},
+				Level:   "advanced",
+				Restart: "interface",
+			},
+			{
+				Name:    "reqaddress",
+				Label:   "IPv6 address request",
+				Help:    "try asks for an address and goes on without one; force needs one; none asks for none.",
+				Kind:    KindEnum,
+				Options: []string{"try", "force", "none"},
+				Words:   map[string]string{"try": "Ask, go on without", "force": "Must get one", "none": "Do not ask"},
+				Depends: []DependsCond{{Option: "proto", In: []string{"dhcpv6"}}},
 				Level:   "advanced",
 				Restart: "interface",
 			},
@@ -1000,6 +1164,10 @@ func validateCatalogOptionValue(opt CatalogOption, v string) string {
 	case "ipv6":
 		if ip := net.ParseIP(v); ip == nil || ip.To4() != nil {
 			return opt.Label + " must be a valid IPv6 address"
+		}
+	case "ipv6cidr":
+		if ip, _, err := net.ParseCIDR(v); err != nil || ip.To4() != nil {
+			return opt.Label + " must be an IPv6 address with prefix (for example 2001:db8::1/64)"
 		}
 	case "cidr":
 		if _, _, err := net.ParseCIDR(v); err != nil {

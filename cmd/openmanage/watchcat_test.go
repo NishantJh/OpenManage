@@ -139,6 +139,12 @@ func TestWatchcatAdminOnlyAndAttention(t *testing.T) {
 	}
 }
 
+func TestUPnPRecordClass(t *testing.T) {
+	if cat, ent := recordClass("upnpd", "upnpd"); cat != "services" || ent != "upnp" {
+		t.Fatalf("upnpd class = %s / %s", cat, ent)
+	}
+}
+
 func TestDDNSRecordClass(t *testing.T) {
 	if cat, ent := recordClass("ddns", "service"); cat != "services" || ent != "ddns" {
 		t.Fatalf("ddns class = %s / %s", cat, ent)

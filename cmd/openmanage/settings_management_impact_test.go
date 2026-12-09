@@ -161,3 +161,95 @@ func TestNetworkSectionGuard(t *testing.T) {
 		}
 	}
 }
+
+func TestFirewallZoneGuard(t *testing.T) {
+	cfg := impactFixture("router")
+	cfg["network.guest"], cfg["network.guest.proto"] = "interface", "none"
+	cfg["firewall.fw1"], cfg["firewall.fw1.src"], cfg["firewall.fw1.dest"] = "forwarding", "lan", "wan"
+	zadd := func(id string, vals map[string]string) configBatchItem {
+		return configBatchItem{Op: "add_section", Config: "firewall", Section: id, SectionType: "zone", Values: vals}
+	}
+	zdel := func(sec string) configBatchItem {
+		return configBatchItem{Op: "delete_section", Config: "firewall", Section: sec, SectionType: "zone"}
+	}
+	for _, c := range []struct {
+		name  string
+		items []configBatchItem
+		want  string
+	}{
+		{"add a zone for a free network", []configBatchItem{zadd("zg", map[string]string{"name": "guest", "network": "guest", "input": "REJECT"})}, ""},
+		{"bad name", []configBatchItem{zadd("zg", map[string]string{"name": "1 bad zone name!", "network": "guest"})}, "short name"},
+		{"duplicate name", []configBatchItem{zadd("zg", map[string]string{"name": "lan"})}, "already has a firewall zone"},
+		{"unknown network", []configBatchItem{zadd("zg", map[string]string{"name": "guest", "network": "nope"})}, "does not have"},
+		{"network already in a zone", []configBatchItem{zadd("zg", map[string]string{"name": "guest", "network": "wan"})}, "two zones"},
+		{"move a network between zones in one batch", []configBatchItem{
+			edit("firewall", "zw", "zone", "network", ""),
+			zadd("zg", map[string]string{"name": "guest", "network": "wan"})}, ""},
+		{"delete zone with forwarding", []configBatchItem{zdel("zw")}, "still used"},
+		{"delete the management zone", []configBatchItem{zdel("zl")}, "block SSH"},
+		{"rename zone with forwarding", []configBatchItem{edit("firewall", "zl", "zone", "name", "home")}, "cannot be renamed"},
+		{"close the management zone", []configBatchItem{edit("firewall", "zl", "zone", "input", "REJECT")}, "block SSH"},
+	} {
+		got := managementImpact(cfg, c.items, "192.168.2.1", nil)
+		if (c.want == "") != (got.Refuse == "") || !strings.Contains(got.Refuse, c.want) {
+			t.Errorf("%s: refuse %q, want %q", c.name, got.Refuse, c.want)
+		}
+	}
+}
+
+// A stored export names an anonymous section by position, a section operation by the real
+// cfgXXXXXX ID. The zone guards must see the existing zones through the real IDs.
+func TestFirewallZoneGuardAnonymousSections(t *testing.T) {
+	cfg := impactFixture("router")
+	for k := range cfg {
+		if strings.HasPrefix(k, "firewall.") {
+			delete(cfg, k)
+		}
+	}
+	cfg["network.wan6"], cfg["network.wan6.proto"] = "interface", "dhcpv6"
+	cfg["firewall.@zone[0]"], cfg["firewall.@zone[0].name"] = "zone", "lan"
+	cfg["firewall.@zone[0].network"], cfg["firewall.@zone[0].input"] = "lan", "ACCEPT"
+	cfg["firewall.@zone[1]"], cfg["firewall.@zone[1].name"] = "zone", "wan"
+	cfg["firewall.@zone[1].network"], cfg["firewall.@zone[1].input"] = "wan wan6", "REJECT"
+	cfg["firewall.@forwarding[0]"], cfg["firewall.@forwarding[0].src"], cfg["firewall.@forwarding[0].dest"] = "forwarding", "lan", "wan"
+	live := map[string][]uciConfigSection{"firewall": {
+		{ID: "cfg03dc81", Type: "zone", Anonymous: true},
+		{ID: "cfg04dc81", Type: "zone", Anonymous: true},
+		{ID: "cfg05dc81", Type: "forwarding", Anonymous: true},
+	}}
+	run := func(items ...configBatchItem) string {
+		return managementImpact(cfg, positionalSectionItems(items, live), "192.168.2.1", nil).Refuse
+	}
+	if got := run(configBatchItem{Op: "delete_section", Config: "firewall", Section: "cfg04dc81", SectionType: "zone"}); !strings.Contains(got, "still used") {
+		t.Errorf("delete wan zone: %q", got)
+	}
+	if got := run(edit("firewall", "cfg04dc81", "zone", "name", "outside")); !strings.Contains(got, "cannot be renamed") {
+		t.Errorf("rename wan zone: %q", got)
+	}
+	if got := run(edit("firewall", "cfg04dc81", "zone", "network", "wan wan6 lan")); got == "" {
+		t.Errorf("lan in two zones: %q", got)
+	}
+	if got := run(edit("firewall", "cfg03dc81", "zone", "input", "REJECT")); !strings.Contains(got, "block SSH") {
+		t.Errorf("lan input refuse: %q", got)
+	}
+	if got := run(edit("firewall", "cfg04dc81", "zone", "mtu_fix", "1")); got != "" {
+		t.Errorf("harmless edit refused: %q", got)
+	}
+}
+
+func TestSameSectionValue(t *testing.T) {
+	for _, c := range []struct {
+		opt, want, got string
+		ok             bool
+	}{
+		{"network", "wan wan6", "wan\nwan6", true},
+		{"network", "wan", "wan\nwan6", false},
+		{"ports", "lan1 lan2", "lan1\nlan2", true},
+		{"name", "a", "a", true},
+		{"name", "a", "b", false},
+	} {
+		if sameSectionValue(c.opt, c.want, c.got) != c.ok {
+			t.Errorf("%+v", c)
+		}
+	}
+}

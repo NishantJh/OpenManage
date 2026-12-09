@@ -581,6 +581,15 @@ let roamingApplied = false;
 let demoStatusSettings: T.StatusSettings = { logs_for_operators: false };
 let demoStatus: T.DeviceStatusSnapshot = {
   read_at: now(),
+  services: [
+    { name: "dnsmasq", enabled: true, running: true, locked: false },
+    { name: "dropbear", enabled: true, running: true, locked: true },
+    { name: "firewall", enabled: true, running: true, locked: false },
+    { name: "network", enabled: true, running: true, locked: true },
+    { name: "odhcpd", enabled: true, running: true, locked: false },
+    { name: "sqm", enabled: false, running: false, locked: false },
+    { name: "uhttpd", enabled: true, running: true, locked: false },
+  ],
   routes: [
     {
       family: "ipv4",
@@ -1595,6 +1604,19 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
               { name: "dns", value: "192.168.1.1", secret: false },
             ],
           },
+          ...(d?.role === "router"
+            ? [
+                {
+                  name: "wan",
+                  type: "interface",
+                  options: [
+                    { name: "proto", value: "pppoe", secret: false },
+                    { name: "username", value: "home@provider.example", secret: false },
+                    { name: "device", value: "wan", secret: false },
+                  ],
+                },
+              ]
+            : []),
           {
             name: "guest",
             type: "interface",
@@ -1756,6 +1778,7 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
             type: "zone",
             options: [
               { name: "name", value: "lan", secret: false },
+              { name: "network", value: "lan", secret: false },
               { name: "input", value: "REJECT", secret: false },
               { name: "output", value: "ACCEPT", secret: false },
               { name: "forward", value: "REJECT", secret: false },
@@ -1766,7 +1789,9 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
             type: "zone",
             options: [
               { name: "name", value: "wan", secret: false },
+              { name: "network", value: "wan wan6", secret: false },
               { name: "input", value: "DROP", secret: false },
+              { name: "masq", value: "1", secret: false },
               { name: "output", value: "ACCEPT", secret: false },
               { name: "forward", value: "DROP", secret: false },
             ],
@@ -1811,6 +1836,28 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
           },
         ],
       },
+      ...(d?.role === "router"
+        ? {
+            upnpd: {
+              version: "1",
+              sections: [
+                {
+                  name: "config",
+                  type: "upnpd",
+                  options: [
+                    { name: "enabled", value: "0", secret: false },
+                    { name: "enable_upnp", value: "1", secret: false },
+                    { name: "enable_natpmp", value: "1", secret: false },
+                    { name: "secure_mode", value: "1", secret: false },
+                    { name: "log_output", value: "0", secret: false },
+                    { name: "internal_iface", value: "lan", secret: false },
+                    { name: "port", value: "5000", secret: false },
+                  ],
+                },
+              ],
+            },
+          }
+        : {}),
       ...(demoHas("ob5-tuner") && d?.role === "router"
         ? {
             sqm: {
@@ -1889,7 +1936,7 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
         config: "network",
         section: "lan",
         option: "proto",
-        options: ["static", "dhcp", "pppoe", "none"],
+        options: ["static", "dhcp", "dhcpv6", "pppoe", "none"],
       },
       {
         key: "network.lan.device",
@@ -4132,6 +4179,107 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
                 },
               ]
             : []),
+          ...[
+            {
+              key: "upnp",
+              label: "UPnP and NAT-PMP",
+              group: "Network",
+              packages: ["upnpd"],
+              fields: [
+                {
+                  key: "upnpd.config.enabled",
+                  label: "UPnP service on",
+                  kind: "bool",
+                  editable: true,
+                  unlock_required: false,
+                  secret: false,
+                  risk: "disruptive",
+                  help: "Let games and apps on your network open ports on this device by themselves. Leave off unless a program needs it.",
+                  config: "upnpd",
+                  section: "@upnpd[0]",
+                  option: "enabled",
+                },
+                {
+                  key: "upnpd.config.enable_upnp",
+                  label: "Allow UPnP",
+                  kind: "bool",
+                  editable: true,
+                  unlock_required: false,
+                  secret: false,
+                  risk: "disruptive",
+                  help: "Answer UPnP requests (used by most games and consoles).",
+                  config: "upnpd",
+                  section: "@upnpd[0]",
+                  option: "enable_upnp",
+                },
+                {
+                  key: "upnpd.config.enable_natpmp",
+                  label: "Allow NAT-PMP",
+                  kind: "bool",
+                  editable: true,
+                  unlock_required: false,
+                  secret: false,
+                  risk: "disruptive",
+                  help: "Answer NAT-PMP and PCP requests (used by some Apple and torrent apps).",
+                  config: "upnpd",
+                  section: "@upnpd[0]",
+                  option: "enable_natpmp",
+                },
+                {
+                  key: "upnpd.config.secure_mode",
+                  label: "Secure mode",
+                  kind: "bool",
+                  editable: true,
+                  unlock_required: false,
+                  secret: false,
+                  risk: "disruptive",
+                  help: "Keep on: a computer may then only open ports that lead to itself. Off lets any program forward ports to any device.",
+                  config: "upnpd",
+                  section: "@upnpd[0]",
+                  option: "secure_mode",
+                },
+                {
+                  key: "upnpd.config.log_output",
+                  label: "Write to log",
+                  kind: "bool",
+                  editable: true,
+                  unlock_required: false,
+                  secret: false,
+                  risk: "safe",
+                  help: "Add each opened or closed port to the system log.",
+                  config: "upnpd",
+                  section: "@upnpd[0]",
+                  option: "log_output",
+                },
+                {
+                  key: "upnpd.config.internal_iface",
+                  label: "Network it serves",
+                  kind: "string",
+                  editable: true,
+                  unlock_required: false,
+                  secret: false,
+                  risk: "disruptive",
+                  help: "The local network UPnP answers on, usually lan. Never an internet-side network.",
+                  config: "upnpd",
+                  section: "@upnpd[0]",
+                  option: "internal_iface",
+                },
+                {
+                  key: "upnpd.config.port",
+                  label: "Service port",
+                  kind: "int",
+                  editable: true,
+                  unlock_required: false,
+                  secret: false,
+                  risk: "disruptive",
+                  help: "Port the UPnP service listens on. 5000 is usual.",
+                  config: "upnpd",
+                  section: "@upnpd[0]",
+                  option: "port",
+                },
+              ],
+            },
+          ],
           { key: "software", label: "Software", group: "Software", packages: [], fields: [] },
           { key: "advanced", label: "Raw UCI", group: "Advanced", packages: [], fields: [] },
           ...(demoHas("ob4-sqm") && !demoHas("ob5-tuner")
@@ -4530,6 +4678,96 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             options: [],
           },
           {
+            page: "firewall",
+            package: "firewall",
+            type: "zone",
+            label: "Zones",
+            singular: "zone",
+            help: "A zone groups networks that share firewall rules. Each network belongs to one zone. The zone OpenManage manages this device through must keep letting it in.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "name",
+            level: "advanced",
+            options: [
+              {
+                name: "name",
+                label: "Name",
+                help: "Short name, for example guest. Up to 11 letters, digits, dash or underscore.",
+                kind: "string",
+                required: true,
+                placeholder: "guest",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "network",
+                label: "Networks in this zone",
+                help: "Network names separated by spaces, for example lan guest. A network can be in one zone only.",
+                kind: "string",
+                placeholder: "lan",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "input",
+                label: "Traffic to this device",
+                help: "What happens to traffic from this zone aimed at the device itself.",
+                kind: "enum",
+                options: ["ACCEPT", "REJECT", "DROP"],
+                words: {
+                  ACCEPT: "Allow",
+                  REJECT: "Refuse (tell the sender)",
+                  DROP: "Drop quietly",
+                },
+                default: "REJECT",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "output",
+                label: "Traffic from this device",
+                help: "What happens to traffic the device sends into this zone.",
+                kind: "enum",
+                options: ["ACCEPT", "REJECT", "DROP"],
+                words: {
+                  ACCEPT: "Allow",
+                  REJECT: "Refuse (tell the sender)",
+                  DROP: "Drop quietly",
+                },
+                default: "ACCEPT",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "forward",
+                label: "Traffic between networks in this zone",
+                help: "What happens to traffic that goes from one network of this zone to another.",
+                kind: "enum",
+                options: ["ACCEPT", "REJECT", "DROP"],
+                words: {
+                  ACCEPT: "Allow",
+                  REJECT: "Refuse (tell the sender)",
+                  DROP: "Drop quietly",
+                },
+                default: "REJECT",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "masq",
+                label: "Share one internet address (NAT)",
+                help: "On for the zone that faces the internet.",
+                kind: "enum",
+                options: ["0", "1"],
+                words: { "0": "No", "1": "Yes" },
+                default: "0",
+                level: "advanced",
+                restart: "service",
+              },
+            ],
+          },
+          {
             page: "interfaces",
             package: "network",
             type: "interface",
@@ -4593,6 +4831,36 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
                 help: "The password is never entered here.",
                 kind: "string",
                 depends: [{ option: "proto", in: ["pppoe"] }],
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "ip6assign",
+                label: "IPv6 prefix to hand out",
+                help: "Size of the IPv6 block this network gets from the provider's prefix, for example 64. Leave empty for no IPv6 on this network.",
+                kind: "int",
+                min: 1,
+                max: 64,
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "ip6addr",
+                label: "IPv6 address",
+                help: "Fixed IPv6 address with prefix, for example 2001:db8::1/64.",
+                kind: "ipv6cidr",
+                depends: [{ option: "proto", in: ["static"] }],
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "reqprefix",
+                label: "IPv6 prefix to ask for",
+                help: "auto lets the provider decide; no asks for none; a number asks for that prefix size.",
+                kind: "enum",
+                options: ["auto", "no", "48", "52", "56", "60", "62", "64"],
+                words: { auto: "Provider decides", no: "None" },
+                depends: [{ option: "proto", in: ["dhcpv6"] }],
                 level: "advanced",
                 restart: "interface",
               },
@@ -7816,6 +8084,23 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   if (m && method === "POST") {
     demoStatus = { ...demoStatus, read_at: now() };
     return [200, demoStatus];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/services$/);
+  if (m && method === "POST") {
+    const row = demoStatus.services.find((x) => x.name === body?.name);
+    if (!row) return [400, { error: "that is not a valid service name" }];
+    if (row.locked && ["stop", "restart", "disable"].includes(body?.action))
+      return [400, { error: row.name + " carries the link OpenManage uses." }];
+    const next = { ...row };
+    if (body?.action === "start" || body?.action === "restart") next.running = true;
+    if (body?.action === "stop") next.running = false;
+    if (body?.action === "enable") next.enabled = true;
+    if (body?.action === "disable") next.enabled = false;
+    demoStatus = {
+      ...demoStatus,
+      services: demoStatus.services.map((x) => (x.name === row.name ? next : x)),
+    };
+    return [200, { name: row.name, action: body?.action, service: next }];
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/status\/logs$/);
   if (m && method === "POST")

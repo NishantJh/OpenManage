@@ -138,6 +138,39 @@ func TestMountAndLightSections(t *testing.T) {
 	}
 }
 
+func TestZoneAndIPv6Options(t *testing.T) {
+	zone, ok := LookupSection("firewall", "zone")
+	if !ok || !zone.CanAdd || !zone.CanDelete {
+		t.Fatal("zone section missing")
+	}
+	if msg := ValidateSectionValues(zone, map[string]string{"name": "guest", "network": "guest", "input": "REJECT"}); msg != "" {
+		t.Fatalf("valid zone: %s", msg)
+	}
+	if msg := ValidateSectionValues(zone, map[string]string{"name": "this-name-is-too-long"}); msg == "" {
+		t.Fatal("long zone name accepted")
+	}
+	if msg := ValidateSectionValues(zone, map[string]string{"input": "ACCEPT"}); msg == "" {
+		t.Fatal("zone without name accepted")
+	}
+	iface, _ := LookupSection("network", "interface")
+	for _, c := range []struct {
+		vals map[string]string
+		ok   bool
+	}{
+		{map[string]string{"proto": "dhcpv6", "reqprefix": "56", "reqaddress": "try"}, true},
+		{map[string]string{"proto": "static", "ipaddr": "192.168.5.1/24", "ip6addr": "2001:db8::1/64"}, true},
+		{map[string]string{"proto": "static", "ipaddr": "192.168.5.1/24", "ip6addr": "192.168.1.1/24"}, false},
+		{map[string]string{"proto": "none", "ip6assign": "64", "ip6hint": "1a"}, true},
+		{map[string]string{"proto": "none", "ip6assign": "65"}, false},
+		{map[string]string{"proto": "none", "ip6hint": "xyz"}, false},
+		{map[string]string{"proto": "static", "ipaddr": "192.168.5.1/24", "reqprefix": "56"}, false},
+	} {
+		if got := ValidateSectionValues(iface, c.vals) == ""; got != c.ok {
+			t.Errorf("%v: ok=%v want %v", c.vals, got, c.ok)
+		}
+	}
+}
+
 func TestDDNSSection(t *testing.T) {
 	sec, ok := LookupSection("ddns", "service")
 	if !ok || !sec.CanAdd || !sec.CanDelete {

@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/NishantJh/OpenManage/cmd/openmanage/settingscatalog"
 )
 
 // L4: the computed lockout check. managementImpact reads the device's live configuration
@@ -52,6 +54,10 @@ func managementImpact(cfg uciConfig, items []configBatchItem, address string, ta
 	post := lockoutFacts(after, address, before.ifaces)
 
 	if msg := lockoutRefusal(before, post); msg != "" {
+		res.Refuse = msg
+		return res
+	}
+	if msg := firewallZoneGuard(cfg, after, items); msg != "" {
 		res.Refuse = msg
 		return res
 	}
@@ -771,6 +777,103 @@ func interfaceInUse(cfg uciConfig, name string) string {
 		case "dropbear":
 			if has(cfg[path+".Interface"]) {
 				return "SSH"
+			}
+		}
+	}
+	return ""
+}
+
+// firewallZoneGuard (L17) judges adding, editing and deleting firewall zones: a valid unique
+// name, only networks that exist, each network in one zone, and no deleting or renaming a
+// zone that forwardings, rules or redirects still name. Whether the management network keeps
+// its SSH access is judged by the lockout check on the same after-state.
+func firewallZoneGuard(before, after uciConfig, items []configBatchItem) string {
+	touched := map[string]bool{}
+	for i, it := range items {
+		if !isSectionOpItem(it) || it.Config != "firewall" || it.SectionType != "zone" || it.Op == "reorder" {
+			continue
+		}
+		id := it.Section
+		if it.Op == "add_section" {
+			id = it.CreatedSection
+			if id == "" {
+				id = "new" + strconv.Itoa(i)
+			}
+		}
+		oldName := before["firewall."+it.Section+".name"]
+		if it.Op == "delete_section" {
+			if who := zoneInUse(before, oldName); who != "" {
+				return "zone " + oldName + " is still used by " + who + "; remove that first"
+			}
+			continue
+		}
+		if it.Op == "edit_section" {
+			if nn, ok := it.Values["name"]; ok && nn != oldName {
+				if who := zoneInUse(before, oldName); who != "" {
+					return "zone " + oldName + " is still used by " + who + "; a zone with rules cannot be renamed here"
+				}
+			}
+		}
+		touched[id] = true
+		if name := after["firewall."+id+".name"]; !settingscatalog.ZoneNamePattern.MatchString(name) {
+			return "give the zone a short name: a letter, then up to 10 letters, digits, dash or underscore"
+		}
+	}
+	if len(touched) == 0 {
+		return ""
+	}
+	owner := map[string]string{}
+	names := map[string]string{}
+	var ids []string
+	for path, typ := range after {
+		if parts := strings.Split(path, "."); len(parts) == 2 && parts[0] == "firewall" && typ == "zone" {
+			ids = append(ids, parts[1])
+		}
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		path := "firewall." + id
+		name := after[path+".name"]
+		if other, dup := names[name]; dup && name != "" && (touched[id] || touched[other]) {
+			return "this device already has a firewall zone called " + name
+		}
+		names[name] = id
+		for _, n := range strings.Fields(after[path+".network"]) {
+			if touched[id] && after["network."+n] != "interface" {
+				return "zone " + name + " lists network " + n + ", which this device does not have"
+			}
+			if prev, dup := owner[n]; dup && (touched[id] || touched[prev]) {
+				return "network " + n + " would be in two zones (" + after["firewall."+prev+".name"] + " and " + name + "); a network belongs to one zone"
+			}
+			owner[n] = id
+		}
+	}
+	return ""
+}
+
+// zoneInUse says what still refers to a zone by name, in plain words, or "".
+func zoneInUse(cfg uciConfig, name string) string {
+	if name == "" {
+		return ""
+	}
+	var paths []string
+	for path := range cfg {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	for _, path := range paths {
+		parts := strings.Split(path, ".")
+		if len(parts) != 2 || parts[0] != "firewall" {
+			continue
+		}
+		switch cfg[path] {
+		case "forwarding":
+			if cfg[path+".src"] == name || cfg[path+".dest"] == name {
+				return "a forwarding between zones"
+			}
+		case "rule", "redirect", "nat":
+			if cfg[path+".src"] == name || cfg[path+".dest"] == name {
+				return "a firewall rule"
 			}
 		}
 	}
