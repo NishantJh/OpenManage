@@ -7678,3 +7678,230 @@ progress.easy-spinner:indeterminate {
   font-size: 12px;
   color: var(--muted);
 }
+
+/* Infrastructure map (Topology, Infrastructure tab) */
+.infra-tabs {
+  margin-bottom: 10px;
+}
+.infra {
+  display: grid;
+  gap: 10px;
+}
+.infra-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.infra-find {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 420px;
+}
+.infra-body {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.infra-body.no-filters {
+  grid-template-columns: minmax(0, 1fr);
+}
+.infra-side {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.infra-side h4 {
+  margin: 0 0 8px;
+  font-size: var(--fs-label);
+  color: var(--muted);
+  font-weight: var(--fw-semibold);
+}
+.infra-side section {
+  display: grid;
+  gap: 4px;
+}
+.infra-ports {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.infra-port {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 8px 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-micro);
+  cursor: pointer;
+}
+.infra-port small {
+  color: var(--muted);
+}
+.infra-port span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.infra-port:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.infra-port.is-hidden {
+  opacity: 0.45;
+}
+.infra-port.tier-off {
+  color: var(--faint);
+}
+.infra-port.tier-slow {
+  background: var(--orange-soft);
+  color: var(--warn-ink);
+}
+.infra-port.tier-gig {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+.infra-port.tier-fast {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+.infra-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  font-size: var(--fs-small);
+}
+.infra-log time {
+  color: var(--muted);
+}
+.infra-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.infra-canvas {
+  position: relative;
+  height: min(70vh, 640px);
+  min-height: 320px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.infra:fullscreen,
+.infra-canvas:fullscreen {
+  background: var(--bg);
+}
+.infra-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.infra-svg:active {
+  cursor: grabbing;
+}
+.infra-edge {
+  fill: none;
+  stroke-width: 2;
+  opacity: 0.7;
+}
+.infra-edge-label,
+.infra-sub {
+  font-size: 12.5px;
+  fill: var(--muted);
+}
+.infra-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  fill: var(--text);
+}
+.infra-warn {
+  font-size: 12.5px;
+  font-weight: 600;
+  fill: var(--warn-ink);
+}
+.infra-hit {
+  fill: transparent;
+  stroke: transparent;
+}
+.infra-node.is-link {
+  cursor: pointer;
+}
+.infra-node.is-link:hover .infra-hit,
+.infra-node:focus-visible .infra-hit,
+.infra-node.is-hit .infra-hit {
+  stroke: var(--primary);
+}
+.infra-node:focus-visible,
+.infra-chip:focus-visible {
+  outline: var(--focus-outline);
+}
+.infra-chip {
+  cursor: pointer;
+  color: #fff;
+}
+.infra-chip circle {
+  fill: var(--primary);
+}
+@media (max-width: 760px) {
+  .infra-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .infra-canvas {
+    height: 60vh;
+  }
+}
+.infra-edge.is-dashed {
+  stroke-dasharray: 5 5;
+}
+.infra-edge.is-unsure {
+  stroke: var(--muted);
+  stroke-dasharray: 5 5;
+}
+.infra-edge.is-off {
+  stroke: var(--faint);
+  stroke-dasharray: 5 5;
+}
+.infra-edge {
+  stroke: var(--primary);
+}
+.infra-globe,
+.infra-icon.tier-gig {
+  color: var(--primary);
+}
+.infra-icon.tier-off {
+  color: var(--faint);
+}
+.infra-icon.tier-slow {
+  color: var(--orange);
+}
+.infra-icon.tier-fast {
+  color: var(--ok);
+}
+.infra-port.ui-btn {
+  display: grid;
+  flex-direction: column;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 2px;
+  height: auto;
+  min-height: 62px;
+  padding: 8px 4px;
+  white-space: normal;
+}

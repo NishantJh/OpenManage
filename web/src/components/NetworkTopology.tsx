@@ -24,6 +24,7 @@ import {
   Disclosure,
   EmptyState,
   Field,
+  Segmented,
   Select,
   StatusPill,
   TextInput,
@@ -31,6 +32,7 @@ import {
   useConfirm,
 } from "./ui";
 import NetworkTopologyGraph from "./NetworkTopologyGraph";
+import InfraMap from "./InfraMap";
 import ConnectionAskCard from "./ConnectionAskCard";
 import {
   CheckConnectionsButton,
@@ -216,6 +218,7 @@ export default function NetworkTopologyPage({
   // C3 also puts the same rows in the shared snapshot; use them when the endpoint is missing.
   const sharedLinks = networkState.state?.links;
   const usage: UsageInterface[] = useSharedUsage()?.interfaces ?? [];
+  const [mapView, setMapView] = useState<"topology" | "infra">("topology");
   const [switchError, setSwitchError] = useState("");
   const [switchBusy, setSwitchBusy] = useState(false);
   const [switchForm, setSwitchForm] = useState(emptySwitchForm);
@@ -548,6 +551,31 @@ export default function NetworkTopologyPage({
             />
           )}
           {topology && devices.length > 0 && (
+            <div className="infra-tabs">
+              <Segmented
+                label="Map view"
+                value={mapView}
+                onChange={setMapView}
+                options={[
+                  { value: "topology", label: "Topology" },
+                  { value: "infra", label: "Infrastructure" },
+                ]}
+              />
+            </div>
+          )}
+          {topology && devices.length > 0 && mapView === "infra" && (
+            <InfraMap
+              devices={devices}
+              switches={switches}
+              links={storeLinks}
+              usage={usage}
+              clients={clients}
+              foreignName={apOnly ? "Your router" : undefined}
+              loading={loading}
+              onRefresh={() => void load(true)}
+            />
+          )}
+          {topology && devices.length > 0 && mapView === "topology" && (
             <NetworkTopologyGraph
               devices={devices}
               links={links}

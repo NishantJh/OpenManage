@@ -9,10 +9,13 @@ See what is plugged into what. Answer the wiring questions OpenManage asks, reco
 - The card **One question about your wiring** appears when OpenManage needs an answer.
 - **Check connections** (Expert mode) checks the links. Problems are listed under **Connection conflicts**.
 
+- On the **Topology** card, the **Infrastructure** tab shows your network as a tree, left to right.
+
 ## How to use it
 
 1. Open **Connections** and read the **Topology** card.
 2. Answer **One question about your wiring** when it appears.
+2b. Open **Infrastructure** on the Topology card. It shows Internet, your router, then one branch for each port, Wi-Fi band and VPN tunnel. A device sits under the port it is plugged into. Press the minus button on a branch to fold it. Use **Find**, **Zoom in**, **Zoom out**, **Whole map**, **Download** (an SVG file) and **Full screen** above the map. In the left panel, switch off Internet, VPN tunnels or single ports, or turn on Wi-Fi names. **Link changes** lists ports that went up, down or changed speed while you kept the page open. A port is orange under 1 GbE and green above it. A note such as "device can do 1 GbE" means a cable or port runs slower than the device behind it.
 3. In **Devices and ports**, add a note to an Ethernet port to say what is plugged into it.
 4. In **Switches**, record a switch by hand. OpenManage never reads or configures a switch.
 5. In Expert mode, press **Check connections**. Fix a conflict on the map above it.

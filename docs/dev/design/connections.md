@@ -124,3 +124,11 @@ Limits: switches the router cannot query have no FDB, so the switch port still c
 - Words, not numbers, on the graph and in cards.
 - Switches are picked from the inventory, never typed. Switch names are unique case-insensitively.
 - The probe never writes confirmed rows.
+
+## 9 Infrastructure view (I1)
+
+- Code: `web/src/infraModel.ts` (pure: `buildInfra`, `layoutInfra`, `diffPorts`, tests beside it) and `web/src/components/InfraMap.tsx`. Tab on the Topology card in `NetworkTopology.tsx`. Mock reference only: designs/ui-v3/topology-infra/.
+- Reads only the store feeds the Topology graph already uses: topology devices (ports, networks), saved links, usage tiles, Wi-Fi clients. No new endpoint, no SSH.
+- Root is the router, or the unmanaged router in AP-only mode. WANs come from network interfaces named wan* or with a WAN protocol; the IPv6 twin is dropped. A WAN is "not connected" when its port is down. Branches: router ports (not WAN), radios grouped by band, WireGuard interfaces. A device or switch hangs under the port its saved link names; a link with no known port hangs off the router. Port colour: orange under 1 GbE, blue 1 GbE, green above, grey down. Warning "device can do X": the managed device behind a port has a faster port than the cable negotiated.
+- Link-change log is client-side (this visit only). Persistent history is I2.
+- Known gaps (I2): WAN port speed shows only when the store lists the port; Tailscale and containers; provider name; channel label.

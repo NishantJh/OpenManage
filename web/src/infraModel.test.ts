@@ -1,0 +1,179 @@
+import { describe, expect, it } from "vitest";
+import type { ConnectionLink, NetworkDevice, UsageInterface } from "./types";
+import {
+  buildInfra,
+  diffPorts,
+  flatten,
+  formatSpeed,
+  layoutInfra,
+  speedTier,
+  wanIfaces,
+} from "./infraModel";
+
+const dev = (over: Partial<NetworkDevice> = {}): NetworkDevice => ({
+  device_id: "r1",
+  device_name: "OpenWrt",
+  address: "192.168.1.1",
+  role: "router",
+  status: "ready",
+  switch: "dsa",
+  uplink_kind: "auto",
+  uplink_name: "",
+  uplink_port: "",
+  uplink_local_port: "",
+  ports: [],
+  vlans: [],
+  networks: [],
+  ...over,
+});
+const port = (name: string, up: boolean, speed?: number) => ({
+  name,
+  kind: "ethernet",
+  present: true,
+  up,
+  speed_mbps: speed,
+});
+const link = (over: Partial<ConnectionLink>): ConnectionLink => ({
+  child_kind: "device",
+  child_id: "a1",
+  child_port: "lan1",
+  parent_kind: "device",
+  parent_id: "r1",
+  parent_port: "lan2",
+  medium: "cable",
+  state: "confirmed",
+  confidence: 100,
+  source: "wiring",
+  ...over,
+});
+const wifiTile = (device_id: string, label: string, n: number): UsageInterface => ({
+  device_id,
+  device_name: "x",
+  name: "phy0-ap0",
+  kind: "wifi",
+  rx_bytes: 0,
+  tx_bytes: 0,
+  port_count: 0,
+  uplink_kind: "auto",
+  uplink_name: "",
+  uplink_port: "",
+  uplink_local_port: "",
+  label,
+  series: [],
+  clients: Array.from({ length: n }, (_, i) => ({ name: "c" + i, mac_hint: "m" + i })),
+});
+
+describe("speed words", () => {
+  it("formats and tiers speeds", () => {
+    expect(formatSpeed(2500)).toBe("2.5 GbE");
+    expect(formatSpeed(1000)).toBe("1 GbE");
+    expect(formatSpeed(10000)).toBe("10 GbE");
+    expect(formatSpeed(100)).toBe("100 Mbit/s");
+    expect(formatSpeed(0)).toBe("");
+    expect(speedTier(false, 1000)).toBe("off");
+    expect(speedTier(true, 100)).toBe("slow");
+    expect(speedTier(true, 1000)).toBe("gig");
+    expect(speedTier(true, 2500)).toBe("fast");
+  });
+});
+
+describe("wan detection", () => {
+  it("finds every WAN and skips the IPv6 twin and LAN", () => {
+    const w = wanIfaces([
+      { name: "lan", proto: "static", device: "br-lan", disabled: false },
+      { name: "wan", proto: "pppoe", device: "wan", disabled: false },
+      { name: "wan6", proto: "dhcpv6", device: "wan", disabled: false },
+      { name: "wan2", proto: "dhcp", device: "lan4", disabled: false },
+    ]);
+    expect(w.map((n) => n.name)).toEqual(["wan", "wan2"]);
+  });
+});
+
+describe("buildInfra", () => {
+  const router = dev({
+    ports: [
+      port("lan1", true, 2500),
+      port("lan2", true, 100),
+      port("lan3", false),
+      port("lan4", false),
+    ],
+    networks: [
+      { name: "wan", proto: "dhcp", device: "wan", disabled: false },
+      { name: "wan2", proto: "dhcp", device: "lan4", disabled: false },
+      { name: "wg0", proto: "wireguard", disabled: false },
+    ],
+  });
+  const ap = dev({
+    device_id: "a1",
+    device_name: "Hall AP",
+    role: "access_point",
+    address: "192.168.1.5",
+    ports: [port("lan1", true, 1000)],
+  });
+  const m = buildInfra({
+    devices: [router, ap],
+    switches: [],
+    links: [link({})],
+    usage: [wifiTile("r1", "Home · 5 GHz", 3), wifiTile("r1", "Home · 2.4 GHz", 1)],
+    clients: [],
+  });
+
+  it("makes branches for ports, radios and tunnels", () => {
+    const titles = m.root.children.map((c) => c.title);
+    expect(titles).toEqual(expect.arrayContaining(["lan1", "lan2", "2.4 GHz", "5 GHz", "wg0"]));
+    expect(m.hasVpn).toBe(true);
+    expect(m.hasSsid).toBe(true);
+  });
+  it("hangs a device under the port its link names and warns on a slow cable", () => {
+    const lan2 = m.root.children.find((c) => c.id === "port:lan2")!;
+    expect(lan2.children.map((c) => c.title)).toEqual(["Hall AP"]);
+    expect(lan2.children[0].warn).toBe("device can do 1 GbE");
+    expect(lan2.lines).toContain("1 device");
+  });
+  it("lists two WANs; the one on a down port is not connected", () => {
+    expect(m.wans.map((w) => w.connected)).toEqual([true, false]);
+    expect(m.tiles.filter((t) => t.wan).length).toBeGreaterThan(0);
+  });
+  it("lays out, collapses and hides", () => {
+    const base = {
+      collapsed: new Set<string>(),
+      hiddenPorts: new Set<string>(),
+      showWan: true,
+      showVpn: true,
+    };
+    const full = layoutInfra(m, base);
+    expect(full.nodes.length).toBe(flatten(m.root).length);
+    const collapsed = layoutInfra(m, { ...base, collapsed: new Set([m.root.id]) });
+    expect(collapsed.nodes.length).toBe(1);
+    expect(collapsed.root.hidden).toBe(m.root.children.length);
+    const noVpn = layoutInfra(m, { ...base, showVpn: false });
+    expect(noVpn.nodes.some((n) => n.node.kind === "vpn")).toBe(false);
+    const hidden = layoutInfra(m, { ...base, hiddenPorts: new Set(["port:lan1"]) });
+    expect(hidden.nodes.some((n) => n.node.id === "port:lan1")).toBe(false);
+    for (const e of full.edges) expect(e.x2).toBeGreaterThan(e.x1 - 1);
+  });
+  it("works with no router (AP-only)", () => {
+    const only = buildInfra({
+      devices: [ap],
+      switches: [],
+      links: [link({ parent_kind: "internet", parent_id: "" })],
+      usage: [],
+      clients: [],
+      foreignName: "Your router",
+    });
+    expect(only.root.title).toBe("Your router");
+    expect(only.root.children.map((c) => c.title)).toEqual(["Hall AP"]);
+  });
+});
+
+describe("diffPorts", () => {
+  it("ignores the baseline and reports down, up and speed change", () => {
+    expect(diffPorts(null, { lan1: { up: true } }, 1)).toEqual([]);
+    const out = diffPorts(
+      { lan1: { up: true, speed: 1000 }, lan2: { up: false }, lan3: { up: true, speed: 100 } },
+      { lan1: { up: false }, lan2: { up: true, speed: 100 }, lan3: { up: true, speed: 1000 } },
+      5,
+    );
+    expect(out.map((c) => c.text)).toEqual(["lan1 down", "lan2 up 100 Mbit/s", "lan3 now 1 GbE"]);
+  });
+});
