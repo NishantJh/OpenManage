@@ -24,7 +24,7 @@ import { apiJSON } from "../../api";
 import type { NetworkSwitch as Sw } from "../../types";
 import { Button, Field, Modal, Segmented, Select, TextInput, useToast } from "../ui";
 import { clearConnectionLink, saveConnectionLink, toLinkInput } from "../../connectionsApi";
-import { buildMove, moveTargets, parseNodeId } from "../../infraMove";
+import { buildMove, moveTargets, parseNodeId, sameParent } from "../../infraMove";
 import { DndContext, useDndState } from "./dnd";
 import BoardView from "./BoardView";
 import TreeView from "./TreeView";
@@ -175,7 +175,7 @@ export default function InfraBoard({
     if (!child) return;
     const prev = links.find((l) => l.child_kind === child.kind && l.child_id === child.id);
     const input = buildMove(model, dragId, targetId, prev);
-    if (!input) return;
+    if (!input || sameParent(input, prev)) return;
     const name = all.find((n) => n.id === dragId)?.title ?? "Device";
     try {
       await saveConnectionLink(input);

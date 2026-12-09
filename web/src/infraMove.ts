@@ -55,6 +55,16 @@ export function buildMove(
   return { ...base, parent_kind: t.kind, parent_id: t.id, parent_port: "", medium: "cable" };
 }
 
+// True when the link already says what the move would save, so the drop is a no-op.
+export function sameParent(a: ConnectionLinkInput, b?: ConnectionLink): boolean {
+  return (
+    !!b &&
+    a.parent_kind === b.parent_kind &&
+    a.parent_id === b.parent_id &&
+    a.parent_port === b.parent_port
+  );
+}
+
 // Places the "Move to" menu offers: every router cabled port, then every switch and access point
 // that is not the card itself or behind it.
 export function moveTargets(model: InfraModel, dragId: string): MoveTarget[] {

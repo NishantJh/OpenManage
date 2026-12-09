@@ -76,12 +76,14 @@ export function dropProps(
   return {
     onDragOver: (e: DragEvent) => {
       e.preventDefault();
+      e.stopPropagation();
       e.dataTransfer.dropEffect = "move";
       if (d.overId !== id) d.over(id);
     },
     onDragLeave: () => d.over(null),
     onDrop: (e: DragEvent) => {
       e.preventDefault();
+      e.stopPropagation();
       d.drop(id);
     },
   };

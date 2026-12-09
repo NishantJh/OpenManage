@@ -264,7 +264,10 @@ export default function NetworkTopologyPage({
       void apiJSON<{ events: LinkEvent[] }>("/api/network/link-events", "GET")
         .then((r) => seq === loadSeq.current && setLinkEvents(r.events))
         .catch(() => undefined);
-      setConnectionLinks(l);
+      // A live read lets the resolver write fresh links, so the rows fetched alongside it can be
+      // stale: read them again once the refresh is done.
+      setConnectionLinks(live ? ((await fetchConnectionLinks()) ?? l) : l);
+      if (seq !== loadSeq.current) return;
       if (live) void refreshState(); // a live read changes the wired clients too
       setClientWarning(
         c === null
@@ -283,6 +286,10 @@ export default function NetworkTopologyPage({
   async function loadLinks() {
     setConnectionLinks(await fetchConnectionLinks());
   }
+  // Opening Infrastructure reads the saved links again, so the drawing never lags the table.
+  useEffect(() => {
+    if (mapView === "infra" && isAdmin) void loadLinks();
+  }, [mapView]);
   async function refreshLinks() {
     await Promise.all([loadLinks(), loadSwitches()]);
   }

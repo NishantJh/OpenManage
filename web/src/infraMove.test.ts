@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMove, canDropOn, canMove, moveTargets, parseNodeId } from "./infraMove";
+import { buildMove, canDropOn, canMove, moveTargets, parseNodeId, sameParent } from "./infraMove";
 import type { InfraModel, InfraNode } from "./infraModel";
 
 const n = (id: string, kind: InfraNode["kind"], children: InfraNode[] = []): InfraNode => ({
@@ -61,5 +61,12 @@ describe("infraMove", () => {
   it("lists targets without the card's own branch", () => {
     const ids = moveTargets(model, "switch:s1").map((t) => t.id);
     expect(ids).toEqual(["port:lan1", "port:lan2", "device:ap1"]);
+  });
+  it("sees a drop on the current parent as a no-op", () => {
+    const input = buildMove(model, "device:ap1", "port:lan2")!;
+    const prev = { ...input, state: "confirmed", confidence: 100, source: "user" } as never;
+    expect(sameParent(input, prev)).toBe(true);
+    expect(sameParent(buildMove(model, "device:ap1", "port:lan1")!, prev)).toBe(false);
+    expect(sameParent(input, undefined)).toBe(false);
   });
 });
