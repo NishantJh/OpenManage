@@ -581,6 +581,15 @@ let roamingApplied = false;
 let demoStatusSettings: T.StatusSettings = { logs_for_operators: false };
 let demoStatus: T.DeviceStatusSnapshot = {
   read_at: now(),
+  services: [
+    { name: "dnsmasq", enabled: true, running: true, locked: false },
+    { name: "dropbear", enabled: true, running: true, locked: true },
+    { name: "firewall", enabled: true, running: true, locked: false },
+    { name: "network", enabled: true, running: true, locked: true },
+    { name: "odhcpd", enabled: true, running: true, locked: false },
+    { name: "sqm", enabled: false, running: false, locked: false },
+    { name: "uhttpd", enabled: true, running: true, locked: false },
+  ],
   routes: [
     {
       family: "ipv4",
@@ -7739,6 +7748,23 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   if (m && method === "POST") {
     demoStatus = { ...demoStatus, read_at: now() };
     return [200, demoStatus];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/services$/);
+  if (m && method === "POST") {
+    const row = demoStatus.services.find((x) => x.name === body?.name);
+    if (!row) return [400, { error: "that is not a valid service name" }];
+    if (row.locked && ["stop", "restart", "disable"].includes(body?.action))
+      return [400, { error: row.name + " carries the link OpenManage uses." }];
+    const next = { ...row };
+    if (body?.action === "start" || body?.action === "restart") next.running = true;
+    if (body?.action === "stop") next.running = false;
+    if (body?.action === "enable") next.enabled = true;
+    if (body?.action === "disable") next.enabled = false;
+    demoStatus = {
+      ...demoStatus,
+      services: demoStatus.services.map((x) => (x.name === row.name ? next : x)),
+    };
+    return [200, { name: row.name, action: body?.action, service: next }];
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/status\/logs$/);
   if (m && method === "POST")

@@ -406,6 +406,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("PUT /api/status/settings", a.updateStatusSettings)
 	handle("GET /api/devices/{id}/capabilities", a.deviceCapabilitiesHandler)
 	handleLong("POST /api/devices/{id}/tools", 45*time.Second, a.runDeviceTool)
+	handleLong("POST /api/devices/{id}/services", 45*time.Second, a.changeDeviceService)
 	handleLong("POST /api/devices/{id}/locate", 45*time.Second, a.locateDevice)
 	handle("GET /api/wifi/roaming-check", a.roamingCheck)
 	handle("POST /api/wifi/roaming-check/refresh", a.refreshRoamingCheck)
