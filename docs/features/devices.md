@@ -38,3 +38,4 @@ If a check cannot run, the card **Needs you** on Home says which check and why. 
 
 Design notes: ../dev/device-data.md
 - **Settings > Startup** reads the device the first time you open it, so the list is not empty. Turning a service on or off at boot shows what it is doing on the button.
+- Fleet settings, Time: choosing a city also sets the zone name on the devices. **Revert to profile** shows a line while it reads the device, until the preview appears.

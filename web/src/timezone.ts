@@ -68,3 +68,9 @@ export function normalizeTimezone(raw: string): { value: string; error?: string 
     return { value: input, error: "Use a POSIX TZ string, a common city name, or a UTC offset." };
   return { value: input };
 }
+
+// The city id (Asia/Kolkata) a typed value names, or "" when it is a POSIX string or offset.
+// The device keeps the city beside the POSIX rule, so the city is written too.
+export function zoneIdForInput(raw: string): string {
+  return byId.get(raw.trim().toLowerCase())?.id ?? "";
+}
