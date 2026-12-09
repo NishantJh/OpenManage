@@ -26,6 +26,7 @@ import {
   Disclosure,
   EmptyState,
   Field,
+  PortIcon,
   Segmented,
   Select,
   StatusPill,
@@ -34,7 +35,7 @@ import {
   useConfirm,
 } from "./ui";
 import NetworkTopologyGraph from "./NetworkTopologyGraph";
-import InfraMap from "./InfraMap";
+import InfraBoard from "./infra/InfraBoard";
 import { deviceRadios } from "./deviceRadios";
 import ConnectionAskCard from "./ConnectionAskCard";
 import {
@@ -601,7 +602,7 @@ export default function NetworkTopologyPage({
             </div>
           )}
           {topology && devices.length > 0 && mapView === "infra" && (
-            <InfraMap
+            <InfraBoard
               devices={devices}
               switches={switches}
               links={storeLinks}
@@ -1065,7 +1066,7 @@ export default function NetworkTopologyPage({
                     label: "PORT",
                     render: (p) => (
                       <span className="network-port-label">
-                        {p.kind === "wifi" ? <Wifi size={13} /> : <Cable size={13} />}
+                        <PortIcon kind={p.kind} name={p.name} size={13} />
                         <code>{p.name}</code>
                       </span>
                     ),

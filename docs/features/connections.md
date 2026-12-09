@@ -9,13 +9,13 @@ See what is plugged into what. Answer the wiring questions OpenManage asks, reco
 - The card **One question about your wiring** appears when OpenManage needs an answer.
 - **Check connections** (Expert mode) checks the links. Problems are listed under **Connection conflicts**.
 
-- On the **Topology** card, the **Infrastructure** tab shows your network as a tree, left to right.
+- On the **Topology** card, the **Infrastructure** tab shows your network two ways: **Board** (the router with a lane under each port) and **Tree** (left to right). Phones show the Board.
 
 ## How to use it
 
 1. Open **Connections** and read the **Topology** card.
 2. Answer **One question about your wiring** when it appears.
-2b. Open **Infrastructure** on the Topology card. It shows Internet, your router, then one branch for each port, Wi-Fi band and VPN tunnel. A device sits under the port it is plugged into. Press the minus button on a branch to fold it. Use **Find**, **Zoom in**, **Zoom out**, **Whole map**, **Download** (an SVG file) and **Full screen** above the map. In the left panel, switch off Internet, VPN tunnels or single ports, or turn on Wi-Fi names and channels. **Link changes** lists the last ports that went up, down or changed speed (kept 30 days; seen when OpenManage reads the device). Tailscale and other tunnels show as branches too. A port is orange under 1 GbE and green above it. A note such as "device can do 1 GbE" means a cable or port runs slower than the device behind it.
+2b. Open **Infrastructure**. It shows Internet, your router and its ports, Wi-Fi bands and VPN tunnels, with each device under the port it is plugged into. Each port has an icon and a speed light: orange under 1 GbE, blue 1 GbE, green above, grey no cable. A note such as "device can do 1 GbE" means the cable or port runs slower than the device behind it. Switch between **Board** and **Tree** at the top. Use the arrow or minus button to fold a branch, **Collapse all** to fold everything, **Find** to search, **Export** to save an outline, and **Full screen**. The buttons below switch Internet, VPN tunnels, Wi-Fi names and Channels on or off. **Link changes** at the bottom lists the last ports that went up, down or changed speed (kept 30 days, seen when OpenManage reads the device).
 3. In **Devices and ports**, add a note to an Ethernet port to say what is plugged into it.
 4. In **Switches**, record a switch by hand. OpenManage never reads or configures a switch.
 5. In Expert mode, press **Check connections**. Fix a conflict on the map above it.

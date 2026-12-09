@@ -28,6 +28,9 @@ export type InfraNode = {
   tier?: SpeedTier;
   // Wi-Fi names on a radio, shown when the SSID label is on.
   ssid?: string;
+  // Short line under the name and the device count shown as a badge on a port plug.
+  sub?: string;
+  badge?: number;
   // Stored channel of a radio, shown when the Channel label is on.
   channel?: string;
   look?: LinkLook;
@@ -165,6 +168,8 @@ function radioNode(deviceId: string, r: Radio, key: string, channel?: string): I
     kind: "radio",
     title: r.band,
     lines: [plural(r.clients, "device")],
+    sub: plural(r.clients, "device"),
+    badge: r.clients,
     children: [],
     deviceId,
     ssid: r.ssids.join(", "),
@@ -307,6 +312,8 @@ export function buildInfra(input: InfraInput): InfraModel {
         kind: "port",
         title: p.label || p.name,
         lines: p.up ? lines : [lines[0]],
+        sub: lines[0],
+        badge: total,
         tier,
         children: attached,
         search: `${p.name} ${p.label ?? ""} port ${speed}`.toLowerCase(),
@@ -363,6 +370,7 @@ export function buildInfra(input: InfraInput): InfraModel {
         kind: "vpn",
         title: kind === "tailscale" ? "Tailscale" : name,
         lines: [kindWord[kind]],
+        sub: kindWord[kind],
         children: [],
         search: `${name} ${kindWord[kind]} vpn`.toLowerCase(),
       });
@@ -409,120 +417,6 @@ export function buildInfra(input: InfraInput): InfraModel {
 
 export function flatten(node: InfraNode): InfraNode[] {
   return [node, ...node.children.flatMap(flatten)];
-}
-
-// ---- layout ----
-
-export type Placed = { node: InfraNode; x: number; y: number; depth: number; hidden: number };
-export type PlacedEdge = {
-  from: string;
-  to: string;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  look?: LinkLook;
-  id: string;
-};
-export type PlacedWan = InfraWan & { x: number; y: number };
-export type Layout = {
-  nodes: Placed[];
-  edges: PlacedEdge[];
-  wans: PlacedWan[];
-  wanEdges: {
-    id: string;
-    x1: number;
-    y1: number;
-    x2: number;
-    y2: number;
-    connected: boolean;
-    label: string;
-  }[];
-  width: number;
-  height: number;
-  root: Placed;
-};
-
-export const COL_W = 252;
-export const ROW_H = 84;
-export const NODE_W = 188;
-export const CARD_H = 58;
-const MARGIN = 40;
-
-export type LayoutOptions = {
-  collapsed: Set<string>;
-  hiddenPorts: Set<string>;
-  showWan: boolean;
-  showVpn: boolean;
-};
-
-// layoutInfra places the root, its branches and their children left to right. Each leaf takes
-// one row; a parent sits in the middle of its children. A collapsed node keeps its place and
-// reports how many nodes are tucked under it.
-export function layoutInfra(model: InfraModel, opt: LayoutOptions): Layout {
-  const nodes: Placed[] = [];
-  const edges: PlacedEdge[] = [];
-  const colX = (depth: number) =>
-    MARGIN + NODE_W / 2 + (opt.showWan ? COL_W * 1.15 : 0) + depth * COL_W;
-  let row = 0;
-
-  const visible = (n: InfraNode) =>
-    !(n.kind === "port" && opt.hiddenPorts.has(n.id)) && !(n.kind === "vpn" && !opt.showVpn);
-
-  function place(n: InfraNode, depth: number): Placed {
-    const kids = opt.collapsed.has(n.id) ? [] : n.children.filter(visible);
-    const placedKids = kids.map((k) => place(k, depth + 1));
-    let y: number;
-    if (placedKids.length) y = (placedKids[0].y + placedKids[placedKids.length - 1].y) / 2;
-    else y = MARGIN + row++ * ROW_H;
-    const p: Placed = {
-      node: n,
-      x: colX(depth),
-      y,
-      depth,
-      hidden: opt.collapsed.has(n.id) ? n.children.filter(visible).length : 0,
-    };
-    nodes.push(p);
-    for (const k of placedKids) {
-      edges.push({
-        id: `${n.id}>${k.node.id}`,
-        from: n.id,
-        to: k.node.id,
-        x1: p.x + NODE_W / 2,
-        y1: p.y,
-        x2: k.x - NODE_W / 2,
-        y2: k.y,
-        look: k.node.look,
-      });
-    }
-    return p;
-  }
-  const root = place(model.root, 0);
-  const wans: PlacedWan[] = [];
-  const wanEdges: Layout["wanEdges"] = [];
-  if (opt.showWan) {
-    model.wans.forEach((w, i) => {
-      const y =
-        root.y +
-        i * ROW_H * 0.9 -
-        ((model.wans.length - 1) * ROW_H * 0.9) / 2 +
-        (model.wans.length > 1 ? ROW_H * 0.45 : 0);
-      const pw: PlacedWan = { ...w, x: MARGIN + NODE_W / 2, y: Math.max(MARGIN, y) };
-      wans.push(pw);
-      wanEdges.push({
-        id: w.id,
-        x1: pw.x + NODE_W / 2,
-        y1: pw.y,
-        x2: root.x - NODE_W / 2,
-        y2: root.y,
-        connected: w.connected,
-        label: w.label,
-      });
-    });
-  }
-  const maxY = Math.max(root.y, ...nodes.map((n) => n.y), ...wans.map((w) => w.y));
-  const maxX = Math.max(...nodes.map((n) => n.x)) + NODE_W / 2 + MARGIN;
-  return { nodes, edges, wans, wanEdges, width: maxX, height: maxY + ROW_H, root };
 }
 
 // ---- link-change log ----

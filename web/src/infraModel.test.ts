@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectionLink, NetworkDevice, UsageInterface } from "./types";
-import {
-  buildInfra,
-  describeLinkEvent,
-  flatten,
-  formatSpeed,
-  layoutInfra,
-  speedTier,
-  wanIfaces,
-} from "./infraModel";
+import { buildInfra, describeLinkEvent, formatSpeed, speedTier, wanIfaces } from "./infraModel";
 
 const dev = (over: Partial<NetworkDevice> = {}): NetworkDevice => ({
   device_id: "r1",
@@ -133,24 +125,6 @@ describe("buildInfra", () => {
   it("lists two WANs; the one on a down port is not connected", () => {
     expect(m.wans.map((w) => w.connected)).toEqual([true, false]);
     expect(m.tiles.filter((t) => t.wan).length).toBeGreaterThan(0);
-  });
-  it("lays out, collapses and hides", () => {
-    const base = {
-      collapsed: new Set<string>(),
-      hiddenPorts: new Set<string>(),
-      showWan: true,
-      showVpn: true,
-    };
-    const full = layoutInfra(m, base);
-    expect(full.nodes.length).toBe(flatten(m.root).length);
-    const collapsed = layoutInfra(m, { ...base, collapsed: new Set([m.root.id]) });
-    expect(collapsed.nodes.length).toBe(1);
-    expect(collapsed.root.hidden).toBe(m.root.children.length);
-    const noVpn = layoutInfra(m, { ...base, showVpn: false });
-    expect(noVpn.nodes.some((n) => n.node.kind === "vpn")).toBe(false);
-    const hidden = layoutInfra(m, { ...base, hiddenPorts: new Set(["port:lan1"]) });
-    expect(hidden.nodes.some((n) => n.node.id === "port:lan1")).toBe(false);
-    for (const e of full.edges) expect(e.x2).toBeGreaterThan(e.x1 - 1);
   });
   it("works with no router (AP-only)", () => {
     const only = buildInfra({

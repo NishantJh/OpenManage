@@ -171,6 +171,7 @@ Light is the default. Dark is `[data-theme="dark"]`, set from the top bar and sa
 ## Pictures and icons (was 3.4)
 
 Lucide icons only (sizes 16, 18, 20, 24). Every card header and empty state has one. Device art (`DeviceArt`) and `NetworkPicture` are drawn SVG, not photos. `Illustration` pieces stay under 3 KB. Charts are hand-rolled SVG (`chart.ts`, `Sparkline`, `SignalBars`). No CDN, no stock photos, no new packages.
+- Ports: always `PortIcon` (`components/ui/PortIcon.tsx`): Ethernet jack, Internet port, radio, tunnel, switch, USB, internal. Never pick a port icon inline.
 
 ## Motion kit (was 3.5)
 
