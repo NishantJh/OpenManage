@@ -270,7 +270,11 @@ export default function SettingsReviewDrawer({
               )}
               {preview?.impact && preview.impact.length > 0 && (
                 <div className="notice" data-testid="impact-notice">
-                  <b>This change touches how OpenManage reaches this device:</b>
+                  <b>
+                    {preview.impact.every((line) => /reconnect/i.test(line))
+                      ? "This change makes devices reconnect:"
+                      : "This change touches how OpenManage reaches this device:"}
+                  </b>
                   <ul>
                     {preview.impact.map((line) => (
                       <li key={line}>{line}</li>
