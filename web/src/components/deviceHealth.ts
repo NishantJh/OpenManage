@@ -36,7 +36,14 @@ export function deviceReadText({
   now?: number;
 }): string {
   if (status === "offline") return "Last seen " + timeAgo(lastSeenAt, now);
-  return "Updated " + timeAgo(newestReadAt(lastSeenAt, readAt), now);
+  const updated = "Updated " + timeAgo(newestReadAt(lastSeenAt, readAt), now);
+  // Degraded is stored without a reason: say what it means and where to look.
+  if (status === "degraded")
+    return (
+      updated +
+      " · the device answers, but some of its read-only checks failed. Run a check for details."
+    );
+  return updated;
 }
 
 export function healthNumbers(detail?: HealthDetail | null): HealthNumbers {
