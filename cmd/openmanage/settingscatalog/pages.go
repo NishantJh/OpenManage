@@ -30,6 +30,9 @@ var Pages = []Page{
 			}),
 			EnumField("network.wan.proto", "WAN protocol", "network", "wan", "proto", RiskManagement, "How the WAN interface gets its address.", "static", "dhcp", "pppoe"),
 			BoolField("network.globals.packet_steering", "Packet steering", "network", "globals", "packet_steering", RiskSafe, "Spread network work over CPU cores on multi-core routers."),
+			// L13 global options. Removable so an undo can restore an option that was absent.
+			Removable(NewField("network.globals.ula_prefix", "IPv6 private prefix (ULA)", "network", "globals", "ula_prefix", KindString, RiskDisruptive, "A private IPv6 network for this site, for example fd12:3456:789a::/48. Devices on it keep their addresses when the internet provider changes the public prefix.", ValidULAPrefix)),
+			Removable(IntField("network.globals.steering_flows", "Packet steering flows", "network", "globals", "steering_flows", 0, 65535, RiskSafe, "How many connections to track for packet steering. 0 uses the default.")),
 		},
 	},
 	{
@@ -158,6 +161,21 @@ func validLogHost(v string) string {
 		return ""
 	}
 	return "Send logs to must be an IP address or a host name"
+}
+
+// ValidULAPrefix accepts an IPv6 unique local prefix (fc00::/7) no longer than /64.
+func ValidULAPrefix(v string) string {
+	ip, n, err := net.ParseCIDR(v)
+	if err != nil || ip.To4() != nil {
+		return "Use an IPv6 prefix such as fd12:3456:789a::/48"
+	}
+	if ip[0]&0xfe != 0xfc {
+		return "A private IPv6 prefix must start with fd (fc00::/7)"
+	}
+	if ones, _ := n.Mask.Size(); ones < 7 || ones > 64 {
+		return "The prefix length must be between 7 and 64"
+	}
+	return ""
 }
 
 var upnpInterfacePattern = regexp.MustCompile(`^[A-Za-z0-9_.:@-]{1,32}$`)
