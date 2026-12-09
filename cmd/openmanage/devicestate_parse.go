@@ -49,7 +49,7 @@ func recordClass(pkg, typ string) (category, entity string) {
 		return "addresses", "subnet"
 	case "dhcp/host":
 		return "addresses", "reservation"
-	case "firewall/zone", "firewall/forwarding", "firewall/rule", "firewall/redirect":
+	case "firewall/zone", "firewall/forwarding", "firewall/rule", "firewall/redirect", "firewall/nat":
 		return "firewall", typ
 	case "system/system":
 		return "system", "settings"
