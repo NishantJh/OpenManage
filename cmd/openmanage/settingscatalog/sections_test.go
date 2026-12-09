@@ -216,3 +216,29 @@ func TestFirewallExtraSections(t *testing.T) {
 		}
 	}
 }
+
+func TestDDNSSection(t *testing.T) {
+	sec, ok := LookupSection("ddns", "service")
+	if !ok || !sec.CanAdd || !sec.CanDelete {
+		t.Fatal("ddns service section missing or not editable")
+	}
+	good := map[string]string{"service_name": "duckdns.org", "domain": "home.example.net", "ip_source": "network", "ip_network": "wan", "enabled": "1"}
+	if msg := ValidateSectionValues(sec, good); msg != "" {
+		t.Fatalf("valid entry refused: %s", msg)
+	}
+	for name, bad := range map[string]map[string]string{
+		"no provider": {"domain": "a.example.net"},
+		"bad domain":  {"service_name": "duckdns.org", "domain": "bad domain!"},
+		"bad source":  {"service_name": "duckdns.org", "domain": "a.example.net", "ip_source": "script"},
+		"bad user":    {"service_name": "duckdns.org", "domain": "a.example.net", "username": "a b;rm"},
+	} {
+		if ValidateSectionValues(sec, bad) == "" {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	for _, o := range sec.Options {
+		if o.Name == "password" || o.Name == "update_url" {
+			t.Fatalf("secret option %s must not be in the catalog", o.Name)
+		}
+	}
+}

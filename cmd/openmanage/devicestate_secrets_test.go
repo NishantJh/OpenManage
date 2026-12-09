@@ -51,9 +51,9 @@ config service 'home'
 	option param_enc 'encoded-55'
 	option update_url 'https://me:urlpass99@dyn.example.net/update'
 
-package upnpd
+package minidlna
 
-config upnpd 'config'
+config minidlna 'config'
 	option listen_http 'listen-on-wan'
 `
 
@@ -82,8 +82,8 @@ func TestRecordsHoldNoPlantedSecret(t *testing.T) {
 		t.Errorf("wwan fields: %v", wwan.Fields)
 	}
 	// A package with no typed category keeps option names only.
-	web := got["other / uci section / upnpd.upnpd.config"]
-	if web.Fields["listen_http_digest"] == "" || web.Fields["listen_http"] != "" || web.Fields["type"] != "upnpd" {
+	web := got["other / uci section / minidlna.minidlna.config"]
+	if web.Fields["listen_http_digest"] == "" || web.Fields["listen_http"] != "" || web.Fields["type"] != "minidlna" {
 		t.Errorf("other fields: %v", web.Fields)
 	}
 	snmp := got["other / uci section / snmpd.com2sec.public"]
