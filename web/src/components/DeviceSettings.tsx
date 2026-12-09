@@ -59,6 +59,7 @@ import {
 } from "./deviceSettingsCatalog";
 import SettingInput from "../settings/SettingInput";
 import SectionList from "../settings/SectionList";
+import SimpleNetworkCards from "../settings/SimpleNetworkCards";
 import OpenPortCard from "../settings/OpenPortCard";
 import DeviceSecretsCard from "./DeviceSecretsCard";
 import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
@@ -253,6 +254,8 @@ export default function DeviceSettings({
     }
   }
   const [ackDisruption, setAckDisruption] = useState(false),
+    // The server asked for the tick on a change the page could not tell was disruptive.
+    [serverWantsAck, setServerWantsAck] = useState(false),
     [ackRouterMove, setAckRouterMove] = useState(false),
     [busy, setBusy] = useState(false),
     [staleError, setStaleError] = useState(false),
@@ -430,7 +433,9 @@ export default function DeviceSettings({
       // Port forwards are the Simple card (L18); the full list is Advanced only.
       (!simple || s.type !== "redirect") &&
       // Adding and removing networks and bridges is Advanced (L12/L13).
-      (!simple || (s.type !== "interface" && s.type !== "device")),
+      (!simple || (s.type !== "interface" && s.type !== "device")) &&
+      // Zones (L17) are Advanced: Simple shows the guided cards instead.
+      (!simple || s.type !== "zone"),
   );
   const pendingFor = (key: string, packages: string[] = [], fallback?: typeof pageFields) =>
     (settings
@@ -457,7 +462,7 @@ export default function DeviceSettings({
   // One basket for the whole device: edits on any page count, and a review sends them all.
   const changedFields = computeChangedFields(settings, allPages, drafts);
   const totalBasketCount = changedFields.length + sectionOps.length;
-  const hasDisruptiveChange = changedFields.some((f) => f.risk === "disruptive");
+  const hasDisruptiveChange = serverWantsAck || changedFields.some((f) => f.risk === "disruptive");
   const hasAddressChange = changedFields.some((f) => f.risk === "management");
   const defaultRouteChange = sectionOps.some(
     (op) =>
@@ -615,6 +620,10 @@ export default function DeviceSettings({
     } catch (err) {
       if (isStaleConfigError(err)) {
         setStaleError(true);
+        setReviewOpen(true);
+      } else if (err instanceof Error && err.message.startsWith("acknowledge that devices")) {
+        // Show the tick; the next preview carries it.
+        setServerWantsAck(true);
         setReviewOpen(true);
       } else {
         setMessage({
@@ -1056,6 +1065,9 @@ export default function DeviceSettings({
                     />
                     {!simple && <TrustedCertCard deviceId={deviceId} />}
                   </>
+                )}
+                {simple && current?.key === "interfaces" && settings && (
+                  <SimpleNetworkCards settings={settings} />
                 )}
                 {!simple && role === "admin" && current?.key === "interfaces" && (
                   <IGMPSnoopingCard deviceId={deviceId} />

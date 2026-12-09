@@ -422,6 +422,15 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, impact.Refuse)
 		return
 	}
+	// Making clients reconnect needs the tick, whichever path the change took: the browser
+	// asks for it, and the server does not trust the browser to have asked.
+	if impact.ClientsReconnect {
+		if !in.AcknowledgeDisruption {
+			writeError(w, http.StatusBadRequest, "acknowledge that devices on this network will reconnect")
+			return
+		}
+		needsDisruptionAck = true
+	}
 	// A management-path batch needs the typed device name at apply, not at preview: the
 	// review shows why (Impact) and then asks for it.
 	if impact.Management {
