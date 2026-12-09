@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Device, Role } from "../types";
 import { Button, Callout, Card, Select } from "./ui";
 import DeviceSettings from "./DeviceSettings";
+import { apiJSON } from "../api";
 
 // The Port forwarding page: every forward on the router, plus the Open a port card. It reuses
 // Device settings (focus mode), so a change goes through the same basket, review, rollback
@@ -11,12 +12,30 @@ export default function PortForwardingPage({
   role,
   simple = true,
   onAddRouter,
+  onRefreshDevices,
 }: {
   devices: Device[];
   role: Role;
   simple?: boolean;
   onAddRouter?: () => void;
+  onRefreshDevices?: () => Promise<void>;
 }) {
+  const [saving, setSaving] = useState("");
+  const [error, setError] = useState("");
+  // A device added without saying what it is shows up as an access point. Let the admin
+  // mark the one that connects to the internet, right here.
+  async function markRouter(id: string) {
+    setSaving(id);
+    setError("");
+    try {
+      await apiJSON<Device>("/api/devices/" + id, "PATCH", { role: "router" }, "Could not save");
+      await onRefreshDevices?.();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save");
+    } finally {
+      setSaving("");
+    }
+  }
   const routers = devices.filter((d) => d.role === "router" && d.has_key);
   const [picked, setPicked] = useState("");
   const deviceId = routers.some((d) => d.id === picked) ? picked : (routers[0]?.id ?? "");
@@ -25,6 +44,43 @@ export default function PortForwardingPage({
     return (
       <Card title="Port forwarding">
         <p className="muted">Port forwarding is available to administrators.</p>
+      </Card>
+    );
+  }
+  const candidates = devices.filter((d) => d.role !== "router" && d.has_key);
+  if (routers.length === 0 && candidates.length > 0) {
+    return (
+      <Card
+        title="Which device is your router?"
+        subtitle="Port forwards live on the device that connects you to the internet."
+      >
+        <ul className="plain-list">
+          {candidates.map((d) => (
+            <li key={d.id} className="tools port-router-row">
+              <span>
+                {d.name} <span className="muted">· {d.address}</span>
+              </span>
+              <Button
+                variant="primary"
+                disabled={saving !== ""}
+                onClick={() => void markRouter(d.id)}
+              >
+                {saving === d.id ? "Saving..." : "This is my router"}
+              </Button>
+            </li>
+          ))}
+        </ul>
+        {error && <Callout tone="warn">{error}</Callout>}
+        <p className="muted">
+          This only changes how OpenManage labels it. Nothing is written to the device.
+        </p>
+        {onAddRouter && (
+          <div className="tools">
+            <Button variant="ghost" onClick={onAddRouter}>
+              Add a router
+            </Button>
+          </div>
+        )}
       </Card>
     );
   }

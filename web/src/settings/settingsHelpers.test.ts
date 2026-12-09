@@ -54,6 +54,9 @@ describe("settingsHelpers", () => {
   it("uses the open-network wording only for Wi-Fi encryption", () => {
     expect(niceValue("encryption", "none")).toBe("Open (no password)");
     expect(niceValue("linklayer", "none")).toBe("None");
+    expect(niceValue("enabled", "1")).toBe("On");
+    expect(niceValue("enable_upnp", "0")).toBe("Off");
+    expect(niceValue("metric", "1")).toBe("1");
     expect(changeValue({ setting: "sqm.@queue[0].linklayer" }, "none")).toBe("None");
     expect(changeValue({ setting: "wireless.default_radio0.encryption" }, "none")).toBe(
       "Open (no password)",

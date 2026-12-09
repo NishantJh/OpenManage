@@ -20,3 +20,7 @@ Open **Port forwarding** in the sidebar (Network). Say what it is for, pick the 
 - Nothing changes until you apply the basket. The router checks itself after the change and rolls back if it breaks.
 
 Expert mode adds a note about zones and the confirmation ports.
+
+## Which device is my router?
+
+A device added without a role shows as an access point. If no device is marked as the router, Port forwarding lists your devices and asks "This is my router". The choice only changes the label in OpenManage; nothing is written to the device.

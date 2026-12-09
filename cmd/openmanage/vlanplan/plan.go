@@ -590,7 +590,7 @@ func buildSwitchRecipe(vlanID int, switches []SwitchInstruction, manual []Manual
 	}
 	if len(out) == 0 {
 		out = append(out, SwitchRecipeItem{
-			Name:      "Managed switch between router and AP",
+			Name:      "Only if a managed switch sits between the router and the AP (none recorded)",
 			ModelHint: "Horaco / SST-WTG4E2S (untested recipe)",
 			Untested:  true,
 			Warning:   untestedWarning,

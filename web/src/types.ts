@@ -26,6 +26,7 @@ export type DeviceService = {
   enabled: boolean;
   running: boolean;
   active?: boolean;
+  stop_only?: boolean;
   locked: boolean;
 };
 export type DeviceServiceAction = "start" | "stop" | "restart" | "enable" | "disable";

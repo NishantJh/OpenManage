@@ -24,7 +24,7 @@ import type {
 } from "../types";
 import TimezoneInput from "./TimezoneInput";
 import WifiFleetSettings from "./WifiFleetSettings";
-import { normalizeTimezone } from "../timezone";
+import { normalizeTimezone, zoneIdForInput } from "../timezone";
 
 const statusText: Record<string, string> = {
   ready: "Will change",
@@ -102,6 +102,7 @@ export default function FleetSettings({
     [previewId, setPreviewId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
+    [note, setNote] = useState(""),
     [ack, setAck] = useState(false),
     [selected, setSelected] = useState<string[]>([]);
   const { confirm, dialog } = useConfirm();
@@ -159,6 +160,7 @@ export default function FleetSettings({
     const r = runs.find((x) => x.id === previewId);
     if (!r || r.status === "previewing") return;
     setPreviewId(null);
+    setNote("");
     if (r.status === "failed") setError(r.detail || "Could not preview");
     else setPreview(r);
   }, [runs, previewId]);
@@ -213,6 +215,16 @@ export default function FleetSettings({
         { key, ...scopeBody(scope), value: next },
         "Could not save the setting",
       );
+      // Write the city name too, so the device shows the same zone name it would from LuCI.
+      const city = isTimezone ? zoneIdForInput(value) : "";
+      if (city && keys.some((k) => k.key === "system.zonename")) {
+        await apiJSON(
+          "/api/shared-settings",
+          "PUT",
+          { key: "system.zonename", ...scopeBody(scope), value: city },
+          "Could not save the zone name",
+        );
+      }
       setValue("");
       setPreview(null);
     }, "Could not save the setting");
@@ -229,6 +241,8 @@ export default function FleetSettings({
   const doPreview = (deviceID?: string) =>
     call(async () => {
       setPreview(null);
+      // The preview opens lower on the page; say so instead of leaving the click looking dead.
+      setNote("Reading the device to prepare the revert…");
       setAck(false);
       const ids = deviceID ? [] : selected.length === devices.length ? [] : selected;
       const r = await apiJSON<SharedRun>(
@@ -320,6 +334,7 @@ export default function FleetSettings({
           </span>
         </div>
         {error && <Callout tone="error">{error}</Callout>}
+        {note && !error && <Callout tone="info">{note}</Callout>}
         {drift.length > 0 && (
           <div className="roaming-network">
             <b>Different from the shared value</b>

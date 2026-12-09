@@ -7963,3 +7963,12 @@ progress.easy-spinner:indeterminate {
     display: none;
   }
 }
+/* Shown only where a table needs sideways scrolling. */
+.ui-scroll-hint {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .ui-scroll-hint {
+    display: block;
+  }
+}

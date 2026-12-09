@@ -30,10 +30,11 @@ var statusServicesOperation = operation{
 	Timeout: statusReadTimeout, OutputLimit: serviceReadLimit, Audit: auditBestEffort,
 	command: `for f in /etc/init.d/*; do [ -f "$f" ] && [ -x "$f" ] || continue; ` +
 		`head -n 1 "$f" 2>/dev/null | grep -q rc.common || continue; n=${f##*/}; e=0; r=0; ` +
-		`ls /etc/rc.d/S[0-9][0-9]"$n" >/dev/null 2>&1 && e=1; ` +
+		`k=0; ls /etc/rc.d/S[0-9][0-9]"$n" >/dev/null 2>&1 && e=1; ` +
+		`[ $e = 0 ] && ls /etc/rc.d/K[0-9][0-9]"$n" >/dev/null 2>&1 && k=1; ` +
 		`a=0; "$f" running >/dev/null 2>&1 && r=1 && a=1; ` +
 		`[ $a = 0 ] && ubus call service list "{\"name\":\"$n\"}" 2>/dev/null | jsonfilter -e "@['$n']" 2>/dev/null | grep -q . && a=1; ` +
-		`echo "$n $e $r $a"; done`,
+		`echo "$n $e $r $a $k"; done`,
 }
 
 // serviceActionOperation takes {"name","action"} on stdin. The case patterns repeat the Go
@@ -46,7 +47,10 @@ var serviceActionOperation = operation{
 		`case "$n" in ""|*[!A-Za-z0-9._-]*|.*) exit 2 ;; esac; ` +
 		`case "$a" in start|stop|restart|reload|enable|disable) ;; *) exit 2 ;; esac; ` +
 		`f="/etc/init.d/$n"; [ -f "$f" ] && [ -x "$f" ] || exit 3; ` +
-		`head -n 1 "$f" 2>/dev/null | grep -q rc.common || exit 3; "$f" "$a" 2>&1; echo "exit=$?"`,
+		`head -n 1 "$f" 2>/dev/null | grep -q rc.common || exit 3; ` +
+		// Output goes to a file, not the SSH pipe: a service that leaves a helper running
+		// (firewall start) would hold the pipe open and make this wait until the timeout.
+		`t=$(mktemp /tmp/om-svc.XXXXXX) || exit 4; "$f" "$a" >"$t" 2>&1 </dev/null; c=$?; head -c 1500 "$t"; rm -f "$t"; echo "exit=$c"`,
 }
 
 var serviceNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -113,7 +117,10 @@ type statusService struct {
 	// (firewall, sqm, system). `running` is false for these, so Running alone would show
 	// them as Stopped. Running implies Active.
 	Active bool `json:"active"`
-	Locked bool `json:"locked"`
+	// StopOnly: the script has only a stop link (K), such as umount. It never starts at boot
+	// and is never "running", so the list says it stops at shutdown instead of "Off".
+	StopOnly bool `json:"stop_only,omitempty"`
+	Locked   bool `json:"locked"`
 }
 
 // parseStatusServices reads "name enabled running" lines. Bad names and lines are dropped.
@@ -122,11 +129,11 @@ func parseStatusServices(out string) []statusService {
 	seen := map[string]bool{}
 	for _, line := range strings.Split(out, "\n") {
 		f := strings.Fields(line)
-		if len(f) != 3 && len(f) != 4 || !serviceNamePattern.MatchString(f[0]) || seen[f[0]] {
+		if len(f) < 3 || len(f) > 5 || !serviceNamePattern.MatchString(f[0]) || seen[f[0]] {
 			continue
 		}
 		seen[f[0]] = true
-		services = append(services, statusService{Name: f[0], Enabled: f[1] == "1", Running: f[2] == "1", Active: f[2] == "1" || (len(f) == 4 && f[3] == "1"), Locked: serviceLocked[f[0]]})
+		services = append(services, statusService{Name: f[0], Enabled: f[1] == "1", Running: f[2] == "1", Active: f[2] == "1" || (len(f) >= 4 && f[3] == "1"), StopOnly: len(f) == 5 && f[4] == "1" && f[2] != "1", Locked: serviceLocked[f[0]]})
 		if len(services) >= maxServiceRows {
 			break
 		}
@@ -139,7 +146,7 @@ func serviceRecords(list []statusService) []deviceRecord {
 	recs := make([]deviceRecord, 0, len(list))
 	for _, s := range list {
 		recs = append(recs, deviceRecord{Category: "device", Entity: entityStatusService, Key: s.Name,
-			Fields: map[string]string{"enabled": strconv.FormatBool(s.Enabled), "running": strconv.FormatBool(s.Running), "active": strconv.FormatBool(s.Active || s.Running)}})
+			Fields: map[string]string{"enabled": strconv.FormatBool(s.Enabled), "running": strconv.FormatBool(s.Running), "active": strconv.FormatBool(s.Active || s.Running), "stop_only": strconv.FormatBool(s.StopOnly)}})
 	}
 	return recs
 }

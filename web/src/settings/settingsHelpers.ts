@@ -46,7 +46,33 @@ export const nice = (v: string) => friendly[v] ?? v;
 
 // niceValue is the plain value for one option. "none" means "open, no password" only for
 // Wi-Fi encryption; on other options (SQM link layer) it is simply "None".
+// Options whose 0/1 is a switch. Anything else keeps its number (metric, keep-alive).
+const switchOptions = new Set([
+  "enabled",
+  "enable_upnp",
+  "enable_natpmp",
+  "log_output",
+  "secure_mode",
+  "use_stun",
+  "route_allowed_ips",
+  "masq",
+  "mtu_fix",
+  "drop_invalid",
+  "syn_flood",
+  "synflood_protect",
+  "peerdns",
+  "defaultroute",
+  "force",
+  "ipv6",
+  "delegate",
+  "default",
+]);
+
 export function niceValue(option: string, value: string): string {
+  if (option === "disabled" && (value === "0" || value === "1"))
+    return value === "1" ? "Yes" : "No";
+  if (switchOptions.has(option) && (value === "0" || value === "1"))
+    return value === "1" ? "On" : "Off";
   if (value === "none") return option === "encryption" ? "Open (no password)" : "None";
   return nice(value);
 }
