@@ -193,7 +193,7 @@ Status is the code on main, not a device result. "In review" means an open pull 
 | L15 | DHCP, DNS, hostnames | Built 2026-12-08 (resolver options, local host names, name aliases); IPv6, SRV, MX, host records later; lab UI test pending | |
 | L16 | Routing | Built | Lab pending. |
 | L17 | Firewall General | Partial | Six zone options. Zone add, edit, delete and network assignment built 2026-12-08 (Advanced, `firewallZoneGuard`: unique short name, networks exist, one zone per network, no delete or rename while rules name the zone; lockout check judges the management zone). Lab pending. |
-| L18 | Forwards, rules, NAT, IP sets | Partial | Port forwards built (Network > Port forwarding, lab UI test pending); client block, NAT, IP sets not built. |
+| L18 | Forwards, rules, NAT, IP sets | Partial | Port forwards built (Network > Port forwarding, lab UI test pending); zone forwarding, address translation (NAT) and IP sets built 2026-12-09 (Settings > Firewall, Advanced, `settingscatalog/firewall_extra.go`; every address parsed, forwarding to the same zone refused, IP sets hold at most 256 entries; lab pending). A client block is a traffic rule with an IP set; no Simple card yet. |
 | L19 | Startup, mounts, LEDs, watchcat | Partial | Watchcat, Storage (mounts) and Lights built 2026-12-08, lab UI test pending. A package file the device lacks (fstab without block-mount) reads as empty and is created at the first section add (`uci_config_exists`, `uci_ensure_config`). Services open. |
 | L20 | Scheduled tasks, rc.local, firewall.user | Not built | |
 | L21 | SQM, DDNS, UPnP, WireGuard | Partial | SQM built (gate open). |

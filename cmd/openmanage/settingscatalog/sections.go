@@ -1037,6 +1037,9 @@ func ValidateSectionValues(sec CatalogSection, values map[string]string) string 
 	if sec.OwnerLink != nil {
 		return fmt.Sprintf("%s must be edited in %s", sec.Label, sec.OwnerLink.Label)
 	}
+	if sec.Package == "firewall" && sec.Type == "forwarding" && values["src"] != "" && values["src"] == values["dest"] {
+		return "Choose two different zones; traffic inside one zone is set on the zone itself"
+	}
 	byName := make(map[string]CatalogOption, len(sec.Options))
 	for _, opt := range sec.Options {
 		byName[opt.Name] = opt

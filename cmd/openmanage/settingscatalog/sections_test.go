@@ -170,3 +170,49 @@ func TestZoneAndIPv6Options(t *testing.T) {
 		}
 	}
 }
+
+func TestFirewallExtraSections(t *testing.T) {
+	fwd, ok := LookupSection("firewall", "forwarding")
+	if !ok || !fwd.CanAdd || !fwd.CanDelete {
+		t.Fatal("forwarding section missing")
+	}
+	if msg := ValidateSectionValues(fwd, map[string]string{"src": "lan", "dest": "wan"}); msg != "" {
+		t.Fatalf("lan to wan refused: %s", msg)
+	}
+	if ValidateSectionValues(fwd, map[string]string{"src": "lan", "dest": "lan"}) == "" {
+		t.Fatal("same-zone forwarding accepted")
+	}
+	nat, ok := LookupSection("firewall", "nat")
+	if !ok {
+		t.Fatal("nat section missing")
+	}
+	if msg := ValidateSectionValues(nat, map[string]string{"name": "vpn", "src": "wan", "target": "SNAT", "snat_ip": "203.0.113.5", "src_ip": "192.168.1.0/24"}); msg != "" {
+		t.Fatalf("valid nat refused: %s", msg)
+	}
+	for name, bad := range map[string]map[string]string{
+		"snat ip not an ip":    {"name": "x", "src": "wan", "target": "SNAT", "snat_ip": "nope"},
+		"snat ip without snat": {"name": "x", "src": "wan", "target": "MASQUERADE", "snat_ip": "203.0.113.5"},
+		"bad source network":   {"name": "x", "src": "wan", "src_ip": "192.168.1.0/99"},
+		"missing name":         {"src": "wan"},
+	} {
+		if ValidateSectionValues(nat, bad) == "" {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	set, ok := LookupSection("firewall", "ipset")
+	if !ok {
+		t.Fatal("ipset section missing")
+	}
+	if msg := ValidateSectionValues(set, map[string]string{"name": "blocked", "family": "ipv4", "match": "src_ip", "entry": "192.168.1.50 10.0.0.0/8"}); msg != "" {
+		t.Fatalf("valid set refused: %s", msg)
+	}
+	for name, bad := range map[string]map[string]string{
+		"bad entry": {"name": "b", "match": "src_ip", "entry": "192.168.1.50 nope"},
+		"bad match": {"name": "b", "match": "src_ip; reboot"},
+		"bad name":  {"name": "1bad", "match": "src_ip"},
+	} {
+		if ValidateSectionValues(set, bad) == "" {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}
