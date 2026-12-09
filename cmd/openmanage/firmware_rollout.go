@@ -208,12 +208,18 @@ func (a *app) createFirmwareRollout(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if member.InventoryID == 0 || len(manifestJSON) == 0 || string(manifestJSON) == "null" {
-			writeError(w, http.StatusConflict, "capture a firmware inventory for every selected device before creating a rollout draft")
+			writeError(w, http.StatusConflict, member.DeviceName+" has no firmware details yet. Open it under Updates and press Read from device, then make the plan again.")
 			return
 		}
 		var manifest firmwareManifest
 		if err = json.Unmarshal(manifestJSON, &manifest); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read a stored firmware inventory")
+			return
+		}
+		// A device on a snapshot can never be upgraded in a rollout, so refuse here instead of
+		// saving a draft whose every later step answers 409.
+		if rv, ok := parseReleaseVersion(manifest.Release); ok && (rv.snapshot || rv.branchSn) {
+			writeError(w, http.StatusConflict, member.DeviceName+" runs a snapshot build, which OpenManage does not upgrade yet. Leave it out of the plan.")
 			return
 		}
 		member.CurrentRelease, member.BoardName, member.Target = manifest.Release, manifest.BoardName, manifest.Target

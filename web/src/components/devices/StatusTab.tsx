@@ -33,6 +33,15 @@ function fmtBytes(n: number): string {
 
 const levels = ["", "emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"];
 
+const serviceActionWords: Record<string, [string, string]> = {
+  start: ["Starting", "started"],
+  stop: ["Stopping", "stopped"],
+  restart: ["Restarting", "restarted"],
+  reload: ["Reloading", "reloaded"],
+  enable: ["Turning on at boot", "now starts at boot"],
+  disable: ["Turning off at boot", "no longer starts at boot"],
+};
+
 function nothingStored(snapshot: DeviceStatusSnapshot | null): boolean {
   return !snapshot || snapshot.read_at.startsWith("0001");
 }
@@ -50,6 +59,8 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
   const [logsBusy, setLogsBusy] = useState(false);
 
   const [serviceBusy, setServiceBusy] = useState("");
+  // What a service click is doing, then what it did, so a greyed button never looks stuck.
+  const [serviceNote, setServiceNote] = useState("");
   const { confirm, dialog } = useConfirm();
   const canChange = role === "admin";
 
@@ -70,6 +81,7 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
     }
     setServiceBusy(svc.name);
     setError("");
+    setServiceNote(`${serviceActionWords[action][0]} ${svc.name}…`);
     try {
       const out = await apiJSON<{ service: DeviceService | null }>(
         base + "/services",
@@ -77,6 +89,7 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
         { name: svc.name, action },
         `Could not ${action} ${svc.name}`,
       );
+      setServiceNote(`${svc.name}: ${serviceActionWords[action][1]}.`);
       const next = out.service;
       if (next && snapshot) {
         setSnapshot({
@@ -85,6 +98,7 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
         });
       }
     } catch (e) {
+      setServiceNote("");
       setError(e instanceof Error ? e.message : `Could not ${action} ${svc.name}`);
     } finally {
       setServiceBusy("");
@@ -219,6 +233,12 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
                     ? "Network and SSH cannot be stopped here, so a click cannot lock you out."
                     : "An administrator can start and stop them."}
                 </p>
+                {serviceNote && (
+                  <p className="field-help" role="status" aria-live="polite">
+                    {serviceNote}
+                  </p>
+                )}
+                <p className="field-help ui-scroll-hint">Scroll sideways to see every button.</p>
                 <DataTable
                   ariaLabel="Services"
                   columns={[
@@ -228,14 +248,21 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
                       label: "Now",
                       render: (r: DeviceService) => (
                         <StatusPill tone={r.running || r.active ? "ok" : "mute"}>
-                          {r.running ? "Running" : r.active ? "Active" : "Stopped"}
+                          {r.running
+                            ? "Running"
+                            : r.active
+                              ? "Active"
+                              : r.stop_only
+                                ? "Not a program"
+                                : "Stopped"}
                         </StatusPill>
                       ),
                     },
                     {
                       key: "enabled",
                       label: "At boot",
-                      render: (r: DeviceService) => (r.enabled ? "Starts" : "Off"),
+                      render: (r: DeviceService) =>
+                        r.stop_only ? "Stops at shutdown" : r.enabled ? "Starts" : "Off",
                     },
                     ...(canChange
                       ? [

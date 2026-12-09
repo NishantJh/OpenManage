@@ -41,3 +41,4 @@ Custom starts with everything off, and you add your own rules. Guest is fixed an
 - SSDP, UPnP and broadcast discovery do not cross networks. Add those devices by IP address.
 
 Design notes: ../dev/design/vlans.md
+- In Simple mode the wizard says the Path test is Expert only. A plan that cannot be made yet is titled "Network plan", not "VLAN 0". The generic switch checklist says it applies only if a managed switch sits between the router and the access point.

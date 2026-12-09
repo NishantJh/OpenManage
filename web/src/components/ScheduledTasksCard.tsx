@@ -128,13 +128,19 @@ export default function ScheduledTasksCard({
     setBusy(true);
     setError("");
     try {
-      const t = await apiJSON<DeviceTasks>(
-        base + "/tasks/read",
-        "POST",
-        {},
-        "Could not read the device",
-      );
+      // The Add-task form offers services, so read them in the same press; a failure here
+      // only leaves the service list as it was.
+      const [t, st] = await Promise.all([
+        apiJSON<DeviceTasks>(base + "/tasks/read", "POST", {}, "Could not read the device"),
+        apiJSON<DeviceStatusSnapshot>(
+          base + "/status/read",
+          "POST",
+          {},
+          "Could not read services",
+        ).catch(() => null),
+      ]);
       setTasks(t);
+      if (st) setServices(st.services ?? []);
       return t;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not read the device");
