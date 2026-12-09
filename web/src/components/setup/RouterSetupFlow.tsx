@@ -33,6 +33,7 @@ import {
   findRouterCandidate,
   resumeRouterSetupStep,
   secretStageActive,
+  setupFailedAtInternet,
   type WanCheckState,
 } from "./routerSetupHelpers";
 
@@ -271,7 +272,7 @@ export default function RouterSetupFlow({
         if (resumed.run && resumed.step >= 6) {
           setRun(resumed.run);
           setStep(resumed.step);
-          if (resumed.step === 7) void runInternetCheck();
+          if (resumed.step === 7 && setupFailedAtInternet(resumed.run)) void runInternetCheck();
           return;
         }
       } catch {
@@ -675,7 +676,7 @@ export default function RouterSetupFlow({
           onWifiPwSaved={setWifiPwSaved}
           onContinue={() => {
             setStep(7);
-            void runInternetCheck();
+            if (setupFailedAtInternet(run)) void runInternetCheck();
           }}
         />
       )}

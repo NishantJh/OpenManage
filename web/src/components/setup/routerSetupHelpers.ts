@@ -311,6 +311,12 @@ export function resumeRouterSetupStep(runs: SetupRunRecord[]): {
   return { step: 1, run: null };
 }
 
+/** True unless the run stopped at a step that is not the internet step. */
+export function setupFailedAtInternet(run: SetupRunRecord | null): boolean {
+  const failed = run?.stages?.find((st) => st.status === "failed");
+  return !failed || failed.name === "Internet and home network";
+}
+
 export function routerSetupResultState(
   run: SetupRunRecord | null,
   wanCheck: WanCheckState,

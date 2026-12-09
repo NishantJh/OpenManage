@@ -3,7 +3,7 @@ import type { Device, DeviceBackup, SetupRunRecord } from "../../types";
 import { Button, Callout, SubSteps } from "../ui";
 import type { SubStepState } from "../ui";
 import RestoreModal from "../RestoreModal";
-import { routerSetupResultState, type WanCheckState } from "./routerSetupHelpers";
+import { routerSetupResultState, setupFailedAtInternet, type WanCheckState } from "./routerSetupHelpers";
 
 function stepState(status: string): SubStepState {
   if (status === "ok") return "done";
@@ -46,7 +46,7 @@ export default function RouterSetupStep7Result({
   const [showSteps] = useState(true);
   const failedStage = run?.stages?.find((st) => st.status === "failed");
   // WAN actions fit only a failed internet step, or a finished run whose internet check failed.
-  const wanFailed = !failedStage || failedStage.name === "Internet and home network";
+  const wanFailed = setupFailedAtInternet(run);
   const verdict = wanCheck.phase === "done" ? wanCheck.run.verdict : undefined;
   const steps =
     wanCheck.phase === "running" || wanCheck.phase === "done" ? (wanCheck.run?.steps ?? []) : [];
@@ -93,7 +93,7 @@ export default function RouterSetupStep7Result({
         </Callout>
       )}
 
-      {showSteps && steps.length > 0 && (
+      {showSteps && wanFailed && steps.length > 0 && (
         <div className="router-setup-box">
           <h3>Internet check</h3>
           <SubSteps
