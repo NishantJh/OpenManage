@@ -50,6 +50,14 @@ var sectionOpAllowedTypes = map[string]bool{
 	"ddns/service":        true,
 }
 
+// sectionTypeAllowed adds the WireGuard peer types (wireguard_wg0 and so on) to the list.
+func sectionTypeAllowed(config, secType string) bool {
+	if config == "network" && settingscatalog.IsWireGuardPeerType(secType) {
+		return true
+	}
+	return sectionOpAllowedTypes[config+"/"+secType]
+}
+
 func isSectionOpKind(op string) bool {
 	return op == "add_section" || op == "delete_section" || op == "edit_section" || op == "reorder"
 }
@@ -197,7 +205,7 @@ func validateSectionOpInput(ch configBatchInput) string {
 		if ch.Section != "" && !validRealSectionID(ch.Section) {
 			return "invalid section ID"
 		}
-		if !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
+		if !sectionTypeAllowed(ch.Config, ch.SectionType) {
 			return "this UCI section type cannot be added through batch section operations"
 		}
 		if msg := validateSectionValuesInput(ch.Values); msg != "" {
@@ -213,7 +221,7 @@ func validateSectionOpInput(ch configBatchInput) string {
 		if !validSectionRef(ch.Section) {
 			return "edit_section requires a valid section ID"
 		}
-		if !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
+		if !sectionTypeAllowed(ch.Config, ch.SectionType) {
 			return "this UCI section type cannot be edited through batch section operations"
 		}
 		if len(ch.Values) == 0 {
@@ -234,12 +242,12 @@ func validateSectionOpInput(ch configBatchInput) string {
 		if !validSectionRef(ch.Section) {
 			return "delete_section requires a valid section ID"
 		}
-		if ch.SectionType != "" && !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
+		if ch.SectionType != "" && !sectionTypeAllowed(ch.Config, ch.SectionType) {
 			return "this UCI section type cannot be deleted through batch section operations"
 		}
 		return ""
 	case "reorder":
-		if !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
+		if !sectionTypeAllowed(ch.Config, ch.SectionType) {
 			return "this UCI section type cannot be reordered through batch section operations"
 		}
 		if len(ch.Order) < 2 {
@@ -505,7 +513,7 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 		if !ok {
 			return configBatchItem{}, http.StatusConflict, "the selected section no longer exists on this device; refresh and try again"
 		}
-		if !sectionOpAllowedTypes[ch.Config+"/"+sec.Type] || (ch.SectionType != "" && sec.Type != ch.SectionType) {
+		if !sectionTypeAllowed(ch.Config, sec.Type) || (ch.SectionType != "" && sec.Type != ch.SectionType) {
 			return configBatchItem{}, http.StatusBadRequest, "the target section type cannot be deleted here"
 		}
 		storedVals, err := sectionValuesForConfig(ch.Config, sec.Values)
@@ -528,7 +536,7 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 		if !ok {
 			return configBatchItem{}, http.StatusConflict, "the selected section no longer exists on this device; refresh and try again"
 		}
-		if !sectionOpAllowedTypes[ch.Config+"/"+sec.Type] || (ch.SectionType != "" && sec.Type != ch.SectionType) {
+		if !sectionTypeAllowed(ch.Config, sec.Type) || (ch.SectionType != "" && sec.Type != ch.SectionType) {
 			return configBatchItem{}, http.StatusBadRequest, "the target section type cannot be edited here"
 		}
 		oldVals, err := sectionValuesForConfig(ch.Config, sec.Values)
@@ -805,7 +813,7 @@ func invertSectionBatchItem(it configBatchItem) (configBatchInput, error) {
 			SectionType: it.SectionType,
 		}, nil
 	case "delete_section":
-		if !sectionOpAllowedTypes[it.Config+"/"+it.SectionType] {
+		if !sectionTypeAllowed(it.Config, it.SectionType) {
 			return configBatchInput{}, fmt.Errorf("section type %s.%s cannot be restored", it.Config, it.SectionType)
 		}
 		// Only reuse named section IDs on restore; anonymous cfgXXXXXX IDs are auto-assigned by uci add.
@@ -863,7 +871,7 @@ func invertSectionBatchItem(it configBatchItem) (configBatchInput, error) {
 // isListSectionOption names the options that are always a UCI list: a bridge's ports and
 // the networks of a firewall zone. The browser shows them as words separated by spaces.
 func isListSectionOption(name string) bool {
-	return name == "ports" || name == "network" || name == "entry" || name == "match"
+	return name == "ports" || name == "network" || name == "entry" || name == "match" || name == "addresses" || name == "allowed_ips"
 }
 
 // sameSectionValue compares a value the browser sent with the one read back. A list option

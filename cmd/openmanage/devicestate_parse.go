@@ -86,6 +86,9 @@ func recordClass(pkg, typ string) (category, entity string) {
 	case "acme/acme", "acme/cert":
 		return "services", "acme"
 	}
+	if pkg == "network" && strings.HasPrefix(typ, "wireguard_") {
+		return "network", "wireguard peer"
+	}
 	return "other", "uci section"
 }
 

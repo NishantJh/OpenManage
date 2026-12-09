@@ -139,6 +139,7 @@ Scope: settings catalog, editor, device Settings tab, fleet settings and drift. 
 - L20 (scheduled tasks, rc.local, firewall.user) skipped by owner 2026-12-09. UPnP page built 2026-12-09 (lab pending).
 - Dynamic DNS page built 2026-12-09 (lab pending); password uses the existing sealed Device secrets path.
 - Zone forwarding, NAT and IP sets built 2026-12-09 (L18; lab pending).
+- WireGuard interface, peers and guards built 2026-12-09 (L21; lab pending). Open: key generation, peer status, package gate.
 - Open: W1, W3, W4, S4, F2-F4, T (template). Fleet settings and drift run on two devices.
 - Planned: raw UCI writes, installing packages from the Software page, editor rework (safety PRs A-D), batch split.
 - Design: [design/settings.md](docs/dev/design/settings.md). LuCI parity table is in that file.

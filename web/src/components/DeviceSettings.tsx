@@ -422,7 +422,8 @@ export default function DeviceSettings({
           p.key !== "storage" &&
           p.key !== "lights" &&
           p.key !== "upnp" &&
-          p.key !== "ddns",
+          p.key !== "ddns" &&
+          p.key !== "wireguard",
       )
     : allPages;
   const current = allPages.find((p) => p.key === pageKey) ?? pages[0];
