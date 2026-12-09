@@ -73,3 +73,11 @@ func TestServiceRecordsAreFacts(t *testing.T) {
 		t.Fatal("service state must be a volatile fact")
 	}
 }
+
+func TestParseStatusServicesStopOnly(t *testing.T) {
+	t.Parallel()
+	got := parseStatusServices("umount 0 0 0 1\ndnsmasq 1 1 1 0\n")
+	if len(got) != 2 || got[0].Name != "dnsmasq" || got[0].StopOnly || got[1].Name != "umount" || !got[1].StopOnly {
+		t.Fatalf("stop-only = %+v", got)
+	}
+}

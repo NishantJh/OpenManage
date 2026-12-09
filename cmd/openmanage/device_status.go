@@ -416,7 +416,7 @@ func (a *app) loadStatusSnapshot(ctx context.Context, deviceID string) (statusSn
 		case entityStatusCounter:
 			snap.Counters = append(snap.Counters, f["text"])
 		case entityStatusService:
-			snap.Services = append(snap.Services, statusService{Name: key, Enabled: f["enabled"] == "true", Running: f["running"] == "true", Active: f["active"] == "true" || f["running"] == "true", Locked: serviceLocked[key]})
+			snap.Services = append(snap.Services, statusService{Name: key, Enabled: f["enabled"] == "true", Running: f["running"] == "true", Active: f["active"] == "true" || f["running"] == "true", StopOnly: f["stop_only"] == "true", Locked: serviceLocked[key]})
 		case entityWGTool, entityWGTunnel, entityWGPeerStatus:
 			snap.WireGuard.addRecord(entity, key, f)
 		case entityStatusProcessSum:

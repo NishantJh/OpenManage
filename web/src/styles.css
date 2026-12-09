@@ -7678,3 +7678,13 @@ progress.easy-spinner:indeterminate {
   font-size: 12px;
   color: var(--muted);
 }
+
+/* Shown only where a table needs sideways scrolling. */
+.ui-scroll-hint {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .ui-scroll-hint {
+    display: block;
+  }
+}
