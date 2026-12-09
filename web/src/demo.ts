@@ -592,7 +592,7 @@ let demoStatus: T.DeviceStatusSnapshot = {
   ],
   wireguard: {
     checked: true,
-    installed: true,
+    installed: !(typeof location !== "undefined" && location.search.includes("wg=missing")),
     tunnels: [
       {
         name: "wg0",
@@ -8399,6 +8399,13 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       services: demoStatus.services.map((x) => (x.name === row.name ? next : x)),
     };
     return [200, { name: row.name, action: body?.action, service: next }];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/wireguard\/install$/);
+  if (m && method === "POST") {
+    if (body?.confirm_name !== "Main router")
+      return [400, { error: "type the device name to confirm the install" }];
+    demoStatus = { ...demoStatus, wireguard: { ...demoStatus.wireguard!, installed: true } };
+    return [200, { installed: true }];
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/wireguard\/key$/);
   if (m && method === "POST")

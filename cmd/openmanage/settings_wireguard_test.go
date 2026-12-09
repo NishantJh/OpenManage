@@ -139,3 +139,12 @@ func TestParseStatusWireGuard(t *testing.T) {
 		t.Fatal("the awk filter must not print the private or preshared key columns")
 	}
 }
+
+func TestWireGuardInstallOperation(t *testing.T) {
+	if opWireGuardInstall.Roles != rolesAdmin || opWireGuardInstall.Class != operationWrite {
+		t.Fatal("the install must be an admin write operation")
+	}
+	if !strings.Contains(opWireGuardInstall.command, "install wireguard-tools") || !strings.Contains(opWireGuardInstall.command, "add wireguard-tools") {
+		t.Fatal("the install command must name only the fixed package")
+	}
+}

@@ -8,6 +8,7 @@ package main
 // device, so no key ever reaches this server through it.
 
 import (
+	"context"
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/base64"
@@ -15,6 +16,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/NishantJh/OpenManage/cmd/openmanage/settingscatalog"
 )
@@ -183,4 +185,72 @@ func (a *app) makeWireGuardKey(w http.ResponseWriter, r *http.Request) {
 	}
 	a.createSecretPreview(w, r, deviceID, secretChangePreviewRequest{Config: "network", Section: in.Section, Option: "private_key", Value: priv},
 		map[string]any{"public_key": pub})
+}
+
+const wireGuardPackage = "wireguard-tools"
+
+// opWireGuardInstall installs only wireguard-tools from the device's own feeds. The name is a
+// constant, never from the browser.
+var opWireGuardInstall = packageOperation("wireguard_install", "Install wireguard-tools",
+	`(opkg update >/dev/null 2>&1; opkg install `+wireGuardPackage+` 2>&1) || (apk update >/dev/null 2>&1; apk add `+wireGuardPackage+` 2>&1)`,
+	packageInstallTTL)
+
+// installWireGuard serves POST /api/devices/{id}/wireguard/install. Installing a package is an
+// extra change, so the admin types the device name first (the page asks in a confirm box) and
+// the install is audited. It reads the tunnel status afterwards to prove the tool is there.
+func (a *app) installWireGuard(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "install_wireguard") || !requireOperationRoles(w, r, []operation{opWireGuardInstall}) {
+		return
+	}
+	deviceID := strings.ToLower(r.PathValue("id"))
+	if !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	var in struct {
+		ConfirmName string `json:"confirm_name"`
+	}
+	if err := decodeJSONBody(w, r, 1024, &in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid install request")
+		return
+	}
+	target, err := a.loadDeviceTarget(r.Context(), deviceID)
+	if err != nil {
+		status, msg := targetError(err)
+		writeError(w, status, msg)
+		return
+	}
+	if strings.TrimSpace(in.ConfirmName) != target.Name {
+		writeError(w, http.StatusBadRequest, "type the device name to confirm the install")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), packageJobTimeout)
+	defer cancel()
+	session, err := openDeviceSession(ctx, target, packageInstallTTL)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, "could not open a verified SSH session to the device")
+		return
+	}
+	defer session.Close()
+	user := currentUser(r)
+	if tx, err := a.db.Begin(ctx); err == nil {
+		_ = insertAuditEvent(ctx, tx, user.ID, "device.wireguard.install", "device", deviceID, map[string]any{"package": wireGuardPackage})
+		_ = tx.Commit(ctx)
+	}
+	if res := session.runWriteFixed(opWireGuardInstall); res.Status != "ok" {
+		writeError(w, http.StatusBadGateway, wireGuardPackage+" could not be installed: "+res.Error)
+		return
+	}
+	res := session.run(statusWireGuardOperation)
+	if res.Status != "ok" {
+		writeError(w, http.StatusBadGateway, "the install finished but the device could not be checked")
+		return
+	}
+	wg := parseStatusWireGuard(res.Output)
+	_ = a.ingestStatusSnapshot(ctx, ingestSourceManual, deviceID, statusSnapshot{ReadAt: time.Now().UTC(), WireGuard: wg}, statusSections{WireGuard: true})
+	if !wg.Installed {
+		writeError(w, http.StatusBadGateway, "the install finished but "+wireGuardPackage+" was not found on the device")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"installed": true})
 }
