@@ -150,6 +150,7 @@ func (a *app) routerSetupProbeHandler(w http.ResponseWriter, r *http.Request) {
 		DHCPStart: sc.Cfg["dhcp.lan.start"], DHCPLimit: sc.Cfg["dhcp.lan.limit"],
 		Blocked: []string{}, Notes: []string{},
 	}
+	out.LANAddress, out.LANNetmask = lanAddress(sc.Cfg)
 	if isFreshDevice(sc.Cfg, users) {
 		out.Mode = setupFresh
 	}

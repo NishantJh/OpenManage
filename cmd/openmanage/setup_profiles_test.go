@@ -111,9 +111,20 @@ func TestUserPackagesOrChangedLANMeanAdopt(t *testing.T) {
 	if !isFreshDevice(cfg, 0) || isFreshDevice(cfg, 1) {
 		t.Error("user-installed packages must end the fresh fingerprint")
 	}
-	cfg["network.lan.ipaddr"] = "192.168.1.2"
+	cfg["network.lan.ipaddr"] = "192.168.1.1/24"
+	if !isFreshDevice(cfg, 0) {
+		t.Error("25.12 CIDR list address must still read fresh")
+	}
+	if a, m := lanAddress(cfg); a != "192.168.1.1" || m != "255.255.255.0" {
+		t.Errorf("lanAddress = %s %s", a, m)
+	}
+	cfg["network.lan.ipaddr"] = "10.9.0.1"
+	if !isFreshDevice(cfg, 0) {
+		t.Error("prepare-helper moved LAN must still read fresh")
+	}
+	delete(cfg, "network.lan.ipaddr")
 	if isFreshDevice(cfg, 0) {
-		t.Error("a moved LAN address is not a fresh device")
+		t.Error("no LAN address is never fresh")
 	}
 }
 

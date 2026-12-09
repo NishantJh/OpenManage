@@ -89,11 +89,29 @@ func (b *planBuilder) wifiPlanned(in setupAnswers) bool {
 	return len(apNetworks(b.cfg)) > 0 || len(apNetworksOrAll(b.cfg)) == 0
 }
 
-// isFreshDevice applies the fingerprint of section 6.1: hostname OpenWrt, LAN 192.168.1.1, no
-// root password hash, Wi-Fi off or named OpenWrt, no user-installed packages. A device whose
-// config lacks the LAN address or the system section is never called fresh.
+// lanAddress returns the first LAN address and its netmask. OpenWrt 25.12 stores ipaddr as a
+// list of CIDR entries ('192.168.1.1/24'); older builds use a plain address plus netmask.
+func lanAddress(cfg uciConfig) (addr, mask string) {
+	raw := strings.TrimSpace(strings.Split(cfg["network.lan.ipaddr"], "\n")[0])
+	mask = strings.TrimSpace(cfg["network.lan.netmask"])
+	if i := strings.Index(raw, "/"); i >= 0 {
+		if bits, err := strconv.Atoi(raw[i+1:]); err == nil && bits >= 0 && bits <= 32 {
+			mask = prefixNetmask(bits)
+		}
+		raw = raw[:i]
+	}
+	return raw, mask
+}
+
+// isFreshDevice applies the fingerprint of section 6.1: hostname OpenWrt, Wi-Fi off or named
+// OpenWrt, no user-installed packages. The LAN address is not compared: a device moved by the
+// prepare helper is still fresh. A device whose config lacks the LAN address or the system
+// section is never called fresh.
 func isFreshDevice(cfg uciConfig, userPackages int) bool {
-	if cfg["system.@system[0].hostname"] != "OpenWrt" || cfg["network.lan.ipaddr"] != "192.168.1.1" {
+	if cfg["system.@system[0].hostname"] != "OpenWrt" {
+		return false
+	}
+	if addr, _ := lanAddress(cfg); addr == "" {
 		return false
 	}
 	if userPackages > 0 {

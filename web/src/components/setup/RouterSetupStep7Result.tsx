@@ -44,6 +44,9 @@ export default function RouterSetupStep7Result({
 }) {
   const result = routerSetupResultState(run, wanCheck);
   const [showSteps] = useState(true);
+  const failedStage = run?.stages?.find((st) => st.status === "failed");
+  // WAN actions fit only a failed internet step, or a finished run whose internet check failed.
+  const wanFailed = !failedStage || failedStage.name === "Internet and home network";
   const verdict = wanCheck.phase === "done" ? wanCheck.run.verdict : undefined;
   const steps =
     wanCheck.phase === "running" || wanCheck.phase === "done" ? (wanCheck.run?.steps ?? []) : [];
@@ -77,7 +80,16 @@ export default function RouterSetupStep7Result({
 
       {result === "failed" && (
         <Callout tone="error" title="Setup did not finish">
+          {failedStage && (
+            <p>
+              Step “{failedStage.name}” failed
+              {failedStage.detail ? `: ${failedStage.detail}` : "."}
+            </p>
+          )}
           <p>{run?.detail || "Setup stopped before finishing."}</p>
+          {failedStage && wanFailed && (
+            <p>Your provider login may need fixing, or the connection may need more time.</p>
+          )}
         </Callout>
       )}
 
@@ -101,15 +113,19 @@ export default function RouterSetupStep7Result({
           <Button variant="ghost" onClick={onStartOver}>
             Set up again
           </Button>
-          <Button variant="secondary" onClick={onCheckLogin}>
-            Check the login
-          </Button>
+          {wanFailed && (
+            <Button variant="secondary" onClick={onCheckLogin}>
+              Check the login
+            </Button>
+          )}
           <Button variant="danger" busy={restoreLookupBusy} onClick={onStartRestore}>
             Put the old settings back
           </Button>
-          <Button variant="primary" onClick={onCheckInternet}>
-            Check internet again
-          </Button>
+          {wanFailed && (
+            <Button variant="primary" onClick={onCheckInternet}>
+              Check internet again
+            </Button>
+          )}
         </div>
       ) : (
         <div className="modal-actions">

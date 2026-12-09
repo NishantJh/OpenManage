@@ -580,7 +580,15 @@ export default function RouterSetupFlow({
           onBackupNow={takeBackupNow}
           backupBusy={backupBusy}
           onReprobe={async () => {
+            // Read the device live first: the probe only uses what is stored.
+            await apiJSON(
+              `/api/devices/${encodeURIComponent(selectedDevice.id)}/refresh`,
+              "POST",
+              {},
+              "Could not read the device",
+            );
             const res = await runProbe(selectedDevice);
+            onChanged();
             if (!res.ok) throw new Error(res.reason || "Router checks failed");
           }}
           onBack={() => setStep(1)}
