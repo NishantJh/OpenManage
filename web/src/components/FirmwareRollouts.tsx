@@ -384,7 +384,7 @@ export default function FirmwareRollouts({
   const createBlockReason = !enrolled.length
     ? "Add devices before making an update plan."
     : buildServerOff
-      ? "No releases to choose: the firmware build server is off. Turn it on in Settings > Firmware, then reopen this form."
+      ? "No releases to choose: the firmware build server is off. Turn it on in Updates > Extra packages, then reopen this form."
       : !version
         ? "No stable release is available yet. Refresh, or check the firmware settings."
         : !canaryID
@@ -413,7 +413,7 @@ export default function FirmwareRollouts({
     <section className="firmware-rollouts ui-stack">
       {buildServerOff && (
         <Callout tone="warn" className="backup-message">
-          Firmware build server is off. Turn it on in Settings &gt; Firmware.{" "}
+          Firmware build server is off. Turn it on in Updates &gt; Extra packages.{" "}
           <a
             href="/firmware"
             onClick={(e) => {

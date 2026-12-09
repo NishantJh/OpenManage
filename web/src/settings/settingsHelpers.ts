@@ -299,3 +299,98 @@ export function applyProgressSteps(
     { label: "Kept", state: "todo" },
   ];
 }
+
+// Plain nouns for a UCI section type, so a review never shows "cfg03dc81" or "network.interface".
+const sectionNouns: Record<string, string> = {
+  zone: "firewall zone",
+  forwarding: "zone forwarding",
+  redirect: "port forward",
+  rule: "firewall rule",
+  interface: "network",
+  device: "network device",
+  route: "route",
+  route6: "IPv6 route",
+  host: "host",
+  host_entry: "host name",
+  domain: "host name",
+  dnsmasq: "DNS and DHCP server",
+  dhcp: "DHCP pool",
+  "wifi-iface": "Wi-Fi network",
+  "wifi-device": "radio",
+  mount: "mount point",
+  upnpd: "UPnP",
+  service: "dynamic DNS entry",
+  ipset: "IP set",
+  wireguard_wg0: "WireGuard peer",
+};
+
+export function sectionNoun(sectionType: string | undefined): string {
+  if (!sectionType) return "setting";
+  if (sectionType.startsWith("wireguard_")) return "WireGuard peer";
+  return sectionNouns[sectionType] ?? sectionType.replace(/[_-]/g, " ");
+}
+
+// The name a person gave a section, never its generated id.
+export function sectionDisplayName(
+  c: Pick<ConfigBatchItem, "values" | "old_values" | "section_type">,
+): string {
+  const src = { ...(c.values ?? {}), ...(c.old_values ?? {}) };
+  const name = src.name ?? src.ssid ?? src.hostname ?? src.label ?? src.description ?? "";
+  return /^cfg[0-9a-f]{6}$/i.test(name) ? "" : name;
+}
+
+// sectionTitle: "Edit firewall zone “wan”". A verb and a plain noun, no raw id or UCI type.
+export function sectionTitle(
+  c: Pick<ConfigBatchItem, "op" | "values" | "old_values" | "section_type" | "created_section">,
+  past = false,
+): string {
+  const verbs: Record<string, [string, string]> = {
+    add_section: ["Add", "Added"],
+    edit_section: ["Edit", "Edited"],
+    delete_section: ["Delete", "Removed"],
+    reorder: ["Reorder", "Reordered"],
+  };
+  const [now, done] = verbs[c.op ?? ""] ?? ["Change", "Changed"];
+  const noun = c.op === "reorder" ? sectionNoun(c.section_type) + "s" : sectionNoun(c.section_type);
+  const name = c.op === "reorder" ? "" : sectionDisplayName(c);
+  return `${past ? done : now} ${noun}${name ? ` “${name}”` : ""}`;
+}
+
+function optionName(key: string): string {
+  const text = key.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function plainOptionValue(key: string, value: string | undefined): string {
+  if (value === undefined || value === "") return "(not set)";
+  const flag = key === "disabled" ? ["No", "Yes"] : ["Off", "On"];
+  if (value === "0") return flag[0];
+  if (value === "1") return flag[1];
+  return nice(value.replace(/\n/g, " ").replace(/,/g, " ").replace(/\s+/g, " ").trim());
+}
+
+// changedOptions lists only the options an edit changes, as "Name: old → new". Untouched
+// options, defaults the dialog resends and a comma versus space list are not shown.
+export function changedOptions(c: Pick<ConfigBatchItem, "op" | "values" | "old_values">): string[] {
+  const hide = (k: string) => k === "name" && c.op !== "add_section";
+  if (c.op === "edit_section") {
+    const oldV = c.old_values ?? {};
+    const newV = c.values ?? {};
+    const out: string[] = [];
+    for (const k of Object.keys(newV).sort()) {
+      if (hide(k)) continue;
+      const before = plainOptionValue(k, oldV[k]);
+      const after = plainOptionValue(k, newV[k]);
+      if (before !== after) out.push(`${optionName(k)}: ${before} → ${after}`);
+    }
+    return out;
+  }
+  if (c.op === "add_section" || c.op === "delete_section") {
+    const v = c.values ?? {};
+    return Object.keys(v)
+      .sort()
+      .filter((k) => !hide(k) && v[k] !== "")
+      .map((k) => `${optionName(k)}: ${plainOptionValue(k, v[k])}`);
+  }
+  return [];
+}

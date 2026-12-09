@@ -6,7 +6,7 @@ Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its
 
 - **Updates** in the sidebar: the devices, their versions and the upgrades available.
 - A device's **Firmware** tab: start an upgrade plan for that device.
-- **Updates > Rollouts**: upgrade several devices in stages. Expert mode. If the build server is off, **Create plan** stays off and a line says to turn it on in Settings > Firmware.
+- **Updates > Rollouts**: upgrade several devices in stages. Expert mode. If the build server is off, **Create plan** stays off and a line says to turn it on in Updates > Extra packages.
 - **Updates > Software** and **Updates > Extra packages**: package sets and custom package sources for each device. Expert mode.
 
 ## How to use it

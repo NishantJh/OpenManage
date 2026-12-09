@@ -6,6 +6,7 @@ import {
   fieldLabel,
   filterCatalog,
   isRawUciPath,
+  sectionHasContent,
   orderCatalog,
   panelSections,
   sectionLabel,
@@ -117,5 +118,14 @@ describe("device settings catalog", () => {
     expect(fieldHelp({ help: "" }, true)).toBe("Shown as it is on the device.");
     expect(fieldHelp({ help: "Keep it." }, true)).toBe("Keep it.");
     expect(fieldHelp({ help: "" }, false)).toBe("");
+  });
+});
+
+describe("sectionHasContent", () => {
+  const settings = { packages: { network: { sections: [{ name: "wg0", type: "interface" }] } } };
+  it("shows a peer list only for a tunnel the device has", () => {
+    expect(sectionHasContent("wireguard_wg0", settings)).toBe(true);
+    expect(sectionHasContent("wireguard_wg1", settings)).toBe(false);
+    expect(sectionHasContent("zone", settings)).toBe(true);
   });
 });

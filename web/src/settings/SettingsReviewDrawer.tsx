@@ -23,6 +23,8 @@ import {
   changeValue,
   formatFieldValue,
   niceLabel,
+  sectionTitle,
+  changedOptions,
   rawFieldValue,
   reviewTitle,
   type ApplyPhase,
@@ -232,16 +234,12 @@ export default function SettingsReviewDrawer({
               <div className="settings-batch-diff">
                 {preview.changes.map((c, idx) => (
                   <div key={`${c.setting}-${c.section ?? idx}`}>
-                    <b>{niceLabel(c.label)}</b>
+                    <b>{c.op ? sectionTitle(c) : niceLabel(c.label)}</b>
                     {c.op ? (
                       <span className="config-value">
-                        {c.op === "add_section"
-                          ? `Add ${c.section_type ?? "section"}: ${changeValue(c, c.new_value || "(empty)")}`
-                          : c.op === "delete_section"
-                            ? `Delete ${c.section}`
-                            : c.op === "edit_section"
-                              ? `Edit ${c.section}: ${changeValue(c, c.old_value || "(empty)")} → ${changeValue(c, c.new_value || "(empty)")}`
-                              : `Reorder ${c.section_type ?? "sections"} (${c.order?.length ?? 0})`}
+                        {c.op === "reorder"
+                          ? `${c.order?.length ?? 0} items`
+                          : changedOptions(c).join("; ")}
                       </span>
                     ) : (
                       <>
@@ -272,7 +270,11 @@ export default function SettingsReviewDrawer({
               )}
               {preview?.impact && preview.impact.length > 0 && (
                 <div className="notice" data-testid="impact-notice">
-                  <b>This change touches how OpenManage reaches this device:</b>
+                  <b>
+                    {preview.impact.every((line) => /reconnect/i.test(line))
+                      ? "This change makes devices reconnect:"
+                      : "This change touches how OpenManage reaches this device:"}
+                  </b>
                   <ul>
                     {preview.impact.map((line) => (
                       <li key={line}>{line}</li>

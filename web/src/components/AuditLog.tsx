@@ -13,7 +13,7 @@ import { apiJSON } from "../api";
 import { useNetworkState } from "../networkState";
 import { STATE_REFRESHED_EVENT } from "../stateRefresh";
 import type { AuditEvent, ConfigCheckProblem, Device, DeviceChange, Role } from "../types";
-import { activityCategoryLabel, activityKind, activityText } from "../activity";
+import { activityCategoryLabel, activityKind, activityText, isFeedNoise } from "../activity";
 import SetupUndo, { setupUndoOffered, type UndoableRun } from "./SetupUndo";
 import type { ActivityKind } from "../activity";
 import {
@@ -67,7 +67,9 @@ export const matchesFeedEntry = (entry: FeedEntry, kind: ActivityKind): boolean 
 
 export function mergeActivityFeed(audit: AuditEvent[], changes: DeviceChange[]): FeedEntry[] {
   const entries: FeedEntry[] = [
-    ...audit.map((event): FeedEntry => ({ kind: "audit", created_at: event.created_at, event })),
+    ...audit
+      .filter((e) => !isFeedNoise(e.action))
+      .map((event): FeedEntry => ({ kind: "audit", created_at: event.created_at, event })),
     ...changes
       .filter((c) => c.outside)
       .map((change): FeedEntry => ({ kind: "outside", created_at: change.at, change })),

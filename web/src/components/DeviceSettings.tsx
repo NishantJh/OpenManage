@@ -57,6 +57,7 @@ import {
   filterCatalog,
   orderCatalog,
   panelSections,
+  sectionHasContent,
   sectionLabel,
 } from "./deviceSettingsCatalog";
 import SettingInput from "../settings/SettingInput";
@@ -446,7 +447,8 @@ export default function DeviceSettings({
       // Adding and removing networks and bridges is Advanced (L12/L13).
       (!simple || (s.type !== "interface" && s.type !== "device")) &&
       // Zones (L17) are Advanced: Simple shows the guided cards instead.
-      (!simple || s.type !== "zone"),
+      (!simple || s.type !== "zone") &&
+      sectionHasContent(s.type, settings),
   );
   const pendingFor = (key: string, packages: string[] = [], fallback?: typeof pageFields) =>
     (settings
@@ -868,6 +870,16 @@ export default function DeviceSettings({
           );
         })}
         {!catalogPages.length && <span className="settings-menu-empty">No settings match.</span>}
+        {simple && allPages.length > pages.length && (
+          <span className="settings-menu-empty">
+            {allPages.length - pages.length} more pages are in Expert mode (
+            {allPages
+              .filter((p) => !pages.includes(p))
+              .map((p) => p.label)
+              .join(", ")}
+            ). Turn on Expert to see them.
+          </span>
+        )}
       </div>
     );
   }
@@ -1286,6 +1298,12 @@ export default function DeviceSettings({
                       );
                     })}
                   </div>
+                )}
+                {current?.key === "wireguard" && settings && pageSections.length === 0 && (
+                  <Callout tone="info">
+                    No WireGuard tunnel yet. Add a network named wg0 with the WireGuard protocol
+                    under Interfaces, then add peers here.
+                  </Callout>
                 )}
                 {pageSections.map((sec) => (
                   <SectionList

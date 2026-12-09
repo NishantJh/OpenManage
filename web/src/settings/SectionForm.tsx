@@ -25,10 +25,16 @@ function optionChoices(
     return [...base, ...withCurrent, ...refChoices];
   }
   const vals = opt.options ?? [];
-  return vals.map((v) => ({
+  const list = vals.map((v) => ({
     value: v,
     label: opt.words?.[v] ?? v,
   }));
+  // An optional choice with no default can be left unset; without this entry the list
+  // shows its first item as if it were picked, and a user thinks "ext4" is the answer.
+  if (opt.kind === "enum" && !opt.required && !opt.default && !vals.includes("")) {
+    return [{ value: "", label: "Not set (device default)" }, ...list];
+  }
+  return list;
 }
 
 export default function SectionForm({

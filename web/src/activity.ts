@@ -144,3 +144,11 @@ export function activityCategoryLabel(kind: Exclude<ActivityKind, "all">): strin
   if (kind === "changed") return "Changed outside";
   return kind[0].toUpperCase() + kind.slice(1);
 }
+
+// Preparing a change is not an action: the apply row that follows is the one a user cares about.
+// Listing both made every settings change show twice.
+export function isFeedNoise(action: string): boolean {
+  return (
+    action === "device.config_batch.preview" || action === "device.config_batch.undo_previewed"
+  );
+}

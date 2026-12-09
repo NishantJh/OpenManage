@@ -117,6 +117,7 @@ type Props = {
   healthDetail?: HealthDetail;
   attentionItems: AttentionItem[];
   simple: boolean;
+  onSimpleChange?: (simple: boolean) => void;
   onHealthCheck: (d: Device) => void;
   onEnroll: (d: Device) => void;
   onRemove: (d: Device) => void;
@@ -140,6 +141,7 @@ export default function DevicePage({
   healthDetail,
   attentionItems,
   simple,
+  onSimpleChange,
   onHealthCheck,
   onEnroll,
   onRemove,
@@ -826,6 +828,19 @@ export default function DevicePage({
             <div className="notice">Device settings are available to administrators.</div>
           )}
         </WidgetBoundary>
+      )}
+      {simple && (tab === "status" || tab === "tools") && (
+        <Callout tone="info" className="ui-gap-bottom">
+          <span>
+            {tab === "status" ? "Status and Services" : "Tools"} {tab === "status" ? "are" : "is"}{" "}
+            for Expert mode.
+          </span>
+          {onSimpleChange && (
+            <Button variant="secondary" size="sm" onClick={() => onSimpleChange(false)}>
+              Switch to Expert
+            </Button>
+          )}
+        </Callout>
       )}
       {tab === "status" && <StatusTab deviceId={device.id} role={role} />}
       {tab === "tools" && <ToolsTab deviceId={device.id} />}

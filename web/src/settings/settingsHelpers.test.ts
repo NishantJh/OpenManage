@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ConfigChangeBatchRecord } from "../types";
 import {
   applyProgressSteps,
+  changedOptions,
+  sectionTitle,
   boolOptionLabels,
   changeLabel,
   changeValue,
@@ -199,5 +201,29 @@ describe("fieldValue with positional catalog sections", () => {
   });
   it("still says Not on this device when no section of the type exists", () => {
     expect(fieldValue(settings, field("@dropbear[1]"))).toBe("Not on this device");
+  });
+});
+
+describe("section change text", () => {
+  it("names a zone edit without its id and shows only changed options", () => {
+    const c = {
+      op: "edit_section" as const,
+      section: "cfg03dc81",
+      section_type: "zone",
+      values: { name: "wan", network: "wan wan6", mtu_fix: "0", masq: "1" },
+      old_values: { name: "wan", network: "wan\nwan6", mtu_fix: "0", masq: "0" },
+    };
+    expect(sectionTitle(c)).toBe("Edit firewall zone “wan”");
+    expect(sectionTitle(c, true)).toBe("Edited firewall zone “wan”");
+    expect(changedOptions(c)).toEqual(["Masq: Off → On"]);
+  });
+  it("hides a generated section id and names a plain delete", () => {
+    const c = {
+      op: "delete_section" as const,
+      section_type: "interface",
+      values: { proto: "static" },
+    };
+    expect(sectionTitle(c)).toBe("Delete network");
+    expect(changedOptions(c)).toEqual(["Proto: Fixed address"]);
   });
 });

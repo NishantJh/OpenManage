@@ -607,6 +607,10 @@ func clientsReconnect(cfg uciConfig, items []configBatchItem) bool {
 				typ = it.SectionType
 			}
 			if typ == "device" {
+				// A new bridge with no ports carries no clients yet, so nothing reconnects.
+				if it.Op == "add_section" && strings.TrimSpace(it.Values["ports"]) == "" {
+					continue
+				}
 				return true
 			}
 			if typ == "interface" && !strings.HasPrefix(strings.ToLower(section), "wan") && cfg["network."+section+".proto"] != "pppoe" {

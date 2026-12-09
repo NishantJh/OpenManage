@@ -276,6 +276,8 @@ Built as the first slice. Plan read on demand; never stored with secrets.
 
 Update the batch section of `../../api.md` too.
 
+Review text (settings/settingsHelpers.ts): `sectionTitle` and `changedOptions` build the plain title and the changed-options line for section ops; `OldValue` and `NewValue` stay raw because the drift check compares them. `sectionHasContent` hides the unused `wireguard_wgN` peer lists.
+
 ## Open work
 
 | id | Item | Needs |
