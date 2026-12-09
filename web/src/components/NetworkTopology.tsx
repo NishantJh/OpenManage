@@ -613,6 +613,8 @@ export default function NetworkTopologyPage({
               channels={channels}
               loading={loading}
               onRefresh={() => void load(true)}
+              canEdit={isAdmin}
+              onLinksChanged={refreshLinks}
             />
           )}
           {topology && devices.length > 0 && mapView === "topology" && (

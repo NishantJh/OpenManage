@@ -16,6 +16,7 @@ import {
 import { Button, PortIcon } from "../ui";
 import type { InfraFilters } from "./InfraBoard";
 import { NodeIcon, at, fitted, nodeSub, plugClass } from "./parts";
+import { MoveButton, dndClass, dragProps, dropProps, useDnd } from "./dnd";
 
 const curve = (x1: number, y1: number, x2: number, y2: number) => {
   const m = (x1 + x2) / 2;
@@ -35,6 +36,7 @@ export default function TreeView({
   matches: Set<string>;
   onToggle: (id: string) => void;
 }) {
+  const d = useDnd();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [wrapW, setWrapW] = useState(0);
   useEffect(() => {
@@ -103,7 +105,8 @@ export default function TreeView({
           {lay.plugs.map((p) => (
             <div
               key={p.id}
-              className={`ib-pl ${plugClass(p)}${q && !hasHit(p.id) && p.node ? " ib-dim" : ""}`}
+              className={`ib-pl ${plugClass(p)}${q && !hasHit(p.id) && p.node ? " ib-dim" : ""}${dndClass(d, model, p.id)}`}
+              {...dropProps(d, model, p.id)}
               style={at(undefined, undefined, undefined, PLUG_H)}
             >
               <i className="led" aria-hidden />
@@ -129,9 +132,12 @@ export default function TreeView({
                 "abs ib-node" +
                 (n.look === "guess" || n.look === "unsure" ? " guess" : "") +
                 (matches.has(n.id) ? " is-hit" : "") +
-                (dim ? " ib-dim" : "")
+                (dim ? " ib-dim" : "") +
+                dndClass(d, model, n.id)
               }
               style={at(p.x, p.y - NODE_H / 2, NODE_W)}
+              {...dragProps(d, model, n.id)}
+              {...dropProps(d, model, n.id)}
             >
               <span className="ico">
                 <NodeIcon node={n} size={15} />
@@ -147,6 +153,7 @@ export default function TreeView({
                 <small>{nodeSub(n, filters)}</small>
                 {n.warn && <div className="ib-warn">{n.warn}</div>}
               </div>
+              <MoveButton id={n.id} title={n.title} model={model} />
             </div>
           );
         })}

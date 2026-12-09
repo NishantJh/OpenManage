@@ -5,6 +5,7 @@ import { looseNodes, plugsOf, type Plug } from "../../infraFace";
 import { Button, PortIcon } from "../ui";
 import type { InfraFilters } from "./InfraBoard";
 import { NodeIcon, nodeSub, plugClass } from "./parts";
+import { MoveButton, dndClass, dragProps, dropProps, useDnd } from "./dnd";
 
 // Board: Internet on top, the router as a card with a strip of plugs, one lane under each plug.
 export default function BoardView({
@@ -57,6 +58,7 @@ export default function BoardView({
           {plugs.map((p) => (
             <PlugButton
               key={p.id}
+              model={model}
               plug={p}
               dim={!!q && !(p.node && hit(p.node))}
               lit={!!p.node && matches.has(p.node.id)}
@@ -72,6 +74,7 @@ export default function BoardView({
         {lanes.map((p) => (
           <Lane
             key={p.id}
+            model={model}
             plug={p}
             filters={filters}
             matches={matches}
@@ -91,6 +94,7 @@ export default function BoardView({
               </div>
             </div>
             <NodeList
+              model={model}
               nodes={loose.filter(hit)}
               filters={filters}
               matches={matches}
@@ -104,40 +108,47 @@ export default function BoardView({
 }
 
 export function PlugButton({
+  model,
   plug,
   dim,
   lit,
   onClick,
 }: {
+  model: InfraModel;
   plug: Plug;
   dim: boolean;
   lit: boolean;
   onClick: () => void;
 }) {
+  const d = useDnd();
   return (
-    <Button
-      variant="tile"
-      className={`ib-port ${plugClass(plug)}${dim ? " ib-dim" : ""}${lit ? " is-hit" : ""}`}
-      title={`${plug.name}: ${plug.sub}`}
-      onClick={onClick}
-    >
-      <i className="led" aria-hidden />
-      {plug.badge > 0 && <span className="n">{plug.badge}</span>}
-      <span className="ico">
-        <PortIcon kind={plug.kind === "port" ? "ethernet" : plug.kind} size={20} />
-      </span>
-      <b>{plug.name}</b>
-      <small>{plug.sub}</small>
-    </Button>
+    <div className={"ib-port-slot" + dndClass(d, model, plug.id)} {...dropProps(d, model, plug.id)}>
+      <Button
+        variant="tile"
+        className={`ib-port ${plugClass(plug)}${dim ? " ib-dim" : ""}${lit ? " is-hit" : ""}`}
+        title={`${plug.name}: ${plug.sub}`}
+        onClick={onClick}
+      >
+        <i className="led" aria-hidden />
+        {plug.badge > 0 && <span className="n">{plug.badge}</span>}
+        <span className="ico">
+          <PortIcon kind={plug.kind === "port" ? "ethernet" : plug.kind} size={20} />
+        </span>
+        <b>{plug.name}</b>
+        <small>{plug.sub}</small>
+      </Button>
+    </div>
   );
 }
 
 function Lane({
+  model,
   plug,
   filters,
   matches,
   onToggle,
 }: {
+  model: InfraModel;
   plug: Plug;
   filters: InfraFilters;
   matches: Set<string>;
@@ -147,8 +158,13 @@ function Lane({
   const node = plug.node!;
   const open = !filters.collapsed.has(node.id);
   const sub = [nodeSub(node, filters)].filter(Boolean).join(" · ");
+  const d = useDnd();
   return (
-    <section className="ib-lane" id={"lane-" + plug.id}>
+    <section
+      className={"ib-lane" + dndClass(d, model, plug.id)}
+      id={"lane-" + plug.id}
+      {...dropProps(d, model, plug.id)}
+    >
       <div className="ib-lane-head">
         <span className="ico">
           <PortIcon kind={plug.kind === "port" ? "ethernet" : plug.kind} size={16} />
@@ -170,7 +186,13 @@ function Lane({
         )}
       </div>
       {open && node.children.length > 0 ? (
-        <NodeList nodes={node.children} filters={filters} matches={matches} onToggle={onToggle} />
+        <NodeList
+          model={model}
+          nodes={node.children}
+          filters={filters}
+          matches={matches}
+          onToggle={onToggle}
+        />
       ) : (
         !node.children.length && (
           <div className="ib-empty">
@@ -189,16 +211,19 @@ function Lane({
 }
 
 function NodeList({
+  model,
   nodes,
   filters,
   matches,
   onToggle,
 }: {
+  model: InfraModel;
   nodes: InfraNode[];
   filters: InfraFilters;
   matches: Set<string>;
   onToggle: (id: string) => void;
 }) {
+  const d = useDnd();
   return (
     <ul className="ib-tree">
       {nodes.map((n) => {
@@ -210,8 +235,11 @@ function NodeList({
               className={
                 "ib-node" +
                 (n.look === "guess" || n.look === "unsure" ? " guess" : "") +
-                (matches.has(n.id) ? " is-hit" : "")
+                (matches.has(n.id) ? " is-hit" : "") +
+                dndClass(d, model, n.id)
               }
+              {...dragProps(d, model, n.id)}
+              {...dropProps(d, model, n.id)}
             >
               <span className="ico">
                 <NodeIcon node={n} size={15} />
@@ -227,6 +255,7 @@ function NodeList({
                 <small>{nodeSub(n, filters)}</small>
                 {n.warn && <div className="ib-warn">{n.warn}</div>}
               </div>
+              <MoveButton id={n.id} title={n.title} model={model} />
               {n.children.length > 0 && (
                 <Button
                   size="sm"
@@ -240,6 +269,7 @@ function NodeList({
             </div>
             {open && n.children.length > 0 && (
               <NodeList
+                model={model}
                 nodes={n.children}
                 filters={filters}
                 matches={matches}
