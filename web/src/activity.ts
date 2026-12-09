@@ -87,6 +87,21 @@ export function activityParts(
       return { before: `${e.username} ${phrase} the ${svc} service on`, subject };
     }
   }
+  if (
+    (e.action === "device.tool.tasks" || e.action === "device.tool.startup") &&
+    typeof detail.target === "string" &&
+    detail.target
+  ) {
+    // The server writes a plain description, for example "added scheduled task: restart dnsmasq".
+    if (detail.outcome === "failed")
+      return {
+        before: `${e.username} could not finish this change (${detail.target}) on`,
+        subject,
+      };
+    if (detail.outcome === "started")
+      return { before: `${e.username} started this change (${detail.target}) on`, subject };
+    return { before: `${e.username} ${detail.target} on`, subject };
+  }
   const words = e.action.split(/[._]/).filter(Boolean);
   const tail = words.slice(1).join(" ").replace(/_/g, " ");
   const verb = verbs[e.action] ?? (tail || words[0] || "did something");
@@ -128,4 +143,12 @@ export function activityCategoryLabel(kind: Exclude<ActivityKind, "all">): strin
   if (kind === "wifi") return "Wi-Fi";
   if (kind === "changed") return "Changed outside";
   return kind[0].toUpperCase() + kind.slice(1);
+}
+
+// Preparing a change is not an action: the apply row that follows is the one a user cares about.
+// Listing both made every settings change show twice.
+export function isFeedNoise(action: string): boolean {
+  return (
+    action === "device.config_batch.preview" || action === "device.config_batch.undo_previewed"
+  );
 }

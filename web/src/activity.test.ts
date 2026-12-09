@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityCategoryLabel, activityKind, activityText } from "./activity";
+import { activityCategoryLabel, activityKind, activityText, isFeedNoise } from "./activity";
 import type { AuditEvent } from "./types";
 
 function event(action: string, extra: Partial<AuditEvent> = {}): AuditEvent {
@@ -121,6 +121,35 @@ describe("activityText plain wording", () => {
       activityText(event("device.health_check.failed", { details: { name: "Hall AP" } })),
     ).toBe("ana could not check Hall AP");
   });
+  it("names scheduled task and startup script changes", () => {
+    const d = { resource_id: "d1" };
+    expect(
+      activityText(
+        event("device.tool.tasks", {
+          ...d,
+          details: {
+            name: "Hall AP",
+            target: "added scheduled task: restart dnsmasq (30 4 * * *)",
+            outcome: "success",
+          },
+        }),
+      ),
+    ).toBe("ana added scheduled task: restart dnsmasq (30 4 * * *) on Hall AP");
+    expect(
+      activityText(
+        event("device.tool.startup", {
+          ...d,
+          details: {
+            name: "Hall AP",
+            target: "edited the startup script (rc.local), 4 lines",
+            outcome: "failed",
+          },
+        }),
+      ),
+    ).toBe(
+      "ana could not finish this change (edited the startup script (rc.local), 4 lines) on Hall AP",
+    );
+  });
   it("names the service and action for service changes", () => {
     const d = { resource_id: "d1" };
     expect(
@@ -141,5 +170,13 @@ describe("activityText plain wording", () => {
   });
   it("files first-run setup under people", () => {
     expect(activityKind("setup.first_run")).toBe("people");
+  });
+});
+
+describe("isFeedNoise", () => {
+  it("hides prepared-change rows so one change is one row", () => {
+    expect(isFeedNoise("device.config_batch.preview")).toBe(true);
+    expect(isFeedNoise("device.config_batch.undo_previewed")).toBe(true);
+    expect(isFeedNoise("device.config_batch.applied")).toBe(false);
   });
 });

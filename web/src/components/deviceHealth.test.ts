@@ -71,6 +71,12 @@ describe("deviceReadText", () => {
     ).toBe("Last seen 31 min ago");
   });
 
+  it("says what Degraded means", () => {
+    expect(
+      deviceReadText({ status: "degraded", lastSeenAt: "2026-12-06T11:59:50Z", now }),
+    ).toContain("some of its read-only checks failed");
+  });
+
   it("picks the later of the poll and read times", () => {
     expect(newestReadAt("2026-12-06T11:29:00Z", "2026-12-06T11:59:50Z")).toBe(
       "2026-12-06T11:59:50Z",

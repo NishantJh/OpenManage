@@ -253,3 +253,15 @@ func TestSameSectionValue(t *testing.T) {
 		}
 	}
 }
+
+func TestClientsReconnectSkipsEmptyNewBridge(t *testing.T) {
+	empty := configBatchItem{Op: "add_section", Config: "network", SectionType: "device", Values: map[string]string{"name": "br-x", "type": "bridge"}}
+	if clientsReconnect(uciConfig{}, []configBatchItem{empty}) {
+		t.Fatal("an empty new bridge must not make clients reconnect")
+	}
+	withPorts := empty
+	withPorts.Values = map[string]string{"name": "br-x", "type": "bridge", "ports": "lan1"}
+	if !clientsReconnect(uciConfig{}, []configBatchItem{withPorts}) {
+		t.Fatal("a bridge with ports must")
+	}
+}

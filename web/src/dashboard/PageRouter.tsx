@@ -271,6 +271,7 @@ export default function PageRouter({
           healthDetail={healthDetails[deviceRoute.id]}
           attentionItems={attention.state.phase === "ready" ? attention.state.data.items : []}
           simple={simple}
+          onSimpleChange={onSimpleChange}
           onHealthCheck={onHealthCheck}
           onEnroll={onEnroll}
           onRemove={onRemove}

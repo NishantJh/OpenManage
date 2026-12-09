@@ -239,6 +239,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 - Status: Built. Simple and Expert, Ctrl+K, PWA (NB6).
 - Open: NB4 leftovers (UX11, UX12, UX15). Lab row L9 (PWA on a real phone).
 - Open findings from suite runs are listed in [testing](docs/dev/testing.md).
+- Minor findings from the 2026-12-09 lab runs: plain review text, one Activity row per change, Expert-only hints, WireGuard peer cards, mesh members done; Services S3/S5/S6, release picker grouping, VLAN and rollout leftovers open.
 
 ## Next
 

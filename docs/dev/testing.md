@@ -90,7 +90,6 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 | A-F6 | Add device, Wi-Fi step | No-internet message lacks "no internet" and a Retry | Minor |
 | A-N1 | Add device, recovery key | Reload loses the key | Polish |
 | A-R1 | Sidebar, Devices | Badge says 8 need you; Devices page says 0 | Minor |
-| A-R2 | Updates > Rollouts | Notice names "Settings > Firmware", which does not exist (code confirmed) | Minor |
 | B-F1 | Device settings | Raw UCI path under each label | Minor |
 | B-F2 | Updates > Rollouts | Each visit gets 409; lowercase text, no link | Minor |
 | B-F4 | Command palette | Focus lost on Esc | Polish |
@@ -118,7 +117,6 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 | E-10 | Easy setup | Generated password shown once only | Minor |
 | E-13, E-14 | Undo title; Expert UCI paths | Wording | Polish |
 | F-1 | Connections | "Unreadable" until Refresh after add | Minor |
-| F-2 | Rollouts notice | Same as A-R2 | Minor |
 | LB5 | Device refresh | Installed packages not read (no apk or opkg list in `devicestate_refresh.go`) | Open. Severity not recorded |
 | LB6, LB7 | Speed test kept; nft counters | Not verified in code | Unverified |
 
