@@ -179,7 +179,7 @@ Status is the code on main, not a device result. "In review" means an open pull 
 | L1 | (catalog engine) | Built | `settingscatalog/*.go`. |
 | L2 | All Settings pages | Built | Store read; zero SSH on GET. |
 | L3 | Section add, delete, reorder | Built | Device confirm pending. |
-| L4 | Lockout check | Built 2026-12-08, lab rollback pass pending | `managementImpact` replaces `riskManagement`. The review drawer lists why a change touches the management path and asks for the device name. Server-side client tick not yet enforced. |
+| L4 | Lockout check | Built 2026-12-08, lab rollback pass pending | `managementImpact` replaces `riskManagement`. The review drawer lists why a change touches the management path and asks for the device name. The client-reconnect tick is enforced at preview (`acknowledge_disruption`); apply re-checks only field risk. |
 | L5 | Secrets | Built | RADIUS refused. |
 | L6 | Settings shell and basket | Built | `web/src/settings/`. |
 | L7 | Section list and form | Built | Owner links. |
@@ -187,12 +187,12 @@ Status is the code on main, not a device result. "In review" means an open pull 
 | L9 | Expert > All settings | Open | Raw page has no fields (`settingscatalog/pages.go`). |
 | L10 | System > System | Built 2026-12-08 (name, zone, clock, description, log server and levels); lab UI test pending | |
 | L11 | Administration | Built 2026-12-08, lab UI test pending | Settings > Access: SSH login options, SSH network guard, web listen addresses, SSH keys (list, add, remove; OpenManage key protected), device password (made by OpenManage, shown once); HTTPS certificate built earlier. |
-| L12 | Network > Interfaces | Partial | Advanced add and delete of networks built 2026-12-08 (unit + demo, lab pending); Simple Internet card, zone assignment, IPv6 fields not built. |
+| L12 | Network > Interfaces | Built 2026-12-08, lab UI test pending | Advanced add and delete of networks; IPv6 options (`ip6assign`, `ip6hint`, `ip6addr`, `ip6gw`, `reqprefix`, `reqaddress`, proto `dhcpv6`); Simple Internet and Local network summary cards (`SimpleNetworkCards.tsx`, read-only, edit through the fields below). DHCP pool RA and DHCPv6 mode fields exist but are not on the page yet. |
 | L13 | Bridges, global options, IGMP | Partial | IGMP built; add, edit and delete bridges built 2026-12-08 (unit + demo, lab pending); global options open. |
 | L14 | Wireless radio and SSIDs | Partial | No SSID add or delete. |
 | L15 | DHCP, DNS, hostnames | Built 2026-12-08 (resolver options, local host names, name aliases); IPv6, SRV, MX, host records later; lab UI test pending | |
 | L16 | Routing | Built | Lab pending. |
-| L17 | Firewall General | Partial | Six zone options. |
+| L17 | Firewall General | Partial | Six zone options. Zone add, edit, delete and network assignment built 2026-12-08 (Advanced, `firewallZoneGuard`: unique short name, networks exist, one zone per network, no delete or rename while rules name the zone; lockout check judges the management zone). Lab pending. |
 | L18 | Forwards, rules, NAT, IP sets | Partial | Port forwards built (Network > Port forwarding, lab UI test pending); client block, NAT, IP sets not built. |
 | L19 | Startup, mounts, LEDs, watchcat | Built, lab UI test pending | Watchcat, Storage (mounts) and Lights built 2026-12-08. Services: Status > Services lists init scripts and starts, stops, restarts, enables and disables them (`device_services.go`, Admin; `network`, `dropbear` and boot scripts refuse stop, restart and disable; `firewall` refuses stop and disable; only rc.common scripts are run; read-back after each action). A package file the device lacks (fstab without block-mount) reads as empty and is created at the first section add (`uci_config_exists`, `uci_ensure_config`). |
 | L20 | Scheduled tasks, rc.local, firewall.user | Not built, held | A free command or file editor is out of scope (section 1, not built). Needs an owner decision on a typed form. |
