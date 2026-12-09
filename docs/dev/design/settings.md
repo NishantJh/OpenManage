@@ -147,7 +147,7 @@ Per-bridge opt-in (`igmp_snooping`), off by default. A card appears only when IP
 - Settings, Status and Tools read `devicestate` accessors, not SSH. `GET /api/devices/{id}/settings` is built on `stateConfigOf` with `read_at` and `read_source`. Zero SSH on open (`TestGetDeviceSettingsOpensNoSSH`).
 - Only preview and apply read live, and both ingest.
 - Typed records: `system / ssh access`, `system / web access`, `system / time`, `system / led`, `system / mount`, `system / device certificate` (never the key), `addresses / dns service`, `network / device`, `network / globals`, `firewall / defaults`, `firewall / ipset`, `services / <package>`. Never `other / uci section`.
-- Status records: `network / route`, `network / connection count`, `device / process summary`, `services / service`. `device / log tail` is never stored.
+- Status records: `network / route`, `network / connection count`, `device / process summary`, `device / service` (one per rc.common init script: `enabled`, `running`; volatile fact, no change row). `device / log tail` is never stored.
 - Non-UCI facts: `system / ssh key` (never the key), `system / scheduled task` and `system / startup script` (digest and line count).
 
 ### 6.2 Catalog
@@ -194,10 +194,10 @@ Status is the code on main, not a device result. "In review" means an open pull 
 | L16 | Routing | Built | Lab pending. |
 | L17 | Firewall General | Partial | Six zone options. Zone add, edit, delete and network assignment built 2026-12-08 (Advanced, `firewallZoneGuard`: unique short name, networks exist, one zone per network, no delete or rename while rules name the zone; lockout check judges the management zone). Lab pending. |
 | L18 | Forwards, rules, NAT, IP sets | Partial | Port forwards built (Network > Port forwarding, lab UI test pending); client block, NAT, IP sets not built. |
-| L19 | Startup, mounts, LEDs, watchcat | Partial | Watchcat, Storage (mounts) and Lights built 2026-12-08, lab UI test pending. A package file the device lacks (fstab without block-mount) reads as empty and is created at the first section add (`uci_config_exists`, `uci_ensure_config`). Services open. |
-| L20 | Scheduled tasks, rc.local, firewall.user | Not built | |
+| L19 | Startup, mounts, LEDs, watchcat | Built, lab UI test pending | Watchcat, Storage (mounts) and Lights built 2026-12-08. Services: Status > Services lists init scripts and starts, stops, restarts, enables and disables them (`device_services.go`, Admin; `network`, `dropbear` and boot scripts refuse stop, restart and disable; `firewall` refuses stop and disable; only rc.common scripts are run; read-back after each action). A package file the device lacks (fstab without block-mount) reads as empty and is created at the first section add (`uci_config_exists`, `uci_ensure_config`). |
+| L20 | Scheduled tasks, rc.local, firewall.user | Not built, held | A free command or file editor is out of scope (section 1, not built). Needs an owner decision on a typed form. |
 | L21 | SQM, DDNS, UPnP, WireGuard | Partial | SQM built (gate open). |
-| L22 | Status | Built, lab pending | `device_status.go`. |
+| L22 | Status | Built, lab pending | `device_status.go`; Services chip added with L19. |
 | L23 | Diagnostics; Find this device | Built, lab pending | `device_tools.go`. |
 | L24 | Parity checklist and walk | Open | No row walked. |
 
