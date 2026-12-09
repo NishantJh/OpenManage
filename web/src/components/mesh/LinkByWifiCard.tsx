@@ -14,7 +14,9 @@ import {
   StatusPill,
   TextInput,
 } from "../ui";
+import AutoWpadSwap from "./AutoWpadSwap";
 import MeshWpadCard from "./MeshWpadCard";
+import { runWifiSwapJob } from "./wifiSwapJob";
 import { canSubmitMeshApply, MESH_CHANNEL_OPTIONS, meshNodeSummary } from "./meshHelpers";
 
 // OB6 / OB6a: Guided "Link by Wi-Fi" card. Uses stored package/signal readiness,
@@ -170,7 +172,21 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
       ) : (
         <div className="ui-stack">
           {(!simple || !view.wpad.ready) && view.wpad.nodes.length > 0 && (
-            <MeshWpadCard view={view.wpad} simple={simple} />
+            <MeshWpadCard
+              view={view.wpad}
+              simple={simple}
+              onUpgrade={async (id, target) => {
+                setError("");
+                const problem = await runWifiSwapJob(id, target).catch((e) =>
+                  e instanceof Error ? e.message : "Could not update the Wi-Fi software",
+                );
+                if (problem) setError(problem);
+                else void load();
+              }}
+            />
+          )}
+          {simple && !view.wpad.ready && view.wpad.auto_swap && (
+            <AutoWpadSwap wpad={view.wpad} onChanged={() => void load()} />
           )}
 
           {view.blockers.map((b) => (
