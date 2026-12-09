@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Network, Play, Undo2 } from "lucide-react"
 import { apiJSON } from "../../api";
 import { useNetworkState } from "../../networkState";
 import { startPoll } from "../../useApi";
+import { useUIPrefsContext } from "../../useUIPrefs";
 import type { Device, NetworkPlan, VlanAPApplyRun, VlanApplyRun, VlanSSIDRun } from "../../types";
 import ConfigDiff from "../ConfigDiff";
 import {
@@ -32,6 +33,10 @@ import {
 // store-backed plan preview, Horaco switch recipe marked untested, Safety Rule 3 router
 // apply (with V6 opt-in access ports), one AP at a time, and V5b/V7 SSID mapping.
 export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
+  // The Path test page is Expert only; say so instead of leaving a Simple user to hunt for it.
+  const expertNote = useUIPrefsContext().simple
+    ? " Path test is in Expert mode: switch to Expert to open it."
+    : "";
   const devices: Device[] = useNetworkState().state?.devices ?? [];
   const apDevices = devices.filter((d) => d.role === "access_point");
 
@@ -470,9 +475,15 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
 
       {step === 2 && plan && (
         <Card
-          title={`${plan.name} · VLAN ${plan.vlan_id}`}
+          title={
+            plan.vlan_id > 0 && plan.name ? `${plan.name} · VLAN ${plan.vlan_id}` : "Network plan"
+          }
           tone="indigo"
-          subtitle={`Subnet ${plan.subnet} · Gateway ${plan.gateway}. Read-only preview from stored snapshots.`}
+          subtitle={
+            plan.subnet
+              ? `Subnet ${plan.subnet} · Gateway ${plan.gateway}. Read-only preview from stored snapshots.`
+              : "Nothing can be planned yet. Fix the problems below first."
+          }
         >
           {blockers.length > 0 ? (
             blockers.map((f, i) => (
@@ -541,7 +552,7 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
               <p className="muted">
                 OpenManage does not write to managed switches. Run the Path test now (Connections,
                 Path test, same VLAN id), before the router step: it cannot run once the VLAN
-                exists. Then continue to the router step.
+                exists.{expertNote} Then continue to the router step.
               </p>
             </Card>
           )}
@@ -825,7 +836,7 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
           <Callout tone="warn" title="Remember switch safety">
             If you configured a Horaco / SST-WTG4E2S managed switch manually, run the Path test
             before the router step (it cannot run once the VLAN exists) and verify traffic before
-            pressing Save on the switch.
+            pressing Save on the switch.{expertNote}
           </Callout>
           <Button variant="secondary" onClick={() => setStep(1)}>
             Start another network
