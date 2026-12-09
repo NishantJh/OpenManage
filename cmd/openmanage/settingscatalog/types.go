@@ -15,6 +15,8 @@ const (
 	KindIPv4     Kind = "ipv4"
 	KindList     Kind = "list"
 	KindSecret   Kind = "secret"
+	// KindKey is a public key (base64 text, shown in full, not a secret).
+	KindKey Kind = "key"
 )
 
 // Risk says how disruptive a change to this field is. Disruptive changes need

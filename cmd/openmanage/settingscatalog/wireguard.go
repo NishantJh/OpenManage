@@ -110,7 +110,7 @@ var wgAddressesOption = CatalogOption{
 func wgPeerOptions() []CatalogOption {
 	return []CatalogOption{
 		{Name: "description", Label: "Name", Help: "A short name for this peer, for example phone.", Kind: KindString, Required: true, Level: "advanced", Restart: "interface", Check: checkWGDescription},
-		{Name: "public_key", Label: "Public key", Help: "The peer's public key (not a secret). Each peer on a tunnel needs its own.", Kind: KindString, Required: true, Level: "advanced", Restart: "interface", Check: checkWGPublicKey},
+		{Name: "public_key", Label: "Public key", Help: "The peer's public key (not a secret). Each peer on a tunnel needs its own.", Kind: KindKey, Required: true, Level: "advanced", Restart: "interface", Check: checkWGPublicKey},
 		{Name: "allowed_ips", Label: "Allowed addresses", Help: "Addresses this peer may use, for example 10.8.0.2/32. 0.0.0.0/0 sends all internet traffic through the peer.", Kind: KindList, Required: true, Placeholder: "10.8.0.2/32", Level: "advanced", Restart: "interface", Check: checkWGAllowedIPs},
 		{Name: "endpoint_host", Label: "Peer address", Help: "Where to reach the peer: a host name or IP address. Leave empty if the peer calls in.", Kind: KindString, Level: "advanced", Restart: "interface", Check: checkWGEndpointHost},
 		{Name: "endpoint_port", Label: "Peer port", Help: "The peer's UDP port.", Kind: "port", Placeholder: "51820", Level: "advanced", Restart: "interface"},
@@ -126,7 +126,7 @@ func wgPeerSections() []CatalogSection {
 		out = append(out, CatalogSection{
 			Page: "wireguard", Package: "network", Type: "wireguard_" + n,
 			Label: "Peers of " + n, Singular: "peer",
-			Help:   "Computers, phones or sites that connect through the tunnel " + n + ". Make the tunnel first under Interfaces (protocol WireGuard, name " + n + "), set its private key in Device secrets, then add peers here. Put the tunnel in a firewall zone (Settings > Firewall) or its traffic is blocked. The package wireguard-tools must be installed.",
+			Help:   "Computers, phones or sites that connect through the tunnel " + n + ". Make the tunnel first under Interfaces (protocol WireGuard, name " + n + "), set its private key in Device secrets, then add peers here. Put the tunnel in a firewall zone (Settings > Firewall) or its traffic is blocked.",
 			CanAdd: true, CanDelete: true, TitleFrom: "description", Level: "advanced",
 			Options: wgPeerOptions(),
 		})

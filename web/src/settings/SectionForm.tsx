@@ -54,10 +54,17 @@ export default function SectionForm({
   onSubmit: (values: Record<string, string>, name?: string) => void;
   onCancel: () => void;
 }) {
-  const [values, setValues] = useState<Record<string, string>>(() => ({
-    ...initialSectionValues(section),
-    ...initialValues,
-  }));
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    const base = initialSectionValues(section);
+    // Editing: an unset choice-from-list option (a rule with no zone) means "any", not the
+    // add-form default; keep it unset so saving does not write a zone the rule never had.
+    if (initialValues) {
+      for (const opt of section.options) {
+        if (opt.ref && !opt.required && !(opt.name in initialValues)) delete base[opt.name];
+      }
+    }
+    return { ...base, ...initialValues };
+  });
   const [name, setName] = useState("");
   const [nameTouched, setNameTouched] = useState(false);
   const askName = Boolean(section.name_label) && !initialValues;

@@ -6,9 +6,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -93,6 +95,12 @@ func targetError(err error) (int, string) {
 	case errors.Is(err, errTargetBadCredential):
 		return http.StatusInternalServerError, "stored SSH credential is not a supported private key"
 	default:
+		// A dial failure (refused, timed out, no route) is the device being unreachable, not a
+		// fault in OpenManage. A host-key mismatch or database error keeps the generic text.
+		var ne net.Error
+		if errors.As(err, &ne) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, syscall.ECONNREFUSED) {
+			return http.StatusBadGateway, "cannot reach the device"
+		}
 		return http.StatusInternalServerError, "could not load device"
 	}
 }

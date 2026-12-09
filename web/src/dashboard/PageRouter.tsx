@@ -338,6 +338,7 @@ export default function PageRouter({
           role={role}
           simple={simple}
           onAddRouter={onAddRouter}
+          onRefreshDevices={onRefreshDevices}
         />
       )}
       {page === "ipam" && <Ipam role={role} simple={simple} onAddRouter={onAddRouter} />}

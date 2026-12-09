@@ -44,6 +44,14 @@ describe("listSecretTargets", () => {
     expect(t.find((x) => x.option === "private_key")?.needsPassword).toBe(true);
     expect(t.find((x) => x.config === "ddns")?.disconnects).toBe(false);
   });
+  it("offers a key card for a new tunnel with no key yet", () => {
+    const fresh = {
+      packages: {
+        network: { version: "v", sections: [sec("wg1", "interface", { proto: "wireguard" })] },
+      },
+    } as unknown as DeviceSettings;
+    expect(listSecretTargets(fresh).map((t) => t.key)).toEqual(["network|wg1|private_key"]);
+  });
   it("handles missing settings", () => {
     expect(listSecretTargets(null)).toEqual([]);
   });
