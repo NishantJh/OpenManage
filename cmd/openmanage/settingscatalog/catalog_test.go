@@ -98,3 +98,22 @@ func TestValidatorIsNotSerialized(t *testing.T) {
 		t.Errorf("validator leaked into JSON: %s", b)
 	}
 }
+
+func TestGlobalOptions(t *testing.T) {
+	f, ok := Lookup("network.globals.ula_prefix")
+	if !ok {
+		t.Fatal("ula_prefix not in catalog")
+	}
+	checkField(t, f)
+	if f.Validate("fd12:3456:789a::/48") != "" {
+		t.Error("valid ULA refused")
+	}
+	for _, bad := range []string{"2001:db8::/32", "10.0.0.0/8", "fd12::/96", "nope", "fd12::1"} {
+		if f.Validate(bad) == "" {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	if s, ok := Lookup("network.globals.steering_flows"); !ok || s.Validate("70000") == "" {
+		t.Error("steering_flows range wrong")
+	}
+}
