@@ -2489,6 +2489,23 @@ function buildDemoMeshView(): T.MeshView {
         wpad_package: "wpad-mesh-mbedtls",
         wpad_variant: "full",
       },
+      ...(demoHas("mesh-router")
+        ? [
+            {
+              device_id: "d1",
+              name: "Main router",
+              role: "router",
+              radio_5g: "radio1",
+              radio_2g: "radio0",
+              channel_5g: "36",
+              mesh_fwding: true,
+              stp: true,
+              mesh_peers: 1,
+              wpad_package: "wpad-mesh-mbedtls",
+              wpad_variant: "full",
+            },
+          ]
+        : []),
     ],
     ...(ob6
       ? {
