@@ -4882,7 +4882,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             type: "wireguard_wg0",
             label: "Peers of wg0",
             singular: "peer",
-            help: "Computers, phones or sites that connect through the tunnel wg0. Make the tunnel first under Interfaces (protocol WireGuard, name wg0), set its private key in Device secrets, then add peers here. Put the tunnel in a firewall zone (Settings > Firewall) or its traffic is blocked. The package wireguard-tools must be installed.",
+            help: "Computers, phones or sites that connect through the tunnel wg0. Make the tunnel first under Interfaces (protocol WireGuard, name wg0), set its private key in Device secrets, then add peers here. Put the tunnel in a firewall zone (Settings > Firewall) or its traffic is blocked.",
             can_add: true,
             can_delete: true,
             ordered: false,

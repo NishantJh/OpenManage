@@ -245,7 +245,7 @@ var sectionList = []CatalogSection{
 		NameHelp:  "A short lower-case name: letters, digits and underscore, for example myddns.",
 		Level:     "advanced",
 		Options: []CatalogOption{
-			{Name: "enabled", Label: "On", Help: "Turn off to keep the entry without updating.", Kind: KindBool, Default: "0", Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Level: "advanced", Restart: "service"},
+			{Name: "enabled", Label: "Update this entry", Help: "Turn off to keep the entry without updating.", Kind: KindBool, Default: "0", Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Level: "advanced", Restart: "service"},
 			{Name: "service_name", Label: "Provider", Help: "The provider name from the ddns-scripts list, for example duckdns.org or cloudflare.com-v4.", Kind: KindString, Required: true, Placeholder: "duckdns.org", Level: "advanced", Restart: "service", Check: validDDNSProvider},
 			{Name: "domain", Label: "Domain to update", Help: "The name that should follow this network's address.", Kind: KindString, Required: true, Placeholder: "home.example.net", Level: "advanced", Restart: "service", Check: validDDNSHost},
 			{Name: "lookup_host", Label: "Name to check", Help: "The name used to see whether the address already matches. Usually the same as the domain.", Kind: KindString, Placeholder: "home.example.net", Level: "advanced", Restart: "service", Check: validDDNSHost},

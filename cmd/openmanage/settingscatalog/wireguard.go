@@ -126,7 +126,7 @@ func wgPeerSections() []CatalogSection {
 		out = append(out, CatalogSection{
 			Page: "wireguard", Package: "network", Type: "wireguard_" + n,
 			Label: "Peers of " + n, Singular: "peer",
-			Help:   "Computers, phones or sites that connect through the tunnel " + n + ". Make the tunnel first under Interfaces (protocol WireGuard, name " + n + "), set its private key in Device secrets, then add peers here. Put the tunnel in a firewall zone (Settings > Firewall) or its traffic is blocked. The package wireguard-tools must be installed.",
+			Help:   "Computers, phones or sites that connect through the tunnel " + n + ". Make the tunnel first under Interfaces (protocol WireGuard, name " + n + "), set its private key in Device secrets, then add peers here. Put the tunnel in a firewall zone (Settings > Firewall) or its traffic is blocked.",
 			CanAdd: true, CanDelete: true, TitleFrom: "description", Level: "advanced",
 			Options: wgPeerOptions(),
 		})
