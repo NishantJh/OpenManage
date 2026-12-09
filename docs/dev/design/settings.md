@@ -146,7 +146,7 @@ Per-bridge opt-in (`igmp_snooping`), off by default. A card appears only when IP
 
 - Settings, Status and Tools read `devicestate` accessors, not SSH. `GET /api/devices/{id}/settings` is built on `stateConfigOf` with `read_at` and `read_source`. Zero SSH on open (`TestGetDeviceSettingsOpensNoSSH`).
 - Only preview and apply read live, and both ingest.
-- Typed records: `system / ssh access`, `system / web access`, `system / time`, `system / led`, `system / mount`, `system / device certificate` (never the key), `addresses / dns service`, `network / device`, `network / globals`, `firewall / defaults`, `firewall / ipset`, `services / <package>`. Never `other / uci section`.
+- Typed records: `system / ssh access`, `system / web access`, `system / time`, `system / led`, `system / mount`, `system / device certificate` (never the key), `addresses / dns service`, `network / device`, `network / globals`, `firewall / defaults`, `firewall / ipset`, `services / upnp`, `services / upnp rule`, `services / <package>`. Never `other / uci section`.
 - Status records: `network / route`, `network / connection count`, `device / process summary`, `services / service`. `device / log tail` is never stored.
 - Non-UCI facts: `system / ssh key` (never the key), `system / scheduled task` and `system / startup script` (digest and line count).
 
@@ -195,8 +195,8 @@ Status is the code on main, not a device result. "In review" means an open pull 
 | L17 | Firewall General | Partial | Six zone options. |
 | L18 | Forwards, rules, NAT, IP sets | Partial | Port forwards built (Network > Port forwarding, lab UI test pending); client block, NAT, IP sets not built. |
 | L19 | Startup, mounts, LEDs, watchcat | Partial | Watchcat, Storage (mounts) and Lights built 2026-12-08, lab UI test pending. A package file the device lacks (fstab without block-mount) reads as empty and is created at the first section add (`uci_config_exists`, `uci_ensure_config`). Services open. |
-| L20 | Scheduled tasks, rc.local, firewall.user | Not built | |
-| L21 | SQM, DDNS, UPnP, WireGuard | Partial | SQM built (gate open). |
+| L20 | Scheduled tasks, rc.local, firewall.user | Skipped by owner 2026-12-09 | A free command or file editor is out of scope. Revisit only if the owner asks. |
+| L21 | SQM, DDNS, UPnP, WireGuard | Partial | SQM built (gate open). UPnP and NAT-PMP built 2026-12-09 (Settings > UPnP and NAT-PMP, Advanced only, `settingscatalog.UPnPPage`, shown when the `upnpd` package is installed; lab pending). DDNS waits on a sealed secret path for the provider password: section edits refuse secret options. WireGuard not built. |
 | L22 | Status | Built, lab pending | `device_status.go`. |
 | L23 | Diagnostics; Find this device | Built, lab pending | `device_tools.go`. |
 | L24 | Parity checklist and walk | Open | No row walked. |

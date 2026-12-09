@@ -414,7 +414,11 @@ export default function DeviceSettings({
   const pages = simple
     ? allPages.filter(
         (p) =>
-          p.key !== "advanced" && p.key !== "routes" && p.key !== "storage" && p.key !== "lights",
+          p.key !== "advanced" &&
+          p.key !== "routes" &&
+          p.key !== "storage" &&
+          p.key !== "lights" &&
+          p.key !== "upnp",
       )
     : allPages;
   const current = allPages.find((p) => p.key === pageKey) ?? pages[0];
