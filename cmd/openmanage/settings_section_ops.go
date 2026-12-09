@@ -28,6 +28,7 @@ type uciConfigSection struct {
 
 var sectionOpAllowedTypes = map[string]bool{
 	"firewall/rule":     true,
+	"firewall/zone":     true,
 	"firewall/redirect": true,
 	"firewall/nat":      true,
 	"firewall/ipset":    true,
@@ -169,7 +170,7 @@ func validateSectionValuesInput(values map[string]string) string {
 		if k == "auth_server" || k == "acct_server" || k == "auth_port" || k == "acct_port" || k == "nasid" {
 			return "RADIUS options remain disabled"
 		}
-		if k == "ports" { // a bridge's port list is one entry per line when read back
+		if isListSectionOption(k) { // a bridge's port list is one entry per line when read back
 			v = strings.ReplaceAll(v, "\n", " ")
 		}
 		if strings.ContainsAny(v, "\r\n\x00") {
@@ -410,7 +411,7 @@ func splitSectionEditValues(vals map[string]string) (set map[string]string, remo
 func sectionValuesToUCI(vals map[string]string) map[string]any {
 	out := make(map[string]any, len(vals))
 	for k, v := range vals {
-		if k == "ports" { // always a list: netifd reads a bridge's ports as one
+		if isListSectionOption(k) { // always a list: netifd reads a bridge's ports as one
 			out[k] = strings.Fields(v)
 		} else if strings.Contains(v, "\n") {
 			out[k] = strings.Split(v, "\n")
@@ -719,7 +720,7 @@ func verifySectionBatchItems(live map[string][]uciConfigSection, items []configB
 				return "the added section values could not be verified"
 			}
 			for k, want := range it.Values {
-				if gotVals[k] != want {
+				if !sameSectionValue(k, want, gotVals[k]) {
 					return "the added section option values did not read back"
 				}
 			}
@@ -743,7 +744,7 @@ func verifySectionBatchItems(live map[string][]uciConfigSection, items []configB
 					}
 					continue
 				}
-				if gotVals[k] != want {
+				if !sameSectionValue(k, want, gotVals[k]) {
 					return "the edited section option values did not read back"
 				}
 			}
@@ -827,4 +828,54 @@ func invertSectionBatchItem(it configBatchItem) (configBatchInput, error) {
 	default:
 		return configBatchInput{}, fmt.Errorf("unsupported section op %q", it.Op)
 	}
+}
+
+// isListSectionOption names the options that are always a UCI list: a bridge's ports and
+// the networks of a firewall zone. The browser shows them as words separated by spaces.
+func isListSectionOption(name string) bool { return name == "ports" || name == "network" }
+
+// sameSectionValue compares a value the browser sent with the one read back. A list option
+// is read back one entry per line, the browser sends it as words separated by spaces, so a
+// list compares by its entries.
+func sameSectionValue(option, want, got string) bool {
+	if want == got {
+		return true
+	}
+	if isListSectionOption(option) || strings.Contains(want, "\n") || strings.Contains(got, "\n") {
+		return slices.Equal(strings.Fields(want), strings.Fields(got))
+	}
+	return false
+}
+
+// positionalSectionItems returns the batch with each section operation that names an
+// anonymous section by its real cfgXXXXXX ID renamed to the position the stored export uses
+// ("@zone[0]"). The stored configuration names an anonymous section by position, a section
+// operation by the real ID read live, so a guard that reads the stored configuration by the
+// real ID would see nothing. Positions count per type in package order, as UCI does.
+func positionalSectionItems(items []configBatchItem, live map[string][]uciConfigSection) []configBatchItem {
+	if len(live) == 0 {
+		return items
+	}
+	pos := map[string]string{}
+	for pkg, secs := range live {
+		count := map[string]int{}
+		for _, sec := range secs {
+			n := count[sec.Type]
+			count[sec.Type]++
+			if sec.Anonymous {
+				pos[pkg+"."+sec.ID] = "@" + sec.Type + "[" + strconv.Itoa(n) + "]"
+			}
+		}
+	}
+	out := make([]configBatchItem, len(items))
+	copy(out, items)
+	for i, it := range out {
+		if !isSectionOpItem(it) || it.Op == "add_section" {
+			continue
+		}
+		if p, ok := pos[it.Config+"."+it.Section]; ok {
+			out[i].Section = p
+		}
+	}
+	return out
 }

@@ -417,10 +417,19 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	impact := managementImpact(cfg, items, target.Address, a.takenAddresses(ctx, deviceID, cfg))
+	impact := managementImpact(cfg, positionalSectionItems(items, liveSections), target.Address, a.takenAddresses(ctx, deviceID, cfg))
 	if impact.Refuse != "" {
 		writeError(w, http.StatusBadRequest, impact.Refuse)
 		return
+	}
+	// Making clients reconnect needs the tick, whichever path the change took: the browser
+	// asks for it, and the server does not trust the browser to have asked.
+	if impact.ClientsReconnect {
+		if !in.AcknowledgeDisruption {
+			writeError(w, http.StatusBadRequest, "acknowledge that devices on this network will reconnect")
+			return
+		}
+		needsDisruptionAck = true
 	}
 	// A management-path batch needs the typed device name at apply, not at preview: the
 	// review shows why (Impact) and then asks for it.
@@ -1060,7 +1069,7 @@ func (a *app) runConfigChangeBatchWithSecrets(ctx context.Context, batch *config
 	if msg := sectionGuardMessage(target.Address, batch.Changes); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
-	if impact := managementImpact(cfg, batch.Changes, target.Address, a.takenAddresses(ctx, batch.DeviceID, cfg)); impact.Refuse != "" {
+	if impact := managementImpact(cfg, positionalSectionItems(batch.Changes, liveSections), target.Address, a.takenAddresses(ctx, batch.DeviceID, cfg)); impact.Refuse != "" {
 		return "failed", impact.Refuse + "; nothing was applied"
 	}
 	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, batch.DeviceID).Variant, cfg, batch.Changes, secrets.Wifi); msg != "" {
