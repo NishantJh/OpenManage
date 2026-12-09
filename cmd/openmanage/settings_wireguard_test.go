@@ -141,7 +141,7 @@ func TestParseStatusWireGuard(t *testing.T) {
 }
 
 func TestWireGuardInstallOperation(t *testing.T) {
-	if opWireGuardInstall.Roles != rolesAdmin || opWireGuardInstall.Class != operationWrite {
+	if !opWireGuardInstall.allows(roleAdmin) || opWireGuardInstall.allows(roleOperator) || opWireGuardInstall.Class != operationWrite {
 		t.Fatal("the install must be an admin write operation")
 	}
 	if !strings.Contains(opWireGuardInstall.command, "install wireguard-tools") || !strings.Contains(opWireGuardInstall.command, "add wireguard-tools") {
