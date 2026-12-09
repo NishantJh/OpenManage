@@ -74,7 +74,7 @@ func meshTargetFor(pkg string) string {
 func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 	out := meshWpadResult{Nodes: []meshWpadNode{}}
 	if len(nodes) == 0 {
-		out.Message = "Add the access points that will join the mesh first."
+		out.Message = "Add the devices that will join the mesh first."
 		return out
 	}
 
@@ -170,7 +170,7 @@ func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 
 	if len(nodes) < 2 {
 		out.Ready = false
-		out.Message = "A mesh needs at least two access points."
+		out.Message = "A mesh needs at least two devices with Wi-Fi radios."
 		return out
 	}
 
@@ -228,8 +228,8 @@ func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 // meshNodes reads every access point's stored wpad package in one query. A node with zero or
 // multiple stored wpad packages is marked unknown, never assumed fine.
 func (a *app) meshNodes(ctx context.Context) ([]nodePackages, error) {
-	rows, err := a.db.Query(ctx, `SELECT id::text, name FROM devices
-		WHERE role IN ('ap','access_point') ORDER BY name, id`)
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name FROM devices d
+		WHERE `+meshCapableSQL+` ORDER BY d.name, d.id`)
 	if err != nil {
 		return nil, err
 	}

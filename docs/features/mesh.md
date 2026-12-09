@@ -18,7 +18,7 @@ Join access points into one Wi-Fi group over the air, for rooms a cable cannot r
 
 ## Safety and limits
 
-- At least two access points are needed. Access points only. A router keeps its cable to the internet and cannot join by Wi-Fi.
+- At least two nodes are needed. Access points, and routers that have Wi-Fi radios, can be nodes. A router keeps its cable to the internet; an access point joins it by Wi-Fi.
 - In no-cable mode, each access point undoes itself after 5 minutes unless every access point shows the new link with traffic. One access point must stay cabled as the way back.
 - Wi-Fi uses about half the speed per hop. Use a cable where you can.
 - Prefer 5 GHz channels that are not DFS (36 to 48, 149 to 161). 2.4 GHz channels 1, 6 and 11 are the fallback. A weak signal is refused.
@@ -27,4 +27,4 @@ Join access points into one Wi-Fi group over the air, for rooms a cable cannot r
 
 Design notes: ../dev/design/one-button-setup.md
 
-A router is never listed as a mesh member; only access points join.
+A router is listed as a mesh member only when it reports Wi-Fi radios. A router with no radio is never listed.

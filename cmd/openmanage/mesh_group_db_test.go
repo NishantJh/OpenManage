@@ -210,3 +210,36 @@ func TestDeleteMeshGroupRemovesRowsAndAudits(t *testing.T) {
 		t.Fatalf("audit = %d", n)
 	}
 }
+
+// A router with a stored Wi-Fi radio is a mesh node; one without is not.
+func TestMeshNodesIncludeRouterOnlyWithRadio(t *testing.T) {
+	t.Parallel()
+	a, _ := newWifiTestApp(t)
+	ctx := context.Background()
+	var withRadio, noRadio string
+	for i, p := range []*string{&withRadio, &noRadio} {
+		if err := a.db.QueryRow(ctx, `INSERT INTO devices(name,address,role) VALUES($1,$2,'router') RETURNING id::text`,
+			"R"+strconv.Itoa(i), "10.9.9."+strconv.Itoa(i+1)).Scan(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := a.db.Exec(ctx, `INSERT INTO device_records(device_id,category,entity,key,fields,source,read_at)
+		VALUES($1,'wifi','radio','radio0','{}'::jsonb,'test',NOW())`, withRadio); err != nil {
+		t.Fatal(err)
+	}
+	nodes, err := a.meshNodes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var gotWith, gotNo bool
+	for _, n := range nodes {
+		gotWith = gotWith || n.DeviceID == withRadio
+		gotNo = gotNo || n.DeviceID == noRadio
+	}
+	if !gotWith || gotNo {
+		t.Fatalf("router with radio listed=%v, without radio listed=%v", gotWith, gotNo)
+	}
+	if got := a.withoutRouters(ctx, []string{withRadio, noRadio}); len(got) != 1 || got[0] != withRadio {
+		t.Fatalf("withoutRouters = %v", got)
+	}
+}
