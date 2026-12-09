@@ -209,11 +209,28 @@ describe("OB6 Link by Wi-Fi gate-off and entry points", () => {
 
     const opHtml = renderDevicePage(apDevice, "operator", unlocked);
     expect(opHtml).not.toContain("Use a cable if you can");
-    expect(opHtml).toContain("Only administrators can link an access point by Wi-Fi.");
+    expect(opHtml).toContain("Only administrators can link a device by Wi-Fi.");
 
     const routerHtml = renderDevicePage(routerDevice, "admin", unlocked);
     expect(routerHtml).not.toContain("Use a cable if you can");
-    expect(routerHtml).toContain("Link by Wi-Fi is for access points.");
+    expect(routerHtml).toContain("no Wi-Fi radio");
+
+    // A router the server lists as a mesh node (it has radios) gets the same entry point.
+    const withRouterNode = makeMeshView({
+      wifi_link_enabled: true,
+      nodes: [
+        {
+          device_id: routerDevice.id,
+          name: routerDevice.name,
+          role: "router",
+          mesh_fwding: false,
+          stp: false,
+          mesh_peers: 0,
+          wpad_variant: "mesh",
+        },
+      ],
+    });
+    expect(shouldShowLinkByWifiAction("admin", routerDevice, withRouterNode)).toBe(true);
   });
 
   it("shows the no-cable Wi-Fi link card in SetupPreview with cable suggested first when unlocked and uncabled", () => {

@@ -74,7 +74,7 @@ func meshTargetFor(pkg string) string {
 func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 	out := meshWpadResult{Nodes: []meshWpadNode{}}
 	if len(nodes) == 0 {
-		out.Message = "Add the access points that will join the mesh first."
+		out.Message = "Add the devices that will join the mesh first."
 		return out
 	}
 
@@ -170,7 +170,7 @@ func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 
 	if len(nodes) < 2 {
 		out.Ready = false
-		out.Message = "A mesh needs at least two access points."
+		out.Message = "A mesh needs at least two devices with Wi-Fi radios."
 		return out
 	}
 
