@@ -729,6 +729,14 @@ func (a *app) startVLANApply(w http.ResponseWriter, r *http.Request, undo bool) 
 		want = run.appliedDigests
 	}
 	if !vlanApplyGuardsMatch(cfg, want) {
+		if undo {
+			var newer string
+			if err := a.db.QueryRow(r.Context(), `SELECT name FROM vlan_apply_runs WHERE router_device_id=$1 AND status='applied' AND id>$2 ORDER BY id DESC LIMIT 1`,
+				run.RouterDeviceID, run.ID).Scan(&newer); err == nil {
+				writeError(w, http.StatusConflict, "a newer VLAN change ("+newer+") shares this router's settings; undo that one first")
+				return
+			}
+		}
 		writeError(w, http.StatusConflict, "the router configuration changed since this preview; preview again")
 		return
 	}
