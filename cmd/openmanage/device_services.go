@@ -1,0 +1,210 @@
+package main
+
+// L19 Services: the init scripts on a device (LuCI System > Startup). The list is read with
+// the rest of Status and stored as `device / service` records. Start, stop, restart, enable
+// and disable are typed write operations: the service name is checked in Go and again by a
+// case pattern on the device, and only scripts that use rc.common are ever run. Services that
+// carry the link OpenManage uses are refused, so a click cannot lock the device out.
+
+import (
+	"net/http"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const (
+	entityStatusService  = "service"
+	serviceReadLimit     = 32 * 1024
+	serviceActionTimeout = 30 * time.Second
+	maxServiceRows       = 300
+)
+
+// statusServicesOperation lists init scripts. It only runs scripts whose first line names
+// rc.common, because those answer `running` without side effects; a custom script that does
+// not use rc.common could treat any word as "start".
+var statusServicesOperation = operation{
+	Name: "status_services", Label: "Read services", Class: operationRead, Roles: rolesOperate,
+	Timeout: statusReadTimeout, OutputLimit: serviceReadLimit, Audit: auditBestEffort,
+	command: `for f in /etc/init.d/*; do [ -f "$f" ] && [ -x "$f" ] || continue; ` +
+		`head -n 1 "$f" 2>/dev/null | grep -q rc.common || continue; n=${f##*/}; e=0; r=0; ` +
+		`ls /etc/rc.d/S[0-9][0-9]"$n" >/dev/null 2>&1 && e=1; ` +
+		`a=0; "$f" running >/dev/null 2>&1 && r=1 && a=1; ` +
+		`[ $a = 0 ] && ubus call service list "{\"name\":\"$n\"}" 2>/dev/null | jsonfilter -e "@['$n']" 2>/dev/null | grep -q . && a=1; ` +
+		`echo "$n $e $r $a"; done`,
+}
+
+// serviceActionOperation takes {"name","action"} on stdin. The case patterns repeat the Go
+// checks; the script must exist, be executable and use rc.common.
+var serviceActionOperation = operation{
+	Name: "service_action", Label: "Change a service", Class: operationWrite, Roles: rolesAdmin,
+	Timeout: serviceActionTimeout, OutputLimit: 2 * 1024, Audit: auditTransactional,
+	command: `read -r p && n=$(printf '%s' "$p" | jsonfilter -e '@.name' 2>/dev/null) && ` +
+		`a=$(printf '%s' "$p" | jsonfilter -e '@.action' 2>/dev/null) && ` +
+		`case "$n" in ""|*[!A-Za-z0-9._-]*|.*) exit 2 ;; esac; ` +
+		`case "$a" in start|stop|restart|reload|enable|disable) ;; *) exit 2 ;; esac; ` +
+		`f="/etc/init.d/$n"; [ -f "$f" ] && [ -x "$f" ] || exit 3; ` +
+		`head -n 1 "$f" 2>/dev/null | grep -q rc.common || exit 3; "$f" "$a" 2>&1; echo "exit=$?"`,
+}
+
+var serviceNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+var serviceActions = map[string]bool{"start": true, "stop": true, "restart": true, "reload": true, "enable": true, "disable": true}
+
+// Services that carry OpenManage's own link or keep the device booting. Nothing here may be
+// stopped, restarted or turned off from the browser. Starting or enabling stays allowed.
+var serviceLocked = map[string]bool{
+	"network": true, "dropbear": true, "boot": true, "done": true, "log": true, "sysfixtime": true,
+	"sysctl": true, "system": true, "urandom_seed": true, "umount": true, "procd": true,
+}
+
+// Stopping or turning these off removes protection; a restart stays allowed.
+var serviceRestartOnly = map[string]bool{"firewall": true}
+
+// serviceActionRefusal says why an action is not allowed, or "" when it is.
+func serviceActionRefusal(name, action string) string {
+	if !serviceNamePattern.MatchString(name) {
+		return "that is not a valid service name"
+	}
+	if !serviceActions[action] {
+		return "choose start, stop, restart, reload, enable or disable"
+	}
+	destructive := action == "stop" || action == "restart" || action == "disable"
+	if serviceLocked[name] && destructive {
+		return name + " carries the link OpenManage uses. Change it from Settings, which has a rollback timer."
+	}
+	if serviceRestartOnly[name] && (action == "stop" || action == "disable") {
+		return name + " protects the network. You can restart it, not stop it or turn it off."
+	}
+	return ""
+}
+
+type statusService struct {
+	Name    string `json:"name"`
+	Enabled bool   `json:"enabled"`
+	Running bool   `json:"running"`
+	// Active: registered with procd and not stopped, even with no process of its own
+	// (firewall, sqm, system). `running` is false for these, so Running alone would show
+	// them as Stopped. Running implies Active.
+	Active bool `json:"active"`
+	Locked bool `json:"locked"`
+}
+
+// parseStatusServices reads "name enabled running" lines. Bad names and lines are dropped.
+func parseStatusServices(out string) []statusService {
+	services := []statusService{}
+	seen := map[string]bool{}
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) != 3 && len(f) != 4 || !serviceNamePattern.MatchString(f[0]) || seen[f[0]] {
+			continue
+		}
+		seen[f[0]] = true
+		services = append(services, statusService{Name: f[0], Enabled: f[1] == "1", Running: f[2] == "1", Active: f[2] == "1" || (len(f) == 4 && f[3] == "1"), Locked: serviceLocked[f[0]]})
+		if len(services) >= maxServiceRows {
+			break
+		}
+	}
+	sort.Slice(services, func(i, j int) bool { return services[i].Name < services[j].Name })
+	return services
+}
+
+func serviceRecords(list []statusService) []deviceRecord {
+	recs := make([]deviceRecord, 0, len(list))
+	for _, s := range list {
+		recs = append(recs, deviceRecord{Category: "device", Entity: entityStatusService, Key: s.Name,
+			Fields: map[string]string{"enabled": strconv.FormatBool(s.Enabled), "running": strconv.FormatBool(s.Running), "active": strconv.FormatBool(s.Active || s.Running)}})
+	}
+	return recs
+}
+
+// changeDeviceService serves POST /api/devices/{id}/services. Admin only. The action is
+// audited before it runs, and a failed audit stops it.
+func (a *app) changeDeviceService(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "change_device_service") {
+		return
+	}
+	deviceID, ok := pathDeviceID(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Name   string `json:"name"`
+		Action string `json:"action"`
+	}
+	if err := decodeJSONBody(w, r, 2*1024, &in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	if msg := serviceActionRefusal(in.Name, in.Action); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	user := r.Context().Value(userContextKey).(authUser)
+	if allowed, retryAfter := toolRuns.allow(user.ID, time.Now()); !allowed {
+		secs := int(retryAfter.Seconds() + 0.5)
+		if secs < 1 {
+			secs = 1
+		}
+		w.Header().Set("Retry-After", strconv.Itoa(secs))
+		writeError(w, http.StatusTooManyRequests, "too many actions; wait a moment and try again")
+		return
+	}
+	target, err := a.loadDeviceTarget(r.Context(), deviceID)
+	if err != nil {
+		status, msg := targetError(err)
+		writeError(w, status, msg)
+		return
+	}
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not check the device")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	if busy, err := deviceBusy(r.Context(), tx, deviceID); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not check the device")
+		return
+	} else if busy != "" {
+		writeError(w, http.StatusConflict, "the device is busy ("+busy+"); try again when that finishes")
+		return
+	}
+	label := in.Action + " " + in.Name
+	if !a.recordToolRun(r.Context(), user.ID, deviceID, "service", label, "started", "") {
+		writeError(w, http.StatusInternalServerError, "could not record the action in the audit log; nothing was run")
+		return
+	}
+	session, err := openDeviceSession(r.Context(), target, serviceActionTimeout)
+	if err != nil {
+		status, msg := targetError(err)
+		writeError(w, status, msg)
+		return
+	}
+	defer session.Close()
+	res := session.runWrite(serviceActionOperation, map[string]string{"name": in.Name, "action": in.Action})
+	outcome := "success"
+	if res.Status != "ok" {
+		outcome = "failed"
+	}
+	_ = a.recordToolRun(r.Context(), user.ID, deviceID, "service", label, outcome, res.Error)
+	if res.Status != "ok" {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "the device could not " + in.Action + " " + in.Name})
+		return
+	}
+	// Read the state back so the page shows what the device did, not what was asked.
+	var service *statusService
+	if read := session.run(statusServicesOperation); read.Status == "ok" {
+		list := parseStatusServices(read.Output)
+		for i := range list {
+			if list[i].Name == in.Name {
+				service = &list[i]
+			}
+		}
+		if len(list) > 0 {
+			_ = a.ingestStatusSnapshot(r.Context(), ingestSourceManual, deviceID, statusSnapshot{ReadAt: time.Now().UTC(), Services: list}, statusSections{Services: true})
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"name": in.Name, "action": in.Action, "service": service})
+}

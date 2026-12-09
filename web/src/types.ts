@@ -21,12 +21,21 @@ export type DeviceStatusRoute = {
   metric?: number;
   line: string;
 };
+export type DeviceService = {
+  name: string;
+  enabled: boolean;
+  running: boolean;
+  active?: boolean;
+  locked: boolean;
+};
+export type DeviceServiceAction = "start" | "stop" | "restart" | "enable" | "disable";
 export type DeviceStatusSnapshot = {
   read_at: string;
   routes: DeviceStatusRoute[];
   connections: { used: number; max: number };
   counters: string[];
   processes: { total: number; rows: string[] };
+  services: DeviceService[];
 };
 export type DeviceLogLine = { text: string };
 export type DeviceLogs = {

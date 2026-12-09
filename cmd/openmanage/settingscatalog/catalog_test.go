@@ -117,3 +117,20 @@ func TestGlobalOptions(t *testing.T) {
 		t.Error("steering_flows range wrong")
 	}
 }
+
+func TestUPnPPage(t *testing.T) {
+	for _, k := range []string{"upnpd.config.enabled", "upnpd.config.secure_mode", "upnpd.config.internal_iface", "upnpd.config.port"} {
+		f, ok := Lookup(k)
+		if !ok {
+			t.Fatalf("%s not in catalog", k)
+		}
+		checkField(t, f)
+	}
+	f, _ := Lookup("upnpd.config.internal_iface")
+	if f.Validate("lan") != "" || f.Validate("wan") == "" || f.Validate("bad name") == "" {
+		t.Error("UPnP network validator wrong")
+	}
+	if enabled, _ := Lookup("upnpd.config.enabled"); enabled.Risk != RiskDisruptive {
+		t.Error("turning UPnP on must need the disruption opt-in")
+	}
+}

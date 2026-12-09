@@ -2,6 +2,7 @@ package settingscatalog
 
 import (
 	"net"
+	"regexp"
 	"strconv"
 )
 
@@ -116,6 +117,13 @@ var Pages = []Page{
 		},
 	},
 	SQMPage,
+	UPnPPage,
+	{
+		// Dynamic DNS entries are a typed catalog section (L21). The account password has no
+		// field here: it goes through Device secrets.
+		Key: "ddns", Label: "Dynamic DNS", Group: "Network", Packages: []string{"ddns"},
+		Fields: []Field{},
+	},
 	{
 		Key: "software", Label: "Software", Group: "Software", Packages: []string{},
 		Fields: []Field{},
@@ -168,4 +176,33 @@ func ValidULAPrefix(v string) string {
 		return "The prefix length must be between 7 and 64"
 	}
 	return ""
+}
+
+var upnpInterfacePattern = regexp.MustCompile(`^[A-Za-z0-9_.:@-]{1,32}$`)
+
+// UPnPPage is Network > UPnP (L21, miniupnpd). It is shown only when the device has the
+// upnpd package. UPnP lets a program on the network open ports on its own, so it ships off:
+// the page says so, and secure mode (a client may only open ports for its own address)
+// is on unless someone turns it off.
+var UPnPPage = Page{
+	Key: "upnp", Label: "UPnP and NAT-PMP", Group: "Network", Packages: []string{"upnpd"},
+	Fields: []Field{
+		Removable(BoolField("upnpd.config.enabled", "UPnP service on", "upnpd", "@upnpd[0]", "enabled", RiskDisruptive, "Let games and apps on your network open ports on this device by themselves. Leave off unless a program needs it.")),
+		Removable(BoolField("upnpd.config.enable_upnp", "Allow UPnP", "upnpd", "@upnpd[0]", "enable_upnp", RiskDisruptive, "Answer UPnP requests (used by most games and consoles).")),
+		Removable(BoolField("upnpd.config.enable_natpmp", "Allow NAT-PMP", "upnpd", "@upnpd[0]", "enable_natpmp", RiskDisruptive, "Answer NAT-PMP and PCP requests (used by some Apple and torrent apps).")),
+		Removable(BoolField("upnpd.config.secure_mode", "Secure mode", "upnpd", "@upnpd[0]", "secure_mode", RiskDisruptive, "Keep on: a computer may then only open ports that lead to itself. Off lets any program forward ports to any device.")),
+		Removable(BoolField("upnpd.config.log_output", "Write to log", "upnpd", "@upnpd[0]", "log_output", RiskSafe, "Add each opened or closed port to the system log.")),
+		Removable(NewField("upnpd.config.internal_iface", "Network it serves", "upnpd", "@upnpd[0]", "internal_iface", KindString, RiskDisruptive, "The local network UPnP answers on, usually lan. Never an internet-side network.", func(v string) string {
+			if !upnpInterfacePattern.MatchString(v) {
+				return "Network it serves must be a network name such as lan"
+			}
+			if v == "wan" || v == "wan6" {
+				return "UPnP must not answer on the internet side"
+			}
+			return ""
+		})),
+		Removable(IntField("upnpd.config.port", "Service port", "upnpd", "@upnpd[0]", "port", 1024, 65535, RiskDisruptive, "Port the UPnP service listens on. 5000 is usual.")),
+		Removable(IntField("upnpd.config.download", "Download speed it reports (kbit/s)", "upnpd", "@upnpd[0]", "download", 0, 10000000, RiskSafe, "Speed shown to programs that ask. Does not limit traffic.")),
+		Removable(IntField("upnpd.config.upload", "Upload speed it reports (kbit/s)", "upnpd", "@upnpd[0]", "upload", 0, 10000000, RiskSafe, "Speed shown to programs that ask. Does not limit traffic.")),
+	},
 }

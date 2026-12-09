@@ -27,25 +27,27 @@ type uciConfigSection struct {
 }
 
 var sectionOpAllowedTypes = map[string]bool{
-	"firewall/rule":     true,
-	"firewall/zone":     true,
-	"firewall/redirect": true,
-	"firewall/nat":      true,
-	"firewall/ipset":    true,
-	"network/route":     true,
-	"network/route6":    true,
-	"network/rule":      true,
-	"network/rule6":     true,
-	"network/interface": true,
-	"network/device":    true,
-	"dhcp/domain":       true,
-	"dhcp/cname":        true,
-	"dhcp/srvhost":      true,
-	"dhcp/mxhost":       true,
-	"dhcp/hostrecord":   true,
-	"sqm/queue":         true,
-	"system/led":        true,
-	"fstab/mount":       true,
+	"firewall/rule":       true,
+	"firewall/zone":       true,
+	"firewall/redirect":   true,
+	"firewall/nat":        true,
+	"firewall/ipset":      true,
+	"firewall/forwarding": true,
+	"network/route":       true,
+	"network/route6":      true,
+	"network/rule":        true,
+	"network/rule6":       true,
+	"network/interface":   true,
+	"network/device":      true,
+	"dhcp/domain":         true,
+	"dhcp/cname":          true,
+	"dhcp/srvhost":        true,
+	"dhcp/mxhost":         true,
+	"dhcp/hostrecord":     true,
+	"sqm/queue":           true,
+	"system/led":          true,
+	"fstab/mount":         true,
+	"ddns/service":        true,
 }
 
 func isSectionOpKind(op string) bool {
@@ -370,6 +372,34 @@ func findUCISection(secs []uciConfigSection, id string) (uciConfigSection, bool)
 	return uciConfigSection{}, false
 }
 
+// deleteSecretNote warns that a deleted dynamic DNS entry loses its saved password, which is
+// never kept for undo.
+func deleteSecretNote(config string) string {
+	if config == "ddns" {
+		return ". Its saved password is removed too; an undo brings the entry back without it"
+	}
+	return ""
+}
+
+// sectionValuesForConfig reads a section's values for preview and read-back. Dynamic DNS
+// entries normally hold an account password or a URL with credentials. Those are skipped
+// for this package only: the entry can still be edited or deleted, the secret is never read
+// into a preview, undo record or audit row, and an undo of a delete brings the entry back
+// without its password (the page says so). Every other package still refuses.
+func sectionValuesForConfig(config string, raw map[string]any) (map[string]string, error) {
+	if config != "ddns" {
+		return sectionValuesForStorage(raw)
+	}
+	kept := make(map[string]any, len(raw))
+	for k, v := range raw {
+		if ucicfg.SecretOptionName(k) || k == "update_url" || k == "update_script" {
+			continue
+		}
+		kept[k] = v
+	}
+	return sectionValuesForStorage(kept)
+}
+
 func sectionValuesForStorage(raw map[string]any) (map[string]string, error) {
 	out := make(map[string]string, len(raw))
 	for k, v := range raw {
@@ -478,13 +508,13 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 		if !sectionOpAllowedTypes[ch.Config+"/"+sec.Type] || (ch.SectionType != "" && sec.Type != ch.SectionType) {
 			return configBatchItem{}, http.StatusBadRequest, "the target section type cannot be deleted here"
 		}
-		storedVals, err := sectionValuesForStorage(sec.Values)
+		storedVals, err := sectionValuesForConfig(ch.Config, sec.Values)
 		if err != nil {
 			return configBatchItem{}, http.StatusBadRequest, err.Error()
 		}
 		return configBatchItem{
 			Setting:     ch.Config + "." + sec.ID,
-			Label:       "Delete " + ch.Config + " " + sec.Type + " (" + sec.ID + ")",
+			Label:       "Delete " + ch.Config + " " + sec.Type + " (" + sec.ID + ")" + deleteSecretNote(ch.Config),
 			OldValue:    formatValuesSummary(storedVals),
 			Op:          "delete_section",
 			Config:      ch.Config,
@@ -501,7 +531,7 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 		if !sectionOpAllowedTypes[ch.Config+"/"+sec.Type] || (ch.SectionType != "" && sec.Type != ch.SectionType) {
 			return configBatchItem{}, http.StatusBadRequest, "the target section type cannot be edited here"
 		}
-		oldVals, err := sectionValuesForStorage(sec.Values)
+		oldVals, err := sectionValuesForConfig(ch.Config, sec.Values)
 		if err != nil {
 			return configBatchItem{}, http.StatusBadRequest, err.Error()
 		}
@@ -598,7 +628,7 @@ func sectionBatchItemMatchesLive(live map[string][]uciConfigSection, it configBa
 		if !ok || sec.Type != it.SectionType {
 			return "the selected section changed after preview"
 		}
-		curVals, err := sectionValuesForStorage(sec.Values)
+		curVals, err := sectionValuesForConfig(it.Config, sec.Values)
 		if err != nil || formatValuesSummary(curVals) != it.OldValue {
 			return "the selected section changed after preview"
 		}
@@ -715,12 +745,12 @@ func verifySectionBatchItems(live map[string][]uciConfigSection, items []configB
 			if !ok || sec.Type != it.SectionType {
 				return "the added section did not read back after applying"
 			}
-			gotVals, err := sectionValuesForStorage(sec.Values)
+			gotVals, err := sectionValuesForConfig(it.Config, sec.Values)
 			if err != nil {
 				return "the added section values could not be verified"
 			}
 			for k, want := range it.Values {
-				if gotVals[k] != want {
+				if !sameSectionValue(k, want, gotVals[k]) {
 					return "the added section option values did not read back"
 				}
 			}
@@ -733,7 +763,7 @@ func verifySectionBatchItems(live map[string][]uciConfigSection, items []configB
 			if !ok || sec.Type != it.SectionType {
 				return "the edited section did not read back after applying"
 			}
-			gotVals, err := sectionValuesForStorage(sec.Values)
+			gotVals, err := sectionValuesForConfig(it.Config, sec.Values)
 			if err != nil {
 				return "the edited section values could not be verified"
 			}
@@ -744,7 +774,7 @@ func verifySectionBatchItems(live map[string][]uciConfigSection, items []configB
 					}
 					continue
 				}
-				if gotVals[k] != want {
+				if !sameSectionValue(k, want, gotVals[k]) {
 					return "the edited section option values did not read back"
 				}
 			}
@@ -832,4 +862,52 @@ func invertSectionBatchItem(it configBatchItem) (configBatchInput, error) {
 
 // isListSectionOption names the options that are always a UCI list: a bridge's ports and
 // the networks of a firewall zone. The browser shows them as words separated by spaces.
-func isListSectionOption(name string) bool { return name == "ports" || name == "network" }
+func isListSectionOption(name string) bool {
+	return name == "ports" || name == "network" || name == "entry" || name == "match"
+}
+
+// sameSectionValue compares a value the browser sent with the one read back. A list option
+// is read back one entry per line, the browser sends it as words separated by spaces, so a
+// list compares by its entries.
+func sameSectionValue(option, want, got string) bool {
+	if want == got {
+		return true
+	}
+	if isListSectionOption(option) || strings.Contains(want, "\n") || strings.Contains(got, "\n") {
+		return slices.Equal(strings.Fields(want), strings.Fields(got))
+	}
+	return false
+}
+
+// positionalSectionItems returns the batch with each section operation that names an
+// anonymous section by its real cfgXXXXXX ID renamed to the position the stored export uses
+// ("@zone[0]"). The stored configuration names an anonymous section by position, a section
+// operation by the real ID read live, so a guard that reads the stored configuration by the
+// real ID would see nothing. Positions count per type in package order, as UCI does.
+func positionalSectionItems(items []configBatchItem, live map[string][]uciConfigSection) []configBatchItem {
+	if len(live) == 0 {
+		return items
+	}
+	pos := map[string]string{}
+	for pkg, secs := range live {
+		count := map[string]int{}
+		for _, sec := range secs {
+			n := count[sec.Type]
+			count[sec.Type]++
+			if sec.Anonymous {
+				pos[pkg+"."+sec.ID] = "@" + sec.Type + "[" + strconv.Itoa(n) + "]"
+			}
+		}
+	}
+	out := make([]configBatchItem, len(items))
+	copy(out, items)
+	for i, it := range out {
+		if !isSectionOpItem(it) || it.Op == "add_section" {
+			continue
+		}
+		if p, ok := pos[it.Config+"."+it.Section]; ok {
+			out[i].Section = p
+		}
+	}
+	return out
+}

@@ -49,7 +49,7 @@ func recordClass(pkg, typ string) (category, entity string) {
 		return "addresses", "subnet"
 	case "dhcp/host":
 		return "addresses", "reservation"
-	case "firewall/zone", "firewall/forwarding", "firewall/rule", "firewall/redirect":
+	case "firewall/zone", "firewall/forwarding", "firewall/rule", "firewall/redirect", "firewall/nat":
 		return "firewall", typ
 	case "system/system":
 		return "system", "settings"
@@ -77,6 +77,12 @@ func recordClass(pkg, typ string) (category, entity string) {
 		return "firewall", "ipset"
 	case "watchcat/watchcat":
 		return "services", "watchcat"
+	case "upnpd/upnpd":
+		return "services", "upnp"
+	case "upnpd/perm_rule":
+		return "services", "upnp rule"
+	case "ddns/service":
+		return "services", "ddns"
 	case "acme/acme", "acme/cert":
 		return "services", "acme"
 	}

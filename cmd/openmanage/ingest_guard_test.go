@@ -295,6 +295,8 @@ var readOperationBucket = map[string]string{
 	"statusConnectionsOperation":  "network / connection count (ingestStatusSnapshot)",
 	"statusCountersOperation":     "network / firewall counter (ingestStatusSnapshot)",
 	"statusProcessesOperation":    "device / process summary (ingestStatusSnapshot)",
+	"statusServicesOperation":     "device / service (ingestStatusSnapshot)",
+	"serviceActionOperation":      "not stored: one init script action; the read-back after it stores device / service; the action is audited (L19)",
 	"statusSystemLogOperation":    "not stored: log text is never stored (L22); scrubbed and capped for one response",
 	"statusKernelLogOperation":    "not stored: log text is never stored (L22); scrubbed and capped for one response",
 	"locateStartOperation":        "not stored: sysfs LED trigger write for 30 s; the action and target are audited (L23)",

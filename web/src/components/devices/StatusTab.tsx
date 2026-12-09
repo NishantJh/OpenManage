@@ -1,9 +1,27 @@
 import { useEffect, useState } from "react";
 import { apiJSON } from "../../api";
-import type { DeviceLogs, DeviceStatusSnapshot, Role, StatusSettings } from "../../types";
-import { Button, Callout, Card, Chips, DataTable, Select, TextInput, timeAgo } from "../ui";
+import type {
+  DeviceLogs,
+  DeviceService,
+  DeviceServiceAction,
+  DeviceStatusSnapshot,
+  Role,
+  StatusSettings,
+} from "../../types";
+import {
+  Button,
+  Callout,
+  Card,
+  Chips,
+  DataTable,
+  Select,
+  StatusPill,
+  TextInput,
+  timeAgo,
+  useConfirm,
+} from "../ui";
 
-type View = "routes" | "connections" | "counters" | "processes" | "logs";
+type View = "routes" | "connections" | "counters" | "processes" | "services" | "logs";
 
 const levels = ["", "emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"];
 
@@ -22,6 +40,48 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
   const [search, setSearch] = useState("");
   const [logs, setLogs] = useState<DeviceLogs | null>(null);
   const [logsBusy, setLogsBusy] = useState(false);
+
+  const [serviceBusy, setServiceBusy] = useState("");
+  const { confirm, dialog } = useConfirm();
+  const canChange = role === "admin";
+
+  async function changeService(svc: DeviceService, action: DeviceServiceAction) {
+    if (action === "stop" || action === "disable" || action === "restart") {
+      const ok = await confirm({
+        title: `${action[0].toUpperCase()}${action.slice(1)} ${svc.name}?`,
+        body:
+          action === "restart"
+            ? "It stops for a moment and starts again. Devices that use it may drop briefly."
+            : action === "stop"
+              ? "It stays off until it is started again or the device restarts."
+              : "It will not start the next time the device restarts.",
+        confirmLabel: action[0].toUpperCase() + action.slice(1),
+        danger: action !== "restart",
+      });
+      if (!ok) return;
+    }
+    setServiceBusy(svc.name);
+    setError("");
+    try {
+      const out = await apiJSON<{ service: DeviceService | null }>(
+        base + "/services",
+        "POST",
+        { name: svc.name, action },
+        `Could not ${action} ${svc.name}`,
+      );
+      const next = out.service;
+      if (next && snapshot) {
+        setSnapshot({
+          ...snapshot,
+          services: snapshot.services.map((x) => (x.name === next.name ? next : x)),
+        });
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : `Could not ${action} ${svc.name}`);
+    } finally {
+      setServiceBusy("");
+    }
+  }
 
   const logsVisible = role === "admin" || Boolean(settings?.logs_for_operators);
   const base = "/api/devices/" + encodeURIComponent(deviceId);
@@ -87,11 +147,13 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
     { key: "connections", label: "Connections" },
     { key: "counters", label: "Counters" },
     { key: "processes", label: "Processes" },
+    { key: "services", label: "Services" },
     ...(logsVisible ? [{ key: "logs" as View, label: "Logs" }] : []),
   ];
 
   return (
     <>
+      {dialog}
       <Card
         title="Device status"
         subtitle="Read from the device when you ask, then kept as a snapshot."
@@ -137,6 +199,106 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
                   ? snapshot!.counters.join("\n")
                   : "The firewall reported no counters."}
               </pre>
+            )}
+            {view === "services" && (
+              <>
+                <p className="field-help">
+                  Programs the device starts at boot.{" "}
+                  {canChange
+                    ? "Network and SSH cannot be stopped here, so a click cannot lock you out."
+                    : "An administrator can start and stop them."}
+                </p>
+                <DataTable
+                  ariaLabel="Services"
+                  columns={[
+                    { key: "name", label: "Service" },
+                    {
+                      key: "running",
+                      label: "Now",
+                      render: (r: DeviceService) => (
+                        <StatusPill tone={r.running || r.active ? "ok" : "mute"}>
+                          {r.running ? "Running" : r.active ? "Active" : "Stopped"}
+                        </StatusPill>
+                      ),
+                    },
+                    {
+                      key: "enabled",
+                      label: "At boot",
+                      render: (r: DeviceService) => (r.enabled ? "Starts" : "Off"),
+                    },
+                    ...(canChange
+                      ? [
+                          {
+                            key: "actions",
+                            label: "",
+                            render: (r: DeviceService) => (
+                              <span className="row-actions">
+                                {r.running || r.active ? (
+                                  <>
+                                    {!r.locked && (
+                                      <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        disabled={serviceBusy !== ""}
+                                        onClick={() => changeService(r, "restart")}
+                                      >
+                                        Restart
+                                      </Button>
+                                    )}
+                                    {!r.locked && r.name !== "firewall" && (
+                                      <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        disabled={serviceBusy !== ""}
+                                        onClick={() => changeService(r, "stop")}
+                                      >
+                                        Stop
+                                      </Button>
+                                    )}
+                                  </>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    disabled={serviceBusy !== ""}
+                                    onClick={() => changeService(r, "start")}
+                                  >
+                                    Start
+                                  </Button>
+                                )}
+                                {r.enabled ? (
+                                  !r.locked &&
+                                  r.name !== "firewall" && (
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      disabled={serviceBusy !== ""}
+                                      onClick={() => changeService(r, "disable")}
+                                    >
+                                      Turn off at boot
+                                    </Button>
+                                  )
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    disabled={serviceBusy !== ""}
+                                    onClick={() => changeService(r, "enable")}
+                                  >
+                                    Start at boot
+                                  </Button>
+                                )}
+                              </span>
+                            ),
+                          },
+                        ]
+                      : []),
+                  ]}
+                  rows={snapshot!.services ?? []}
+                  rowKey={(r) => r.name}
+                  empty="No services were read. Read the device again."
+                />
+              </>
             )}
             {view === "processes" && (
               <>
