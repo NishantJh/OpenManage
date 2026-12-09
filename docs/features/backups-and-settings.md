@@ -33,3 +33,4 @@ To restore a backup, open the backup and press **Restore this backup**. The rest
 - Undo does not cover the management address step or router setup.
 
 Design notes: ../dev/design/settings.md
+- In Simple mode the page list ends with a line naming the pages that need Expert. A review and the Recent changes list name each change in plain words (for example "Edit firewall zone “wan”") and show only the options that change; Off and On replace 0 and 1. The WireGuard page lists a peer card only for a tunnel the device has. A choice that can be left unset offers "Not set (device default)". A new empty bridge does not ask you to confirm that devices reconnect.
