@@ -92,3 +92,50 @@ func TestWireGuardGuard(t *testing.T) {
 		t.Fatal("bad tunnel name accepted")
 	}
 }
+
+func TestWireGuardKeyGeneration(t *testing.T) {
+	priv, pub, err := generateWireGuardKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !settingscatalog.ValidWireGuardKey(priv) || !settingscatalog.ValidWireGuardKey(pub) || priv == pub {
+		t.Fatal("generated key pair is not valid")
+	}
+	if !validSecretValue("network", "private_key", priv) {
+		t.Fatal("generated private key refused by the sealed path")
+	}
+	priv2, _, _ := generateWireGuardKey()
+	if priv == priv2 {
+		t.Fatal("two keys are equal")
+	}
+}
+
+func TestParseStatusWireGuard(t *testing.T) {
+	if got := parseStatusWireGuard("NOWG\n"); !got.Checked || got.Installed || len(got.Peers) != 0 {
+		t.Fatalf("missing tools misread: %+v", got)
+	}
+	out := "I\twg0\t" + wgKeyA + "\t51820\n" +
+		"P\twg0\t" + wgKeyB + "\t203.0.113.5:51820\t10.8.0.2/32,10.9.0.0/24\t1700000000\t1234\t5678\toff\n" +
+		"P\twg0\tbad\t(none)\t(none)\t0\t0\t0\t0\n" +
+		"P\twg0\t" + wgKeyA + "\t(none)\t(none)\tx\t0\t0\t0\n" +
+		"garbage line\n"
+	got := parseStatusWireGuard(out)
+	if !got.Installed || len(got.Tunnels) != 1 || len(got.Peers) != 1 {
+		t.Fatalf("parsed wrong: %+v", got)
+	}
+	p := got.Peers[0]
+	if p.Received != 1234 || p.Sent != 5678 || p.Handshake != 1700000000 || p.Keepalive != 0 || p.Endpoint != "203.0.113.5:51820" {
+		t.Fatalf("peer wrong: %+v", p)
+	}
+	var back statusWireGuard
+	back.Tunnels, back.Peers = []wgTunnelStatus{}, []wgPeerStatus{}
+	for _, r := range wireGuardRecords(got) {
+		back.addRecord(r.Entity, r.Key, r.Fields)
+	}
+	if !back.Installed || len(back.Peers) != 1 || back.Peers[0] != p || len(back.Tunnels) != 1 {
+		t.Fatalf("records do not round-trip: %+v", back)
+	}
+	if !strings.Contains(statusWireGuardOperation.command, `print "I\t"$1"\t"$3"\t"$4`) || strings.Contains(statusWireGuardOperation.command, "$2\"\\t\"$3") {
+		t.Fatal("the awk filter must not print the private or preshared key columns")
+	}
+}

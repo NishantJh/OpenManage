@@ -590,6 +590,29 @@ let demoStatus: T.DeviceStatusSnapshot = {
     { name: "sqm", enabled: false, running: false, locked: false },
     { name: "uhttpd", enabled: true, running: true, locked: false },
   ],
+  wireguard: {
+    checked: true,
+    installed: true,
+    tunnels: [
+      {
+        name: "wg0",
+        public_key: "HIgo9xNzJMWLKASShiTqIybxZ0U3wGLiUeJ1PKf8ykw=",
+        listen_port: 51820,
+      },
+    ],
+    peers: [
+      {
+        tunnel: "wg0",
+        public_key: "xTIBA5rboUvnH4htodjb6e697QjLERE7aNvK8cBcTRA=",
+        endpoint: "203.0.113.5:51820",
+        allowed_ips: "10.8.0.2/32",
+        last_handshake: Math.floor(Date.now() / 1000) - 42,
+        received: 18234567,
+        sent: 4412345,
+        keepalive: 25,
+      },
+    ],
+  },
   routes: [
     {
       family: "ipv4",
@@ -1623,6 +1646,30 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
             options: [
               { name: "proto", value: "static", secret: false },
               { name: "ipaddr", value: "192.168.2.1", secret: false },
+            ],
+          },
+          {
+            name: "wg0",
+            type: "interface",
+            options: [
+              { name: "proto", value: "wireguard", secret: false },
+              { name: "private_key", value: "", secret: true },
+              { name: "listen_port", value: "51820", secret: false },
+              { name: "addresses", value: "10.8.0.1/24", secret: false },
+            ],
+          },
+          {
+            name: "cfg020010",
+            type: "wireguard_wg0",
+            options: [
+              { name: "description", value: "phone", secret: false },
+              {
+                name: "public_key",
+                value: "xTIBA5rboUvnH4htodjb6e697QjLERE7aNvK8cBcTRA=",
+                secret: false,
+              },
+              { name: "allowed_ips", value: "10.8.0.2/32", secret: false },
+              { name: "persistent_keepalive", value: "25", secret: false },
             ],
           },
           {
@@ -8353,6 +8400,27 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     };
     return [200, { name: row.name, action: body?.action, service: next }];
   }
+  m = p.match(/^\/api\/devices\/([^/]+)\/wireguard\/key$/);
+  if (m && method === "POST")
+    return [
+      201,
+      {
+        change: {
+          id: 1,
+          device_id: m[1],
+          config: "network",
+          section: body?.section ?? "wg0",
+          option: "private_key",
+          status: "previewed",
+          detail: "",
+          created_at: now(),
+        },
+        acknowledge_disconnect_required: true,
+        public_key: "mNq8D0Jg2kO5y1u3bV7rXcEw9TzAaPfLhS4iUeQ6RoY=",
+      },
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/secrets$/);
+  if (m && method === "GET") return [200, []];
   m = p.match(/^\/api\/devices\/([^/]+)\/status\/logs$/);
   if (m && method === "POST")
     return [

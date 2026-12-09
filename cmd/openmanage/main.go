@@ -499,6 +499,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/devices/{id}/secrets", a.previewSecretChange)
 	handle("GET /api/devices/{id}/secrets", a.listSecretChanges)
 	handle("POST /api/devices/{id}/secrets/{change}/apply", a.applySecretChange)
+	handle("POST /api/devices/{id}/wireguard/key", a.makeWireGuardKey)
 	handle("POST /api/devices/{id}/template/preview", a.previewDeviceTemplate)
 	handle("POST /api/devices/{id}/setup-plan", a.previewSetupPlan)
 	handle("POST /api/devices/{id}/setup-apply", a.startSetupApply)

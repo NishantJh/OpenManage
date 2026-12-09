@@ -30,6 +30,22 @@ export type DeviceStatusSnapshot = {
   counters: string[];
   processes: { total: number; rows: string[] };
   services: DeviceService[];
+  wireguard?: DeviceWireGuard;
+};
+export type DeviceWireGuard = {
+  checked: boolean;
+  installed: boolean;
+  tunnels: { name: string; public_key: string; listen_port: number }[];
+  peers: {
+    tunnel: string;
+    public_key: string;
+    endpoint: string;
+    allowed_ips: string;
+    last_handshake: number;
+    received: number;
+    sent: number;
+    keepalive: number;
+  }[];
 };
 export type DeviceLogLine = { text: string };
 export type DeviceLogs = {

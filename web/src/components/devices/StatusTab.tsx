@@ -5,6 +5,7 @@ import type {
   DeviceService,
   DeviceServiceAction,
   DeviceStatusSnapshot,
+  DeviceWireGuard,
   Role,
   StatusSettings,
 } from "../../types";
@@ -21,7 +22,14 @@ import {
   useConfirm,
 } from "../ui";
 
-type View = "routes" | "connections" | "counters" | "processes" | "services" | "logs";
+type View = "routes" | "connections" | "counters" | "processes" | "services" | "wireguard" | "logs";
+
+function fmtBytes(n: number): string {
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+  if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + " MB";
+  return (n / 1024 / 1024 / 1024).toFixed(1) + " GB";
+}
 
 const levels = ["", "emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"];
 
@@ -148,6 +156,9 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
     { key: "counters", label: "Counters" },
     { key: "processes", label: "Processes" },
     { key: "services", label: "Services" },
+    ...(snapshot?.wireguard?.checked && snapshot.wireguard.installed
+      ? [{ key: "wireguard" as View, label: "WireGuard" }]
+      : []),
     ...(logsVisible ? [{ key: "logs" as View, label: "Logs" }] : []),
   ];
 
@@ -297,6 +308,48 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
                   rows={snapshot!.services ?? []}
                   rowKey={(r) => r.name}
                   empty="No services were read. Read the device again."
+                />
+              </>
+            )}
+            {view === "wireguard" && snapshot!.wireguard && (
+              <>
+                <p className="field-help">
+                  {snapshot!.wireguard.tunnels.length} tunnel
+                  {snapshot!.wireguard.tunnels.length === 1 ? "" : "s"}. A peer that never shook
+                  hands has not connected yet.
+                </p>
+                <DataTable
+                  ariaLabel="WireGuard peers"
+                  columns={[
+                    { key: "tunnel", label: "Tunnel" },
+                    {
+                      key: "public_key",
+                      label: "Peer",
+                      render: (r: DeviceWireGuard["peers"][number]) => (
+                        <code>{r.public_key.slice(0, 8)}…</code>
+                      ),
+                    },
+                    { key: "endpoint", label: "Address" },
+                    {
+                      key: "last_handshake",
+                      label: "Last contact",
+                      render: (r: DeviceWireGuard["peers"][number]) =>
+                        r.last_handshake > 0 ? (
+                          timeAgo(new Date(r.last_handshake * 1000).toISOString())
+                        ) : (
+                          <StatusPill tone="mute">Never</StatusPill>
+                        ),
+                    },
+                    {
+                      key: "received",
+                      label: "In / out",
+                      render: (r: DeviceWireGuard["peers"][number]) =>
+                        fmtBytes(r.received) + " / " + fmtBytes(r.sent),
+                    },
+                  ]}
+                  rows={snapshot!.wireguard.peers}
+                  rowKey={(r) => r.tunnel + r.public_key}
+                  empty="No peers are configured."
                 />
               </>
             )}

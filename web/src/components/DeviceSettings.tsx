@@ -1057,6 +1057,15 @@ export default function DeviceSettings({
                     onChanged={() => void refreshSettings(true)}
                   />
                 )}
+                {role === "admin" && current?.key === "wireguard" && selectedDevice && (
+                  <DeviceSecretsCard
+                    deviceId={deviceId}
+                    deviceName={selectedDevice.name}
+                    settings={settings}
+                    wireguardOnly
+                    onChanged={() => void refreshSettings(true)}
+                  />
+                )}
                 {!simple && role === "admin" && current?.key === "system" && (
                   <>
                     <WatchcatCard deviceId={deviceId} />
