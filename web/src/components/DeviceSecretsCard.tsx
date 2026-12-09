@@ -237,16 +237,16 @@ export default function DeviceSecretsCard({
               </Button>
             )}
           </div>
+          {publicKey && (
+            <Callout tone="info">
+              Public key for the other end (not a secret): <code>{publicKey}</code>
+            </Callout>
+          )}
           {change && change.status !== "applying" && (
             <Callout tone="info">
               <div>
                 <b>{target?.label}</b> · {statusText[change.status] ?? change.status}
               </div>
-              {publicKey && (
-                <p>
-                  Public key for the other end (not a secret): <code>{publicKey}</code>
-                </p>
-              )}
               {change.status === "previewed" && (
                 <>
                   <Field label={`Type the device name (${deviceName}) to confirm`}>

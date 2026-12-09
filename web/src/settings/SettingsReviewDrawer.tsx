@@ -55,6 +55,7 @@ export default function SettingsReviewDrawer({
   drafts,
   sectionOps = [],
   hasDisruptiveChange,
+  reconnectNote = false,
   ackDisruption,
   onAckDisruptionChange,
   needsRouterMoveAck,
@@ -91,6 +92,7 @@ export default function SettingsReviewDrawer({
   drafts: Record<string, string>;
   sectionOps?: PendingSectionOp[];
   hasDisruptiveChange: boolean;
+  reconnectNote?: boolean;
   ackDisruption: boolean;
   onAckDisruptionChange: (v: boolean) => void;
   needsRouterMoveAck: boolean;
@@ -344,6 +346,12 @@ export default function SettingsReviewDrawer({
                 ))}
               </div>
             </div>
+            {reconnectNote && (
+              <Callout tone="info">
+                These changes make devices on this network reconnect. Tick the box below, then
+                preview again.
+              </Callout>
+            )}
             {hasDisruptiveChange && (
               <Checkbox
                 checked={ackDisruption}

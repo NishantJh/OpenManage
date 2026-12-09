@@ -70,6 +70,9 @@ var ip6hintPattern = regexp.MustCompile(`^[0-9a-fA-F]{1,8}$`)
 // ZoneNamePattern is what a firewall zone name may be: short, so fw4 can build its chain names.
 var ZoneNamePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,10}$`)
 
+// wgNotTunnelDepends hides options a WireGuard tunnel does not use (port, bridge, IPv6 prefix).
+var wgNotTunnelDepends = []DependsCond{{Option: "proto", In: []string{"static", "dhcp", "dhcpv6", "pppoe", "none"}}}
+
 var sectionList = []CatalogSection{
 	{
 		Page:      "firewall",
@@ -419,6 +422,7 @@ var sectionList = []CatalogSection{
 			},
 			{
 				Name:        "device",
+				Depends:     wgNotTunnelDepends,
 				Label:       "Port or bridge",
 				Help:        "The port or bridge this network uses, for example br-guest or eth1.",
 				Kind:        KindString,
@@ -458,6 +462,7 @@ var sectionList = []CatalogSection{
 			wgAddressesOption,
 			{
 				Name:    "ip6assign",
+				Depends: wgNotTunnelDepends,
 				Label:   "IPv6 prefix to hand out",
 				Help:    "Size of the IPv6 block this network gets from the provider's prefix, for example 64. Leave empty for no IPv6 on this network.",
 				Kind:    KindInt,
@@ -468,6 +473,7 @@ var sectionList = []CatalogSection{
 			},
 			{
 				Name:        "ip6hint",
+				Depends:     wgNotTunnelDepends,
 				Label:       "IPv6 subnet number",
 				Help:        "Hexadecimal number that picks which block of the prefix this network uses, for example 1a.",
 				Kind:        KindString,
