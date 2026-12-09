@@ -189,7 +189,7 @@ Status is the code on main, not a device result. "In review" means an open pull 
 | L11 | Administration | Built 2026-12-08, lab UI test pending | Settings > Access: SSH login options, SSH network guard, web listen addresses, SSH keys (list, add, remove; OpenManage key protected), device password (made by OpenManage, shown once); HTTPS certificate built earlier. |
 | L12 | Network > Interfaces | Built 2026-12-08, lab UI test pending | Advanced add and delete of networks; IPv6 options (`ip6assign`, `ip6hint`, `ip6addr`, `ip6gw`, `reqprefix`, `reqaddress`, proto `dhcpv6`); Simple Internet and Local network summary cards (`SimpleNetworkCards.tsx`, read-only, edit through the fields below). DHCP pool RA and DHCPv6 mode fields exist but are not on the page yet. |
 | L13 | Bridges, global options, IGMP | Partial | IGMP built; add, edit and delete bridges built 2026-12-08 (unit + demo, lab pending); global options open. |
-| L14 | Wireless radio and SSIDs | Partial | No SSID add or delete. |
+| L14 | Wireless radio and SSIDs | Built through the Wi-Fi page | Radio options are edited here. SSIDs are added and removed on the Wi-Fi page, which owns passphrases and keeps every device in step: shared networks by SSID and band with fleet, role or device scope (`shared_wifi.go`), and the shared guest network (`guest_shared_network.go`). The Settings Wireless page links there. A one-device SSID that bypasses the fleet is not offered. |
 | L15 | DHCP, DNS, hostnames | Built 2026-12-08 (resolver options, local host names, name aliases); IPv6, SRV, MX, host records later; lab UI test pending | |
 | L16 | Routing | Built | Lab pending. |
 | L17 | Firewall General | Partial | Six zone options. Zone add, edit, delete and network assignment built 2026-12-08 (Advanced, `firewallZoneGuard`: unique short name, networks exist, one zone per network, no delete or rename while rules name the zone; lockout check judges the management zone). Lab pending. |
@@ -271,7 +271,7 @@ Update the batch section of `../../api.md` too.
 | L4 | `managementImpact` | Review, fixture matrix, lab lockout rollback |
 | L9 | Raw UCI write | Build; lab; P3 test |
 | L10 to L15, L19 | Items in review | Merge; lab checks |
-| L13, L14 | Global options; SSID add and delete | Build; AX23 client join |
+| L13, L14 | Global options; SSID add and delete on the Wi-Fi page | Lab; AX23 client join |
 | L16, L17, L22, L23 | Lab runs | VM route, zone apply, status, tools; AX23 LED |
 | L18, L20, L21 | Client block, NAT, IP sets; scheduled tasks; DDNS, UPnP, WireGuard | Build; lab |
 | L24 | Device walk | After rows above; main router (25.12), AX23 (24.10, 25.12) |
