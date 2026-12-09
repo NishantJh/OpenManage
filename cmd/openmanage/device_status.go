@@ -407,7 +407,7 @@ func (a *app) loadStatusSnapshot(ctx context.Context, deviceID string) (statusSn
 		case entityStatusCounter:
 			snap.Counters = append(snap.Counters, f["text"])
 		case entityStatusService:
-			snap.Services = append(snap.Services, statusService{Name: key, Enabled: f["enabled"] == "true", Running: f["running"] == "true", Locked: serviceLocked[key]})
+			snap.Services = append(snap.Services, statusService{Name: key, Enabled: f["enabled"] == "true", Running: f["running"] == "true", Active: f["active"] == "true" || f["running"] == "true", Locked: serviceLocked[key]})
 		case entityStatusProcessSum:
 			snap.Processes.Total, _ = strconv.Atoi(f["total"])
 			if f["busy"] != "" {

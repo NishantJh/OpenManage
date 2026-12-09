@@ -216,8 +216,8 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
                       key: "running",
                       label: "Now",
                       render: (r: DeviceService) => (
-                        <StatusPill tone={r.running ? "ok" : "mute"}>
-                          {r.running ? "Running" : "Stopped"}
+                        <StatusPill tone={r.running || r.active ? "ok" : "mute"}>
+                          {r.running ? "Running" : r.active ? "Active" : "Stopped"}
                         </StatusPill>
                       ),
                     },
@@ -233,7 +233,7 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
                             label: "",
                             render: (r: DeviceService) => (
                               <span className="row-actions">
-                                {r.running ? (
+                                {r.running || r.active ? (
                                   <>
                                     {!r.locked && (
                                       <Button

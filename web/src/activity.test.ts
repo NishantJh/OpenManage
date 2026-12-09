@@ -121,6 +121,24 @@ describe("activityText plain wording", () => {
       activityText(event("device.health_check.failed", { details: { name: "Hall AP" } })),
     ).toBe("ana could not check Hall AP");
   });
+  it("names the service and action for service changes", () => {
+    const d = { resource_id: "d1" };
+    expect(
+      activityText(
+        event("device.tool.service", {
+          ...d,
+          details: { target: "restart firewall", outcome: "success" },
+        }),
+        { d1: "Hall AP" },
+      ),
+    ).toBe("ana restarted the firewall service on Hall AP");
+    expect(
+      activityText(
+        event("device.tool.service", { ...d, details: { target: "stop sqm", outcome: "failed" } }),
+        { d1: "Hall AP" },
+      ),
+    ).toBe("ana could not stop the sqm service on Hall AP");
+  });
   it("files first-run setup under people", () => {
     expect(activityKind("setup.first_run")).toBe("people");
   });
