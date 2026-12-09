@@ -29,8 +29,9 @@ up)
   docker run -d --name "$proj-r25nonet" --network "$nonet" "$r25img" /sbin/init >/dev/null # no internet
   docker run -d --name "$proj-r24" --network "$lan" "$r24img" /sbin/init >/dev/null       # 24.10 opkg
   sleep 15
-  for n in r25pw r24 r25nonet; do docker exec "$proj-$n" sh -c "printf '%s\n%s\n' '$rootpw' '$rootpw' | passwd root" >/dev/null 2>&1; done
-  for i in $(seq 1 30); do code=$(docker compose -p "$proj" logs app 2>&1 | grep -o 'setup code [0-9a-f]*' | head -1 | cut -d' ' -f3); [[ -n "$code" ]] && break; sleep 1; done
+  for n in r25pw r24 r25nonet; do printf '%s\n%s\n' "$rootpw" "$rootpw" | docker exec -i "$proj-$n" passwd root >/dev/null 2>&1; done
+  code=""
+  for i in $(seq 1 30); do code=$(docker compose -p "$proj" logs app 2>&1 | grep -o 'setup code [0-9a-f]*' | head -1 | cut -d' ' -f3 || true); [[ -n "$code" ]] && break; sleep 1; done
   echo "OM_BASE=http://127.0.0.1:$port"; echo "OM_SETUP_CODE=$code"; echo "OM_ROOT_PW=$rootpw"
   for n in r25 r25pw r25nonet r24; do echo "DEV_${n^^}=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$proj-$n" | awk '{print $1}')"; done
   ;;

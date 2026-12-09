@@ -65,12 +65,12 @@ jobs:
         with:
           go-version: "1.27.4"
           cache: false
-      - name: Resolve Go dependencies
-        run: go mod tidy
+      - name: Verify Go dependencies
+        run: go mod tidy -diff
       - name: Install govulncheck
         # Per-job GOBIN: a shared ~/go/bin on the persistent runners holds stale or corrupt
         # binaries ("already exists and is not an object file") and races between runners.
-        run: GOBIN="$RUNNER_TEMP/gobin" go install golang.org/x/vuln/cmd/govulncheck@latest
+        run: GOBIN="$RUNNER_TEMP/gobin" go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
       - name: Scan Go dependencies and reachable code
         run: |
           "$RUNNER_TEMP/gobin/govulncheck" ./...
@@ -91,8 +91,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
-      - name: Resolve frontend dependencies
-        run: npm install --no-fund
+      - name: Install locked frontend dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Audit frontend dependencies
         # Retries only when the registry's audit endpoint itself errors (a network fault on
         # the runner); a reported vulnerability fails on the first attempt.

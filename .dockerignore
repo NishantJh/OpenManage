@@ -1,8 +1,15 @@
 .git
 .github
+.claude
+.css-dedupe
 .env
+designs
+docs
+packaging
+scripts
 node_modules
 web/node_modules
 web/dist
+cmd/openmanage/web/dist
 dist
 *.zip
