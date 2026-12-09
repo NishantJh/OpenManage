@@ -182,7 +182,10 @@ func TestSetupRunRowsHoldNoSecret(t *testing.T) {
 	a := &app{db: db}
 	secret := "pppoe-secret-1234"
 	stages := []setupStage{{Name: "Internet and home network", Status: "waiting"}}
-	rec, err := a.insertSetupRun(ctx, deviceID, userID, stages, 4)
+	rec, busyMsg, err := a.insertSetupRun(ctx, deviceID, userID, stages, 4)
+	if busyMsg != "" {
+		t.Fatalf("unexpected busy: %s", busyMsg)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

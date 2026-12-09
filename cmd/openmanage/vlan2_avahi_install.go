@@ -51,13 +51,7 @@ func (a *app) installVLAN2Avahi(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm the install")
 		return
 	}
-	tx, err := a.db.Begin(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not check the device")
-		return
-	}
-	why, err := claimDevice(r.Context(), tx, deviceID, nil)
-	_ = tx.Rollback(r.Context())
+	releaseOp, why, err := claimDirectOp(r.Context(), a.db, deviceID, "vlan2_avahi_install")
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not check the device")
 		return
@@ -66,6 +60,7 @@ func (a *app) installVLAN2Avahi(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, why)
 		return
 	}
+	defer releaseOp()
 	ctx, cancel := context.WithTimeout(r.Context(), packageJobTimeout)
 	defer cancel()
 	session, err := openDeviceSession(ctx, target, packageInstallTTL)
