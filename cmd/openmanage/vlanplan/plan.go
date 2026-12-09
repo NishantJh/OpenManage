@@ -1076,6 +1076,10 @@ func pinMovedDHCPClients(cfg Config, moved []string, mac string) string {
 			return fmt.Sprintf("This device gets its address by DHCP (%s) and its MAC is not known yet, so the lease could change. Refresh the device and try again.", sec)
 		}
 		cfg["network."+sec+".macaddr"] = mac
+		// The server may key the lease on the client id, which the client derives from
+		// the device it runs on (hardware type 01 + MAC without a DUID). The new device
+		// would send another one, so send the old one explicitly (hex, no colons).
+		cfg["network."+sec+".clientid"] = "01" + strings.ReplaceAll(mac, ":", "")
 	}
 	return ""
 }

@@ -157,7 +157,18 @@ func TestDDNSSectionValuesSkipSecrets(t *testing.T) {
 	if err != nil || got["service_name"] != "duckdns.org" || got["password"] != "" || got["update_url"] != "" {
 		t.Fatalf("ddns values = %v, %v", got, err)
 	}
-	if _, err := sectionValuesForConfig("network", raw); err == nil {
+	if _, err := sectionValuesForConfig("firewall", raw); err == nil {
 		t.Fatal("other packages must still refuse secret options")
+	}
+}
+
+func TestNetworkSectionValuesSkipWireGuardPrivateKey(t *testing.T) {
+	raw := map[string]any{"proto": "wireguard", "private_key": "AAAA", "listen_port": "51820"}
+	got, err := sectionValuesForConfig("network", raw)
+	if err != nil || got["proto"] != "wireguard" || got["listen_port"] != "51820" {
+		t.Fatalf("network values = %v, %v", got, err)
+	}
+	if _, has := got["private_key"]; has {
+		t.Fatal("private key must not enter read-back values")
 	}
 }

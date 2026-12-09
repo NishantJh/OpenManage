@@ -270,7 +270,7 @@ func TestPlanVLAN1PinsMACForDHCPClient(t *testing.T) {
 	cfg := dhcpApCfg()
 	var d vlanPlanDevice
 	vlanplan.PlanVLAN1(vlanplan.Target{Cfg: cfg, Net: vlanplan.NetworkInfo{BridgePorts: []string{"lan1"}}, Bridge: "br-lan", MAC: "AA:BB:CC:00:11:22"}, &d)
-	if cfg["network.lan.device"] != "br-lan.1" || cfg["network.lan.macaddr"] != "aa:bb:cc:00:11:22" {
+	if cfg["network.lan.device"] != "br-lan.1" || cfg["network.lan.macaddr"] != "aa:bb:cc:00:11:22" || cfg["network.lan.clientid"] != "01aabbcc001122" {
 		t.Fatalf("not pinned: %+v", cfg)
 	}
 }
