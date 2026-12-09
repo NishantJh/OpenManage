@@ -3,7 +3,11 @@ import type { Device, DeviceBackup, SetupRunRecord } from "../../types";
 import { Button, Callout, SubSteps } from "../ui";
 import type { SubStepState } from "../ui";
 import RestoreModal from "../RestoreModal";
-import { routerSetupResultState, setupFailedAtInternet, type WanCheckState } from "./routerSetupHelpers";
+import {
+  routerSetupResultState,
+  setupFailedAtInternet,
+  type WanCheckState,
+} from "./routerSetupHelpers";
 
 function stepState(status: string): SubStepState {
   if (status === "ok") return "done";
