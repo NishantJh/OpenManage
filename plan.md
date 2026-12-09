@@ -140,6 +140,7 @@ Scope: settings catalog, editor, device Settings tab, fleet settings and drift. 
 - Dynamic DNS page built 2026-12-09 (lab pending); password uses the existing sealed Device secrets path.
 - Zone forwarding, NAT and IP sets built 2026-12-09 (L18; lab pending).
 - L13 global options (ULA prefix, steering flows) built 2026-12-09 (lab pending).
+- WireGuard interface, peers and guards built 2026-12-09 (L21; lab pending). Key generation (sealed), peer status and the wg check built the same day. wireguard-tools install built (typed device name). Open: lab test.
 - Open: W1, W3, W4, S4, F2-F4, T (template). Fleet settings and drift run on two devices.
 - Planned: raw UCI writes, installing packages from the Software page, editor rework (safety PRs A-D), batch split.
 - Design: [design/settings.md](docs/dev/design/settings.md). LuCI parity table is in that file.

@@ -125,6 +125,12 @@ var Pages = []Page{
 		Fields: []Field{},
 	},
 	{
+		// WireGuard tunnels are interfaces (Interfaces page, protocol WireGuard); the peers
+		// are typed catalog sections. Keys go through Device secrets.
+		Key: "wireguard", Label: "WireGuard", Group: "Network", Packages: []string{"network"},
+		Fields: []Field{},
+	},
+	{
 		Key: "software", Label: "Software", Group: "Software", Packages: []string{},
 		Fields: []Field{},
 	},

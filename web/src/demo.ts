@@ -590,6 +590,29 @@ let demoStatus: T.DeviceStatusSnapshot = {
     { name: "sqm", enabled: false, running: false, locked: false },
     { name: "uhttpd", enabled: true, running: true, locked: false },
   ],
+  wireguard: {
+    checked: true,
+    installed: !(typeof location !== "undefined" && location.search.includes("wg=missing")),
+    tunnels: [
+      {
+        name: "wg0",
+        public_key: "HIgo9xNzJMWLKASShiTqIybxZ0U3wGLiUeJ1PKf8ykw=",
+        listen_port: 51820,
+      },
+    ],
+    peers: [
+      {
+        tunnel: "wg0",
+        public_key: "xTIBA5rboUvnH4htodjb6e697QjLERE7aNvK8cBcTRA=",
+        endpoint: "203.0.113.5:51820",
+        allowed_ips: "10.8.0.2/32",
+        last_handshake: Math.floor(Date.now() / 1000) - 42,
+        received: 18234567,
+        sent: 4412345,
+        keepalive: 25,
+      },
+    ],
+  },
   routes: [
     {
       family: "ipv4",
@@ -1623,6 +1646,30 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
             options: [
               { name: "proto", value: "static", secret: false },
               { name: "ipaddr", value: "192.168.2.1", secret: false },
+            ],
+          },
+          {
+            name: "wg0",
+            type: "interface",
+            options: [
+              { name: "proto", value: "wireguard", secret: false },
+              { name: "private_key", value: "", secret: true },
+              { name: "listen_port", value: "51820", secret: false },
+              { name: "addresses", value: "10.8.0.1/24", secret: false },
+            ],
+          },
+          {
+            name: "cfg020010",
+            type: "wireguard_wg0",
+            options: [
+              { name: "description", value: "phone", secret: false },
+              {
+                name: "public_key",
+                value: "xTIBA5rboUvnH4htodjb6e697QjLERE7aNvK8cBcTRA=",
+                secret: false,
+              },
+              { name: "allowed_ips", value: "10.8.0.2/32", secret: false },
+              { name: "persistent_keepalive", value: "25", secret: false },
             ],
           },
           {
@@ -4044,6 +4091,13 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             fields: [],
           },
           {
+            key: "wireguard",
+            label: "WireGuard",
+            group: "Network",
+            packages: ["network"],
+            fields: [],
+          },
+          {
             key: "lights",
             label: "Lights",
             group: "System",
@@ -4757,6 +4811,87 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             ],
           },
           {
+            page: "wireguard",
+            package: "network",
+            type: "wireguard_wg0",
+            label: "Peers of wg0",
+            singular: "peer",
+            help: "Computers, phones or sites that connect through the tunnel wg0. Make the tunnel first under Interfaces (protocol WireGuard, name wg0), set its private key in Device secrets, then add peers here. Put the tunnel in a firewall zone (Settings > Firewall) or its traffic is blocked. The package wireguard-tools must be installed.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "description",
+            level: "advanced",
+            options: [
+              {
+                name: "description",
+                label: "Name",
+                help: "A short name for this peer, for example phone.",
+                kind: "string",
+                required: true,
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "public_key",
+                label: "Public key",
+                help: "The peer's public key (not a secret). Each peer on a tunnel needs its own.",
+                kind: "string",
+                required: true,
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "allowed_ips",
+                label: "Allowed addresses",
+                help: "Addresses this peer may use, for example 10.8.0.2/32. 0.0.0.0/0 sends all internet traffic through the peer.",
+                kind: "list",
+                required: true,
+                placeholder: "10.8.0.2/32",
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "endpoint_host",
+                label: "Peer address",
+                help: "Where to reach the peer: a host name or IP address. Leave empty if the peer calls in.",
+                kind: "string",
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "endpoint_port",
+                label: "Peer port",
+                help: "The peer's UDP port.",
+                kind: "port",
+                placeholder: "51820",
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "persistent_keepalive",
+                label: "Keep-alive (seconds)",
+                help: "Send a packet this often so a peer behind NAT stays reachable. 25 is usual; 0 is off.",
+                kind: "int",
+                min: 0,
+                max: 65535,
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "route_allowed_ips",
+                label: "Add routes",
+                help: "Send traffic for the allowed addresses through the tunnel. With 0.0.0.0/0 this replaces the internet route and needs the device name typed to confirm.",
+                kind: "bool",
+                default: "0",
+                options: ["0", "1"],
+                words: { "0": "No", "1": "Yes" },
+                level: "advanced",
+                restart: "interface",
+              },
+            ],
+          },
+          {
             page: "lights",
             package: "system",
             type: "led",
@@ -4944,12 +5079,13 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
                 kind: "enum",
                 required: true,
                 default: "static",
-                options: ["static", "dhcp", "pppoe", "none"],
+                options: ["static", "dhcp", "pppoe", "wireguard", "none"],
                 words: {
                   dhcp: "From a DHCP server",
                   none: "Unmanaged",
                   pppoe: "PPPoE login",
                   static: "Fixed address",
+                  wireguard: "WireGuard tunnel",
                 },
                 level: "advanced",
                 restart: "interface",
@@ -4988,6 +5124,26 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
                 help: "The password is never entered here.",
                 kind: "string",
                 depends: [{ option: "proto", in: ["pppoe"] }],
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "listen_port",
+                label: "Listen port",
+                help: "UDP port the tunnel waits on. 51820 is usual. Leave empty on a device that only calls out.",
+                kind: "port",
+                placeholder: "51820",
+                depends: [{ option: "proto", in: ["wireguard"] }],
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "addresses",
+                label: "Tunnel addresses",
+                help: "This device's address inside the tunnel, with prefix, for example 10.8.0.1/24. Separate several with spaces. Set the private key in Device secrets (Settings > System).",
+                kind: "list",
+                placeholder: "10.8.0.1/24",
+                depends: [{ option: "proto", in: ["wireguard"] }],
                 level: "advanced",
                 restart: "interface",
               },
@@ -8259,6 +8415,34 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     };
     return [200, { name: row.name, action: body?.action, service: next }];
   }
+  m = p.match(/^\/api\/devices\/([^/]+)\/wireguard\/install$/);
+  if (m && method === "POST") {
+    if (body?.confirm_name !== "Main router")
+      return [400, { error: "type the device name to confirm the install" }];
+    demoStatus = { ...demoStatus, wireguard: { ...demoStatus.wireguard!, installed: true } };
+    return [200, { installed: true }];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/wireguard\/key$/);
+  if (m && method === "POST")
+    return [
+      201,
+      {
+        change: {
+          id: 1,
+          device_id: m[1],
+          config: "network",
+          section: body?.section ?? "wg0",
+          option: "private_key",
+          status: "previewed",
+          detail: "",
+          created_at: now(),
+        },
+        acknowledge_disconnect_required: true,
+        public_key: "mNq8D0Jg2kO5y1u3bV7rXcEw9TzAaPfLhS4iUeQ6RoY=",
+      },
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/secrets$/);
+  if (m && method === "GET") return [200, []];
   m = p.match(/^\/api\/devices\/([^/]+)\/status\/logs$/);
   if (m && method === "POST")
     return [

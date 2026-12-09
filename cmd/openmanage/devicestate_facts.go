@@ -50,7 +50,8 @@ func recordDomain(category, entity string) string {
 	case category == "addresses" && (entity == entityLease || entity == entityNeigh), isPortObservation(category, entity):
 		return "observations"
 	case category == "network" && (entity == entityStatusRoute || entity == entityStatusConnCount || entity == entityStatusCounter),
-		category == "device" && (entity == entityStatusProcessSum || entity == entityStatusService):
+		category == "device" && (entity == entityStatusProcessSum || entity == entityStatusService),
+		category == "network" && (entity == entityWGTool || entity == entityWGTunnel || entity == entityWGPeerStatus):
 		return "facts"
 	}
 	return "config"
@@ -65,6 +66,7 @@ func volatileRecord(category, entity string) bool {
 		entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
 		entity == entityOwnBSSID || entity == entityAPReading || entity == entityNetHealth ||
 		entity == entityStatusRoute || entity == entityStatusConnCount || entity == entityStatusCounter || entity == entityStatusProcessSum || entity == entityStatusService ||
+		entity == entityWGTool || entity == entityWGTunnel || entity == entityWGPeerStatus ||
 		(isPortObservation(category, entity) && entity != entityLiveRoute && entity != entityPortSum)
 }
 

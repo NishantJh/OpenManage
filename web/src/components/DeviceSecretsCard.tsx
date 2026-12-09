@@ -34,15 +34,27 @@ export default function DeviceSecretsCard({
   deviceName,
   settings,
   simple = false,
+  wireguardOnly = false,
   onChanged,
 }: {
   deviceId: string;
   deviceName: string;
   settings: DeviceSettings | null;
   simple?: boolean;
+  // WireGuard page: show only the tunnel and peer keys, and offer "Make a key".
+  wireguardOnly?: boolean;
   onChanged?: () => void;
 }) {
-  const targets = useMemo(() => listSecretTargets(settings), [settings]);
+  const targets = useMemo(
+    () =>
+      listSecretTargets(settings).filter(
+        (t) =>
+          !wireguardOnly ||
+          (t.config === "network" && (t.option === "private_key" || t.option === "preshared_key")),
+      ),
+    [settings, wireguardOnly],
+  );
+  const [publicKey, setPublicKey] = useState("");
   const [selected, setSelected] = useState("");
   const [value, setValue] = useState("");
   const [change, setChange] = useState<SecretChange | null>(null);
@@ -79,6 +91,7 @@ export default function DeviceSecretsCard({
   }, [applying, loadHistory]);
 
   function reset() {
+    setPublicKey("");
     setValue("");
     setChange(null);
     setAck(false);
@@ -113,6 +126,31 @@ export default function DeviceSecretsCard({
       await loadHistory();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not preview the secret change");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function makeKey() {
+    if (!target) return;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await apiJSON<{
+        change: SecretChange;
+        acknowledge_disconnect_required: boolean;
+        public_key: string;
+      }>(
+        `/api/devices/${deviceId}/wireguard/key`,
+        "POST",
+        { section: target.section },
+        "Could not make a key",
+      );
+      setChange(r.change);
+      setNeedDisconnect(r.acknowledge_disconnect_required);
+      setPublicKey(r.public_key);
+      await loadHistory();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not make a key");
     } finally {
       setBusy(false);
     }
@@ -152,11 +190,15 @@ export default function DeviceSecretsCard({
     <Card
       icon={<KeyRound size={16} />}
       tone="violet"
-      title={simple ? "Change a saved password" : "Device secrets"}
+      title={
+        wireguardOnly ? "WireGuard keys" : simple ? "Change a saved password" : "Device secrets"
+      }
       subtitle={
-        simple
-          ? "Replace a password or key stored on this device. It is hidden once you save it, and the change rolls back by itself if the device stops answering."
-          : "Replace one sealed secret (PPPoE, WireGuard, DDNS, certificate key, SNMP, roaming keys) with a backup and the 60 second rollback. The value is never stored in change history. Wi-Fi passphrases are on the Wi-Fi page."
+        wireguardOnly
+          ? "Make a new private key for a tunnel here, or paste your own. The private key is sealed on the server and never shown; only the public key is, and that is what the other end needs."
+          : simple
+            ? "Replace a password or key stored on this device. It is hidden once you save it, and the change rolls back by itself if the device stops answering."
+            : "Replace one sealed secret (PPPoE, WireGuard, DDNS, certificate key, SNMP, roaming keys) with a backup and the 60 second rollback. The value is never stored in change history. Wi-Fi passphrases are on the Wi-Fi page."
       }
     >
       {error && <Callout tone="error">{error}</Callout>}
@@ -189,12 +231,22 @@ export default function DeviceSecretsCard({
             <Button onClick={() => void doPreview()} busy={busy} disabled={!valid}>
               Preview change
             </Button>
+            {target?.config === "network" && target.option === "private_key" && (
+              <Button variant="secondary" onClick={() => void makeKey()} busy={busy}>
+                Make a key
+              </Button>
+            )}
           </div>
           {change && change.status !== "applying" && (
             <Callout tone="info">
               <div>
                 <b>{target?.label}</b> · {statusText[change.status] ?? change.status}
               </div>
+              {publicKey && (
+                <p>
+                  Public key for the other end (not a secret): <code>{publicKey}</code>
+                </p>
+              )}
               {change.status === "previewed" && (
                 <>
                   <Field label={`Type the device name (${deviceName}) to confirm`}>

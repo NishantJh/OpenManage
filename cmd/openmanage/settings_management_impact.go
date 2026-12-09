@@ -61,6 +61,10 @@ func managementImpact(cfg uciConfig, items []configBatchItem, address string, ta
 		res.Refuse = msg
 		return res
 	}
+	if msg := wireguardGuard(after, items, address); msg != "" {
+		res.Refuse = msg
+		return res
+	}
 	if msg := addressClashGuard(cfg, after, items, address, taken); msg != "" {
 		res.Refuse = msg
 		return res

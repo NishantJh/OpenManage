@@ -21,7 +21,7 @@ var secretExactOptions = map[string]bool{"pincode": true, "pin": true, "communit
 // port, DHCP authoritative, rekey and keepalive timers).
 var plainOptions = map[string]bool{
 	"auth_server": true, "auth_port": true, "acct_server": true, "acct_port": true, "auth_cache": true,
-	"authoritative": true, "keepalive": true, "persistent_keepalive": true, "rsn_preauth": true,
+	"authoritative": true, "keepalive": true, "persistent_keepalive": true, "public_key": true, "rsn_preauth": true,
 	"wpa_group_rekey": true, "wpa_pair_rekey": true, "wpa_master_rekey": true,
 	// dropbear on/off switches. The value is a switch, not a password.
 	"passwordauth": true, "rootpasswordauth": true,

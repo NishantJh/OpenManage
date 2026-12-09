@@ -62,6 +62,7 @@ import SectionList from "../settings/SectionList";
 import SimpleNetworkCards from "../settings/SimpleNetworkCards";
 import OpenPortCard from "../settings/OpenPortCard";
 import DeviceSecretsCard from "./DeviceSecretsCard";
+import WireGuardToolCard from "./WireGuardToolCard";
 import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
 import SettingsHistory from "../settings/SettingsHistory";
 import { sectionBand } from "./deviceRadios";
@@ -422,7 +423,8 @@ export default function DeviceSettings({
           p.key !== "storage" &&
           p.key !== "lights" &&
           p.key !== "upnp" &&
-          p.key !== "ddns",
+          p.key !== "ddns" &&
+          p.key !== "wireguard",
       )
     : allPages;
   const current = allPages.find((p) => p.key === pageKey) ?? pages[0];
@@ -1053,6 +1055,18 @@ export default function DeviceSettings({
                     deviceName={selectedDevice.name}
                     settings={settings}
                     simple={simple}
+                    onChanged={() => void refreshSettings(true)}
+                  />
+                )}
+                {role === "admin" && current?.key === "wireguard" && selectedDevice && (
+                  <WireGuardToolCard deviceId={deviceId} deviceName={selectedDevice.name} />
+                )}
+                {role === "admin" && current?.key === "wireguard" && selectedDevice && (
+                  <DeviceSecretsCard
+                    deviceId={deviceId}
+                    deviceName={selectedDevice.name}
+                    settings={settings}
+                    wireguardOnly
                     onChanged={() => void refreshSettings(true)}
                   />
                 )}
