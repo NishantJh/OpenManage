@@ -210,7 +210,13 @@ export function buildInfra(input: InfraInput): InfraModel {
 
   function wifiBranches(d: NetworkDevice, key: string) {
     const stored = input.channels?.[d.device_id] ?? [];
-    return radiosOf(d.device_id, usage, clients).map((r) =>
+    const seen = radiosOf(d.device_id, usage, clients);
+    // A radio with no client and no usage tile is still in the device's stored settings.
+    for (const c of stored)
+      if (c.band && !seen.some((r) => r.band === c.band))
+        seen.push({ band: c.band, ssids: [], clients: 0, ifaces: 1 });
+    seen.sort((a, b) => parseFloat(a.band) - parseFloat(b.band));
+    return seen.map((r) =>
       radioNode(d.device_id, r, key, stored.find((c) => c.band === r.band)?.channel),
     );
   }

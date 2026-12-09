@@ -196,3 +196,38 @@ describe("channel label", () => {
     expect(m.hasChannel).toBe(true);
   });
 });
+
+describe("radios and loose links", () => {
+  it("shows a stored radio that has no client yet", () => {
+    const m = buildInfra({
+      devices: [dev({ ports: [port("lan1", true, 1000)] })],
+      switches: [],
+      links: [],
+      usage: [],
+      clients: [],
+      channels: {
+        r1: [
+          { band: "5 GHz", channel: "36" },
+          { band: "2.4 GHz", channel: "Auto" },
+        ],
+      },
+    });
+    const radios = m.root.children.filter((n) => n.kind === "radio");
+    expect(radios.map((r) => r.title)).toEqual(["2.4 GHz", "5 GHz"]);
+    expect(radios[1].channel).toBe("36");
+    expect(m.hasChannel).toBe(true);
+  });
+  it("keeps a wired device with no known port on the router", () => {
+    const m = buildInfra({
+      devices: [
+        dev({ ports: [port("lan1", true, 1000)] }),
+        dev({ device_id: "a1", role: "access_point", device_name: "AP" }),
+      ],
+      switches: [],
+      links: [link({ parent_port: "" })],
+      usage: [],
+      clients: [],
+    });
+    expect(m.root.children.map((n) => n.id)).toContain("device:a1");
+  });
+});
