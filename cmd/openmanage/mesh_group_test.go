@@ -182,3 +182,10 @@ func TestMeshGroupRoutesAreDarkWhileLocked(t *testing.T) {
 		}
 	}
 }
+
+func TestFilterMeshIDsDropsRouters(t *testing.T) {
+	got := filterMeshIDs([]string{"a", "r", "b"}, map[string]bool{"r": true})
+	if len(got) != 2 || got[0] != "a" || got[1] != "b" {
+		t.Fatalf("got %v", got)
+	}
+}

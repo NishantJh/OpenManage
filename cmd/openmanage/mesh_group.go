@@ -468,6 +468,37 @@ func (a *app) meshGroupDeviceNames(ctx context.Context, ids []string) map[string
 	return out
 }
 
+// withoutRouters drops devices whose role is router. A mesh joins access points only, so a
+// router that took part in a roaming run or a Wi-Fi link must not be listed as a member.
+func (a *app) withoutRouters(ctx context.Context, ids []string) []string {
+	if len(ids) == 0 {
+		return ids
+	}
+	rows, err := a.db.Query(ctx, `SELECT id::text FROM devices WHERE id = ANY($1::uuid[]) AND role = 'router'`, ids)
+	if err != nil {
+		return ids
+	}
+	defer rows.Close()
+	routers := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil {
+			routers[id] = true
+		}
+	}
+	return filterMeshIDs(ids, routers)
+}
+
+func filterMeshIDs(ids []string, drop map[string]bool) []string {
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if !drop[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 // meshGroupMembersFromLinks builds member rows for a derived group. A member with a stored
 // wireless backhaul is wifi with its parent; every other member is wired.
 func (a *app) meshGroupMembersFromLinks(ctx context.Context, ids []string, names map[string]string) []meshGroupMemberView {
@@ -517,6 +548,7 @@ func (a *app) deriveMeshGroups(ctx context.Context) ([]meshGroupView, error) {
 				names[e.DeviceID] = e.DeviceName
 			}
 		}
+		ids = a.withoutRouters(ctx, ids)
 		if len(ids) < 2 {
 			continue
 		}
@@ -537,6 +569,7 @@ func (a *app) deriveMeshGroups(ctx context.Context) ([]meshGroupView, error) {
 		return nil, err
 	}
 	for _, comp := range meshLinkComponents(links) {
+		comp = a.withoutRouters(ctx, comp)
 		if len(comp) < 2 || meshGroupSubset(comp, out) {
 			continue
 		}
