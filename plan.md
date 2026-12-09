@@ -35,7 +35,7 @@ Words: **Built** = shipped and on. **Open** = built and on, but a lab or real-de
 | 4 | Encryption key rotation | Built. SSH key rotation planned |
 | 5 | Firmware | Built. Open: build-server opt-in test, self-hosted ASU (planned) |
 | 7 | RADIUS | Built, lab stage. Planned: MAC auth, AP push, dynamic VLAN |
-| 10 | VLANs | Built V1-V7. Open V9, V10 (gate open). Closed V8. Planned: V6, V11, firewall editor |. Fixed 2026-12-09: DHCP-client AP keeps lease on br-lan.1 (MAC + client id pinned; retest in lab). Fixed: AP path test pins DHCP lease, Undo of an older run says which newer run to undo first. Open: preview wording when br-lan.1 has no bridge-vlan; plan page device_unreadable after refresh; (router listed by WAN address now plans via its stored LAN MAC) fixed (stored LAN MAC used)
+| 10 | VLANs | Built V1-V7. Open V9, V10 (gate open). Closed V8. Planned: V6, V11, firewall editor |. Fixed 2026-12-09: DHCP-client AP keeps lease on br-lan.1 (MAC + client id pinned; retest in lab). Fixed: AP path test pins DHCP lease (MAC; client id only without a DUID), Undo of an older run says which newer run to undo first. Open: preview wording when br-lan.1 has no bridge-vlan; plan page device_unreadable after refresh; (router listed by WAN address now plans via its stored LAN MAC) fixed (stored LAN MAC used)
 | 11 | Addresses (IPAM) | Built I1-I5, I2b, I3b. Open P9. Planned: new-device alerts, rogue DHCP, DHCP options, wake-on-LAN |
 | 12 | Wi-Fi | Built R1-R6, R8-R12, QS1-QS4. Open: real-AP proof of R1-R9 and R1b, QS2 lab run, Wi-Fi package swap lab run. Planned: R7 Zigbee presence, usteer threshold changes |
 | 13 | Bandwidth | Built B0 code, B1, B2. Open B0 on 24.10, B2a, B3a, B3b (gate open) |

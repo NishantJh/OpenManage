@@ -452,7 +452,8 @@ func vlanPathDHCPPins(cfg uciConfig, moved []string, mac string) map[string]map[
 		if cfg["network."+sec+".macaddr"] == "" {
 			pin["macaddr"] = mac
 		}
-		if cfg["network."+sec+".clientid"] == "" {
+		// A default DUID (25.12) makes the client id independent of the device: keep it.
+		if cfg["network."+sec+".clientid"] == "" && cfg["network.globals.dhcp_default_duid"] == "" {
 			pin["clientid"] = "01" + strings.ReplaceAll(mac, ":", "")
 		}
 		if len(pin) > 0 {
