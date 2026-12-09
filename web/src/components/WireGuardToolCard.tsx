@@ -35,7 +35,7 @@ export default function WireGuardToolCard({
     setError("");
     try {
       const s = await apiJSON<DeviceStatusSnapshot>(
-        base + "/status",
+        base + "/status/read",
         "POST",
         undefined,
         "Could not read the device",

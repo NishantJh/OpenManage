@@ -506,6 +506,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/devices/{id}/secrets/{change}/apply", a.applySecretChange)
 	handle("POST /api/devices/{id}/wireguard/key", a.makeWireGuardKey)
 	handleLong("POST /api/devices/{id}/wireguard/install", packageJobTimeout, a.installWireGuard)
+	handleLong("POST /api/devices/{id}/settings-packages/install", packageJobTimeout, a.installSettingsPackage)
 	handle("POST /api/devices/{id}/template/preview", a.previewDeviceTemplate)
 	handle("POST /api/devices/{id}/setup-plan", a.previewSetupPlan)
 	handle("POST /api/devices/{id}/setup-apply", a.startSetupApply)
