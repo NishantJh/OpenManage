@@ -24,6 +24,8 @@ import type {
 import { deviceTabPath, navigate } from "../nav";
 import TemplateCopy from "./TemplateCopy";
 import WatchcatCard from "./WatchcatCard";
+import ScheduledTasksCard from "./ScheduledTasksCard";
+import StartupCard from "./StartupCard";
 import IGMPSnoopingCard from "./IGMPSnoopingCard";
 import DeviceAccessCard from "./DeviceAccessCard";
 import TrustedCertCard from "./TrustedCertCard";
@@ -423,6 +425,7 @@ export default function DeviceSettings({
           p.key !== "routes" &&
           p.key !== "storage" &&
           p.key !== "lights" &&
+          p.key !== "startup" &&
           p.key !== "upnp" &&
           p.key !== "ddns" &&
           p.key !== "wireguard",
@@ -1082,6 +1085,17 @@ export default function DeviceSettings({
                     wireguardOnly
                     onChanged={() => void refreshSettings(true)}
                   />
+                )}
+                {current?.key === "tasks" && selectedDevice && (
+                  <ScheduledTasksCard
+                    deviceId={deviceId}
+                    deviceName={selectedDevice.name}
+                    role={role}
+                    simple={simple}
+                  />
+                )}
+                {!simple && current?.key === "startup" && selectedDevice && (
+                  <StartupCard deviceId={deviceId} deviceName={selectedDevice.name} role={role} />
                 )}
                 {!simple && role === "admin" && current?.key === "system" && (
                   <>

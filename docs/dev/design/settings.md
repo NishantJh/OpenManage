@@ -94,7 +94,7 @@ One sealed path (`secret_change.go`, migration 096) for every secret: Wi-Fi keys
 | Device password | Typed op; stdin; never stored; shown once | Login by key; no self-lockout |
 | SSH keys | Add, remove | OpenManage key cannot be removed |
 | Services | Typed op per name from the device list | 5.2 list; stopping asks the reconnect tick |
-| Scheduled tasks, startup script, firewall include | Whole-file replace; encrypted backup; text diff; password re-check (P1) | Admin and Expert only; size cap; Wi-Fi schedule block locked; no `#` in BusyBox cron |
+| Scheduled tasks, startup script | See 5.11. Firewall include (`firewall.user`) stays skipped | Admin only; raw edit and custom command Expert only; size cap; Wi-Fi schedule block locked; no `#` in BusyBox cron |
 | Find this device | LED timer for 30 s, then restore; no UCI change | Refused while flash or restore runs |
 | Diagnostics; logs, processes, connections | Typed read-only ops, one validated argument | Operator may run (P4, P5); capped, scrubbed |
 
@@ -130,6 +130,18 @@ Opt-in, off by default. Uses the `watchcat` package.
 
 - Ping address (default: stored gateway); check every 1 min; wait 30 min (minimum 10 min).
 - Limit of 3 restarts in 24 h, then only an attention card. Blocked during flash, restore or rollout.
+
+### 5.11 Scheduled tasks and Startup (L20)
+
+Files, not UCI. Code: `device_tasks.go`. Pages: Settings > Scheduled tasks (Simple and Expert) and Settings > Startup (Expert). Init script enable and disable reuse `POST /services` (5.5).
+
+- **Scheduled tasks** edit `/etc/crontabs/root`. The page builds each line from a schedule (every few minutes, hourly, daily, weekly, monthly, or a five-part custom schedule) and one of four kinds: a service action (list from the read services; `serviceActionRefusal` applies, so network, SSH and boot scripts cannot be stopped or restarted), a script (executable regular file in `/root`, `/usr/local/bin`, `/etc/scripts` or `/opt`, found by the read and re-checked on the device before the write), a restart, or a custom command. A name goes on a `# om-task: ` line above the task; no `#` is allowed in a command (BusyBox cron). Lines OpenManage did not write stay as they are. The Wi-Fi schedule block is shown read-only and cannot be edited or deleted here. A task id is a hash of its line, so an edit for a line that has changed is refused.
+- **Startup script** edits `/etc/rc.local` (16 KB cap). The device runs `sh -n` on the new text before it replaces the old file (mode 755).
+- **Raw edits** (crontab as text, rc.local) and custom commands need the device name typed. A pattern list (`startupRisks`) flags reboot, stopping or restarting network, SSH or firewall, firmware or settings erase, `rm` of system folders, firewall flush, password or network changes, and (rc.local only) a command that may never finish. Any hit needs a second tick (`ack_risks`); the server returns `422` with the reasons until it is set.
+- **Write path:** audit row first, busy check, live read, refuse when the hash differs from what the page read, device-side backup (`.om-bak`, kept), temp file then `mv`, cron enabled and restarted, read-back compared, backup put back if it differs. A failed write leaves the file as it was. No rollback timer: a crontab or rc.local change cannot cut the link, and rc.local first runs at the next boot (the page says so).
+- **Activity** names what changed ("added scheduled task: restart dnsmasq (0 4 * * *)", "edited the startup script (rc.local), 12 lines"). Custom commands and raw text never enter the audit row.
+- **Store:** 10.1. The stored copy of a command is masked; the editor reads the live file.
+- No password re-check and no encrypted backup are taken for these two files (the device keeps the previous copy). Firewall include (`firewall.user`) is not built.
 
 ### 5.10 IGMP snooping (L13)
 
@@ -195,7 +207,7 @@ Status is the code on main, not a device result. "In review" means an open pull 
 | L17 | Firewall General | Partial | Six zone options. Zone add, edit, delete and network assignment built 2026-12-08 (Advanced, `firewallZoneGuard`: unique short name, networks exist, one zone per network, no delete or rename while rules name the zone; lockout check judges the management zone). Lab pending. |
 | L18 | Forwards, rules, NAT, IP sets | Partial | Port forwards built (Network > Port forwarding, lab UI test pending); zone forwarding, address translation (NAT) and IP sets built 2026-12-09 (Settings > Firewall, Advanced, `settingscatalog/firewall_extra.go`; every address parsed, forwarding to the same zone refused, IP sets hold at most 256 entries; lab pending). A client block is a traffic rule with an IP set; no Simple card yet. |
 | L19 | Startup, mounts, LEDs, watchcat | Built, lab UI test pending | Watchcat, Storage (mounts) and Lights built 2026-12-08. Services: Status > Services lists init scripts and starts, stops, restarts, enables and disables them (`device_services.go`, Admin; `network`, `dropbear` and boot scripts refuse stop, restart and disable; `firewall` refuses stop and disable; only rc.common scripts are run; read-back after each action, repeated for up to 6 s until the state matches). A package file the device lacks (fstab without block-mount) reads as empty and is created at the first section add (`uci_config_exists`, `uci_ensure_config`). |
-| L20 | Scheduled tasks, rc.local, firewall.user | Skipped by owner 2026-12-09 | A free command or file editor is out of scope. Revisit only if the owner asks. |
+| L20 | Scheduled tasks, rc.local | Built 2026-12-09, lab pending | See 5.11. `firewall.user` stays skipped until the owner asks. |
 | L21 | SQM, DDNS, UPnP, WireGuard | Partial | SQM built (gate open). UPnP and NAT-PMP built 2026-12-09 (Settings > UPnP and NAT-PMP, Advanced only, `settingscatalog.UPnPPage`, the page offers a typed-name package install when `upnpd` is missing (`SettingsPackageCard`, `POST /settings-packages/install`, fixed list in `device_settings_package.go`); a field written as `@type[0]` also finds the device's one named section of that type, `settingSectionPath`; lab pending). Dynamic DNS built 2026-12-09 (Settings > Dynamic DNS, Advanced only; entries add, edit, delete; lab pending). The account password is never a field: it goes through the sealed Device secrets path (`secretOptionPolicy`, `ddns`). `update_url` and `update_script` are not editable. A ddns entry that holds a password or URL credentials can still be edited or deleted: `sectionValuesForConfig` skips those options for `ddns` only, and the delete preview says an undo returns the entry without the password. Global network options (ULA prefix, steering flows) list under Interfaces > Global options when the device has a `globals` section. WireGuard interface fields, peers and guards built 2026-12-09 (Settings > WireGuard, Advanced only; key generation and peer status built; lab pending), see [wireguard](wireguard.md). |
 | L22 | Status | Built, lab pending | `device_status.go`; Services chip added with L19. |
 | L23 | Diagnostics; Find this device | Built, lab pending | `device_tools.go`. |
