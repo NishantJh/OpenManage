@@ -1,0 +1,1 @@
+Build screenshots of the "Not installed on this device" card (Settings > Dynamic DNS and UPnP), 1440 and 390, light and dark, Simple and Expert. Demo data with the ddns package removed. No separate mockup was drawn: the card reuses the Card, Callout, Field and Button of the WireGuard tools card.

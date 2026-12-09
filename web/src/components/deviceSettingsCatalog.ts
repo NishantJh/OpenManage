@@ -70,6 +70,7 @@ const knownSections: Record<string, string> = {
   wan6: "Internet (WAN, IPv6)",
   guest: "Guest",
   loopback: "Loopback",
+  globals: "Global options",
 };
 
 function titleSection(group: string) {

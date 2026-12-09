@@ -149,6 +149,11 @@ describe("settingsHelpers", () => {
     expect(isStaleConfigError(staleByStatus)).toBe(true);
     expect(isStaleConfigError(staleByMsg)).toBe(true);
     expect(isStaleConfigError(busyConflict)).toBe(false);
+    const withReason = Object.assign(
+      new Error("a selected setting is not available on this device"),
+      { status: 409 },
+    );
+    expect(isStaleConfigError(withReason)).toBe(false);
     expect(isStaleConfigError(new Error("invalid value"))).toBe(false);
   });
 

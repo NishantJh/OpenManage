@@ -230,7 +230,9 @@ export function isStaleConfigError(err: unknown): boolean {
   ) {
     return false;
   }
-  if (status === 409) return true;
+  // A 409 with its own reason ("a selected setting is not available on this device") is not a
+  // stale page: show that reason. Only a bare 409 or a stale-page message asks for a reload.
+  if (status === 409 && (msg === "" || msg === "conflict")) return true;
   return (
     msg.includes("changed since this page was loaded") ||
     msg.includes("changed on the device") ||
