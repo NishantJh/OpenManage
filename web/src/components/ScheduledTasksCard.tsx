@@ -301,7 +301,12 @@ export default function ScheduledTasksCard({
             />
             {!simple && admin && (
               <p>
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => void openRaw()}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => void openRaw()}
+                >
                   Edit the whole list as text
                 </Button>
               </p>
