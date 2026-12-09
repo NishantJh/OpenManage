@@ -297,6 +297,8 @@ var readOperationBucket = map[string]string{
 	"statusProcessesOperation":    "device / process summary (ingestStatusSnapshot)",
 	"statusServicesOperation":     "device / service (ingestStatusSnapshot)",
 	"statusWireGuardOperation":    "network / wireguard tool, tunnel, peer status (ingestStatusSnapshot)",
+	"tasksReadOperation":          "device / cron job, cron service, startup script, task script (ingestTasks; job commands masked)",
+	"tasksCheckOperation":         "not stored: one executable check right before a task is written",
 	"serviceActionOperation":      "not stored: one init script action; the read-back after it stores device / service; the action is audited (L19)",
 	"statusSystemLogOperation":    "not stored: log text is never stored (L22); scrubbed and capped for one response",
 	"statusKernelLogOperation":    "not stored: log text is never stored (L22); scrubbed and capped for one response",
