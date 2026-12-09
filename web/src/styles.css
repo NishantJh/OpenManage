@@ -7700,7 +7700,7 @@ progress.easy-spinner:indeterminate {
 }
 .infra-body {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: 210px minmax(0, 1fr);
   gap: 12px;
   align-items: start;
 }
@@ -7759,20 +7759,11 @@ progress.easy-spinner:indeterminate {
 .infra-port.is-hidden {
   opacity: 0.45;
 }
+.infra-port {
+  background: var(--surface-3);
+}
 .infra-port.tier-off {
   color: var(--faint);
-}
-.infra-port.tier-slow {
-  background: var(--orange-soft);
-  color: var(--warn-ink);
-}
-.infra-port.tier-gig {
-  background: var(--primary-soft);
-  color: var(--primary-text);
-}
-.infra-port.tier-fast {
-  background: var(--ok-soft);
-  color: var(--ok-ink);
 }
 .infra-log {
   margin: 0;
@@ -7822,30 +7813,22 @@ progress.easy-spinner:indeterminate {
 }
 .infra-edge-label,
 .infra-sub {
-  font-size: 12.5px;
+  font-size: 10px;
   fill: var(--muted);
 }
 .infra-title {
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 600;
   fill: var(--text);
+  text-anchor: start;
 }
 .infra-warn {
-  font-size: 12.5px;
+  font-size: 10px;
   font-weight: 600;
   fill: var(--warn-ink);
 }
-.infra-hit {
-  fill: transparent;
-  stroke: transparent;
-}
 .infra-node.is-link {
   cursor: pointer;
-}
-.infra-node.is-link:hover .infra-hit,
-.infra-node:focus-visible .infra-hit,
-.infra-node.is-hit .infra-hit {
-  stroke: var(--primary);
 }
 .infra-node:focus-visible,
 .infra-chip:focus-visible {
@@ -7880,19 +7863,6 @@ progress.easy-spinner:indeterminate {
 .infra-edge {
   stroke: var(--primary);
 }
-.infra-globe,
-.infra-icon.tier-gig {
-  color: var(--primary);
-}
-.infra-icon.tier-off {
-  color: var(--faint);
-}
-.infra-icon.tier-slow {
-  color: var(--orange);
-}
-.infra-icon.tier-fast {
-  color: var(--ok);
-}
 .infra-port.ui-btn {
   display: grid;
   flex-direction: column;
@@ -7910,4 +7880,86 @@ progress.easy-spinner:indeterminate {
   display: block;
   width: 100%;
   text-align: center;
+}
+
+/* Cards match the Topology graph: rounded surface, ring icon, name and detail beside it. */
+.infra-card {
+  fill: var(--surface-3);
+  stroke: var(--faint);
+  stroke-width: 1.2;
+}
+.infra-wan .infra-card {
+  stroke: var(--cyan);
+}
+.infra-wan.is-off .infra-card {
+  stroke-dasharray: 5 4;
+  stroke: var(--muted);
+}
+.infra-wan.is-off {
+  opacity: 0.75;
+}
+.infra-ring {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.4;
+}
+.infra-wan .infra-ring,
+.infra-wan .infra-glyph {
+  stroke: var(--cyan);
+  color: var(--cyan);
+}
+.infra-ring.tier-off {
+  stroke: var(--faint);
+}
+.infra-ring.tier-slow {
+  stroke: var(--orange);
+}
+.infra-ring.tier-fast {
+  stroke: var(--ok);
+}
+.infra-glyph {
+  color: var(--primary);
+}
+.infra-glyph.tier-off {
+  color: var(--faint);
+}
+.infra-glyph.tier-slow {
+  color: var(--orange);
+}
+.infra-glyph.tier-fast {
+  color: var(--ok);
+}
+.infra-sub,
+.infra-warn {
+  font-size: 11px;
+  text-anchor: start;
+}
+.infra-node.is-link:hover .infra-card,
+.infra-node:focus-visible .infra-card,
+.infra-node.is-hit .infra-card {
+  stroke: var(--primary);
+}
+.infra-led {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.tier-gig .infra-led {
+  background: var(--primary);
+  box-shadow: 0 0 8px var(--primary);
+}
+.tier-slow .infra-led {
+  background: var(--orange);
+  box-shadow: 0 0 8px var(--orange);
+}
+.tier-fast .infra-led {
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+@media (max-width: 560px) {
+  .infra-btn-label {
+    display: none;
+  }
 }

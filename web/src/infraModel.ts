@@ -443,9 +443,10 @@ export type Layout = {
   root: Placed;
 };
 
-export const COL_W = 215;
-export const ROW_H = 104;
-export const NODE_W = 140;
+export const COL_W = 252;
+export const ROW_H = 84;
+export const NODE_W = 188;
+export const CARD_H = 58;
 const MARGIN = 40;
 
 export type LayoutOptions = {
@@ -461,7 +462,8 @@ export type LayoutOptions = {
 export function layoutInfra(model: InfraModel, opt: LayoutOptions): Layout {
   const nodes: Placed[] = [];
   const edges: PlacedEdge[] = [];
-  const colX = (depth: number) => MARGIN + (opt.showWan ? COL_W * 1.4 : 0) + depth * COL_W;
+  const colX = (depth: number) =>
+    MARGIN + NODE_W / 2 + (opt.showWan ? COL_W * 1.15 : 0) + depth * COL_W;
   let row = 0;
 
   const visible = (n: InfraNode) =>
@@ -505,7 +507,7 @@ export function layoutInfra(model: InfraModel, opt: LayoutOptions): Layout {
         i * ROW_H * 0.9 -
         ((model.wans.length - 1) * ROW_H * 0.9) / 2 +
         (model.wans.length > 1 ? ROW_H * 0.45 : 0);
-      const pw: PlacedWan = { ...w, x: MARGIN, y: Math.max(MARGIN, y) };
+      const pw: PlacedWan = { ...w, x: MARGIN + NODE_W / 2, y: Math.max(MARGIN, y) };
       wans.push(pw);
       wanEdges.push({
         id: w.id,

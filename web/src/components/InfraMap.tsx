@@ -34,6 +34,7 @@ import {
   describeLinkEvent,
   layoutInfra,
   NODE_W,
+  CARD_H,
   type InfraKind,
   type InfraNode,
   type SpeedTier,
@@ -130,7 +131,9 @@ export default function InfraMap({
     [q, layout],
   );
 
-  function fit() {
+  // First view keeps text readable (never below 0.62) and may cut the deep right side; Whole map
+  // always fits everything.
+  function fit(whole = false) {
     const box = boxRef.current;
     if (!box) return;
     const w = box.clientWidth || 800;
@@ -138,7 +141,7 @@ export default function InfraMap({
     const narrow = w < 560;
     const k = Math.min(
       1,
-      Math.max(narrow ? 0.55 : MIN_K, Math.min(w / layout.width, h / layout.height)),
+      Math.max(narrow ? 0.55 : whole ? MIN_K : 0.62, Math.min(w / layout.width, h / layout.height)),
     );
     if (narrow) {
       setView({ k, x: w / 2 - layout.root.x * k, y: h / 2 - layout.root.y * k });
@@ -256,15 +259,17 @@ export default function InfraMap({
     <div className="infra" data-testid="infra-map">
       <div className="infra-bar" role="toolbar" aria-label="Map tools">
         <Button
+          ariaLabel={showFilters ? "Hide filters" : "Show filters"}
           size="sm"
           variant="secondary"
           icon={showFilters ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}
           ariaExpanded={showFilters}
           onClick={() => setShowFilters((v) => !v)}
         >
-          {showFilters ? "Hide filters" : "Show filters"}
+          <span className="infra-btn-label">{showFilters ? "Hide filters" : "Show filters"}</span>
         </Button>
         <Button
+          ariaLabel="Find"
           size="sm"
           variant="secondary"
           icon={<Search size={14} />}
@@ -274,49 +279,71 @@ export default function InfraMap({
             if (finding) setQuery("");
           }}
         >
-          Find
+          <span className="infra-btn-label">Find</span>
         </Button>
         <Button
+          ariaLabel="Refresh"
           size="sm"
           variant="secondary"
           icon={<RefreshCw size={14} />}
           busy={loading}
           onClick={onRefresh}
         >
-          Refresh
+          <span className="infra-btn-label">Refresh</span>
         </Button>
         <Button
+          ariaLabel="Go to router"
           size="sm"
           variant="secondary"
           icon={<LocateFixed size={14} />}
           onClick={() => centerOn(layout.root.x, layout.root.y)}
         >
-          Go to router
-        </Button>
-        <Button size="sm" variant="secondary" icon={<Scan size={14} />} onClick={fit}>
-          Whole map
+          <span className="infra-btn-label">Go to router</span>
         </Button>
         <Button
+          ariaLabel="Whole map"
+          size="sm"
+          variant="secondary"
+          icon={<Scan size={14} />}
+          onClick={() => fit(true)}
+        >
+          <span className="infra-btn-label">Whole map</span>
+        </Button>
+        <Button
+          ariaLabel="Zoom in"
           size="sm"
           variant="secondary"
           icon={<ZoomIn size={14} />}
           onClick={() => zoom(1.25)}
         >
-          Zoom in
+          <span className="infra-btn-label">Zoom in</span>
         </Button>
         <Button
+          ariaLabel="Zoom out"
           size="sm"
           variant="secondary"
           icon={<ZoomOut size={14} />}
           onClick={() => zoom(0.8)}
         >
-          Zoom out
+          <span className="infra-btn-label">Zoom out</span>
         </Button>
-        <Button size="sm" variant="secondary" icon={<Download size={14} />} onClick={download}>
-          Download
+        <Button
+          ariaLabel="Download"
+          size="sm"
+          variant="secondary"
+          icon={<Download size={14} />}
+          onClick={download}
+        >
+          <span className="infra-btn-label">Download</span>
         </Button>
-        <Button size="sm" variant="secondary" icon={<Expand size={14} />} onClick={fullscreen}>
-          Full screen
+        <Button
+          ariaLabel="Full screen"
+          size="sm"
+          variant="secondary"
+          icon={<Expand size={14} />}
+          onClick={fullscreen}
+        >
+          <span className="infra-btn-label">Full screen</span>
         </Button>
       </div>
       {finding && (
@@ -374,7 +401,7 @@ export default function InfraMap({
                         title={`${t.name}: ${t.wan ? "Internet port" : tierWord[t.tier]}`}
                         onClick={() => togglePort(t.id)}
                       >
-                        <EthernetPort size={22} aria-hidden />
+                        <i className="infra-led" aria-hidden />
                         <span>{t.name}</span>
                         <small>{t.speed}</small>
                       </Button>
@@ -456,25 +483,32 @@ export default function InfraMap({
               {layout.wans.map((w) => (
                 <g
                   key={w.id}
+                  className={"infra-node infra-wan" + (w.connected ? "" : " is-off")}
                   transform={`translate(${w.x} ${w.y})`}
-                  opacity={w.connected ? 1 : 0.55}
                 >
+                  <rect
+                    x={-NODE_W / 2}
+                    y={-CARD_H / 2}
+                    width={NODE_W}
+                    height={CARD_H}
+                    rx={10}
+                    className="infra-card"
+                  />
+                  <circle cx={-NODE_W / 2 + 22} cy={0} r={13} className="infra-ring" />
                   <Globe
-                    className="infra-globe"
-                    x={-18}
-                    y={-30}
-                    width={36}
-                    height={36}
+                    x={-NODE_W / 2 + 13}
+                    y={-9}
+                    width={18}
+                    height={18}
+                    className="infra-glyph"
                     aria-hidden
                   />
-                  <text className="infra-title" y={26} textAnchor="middle">
+                  <text className="infra-title" x={-NODE_W / 2 + 44} y={-3}>
                     {w.title}
                   </text>
-                  {!w.connected && (
-                    <text className="infra-sub" y={42} textAnchor="middle">
-                      not connected
-                    </text>
-                  )}
+                  <text className="infra-sub" x={-NODE_W / 2 + 44} y={12}>
+                    {w.connected ? "Connected" : "Not connected"}
+                  </text>
                 </g>
               ))}
               {layout.nodes.map((p) => {
@@ -483,12 +517,14 @@ export default function InfraMap({
                 const lit = matches.includes(n.id);
                 const dim = !!q && !lit;
                 const open = n.deviceId ? () => navigate("/devices/" + n.deviceId) : undefined;
-                const lines = [...n.lines];
+                const subs = [n.lines.join(" · ")].filter(Boolean);
                 if (showChannel && n.channel)
-                  lines.unshift(
+                  subs.push(
                     /^\d/.test(n.channel) ? `Channel ${n.channel}` : `Channel: ${n.channel}`,
                   );
-                if (showSsid && n.ssid) lines.unshift(clip(n.ssid, 22));
+                if (showSsid && n.ssid) subs.push(n.ssid);
+                const h = CARD_H + Math.max(0, subs.length - 1) * 14 + (n.warn ? 14 : 0);
+                const left = -NODE_W / 2;
                 return (
                   <g
                     key={n.id}
@@ -507,33 +543,40 @@ export default function InfraMap({
                       }
                     }}
                   >
+                    <title>{n.title}</title>
                     <rect
-                      x={-NODE_W / 2}
-                      y={-34}
+                      x={left}
+                      y={-h / 2}
                       width={NODE_W}
-                      height={86 + (n.warn ? 14 : 0)}
+                      height={h}
                       rx={10}
-                      className="infra-hit"
+                      className="infra-card"
+                    />
+                    <circle
+                      cx={left + 22}
+                      cy={0}
+                      r={13}
+                      className={"infra-ring tier-" + (n.tier ?? "gig")}
                     />
                     <Icon
-                      className={"infra-icon tier-" + (n.tier ?? "gig")}
-                      x={-14}
-                      y={-30}
-                      width={28}
-                      height={28}
+                      x={left + 13}
+                      y={-9}
+                      width={18}
+                      height={18}
+                      className={"infra-glyph tier-" + (n.tier ?? "gig")}
                       aria-hidden
                     />
-                    <text className="infra-title" y={16} textAnchor="middle">
-                      {clip(n.title, 20)}
+                    <text className="infra-title" x={left + 44} y={-h / 2 + 22}>
+                      {clip(n.title, 19)}
                     </text>
-                    {lines.map((l, i) => (
-                      <text key={i} className="infra-sub" y={33 + i * 15} textAnchor="middle">
-                        {clip(l, 24)}
+                    {subs.map((l, i) => (
+                      <text key={i} className="infra-sub" x={left + 44} y={-h / 2 + 37 + i * 14}>
+                        {clip(l, 27)}
                       </text>
                     ))}
                     {nodeWarn(n) && (
-                      <text className="infra-warn" y={33 + lines.length * 15} textAnchor="middle">
-                        {nodeWarn(n)}
+                      <text className="infra-warn" x={left + 44} y={-h / 2 + 37 + subs.length * 14}>
+                        {clip(nodeWarn(n) ?? "", 26)}
                       </text>
                     )}
                   </g>
