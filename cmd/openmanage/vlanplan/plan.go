@@ -436,7 +436,9 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 	}
 	deviceMAC := map[string]string{}
 	for i := range devices {
-		deviceMAC[devices[i].ID] = macByAddress[devices[i].Address]
+		// The stored LAN MAC first: a router listed by its WAN address is not in any
+		// neighbour table under that address.
+		deviceMAC[devices[i].ID] = firstNonEmptyString(strings.ToLower(devices[i].MAC), macByAddress[devices[i].Address])
 	}
 
 	type planned struct {
@@ -1395,4 +1397,13 @@ func portNames(ports map[string]bool) []string {
 func prefixLen(n *net.IPNet) int {
 	ones, _ := n.Mask.Size()
 	return ones
+}
+
+func firstNonEmptyString(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
