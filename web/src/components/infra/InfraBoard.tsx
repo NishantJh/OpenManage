@@ -19,7 +19,10 @@ import type {
   WifiClient,
 } from "../../types";
 import { buildInfra, describeLinkEvent, flatten, type InfraNode } from "../../infraModel";
-import { Button, Segmented, TextInput } from "../ui";
+import { Button, Modal, Segmented, Select, TextInput, useToast } from "../ui";
+import { clearConnectionLink, saveConnectionLink, toLinkInput } from "../../connectionsApi";
+import { buildMove, moveTargets, parseNodeId } from "../../infraMove";
+import { DndContext, useDndState } from "./dnd";
 import BoardView from "./BoardView";
 import TreeView from "./TreeView";
 import "./board.css";
@@ -47,6 +50,8 @@ export default function InfraBoard({
   channels,
   loading,
   onRefresh,
+  canEdit = false,
+  onLinksChanged,
 }: {
   devices: NetworkDevice[];
   switches: NetworkSwitch[];
@@ -58,7 +63,13 @@ export default function InfraBoard({
   channels?: Record<string, { band: string; channel: string }[]>;
   loading: boolean;
   onRefresh: () => void;
+  // Admins can move a card to another port. Writes only the connections store, never a device.
+  canEdit?: boolean;
+  onLinksChanged?: () => Promise<void> | void;
 }) {
+  const toast = useToast();
+  const [moving, setMoving] = useState<string | null>(null);
+  const [pick, setPick] = useState("");
   const model = useMemo(
     () => buildInfra({ devices, switches, links, usage, clients, foreignName, channels }),
     [devices, switches, links, usage, clients, foreignName, channels],
@@ -151,6 +162,44 @@ export default function InfraBoard({
     </Button>
   );
 
+  async function move(dragId: string, targetId: string) {
+    const child = parseNodeId(dragId);
+    if (!child) return;
+    const prev = links.find((l) => l.child_kind === child.kind && l.child_id === child.id);
+    const input = buildMove(model, dragId, targetId, prev);
+    if (!input) return;
+    const name = all.find((n) => n.id === dragId)?.title ?? "Device";
+    try {
+      await saveConnectionLink(input);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Could not save the connection", "bad");
+      return;
+    }
+    await onLinksChanged?.();
+    toast(`Moved ${name}. You set this.`, "ok", {
+      label: "Undo",
+      run: async () => {
+        try {
+          if (prev?.state === "confirmed") await saveConnectionLink(toLinkInput(prev));
+          else await clearConnectionLink(child.kind, child.id);
+        } catch (e) {
+          toast(e instanceof Error ? e.message : "Could not undo", "bad");
+        }
+        await onLinksChanged?.();
+      },
+    });
+  }
+  const dnd = useDndState(
+    (a, b) => void move(a, b),
+    (id) => {
+      setPick("");
+      setMoving(id);
+    },
+    canEdit && !!onLinksChanged,
+  );
+  const targets = moving ? moveTargets(model, moving) : [];
+  const movingName = all.find((n) => n.id === moving)?.title ?? "";
+
   const shown = narrow ? "board" : view;
   return (
     <div className="ib" data-testid="infra-board" ref={boxRef}>
@@ -213,10 +262,47 @@ export default function InfraBoard({
           </span>
         )}
       </div>
-      {shown === "board" ? (
-        <BoardView model={model} filters={filters} matches={matches} onToggle={toggle} />
-      ) : (
-        <TreeView model={model} filters={filters} matches={matches} onToggle={toggle} />
+      <DndContext.Provider value={dnd}>
+        {shown === "board" ? (
+          <BoardView model={model} filters={filters} matches={matches} onToggle={toggle} />
+        ) : (
+          <TreeView model={model} filters={filters} matches={matches} onToggle={toggle} />
+        )}
+      </DndContext.Provider>
+      {dnd.canEdit && (
+        <p className="muted ib-hint">
+          {narrow ? "Tap Move on a card" : "Drag a card onto a port or a switch"} to fix a wrong
+          connection. OpenManage remembers it; no device changes.
+        </p>
+      )}
+      {moving && (
+        <Modal title={`Move ${movingName}`} onClose={() => setMoving(null)}>
+          <div className="ui-stack">
+            <Select
+              label="Plugged into"
+              value={pick}
+              onChange={setPick}
+              options={[
+                { value: "", label: "Pick a port or device" },
+                ...targets.map((t) => ({ value: t.id, label: t.label })),
+              ]}
+            />
+            <div className="ui-confirm-actions">
+              <Button onClick={() => setMoving(null)}>Cancel</Button>
+              <Button
+                variant="primary"
+                disabled={!pick}
+                onClick={() => {
+                  const id = moving;
+                  setMoving(null);
+                  void move(id, pick);
+                }}
+              >
+                Save
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
       <div className="ib-foot">
         <span>
