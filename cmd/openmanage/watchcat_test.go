@@ -138,3 +138,9 @@ func TestWatchcatAdminOnlyAndAttention(t *testing.T) {
 		t.Fatalf("3 restarts attention = %#v", prob)
 	}
 }
+
+func TestUPnPRecordClass(t *testing.T) {
+	if cat, ent := recordClass("upnpd", "upnpd"); cat != "services" || ent != "upnp" {
+		t.Fatalf("upnpd class = %s / %s", cat, ent)
+	}
+}
