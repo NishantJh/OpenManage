@@ -39,3 +39,4 @@ If a check cannot run, the card **Needs you** on Home says which check and why. 
 Design notes: ../dev/device-data.md
 - **Settings > Startup** reads the device the first time you open it, so the list is not empty. Turning a service on or off at boot shows what it is doing on the button.
 - Fleet settings, Time: choosing a city also sets the zone name on the devices. **Revert to profile** shows a line while it reads the device, until the preview appears.
+- **Settings > Scheduled tasks > Read now** also reads the services, so the Add-task form can offer them. The boot toggle takes a few seconds on small devices because it waits for the device to confirm; the button says what it is doing.
