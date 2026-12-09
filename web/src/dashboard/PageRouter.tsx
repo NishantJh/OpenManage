@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import { useFocusTarget } from "../focus";
 import type { Dispatch, SetStateAction } from "react";
 import { Plus, RefreshCw, AlertTriangle, Info, Clock } from "lucide-react";
@@ -14,7 +15,7 @@ import type { PageKey } from "../nav";
 import type { useAttention } from "../components/attention/useAttention";
 import { sectionIcons, sectionTones } from "../components/Sidebar";
 import SectionTabs from "../components/SectionTabs";
-import DevicePage from "../components/DevicePage";
+const DevicePage = lazy(() => import("../components/DevicePage"));
 import { can } from "../permissions";
 import MonitoringHistory from "../components/MonitoringHistory";
 import DeviceTable from "../components/DeviceTable";
@@ -29,13 +30,13 @@ import RoomPresence from "../components/RoomPresence";
 import WifiPage from "../components/WifiPage";
 import GuestWifiPage from "../components/GuestWifiPage";
 import PortForwardingPage from "../components/PortForwardingPage";
-import Ipam from "../components/Ipam";
+const Ipam = lazy(() => import("../components/Ipam"));
 import Usage from "../components/Usage";
-import NetworkTopology from "../components/NetworkTopology";
-import NetworkPlan from "../components/NetworkPlan";
+const NetworkTopology = lazy(() => import("../components/NetworkTopology"));
+const NetworkPlan = lazy(() => import("../components/NetworkPlan"));
 import NetworkPathTest from "../components/NetworkPathTest";
 import Home from "../components/Home";
-import FloorPlan from "../components/floorplan/MapPage";
+const FloorPlan = lazy(() => import("../components/floorplan/MapPage"));
 import AppSettings from "../components/AppSettings";
 import { Button, Callout, Card, CoachMark, PageHeader } from "../components/ui";
 
@@ -241,6 +242,7 @@ export default function PageRouter({
       )}
       <SectionTabs role={role} simple={simple} />
       {topBanner}
+      <Suspense fallback={<p className="muted">Loading…</p>}>
       {page === "checks" && (
         <Card
           icon={<Clock size={16} />}
@@ -409,6 +411,7 @@ export default function PageRouter({
       {page === "backups" && (
         <SettingsLink tab="schedules">The backup and snapshot schedules</SettingsLink>
       )}
+      </Suspense>
       {coach[page] && (
         <CoachMark page={page} text={coach[page]} enabled={simple && devices.length > 0} />
       )}

@@ -112,6 +112,7 @@ function greeting() {
 }
 function go(path: string) {
   return (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
     navigate(path);
   };

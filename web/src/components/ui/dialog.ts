@@ -11,18 +11,26 @@ export function focusAfterClose(
   return fallback;
 }
 
+const dialogStack: HTMLElement[] = [];
+
 // Dialog behaviour for the `.modal` markup: Escape closes, focus moves into the dialog on open
 // and returns to the trigger on close, and Tab is trapped inside. Attach the returned ref to the
 // modal element (give it role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}).
-export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose: () => void) {
+// Pass enabled=false when rendering inline (e.g. embedded FlowShell) so focus is not stolen or trapped.
+export function useDialog<T extends HTMLElement = HTMLDivElement>(
+  onClose: () => void,
+  enabled = true,
+) {
   const ref = useRef<T>(null);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
   });
   useEffect(() => {
+    if (!enabled) return;
     const el = ref.current;
     if (!el) return;
+    dialogStack.push(el);
     const previous = document.activeElement as HTMLElement | null;
     const focusable = () =>
       Array.from(
@@ -33,6 +41,7 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose: () =>
     const first = focusable()[0];
     (first ?? el).focus();
     function onKey(e: KeyboardEvent) {
+      if (dialogStack[dialogStack.length - 1] !== el) return;
       if (e.key === "Escape") {
         e.preventDefault();
         onCloseRef.current();
@@ -54,9 +63,11 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose: () =>
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      const idx = dialogStack.lastIndexOf(el);
+      if (idx !== -1) dialogStack.splice(idx, 1);
       const fallback = document.querySelector<HTMLElement>("#main-content, .global-search-btn");
       focusAfterClose(previous, fallback)?.focus();
     };
-  }, []);
+  }, [enabled]);
   return ref;
 }
