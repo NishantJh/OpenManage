@@ -21,7 +21,13 @@ export type DeviceStatusRoute = {
   metric?: number;
   line: string;
 };
-export type DeviceService = { name: string; enabled: boolean; running: boolean; locked: boolean };
+export type DeviceService = {
+  name: string;
+  enabled: boolean;
+  running: boolean;
+  active?: boolean;
+  locked: boolean;
+};
 export type DeviceServiceAction = "start" | "stop" | "restart" | "enable" | "disable";
 export type DeviceStatusSnapshot = {
   read_at: string;

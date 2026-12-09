@@ -3927,23 +3927,38 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             label: "Interfaces",
             group: "Network",
             packages: ["network"],
-            fields: demoHas("ob3-router")
-              ? [
-                  {
-                    key: "network.globals.packet_steering",
-                    label: "Packet steering",
-                    kind: "bool",
-                    editable: true,
-                    unlock_required: false,
-                    secret: false,
-                    risk: "safe",
-                    help: "Spread network work over CPU cores on multi-core routers.",
-                    config: "network",
-                    section: "globals",
-                    option: "packet_steering",
-                  },
-                ]
-              : [],
+            fields: [
+              {
+                key: "network.globals.ula_prefix",
+                label: "IPv6 private prefix (ULA)",
+                kind: "string",
+                editable: true,
+                unlock_required: false,
+                secret: false,
+                risk: "disruptive",
+                help: "A private IPv6 network for this site, for example fd12:3456:789a::/48. Devices on it keep their addresses when the internet provider changes the public prefix.",
+                config: "network",
+                section: "globals",
+                option: "ula_prefix",
+              },
+              ...(demoHas("ob3-router")
+                ? [
+                    {
+                      key: "network.globals.packet_steering",
+                      label: "Packet steering",
+                      kind: "bool",
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "safe",
+                      help: "Spread network work over CPU cores on multi-core routers.",
+                      config: "network",
+                      section: "globals",
+                      option: "packet_steering",
+                    },
+                  ]
+                : []),
+            ],
           },
           { key: "dhcp", label: "DHCP and DNS", group: "Network", packages: ["dhcp"], fields: [] },
           {

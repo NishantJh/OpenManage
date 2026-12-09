@@ -52,6 +52,17 @@ func TestServiceActionRefusal(t *testing.T) {
 	}
 }
 
+func TestParseStatusServicesInstanceless(t *testing.T) {
+	t.Parallel()
+	got := parseStatusServices("firewall 1 0 1\nsqm 1 0 0\n")
+	if len(got) != 2 || got[0].Name != "firewall" || got[0].Running || !got[0].Active {
+		t.Fatalf("instance-less firewall must be active: %+v", got)
+	}
+	if got[1].Active {
+		t.Fatalf("unregistered service must not be active: %+v", got[1])
+	}
+}
+
 func TestServiceRecordsAreFacts(t *testing.T) {
 	t.Parallel()
 	recs := serviceRecords([]statusService{{Name: "dnsmasq", Enabled: true}})

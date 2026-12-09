@@ -71,6 +71,22 @@ export function activityParts(
   const subject = noSubject ? "" : bare ? (names[raw] ?? "") : raw;
   if (e.action === "device.rename" && typeof detail.old_name === "string" && detail.old_name)
     return { before: `${e.username} renamed ${detail.old_name} to`, subject };
+  if (e.action === "device.tool.service" && typeof detail.target === "string") {
+    const [act, svc] = detail.target.split(" ");
+    const past: Record<string, string> = {
+      start: "started",
+      stop: "stopped",
+      restart: "restarted",
+      reload: "reloaded",
+      enable: "turned on at boot",
+      disable: "turned off at boot",
+    };
+    if (act && svc && past[act]) {
+      const failed = detail.outcome === "failed";
+      const phrase = failed ? `could not ${act}` : past[act];
+      return { before: `${e.username} ${phrase} the ${svc} service on`, subject };
+    }
+  }
   const words = e.action.split(/[._]/).filter(Boolean);
   const tail = words.slice(1).join(" ").replace(/_/g, " ");
   const verb = verbs[e.action] ?? (tail || words[0] || "did something");
