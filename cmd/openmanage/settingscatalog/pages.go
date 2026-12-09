@@ -103,6 +103,16 @@ var Pages = []Page{
 		Fields: []Field{},
 	},
 	{
+		// Scheduled tasks (L20): /etc/crontabs/root, edited by typed operations, not UCI.
+		Key: "tasks", Label: "Scheduled tasks", Group: "System", Packages: []string{"system"},
+		Fields: []Field{},
+	},
+	{
+		// Startup (L20): the init scripts and /etc/rc.local, edited by typed operations.
+		Key: "startup", Label: "Startup", Group: "System", Packages: []string{"system"},
+		Fields: []Field{},
+	},
+	{
 		// Static routes and routing rules are edited as typed catalog sections (L16).
 		Key: "routes", Label: "Routes", Group: "Network", Packages: []string{"network"},
 		Fields: []Field{},

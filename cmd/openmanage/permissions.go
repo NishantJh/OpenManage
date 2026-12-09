@@ -89,6 +89,8 @@ var permissions = map[string][]string{
 	"get_device_status":                         rolesOperate,
 	"get_device_capabilities":                   rolesAll,
 	"change_device_service":                     rolesAdmin,
+	"read_device_tasks":                         rolesOperate,
+	"change_device_tasks":                       rolesAdmin,
 	"locate_device":                             rolesOperate,
 	"run_device_tool":                           rolesOperate,
 	"run_network_probe":                         rolesOperate,
