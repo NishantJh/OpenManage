@@ -6,7 +6,7 @@ Join access points into one Wi-Fi group over the air, for rooms a cable cannot r
 
 - **Add a device**: in the wizard, choose **Join a mesh?**, then **By Wi-Fi**. If the access point is already cabled, the wizard offers **Cable now, Wi-Fi later**. **No, just add it** skips the mesh.
 - **Wi-Fi > Networks > Mesh**: your mesh groups and their status.
-- **Link by Wi-Fi (WPA3 SAE mesh)** card: on the **Connections > VLAN plan** page and on the device page. It has the **Mesh link ID** field, the **No cable** option and the **Undo Wi-Fi link** button.
+- **Link by Wi-Fi (WPA3 SAE mesh)** card: on the **Connections > VLAN plan** page (in Simple mode below the VLAN wizard, where it also offers the automatic Wi-Fi software swap) and on the device page. It has the **Mesh link ID** field, the **No cable** option and the **Undo Wi-Fi link** button.
 
 ## How to use it
 
