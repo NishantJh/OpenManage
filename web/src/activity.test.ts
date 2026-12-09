@@ -121,6 +121,35 @@ describe("activityText plain wording", () => {
       activityText(event("device.health_check.failed", { details: { name: "Hall AP" } })),
     ).toBe("ana could not check Hall AP");
   });
+  it("names scheduled task and startup script changes", () => {
+    const d = { resource_id: "d1" };
+    expect(
+      activityText(
+        event("device.tool.tasks", {
+          ...d,
+          details: {
+            name: "Hall AP",
+            target: "added scheduled task: restart dnsmasq (30 4 * * *)",
+            outcome: "success",
+          },
+        }),
+      ),
+    ).toBe("ana added scheduled task: restart dnsmasq (30 4 * * *) on Hall AP");
+    expect(
+      activityText(
+        event("device.tool.startup", {
+          ...d,
+          details: {
+            name: "Hall AP",
+            target: "edited the startup script (rc.local), 4 lines",
+            outcome: "failed",
+          },
+        }),
+      ),
+    ).toBe(
+      "ana could not finish this change (edited the startup script (rc.local), 4 lines) on Hall AP",
+    );
+  });
   it("names the service and action for service changes", () => {
     const d = { resource_id: "d1" };
     expect(
