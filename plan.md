@@ -138,6 +138,7 @@ Scope: settings catalog, editor, device Settings tab, fleet settings and drift. 
 - Status: Built S1 and the device Settings tab (partial). L19 Storage, Lights and Status > Services (start, stop, restart, boot on or off) built 2026-12-08/09 (lab UI run 2026-12-08: edit and delete of anonymous sections, Lights edit and Find this device fixed in fix/section-refs; Storage Add mount point on a device with no fstab now creates the file; lab retest pending). Services fix (fix/service-status): instance-less services (firewall, sqm) show Active with Restart; Activity names service + action. L12 IPv6 + Simple Internet/Local cards, L17 zones, server-enforced reconnect tick built 2026-12-08 (lab UI run found 2 Blockers, fixed in fix/zone-guards: zone guards resolve anonymous cfg IDs, list read-back compares by entries; lab retest pending).
 - L20 (scheduled tasks, rc.local, firewall.user) skipped by owner 2026-12-09. UPnP page built 2026-12-09 (lab pending).
 - Dynamic DNS page built 2026-12-09 (lab pending); password uses the existing sealed Device secrets path.
+- Zone forwarding, NAT and IP sets built 2026-12-09 (L18; lab pending).
 - Open: W1, W3, W4, S4, F2-F4, T (template). Fleet settings and drift run on two devices.
 - Planned: raw UCI writes, installing packages from the Software page, editor rework (safety PRs A-D), batch split.
 - Design: [design/settings.md](docs/dev/design/settings.md). LuCI parity table is in that file.

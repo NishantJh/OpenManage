@@ -27,26 +27,27 @@ type uciConfigSection struct {
 }
 
 var sectionOpAllowedTypes = map[string]bool{
-	"firewall/rule":     true,
-	"firewall/zone":     true,
-	"firewall/redirect": true,
-	"firewall/nat":      true,
-	"firewall/ipset":    true,
-	"network/route":     true,
-	"network/route6":    true,
-	"network/rule":      true,
-	"network/rule6":     true,
-	"network/interface": true,
-	"network/device":    true,
-	"dhcp/domain":       true,
-	"dhcp/cname":        true,
-	"dhcp/srvhost":      true,
-	"dhcp/mxhost":       true,
-	"dhcp/hostrecord":   true,
-	"sqm/queue":         true,
-	"system/led":        true,
-	"fstab/mount":       true,
-	"ddns/service":      true,
+	"firewall/rule":       true,
+	"firewall/zone":       true,
+	"firewall/redirect":   true,
+	"firewall/nat":        true,
+	"firewall/ipset":      true,
+	"firewall/forwarding": true,
+	"network/route":       true,
+	"network/route6":      true,
+	"network/rule":        true,
+	"network/rule6":       true,
+	"network/interface":   true,
+	"network/device":      true,
+	"dhcp/domain":         true,
+	"dhcp/cname":          true,
+	"dhcp/srvhost":        true,
+	"dhcp/mxhost":         true,
+	"dhcp/hostrecord":     true,
+	"sqm/queue":           true,
+	"system/led":          true,
+	"fstab/mount":         true,
+	"ddns/service":        true,
 }
 
 func isSectionOpKind(op string) bool {
@@ -861,7 +862,9 @@ func invertSectionBatchItem(it configBatchItem) (configBatchInput, error) {
 
 // isListSectionOption names the options that are always a UCI list: a bridge's ports and
 // the networks of a firewall zone. The browser shows them as words separated by spaces.
-func isListSectionOption(name string) bool { return name == "ports" || name == "network" }
+func isListSectionOption(name string) bool {
+	return name == "ports" || name == "network" || name == "entry" || name == "match"
+}
 
 // sameSectionValue compares a value the browser sent with the one read back. A list option
 // is read back one entry per line, the browser sends it as words separated by spaces, so a
