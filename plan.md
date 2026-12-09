@@ -171,7 +171,7 @@ Scope: one state store that consumers read. Rules: [device-data.md](docs/dev/dev
 
 Scope: four-step AP setup, router setup, SQM offer, Link by Wi-Fi, mesh join, no-cable mesh. User pages: [features/mesh.md](docs/features/mesh.md), [features/smart-queue.md](docs/features/smart-queue.md). Design: [design/one-button-setup.md](docs/dev/design/one-button-setup.md).
 
-- Status: Built OB0-OB2, MC1 (SAE-only mesh). Closed: OB3 fresh router setup. Open gates: OB4 and OB5 (SQM, `sqmUnlocked`), OB6 (Link by Wi-Fi, 5 min rollback), MJ1-MJ3 (mesh join).
+- Status: Built OB0-OB2, MC1 (SAE-only mesh). Closed: OB3 fresh router setup. Open gates: OB4 and OB5 (SQM, `sqmUnlocked`), OB6 (Link by Wi-Fi, 5 min rollback), MJ1-MJ3 (mesh join). A router with Wi-Fi radios can be a mesh node.
 - L11 (SQM) and L12 (Link by Wi-Fi, LM1-LM4 fixed) passed. Open: live multi-AP unplug test for SAE mesh, LB5 (refresh reads installed packages), second-AP proof for OB2.
 - Note: Link by Wi-Fi uses a 5 min rollback window, not 60 s.
 

@@ -12,7 +12,7 @@ import {
   planTouchesWifi,
 } from "./setupPlainValue";
 import WifiLinkFlow from "./mesh/WifiLinkFlow";
-import { apHasNoCable, wifiLinkGateOpen } from "./mesh/wifiLinkHelpers";
+import { apHasNoCable, isMeshNode, wifiLinkGateOpen } from "./mesh/wifiLinkHelpers";
 
 // "Set up this access point" (OB1, OB2). Up to a few questions, then the plan OpenManage would
 // make, item by item, each with a reason and a tick. The preview is built on the server from what
@@ -225,12 +225,12 @@ export default function SetupPreview({
   const noun = device.role === "router" ? "router" : "access point";
   const effectiveMeshView = meshViewProp !== undefined ? meshViewProp : fetchedMeshView;
   const showNoCableLinkCard =
-    device.role !== "router" &&
+    isMeshNode(device, effectiveMeshView) &&
     wifiLinkGateOpen(effectiveMeshView) &&
     apHasNoCable(device.id, netLinks, effectiveMeshView, hasCableLink);
 
   useEffect(() => {
-    if (!open || device.role === "router" || meshViewProp !== undefined) return;
+    if (!open || meshViewProp !== undefined) return;
     let live = true;
     void apiJSON<MeshView>(
       "/api/network/mesh",
