@@ -7905,3 +7905,9 @@ progress.easy-spinner:indeterminate {
   padding: 8px 4px;
   white-space: normal;
 }
+.infra-port span,
+.infra-port small {
+  display: block;
+  width: 100%;
+  text-align: center;
+}

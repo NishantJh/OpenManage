@@ -1,5 +1,6 @@
 import type {
   ConnectionLink,
+  LinkEvent,
   NetworkDevice,
   NetworkIface,
   NetworkPort,
@@ -176,6 +177,7 @@ export function buildInfra(input: InfraInput): InfraModel {
   const switchByID = new Map(switches.map((s) => [s.id, s]));
 
   const wanList = router ? wanIfaces(router.networks) : [];
+  const wanPorts = router?.wan_ports ?? [];
   const wanDevices = new Set(wanList.map((n) => n.device ?? ""));
   const isWanPort = (p: NetworkPort) =>
     wanDevices.has(p.name) || wanList.some((n) => samePort(n.name, p.name));
@@ -301,13 +303,23 @@ export function buildInfra(input: InfraInput): InfraModel {
         search: `${p.name} ${p.label ?? ""} port ${speed}`.toLowerCase(),
       });
     }
-    // WAN ports are not bridge members, so they only show when the store listed them. A WAN
-    // interface whose port is unknown still gets a tile so the grid matches the wiring.
+    // WAN ports are not bridge members: the store lists them apart (wan_ports) with their link
+    // state and speed. A WAN interface whose port is still unknown gets a tile so the grid
+    // matches the wiring.
+    for (const p of router.wan_ports ?? []) {
+      if (tiles.some((t) => samePort(t.id.replace("port:", ""), p.name))) continue;
+      tiles.push({
+        id: `port:${p.name}`,
+        name: (p.label || p.name) + " (WAN)",
+        tier: speedTier(p.up, p.speed_mbps),
+        speed: formatSpeed(p.up ? p.speed_mbps : 0) || (p.up ? "up" : "off"),
+        wan: true,
+      });
+    }
     for (const w of wanList) {
       if (tiles.some((t) => t.wan && samePort(t.id.replace("port:", ""), w.device ?? w.name)))
         continue;
-      const known = router.ports.some((p) => samePort(p.name, w.device ?? ""));
-      if (!known)
+      if (!wanPorts.some((p) => samePort(p.name, w.device ?? "")))
         tiles.push({
           id: `wan:${w.name}`,
           name: (w.device || w.name) + " (WAN)",
@@ -326,23 +338,34 @@ export function buildInfra(input: InfraInput): InfraModel {
 
   let hasVpn = false;
   if (router) {
-    for (const n of router.networks) {
-      if (n.proto !== "wireguard" || n.disabled) continue;
+    const kindWord = {
+      wireguard: "WireGuard",
+      tailscale: "Tailscale",
+      openvpn: "OpenVPN",
+      zerotier: "ZeroTier",
+    };
+    const seenVpn = new Set<string>();
+    const addVpn = (name: string, kind: keyof typeof kindWord) => {
+      if (seenVpn.has(name)) return;
+      seenVpn.add(name);
       hasVpn = true;
       branches.push({
-        id: `vpn:${n.name}`,
+        id: `vpn:${name}`,
         kind: "vpn",
-        title: n.name,
-        lines: ["WireGuard"],
+        title: kind === "tailscale" ? "Tailscale" : name,
+        lines: [kindWord[kind]],
         children: [],
-        search: `${n.name} wireguard vpn`.toLowerCase(),
+        search: `${name} ${kindWord[kind]} vpn`.toLowerCase(),
       });
-    }
+    };
+    for (const n of router.networks)
+      if (n.proto === "wireguard" && !n.disabled) addVpn(n.name, "wireguard");
+    for (const v of router.vpn_ifaces ?? []) addVpn(v.name, v.kind);
   }
 
   const wans: InfraWan[] = router
     ? wanList.map((w) => {
-        const port = router.ports.find((p) => samePort(p.name, w.device ?? ""));
+        const port = [...router.ports, ...wanPorts].find((p) => samePort(p.name, w.device ?? ""));
         const up = port ? port.up : !w.disabled;
         const speed = port ? formatSpeed(port.speed_mbps) : "";
         return {
@@ -492,27 +515,9 @@ export function layoutInfra(model: InfraModel, opt: LayoutOptions): Layout {
 
 // ---- link-change log ----
 
-export type PortSnapshot = Record<string, { up: boolean; speed?: number }>;
-export type LinkChange = { at: number; text: string };
-
-export function portSnapshot(router: NetworkDevice | undefined): PortSnapshot {
-  const out: PortSnapshot = {};
-  for (const p of router?.ports ?? []) out[p.label || p.name] = { up: p.up, speed: p.speed_mbps };
-  return out;
-}
-
-// diffPorts lists what changed between two reads of the same device. A port that appears for
-// the first time is not a change: the first read is the baseline.
-export function diffPorts(prev: PortSnapshot | null, next: PortSnapshot, at: number): LinkChange[] {
-  if (!prev) return [];
-  const out: LinkChange[] = [];
-  for (const [name, n] of Object.entries(next)) {
-    const p = prev[name];
-    if (!p) continue;
-    if (p.up && !n.up) out.push({ at, text: `${name} down` });
-    else if (!p.up && n.up) out.push({ at, text: `${name} up ${formatSpeed(n.speed)}`.trim() });
-    else if (p.up && n.up && p.speed !== n.speed)
-      out.push({ at, text: `${name} now ${formatSpeed(n.speed)}`.trim() });
-  }
-  return out;
+export function describeLinkEvent(e: LinkEvent) {
+  const port = e.port;
+  if (!e.up) return `${port} down`;
+  if (!e.prev_up) return `${port} up ${formatSpeed(e.speed_mbps)}`.trim();
+  return `${port} now ${formatSpeed(e.speed_mbps)}`.trim();
 }

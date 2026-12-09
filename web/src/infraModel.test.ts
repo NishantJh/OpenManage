@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ConnectionLink, NetworkDevice, UsageInterface } from "./types";
 import {
   buildInfra,
-  diffPorts,
+  describeLinkEvent,
   flatten,
   formatSpeed,
   layoutInfra,
@@ -166,14 +166,37 @@ describe("buildInfra", () => {
   });
 });
 
-describe("diffPorts", () => {
-  it("ignores the baseline and reports down, up and speed change", () => {
-    expect(diffPorts(null, { lan1: { up: true } }, 1)).toEqual([]);
-    const out = diffPorts(
-      { lan1: { up: true, speed: 1000 }, lan2: { up: false }, lan3: { up: true, speed: 100 } },
-      { lan1: { up: false }, lan2: { up: true, speed: 100 }, lan3: { up: true, speed: 1000 } },
-      5,
+describe("describeLinkEvent", () => {
+  it("words down, up and speed change", () => {
+    const e = { device_id: "r1", device_name: "R", at: "", prev_up: true, up: true };
+    expect(describeLinkEvent({ ...e, port: "lan1", up: false })).toBe("lan1 down");
+    expect(describeLinkEvent({ ...e, port: "lan2", prev_up: false, speed_mbps: 100 })).toBe(
+      "lan2 up 100 Mbit/s",
     );
-    expect(out.map((c) => c.text)).toEqual(["lan1 down", "lan2 up 100 Mbit/s", "lan3 now 1 GbE"]);
+    expect(describeLinkEvent({ ...e, port: "lan3", speed_mbps: 1000 })).toBe("lan3 now 1 GbE");
+  });
+});
+
+describe("wan ports and tunnels from the store", () => {
+  it("uses wan_ports for WAN speed and adds Tailscale", () => {
+    const r = dev({
+      ports: [port("lan1", true, 1000)],
+      wan_ports: [port("wan", true, 2500)],
+      vpn_ifaces: [
+        { name: "tailscale0", kind: "tailscale", up: true },
+        { name: "wg0", kind: "wireguard", up: false },
+      ],
+      networks: [
+        { name: "wan", proto: "dhcp", device: "wan", disabled: false },
+        { name: "wg0", proto: "wireguard", disabled: false },
+      ],
+    });
+    const m = buildInfra({ devices: [r], switches: [], links: [], usage: [], clients: [] });
+    expect(m.wans[0].label).toBe("wan · DHCP · 2.5 GbE");
+    expect(m.tiles.find((t) => t.wan)?.speed).toBe("2.5 GbE");
+    expect(m.root.children.filter((c) => c.kind === "vpn").map((c) => c.title)).toEqual([
+      "wg0",
+      "Tailscale",
+    ]);
   });
 });

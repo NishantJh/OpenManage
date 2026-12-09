@@ -8,6 +8,7 @@ import { navigate } from "../nav";
 import { connectionLook, linkLookWord, switchNodeID } from "../topologyGraph";
 import type {
   ConnectionLink,
+  LinkEvent,
   NetworkPort,
   NetworkSwitch,
   NetworkTopology,
@@ -218,6 +219,7 @@ export default function NetworkTopologyPage({
   // C3 also puts the same rows in the shared snapshot; use them when the endpoint is missing.
   const sharedLinks = networkState.state?.links;
   const usage: UsageInterface[] = useSharedUsage()?.interfaces ?? [];
+  const [linkEvents, setLinkEvents] = useState<LinkEvent[]>([]);
   const [mapView, setMapView] = useState<"topology" | "infra">("topology");
   const [switchError, setSwitchError] = useState("");
   const [switchBusy, setSwitchBusy] = useState(false);
@@ -254,6 +256,10 @@ export default function NetworkTopologyPage({
       if (seq !== loadSeq.current) return;
       setTopology(t);
       setClients(c ?? []);
+      // The change log is optional: a failed read leaves the last list.
+      void apiJSON<{ events: LinkEvent[] }>("/api/network/link-events", "GET")
+        .then((r) => seq === loadSeq.current && setLinkEvents(r.events))
+        .catch(() => undefined);
       setConnectionLinks(l);
       if (live) void refreshState(); // a live read changes the wired clients too
       setClientWarning(
@@ -571,6 +577,7 @@ export default function NetworkTopologyPage({
               usage={usage}
               clients={clients}
               foreignName={apOnly ? "Your router" : undefined}
+              linkEvents={linkEvents}
               loading={loading}
               onRefresh={() => void load(true)}
             />

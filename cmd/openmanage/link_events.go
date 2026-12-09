@@ -1,0 +1,100 @@
+package main
+
+import (
+	"context"
+	"log"
+	"net/http"
+	"sort"
+	"time"
+)
+
+// Link-change log: when a stored port read differs from the one before it, one row says what
+// changed. Only wired ports are tracked (a Wi-Fi interface comes and goes with its radio). The
+// first read of a device is a baseline and writes nothing. Best effort: never fails a read.
+
+const (
+	linkEventKeepDays   = 30
+	linkEventKeepPerDev = 200
+	linkEventListMax    = 50
+)
+
+type linkEvent struct {
+	DeviceID   string    `json:"device_id"`
+	DeviceName string    `json:"device_name"`
+	Port       string    `json:"port"`
+	Up         bool      `json:"up"`
+	SpeedMbps  int       `json:"speed_mbps,omitempty"`
+	PrevUp     bool      `json:"prev_up"`
+	PrevSpeed  int       `json:"prev_speed_mbps,omitempty"`
+	At         time.Time `json:"at"`
+}
+
+// diffLinkStates compares two reads of one device. A port missing from either read is not a change.
+func diffLinkStates(prev, next vlanObservation) []linkEvent {
+	var out []linkEvent
+	for name, n := range next.Links {
+		if next.Kinds[name] != "ethernet" {
+			continue
+		}
+		p, ok := prev.Links[name]
+		if !ok {
+			continue
+		}
+		if p.Up != n.Up || (p.Up && n.Up && p.SpeedMbps != n.SpeedMbps) {
+			out = append(out, linkEvent{Port: name, Up: n.Up, SpeedMbps: n.SpeedMbps, PrevUp: p.Up, PrevSpeed: p.SpeedMbps})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Port < out[j].Port })
+	return out
+}
+
+// recordLinkEvents stores the changes between the stored read and the one about to replace it.
+func (a *app) recordLinkEvents(ctx context.Context, deviceID string, next vlanObservation) {
+	prevBy, _, err := a.loadPortObservations(ctx, []string{deviceID})
+	if err != nil {
+		return
+	}
+	prev, ok := prevBy[deviceID]
+	if !ok {
+		return
+	}
+	events := diffLinkStates(prev, next)
+	for _, e := range events {
+		if _, err := a.db.Exec(ctx, `INSERT INTO port_link_events (device_id, port, up, speed_mbps, prev_up, prev_speed_mbps)
+			VALUES ($1::uuid, $2, $3, $4, $5, $6)`, deviceID, e.Port, e.Up, e.SpeedMbps, e.PrevUp, e.PrevSpeed); err != nil {
+			log.Printf("link change could not be stored for device %s", deviceID)
+			return
+		}
+	}
+	if len(events) == 0 {
+		return
+	}
+	_, _ = a.db.Exec(ctx, `DELETE FROM port_link_events WHERE device_id = $1::uuid AND (at < now() - make_interval(days => $2)
+		OR id NOT IN (SELECT id FROM port_link_events WHERE device_id = $1::uuid ORDER BY at DESC, id DESC LIMIT $3))`,
+		deviceID, linkEventKeepDays, linkEventKeepPerDev)
+}
+
+// listLinkEvents serves GET /api/network/link-events: the newest changes across devices.
+func (a *app) listLinkEvents(w http.ResponseWriter, r *http.Request) {
+	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, settingsExportOperation}) {
+		return
+	}
+	rows, err := a.db.Query(r.Context(), `SELECT e.device_id::text, d.name, e.port, e.up, e.speed_mbps, e.prev_up, e.prev_speed_mbps, e.at
+		FROM port_link_events e JOIN devices d ON d.id = e.device_id
+		ORDER BY e.at DESC, e.id DESC LIMIT $1`, linkEventListMax)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read the link changes")
+		return
+	}
+	defer rows.Close()
+	out := []linkEvent{}
+	for rows.Next() {
+		var e linkEvent
+		if err := rows.Scan(&e.DeviceID, &e.DeviceName, &e.Port, &e.Up, &e.SpeedMbps, &e.PrevUp, &e.PrevSpeed, &e.At); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not read the link changes")
+			return
+		}
+		out = append(out, e)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"events": out})
+}

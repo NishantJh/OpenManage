@@ -21,6 +21,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import type {
+  LinkEvent,
   ConnectionLink,
   NetworkDevice,
   NetworkSwitch,
@@ -30,14 +31,11 @@ import type {
 import {
   buildInfra,
   COL_W,
-  diffPorts,
+  describeLinkEvent,
   layoutInfra,
   NODE_W,
-  portSnapshot,
   type InfraKind,
   type InfraNode,
-  type LinkChange,
-  type PortSnapshot,
   type SpeedTier,
 } from "../infraModel";
 import { navigate } from "../nav";
@@ -83,6 +81,7 @@ export default function InfraMap({
   usage,
   clients,
   foreignName,
+  linkEvents,
   loading,
   onRefresh,
 }: {
@@ -92,6 +91,7 @@ export default function InfraMap({
   usage: UsageInterface[];
   clients: WifiClient[];
   foreignName?: string;
+  linkEvents: LinkEvent[];
   loading: boolean;
   onRefresh: () => void;
 }) {
@@ -110,8 +110,6 @@ export default function InfraMap({
   const [finding, setFinding] = useState(false);
   const [query, setQuery] = useState("");
   const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
-  const [changes, setChanges] = useState<LinkChange[]>([]);
-  const prevPorts = useRef<PortSnapshot | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null);
@@ -122,15 +120,7 @@ export default function InfraMap({
     [model, collapsed, hiddenPorts, showWan, showVpn],
   );
 
-  const router = devices.find((d) => d.role === "router");
-  // The first read is the baseline. Later reads add what changed, newest first, this visit only.
-  useEffect(() => {
-    const next = portSnapshot(router);
-    const found = diffPorts(prevPorts.current, next, Date.now());
-    prevPorts.current = next;
-    if (found.length) setChanges((c) => [...found.reverse(), ...c].slice(0, 8));
-  }, [router]);
-
+  const multiRouter = new Set(linkEvents.map((e) => e.device_id)).size > 1;
   const q = query.trim().toLowerCase();
   const matches = useMemo(
     () => (q ? layout.nodes.filter((n) => n.node.search.includes(q)).map((n) => n.node.id) : []),
@@ -380,20 +370,20 @@ export default function InfraMap({
             )}
             <section>
               <h4>Link changes</h4>
-              {changes.length === 0 ? (
-                <p className="muted">None since you opened this page.</p>
+              {linkEvents.length === 0 ? (
+                <p className="muted">No port went up, down or changed speed in the last 30 days.</p>
               ) : (
                 <ul className="infra-log">
-                  {changes.map((c, i) => (
+                  {linkEvents.slice(0, 8).map((c, i) => (
                     <li key={i}>
                       <time>
-                        {new Date(c.at).toLocaleTimeString([], {
+                        {new Date(c.at).toLocaleString([], {
+                          weekday: "short",
                           hour: "2-digit",
                           minute: "2-digit",
-                          second: "2-digit",
                         })}
                       </time>{" "}
-                      {c.text}
+                      {(multiRouter ? c.device_name + " " : "") + describeLinkEvent(c)}
                     </li>
                   ))}
                 </ul>
