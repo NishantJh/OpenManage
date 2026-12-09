@@ -1029,3 +1029,6 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+.port-forwarding-page .plain-list .tools {
+  justify-content: space-between;
+}

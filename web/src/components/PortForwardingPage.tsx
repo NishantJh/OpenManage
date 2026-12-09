@@ -56,7 +56,7 @@ export default function PortForwardingPage({
       >
         <ul className="plain-list">
           {candidates.map((d) => (
-            <li key={d.id} className="tools" style={{ justifyContent: "space-between" }}>
+            <li key={d.id} className="tools">
               <span>
                 {d.name} <span className="muted">· {d.address}</span>
               </span>
