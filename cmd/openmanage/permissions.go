@@ -199,6 +199,7 @@ var permissions = map[string][]string{
 	"get_ap_speed":                              rolesAdmin,
 	"install_ap_speed":                          rolesAdmin,
 	"install_wireguard":                         rolesAdmin,
+	"install_settings_package":                  rolesAdmin,
 	"install_vlan2_avahi":                       rolesAdmin,
 	"run_ap_speed":                              rolesAdmin,
 	"get_sqm":                                   rolesAdmin,

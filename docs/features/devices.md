@@ -6,7 +6,7 @@ Add OpenWrt devices, see their health, and run named maintenance actions. Each d
 
 - **Devices** in the sidebar. The **Add a device** button is also on **Home** and in the command palette.
 - The device page has the tabs **Overview**, **Settings**, **Status**, **Tools**, **Backups** and **Firmware**.
-- **Status > Services** lists the programs the device starts at boot. Administrators can start, stop, restart, and turn each one on or off at boot. Network and SSH cannot be stopped here, and the firewall cannot be stopped, so a click cannot lock you out. The list is read when you press **Read now**; each change is read back from the device. A service with no process of its own, such as the firewall, shows **Active** and offers Restart. The Activity page names the service and the action.
+- **Status > Services** lists the programs the device starts at boot. Administrators can start, stop, restart, and turn each one on or off at boot. Network and SSH cannot be stopped here, and the firewall cannot be stopped, so a click cannot lock you out. The list is read when you press **Read now**; each change is read back from the device, and the read repeats for a few seconds until the state matches what you asked. A service with no process of its own, such as the firewall, shows **Active** and offers Restart. The Activity page names the service and the action.
 - **Tools**: **Find this device** (blinks the status light, only if OpenManage found one) and the maintenance actions, such as reboot and factory reset.
 - **Devices > Checks**: health checks for all devices.
 - **Settings > Schedules**: the **Automatic checks** switch and its interval. It is one switch for all devices.

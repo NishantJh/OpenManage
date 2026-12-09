@@ -63,6 +63,7 @@ import SimpleNetworkCards from "../settings/SimpleNetworkCards";
 import OpenPortCard from "../settings/OpenPortCard";
 import DeviceSecretsCard from "./DeviceSecretsCard";
 import WireGuardToolCard from "./WireGuardToolCard";
+import SettingsPackageCard, { SETTINGS_PACKAGE_PAGES } from "./SettingsPackageCard";
 import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
 import SettingsHistory from "../settings/SettingsHistory";
 import { sectionBand } from "./deviceRadios";
@@ -1058,6 +1059,18 @@ export default function DeviceSettings({
                     onChanged={() => void refreshSettings(true)}
                   />
                 )}
+                {current &&
+                  selectedDevice &&
+                  SETTINGS_PACKAGE_PAGES[current.key] &&
+                  !settings.packages[SETTINGS_PACKAGE_PAGES[current.key].config] && (
+                    <SettingsPackageCard
+                      page={current.key}
+                      deviceId={deviceId}
+                      deviceName={selectedDevice.name}
+                      isAdmin={role === "admin"}
+                      onInstalled={() => void refreshSettings(true)}
+                    />
+                  )}
                 {role === "admin" && current?.key === "wireguard" && selectedDevice && (
                   <WireGuardToolCard deviceId={deviceId} deviceName={selectedDevice.name} />
                 )}
