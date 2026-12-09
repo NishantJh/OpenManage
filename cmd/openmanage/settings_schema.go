@@ -235,6 +235,16 @@ func interfaceFields(cfg uciConfig, managementAddress string) []settingField {
 			add("username")
 		}
 	}
+	// Global network options (L13) live in the one `globals` section, not on an interface.
+	// They show only when the device has that section, under their own "Global options" tab.
+	if _, ok := cfg["network.globals"]; ok {
+		for _, key := range []string{"network.globals.ula_prefix", "network.globals.steering_flows"} {
+			if f, ok := settingsField(key); ok {
+				f.Group = "globals"
+				out = append(out, f)
+			}
+		}
+	}
 	return out
 }
 

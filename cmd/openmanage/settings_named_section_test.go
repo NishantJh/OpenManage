@@ -50,3 +50,20 @@ func TestServiceSettled(t *testing.T) {
 		t.Fatal("reload and unknown settle")
 	}
 }
+
+func TestInterfaceFieldsListGlobalOptions(t *testing.T) {
+	cfg, _ := parseUCIExport("package network\n\nconfig globals 'globals'\n\toption ula_prefix 'fd12:3456:789a::/48'\n\nconfig interface 'lan'\n\toption proto 'static'\n")
+	found := map[string]bool{}
+	for _, f := range interfaceFields(cfg, "") {
+		found[f.Key] = f.Group == "globals" || f.Group == "lan"
+	}
+	if !found["network.globals.ula_prefix"] || !found["network.globals.steering_flows"] {
+		t.Fatalf("global options missing: %v", found)
+	}
+	cfg2, _ := parseUCIExport("package network\n\nconfig interface 'lan'\n\toption proto 'static'\n")
+	for _, f := range interfaceFields(cfg2, "") {
+		if f.Group == "globals" {
+			t.Fatal("no globals section, no global fields")
+		}
+	}
+}
