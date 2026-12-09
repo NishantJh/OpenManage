@@ -1081,7 +1081,11 @@ func pinMovedDHCPClients(cfg Config, moved []string, mac string) string {
 		// The server may key the lease on the client id, which the client derives from
 		// the device it runs on (hardware type 01 + MAC without a DUID). The new device
 		// would send another one, so send the old one explicitly (hex, no colons).
-		cfg["network."+sec+".clientid"] = "01" + strings.ReplaceAll(mac, ":", "")
+		// With a default DUID (OpenWrt 25.12) the client id is ff + IAID of the logical
+		// interface name + DUID, which a device move does not change: leave it alone.
+		if cfg["network.globals.dhcp_default_duid"] == "" {
+			cfg["network."+sec+".clientid"] = "01" + strings.ReplaceAll(mac, ":", "")
+		}
 	}
 	return ""
 }

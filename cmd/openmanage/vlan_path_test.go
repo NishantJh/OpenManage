@@ -473,3 +473,11 @@ func TestVLANPathDHCPPins(t *testing.T) {
 		t.Fatal("static interface needs no pin")
 	}
 }
+
+func TestVLANPathDHCPPinsKeepDUIDClientID(t *testing.T) {
+	cfg := uciConfig{"network.lan.proto": "dhcp", "network.globals.dhcp_default_duid": "0004abcd"}
+	got := vlanPathDHCPPins(cfg, []string{"lan"}, "aa:bb:cc:00:11:22")
+	if got["lan"]["macaddr"] == "" || got["lan"]["clientid"] != "" {
+		t.Fatalf("pins = %v", got)
+	}
+}
