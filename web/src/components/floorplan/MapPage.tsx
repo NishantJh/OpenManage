@@ -1089,6 +1089,28 @@ export default function MapPage({
     change({ ...plan, placements: plan.placements.filter((a) => a.device_id !== id) });
     setSel(null);
   }
+  function setApRoom(deviceId: string, roomId: string) {
+    const target = roomId ? view.rooms.find((r) => r.id === roomId) : undefined;
+    const parts = target ? groupParts(view.rooms, target, firstFloor) : [];
+    change({
+      ...plan,
+      placements: plan.placements.map((a) => {
+        if (a.device_id !== deviceId) return a;
+        if (!target) {
+          const rest = { ...a };
+          delete rest.room_id;
+          return rest;
+        }
+        const alreadyInside = parts.some(
+          (r) => a.x > r.x && a.x < r.x + r.w && a.y > r.y && a.y < r.y + r.h,
+        );
+        const pos = alreadyInside
+          ? { x: a.x, y: a.y }
+          : { x: target.x + target.w / 2, y: target.y + Math.min(WALL_INSET, target.h / 2) };
+        return { ...a, ...pos, room_id: target.id };
+      }),
+    });
+  }
   function patchRoom(id: string, p: Partial<FloorRoom>) {
     const cur = plan.rooms.find((r) => r.id === id);
     if (!cur) return;
@@ -1165,7 +1187,12 @@ export default function MapPage({
       ...plan,
       placements: [
         ...plan.placements,
-        { device_id: id, ...pos, ...(activeFloor ? { floor: activeFloor } : {}) },
+        {
+          device_id: id,
+          ...pos,
+          ...(r ? { room_id: r.id } : {}),
+          ...(activeFloor ? { floor: activeFloor } : {}),
+        },
       ],
     });
     setSel({ kind: "ap", id });
@@ -1664,6 +1691,7 @@ export default function MapPage({
               deleteWall,
               onSelectWall: (id: string) => setSel({ kind: "wall", id }),
               removeAp,
+              onSetApRoom: setApRoom,
               onTemplate: () => setWizard(true),
             }}
             pic={{

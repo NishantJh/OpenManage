@@ -457,3 +457,53 @@ func TestEstimateReachAPOnAndInsetConcreteWall(t *testing.T) {
 	reachRayNear(t, raysIn[reachRayCount/4], 3.85, 0.02, "inset south to south wall")
 	reachRayNear(t, raysIn[3*reachRayCount/4], wantConcreteNorth, 0.03, "inset north attenuated across concrete wall")
 }
+
+func TestReachGridDiffractsThroughOpenDoorAndRespectsAPRoomID(t *testing.T) {
+	t.Parallel()
+	// Two rooms separated by a concrete wall at x=4 with a 1m door at y=[1.5, 2.5].
+	makeLayout := func(doorState string) floorLayout {
+		return floorLayout{
+			Rooms: []floorRoom{
+				{ID: "a", Name: "Bedroom", X: 0, Y: 0, W: 4, H: 4,
+					Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+				{ID: "b", Name: "Hall", X: 4, Y: 0, W: 4, H: 4,
+					Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+			},
+			Doors: []floorDoor{
+				{ID: "d1", Room: "a", Side: "e", At: 1.5, Width: 1.0, Material: "solid_wood", State: doorState},
+			},
+		}
+	}
+	sampleGridAt := func(g *reachGrid, x, y float64) float64 {
+		t.Helper()
+		if g == nil {
+			t.Fatal("expected non-nil 2D reach grid")
+		}
+		ix := int(math.Round((x - g.X0) / g.Step))
+		iy := int(math.Round((y - g.Y0) / g.Step))
+		if ix < 0 || ix >= g.Cols || iy < 0 || iy >= g.Rows {
+			t.Fatalf("point (%.2f, %.2f) out of grid bounds", x, y)
+		}
+		return g.DBM[iy*g.Cols+ix]
+	}
+
+	// AP assigned to room "a" placed right on its west concrete wall (x=0, y=2):
+	// effectiveAPOrigin keeps it inside room "a" so room "a" centre is Strong.
+	ap := []reachAPInput{{ID: "ap1", X: 0, Y: 2, RoomID: "a"}}
+	openRes := estimateReachLinks(makeLayout("open"), ap, 5, nil, nil)
+	closedRes := estimateReachLinks(makeLayout("closed"), ap, 5, nil, nil)
+
+	// Room with AP inside must be Strong (>= -65 dBm).
+	ownRoomDBM := sampleGridAt(openRes.Grid, 2.0, 2.0)
+	if ownRoomDBM < coverageGoodDBM {
+		t.Fatalf("AP's own room centre = %.1f dBm, want >= %.1f dBm (Strong)", ownRoomDBM, coverageGoodDBM)
+	}
+
+	// Off-axis point in adjacent room "b" at (5.0, 0.7): straight line crosses concrete wall,
+	// but open door at (4.0, 2.0) diffracts signal into room "b", making it much stronger than closed.
+	adjOpen := sampleGridAt(openRes.Grid, 5.0, 0.7)
+	adjClosed := sampleGridAt(closedRes.Grid, 5.0, 0.7)
+	if adjOpen <= adjClosed+3.0 {
+		t.Fatalf("expected open door diffraction to improve adjacent off-axis signal: open=%.1f dBm, closed=%.1f dBm", adjOpen, adjClosed)
+	}
+}
