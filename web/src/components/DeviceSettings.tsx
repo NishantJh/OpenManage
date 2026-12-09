@@ -66,7 +66,11 @@ import SimpleNetworkCards from "../settings/SimpleNetworkCards";
 import OpenPortCard from "../settings/OpenPortCard";
 import DeviceSecretsCard from "./DeviceSecretsCard";
 import WireGuardToolCard from "./WireGuardToolCard";
-import SettingsPackageCard, { SETTINGS_PACKAGE_PAGES } from "./SettingsPackageCard";
+import SettingsPackageCard, {
+  ROUTER_ONLY_PAGES,
+  looksLikeRouter,
+  SETTINGS_PACKAGE_PAGES,
+} from "./SettingsPackageCard";
 import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
 import SettingsHistory from "../settings/SettingsHistory";
 import { sectionBand } from "./deviceRadios";
@@ -1077,7 +1081,17 @@ export default function DeviceSettings({
                 )}
                 {current &&
                   selectedDevice &&
+                  ROUTER_ONLY_PAGES.has(current.key) &&
+                  !looksLikeRouter(selectedDevice.role, settings) && (
+                    <Callout tone="info">
+                      This device is an access point. {current.label} belongs on the router that
+                      connects you to the internet; this device has no internet-side network.
+                    </Callout>
+                  )}
+                {current &&
+                  selectedDevice &&
                   SETTINGS_PACKAGE_PAGES[current.key] &&
+                  looksLikeRouter(selectedDevice.role, settings) &&
                   !settings.packages[SETTINGS_PACKAGE_PAGES[current.key].config] && (
                     <SettingsPackageCard
                       page={current.key}
@@ -1087,9 +1101,12 @@ export default function DeviceSettings({
                       onInstalled={() => void refreshSettings(true)}
                     />
                   )}
-                {role === "admin" && current?.key === "wireguard" && selectedDevice && (
-                  <WireGuardToolCard deviceId={deviceId} deviceName={selectedDevice.name} />
-                )}
+                {role === "admin" &&
+                  current?.key === "wireguard" &&
+                  selectedDevice &&
+                  looksLikeRouter(selectedDevice.role, settings) && (
+                    <WireGuardToolCard deviceId={deviceId} deviceName={selectedDevice.name} />
+                  )}
                 {role === "admin" && current?.key === "wireguard" && selectedDevice && (
                   <DeviceSecretsCard
                     deviceId={deviceId}
@@ -1430,6 +1447,7 @@ export default function DeviceSettings({
         drafts={drafts}
         sectionOps={sectionOps}
         hasDisruptiveChange={hasDisruptiveChange}
+        reconnectNote={serverWantsAck && !preview}
         ackDisruption={ackDisruption}
         onAckDisruptionChange={setAckDisruption}
         needsRouterMoveAck={needsRouterMoveAck}

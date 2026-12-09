@@ -64,3 +64,17 @@ describe("validSecretInput", () => {
     expect(validSecretInput("ddns", "password", "ok")).toBe(true);
   });
 });
+
+describe("looksLikeRouter", () => {
+  it("trusts the router role and the device's own wan network", async () => {
+    const { looksLikeRouter } = await import("./SettingsPackageCard");
+    expect(looksLikeRouter("router", null)).toBe(true);
+    expect(looksLikeRouter("access_point", null)).toBe(false);
+    const withWan = {
+      packages: {
+        network: { version: "v", sections: [sec("wan", "interface", { proto: "dhcp" })] },
+      },
+    } as unknown as DeviceSettings;
+    expect(looksLikeRouter("access_point", withWan)).toBe(true);
+  });
+});
