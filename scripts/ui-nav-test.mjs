@@ -546,7 +546,24 @@ try {
   await mocked.locator("circle.fp-client").first().waitFor();
   const planSvg = mocked.locator("svg.fp-svg"), homeBox = await planSvg.getAttribute("viewBox");
   const living = mocked.getByRole("button", { name: /Living, room. Press Enter to zoom in/ });
-  const openLiving = () => living.click({ position: { x: 12, y: 12 } });
+  // The camera flies for 600 ms. Wait until the viewBox stops changing (10 frames in a row), so a
+  // step never fires Escape, Back or a breadcrumb click in the middle of a fly-in.
+  const settled = () => mocked.evaluate(() => new Promise(resolve => {
+    const box = () => document.querySelector("svg.fp-svg")?.getAttribute("viewBox");
+    let last = box(), still = 0;
+    const tick = () => {
+      const now = box();
+      still = now === last ? still + 1 : 0;
+      last = now;
+      if (still >= 10) resolve(now); else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }));
+  const openLiving = async () => {
+    await living.click({ position: { x: 12, y: 12 } });
+    await mocked.getByRole("button", { name: /Whole home/ }).waitFor();
+    await settled();
+  };
   const dragFrom = await living.boundingBox();
   await mocked.mouse.move(dragFrom.x + 20, dragFrom.y + 20);
   await mocked.mouse.down();
