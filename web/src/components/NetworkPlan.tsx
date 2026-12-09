@@ -959,6 +959,7 @@ export default function NetworkPlan({
                   >
                     Undo on router
                   </Button>
+                  {error && <div className="error">{error}</div>}
                 </>
               )}
               {applyPreview &&
@@ -1138,6 +1139,7 @@ export default function NetworkPlan({
                   >
                     Undo on this AP
                   </Button>
+                  {error && <div className="error">{error}</div>}
                 </>
               )}
               {apApply && ["failed", "rolled_back", "undone"].includes(apApply.status) && (

@@ -395,9 +395,11 @@ func deleteSecretNote(config string) string {
 // into a preview, undo record or audit row, and an undo of a delete brings the entry back
 // without its password (the page says so). Every other package still refuses.
 func sectionValuesForConfig(config string, raw map[string]any) (map[string]string, error) {
-	if config != "ddns" {
+	if config != "ddns" && config != "network" {
 		return sectionValuesForStorage(raw)
 	}
+	// network: a WireGuard interface holds its private_key; the secret never enters a
+	// preview, undo record or read-back compare (it is written by the sealed secret path).
 	kept := make(map[string]any, len(raw))
 	for k, v := range raw {
 		if ucicfg.SecretOptionName(k) || k == "update_url" || k == "update_script" {

@@ -436,7 +436,9 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 	}
 	deviceMAC := map[string]string{}
 	for i := range devices {
-		deviceMAC[devices[i].ID] = macByAddress[devices[i].Address]
+		// The stored LAN MAC first: a router listed by its WAN address is not in any
+		// neighbour table under that address.
+		deviceMAC[devices[i].ID] = firstNonEmptyString(strings.ToLower(devices[i].MAC), macByAddress[devices[i].Address])
 	}
 
 	type planned struct {
@@ -1076,6 +1078,10 @@ func pinMovedDHCPClients(cfg Config, moved []string, mac string) string {
 			return fmt.Sprintf("This device gets its address by DHCP (%s) and its MAC is not known yet, so the lease could change. Refresh the device and try again.", sec)
 		}
 		cfg["network."+sec+".macaddr"] = mac
+		// The server may key the lease on the client id, which the client derives from
+		// the device it runs on (hardware type 01 + MAC without a DUID). The new device
+		// would send another one, so send the old one explicitly (hex, no colons).
+		cfg["network."+sec+".clientid"] = "01" + strings.ReplaceAll(mac, ":", "")
 	}
 	return ""
 }
@@ -1391,4 +1397,13 @@ func portNames(ports map[string]bool) []string {
 func prefixLen(n *net.IPNet) int {
 	ones, _ := n.Mask.Size()
 	return ones
+}
+
+func firstNonEmptyString(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
