@@ -468,13 +468,19 @@ func (a *app) meshGroupDeviceNames(ctx context.Context, ids []string) map[string
 	return out
 }
 
-// withoutRouters drops devices whose role is router. A mesh joins access points only, so a
-// router that took part in a roaming run or a Wi-Fi link must not be listed as a member.
+// meshCapableSQL matches devices that can be a mesh node: an access point, or a router that
+// reports at least one Wi-Fi radio. A router with no radio cannot take part. Table alias d.
+const meshCapableSQL = `(d.role IN ('ap','access_point') OR (d.role = 'router' AND EXISTS (
+	SELECT 1 FROM device_records r WHERE r.device_id = d.id AND r.category = 'wifi' AND r.entity = 'radio')))`
+
+// withoutRouters drops routers that report no Wi-Fi radio. A router with radios is a valid
+// mesh node; one without radios must not be listed as a member.
 func (a *app) withoutRouters(ctx context.Context, ids []string) []string {
 	if len(ids) == 0 {
 		return ids
 	}
-	rows, err := a.db.Query(ctx, `SELECT id::text FROM devices WHERE id = ANY($1::uuid[]) AND role = 'router'`, ids)
+	rows, err := a.db.Query(ctx, `SELECT d.id::text FROM devices d WHERE d.id = ANY($1::uuid[]) AND d.role = 'router' AND NOT EXISTS (
+		SELECT 1 FROM device_records r WHERE r.device_id = d.id AND r.category = 'wifi' AND r.entity = 'radio')`, ids)
 	if err != nil {
 		return ids
 	}
@@ -634,15 +640,16 @@ func (a *app) meshGroupPlanFor(ctx context.Context, req meshGroupPlanRequest) (m
 		return meshGroupPlan{}, errBadMeshGroup
 	}
 	var role string
-	if err := a.db.QueryRow(ctx, `SELECT role FROM devices WHERE id=$1`, deviceID).Scan(&role); err != nil {
+	var capable bool
+	if err := a.db.QueryRow(ctx, `SELECT d.role, `+meshCapableSQL+` FROM devices d WHERE d.id=$1`, deviceID).Scan(&role, &capable); err != nil {
 		if err == pgx.ErrNoRows {
 			return meshGroupPlan{}, errBadMeshGroup
 		}
 		return meshGroupPlan{}, err
 	}
-	if role != "ap" && role != "access_point" {
+	if !capable {
 		return meshGroupPlan{DeviceID: deviceID, Mode: mode, Backhaul: backhaul,
-			Steps: []meshGroupStep{}, Blockers: []string{"Only access points can join a mesh."}, Warnings: []string{}}, nil
+			Steps: []meshGroupStep{}, Blockers: []string{"Only access points, or routers with Wi-Fi radios, can join a mesh."}, Warnings: []string{}}, nil
 	}
 	nodes, err := a.meshNodes(ctx)
 	if err != nil {
