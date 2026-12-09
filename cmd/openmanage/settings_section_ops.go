@@ -46,6 +46,7 @@ var sectionOpAllowedTypes = map[string]bool{
 	"sqm/queue":         true,
 	"system/led":        true,
 	"fstab/mount":       true,
+	"ddns/service":      true,
 }
 
 func isSectionOpKind(op string) bool {
@@ -370,6 +371,34 @@ func findUCISection(secs []uciConfigSection, id string) (uciConfigSection, bool)
 	return uciConfigSection{}, false
 }
 
+// deleteSecretNote warns that a deleted dynamic DNS entry loses its saved password, which is
+// never kept for undo.
+func deleteSecretNote(config string) string {
+	if config == "ddns" {
+		return ". Its saved password is removed too; an undo brings the entry back without it"
+	}
+	return ""
+}
+
+// sectionValuesForConfig reads a section's values for preview and read-back. Dynamic DNS
+// entries normally hold an account password or a URL with credentials. Those are skipped
+// for this package only: the entry can still be edited or deleted, the secret is never read
+// into a preview, undo record or audit row, and an undo of a delete brings the entry back
+// without its password (the page says so). Every other package still refuses.
+func sectionValuesForConfig(config string, raw map[string]any) (map[string]string, error) {
+	if config != "ddns" {
+		return sectionValuesForStorage(raw)
+	}
+	kept := make(map[string]any, len(raw))
+	for k, v := range raw {
+		if ucicfg.SecretOptionName(k) || k == "update_url" || k == "update_script" {
+			continue
+		}
+		kept[k] = v
+	}
+	return sectionValuesForStorage(kept)
+}
+
 func sectionValuesForStorage(raw map[string]any) (map[string]string, error) {
 	out := make(map[string]string, len(raw))
 	for k, v := range raw {
@@ -478,13 +507,13 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 		if !sectionOpAllowedTypes[ch.Config+"/"+sec.Type] || (ch.SectionType != "" && sec.Type != ch.SectionType) {
 			return configBatchItem{}, http.StatusBadRequest, "the target section type cannot be deleted here"
 		}
-		storedVals, err := sectionValuesForStorage(sec.Values)
+		storedVals, err := sectionValuesForConfig(ch.Config, sec.Values)
 		if err != nil {
 			return configBatchItem{}, http.StatusBadRequest, err.Error()
 		}
 		return configBatchItem{
 			Setting:     ch.Config + "." + sec.ID,
-			Label:       "Delete " + ch.Config + " " + sec.Type + " (" + sec.ID + ")",
+			Label:       "Delete " + ch.Config + " " + sec.Type + " (" + sec.ID + ")" + deleteSecretNote(ch.Config),
 			OldValue:    formatValuesSummary(storedVals),
 			Op:          "delete_section",
 			Config:      ch.Config,
@@ -501,7 +530,7 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 		if !sectionOpAllowedTypes[ch.Config+"/"+sec.Type] || (ch.SectionType != "" && sec.Type != ch.SectionType) {
 			return configBatchItem{}, http.StatusBadRequest, "the target section type cannot be edited here"
 		}
-		oldVals, err := sectionValuesForStorage(sec.Values)
+		oldVals, err := sectionValuesForConfig(ch.Config, sec.Values)
 		if err != nil {
 			return configBatchItem{}, http.StatusBadRequest, err.Error()
 		}
@@ -598,7 +627,7 @@ func sectionBatchItemMatchesLive(live map[string][]uciConfigSection, it configBa
 		if !ok || sec.Type != it.SectionType {
 			return "the selected section changed after preview"
 		}
-		curVals, err := sectionValuesForStorage(sec.Values)
+		curVals, err := sectionValuesForConfig(it.Config, sec.Values)
 		if err != nil || formatValuesSummary(curVals) != it.OldValue {
 			return "the selected section changed after preview"
 		}
@@ -715,7 +744,7 @@ func verifySectionBatchItems(live map[string][]uciConfigSection, items []configB
 			if !ok || sec.Type != it.SectionType {
 				return "the added section did not read back after applying"
 			}
-			gotVals, err := sectionValuesForStorage(sec.Values)
+			gotVals, err := sectionValuesForConfig(it.Config, sec.Values)
 			if err != nil {
 				return "the added section values could not be verified"
 			}
@@ -733,7 +762,7 @@ func verifySectionBatchItems(live map[string][]uciConfigSection, items []configB
 			if !ok || sec.Type != it.SectionType {
 				return "the edited section did not read back after applying"
 			}
-			gotVals, err := sectionValuesForStorage(sec.Values)
+			gotVals, err := sectionValuesForConfig(it.Config, sec.Values)
 			if err != nil {
 				return "the edited section values could not be verified"
 			}

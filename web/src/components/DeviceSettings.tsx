@@ -421,7 +421,8 @@ export default function DeviceSettings({
           p.key !== "routes" &&
           p.key !== "storage" &&
           p.key !== "lights" &&
-          p.key !== "upnp",
+          p.key !== "upnp" &&
+          p.key !== "ddns",
       )
     : allPages;
   const current = allPages.find((p) => p.key === pageKey) ?? pages[0];

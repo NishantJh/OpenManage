@@ -232,6 +232,35 @@ var sectionList = []CatalogSection{
 		},
 	},
 	{
+		Page:      "ddns",
+		Package:   "ddns",
+		Type:      "service",
+		Label:     "Dynamic DNS",
+		Singular:  "dynamic DNS entry",
+		Help:      "Keep a name such as home.example.net pointing at this network when the internet address changes. The account password is not shown or typed here: set it with Device secrets (Settings > System), which seals it and never shows it again.",
+		CanAdd:    true,
+		CanDelete: true,
+		TitleFrom: "domain",
+		NameLabel: "Entry name",
+		NameHelp:  "A short lower-case name: letters, digits and underscore, for example myddns.",
+		Level:     "advanced",
+		Options: []CatalogOption{
+			{Name: "enabled", Label: "On", Help: "Turn off to keep the entry without updating.", Kind: KindBool, Default: "0", Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Level: "advanced", Restart: "service"},
+			{Name: "service_name", Label: "Provider", Help: "The provider name from the ddns-scripts list, for example duckdns.org or cloudflare.com-v4.", Kind: KindString, Required: true, Placeholder: "duckdns.org", Level: "advanced", Restart: "service", Check: validDDNSProvider},
+			{Name: "domain", Label: "Domain to update", Help: "The name that should follow this network's address.", Kind: KindString, Required: true, Placeholder: "home.example.net", Level: "advanced", Restart: "service", Check: validDDNSHost},
+			{Name: "lookup_host", Label: "Name to check", Help: "The name used to see whether the address already matches. Usually the same as the domain.", Kind: KindString, Placeholder: "home.example.net", Level: "advanced", Restart: "service", Check: validDDNSHost},
+			{Name: "username", Label: "Account name", Help: "The user name or token name at the provider. The password goes in Device secrets.", Kind: KindString, Level: "advanced", Restart: "service", Check: validDDNSUsername},
+			{Name: "use_ipv6", Label: "Address type", Help: "Which kind of internet address to publish.", Kind: KindEnum, Default: "0", Options: []string{"0", "1"}, Words: map[string]string{"0": "IPv4", "1": "IPv6"}, Level: "advanced", Restart: "service"},
+			{Name: "ip_source", Label: "Where the address comes from", Help: "Network: a network on this device (use for a normal internet line). Web: ask an outside site what address you appear to have (use behind another router). Interface: a named port.", Kind: KindEnum, Default: "network", Options: []string{"network", "web", "interface"}, Words: map[string]string{"network": "A network on this device", "web": "Ask a web site", "interface": "A named port"}, Level: "advanced", Restart: "service"},
+			{Name: "ip_network", Label: "Network", Help: "The network that holds the internet address, usually wan.", Kind: KindEnum, Ref: "network/interface", Default: "wan", Depends: []DependsCond{{Option: "ip_source", In: []string{"network"}}}, Level: "advanced", Restart: "service"},
+			{Name: "ip_interface", Label: "Port", Help: "The port name, for example eth1 or pppoe-wan.", Kind: KindString, Placeholder: "eth1", Depends: []DependsCond{{Option: "ip_source", In: []string{"interface"}}}, Level: "advanced", Restart: "service", Check: validDDNSInterface},
+			{Name: "check_interval", Label: "Check every", Help: "How often to look for an address change.", Kind: KindInt, Default: "10", Min: intPtr(1), Max: intPtr(1440), Level: "advanced", Restart: "service"},
+			{Name: "check_unit", Label: "Check unit", Help: "Unit for the check interval.", Kind: KindEnum, Default: "minutes", Options: []string{"minutes", "hours"}, Words: map[string]string{"minutes": "Minutes", "hours": "Hours"}, Level: "advanced", Restart: "service"},
+			{Name: "force_interval", Label: "Force an update every", Help: "Update even when nothing changed, so the provider does not expire the name. 72 hours is usual.", Kind: KindInt, Default: "72", Min: intPtr(1), Max: intPtr(8760), Level: "advanced", Restart: "service"},
+			{Name: "force_unit", Label: "Force unit", Help: "Unit for the forced update.", Kind: KindEnum, Default: "hours", Options: []string{"hours", "days"}, Words: map[string]string{"hours": "Hours", "days": "Days"}, Level: "advanced", Restart: "service"},
+		},
+	},
+	{
 		Page:      "lights",
 		Package:   "system",
 		Type:      "led",
@@ -1196,6 +1225,41 @@ var mountOptionsPattern = regexp.MustCompile(`^[A-Za-z0-9_=,.-]{1,128}$`)
 func validMountOptions(v string) string {
 	if !mountOptionsPattern.MatchString(v) {
 		return "options may only hold letters, digits and , = . _ -"
+	}
+	return ""
+}
+
+var (
+	ddnsProviderPattern  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+	ddnsUsernamePattern  = regexp.MustCompile(`^[A-Za-z0-9._@+:-]{1,128}$`)
+	ddnsHostPattern      = regexp.MustCompile(`^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
+	ddnsInterfacePattern = regexp.MustCompile(`^[A-Za-z0-9_.:@-]{1,32}$`)
+)
+
+func validDDNSProvider(v string) string {
+	if !ddnsProviderPattern.MatchString(v) {
+		return "Provider must be a name such as duckdns.org"
+	}
+	return ""
+}
+
+func validDDNSHost(v string) string {
+	if len(v) > 253 || !ddnsHostPattern.MatchString(v) {
+		return "Enter a host name such as home.example.net"
+	}
+	return ""
+}
+
+func validDDNSUsername(v string) string {
+	if !ddnsUsernamePattern.MatchString(v) {
+		return "Account name may use letters, digits and . _ @ + : -"
+	}
+	return ""
+}
+
+func validDDNSInterface(v string) string {
+	if !ddnsInterfacePattern.MatchString(v) {
+		return "Port must be a port name such as eth1"
 	}
 	return ""
 }

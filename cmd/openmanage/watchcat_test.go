@@ -144,3 +144,20 @@ func TestUPnPRecordClass(t *testing.T) {
 		t.Fatalf("upnpd class = %s / %s", cat, ent)
 	}
 }
+
+func TestDDNSRecordClass(t *testing.T) {
+	if cat, ent := recordClass("ddns", "service"); cat != "services" || ent != "ddns" {
+		t.Fatalf("ddns class = %s / %s", cat, ent)
+	}
+}
+
+func TestDDNSSectionValuesSkipSecrets(t *testing.T) {
+	raw := map[string]any{"service_name": "duckdns.org", "domain": "a.example.net", "password": "hunter2", "update_url": "https://u:p@x.example/u"}
+	got, err := sectionValuesForConfig("ddns", raw)
+	if err != nil || got["service_name"] != "duckdns.org" || got["password"] != "" || got["update_url"] != "" {
+		t.Fatalf("ddns values = %v, %v", got, err)
+	}
+	if _, err := sectionValuesForConfig("network", raw); err == nil {
+		t.Fatal("other packages must still refuse secret options")
+	}
+}

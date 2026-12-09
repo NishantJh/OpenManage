@@ -116,6 +116,12 @@ var Pages = []Page{
 	SQMPage,
 	UPnPPage,
 	{
+		// Dynamic DNS entries are a typed catalog section (L21). The account password has no
+		// field here: it goes through Device secrets.
+		Key: "ddns", Label: "Dynamic DNS", Group: "Network", Packages: []string{"ddns"},
+		Fields: []Field{},
+	},
+	{
 		Key: "software", Label: "Software", Group: "Software", Packages: []string{},
 		Fields: []Field{},
 	},

@@ -81,6 +81,8 @@ func recordClass(pkg, typ string) (category, entity string) {
 		return "services", "upnp"
 	case "upnpd/perm_rule":
 		return "services", "upnp rule"
+	case "ddns/service":
+		return "services", "ddns"
 	case "acme/acme", "acme/cert":
 		return "services", "acme"
 	}
