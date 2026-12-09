@@ -17,12 +17,14 @@ var SecretOption = regexp.MustCompile(`(?i)(key|pass|secret|psk|token|private|au
 var secretExactOptions = map[string]bool{"pincode": true, "pin": true, "community": true, "param_opt": true, "param_enc": true,
 	"r0kh": true, "r1kh": true}
 
-// plainOptions look secret to the name test but are not: readers need them (RADIUS server and
+// plainOptions look secret to the name test but are not: readers need them (dropbear password switches, RADIUS server and
 // port, DHCP authoritative, rekey and keepalive timers).
 var plainOptions = map[string]bool{
 	"auth_server": true, "auth_port": true, "acct_server": true, "acct_port": true, "auth_cache": true,
 	"authoritative": true, "keepalive": true, "persistent_keepalive": true, "rsn_preauth": true,
 	"wpa_group_rekey": true, "wpa_pair_rekey": true, "wpa_master_rekey": true,
+	// dropbear on/off switches. The value is a switch, not a password.
+	"passwordauth": true, "rootpasswordauth": true,
 }
 
 // SecretOptionName says whether an option's value must never be stored or shown readable.

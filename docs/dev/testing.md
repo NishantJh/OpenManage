@@ -138,3 +138,22 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 - Topology fixes T1 to T4 are partly done. Held: wired-client resolve.
 - Test speed: 8 database test files do not call `t.Parallel()`. Race-detector gate not verified.
 - Release gates flip only with a passing row. Not v1: L13, L14.
+
+## 7 Lab UI run 2026-12-08
+
+Through the UI, on a rebuilt test instance (never prod). Lab: router 25.12-SNAPSHOT, AX23 25.12.6. Both devices restored to the pre-run state (uci diff identical, root password and authorized keys restored). Fixes are in PR 1104.
+
+| Feature (PR) | Result | Notes |
+|---|---|---|
+| Port forwarding (1084) | Pass after fix | Edit and delete were impossible on anonymous sections (Blocker). Fixed: server resolves `@type[n]` |
+| LuCI logging and DNS (1083) | Pass | Add and delete host name and alias pass after the same fix |
+| Lights (1086) | Pass after fix | `system/led` was refused at preview. Edit, Undo pass |
+| Storage (1086) | Partly | Add mount point refused at preview (fixed). Still fails without `/etc/config/fstab` (no block-mount). Open |
+| Health check networks (1089) | Pass | |
+| Find this device (1096) | Pass after fix | LED names with a colon were rejected (502). Error now shown in the Find card |
+| Device reset (1096) | Pass | Factory reset on the AX23, restored from a snapshot. Re-adopt at 192.168.1.1 not run (Docker cannot reach it) |
+| Access: SSH keys, password, password login (1088) | Pass after fix | Add and Remove key failed for lack of a trailing newline. `PasswordAuth` was redacted. Named dropbear section (`main`) read fixed |
+| Lockout check (1095) | Pass | Editing the management network is refused at preview, nothing sent |
+| Interfaces (1097) | Pass after fix | Add and delete network pass. Add network now asks for a name. Add bridge not applied |
+
+Not run: L9, L10, L13, the other open retests. Minor and Polish findings are in the handoff file ext-agent-2026-12-08-a.md.

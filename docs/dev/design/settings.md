@@ -194,7 +194,7 @@ Status is the code on main, not a device result. "In review" means an open pull 
 | L16 | Routing | Built | Lab pending. |
 | L17 | Firewall General | Partial | Six zone options. Zone add, edit, delete and network assignment built 2026-12-08 (Advanced, `firewallZoneGuard`: unique short name, networks exist, one zone per network, no delete or rename while rules name the zone; lockout check judges the management zone). Lab pending. |
 | L18 | Forwards, rules, NAT, IP sets | Partial | Port forwards built (Network > Port forwarding, lab UI test pending); client block, NAT, IP sets not built. |
-| L19 | Startup, mounts, LEDs, watchcat | Partial | Watchcat, Storage (mounts) and Lights built 2026-12-08, lab UI test pending; services open. |
+| L19 | Startup, mounts, LEDs, watchcat | Partial | Watchcat, Storage (mounts) and Lights built 2026-12-08, lab UI test pending. A package file the device lacks (fstab without block-mount) reads as empty and is created at the first section add (`uci_config_exists`, `uci_ensure_config`). Services open. |
 | L20 | Scheduled tasks, rc.local, firewall.user | Not built | |
 | L21 | SQM, DDNS, UPnP, WireGuard | Partial | SQM built (gate open). |
 | L22 | Status | Built, lab pending | `device_status.go`. |

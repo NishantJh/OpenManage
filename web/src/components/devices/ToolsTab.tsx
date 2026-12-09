@@ -32,6 +32,7 @@ export default function ToolsTab({ deviceId }: { deviceId: string }) {
   const [result, setResult] = useState<DeviceToolResult | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [locateError, setLocateError] = useState("");
   const [caps, setCaps] = useState<DeviceCapabilities | null>(null);
   const [locating, setLocating] = useState(false);
   const locateTimer = useRef<number | null>(null);
@@ -75,7 +76,7 @@ export default function ToolsTab({ deviceId }: { deviceId: string }) {
   }
 
   async function locate(stop: boolean) {
-    setError("");
+    setLocateError("");
     try {
       await apiJSON<{ led: string }>(
         base + "/locate",
@@ -89,7 +90,7 @@ export default function ToolsTab({ deviceId }: { deviceId: string }) {
         locateTimer.current = window.setTimeout(() => setLocating(false), 31000);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not reach the status light");
+      setLocateError(e instanceof Error ? e.message : "Could not reach the status light");
     }
   }
 
@@ -136,6 +137,7 @@ export default function ToolsTab({ deviceId }: { deviceId: string }) {
               {locating ? "Stop blinking" : "Blink the light"}
             </Button>
           </div>
+          {locateError && <Callout tone="warn">{locateError}</Callout>}
           <p className="field-help">The device restores the light by itself after 30 seconds.</p>
         </Card>
       ) : (

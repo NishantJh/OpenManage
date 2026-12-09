@@ -18,8 +18,9 @@ func TestValidateSectionBatchInputsAndRefusals(t *testing.T) {
 		in   configBatchInput
 		want string
 	}{
-		{"positional target", configBatchInput{Op: "delete_section", Config: "firewall", Section: "@rule[1]"}, "real section ID"},
-		{"positional order", configBatchInput{Op: "reorder", Config: "firewall", SectionType: "rule", Order: []string{"@rule[0]", "@rule[1]"}}, "real section ID"},
+		{"malformed target", configBatchInput{Op: "delete_section", Config: "firewall", Section: "@rule[one]"}, "section ID"},
+		{"malformed order", configBatchInput{Op: "reorder", Config: "firewall", SectionType: "rule", Order: []string{"@rule[0]", "@rule"}}, "section IDs"},
+		{"positional add", configBatchInput{Op: "add_section", Config: "firewall", SectionType: "rule", Section: "@rule[0]", Values: map[string]string{"name": "x"}}, "section ID"},
 		{"owner host add", configBatchInput{Op: "add_section", Config: "dhcp", SectionType: "host", Values: map[string]string{"name": "x"}}, "cannot be added"},
 		{"wireless add", configBatchInput{Op: "add_section", Config: "wireless", SectionType: "wifi-iface", Values: map[string]string{"ssid": "x"}}, "cannot be added"},
 		{"secret option", configBatchInput{Op: "add_section", Config: "firewall", SectionType: "rule", Values: map[string]string{"secret_token": "abc"}}, "sealed secret path"},
@@ -182,6 +183,8 @@ func TestSectionOpsFakeRouterAddMiddleDeleteAndUndo(t *testing.T) {
 		case cmd == opUCIApply.command:
 			secs = append([]uciConfigSection(nil), staged...)
 			return "{}", 0
+		case cmd == opUCIEnsureConfig.command:
+			return "", 0
 		case cmd == opSessionCreate.command, cmd == opSessionGrant.command, cmd == opUCIConfirm.command, cmd == opSessionDestroy.command:
 			return `{"ubus_rpc_session":"s1"}`, 0
 		default:

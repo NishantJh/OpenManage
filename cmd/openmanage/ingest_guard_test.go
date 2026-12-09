@@ -320,13 +320,14 @@ var readOperationBucket = map[string]string{
 	"opUCIGet":                    "not stored: one option re-read right before a single-setting write; the apply stores the full config",
 	"opUCIGetHosts":               "not stored: a slice of the dhcp config for a preview or an automatic check; the store holds the full config and refuses partial text (R28)",
 	"opUCIGetInterfaces":          "not stored: a slice of the network config for a preview or an automatic check; the store holds the full config and refuses partial text (R28)",
+	"opUCIConfigExists":           "not stored: whether a UCI package file exists, so a missing one reads as empty during a section add",
 	"opUCIGetConfig":              "not stored: live section IDs and order for batch section ops; the apply stores the full config",
 	"usteerPkgEnvOperation":       "not stored: one-shot package manager and arch check to match a confirmed nrsyncd package source during usteer setup",
 }
 
 // writeOperations are sent through runWrite and change the device or its rpcd session.
 var writeOperations = map[string]bool{
-	"opUCISet": true, "opUCIAdd": true, "opUCIDelete": true, "opUCIRevert": true, "opUCIOrder": true, "opUCIApply": true, "opUCIConfirm": true, "opUCIRollback": true,
+	"opUCISet": true, "opUCIAdd": true, "opUCIEnsureConfig": true, "opUCIDelete": true, "opUCIRevert": true, "opUCIOrder": true, "opUCIApply": true, "opUCIConfirm": true, "opUCIRollback": true,
 	"opSessionCreate": true, "opSessionGrant": true, "opSessionDestroy": true,
 }
 

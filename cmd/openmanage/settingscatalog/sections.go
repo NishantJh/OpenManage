@@ -46,16 +46,20 @@ type CatalogOption struct {
 
 // CatalogSection describes one UCI section type rendered by generic L7 SectionForm/SectionList.
 type CatalogSection struct {
-	Page      string          `json:"page"`
-	Package   string          `json:"package"`
-	Type      string          `json:"type"`
-	Label     string          `json:"label"`
-	Singular  string          `json:"singular"`
-	Help      string          `json:"help"`
-	CanAdd    bool            `json:"can_add"`
-	CanDelete bool            `json:"can_delete"`
-	Ordered   bool            `json:"ordered"`
-	TitleFrom string          `json:"title_from"`
+	Page      string `json:"page"`
+	Package   string `json:"package"`
+	Type      string `json:"type"`
+	Label     string `json:"label"`
+	Singular  string `json:"singular"`
+	Help      string `json:"help"`
+	CanAdd    bool   `json:"can_add"`
+	CanDelete bool   `json:"can_delete"`
+	Ordered   bool   `json:"ordered"`
+	TitleFrom string `json:"title_from"`
+	// NameLabel, when set, makes the add form ask for the section name (a network needs one:
+	// "guest", "lan2"). The name is sent as the new section's ID.
+	NameLabel string          `json:"name_label,omitempty"`
+	NameHelp  string          `json:"name_help,omitempty"`
 	Level     string          `json:"level"`
 	OwnerLink *OwnerLink      `json:"owner_link,omitempty"`
 	Options   []CatalogOption `json:"options"`
@@ -368,6 +372,8 @@ var sectionList = []CatalogSection{
 		CanAdd:    true,
 		CanDelete: true,
 		TitleFrom: "proto",
+		NameLabel: "Network name",
+		NameHelp:  "A short lower-case name: letters, digits and underscore, at most 15, starting with a letter. For example guest or lan2.",
 		Level:     "advanced",
 		Options: []CatalogOption{
 			{
