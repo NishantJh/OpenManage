@@ -872,7 +872,10 @@ func planRouterVLAN(router *Input, p Preset, name string, id int, subnet *net.IP
 		if len(ports) == 0 && len(opts.AccessPorts) == 0 {
 			return block("No trunk port to an access point was found on the router.")
 		}
-		PlanVLAN1(Target{Cfg: after, Net: router.Net, Bridge: bridge}, &d)
+		PlanVLAN1(Target{Cfg: after, Net: router.Net, Bridge: bridge, MAC: router.MAC}, &d)
+		if d.Status == "blocked" {
+			return block(d.Reason)
+		}
 		section := FreeSectionName(after, "network", "vlan"+strconv.Itoa(id))
 		vlanOpts := map[string]string{"device": bridge, "vlan": strconv.Itoa(id)}
 		if len(ports) > 0 {
@@ -944,6 +947,9 @@ type Target struct {
 	Cfg    Config
 	Net    NetworkInfo
 	Bridge string
+	// MAC is the stored LAN address of the device. A DHCP-client interface moved to
+	// <bridge>.1 is pinned to it so the lease the server holds keeps matching.
+	MAC string
 }
 
 // PlanVLAN1 completes VLAN 1 untagged and PVID on every bridge port. A fresh DSA
@@ -984,6 +990,10 @@ func PlanVLAN1(t Target, d *Device) {
 		// First bridge-vlan on this bridge: filtering turns on and the bridge's own
 		// untagged traffic is dropped, so the addressed interfaces move to <bridge>.1.
 		moved := moveBareBridgeInterfaces(t.Cfg, t.Bridge)
+		if text := pinMovedDHCPClients(t.Cfg, moved, t.MAC); text != "" {
+			d.Status, d.Reason = "blocked", text
+			return
+		}
 		section := FreeSectionName(t.Cfg, "network", "vlan1")
 		AddSection(t.Cfg, "network", section, "bridge-vlan", map[string]string{
 			"device": t.Bridge, "vlan": "1", "ports": want,
@@ -1048,6 +1058,28 @@ func moveBareBridgeInterfaces(cfg Config, bridge string) []string {
 	return moved
 }
 
+// pinMovedDHCPClients keeps the DHCP lease of every moved proto=dhcp interface. The
+// server matches the lease on the client MAC (or client id), and the new <bridge>.1
+// device can carry another MAC, so the old one is pinned with macaddr. An interface that
+// already sets macaddr or clientid keeps that. With no known MAC it returns a plain
+// reason and the plan is refused rather than risk an address change on the device.
+func pinMovedDHCPClients(cfg Config, moved []string, mac string) string {
+	mac = strings.ToLower(strings.TrimSpace(mac))
+	for _, sec := range moved {
+		if cfg["network."+sec+".proto"] != "dhcp" {
+			continue
+		}
+		if cfg["network."+sec+".macaddr"] != "" || cfg["network."+sec+".clientid"] != "" {
+			continue
+		}
+		if _, err := net.ParseMAC(mac); err != nil {
+			return fmt.Sprintf("This device gets its address by DHCP (%s) and its MAC is not known yet, so the lease could change. Refresh the device and try again.", sec)
+		}
+		cfg["network."+sec+".macaddr"] = mac
+	}
+	return ""
+}
+
 // bridgeVLANPortToken rewrites one parsed port mode without changing its tagged/PVID
 // flags. Existing VLAN 1 modes are preserved; only missing bridge ports get u*.
 func bridgeVLANPortToken(mode PortMode) string {
@@ -1088,7 +1120,11 @@ func PlanAPVLAN(ap *Input, name string, id int, ports map[string]bool, findings 
 		return d
 	}
 	after := CloneUCI(ap.Cfg)
-	PlanVLAN1(Target{Cfg: after, Net: ap.Net, Bridge: bridge}, &d)
+	PlanVLAN1(Target{Cfg: after, Net: ap.Net, Bridge: bridge, MAC: ap.MAC}, &d)
+	if d.Status == "blocked" {
+		add(d.Reason)
+		return d
+	}
 	section := FreeSectionName(after, "network", "vlan"+strconv.Itoa(id))
 	AddSection(after, "network", section, "bridge-vlan", map[string]string{
 		"device": bridge, "vlan": strconv.Itoa(id), "ports": taggedPorts(ports),

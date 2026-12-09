@@ -20,6 +20,7 @@ import {
 } from "../ui";
 import MeshWpadCard from "./MeshWpadCard";
 import AutoWpadSwap from "./AutoWpadSwap";
+import { runWifiSwapJob } from "./wifiSwapJob";
 import { MESH_CHANNEL_OPTIONS, validMeshID } from "./meshHelpers";
 import {
   affectedClientDisruption,
@@ -69,6 +70,7 @@ export function WifiLinkStep1({
   onPreview: () => void;
   onClose: () => void;
 }) {
+  const [swapError, setSwapError] = useState("");
   const isSignalBlocker = (b: string) => /too weak/i.test(b) || /-75\s*dBm/i.test(b);
   const isFallbackWarning = (w: string) => /2\.4\s*GHz/i.test(w) || /-65\s*dBm/i.test(w);
   const nonSignalBlockers = (view?.blockers ?? []).filter((b) => !isSignalBlocker(b));
@@ -199,7 +201,20 @@ export function WifiLinkStep1({
               Uses an encrypted 802.11s SAE mesh point on one shared radio channel with bridge STP
               loop protection. Client Wi-Fi keeps running on both 2.4 GHz and 5 GHz.
             </p>
-            {view.wpad.nodes.length > 0 && <MeshWpadCard view={view.wpad} />}
+            {view.wpad.nodes.length > 0 && (
+              <MeshWpadCard
+                view={view.wpad}
+                onUpgrade={async (id, target) => {
+                  setSwapError("");
+                  const problem = await runWifiSwapJob(id, target).catch((e) =>
+                    e instanceof Error ? e.message : "Could not update the Wi-Fi software",
+                  );
+                  if (problem) setSwapError(problem);
+                  else onRunPrecheck();
+                }}
+              />
+            )}
+            {swapError && <Callout tone="error">{swapError}</Callout>}
           </div>
         </Disclosure>
       )}

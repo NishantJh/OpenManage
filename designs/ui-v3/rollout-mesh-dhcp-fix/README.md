@@ -1,0 +1,1 @@
+Before (left) | after (right). Demo flags `?wpad-basic&expert` on /network/plan (Link by Wi-Fi card, Expert: per-AP Change to button) and `?fw-off&expert` on /firmware/rollouts (Create plan reason). No mockup exists for these pages. Simple: rollouts page is Expert only; Link by Wi-Fi card on the VLAN plan page is Expert only, Simple uses the wizard AutoWpadSwap (unchanged).

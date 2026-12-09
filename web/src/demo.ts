@@ -2423,20 +2423,43 @@ function buildDemoMeshView(): T.MeshView {
     warnings: ob62g
       ? ["5 GHz signal is weak (-68 dBm); 2.4 GHz mesh backhaul is recommended for reliability."]
       : [],
-    wpad: {
-      ready: true,
-      message: "All nodes run matching full wpad-mesh-mbedtls builds.",
-      target: "wpad-mesh-mbedtls",
-      nodes: [
-        {
-          device_id: "d2",
-          name: "Living room AP",
-          state: "ok",
-          detail: "wpad-mesh-mbedtls 2024",
+    wpad: demoHas("wpad-basic")
+      ? {
+          ready: false,
+          auto_swap: true,
+          message: "One access point has the basic Wi-Fi software. Both must match.",
+          target: "wpad-mesh-mbedtls",
+          nodes: [
+            {
+              device_id: "d2",
+              name: "Living room AP",
+              state: "ok",
+              detail: "wpad-mesh-mbedtls 2024",
+              package: "wpad-mesh-mbedtls",
+            },
+            {
+              device_id: "d3",
+              name: "Upstairs AP",
+              state: "basic_or_mini",
+              detail: "wpad-basic-mbedtls 2024",
+              package: "wpad-basic-mbedtls",
+            },
+          ],
+        }
+      : {
+          ready: true,
+          message: "All nodes run matching full wpad-mesh-mbedtls builds.",
+          target: "wpad-mesh-mbedtls",
+          nodes: [
+            {
+              device_id: "d2",
+              name: "Living room AP",
+              state: "ok",
+              detail: "wpad-mesh-mbedtls 2024",
+            },
+            { device_id: "d3", name: "Upstairs AP", state: "ok", detail: "wpad-mesh-mbedtls 2024" },
+          ],
         },
-        { device_id: "d3", name: "Upstairs AP", state: "ok", detail: "wpad-mesh-mbedtls 2024" },
-      ],
-    },
     nodes: [
       {
         device_id: "d2",
@@ -7955,7 +7978,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [
       200,
       {
-        build_server_enabled: true,
+        build_server_enabled: !demoHas("fw-off"),
         build_server_url: "https://sysupgrade.openwrt.org",
         updated_at: null,
       } satisfies T.FirmwareSettings,
