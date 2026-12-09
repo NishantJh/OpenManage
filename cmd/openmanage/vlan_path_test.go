@@ -458,3 +458,18 @@ func TestVLANPathVLAN1CoversLiveBridgeMembers(t *testing.T) {
 		}
 	}
 }
+
+func TestVLANPathDHCPPins(t *testing.T) {
+	cfg := uciConfig{"network.lan": "interface", "network.lan.proto": "dhcp", "network.wan.proto": "dhcp"}
+	got := vlanPathDHCPPins(cfg, []string{"lan"}, "AA:BB:CC:00:11:22")
+	if got["lan"]["macaddr"] != "aa:bb:cc:00:11:22" || got["lan"]["clientid"] != "01aabbcc001122" {
+		t.Fatalf("pins = %v", got)
+	}
+	if vlanPathDHCPPins(cfg, []string{"lan"}, "") != nil {
+		t.Fatal("unknown MAC must pin nothing")
+	}
+	cfg["network.lan.proto"] = "static"
+	if len(vlanPathDHCPPins(cfg, []string{"lan"}, "aa:bb:cc:00:11:22")) != 0 {
+		t.Fatal("static interface needs no pin")
+	}
+}

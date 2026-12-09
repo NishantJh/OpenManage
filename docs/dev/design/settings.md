@@ -83,6 +83,8 @@ Management class (typed device name, pinned backup, double verify): any change o
 
 One sealed path (`secret_change.go`, migration 096) for every secret: Wi-Fi keys, PPPoE, WireGuard, DDNS, 802.11r, device TLS key, SNMP community. RADIUS secrets are refused.
 
+A WireGuard interface section (`network`, `proto=wireguard`) carries `private_key`. Section read-back, previews and undo records for the `network` package skip secret options, as for DDNS, so adding a tunnel verifies without ever reading the key.
+
 - Write-only: the UI shows Set or Not set, and Replace.
 - Never in previews, history, audit, logs or the store (digest only). Redaction covers `pin`, `r0kh`, `r1kh`, `community`.
 - No one-click Undo. Replace-only.
