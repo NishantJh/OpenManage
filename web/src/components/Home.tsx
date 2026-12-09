@@ -24,7 +24,7 @@ import {
   TriangleAlert,
   Wifi,
 } from "lucide-react";
-import { activityKind, activityParts } from "../activity";
+import { activityKind, activityParts, isFeedNoise } from "../activity";
 import { apiJSON } from "../api";
 import { activityKindIcon } from "./AuditLog";
 import { navigate } from "../nav";
@@ -335,22 +335,25 @@ export default function Home({
         .filter((id): id is string => Boolean(id)),
     ),
   );
-  const recent = audit.slice(0, 5).map((e) => {
-    const parts = activityParts(e, Object.fromEntries(devices.map((d) => [d.id, d.name])));
-    return {
-      id: e.id,
-      icon: activityIcon(e.action),
-      tone: activityKind(e.action),
-      text: parts.subject ? (
-        <>
-          {parts.before} <b>{parts.subject}</b>
-        </>
-      ) : (
-        parts.before
-      ),
-      time: timeAgo(e.created_at),
-    };
-  });
+  const recent = audit
+    .filter((e) => !isFeedNoise(e.action))
+    .slice(0, 5)
+    .map((e) => {
+      const parts = activityParts(e, Object.fromEntries(devices.map((d) => [d.id, d.name])));
+      return {
+        id: e.id,
+        icon: activityIcon(e.action),
+        tone: activityKind(e.action),
+        text: parts.subject ? (
+          <>
+            {parts.before} <b>{parts.subject}</b>
+          </>
+        ) : (
+          parts.before
+        ),
+        time: timeAgo(e.created_at),
+      };
+    });
 
   if (!loading && devices.length === 0)
     return (

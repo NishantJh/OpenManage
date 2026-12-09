@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityCategoryLabel, activityKind, activityText } from "./activity";
+import { activityCategoryLabel, activityKind, activityText, isFeedNoise } from "./activity";
 import type { AuditEvent } from "./types";
 
 function event(action: string, extra: Partial<AuditEvent> = {}): AuditEvent {
@@ -141,5 +141,13 @@ describe("activityText plain wording", () => {
   });
   it("files first-run setup under people", () => {
     expect(activityKind("setup.first_run")).toBe("people");
+  });
+});
+
+describe("isFeedNoise", () => {
+  it("hides prepared-change rows so one change is one row", () => {
+    expect(isFeedNoise("device.config_batch.preview")).toBe(true);
+    expect(isFeedNoise("device.config_batch.undo_previewed")).toBe(true);
+    expect(isFeedNoise("device.config_batch.applied")).toBe(false);
   });
 });
