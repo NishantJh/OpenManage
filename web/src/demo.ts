@@ -579,6 +579,41 @@ let autoChannel: T.AutoChannelSettings = {
 };
 let roamingApplied = false;
 let demoStatusSettings: T.StatusSettings = { logs_for_operators: false };
+let demoTasks: T.DeviceTasks = {
+  read_at: now(),
+  cron: [
+    {
+      id: "a1b2c3d4e5f6",
+      schedule: "0 4 * * *",
+      command: "/etc/init.d/dnsmasq restart",
+      label: "Refresh DNS",
+      kind: "service",
+      name: "dnsmasq",
+      action: "restart",
+    },
+    {
+      id: "b2c3d4e5f6a1",
+      schedule: "30 3 * * 1",
+      command: "/root/backup-config.sh",
+      label: "",
+      kind: "script",
+      path: "/root/backup-config.sh",
+    },
+    {
+      id: "c3d4e5f6a1b2",
+      schedule: "0 22 * * 5",
+      command: "/sbin/uci set wireless.radio0.disabled=1",
+      label: "",
+      kind: "custom",
+      managed_by: "Wi-Fi schedule",
+    },
+  ],
+  cron_service: { present: true, enabled: true, running: true, clock: "14:05 IST" },
+  startup: { exists: true, size: 96, hash: "demo-hash" },
+  scripts: ["/root/backup-config.sh", "/usr/local/bin/check-wan.sh"],
+};
+let demoRcLocal =
+  "# Put your custom commands here that should be executed once\n# the system init finished. By default this file does nothing.\n\nexit 0\n";
 let demoStatus: T.DeviceStatusSnapshot = {
   read_at: now(),
   services: [
@@ -4349,6 +4384,14 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
               ],
             },
           ],
+          {
+            key: "tasks",
+            label: "Scheduled tasks",
+            group: "System",
+            packages: ["system"],
+            fields: [],
+          },
+          { key: "startup", label: "Startup", group: "System", packages: ["system"], fields: [] },
           { key: "software", label: "Software", group: "Software", packages: [], fields: [] },
           { key: "advanced", label: "Raw UCI", group: "Advanced", packages: [], fields: [] },
           ...(demoHas("ob4-sqm") && !demoHas("ob5-tuner")
@@ -8397,6 +8440,82 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   if (m && method === "POST") {
     demoStatus = { ...demoStatus, read_at: now() };
     return [200, demoStatus];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/tasks$/);
+  if (m && method === "GET") return [200, { ...demoTasks, cron_raw: undefined }];
+  m = p.match(/^\/api\/devices\/([^/]+)\/tasks\/read$/);
+  if (m && method === "POST") {
+    demoTasks = { ...demoTasks, read_at: now() };
+    const raw = demoTasks.cron.map((c) => c.schedule + " " + c.command).join("\n") + "\n";
+    return [200, { ...demoTasks, cron_raw: raw, cron_hash: "demo-cron-hash" }];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/tasks\/cron$/);
+  if (m && method === "POST") {
+    const risky = /reboot|firstboot|rm -rf/.test(body?.command ?? body?.raw ?? "");
+    if ((body?.kind === "custom" || body?.op === "raw") && body?.confirm_name !== "Main router")
+      return [400, { error: "type the device name to confirm" }];
+    if (risky && !body?.ack_risks)
+      return [
+        422,
+        {
+          error:
+            "This can lock you out of the device. A line restarts or powers off the device. Tick the box to go ahead.",
+        },
+      ];
+    if (body?.op === "delete") {
+      demoTasks = { ...demoTasks, cron: demoTasks.cron.filter((c) => c.id !== body.id) };
+    } else if (body?.op === "raw") {
+      return [200, demoTasks];
+    } else {
+      const command =
+        body?.kind === "service"
+          ? "/etc/init.d/" + body.name + " " + body.action
+          : body?.kind === "script"
+            ? body.path
+            : body?.kind === "reboot"
+              ? "/sbin/reboot"
+              : body?.command;
+      const row: T.CronTask = {
+        id: body?.id || Math.random().toString(16).slice(2, 14),
+        schedule: body?.schedule,
+        command,
+        label: body?.label ?? "",
+        kind: body?.kind,
+        name: body?.name,
+        action: body?.action,
+        path: body?.path,
+      };
+      demoTasks = {
+        ...demoTasks,
+        cron:
+          body?.op === "update"
+            ? demoTasks.cron.map((c) => (c.id === row.id ? row : c))
+            : [...demoTasks.cron, row],
+      };
+    }
+    return [200, demoTasks];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/tasks\/startup\/read$/);
+  if (m && method === "POST")
+    return [200, { exists: true, content: demoRcLocal, hash: "demo-hash" }];
+  m = p.match(/^\/api\/devices\/([^/]+)\/tasks\/startup$/);
+  if (m && method === "POST") {
+    if (body?.confirm_name !== "Main router")
+      return [400, { error: "type the device name to confirm" }];
+    if (/reboot|firstboot/.test(body?.content ?? "") && !body?.ack_risks)
+      return [
+        422,
+        {
+          error:
+            "This can stop the device starting or lock you out. A line restarts or powers off the device. Tick the box to go ahead.",
+        },
+      ];
+    demoRcLocal = body?.content ?? "";
+    demoTasks = {
+      ...demoTasks,
+      startup: { exists: true, size: demoRcLocal.length, hash: "demo-hash" },
+    };
+    return [200, { hash: "demo-hash", tasks: demoTasks }];
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/services$/);
   if (m && method === "POST") {

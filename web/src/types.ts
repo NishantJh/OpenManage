@@ -2894,3 +2894,42 @@ export type DevicePasswordResult = {
   password: string;
   warning?: string;
 };
+
+// L20 Scheduled tasks and Startup (Settings pages "tasks" and "startup").
+export type CronKind = "service" | "script" | "reboot" | "custom";
+export type CronTask = {
+  id: string;
+  schedule: string;
+  command: string;
+  label: string;
+  kind: CronKind;
+  name?: string;
+  action?: string;
+  path?: string;
+  managed_by?: string;
+};
+export type DeviceTasks = {
+  read_at: string;
+  cron: CronTask[];
+  cron_service: { present: boolean; enabled: boolean; running: boolean; clock: string };
+  startup: { exists: boolean; size: number; hash: string };
+  scripts: string[];
+  // set only by a live read
+  cron_raw?: string;
+  cron_hash?: string;
+};
+export type CronChange = {
+  op: "add" | "update" | "delete" | "raw";
+  id?: string;
+  schedule?: string;
+  kind?: CronKind;
+  name?: string;
+  action?: string;
+  path?: string;
+  command?: string;
+  label?: string;
+  raw?: string;
+  expect_hash?: string;
+  confirm_name?: string;
+  ack_risks?: boolean;
+};

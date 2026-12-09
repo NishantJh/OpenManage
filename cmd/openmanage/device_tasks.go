@@ -283,6 +283,11 @@ func startupRisks(text string, boot bool) []string {
 	return out
 }
 
+// riskMessage is the one-string form of a risk list, because the page shows only the error text.
+func riskMessage(lead string, risks []string) string {
+	return lead + " " + strings.Join(risks, " ") + " Tick the box to go ahead."
+}
+
 // ---- crontab parsing and editing ----------------------------------------------------------
 
 type cronEntry struct {
@@ -808,7 +813,7 @@ func (a *app) changeDeviceCron(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(risks) > 0 && !in.AckRisks {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": "this can lock you out of the device; tick the box to confirm", "risks": risks})
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": riskMessage("This can lock you out of the device.", risks), "risks": risks})
 		return
 	}
 	act := "tasks"
@@ -952,7 +957,7 @@ func (a *app) changeStartupScript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if risks := startupRisks(in.Content, true); len(risks) > 0 && !in.AckRisks {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": "this can stop the device starting or lock you out; tick the box to confirm", "risks": risks})
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": riskMessage("This can stop the device starting or lock you out.", risks), "risks": risks})
 		return
 	}
 	act, desc := "startup", "edited the startup script (rc.local), "+strconv.Itoa(len(strings.Split(strings.TrimRight(in.Content, "\n"), "\n")))+" lines"

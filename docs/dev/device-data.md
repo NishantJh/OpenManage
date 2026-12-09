@@ -187,6 +187,7 @@ A bucket is an exact place, not a blob. An SSID read from a backup lands as "Wi-
 - Unknown packages are stored as raw sections under `other / uci section (device, package, section)`.
 - One ingest writes a device at a time (advisory lock). A read that began before the newest stored read is dropped.
 - Option names such as key, psk, token and passphrase count as secret and are never stored readable.
+- Status and L20 reads store volatile `device` records with no change rows: `service`, and for Scheduled tasks and Startup `cron_job` (schedule, kind, masked command, label, id), `cron_service` (present, enabled, running, device clock), `startup_script` (exists, size, hash; the text of `/etc/rc.local` and the live crontab are never stored) and `task_script` (executable files in `/root`, `/usr/local/bin`, `/etc/scripts`, `/opt`). Reader: `GET /api/devices/{id}/tasks`.
 
 ### 10.2 Login data
 
