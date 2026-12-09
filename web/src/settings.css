@@ -1029,6 +1029,6 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-.port-forwarding-page .plain-list .tools {
+.port-router-row {
   justify-content: space-between;
 }
