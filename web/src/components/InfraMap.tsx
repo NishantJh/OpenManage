@@ -82,6 +82,7 @@ export default function InfraMap({
   clients,
   foreignName,
   linkEvents,
+  channels,
   loading,
   onRefresh,
 }: {
@@ -92,18 +93,20 @@ export default function InfraMap({
   clients: WifiClient[];
   foreignName?: string;
   linkEvents: LinkEvent[];
+  channels?: Record<string, { band: string; channel: string }[]>;
   loading: boolean;
   onRefresh: () => void;
 }) {
   const model = useMemo(
-    () => buildInfra({ devices, switches, links, usage, clients, foreignName }),
-    [devices, switches, links, usage, clients, foreignName],
+    () => buildInfra({ devices, switches, links, usage, clients, foreignName, channels }),
+    [devices, switches, links, usage, clients, foreignName, channels],
   );
   const [showFilters, setShowFilters] = useState(
     () => typeof window === "undefined" || window.innerWidth > 760,
   );
   const [showWan, setShowWan] = useState(true);
   const [showSsid, setShowSsid] = useState(false);
+  const [showChannel, setShowChannel] = useState(false);
   const [showVpn, setShowVpn] = useState(true);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [hiddenPorts, setHiddenPorts] = useState<Set<string>>(new Set());
@@ -200,13 +203,20 @@ export default function InfraMap({
   function clearFilters() {
     setShowWan(true);
     setShowSsid(false);
+    setShowChannel(false);
     setShowVpn(true);
     setCollapsed(new Set());
     setHiddenPorts(new Set());
     setQuery("");
   }
   const filtered =
-    !showWan || showSsid || !showVpn || collapsed.size > 0 || hiddenPorts.size > 0 || !!q;
+    !showWan ||
+    showSsid ||
+    showChannel ||
+    !showVpn ||
+    collapsed.size > 0 ||
+    hiddenPorts.size > 0 ||
+    !!q;
 
   function download() {
     const svg = svgRef.current;
@@ -331,10 +341,15 @@ export default function InfraMap({
         {showFilters && (
           <aside className="infra-side" aria-label="Map filters">
             <Checkbox checked={showWan} onChange={setShowWan} label="Show internet traffic" />
-            {model.hasSsid && (
+            {(model.hasSsid || model.hasChannel) && (
               <section>
                 <h4>Labels</h4>
-                <Checkbox checked={showSsid} onChange={setShowSsid} label="Wi-Fi name (SSID)" />
+                {model.hasSsid && (
+                  <Checkbox checked={showSsid} onChange={setShowSsid} label="Wi-Fi name (SSID)" />
+                )}
+                {model.hasChannel && (
+                  <Checkbox checked={showChannel} onChange={setShowChannel} label="Channel" />
+                )}
               </section>
             )}
             {model.hasVpn && (
@@ -469,6 +484,10 @@ export default function InfraMap({
                 const dim = !!q && !lit;
                 const open = n.deviceId ? () => navigate("/devices/" + n.deviceId) : undefined;
                 const lines = [...n.lines];
+                if (showChannel && n.channel)
+                  lines.unshift(
+                    /^\d/.test(n.channel) ? `Channel ${n.channel}` : `Channel: ${n.channel}`,
+                  );
                 if (showSsid && n.ssid) lines.unshift(clip(n.ssid, 22));
                 return (
                   <g

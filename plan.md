@@ -195,7 +195,7 @@ Scope: what is connected to what, ask cards, probe, path test. User page: [featu
 
 - Status: Built C0-C9, C3p, and N3 (Check connections).
 - Open: refresh after add shows "Unreadable" until Refresh (suite F-1).
-- Infrastructure view (I1 built, lab run open): Topology card tab, left to right tree with filters, toolbar, port grid. Design: design/connections.md section 9. I2 built: WAN port speed, Tailscale and other tunnels, saved link-change log (migration 117). Open: containers, provider name, channel label, I3 lab UI run.
+- Infrastructure view (I1 built, lab run open): Topology card tab, left to right tree with filters, toolbar, port grid. Design: design/connections.md section 9. I2 built: WAN port speed, Tailscale and other tunnels, saved link-change log (migration 117). Channel label built. Open: containers, provider name, I3 lab UI run.
 
 ## 23. Map
 

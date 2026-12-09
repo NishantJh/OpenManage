@@ -200,3 +200,25 @@ describe("wan ports and tunnels from the store", () => {
     ]);
   });
 });
+
+describe("channel label", () => {
+  it("attaches the stored channel to the radio of the same band", () => {
+    const r = dev({});
+    const m = buildInfra({
+      devices: [r],
+      switches: [],
+      links: [],
+      usage: [wifiTile("r1", "Home · 5 GHz", 2), wifiTile("r1", "Home · 2.4 GHz", 1)],
+      clients: [],
+      channels: {
+        r1: [
+          { band: "5 GHz", channel: "36" },
+          { band: "2.4 GHz", channel: "Auto" },
+        ],
+      },
+    });
+    const radios = m.root.children.filter((c) => c.kind === "radio");
+    expect(radios.map((c) => c.channel)).toEqual(["Auto", "36"]);
+    expect(m.hasChannel).toBe(true);
+  });
+});

@@ -8,6 +8,7 @@ import { navigate } from "../nav";
 import { connectionLook, linkLookWord, switchNodeID } from "../topologyGraph";
 import type {
   ConnectionLink,
+  DeviceSettings,
   LinkEvent,
   NetworkPort,
   NetworkSwitch,
@@ -34,6 +35,7 @@ import {
 } from "./ui";
 import NetworkTopologyGraph from "./NetworkTopologyGraph";
 import InfraMap from "./InfraMap";
+import { deviceRadios } from "./deviceRadios";
 import ConnectionAskCard from "./ConnectionAskCard";
 import {
   CheckConnectionsButton,
@@ -220,6 +222,7 @@ export default function NetworkTopologyPage({
   const sharedLinks = networkState.state?.links;
   const usage: UsageInterface[] = useSharedUsage()?.interfaces ?? [];
   const [linkEvents, setLinkEvents] = useState<LinkEvent[]>([]);
+  const [channels, setChannels] = useState<Record<string, { band: string; channel: string }[]>>({});
   const [mapView, setMapView] = useState<"topology" | "infra">("topology");
   const [switchError, setSwitchError] = useState("");
   const [switchBusy, setSwitchBusy] = useState(false);
@@ -408,6 +411,34 @@ export default function NetworkTopologyPage({
         : t,
     );
   }
+  // Radio channels come from each device's stored settings (no device is contacted). Read only
+  // when the Infrastructure tab is open, at most 12 devices.
+  useEffect(() => {
+    if (mapView !== "infra" || !topology) return;
+    let live = true;
+    void Promise.all(
+      topology.devices.slice(0, 12).map((d) =>
+        apiJSON<DeviceSettings>(
+          "/api/devices/" + encodeURIComponent(d.device_id) + "/settings",
+          "GET",
+        )
+          .then(
+            (s) =>
+              [
+                d.device_id,
+                deviceRadios(s).map((r) => ({ band: r.bandLabel, channel: r.channel })),
+              ] as const,
+          )
+          .catch(() => null),
+      ),
+    ).then((rows) => {
+      if (!live) return;
+      setChannels(Object.fromEntries(rows.filter((r) => r !== null)));
+    });
+    return () => {
+      live = false;
+    };
+  }, [mapView, topology]);
   useEffect(() => {
     void load();
     void loadSwitches();
@@ -578,6 +609,7 @@ export default function NetworkTopologyPage({
               clients={clients}
               foreignName={apOnly ? "Your router" : undefined}
               linkEvents={linkEvents}
+              channels={channels}
               loading={loading}
               onRefresh={() => void load(true)}
             />

@@ -28,6 +28,8 @@ export type InfraNode = {
   tier?: SpeedTier;
   // Wi-Fi names on a radio, shown when the SSID label is on.
   ssid?: string;
+  // Stored channel of a radio, shown when the Channel label is on.
+  channel?: string;
   look?: LinkLook;
   children: InfraNode[];
   search: string;
@@ -55,6 +57,7 @@ export type InfraModel = {
   online: number;
   hasVpn: boolean;
   hasSsid: boolean;
+  hasChannel: boolean;
 };
 
 export type InfraInput = {
@@ -63,6 +66,8 @@ export type InfraInput = {
   links: ConnectionLink[];
   usage: UsageInterface[];
   clients: WifiClient[];
+  // Stored radio channels per device id: band label ("5 GHz") and channel ("36" or "Auto").
+  channels?: Record<string, { band: string; channel: string }[]>;
   // Name for the root when no device has the router role (AP-only networks).
   foreignName?: string;
 };
@@ -154,7 +159,7 @@ function radiosOf(deviceId: string, usage: UsageInterface[], clients: WifiClient
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
-function radioNode(deviceId: string, r: Radio, key: string): InfraNode {
+function radioNode(deviceId: string, r: Radio, key: string, channel?: string): InfraNode {
   return {
     id: `${key}:radio:${r.band}`,
     kind: "radio",
@@ -163,6 +168,7 @@ function radioNode(deviceId: string, r: Radio, key: string): InfraNode {
     children: [],
     deviceId,
     ssid: r.ssids.join(", "),
+    channel,
     search: `${r.band} ${r.ssids.join(" ")} wi-fi`.toLowerCase(),
   };
 }
@@ -198,7 +204,10 @@ export function buildInfra(input: InfraInput): InfraModel {
   };
 
   function wifiBranches(d: NetworkDevice, key: string) {
-    return radiosOf(d.device_id, usage, clients).map((r) => radioNode(d.device_id, r, key));
+    const stored = input.channels?.[d.device_id] ?? [];
+    return radiosOf(d.device_id, usage, clients).map((r) =>
+      radioNode(d.device_id, r, key, stored.find((c) => c.band === r.band)?.channel),
+    );
   }
 
   function childNodes(parentKey: string, portName: string | null, portSpeed: number | undefined) {
@@ -394,7 +403,8 @@ export function buildInfra(input: InfraInput): InfraModel {
       `${router?.device_name ?? input.foreignName ?? ""} ${router?.address ?? ""}`.toLowerCase(),
   };
   const hasSsid = flatten(root).some((n) => n.kind === "radio" && !!n.ssid);
-  return { wans, root, tiles, online, hasVpn, hasSsid };
+  const hasChannel = flatten(root).some((n) => n.kind === "radio" && !!n.channel);
+  return { wans, root, tiles, online, hasVpn, hasSsid, hasChannel };
 }
 
 export function flatten(node: InfraNode): InfraNode[] {
