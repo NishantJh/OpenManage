@@ -4,6 +4,7 @@ import {
   Download,
   Expand,
   Globe,
+  Plus,
   Radio,
   RefreshCw,
   Search,
@@ -19,7 +20,9 @@ import type {
   WifiClient,
 } from "../../types";
 import { buildInfra, describeLinkEvent, flatten, type InfraNode } from "../../infraModel";
-import { Button, Modal, Segmented, Select, TextInput, useToast } from "../ui";
+import { apiJSON } from "../../api";
+import type { NetworkSwitch as Sw } from "../../types";
+import { Button, Field, Modal, Segmented, Select, TextInput, useToast } from "../ui";
 import { clearConnectionLink, saveConnectionLink, toLinkInput } from "../../connectionsApi";
 import { buildMove, moveTargets, parseNodeId } from "../../infraMove";
 import { DndContext, useDndState } from "./dnd";
@@ -70,6 +73,11 @@ export default function InfraBoard({
   const toast = useToast();
   const [moving, setMoving] = useState<string | null>(null);
   const [pick, setPick] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [swName, setSwName] = useState("");
+  const [swPorts, setSwPorts] = useState("");
+  const [swWhere, setSwWhere] = useState("");
+  const [swBusy, setSwBusy] = useState(false);
   const model = useMemo(
     () => buildInfra({ devices, switches, links, usage, clients, foreignName, channels }),
     [devices, switches, links, usage, clients, foreignName, channels],
@@ -197,6 +205,45 @@ export default function InfraBoard({
     },
     canEdit && !!onLinksChanged,
   );
+  // Where a new unmanaged switch can plug in: a router port, or another switch or access point.
+  const switchSpots = [
+    ...model.root.children
+      .filter((b) => b.kind === "port")
+      .map((b) => ({ id: b.id, label: `${model.root.title}: ${b.title}` })),
+    ...all
+      .filter((n) => n.kind === "switch" || n.kind === "ap")
+      .map((n) => ({ id: n.id, label: n.title })),
+  ];
+  async function addSwitch() {
+    if (!swName.trim() || !swWhere) return;
+    setSwBusy(true);
+    let created: Sw | null = null;
+    try {
+      created = await apiJSON<Sw>(
+        "/api/network/switches",
+        "POST",
+        { name: swName.trim(), address: "", port_count: Number(swPorts) || 0, notes: "" },
+        "Could not add the switch",
+      );
+      const input = buildMove(model, `switch:${created.id}`, swWhere, undefined);
+      if (!input) throw new Error("Could not place the switch");
+      await saveConnectionLink(input);
+      await onLinksChanged?.();
+      toast(`Added ${swName.trim()}. Drag devices onto it.`, "ok");
+      setAdding(false);
+      setSwName("");
+      setSwPorts("");
+      setSwWhere("");
+    } catch (e) {
+      if (created)
+        await apiJSON<unknown>(`/api/network/switches/${created.id}`, "DELETE").catch(
+          () => undefined,
+        );
+      toast(e instanceof Error ? e.message : "Could not add the switch", "bad");
+    } finally {
+      setSwBusy(false);
+    }
+  }
   const targets = moving ? moveTargets(model, moving) : [];
   const movingName = all.find((n) => n.id === moving)?.title ?? "";
 
@@ -244,6 +291,16 @@ export default function InfraBoard({
         <Button size="sm" variant="secondary" icon={<Download size={14} />} onClick={exportText}>
           Export
         </Button>
+        {dnd.canEdit && (
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<Plus size={14} />}
+            onClick={() => setAdding(true)}
+          >
+            Add switch
+          </Button>
+        )}
         <Button size="sm" variant="secondary" icon={<Expand size={14} />} onClick={fullscreen}>
           Full screen
         </Button>
@@ -274,6 +331,48 @@ export default function InfraBoard({
           {narrow ? "Tap Move on a card" : "Drag a card onto a port or a switch"} to fix a wrong
           connection. OpenManage remembers it; no device changes.
         </p>
+      )}
+      {adding && (
+        <Modal title="Add a switch" onClose={() => setAdding(false)}>
+          <div className="ui-stack">
+            <p className="muted">
+              For a switch OpenManage cannot log in to. Nothing is changed on it. Then drag devices
+              onto it.
+            </p>
+            <Field label="Switch name" help="A name you will recognise, e.g. Hall switch.">
+              <TextInput
+                value={swName}
+                maxLength={64}
+                ariaLabel="Switch name"
+                placeholder="e.g. Hall switch"
+                onChange={setSwName}
+              />
+            </Field>
+            <Field label="Number of ports (optional)">
+              <TextInput value={swPorts} ariaLabel="Number of ports" onChange={setSwPorts} />
+            </Field>
+            <Select
+              label="Plugged into"
+              value={swWhere}
+              onChange={setSwWhere}
+              options={[
+                { value: "", label: "Pick a port or device" },
+                ...switchSpots.map((t) => ({ value: t.id, label: t.label })),
+              ]}
+            />
+            <div className="ui-confirm-actions">
+              <Button onClick={() => setAdding(false)}>Cancel</Button>
+              <Button
+                variant="primary"
+                busy={swBusy}
+                disabled={!swName.trim() || !swWhere}
+                onClick={() => void addSwitch()}
+              >
+                Add switch
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
       {moving && (
         <Modal title={`Move ${movingName}`} onClose={() => setMoving(null)}>
