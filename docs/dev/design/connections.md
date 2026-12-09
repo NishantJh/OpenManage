@@ -124,3 +124,17 @@ Limits: switches the router cannot query have no FDB, so the switch port still c
 - Words, not numbers, on the graph and in cards.
 - Switches are picked from the inventory, never typed. Switch names are unique case-insensitively.
 - The probe never writes confirmed rows.
+
+## 9 Infrastructure view
+
+- Two drawings of the same store data, switched by **Board | Tree** (phones always get the Board). Reference image was inspiration only; the look is OpenManage's own.
+  - **Board**: Internet pills (second WAN dashed), the router as a card with a strip of plugs (icon, speed LED, device count), one lane under each port, radio and tunnel with nested devices.
+  - **Tree**: the router is a faceplate on the left with one plug and socket per port, radio and tunnel. Lines run from each socket to what is behind it, left to right. Shrunk to fit (not below 70%), then scrolls.
+- Code: `web/src/infraModel.ts` (pure `buildInfra`), `web/src/infraFace.ts` (pure faceplate layout), `web/src/components/infra/` (`InfraBoard` toolbar and filters, `BoardView`, `TreeView`, `board.css`). Tab on the Topology card in `NetworkTopology.tsx`. Mockups: designs/ui-v3/topology-infra/mockup/.
+- Reads only the store feeds the Topology graph already uses. No SSH. Root is the router, or the unmanaged router in AP-only mode. WANs come from interfaces named wan* or with a WAN protocol; the IPv6 twin is dropped. A WAN is "not connected" when its port is down. A device or switch hangs under the port its saved link names; a link with no known port goes under "Other connections". Port colour: orange under 1 GbE, blue 1 GbE, green above, grey down. "device can do X": the managed device behind a port has a faster port than the cable negotiated.
+- Filters: Internet, VPN tunnels, Wi-Fi names, Channels, find, collapse or expand all, clear filters. Export saves a plain-text outline. Full screen.
+- Backend: topology devices carry `wan_ports` (observed Ethernet ports a network interface uses that are not LAN bridge members; read-only, the VLAN plan ignores them) and `vpn_ifaces` (observed `tailscale*`, `wg*`, `tun*/tap*`, `zt*`).
+- Link-change log: table `port_link_events` (migration 117). `ingestPortObservation` diffs the new read against the stored one and writes one row per wired port that went up, down or changed speed; the first read is a baseline. Kept 30 days, 200 per device. `GET /api/network/link-events` returns the newest 50. Changes are only seen when a read happens.
+- Channel label: stored settings of each device (`/api/devices/{id}/settings`, no SSH, at most 12 devices, only while the tab is open), mapped with `deviceRadios` to the radio of the same band.
+- Port icons: one `PortIcon` (`components/ui/PortIcon.tsx`) for every port display: Ethernet jack, Internet port, radio, tunnel, switch, USB, internal. Same job, same icon.
+- Known gaps: containers and provider name (no stored source). Drag to correct a link is the next slice (writes `setLink`, "You set this").

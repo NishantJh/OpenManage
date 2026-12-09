@@ -147,7 +147,7 @@ Every fact OpenManage learns goes into a bucket. Nothing is read and dropped. A 
 | Facts | Model, board, release, MACs, radios, ports, packages, offload engines (`system / offload`, NO0) | `device_facts`, `device_records`, `device_port_counts` | Status poll, firmware inventory, installs, adopt |
 | Status | Online, health, uptime, memory, storage (logs never stored) | `devices`, `monitoring_checks` | Status poll, health button |
 | Observations | Leases, neighbours, bridge FDB, port link state, routes | `addresses / *`, `device_observations` (**planned**) | Client poll, topology reads, VLAN reads |
-| Links | What plugs into what. "I don't know" snoozes are `attention_dismissals` (7 days). | `network_links`, `network_link_evidence`, `attention_dismissals` | Wiring, topology poll and resolver, port probe |
+| Links | What plugs into what; port link changes (`port_link_events`, 30 days). "I don't know" snoozes are `attention_dismissals` (7 days). | `network_links`, `network_link_evidence`, `attention_dismissals` | Wiring, topology poll and resolver, port probe |
 | Clients | Wi-Fi clients, signal, roams, rooms, link rates and retries. MAC is sealed. | `wifi_clients`, `wifi_client_state`, `wifi_client_events`, `wifi_signal_hourly`, `wifi_room_stays` | Client poll, room calibration |
 | Radio environment | Channel scans, neighbour APs, DFS state, radar events, Map readings | `wifi_channel_state`, `wifi / neighbour AP`, `wifi / radar event`, `wifi / own BSSID`. `regdb_releases` is **planned**. | Auto channel read, Map AP signal read |
 | Traffic | Byte counters per interface, device and client | `usage_*` | Usage poll |

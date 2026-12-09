@@ -1932,6 +1932,13 @@ export type NetworkDevice = {
   uplink_port: string;
   uplink_local_port: string;
   ports: NetworkPort[];
+  /** Internet ports that are not LAN bridge members. Read-only. */
+  wan_ports?: NetworkPort[];
+  vpn_ifaces?: {
+    name: string;
+    kind: "wireguard" | "tailscale" | "openvpn" | "zerotier";
+    up: boolean;
+  }[];
   vlans: NetworkVLAN[];
   networks: NetworkIface[];
   warnings?: string[];
@@ -1945,6 +1952,16 @@ export type NetworkLink = {
   kind: "wired" | "wifi" | "unknown";
   mac_hint?: string;
   note?: string;
+};
+export type LinkEvent = {
+  device_id: string;
+  device_name: string;
+  port: string;
+  up: boolean;
+  speed_mbps?: number;
+  prev_up: boolean;
+  prev_speed_mbps?: number;
+  at: string;
 };
 export type NetworkTopology = {
   checked_at: string;

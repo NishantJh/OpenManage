@@ -8830,6 +8830,32 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     }
     return [404, { error: "Not available in the demo" }];
   }
+  if (p === "/api/network/link-events")
+    return [
+      200,
+      {
+        events: [
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            port: "lan2",
+            up: true,
+            speed_mbps: 100,
+            prev_up: false,
+            at: new Date(Date.now() - 36e5).toISOString(),
+          },
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            port: "lan2",
+            up: false,
+            prev_up: true,
+            prev_speed_mbps: 100,
+            at: new Date(Date.now() - 36e5 - 7000).toISOString(),
+          },
+        ],
+      },
+    ];
   if (p === "/api/network/topology" || p === "/api/network/topology/refresh")
     return [
       200,
@@ -8844,9 +8870,23 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             status: "ready",
             release: "24.10.4",
             switch: "dsa",
-            ports: [{ name: "lan1", kind: "ethernet", present: true, up: true, speed_mbps: 1000 }],
+            ports: [
+              { name: "lan1", kind: "ethernet", present: true, up: true, speed_mbps: 1000 },
+              { name: "lan2", kind: "ethernet", present: true, up: true, speed_mbps: 100 },
+              { name: "lan3", kind: "ethernet", present: true, up: true, speed_mbps: 2500 },
+              { name: "lan4", kind: "ethernet", present: true, up: false },
+            ],
+            wan_ports: [
+              { name: "wan", kind: "ethernet", present: true, up: true, speed_mbps: 2500 },
+            ],
+            vpn_ifaces: [{ name: "tailscale0", kind: "tailscale", up: true }],
             vlans: [],
-            networks: [],
+            networks: [
+              { name: "wan", proto: "dhcp", device: "wan", disabled: false },
+              { name: "wan6", proto: "dhcpv6", device: "wan", disabled: false },
+              { name: "wan2", proto: "dhcp", device: "lan4", disabled: false },
+              { name: "wg0", proto: "wireguard", disabled: false },
+            ],
             uplink_kind: "auto",
             uplink_name: "",
             uplink_port: "",

@@ -350,11 +350,17 @@ type vlanTopologyDevice struct {
 	UplinkPort      string             `json:"uplink_port"`
 	UplinkLocalPort string             `json:"uplink_local_port"`
 	Ports           []vlanTopologyPort `json:"ports"`
-	VLANs           []deviceVLAN       `json:"vlans"`
-	Networks        []vlanNetwork      `json:"networks"`
-	Warnings        []string           `json:"warnings,omitempty"`
-	ReadAt          *time.Time         `json:"read_at,omitempty"` // when the stored data was read from the device
-	Offline         bool               `json:"offline,omitempty"` // device is offline now; the page shows its last known state
+	// WANPorts are physical ports a network interface uses that are not LAN bridge members
+	// (the Internet port). Read-only: the VLAN plan never touches them.
+	WANPorts []vlanTopologyPort `json:"wan_ports,omitempty"`
+	// VPNIfaces are observed tunnel interfaces (WireGuard, Tailscale, OpenVPN, ZeroTier) with
+	// their state, so the Infrastructure view can draw a tunnel UCI does not describe.
+	VPNIfaces []vlanTopologyVPN `json:"vpn_ifaces,omitempty"`
+	VLANs     []deviceVLAN      `json:"vlans"`
+	Networks  []vlanNetwork     `json:"networks"`
+	Warnings  []string          `json:"warnings,omitempty"`
+	ReadAt    *time.Time        `json:"read_at,omitempty"` // when the stored data was read from the device
+	Offline   bool              `json:"offline,omitempty"` // device is offline now; the page shows its last known state
 }
 
 type vlanTopologyLink struct {
@@ -474,6 +480,8 @@ func buildVLANTopologyDevice(in vlanDeviceInput) vlanTopologyDevice {
 		d.Networks = d.Networks[:vlanMaxNetworks]
 	}
 	d.Ports = buildVLANTopologyPorts(in)
+	d.WANPorts = buildWANPorts(in, d.Ports)
+	d.VPNIfaces = buildVPNIfaces(in)
 
 	switch {
 	case d.Switch == "swconfig":
@@ -534,6 +542,65 @@ func buildVLANTopologyPorts(in vlanDeviceInput) []vlanTopologyPort {
 			}
 		}
 		out = append(out, p)
+	}
+	return out
+}
+
+type vlanTopologyVPN struct {
+	Name string `json:"name"`
+	Kind string `json:"kind"` // wireguard, tailscale, openvpn, zerotier
+	Up   bool   `json:"up"`
+}
+
+var vpnIfacePatterns = []struct {
+	prefix, kind string
+}{{"tailscale", "tailscale"}, {"wg", "wireguard"}, {"tun", "openvpn"}, {"tap", "openvpn"}, {"zt", "zerotier"}}
+
+// buildVPNIfaces names observed tunnel interfaces by their well-known kernel name prefix.
+func buildVPNIfaces(in vlanDeviceInput) []vlanTopologyVPN {
+	var out []vlanTopologyVPN
+	for name, link := range in.Obs.Links {
+		for _, pat := range vpnIfacePatterns {
+			if strings.HasPrefix(name, pat.prefix) {
+				// operstate of a tunnel is often "unknown" while it works, so the read maps
+				// that to down; the view shows the tunnel without claiming it is online.
+				out = append(out, vlanTopologyVPN{Name: name, Kind: pat.kind, Up: link.Up})
+				break
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	if len(out) > 8 {
+		out = out[:8]
+	}
+	return out
+}
+
+// buildWANPorts lists observed Ethernet ports that a network interface uses as its device but
+// that are not LAN bridge members, so the Internet port shows its link state and speed. It
+// reads only stored observations and the parsed network config; it never guesses a port name.
+func buildWANPorts(in vlanDeviceInput, lan []vlanTopologyPort) []vlanTopologyPort {
+	inLAN := map[string]bool{}
+	for _, p := range lan {
+		inLAN[p.Name] = true
+	}
+	seen := map[string]bool{}
+	var out []vlanTopologyPort
+	for _, n := range in.Cfg.Networks {
+		name := n.Device
+		if name == "" || inLAN[name] || seen[name] || name == in.Cfg.Bridge || n.Proto == "none" {
+			continue
+		}
+		kind := in.Obs.Kinds[name]
+		if kind != "ethernet" {
+			continue
+		}
+		link, present := in.Obs.Links[name]
+		seen[name] = true
+		out = append(out, vlanTopologyPort{Name: name, Kind: kind, Present: present, Up: present && link.Up, SpeedMbps: link.SpeedMbps, Label: in.PortLabels[name]})
+		if len(out) >= 8 {
+			break
+		}
 	}
 	return out
 }

@@ -572,6 +572,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	}
 	handle("GET /api/network/topology", a.getNetworkTopology)
 	handle("POST /api/network/topology/refresh", a.refreshNetworkTopology)
+	handle("GET /api/network/link-events", a.listLinkEvents)
 	handleLong("POST /api/network/probe", 2*time.Minute, a.runPortProbe)
 	handle("GET /api/network/links", a.listNetworkLinks)
 	handle("GET /api/connections/asks", a.listConnectionAsks)

@@ -1,5 +1,5 @@
-import { Button } from "../ui";
-import { Cable, EthernetPort, Pencil, Wifi } from "lucide-react";
+import { Button, PortIcon } from "../ui";
+import { Pencil } from "lucide-react";
 
 export type PortKind = "ethernet" | "wan" | "uplink" | "radio";
 export type PortStatus = "connected" | "nolink" | "unread";
@@ -33,11 +33,10 @@ export default function PortCard({
   editName?: string;
   onEdit?: () => void;
 }) {
-  const Icon = kind === "radio" ? Wifi : kind === "wan" || kind === "uplink" ? Cable : EthernetPort;
   const body = (
     <>
       <span className="port-card-head">
-        <Icon size={18} aria-hidden="true" />
+        <PortIcon kind={kind} size={18} />
         <span>{label}</span>
         {onEdit && <Pencil size={14} className="port-edit-icon" aria-hidden="true" />}
       </span>
