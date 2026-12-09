@@ -26,3 +26,5 @@ Join access points into one Wi-Fi group over the air, for rooms a cable cannot r
 - Clients reconnect briefly when the mesh is applied. SSIDs and passwords are not changed.
 
 Design notes: ../dev/design/one-button-setup.md
+
+A router is never listed as a mesh member; only access points join.

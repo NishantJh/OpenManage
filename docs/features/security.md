@@ -30,3 +30,4 @@ OpenManage protects your devices and your data from the start. You turn on only 
 - To report a security problem, open a private security advisory on the GitHub repository. Do not open a public issue first. See the [security policy](../../SECURITY.md).
 
 Design notes: ../operations.md#protect-the-encryption-key
+- Activity shows one row per change: preparing a settings change is not listed, only the applied or rolled-back result.

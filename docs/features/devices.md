@@ -37,3 +37,4 @@ If a check cannot run, the card **Needs you** on Home says which check and why. 
 - Clients are never disconnected unless you opt in.
 
 Design notes: ../dev/device-data.md
+- **Status** and **Tools** tabs are Expert mode only. In Simple mode a direct link shows a note with **Switch to Expert**. A **Degraded** device says its read-only checks failed; run a check for details.
