@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiJSON } from "../api";
 import type { DeviceService, DeviceStatusSnapshot, DeviceTasks } from "../types";
 import {
@@ -37,6 +37,7 @@ export default function StartupCard({
   const [editor, setEditor] = useState<{ text: string; hash: string } | null>(null);
   const { confirm, dialog } = useConfirm();
 
+  const autoRead = useRef("");
   useEffect(() => {
     let live = true;
     apiJSON<DeviceStatusSnapshot>(base + "/status", "GET", undefined, "Could not load services")
@@ -44,6 +45,12 @@ export default function StartupCard({
         if (!live) return;
         setServices(d.services ?? []);
         setReadAt(d.read_at);
+        // Nothing stored yet: read the device once, so the list is not empty until someone
+        // finds Status. Reading changes nothing on the device.
+        if ((d.services ?? []).length === 0 && role !== "readonly" && autoRead.current !== base) {
+          autoRead.current = base;
+          void readAllRef.current();
+        }
       })
       .catch(() => live && setServices([]));
     apiJSON<DeviceTasks>(base + "/tasks", "GET", undefined, "Could not load the startup script")
@@ -54,6 +61,7 @@ export default function StartupCard({
     };
   }, [base]);
 
+  const readAllRef = useRef<() => Promise<void>>(async () => {});
   async function readAll() {
     setBusy("read");
     setError("");
@@ -76,6 +84,8 @@ export default function StartupCard({
       setBusy("");
     }
   }
+
+  readAllRef.current = readAll;
 
   async function toggle(s: DeviceService) {
     const action = s.enabled ? "disable" : "enable";
@@ -180,7 +190,13 @@ export default function StartupCard({
                               disabled={busy !== ""}
                               onClick={() => void toggle(r)}
                             >
-                              {r.enabled ? "Turn off at boot" : "Start at boot"}
+                              {busy === r.name
+                                ? r.enabled
+                                  ? "Turning off…"
+                                  : "Turning on…"
+                                : r.enabled
+                                  ? "Turn off at boot"
+                                  : "Start at boot"}
                             </Button>
                           ),
                       },
