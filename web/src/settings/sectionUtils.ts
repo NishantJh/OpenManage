@@ -93,6 +93,10 @@ export function validateSectionOption(opt: CatalogOption, raw: string): string {
         return `${opt.label} has an unsupported choice`;
       }
       return "";
+    case "key":
+      if (!/^[A-Za-z0-9+/]{43}=$/.test(v))
+        return `${opt.label} must be the 44-character key the other end shows`;
+      return "";
     default:
       if (!plainTextPattern.test(v)) return `${opt.label} contains unsupported characters`;
       return "";

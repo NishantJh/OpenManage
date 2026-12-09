@@ -46,7 +46,10 @@ var serviceActionOperation = operation{
 		`case "$n" in ""|*[!A-Za-z0-9._-]*|.*) exit 2 ;; esac; ` +
 		`case "$a" in start|stop|restart|reload|enable|disable) ;; *) exit 2 ;; esac; ` +
 		`f="/etc/init.d/$n"; [ -f "$f" ] && [ -x "$f" ] || exit 3; ` +
-		`head -n 1 "$f" 2>/dev/null | grep -q rc.common || exit 3; "$f" "$a" 2>&1; echo "exit=$?"`,
+		`head -n 1 "$f" 2>/dev/null | grep -q rc.common || exit 3; ` +
+		// Output goes to a file, not the SSH pipe: a service that leaves a helper running
+		// (firewall start) would hold the pipe open and make this wait until the timeout.
+		`t=$(mktemp /tmp/om-svc.XXXXXX) || exit 4; "$f" "$a" >"$t" 2>&1 </dev/null; c=$?; head -c 1500 "$t"; rm -f "$t"; echo "exit=$c"`,
 }
 
 var serviceNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)

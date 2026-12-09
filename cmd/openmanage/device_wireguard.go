@@ -189,10 +189,19 @@ func (a *app) makeWireGuardKey(w http.ResponseWriter, r *http.Request) {
 
 const wireGuardPackage = "wireguard-tools"
 
+// wireGuardBringUp runs after the install. A tunnel made before the tools were there stays
+// down because netifd had no protocol handler for it. Reload the network config (it only
+// touches changed interfaces), then bring up each wireguard interface that is enabled and not
+// up. The list comes from the device's own config, never from the browser.
+const wireGuardBringUp = ` ; ubus call network reload >/dev/null 2>&1; sleep 2; ` +
+	`for i in $(uci -q show network | sed -n "s/^network\.\([A-Za-z0-9_]*\)\.proto='wireguard'$/\1/p"); do ` +
+	`[ "$(uci -q get network.$i.disabled)" = 1 ] && continue; [ "$(uci -q get network.$i.auto)" = 0 ] && continue; ` +
+	`ifstatus "$i" 2>/dev/null | grep -q '"up": true' || ifup "$i" >/dev/null 2>&1; done; true`
+
 // opWireGuardInstall installs only wireguard-tools from the device's own feeds. The name is a
 // constant, never from the browser.
 var opWireGuardInstall = packageOperation("wireguard_install", "Install wireguard-tools",
-	`(opkg update >/dev/null 2>&1; opkg install `+wireGuardPackage+` 2>&1) || (apk update >/dev/null 2>&1; apk add `+wireGuardPackage+` 2>&1)`,
+	`(opkg update >/dev/null 2>&1; opkg install `+wireGuardPackage+` 2>&1) || (apk update >/dev/null 2>&1; apk add `+wireGuardPackage+` 2>&1)`+wireGuardBringUp,
 	packageInstallTTL)
 
 // installWireGuard serves POST /api/devices/{id}/wireguard/install. Installing a package is an

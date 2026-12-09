@@ -42,7 +42,14 @@ export function listSecretTargets(settings: DeviceSettings | null | undefined): 
     for (const s of pkgs[config]?.sections ?? []) {
       if (s.name.startsWith("@") || !s.name) continue;
       const has = (n: string) => s.options.some((o) => o.name === n);
-      for (const o of s.options) {
+      // A tunnel made in the app has no key yet; offer the key card for it too.
+      const missingWgKey =
+        config === "network" &&
+        s.type === "interface" &&
+        hasProto(s, "wireguard") &&
+        !has("private_key");
+      const opts = missingWgKey ? [...s.options, { name: "private_key", value: "" }] : s.options;
+      for (const o of opts) {
         const id = config + "." + o.name;
         const label = optionLabels[id];
         if (!label) continue;

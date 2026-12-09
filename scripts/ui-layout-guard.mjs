@@ -86,6 +86,7 @@ const extraPages = [
   ["addr-plan", "/addresses?tab=plan"],
   ["addr-auto", "/addresses?tab=auto"],
   ["device-settings", "/settings/d2"],
+  ["port-forwarding", "/port-forwarding"],
   ["device-settings-routes", "/settings/d2?page=routes"],
   ["device-settings-firewall", "/settings/d2?page=firewall"],
   ["device-settings-access", "/settings/d2?page=access"],
