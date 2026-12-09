@@ -150,3 +150,18 @@ export function panelSections(pageKey: string, fields: SettingField[]): PanelSec
     label: labels.indexOf(labels[index]) === index ? labels[index] : labels[index] + " · " + key,
   }));
 }
+
+// The catalog offers peer lists for wg0..wgN. Show one only when the device has that tunnel
+// or already has peers on it, so a page is not four empty cards. Other types always show.
+export function sectionHasContent(
+  type: string,
+  settings:
+    | { packages?: Record<string, { sections?: { name: string; type: string }[] }> }
+    | null
+    | undefined,
+): boolean {
+  const m = /^wireguard_(.+)$/.exec(type);
+  if (!m) return true;
+  const secs = settings?.packages?.network?.sections ?? [];
+  return secs.some((s) => s.type === type || (s.type === "interface" && s.name === m[1]));
+}
