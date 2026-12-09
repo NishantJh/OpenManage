@@ -853,6 +853,7 @@ export default function DeviceSettings({
                   "settings-menu-item" + (p.key === (current?.key ?? pageKey) ? " active" : "")
                 }
                 ariaCurrent={p.key === (current?.key ?? pageKey) ? "page" : undefined}
+                ariaLabel={p.label}
                 onClick={() => selectPage(p.key)}
               >
                 <Icon size={16} />

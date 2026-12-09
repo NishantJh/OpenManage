@@ -23,3 +23,5 @@ Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its
 - OpenManage cannot recover a device that has been bricked. Keep a recovery method for your hardware, such as a serial console or your router's recovery mode, before you upgrade.
 
 Design notes: ../dev/design/firmware.md
+- The release list on **Updates** puts the installed release first, then final releases, release candidates and snapshots, each named. Choosing the same release, an older one or a non-final one shows a warning.
+- **Create plan** refuses a device that runs a snapshot build, or has no firmware details yet, and says what to do; no draft is saved.
