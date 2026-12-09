@@ -773,8 +773,7 @@ export default function DevicePage({
                     }
                   >
                     <p className="muted">
-                      Use a cable if you can. Start a guided check to bridge this device over
-                      Wi-Fi.
+                      Use a cable if you can. Start a guided check to bridge this device over Wi-Fi.
                     </p>
                   </Card>
                 )}
