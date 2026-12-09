@@ -25,7 +25,7 @@ Additive VLAN design: discovery, plan, path test, router and AP apply, SSID mapp
 
 ### Core idea: additive only
 
-The LAN keeps its subnet, address, DHCP, SSIDs and untagged default role. One thing moves, once, when the first VLAN turns on filtering: `lan` goes from bare `br-lan` to `br-lan.1` (same address). On OpenWrt 25.12 an address left on bare `br-lan` stops answering once filtering is on. A bridge that already has `bridge-vlan` sections is not touched. A new VLAN is only added: tagged on device-to-device links, and as a new SSID or a chosen port. Removing what was added gives back the old network exactly.
+The LAN keeps its subnet, address, DHCP, SSIDs and untagged default role. One thing moves, once, when the first VLAN turns on filtering: `lan` goes from bare `br-lan` to `br-lan.1` (same address; a device that gets its address by DHCP keeps its lease because the old MAC is pinned with `macaddr`, and the plan is refused if that MAC is unknown). On OpenWrt 25.12 an address left on bare `br-lan` stops answering once filtering is on. A bridge that already has `bridge-vlan` sections is not touched. A new VLAN is only added: tagged on device-to-device links, and as a new SSID or a chosen port. Removing what was added gives back the old network exactly.
 
 ### Built steps
 

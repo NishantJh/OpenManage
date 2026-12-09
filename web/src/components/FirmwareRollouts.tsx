@@ -380,6 +380,16 @@ export default function FirmwareRollouts({
     }
   }
   const selected = detail;
+  // Plain reason the Create plan button is off, so the user knows the next step.
+  const createBlockReason = !enrolled.length
+    ? "Add devices before making an update plan."
+    : buildServerOff
+      ? "No releases to choose: the firmware build server is off. Turn it on in Settings > Firmware, then reopen this form."
+      : !version
+        ? "No stable release is available yet. Refresh, or check the firmware settings."
+        : !canaryID
+          ? "Choose the device to update first."
+          : "";
   const canStart = Boolean(
     canAdmin && selected?.status === "previewed" && qualification?.qualified,
   );
@@ -523,6 +533,7 @@ export default function FirmwareRollouts({
               >
                 {busy ? "Creating…" : "Create plan"}
               </Button>
+              {createBlockReason && <p className="muted">{createBlockReason}</p>}
             </div>
           </div>
         ) : (

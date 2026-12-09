@@ -51,6 +51,30 @@ var serviceActionOperation = operation{
 
 var serviceNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
+const (
+	serviceSettleReads = 5
+	serviceSettleWait  = 1200 * time.Millisecond
+)
+
+// serviceSettled reports whether the read-back shows what the action should have done.
+// Reload has no visible effect, so it settles at once.
+func serviceSettled(action string, s *statusService) bool {
+	if s == nil {
+		return true
+	}
+	switch action {
+	case "start", "restart":
+		return s.Running || s.Active
+	case "stop":
+		return !s.Running && !s.Active
+	case "enable":
+		return s.Enabled
+	case "disable":
+		return !s.Enabled
+	}
+	return true
+}
+
 var serviceActions = map[string]bool{"start": true, "stop": true, "restart": true, "reload": true, "enable": true, "disable": true}
 
 // Services that carry OpenManage's own link or keep the device booting. Nothing here may be
@@ -193,18 +217,42 @@ func (a *app) changeDeviceService(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "the device could not " + in.Action + " " + in.Name})
 		return
 	}
-	// Read the state back so the page shows what the device did, not what was asked.
+	// Read the state back so the page shows what the device did, not what was asked. A
+	// service takes a moment to settle (firewall start returns before its rules load), so read
+	// again until the state matches the action or the short wait runs out.
 	var service *statusService
-	if read := session.run(statusServicesOperation); read.Status == "ok" {
+	var latest []statusService
+	for try := 0; try < serviceSettleReads; try++ {
+		if try > 0 {
+			select {
+			case <-r.Context().Done():
+				try = serviceSettleReads
+			case <-time.After(serviceSettleWait):
+			}
+			if try >= serviceSettleReads {
+				break
+			}
+		}
+		read := session.run(statusServicesOperation)
+		if read.Status != "ok" {
+			continue
+		}
 		list := parseStatusServices(read.Output)
+		service = nil
 		for i := range list {
 			if list[i].Name == in.Name {
 				service = &list[i]
 			}
 		}
 		if len(list) > 0 {
-			_ = a.ingestStatusSnapshot(r.Context(), ingestSourceManual, deviceID, statusSnapshot{ReadAt: time.Now().UTC(), Services: list}, statusSections{Services: true})
+			latest = list
 		}
+		if serviceSettled(in.Action, service) {
+			break
+		}
+	}
+	if len(latest) > 0 {
+		_ = a.ingestStatusSnapshot(r.Context(), ingestSourceManual, deviceID, statusSnapshot{ReadAt: time.Now().UTC(), Services: latest}, statusSections{Services: true})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"name": in.Name, "action": in.Action, "service": service})
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -263,7 +264,7 @@ func settingsVersionsMatch(cfg uciConfig, key []byte, expected map[string]string
 }
 
 func readSettingFromConfig(cfg uciConfig, f settingField) (string, bool) {
-	sectionPath := f.Config + "." + f.Section
+	sectionPath := settingSectionPath(cfg, f)
 	typ, ok := cfg[sectionPath]
 	// "disabled" is one option on both a Wi-Fi network and a radio; setup switches radios on.
 	radioOnOff := f.Config == "wireless" && f.Option == "disabled" && typ == "wifi-device"
@@ -585,7 +586,7 @@ func buildConfigBatchItemsWithSections(cfg uciConfig, liveSections map[string][]
 		f, _ := settingsField(change.Setting)
 		oldValue, sectionExists := readSettingFromConfig(cfg, f)
 		if !sectionExists {
-			return nil, http.StatusConflict, "a selected setting is not available on this device"
+			return nil, http.StatusConflict, f.Label + " is not available on this device (its section or package is missing)"
 		}
 		if oldValue == change.Value {
 			return nil, http.StatusConflict, "one or more selected settings already have the requested value"
@@ -1387,4 +1388,38 @@ func validateBatchValue(f settingField, v string, restore bool) string {
 		return ""
 	}
 	return f.Validate(v)
+}
+
+var positionalSectionPattern = regexp.MustCompile(`^@([A-Za-z0-9_-]+)\[0\]$`)
+
+// settingSectionPath is the cfg key of a field's section. A field names its section as
+// @type[0] (UCI's own way to reach a package's one section), but a device may give that
+// section a name: stock miniupnpd ships `config upnpd 'config'`, and the export then has no
+// @upnpd[0]. When the positional key is missing and exactly one named section of that
+// type exists, the field means that section. The match is by type on the live device, not
+// by any fixed name. With several candidates nothing is guessed.
+func settingSectionPath(cfg uciConfig, f settingField) string {
+	path := f.Config + "." + f.Section
+	if _, ok := cfg[path]; ok {
+		return path
+	}
+	m := positionalSectionPattern.FindStringSubmatch(f.Section)
+	if m == nil {
+		return path
+	}
+	found := ""
+	for key, typ := range cfg {
+		parts := strings.Split(key, ".")
+		if len(parts) != 2 || parts[0] != f.Config || typ != m[1] {
+			continue
+		}
+		if found != "" {
+			return path
+		}
+		found = key
+	}
+	if found == "" {
+		return path
+	}
+	return found
 }

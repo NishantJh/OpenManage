@@ -35,7 +35,7 @@ Words: **Built** = shipped and on. **Open** = built and on, but a lab or real-de
 | 4 | Encryption key rotation | Built. SSH key rotation planned |
 | 5 | Firmware | Built. Open: build-server opt-in test, self-hosted ASU (planned) |
 | 7 | RADIUS | Built, lab stage. Planned: MAC auth, AP push, dynamic VLAN |
-| 10 | VLANs | Built V1-V7. Open V9, V10 (gate open). Closed V8. Planned: V6, V11, firewall editor |
+| 10 | VLANs | Built V1-V7. Open V9, V10 (gate open). Closed V8. Planned: V6, V11, firewall editor |. Fixed 2026-12-09: DHCP-client AP keeps lease on br-lan.1 (retest in lab)
 | 11 | Addresses (IPAM) | Built I1-I5, I2b, I3b. Open P9. Planned: new-device alerts, rogue DHCP, DHCP options, wake-on-LAN |
 | 12 | Wi-Fi | Built R1-R6, R8-R12, QS1-QS4. Open: real-AP proof of R1-R9 and R1b, QS2 lab run, Wi-Fi package swap lab run. Planned: R7 Zigbee presence, usteer threshold changes |
 | 13 | Bandwidth | Built B0 code, B1, B2. Open B0 on 24.10, B2a, B3a, B3b (gate open) |
@@ -136,7 +136,7 @@ Scope: usage tracking, live connections. User pages: [features/usage.md](docs/fe
 Scope: settings catalog, editor, device Settings tab, fleet settings and drift. User page: [features/backups-and-settings.md](docs/features/backups-and-settings.md).
 
 - Status: Built S1 and the device Settings tab (partial). L19 Storage, Lights and Status > Services (start, stop, restart, boot on or off) built 2026-12-08/09 (lab UI run 2026-12-08: edit and delete of anonymous sections, Lights edit and Find this device fixed in fix/section-refs; Storage Add mount point on a device with no fstab now creates the file; lab retest pending). Services fix (fix/service-status): instance-less services (firewall, sqm) show Active with Restart; Activity names service + action. L12 IPv6 + Simple Internet/Local cards, L17 zones, server-enforced reconnect tick built 2026-12-08 (lab UI run found 2 Blockers, fixed in fix/zone-guards: zone guards resolve anonymous cfg IDs, list read-back compares by entries; lab retest pending).
-- L20 scheduled tasks + startup script (rc.local) built 2026-12-09 (Settings > Scheduled tasks, Settings > Startup; lab UI run pending); `firewall.user` still skipped, see [settings design 5.11](docs/dev/design/settings.md). UPnP page built 2026-12-09 (lab pending).
+- L20 scheduled tasks + startup script (rc.local) built 2026-12-09 (Settings > Scheduled tasks, Settings > Startup; lab UI run pending); `firewall.user` still skipped, see [settings design 5.11](docs/dev/design/settings.md). UPnP page built 2026-12-09 (lab pending). 12-09 fix: stock named section found by type, real 409 reason shown, UPnP/DDNS install card, service state re-read after settle, WireGuard check route, global options on Interfaces.
 - Dynamic DNS page built 2026-12-09 (lab pending); password uses the existing sealed Device secrets path.
 - Zone forwarding, NAT and IP sets built 2026-12-09 (L18; lab pending).
 - L13 global options (ULA prefix, steering flows) built 2026-12-09 (lab pending).
