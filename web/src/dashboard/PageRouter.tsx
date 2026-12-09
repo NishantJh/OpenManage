@@ -243,174 +243,176 @@ export default function PageRouter({
       <SectionTabs role={role} simple={simple} />
       {topBanner}
       <Suspense fallback={<p className="muted">Loading…</p>}>
-      {page === "checks" && (
-        <Card
-          icon={<Clock size={16} />}
-          tone="indigo"
-          title="Scheduled checks"
-          subtitle="OpenManage keeps checking your devices even when this page is closed."
-        >
-          {can("update_monitoring_settings") ? (
-            <SettingsLink tab="schedules">The check interval and automatic checks</SettingsLink>
-          ) : (
-            <p className="muted">An administrator sets the check interval and automatic checks.</p>
-          )}
-        </Card>
-      )}
-      {page === "checks" && (
-        <MonitoringHistory monitorHistory={monitorHistory} onRefresh={onReloadMonitoring} />
-      )}
-      {deviceRoute && (
-        <DevicePage
-          key={deviceRoute.id}
-          device={devices.find((x) => x.id === deviceRoute.id)}
-          loading={loading}
-          tab={deviceRoute.tab}
-          role={role}
-          devices={devices}
-          savedSettings={savedSettings}
-          healthBusy={healthBusy}
-          healthDetail={healthDetails[deviceRoute.id]}
-          attentionItems={attention.state.phase === "ready" ? attention.state.data.items : []}
-          simple={simple}
-          onSimpleChange={onSimpleChange}
-          onHealthCheck={onHealthCheck}
-          onEnroll={onEnroll}
-          onRemove={onRemove}
-          onReviewChanges={onReviewChanges}
-          onSetWifiAbsent={onSetWifiAbsent}
-          onAddRouter={onAddRouter}
-          routerSetupUnlocked={routerSetupUnlocked}
-          onSetupRouter={onSetupRouter}
-          onChanged={() => {
-            onChanged();
-            void onRefreshDevices();
-          }}
-        />
-      )}
-      {page === "devices" && !deviceRoute && (
-        <DeviceTable
-          devices={devices}
-          filtered={filtered}
-          loading={loading}
-          query={query}
-          role={role}
-          updateReady={
-            attention.state.phase === "ready"
-              ? updateReadyIds(attention.state.data.items)
-              : new Set<string>()
-          }
-          error={error}
-          onRefresh={onRefreshDevices}
-          onAdd={onAdd}
-          onAddRouter={role === "readonly" ? undefined : onAddRouter}
-          onQuery={onQuery}
-          routerSetupUnlocked={routerSetupUnlocked}
-          onSetupRouter={onSetupRouter}
-        />
-      )}
-      {page === "deviceSettings" &&
-        !deviceRoute &&
-        (can("edit_settings_fields") ? (
-          <DevicePickerPage kind="settings" devices={devices} />
-        ) : (
-          <Card icon={<Info size={16} />} tone="gray" title="Device settings">
-            <p className="muted">Device settings are available to administrators.</p>
+        {page === "checks" && (
+          <Card
+            icon={<Clock size={16} />}
+            tone="indigo"
+            title="Scheduled checks"
+            subtitle="OpenManage keeps checking your devices even when this page is closed."
+          >
+            {can("update_monitoring_settings") ? (
+              <SettingsLink tab="schedules">The check interval and automatic checks</SettingsLink>
+            ) : (
+              <p className="muted">
+                An administrator sets the check interval and automatic checks.
+              </p>
+            )}
           </Card>
-        ))}
-      {page === "appSettings" && (
-        <AppSettings
-          username={username}
-          role={role}
-          devices={devices}
-          settings={savedSettings}
-          onSaved={onSettingsSaved}
-          onChanged={onChanged}
-        />
-      )}
-      {page === "wifi" && (
-        <WifiPage devices={devices} role={role} simple={simple} onChanged={onChanged} />
-      )}
-      {page === "guestWifi" && (
-        <GuestWifiPage devices={devices} role={role} simple={simple} onAddRouter={onAddRouter} />
-      )}
-      {page === "portForwarding" && (
-        <PortForwardingPage
-          devices={devices}
-          role={role}
-          simple={simple}
-          onAddRouter={onAddRouter}
-          onRefreshDevices={onRefreshDevices}
-        />
-      )}
-      {page === "ipam" && <Ipam role={role} simple={simple} onAddRouter={onAddRouter} />}
-      {page === "usage" && (
-        <Usage role={role} devices={devices} simple={simple} onAddRouter={onAddRouter} />
-      )}
-      {page === "network" && <NetworkTopology role={role} simple={simple} />}
-      {page === "networkPlan" && <NetworkPlan role={role} onAddRouter={onAddRouter} />}
-      {page === "networkPathTest" && (
-        <NetworkPathTest role={role} simple={simple} onAddRouter={onAddRouter} />
-      )}
-      {page === "floorplan" && (
-        <FloorPlan
-          devices={devices}
-          role={role}
-          onChanged={onChanged}
-          simple={simple}
-          presence={<RoomPresence />}
-        />
-      )}
-      {page === "activity" && (
-        <AuditLog
-          audit={audit}
-          devices={devices}
-          role={role}
-          auditLoading={auditLoading}
-          auditError={auditError}
-          onRefresh={onChanged}
-        />
-      )}
-      {page === "home" && (
-        <Home
-          username={username}
-          role={role}
-          devices={devices}
-          monitoring={monitoring}
-          history={monitorHistory}
-          audit={audit}
-          loading={loading}
-          loadError={error}
-          onAdd={onAdd}
-          onAddRouter={onAddRouter}
-          onPrepare={onPrepare}
-          simple={simple}
-          attention={attention}
-          onReviewChanges={onReviewChanges}
-          routerSetupUnlocked={routerSetupUnlocked}
-          onSetupRouter={onSetupRouter}
-        />
-      )}
-      {page === "firmware" && (
-        <DeviceFirmware
-          view="update"
-          devices={devices}
-          role={role}
-          ready={firmwareReady}
-          onChanged={onChanged}
-        />
-      )}
-      {page === "firmwarePackages" && <SoftwareSources devices={devices} role={role} />}
-      {page === "firmwareRollouts" && (
-        <FirmwareRollouts devices={devices} role={role} onChanged={onChanged} />
-      )}
-      {page === "firmwareSoftware" && (
-        <DeviceFirmware view="advanced" devices={devices} role={role} onChanged={onChanged} />
-      )}
-      {page === "backups" && <DevicePickerPage kind="backups" devices={devices} />}
-      {page === "backups" && (
-        <SettingsLink tab="schedules">The backup and snapshot schedules</SettingsLink>
-      )}
+        )}
+        {page === "checks" && (
+          <MonitoringHistory monitorHistory={monitorHistory} onRefresh={onReloadMonitoring} />
+        )}
+        {deviceRoute && (
+          <DevicePage
+            key={deviceRoute.id}
+            device={devices.find((x) => x.id === deviceRoute.id)}
+            loading={loading}
+            tab={deviceRoute.tab}
+            role={role}
+            devices={devices}
+            savedSettings={savedSettings}
+            healthBusy={healthBusy}
+            healthDetail={healthDetails[deviceRoute.id]}
+            attentionItems={attention.state.phase === "ready" ? attention.state.data.items : []}
+            simple={simple}
+            onSimpleChange={onSimpleChange}
+            onHealthCheck={onHealthCheck}
+            onEnroll={onEnroll}
+            onRemove={onRemove}
+            onReviewChanges={onReviewChanges}
+            onSetWifiAbsent={onSetWifiAbsent}
+            onAddRouter={onAddRouter}
+            routerSetupUnlocked={routerSetupUnlocked}
+            onSetupRouter={onSetupRouter}
+            onChanged={() => {
+              onChanged();
+              void onRefreshDevices();
+            }}
+          />
+        )}
+        {page === "devices" && !deviceRoute && (
+          <DeviceTable
+            devices={devices}
+            filtered={filtered}
+            loading={loading}
+            query={query}
+            role={role}
+            updateReady={
+              attention.state.phase === "ready"
+                ? updateReadyIds(attention.state.data.items)
+                : new Set<string>()
+            }
+            error={error}
+            onRefresh={onRefreshDevices}
+            onAdd={onAdd}
+            onAddRouter={role === "readonly" ? undefined : onAddRouter}
+            onQuery={onQuery}
+            routerSetupUnlocked={routerSetupUnlocked}
+            onSetupRouter={onSetupRouter}
+          />
+        )}
+        {page === "deviceSettings" &&
+          !deviceRoute &&
+          (can("edit_settings_fields") ? (
+            <DevicePickerPage kind="settings" devices={devices} />
+          ) : (
+            <Card icon={<Info size={16} />} tone="gray" title="Device settings">
+              <p className="muted">Device settings are available to administrators.</p>
+            </Card>
+          ))}
+        {page === "appSettings" && (
+          <AppSettings
+            username={username}
+            role={role}
+            devices={devices}
+            settings={savedSettings}
+            onSaved={onSettingsSaved}
+            onChanged={onChanged}
+          />
+        )}
+        {page === "wifi" && (
+          <WifiPage devices={devices} role={role} simple={simple} onChanged={onChanged} />
+        )}
+        {page === "guestWifi" && (
+          <GuestWifiPage devices={devices} role={role} simple={simple} onAddRouter={onAddRouter} />
+        )}
+        {page === "portForwarding" && (
+          <PortForwardingPage
+            devices={devices}
+            role={role}
+            simple={simple}
+            onAddRouter={onAddRouter}
+            onRefreshDevices={onRefreshDevices}
+          />
+        )}
+        {page === "ipam" && <Ipam role={role} simple={simple} onAddRouter={onAddRouter} />}
+        {page === "usage" && (
+          <Usage role={role} devices={devices} simple={simple} onAddRouter={onAddRouter} />
+        )}
+        {page === "network" && <NetworkTopology role={role} simple={simple} />}
+        {page === "networkPlan" && <NetworkPlan role={role} onAddRouter={onAddRouter} />}
+        {page === "networkPathTest" && (
+          <NetworkPathTest role={role} simple={simple} onAddRouter={onAddRouter} />
+        )}
+        {page === "floorplan" && (
+          <FloorPlan
+            devices={devices}
+            role={role}
+            onChanged={onChanged}
+            simple={simple}
+            presence={<RoomPresence />}
+          />
+        )}
+        {page === "activity" && (
+          <AuditLog
+            audit={audit}
+            devices={devices}
+            role={role}
+            auditLoading={auditLoading}
+            auditError={auditError}
+            onRefresh={onChanged}
+          />
+        )}
+        {page === "home" && (
+          <Home
+            username={username}
+            role={role}
+            devices={devices}
+            monitoring={monitoring}
+            history={monitorHistory}
+            audit={audit}
+            loading={loading}
+            loadError={error}
+            onAdd={onAdd}
+            onAddRouter={onAddRouter}
+            onPrepare={onPrepare}
+            simple={simple}
+            attention={attention}
+            onReviewChanges={onReviewChanges}
+            routerSetupUnlocked={routerSetupUnlocked}
+            onSetupRouter={onSetupRouter}
+          />
+        )}
+        {page === "firmware" && (
+          <DeviceFirmware
+            view="update"
+            devices={devices}
+            role={role}
+            ready={firmwareReady}
+            onChanged={onChanged}
+          />
+        )}
+        {page === "firmwarePackages" && <SoftwareSources devices={devices} role={role} />}
+        {page === "firmwareRollouts" && (
+          <FirmwareRollouts devices={devices} role={role} onChanged={onChanged} />
+        )}
+        {page === "firmwareSoftware" && (
+          <DeviceFirmware view="advanced" devices={devices} role={role} onChanged={onChanged} />
+        )}
+        {page === "backups" && <DevicePickerPage kind="backups" devices={devices} />}
+        {page === "backups" && (
+          <SettingsLink tab="schedules">The backup and snapshot schedules</SettingsLink>
+        )}
       </Suspense>
       {coach[page] && (
         <CoachMark page={page} text={coach[page]} enabled={simple && devices.length > 0} />

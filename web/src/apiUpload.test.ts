@@ -11,14 +11,12 @@ afterEach(() => {
 describe("apiFetch binary/FormData uploads", () => {
   it("passes FormData through without JSON Content-Type and dispatches unauthorized on 401", async () => {
     document.cookie = "om_csrf=test-csrf-token";
-    const fetchSpy = vi
-      .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ error: "unauthorized" }), {
-          status: 401,
-          headers: { "Content-Type": "application/json" },
-        }),
-      );
+    const fetchSpy = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: "unauthorized" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
 
     const unauth = vi.fn();

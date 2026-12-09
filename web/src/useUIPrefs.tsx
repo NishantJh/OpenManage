@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 import { apiJSON } from "./api";
 import { setPlainErrors } from "./plainError";
@@ -135,7 +143,17 @@ export function useUIPrefs() {
       setHomeOrder,
       setTableCols,
     }),
-    [prefs, setSimple, busy, error, togglePin, isPinned, toggleHomeHidden, setHomeOrder, setTableCols],
+    [
+      prefs,
+      setSimple,
+      busy,
+      error,
+      togglePin,
+      isPinned,
+      toggleHomeHidden,
+      setHomeOrder,
+      setTableCols,
+    ],
   );
 }
 
