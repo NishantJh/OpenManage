@@ -34,36 +34,44 @@ export function wifiLinkGateOpen(view: MeshView | null | undefined): boolean {
   return Boolean(view?.wifi_link_enabled);
 }
 
-export function shouldShowLinkByWifiAction(
-  role: Role,
-  device: Pick<Device, "role" | "has_key">,
+// A device can join a mesh when the server lists it as a node: an access point, or a router
+// with Wi-Fi radios in its stored config. A router with no radio is never listed.
+export function isMeshNode(
+  device: Pick<Device, "id" | "role">,
   view: MeshView | null | undefined,
 ): boolean {
-  return (
-    role === "admin" && device.role === "access_point" && device.has_key && wifiLinkGateOpen(view)
-  );
+  if (view?.nodes?.some((n) => n.device_id === device.id)) return true;
+  return device.role === "access_point";
+}
+
+export function shouldShowLinkByWifiAction(
+  role: Role,
+  device: Pick<Device, "id" | "role" | "has_key">,
+  view: MeshView | null | undefined,
+): boolean {
+  return role === "admin" && isMeshNode(device, view) && device.has_key && wifiLinkGateOpen(view);
 }
 
 // Why Link by Wi-Fi is not offered for this device, in plain words; null when it is offered
 // (or the feature is off server-side, so there is nothing to explain).
 export function linkByWifiUnavailableReason(
   role: Role,
-  device: Pick<Device, "role" | "has_key">,
+  device: Pick<Device, "id" | "role" | "has_key">,
   view: MeshView | null | undefined,
 ): string | null {
   if (!wifiLinkGateOpen(view) || shouldShowLinkByWifiAction(role, device, view)) return null;
-  if (device.role !== "access_point")
-    return "Link by Wi-Fi is for access points. A router keeps its cable to the Internet.";
+  if (!isMeshNode(device, view))
+    return "This device has no Wi-Fi radio, so it cannot link by Wi-Fi.";
   if (!device.has_key)
-    return "OpenManage must manage this access point first. Finish adding it with its SSH key.";
-  return "Only administrators can link an access point by Wi-Fi.";
+    return "OpenManage must manage this device first. Finish adding it with its SSH key.";
+  return "Only administrators can link a device by Wi-Fi.";
 }
 
 export function shouldShowLinkHealthCard(
-  device: Pick<Device, "role">,
+  device: Pick<Device, "id" | "role">,
   view: MeshView | null | undefined,
 ): boolean {
-  if (device.role !== "access_point" || !wifiLinkGateOpen(view)) return false;
+  if (!isMeshNode(device, view) || !wifiLinkGateOpen(view)) return false;
   const st = view?.link_health?.status;
   return st === "down" || st === "weak";
 }

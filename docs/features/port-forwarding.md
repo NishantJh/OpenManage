@@ -24,3 +24,5 @@ Expert mode adds a note about zones and the confirmation ports.
 ## Which device is my router?
 
 A device added without a role shows as an access point. If no device is marked as the router, Port forwarding lists your devices and asks "This is my router". The choice only changes the label in OpenManage; nothing is written to the device.
+
+UPnP, Dynamic DNS and WireGuard pages offer their install only on a device that looks like a router: it is marked as one, or its own config has an internet-side network (wan) or a masquerading firewall zone.

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { PackagePlus } from "lucide-react";
 import { apiJSON } from "../api";
+import type { DeviceSettings } from "../types";
 import { Button, Callout, Card, Field, TextInput } from "./ui";
 
 // Pages whose settings only exist once an extra package is on the device. The page key is all
@@ -83,5 +84,24 @@ export default function SettingsPackageCard({
         <p>An administrator can install it.</p>
       )}
     </Card>
+  );
+}
+
+// Pages for features only the device that connects to the internet can use.
+export const ROUTER_ONLY_PAGES = new Set(["upnp", "ddns", "wireguard"]);
+
+// looksLikeRouter reads the device's own config: it has an internet-side network (wan) or a
+// firewall zone that masquerades. The stored role can be wrong (a new device starts as an
+// access point), so the config decides when it says "router".
+export function looksLikeRouter(
+  role: string | undefined,
+  settings: DeviceSettings | null | undefined,
+): boolean {
+  if (role === "router") return true;
+  const ifaces = settings?.packages?.network?.sections ?? [];
+  if (ifaces.some((s) => s.type === "interface" && s.name === "wan")) return true;
+  const zones = settings?.packages?.firewall?.sections ?? [];
+  return zones.some(
+    (s) => s.type === "zone" && s.options.some((o) => o.name === "masq" && o.value === "1"),
   );
 }

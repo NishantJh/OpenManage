@@ -140,7 +140,7 @@ Scope: settings catalog, editor, device Settings tab, fleet settings and drift. 
 - Dynamic DNS page built 2026-12-09 (lab pending); password uses the existing sealed Device secrets path.
 - Zone forwarding, NAT and IP sets built 2026-12-09 (L18; lab pending).
 - L13 global options (ULA prefix, steering flows) built 2026-12-09 (lab pending).
-- WireGuard interface, peers and guards built 2026-12-09 (L21; lab pending). Key generation (sealed), peer status and the wg check built the same day. wireguard-tools install built (typed device name). Open: lab test. 12-09 lab fixes: peer key accepts = and +, key card for a fresh tunnel, install brings the tunnel up, firewall Start no longer waits on the SSH pipe, rule edit keeps an unset zone, Port forwarding asks which device is the router, 390 px stack gap guard (lab retest pending). Minors done: Off/On in review values, DDNS enable label, WG hint, unreachable device text. Open minors: history verb for rule edit, WG add-network field hiding, add-network ack 400, AP-role install cards, Simple path to UPnP/DDNS/WireGuard, public key after apply.
+- WireGuard interface, peers and guards built 2026-12-09 (L21; lab pending). Key generation (sealed), peer status and the wg check built the same day. wireguard-tools install built (typed device name). Open: lab test. 12-09 lab fixes: peer key accepts = and +, key card for a fresh tunnel, install brings the tunnel up, firewall Start no longer waits on the SSH pipe, rule edit keeps an unset zone, Port forwarding asks which device is the router, 390 px stack gap guard (lab retest pending). Minors done: Off/On in review values, DDNS enable label, WG hint, unreachable device text. Follow-up (fix/wg-minors): WG add-network fields hidden, reconnect note in Review changes, install cards only on router-like devices, peer public key kept after apply. Dropped: rule-edit history verb (source not found); Simple keeps the Expert hint.
 - Open: W1, W3, W4, S4, F2-F4, T (template). Fleet settings and drift run on two devices.
 - Planned: raw UCI writes, installing packages from the Software page, editor rework (safety PRs A-D), batch split.
 - Design: [design/settings.md](docs/dev/design/settings.md). LuCI parity table is in that file.
@@ -171,7 +171,7 @@ Scope: one state store that consumers read. Rules: [device-data.md](docs/dev/dev
 
 Scope: four-step AP setup, router setup, SQM offer, Link by Wi-Fi, mesh join, no-cable mesh. User pages: [features/mesh.md](docs/features/mesh.md), [features/smart-queue.md](docs/features/smart-queue.md). Design: [design/one-button-setup.md](docs/dev/design/one-button-setup.md).
 
-- Status: Built OB0-OB2, MC1 (SAE-only mesh). Closed: OB3 fresh router setup. Open gates: OB4 and OB5 (SQM, `sqmUnlocked`), OB6 (Link by Wi-Fi, 5 min rollback), MJ1-MJ3 (mesh join).
+- Status: Built OB0-OB2, MC1 (SAE-only mesh). Closed: OB3 fresh router setup. Open gates: OB4 and OB5 (SQM, `sqmUnlocked`), OB6 (Link by Wi-Fi, 5 min rollback), MJ1-MJ3 (mesh join). A router with Wi-Fi radios can be a mesh node.
 - L11 (SQM) and L12 (Link by Wi-Fi, LM1-LM4 fixed) passed. Open: live multi-AP unplug test for SAE mesh, LB5 (refresh reads installed packages), second-AP proof for OB2.
 - Note: Link by Wi-Fi uses a 5 min rollback window, not 60 s.
 
