@@ -55,6 +55,22 @@ var (
 // validBuildServerURL accepts https anywhere, or plain http only to a literal
 // private IP (a self-hosted build server on the LAN). No credentials, query or
 // fragment. It returns the URL without a trailing slash.
+// validUpstreamForBuildServer ensures the upstream download URL reported by ASU overview.json
+// points at either the configured build server's own host or the official OpenWrt download hosts.
+func validUpstreamForBuildServer(serverURL, upstreamURL string) bool {
+	su, err1 := url.Parse(serverURL)
+	uu, err2 := url.Parse(upstreamURL)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	uHost := strings.ToLower(uu.Hostname())
+	sHost := strings.ToLower(su.Hostname())
+	if uHost == "" {
+		return false
+	}
+	return uHost == sHost || uHost == "downloads.openwrt.org" || uHost == "sysupgrade.openwrt.org"
+}
+
 func validBuildServerURL(raw string) (string, bool) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" || u.Hostname() == "" || len(raw) > 256 {
@@ -168,9 +184,20 @@ func refuseCrossHostRedirect(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
+func buildServerTransport() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.Proxy = nil
+	t.DialContext = (&net.Dialer{Timeout: 15 * time.Second, KeepAlive: 30 * time.Second, Control: refuseLocalDial}).DialContext
+	return t
+}
+
 func newBuildServerClient() *buildServerClient {
 	return &buildServerClient{
-		http:  &http.Client{Timeout: buildServerTimeout, CheckRedirect: refuseCrossHostRedirect},
+		http: &http.Client{
+			Timeout:       buildServerTimeout,
+			Transport:     buildServerTransport(),
+			CheckRedirect: refuseCrossHostRedirect,
+		},
 		cache: map[string]cachedBody{},
 	}
 }
@@ -748,7 +775,7 @@ func firmwarePlanFor(ctx context.Context, serverURL string, m firmwareManifest, 
 	}
 	dir := strings.ReplaceAll(branch.Path, "{version}", version)
 	upstream, ok := validBuildServerURL(ov.UpstreamURL)
-	if !ok || !releaseDirPattern.MatchString(dir) {
+	if !ok || !validUpstreamForBuildServer(serverURL, upstream) || !releaseDirPattern.MatchString(dir) || strings.Contains(dir, "..") {
 		return plan, errors.New("the build server returned an unusable download address")
 	}
 
