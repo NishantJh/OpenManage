@@ -22,7 +22,7 @@ import ConfigDriftModal from "./ConfigDriftModal";
 import PasswordModal from "./PasswordModal";
 import { ApiTokensModal, TwoStepModal } from "./AccountSecurity";
 import AdminPasswordPrompt from "./AdminPasswordPrompt";
-import { Button, Modal, useAutoClear } from "./ui";
+import { Button, Callout, Modal, useAutoClear, useDialog } from "./ui";
 import { UIPrefsProvider, useUIPrefs } from "../useUIPrefs";
 import ReloadOnStateChange from "./ReloadOnStateChange";
 import RouterSetupFlow from "./setup/RouterSetupFlow";
@@ -78,6 +78,13 @@ export default function Dashboard({
   const enrollment = useEnrollment(shared);
   const addDevice = useAddDevice(shared);
   const removal = useRemoveDevice(shared);
+  const clearSetupRouterParam = () => {
+    if (typeof window === "undefined") return;
+    const u = new URL(window.location.href);
+    if (!u.searchParams.has("setup-router")) return;
+    u.searchParams.delete("setup-router");
+    window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+  };
   useEffect(() => {
     void loadAudit();
     void loadMonitoring();
@@ -88,19 +95,15 @@ export default function Dashboard({
     const u = new URL(window.location.href);
     const param = u.searchParams.get("setup-router");
     if (!param) return;
-    const clearParam = () => {
-      u.searchParams.delete("setup-router");
-      window.history.replaceState(null, "", u.pathname + u.search + u.hash);
-    };
     if (param === "new") {
-      clearParam();
+      clearSetupRouterParam();
       setRouterSetupDevice(null);
       setRouterSetupOpen(true);
       return;
     }
     const target = devices.find((d) => d.id === param && d.role === "router");
+    clearSetupRouterParam();
     if (target) {
-      clearParam();
       setRouterSetupDevice(target);
       setRouterSetupOpen(true);
     }
@@ -133,6 +136,10 @@ export default function Dashboard({
   const { healthDevice, healthResult, healthDetails, healthBusy, runHealthCheck } = health;
   const { enrollingDevice, openEnrollment } = enrollment;
   const { radiusShown, setRadiusShown, showAdd, setShowAdd } = addDevice;
+  const radiusDialogRef = useDialog<HTMLDivElement>(
+    () => setRadiusShown(null),
+    Boolean(radiusShown),
+  );
   const [showPrepare, setShowPrepare] = useState(false);
   const { backupAsk, setBackupAsk, remove } = removal;
   return (
@@ -221,6 +228,7 @@ export default function Dashboard({
                 onClose={() => setBackupAsk(null)}
               >
                 <p>{backupAsk.msg}.</p>
+                {backupAsk.error && <Callout tone="error">{backupAsk.error}</Callout>}
                 <div className="tools">
                   <Button variant="danger" onClick={() => void remove(backupAsk.d, true)}>
                     Delete device and backups
@@ -297,8 +305,21 @@ export default function Dashboard({
               />
             )}
             {radiusShown && (
-              <div className="overlay">
-                <div className="modal" style={wideModal}>
+              <div
+                className="overlay"
+                onMouseDown={(e) => {
+                  if (e.target === e.currentTarget) setRadiusShown(null);
+                }}
+              >
+                <div
+                  ref={radiusDialogRef}
+                  className="modal"
+                  style={wideModal}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={`RADIUS secret for ${radiusShown.device.name}`}
+                  tabIndex={-1}
+                >
                   <div className="modal-head">
                     <div>
                       <div className="eyebrow">WI-FI</div>
@@ -358,7 +379,10 @@ export default function Dashboard({
                 devices={devices}
                 initialDevice={routerSetupDevice}
                 simple={uiPrefs.simple}
-                onClose={() => setRouterSetupOpen(false)}
+                onClose={() => {
+                  clearSetupRouterParam();
+                  setRouterSetupOpen(false);
+                }}
                 onNeedAddRouter={(addr) => {
                   setRouterSetupOpen(false);
                   setWizardFromRouterSetup(true);

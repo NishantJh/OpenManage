@@ -372,6 +372,7 @@ export default function SetupPreview({
   // Follow the run until it ends. The server keeps going if this window is closed.
   useEffect(() => {
     if (!run || run.status !== "applying") return;
+    let alive = true;
     const t = setInterval(() => {
       void apiJSON<SetupRun[]>(
         "/api/devices/" + device.id + "/setup-runs",
@@ -380,12 +381,16 @@ export default function SetupPreview({
         "Could not read the setup",
       )
         .then((runs) => {
+          if (!alive) return;
           const mine = runs.find((x) => x.id === run.id);
           if (mine) setRun(mine);
         })
         .catch(() => undefined);
     }, 2000);
-    return () => clearInterval(t);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
   }, [run, device.id]);
   const needsRouter = Boolean(view?.plan.needs.includes("router"));
   const kept = view ? view.plan.items.filter((i) => !off[i.key]).length : 0;

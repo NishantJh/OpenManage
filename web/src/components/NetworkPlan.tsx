@@ -202,14 +202,25 @@ export default function NetworkPlan({
   useEffect(() => {
     void loadApplies();
   }, [isAdmin, apOnly]);
-  useEffect(
-    () => () => {
-      if (poll.current) poll.current?.();
-      if (apPoll.current) apPoll.current?.();
-      if (ssidPoll.current) ssidPoll.current?.();
-    },
-    [],
-  );
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (poll.current) {
+        poll.current();
+        poll.current = null;
+      }
+      if (apPoll.current) {
+        apPoll.current();
+        apPoll.current = null;
+      }
+      if (ssidPoll.current) {
+        ssidPoll.current();
+        ssidPoll.current = null;
+      }
+    };
+  }, []);
 
   async function build() {
     if (poll.current) {
@@ -348,6 +359,7 @@ export default function NetworkPlan({
         undefined,
         "Could not start the apply",
       );
+      if (!mountedRef.current) return;
       setApplyPreview(started);
       setApplying(true);
       poll.current?.();
@@ -373,6 +385,7 @@ export default function NetworkPlan({
         undefined,
         "Could not undo the apply",
       );
+      if (!mountedRef.current) return;
       setApplyPreview(started);
       setApplying(true);
       poll.current?.();
@@ -471,6 +484,7 @@ export default function NetworkPlan({
         { acknowledge_reconnect: true },
         "Could not apply the SSID",
       );
+      if (!mountedRef.current) return;
       setSSIDApply(started);
       setSSIDApplying(true);
       ssidPoll.current?.();
@@ -495,6 +509,7 @@ export default function NetworkPlan({
         { acknowledge_reconnect: true },
         "Could not undo the SSID",
       );
+      if (!mountedRef.current) return;
       setSSIDApply(started);
       setSSIDApplying(true);
       ssidPoll.current?.();
@@ -600,6 +615,7 @@ export default function NetworkPlan({
         undefined,
         "Could not start the AP apply",
       );
+      if (!mountedRef.current) return;
       setAPApply(started);
       setAPApplying(true);
       apPoll.current?.();
@@ -624,6 +640,7 @@ export default function NetworkPlan({
         undefined,
         "Could not undo the AP apply",
       );
+      if (!mountedRef.current) return;
       setAPApply(started);
       setAPApplying(true);
       apPoll.current?.();

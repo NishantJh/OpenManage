@@ -27,6 +27,7 @@ import {
   shortTime,
   useAutoClear,
   useConfirm,
+  useDialog,
 } from "./ui";
 
 // Administrator-only. Wi-Fi users are checked by the built-in RADIUS listener and
@@ -58,6 +59,11 @@ export default function WifiSection({
     [adv, setAdv] = useState<boolean | null>(null);
   useAutoClear(message?.tone === "notice", () => setMessage(null));
   const { confirm, dialog } = useConfirm();
+  const addDialogRef = useDialog<HTMLFormElement>(() => setShowAdd(false), showAdd);
+  const secretDialogRef = useDialog<HTMLDivElement>(() => {
+    setShownSecret(null);
+    setCopied(false);
+  }, Boolean(shownSecret));
   async function load() {
     setLoading(true);
     try {
@@ -525,7 +531,15 @@ export default function WifiSection({
             if (e.target === e.currentTarget) setShowAdd(false);
           }}
         >
-          <form className="modal" onSubmit={add}>
+          <form
+            ref={addDialogRef}
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add a Wi-Fi user"
+            tabIndex={-1}
+            onSubmit={add}
+          >
             <div className="modal-head">
               <div>
                 <div className="eyebrow">WI-FI</div>
@@ -594,8 +608,24 @@ export default function WifiSection({
         />
       )}
       {shownSecret && (
-        <div className="overlay">
-          <div className="modal" style={wideModal}>
+        <div
+          className="overlay"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              setShownSecret(null);
+              setCopied(false);
+            }
+          }}
+        >
+          <div
+            ref={secretDialogRef}
+            className="modal"
+            style={wideModal}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`RADIUS secret for ${shownSecret.device}`}
+            tabIndex={-1}
+          >
             <div className="modal-head">
               <div>
                 <div className="eyebrow">WI-FI</div>

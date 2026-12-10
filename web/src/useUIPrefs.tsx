@@ -67,8 +67,12 @@ export function useUIPrefs() {
 
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
+  const seqRef = useRef(0);
+  const pendingRef = useRef(0);
 
   const save = useCallback(async (patch: Partial<UIPrefs>) => {
+    const seq = ++seqRef.current;
+    pendingRef.current += 1;
     const previous = prefsRef.current;
     setBusy(true);
     setError("");
@@ -80,12 +84,17 @@ export function useUIPrefs() {
         patch,
         "Could not save preferences",
       );
-      setPrefs(normalize(saved));
+      if (seq === seqRef.current) {
+        setPrefs(normalize(saved));
+      }
     } catch (e) {
-      setPrefs(previous);
-      setError(e instanceof Error ? e.message : "Could not save preferences");
+      if (seq === seqRef.current) {
+        setPrefs(previous);
+        setError(e instanceof Error ? e.message : "Could not save preferences");
+      }
     } finally {
-      setBusy(false);
+      pendingRef.current = Math.max(0, pendingRef.current - 1);
+      if (pendingRef.current === 0) setBusy(false);
     }
   }, []);
 
