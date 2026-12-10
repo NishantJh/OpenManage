@@ -246,7 +246,13 @@ func (a *app) monitorLoop(ctx context.Context) {
 	lastPrune := time.Time{}
 	lastSQMTuner := time.Time{}
 	log.Printf("persistent monitoring scheduler started")
-	go a.trackingLoop(ctx)
+	var trackingWG sync.WaitGroup
+	trackingWG.Add(1)
+	go func() {
+		defer trackingWG.Done()
+		a.trackingLoop(ctx)
+	}()
+	defer trackingWG.Wait()
 	for {
 		select {
 		case <-ctx.Done():
@@ -271,6 +277,7 @@ func (a *app) pruneMonitoringHistory(parent context.Context) {
 	defer cancel()
 	// Keep a bounded, useful history without requiring a separate maintenance service.
 	_, _ = a.db.Exec(ctx, "DELETE FROM monitoring_checks WHERE finished_at < NOW() - INTERVAL '30 days'")
+	_, _ = a.db.Exec(ctx, "DELETE FROM sessions WHERE expires_at <= NOW()")
 	a.pruneWifiClients(ctx)
 	a.pruneAuditEvents(parent)
 	a.pruneLinkEvidence(parent)
@@ -317,9 +324,9 @@ func (a *app) withMonitorLock(ctx context.Context, lockID int64, fn func(*pgxpoo
 	if err != nil {
 		return
 	}
-	defer lockConn.Release()
 	var locked bool
 	if err := lockConn.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", lockID).Scan(&locked); err != nil || !locked {
+		lockConn.Release()
 		return
 	}
 	defer func() {
@@ -327,8 +334,13 @@ func (a *app) withMonitorLock(ctx context.Context, lockID int64, fn func(*pgxpoo
 		defer cancel()
 		var unlocked bool
 		if err := lockConn.QueryRow(unlockCtx, "SELECT pg_advisory_unlock($1)", lockID).Scan(&unlocked); err != nil || !unlocked {
-			log.Printf("monitoring advisory lock release failed")
+			log.Printf("monitoring advisory lock release failed; closing backend connection")
+			if raw := lockConn.Hijack(); raw != nil {
+				_ = raw.Close(unlockCtx)
+			}
+			return
 		}
+		lockConn.Release()
 	}()
 
 	var settings monitoringSettings
