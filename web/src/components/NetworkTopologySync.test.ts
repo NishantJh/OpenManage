@@ -79,10 +79,7 @@ describe("NetworkTopologyPage mapView store sync (#1139)", () => {
       }
       if (path === "/api/network/switches") return Promise.resolve([]);
       if (path === "/api/network/link-events") return Promise.resolve({ events: [] });
-      if (path === "/api/network/state") {
-        return Promise.resolve({ devices: [], links: [], switches: [] });
-      }
-      if (path.startsWith("/api/wifi/clients")) return Promise.resolve([]);
+      if (path.startsWith("/api/wifi-clients")) return Promise.resolve([]);
       return Promise.resolve([]);
     });
 
