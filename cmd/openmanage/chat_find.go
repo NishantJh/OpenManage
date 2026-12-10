@@ -30,7 +30,6 @@ const (
 	findChatsCap       = 256 << 10
 	maxFoundChats      = 20
 	maxFoundChatTitle  = 64
-	errFindChatsEmpty  = "no chats yet: send a message to the bot or in the group, then try again"
 	errFindChatsToken  = "Telegram rejected the bot token (HTTP 401)"
 	errFindChatsHook   = "this bot has a webhook configured elsewhere, so OpenManage cannot look up chats; remove the webhook or enter the chat ID by hand"
 	errFindChatsReach  = "could not reach Telegram"
@@ -161,9 +160,8 @@ func telegramGetUpdates(ctx context.Context, client *http.Client, base, token st
 	if err != nil {
 		return nil, findChatsError{http.StatusBadGateway, errFindChatsReach}
 	}
-	if len(chats) == 0 {
-		return nil, findChatsError{http.StatusNotFound, errFindChatsEmpty}
-	}
+	// No chats is a normal answer, not an error: the UI shows "no chats yet" and the browser
+	// console stays clean. The caller returns 200 with an empty list.
 	return chats, nil
 }
 
