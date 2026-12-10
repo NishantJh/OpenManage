@@ -84,7 +84,7 @@ func (f *fakeWifiAP) files(old bool) string {
 	if f.manager == "opkg" {
 		return name + "_" + ver + "_aarch64_cortex-a53.ipk"
 	}
-	return name + "-" + ver + ".apk"
+	return name + "_" + ver + ".apk"
 }
 
 func (f *fakeWifiAP) wifi() string {
@@ -134,6 +134,11 @@ func (f *fakeWifiAP) handle(cmd string, stdin []byte) (string, uint32) {
 		if f.failStageOld {
 			return "", 1
 		}
+	case ops.StageOldFeed.command:
+		// only reached when the exact build is gone: the feed's build is staged instead
+		f.calls = append(f.calls, "stage-old-feed")
+		f.oldFileVersion = "2025.08.26~ca266cc2-r9"
+		f.failStageOld = false
 	case wifiCacheCleanOperation(f.manager).command:
 		f.calls = append(f.calls, "cache-clean")
 	case wifiFeedDiagOperation.command:
@@ -873,5 +878,16 @@ func TestRunWifiPackageUpgradeFeedBuildRollback(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("missing feed-build rollback note: %+v", res.Checks)
+	}
+}
+
+// apk, installed r7 gone from the feed (r9 there): the exact fetch fails its file check, the feed
+// build is staged, the swap goes ahead.
+func TestRunWifiPackageUpgradeApkFeedFallback(t *testing.T) {
+	f := newFakeWifiAP("apk")
+	f.failStageOld = true
+	res := runFakeWifi(t, f, wifiUpgradeHooks{})
+	if res.Status != "done" || !f.called("stage-old-feed") {
+		t.Fatalf("status=%s calls=%v: %+v", res.Status, f.calls, res)
 	}
 }
