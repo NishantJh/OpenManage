@@ -229,7 +229,6 @@ func TestRunWifiPackageUpgrade(t *testing.T) {
 		"feeds unreachable":        {func(f *fakeWifiAP) { f.failFeeds = true }, "package lists"},
 		"full package download":    {func(f *fakeWifiAP) { f.failStageNew = true }, "full package download"},
 		"old package download":     {func(f *fakeWifiAP) { f.failStageOld = true }, "old package download"},
-		"feed has a newer old one": {func(f *fakeWifiAP) { f.oldFileVersion = "2025.01.01-r1" }, "old package download"},
 		"not enough flash": {func(f *fakeWifiAP) {
 			f.newKB, f.oldKB = 3000, 1000
 			f.overlayFreeKB = wifiPackageFlashNeedKB(3000, 1000) - 1
@@ -854,5 +853,25 @@ func TestWifiPreviewListsAreNeverNull(t *testing.T) {
 		if strings.Contains(string(b), "null") {
 			t.Errorf("%s: preview has a null: %s", mgr, b)
 		}
+	}
+}
+
+// The exact installed build left the feed: the feed's build of the same package is the rollback,
+// the swap goes ahead and the check says so plainly.
+func TestRunWifiPackageUpgradeFeedBuildRollback(t *testing.T) {
+	f := newFakeWifiAP("opkg")
+	f.oldFileVersion = "2025.01.01-r1"
+	res := runFakeWifi(t, f, wifiUpgradeHooks{})
+	if res.Status != "done" {
+		t.Fatalf("status=%s: %+v", res.Status, res)
+	}
+	found := false
+	for _, c := range res.Checks {
+		if c.Name == "old package download" && c.Status == "warning" && strings.Contains(c.Detail, "left the package feed") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("missing feed-build rollback note: %+v", res.Checks)
 	}
 }

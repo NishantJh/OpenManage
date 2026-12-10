@@ -545,6 +545,9 @@ var (
 
 type wifiStageOps struct {
 	Feeds, StageNew, StageOld operation
+	// StageOldFeed is the fallback when the exact installed build left the feed: the feed's current
+	// build of the same package (with any dependency the device lacks at the feed's version).
+	StageOldFeed operation
 }
 
 // wifiOpkgListsHashCheck fails unless every staged .ipk in the current directory has
@@ -576,9 +579,10 @@ func wifiStageOperations(manager, oldPkg, oldVersion, newPkg string) (wifiStageO
 		const spec = " --pkgname-spec '${name}_${version}.apk' "
 		prune := ` && awk '/^P:/{p=substr($0,3)} /^V:/{v=substr($0,3)} /^$/{if(p!="")print p"_"v".apk";p=v=""} END{if(p!="")print p"_"v".apk"}' /lib/apk/db/installed | while read -r f; do rm -f "$f"; done`
 		return wifiStageOps{
-			Feeds:    packageOperation("wifi_package_feeds_apk", "Refresh package lists", "apk update </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
-			StageNew: packageOperation("wifi_package_stage_new_apk", "Download the full Wi-Fi package", "cd "+newDir+" && apk fetch --recursive"+spec+newPkg+" </dev/null >/dev/null 2>&1"+prune, wifiPkgStageTimout),
-			StageOld: packageOperation("wifi_package_stage_old_apk", "Download the installed Wi-Fi package", "cd "+oldDir+" && apk fetch --recursive"+spec+oldPkg+"="+oldVersion+" </dev/null >/dev/null 2>&1 && for f in *.apk; do [ \"$f\" = '"+oldPkg+"_"+oldVersion+".apk' ] || rm -f \"$f\"; done", wifiPkgStageTimout),
+			StageOldFeed: packageOperation("wifi_package_stage_old_feed_apk", "Download the feed's build of the installed Wi-Fi package", "cd "+oldDir+" && apk fetch --recursive"+spec+oldPkg+" </dev/null >/dev/null 2>&1"+prune, wifiPkgStageTimout),
+			Feeds:        packageOperation("wifi_package_feeds_apk", "Refresh package lists", "apk update </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
+			StageNew:     packageOperation("wifi_package_stage_new_apk", "Download the full Wi-Fi package", "cd "+newDir+" && apk fetch --recursive"+spec+newPkg+" </dev/null >/dev/null 2>&1"+prune, wifiPkgStageTimout),
+			StageOld:     packageOperation("wifi_package_stage_old_apk", "Download the installed Wi-Fi package", "cd "+oldDir+" && apk fetch --recursive"+spec+oldPkg+"="+oldVersion+" </dev/null >/dev/null 2>&1 && for f in *.apk; do [ \"$f\" = '"+oldPkg+"_"+oldVersion+".apk' ] || rm -f \"$f\"; done", wifiPkgStageTimout),
 		}, true
 	}
 	return wifiStageOps{
@@ -680,26 +684,33 @@ func verifyStaged(l stagedListing, v wifiVariant, installed []firmwarePackage) [
 	} else {
 		checks = append(checks, upgradeCheck{Name: "full package download", Status: "ok", Detail: fmt.Sprintf("%s and its dependencies staged (%d files)", v.Target, len(l.New))})
 	}
-	hasOld := false
+	// The exact installed build is preferred. When it left the feed (the feed carries a newer
+	// build of the same package for this release), the feed's build of the same package is the
+	// rollback: same release, dependencies resolved together by the package manager, no lone
+	// package upgrade of anything else.
+	exactOld, feedOld := false, false
 	for _, f := range l.Old {
 		match := false
 		for _, p := range installed {
 			if p.Version != "" && stagedFileMatches(f, p.Name, p.Version) {
 				match = true
 				if p.Name == v.Current {
-					hasOld = true
+					exactOld = true
 				}
 				break
 			}
 		}
-		if !match {
-			return append(checks, upgradeCheck{Name: "old package download", Status: "failed", Detail: "a downloaded file does not match an installed package at its installed version; the feed no longer offers the exact installed version, so it could not be restored"})
+		if !match && strings.HasPrefix(f, v.Current+"_") {
+			feedOld = true
 		}
 	}
-	if !hasOld {
-		checks = append(checks, upgradeCheck{Name: "old package download", Status: "failed", Detail: "the installed " + v.Current + " " + v.CurrentVersion + " is no longer in the package feed (the feed has a newer build), so it could not be restored if needed. This device's firmware is older than the package feed: update its firmware first (Updates page), then try again. Do not update packages one by one"})
-	} else {
+	switch {
+	case exactOld:
 		checks = append(checks, upgradeCheck{Name: "old package download", Status: "ok", Detail: fmt.Sprintf("%s %s staged for rollback (%d files)", v.Current, v.CurrentVersion, len(l.Old))})
+	case feedOld:
+		checks = append(checks, upgradeCheck{Name: "old package download", Status: "warning", Detail: "the installed " + v.Current + " " + v.CurrentVersion + " left the package feed, so a rollback would use the feed's current build of the same package (same release). Wi-Fi comes back the same way"})
+	default:
+		checks = append(checks, upgradeCheck{Name: "old package download", Status: "failed", Detail: "the package feed offers no " + v.Current + " to go back to, so the swap could not be undone if needed"})
 	}
 	if !l.SizesRead {
 		checks = append(checks, upgradeCheck{Name: "staged size", Status: "failed", Detail: "the size of the staged files could not be read"})
