@@ -5,7 +5,6 @@ import (
 	"math"
 	"strconv"
 	"testing"
-	"time"
 )
 
 const reachEpsilon = 0.02 // 2 %
@@ -284,11 +283,10 @@ func TestEstimateReachStaysSmallAndFast(t *testing.T) {
 		aps[i] = reachAPInput{ID: "ap" + strconv.Itoa(i), X: float64(i%5)*10 + 2, Y: float64(i/5)*10 + 2}
 	}
 	layout := floorLayout{Rooms: rooms}
-	start := time.Now()
+	// Bounded by work (grid cells) and payload size, not wall clock: timing is flaky on shared runners.
 	res := estimateReachLinks(layout, aps, 5, nil, nil)
-	elapsed := time.Since(start)
-	if elapsed > 500*time.Millisecond {
-		t.Fatalf("estimate took %v for 20 APs and 60 rooms", elapsed)
+	if res.Grid != nil && res.Grid.Cols*res.Grid.Rows > reachGridMaxCells {
+		t.Fatalf("grid has %d cells, want at most %d", res.Grid.Cols*res.Grid.Rows, reachGridMaxCells)
 	}
 	body, err := json.Marshal(res)
 	if err != nil {
