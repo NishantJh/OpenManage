@@ -1109,8 +1109,28 @@ export const WALL_SNAP = 0.8,
 // in (or next to) when it is within WALL_SNAP metres of it. Rooms often share walls, so an AP
 // dropped inside a room is set just inside that room's wall (WALL_INSET) so it belongs to that
 // room alone; one dropped outside every room sits on the outer wall.
+// placementRoom resolves which room on the current floor owns an AP placement:
+// explicit room_id wins when valid on this floor, otherwise strict interior containment,
+// otherwise within a small 5 cm wall tolerance.
+export function placementRoom(
+  ap: FloorPlacement,
+  floorRooms: FloorRoom[],
+  firstFloor = "",
+): FloorRoom | undefined {
+  if (ap.room_id) {
+    const explicit = floorRooms.find((r) => r.id === ap.room_id);
+    if (explicit) return canonicalRoom(explicit.id, floorRooms, firstFloor) ?? explicit;
+  }
+  const strict = floorRooms.find(
+    (r) => ap.x > r.x && ap.x < r.x + r.w && ap.y > r.y && ap.y < r.y + r.h,
+  );
+  if (strict) return canonicalRoom(strict.id, floorRooms, firstFloor) ?? strict;
+  const near = floorRooms.find((r) => inRoom(r, ap.x, ap.y, 0.05));
+  return near ? (canonicalRoom(near.id, floorRooms, firstFloor) ?? near) : undefined;
+}
+
 export function snapToWall(rooms: FloorRoom[], x: number, y: number) {
-  let best: { x: number; y: number; d: number; in: boolean } | null = null;
+  let best: { x: number; y: number; d: number; in: boolean; room_id?: string } | null = null;
   for (const r of rooms) {
     const cx = Math.min(Math.max(x, r.x), r.x + r.w),
       cy = Math.min(Math.max(y, r.y), r.y + r.h);
@@ -1133,9 +1153,11 @@ export function snapToWall(rooms: FloorRoom[], x: number, y: number) {
         e.d <= WALL_SNAP &&
         (!best || (inside && !best.in) || (inside === best.in && e.d < best.d))
       )
-        best = { ...e, in: inside };
+        best = { ...e, in: inside, room_id: inside ? r.id : undefined };
   }
-  return best ? { x: best.x, y: best.y } : { x, y };
+  if (best) return { x: best.x, y: best.y, room_id: best.room_id };
+  const inside = rooms.find((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h);
+  return { x, y, room_id: inside?.id };
 }
 
 const hash = (s: string) => {

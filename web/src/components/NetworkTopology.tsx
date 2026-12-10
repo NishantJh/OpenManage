@@ -281,17 +281,34 @@ export default function NetworkTopologyPage({
       if (seq === loadSeq.current) setLoading(false);
     }
   }
-  // One read of the saved links, used after a fix or its undo. A new switch arrives with the
-  // fix ("Add a switch here"), so the inventory is re-read too. A failure keeps the last drawing.
+  // One read of the saved links, used after a fix or its undo. Keeps the last good list on error.
   async function loadLinks() {
-    setConnectionLinks(await fetchConnectionLinks());
+    const fresh = await fetchConnectionLinks();
+    if (fresh !== null) setConnectionLinks(fresh);
   }
-  // Opening Infrastructure reads the saved links again, so the drawing never lags the table.
+  // Store-only topology reload (no SSH) so Topology (old style) and the table below always match
+  // connection changes made in Infrastructure or the switch editor.
+  async function loadTopologyFromStore() {
+    try {
+      const t = await apiJSON<NetworkTopology>(
+        "/api/network/topology",
+        "GET",
+        undefined,
+        "Could not read the network topology",
+      );
+      setTopology(t);
+    } catch {
+      /* keep the last good topology snapshot on transient failure */
+    }
+  }
+  // Switching between Topology and Infrastructure re-reads the store so neither view lags edits.
   useEffect(() => {
-    if (mapView === "infra" && isAdmin) void loadLinks();
-  }, [mapView]);
+    if (!isAdmin) return;
+    void Promise.all([loadLinks(), loadSwitches(), loadTopologyFromStore()]);
+  }, [mapView, isAdmin]);
   async function refreshLinks() {
-    await Promise.all([loadLinks(), loadSwitches()]);
+    await Promise.all([loadLinks(), loadSwitches(), loadTopologyFromStore()]);
+    void refreshState();
   }
   async function runProbe() {
     if (!showExpertProbe || probing || loading) return;
@@ -356,7 +373,7 @@ export default function NetworkTopologyPage({
         );
       setSwitchForm(emptySwitchForm);
       setAddingSwitch(false);
-      await loadSwitches();
+      await refreshLinks();
     } catch (e) {
       setSwitchError(e instanceof Error ? e.message : "Could not save the switch");
     } finally {
@@ -382,7 +399,7 @@ export default function NetworkTopologyPage({
         "Could not remove the switch",
       );
       if (switchForm.id === s.id) setSwitchForm(emptySwitchForm);
-      await loadSwitches();
+      await refreshLinks();
     } catch (e) {
       setSwitchError(e instanceof Error ? e.message : "Could not remove the switch");
     }

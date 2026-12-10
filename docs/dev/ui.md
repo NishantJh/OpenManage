@@ -88,17 +88,17 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Home | `/` | Needs-you card, tiles, devices, actions, activity |
 | Devices | `/devices` | Devices, Checks (`/checks`) |
 | Device | `/devices/:id` | Overview, Settings, Backups, Firmware (`updates`). Status and Tools are hidden in Simple |
-| Map | `/floor-plan` | Floors shown as tabs in the page header |
+| Map | `/floor-plan` | Floors shown as tabs in the page header; 2D signal grid and AP `Room` assignment in Inspector |
 | Usage | `/usage` | One page |
 | Wi-Fi | `/wifi` | Networks, Clients, Roaming, Channels |
 | Port forwarding | `/port-forwarding` | Open a port card, list of forwards |
 | Guest Wi-Fi | `/guest-wifi` | One page |
 | Addresses | `/addresses` | One page with tabs |
-| Connections | `/network` | Picture |
+| Connections | `/network` | Picture (Topology and Infrastructure views stay synced via store-only reads) |
 | Connections | `/network/plan` | VLAN plan |
 | Connections | `/network/path-test` | Path test. Expert only (direct URL works in Simple with a notice) |
 | Updates | `/firmware` | Firmware |
-| Updates | `/firmware/rollouts`, `/firmware/software`, `/firmware/packages` | Rollouts, Software, Extra packages. Expert only |
+| Updates | `/firmware/rollouts`, `/firmware/software`, `/firmware/packages` | Rollouts, Software, Extra packages. Expert only (direct URL and `Open Extra packages` button work in Simple with a notice) |
 | Activity | `/activity` | One page |
 | Settings | `/preferences` | Tabs: `people`, `schedules`, `notifications`, `integrations` |
 

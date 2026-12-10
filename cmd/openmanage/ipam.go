@@ -404,6 +404,10 @@ type ipamAddress struct {
 	// ReservationDeviceID is the DHCP host that holds a reservation for this address. It is
 	// sent to administrators only, who may change reservations (phase I3).
 	ReservationDeviceID string `json:"reservation_device_id,omitempty"`
+	// ManagedDeviceID is the enrolled device (not a DHCP host) whose management address this is.
+	// It offers the one-click reservation, which reads the MAC from the store, so it works with
+	// client tracking off. Administrators only.
+	ManagedDeviceID string `json:"managed_device_id,omitempty"`
 	// Attachment is where a wired client is plugged in, from the connections store (C8). Empty
 	// for Wi-Fi and unseen clients.
 	Attachment string `json:"attachment,omitempty"`
@@ -569,9 +573,16 @@ func buildIPAMView(in ipamInputs) ipamView {
 			}
 		}
 	}
+	isRouterDevice := map[string]bool{}
+	for _, rt := range in.Routers {
+		isRouterDevice[rt.DeviceID] = true
+	}
 	for _, m := range in.Managed {
 		if r := row(m.Address); r != nil {
 			r.sources[ipamSourceManaged] = true
+			if r.ManagedDeviceID == "" && !isRouterDevice[m.DeviceID] {
+				r.ManagedDeviceID = m.DeviceID
+			}
 			if r.managedName == "" {
 				r.managedName = m.Name
 			}
@@ -737,6 +748,7 @@ func ipamForRole(v ipamView, role string) ipamView {
 	for i, a := range v.Addresses {
 		if !canDo(role, "ipam_see_macs") {
 			a.ReservationDeviceID = ""
+			a.ManagedDeviceID = ""
 			a.MACs = nil
 		}
 		if !canDo(role, "ipam_see_names") {

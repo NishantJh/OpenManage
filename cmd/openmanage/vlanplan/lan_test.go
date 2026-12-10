@@ -145,3 +145,14 @@ func TestLANSubnetForms(t *testing.T) {
 		t.Error("no mask should be nil")
 	}
 }
+
+func TestPinMovedDHCPClientsRefusesDUID(t *testing.T) {
+	cfg := Config{"network.lan.proto": "dhcp", "network.globals.dhcp_default_duid": "0004abcd"}
+	if pinMovedDHCPClients(cfg, []string{"lan"}, "aa:bb:cc:00:11:22") == "" {
+		t.Fatal("DUID client must be refused")
+	}
+	cfg = Config{"network.lan.proto": "dhcp"}
+	if pinMovedDHCPClients(cfg, []string{"lan"}, "aa:bb:cc:00:11:22") != "" || cfg["network.lan.clientid"] != "01aabbcc001122" {
+		t.Fatalf("plain client must be pinned: %v", cfg)
+	}
+}

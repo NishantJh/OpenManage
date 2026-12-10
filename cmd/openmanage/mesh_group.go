@@ -52,6 +52,8 @@ type meshGroupList struct {
 	Groups      []meshGroupView `json:"groups"`
 	CanStartNew bool            `json:"can_start_new"`
 	DefaultName string          `json:"default_name"`
+	// NodeIDs lists every device that can be a mesh node (access point, or router with radios).
+	NodeIDs []string `json:"node_ids"`
 }
 
 type meshGroupPlanRequest struct {
@@ -619,7 +621,11 @@ func (a *app) loadMeshGroups(ctx context.Context) (meshGroupList, error) {
 	if err != nil {
 		return meshGroupList{}, err
 	}
-	return meshGroupList{Groups: groups, CanStartNew: len(nodes) >= 2, DefaultName: meshGroupDefaultName}, nil
+	nodeIDs := make([]string, 0, len(nodes))
+	for _, n := range nodes {
+		nodeIDs = append(nodeIDs, n.DeviceID)
+	}
+	return meshGroupList{Groups: groups, CanStartNew: len(nodes) >= 2, DefaultName: meshGroupDefaultName, NodeIDs: nodeIDs}, nil
 }
 
 // meshGroupSignal reads the stored signal to neighbours on one band. nil means unreadable.

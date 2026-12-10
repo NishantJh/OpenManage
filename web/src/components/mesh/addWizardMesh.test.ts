@@ -331,7 +331,7 @@ describe("AddWizardMeshStep & AddApWizard (MJ2)", () => {
         onComplete: noop,
       }),
     );
-    expect(partnerHtml).toContain("Pick the first access point");
+    expect(partnerHtml).toContain("Pick the first device");
     expect(partnerHtml).toContain("Living room AP");
     expect(partnerHtml).toContain("Room: Living room");
     expect(partnerHtml).toContain("Upstairs AP");
@@ -339,6 +339,16 @@ describe("AddWizardMeshStep & AddApWizard (MJ2)", () => {
     expect(partnerHtml).not.toContain("Main router");
     expect(partnerHtml).not.toContain("Hallway AP");
     expect(partnerHtml).toContain('value="Home Wi-Fi"');
+  });
+
+  it("5b. partner list follows server node_ids, so a router with radios is offered", () => {
+    const partners = availablePartnerAPs([routerDev, existingAp1, newAp], newAp.id, {}, [
+      routerDev.id,
+      existingAp1.id,
+      newAp.id,
+    ]);
+    expect(partners.map((p) => p.id)).toEqual([routerDev.id, existingAp1.id]);
+    expect(availablePartnerAPs([routerDev, newAp], newAp.id, {}, [newAp.id])).toEqual([]);
   });
 
   it("6. displays wpad mismatch blocker with automatic-update guidance and refuses commit when ready is false", () => {

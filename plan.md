@@ -35,7 +35,7 @@ Words: **Built** = shipped and on. **Open** = built and on, but a lab or real-de
 | 4 | Encryption key rotation | Built. SSH key rotation planned |
 | 5 | Firmware | Built. Open: build-server opt-in test, self-hosted ASU (planned) |
 | 7 | RADIUS | Built, lab stage. Planned: MAC auth, AP push, dynamic VLAN |
-| 10 | VLANs | Built V1-V7. Open V9, V10 (gate open). Closed V8. Planned: V6, V11, firewall editor |. Fixed 2026-12-09: DHCP-client AP keeps lease on br-lan.1 (MAC + client id pinned; retest in lab). Fixed: AP path test pins DHCP lease (MAC; client id only without a DUID), Undo of an older run says which newer run to undo first. Open: preview wording when br-lan.1 has no bridge-vlan; plan page device_unreadable after refresh; (router listed by WAN address now plans via its stored LAN MAC) fixed (stored LAN MAC used)
+| 10 | VLANs | Built V1-V7. Open V9, V10 (gate open). Closed V8. Planned: V6, V11, firewall editor |. Fixed 2026-12-09: DHCP-client AP keeps lease on br-lan.1 (MAC + client id pinned; retest in lab). Fixed: AP path test pins DHCP lease (MAC + client id); a DUID client is refused (IAID changes on move; lab 2026-12-10), retest, Undo of an older run says which newer run to undo first. Built: one-click Reserve this address for a DHCP AP (path-test/plan blocker + Addresses row), retest in lab. Open: preview wording when br-lan.1 has no bridge-vlan; plan page device_unreadable after refresh; (router listed by WAN address now plans via its stored LAN MAC) fixed (stored LAN MAC used)
 | 11 | Addresses (IPAM) | Built I1-I5, I2b, I3b. Open P9. Planned: new-device alerts, rogue DHCP, DHCP options, wake-on-LAN |
 | 12 | Wi-Fi | Built R1-R6, R8-R12, QS1-QS4. Open: real-AP proof of R1-R9 and R1b, QS2 lab run, Wi-Fi package swap lab run. Planned: R7 Zigbee presence, usteer threshold changes |
 | 13 | Bandwidth | Built B0 code, B1, B2. Open B0 on 24.10, B2a, B3a, B3b (gate open) |
@@ -60,7 +60,7 @@ Retired numbers: 2, 6, 16. Code does not cite them. Section 8 is in section 12, 
 
 Scope: alerts, roles, audit log, backups, HTTPS, find-this-device, board facts. User page: [features/devices.md](docs/features/devices.md).
 
-- Status: Built. Alerts to ntfy and Gotify, roles, audit, encrypted backups, optional device HTTPS certificate, find this device (blink), board facts (S14). Audit 2026-12-09 fixes (also: build-server upstream host check, masked chat IDs in audit, token /me, graceful shutdown wait; web: Wi-Fi add submit, 4xx no-poll, dialog stack, route splitting; backend minors: hashed guest_pass_keys.chat_id, locate claimDirectOp, VLAN AP finish status guard, dedicated monitor advisory-lock conn, session rotation on password change, HA/MQTT link-local dial block, placeholder DB password refusal, rows.Err sweep): one live device-write lock for direct handlers, crash recovery for VLAN/guest runs, key rotation covers every sealed column.
+- Status: Built. Alerts to ntfy and Gotify, roles, audit, encrypted backups, optional device HTTPS certificate, find this device (blink), board facts (S14). Audit 2026-12-09 fixes (also: build-server upstream host check, masked chat IDs in audit, token /me, graceful shutdown wait; web: Wi-Fi add submit, 4xx no-poll, dialog stack, route splitting; backend minors: hashed guest_pass_keys.chat_id, locate claimDirectOp, VLAN AP finish status guard, dedicated monitor advisory-lock conn, session rotation on password change, HA/MQTT link-local dial block, placeholder DB password refusal, rows.Err sweep; CI: trust-gated self-hosted runner policy, SHA-pinned actions, Node 26 alignment): one live device-write lock for direct handlers, crash recovery for VLAN/guest runs, key rotation covers every sealed column.
 - Open: none.
 - Planned: SSH key rotation (1c), device reset (1d).
 - Design: [device-data.md](docs/dev/device-data.md).
@@ -119,7 +119,7 @@ Scope: address inventory, reservations, conflicts, stale cleanup. User page: [fe
 
 Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. User page: [features/wifi.md](docs/features/wifi.md).
 
-- Status: Built R1-R6, R8-R12, QS1-QS4 (QS2 lab row open). Auto-package swap PS0-PS5 is built.
+- Status: Built R1-R6, R8-R12, QS1-QS4 (QS2 lab row open). Auto-package swap PS0-PS5 is built. Clarified nrsyncd Extra packages guidance and direct route.
 - Open: real-AP tests R1-R9, R1b, R9 rollback. Auto-package swap lab run (waits on L12). Quality QS2.
 - Planned: R7 Zigbee presence hints, usteer threshold changes (4c).
 - Design: [design/wifi.md](docs/dev/design/wifi.md).
@@ -171,7 +171,7 @@ Scope: one state store that consumers read. Rules: [device-data.md](docs/dev/dev
 
 Scope: four-step AP setup, router setup, SQM offer, Link by Wi-Fi, mesh join, no-cable mesh. User pages: [features/mesh.md](docs/features/mesh.md), [features/smart-queue.md](docs/features/smart-queue.md). Design: [design/one-button-setup.md](docs/dev/design/one-button-setup.md).
 
-- Status: Built OB0-OB2, MC1 (SAE-only mesh). Closed: OB3 fresh router setup (fresh check no longer needs 192.168.1.1, 25.12 CIDR list parsed, Check again reads live, failed step named, device page card shows without a stored key; cabled hardware run pending). Open gates: OB4 and OB5 (SQM, `sqmUnlocked`), OB6 (Link by Wi-Fi, 5 min rollback), MJ1-MJ3 (mesh join). A router with Wi-Fi radios can be a mesh node.
+- Status: Built OB0-OB2, MC1 (SAE-only mesh). Closed: OB3 fresh router setup (fresh check no longer needs 192.168.1.1, 25.12 CIDR list parsed, Check again reads live, failed step named, device page card shows without a stored key; cabled hardware run pending). Open gates: OB4 and OB5 (SQM, `sqmUnlocked`), OB6 (Link by Wi-Fi, 5 min rollback), MJ1-MJ3 (mesh join). A router with Wi-Fi radios can be a mesh node, also in the Add device wizard partner list (`node_ids` from the server).
 - L11 (SQM) and L12 (Link by Wi-Fi, LM1-LM4 fixed) passed. Open: live multi-AP unplug test for SAE mesh, LB5 (refresh reads installed packages), second-AP proof for OB2.
 - Note: Link by Wi-Fi uses a 5 min rollback window, not 60 s.
 
@@ -195,13 +195,13 @@ Scope: what is connected to what, ask cards, probe, path test. User page: [featu
 
 - Status: Built C0-C9, C3p, and N3 (Check connections).
 - Open: refresh after add shows "Unreadable" until Refresh (suite F-1).
-- Infrastructure view (built, lab run open): Topology card tab with Board and Tree drawings, filters, port icons everywhere, WAN speed, tunnels, saved link-change log (migration 117), channel label. Design: design/connections.md section 9. Drag-to-correct built (admins drag a device or switch onto a port or switch, or use Move; saves "You set this" with Undo). Next: containers, provider name, lab UI run.
+- Infrastructure view (built, lab run open): Topology card tab with Board and Tree drawings, filters, port icons everywhere, WAN speed, tunnels, saved link-change log (migration 117), channel label. Design: design/connections.md section 9. Drag-to-correct built (admins drag a device or switch onto a port or switch, or use Move; saves "You set this" with Undo). Topology and Infrastructure views stay synced via store-only reloads on toggle and switch/link edits. Next: containers, provider name, lab UI run.
 
 ## 23. Map
 
 Scope: rooms, walls, doors, floors, reach estimate, AP readings. User page: [features/map.md](docs/features/map.md). Design: [design/map.md](docs/dev/design/map.md).
 
-- Status: Built M1-M6, WD1-WD6.
+- Status: Built M1-M6, WD1-WD6. Added 2D open-door/open-wall diffraction grid (bounded), AP `room_id` ownership in Inspector, and AP-room reach grading.
 - L17 AP-to-AP readings passed.
 
 ## 24. Security and accounts
@@ -240,6 +240,8 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 - Status: Built. Simple and Expert, Ctrl+K, PWA (NB6).
 - Open: NB4 leftovers (UX11, UX12, UX15). Lab row L9 (PWA on a real phone).
 - Open findings from suite runs are listed in [testing](docs/dev/testing.md).
+- Mesh wpad check compares package + upstream release, not the `-rN` revision (snapshot r7 vs stable r9 now match); a different release says "update firmware first", no dead-end button.
+- wpad swap no longer dead-ends when the installed build left the feed: rollback uses the feed's build of the same package (apk exact fetch now fails its file check so the fallback runs).
 - Simple mode: Link by Wi-Fi card (auto wpad swap) now shown under the VLAN wizard.
 - Minor findings from the 2026-12-09 lab runs: plain review text, one Activity row per change, Expert-only hints, WireGuard peer cards, mesh members done; Services S3/S5/S6, release picker grouping, VLAN and rollout leftovers open.
 

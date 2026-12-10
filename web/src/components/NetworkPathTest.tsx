@@ -1,3 +1,4 @@
+import ReserveAddress from "./ReserveAddress";
 import { useEffect, useRef, useState } from "react";
 import { isApOnlyMode } from "../networkMode";
 import { useNetworkState } from "../networkState";
@@ -258,13 +259,18 @@ export default function NetworkPathTest({
         >
           <div className="network-plan-findings">
             {[...blockers, ...notes].map((f, i) => (
-              <div key={f.code + i} className={f.severity === "blocker" ? "error" : "notice"}>
-                {f.severity === "blocker" ? (
-                  <AlertTriangle size={15} />
-                ) : (
-                  <CheckCircle2 size={15} />
+              <div key={f.code + i}>
+                <div className={f.severity === "blocker" ? "error" : "notice"}>
+                  {f.severity === "blocker" ? (
+                    <AlertTriangle size={15} />
+                  ) : (
+                    <CheckCircle2 size={15} />
+                  )}
+                  {f.text}
+                </div>
+                {f.code === "dhcp_duid" && f.device_id && (
+                  <ReserveAddress deviceId={f.device_id} deviceName={f.device_name} />
                 )}
-                {f.text}
               </div>
             ))}
             {preview.status !== "previewed" && preview.detail && (
