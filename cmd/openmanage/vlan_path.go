@@ -336,9 +336,14 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 	for _, d := range []struct {
 		id, name string
 		on       bool
-	}{{router.ID, router.Name, plan.Router.TogglesFiltering}, {ap.ID, ap.Name, plan.AP.TogglesFiltering}} {
+		reserved bool
+	}{{router.ID, router.Name, plan.Router.TogglesFiltering, router.Reserved}, {ap.ID, ap.Name, plan.AP.TogglesFiltering, ap.Reserved}} {
 		if d.on {
-			add("warning", "lan_drop", d.id, d.name, "VLAN filtering is off on this device. The test turns it on and moves the device's address from its bare bridge to <bridge>.1 (same address; a device that gets its address by DHCP keeps its lease because its MAC and client id are pinned; a device that sends a DUID client id is refused), and puts both back at rollback. The address does not answer for a few seconds each time. Run it only when that is acceptable.")
+			lease := "a device that gets its address by DHCP keeps its lease because its MAC and client id are pinned"
+			if d.reserved {
+				lease = "the DHCP reservation keeps its lease"
+			}
+			add("warning", "lan_drop", d.id, d.name, d.name+": VLAN filtering is off on this device. The test turns it on and moves the device's address from its bare bridge to <bridge>.1 (same address; "+lease+"), and puts both back at rollback. The address does not answer for a few seconds each time. Run it only when that is acceptable.")
 		}
 	}
 	plan.Router.Changes = tempVLANChanges(router.Cfg, plan.Router, vlanID)
