@@ -736,7 +736,6 @@ export default function DevicePage({
                   />
                 )}
                 {role === "admin" &&
-                  device.has_key &&
                   (routerSetupUnlocked && device.role === "router" && onSetupRouter ? (
                     <Card
                       icon={<Wand2 size={17} />}
@@ -752,13 +751,15 @@ export default function DevicePage({
                       <p className="muted">Nothing changes until you confirm the preview.</p>
                     </Card>
                   ) : (
-                    <SetupPreview
-                      device={device}
-                      compact
-                      simple={simple}
-                      meshView={effectiveMeshView}
-                      onOpenWifiLink={() => setWifiLinkOpen(true)}
-                    />
+                    device.has_key && (
+                      <SetupPreview
+                        device={device}
+                        compact
+                        simple={simple}
+                        meshView={effectiveMeshView}
+                        onOpenWifiLink={() => setWifiLinkOpen(true)}
+                      />
+                    )
                   ))}
                 {shouldShowLinkByWifiAction(role, device, effectiveMeshView) && (
                   <Card
