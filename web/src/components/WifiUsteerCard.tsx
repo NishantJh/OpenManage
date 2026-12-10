@@ -346,9 +346,7 @@ export default function WifiUsteerCard({
                     </Callout>
                   )}
                   {dirty && state.settings.enabled && (
-                    <Callout tone="info">
-                      Save your changes before applying them to APs.
-                    </Callout>
+                    <Callout tone="info">Save your changes before applying them to APs.</Callout>
                   )}
                   <div className="tools">
                     <Button
