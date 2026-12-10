@@ -272,6 +272,27 @@ func TestEstimateReachCapsAtFortyMetres(t *testing.T) {
 	}
 }
 
+func TestEstimateReachSmallPlanKeepsDistinctBands(t *testing.T) {
+	t.Parallel()
+	layout := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "A", X: 0, Y: 0, W: 5, H: 5}}}
+	res := estimateReachLinks(layout, []reachAPInput{{ID: "ap", X: 2.5, Y: 2.5}}, 24, nil, nil)
+	mean := func(xs []float64) float64 {
+		if len(xs) == 0 {
+			return 0
+		}
+		s := 0.0
+		for _, x := range xs {
+			s += x
+		}
+		return s / float64(len(xs))
+	}
+	rays := res.APs[0].Rays
+	strong, usable, weak := mean(rays["strong"]), mean(rays["usable"]), mean(rays["weak"])
+	if !(strong < usable && usable < weak) {
+		t.Fatalf("bands must differ on a small plan: strong %.2f usable %.2f weak %.2f", strong, usable, weak)
+	}
+}
+
 func TestEstimateReachStaysSmallAndFast(t *testing.T) {
 	t.Parallel()
 	rooms := make([]floorRoom, 60)
@@ -372,11 +393,9 @@ func TestWallMaterialsMetalAndCoatedGlass(t *testing.T) {
 	}
 }
 
-// padReach widens the plan extent so the 40 m ray cap does not clip the wider Strong band.
-func padReach(l floorLayout) floorLayout {
-	l.Placements = append(append([]floorPlacement{}, l.Placements...), floorPlacement{DeviceID: "pad", X: 60, Y: 60})
-	return l
-}
+// padReach is kept for the test layout shape. The ray cap is now the model maximum, so the
+// extra placement is no longer needed to widen the plan.
+func padReach(l floorLayout) floorLayout { return l }
 
 func TestReachFreeWallSplitByCollinearDoors(t *testing.T) {
 	t.Parallel()
