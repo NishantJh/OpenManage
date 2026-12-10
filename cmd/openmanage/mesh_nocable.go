@@ -31,7 +31,7 @@ var (
 // meshNoCableCheck validates the no-cable mode. It reports whether the mode is selected and
 // why it is refused. It is stricter than the cable path: one node keeps its cable (the way
 // back to the LAN), the stored signal must be known, and the admin types the mesh ID.
-func meshNoCableCheck(req meshApplyRequest, meshID string, minSignal *int) (bool, string) {
+func meshNoCableCheck(req meshApplyRequest, meshID string, minSignal *int, cfgs map[string]uciConfig) (bool, string) {
 	if len(req.NoCableIDs) == 0 {
 		return false, ""
 	}
@@ -50,7 +50,7 @@ func meshNoCableCheck(req meshApplyRequest, meshID string, minSignal *int) (bool
 		return true, "keep at least one access point cabled to the network; it is the way back for the others"
 	}
 	if minSignal == nil {
-		return true, "refresh the access points first: without a cable the signal between them must be known"
+		return true, meshNoSignalReason(req.DeviceIDs, cfgs)
 	}
 	if strings.TrimSpace(req.ConfirmNoCable) != meshID {
 		return true, "type the mesh link ID to confirm the no-cable warning"
@@ -344,4 +344,46 @@ func (a *app) meshNoCableConfirmFailed(ctx context.Context, failed *meshArmedNod
 			n.close()
 		}
 	}
+}
+
+// meshRadiosOffNames lists the selected access points whose Wi-Fi radios are all switched off
+// (every radio disabled in the stored config). Such a device cannot hear its neighbours, so
+// no signal is ever stored for it, whatever Refresh does.
+func meshRadiosOffNames(ids []string, cfgs map[string]uciConfig) []string {
+	var off []string
+	for _, id := range ids {
+		cfg, ok := cfgs[id]
+		if !ok {
+			continue
+		}
+		radios := wirelessRadios(cfg)
+		if len(radios) == 0 {
+			continue
+		}
+		allOff := true
+		for _, r := range radios {
+			if cfg["wireless."+r+".disabled"] != "1" {
+				allOff = false
+				break
+			}
+		}
+		if allOff {
+			name := strings.TrimSpace(cfg["system.@system[0].hostname"])
+			if name == "" {
+				name = id
+			}
+			off = append(off, name)
+		}
+	}
+	sort.Strings(off)
+	return off
+}
+
+// meshNoSignalReason explains why the no-cable mode has no signal reading and what to do.
+func meshNoSignalReason(ids []string, cfgs map[string]uciConfig) string {
+	if off := meshRadiosOffNames(ids, cfgs); len(off) > 0 {
+		return "no signal reading between the access points: Wi-Fi radios are off on " + strings.Join(off, ", ") +
+			". Refresh cannot fix that. Turn the radios on in Wi-Fi settings and refresh, or link them with a setup cable (cable mode)."
+	}
+	return "no signal reading between the access points yet. Refresh the access points; if there is still none, they cannot hear each other, so link them with a setup cable (cable mode)."
 }

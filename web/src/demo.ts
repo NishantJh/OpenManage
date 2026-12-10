@@ -2472,7 +2472,10 @@ function buildDemoMeshView(): T.MeshView {
         mesh_fwding: true,
         stp: true,
         signal_dbm: -58,
-        mesh_peers: 1,
+        mesh_peers: demoHas("mesh-nopeer") ? 0 : 1,
+        ...(demoHas("mesh-nopeer") || demoHas("mesh-linked")
+          ? { mesh_section: "mesh_backhaul" }
+          : {}),
         wpad_package: "wpad-mesh-mbedtls",
         wpad_variant: "full",
       },
@@ -2486,7 +2489,10 @@ function buildDemoMeshView(): T.MeshView {
         mesh_fwding: true,
         stp: true,
         signal_dbm: sigD3,
-        mesh_peers: ob6Down ? 0 : 1,
+        mesh_peers: ob6Down || demoHas("mesh-nopeer") ? 0 : 1,
+        ...(demoHas("mesh-nopeer") || demoHas("mesh-linked")
+          ? { mesh_section: "mesh_backhaul" }
+          : {}),
         wpad_package: "wpad-mesh-mbedtls",
         wpad_variant: "full",
       },
@@ -6980,6 +6986,11 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [200, usteerDemoState];
   }
   if (p === "/api/wifi/usteer/tune/apply" && method === "POST") {
+    // Mirror the real handler: DisallowUnknownFields on {setting,new_value,reason}.
+    const extra = Object.keys(body ?? {}).filter(
+      (k) => !["setting", "new_value", "reason"].includes(k),
+    );
+    if (extra.length > 0) return [400, { error: "invalid tuning request" }];
     const oldVal = usteerDemoState.settings.roam_trigger_snr;
     const nextVal = Number(body?.new_value ?? oldVal - 2);
     usteerDemoState = {
