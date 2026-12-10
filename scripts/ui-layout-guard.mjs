@@ -14,7 +14,7 @@ import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { inspect, mapProblems } from "./ui-layout-rules.mjs";
+import { consoleFinding, inspect, mapProblems } from "./ui-layout-rules.mjs";
 
 const args = process.argv.slice(2);
 const serveAt = args.indexOf("--serve");
@@ -147,7 +147,7 @@ try {
           // Open every <details> so content hidden in a collapsed section is checked too.
           await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
           const findings = await page.evaluate(inspect, mockupMap.routes[path]?.name ?? null);
-          for (const e of errs) findings.push(`console error: ${e.slice(0, 80)}`);
+          for (const e of errs) findings.push(consoleFinding(e));
           for (const f of findings) found.add(`${name} ${mode} ${data} ${theme} ${width}: ${f}`);
           if (findings.length || flags.includes("--shots")) {
             await page.screenshot({ path: `${outDir}/${id}.png`, fullPage: true });

@@ -256,6 +256,7 @@ A no-backend build of the UI with mock data. It is local only.
 - `web/src/demo.ts` replaces `fetch` for `/api/*` with in-memory data. It loads only when built with `VITE_DEMO=1`.
 - Any sign-in works. Changes live in memory and reset on reload. Nothing contacts a device.
 - Unmocked endpoints return empty data. Add handlers to `route()` in `demo.ts` as pages need them.
+- The demo rejects unknown request fields like the server. The schema is generated from the server's `decodeJSONBody` structs: `go test ./cmd/openmanage -run TestDemoSchema -update` rewrites `web/src/demoBodySchemas.generated.json`. A stale schema fails `TestDemoSchema`. `VITE_DEMO_STRICT=0` turns the check off for debugging.
 
 ## Open work
 

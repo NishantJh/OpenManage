@@ -6,7 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { inspect, mapProblems } from "./ui-layout-rules.mjs";
+import { consoleFinding, inspect, mapProblems } from "./ui-layout-rules.mjs";
 
 const { chromium } = createRequire(process.cwd() + "/")("playwright");
 const head =
@@ -211,6 +211,13 @@ test("(p) sibling blocks must stack with the page gap; tile grids use it too", a
     css + `<div class="w" style="display:flex;flex-direction:column;gap:20px">${card("One block")}<div class="ui-home-kpis g" style="gap:20px"><div class="c">A tile</div><div class="c">B tile</div></div><div class="ui-table-wrap c">Table block</div></div>`,
   );
   assert.ok(!clean.some((f) => f.startsWith("stack gap") || f.startsWith("stat tile")), clean.join("; "));
+});
+
+test("(o) a [demo-strict] console error becomes a finding", () => {
+  assert.equal(
+    consoleFinding('[demo-strict] POST /api/x: unknown field "nope" at body'),
+    'console error: [demo-strict] POST /api/x: unknown field "nope" at body',
+  );
 });
 
 test("(q) dialog button flush under a field fires; a gap stays quiet", async () => {
