@@ -29,8 +29,6 @@ jobs:
         with:
           go-version: "1.27.4"
           cache: false
-      - name: Vet Go packages
-        run: go vet ./...
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "26"
@@ -44,6 +42,9 @@ jobs:
           npm run build
       - name: Prepare embedded assets
         run: mkdir -p cmd/openmanage/web/dist && cp -a web/dist/. cmd/openmanage/web/dist/
+      # go vet needs the embedded web/dist, so it runs after the frontend build.
+      - name: Vet Go packages
+        run: go vet ./...
       - name: Verify dependency metadata
         run: |
           go mod tidy -diff
