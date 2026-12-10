@@ -220,12 +220,17 @@ export function ApiTokensModal({ onClose }: { onClose: () => void }) {
       setBusy(false);
     }
   }
+  const [revokingId, setRevokingId] = useState("");
   async function revoke(id: string) {
+    if (revokingId) return;
+    setRevokingId(id);
     try {
       await apiJSON("/api/api-tokens/" + id, "DELETE", undefined, "Could not revoke");
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not revoke");
+    } finally {
+      setRevokingId("");
     }
   }
   return (
@@ -269,8 +274,12 @@ export function ApiTokensModal({ onClose }: { onClose: () => void }) {
                   : "never used"}
               </small>
             </span>
-            <Button variant="ghost" onClick={() => void revoke(t.id)}>
-              Revoke
+            <Button
+              variant="ghost"
+              disabled={revokingId === t.id}
+              onClick={() => void revoke(t.id)}
+            >
+              {revokingId === t.id ? "Revoking…" : "Revoke"}
             </Button>
           </li>
         ))}
@@ -281,7 +290,7 @@ export function ApiTokensModal({ onClose }: { onClose: () => void }) {
           <TextInput required value={name} onChange={setName} maxLength={64} />
         </Field>
         <Field label="Expires in days (1 to 365)">
-          <TextInput required type="number" value={days} onChange={setDays} />
+          <TextInput required type="number" min={1} max={365} value={days} onChange={setDays} />
         </Field>
         <Field label="Your password">
           <TextInput

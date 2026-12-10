@@ -183,61 +183,73 @@ export default function DevicePage({
   useEffect(() => {
     if (!device) return;
     let live = true;
-    void (async () => {
-      if (role !== "readonly") {
-        try {
-          const uc = await apiJSON<ClientUsageView>(
-            "/api/usage/clients?hours=24",
-            "GET",
-            undefined,
-            "Could not load client usage",
-          );
-          if (live) setUsageClients(uc.clients);
-        } catch {
-          /* the Today column stays empty without usage */
-        }
-      }
-      if (role === "admin") {
-        try {
-          const list = await apiJSON<DeviceBackup[]>(
-            "/api/devices/" + encodeURIComponent(device.id) + "/backups",
-            "GET",
-            undefined,
-            "Could not load backups",
-          );
-          if (live) setLastBackup(list[0]?.captured_at ?? null);
-        } catch {
-          /* the header shows a dash without it */
-        }
-      }
-      try {
-        const history = await apiJSON<MonitoringCheck[]>(
-          "/api/monitoring/history?limit=50",
+    const tasks: Promise<void>[] = [];
+    if (role !== "readonly") {
+      tasks.push(
+        apiJSON<ClientUsageView>(
+          "/api/usage/clients?hours=24",
           "GET",
           undefined,
-          "Could not load checks",
-        );
-        if (live) setChecks(history.filter((c) => c.device_id === device.id));
-      } catch {
-        /* checks are optional */
-      }
-      if (
-        (device.role === "access_point" || device.role === "router") &&
-        meshViewProp === undefined
-      ) {
-        try {
-          const mv = await apiJSON<MeshView>(
-            "/api/network/mesh",
-            "GET",
-            undefined,
-            "Could not load Wi-Fi link readiness",
-          );
-          if (live) setFetchedMeshView(mv);
-        } catch {
-          /* Wi-Fi link card stays hidden when unavailable */
-        }
-      }
-    })();
+          "Could not load client usage",
+        )
+          .then((uc) => {
+            if (live) setUsageClients(uc.clients);
+          })
+          .catch(() => {
+            /* the Today column stays empty without usage */
+          }),
+      );
+    }
+    if (role === "admin") {
+      tasks.push(
+        apiJSON<DeviceBackup[]>(
+          "/api/devices/" + encodeURIComponent(device.id) + "/backups",
+          "GET",
+          undefined,
+          "Could not load backups",
+        )
+          .then((list) => {
+            if (live) setLastBackup(list[0]?.captured_at ?? null);
+          })
+          .catch(() => {
+            /* the header shows a dash without it */
+          }),
+      );
+    }
+    tasks.push(
+      apiJSON<MonitoringCheck[]>(
+        "/api/monitoring/history?limit=50",
+        "GET",
+        undefined,
+        "Could not load checks",
+      )
+        .then((history) => {
+          if (live) setChecks(history.filter((c) => c.device_id === device.id));
+        })
+        .catch(() => {
+          /* checks are optional */
+        }),
+    );
+    if (
+      (device.role === "access_point" || device.role === "router") &&
+      meshViewProp === undefined
+    ) {
+      tasks.push(
+        apiJSON<MeshView>(
+          "/api/network/mesh",
+          "GET",
+          undefined,
+          "Could not load Wi-Fi link readiness",
+        )
+          .then((mv) => {
+            if (live) setFetchedMeshView(mv);
+          })
+          .catch(() => {
+            /* Wi-Fi link card stays hidden when unavailable */
+          }),
+      );
+    }
+    void Promise.all(tasks);
     return () => {
       live = false;
     };

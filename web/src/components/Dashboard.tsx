@@ -78,10 +78,6 @@ export default function Dashboard({
   const enrollment = useEnrollment(shared);
   const addDevice = useAddDevice(shared);
   const removal = useRemoveDevice(shared);
-  const radiusDialogRef = useDialog<HTMLDivElement>(
-    () => setRadiusShown(null),
-    Boolean(radiusShown),
-  );
   const clearSetupRouterParam = () => {
     if (typeof window === "undefined") return;
     const u = new URL(window.location.href);
@@ -140,6 +136,10 @@ export default function Dashboard({
   const { healthDevice, healthResult, healthDetails, healthBusy, runHealthCheck } = health;
   const { enrollingDevice, openEnrollment } = enrollment;
   const { radiusShown, setRadiusShown, showAdd, setShowAdd } = addDevice;
+  const radiusDialogRef = useDialog<HTMLDivElement>(
+    () => setRadiusShown(null),
+    Boolean(radiusShown),
+  );
   const [showPrepare, setShowPrepare] = useState(false);
   const { backupAsk, setBackupAsk, remove } = removal;
   return (
@@ -228,7 +228,7 @@ export default function Dashboard({
                 onClose={() => setBackupAsk(null)}
               >
                 <p>{backupAsk.msg}.</p>
-                {backupAsk.error && <Callout tone="danger">{backupAsk.error}</Callout>}
+                {backupAsk.error && <Callout tone="error">{backupAsk.error}</Callout>}
                 <div className="tools">
                   <Button variant="danger" onClick={() => void remove(backupAsk.d, true)}>
                     Delete device and backups
