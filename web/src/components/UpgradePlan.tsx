@@ -9,7 +9,7 @@ import type {
   FirmwareSettings,
   Role,
 } from "../types";
-import { Button, Callout, Card, Chevron, Select } from "./ui";
+import { Button, Callout, Card, Chevron, Field, Select, TextInput } from "./ui";
 import { releaseChoices, releaseWarning } from "./releaseChoices";
 
 function Names({
@@ -58,6 +58,7 @@ export default function UpgradePlan({
   settings,
   onSettings,
   onStep,
+  simple = false,
 }: {
   deviceId: string;
   deviceName: string;
@@ -66,6 +67,7 @@ export default function UpgradePlan({
   role: Role;
   settings: FirmwareSettings | null;
   onSettings: (s: FirmwareSettings) => void;
+  simple?: boolean;
   // Reports 1 (choose) while no plan exists; once a plan exists UpgradeJob reports 2 to 4.
   onStep?: (step: number) => void;
 }) {
@@ -81,6 +83,10 @@ export default function UpgradePlan({
     canPlan = role === "admin" || role === "operator",
     enabled = Boolean(settings?.build_server_enabled),
     key = useRef("");
+  const [url, setUrl] = useState(settings?.build_server_url ?? "");
+  useEffect(() => {
+    setUrl(settings?.build_server_url ?? "");
+  }, [settings?.build_server_url]);
   useEffect(() => {
     if (!enabled || !canPlan) return;
     setError("");
@@ -140,6 +146,24 @@ export default function UpgradePlan({
       setBusy(false);
     }
   }
+  async function saveURL() {
+    setBusy(true);
+    setError("");
+    try {
+      onSettings(
+        await apiJSON<FirmwareSettings>(
+          "/api/firmware/settings",
+          "PUT",
+          { build_server_enabled: enabled, build_server_url: url.trim() },
+          "Could not save the build server address",
+        ),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save the build server address");
+    } finally {
+      setBusy(false);
+    }
+  }
   const host = (() => {
     try {
       return new URL(settings?.build_server_url ?? "").host;
@@ -186,6 +210,19 @@ export default function UpgradePlan({
                 </div>
               ) : (
                 <p>Ask an administrator to turn it on.</p>
+              )}
+              {!simple && role === "admin" && (
+                <div className="ui-stack">
+                  <Field
+                    label="Build server address"
+                    help="https, or http to a private address. Leave empty for the official server."
+                  >
+                    <TextInput value={url} onChange={setUrl} ariaLabel="Build server address" />
+                  </Field>
+                  <Button variant="secondary" onClick={() => void saveURL()} disabled={busy}>
+                    Save address
+                  </Button>
+                </div>
               )}
               {error && <p>{error}</p>}
               <span>OPT-IN</span>

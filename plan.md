@@ -83,7 +83,7 @@ Scope: rotate the encryption key and re-seal stored secrets. Protect the key. Pr
 
 Scope: upgrade plans, checked images, desired package sets (5a-5d), staged rollout with one canary. User page: [features/firmware.md](docs/features/firmware.md).
 
-- Status: Built. Package sets 5a-5d, plans, flash, rollout. Qualification needs physical hardware within 365 days. Build-server text points to the device Firmware tab.
+- Status: Built. Package sets 5a-5d, plans, flash, rollout. Qualification needs physical hardware within 365 days. Build-server text points to the device Firmware tab. Expert build-server address field on the device Firmware tab.
 - Open: build-server opt-in and staged plan run on real hardware (suite F). Physical qualification record.
 - Planned: self-hosted ASU mode (2a).
 - Design: [design/firmware.md](docs/dev/design/firmware.md).
