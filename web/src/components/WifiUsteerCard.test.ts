@@ -23,9 +23,9 @@ function makeState(devices: UsteerState["devices"]): UsteerState {
 }
 
 describe("WifiUsteerCard", () => {
-  it("shows failure detail alongside Retry and renders nrsyncd guidance callout", () => {
+  it("shows failure detail alongside Retry and renders clear Extra packages guidance", () => {
     const detail =
-      "Incomplete setup: nrsyncd (not in stock OpenWrt feeds; server needs HTTPS access to GitHub for nrsyncd v1.0.5, or add a confirmed nrsyncd package in Updates → Software and packages, then Retry) not ready.";
+      "Incomplete setup: nrsyncd (not in stock OpenWrt feeds; give the OpenManage server HTTPS access to GitHub for nrsyncd v1.0.5, or upload and confirm an nrsyncd .apk/.ipk package in Updates → Extra packages (Expert mode), then click Retry) not ready.";
     const html = renderToStaticMarkup(
       createElement(WifiUsteerCard, {
         role: "admin",
@@ -48,9 +48,39 @@ describe("WifiUsteerCard", () => {
     );
 
     expect(html).toContain("nrsyncd is not in stock OpenWrt feeds");
-    expect(html).toContain("Open Updates");
+    expect(html).toContain("Updates → Extra packages");
+    expect(html).toContain("Open Extra packages");
+    expect(html).not.toContain("Software and packages");
+    expect(html).toContain("Confirm");
     expect(html).toContain("Incomplete setup: nrsyncd");
     expect(html).toContain("Retry");
+  });
+
+  it("explains in Simple mode that Extra packages is an Expert-mode tab opened directly by the button", () => {
+    const html = renderToStaticMarkup(
+      createElement(WifiUsteerCard, {
+        role: "admin",
+        simple: true,
+        onChanged: () => {},
+        initialState: makeState([
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            status: "partial",
+            usteer_installed: true,
+            usteer_running: true,
+            nrsyncd_installed: false,
+            nrsyncd_running: false,
+            config_applied: true,
+            detail: "Incomplete setup: nrsyncd not ready.",
+            checked_at: "2026-12-07T01:00:00Z",
+          },
+        ]),
+      }),
+    );
+
+    expect(html).toContain("hidden in Simple mode");
+    expect(html).toContain("Open Extra packages");
   });
 
   it("hides nrsyncd callout and Retry when all devices are ready", () => {
@@ -76,7 +106,7 @@ describe("WifiUsteerCard", () => {
     );
 
     expect(html).not.toContain("nrsyncd is not in stock OpenWrt feeds");
-    expect(html).not.toContain("Open Updates");
+    expect(html).not.toContain("Open Extra packages");
     expect(html).toContain(
       "usteer and 802.11k neighbour sync (nrsyncd) are installed and running.",
     );

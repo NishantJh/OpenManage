@@ -104,19 +104,20 @@ Workflows are in `.github/workflows/`. Three runner kinds are in use:
 | Workflow | Trigger | Runner |
 | --- | --- | --- |
 | `ci.yml` | Push to `main` | `CI_RUNNER` (VM when set) |
-| `pr-validation.yml` | Pull requests | `CI_RUNNER`, except `scripts-tests` (GitHub-hosted) |
-| `security-checks.yml` | Pull requests, `main` and scheduled runs | `CI_RUNNER` |
+| `pr-validation.yml` | Pull requests | `validate-scope` and `scripts-tests`: GitHub-hosted. `workflow-lint` and `validate`: `CI_RUNNER` only when trust-gated (same-repo collaborator PR with `ci-go`), else `ubuntu-latest` |
+| `security-checks.yml` | Pull requests, `main` and scheduled runs | `security-scope`: GitHub-hosted. Other jobs: `CI_RUNNER` on `main`/schedule/dispatch or trust-gated same-repo collaborator PR with `ci-go`, else `ubuntu-latest` |
 | `dependency-lockfiles.yml` | Push to `main` | `CI_RUNNER` for generation. The publish job is GitHub-hosted |
 | `publish-image.yml` | Nightly, `v*` tags, manual on `main` | GitHub-hosted |
-| `openwrt-lab.yml`, `openwrt-vm-flash.yml` | Manual and weekly | VM only |
+| `openwrt-lab.yml`, `openwrt-vm-flash.yml` | Manual and weekly | VM only (`refs/heads/main` only) |
 | `release-windows.yml` | Release | `windows-latest` |
 
 Set the repository variable `CI_RUNNER` to `openmanage-ci` to move the `CI_RUNNER` jobs to the VM. Delete it to go back to GitHub-hosted runners. Every job on a self-hosted runner must reject refs other than `refs/heads/main` when it is dispatched by hand.
 
 ### Rules for self-hosted runners
 
-- The repository is private, and pull requests come only from the owner. If the repository becomes public, set `CI_RUNNER` back to unset, so pull requests run on GitHub-hosted runners. A pull request can edit its own workflow file.
-- Never run PR workflow definitions or PR code on the VM. Do not use `pull_request_target` to run PR code.
+- Pull-request jobs select `vars.CI_RUNNER` only when all of these hold: `head.repo.full_name == github.repository`, the PR has label `ci-go` (added by a maintainer), and `author_association` is `OWNER`, `MEMBER`, or `COLLABORATOR`. Fork PRs and unlabelled/untrusted PRs always run on `ubuntu-latest`. `scope` jobs always run on `ubuntu-latest` because they check out PR code before trust is evaluated.
+- Caveat: a same-repo collaborator PR can still edit workflow files once `ci-go` is added, so only add `ci-go` after reviewing `.github/` changes. `scripts/workflow-policy.mjs` enforces in CI that PR workflows never use `pull_request_target`, never read non-`GITHUB_TOKEN` secrets, and never use self-hosted runners without the trust guard.
+- Never run untrusted PR workflow definitions or PR code on the VM. Do not use `pull_request_target` to run PR code.
 - Runner service accounts stay unprivileged. No blanket passwordless sudo, no `sudo` group, and no passwordless access to general `ip`, `iptables`, `sysctl`, `chmod` or shell commands.
 - The runner is dedicated to trusted OpenManage workflows. Run nothing else under its account.
 - A runner executes one job at a time. The OpenWrt lab and the VM test share a concurrency group, so host networking never overlaps. Do not remove that lock.
