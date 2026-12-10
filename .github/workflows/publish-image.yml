@@ -31,19 +31,23 @@ jobs:
       packages: write
       id-token: write # keyless cosign signing and build provenance
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Select the commit to build
         id: tip
         env:
           REF: ${{ github.ref }}
           REF_NAME: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           if [[ "$REF" == refs/tags/* ]]; then
             if ! [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
               echo "::error::Tag $REF_NAME is not vX.Y.Z or vX.Y.Z-suffix"; exit 1
             fi
             # Full history, to prove the tagged commit is on main.
-            git fetch --no-tags --unshallow origin refs/heads/main
+            git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --unshallow origin refs/heads/main
             main_sha=$(git rev-parse FETCH_HEAD)
             sha=$(git rev-parse HEAD)
             if ! git merge-base --is-ancestor "$sha" "$main_sha"; then
@@ -51,7 +55,7 @@ jobs:
             fi
             echo "version=$REF_NAME" >> "$GITHUB_OUTPUT"
           else
-            git fetch --no-tags --depth=1 origin refs/heads/main
+            git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin refs/heads/main
             main_sha=$(git rev-parse FETCH_HEAD)
             git checkout --quiet --detach "$main_sha"
             sha=$main_sha

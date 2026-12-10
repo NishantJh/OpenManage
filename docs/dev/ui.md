@@ -98,7 +98,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Connections | `/network/plan` | VLAN plan |
 | Connections | `/network/path-test` | Path test. Expert only (direct URL works in Simple with a notice) |
 | Updates | `/firmware` | Firmware |
-| Updates | `/firmware/rollouts`, `/firmware/software`, `/firmware/packages` | Rollouts, Software, Extra packages. Expert only |
+| Updates | `/firmware/rollouts`, `/firmware/software`, `/firmware/packages` | Rollouts, Software, Extra packages. Expert only (direct URL and `Open Extra packages` button work in Simple with a notice) |
 | Activity | `/activity` | One page |
 | Settings | `/preferences` | Tabs: `people`, `schedules`, `notifications`, `integrations` |
 
