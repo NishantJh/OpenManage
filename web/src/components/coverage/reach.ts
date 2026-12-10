@@ -1,4 +1,4 @@
-import type { FloorPlacement, FloorRoom, ReachAP, ReachView } from "../../types";
+import type { FloorPlacement, FloorRoom, ReachAP, ReachGrid, ReachView } from "../../types";
 
 // Pure helpers for the reach layer (UX10d, M3). The server sends 72 rays per band and access point,
 // each ending where the signal falls to that band's floor; everything here reads those numbers
@@ -76,7 +76,31 @@ export function pointDBM(
   return floors.weak - Math.min(15, (d - weak) * 2);
 }
 
+// Bilinearly interpolates the server-computed 2D physics signal grid (direct + open-portal
+// diffraction) at (x, y). Returns null if the point is outside the grid bounds.
+export function sampleReachGrid(grid: ReachGrid | undefined, x: number, y: number): number | null {
+  if (!grid || grid.cols < 2 || grid.rows < 2 || grid.step <= 0) return null;
+  const fx = (x - grid.x0) / grid.step;
+  const fy = (y - grid.y0) / grid.step;
+  if (fx < 0 || fy < 0 || fx > grid.cols - 1 || fy > grid.rows - 1) return null;
+  const ix = Math.min(grid.cols - 2, Math.floor(fx));
+  const iy = Math.min(grid.rows - 2, Math.floor(fy));
+  const tx = fx - ix;
+  const ty = fy - iy;
+  const row0 = iy * grid.cols;
+  const row1 = (iy + 1) * grid.cols;
+  const v00 = grid.dbm[row0 + ix];
+  const v10 = grid.dbm[row0 + ix + 1];
+  const v01 = grid.dbm[row1 + ix];
+  const v11 = grid.dbm[row1 + ix + 1];
+  const top = v00 + (v10 - v00) * tx;
+  const bot = v01 + (v11 - v01) * tx;
+  return top + (bot - top) * ty;
+}
+
 // The strongest access point at a plan point, with the band it lands in.
+// Uses the server's 2D physics grid (which includes open-door / open-wall diffraction) when
+// available, falling back to radial ray interpolation otherwise.
 export function reachAt(
   view: ReachView,
   placements: FloorPlacement[],
@@ -91,7 +115,9 @@ export function reachAt(
     if (!best || dbm > best.dbm) best = { dbm, device_id: ap.device_id };
   }
   if (!best) return null;
-  return { ...best, label: reachBandForDBm(best.dbm, view.floors) };
+  const gridDBM = sampleReachGrid(view.grid, x, y);
+  const dbm = gridDBM !== null ? gridDBM : best.dbm;
+  return { dbm, device_id: best.device_id, label: reachBandForDBm(dbm, view.floors) };
 }
 
 // Mean reach of one band, for the per-access-point readout.
@@ -100,9 +126,10 @@ export function reachRadius(rays: number[]): number {
   return rays.reduce((s, d) => s + d, 0) / rays.length;
 }
 
-// Worst band across a room's (or joined room group's) centres and inset corners. Corners are
-// inset slightly inside the walls so boundary wall attenuation doesn't falsely label an AP's
-// own room Weak.
+// Signal band across a room's (or joined room group's) interior. When an active AP sits inside
+// the room itself, use the median across its interior sample points so a single shadowed extreme
+// corner cannot falsely label an AP's own room Weak. For rooms without an AP, use the worst of
+// the interior points so weak corners are still surfaced.
 export function groupReachBand(
   view: ReachView,
   placements: FloorPlacement[],
@@ -120,19 +147,35 @@ export function groupReachBand(
       [room.x + room.w - ix, room.y + room.h - iy],
     );
   }
-  let worst: { label: ReachBandLabel; dbm: number } | null = null;
+  const activeIds = new Set(view.aps.filter((a) => !a.other_floor).map((a) => a.device_id));
+  const partIds = new Set(parts.map((p) => p.id));
+  const hasAPInside = placements.some(
+    (p) =>
+      activeIds.has(p.device_id) &&
+      ((p.room_id !== undefined && partIds.has(p.room_id)) ||
+        parts.some((r) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h)),
+  );
+  const samples: { label: ReachBandLabel; dbm: number }[] = [];
   for (const [x, y] of pts) {
     const hit = reachAt(view, placements, x, y);
     if (!hit) return null;
+    samples.push({ label: hit.label, dbm: hit.dbm });
+  }
+  if (!samples.length) return null;
+  let worst = samples[0];
+  for (const s of samples) {
     if (
-      !worst ||
-      bandRank[hit.label] < bandRank[worst.label] ||
-      (bandRank[hit.label] === bandRank[worst.label] && hit.dbm < worst.dbm)
+      bandRank[s.label] < bandRank[worst.label] ||
+      (bandRank[s.label] === bandRank[worst.label] && s.dbm < worst.dbm)
     ) {
-      worst = { label: hit.label, dbm: hit.dbm };
+      worst = s;
     }
   }
-  if (!worst) return null;
+  if (hasAPInside && worst.label === "Weak") {
+    samples.sort((a, b) => a.dbm - b.dbm);
+    const med = samples[Math.floor(samples.length / 2)];
+    if (med.label !== "Weak") return { ...med, key: bandKeyForLabel(med.label) };
+  }
   return { ...worst, key: bandKeyForLabel(worst.label) };
 }
 
@@ -395,6 +438,11 @@ export function buildReachZones(
         continue;
       }
       const x = gx0 + ix * step;
+      const gridVal = sampleReachGrid(view.grid, x, y);
+      if (gridVal !== null) {
+        vals[iy * w + ix] = gridVal;
+        continue;
+      }
       let best = -999;
       for (const { ap, at } of active) {
         const dbm = pointDBM(ap, at, x, y, view.floors);

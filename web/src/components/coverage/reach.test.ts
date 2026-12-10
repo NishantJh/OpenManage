@@ -340,3 +340,43 @@ describe("withOtherFloorAPs", () => {
     expect(got.map((a) => a.device_id)).toEqual(["up"]);
   });
 });
+
+describe("2D reach grid and AP-inside-room grading", () => {
+  it("samples the 2D physics grid in reachAt and buildReachZones", () => {
+    const p = [{ device_id: "ap1", x: 0, y: 0 }];
+    const v = {
+      ...view(),
+      grid: {
+        x0: 0,
+        y0: 0,
+        step: 2,
+        cols: 3,
+        rows: 3,
+        dbm: [-50, -52, -68, -52, -55, -70, -68, -70, -80],
+      },
+    };
+    const hit = reachAt(v, p, 1, 1);
+    expect(hit).not.toBeNull();
+    expect(hit!.label).toBe("Strong");
+    expect(hit!.dbm).toBeCloseTo(-52.25, 2);
+    const zones = buildReachZones(v, p, { x: 0, y: 0, w: 4, h: 4 });
+    expect(zones.strongPath.length).toBeGreaterThan(0);
+  });
+
+  it("does not label a room Weak when an active AP is explicitly assigned to that room", () => {
+    const room: FloorRoom = { id: "r-ap", name: "Office", x: 0, y: 0, w: 4, h: 4 };
+    const v = {
+      ...view(),
+      grid: {
+        x0: 0,
+        y0: 0,
+        step: 2,
+        cols: 3,
+        rows: 3,
+        dbm: [-48, -52, -58, -52, -55, -60, -58, -60, -95],
+      },
+    };
+    const band = roomReachBand(v, [{ device_id: "ap1", x: 0.2, y: 0.2, room_id: "r-ap" }], room);
+    expect(band?.label).toBe("Strong");
+  });
+});

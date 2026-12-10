@@ -427,7 +427,13 @@ export type FloorRoom = {
   // Wall material per room side; a missing side is drywall (docs/device-data.md 9.1).
   walls?: FloorWalls;
 };
-export type FloorPlacement = { device_id: string; x: number; y: number; floor?: string };
+export type FloorPlacement = {
+  device_id: string;
+  x: number;
+  y: number;
+  floor?: string;
+  room_id?: string;
+};
 export type ImageCrop = { x: number; y: number; w: number; h: number };
 export type FloorImage = {
   x: number;
@@ -2391,10 +2397,19 @@ export type MeshUndoResponse = {
   status: string;
   nodes: MeshApplyNodeResult[];
 };
+export type ReachGrid = {
+  x0: number;
+  y0: number;
+  step: number;
+  cols: number;
+  rows: number;
+  dbm: number[];
+};
 export type ReachView = {
   band: "5" | "2.4";
   floors: { strong: number; usable: number; weak: number };
   aps: ReachAP[];
+  grid?: ReachGrid;
   note: string;
   fit?: ReachFit;
 };

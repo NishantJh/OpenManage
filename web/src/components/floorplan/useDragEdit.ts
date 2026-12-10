@@ -310,8 +310,11 @@ export function useDragEdit({
         });
       }
     } else if (drag.kind === "ap") {
+      const curAp = plan.placements.find((a) => a.device_id === drag.key);
+      const apFloor = curAp?.floor || firstFloor;
+      const sameFloorRooms = plan.rooms.filter((r) => (r.floor || firstFloor) === apFloor);
       const pos = snapToWall(
-        plan.rooms,
+        sameFloorRooms,
         clamp(snap(p.x - drag.dx), MAX),
         clamp(snap(p.y - drag.dy), MAX),
       );
