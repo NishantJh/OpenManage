@@ -388,15 +388,17 @@ export default function WifiUsteerCard({
                     size="sm"
                     variant="secondary"
                     disabled={busy !== "" || dirty}
-                    onClick={() =>
+                    onClick={() => {
+                      const suggestion = state.suggestion;
+                      if (!suggestion) return;
                       void callPost(
                         "tune",
                         "/api/wifi/usteer/tune/apply",
-                        usteerTuneApplyBody(state.suggestion),
+                        usteerTuneApplyBody(suggestion),
                         "Applied suggested usteer threshold.",
                         "Could not apply tuning suggestion",
-                      )
-                    }
+                      );
+                    }}
                   >
                     {busy === "tune" ? "Applying…" : "Apply suggested value"}
                   </Button>

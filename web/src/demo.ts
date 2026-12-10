@@ -6987,7 +6987,9 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   }
   if (p === "/api/wifi/usteer/tune/apply" && method === "POST") {
     // Mirror the real handler: DisallowUnknownFields on {setting,new_value,reason}.
-    const extra = Object.keys(body ?? {}).filter((k) => !["setting", "new_value", "reason"].includes(k));
+    const extra = Object.keys(body ?? {}).filter(
+      (k) => !["setting", "new_value", "reason"].includes(k),
+    );
     if (extra.length > 0) return [400, { error: "invalid tuning request" }];
     const oldVal = usteerDemoState.settings.roam_trigger_snr;
     const nextVal = Number(body?.new_value ?? oldVal - 2);
