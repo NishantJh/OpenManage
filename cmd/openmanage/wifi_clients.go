@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Wi-Fi client tracking for the device location map (docs/wifi.md).
@@ -585,7 +584,7 @@ func (t *pollTracker) readCount(id string) int {
 	return t.reads[id]
 }
 
-func (a *app) runClientBatch(ctx context.Context, lockConn *pgxpool.Conn, settings monitoringSettings) {
+func (a *app) runClientBatch(ctx context.Context, lockConn *pgx.Conn, settings monitoringSettings) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	ids, err := queryDeviceIDs(queryCtx, lockConn, `SELECT d.id::text FROM devices d
 		JOIN device_credentials dc ON dc.device_id=d.id ORDER BY d.created_at LIMIT 50`)

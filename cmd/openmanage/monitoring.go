@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -314,19 +313,21 @@ func (a *app) trackingLoop(ctx context.Context) {
 	}
 }
 
-// withMonitorLock takes a PostgreSQL session-level advisory lock, so a second OpenManage
-// instance started during an upgrade or recovery does not poll twice, then loads the
-// settings and calls fn. It does nothing when the lock is held elsewhere.
-func (a *app) withMonitorLock(ctx context.Context, lockID int64, fn func(*pgxpool.Conn, monitoringSettings)) {
+// withMonitorLock takes a PostgreSQL session-level advisory lock on a dedicated connection
+// outside the pool, so a second OpenManage instance started during an upgrade or recovery
+// does not poll twice and slow SSH sweeps never hold a pooled connection (AUD-025).
+func (a *app) withMonitorLock(ctx context.Context, lockID int64, fn func(*pgx.Conn, monitoringSettings)) {
 	lockCtx, lockCancel := context.WithTimeout(ctx, 3*time.Second)
-	lockConn, err := a.db.Acquire(lockCtx)
+	lockConn, err := pgx.ConnectConfig(lockCtx, a.db.Config().ConnConfig.Copy())
 	lockCancel()
 	if err != nil {
 		return
 	}
 	var locked bool
 	if err := lockConn.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", lockID).Scan(&locked); err != nil || !locked {
-		lockConn.Release()
+		closeCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		_ = lockConn.Close(closeCtx)
+		cancel()
 		return
 	}
 	defer func() {
@@ -335,12 +336,8 @@ func (a *app) withMonitorLock(ctx context.Context, lockID int64, fn func(*pgxpoo
 		var unlocked bool
 		if err := lockConn.QueryRow(unlockCtx, "SELECT pg_advisory_unlock($1)", lockID).Scan(&unlocked); err != nil || !unlocked {
 			log.Printf("monitoring advisory lock release failed; closing backend connection")
-			if raw := lockConn.Hijack(); raw != nil {
-				_ = raw.Close(unlockCtx)
-			}
-			return
 		}
-		lockConn.Release()
+		_ = lockConn.Close(unlockCtx)
 	}()
 
 	var settings monitoringSettings
@@ -357,7 +354,7 @@ func (a *app) withMonitorLock(ctx context.Context, lockID int64, fn func(*pgxpoo
 // runDueMonitoringChecks runs due health checks and, separately opt-in, due
 // configuration snapshots and backups.
 func (a *app) runDueMonitoringChecks(ctx context.Context) {
-	a.withMonitorLock(ctx, monitorAdvisoryLock, func(lockConn *pgxpool.Conn, settings monitoringSettings) {
+	a.withMonitorLock(ctx, monitorAdvisoryLock, func(lockConn *pgx.Conn, settings monitoringSettings) {
 		if settings.Enabled {
 			a.runMonitoringBatch(ctx, lockConn, settings)
 			a.runNetworkBatch(ctx, lockConn)
@@ -376,7 +373,7 @@ func (a *app) runDueMonitoringChecks(ctx context.Context) {
 
 // runDueTracking runs the usage and client polls (the tracking lane).
 func (a *app) runDueTracking(ctx context.Context) {
-	a.withMonitorLock(ctx, trackingAdvisoryLock, func(lockConn *pgxpool.Conn, settings monitoringSettings) {
+	a.withMonitorLock(ctx, trackingAdvisoryLock, func(lockConn *pgx.Conn, settings monitoringSettings) {
 		if settings.UsageTrackingEnabled {
 			a.runUsageBatch(ctx, lockConn)
 		} else {
@@ -406,7 +403,7 @@ func (a *app) scheduledJobBusy(ctx context.Context, deviceID string) bool {
 	return err != nil || reason != ""
 }
 
-func (a *app) runMonitoringBatch(ctx context.Context, lockConn *pgxpool.Conn, settings monitoringSettings) {
+func (a *app) runMonitoringBatch(ctx context.Context, lockConn *pgx.Conn, settings monitoringSettings) {
 	queryCtx, queryCancel := context.WithTimeout(ctx, 5*time.Second)
 	ids, err := queryDeviceIDs(queryCtx, lockConn, `SELECT d.id::text
 		FROM devices d
