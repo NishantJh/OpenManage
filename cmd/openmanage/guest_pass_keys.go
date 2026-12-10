@@ -589,6 +589,11 @@ func (a *app) dropGuestKeys(ctx context.Context, deviceID string, keys map[strin
 			files = append(files, f)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		log.Printf("guest pass files: %v", err)
+		return pskUnverified, "could not find the guest key file"
+	}
 	rows.Close()
 	if len(files) == 0 {
 		return pskUnverified, "could not find the guest key file"
@@ -683,6 +688,9 @@ func (a *app) expireGuestPassKeysWhere(ctx context.Context, where, reason string
 			deviceIDs = append(deviceIDs, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("guest pass expiry devices: %v", err)
+	}
 	rows.Close()
 	removed := 0
 	for _, deviceID := range deviceIDs {
@@ -721,6 +729,9 @@ func (a *app) expireDeviceGuestKeys(ctx context.Context, deviceID, where, reason
 			byDevice[deviceID] = map[string][]string{}
 		}
 		byDevice[deviceID][key] = append(byDevice[deviceID][key], id)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("guest pass expiry rows: %v", err)
 	}
 	rows.Close()
 	removed := 0
@@ -787,7 +798,7 @@ func guestPassChatIDHash(key []byte, chatID string) []byte {
 }
 
 // backfillGuestPassChatIDHashes idempotently migrates legacy non-empty guest_pass_keys.chat_id
-// values to chat_id_hash and clears the legacy column to ''.
+// values to chat_id_hash and clears the legacy column to ”.
 func backfillGuestPassChatIDHashes(ctx context.Context, db *pgxpool.Pool) error {
 	if db == nil {
 		return nil

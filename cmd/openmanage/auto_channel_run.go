@@ -621,6 +621,9 @@ func (a *app) autoChannelStatus(w http.ResponseWriter, r *http.Request) {
 					"dfs_region": region, "country": country, "dfs_note": note, "dfs_fix": fix, "dfs_issue_url": issue})
 			}
 		}
+		if err := rows.Err(); err != nil {
+			log.Printf("auto-channel radios: %v", err)
+		}
 		rows.Close()
 	}
 	changes := []acChangeRow{}
@@ -632,6 +635,9 @@ func (a *app) autoChannelStatus(w http.ResponseWriter, r *http.Request) {
 			if rows.Scan(&c.ID, &c.DeviceID, &c.DeviceName, &c.Radio, &c.Band, &c.From, &c.To, &c.Reason, &c.Status, &c.Detail, &c.Kind, &c.RevertedAt, &c.CreatedAt) == nil {
 				changes = append(changes, c)
 			}
+		}
+		if err := rows.Err(); err != nil {
+			log.Printf("auto-channel history: %v", err)
 		}
 		rows.Close()
 	}
@@ -664,6 +670,9 @@ func (a *app) loadACRadar(ctx context.Context) []acRadarEvent {
 		if rows.Scan(&d.ID, &d.Name) == nil {
 			devices = append(devices, d)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("auto-channel radar devices: %v", err)
 	}
 	rows.Close()
 	out := []acRadarEvent{}

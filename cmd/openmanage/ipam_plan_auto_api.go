@@ -66,6 +66,11 @@ func (a *app) listPlanAuto(w http.ResponseWriter, r *http.Request) {
 		}
 		rules = append(rules, x)
 	}
+	if rows.Err() != nil {
+		rows.Close()
+		writeError(w, http.StatusInternalServerError, "could not read automatic rules")
+		return
+	}
 	rows.Close()
 	changes := []planAutoChangeJSON{}
 	crow, err := a.db.Query(ctx, `SELECT ch.id, ch.device_id::text, d.name, ch.ip, ch.mac_hint, ch.role, ch.status,
@@ -86,6 +91,10 @@ func (a *app) listPlanAuto(w http.ResponseWriter, r *http.Request) {
 		}
 		x.CanUndo = x.Status == "applied"
 		changes = append(changes, x)
+	}
+	if crow.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not read automatic changes")
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"rules": rules, "changes": changes, "daily_cap": autoDailyCap})
 }

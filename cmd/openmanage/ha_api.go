@@ -651,6 +651,9 @@ func (a *app) refreshAnchorSamples(ctx context.Context) {
 			targets = append(targets, t)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("home assistant areas: %v", err)
+	}
 	rows.Close()
 	for _, t := range targets {
 		canon, ok := layout.canonicalRoom(t.room)
@@ -768,6 +771,10 @@ func (a *app) haAPIView(ctx context.Context) (haAPIView, error) {
 			}
 		}
 		v.Areas = append(v.Areas, ar)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return v, err
 	}
 	rows.Close()
 	arows, err := a.db.Query(ctx, `SELECT encode(n.mac_key,'hex'), n.name, n.area_id, n.excluded,

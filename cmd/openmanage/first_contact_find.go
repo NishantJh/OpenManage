@@ -728,6 +728,10 @@ func (a *app) firstContactNetworkHints(ctx context.Context) (apSubnets, deviceAd
 			deviceAddrs = append(deviceAddrs, d.address)
 		}
 	}
+	if rows.Err() != nil {
+		rows.Close()
+		return nil, nil
+	}
 	rows.Close()
 	seen := map[string]bool{}
 	for _, d := range devs {
@@ -780,6 +784,9 @@ func (a *app) firstContactManagedAddresses(ctx context.Context) map[string]bool 
 		if rows.Scan(&addr) == nil {
 			out[strings.TrimSpace(addr)] = true
 		}
+	}
+	if rows.Err() != nil {
+		return nil
 	}
 	return out
 }

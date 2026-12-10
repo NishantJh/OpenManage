@@ -353,6 +353,10 @@ func (a *app) listWifiSecrets(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, c)
 	}
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not read Wi-Fi secret changes")
+		return
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -899,6 +903,10 @@ func (a *app) listSecretChanges(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out = append(out, c)
+	}
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not read secret changes")
+		return
 	}
 	writeJSON(w, http.StatusOK, out)
 }

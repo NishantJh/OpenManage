@@ -1025,6 +1025,9 @@ func (a *app) clientMACsByID(ctx context.Context, ids ...string) map[string]stri
 			macs[id] = string(m)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("wifi clients MAC query: %v", err)
+	}
 	return macs
 }
 

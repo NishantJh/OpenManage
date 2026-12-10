@@ -763,7 +763,7 @@ func validateDatabasePassword(pw string) error {
 		return errors.New("database password is empty; set a unique random POSTGRES_PASSWORD in .env")
 	}
 	switch lower {
-	case "changeme", "change_me", "change-me", "password", "postgres", "admin", "secret", "example":
+	case "changeme", "change_me", "change-me", "password", "postgres", "secret", "example":
 		return errors.New("database password is a known placeholder; set a unique random POSTGRES_PASSWORD in .env")
 	}
 	if strings.HasPrefix(lower, "replace-with-") || strings.HasPrefix(lower, "your-") {

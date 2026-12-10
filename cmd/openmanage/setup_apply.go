@@ -661,6 +661,9 @@ func (a *app) fillSetupRunUndo(ctx context.Context, deviceID string, run *setupR
 		}
 		run.UndoIDs = append(run.UndoIDs, cid)
 	}
+	if rows.Err() != nil {
+		return
+	}
 	run.Undone = applied > 0 && undone == applied
 }
 

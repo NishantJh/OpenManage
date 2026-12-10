@@ -455,6 +455,9 @@ func (a *app) loadObservationsAtStartup(ctx context.Context) {
 			o.Neigh = append(o.Neigh, ipamNeighbour{MAC: key, IP: ip})
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("device facts: %v", err)
+	}
 	ids := make([]string, 0, len(byDev))
 	for id := range byDev {
 		ids = append(ids, id)

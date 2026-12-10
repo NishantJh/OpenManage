@@ -800,6 +800,9 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 					in.ImportedNames[ip] = name
 				}
 			}
+			if err := irows.Err(); err != nil {
+				log.Printf("ipam imported leases: %v", err)
+			}
 			irows.Close()
 		}
 	}

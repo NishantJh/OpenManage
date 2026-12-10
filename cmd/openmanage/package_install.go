@@ -239,6 +239,10 @@ func (a *app) listPackageInstalls(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, p)
 	}
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not read package installs")
+		return
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 

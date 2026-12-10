@@ -298,6 +298,9 @@ func (a *app) twoStepUsers(ctx context.Context) map[string]bool {
 			out[id] = true
 		}
 	}
+	if rows.Err() != nil {
+		return nil
+	}
 	return out
 }
 

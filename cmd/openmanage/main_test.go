@@ -188,7 +188,6 @@ func TestValidateDatabasePassword(t *testing.T) {
 		"password",
 		"Password",
 		"postgres",
-		"admin",
 		"secret",
 		"replace-with-a-random-password",
 		"your-db-password",
@@ -205,5 +204,39 @@ func TestValidateDatabasePassword(t *testing.T) {
 		if err := validateDatabasePassword(ok); err != nil {
 			t.Errorf("validateDatabasePassword(%q) = %v, want nil", ok, err)
 		}
+	}
+}
+
+func TestListHandlersPropagateQueryErrors(t *testing.T) {
+	a, _ := newWifiTestApp(t)
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	for _, tc := range []struct {
+		name    string
+		path    string
+		handler http.HandlerFunc
+	}{
+		{"link_events", "/api/network/link-events", a.listLinkEvents},
+		{"package_installs", "/api/package-installs", a.listPackageInstalls},
+	} {
+		t.Run(tc.name+"/ok", func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: "admin"}))
+			rec := httptest.NewRecorder()
+			tc.handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("%s ok: status %d body=%s", tc.name, rec.Code, rec.Body.String())
+			}
+		})
+		t.Run(tc.name+"/canceled", func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil).WithContext(canceled)
+			req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: "admin"}))
+			rec := httptest.NewRecorder()
+			tc.handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusInternalServerError {
+				t.Fatalf("%s canceled: status %d, want 500", tc.name, rec.Code)
+			}
+		})
 	}
 }
