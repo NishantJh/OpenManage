@@ -96,3 +96,21 @@ describe("meshHelpers", () => {
     ).toBe(false);
   });
 });
+
+import { meshNodeLinkState, meshNoPeerHelp } from "./meshHelpers";
+
+describe("mesh link states", () => {
+  it("separates linked, no peer and not linked", () => {
+    expect(meshNodeLinkState({ mesh_section: "", mesh_peers: 0 }).label).toBe("Not linked");
+    expect(meshNodeLinkState({ mesh_section: "m", mesh_peers: 1 }).label).toBe("Linked");
+    const s = meshNodeLinkState({ mesh_section: "m", mesh_peers: 0 });
+    expect(s.label).toBe("No wireless peer yet");
+    expect(s.tone).toBe("warn");
+  });
+  it("explains a configured node with no peer", () => {
+    expect(meshNoPeerHelp([{ name: "A", mesh_section: "m", mesh_peers: 1 }])).toBe("");
+    expect(meshNoPeerHelp([{ name: "A", mesh_section: "m", mesh_peers: 0 }])).toContain(
+      "A sees no wireless peer",
+    );
+  });
+});
