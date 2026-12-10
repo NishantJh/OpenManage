@@ -2301,6 +2301,11 @@ if (demoStress) {
 // P18: one place shapes the demo profiles for every page. ?stress adds the 2 extra access points
 // (30-character names) to clients, usage, map, topology and guest Wi-Fi; ?empty empties every list.
 const demoHas = (k: string) => typeof location !== "undefined" && location.search.includes(k);
+const firmwareSettings: T.FirmwareSettings = {
+  build_server_enabled: !demoHas("fw-off"),
+  build_server_url: "https://sysupgrade.openwrt.org",
+  updated_at: null,
+};
 const stressNames = ["Basement workshop access point", "Top floor guest bedroom point"];
 const stressClients = Array.from({ length: 8 }, (_, i) => {
   const dev = i % 2 ? "d6" : "d5";
@@ -8005,15 +8010,16 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ],
       } satisfies { releases: T.FirmwareRelease[] },
     ];
-  if (p === "/api/firmware/settings")
-    return [
-      200,
-      {
-        build_server_enabled: !demoHas("fw-off"),
-        build_server_url: "https://sysupgrade.openwrt.org",
-        updated_at: null,
-      } satisfies T.FirmwareSettings,
-    ];
+  if (p === "/api/firmware/settings") {
+    if (method === "PUT") {
+      if (typeof body?.build_server_url === "string")
+        firmwareSettings.build_server_url = body.build_server_url;
+      if (typeof body?.build_server_enabled === "boolean")
+        firmwareSettings.build_server_enabled = body.build_server_enabled;
+      firmwareSettings.updated_at = now();
+    }
+    return [200, firmwareSettings satisfies T.FirmwareSettings];
+  }
   if (p === "/api/radius")
     return [
       200,
