@@ -28,7 +28,7 @@ Floors: a `floors` list in `floor_plan`. Rooms, placements, and doors carry an o
 
 Plan fields: `floors`, rooms and `group`, placements (including optional `room_id` naming which room owns a wall-mounted AP), `doors`, `walls` (free walls), `loss_overrides`, per-floor `slab`, `default_wall`, and a material per room side. Stored in device-data section 8.
 
-Reach calculation (`cmd/openmanage/reach.go`): returns both backward-compatible per-AP radial `rays` and a bounded 2D signal `grid` (`<= 2500` cells, scaled step `>= 0.4 m`, `< 100 KB` JSON) with open-door/open-wall portal diffraction (capped at 64 portals) and free-space upper-bound pruning. Wall-mounted APs use `room_id` to nudge the RF origin slightly inside their owning room so they never attenuate through their own mounting wall; a room containing an AP uses the median sample if a far corner dips to Weak so an AP's own room is never falsely labelled Weak.
+Reach calculation (`cmd/openmanage/reach.go`): returns both backward-compatible per-AP radial `rays` and a bounded 2D signal `grid` (`<= 2500` cells, scaled step `>= 0.4 m`, `< 100 KB` JSON) with open-door/open-wall portal diffraction (capped at 64 portals) and free-space upper-bound pruning. Wall-mounted APs use `room_id` to nudge the RF origin slightly inside their owning room so they never attenuate through their own mounting wall; a room containing an AP uses the median sample if a far corner dips to Weak so an AP's own room is never falsely labelled Weak. The radial ray cap is the model maximum (40 m), not the plan extent, so a small plan still reports distinct Strong, Good and Weak distances.
 
 ## How it works
 
