@@ -325,6 +325,31 @@ func TestHAFetcherRejectsNullRegistry(t *testing.T) {
 	}
 }
 
+func TestRefuseLinkLocalDial(t *testing.T) {
+	t.Parallel()
+	for _, blocked := range []string{
+		"169.254.169.254:80",
+		"[fe80::1]:8123",
+		"0.0.0.0:1883",
+		"0.1.2.3:8123",
+		"224.0.0.1:1883",
+	} {
+		if err := refuseLinkLocalDial("tcp", blocked, nil); err == nil {
+			t.Errorf("refuseLinkLocalDial(%q) = nil, want error", blocked)
+		}
+	}
+	for _, allowed := range []string{
+		"127.0.0.1:8123",
+		"[::1]:1883",
+		"192.168.1.50:8123",
+		"10.0.0.5:1883",
+	} {
+		if err := refuseLinkLocalDial("tcp", allowed, nil); err != nil {
+			t.Errorf("refuseLinkLocalDial(%q) = %v, want nil", allowed, err)
+		}
+	}
+}
+
 func TestZigbeeHintsFromRegistry(t *testing.T) {
 	off := "user"
 	stAttr := haStateEntry{EntityID: "binary_sensor.hall_presence", State: "on", LastChanged: "2026-11-23T05:30:00Z"}

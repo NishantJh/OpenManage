@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"sort"
@@ -141,7 +142,11 @@ func (haWSFetcher) Fetch(ctx context.Context, rawURL, caPEM, token string) (haRe
 	}
 	ctx, cancel := context.WithTimeout(ctx, haAPITimeout)
 	defer cancel()
-	dialer := websocket.Dialer{TLSClientConfig: cfg, HandshakeTimeout: 10 * time.Second}
+	dialer := websocket.Dialer{
+		TLSClientConfig:  cfg,
+		HandshakeTimeout: 10 * time.Second,
+		NetDialContext:   (&net.Dialer{Timeout: 10 * time.Second, Control: refuseLinkLocalDial}).DialContext,
+	}
 	conn, _, err := dialer.DialContext(ctx, ws, nil)
 	if err != nil {
 		return reg, errors.New("could not connect to Home Assistant (address, port, certificate)")
