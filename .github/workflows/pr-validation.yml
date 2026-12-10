@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  actions: write # fail-fast: cancel sibling runs of the same commit
 
 concurrency:
   group: openmanage-pr-${{ github.event.pull_request.number || github.ref }}
@@ -16,10 +15,9 @@ concurrency:
 
 jobs:
   scope:
-    # Persistent runner only (owner rule): this takes seconds; docs-only PRs skip the heavy jobs below
-    # so they do not hold a runner long.
+    # Always GitHub-hosted (seconds, no Docker): PR code runs change-scope before trust is checked.
     name: validate-scope
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
@@ -30,7 +28,9 @@ jobs:
       queued: ${{ steps.queue.outputs.queued }}
       workflows: ${{ steps.scope.outputs.workflows }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - id: scope
         uses: ./.github/actions/change-scope
         with:
@@ -51,13 +51,16 @@ jobs:
           exit 1
 
   workflow-lint:
-    # Workflow-only PRs run just this (pinned image) on the persistent runners, not the heavy suites.
+    # Workflow-only PRs run just this (pinned image), not the heavy suites.
+    # Trust-gated: fork PRs or unqueued/untrusted PRs always run on ubuntu-latest.
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.workflows == 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'ci-go') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))) && (vars.CI_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Lint workflows
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
 
@@ -68,12 +71,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          node-version: "24"
-      - name: Test prune script
-        run: node --test scripts/prune-branches.test.mjs
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "26"
+      - name: Test repository scripts
+        run: |
+          node --test scripts/prune-branches.test.mjs scripts/workflow-policy.test.mjs
+          node scripts/workflow-policy.mjs
 
   validate:
     # Manual dispatches may use the persistent runner only from trusted main-branch code.
@@ -81,9 +88,12 @@ jobs:
     # outputs are empty, so everything runs: it can never hide a real check.
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
-    # Private repo, PRs only from the owner: use any openmanage-ci runner when CI_RUNNER is set.
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    # Trust-gated: self-hosted only for non-PR events or same-repo collaborator PRs with ci-go.
+    runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'ci-go') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))) && (vars.CI_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write # fail-fast: cancel sibling runs of the same commit
     services:
       postgres:
         image: postgres:17-alpine
@@ -99,22 +109,24 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Clean up leaked smoke volumes
         # A cancelled or killed smoke run can leave its stack behind. Remove only
         # volumes from the smoke project prefix; lab, Immich and user data are skipped.
         if: always()
         run: bash scripts/ci-volume-cleanup.sh
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         if: needs.scope.outputs.docs_only != 'true'
         with:
           go-version: "1.27.4"
           cache: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         # The smoke test's browser step needs node even when only Go changed.
         if: needs.scope.outputs.docs_only != 'true'
         with:
-          node-version: "24"
+          node-version: "26"
       - name: Check Go formatting
         if: (needs.scope.outputs.go != 'false')
         shell: bash
