@@ -37,6 +37,7 @@ Watch both workflows in the Actions tab.
 - **Publish image** pushes `sha-<commit>` and `vX.Y.Z` to `ghcr.io/nishantjh/openmanage`. It also pushes `latest` and `main` only when the tag is the tip of `main` and is not a pre-release.
 
 A nightly **Publish image** run starts at 03:17 UTC. It builds only when `main` has no image for its commit.
+If a tag build was refused (red CI on the tagged commit), fix `main`, then run `Publish image` by hand on `main` with the `version` input (for example `v0.9.7`). It tags the green `main` tip with that version.
 
 Bundled PostgreSQL: to bump it, run **Release Windows** by hand first. Put the printed SHA-256 in `packaging/windows/postgres.txt` and commit it before tagging. A tag push refuses an `UNPINNED` value.
 
