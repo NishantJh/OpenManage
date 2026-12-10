@@ -101,7 +101,7 @@ Scope: built-in RADIUS server for WPA2-Enterprise. User page: [features/radius.m
 
 Scope: VLAN plans, purposes, tagged path tests, mDNS reflector, AP guest zone. User page: [features/vlans.md](docs/features/vlans.md).
 
-- Status: Built V1-V7. V9 (mDNS reflector) and V10 (AP guest zone) are on under the open `vlan2` gate. V8 switch planner is closed.
+- Status: Built V1-V7. V9 (mDNS reflector) and V10 (AP guest zone) are on under the open `vlan2` gate. V8 switch planner is closed. Path-test LAN-drop copy is state-aware and names the device.
 - Open: lab rows for V9 and V10 on a Wi-Fi AP. Path test on real hardware.
 - Planned: firewall editor, V6, V11, per-passphrase VLAN, dnsmasq split.
 - Design: [design/vlans.md](docs/dev/design/vlans.md).

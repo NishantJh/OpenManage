@@ -120,6 +120,17 @@ func TestBuildVLANPathPreviewAddsVLAN1OnFreshDevices(t *testing.T) {
 	if !plan.Router.TogglesFiltering || !plan.AP.TogglesFiltering || !hasCode(test.Findings, "lan_drop") || hasBlocker(test.Findings) {
 		t.Fatalf("filtering toggle not warned: %#v", test.Findings)
 	}
+	for _, f := range test.Findings {
+		if f.Code != "lan_drop" {
+			continue
+		}
+		if !strings.Contains(f.Text, f.DeviceName+":") {
+			t.Fatalf("warning must name the device: %q", f.Text)
+		}
+		if strings.Contains(f.Text, "DUID client id is refused") {
+			t.Fatalf("warning must not claim a DUID client is refused: %q", f.Text)
+		}
+	}
 	if c, ok := planChange(test.RouterChanges, "network."+vlanPathVLAN1Section); !ok || c.New != "bridge-vlan" {
 		t.Fatalf("router vlan1 %#v", c)
 	}
@@ -151,6 +162,51 @@ func TestBuildVLANPathPreviewAddsVLAN1OnFreshDevices(t *testing.T) {
 	}
 	if plan.Router.VLAN1Ports != "phy0-ap0:u*" || plan.AP.VLAN1Ports != "" {
 		t.Fatalf("unneeded VLAN 1: %#v", plan)
+	}
+}
+
+// A reserved DHCP client keeps its lease, so the warning must say that instead of claiming a
+// DUID client is refused.
+func TestVLANPathWarningUsesReservationCopy(t *testing.T) {
+	devices := vlanPlanTestInputs()
+	for _, i := range []int{0, 1} {
+		cfg := uciConfig{}
+		for k, v := range devices[i].Cfg {
+			if strings.HasPrefix(k, "network.vlan1") || (strings.HasPrefix(k, "network.@") && strings.Contains(k, "bridge-vlan")) {
+				continue
+			}
+			cfg[k] = v
+		}
+		cfg["network.lan.device"] = "br-lan"
+		for _, sec := range uciSections(devices[i].Cfg, "network", "bridge-vlan") {
+			for k := range cfg {
+				if strings.HasPrefix(k, "network."+sec) {
+					delete(cfg, k)
+				}
+			}
+		}
+		devices[i].Cfg = cfg
+		devices[i].Net = parseNetworkConfig(cfg)
+	}
+	devices[0].Reserved = true
+	test, _, msg := buildVLANPathPreview(devices, 20, "", time.Now())
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	var routerWarning string
+	for _, f := range test.Findings {
+		if f.Code == "lan_drop" && f.DeviceID == devices[0].ID {
+			routerWarning = f.Text
+		}
+	}
+	if routerWarning == "" {
+		t.Fatal("router lan_drop warning missing")
+	}
+	if !strings.Contains(routerWarning, "reservation keeps its lease") {
+		t.Fatalf("reserved device warning must mention the reservation: %q", routerWarning)
+	}
+	if strings.Contains(routerWarning, "MAC and client id are pinned") {
+		t.Fatalf("reserved device warning must not claim the MAC pin: %q", routerWarning)
 	}
 }
 
