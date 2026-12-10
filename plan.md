@@ -238,7 +238,7 @@ Scope: AP-to-AP throughput test. User page: [features/ap-speed-test.md](docs/fea
 
 Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/ui.md](docs/dev/ui.md). Mockups: [docs/mockups](docs/mockups/).
 
-- Status: Built. Simple and Expert, Ctrl+K, PWA (NB6).
+- Status: Built. Simple and Expert, Ctrl+K, PWA (NB6). Demo backend rejects unknown request fields from a schema generated from the server structs.
 - Open: NB4 leftovers (UX11, UX12, UX15). Lab row L9 (PWA on a real phone).
 - Open findings from suite runs are listed in [testing](docs/dev/testing.md).
 - Mesh wpad check compares package + upstream release, not the `-rN` revision (snapshot r7 vs stable r9 now match); a different release says "update firmware first", no dead-end button.
