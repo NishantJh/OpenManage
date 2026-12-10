@@ -875,6 +875,7 @@ export default function DevicePage({
               role={role}
               singleDevice
               onChanged={onChanged}
+              simple={simple}
             />
             {role === "admin" && device.has_key && device.role === "router" && (
               <WpadAtAdd device={device} />
