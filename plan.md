@@ -119,7 +119,7 @@ Scope: address inventory, reservations, conflicts, stale cleanup. User page: [fe
 
 Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. User page: [features/wifi.md](docs/features/wifi.md).
 
-- Status: Built R1-R6, R8-R12, QS1-QS4 (QS2 lab row open). Auto-package swap PS0-PS5 is built.
+- Status: Built R1-R6, R8-R12, QS1-QS4 (QS2 lab row open). Auto-package swap PS0-PS5 is built. Clarified nrsyncd Extra packages guidance and direct route.
 - Open: real-AP tests R1-R9, R1b, R9 rollback. Auto-package swap lab run (waits on L12). Quality QS2.
 - Planned: R7 Zigbee presence hints, usteer threshold changes (4c).
 - Design: [design/wifi.md](docs/dev/design/wifi.md).
