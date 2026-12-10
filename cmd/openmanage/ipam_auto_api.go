@@ -82,6 +82,11 @@ func (a *app) listAutoIPAM(w http.ResponseWriter, r *http.Request) {
 		}
 		rules = append(rules, x)
 	}
+	if rows.Err() != nil {
+		rows.Close()
+		writeError(w, http.StatusInternalServerError, "could not read automatic rules")
+		return
+	}
 	rows.Close()
 	changes := []autoChangeJSON{}
 	crow, err := a.db.Query(ctx, `SELECT `+autoItemColumns+`, (SELECT name FROM devices WHERE id=ipam_auto_changes.device_id)
@@ -104,6 +109,10 @@ func (a *app) listAutoIPAM(w http.ResponseWriter, r *http.Request) {
 			n = *name
 		}
 		changes = append(changes, autoChangeView(it, n))
+	}
+	if crow.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not read automatic changes")
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"rules": rules, "changes": changes, "daily_cap": autoDailyCap})
 }

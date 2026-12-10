@@ -369,9 +369,9 @@ func (a *app) finishVLANAPApply(id int64, vlanID int, deviceID, status, detail s
 	a.finishRun(ctx, fmt.Sprintf("vlan AP apply %d", id), func(ctx context.Context, q runResultExec) error {
 		var err error
 		if undo {
-			_, err = q.Exec(ctx, `UPDATE vlan_ap_apply_runs SET status=$2, detail=$3, undone_at=CASE WHEN $2='undone' THEN NOW() ELSE undone_at END, finished_at=NOW() WHERE id=$1`, id, status, detail)
+			_, err = q.Exec(ctx, `UPDATE vlan_ap_apply_runs SET status=$2, detail=$3, undone_at=CASE WHEN $2='undone' THEN NOW() ELSE undone_at END, finished_at=NOW() WHERE id=$1 AND status='undoing'`, id, status, detail)
 		} else {
-			_, err = q.Exec(ctx, `UPDATE vlan_ap_apply_runs SET status=$2, detail=$3, applied_guards=$4, finished_at=NOW() WHERE id=$1`, id, status, detail, string(guardsJSON))
+			_, err = q.Exec(ctx, `UPDATE vlan_ap_apply_runs SET status=$2, detail=$3, applied_guards=$4, finished_at=NOW() WHERE id=$1 AND status='applying'`, id, status, detail, string(guardsJSON))
 		}
 		return err
 	}, func(ctx context.Context, tx pgx.Tx) error {

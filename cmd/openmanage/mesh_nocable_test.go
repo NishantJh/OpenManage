@@ -30,7 +30,7 @@ func TestValidateMeshApplyNoCable(t *testing.T) {
 		"all nodes without cable": {func(r *meshApplyRequest) { r.NoCableIDs = []string{"ap1", "ap2"} }, &sig, "at least one access point cabled"},
 		"duplicate ids still all": {func(r *meshApplyRequest) { r.NoCableIDs = []string{"ap1", "ap2", "ap2"} }, &sig, "at least one access point cabled"},
 		"id not selected":         {func(r *meshApplyRequest) { r.NoCableIDs = []string{"ap9"} }, &sig, "not in the selection"},
-		"unknown signal":          {func(*meshApplyRequest) {}, nil, "signal between them must be known"},
+		"unknown signal":          {func(*meshApplyRequest) {}, nil, "no signal reading between the access points"},
 		"no typed confirm":        {func(r *meshApplyRequest) { r.ConfirmNoCable = "" }, &sig, "type the mesh link ID"},
 		"wrong typed confirm":     {func(r *meshApplyRequest) { r.ConfirmNoCable = "other" }, &sig, "type the mesh link ID"},
 		"no reconnect ack":        {func(r *meshApplyRequest) { r.AcknowledgeDisconnect = false }, &sig, "acknowledge"},
@@ -80,5 +80,20 @@ func TestMeshPeerUpNeedsFrames(t *testing.T) {
 		if got := meshPeerUp(c.p); got != c.want {
 			t.Errorf("meshPeerUp(%+v) = %v", c.p, got)
 		}
+	}
+}
+
+func TestMeshNoSignalReasonRadiosOff(t *testing.T) {
+	t.Parallel()
+	cfgs := map[string]uciConfig{
+		"ap1": {"wireless.radio0": "wifi-device", "wireless.radio0.disabled": "1", "wireless.radio1": "wifi-device", "wireless.radio1.disabled": "1", "system.@system[0].hostname": "Hall-AP"},
+		"ap2": {"wireless.radio0": "wifi-device"},
+	}
+	msg := meshNoSignalReason([]string{"ap1", "ap2"}, cfgs)
+	if !strings.Contains(msg, "radios are off on Hall-AP") || strings.Contains(msg, "ap2") {
+		t.Fatalf("got %q", msg)
+	}
+	if msg := meshNoSignalReason([]string{"ap2"}, cfgs); strings.Contains(msg, "radios are off") {
+		t.Fatalf("radios on: %q", msg)
 	}
 }

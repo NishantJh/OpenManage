@@ -489,3 +489,15 @@ func TestVLANPathDUIDInterface(t *testing.T) {
 		t.Fatal("no DUID, no refusal")
 	}
 }
+
+func TestMarkReservedDevices(t *testing.T) {
+	devs := []vlanPlanInput{
+		{ID: "r", MAC: "aa:bb:cc:00:00:01", Cfg: uciConfig{"dhcp.h1": "host", "dhcp.h1.mac": "AA:BB:CC:00:00:02", "dhcp.h1.ip": "192.168.2.5"}},
+		{ID: "a", MAC: "aa:bb:cc:00:00:02"},
+		{ID: "b", MAC: "aa:bb:cc:00:00:03"},
+	}
+	markReservedDevices(devs)
+	if devs[0].Reserved || !devs[1].Reserved || devs[2].Reserved {
+		t.Fatalf("%+v", devs)
+	}
+}

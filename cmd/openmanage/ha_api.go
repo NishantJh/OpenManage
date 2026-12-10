@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"sort"
@@ -141,7 +142,11 @@ func (haWSFetcher) Fetch(ctx context.Context, rawURL, caPEM, token string) (haRe
 	}
 	ctx, cancel := context.WithTimeout(ctx, haAPITimeout)
 	defer cancel()
-	dialer := websocket.Dialer{TLSClientConfig: cfg, HandshakeTimeout: 10 * time.Second}
+	dialer := websocket.Dialer{
+		TLSClientConfig:  cfg,
+		HandshakeTimeout: 10 * time.Second,
+		NetDialContext:   (&net.Dialer{Timeout: 10 * time.Second, Control: refuseLinkLocalDial}).DialContext,
+	}
 	conn, _, err := dialer.DialContext(ctx, ws, nil)
 	if err != nil {
 		return reg, errors.New("could not connect to Home Assistant (address, port, certificate)")
@@ -646,6 +651,9 @@ func (a *app) refreshAnchorSamples(ctx context.Context) {
 			targets = append(targets, t)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("home assistant areas: %v", err)
+	}
 	rows.Close()
 	for _, t := range targets {
 		canon, ok := layout.canonicalRoom(t.room)
@@ -763,6 +771,10 @@ func (a *app) haAPIView(ctx context.Context) (haAPIView, error) {
 			}
 		}
 		v.Areas = append(v.Areas, ar)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return v, err
 	}
 	rows.Close()
 	arows, err := a.db.Query(ctx, `SELECT encode(n.mac_key,'hex'), n.name, n.area_id, n.excluded,

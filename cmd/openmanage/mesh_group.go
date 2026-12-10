@@ -375,6 +375,9 @@ func (a *app) meshGroupLinkHealth(ctx context.Context, members []meshGroupMember
 				peers[id] = n
 			}
 		}
+		if rows.Err() != nil {
+			clear(peers)
+		}
 		rows.Close()
 	}
 	nodes := make([]meshNodeView, 0, len(members))
@@ -467,6 +470,9 @@ func (a *app) meshGroupDeviceNames(ctx context.Context, ids []string) map[string
 			out[id] = name
 		}
 	}
+	if rows.Err() != nil {
+		return nil
+	}
 	return out
 }
 
@@ -493,6 +499,9 @@ func (a *app) withoutRouters(ctx context.Context, ids []string) []string {
 		if rows.Scan(&id) == nil {
 			routers[id] = true
 		}
+	}
+	if rows.Err() != nil {
+		return nil
 	}
 	return filterMeshIDs(ids, routers)
 }

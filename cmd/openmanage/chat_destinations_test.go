@@ -318,6 +318,9 @@ func TestChatClientSettings(t *testing.T) {
 	if !ok || tr.Proxy == nil || (tr.TLSClientConfig != nil && tr.TLSClientConfig.InsecureSkipVerify) {
 		t.Errorf("transport %+v", c.Transport)
 	}
+	if newChatClient().Transport != c.Transport {
+		t.Error("newChatClient must reuse one shared http.Transport")
+	}
 }
 
 func TestSendToChatRevalidatesStoredCredentials(t *testing.T) {

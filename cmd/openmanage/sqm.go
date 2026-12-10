@@ -616,6 +616,10 @@ func (a *app) loadSQMState(ctx context.Context, deviceID string) (sqmOfferState,
 		}
 		packages[name] = true
 	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return out, err
+	}
 	rows.Close()
 	out.Installed = packages[sqmPackageScripts] && packages[sqmPackageCake]
 	for _, name := range []string{sqmPackageScripts, sqmPackageCake} {

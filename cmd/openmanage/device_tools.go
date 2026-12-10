@@ -214,12 +214,6 @@ func (a *app) locateDevice(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "this device has no stored status light yet; run a refresh first")
 		return
 	}
-	target, err := a.loadDeviceTarget(r.Context(), deviceID)
-	if err != nil {
-		status, msg := targetError(err)
-		writeError(w, status, msg)
-		return
-	}
 	user := r.Context().Value(userContextKey).(authUser)
 	if in.Stop {
 		locateRestores.Lock()
@@ -227,6 +221,22 @@ func (a *app) locateDevice(w http.ResponseWriter, r *http.Request) {
 		locateRestores.Unlock()
 		if prev == "" {
 			writeError(w, http.StatusConflict, "the 30 second timer already restored the light")
+			return
+		}
+		release, busy, err := claimDirectOp(r.Context(), a.db, deviceID, "locate")
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "could not check the device")
+			return
+		}
+		if busy != "" {
+			writeError(w, http.StatusConflict, "the device is busy ("+busy+"); stop it again when that finishes")
+			return
+		}
+		defer release()
+		target, err := a.loadDeviceTarget(r.Context(), deviceID)
+		if err != nil {
+			status, msg := targetError(err)
+			writeError(w, status, msg)
 			return
 		}
 		if !a.recordToolRun(r.Context(), user.ID, deviceID, "locate_stop", caps.LocateLED, "started", "") {
@@ -251,19 +261,20 @@ func (a *app) locateDevice(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"led": caps.LocateLED, "stopped": true})
 		return
 	}
-	tx, err := a.db.Begin(r.Context())
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not check the device")
-		return
-	}
-	busy, err := deviceBusy(r.Context(), tx, deviceID)
-	_ = tx.Rollback(r.Context())
+	release, busy, err := claimDirectOp(r.Context(), a.db, deviceID, "locate")
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not check the device")
 		return
 	}
 	if busy != "" {
 		writeError(w, http.StatusConflict, "the device is busy ("+busy+"); find it again when that finishes")
+		return
+	}
+	defer release()
+	target, err := a.loadDeviceTarget(r.Context(), deviceID)
+	if err != nil {
+		status, msg := targetError(err)
+		writeError(w, status, msg)
 		return
 	}
 	if !a.recordToolRun(r.Context(), user.ID, deviceID, "locate", caps.LocateLED, "started", "") {

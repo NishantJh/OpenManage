@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Bandwidth tracking, phase B1a (plan.md Section 13, docs/bandwidth.md). Opt-in, run
@@ -261,7 +260,7 @@ func (t *pollTracker) lastPolled(id string) time.Time {
 	return t.last[id]
 }
 
-func (a *app) runUsageBatch(ctx context.Context, lockConn *pgxpool.Conn) {
+func (a *app) runUsageBatch(ctx context.Context, lockConn *pgx.Conn) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	ids, err := queryDeviceIDs(queryCtx, lockConn, `SELECT d.id::text FROM devices d
 		JOIN device_credentials dc ON dc.device_id=d.id

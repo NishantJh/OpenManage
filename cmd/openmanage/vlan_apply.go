@@ -432,6 +432,9 @@ func (a *app) baselineReachableAPs(ctx context.Context) []vlanAPTarget {
 			all = append(all, ap)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("vlan apply AP query: %v", err)
+	}
 	rows.Close()
 	var reachable []vlanAPTarget
 	for _, ap := range all {

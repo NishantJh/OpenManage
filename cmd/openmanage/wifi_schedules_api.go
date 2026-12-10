@@ -83,6 +83,9 @@ func (a *app) loadWifiSchedulesView(ctx context.Context) ([]wifiScheduleView, er
 				devIDs = append(devIDs, id)
 			}
 		}
+		if err := drows.Err(); err != nil {
+			log.Printf("wifi schedule devices: %v", err)
+		}
 		drows.Close()
 		warnBySSID := map[string]string{}
 		for _, id := range devIDs {
@@ -255,6 +258,9 @@ func (a *app) pushWifiScheduleToSSIDDevices(ctx context.Context, ssid, userID st
 		if rows.Scan(&d.ID, &d.Name) == nil {
 			targets = append(targets, d)
 		}
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("wifi schedule apply devices: %v", err)
 	}
 	rows.Close()
 

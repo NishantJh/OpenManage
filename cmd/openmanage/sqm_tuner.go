@@ -496,6 +496,10 @@ func (a *app) runDueSQMTests(ctx context.Context) {
 			ids = append(ids, id)
 		}
 	}
+	if rows.Err() != nil {
+		rows.Close()
+		return
+	}
 	rows.Close()
 	for _, id := range ids {
 		if a.scheduledJobBusy(ctx, id) {

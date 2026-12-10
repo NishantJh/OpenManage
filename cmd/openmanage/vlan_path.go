@@ -321,8 +321,9 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 		id, name string
 		cfg      uciConfig
 		moved    []string
-	}{{router.ID, router.Name, router.Cfg, plan.Router.MoveIfaces}, {ap.ID, ap.Name, ap.Cfg, plan.AP.MoveIfaces}} {
-		if vlanPathDUIDInterface(d.cfg, d.moved) != "" {
+		reserved bool
+	}{{router.ID, router.Name, router.Cfg, plan.Router.MoveIfaces, router.Reserved}, {ap.ID, ap.Name, ap.Cfg, plan.AP.MoveIfaces, ap.Reserved}} {
+		if !d.reserved && vlanPathDUIDInterface(d.cfg, d.moved) != "" {
 			add("blocker", "dhcp_duid", d.id, d.name, "This device gets its address by DHCP and sends a DUID client id that changes when its address moves to the new bridge device, so the DHCP server would hand out another address. Give the device a fixed address (a reservation on the DHCP server or a static address on the device) and run the test again.")
 		}
 	}
@@ -480,6 +481,7 @@ func vlanPathDHCPPins(cfg uciConfig, moved []string, mac string) map[string]map[
 		if cfg["network."+sec+".macaddr"] == "" {
 			pin["macaddr"] = mac
 		}
+		// A DUID client has no pinnable id; its MAC reservation on the server (Reserved) keeps the lease.
 		if cfg["network."+sec+".clientid"] == "" && cfg["network.globals.dhcp_default_duid"] == "" {
 			pin["clientid"] = "01" + strings.ReplaceAll(mac, ":", "")
 		}

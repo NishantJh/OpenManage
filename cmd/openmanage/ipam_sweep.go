@@ -181,6 +181,9 @@ func (a *app) runIPAMSweep(w http.ResponseWriter, r *http.Request) {
 						names[ip] = name
 					}
 				}
+				if rows.Err() != nil {
+					clear(names)
+				}
 				rows.Close()
 			}
 			for i := range out.Addresses {

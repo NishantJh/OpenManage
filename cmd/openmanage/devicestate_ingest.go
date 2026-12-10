@@ -306,6 +306,9 @@ func (a *app) rebuildStaleRecords(ctx context.Context) {
 		}
 		todo = append(todo, s)
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("device records rebuild query: %v", err)
+	}
 	rows.Close()
 	rebuilt := 0
 	for _, s := range todo {
