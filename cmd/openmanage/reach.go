@@ -24,9 +24,10 @@ const (
 )
 
 type reachAPInput struct {
-	ID string
-	X  float64
-	Y  float64
+	ID     string
+	X      float64
+	Y      float64
+	RoomID string
 	// OtherFloor marks an access point on the floor above or below. Its signal starts lower by
 	// SlabLoss dB (the floor between) and room readings never tune it. WD6.
 	OtherFloor bool
@@ -45,10 +46,23 @@ type reachAPResult struct {
 	Y          float64              `json:"y"`
 }
 
+// reachGrid is a regular 2D signal strength field (dBm) over the floor plan bounds,
+// combining direct line-of-sight wall attenuation with single-hop diffraction through
+// open doors and open wall openings.
+type reachGrid struct {
+	X0   float64   `json:"x0"`
+	Y0   float64   `json:"y0"`
+	Step float64   `json:"step"`
+	Cols int       `json:"cols"`
+	Rows int       `json:"rows"`
+	DBM  []float64 `json:"dbm"`
+}
+
 type reachResult struct {
 	Band   string             `json:"band"`   // "5" or "2.4"
 	Floors map[string]float64 `json:"floors"` // strong, usable, weak
 	APs    []reachAPResult    `json:"aps"`
+	Grid   *reachGrid         `json:"grid,omitempty"`
 	Note   string             `json:"note"`
 	Fit    reachFitInfo       `json:"fit"`
 }
@@ -379,12 +393,13 @@ func rayHit(ax, ay, dx, dy float64, w reachWall) (float64, bool) {
 type reachCrossing struct {
 	d    float64
 	loss float64
+	open bool    // true for an open door or open wall; beats a grazing jamb hit at the same distance
 	dx   float64 // wall direction, to tell a shared edge from a corner
 	dy   float64
 }
 
 // wallCrossings lists where the line crosses a wall up to cap, merging collinear walls at the
-// same distance: a shared edge is one wall, and the stronger material wins.
+// same distance: a shared edge is one wall, and an open door/wall wins over a grazing jamb hit.
 func wallCrossings(ax, ay, dx, dy float64, walls []reachWall, lt lossTable, cap float64) []reachCrossing {
 	var hits []reachCrossing
 	for _, w := range walls {
@@ -392,7 +407,9 @@ func wallCrossings(ax, ay, dx, dy float64, walls []reachWall, lt lossTable, cap 
 		if !ok || d >= cap {
 			continue
 		}
-		hits = append(hits, reachCrossing{d: d, loss: lt.loss(w.Material), dx: w.X2 - w.X1, dy: w.Y2 - w.Y1})
+		loss := lt.loss(w.Material)
+		openDoor := strings.HasPrefix(w.Material, "door:") && loss <= 0
+		hits = append(hits, reachCrossing{d: d, loss: loss, open: openDoor, dx: w.X2 - w.X1, dy: w.Y2 - w.Y1})
 	}
 	sort.Slice(hits, func(i, j int) bool { return hits[i].d < hits[j].d })
 	merged := make([]reachCrossing, 0, len(hits))
@@ -400,7 +417,10 @@ func wallCrossings(ax, ay, dx, dy float64, walls []reachWall, lt lossTable, cap 
 		found := false
 		for i := range merged {
 			if math.Abs(merged[i].d-h.d) < 1e-6 && math.Abs(merged[i].dx*h.dy-merged[i].dy*h.dx) < 1e-9 {
-				if h.loss > merged[i].loss {
+				if merged[i].open || h.open {
+					merged[i].open = true
+					merged[i].loss = 0
+				} else if h.loss > merged[i].loss {
 					merged[i].loss = h.loss
 				}
 				found = true
@@ -523,7 +543,243 @@ func planExtent(l floorLayout) float64 {
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
-// estimateReachLinks is the pure core: floor layout, placed access points and readings in, rays out.
+// effectiveAPOrigin returns the ray/field origin for an AP. When the AP is assigned to a room
+// (RoomID set) or sits strictly inside a single room, its origin is clamped slightly inside that
+// room's walls so an AP mounted on a concrete/brick wall never self-attenuates into its own room.
+func effectiveAPOrigin(layout floorLayout, ap reachAPInput) (float64, float64) {
+	if ap.OtherFloor {
+		return ap.X, ap.Y
+	}
+	var host *floorRoom
+	if ap.RoomID != "" {
+		for i := range layout.Rooms {
+			if layout.Rooms[i].ID == ap.RoomID {
+				host = &layout.Rooms[i]
+				break
+			}
+		}
+	}
+	if host == nil {
+		// If strictly inside a room (not on a shared boundary between two rooms), use that room.
+		for i := range layout.Rooms {
+			r := &layout.Rooms[i]
+			if ap.X > r.X+reachWallEPS && ap.X < r.X+r.W-reachWallEPS &&
+				ap.Y > r.Y+reachWallEPS && ap.Y < r.Y+r.H-reachWallEPS {
+				host = r
+				break
+			}
+		}
+	}
+	if host == nil {
+		return ap.X, ap.Y
+	}
+	margin := math.Min(0.15, math.Min(host.W, host.H)/4)
+	ox := math.Min(math.Max(ap.X, host.X+margin), host.X+host.W-margin)
+	oy := math.Min(math.Max(ap.Y, host.Y+margin), host.Y+host.H-margin)
+	return ox, oy
+}
+
+type openPortal struct {
+	x, y float64
+}
+
+type apPortalCache struct {
+	x, y  float64
+	d1    float64
+	loss1 float64
+	ux    float64
+	uy    float64
+}
+
+const (
+	reachMaxPortals   = 64
+	reachGridMaxCells = 2500
+)
+
+// collectOpenPortals samples representative points along every zero-loss opening (open doors
+// and open walls) so Wi-Fi signals can realistically diffract around doorframes into adjacent rooms.
+// Capped at reachMaxPortals so large plans with many openings keep compute cost bounded.
+func collectOpenPortals(walls []reachWall, lt lossTable) []openPortal {
+	var out []openPortal
+	for _, w := range walls {
+		if lt.loss(w.Material) > 0 {
+			continue
+		}
+		length := math.Hypot(w.X2-w.X1, w.Y2-w.Y1)
+		if length < 0.25 {
+			continue
+		}
+		n := int(math.Ceil(length / 1.2))
+		if n < 1 {
+			n = 1
+		}
+		if n > 8 {
+			n = 8
+		}
+		for i := 0; i < n; i++ {
+			t := (float64(i) + 0.5) / float64(n)
+			out = append(out, openPortal{
+				x: w.X1 + (w.X2-w.X1)*t,
+				y: w.Y1 + (w.Y2-w.Y1)*t,
+			})
+		}
+	}
+	if len(out) > reachMaxPortals {
+		sampled := make([]openPortal, 0, reachMaxPortals)
+		for i := 0; i < reachMaxPortals; i++ {
+			idx := i * len(out) / reachMaxPortals
+			sampled = append(sampled, out[idx])
+		}
+		return sampled
+	}
+	return out
+}
+
+// pathLossSegment computes wall loss along (ax,ay)->(bx,by), trimming tiny endpoint epsilons
+// so segments starting or ending at an open portal never self-hit the doorframe.
+func pathLossSegment(ax, ay, bx, by float64, walls []reachWall, lt lossTable, trimStart, trimEnd bool) float64 {
+	length := math.Hypot(bx-ax, by-ay)
+	if length < 1e-4 {
+		return 0
+	}
+	dx, dy := (bx-ax)/length, (by-ay)/length
+	start := 0.0
+	if trimStart {
+		start = math.Min(0.02, length*0.1)
+	}
+	end := length
+	if trimEnd {
+		end = math.Max(start, length-math.Min(0.02, length*0.1))
+	}
+	if end-start < 1e-4 {
+		return 0
+	}
+	loss := 0.0
+	for _, h := range wallCrossings(ax+dx*start, ay+dy*start, dx, dy, walls, lt, end-start) {
+		loss += h.loss
+	}
+	return loss
+}
+
+type reachAPState struct {
+	ox, oy  float64
+	model   reachModel
+	portals []apPortalCache
+}
+
+func pointRSSIWithPortals(ap reachAPState, tx, ty float64, walls []reachWall, lt lossTable) float64 {
+	d := math.Hypot(tx-ap.ox, ty-ap.oy)
+	directLoss := pathLossT(ap.ox, ap.oy, tx, ty, walls, lt)
+	best := ap.model.P0 - 10*ap.model.N*math.Log10(math.Max(d, reachMinMetres)) - ap.model.K*directLoss
+	if directLoss <= 0 || len(ap.portals) == 0 {
+		return best
+	}
+	const minDiffLoss = 1.5
+	for _, p := range ap.portals {
+		d2 := math.Hypot(tx-p.x, ty-p.y)
+		dTot := p.d1 + d2
+		// Fast upper bound: even with zero second-leg wall loss and minimum diffraction, can it beat direct?
+		upper := ap.model.P0 - 10*ap.model.N*math.Log10(math.Max(dTot, reachMinMetres)) - ap.model.K*p.loss1 - minDiffLoss
+		if upper <= best {
+			continue
+		}
+		loss2 := pathLossSegment(p.x, p.y, tx, ty, walls, lt, true, false)
+		diffLoss := minDiffLoss
+		if d2 > 1e-4 && p.d1 > 1e-4 {
+			cosA := p.ux*((tx-p.x)/d2) + p.uy*((ty-p.y)/d2)
+			if cosA > 1 {
+				cosA = 1
+			} else if cosA < -1 {
+				cosA = -1
+			}
+			alpha := math.Acos(cosA)
+			diffLoss = minDiffLoss + 2.5*math.Min(1, alpha/(math.Pi/2))
+		}
+		cand := ap.model.P0 - 10*ap.model.N*math.Log10(math.Max(dTot, reachMinMetres)) - ap.model.K*(p.loss1+loss2) - diffLoss
+		if cand > best {
+			best = cand
+		}
+	}
+	return best
+}
+
+func buildReachGrid(layout floorLayout, walls []reachWall, lt lossTable, states []reachAPState) *reachGrid {
+	if len(layout.Rooms) == 0 || len(states) == 0 {
+		return nil
+	}
+	minX, minY := math.Inf(1), math.Inf(1)
+	maxX, maxY := math.Inf(-1), math.Inf(-1)
+	for _, r := range layout.Rooms {
+		if r.X < minX {
+			minX = r.X
+		}
+		if r.Y < minY {
+			minY = r.Y
+		}
+		if r.X+r.W > maxX {
+			maxX = r.X + r.W
+		}
+		if r.Y+r.H > maxY {
+			maxY = r.Y + r.H
+		}
+	}
+	for _, st := range states {
+		if st.ox < minX {
+			minX = st.ox
+		}
+		if st.oy < minY {
+			minY = st.oy
+		}
+		if st.ox > maxX {
+			maxX = st.ox
+		}
+		if st.oy > maxY {
+			maxY = st.oy
+		}
+	}
+	pad := 0.5
+	x0, y0 := minX-pad, minY-pad
+	w, h := (maxX-minX)+pad*2, (maxY-minY)+pad*2
+	maxDim := math.Max(w, h)
+	step := math.Max(0.4, math.Ceil((maxDim/48)*20)/20)
+	cols := int(math.Ceil(w/step)) + 1
+	rows := int(math.Ceil(h/step)) + 1
+	if cols < 2 || rows < 2 || cols*rows > reachGridMaxCells {
+		return nil
+	}
+	dbm := make([]float64, cols*rows)
+	for iy := 0; iy < rows; iy++ {
+		y := y0 + float64(iy)*step
+		rowOff := iy * cols
+		for ix := 0; ix < cols; ix++ {
+			x := x0 + float64(ix)*step
+			best := -120.0
+			for _, st := range states {
+				// Exact free-space upper bound: wall and diffraction losses are non-negative,
+				// so a distant AP that cannot beat best in free space can be skipped without ray checks.
+				d := math.Hypot(x-st.ox, y-st.oy)
+				if st.model.P0-10*st.model.N*math.Log10(math.Max(d, reachMinMetres)) <= best {
+					continue
+				}
+				v := pointRSSIWithPortals(st, x, y, walls, lt)
+				if v > best {
+					best = v
+				}
+			}
+			dbm[rowOff+ix] = math.Round(best*10) / 10
+		}
+	}
+	return &reachGrid{
+		X0:   round2(x0),
+		Y0:   round2(y0),
+		Step: round2(step),
+		Cols: cols,
+		Rows: rows,
+		DBM:  dbm,
+	}
+}
+
+// estimateReachLinks is the pure core: floor layout, placed access points and readings in, rays + 2D grid out.
 func estimateReachLinks(layout floorLayout, aps []reachAPInput, band int, samples []roomSample, links []apLink) reachResult {
 	bandName, p0Base := "5", reachP0Five
 	if band == 24 {
@@ -547,6 +803,8 @@ func estimateReachLinks(layout floorLayout, aps []reachAPInput, band int, sample
 	}
 	fitted, info := fitReachLinks(layout, walls, sameFloor, lt, base, samples, links)
 	out.Fit = info
+	portals := collectOpenPortals(walls, lt)
+	states := make([]reachAPState, 0, len(aps))
 	for _, ap := range aps {
 		m := fitted
 		used := 0
@@ -558,17 +816,34 @@ func estimateReachLinks(layout floorLayout, aps []reachAPInput, band int, sample
 		} else {
 			used = countAPReadings(ap, samples)
 		}
+		ox, oy := effectiveAPOrigin(layout, ap)
 		res := reachAPResult{DeviceID: ap.ID, P0Used: math.Round(m.P0*10) / 10, AdjustedBy: used, Rays: map[string][]float64{}, OtherFloor: ap.OtherFloor, Floor: ap.Floor, X: ap.X, Y: ap.Y}
 		for name, floor := range out.Floors {
 			rays := make([]float64, reachRayCount)
 			for k := 0; k < reachRayCount; k++ {
 				angle := 2 * math.Pi * float64(k) / reachRayCount
-				rays[k] = round2(reachDistance(ap.X, ap.Y, angle, walls, lt, m, floor, cap))
+				rays[k] = round2(reachDistance(ox, oy, angle, walls, lt, m, floor, cap))
 			}
 			res.Rays[name] = rays
 		}
 		out.APs = append(out.APs, res)
+
+		cachedPortals := make([]apPortalCache, 0, len(portals))
+		for _, p := range portals {
+			d1 := math.Hypot(p.x-ox, p.y-oy)
+			if d1 > 20 {
+				continue
+			}
+			l1 := pathLossSegment(ox, oy, p.x, p.y, walls, lt, false, true)
+			ux, uy := 0.0, 0.0
+			if d1 > 1e-4 {
+				ux, uy = (p.x-ox)/d1, (p.y-oy)/d1
+			}
+			cachedPortals = append(cachedPortals, apPortalCache{x: p.x, y: p.y, d1: d1, loss1: l1, ux: ux, uy: uy})
+		}
+		states = append(states, reachAPState{ox: ox, oy: oy, model: m, portals: cachedPortals})
 	}
+	out.Grid = buildReachGrid(layout, walls, lt, states)
 	return out
 }
 
@@ -637,7 +912,7 @@ func (a *app) floorPlanReach(w http.ResponseWriter, r *http.Request) {
 	aps := make([]reachAPInput, 0, len(layout.Placements))
 	for _, p := range layout.Placements {
 		if withBand[p.DeviceID] {
-			aps = append(aps, reachAPInput{ID: p.DeviceID, X: p.X, Y: p.Y})
+			aps = append(aps, reachAPInput{ID: p.DeviceID, X: p.X, Y: p.Y, RoomID: p.RoomID})
 		}
 	}
 	if r.URL.Query().Get("cross_floor") == "1" {

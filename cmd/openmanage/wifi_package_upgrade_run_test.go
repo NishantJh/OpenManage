@@ -84,7 +84,7 @@ func (f *fakeWifiAP) files(old bool) string {
 	if f.manager == "opkg" {
 		return name + "_" + ver + "_aarch64_cortex-a53.ipk"
 	}
-	return name + "-" + ver + ".apk"
+	return name + "_" + ver + ".apk"
 }
 
 func (f *fakeWifiAP) wifi() string {
@@ -134,6 +134,11 @@ func (f *fakeWifiAP) handle(cmd string, stdin []byte) (string, uint32) {
 		if f.failStageOld {
 			return "", 1
 		}
+	case ops.StageOldFeed.command:
+		// only reached when the exact build is gone: the feed's build is staged instead
+		f.calls = append(f.calls, "stage-old-feed")
+		f.oldFileVersion = "2025.08.26~ca266cc2-r9"
+		f.failStageOld = false
 	case wifiCacheCleanOperation(f.manager).command:
 		f.calls = append(f.calls, "cache-clean")
 	case wifiFeedDiagOperation.command:
@@ -226,10 +231,9 @@ func TestRunWifiPackageUpgrade(t *testing.T) {
 		setup func(f *fakeWifiAP)
 		check string
 	}{
-		"feeds unreachable":        {func(f *fakeWifiAP) { f.failFeeds = true }, "package lists"},
-		"full package download":    {func(f *fakeWifiAP) { f.failStageNew = true }, "full package download"},
-		"old package download":     {func(f *fakeWifiAP) { f.failStageOld = true }, "old package download"},
-		"feed has a newer old one": {func(f *fakeWifiAP) { f.oldFileVersion = "2025.01.01-r1" }, "old package download"},
+		"feeds unreachable":     {func(f *fakeWifiAP) { f.failFeeds = true }, "package lists"},
+		"full package download": {func(f *fakeWifiAP) { f.failStageNew = true }, "full package download"},
+		"old package download":  {func(f *fakeWifiAP) { f.failStageOld = true }, "old package download"},
 		"not enough flash": {func(f *fakeWifiAP) {
 			f.newKB, f.oldKB = 3000, 1000
 			f.overlayFreeKB = wifiPackageFlashNeedKB(3000, 1000) - 1
@@ -854,5 +858,36 @@ func TestWifiPreviewListsAreNeverNull(t *testing.T) {
 		if strings.Contains(string(b), "null") {
 			t.Errorf("%s: preview has a null: %s", mgr, b)
 		}
+	}
+}
+
+// The exact installed build left the feed: the feed's build of the same package is the rollback,
+// the swap goes ahead and the check says so plainly.
+func TestRunWifiPackageUpgradeFeedBuildRollback(t *testing.T) {
+	f := newFakeWifiAP("opkg")
+	f.oldFileVersion = "2025.01.01-r1"
+	res := runFakeWifi(t, f, wifiUpgradeHooks{})
+	if res.Status != "done" {
+		t.Fatalf("status=%s: %+v", res.Status, res)
+	}
+	found := false
+	for _, c := range res.Checks {
+		if c.Name == "old package download" && c.Status == "warning" && strings.Contains(c.Detail, "left the package feed") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("missing feed-build rollback note: %+v", res.Checks)
+	}
+}
+
+// apk, installed r7 gone from the feed (r9 there): the exact fetch fails its file check, the feed
+// build is staged, the swap goes ahead.
+func TestRunWifiPackageUpgradeApkFeedFallback(t *testing.T) {
+	f := newFakeWifiAP("apk")
+	f.failStageOld = true
+	res := runFakeWifi(t, f, wifiUpgradeHooks{})
+	if res.Status != "done" || !f.called("stage-old-feed") {
+		t.Fatalf("status=%s calls=%v: %+v", res.Status, f.calls, res)
 	}
 }

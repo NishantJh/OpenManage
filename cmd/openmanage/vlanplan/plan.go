@@ -106,11 +106,14 @@ type Finding struct {
 }
 
 type Device struct {
-	DeviceID   string   `json:"device_id"`
-	DeviceName string   `json:"device_name"`
-	Role       string   `json:"role"`
-	Status     string   `json:"status"` // ready, unchanged, blocked
-	Reason     string   `json:"reason,omitempty"`
+	DeviceID   string `json:"device_id"`
+	DeviceName string `json:"device_name"`
+	Role       string `json:"role"`
+	Status     string `json:"status"` // ready, unchanged, blocked
+	Reason     string `json:"reason,omitempty"`
+	// ReasonCode names a reason the UI offers a one-click fix for ("dhcp_duid": reserve the
+	// device's address on the DHCP server). Empty for every other reason.
+	ReasonCode string   `json:"reason_code,omitempty"`
 	Summary    []string `json:"summary"`
 	Changes    []Change `json:"changes"`
 }
@@ -994,6 +997,9 @@ func PlanVLAN1(t Target, d *Device) {
 		moved := moveBareBridgeInterfaces(t.Cfg, t.Bridge)
 		if text := pinMovedDHCPClients(t.Cfg, moved, t.MAC); text != "" {
 			d.Status, d.Reason = "blocked", text
+			if t.Cfg["network.globals.dhcp_default_duid"] != "" {
+				d.ReasonCode = "dhcp_duid"
+			}
 			return
 		}
 		section := FreeSectionName(t.Cfg, "network", "vlan1")
@@ -1074,6 +1080,12 @@ func pinMovedDHCPClients(cfg Config, moved []string, mac string) string {
 		if cfg["network."+sec+".macaddr"] != "" || cfg["network."+sec+".clientid"] != "" {
 			continue
 		}
+		// With a default DUID (OpenWrt 25.12) the client id is ff + IAID + DUID and the
+		// IAID changes with the network device, so a move changes it. It cannot be
+		// pinned without the old IAID: refuse rather than risk a new address.
+		if cfg["network.globals.dhcp_default_duid"] != "" {
+			return fmt.Sprintf("This device gets its address by DHCP (%s) with a DUID client id that changes when the address moves to the new bridge device. Give it a fixed address (a reservation or a static address) first.", sec)
+		}
 		if _, err := net.ParseMAC(mac); err != nil {
 			return fmt.Sprintf("This device gets its address by DHCP (%s) and its MAC is not known yet, so the lease could change. Refresh the device and try again.", sec)
 		}
@@ -1081,11 +1093,7 @@ func pinMovedDHCPClients(cfg Config, moved []string, mac string) string {
 		// The server may key the lease on the client id, which the client derives from
 		// the device it runs on (hardware type 01 + MAC without a DUID). The new device
 		// would send another one, so send the old one explicitly (hex, no colons).
-		// With a default DUID (OpenWrt 25.12) the client id is ff + IAID of the logical
-		// interface name + DUID, which a device move does not change: leave it alone.
-		if cfg["network.globals.dhcp_default_duid"] == "" {
-			cfg["network."+sec+".clientid"] = "01" + strings.ReplaceAll(mac, ":", "")
-		}
+		cfg["network."+sec+".clientid"] = "01" + strings.ReplaceAll(mac, ":", "")
 	}
 	return ""
 }

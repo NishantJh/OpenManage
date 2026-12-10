@@ -22,9 +22,9 @@ Join access points into one Wi-Fi group over the air, for rooms a cable cannot r
 - In no-cable mode, each access point undoes itself after 5 minutes unless every access point shows the new link with traffic. One access point must stay cabled as the way back.
 - Wi-Fi uses about half the speed per hop. Use a cable where you can.
 - Prefer 5 GHz channels that are not DFS (36 to 48, 149 to 161). 2.4 GHz channels 1, 6 and 11 are the fallback. A weak signal is refused.
-- Every access point needs a matching `wpad-mesh` build. The card checks this and can install the right one: Simple mode shows **Update now**, Expert mode shows **Change to wpad-mesh-…** per access point.
+- Every access point needs the same `wpad-mesh` build. A different `-rN` revision of the same release is fine. A different release shows "Update firmware first". The card checks this and can install the right one: Simple mode shows **Update now**, Expert mode shows **Change to wpad-mesh-…** per access point.
 - Clients reconnect briefly when the mesh is applied. SSIDs and passwords are not changed.
 
 Design notes: ../dev/design/one-button-setup.md
 
-A router is listed as a mesh member only when it reports Wi-Fi radios. A router with no radio is never listed.
+The Add device wizard offers the same nodes when you start a new mesh, so a router with radios appears in its list. A router is listed as a mesh member only when it reports Wi-Fi radios. A router with no radio is never listed.

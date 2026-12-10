@@ -427,7 +427,13 @@ export type FloorRoom = {
   // Wall material per room side; a missing side is drywall (docs/device-data.md 9.1).
   walls?: FloorWalls;
 };
-export type FloorPlacement = { device_id: string; x: number; y: number; floor?: string };
+export type FloorPlacement = {
+  device_id: string;
+  x: number;
+  y: number;
+  floor?: string;
+  room_id?: string;
+};
 export type ImageCrop = { x: number; y: number; w: number; h: number };
 export type FloorImage = {
   x: number;
@@ -949,6 +955,8 @@ export type IpamAddress = {
   note?: string;
   fixed_ip: boolean;
   reservation_device_id?: string;
+  /** Enrolled non-DHCP-host device at this address; offers one-click reserve (admin only). */
+  managed_device_id?: string;
   macs?: string[];
   device_guess?: string;
   name_suggestion?: string;
@@ -2015,6 +2023,8 @@ export type NetworkPlanDevice = {
   role: string;
   status: "ready" | "unchanged" | "blocked";
   reason?: string;
+  /** "dhcp_duid": the UI offers a one-click reservation for this device. */
+  reason_code?: string;
   summary: string[];
   changes: ConfigChange[];
 };
@@ -2391,10 +2401,19 @@ export type MeshUndoResponse = {
   status: string;
   nodes: MeshApplyNodeResult[];
 };
+export type ReachGrid = {
+  x0: number;
+  y0: number;
+  step: number;
+  cols: number;
+  rows: number;
+  dbm: number[];
+};
 export type ReachView = {
   band: "5" | "2.4";
   floors: { strong: number; usable: number; weak: number };
   aps: ReachAP[];
+  grid?: ReachGrid;
   note: string;
   fit?: ReachFit;
 };

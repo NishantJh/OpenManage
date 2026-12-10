@@ -1,3 +1,4 @@
+import ReserveAddress from "./ReserveAddress";
 import { useEffect, useRef, useState } from "react";
 import { isApOnlyMode } from "../networkMode";
 import { useOptionalNetworkState } from "../networkState";
@@ -906,6 +907,9 @@ export default function NetworkPlan({
                     <AlertTriangle size={15} />
                     {d.reason}
                   </div>
+                )}
+                {d.reason_code === "dhcp_duid" && (
+                  <ReserveAddress deviceId={d.device_id} deviceName={d.device_name} />
                 )}
                 {d.summary.length > 0 && (
                   <ul className="network-plan-summary">

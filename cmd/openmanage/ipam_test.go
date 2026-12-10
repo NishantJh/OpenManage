@@ -274,6 +274,10 @@ func TestBuildIPAMView(t *testing.T) {
 	if strings.Join(ips, ",") != want {
 		t.Fatalf("order (numeric, .9 before .50): %v", ips)
 	}
+	// the AP offers the one-click reservation; the DHCP host's own address does not.
+	if by["192.168.1.200"].ManagedDeviceID != "a1" || by["192.168.1.1"].ManagedDeviceID != "" {
+		t.Errorf("managed_device_id: ap=%q router=%q", by["192.168.1.200"].ManagedDeviceID, by["192.168.1.1"].ManagedDeviceID)
+	}
 	// reservation-only row
 	// .9 is below the pool start (.10)
 	if r := by["192.168.1.9"]; r.Hostname != "printer" || r.LastSeen != nil || strings.Join(r.Sources, ",") != "reservation" || r.InPool || !strings.HasPrefix(r.MACHint, "aa:bb:cc") {

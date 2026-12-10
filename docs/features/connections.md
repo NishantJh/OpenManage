@@ -9,7 +9,7 @@ See what is plugged into what. Answer the wiring questions OpenManage asks, reco
 - The card **One question about your wiring** appears when OpenManage needs an answer.
 - **Check connections** (Expert mode) checks the links. Problems are listed under **Connection conflicts**.
 
-- On the **Topology** card, the **Infrastructure** tab shows your network two ways: **Board** (the router with a lane under each port) and **Tree** (left to right). Phones show the Board.
+- On the **Topology** card, the **Infrastructure** tab shows your network two ways: **Board** (the router with a lane under each port) and **Tree** (left to right). Phones show the Board. Switching between **Infrastructure** and **Topology** re-reads the saved store (no SSH), so connection and switch edits match in both views.
 
 ## How to use it
 
