@@ -214,7 +214,8 @@ export default function AddApWizard({
   async function find(e: FormEvent) {
     e.preventDefault();
     if (taken) {
-      setError({ message: takenMessage(taken), code: "device_exists" });
+      // The callout next to the address already says this; do not repeat it as an alert.
+      setError(null);
       return;
     }
     setBusy(true);

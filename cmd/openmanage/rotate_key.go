@@ -402,6 +402,44 @@ func countSealedValues(ctx context.Context, db *pgxpool.Pool) (map[string]int, e
 	return out, nil
 }
 
+// checkSealedKey opens one sealed row with the configured key, so a wrong key is reported at
+// startup instead of on the first read. It returns nil when no sealed rows exist yet.
+func checkSealedKey(ctx context.Context, db *pgxpool.Pool, key []byte) error {
+	for _, c := range sealedColumns {
+		rows, err := db.Query(ctx, c.selectSQL+" LIMIT 1")
+		if err != nil {
+			continue
+		}
+		if !rows.Next() {
+			rows.Close()
+			continue
+		}
+		keys := make([]string, c.keyCount)
+		dest := make([]any, 0, c.keyCount+1)
+		for i := range keys {
+			dest = append(dest, &keys[i])
+		}
+		var ct []byte
+		dest = append(dest, &ct)
+		if err := rows.Scan(dest...); err != nil {
+			rows.Close()
+			continue
+		}
+		rows.Close()
+		aads := []string{c.aad(keys)}
+		if c.openAADs != nil {
+			aads = c.openAADs(keys)
+		}
+		for _, aad := range aads {
+			if _, err := openSecret(key, ct, aad); err == nil {
+				return nil
+			}
+		}
+		return fmt.Errorf("%s: a stored value did not open with the configured key", c.label)
+	}
+	return nil
+}
+
 // rotateEncryptionKey re-seals every row in one transaction. It refuses while a device job is
 // in flight and takes ACCESS EXCLUSIVE locks with NOWAIT, so a running app cannot change a row
 // during the re-seal. The old key is only used to open; every write uses the new key.
@@ -426,6 +464,10 @@ func rotateEncryptionKey(ctx context.Context, db *pgxpool.Pool, oldKey, newKey [
 		res.Counts[c.label] = n
 		res.Total += n
 	}
+	// The backup digest is rewritten with the ciphertext, so list it here too. The dry run
+	// already does, and the two reports must name the same columns. It is a companion column,
+	// not a separate sealed value, so it does not add to Total.
+	res.Counts["device_backups.digest"] = res.Counts["device_backups.ciphertext"]
 	for _, c := range sealedColumns {
 		if err := verifyColumn(ctx, tx, c, newKey); err != nil {
 			return res, err
@@ -733,7 +775,10 @@ func writeRotateReport(w io.Writer, counts map[string]int, dry bool) {
 	total := 0
 	for _, label := range labels {
 		fmt.Fprintf(w, "%-52s %d\n", label, counts[label])
-		total += counts[label]
+		// The digest is a companion column, not a separate sealed value.
+		if label != "device_backups.digest" {
+			total += counts[label]
+		}
 	}
 	if dry {
 		fmt.Fprintf(w, "Dry run: %d sealed values in %d columns; nothing was changed.\n", total, len(labels))

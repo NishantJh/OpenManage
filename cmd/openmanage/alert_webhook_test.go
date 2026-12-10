@@ -45,6 +45,15 @@ func TestPushDestinationProblem(t *testing.T) {
 	if _, msg := validateChatSecret(chatKindNtfy, "", "", "http://127.0.0.1:8080/topic", ""); msg != localAlertDestination {
 		t.Errorf("save must refuse a loopback address with the clear message, got %q", msg)
 	}
+	if _, msg := validateChatSecret(chatKindNtfy, "", "", "http://169.254.169.254/topic", ""); msg != notAllowedAlertDestination {
+		t.Errorf("save must refuse a link-local address as not allowed, got %q", msg)
+	}
+	if got := pushDestinationProblem("http://169.254.169.254/t"); got != notAllowedAlertDestination {
+		t.Errorf("link-local message = %q", got)
+	}
+	if got := pushDestinationProblem("http://127.0.0.1:8080/t"); got != localAlertDestination {
+		t.Errorf("loopback message = %q", got)
+	}
 }
 
 func TestValidateChatSecretPush(t *testing.T) {

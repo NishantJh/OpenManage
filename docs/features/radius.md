@@ -4,9 +4,9 @@ Each person signs in to Wi-Fi with their own username and password. A RADIUS ser
 
 ## Where to find it
 
-- **Wi-Fi > Networks > More checks > Advanced: Wi-Fi sign-in (RADIUS)**. Administrators only.
-- In that section: **Add Wi-Fi user**, and **Create secret** for each access point that checks Wi-Fi users.
-- The section has download links for the CA certificate and for an Apple profile.
+- **Wi-Fi > Wi-Fi users**. Administrators only.
+- On that tab: **Add Wi-Fi user**, and **Create secret** for each access point that checks Wi-Fi users.
+- The tab has download links for the CA certificate and for an Apple profile.
 
 ## How to use it
 

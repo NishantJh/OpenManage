@@ -25,7 +25,8 @@ const (
 	chatKindGotify = "gotify"
 	alertsPerHour  = 6
 
-	localAlertDestination = "This address points at the OpenManage computer itself, so alerts cannot reach it. Use an address other devices can reach."
+	localAlertDestination      = "This address points at the OpenManage computer itself, so alerts cannot reach it. Use an address other devices can reach."
+	notAllowedAlertDestination = "This address is not allowed. Use an address other devices can reach."
 )
 
 var (
@@ -70,6 +71,25 @@ func forbiddenLinkLocalIP(ip net.IP) bool {
 		ip.IsUnspecified() || ip.IsMulticast()
 }
 
+// destinationProblem explains why a push target is refused. Loopback and the unspecified
+// address point at this computer; link-local, multicast and 0.x addresses cannot be routed
+// to another device, so they get the plain "not allowed" wording.
+func destinationProblem(ip net.IP) string {
+	if ip == nil {
+		return notAllowedAlertDestination
+	}
+	if ip4 := ip.To4(); ip4 != nil && ip4[0] == 0 {
+		return notAllowedAlertDestination
+	}
+	if ip.IsLoopback() || ip.IsUnspecified() {
+		return localAlertDestination
+	}
+	if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() {
+		return notAllowedAlertDestination
+	}
+	return ""
+}
+
 // pushDestinationProblem describes why a save or a send must refuse this push URL. An IP
 // literal is checked directly. A name is resolved once with a short timeout; a name that
 // resolves only to forbidden addresses is refused, and a DNS failure is accepted because the
@@ -84,10 +104,7 @@ func pushDestinationProblem(raw string) string {
 		return ""
 	}
 	if ip := net.ParseIP(host); ip != nil {
-		if forbiddenDestinationIP(ip) {
-			return localAlertDestination
-		}
-		return ""
+		return destinationProblem(ip)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), pushLookupTimeout)
 	defer cancel()
@@ -95,12 +112,19 @@ func pushDestinationProblem(raw string) string {
 	if err != nil || len(addrs) == 0 {
 		return ""
 	}
+	problem := ""
 	for _, a := range addrs {
 		if !forbiddenDestinationIP(a.IP) {
 			return ""
 		}
+		if problem == "" {
+			problem = destinationProblem(a.IP)
+		}
 	}
-	return localAlertDestination
+	if problem == "" {
+		problem = notAllowedAlertDestination
+	}
+	return problem
 }
 
 func validPushToken(s string) bool {

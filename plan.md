@@ -60,7 +60,7 @@ Retired numbers: 2, 6, 16. Code does not cite them. Section 8 is in section 12, 
 
 Scope: alerts, roles, audit log, backups, HTTPS, find-this-device, board facts. User page: [features/devices.md](docs/features/devices.md).
 
-- Status: Built. Alerts to ntfy and Gotify, roles, audit, encrypted backups, optional device HTTPS certificate, find this device (blink), board facts (S14). Audit 2026-12-09 fixes (also: build-server upstream host check, masked chat IDs in audit, token /me, graceful shutdown wait; web: Wi-Fi add submit, 4xx no-poll, dialog stack, route splitting; web minors: useDialog on custom modals, remove-device error retention, useUIPrefs save ordering, NetworkPlan/SetupPreview unmount timer guards, ApiTokens revoke lock, parallel DevicePage loads; backend minors: hashed guest_pass_keys.chat_id, locate claimDirectOp, VLAN AP finish status guard, dedicated monitor advisory-lock conn, session rotation on password change, HA/MQTT link-local dial block, placeholder DB password refusal, rows.Err sweep; CI: trust-gated self-hosted runner policy, SHA-pinned actions, Node 26 alignment): one live device-write lock for direct handlers, crash recovery for VLAN/guest runs, key rotation covers every sealed column.
+- Status: Built. Alerts to ntfy and Gotify, roles, audit, encrypted backups, optional device HTTPS certificate, find this device (blink), board facts (S14). Audit 2026-12-09 fixes (also: build-server upstream host check, masked chat IDs in audit, token /me, graceful shutdown wait; web: Wi-Fi add submit, 4xx no-poll, dialog stack, route splitting; web minors: useDialog on custom modals, remove-device error retention, useUIPrefs save ordering, NetworkPlan/SetupPreview unmount timer guards, ApiTokens revoke lock, parallel DevicePage loads; backend minors: hashed guest_pass_keys.chat_id, locate claimDirectOp, VLAN AP finish status guard, dedicated monitor advisory-lock conn, session rotation on password change, HA/MQTT link-local dial block, placeholder DB password refusal, rows.Err sweep; CI: trust-gated self-hosted runner policy, SHA-pinned actions, Node 26 alignment): one live device-write lock for direct handlers, crash recovery for VLAN/guest runs, key rotation covers every sealed column. Lab minors 2026-12-10: add-device duplicate text once, Escape dismisses the leave prompt, link-local alert wording.
 - Open: none.
 - Planned: SSH key rotation (1c), device reset (1d).
 - Design: [device-data.md](docs/dev/device-data.md).
@@ -77,13 +77,13 @@ Scope: preview diff, backup, apply, rollback, read-back, confirm, undo, audit. U
 
 Scope: rotate the encryption key and re-seal stored secrets. Protect the key. Procedure in [operations](docs/operations.md#protect-the-encryption-key).
 
-- Status: Built (`rotate_key.go`). SSH key rotation is planned (see §1).
+- Status: Built (`rotate_key.go`). SSH key rotation is planned (see §1). Startup opens one sealed row; a wrong key logs and marks health degraded. Dry run and real run report the same columns.
 
 ## 5. Firmware
 
 Scope: upgrade plans, checked images, desired package sets (5a-5d), staged rollout with one canary. User page: [features/firmware.md](docs/features/firmware.md).
 
-- Status: Built. Package sets 5a-5d, plans, flash, rollout. Qualification needs physical hardware within 365 days. Expert build-server address field on the device Firmware tab.
+- Status: Built. Package sets 5a-5d, plans, flash, rollout. Qualification needs physical hardware within 365 days. Build-server text points to the device Firmware tab. Expert build-server address field on the device Firmware tab.
 - Open: build-server opt-in and staged plan run on real hardware (suite F). Physical qualification record.
 - Planned: self-hosted ASU mode (2a).
 - Design: [design/firmware.md](docs/dev/design/firmware.md).
@@ -92,7 +92,7 @@ Scope: upgrade plans, checked images, desired package sets (5a-5d), staged rollo
 
 Scope: built-in RADIUS server for WPA2-Enterprise. User page: [features/radius.md](docs/features/radius.md). Setup: [radius.md](docs/radius.md).
 
-- Status: Built, lab stage. Off unless `OPENMANAGE_RADIUS_LISTEN` is set. EAP-TTLS only.
+- Status: Built, lab stage. Off unless `OPENMANAGE_RADIUS_LISTEN` is set. EAP-TTLS only. Wi-Fi users tab holds the RADIUS section.
 - Open: Android and Windows client tests.
 - Planned: MAC auth, AP push, dynamic VLAN.
 - Design: none yet. Setup notes are in [radius.md](docs/radius.md).
@@ -119,7 +119,7 @@ Scope: address inventory, reservations, conflicts, stale cleanup. User page: [fe
 
 Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. User page: [features/wifi.md](docs/features/wifi.md).
 
-- Status: Built R1-R6, R8-R12, QS1-QS4 (QS2 lab row open). Auto-package swap PS0-PS5 is built. Clarified nrsyncd Extra packages guidance and direct route. Steering apply says why it is off.
+- Status: Built R1-R6, R8-R12, QS1-QS4 (QS2 lab row open). Auto-package swap PS0-PS5 is built. Clarified nrsyncd Extra packages guidance and direct route. Wi-Fi users tab holds RADIUS. Steering apply says why it is off.
 - Open: real-AP tests R1-R9, R1b, R9 rollback. Auto-package swap lab run (waits on L12). Quality QS2.
 - Planned: R7 Zigbee presence hints, usteer threshold changes (4c).
 - Fixed 2026-12-10: "Apply suggested value" sent extra fields, server rejected ("invalid tuning request"); UI now sends only setting, new_value, reason; demo mirrors strict check.
