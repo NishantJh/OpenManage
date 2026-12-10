@@ -5,8 +5,6 @@ scanFromRecords # G10, wired later (Wi-Fi advisor)
 app.loadStoredScan # G10, wired later (Wi-Fi advisor)
 swconfigHasARL # G11 helper of the probe, not used by the wired shell read
 swconfigARLCommand # G11 helper of the probe, not used by the wired shell read
-loadLinks # C1, wired later (C3 links API)
-addLinkEvidence # C1, wired later (C3 polls write evidence)
 PlanSwconfigVLAN # V8, wired after a swconfig lab device
 PlanAPSwconfigVLAN # V8, wired after a swconfig lab device
 validSwconfigPort # V8 helper of the planner above

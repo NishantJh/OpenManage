@@ -91,6 +91,10 @@ func (a *app) listAPITokens(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, t)
 	}
+	if err := rows.Err(); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read tokens")
+		return
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -162,14 +166,24 @@ func (a *app) revokeAPIToken(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid token id")
 		return
 	}
+	var notFound bool
 	err := a.inTx(r.Context(), func(tx pgx.Tx) error {
-		if _, err := tx.Exec(r.Context(), `UPDATE api_tokens SET revoked_at=NOW() WHERE id=$1 AND revoked_at IS NULL`, id); err != nil {
+		tag, err := tx.Exec(r.Context(), `UPDATE api_tokens SET revoked_at=NOW() WHERE id=$1 AND revoked_at IS NULL`, id)
+		if err != nil {
 			return err
+		}
+		if tag.RowsAffected() == 0 {
+			notFound = true
+			return nil
 		}
 		return insertAuditEvent(r.Context(), tx, user.ID, "api_token.revoke", "api_token", id, map[string]string{})
 	})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not revoke token")
+		return
+	}
+	if notFound {
+		writeError(w, http.StatusNotFound, "token not found")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})

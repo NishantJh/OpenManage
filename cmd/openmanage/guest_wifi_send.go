@@ -16,6 +16,7 @@ import (
 	"net/textproto"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -57,16 +58,25 @@ type chatRejectedError struct{ status int }
 
 func (e chatRejectedError) Error() string { return fmt.Sprintf(chatRejectedTemplate, e.status) }
 
+var (
+	defaultChatTransportOnce sync.Once
+	defaultChatTransport     http.RoundTripper
+)
+
 // newChatClient builds the dedicated client: 15 s timeout, environment proxy, TLS
 // verification on, and no redirects (a redirect would forward the secret URL elsewhere).
+// Reuses one shared Transport so sustained alert traffic does not leak idle connection pools.
 func newChatClient() *http.Client {
 	rt := chatTransport
 	if rt == nil {
-		t := http.DefaultTransport.(*http.Transport).Clone()
-		// An alert URL may name a LAN host, but never this machine, link-local space or the
-		// unspecified address (security review S8). Checked on the address actually dialled.
-		t.DialContext = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second, Control: refuseLocalDial}).DialContext
-		rt = t
+		defaultChatTransportOnce.Do(func() {
+			t := http.DefaultTransport.(*http.Transport).Clone()
+			// An alert URL may name a LAN host, but never this machine, link-local space or the
+			// unspecified address (security review S8). Checked on the address actually dialled.
+			t.DialContext = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second, Control: refuseLocalDial}).DialContext
+			defaultChatTransport = t
+		})
+		rt = defaultChatTransport
 	}
 	return &http.Client{
 		Timeout:   chatSendTimeout,

@@ -85,15 +85,22 @@ export default function Dashboard({
   useEffect(() => {
     if (loading || role !== "admin" || !routerSetupUnlocked || typeof window === "undefined")
       return;
-    const param = new URLSearchParams(window.location.search).get("setup-router");
+    const u = new URL(window.location.href);
+    const param = u.searchParams.get("setup-router");
     if (!param) return;
+    const clearParam = () => {
+      u.searchParams.delete("setup-router");
+      window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+    };
     if (param === "new") {
+      clearParam();
       setRouterSetupDevice(null);
       setRouterSetupOpen(true);
       return;
     }
     const target = devices.find((d) => d.id === param && d.role === "router");
     if (target) {
+      clearParam();
       setRouterSetupDevice(target);
       setRouterSetupOpen(true);
     }

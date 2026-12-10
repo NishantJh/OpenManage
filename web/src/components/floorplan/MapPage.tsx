@@ -13,7 +13,7 @@ import {
 import { startPoll } from "../../useApi";
 import { useEffect, useRef, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
-import { apiFetch, apiJSON, csrfToken } from "../../api";
+import { apiFetch, apiJSON } from "../../api";
 import type { ReactNode } from "react";
 import type {
   CoverageRoom,
@@ -1176,13 +1176,12 @@ export default function MapPage({
     setImgBusy(true);
     setMessage(null);
     try {
-      const r = await fetch("/api/floor-plan/image", {
-        method: "PUT",
-        headers: { "X-CSRF-Token": csrfToken() },
-        body: file,
-      });
-      const data = await r.json();
-      if (!r.ok) throw Error(data.error || "Could not upload the image");
+      const data = await apiJSON<{ image?: Plan["image"] }>(
+        "/api/floor-plan/image",
+        "PUT",
+        file,
+        "Could not upload the image",
+      );
       set(
         (p) =>
           latch({

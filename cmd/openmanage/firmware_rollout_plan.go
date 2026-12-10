@@ -216,6 +216,7 @@ func (a *app) previewFirmwareRollout(w http.ResponseWriter, r *http.Request) {
 		plan     json.RawMessage
 		digest   string
 		blockers []string
+		warnings []string
 	}
 	planned := make([]plannedMember, len(rollout.Devices))
 	planErrors := make([]error, len(rollout.Devices))
@@ -250,7 +251,7 @@ func (a *app) previewFirmwareRollout(w http.ResponseWriter, r *http.Request) {
 				planErrors[i] = err
 				return
 			}
-			planned[i] = plannedMember{member: member, plan: encoded, digest: digest, blockers: plan.Blockers}
+			planned[i] = plannedMember{member: member, plan: encoded, digest: digest, blockers: plan.Blockers, warnings: plan.Warnings}
 		}(i, member)
 	}
 	planWG.Wait()
@@ -271,6 +272,14 @@ func (a *app) previewFirmwareRollout(w http.ResponseWriter, r *http.Request) {
 				"error":    "rollout preview is blocked by one or more device plans",
 				"device":   item.member.DeviceName,
 				"blockers": item.blockers,
+			})
+			return
+		}
+		if len(item.warnings) > 0 {
+			writeJSON(w, http.StatusConflict, map[string]any{
+				"error":    "rollout preview requires warning-free device plans; resolve warnings or upgrade this device individually",
+				"device":   item.member.DeviceName,
+				"warnings": item.warnings,
 			})
 			return
 		}

@@ -2,9 +2,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // busyKind names one group of jobs the device gate looks at. A claim can skip the group
@@ -20,6 +24,8 @@ const (
 	busyConfigChange
 	busyVLAN
 	busyTemplate
+	busySetup
+	busyDirectOp
 )
 
 type busyCheck struct {
@@ -53,6 +59,8 @@ var deviceBusyChecks = []busyCheck{
 	{busyVLAN, `SELECT EXISTS(SELECT 1 FROM vlan2_runs WHERE device_id=$1 AND status IN ('applying','undoing'))`, "a VLAN phase 2 change is running on this device"},
 	{busyVLAN, `SELECT EXISTS(SELECT 1 FROM vlan_path_tests WHERE status='running' AND (router_device_id=$1 OR ap_device_id=$1))`, "a tagged-path test is running on this device"},
 	{busyTemplate, `SELECT EXISTS(SELECT 1 FROM template_runs WHERE target_id=$1 AND status='applying')`, "a template copy is running on this device"},
+	{busySetup, `SELECT EXISTS(SELECT 1 FROM setup_runs WHERE device_id=$1 AND status='applying')`, "a device setup is running on this device"},
+	{busyDirectOp, `SELECT EXISTS(SELECT 1 FROM device_direct_ops WHERE device_id=$1)`, "another device operation is running on this device"},
 }
 
 // deviceBusy returns the reason the device cannot take a new job, or "". Call it after
@@ -92,4 +100,38 @@ func claimDevice(ctx context.Context, tx pgx.Tx, deviceID string, sweep func() e
 		}
 	}
 	return deviceBusy(ctx, tx, deviceID, skip...)
+}
+
+// claimDirectOp claims a device for a synchronous direct-write handler (such as HTTPS cert,
+// watchcat, IGMP snooping, flow offload, or avahi install) by committing a live row in
+// device_direct_ops under claimDevice. Call the returned release func in defer.
+func claimDirectOp(ctx context.Context, db *pgxpool.Pool, deviceID, kind string) (func(), string, error) {
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	defer tx.Rollback(ctx)
+	busyMsg, err := claimDevice(ctx, tx, deviceID, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	if busyMsg != "" {
+		return nil, busyMsg, nil
+	}
+	var opID int64
+	if err := tx.QueryRow(ctx, `INSERT INTO device_direct_ops(device_id, kind) VALUES($1, $2) RETURNING id`, deviceID, kind).Scan(&opID); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return nil, "another device operation is running on this device", nil
+		}
+		return nil, "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, "", err
+	}
+	return func() {
+		rctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_, _ = db.Exec(rctx, `DELETE FROM device_direct_ops WHERE id=$1`, opID)
+	}, "", nil
 }

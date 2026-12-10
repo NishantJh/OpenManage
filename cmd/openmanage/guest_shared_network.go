@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Shared guest network (E5, docs/guest-wi-fi.md design notes, decided 2026-11-17). A guest
@@ -662,6 +663,10 @@ func (a *app) claimGuestNetworkRun(ctx context.Context, runID int64, userID stri
 		return run, http.StatusConflict, "this preview was already used or has expired; preview the network again"
 	}
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return run, http.StatusConflict, "another guest network change is already running"
+		}
 		return run, http.StatusInternalServerError, "could not start the run"
 	}
 	if err := json.Unmarshal(entries, &run.Entries); err != nil {

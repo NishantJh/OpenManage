@@ -402,21 +402,16 @@ func (a *app) executeDeviceIGMPSnooping(w http.ResponseWriter, r *http.Request, 
 		writeError(w, code, msg)
 		return
 	}
-	tx, err := a.db.Begin(r.Context())
-	if err != nil {
+	releaseOp, busyMsg, bErr := claimDirectOp(r.Context(), a.db, id, "igmp_snooping")
+	if bErr != nil {
 		writeError(w, http.StatusInternalServerError, "could not check device lock")
 		return
 	}
-	if busyMsg, bErr := claimDevice(r.Context(), tx, id, nil); bErr != nil {
-		_ = tx.Rollback(r.Context())
-		writeError(w, http.StatusInternalServerError, "could not check device lock")
-		return
-	} else if busyMsg != "" {
-		_ = tx.Rollback(r.Context())
+	if busyMsg != "" {
 		writeError(w, http.StatusConflict, busyMsg)
 		return
 	}
-	_ = tx.Rollback(r.Context())
+	defer releaseOp()
 
 	cfg, rMsg := a.readVLANApplyConfig(r.Context(), id)
 	if rMsg != "" {

@@ -233,6 +233,16 @@ func (a *app) installWireGuard(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm the install")
 		return
 	}
+	releaseOp, why, err := claimDirectOp(r.Context(), a.db, deviceID, "wireguard_install")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not check the device")
+		return
+	}
+	if why != "" {
+		writeError(w, http.StatusConflict, why)
+		return
+	}
+	defer releaseOp()
 	ctx, cancel := context.WithTimeout(r.Context(), packageJobTimeout)
 	defer cancel()
 	session, err := openDeviceSession(ctx, target, packageInstallTTL)

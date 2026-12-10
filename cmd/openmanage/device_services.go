@@ -189,19 +189,16 @@ func (a *app) changeDeviceService(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
-	tx, err := a.db.Begin(r.Context())
+	releaseOp, busy, err := claimDirectOp(r.Context(), a.db, deviceID, "service")
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not check the device")
 		return
 	}
-	defer tx.Rollback(r.Context())
-	if busy, err := deviceBusy(r.Context(), tx, deviceID); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not check the device")
-		return
-	} else if busy != "" {
+	if busy != "" {
 		writeError(w, http.StatusConflict, "the device is busy ("+busy+"); try again when that finishes")
 		return
 	}
+	defer releaseOp()
 	label := in.Action + " " + in.Name
 	if !a.recordToolRun(r.Context(), user.ID, deviceID, "service", label, "started", "") {
 		writeError(w, http.StatusInternalServerError, "could not record the action in the audit log; nothing was run")

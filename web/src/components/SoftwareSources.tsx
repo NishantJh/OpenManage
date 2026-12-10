@@ -12,7 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import ReloadOnStateChange from "./ReloadOnStateChange";
-import { apiJSON, csrfToken } from "../api";
+import { apiFetch, apiJSON } from "../api";
 import type {
   Device,
   PackageInstall,
@@ -749,9 +749,5 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
 }
 
 function fetchUpload(form: FormData) {
-  return fetch("/api/package-sources", {
-    method: "POST",
-    headers: { "X-CSRF-Token": csrfToken() },
-    body: form,
-  });
+  return apiFetch("/api/package-sources", "POST", form);
 }

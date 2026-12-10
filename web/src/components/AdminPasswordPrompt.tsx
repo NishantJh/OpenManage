@@ -21,10 +21,17 @@ export default function AdminPasswordPrompt() {
   useEffect(() => {
     open = (a) => {
       setPassword("");
-      setAsk(a);
+      setAsk((prev) => {
+        prev?.done(null);
+        return a;
+      });
     };
     return () => {
       open = null;
+      setAsk((prev) => {
+        prev?.done(null);
+        return null;
+      });
     };
   }, []);
   if (!ask) return null;
