@@ -48,6 +48,7 @@ export default function RestoreModal({
       }
       onStarted(data as DeviceRestore);
     } catch (e) {
+      setPassword("");
       setError(e instanceof Error ? e.message : "Could not start the restore");
     } finally {
       setBusy(false);

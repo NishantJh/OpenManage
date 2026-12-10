@@ -53,16 +53,19 @@ func TestSetupRunsAreOnePerDeviceAndListed(t *testing.T) {
 	ctx := context.Background()
 	a := &app{db: db}
 	stages := []setupStage{{Name: "Check", Status: "waiting"}}
-	first, err := a.insertSetupRun(ctx, deviceID, userID, stages, 3)
+	first, busyMsg, err := a.insertSetupRun(ctx, deviceID, userID, stages, 3)
+	if busyMsg != "" {
+		t.Fatalf("unexpected busy: %s", busyMsg)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.insertSetupRun(ctx, deviceID, userID, stages, 3); err == nil {
+	if _, secondBusy, err := a.insertSetupRun(ctx, deviceID, userID, stages, 3); err == nil && secondBusy == "" {
 		t.Fatal("two runs applying on one device")
 	}
 	a.saveSetupRun(first.ID, "done", "ok", stages, true)
-	if _, err := a.insertSetupRun(ctx, deviceID, userID, stages, 3); err != nil {
-		t.Fatalf("a finished run must not block the next: %v", err)
+	if _, nextBusy, err := a.insertSetupRun(ctx, deviceID, userID, stages, 3); err != nil || nextBusy != "" {
+		t.Fatalf("a finished run must not block the next: busy=%q err=%v", nextBusy, err)
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/devices/"+deviceID+"/setup-runs", nil)
 	req.SetPathValue("id", deviceID)

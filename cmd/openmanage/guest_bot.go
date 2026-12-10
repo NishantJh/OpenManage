@@ -709,8 +709,20 @@ func (a *app) runGuestBotCommand(ctx context.Context, destinationID, token strin
 	return "sent", seconds
 }
 
+// maskChatID hides all but the last 4 characters of a Telegram chat ID before writing to audit logs.
+func maskChatID(chatID string) string {
+	s := strings.TrimSpace(chatID)
+	if s == "" {
+		return ""
+	}
+	if len(s) <= 4 {
+		return "****"
+	}
+	return "…" + s[len(s)-4:]
+}
+
 // auditGuestBotCommand records the command name, result and requested lifetime. It never
-// records message text, the token, a temporary key or the standing passphrase.
+// records message text, the token, raw chat IDs, a temporary key or the standing passphrase.
 func (a *app) auditGuestBotCommand(ctx context.Context, destinationID, chatID, command, result string, lifetimeSeconds int) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
@@ -719,7 +731,7 @@ func (a *app) auditGuestBotCommand(ctx context.Context, destinationID, chatID, c
 		return err
 	}
 	defer tx.Rollback(ctx)
-	details := map[string]any{"chat_id": chatID, "command": command, "result": result}
+	details := map[string]any{"chat_id": maskChatID(chatID), "command": command, "result": result}
 	if lifetimeSeconds > 0 {
 		details["lifetime_seconds"] = lifetimeSeconds
 	}

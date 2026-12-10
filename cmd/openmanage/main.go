@@ -145,11 +145,15 @@ type app struct {
 	followInFlight map[string]bool
 	followWG       sync.WaitGroup
 	applyWG        sync.WaitGroup // detached DFS-window config applies
+	bgWG           sync.WaitGroup // background maintenance/bot loops
 }
 
 type contextKey string
 
-const userContextKey contextKey = "openmanage-user"
+const (
+	userContextKey      contextKey = "openmanage-user"
+	tokenAuthContextKey contextKey = "openmanage-token-auth"
+)
 
 type authUser struct {
 	ID       string `json:"id"`
@@ -717,6 +721,9 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		os.Exit(runHealthcheck())
+	}
 	if handled, code := runKeyRotationCommand(os.Args[1:], os.Stdout, os.Stderr); handled {
 		os.Exit(code)
 	}
@@ -727,6 +734,24 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	runApp(ctx)
+}
+
+func runHealthcheck() int {
+	addr := env("LISTEN_ADDR", ":8080")
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil || port == "" {
+		port = "8080"
+	}
+	c := &http.Client{Timeout: 3 * time.Second}
+	resp, err := c.Get("http://127.0.0.1:" + port + "/api/healthz")
+	if err != nil {
+		return 1
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return 1
+	}
+	return 0
 }
 
 // runApp runs the whole app until ctx is cancelled. The Windows service calls it too.
@@ -824,16 +849,23 @@ func runApp(ctx context.Context) {
 		defer close(monitorDone)
 		a.monitorLoop(ctx)
 	}()
-	go a.recoverFirmwareUpgradesAtStartup(ctx)
-	go a.recoverPackageInstallsAtStartup(ctx)
-	go a.recoverPackageRemovalsAtStartup(ctx)
-	go a.recoverWifiPackageUpgradesAtStartup(ctx)
-	go a.recoverPackageReinstallBatchesAtStartup(ctx)
-	go a.previewCleanupLoop(ctx)
-	go a.reconcileAddressMovesAtStartup(ctx)
+	startBG := func(fn func(context.Context)) {
+		a.bgWG.Add(1)
+		go func() {
+			defer a.bgWG.Done()
+			fn(ctx)
+		}()
+	}
+	startBG(a.recoverFirmwareUpgradesAtStartup)
+	startBG(a.recoverPackageInstallsAtStartup)
+	startBG(a.recoverPackageRemovalsAtStartup)
+	startBG(a.recoverWifiPackageUpgradesAtStartup)
+	startBG(a.recoverPackageReinstallBatchesAtStartup)
+	startBG(a.previewCleanupLoop)
+	startBG(a.reconcileAddressMovesAtStartup)
 	// Guest pass expiry and the guest bot supervisor are no-ops when not configured.
-	go a.guestPassExpiryLoop(ctx)
-	go a.guestBotLoop(ctx)
+	startBG(a.guestPassExpiryLoop)
+	startBG(a.guestBotLoop)
 
 	handler := securityHeadersWith(frontendFallback(a.authMiddleware(mux)), a.secureCookie)
 	srv := &http.Server{
@@ -883,6 +915,9 @@ func runApp(ctx context.Context) {
 	}
 	if !waitGroupDone(&a.followWG, scanWait) {
 		log.Printf("follow scans did not stop before timeout")
+	}
+	if !waitGroupDone(&a.bgWG, scanWait) {
+		log.Printf("background loops did not stop before timeout")
 	}
 }
 
@@ -942,7 +977,9 @@ func (a *app) authMiddleware(next http.Handler) http.Handler {
 		cookie, err := r.Cookie("om_session")
 		if err != nil || cookie.Value == "" {
 			if tu, ok := a.tokenUser(r); ok && apiTokenMayRead(r.Method, r.URL.Path) {
-				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userContextKey, tu)))
+				ctx := context.WithValue(r.Context(), userContextKey, tu)
+				ctx = context.WithValue(ctx, tokenAuthContextKey, true)
+				next.ServeHTTP(w, r.WithContext(ctx))
 				return
 			}
 			writeError(w, http.StatusUnauthorized, "authentication required")
@@ -1071,6 +1108,10 @@ func (a *app) me(w http.ResponseWriter, r *http.Request) {
 	user, ok := r.Context().Value(userContextKey).(authUser)
 	if !ok {
 		writeError(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	if isToken, _ := r.Context().Value(tokenAuthContextKey).(bool); isToken {
+		writeJSON(w, http.StatusOK, map[string]any{"user": user, "actions": actionsFor(user.Role)})
 		return
 	}
 	cookie, err := r.Cookie("om_csrf")
@@ -1249,8 +1290,12 @@ func (a *app) getDevice(w http.ResponseWriter, r *http.Request) {
 	var d device
 	err := a.db.QueryRow(r.Context(), `SELECT `+deviceColumns+` FROM devices WHERE id=$1`, r.PathValue("id")).
 		Scan(&d.ID, &d.Name, &d.Address, &d.Model, &d.Firmware, &d.Status, &d.LastSeenAt, &d.CreatedAt, &d.ConfigDrift, &d.Role, &d.DHCPHost, &d.HasKey, &d.WifiAbsent)
-	if errors.Is(err, pgx.ErrNoRows) || err != nil {
+	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "device not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load device")
 		return
 	}
 	d.Enrollable = isPrivateDeviceIP(d.Address)

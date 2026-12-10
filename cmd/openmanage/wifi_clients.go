@@ -765,8 +765,12 @@ func (a *app) applyClientPoll(ctx context.Context, deviceID string, clients []po
 	defer tx.Rollback(ctx)
 	// moved: a client connected, left or roamed. Signal alone is not a change pages wait for.
 	moved := false
-	listed := make([][]byte, 0, len(clients))
-	for _, c := range clients {
+	// Sort by canonical MAC before acquiring FOR UPDATE locks so concurrent AP polls never deadlock.
+	ordered := make([]polledClient, len(clients))
+	copy(ordered, clients)
+	sort.Slice(ordered, func(i, j int) bool { return ordered[i].MAC < ordered[j].MAC })
+	listed := make([][]byte, 0, len(ordered))
+	for _, c := range ordered {
 		k := clientKey(key, c.MAC)
 		listed = append(listed, k)
 		sealed, err := sealSecret(key, []byte(c.MAC), clientAAD(k))
@@ -978,16 +982,36 @@ func (a *app) loadWifiClients(ctx context.Context) ([]wifiClientView, error) {
 	return out, nil
 }
 
-// clientMACsByID maps each client ID (hex client key) to its full MAC by opening the sealed
-// column. Callers must check canDo(role, "see_client_macs") first. Entries that cannot be
-// opened are left out, so the caller falls back to the masked hint.
-func (a *app) clientMACsByID(ctx context.Context) map[string]string {
+// clientMACsByID maps each requested client ID (hex client key) to its full MAC by opening the
+// sealed column. When ids are given, only those rows are queried and decrypted (PK index scan).
+// Callers must check canDo(role, "see_client_macs") first. Entries that cannot be opened are left
+// out, so the caller falls back to the masked hint.
+func (a *app) clientMACsByID(ctx context.Context, ids ...string) map[string]string {
 	macs := map[string]string{}
 	key, err := encryptionKey()
 	if err != nil {
 		return macs
 	}
-	rows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), client_key, mac_ciphertext FROM wifi_clients`)
+	var rows pgx.Rows
+	if len(ids) > 0 {
+		keys := make([][]byte, 0, len(ids))
+		seen := make(map[string]bool, len(ids))
+		for _, id := range ids {
+			if id == "" || seen[id] {
+				continue
+			}
+			seen[id] = true
+			if b, decErr := hex.DecodeString(id); decErr == nil && len(b) > 0 {
+				keys = append(keys, b)
+			}
+		}
+		if len(keys) == 0 {
+			return macs
+		}
+		rows, err = a.db.Query(ctx, `SELECT encode(client_key,'hex'), client_key, mac_ciphertext FROM wifi_clients WHERE client_key = ANY($1)`, keys)
+	} else {
+		rows, err = a.db.Query(ctx, `SELECT encode(client_key,'hex'), client_key, mac_ciphertext FROM wifi_clients`)
+	}
 	if err != nil {
 		return macs
 	}
@@ -1011,7 +1035,11 @@ func (a *app) withClientMACs(ctx context.Context, role string, clients []wifiCli
 	if !canDo(role, "see_client_macs") || len(clients) == 0 {
 		return clients
 	}
-	macs := a.clientMACsByID(ctx)
+	ids := make([]string, 0, len(clients))
+	for _, c := range clients {
+		ids = append(ids, c.ID)
+	}
+	macs := a.clientMACsByID(ctx, ids...)
 	out := make([]wifiClientView, len(clients))
 	copy(out, clients)
 	for i := range out {
@@ -1026,7 +1054,18 @@ func (a *app) withUsageMACs(ctx context.Context, role string, v usageView) usage
 	if !canDo(role, "see_client_macs") || len(v.Interfaces) == 0 {
 		return v
 	}
-	macs := a.clientMACsByID(ctx)
+	var ids []string
+	for _, iface := range v.Interfaces {
+		for _, c := range iface.Clients {
+			if c.ID != "" {
+				ids = append(ids, c.ID)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return v
+	}
+	macs := a.clientMACsByID(ctx, ids...)
 	ifs := make([]usageInterface, len(v.Interfaces))
 	copy(ifs, v.Interfaces)
 	for i := range ifs {

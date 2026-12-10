@@ -91,6 +91,8 @@ try {
     assert.equal((await page.locator("aside nav a.active").allInnerTexts()).length, 1, `${p.label}: one active item`);
     assert.match(await page.locator("aside nav a.active").innerText(), new RegExp(p.section), `${p.label}: active item`);
     if (p.tab || (p.section === "Devices" && !p.direct)) assert.ok(await page.locator(".page-tabs a.on", { hasText: p.label }).count() > 0, `${p.label}: active tab`);
+    // Pages load as separate chunks: wait for the expected headings instead of reading once.
+    for (const h of p.has) await page.locator("h2", { hasText: h }).first().waitFor();
     const hs = await headings();
     for (const h of p.has) assert.ok(hs.includes(h), `${p.label}: missing "${h}"`);
     for (const h of p.absent) assert.ok(!hs.includes(h), `${p.label}: "${h}" belongs to another page`);

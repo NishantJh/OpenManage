@@ -110,7 +110,7 @@ export function useReservationChange({
     setState((prev) => ({ ...prev, busy: true, error: "", record: null, dupName: "" }));
     try {
       const r = await apiFetch(url, "POST", body);
-      const data = (await r.json()) as ReservationBody;
+      const data = (await r.json().catch(() => ({}))) as ReservationBody;
       setState((prev) =>
         nextReservationState(
           prev,
@@ -133,7 +133,7 @@ export function useReservationChange({
         "POST",
         {},
       );
-      const data = (await r.json()) as ReservationBody;
+      const data = (await r.json().catch(() => ({}))) as ReservationBody;
       const step = applyStep(r.ok, data, applyFallback);
       if (step.kind === "applied") {
         set({ result: step.record, record: null });

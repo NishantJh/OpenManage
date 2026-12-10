@@ -568,7 +568,7 @@ export default function WifiSection({
               <Button variant="secondary" onClick={() => setShowAdd(false)}>
                 Cancel
               </Button>
-              <Button variant="primary" disabled={saving}>
+              <Button variant="primary" type="submit" disabled={saving}>
                 {saving ? (
                   "Saving…"
                 ) : (

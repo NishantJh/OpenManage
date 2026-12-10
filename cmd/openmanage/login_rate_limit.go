@@ -76,7 +76,7 @@ func (l *loginRateLimiter) recordFailure(client string, now time.Time) {
 	entry, ok := l.entries[client]
 	if !ok {
 		if len(l.entries) >= l.maxEntries {
-			l.evictOldest()
+			l.evictOldest(now)
 		}
 		entry = loginAttempt{windowStart: now}
 	}
@@ -110,16 +110,26 @@ func (l *loginRateLimiter) prune(now time.Time) {
 	}
 }
 
-func (l *loginRateLimiter) evictOldest() {
-	var oldestClient string
-	var oldest time.Time
+func (l *loginRateLimiter) evictOldest(now time.Time) {
+	var oldestUnblockedClient string
+	var oldestUnblocked time.Time
+	var oldestAnyClient string
+	var oldestAny time.Time
 	for client, entry := range l.entries {
-		if oldestClient == "" || entry.lastSeen.Before(oldest) {
-			oldestClient, oldest = client, entry.lastSeen
+		blocked := !entry.blockedUntil.IsZero() && entry.blockedUntil.After(now)
+		if !blocked && (oldestUnblockedClient == "" || entry.lastSeen.Before(oldestUnblocked)) {
+			oldestUnblockedClient, oldestUnblocked = client, entry.lastSeen
+		}
+		if oldestAnyClient == "" || entry.lastSeen.Before(oldestAny) {
+			oldestAnyClient, oldestAny = client, entry.lastSeen
 		}
 	}
-	if oldestClient != "" {
-		delete(l.entries, oldestClient)
+	if oldestUnblockedClient != "" {
+		delete(l.entries, oldestUnblockedClient)
+		return
+	}
+	if oldestAnyClient != "" {
+		delete(l.entries, oldestAnyClient)
 	}
 }
 
