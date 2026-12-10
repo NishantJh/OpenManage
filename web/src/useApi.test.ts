@@ -14,22 +14,22 @@ describe("useApi abort and race handling", () => {
     vi.spyOn(api, "apiJSON").mockImplementation((path, _method, _body, _fb, opts) => {
       if (opts?.signal) signals.push(opts.signal);
       return new Promise((resolve) => {
-        if (path === "/api/b") resolve({ id: "b" });
+        if (path === "/mock/b") resolve({ id: "b" });
       });
     });
 
     const { result, rerender, unmount } = renderHook(({ path }) => useApi<{ id: string }>(path), {
-      initialProps: { path: "/api/a" },
+      initialProps: { path: "/mock/a" },
     });
 
     expect(signals).toHaveLength(1);
     expect(signals[0].aborted).toBe(false);
 
-    rerender({ path: "/api/b" });
+    rerender({ path: "/mock/b" });
     expect(signals[0].aborted).toBe(true);
     await waitFor(() => expect(result.current.data).toEqual({ id: "b" }));
 
-    rerender({ path: "/api/c" });
+    rerender({ path: "/mock/c" });
     const cSignal = signals[signals.length - 1];
     expect(cSignal.aborted).toBe(false);
     unmount();
