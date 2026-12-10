@@ -5,7 +5,6 @@ import (
 	"math"
 	"strconv"
 	"testing"
-	"time"
 )
 
 const reachEpsilon = 0.02 // 2 %
@@ -284,11 +283,10 @@ func TestEstimateReachStaysSmallAndFast(t *testing.T) {
 		aps[i] = reachAPInput{ID: "ap" + strconv.Itoa(i), X: float64(i%5)*10 + 2, Y: float64(i/5)*10 + 2}
 	}
 	layout := floorLayout{Rooms: rooms}
-	start := time.Now()
+	// Bounded by work (grid cells) and payload size, not wall clock: timing is flaky on shared runners.
 	res := estimateReachLinks(layout, aps, 5, nil, nil)
-	elapsed := time.Since(start)
-	if elapsed > 500*time.Millisecond {
-		t.Fatalf("estimate took %v for 20 APs and 60 rooms", elapsed)
+	if res.Grid != nil && res.Grid.Cols*res.Grid.Rows > reachGridMaxCells {
+		t.Fatalf("grid has %d cells, want at most %d", res.Grid.Cols*res.Grid.Rows, reachGridMaxCells)
 	}
 	body, err := json.Marshal(res)
 	if err != nil {
@@ -456,4 +454,107 @@ func TestEstimateReachAPOnAndInsetConcreteWall(t *testing.T) {
 	reachRayNear(t, raysIn[reachRayCount/2], 6.0, 0.02, "inset west to west wall")
 	reachRayNear(t, raysIn[reachRayCount/4], 3.85, 0.02, "inset south to south wall")
 	reachRayNear(t, raysIn[3*reachRayCount/4], wantConcreteNorth, 0.03, "inset north attenuated across concrete wall")
+}
+
+func TestReachGridDiffractsThroughOpenDoorAndRespectsAPRoomID(t *testing.T) {
+	t.Parallel()
+	// Two rooms separated by a concrete wall at x=4 with a 1m door at y=[1.5, 2.5].
+	makeLayout := func(doorState string) floorLayout {
+		return floorLayout{
+			Rooms: []floorRoom{
+				{ID: "a", Name: "Bedroom", X: 0, Y: 0, W: 4, H: 4,
+					Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+				{ID: "b", Name: "Hall", X: 4, Y: 0, W: 4, H: 4,
+					Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+			},
+			Doors: []floorDoor{
+				{ID: "d1", Room: "a", Side: "e", At: 1.5, Width: 1.0, Material: "solid_wood", State: doorState},
+			},
+		}
+	}
+	sampleGridAt := func(g *reachGrid, x, y float64) float64 {
+		t.Helper()
+		if g == nil {
+			t.Fatal("expected non-nil 2D reach grid")
+		}
+		ix := int(math.Round((x - g.X0) / g.Step))
+		iy := int(math.Round((y - g.Y0) / g.Step))
+		if ix < 0 || ix >= g.Cols || iy < 0 || iy >= g.Rows {
+			t.Fatalf("point (%.2f, %.2f) out of grid bounds", x, y)
+		}
+		return g.DBM[iy*g.Cols+ix]
+	}
+
+	// AP assigned to room "a" placed right on its west concrete wall (x=0, y=2):
+	// effectiveAPOrigin keeps it inside room "a" so room "a" centre is Strong.
+	ap := []reachAPInput{{ID: "ap1", X: 0, Y: 2, RoomID: "a"}}
+	openRes := estimateReachLinks(makeLayout("open"), ap, 5, nil, nil)
+	closedRes := estimateReachLinks(makeLayout("closed"), ap, 5, nil, nil)
+
+	// Room with AP inside must be Strong (>= -65 dBm).
+	ownRoomDBM := sampleGridAt(openRes.Grid, 2.0, 2.0)
+	if ownRoomDBM < coverageGoodDBM {
+		t.Fatalf("AP's own room centre = %.1f dBm, want >= %.1f dBm (Strong)", ownRoomDBM, coverageGoodDBM)
+	}
+
+	// Off-axis point in adjacent room "b" at (5.0, 0.7): straight line crosses concrete wall,
+	// but open door at (4.0, 2.0) diffracts signal into room "b", making it much stronger than closed.
+	adjOpen := sampleGridAt(openRes.Grid, 5.0, 0.7)
+	adjClosed := sampleGridAt(closedRes.Grid, 5.0, 0.7)
+	if adjOpen <= adjClosed+3.0 {
+		t.Fatalf("expected open door diffraction to improve adjacent off-axis signal: open=%.1f dBm, closed=%.1f dBm", adjOpen, adjClosed)
+	}
+}
+
+func TestBuildReachGridBoundedOnLargePlan(t *testing.T) {
+	t.Parallel()
+	rooms := make([]floorRoom, 0, 60)
+	doors := make([]floorDoor, 0, 60)
+	for i := 0; i < 60; i++ {
+		id := "r" + strconv.Itoa(i)
+		rooms = append(rooms, floorRoom{
+			ID:    id,
+			Name:  "Room " + strconv.Itoa(i),
+			X:     float64(i%10) * 20,
+			Y:     float64(i/10) * 30,
+			W:     20,
+			H:     30,
+			Walls: &floorWalls{N: "open", E: "concrete", S: "open", W: "concrete"},
+		})
+		doors = append(doors, floorDoor{
+			ID: "d" + strconv.Itoa(i), Room: id, Side: "e", At: 5, Width: 2, Material: "wood", State: "open",
+		})
+	}
+	layout := floorLayout{Rooms: rooms, Doors: doors}
+	walls := reachRoomWalls(layout)
+	lt := lossTable{band: 5}
+	portals := collectOpenPortals(walls, lt)
+	if len(portals) > reachMaxPortals {
+		t.Fatalf("portals = %d, want <= %d", len(portals), reachMaxPortals)
+	}
+	aps := []reachAPInput{
+		{ID: "ap1", X: 10, Y: 15, RoomID: "r0"},
+		{ID: "ap2", X: 150, Y: 120, RoomID: "r47"},
+	}
+	res := estimateReachLinks(layout, aps, 5, nil, nil)
+	if res.Grid == nil {
+		t.Fatal("expected bounded 2D grid on large plan, got nil")
+	}
+	cells := res.Grid.Cols * res.Grid.Rows
+	if cells > reachGridMaxCells || len(res.Grid.DBM) != cells {
+		t.Fatalf("grid cells = %d (dbm len %d), want <= %d", cells, len(res.Grid.DBM), reachGridMaxCells)
+	}
+	// Old clients still receive per-AP radial rays alongside the 2D grid.
+	for _, ap := range res.APs {
+		if len(ap.Rays["strong"]) == 0 || len(ap.Rays["usable"]) == 0 || len(ap.Rays["weak"]) == 0 {
+			t.Fatalf("AP %s missing backward-compatible rays: %+v", ap.DeviceID, ap.Rays)
+		}
+	}
+	body, err := json.Marshal(res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(body) > 100*1024 {
+		t.Fatalf("large-plan reach response = %d bytes, want <= 100 KB", len(body))
+	}
 }

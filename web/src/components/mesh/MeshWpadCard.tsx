@@ -6,7 +6,7 @@ const tone = { ok: "ok", basic_or_mini: "bad", mixed_build: "warn", unknown: "mu
 const label = {
   ok: "Same full build",
   basic_or_mini: "Needs full mesh build",
-  mixed_build: "Different build",
+  mixed_build: "Update firmware first",
   unknown: "Packages not read yet",
 } as const;
 
@@ -41,7 +41,7 @@ export default function MeshWpadCard({
               </span>
               <StatusPill tone={tone[n.state]}>{label[n.state]}</StatusPill>
               {!view.ready &&
-                (n.state === "basic_or_mini" || n.state === "mixed_build") &&
+                n.state === "basic_or_mini" &&
                 !simple &&
                 onUpgrade &&
                 effectiveTarget && (

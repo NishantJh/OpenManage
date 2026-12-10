@@ -235,6 +235,9 @@ func (a *app) deviceNames(ctx context.Context, ids []string) map[string]string {
 			out[id] = name
 		}
 	}
+	if rows.Err() != nil {
+		return nil
+	}
 	return out
 }
 

@@ -111,6 +111,7 @@ func (pahoPublisher) Publish(ctx context.Context, cfg mqttConfig, msgs []mqttMes
 		return errMQTTConnect
 	}
 	opts.AddBroker(scheme + "://" + net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))).
+		SetDialer(&net.Dialer{Timeout: mqttConnectTimeout, Control: refuseLinkLocalDial}).
 		SetClientID("openmanage-" + suffix).
 		SetCleanSession(true).
 		SetAutoReconnect(false).

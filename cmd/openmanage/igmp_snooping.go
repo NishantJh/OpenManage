@@ -230,6 +230,9 @@ func (a *app) loadIGMPContextFromStore(ctx context.Context) (mdns []string, iptv
 				names = append(names, n)
 			}
 		}
+		if rows.Err() != nil {
+			names = nil
+		}
 		rows.Close()
 	}
 	mdns, iptv = detectMDNSAndIPTVClients(names)
@@ -243,6 +246,9 @@ func (a *app) loadIGMPContextFromStore(ctx context.Context) (mdns []string, iptv
 				routerIDs = append(routerIDs, id)
 				routerNames[id] = name
 			}
+		}
+		if rows.Err() != nil {
+			routerIDs = nil
 		}
 		rows.Close()
 	}

@@ -186,6 +186,9 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 				byKey[id] = kn
 			}
 		}
+		if rows.Err() != nil {
+			clear(byKey)
+		}
 		rows.Close()
 	}
 	key, keyErr := encryptionKey()
@@ -225,6 +228,9 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 					kn.name = name
 				}
 				stored[id] = kn
+			}
+			if rows.Err() != nil {
+				clear(stored)
 			}
 			rows.Close()
 		}
@@ -320,6 +326,9 @@ func (a *app) fillWifiClients(ctx context.Context, list []usageInterface) {
 		if rows.Scan(&c.ID, &c.Name, &c.MACHint, &c.Hidden, &c.DeviceID, &c.Interface) == nil {
 			clients = append(clients, c)
 		}
+	}
+	if rows.Err() != nil {
+		return
 	}
 	attachWifiClients(list, clients, a.wifiLabels.get)
 }

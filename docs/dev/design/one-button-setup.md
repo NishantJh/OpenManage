@@ -100,7 +100,7 @@ Live (`wifiLinkUnlocked`). Two-node lab matrix open. A separate button, not part
 ### 8.4 Mesh security (OB6a)
 
 - SAE only (WPA3-SAE, PMF on). No open, WPA2, or PSK fallback.
-- Same full `wpad-mesh-*` (same name and version) on every node. `meshWpadCheck` classifies each node `ok`, `basic_or_mini`, `mixed_build`, or `unknown`, from stored package records. It never picks across SSL libraries. Mesh apply waits until two nodes match.
+- Same full `wpad-mesh-*` (same name and same upstream release; the `-rN` packaging revision may differ, so snapshot and stable builds of one hostapd release match) on every node. `meshWpadCheck` classifies each node `ok`, `basic_or_mini`, `mixed_build`, or `unknown`, from stored package records. It never picks across SSL libraries. Mesh apply waits until two nodes match.
 - Random mesh ID; random 32-character key generated on the server and written once through the sealed path. The store keeps a digest and `security: sae`. "Change mesh key" rewrites all members in one batch and rolls back all on one failure.
 - Limit: all members share one key; a stolen member means "Change mesh key". An open or foreign mesh raises an attention card; nothing changes automatically.
 
@@ -110,7 +110,7 @@ For an AP the app reaches only over Wi-Fi (`mesh_nocable.go`). The request lists
 
 - Preflight: at least one selected AP keeps its cable; stored signal known and at least -75 dBm.
 - Order: STP on every node, no-cable first. Each node is armed with its own 5-minute rpcd rollback timer, nothing confirmed. Each is read back over a fresh connection (reconnect up to 120 s), and every node must show a mesh peer with frames. Then cabled nodes are confirmed, then no-cable nodes.
-- A failure before the first confirm rolls back everything, actively or by the AP's own timer. A confirm failing after all passed rolls back unconfirmed nodes and undoes confirmed cabled nodes. A confirmed no-cable node keeps the link and is reported. Cable mode stays the default.
+- A failure before the first confirm rolls back everything, actively or by the AP's own timer. A confirm failing after all passed rolls back unconfirmed nodes and undoes confirmed cabled nodes. A confirmed no-cable node keeps the link and is reported. Cable mode stays the default. No stored signal: `meshNoSignalReason` names access points whose radios are all disabled in the stored config, else tells the user to refresh or use cable mode. Node pill states (`meshNodeLinkState`): Not linked, No wireless peer yet (section set, 0 peers), Linked.
 
 ## 12 Mesh groups (MJ1)
 

@@ -474,10 +474,30 @@ func TestVLANPathDHCPPins(t *testing.T) {
 	}
 }
 
-func TestVLANPathDHCPPinsKeepDUIDClientID(t *testing.T) {
+func TestVLANPathDUIDInterface(t *testing.T) {
 	cfg := uciConfig{"network.lan.proto": "dhcp", "network.globals.dhcp_default_duid": "0004abcd"}
-	got := vlanPathDHCPPins(cfg, []string{"lan"}, "aa:bb:cc:00:11:22")
-	if got["lan"]["macaddr"] == "" || got["lan"]["clientid"] != "" {
-		t.Fatalf("pins = %v", got)
+	if vlanPathDUIDInterface(cfg, []string{"lan"}) != "lan" {
+		t.Fatal("DUID client must be flagged")
+	}
+	cfg["network.lan.clientid"] = "01aabbcc001122"
+	if vlanPathDUIDInterface(cfg, []string{"lan"}) != "" {
+		t.Fatal("explicit clientid is pinned already")
+	}
+	delete(cfg, "network.globals.dhcp_default_duid")
+	delete(cfg, "network.lan.clientid")
+	if vlanPathDUIDInterface(cfg, []string{"lan"}) != "" {
+		t.Fatal("no DUID, no refusal")
+	}
+}
+
+func TestMarkReservedDevices(t *testing.T) {
+	devs := []vlanPlanInput{
+		{ID: "r", MAC: "aa:bb:cc:00:00:01", Cfg: uciConfig{"dhcp.h1": "host", "dhcp.h1.mac": "AA:BB:CC:00:00:02", "dhcp.h1.ip": "192.168.2.5"}},
+		{ID: "a", MAC: "aa:bb:cc:00:00:02"},
+		{ID: "b", MAC: "aa:bb:cc:00:00:03"},
+	}
+	markReservedDevices(devs)
+	if devs[0].Reserved || !devs[1].Reserved || devs[2].Reserved {
+		t.Fatalf("%+v", devs)
 	}
 }

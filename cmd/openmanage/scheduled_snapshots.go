@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5"
 )
 
 // snapshotRetryDelay keeps the scheduler from re-exporting an unreachable or broken
@@ -52,7 +52,7 @@ func (t *retryTracker) waiting(now time.Time, delay time.Duration) []string {
 
 // runSnapshotBatch exports the configuration of enrolled devices whose newest
 // snapshot is older than the snapshot interval. It runs under the monitoring lock.
-func (a *app) runSnapshotBatch(ctx context.Context, lockConn *pgxpool.Conn, settings monitoringSettings) {
+func (a *app) runSnapshotBatch(ctx context.Context, lockConn *pgx.Conn, settings monitoringSettings) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	ids, err := queryDeviceIDs(queryCtx, lockConn, `SELECT d.id::text
 		FROM devices d

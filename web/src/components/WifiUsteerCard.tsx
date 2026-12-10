@@ -37,6 +37,11 @@ function parseSNR(raw: string, min: number, max: number): number | null {
   return Number.isInteger(n) && n >= min && n <= max ? n : null;
 }
 
+/** Server rejects unknown fields: send only what the apply handler decodes. */
+export function usteerTuneApplyBody(s: { setting: string; new_value: number; reason: string }) {
+  return { setting: s.setting, new_value: s.new_value, reason: s.reason };
+}
+
 export default function WifiUsteerCard({
   role,
   simple = false,
@@ -383,15 +388,17 @@ export default function WifiUsteerCard({
                     size="sm"
                     variant="secondary"
                     disabled={busy !== "" || dirty}
-                    onClick={() =>
+                    onClick={() => {
+                      const suggestion = state.suggestion;
+                      if (!suggestion) return;
                       void callPost(
                         "tune",
                         "/api/wifi/usteer/tune/apply",
-                        state.suggestion,
+                        usteerTuneApplyBody(suggestion),
                         "Applied suggested usteer threshold.",
                         "Could not apply tuning suggestion",
-                      )
-                    }
+                      );
+                    }}
                   >
                     {busy === "tune" ? "Applying…" : "Apply suggested value"}
                   </Button>
@@ -402,13 +409,28 @@ export default function WifiUsteerCard({
             {state.devices.some((d) => d.status !== "ok" && !d.nrsyncd_installed) && (
               <Callout tone="info" title="nrsyncd is not in stock OpenWrt feeds">
                 <p>
-                  <code>usteer</code> can run now. OpenManage installs pinned <code>nrsyncd</code>{" "}
-                  v1.0.5 automatically when the server has HTTPS access to GitHub, or you can add a
-                  confirmed <code>nrsyncd</code> <code>.apk</code> or <code>.ipk</code> package in{" "}
-                  <b>Updates → Software and packages</b> and click <b>Retry</b>.
+                  <code>usteer</code> can run now. To finish 802.11k neighbour sync, do one of the
+                  following, then click <b>Retry</b> on each device below:
                 </p>
-                <Button size="sm" variant="secondary" onClick={() => navigate(pathOf("firmware"))}>
-                  Open Updates
+                <p>
+                  <b>Automatic:</b> allow the OpenManage server HTTPS access to GitHub so it can
+                  download pinned <code>nrsyncd</code> v1.0.5 automatically.
+                </p>
+                <p>
+                  <b>Manual / offline:</b> open <b>Updates → Extra packages</b> (
+                  {simple
+                    ? "an Expert-mode tab hidden in Simple mode — the button below opens it directly"
+                    : "Expert mode"}
+                  ), upload or add an <code>nrsyncd</code> <code>.apk</code> or <code>.ipk</code>{" "}
+                  package for your device architecture, and click <b>Confirm</b> on it before
+                  returning here.
+                </p>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => navigate(pathOf("firmwarePackages"))}
+                >
+                  Open Extra packages
                 </Button>
               </Callout>
             )}

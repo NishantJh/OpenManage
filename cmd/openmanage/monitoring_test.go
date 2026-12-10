@@ -6,7 +6,10 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func TestMonitoringSettingsRequireAdmin(t *testing.T) {
@@ -86,5 +89,29 @@ func TestMonitoringSettingsRejectOutOfRangeSnapshotInterval(t *testing.T) {
 				t.Fatalf("snapshot interval %d: expected 400, got %d: %s", interval, rec.Code, rec.Body.String())
 			}
 		})
+	}
+}
+
+func TestWithMonitorLockDoesNotHoldPooledConnAndExcludesSecondInstance(t *testing.T) {
+	a, _ := newWifiTestApp(t)
+	ctx := context.Background()
+	const testLockID int64 = 0x6f6d5f7465737401
+	var entered atomic.Bool
+	var secondEntered atomic.Bool
+	a.withMonitorLock(ctx, testLockID, func(_ *pgx.Conn, _ monitoringSettings) {
+		entered.Store(true)
+		if got := a.db.Stat().AcquiredConns(); got != 0 {
+			t.Errorf("withMonitorLock held %d pooled connections, want 0", got)
+		}
+		// A second concurrent attempt for the same lock must not enter.
+		a.withMonitorLock(ctx, testLockID, func(_ *pgx.Conn, _ monitoringSettings) {
+			secondEntered.Store(true)
+		})
+	})
+	if !entered.Load() {
+		t.Fatal("first withMonitorLock did not enter callback")
+	}
+	if secondEntered.Load() {
+		t.Fatal("second withMonitorLock entered while first held advisory lock")
 	}
 }

@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"log"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Guest pass keys, step E3c (docs/guest-wifi.md section 3). A temporary WPA2 passphrase
@@ -374,10 +377,21 @@ func (a *app) createGuestPass(ctx context.Context, deviceID, section string, lif
 		}
 		return guestPassCreated{}, http.StatusInternalServerError, "could not protect the guest pass"
 	}
+	var chatHash []byte
+	if strings.TrimSpace(chatID) != "" {
+		encKey, err := encryptionKey()
+		if err != nil {
+			if errors.Is(err, errEncryptionKeyMissing) || errors.Is(err, errEncryptionKeyInvalid) {
+				return guestPassCreated{}, http.StatusServiceUnavailable, "server encryption key is not configured"
+			}
+			return guestPassCreated{}, http.StatusInternalServerError, "could not protect the guest pass"
+		}
+		chatHash = guestPassChatIDHash(encKey, chatID)
+	}
 	expires := time.Now().Add(lifetime).UTC()
-	if _, err := a.db.Exec(ctx, `INSERT INTO guest_pass_keys(id,device_id,section,network,ssid,path,iface,key_ciphertext,created_by,source,chat_id,expires_at)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,'')::uuid,$10,$11,$12)`,
-		id, deviceID, n.Section, n.Network, n.SSID, path, iface, ciphertext, userID, source, maskChatID(chatID), expires); err != nil {
+	if _, err := a.db.Exec(ctx, `INSERT INTO guest_pass_keys(id,device_id,section,network,ssid,path,iface,key_ciphertext,created_by,source,chat_id,chat_id_hash,expires_at)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,'')::uuid,$10,'',$11,$12)`,
+		id, deviceID, n.Section, n.Network, n.SSID, path, iface, ciphertext, userID, source, chatHash, expires); err != nil {
 		return guestPassCreated{}, http.StatusInternalServerError, "could not save the guest pass"
 	}
 	entries = append(entries, pskEntry{Key: key, MAC: "00:00:00:00:00:00", Expires: expires})
@@ -575,6 +589,11 @@ func (a *app) dropGuestKeys(ctx context.Context, deviceID string, keys map[strin
 			files = append(files, f)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		log.Printf("guest pass files: %v", err)
+		return pskUnverified, "could not find the guest key file"
+	}
 	rows.Close()
 	if len(files) == 0 {
 		return pskUnverified, "could not find the guest key file"
@@ -669,6 +688,9 @@ func (a *app) expireGuestPassKeysWhere(ctx context.Context, where, reason string
 			deviceIDs = append(deviceIDs, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("guest pass expiry devices: %v", err)
+	}
 	rows.Close()
 	removed := 0
 	for _, deviceID := range deviceIDs {
@@ -707,6 +729,9 @@ func (a *app) expireDeviceGuestKeys(ctx context.Context, deviceID, where, reason
 			byDevice[deviceID] = map[string][]string{}
 		}
 		byDevice[deviceID][key] = append(byDevice[deviceID][key], id)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("guest pass expiry rows: %v", err)
 	}
 	rows.Close()
 	removed := 0
@@ -756,4 +781,65 @@ func (a *app) expireDeviceGuestKeys(ctx context.Context, deviceID, where, reason
 		unlock()
 	}
 	return removed
+}
+
+// guestPassChatIDHash computes a domain-separated keyed HMAC-SHA256 of a bot chat ID,
+// matching the wifi_clients.client_key pattern so chat IDs are never stored in clear.
+func guestPassChatIDHash(key []byte, chatID string) []byte {
+	chatID = strings.TrimSpace(chatID)
+	if chatID == "" {
+		return nil
+	}
+	sub := hmac.New(sha256.New, key)
+	sub.Write([]byte("openmanage:guest-pass-chat-id:v1"))
+	m := hmac.New(sha256.New, sub.Sum(nil))
+	m.Write([]byte(chatID))
+	return m.Sum(nil)
+}
+
+// backfillGuestPassChatIDHashes idempotently migrates legacy non-empty guest_pass_keys.chat_id
+// values to chat_id_hash and clears the legacy column to ”.
+func backfillGuestPassChatIDHashes(ctx context.Context, db *pgxpool.Pool) error {
+	if db == nil {
+		return nil
+	}
+	rows, err := db.Query(ctx, `SELECT id::text, chat_id FROM guest_pass_keys WHERE chat_id <> ''`)
+	if err != nil {
+		return err
+	}
+	type legacyRow struct {
+		id     string
+		chatID string
+	}
+	var todo []legacyRow
+	for rows.Next() {
+		var r legacyRow
+		if err := rows.Scan(&r.id, &r.chatID); err != nil {
+			rows.Close()
+			return err
+		}
+		todo = append(todo, r)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	if len(todo) == 0 {
+		return nil
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		log.Printf("guest pass chat_id backfill skipped: %v", err)
+		return nil
+	}
+	for _, r := range todo {
+		hash := guestPassChatIDHash(key, r.chatID)
+		if _, err := db.Exec(ctx,
+			`UPDATE guest_pass_keys SET chat_id_hash = COALESCE(chat_id_hash, $2), chat_id = '' WHERE id=$1`,
+			r.id, hash); err != nil {
+			return err
+		}
+	}
+	return nil
 }

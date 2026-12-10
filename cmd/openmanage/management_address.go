@@ -273,6 +273,10 @@ func (a *app) reconcileAddressMovesAtStartup(ctx context.Context) {
 			moves = append(moves, m)
 		}
 	}
+	if rows.Err() != nil {
+		rows.Close()
+		return
+	}
 	rows.Close()
 	for _, m := range moves {
 		state := "failed"

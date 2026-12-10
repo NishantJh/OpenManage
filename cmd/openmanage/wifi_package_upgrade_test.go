@@ -129,7 +129,7 @@ func TestWifiStageOperationsCommands(t *testing.T) {
 	if !strings.Contains(aops.StageNew.command, "apk fetch --recursive --pkgname-spec '${name}_${version}.apk' wpad-mbedtls") || !strings.Contains(aops.StageNew.command, "/lib/apk/db/installed") {
 		t.Errorf("apk new staging: %q", aops.StageNew.command)
 	}
-	if want := "cd " + wifiPkgDir + "/old && apk fetch --recursive --pkgname-spec '${name}_${version}.apk' wpad-basic-mbedtls=2025.08.26~ca266cc2-r7 </dev/null >/dev/null 2>&1 && for f in *.apk; do [ \"$f\" = 'wpad-basic-mbedtls_2025.08.26~ca266cc2-r7.apk' ] || rm -f \"$f\"; done"; aops.StageOld.command != want {
+	if want := "cd " + wifiPkgDir + "/old && apk fetch --recursive --pkgname-spec '${name}_${version}.apk' wpad-basic-mbedtls=2025.08.26~ca266cc2-r7 </dev/null >/dev/null 2>&1 && for f in *.apk; do [ \"$f\" = 'wpad-basic-mbedtls_2025.08.26~ca266cc2-r7.apk' ] || rm -f \"$f\"; done && [ -f 'wpad-basic-mbedtls_2025.08.26~ca266cc2-r7.apk' ]"; aops.StageOld.command != want {
 		t.Errorf("apk old staging = %q", aops.StageOld.command)
 	}
 	for _, op := range []operation{aops.Feeds, aops.StageNew, aops.StageOld} {
@@ -248,8 +248,13 @@ func TestVerifyStagedPaths(t *testing.T) {
 	// The feed only offered a different version than the one installed.
 	wrongVersion := good
 	wrongVersion.Old = []string{"wpad-basic-mbedtls_2025.01.01-r1_aarch64.ipk"}
-	if c := verifyStaged(wrongVersion, v, installed); !checksFailed(c) {
-		t.Errorf("a different old version must be refused: %+v", c)
+	if c := verifyStaged(wrongVersion, v, installed); checksFailed(c) {
+		t.Errorf("the feed's build of the same package is an allowed rollback: %+v", c)
+	}
+	otherPkg := good
+	otherPkg.Old = []string{"libc_9_aarch64.ipk"}
+	if c := verifyStaged(otherPkg, v, installed); !checksFailed(c) {
+		t.Errorf("an old set without the Wi-Fi package must be refused: %+v", c)
 	}
 	noOld := good
 	noOld.Old = nil

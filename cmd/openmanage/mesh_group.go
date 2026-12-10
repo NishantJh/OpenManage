@@ -52,6 +52,8 @@ type meshGroupList struct {
 	Groups      []meshGroupView `json:"groups"`
 	CanStartNew bool            `json:"can_start_new"`
 	DefaultName string          `json:"default_name"`
+	// NodeIDs lists every device that can be a mesh node (access point, or router with radios).
+	NodeIDs []string `json:"node_ids"`
 }
 
 type meshGroupPlanRequest struct {
@@ -373,6 +375,9 @@ func (a *app) meshGroupLinkHealth(ctx context.Context, members []meshGroupMember
 				peers[id] = n
 			}
 		}
+		if rows.Err() != nil {
+			clear(peers)
+		}
 		rows.Close()
 	}
 	nodes := make([]meshNodeView, 0, len(members))
@@ -465,6 +470,9 @@ func (a *app) meshGroupDeviceNames(ctx context.Context, ids []string) map[string
 			out[id] = name
 		}
 	}
+	if rows.Err() != nil {
+		return nil
+	}
 	return out
 }
 
@@ -491,6 +499,9 @@ func (a *app) withoutRouters(ctx context.Context, ids []string) []string {
 		if rows.Scan(&id) == nil {
 			routers[id] = true
 		}
+	}
+	if rows.Err() != nil {
+		return nil
 	}
 	return filterMeshIDs(ids, routers)
 }
@@ -610,7 +621,11 @@ func (a *app) loadMeshGroups(ctx context.Context) (meshGroupList, error) {
 	if err != nil {
 		return meshGroupList{}, err
 	}
-	return meshGroupList{Groups: groups, CanStartNew: len(nodes) >= 2, DefaultName: meshGroupDefaultName}, nil
+	nodeIDs := make([]string, 0, len(nodes))
+	for _, n := range nodes {
+		nodeIDs = append(nodeIDs, n.DeviceID)
+	}
+	return meshGroupList{Groups: groups, CanStartNew: len(nodes) >= 2, DefaultName: meshGroupDefaultName, NodeIDs: nodeIDs}, nil
 }
 
 // meshGroupSignal reads the stored signal to neighbours on one band. nil means unreadable.

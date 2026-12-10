@@ -393,3 +393,16 @@ func refuseLocalDial(_, address string, _ syscall.RawConn) error {
 	}
 	return nil
 }
+
+// refuseLinkLocalDial blocks link-local/IMDS and 0.0.0.0/8 addresses at dial time while
+// keeping loopback (127.0.0.1, ::1) and private LAN addresses allowed (AUD-037).
+func refuseLinkLocalDial(_, address string, _ syscall.RawConn) error {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return err
+	}
+	if forbiddenLinkLocalIP(net.ParseIP(host)) {
+		return errors.New("destination address is not allowed")
+	}
+	return nil
+}

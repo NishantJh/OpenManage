@@ -54,13 +54,20 @@ func validPushURL(raw string) bool {
 // this computer or at an address that cannot be routed to another device. Private LAN
 // addresses stay allowed because a self-hosted ntfy on 192.168.x.x is the normal case.
 func forbiddenDestinationIP(ip net.IP) bool {
+	return ip == nil || ip.IsLoopback() || forbiddenLinkLocalIP(ip)
+}
+
+// forbiddenLinkLocalIP refuses link-local/IMDS (169.254.0.0/16, fe80::/10), 0.0.0.0/8,
+// unspecified, and multicast addresses while allowing loopback and private LAN hosts
+// (for co-hosted or LAN Home Assistant / MQTT brokers, AUD-037).
+func forbiddenLinkLocalIP(ip net.IP) bool {
 	if ip == nil {
 		return true
 	}
 	if ip4 := ip.To4(); ip4 != nil && ip4[0] == 0 {
 		return true
 	}
-	return ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+	return ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
 		ip.IsUnspecified() || ip.IsMulticast()
 }
 

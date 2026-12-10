@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -99,6 +100,9 @@ func TestVLANAPApplyRunStored(t *testing.T) {
 	if run.Status != "previewed" || run.APName != "Attic AP" || len(run.Ops) != 1 {
 		t.Fatalf("run %#v", run)
 	}
+	if _, err := a.db.Exec(ctx, `UPDATE vlan_ap_apply_runs SET status='applying' WHERE id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
 	a.finishVLANAPApply(id, 20, ids["AP1"], "applied", "applied and verified", map[string]string{"network.vlan20": "abc"}, false, "")
 	run, err = scanVLANAPApplyRun(a.db.QueryRow(ctx, `SELECT `+vlanAPApplyColumns+` FROM vlan_ap_apply_runs WHERE id=$1`, id))
 	if err != nil {
@@ -142,5 +146,39 @@ func TestVLANAPUndoBlockedByLiveSSID(t *testing.T) {
 	}
 	if got := a.liveVLANSSIDOnAPRun(ctx, apID); got != "" {
 		t.Fatalf("undone SSID still blocks: %q", got)
+	}
+}
+
+func TestVLANAPApplyStaleStatusConflict(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	ops, err := json.Marshal([]vlanApplyOp{{Kind: "add_section", Config: "network", Section: "vlan20", Type: "bridge-vlan"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id int64
+	if err := a.db.QueryRow(ctx, `INSERT INTO vlan_ap_apply_runs
+		(vlan_id,name,preset,ap_device_id,ap_name,status,ops,expires_at)
+		VALUES (20,'guest','guest',$1,'Attic AP','applied',$2,NOW()+INTERVAL '10 minutes') RETURNING id`,
+		ids["AP1"], string(ops)).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	// Starting apply on an already-applied run must return 409 Conflict (stale expected status).
+	req := httptest.NewRequest(http.MethodPost, "/api/network/vlan-ap-applies/start", nil)
+	req.SetPathValue("id", strconv.FormatInt(id, 10))
+	req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: "admin"}))
+	rec := httptest.NewRecorder()
+	a.startVLANAPApply(rec, req, false)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("stale start status = %d body=%s, want 409", rec.Code, rec.Body.String())
+	}
+	// finishVLANAPApply must not overwrite a row that is no longer in 'applying' state.
+	a.finishVLANAPApply(id, 20, ids["AP1"], "failed", "late finish", nil, false, "")
+	var gotStatus string
+	if err := a.db.QueryRow(ctx, `SELECT status FROM vlan_ap_apply_runs WHERE id=$1`, id).Scan(&gotStatus); err != nil {
+		t.Fatal(err)
+	}
+	if gotStatus != "applied" {
+		t.Fatalf("stale finish overwrote status to %q, want applied", gotStatus)
 	}
 }

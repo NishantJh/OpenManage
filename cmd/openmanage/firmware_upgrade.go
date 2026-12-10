@@ -947,6 +947,9 @@ func (a *app) recoverFirmwareUpgrades(ctx context.Context, startedAt time.Time) 
 			jobs = append(jobs, o)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("firmware upgrade recovery query: %v", err)
+	}
 	rows.Close()
 	for _, o := range jobs {
 		if o.sent {

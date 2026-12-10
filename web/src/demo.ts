@@ -1084,6 +1084,7 @@ const ipam: T.IpamView = {
       ipamRow(d.address, d.name, ["a4:2b:b0:00:0" + i + ":cd"], ["managed_device"], {
         fixed_ip: true,
         in_pool: false,
+        ...(d.role === "router" ? {} : { managed_device_id: d.id }),
       }),
     ),
     ipamRow("192.168.1.50", "tv", ["dc:a6:32:11:22:33"], ["reservation"], {
@@ -2471,7 +2472,10 @@ function buildDemoMeshView(): T.MeshView {
         mesh_fwding: true,
         stp: true,
         signal_dbm: -58,
-        mesh_peers: 1,
+        mesh_peers: demoHas("mesh-nopeer") ? 0 : 1,
+        ...(demoHas("mesh-nopeer") || demoHas("mesh-linked")
+          ? { mesh_section: "mesh_backhaul" }
+          : {}),
         wpad_package: "wpad-mesh-mbedtls",
         wpad_variant: "full",
       },
@@ -2485,7 +2489,10 @@ function buildDemoMeshView(): T.MeshView {
         mesh_fwding: true,
         stp: true,
         signal_dbm: sigD3,
-        mesh_peers: ob6Down ? 0 : 1,
+        mesh_peers: ob6Down || demoHas("mesh-nopeer") ? 0 : 1,
+        ...(demoHas("mesh-nopeer") || demoHas("mesh-linked")
+          ? { mesh_section: "mesh_backhaul" }
+          : {}),
         wpad_package: "wpad-mesh-mbedtls",
         wpad_variant: "full",
       },
@@ -6979,6 +6986,11 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [200, usteerDemoState];
   }
   if (p === "/api/wifi/usteer/tune/apply" && method === "POST") {
+    // Mirror the real handler: DisallowUnknownFields on {setting,new_value,reason}.
+    const extra = Object.keys(body ?? {}).filter(
+      (k) => !["setting", "new_value", "reason"].includes(k),
+    );
+    if (extra.length > 0) return [400, { error: "invalid tuning request" }];
     const oldVal = usteerDemoState.settings.roam_trigger_snr;
     const nextVal = Number(body?.new_value ?? oldVal - 2);
     usteerDemoState = {
@@ -7910,6 +7922,19 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       ];
     }
     return demoReservationPreview(body);
+  }
+  if (/^\/api\/devices\/[^/]+\/reserve-address\/preview$/.test(p) && method === "POST") {
+    const id = p.split("/")[3];
+    const dev = devices.find((d) => d.id === id);
+    if (!dev || demoHas("ap_only"))
+      return [409, { error: "Reservations need a managed DHCP server.", code: "router_required" }];
+    return demoReservationPreview({
+      op: "add",
+      ip: dev.address,
+      name: dev.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      macs: ["a4:2b:b0:00:01:cd"],
+      acknowledge_client_impact: body?.acknowledge_client_impact,
+    });
   }
   if (/^\/api\/dhcp-reservation-changes\/[0-9]+\/apply$/.test(p) && method === "POST") {
     if (demoHas("ap_only")) {
@@ -9049,6 +9074,36 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.PortProbeResponse,
     ];
   }
+  if (p === "/api/network/vlan-path-tests/preview" && method === "POST" && demoHas("duid-ap")) {
+    const ap = devices.find((d) => d.role === "access_point") ?? devices[1];
+    return [
+      200,
+      {
+        id: 0,
+        vlan_id: Number(body?.vlan_id ?? 20),
+        router_device_id: "d1",
+        router_name: "Main router",
+        ap_device_id: ap.id,
+        ap_name: ap.name,
+        router_port: "lan4",
+        ap_port: "lan",
+        status: "blocked",
+        findings: [
+          {
+            severity: "blocker",
+            code: "dhcp_duid",
+            device_id: ap.id,
+            device_name: ap.name,
+            text: "This device gets its address by DHCP and sends a DUID client id that changes when its address moves to the new bridge device, so the DHCP server would hand out another address. Give the device a fixed address (a reservation on the DHCP server or a static address on the device) and run the test again.",
+          },
+        ],
+        router_changes: [],
+        ap_changes: [],
+        created_at: now(),
+        expires_at: new Date(Date.now() + 600000).toISOString(),
+      },
+    ] as [number, unknown];
+  }
   if (
     demoHas("ap_only") &&
     method === "POST" &&
@@ -9316,6 +9371,9 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       groups: demoHas("stress") ? stressGroups : normalGroups,
       can_start_new: !demoHas("mesh-no-new"),
       default_name: "Home Wi-Fi",
+      node_ids: devices
+        .filter((d) => d.role === "access_point" || d.role === "router")
+        .map((d) => d.id),
     };
     return [200, list];
   }

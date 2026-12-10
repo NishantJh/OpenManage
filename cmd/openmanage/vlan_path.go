@@ -317,6 +317,20 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 	if plan.AP.TogglesFiltering {
 		plan.AP.MoveIfaces = bareBridgeInterfaces(ap.Cfg, plan.AP.Bridge)
 	}
+	for _, d := range []struct {
+		id, name string
+		cfg      uciConfig
+		moved    []string
+		reserved bool
+	}{{router.ID, router.Name, router.Cfg, plan.Router.MoveIfaces, router.Reserved}, {ap.ID, ap.Name, ap.Cfg, plan.AP.MoveIfaces, ap.Reserved}} {
+		if !d.reserved && vlanPathDUIDInterface(d.cfg, d.moved) != "" {
+			add("blocker", "dhcp_duid", d.id, d.name, "This device gets its address by DHCP and sends a DUID client id that changes when its address moves to the new bridge device, so the DHCP server would hand out another address. Give the device a fixed address (a reservation on the DHCP server or a static address on the device) and run the test again.")
+		}
+	}
+	if hasBlocker(t.Findings) {
+		t.Status = "blocked"
+		return t, plan, ""
+	}
 	plan.Router.DHCPPins = vlanPathDHCPPins(router.Cfg, plan.Router.MoveIfaces, router.MAC)
 	plan.AP.DHCPPins = vlanPathDHCPPins(ap.Cfg, plan.AP.MoveIfaces, ap.MAC)
 	for _, d := range []struct {
@@ -324,7 +338,7 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 		on       bool
 	}{{router.ID, router.Name, plan.Router.TogglesFiltering}, {ap.ID, ap.Name, plan.AP.TogglesFiltering}} {
 		if d.on {
-			add("warning", "lan_drop", d.id, d.name, "VLAN filtering is off on this device. The test turns it on and moves the device's address from its bare bridge to <bridge>.1 (same address; a device that gets its address by DHCP keeps its lease because its MAC and client id are pinned), and puts both back at rollback. The address does not answer for a few seconds each time. Run it only when that is acceptable.")
+			add("warning", "lan_drop", d.id, d.name, "VLAN filtering is off on this device. The test turns it on and moves the device's address from its bare bridge to <bridge>.1 (same address; a device that gets its address by DHCP keeps its lease because its MAC and client id are pinned; a device that sends a DUID client id is refused), and puts both back at rollback. The address does not answer for a few seconds each time. Run it only when that is acceptable.")
 		}
 	}
 	plan.Router.Changes = tempVLANChanges(router.Cfg, plan.Router, vlanID)
@@ -438,6 +452,21 @@ func vlanPathMoveValues(d vlanPathDevicePlan, sec string) map[string]any {
 	return vals
 }
 
+// vlanPathDUIDInterface returns the first moved proto=dhcp interface that sends a DUID
+// client id (default DUID set, no explicit clientid). Its IAID follows the network device,
+// so the id changes on a move and cannot be pinned without knowing the IAID.
+func vlanPathDUIDInterface(cfg uciConfig, moved []string) string {
+	if cfg["network.globals.dhcp_default_duid"] == "" {
+		return ""
+	}
+	for _, sec := range moved {
+		if cfg["network."+sec+".proto"] == "dhcp" && cfg["network."+sec+".clientid"] == "" {
+			return sec
+		}
+	}
+	return ""
+}
+
 func vlanPathDHCPPins(cfg uciConfig, moved []string, mac string) map[string]map[string]string {
 	mac = strings.ToLower(strings.TrimSpace(mac))
 	if _, err := net.ParseMAC(mac); err != nil {
@@ -452,7 +481,7 @@ func vlanPathDHCPPins(cfg uciConfig, moved []string, mac string) map[string]map[
 		if cfg["network."+sec+".macaddr"] == "" {
 			pin["macaddr"] = mac
 		}
-		// A default DUID (25.12) makes the client id independent of the device: keep it.
+		// A DUID client has no pinnable id; its MAC reservation on the server (Reserved) keeps the lease.
 		if cfg["network."+sec+".clientid"] == "" && cfg["network.globals.dhcp_default_duid"] == "" {
 			pin["clientid"] = "01" + strings.ReplaceAll(mac, ":", "")
 		}

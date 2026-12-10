@@ -315,6 +315,10 @@ func (a *app) listPackageReinstallBatches(w http.ResponseWriter, r *http.Request
 		}
 		out = append(out, b)
 	}
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not read reinstall batches")
+		return
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
