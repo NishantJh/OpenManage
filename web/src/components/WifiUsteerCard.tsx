@@ -340,6 +340,14 @@ export default function WifiUsteerCard({
 
               {isAdmin && (
                 <>
+                  {!state.settings.enabled && (
+                    <Callout tone="info">
+                      Turn on Wi-Fi sign-in before applying it to access points.
+                    </Callout>
+                  )}
+                  {dirty && state.settings.enabled && (
+                    <Callout tone="info">Save your changes before applying them to APs.</Callout>
+                  )}
                   <div className="tools">
                     <Button
                       variant="secondary"
@@ -369,9 +377,6 @@ export default function WifiUsteerCard({
                       {busy === "all" ? "Applying to APs…" : "Install & apply to APs"}
                     </Button>
                   </div>
-                  {dirty && state.settings.enabled && (
-                    <small className="muted">Save your changes before applying them to APs.</small>
-                  )}
                 </>
               )}
             </div>
