@@ -248,8 +248,13 @@ func TestVerifyStagedPaths(t *testing.T) {
 	// The feed only offered a different version than the one installed.
 	wrongVersion := good
 	wrongVersion.Old = []string{"wpad-basic-mbedtls_2025.01.01-r1_aarch64.ipk"}
-	if c := verifyStaged(wrongVersion, v, installed); !checksFailed(c) {
-		t.Errorf("a different old version must be refused: %+v", c)
+	if c := verifyStaged(wrongVersion, v, installed); checksFailed(c) {
+		t.Errorf("the feed's build of the same package is an allowed rollback: %+v", c)
+	}
+	otherPkg := good
+	otherPkg.Old = []string{"libc_9_aarch64.ipk"}
+	if c := verifyStaged(otherPkg, v, installed); !checksFailed(c) {
+		t.Errorf("an old set without the Wi-Fi package must be refused: %+v", c)
 	}
 	noOld := good
 	noOld.Old = nil
