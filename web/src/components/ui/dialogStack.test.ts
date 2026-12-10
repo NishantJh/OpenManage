@@ -56,4 +56,29 @@ describe("useDialog stacking and enabled flag", () => {
     expect(closeTop).toHaveBeenCalledTimes(1);
     expect(closeBottom).not.toHaveBeenCalled();
   });
+
+  it("traps Tab focus inside the topmost dialog", () => {
+    function TwoButtonDialog({ onClose }: { onClose: () => void }) {
+      const ref = useDialog<HTMLDivElement>(onClose, true);
+      return createElement(
+        "div",
+        { ref, role: "dialog", "aria-modal": "true", tabIndex: -1 },
+        createElement("button", { type: "button" }, "First"),
+        createElement("button", { type: "button" }, "Second"),
+      );
+    }
+    const { getByText } = render(createElement(TwoButtonDialog, { onClose: vi.fn() }));
+    const first = getByText("First");
+    const second = getByText("Second");
+    // jsdom has offsetParent === null by default; stub offsetParent so focusable() sees both buttons.
+    Object.defineProperty(first, "offsetParent", { value: document.body, configurable: true });
+    Object.defineProperty(second, "offsetParent", { value: document.body, configurable: true });
+
+    second.focus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(document.activeElement).toBe(first);
+
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(second);
+  });
 });
