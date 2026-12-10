@@ -129,3 +129,17 @@
     display: block;
   }
 }
+
+.reserve-address-block {
+  display: block;
+  margin: 12px 0;
+}
+.reserve-address-warn {
+  margin: 8px 0;
+}
+.reserve-address-tools {
+  margin-top: 12px;
+}
+.reserve-address {
+  margin-top: 8px;
+}

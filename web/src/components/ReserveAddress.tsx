@@ -59,7 +59,7 @@ export default function ReserveAddress({
         </div>
       )}
       {rc.dupName && (
-        <div className="warning" style={{ display: "block", margin: "12px 0" }}>
+        <div className="warning reserve-address-block">
           <b>Name already used</b>
           <div>{rc.dupName}.</div>
           <Checkbox
@@ -74,7 +74,7 @@ export default function ReserveAddress({
         </div>
       )}
       {rc.impact.length > 0 && (
-        <div className="warning" style={{ display: "block", margin: "12px 0" }}>
+        <div className="warning reserve-address-block">
           <b>This can move a connected device</b>
           <ul>
             {rc.impact.map((r) => (
@@ -108,11 +108,11 @@ export default function ReserveAddress({
             {side("After", rc.record.new)}
           </div>
           {rc.record.warnings.map((w) => (
-            <div className="warning" key={w} style={{ margin: "8px 0" }}>
+            <div className="warning reserve-address-warn" key={w}>
               {w}
             </div>
           ))}
-          <div className="tools" style={{ marginTop: 12 }}>
+          <div className="tools reserve-address-tools">
             <Button
               variant="primary"
               onClick={() => void rc.apply()}
