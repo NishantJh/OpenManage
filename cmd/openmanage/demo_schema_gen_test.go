@@ -230,13 +230,32 @@ func demoHandlerSchema(fn *ast.FuncDecl, types, pkgTypes map[string]*ast.TypeSpe
 	return route, found
 }
 
+// parseGoFiles parses the non-test Go files in dir. It replaces parser.ParseDir, which
+// staticcheck flags as deprecated (SA1019) since Go 1.25.
+func parseGoFiles(fset *token.FileSet, dir string) ([]*ast.File, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var files []*ast.File
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, filepath.Join(dir, e.Name()), nil, 0)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, f)
+	}
+	return files, nil
+}
+
 // demoRoutes parses the package and returns the route-to-handler map and the handler schemas.
 func demoRoutes(t *testing.T) map[string]*demoRoute {
 	t.Helper()
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", func(info os.FileInfo) bool {
-		return !strings.HasSuffix(info.Name(), "_test.go")
-	}, 0)
+	files, err := parseGoFiles(fset, ".")
 	if err != nil {
 		t.Fatalf("parse package: %v", err)
 	}
@@ -244,30 +263,28 @@ func demoRoutes(t *testing.T) map[string]*demoRoute {
 	pkgTypes := map[string]*ast.TypeSpec{}
 	funcs := map[string]*ast.FuncDecl{}
 	var register *ast.FuncDecl
-	for _, pkg := range pkgs {
-		for _, file := range pkg.Files {
-			for _, decl := range file.Decls {
-				switch d := decl.(type) {
-				case *ast.GenDecl:
-					if d.Tok != token.TYPE {
-						continue
+	for _, file := range files {
+		for _, decl := range file.Decls {
+			switch d := decl.(type) {
+			case *ast.GenDecl:
+				if d.Tok != token.TYPE {
+					continue
+				}
+				for _, spec := range d.Specs {
+					if ts, ok := spec.(*ast.TypeSpec); ok {
+						types[ts.Name.Name] = ts
 					}
-					for _, spec := range d.Specs {
-						if ts, ok := spec.(*ast.TypeSpec); ok {
-							types[ts.Name.Name] = ts
+				}
+			case *ast.FuncDecl:
+				if d.Recv != nil && len(d.Recv.List) == 1 {
+					if star, ok := d.Recv.List[0].Type.(*ast.StarExpr); ok {
+						if id, ok := star.X.(*ast.Ident); ok && id.Name == "app" {
+							funcs[d.Name.Name] = d
 						}
 					}
-				case *ast.FuncDecl:
-					if d.Recv != nil && len(d.Recv.List) == 1 {
-						if star, ok := d.Recv.List[0].Type.(*ast.StarExpr); ok {
-							if id, ok := star.X.(*ast.Ident); ok && id.Name == "app" {
-								funcs[d.Name.Name] = d
-							}
-						}
-					}
-					if d.Name.Name == "registerRoutes" {
-						register = d
-					}
+				}
+				if d.Name.Name == "registerRoutes" {
+					register = d
 				}
 			}
 		}
@@ -278,21 +295,17 @@ func demoRoutes(t *testing.T) map[string]*demoRoute {
 	// Request types may alias a local package (vlanPlanRequest = vlanplan.Request). Parse
 	// that package so the alias resolves to its struct instead of falling back to a scalar.
 	wd, _ := os.Getwd()
-	sub, subErr := parser.ParseDir(fset, filepath.Join(wd, "vlanplan"), func(info os.FileInfo) bool {
-		return !strings.HasSuffix(info.Name(), "_test.go")
-	}, 0)
+	subFiles, subErr := parseGoFiles(fset, filepath.Join(wd, "vlanplan"))
 	if subErr == nil {
-		for _, pkg := range sub {
-			for _, file := range pkg.Files {
-				for _, decl := range file.Decls {
-					gd, ok := decl.(*ast.GenDecl)
-					if !ok || gd.Tok != token.TYPE {
-						continue
-					}
-					for _, spec := range gd.Specs {
-						if ts, ok := spec.(*ast.TypeSpec); ok {
-							pkgTypes["vlanplan."+ts.Name.Name] = ts
-						}
+		for _, file := range subFiles {
+			for _, decl := range file.Decls {
+				gd, ok := decl.(*ast.GenDecl)
+				if !ok || gd.Tok != token.TYPE {
+					continue
+				}
+				for _, spec := range gd.Specs {
+					if ts, ok := spec.(*ast.TypeSpec); ok {
+						pkgTypes["vlanplan."+ts.Name.Name] = ts
 					}
 				}
 			}
