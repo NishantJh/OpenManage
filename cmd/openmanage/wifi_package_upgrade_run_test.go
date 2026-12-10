@@ -226,9 +226,9 @@ func TestRunWifiPackageUpgrade(t *testing.T) {
 		setup func(f *fakeWifiAP)
 		check string
 	}{
-		"feeds unreachable":        {func(f *fakeWifiAP) { f.failFeeds = true }, "package lists"},
-		"full package download":    {func(f *fakeWifiAP) { f.failStageNew = true }, "full package download"},
-		"old package download":     {func(f *fakeWifiAP) { f.failStageOld = true }, "old package download"},
+		"feeds unreachable":     {func(f *fakeWifiAP) { f.failFeeds = true }, "package lists"},
+		"full package download": {func(f *fakeWifiAP) { f.failStageNew = true }, "full package download"},
+		"old package download":  {func(f *fakeWifiAP) { f.failStageOld = true }, "old package download"},
 		"not enough flash": {func(f *fakeWifiAP) {
 			f.newKB, f.oldKB = 3000, 1000
 			f.overlayFreeKB = wifiPackageFlashNeedKB(3000, 1000) - 1
