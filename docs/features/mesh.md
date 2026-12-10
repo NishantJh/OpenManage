@@ -27,4 +27,4 @@ Join access points into one Wi-Fi group over the air, for rooms a cable cannot r
 
 Design notes: ../dev/design/one-button-setup.md
 
-A router is listed as a mesh member only when it reports Wi-Fi radios. A router with no radio is never listed.
+The Add device wizard offers the same nodes when you start a new mesh, so a router with radios appears in its list. A router is listed as a mesh member only when it reports Wi-Fi radios. A router with no radio is never listed.
