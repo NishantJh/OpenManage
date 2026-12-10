@@ -81,8 +81,8 @@ func TestFirmwareRolloutMemberPlanRequiresExactDigestAndRejectsBlockers(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := firmwareRolloutMemberPlan(warnedMember, warned.Version); err != nil {
-		t.Fatalf("warnings should remain visible for per-device acknowledgement at flash time: %v", err)
+	if _, err := firmwareRolloutMemberPlan(warnedMember, warned.Version); err == nil {
+		t.Fatal("plans with warnings must not be executable in staged rollouts")
 	}
 	blocked := firmwarePlan{Version: "25.12.2", Blockers: []string{"unsupported board"}}
 	blockedJSON, err := json.Marshal(blocked)

@@ -34,6 +34,7 @@ import {
   canApplyRouterSetup,
   deviceHasRadios,
   findRestorableBackup,
+  setupFailedAtInternet,
   resumeRouterSetupStep,
   routerSetupResultState,
   summarizePlanGroup,
@@ -898,5 +899,13 @@ describe("OB3 Cards 5-7 (Preview refusals, Apply shown-once password, Result & r
       },
     ];
     expect(findRestorableBackup(backups, null)?.id).toBe("b-good");
+  });
+
+  it("shows internet actions only when the internet step failed", () => {
+    const run = (name: string) =>
+      ({ stages: [{ name, status: "failed", detail: "x" }] }) as unknown as SetupRunRecord;
+    expect(setupFailedAtInternet(run("Device and radios"))).toBe(false);
+    expect(setupFailedAtInternet(run("Internet and home network"))).toBe(true);
+    expect(setupFailedAtInternet(null)).toBe(true);
   });
 });

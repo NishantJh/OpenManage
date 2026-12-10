@@ -222,15 +222,43 @@ var sealedColumns = []sealedColumn{
 		keyCount:  1, updateKeys: 1,
 		aad: func(k []string) string { return totpAAD + ":" + k[0] },
 	},
+	{
+		label: "vlan2_runs.secret_ciphertext",
+		selectSQL: `SELECT id::text, device_id::text, secret_ciphertext FROM vlan2_runs
+			WHERE secret_ciphertext IS NOT NULL ORDER BY id`,
+		countSQL:  `SELECT count(*) FROM vlan2_runs WHERE secret_ciphertext IS NOT NULL`,
+		updateSQL: `UPDATE vlan2_runs SET secret_ciphertext=$1 WHERE id::text=$2`,
+		keyCount:  2, updateKeys: 1,
+		aad: func(k []string) string { return vlan2AAD(atoi64(k[0]), k[1]) },
+	},
+	{
+		label: "first_contact_runs.private_key_ciphertext",
+		selectSQL: `SELECT id::text, private_key_ciphertext FROM first_contact_runs
+			WHERE private_key_ciphertext IS NOT NULL ORDER BY id`,
+		countSQL:  `SELECT count(*) FROM first_contact_runs WHERE private_key_ciphertext IS NOT NULL`,
+		updateSQL: `UPDATE first_contact_runs SET private_key_ciphertext=$1 WHERE id::text=$2`,
+		keyCount:  1, updateKeys: 1,
+		aad: func(k []string) string { return firstContactRunAAD(k[0]) },
+	},
+	{
+		label: "mesh_apply_undo.state",
+		selectSQL: `SELECT id::text, device_id::text, state FROM mesh_apply_undo
+			WHERE state IS NOT NULL ORDER BY id`,
+		countSQL:  `SELECT count(*) FROM mesh_apply_undo WHERE state IS NOT NULL`,
+		updateSQL: `UPDATE mesh_apply_undo SET state=$1 WHERE id::text=$2`,
+		keyCount:  2, updateKeys: 1,
+		aad: func(k []string) string { return meshUndoAAD(k[1]) },
+	},
 }
 
 // sealedTables is every table locked during a rotation, in one deterministic order. devices is
 // included so a running app cannot claim a device while the re-seal runs.
 var sealedTables = []string{
 	"bot_chat_roles", "chat_destinations", "config_changes", "config_snapshots", "device_backups",
-	"device_credentials", "devices", "guest_pass_keys", "ha_api_settings", "home_assistant_settings",
-	"radius_certificate", "radius_clients", "shared_wifi_secrets", "user_totp", "vlan_ssid_runs",
-	"wifi_clients", "wifi_secret_changes",
+	"device_credentials", "devices", "first_contact_runs", "guest_pass_keys", "ha_api_settings",
+	"home_assistant_settings", "mesh_apply_undo", "radius_certificate", "radius_clients",
+	"shared_wifi_secrets", "user_totp", "vlan2_runs", "vlan_ssid_runs", "wifi_clients",
+	"wifi_secret_changes",
 }
 
 // rotateResult is the report: one line per sealed column and the total values rewritten.

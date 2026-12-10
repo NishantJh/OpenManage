@@ -660,7 +660,7 @@ func (a *app) readTasksLive(ctx context.Context, session *deviceSession, deviceI
 
 // beginTaskWrite is the shared start of a task write: permission, rate limit, device,
 // busy check and the audit row. It returns a session, or writes the error and returns nil.
-func (a *app) beginTaskWrite(w http.ResponseWriter, r *http.Request, deviceID, action, label string) (*deviceSession, *authUser) {
+func (a *app) beginTaskWrite(w http.ResponseWriter, r *http.Request, deviceID, action, label string) (*deviceSession, *authUser, func()) {
 	user := r.Context().Value(userContextKey).(authUser)
 	if allowed, retryAfter := toolRuns.allow(user.ID, time.Now()); !allowed {
 		secs := int(retryAfter.Seconds() + 0.5)
@@ -669,38 +669,36 @@ func (a *app) beginTaskWrite(w http.ResponseWriter, r *http.Request, deviceID, a
 		}
 		w.Header().Set("Retry-After", strconv.Itoa(secs))
 		writeError(w, http.StatusTooManyRequests, "too many actions; wait a moment and try again")
-		return nil, nil
+		return nil, nil, nil
 	}
 	target, err := a.loadDeviceTarget(r.Context(), deviceID)
 	if err != nil {
 		status, msg := targetError(err)
 		writeError(w, status, msg)
-		return nil, nil
+		return nil, nil, nil
 	}
-	tx, err := a.db.Begin(r.Context())
+	releaseOp, busy, err := claimDirectOp(r.Context(), a.db, deviceID, "task_"+action)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not check the device")
-		return nil, nil
+		return nil, nil, nil
 	}
-	defer tx.Rollback(r.Context())
-	if busy, err := deviceBusy(r.Context(), tx, deviceID); err != nil {
-		writeError(w, http.StatusInternalServerError, "could not check the device")
-		return nil, nil
-	} else if busy != "" {
+	if busy != "" {
 		writeError(w, http.StatusConflict, "the device is busy ("+busy+"); try again when that finishes")
-		return nil, nil
+		return nil, nil, nil
 	}
 	if !a.recordToolRun(r.Context(), user.ID, deviceID, action, label, "started", "") {
+		releaseOp()
 		writeError(w, http.StatusInternalServerError, "could not record the action in the audit log; nothing was run")
-		return nil, nil
+		return nil, nil, nil
 	}
 	session, err := openDeviceSession(r.Context(), target, tasksTimeout)
 	if err != nil {
+		releaseOp()
 		status, msg := targetError(err)
 		writeError(w, status, msg)
-		return nil, nil
+		return nil, nil, nil
 	}
-	return session, &user
+	return session, &user, releaseOp
 }
 
 func (a *app) finishTaskWrite(ctx context.Context, user *authUser, deviceID, action, label, outcome, reason string) {
@@ -818,10 +816,11 @@ func (a *app) changeDeviceCron(w http.ResponseWriter, r *http.Request) {
 	}
 	act := "tasks"
 	desc := taskLabel(in)
-	session, u := a.beginTaskWrite(w, r, deviceID, act, desc)
+	session, u, releaseOp := a.beginTaskWrite(w, r, deviceID, act, desc)
 	if session == nil {
 		return
 	}
+	defer releaseOp()
 	defer session.Close()
 	fail := func(status int, msg, reason string) {
 		a.finishTaskWrite(r.Context(), u, deviceID, act, desc, "failed", reason)
@@ -961,10 +960,11 @@ func (a *app) changeStartupScript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	act, desc := "startup", "edited the startup script (rc.local), "+strconv.Itoa(len(strings.Split(strings.TrimRight(in.Content, "\n"), "\n")))+" lines"
-	session, u := a.beginTaskWrite(w, r, deviceID, act, desc)
+	session, u, releaseOp := a.beginTaskWrite(w, r, deviceID, act, desc)
 	if session == nil {
 		return
 	}
+	defer releaseOp()
 	defer session.Close()
 	fail := func(status int, msg, reason string) {
 		a.finishTaskWrite(r.Context(), u, deviceID, act, desc, "failed", reason)

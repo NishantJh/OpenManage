@@ -697,7 +697,7 @@ func verifyStaged(l stagedListing, v wifiVariant, installed []firmwarePackage) [
 		}
 	}
 	if !hasOld {
-		checks = append(checks, upgradeCheck{Name: "old package download", Status: "failed", Detail: "the installed " + v.Current + " " + v.CurrentVersion + " is no longer in the package feed (the feed has a newer build), so it could not be restored if needed. Update the device's packages, then try again"})
+		checks = append(checks, upgradeCheck{Name: "old package download", Status: "failed", Detail: "the installed " + v.Current + " " + v.CurrentVersion + " is no longer in the package feed (the feed has a newer build), so it could not be restored if needed. This device's firmware is older than the package feed: update its firmware first (Updates page), then try again. Do not update packages one by one"})
 	} else {
 		checks = append(checks, upgradeCheck{Name: "old package download", Status: "ok", Detail: fmt.Sprintf("%s %s staged for rollback (%d files)", v.Current, v.CurrentVersion, len(l.Old))})
 	}

@@ -632,6 +632,46 @@
     </div>
   </div>
 
+  <!-- View 9: Step 7 Result — a step other than the internet step failed (?view=result-stepfail) -->
+  <div class="mock-view ui-flow-overlay-full" data-view="result-stepfail">
+    <div class="ui-flow ui-flow-full" role="dialog" aria-modal="true">
+      <aside class="ui-flow-rail">
+        <div class="ui-flow-brand"><span class="ui-flow-brand-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M15 10v4"/></svg></span><b>OpenManage</b></div>
+        <div class="ui-flow-art"><svg width="72" height="72" viewBox="0 0 64 64"><rect class="ui-art-body" x="6" y="30" width="52" height="20" rx="6"/><path class="ui-art-line" d="M16 30 14 12M48 30l2-18"/><circle class="ui-art-led ui-art-led-online" cx="16" cy="40" r="2.4"/><circle class="ui-art-led ui-art-led-offline" cx="24" cy="40" r="2.4"/><rect class="ui-art-port" x="36" y="36" width="5" height="8" rx="1.5"/><rect class="ui-art-port" x="44" y="36" width="5" height="8" rx="1.5"/></svg></div>
+        <div class="ui-flow-ident"><h2>Set up this router</h2><p>Main router</p></div>
+        <ol class="ui-flow-steps">
+          <li class="ui-flow-step done"><span class="ui-flow-dot">✓</span><span>Prepare</span></li>
+          <li class="ui-flow-step done"><span class="ui-flow-dot">✓</span><span>Probe result</span></li>
+          <li class="ui-flow-step done"><span class="ui-flow-dot">✓</span><span>Internet type</span></li>
+          <li class="ui-flow-step done"><span class="ui-flow-dot">✓</span><span>LAN and Wi-Fi</span></li>
+          <li class="ui-flow-step done"><span class="ui-flow-dot">✓</span><span>Preview</span></li>
+          <li class="ui-flow-step done"><span class="ui-flow-dot">✓</span><span>Apply</span></li>
+          <li class="ui-flow-step current"><span class="ui-flow-dot">7</span><span>Result</span></li>
+        </ol>
+      </aside>
+      <section class="ui-flow-main">
+        <div class="ui-flow-top">
+          <div class="ui-flow-top-row"><span class="ui-flow-count">Step 7 of 7</span><span class="ui-flow-stop">× Stop</span></div>
+          <div class="ui-flow-bar"><i style="width:100%"></i></div>
+        </div>
+        <div class="router-setup-step">
+          <div class="ui-callout ui-callout-error">
+            <div class="ui-callout-body">
+              <strong class="ui-callout-title">Setup did not finish</strong>
+              <p>Step “Device and radios” failed: the new settings did not read back; the previous configuration was restored</p>
+              <p>Setup stopped at the first step that did not apply. Steps before it stay applied; the device was put back for the failed step.</p>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="ui-btn ui-btn-ghost">Set up again</button>
+            <button type="button" class="ui-btn ui-btn-danger">Put the old settings back</button>
+          </div>
+        </div>
+        <p class="ui-flow-foot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Your router settings are saved. You can review or restore them from Backups anytime.</p>
+      </section>
+    </div>
+  </div>
+
   <script>
     (function () {
       var q = new URLSearchParams(location.search);
