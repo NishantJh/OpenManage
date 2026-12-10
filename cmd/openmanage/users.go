@@ -270,7 +270,7 @@ func (a *app) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 	if !a.verifyUserPassword(w, r, actor.ID, in.AdminPassword, "your password is incorrect") {
 		return
 	}
-	if err := a.setPassword(r.Context(), actor.ID, id, in.Password, "", "user.password_reset"); err != nil {
+	if err := a.setPassword(r.Context(), actor.ID, id, in.Password, false, "", "", "user.password_reset"); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			writeError(w, http.StatusNotFound, "user not found")
 			return
@@ -304,20 +304,31 @@ func (a *app) changeOwnPassword(w http.ResponseWriter, r *http.Request) {
 	if !a.verifyUserPassword(w, r, user.ID, in.CurrentPassword, "current password is incorrect") {
 		return
 	}
-	keep := ""
-	if cookie, err := r.Cookie("om_session"); err == nil {
-		keep = tokenHash(cookie.Value)
-	}
-	if err := a.setPassword(r.Context(), user.ID, user.ID, in.NewPassword, keep, "user.password_change"); err != nil {
+	newSession, err := randomToken(32)
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not change password")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	newCSRF, err := randomToken(32)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not change password")
+		return
+	}
+	if err := a.setPassword(r.Context(), user.ID, user.ID, in.NewPassword, true, tokenHash(newSession), tokenHash(newCSRF), "user.password_change"); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not change password")
+		return
+	}
+	// Rotate session and CSRF cookies so the pre-change token is immediately invalid (AUD-036).
+	// nosemgrep
+	http.SetCookie(w, &http.Cookie{Name: "om_session", Value: newSession, Path: "/", HttpOnly: true, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: 43200}) // #nosec G124
+	// nosemgrep
+	http.SetCookie(w, &http.Cookie{Name: "om_csrf", Value: newCSRF, Path: "/", HttpOnly: false, Secure: a.secureCookie, SameSite: http.SameSiteStrictMode, MaxAge: 43200}) // #nosec G124
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "csrf_token": newCSRF})
 }
 
-// setPassword stores a new password hash and revokes the user's sessions except the
-// one whose hash is keepSession.
-func (a *app) setPassword(ctx context.Context, actorID, userID, password, keepSession, action string) error {
+// setPassword stores a new password hash, revokes all existing sessions for the user, and
+// optionally inserts a rotated replacement session in the same transaction.
+func (a *app) setPassword(ctx context.Context, actorID, userID, password string, rotateSession bool, newSessionHash, newCSRFHash, action string) error {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
 		return err
@@ -331,7 +342,11 @@ func (a *app) setPassword(ctx context.Context, actorID, userID, password, keepSe
 	err = tx.QueryRow(ctx, `UPDATE users SET password_hash=$2, password_changed_at=NOW() WHERE id=$1 RETURNING username`,
 		userID, string(hash)).Scan(&username)
 	if err == nil {
-		_, err = tx.Exec(ctx, `DELETE FROM sessions WHERE user_id=$1 AND token_hash<>$2`, userID, keepSession)
+		_, err = tx.Exec(ctx, `DELETE FROM sessions WHERE user_id=$1`, userID)
+	}
+	if err == nil && rotateSession {
+		_, err = tx.Exec(ctx, `INSERT INTO sessions(token_hash,user_id,expires_at,csrf_hash) VALUES($1,$2,NOW()+INTERVAL '12 hours',$3)`,
+			newSessionHash, userID, newCSRFHash)
 	}
 	if err == nil {
 		err = insertAuditEvent(ctx, tx, actorID, action, "user", userID, map[string]string{"username": username})

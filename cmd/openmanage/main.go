@@ -758,10 +758,12 @@ func runHealthcheck() int {
 func runApp(ctx context.Context) {
 	dsn := env("DATABASE_URL", "postgres://openmanage:openmanage@localhost:5432/openmanage?sslmode=disable")
 	// Windows zip: start the bundled PostgreSQL when DATABASE_URL is unset (bundled.go).
-	bundledConn, stopBundled, bundledErr := setupBundledMode(ctx)
+	bundledConn, rawStopBundled, bundledErr := setupBundledMode(ctx)
 	if bundledErr != nil {
 		log.Fatalf("bundled database: %v", bundledErr)
 	}
+	var stopBundledOnce sync.Once
+	stopBundled := func() { stopBundledOnce.Do(rawStopBundled) }
 	defer stopBundled() // registered before pool.Close, so it runs after it
 	if bundledConn != "" {
 		dsn = bundledConn
@@ -799,7 +801,8 @@ func runApp(ctx context.Context) {
 	if err != nil {
 		log.Fatalf("connect to database: %v", err)
 	}
-	defer pool.Close()
+	var closePoolOnce sync.Once
+	defer func() { closePoolOnce.Do(pool.Close) }()
 
 	if err = applyMigrations(ctx, pool); err != nil {
 		log.Fatalf("database migration: %v", err)
