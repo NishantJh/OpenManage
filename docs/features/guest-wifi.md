@@ -10,8 +10,8 @@ Share a guest network with a QR code, send the code to a chat, and create tempor
 
 ## How to use it
 
-1. Press **Create the guest network** and pick the access points.
-2. Press **Show QR** and let visitors scan the code. Visitors do not need the password text.
+1. Press **Create the guest network**. The devices that can broadcast it are already ticked; untick any you do not want.
+2. Press **Show QR** and let visitors scan the code. Visitors do not need the password text. The card counts devices, not radios, and lists the radios under each device.
 3. To send the code, press **Send to chat**, pick the destination, and press **Send**. Chat destinations are set up in [Notifications](notifications.md).
 4. For a visitor who stays a short time, create a temporary pass. It expires by itself.
 
@@ -19,6 +19,6 @@ Share a guest network with a QR code, send the code to a chat, and create tempor
 
 - A guest network without a VLAN shares your home network, so guests can reach your devices. The page says so. To keep guests apart, use a guest [VLAN](vlans.md).
 - Administrators can reveal the password with the eye button. It hides after 30 seconds, and the copy button copies it. Each reveal is logged.
-- Removing a guest network asks for confirmation first.
+- Removing a guest network asks for confirmation first. After the network is created, **Remove** is available without a reload.
 
 Design notes: ../dev/design/guest-wifi.md
