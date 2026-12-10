@@ -842,6 +842,9 @@ func runApp(ctx context.Context) {
 	// Before any handler or background job runs: a row a restart left "applying" must never
 	// block the first request (settings safety L0a). Bounded by its own 30 s timeout.
 	a.recoverInterruptedRuns(ctx)
+	if err := backfillGuestPassChatIDHashes(ctx, a.db); err != nil {
+		log.Printf("guest pass chat_id backfill: %v", err)
+	}
 	a.rebuildStaleRecords(ctx)
 	a.loadObservationsAtStartup(ctx)
 	monitorDone := make(chan struct{})
