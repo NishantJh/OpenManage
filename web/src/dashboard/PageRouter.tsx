@@ -400,6 +400,7 @@ export default function PageRouter({
             role={role}
             ready={firmwareReady}
             onChanged={onChanged}
+            simple={simple}
           />
         )}
         {page === "firmwarePackages" && <SoftwareSources devices={devices} role={role} />}
