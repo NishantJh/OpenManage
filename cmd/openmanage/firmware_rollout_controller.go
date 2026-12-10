@@ -27,6 +27,9 @@ func firmwareRolloutMemberPlan(member firmwareRolloutMember, version string) (fi
 	if len(plan.Blockers) > 0 {
 		return plan, errors.New("rollout plans with blockers cannot be executed")
 	}
+	if len(plan.Warnings) > 0 {
+		return plan, errors.New("rollout plans with warnings cannot be executed")
+	}
 	digest, err := firmwareRolloutPlanDigest(member, version, plan)
 	if err != nil || digest != member.PlanDigest {
 		return plan, errors.New("the stored rollout plan digest does not match its snapshot")

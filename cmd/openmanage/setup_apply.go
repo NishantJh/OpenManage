@@ -290,7 +290,11 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 		run[i] = setupStage{Name: n, Status: "waiting"}
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	rec, err := a.insertSetupRun(r.Context(), id, user.ID, run, changes)
+	rec, busyMsg, err := a.insertSetupRun(r.Context(), id, user.ID, run, changes)
+	if busyMsg != "" {
+		writeError(w, http.StatusConflict, busyMsg)
+		return
+	}
 	if err != nil {
 		if pgErr := (*pgconn.PgError)(nil); errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			writeError(w, http.StatusConflict, "a setup is already running on this device")
@@ -318,22 +322,27 @@ func (a *app) startSetupApply(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, resp)
 }
 
-func (a *app) insertSetupRun(ctx context.Context, deviceID, userID string, stages []setupStage, count int) (setupRun, error) {
+func (a *app) insertSetupRun(ctx context.Context, deviceID, userID string, stages []setupStage, count int) (setupRun, string, error) {
 	raw, _ := json.Marshal(stages)
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		return setupRun{}, err
+		return setupRun{}, "", err
 	}
 	defer tx.Rollback(ctx)
+	if busyMsg, bErr := claimDevice(ctx, tx, deviceID, nil); bErr != nil {
+		return setupRun{}, "", bErr
+	} else if busyMsg != "" {
+		return setupRun{}, busyMsg, nil
+	}
 	rec := setupRun{DeviceID: deviceID, Stages: stages, Status: "applying"}
 	if err = tx.QueryRow(ctx, `INSERT INTO setup_runs (device_id,created_by,stages) VALUES($1,$2,$3) RETURNING id,created_at`,
 		deviceID, userID, raw).Scan(&rec.ID, &rec.CreatedAt); err != nil {
-		return rec, err
+		return rec, "", err
 	}
 	if err = insertAuditEvent(ctx, tx, userID, "device.setup.start", "device", deviceID, map[string]any{"run_id": rec.ID, "items": count}); err != nil {
-		return rec, err
+		return rec, "", err
 	}
-	return rec, tx.Commit(ctx)
+	return rec, "", tx.Commit(ctx)
 }
 
 func (a *app) saveSetupRun(runID int64, status, detail string, stages []setupStage, finished bool) {
