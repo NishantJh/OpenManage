@@ -148,11 +148,21 @@ func TestLANSubnetForms(t *testing.T) {
 
 func TestPinMovedDHCPClientsRefusesDUID(t *testing.T) {
 	cfg := Config{"network.lan.proto": "dhcp", "network.globals.dhcp_default_duid": "0004abcd"}
-	if pinMovedDHCPClients(cfg, []string{"lan"}, "aa:bb:cc:00:11:22") == "" {
+	if pinMovedDHCPClients(cfg, []string{"lan"}, "aa:bb:cc:00:11:22", false) == "" {
 		t.Fatal("DUID client must be refused")
 	}
 	cfg = Config{"network.lan.proto": "dhcp"}
-	if pinMovedDHCPClients(cfg, []string{"lan"}, "aa:bb:cc:00:11:22") != "" || cfg["network.lan.clientid"] != "01aabbcc001122" {
+	if pinMovedDHCPClients(cfg, []string{"lan"}, "aa:bb:cc:00:11:22", false) != "" || cfg["network.lan.clientid"] != "01aabbcc001122" {
 		t.Fatalf("plain client must be pinned: %v", cfg)
+	}
+}
+
+func TestPinMovedDHCPClientsReservedDUID(t *testing.T) {
+	cfg := Config{"network.lan.proto": "dhcp", "network.globals.dhcp_default_duid": "0004abcd"}
+	if msg := pinMovedDHCPClients(cfg, []string{"lan"}, "aa:bb:cc:00:11:22", true); msg != "" {
+		t.Fatalf("reserved DUID client must pass: %s", msg)
+	}
+	if cfg["network.lan.macaddr"] != "aa:bb:cc:00:11:22" || cfg["network.lan.clientid"] != "" {
+		t.Fatalf("pin must keep the MAC and no client id: %v", cfg)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -35,6 +36,7 @@ func (a *app) readVLANPlanDevices(ctx context.Context, devices []vlanPlanInput) 
 		}()
 	}
 	wg.Wait()
+	markReservedDevices(out)
 	return out
 }
 
@@ -132,6 +134,7 @@ func fillVLANPlanInputsFromStoreData(devices []vlanPlanInput, configs map[string
 		d.Net = parseNetworkConfig(sc.Cfg)
 		d.Firewall = parseFirewallConfig(sc.Cfg)
 	}
+	markReservedDevices(out)
 	return out, extraSubnets
 }
 
@@ -222,4 +225,29 @@ func (a *app) postVLANPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, plan)
+}
+
+// markReservedDevices sets Reserved on every device that some device's DHCP config holds a
+// MAC reservation (dhcp host with an ip) for. Such a device keeps its address when its
+// DHCP client id changes, so the DUID blocker does not apply. Detected from configs, not hardcoded.
+func markReservedDevices(devices []vlanPlanInput) {
+	reserved := map[string]bool{}
+	for _, d := range devices {
+		for _, sec := range uciSections(d.Cfg, "dhcp", "host") {
+			ip := d.Cfg["dhcp."+sec+".ip"]
+			if ip == "" || ip == "ignore" {
+				continue
+			}
+			for _, raw := range strings.Fields(d.Cfg["dhcp."+sec+".mac"]) {
+				if m, ok := normalizeMAC(raw); ok {
+					reserved[m] = true
+				}
+			}
+		}
+	}
+	for i := range devices {
+		if m, ok := normalizeMAC(devices[i].MAC); ok && reserved[m] {
+			devices[i].Reserved = true
+		}
+	}
 }

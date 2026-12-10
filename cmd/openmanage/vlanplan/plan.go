@@ -154,12 +154,15 @@ type Input struct {
 	Role       string
 	SwitchHint string
 	MAC        string // stored device_facts LAN address (connections C9)
-	Reachable  bool
-	Reason     string
-	Obs        Observation
-	Cfg        Config
-	Net        NetworkInfo
-	Firewall   FirewallInfo
+	// Reserved: a DHCP server in the plan holds a reservation (MAC, with an IP) for this
+	// device. The server then hands the same address whatever client id the device sends.
+	Reserved  bool
+	Reachable bool
+	Reason    string
+	Obs       Observation
+	Cfg       Config
+	Net       NetworkInfo
+	Firewall  FirewallInfo
 }
 
 type FirewallZone struct {
@@ -877,7 +880,7 @@ func planRouterVLAN(router *Input, p Preset, name string, id int, subnet *net.IP
 		if len(ports) == 0 && len(opts.AccessPorts) == 0 {
 			return block("No trunk port to an access point was found on the router.")
 		}
-		PlanVLAN1(Target{Cfg: after, Net: router.Net, Bridge: bridge, MAC: router.MAC}, &d)
+		PlanVLAN1(Target{Cfg: after, Net: router.Net, Bridge: bridge, MAC: router.MAC, Reserved: router.Reserved}, &d)
 		if d.Status == "blocked" {
 			return block(d.Reason)
 		}
@@ -955,6 +958,9 @@ type Target struct {
 	// MAC is the stored LAN address of the device. A DHCP-client interface moved to
 	// <bridge>.1 is pinned to it so the lease the server holds keeps matching.
 	MAC string
+	// Reserved: the DHCP server keeps a MAC reservation for this device, so a changed
+	// client id (DUID) cannot change its address.
+	Reserved bool
 }
 
 // PlanVLAN1 completes VLAN 1 untagged and PVID on every bridge port. A fresh DSA
@@ -995,7 +1001,7 @@ func PlanVLAN1(t Target, d *Device) {
 		// First bridge-vlan on this bridge: filtering turns on and the bridge's own
 		// untagged traffic is dropped, so the addressed interfaces move to <bridge>.1.
 		moved := moveBareBridgeInterfaces(t.Cfg, t.Bridge)
-		if text := pinMovedDHCPClients(t.Cfg, moved, t.MAC); text != "" {
+		if text := pinMovedDHCPClients(t.Cfg, moved, t.MAC, t.Reserved); text != "" {
 			d.Status, d.Reason = "blocked", text
 			if t.Cfg["network.globals.dhcp_default_duid"] != "" {
 				d.ReasonCode = "dhcp_duid"
@@ -1071,7 +1077,7 @@ func moveBareBridgeInterfaces(cfg Config, bridge string) []string {
 // device can carry another MAC, so the old one is pinned with macaddr. An interface that
 // already sets macaddr or clientid keeps that. With no known MAC it returns a plain
 // reason and the plan is refused rather than risk an address change on the device.
-func pinMovedDHCPClients(cfg Config, moved []string, mac string) string {
+func pinMovedDHCPClients(cfg Config, moved []string, mac string, reserved bool) string {
 	mac = strings.ToLower(strings.TrimSpace(mac))
 	for _, sec := range moved {
 		if cfg["network."+sec+".proto"] != "dhcp" {
@@ -1083,13 +1089,17 @@ func pinMovedDHCPClients(cfg Config, moved []string, mac string) string {
 		// With a default DUID (OpenWrt 25.12) the client id is ff + IAID + DUID and the
 		// IAID changes with the network device, so a move changes it. It cannot be
 		// pinned without the old IAID: refuse rather than risk a new address.
-		if cfg["network.globals.dhcp_default_duid"] != "" {
+		if cfg["network.globals.dhcp_default_duid"] != "" && !reserved {
 			return fmt.Sprintf("This device gets its address by DHCP (%s) with a DUID client id that changes when the address moves to the new bridge device. Give it a fixed address (a reservation or a static address) first.", sec)
 		}
 		if _, err := net.ParseMAC(mac); err != nil {
 			return fmt.Sprintf("This device gets its address by DHCP (%s) and its MAC is not known yet, so the lease could change. Refresh the device and try again.", sec)
 		}
 		cfg["network."+sec+".macaddr"] = mac
+		if cfg["network.globals.dhcp_default_duid"] != "" {
+			// Reserved by MAC: the server matches the MAC, so the client id may change.
+			continue
+		}
 		// The server may key the lease on the client id, which the client derives from
 		// the device it runs on (hardware type 01 + MAC without a DUID). The new device
 		// would send another one, so send the old one explicitly (hex, no colons).
@@ -1138,7 +1148,7 @@ func PlanAPVLAN(ap *Input, name string, id int, ports map[string]bool, findings 
 		return d
 	}
 	after := CloneUCI(ap.Cfg)
-	PlanVLAN1(Target{Cfg: after, Net: ap.Net, Bridge: bridge, MAC: ap.MAC}, &d)
+	PlanVLAN1(Target{Cfg: after, Net: ap.Net, Bridge: bridge, MAC: ap.MAC, Reserved: ap.Reserved}, &d)
 	if d.Status == "blocked" {
 		add(d.Reason)
 		return d
