@@ -14,7 +14,7 @@ Join access points into one Wi-Fi group over the air, for rooms a cable cannot r
 2. On the **Link by Wi-Fi** card, enter the **Mesh link ID** and apply. The card checks the signal first.
 3. The link applies with a 5-minute rollback. Unplug the temporary cable only after a wireless peer is visible.
 4. **No cable**: pick **No cable** at the link step, tick each access point that has no cable, and enter the mesh link ID. At least one access point must stay cabled.
-5. To undo, press **Undo Wi-Fi link**. Each access point goes back to its old channel, mesh setting and bridge setting.
+5. To undo, press **Undo Wi-Fi link**. Each access point goes back to its old channel, mesh setting and bridge setting. A new link run clears the old undo message.
 
 ## Safety and limits
 
