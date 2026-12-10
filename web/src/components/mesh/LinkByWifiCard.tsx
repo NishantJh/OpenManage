@@ -88,6 +88,8 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
     setBusy(true);
     setError("");
     setResult(null);
+    // A new run replaces the old result, so the previous "link was undone" callout must go.
+    setUndoResult(null);
     setKeySaved(false);
     try {
       const res = await apiJSON<MeshApplyResponse>(
