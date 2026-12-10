@@ -67,9 +67,9 @@ export default function WifiPage({
   const isAdmin = role === "admin",
     canWrite = isAdmin || role === "operator";
   const [tab, setTab] = useState<Tab>(() => {
-    const t = tabFromURL();
-    return !isAdmin && t === "users" ? "networks" : t;
-  }),
+      const t = tabFromURL();
+      return !isAdmin && t === "users" ? "networks" : t;
+    }),
     [moreOpen, setMoreOpen] = useState(false);
   const [autoFixTick, setAutoFixTick] = useState(0);
   const moreRef = useRef<HTMLDivElement>(null);
