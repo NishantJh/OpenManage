@@ -2473,7 +2473,9 @@ function buildDemoMeshView(): T.MeshView {
         stp: true,
         signal_dbm: -58,
         mesh_peers: demoHas("mesh-nopeer") ? 0 : 1,
-        ...(demoHas("mesh-nopeer") || demoHas("mesh-linked") ? { mesh_section: "mesh_backhaul" } : {}),
+        ...(demoHas("mesh-nopeer") || demoHas("mesh-linked")
+          ? { mesh_section: "mesh_backhaul" }
+          : {}),
         wpad_package: "wpad-mesh-mbedtls",
         wpad_variant: "full",
       },
@@ -2488,7 +2490,9 @@ function buildDemoMeshView(): T.MeshView {
         stp: true,
         signal_dbm: sigD3,
         mesh_peers: ob6Down || demoHas("mesh-nopeer") ? 0 : 1,
-        ...(demoHas("mesh-nopeer") || demoHas("mesh-linked") ? { mesh_section: "mesh_backhaul" } : {}),
+        ...(demoHas("mesh-nopeer") || demoHas("mesh-linked")
+          ? { mesh_section: "mesh_backhaul" }
+          : {}),
         wpad_package: "wpad-mesh-mbedtls",
         wpad_variant: "full",
       },
