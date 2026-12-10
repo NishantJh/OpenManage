@@ -82,3 +82,22 @@ export function meshNodeSummary(n: MeshNodeView): string {
   if (n.mesh_peers > 0) parts.push(`${n.mesh_peers} peer${n.mesh_peers === 1 ? "" : "s"}`);
   return parts.join(" · ");
 }
+
+/** One state per node for the pill: set up and linked, set up but no wireless peer, or not set up. */
+export function meshNodeLinkState(n: Pick<MeshNodeView, "mesh_section" | "mesh_peers">): {
+  label: string;
+  tone: "ok" | "warn" | "mute";
+} {
+  if (!n.mesh_section) return { label: "Not linked", tone: "mute" };
+  if (n.mesh_peers > 0) return { label: "Linked", tone: "ok" };
+  return { label: "No wireless peer yet", tone: "warn" };
+}
+
+/** Plain help for nodes that have the mesh set up but see no peer. Empty when all is fine. */
+export function meshNoPeerHelp(
+  nodes: Pick<MeshNodeView, "name" | "mesh_section" | "mesh_peers">[],
+): string {
+  const bad = nodes.filter((n) => n.mesh_section && n.mesh_peers === 0).map((n) => n.name);
+  if (bad.length === 0) return "";
+  return `The Wi-Fi link is set up but ${bad.join(", ")} ${bad.length === 1 ? "sees" : "see"} no wireless peer yet. Keep the cables in. Check that the other access point is on and in range, then Refresh. If a link was just applied, the access point restores its old settings on its own within 5 minutes; to go back now, use Undo Wi-Fi link.`;
+}
