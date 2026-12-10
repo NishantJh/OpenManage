@@ -43,7 +43,7 @@ Words: **Built** = shipped and on. **Open** = built and on, but a lab or real-de
 | 15 | Guest Wi-Fi | Built E1-E5 (E4 lab passed with a real bot token) |
 | 17 | Guided care | Built G1, G2, G5, G7, G8, S3a, S4a, S6a. Planned G3 trials, G4 autopilot, G6 wizard apply (S6b), G9, i18n |
 | 18 | Unified network state | Built S0-S14, N1-N3. Planned N4, observation and file-change buckets |
-| 19 | One-button setup and mesh | Built OB0-OB2, OB4-OB6, MJ1, MC1 (L11, L12 passed). Open: second-AP proof (OB2), live unplug test, LB5. Closed OB3 |
+| 19 | One-button setup and mesh | Built OB0-OB2, OB4-OB6, MJ1, MC1 (L11, L12 passed). Fixed 2026-12-10: no-peer state + no-cable refusal names radios off (retest). Open: second-AP proof (OB2), live unplug test, LB5. Closed OB3 |
 | 20 | AP-only mode | Built AO0-AO7, AE1-AE4 (lab UI retest passed). Open: L8 on a fresh unenrolled device |
 | 21 | DFS channels | Built DFS1-DFS3, IN1-IN3, G4-lite (IN4 superseded); L2a and L2c passed. Open L2b. Planned G0-G3, G5, G6, O3 online check |
 | 22 | Connections | Built C0-C9, C3p, N3. Open F-1 (refresh) |
@@ -122,6 +122,7 @@ Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. 
 - Status: Built R1-R6, R8-R12, QS1-QS4 (QS2 lab row open). Auto-package swap PS0-PS5 is built. Clarified nrsyncd Extra packages guidance and direct route.
 - Open: real-AP tests R1-R9, R1b, R9 rollback. Auto-package swap lab run (waits on L12). Quality QS2.
 - Planned: R7 Zigbee presence hints, usteer threshold changes (4c).
+- Fixed 2026-12-10: "Apply suggested value" sent extra fields, server rejected ("invalid tuning request"); UI now sends only setting, new_value, reason; demo mirrors strict check.
 - Design: [design/wifi.md](docs/dev/design/wifi.md).
 
 ## 13. Bandwidth and usage

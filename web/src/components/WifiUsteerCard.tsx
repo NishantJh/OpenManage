@@ -37,6 +37,11 @@ function parseSNR(raw: string, min: number, max: number): number | null {
   return Number.isInteger(n) && n >= min && n <= max ? n : null;
 }
 
+/** Server rejects unknown fields: send only what the apply handler decodes. */
+export function usteerTuneApplyBody(s: { setting: string; new_value: number; reason: string }) {
+  return { setting: s.setting, new_value: s.new_value, reason: s.reason };
+}
+
 export default function WifiUsteerCard({
   role,
   simple = false,
@@ -384,15 +389,12 @@ export default function WifiUsteerCard({
                     variant="secondary"
                     disabled={busy !== "" || dirty}
                     onClick={() => {
-                      if (!state.suggestion) return;
+                      const suggestion = state.suggestion;
+                      if (!suggestion) return;
                       void callPost(
                         "tune",
                         "/api/wifi/usteer/tune/apply",
-                        {
-                          setting: state.suggestion.setting,
-                          new_value: state.suggestion.new_value,
-                          reason: state.suggestion.reason,
-                        },
+                        usteerTuneApplyBody(suggestion),
                         "Applied suggested usteer threshold.",
                         "Could not apply tuning suggestion",
                       );

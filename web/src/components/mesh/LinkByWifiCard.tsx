@@ -17,7 +17,13 @@ import {
 import AutoWpadSwap from "./AutoWpadSwap";
 import MeshWpadCard from "./MeshWpadCard";
 import { runWifiSwapJob } from "./wifiSwapJob";
-import { canSubmitMeshApply, MESH_CHANNEL_OPTIONS, meshNodeSummary } from "./meshHelpers";
+import {
+  canSubmitMeshApply,
+  MESH_CHANNEL_OPTIONS,
+  meshNodeLinkState,
+  meshNodeSummary,
+  meshNoPeerHelp,
+} from "./meshHelpers";
 
 // OB6 / OB6a: Guided "Link by Wi-Fi" card. Uses stored package/signal readiness,
 // verifies wpad-mesh-* matches via MeshWpadCard, enforces cable-in + reconnect opt-in,
@@ -211,12 +217,16 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
                     disabled={!isAdmin || busy}
                     help={!simple ? meshNodeSummary(n) : undefined}
                   />
-                  <StatusPill tone={n.mesh_peers > 0 ? "ok" : "mute"}>
-                    {n.mesh_section ? "Mesh configured" : "Not linked"}
+                  <StatusPill tone={meshNodeLinkState(n).tone}>
+                    {meshNodeLinkState(n).label}
                   </StatusPill>
                 </div>
               ))}
             </div>
+          )}
+
+          {meshNoPeerHelp(view.nodes) && (
+            <Callout tone="warn">{meshNoPeerHelp(view.nodes)}</Callout>
           )}
 
           <Field
@@ -388,13 +398,21 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
 
           {result && (
             <div className="ui-stack">
-              <Callout tone={result.status === "applied" ? "ok" : "error"}>
+              <Callout
+                tone={
+                  result.status === "applied"
+                    ? result.no_cable || result.unplug_ready
+                      ? "ok"
+                      : "warn"
+                    : "error"
+                }
+              >
                 {result.status === "applied"
                   ? result.no_cable
                     ? "Wireless mesh linked without a cable. Every access point showed a mesh peer with traffic before it was confirmed."
                     : result.unplug_ready
                       ? "Wireless mesh peer verified with active frames. You can unplug the temporary Ethernet cable now."
-                      : "SAE mesh applied with 5-minute rollback protection. Keep cables connected until a wireless peer is visible."
+                      : "No wireless peer yet. The link is set up but not working. Keep the cables in. Refresh to check again; if no peer shows within 5 minutes the access points restore their old settings by themselves, or use Undo Wi-Fi link to go back now."
                   : "Mesh apply stopped; rolled back."}
               </Callout>
               {result.status !== "applied" &&

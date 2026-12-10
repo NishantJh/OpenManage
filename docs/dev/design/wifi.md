@@ -96,5 +96,6 @@ Two opt-in links, both off by default (Configuration > Home Assistant).
 
 - 7: usteer observe-only by default; `hard_kick` off and acknowledged. In force. The original wording is not in the repo; behaviour is in `wifi_usteer.go`.
 - 7b: auto-tune is bounded to one small step per day and pauses on trouble. In force. Same note as 7.
+- Apply suggestion: `POST /api/wifi/usteer/tune/apply` decodes only `setting`, `new_value`, `reason` (unknown fields rejected); the UI must not post the whole suggestion.
 - 7c: one opt-in switch for usteer. Not built.
 - Non-goals: 2.4 GHz channel changes, channel width, transmit power auto-tuning (except the advisor power step), per-client steering, any device that is not an enrolled AP.
