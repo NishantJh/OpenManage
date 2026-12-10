@@ -16,7 +16,7 @@ Firmware upgrade, staged rollout, device config backup, package sources, package
 - Restore only archives OpenManage captured, onto the same device id. Refused on board mismatch. Needs the admin password and the typed device name.
 - No automatic rollback is claimed on single-partition hardware.
 - No fleet flash until a physical-hardware qualification is recorded for the board, model and release.
-- Build service: public ASU is the default (`https://sysupgrade.openwrt.org`). A self-hosted URL must be https, or http to a private IP literal. No credentials, query or fragment.
+- Build service: public ASU is the default (`https://sysupgrade.openwrt.org`). A self-hosted URL must be https, or http to a private IP literal. No credentials, query or fragment. The device Firmware tab shows the address in Expert mode; saving it uses `PUT /api/firmware/settings`.
 - Package output is never stored. Install scripts can print secrets.
 - Non-goals: unattended fleet flash, one-click approval of all devices, forced sysupgrade flags, retry after an ambiguous flash, out-of-tree kernel modules, building packages from source, extroot devices (refused), a package store or search.
 
