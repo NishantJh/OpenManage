@@ -182,7 +182,7 @@ func TestUsteerSetupOperationAndOutputParser(t *testing.T) {
 		t.Fatalf("expected ok, got %+v", ok)
 	}
 	partial := parseUsteerSetupOutput("INSTALL_ERR:nrsyncd\nusteer_installed=1 usteer_running=1 nrsyncd_installed=0 nrsyncd_running=0 config_applied=1")
-	if partial.Status != "partial" || !strings.Contains(partial.Detail, "Updates → Software and packages") || !strings.Contains(partial.Detail, "nrsyncd v1.0.5") || !strings.Contains(partial.Detail, "Package install errors: nrsyncd") {
+	if partial.Status != "partial" || !strings.Contains(partial.Detail, "Updates → Extra packages (Expert mode)") || !strings.Contains(partial.Detail, "nrsyncd v1.0.5") || !strings.Contains(partial.Detail, "Package install errors: nrsyncd") {
 		t.Fatalf("expected partial with actionable guidance + package install error, got %+v", partial)
 	}
 	stopped := parseUsteerSetupOutput("usteer_installed=1 usteer_running=1 nrsyncd_installed=1 nrsyncd_running=0 config_applied=1")

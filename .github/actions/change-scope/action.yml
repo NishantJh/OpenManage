@@ -61,7 +61,12 @@ runs:
             done
           fi
           if [ -z "$changed" ]; then
-            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            if [ -n "$GH_TOKEN" ]; then
+              auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+              git -c http.extraheader="AUTHORIZATION: basic $auth" fetch --no-tags --depth=1 origin "$BASE_SHA"
+            else
+              git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            fi
             changed="$(git diff --name-only "$BASE_SHA" HEAD)"
           fi
           changed="$(printf '%s' "$changed" | sed '/^$/d')"

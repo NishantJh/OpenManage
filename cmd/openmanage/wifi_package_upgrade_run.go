@@ -296,7 +296,11 @@ func runWifiPackageUpgrade(ctx context.Context, open wifiOpener, h wifiUpgradeHo
 		return stopped("Not changed: the full package could not be downloaded or verified")
 	}
 	step("downloading the installed version for rollback")
-	if r := session.runWriteRaw(ops.StageOld, nil); r.Status != "ok" {
+	r := session.runWriteRaw(ops.StageOld, nil)
+	if r.Status != "ok" && ops.StageOldFeed.command != "" {
+		r = session.runWriteRaw(ops.StageOldFeed, nil)
+	}
+	if r.Status != "ok" {
 		checks = append(checks, upgradeCheck{Name: "old package download", Status: "failed", Detail: "the package manager could not download the installed " + pf.Variant.Current + " for rollback"})
 		return stopped("Not changed: the installed version could not be downloaded, so it could not be restored if needed")
 	}

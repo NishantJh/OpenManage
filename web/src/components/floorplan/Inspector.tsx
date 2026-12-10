@@ -15,7 +15,6 @@ import SizeInput from "./SizeInput";
 import {
   DOOR_MAX_W,
   DOOR_MIN_W,
-  canonicalRoom,
   clampDoorToExposed,
   doorChoices,
   doorExposedBounds,
@@ -24,8 +23,8 @@ import {
   wallBlocks,
   effectiveWallMaterial,
   groupParts,
-  inRoom,
   latch,
+  placementRoom,
   roomGroups,
   sharedNeighbours,
   sideJoinState,
@@ -65,6 +64,7 @@ export default function Inspector({
   deleteWall,
   onSelectWall,
   removeAp,
+  onSetApRoom,
   onTemplate,
   pic,
 }: {
@@ -90,6 +90,7 @@ export default function Inspector({
   deleteWall: (id: string) => void;
   onSelectWall?: (id: string) => void;
   removeAp: (id: string) => void;
+  onSetApRoom?: (deviceId: string, roomId: string) => void;
   onTemplate: () => void;
   pic: Omit<Pic, "unit" | "plan" | "latch">;
 }) {
@@ -357,14 +358,35 @@ export default function Inspector({
           {wifiAbsent?.(ap.device_id) && (
             <p className="fp-note">Wired router — does not broadcast Wi-Fi.</p>
           )}
-          <p className="fp-note">
-            {(() => {
-              const r = plan.rooms.find((r) => inRoom(r, ap.x, ap.y, 0.01));
-              const canon = r ? (canonicalRoom(r.id, plan.rooms, firstFloor) ?? r) : undefined;
-              return canon ? "In " + canon.name + ". " : "Not inside a room. ";
-            })()}
-            Drag it to a wall to move it.
-          </p>
+          {(() => {
+            const floorGroups = roomGroups(floorRooms, firstFloor);
+            const curRoom = placementRoom(ap, floorRooms, firstFloor);
+            return onSetApRoom && floorGroups.length > 0 ? (
+              <Field
+                label="Room"
+                help={
+                  curRoom
+                    ? `Placed inside ${curRoom.name}. Drag on the map to adjust its spot inside the room.`
+                    : "Not assigned to a room. Pick a room so signal estimates know which side of the wall it is on."
+                }
+              >
+                <Select
+                  value={curRoom?.id ?? ""}
+                  onChange={(roomId) => onSetApRoom(ap.device_id, roomId)}
+                  options={[
+                    { value: "", label: "Outside rooms (hallway / exterior)" },
+                    ...floorGroups.map((g) => ({ value: g.id, label: g.name })),
+                  ]}
+                  ariaLabel="Room containing this access point"
+                />
+              </Field>
+            ) : (
+              <p className="fp-note">
+                {curRoom ? "In " + curRoom.name + ". " : "Not inside a room. "}
+                Drag it to a wall to move it.
+              </p>
+            );
+          })()}
           <Button
             variant="ghost"
             ariaLabel={"Remove " + nameOf(ap.device_id) + " from the map"}

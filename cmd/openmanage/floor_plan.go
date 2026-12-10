@@ -163,6 +163,7 @@ type floorPlacement struct {
 	X        float64 `json:"x"`
 	Y        float64 `json:"y"`
 	Floor    string  `json:"floor,omitempty"`
+	RoomID   string  `json:"room_id,omitempty"`
 }
 
 // floorDoor is an opening in one room wall. Material and State say what it is made of and
@@ -499,7 +500,8 @@ func (l *floorLayout) validate() error {
 		return errors.New("too many placements")
 	}
 	seen := map[string]bool{}
-	for _, p := range l.Placements {
+	for i := range l.Placements {
+		p := &l.Placements[i]
 		if !validUUID(p.DeviceID) || seen[p.DeviceID] {
 			return errors.New("placements need a unique device ID")
 		}
@@ -509,6 +511,9 @@ func (l *floorLayout) validate() error {
 		}
 		if p.Floor != "" && !floorIDs[p.Floor] {
 			return errors.New("placement refers to an unknown floor")
+		}
+		if p.RoomID != "" && !ids[p.RoomID] {
+			p.RoomID = ""
 		}
 	}
 	if err := l.validateWallExtras(floorIDs); err != nil {
