@@ -754,6 +754,24 @@ func runHealthcheck() int {
 	return 0
 }
 
+// validateDatabasePassword refuses empty or well-known placeholder database passwords at
+// startup so a misconfigured .env never runs with a default credential (AUD-030).
+func validateDatabasePassword(pw string) error {
+	trimmed := strings.TrimSpace(pw)
+	lower := strings.ToLower(trimmed)
+	if trimmed == "" {
+		return errors.New("database password is empty; set a unique random POSTGRES_PASSWORD in .env")
+	}
+	switch lower {
+	case "changeme", "change_me", "change-me", "password", "postgres", "admin", "secret", "example":
+		return errors.New("database password is a known placeholder; set a unique random POSTGRES_PASSWORD in .env")
+	}
+	if strings.HasPrefix(lower, "replace-with-") || strings.HasPrefix(lower, "your-") {
+		return errors.New("database password is a placeholder; set a unique random POSTGRES_PASSWORD in .env")
+	}
+	return nil
+}
+
 // runApp runs the whole app until ctx is cancelled. The Windows service calls it too.
 func runApp(ctx context.Context) {
 	dsn := env("DATABASE_URL", "postgres://openmanage:openmanage@localhost:5432/openmanage?sslmode=disable")
@@ -767,6 +785,18 @@ func runApp(ctx context.Context) {
 	defer stopBundled() // registered before pool.Close, so it runs after it
 	if bundledConn != "" {
 		dsn = bundledConn
+	}
+	if bundledConn == "" {
+		if cfg, cfgErr := pgxpool.ParseConfig(dsn); cfgErr == nil {
+			if pwErr := validateDatabasePassword(cfg.ConnConfig.Password); pwErr != nil {
+				log.Fatalf("database configuration: %v", pwErr)
+			}
+		}
+		if envPW, ok := os.LookupEnv("POSTGRES_PASSWORD"); ok {
+			if pwErr := validateDatabasePassword(envPW); pwErr != nil {
+				log.Fatalf("database configuration: %v", pwErr)
+			}
+		}
 	}
 	var pool *pgxpool.Pool
 	var err error

@@ -176,3 +176,34 @@ func TestDatabaseConfigAcceptsReservedCharactersInPGPassword(t *testing.T) {
 		t.Fatalf("password mismatch: got %q, want %q", got, want)
 	}
 }
+
+func TestValidateDatabasePassword(t *testing.T) {
+	t.Parallel()
+	for _, bad := range []string{
+		"",
+		"   ",
+		"changeme",
+		"CHANGE_ME",
+		"change-me",
+		"password",
+		"Password",
+		"postgres",
+		"admin",
+		"secret",
+		"replace-with-a-random-password",
+		"your-db-password",
+	} {
+		if err := validateDatabasePassword(bad); err == nil {
+			t.Errorf("validateDatabasePassword(%q) = nil, want error", bad)
+		}
+	}
+	for _, ok := range []string{
+		"ci-only-not-a-secret",
+		"lab-db-password",
+		"K9v#2pL!8xQz7mR4wN",
+	} {
+		if err := validateDatabasePassword(ok); err != nil {
+			t.Errorf("validateDatabasePassword(%q) = %v, want nil", ok, err)
+		}
+	}
+}
