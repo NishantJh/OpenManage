@@ -41,6 +41,9 @@ var webFS embed.FS
 type app struct {
 	db           *pgxpool.Pool
 	secureCookie bool
+	// keyErr is set at startup when the configured encryption key cannot open a sealed row.
+	// The health endpoint reports degraded so a wrong key is not mistaken for a healthy app.
+	keyErr error
 	// installStep runs one recorded package install; tests replace it. Nil means the real one.
 	installStep func(id int64)
 	// snapshotRetry holds back scheduled snapshots of devices that just failed.
@@ -813,6 +816,14 @@ func runApp(ctx context.Context) {
 
 	trustedProxies = parseTrustedProxies(env("OPENMANAGE_TRUSTED_PROXY", ""))
 	a := &app{db: pool, secureCookie: strings.EqualFold(env("OPENMANAGE_COOKIE_SECURE", "false"), "true"), guestBot: newGuestBotManager()}
+	// A wrong key must not look healthy until the first read fails. Open one sealed row now
+	// and report the problem in the log and on the health endpoint.
+	if key, keyErr := encryptionKey(); keyErr != nil {
+		log.Printf("encryption key: %v; sealed data is unavailable", keyErr)
+	} else if err := checkSealedKey(ctx, pool, key); err != nil {
+		a.keyErr = err
+		log.Printf("encryption key: %v; sealed data cannot be read with this key", err)
+	}
 	mux := http.NewServeMux()
 	registerRoutes(a, mux.HandleFunc)
 	radiusDone := make(chan struct{})
@@ -1160,6 +1171,10 @@ func (a *app) logout(w http.ResponseWriter, r *http.Request) {
 func (a *app) health(w http.ResponseWriter, r *http.Request) {
 	if err := a.db.Ping(r.Context()); err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "degraded", "database": "unavailable"})
+		return
+	}
+	if a.keyErr != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "degraded", "database": "ok", "encryption_key": "unreadable"})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "database": "ok"})

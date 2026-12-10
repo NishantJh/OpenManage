@@ -15,7 +15,7 @@ Add OpenWrt devices, see their health, and run named maintenance actions. Each d
 
 ## How to use it
 
-1. Press **Add a device** and enter the device address.
+1. Press **Add a device** and enter the device address. If the address is already added, the address field says so once. Press Escape to dismiss the leave prompt and stay in the wizard.
 2. Check the host key fingerprint shown in step 2, then confirm it.
 3. Enter the root password. A fresh device has no password. The wizard then offers to set one and shows it once.
 4. For a new access point, the wizard tells you where to paste the lines in the device web page, and searches for the device after you plug it in.

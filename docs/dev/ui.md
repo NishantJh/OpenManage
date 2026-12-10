@@ -90,7 +90,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Device | `/devices/:id` | Overview, Settings, Backups, Firmware (`updates`). Status and Tools are hidden in Simple |
 | Map | `/floor-plan` | Floors shown as tabs in the page header |
 | Usage | `/usage` | One page |
-| Wi-Fi | `/wifi` | Networks, Clients, Roaming, Channels |
+| Wi-Fi | `/wifi` | Networks, Clients, Roaming, Channels, Wi-Fi users (RADIUS, administrators) |
 | Port forwarding | `/port-forwarding` | Open a port card, list of forwards |
 | Guest Wi-Fi | `/guest-wifi` | One page |
 | Addresses | `/addresses` | One page with tabs |

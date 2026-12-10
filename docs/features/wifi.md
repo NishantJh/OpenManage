@@ -9,7 +9,8 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
   - **Clients**: the Wi-Fi clients connected now.
   - **Roaming**: the **Roaming advisor**, the **Roaming check**, the **Roaming profile** and the **Learned roaming settings** card.
   - **Channels**: the **Auto channel** card.
-- **More checks** on the **Networks** tab (administrators): best-practice checks and the advanced Wi-Fi sign-in (RADIUS).
+  - **Wi-Fi users**: the advanced Wi-Fi sign-in (RADIUS), with **Add Wi-Fi user**. Administrators only.
+- **More checks** on the **Networks** tab (administrators): best-practice checks.
 - The floor plan is on the [Map](map.md) page.
 
 ## How to use it

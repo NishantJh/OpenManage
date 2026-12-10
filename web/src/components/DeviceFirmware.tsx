@@ -289,7 +289,7 @@ export default function DeviceFirmware({
             : !stock && canRead && !settings?.build_server_enabled
               ? {
                   tone: "info" as const,
-                  text: "Turn on the build server in Extra packages (Updates) to compare this device with the official image. Until then these lists come from the device's own image copy and can include packages that were installed and removed separately.",
+                  text: "Turn on the build server in the update plan above to compare this device with the official image. Until then these lists come from the device's own image copy and can include packages that were installed and removed separately.",
                 }
               : null;
 

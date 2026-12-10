@@ -53,6 +53,11 @@ export function FlowShell({
     [leaving, setLeaving] = useState(false);
   function requestClose() {
     if (!onClose) return;
+    if (leaving) {
+      // A second Escape (or close) dismisses the prompt and stays in the flow.
+      setLeaving(false);
+      return;
+    }
     if (dirty) setLeaving(true);
     else onClose();
   }

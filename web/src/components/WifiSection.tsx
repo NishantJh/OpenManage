@@ -207,7 +207,7 @@ export default function WifiSection({
     <div className="audit-section">
       <details
         className="advanced-block"
-        open={adv ?? Boolean(status?.enabled)}
+        open={adv ?? true}
         onToggle={(e) => setAdv(e.currentTarget.open)}
       >
         <summary>
