@@ -94,7 +94,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Port forwarding | `/port-forwarding` | Open a port card, list of forwards |
 | Guest Wi-Fi | `/guest-wifi` | One page |
 | Addresses | `/addresses` | One page with tabs |
-| Connections | `/network` | Picture |
+| Connections | `/network` | Picture (Topology and Infrastructure views stay synced via store-only reads) |
 | Connections | `/network/plan` | VLAN plan |
 | Connections | `/network/path-test` | Path test. Expert only (direct URL works in Simple with a notice) |
 | Updates | `/firmware` | Firmware |
