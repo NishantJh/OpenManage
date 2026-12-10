@@ -110,7 +110,7 @@ For an AP the app reaches only over Wi-Fi (`mesh_nocable.go`). The request lists
 
 - Preflight: at least one selected AP keeps its cable; stored signal known and at least -75 dBm.
 - Order: STP on every node, no-cable first. Each node is armed with its own 5-minute rpcd rollback timer, nothing confirmed. Each is read back over a fresh connection (reconnect up to 120 s), and every node must show a mesh peer with frames. Then cabled nodes are confirmed, then no-cable nodes.
-- A failure before the first confirm rolls back everything, actively or by the AP's own timer. A confirm failing after all passed rolls back unconfirmed nodes and undoes confirmed cabled nodes. A confirmed no-cable node keeps the link and is reported. Cable mode stays the default.
+- A failure before the first confirm rolls back everything, actively or by the AP's own timer. A confirm failing after all passed rolls back unconfirmed nodes and undoes confirmed cabled nodes. A confirmed no-cable node keeps the link and is reported. Cable mode stays the default. No stored signal: `meshNoSignalReason` names access points whose radios are all disabled in the stored config, else tells the user to refresh or use cable mode. Node pill states (`meshNodeLinkState`): Not linked, No wireless peer yet (section set, 0 peers), Linked.
 
 ## 12 Mesh groups (MJ1)
 
