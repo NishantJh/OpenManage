@@ -21,12 +21,38 @@ export type DeviceStatusRoute = {
   metric?: number;
   line: string;
 };
+export type DeviceService = {
+  name: string;
+  enabled: boolean;
+  running: boolean;
+  active?: boolean;
+  stop_only?: boolean;
+  locked: boolean;
+};
+export type DeviceServiceAction = "start" | "stop" | "restart" | "enable" | "disable";
 export type DeviceStatusSnapshot = {
   read_at: string;
   routes: DeviceStatusRoute[];
   connections: { used: number; max: number };
   counters: string[];
   processes: { total: number; rows: string[] };
+  services: DeviceService[];
+  wireguard?: DeviceWireGuard;
+};
+export type DeviceWireGuard = {
+  checked: boolean;
+  installed: boolean;
+  tunnels: { name: string; public_key: string; listen_port: number }[];
+  peers: {
+    tunnel: string;
+    public_key: string;
+    endpoint: string;
+    allowed_ips: string;
+    last_handshake: number;
+    received: number;
+    sent: number;
+    keepalive: number;
+  }[];
 };
 export type DeviceLogLine = { text: string };
 export type DeviceLogs = {
@@ -80,6 +106,36 @@ export type HealthDetail = {
   tmp?: HealthStorage;
   services?: { name: string; running: boolean }[];
   warnings?: string[];
+};
+export type NetFinding = {
+  id: string;
+  severity: "ok" | "info" | "warn" | "bad";
+  title: string;
+  fix?: string;
+};
+export type NetPing = { sent: boolean; loss_pct: number; avg_ms?: number };
+export type HealthNet = {
+  checked_at: string;
+  findings: NetFinding[] | null;
+  wan_iface?: string;
+  wan_proto?: string;
+  wan_up: boolean;
+  wan_uptime_s?: number;
+  wan_addr?: string;
+  wan_private?: boolean;
+  wan_ipv6?: boolean;
+  ip_changes_7d: number;
+  gateway?: string;
+  gateway_ping: NetPing;
+  internet_ping: NetPing;
+  ipv6_ping: NetPing;
+  dns?: { server: string; name: string; ok: boolean; ms: number }[];
+  dnssec: "off" | "ok" | "broken" | "unknown";
+  ntp_skew_s?: number;
+  ntp_running?: boolean;
+  uptime_s?: number;
+  reboots_24h: number;
+  reboots_7d: number;
 };
 export type HealthResponse = {
   device_id: string;
@@ -226,6 +282,8 @@ export type CatalogSection = {
   can_delete: boolean;
   ordered: boolean;
   title_from: string;
+  name_label?: string;
+  name_help?: string;
   level: string;
   owner_link?: OwnerLink;
   options: CatalogOption[];
@@ -260,11 +318,15 @@ export type ConfigBatchItem = {
   created_section?: string;
   default_route?: boolean;
   management?: boolean;
+  management_path?: boolean;
   address_change?: boolean;
 };
 export type ConfigChangeBatchRecord = ConfigChangeRecord & {
   changes: ConfigBatchItem[];
   disruption_acknowledged?: boolean;
+  /** Plain reasons the batch touches the management path or makes devices reconnect (preview only). */
+  impact?: string[];
+  clients_reconnect?: boolean;
   undo_of?: number;
   can_undo?: boolean;
 };
@@ -1870,6 +1932,13 @@ export type NetworkDevice = {
   uplink_port: string;
   uplink_local_port: string;
   ports: NetworkPort[];
+  /** Internet ports that are not LAN bridge members. Read-only. */
+  wan_ports?: NetworkPort[];
+  vpn_ifaces?: {
+    name: string;
+    kind: "wireguard" | "tailscale" | "openvpn" | "zerotier";
+    up: boolean;
+  }[];
   vlans: NetworkVLAN[];
   networks: NetworkIface[];
   warnings?: string[];
@@ -1883,6 +1952,16 @@ export type NetworkLink = {
   kind: "wired" | "wifi" | "unknown";
   mac_hint?: string;
   note?: string;
+};
+export type LinkEvent = {
+  device_id: string;
+  device_name: string;
+  port: string;
+  up: boolean;
+  speed_mbps?: number;
+  prev_up: boolean;
+  prev_speed_mbps?: number;
+  at: string;
 };
 export type NetworkTopology = {
   checked_at: string;
@@ -2811,4 +2890,64 @@ export type Vlan2Run = {
   findings: NetworkPlanFinding[];
   /** Only on the ap-guest preview response; shown once, never stored. */
   passphrase?: string;
+};
+
+export type DeviceSSHKey = {
+  fingerprint: string;
+  type: string;
+  comment: string;
+  openmanage: boolean;
+  has_options?: boolean;
+};
+
+export type DeviceAccess = {
+  keys: DeviceSSHKey[];
+  unreadable: number;
+  password_set?: boolean;
+  known: boolean;
+};
+
+export type DevicePasswordResult = {
+  password_set: boolean;
+  password: string;
+  warning?: string;
+};
+
+// L20 Scheduled tasks and Startup (Settings pages "tasks" and "startup").
+export type CronKind = "service" | "script" | "reboot" | "custom";
+export type CronTask = {
+  id: string;
+  schedule: string;
+  command: string;
+  label: string;
+  kind: CronKind;
+  name?: string;
+  action?: string;
+  path?: string;
+  managed_by?: string;
+};
+export type DeviceTasks = {
+  read_at: string;
+  cron: CronTask[];
+  cron_service: { present: boolean; enabled: boolean; running: boolean; clock: string };
+  startup: { exists: boolean; size: number; hash: string };
+  scripts: string[];
+  // set only by a live read
+  cron_raw?: string;
+  cron_hash?: string;
+};
+export type CronChange = {
+  op: "add" | "update" | "delete" | "raw";
+  id?: string;
+  schedule?: string;
+  kind?: CronKind;
+  name?: string;
+  action?: string;
+  path?: string;
+  command?: string;
+  label?: string;
+  raw?: string;
+  expect_hash?: string;
+  confirm_name?: string;
+  ack_risks?: boolean;
 };

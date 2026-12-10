@@ -670,6 +670,13 @@ func (a *app) previewSecretChange(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid secret change request")
 		return
 	}
+	a.createSecretPreview(w, r, deviceID, in, nil)
+}
+
+// createSecretPreview seals one secret change for preview and writes the response. extra is
+// merged into the response (the WireGuard key route adds the public key). The value is never
+// returned.
+func (a *app) createSecretPreview(w http.ResponseWriter, r *http.Request, deviceID string, in secretChangePreviewRequest, extra map[string]any) {
 	in.Config = strings.TrimSpace(in.Config)
 	in.Section = strings.TrimSpace(in.Section)
 	in.Option = strings.TrimSpace(in.Option)
@@ -738,7 +745,7 @@ func (a *app) previewSecretChange(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not prepare the change")
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{
+	resp := map[string]any{
 		"change": secretChangeView{
 			ID:        id,
 			DeviceID:  deviceID,
@@ -750,7 +757,11 @@ func (a *app) previewSecretChange(w http.ResponseWriter, r *http.Request) {
 			CreatedAt: created,
 		},
 		"acknowledge_disconnect_required": disconnect,
-	})
+	}
+	for k, v := range extra {
+		resp[k] = v
+	}
+	writeJSON(w, http.StatusCreated, resp)
 }
 
 func (a *app) applySecretChange(w http.ResponseWriter, r *http.Request) {

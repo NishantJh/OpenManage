@@ -3,7 +3,11 @@ import type { Device, DeviceBackup, SetupRunRecord } from "../../types";
 import { Button, Callout, SubSteps } from "../ui";
 import type { SubStepState } from "../ui";
 import RestoreModal from "../RestoreModal";
-import { routerSetupResultState, type WanCheckState } from "./routerSetupHelpers";
+import {
+  routerSetupResultState,
+  setupFailedAtInternet,
+  type WanCheckState,
+} from "./routerSetupHelpers";
 
 function stepState(status: string): SubStepState {
   if (status === "ok") return "done";
@@ -44,6 +48,9 @@ export default function RouterSetupStep7Result({
 }) {
   const result = routerSetupResultState(run, wanCheck);
   const [showSteps] = useState(true);
+  const failedStage = run?.stages?.find((st) => st.status === "failed");
+  // WAN actions fit only a failed internet step, or a finished run whose internet check failed.
+  const wanFailed = setupFailedAtInternet(run);
   const verdict = wanCheck.phase === "done" ? wanCheck.run.verdict : undefined;
   const steps =
     wanCheck.phase === "running" || wanCheck.phase === "done" ? (wanCheck.run?.steps ?? []) : [];
@@ -77,11 +84,20 @@ export default function RouterSetupStep7Result({
 
       {result === "failed" && (
         <Callout tone="error" title="Setup did not finish">
+          {failedStage && (
+            <p>
+              Step “{failedStage.name}” failed
+              {failedStage.detail ? `: ${failedStage.detail}` : "."}
+            </p>
+          )}
           <p>{run?.detail || "Setup stopped before finishing."}</p>
+          {failedStage && wanFailed && (
+            <p>Your provider login may need fixing, or the connection may need more time.</p>
+          )}
         </Callout>
       )}
 
-      {showSteps && steps.length > 0 && (
+      {showSteps && wanFailed && steps.length > 0 && (
         <div className="router-setup-box">
           <h3>Internet check</h3>
           <SubSteps
@@ -101,15 +117,19 @@ export default function RouterSetupStep7Result({
           <Button variant="ghost" onClick={onStartOver}>
             Set up again
           </Button>
-          <Button variant="secondary" onClick={onCheckLogin}>
-            Check the login
-          </Button>
+          {wanFailed && (
+            <Button variant="secondary" onClick={onCheckLogin}>
+              Check the login
+            </Button>
+          )}
           <Button variant="danger" busy={restoreLookupBusy} onClick={onStartRestore}>
             Put the old settings back
           </Button>
-          <Button variant="primary" onClick={onCheckInternet}>
-            Check internet again
-          </Button>
+          {wanFailed && (
+            <Button variant="primary" onClick={onCheckInternet}>
+              Check internet again
+            </Button>
+          )}
         </div>
       ) : (
         <div className="modal-actions">

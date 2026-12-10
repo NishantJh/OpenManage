@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 import { apiJSON } from "./api";
 import { setPlainErrors } from "./plainError";
@@ -57,29 +65,29 @@ export function useUIPrefs() {
     };
   }, []);
 
-  const save = useCallback(
-    async (patch: Partial<UIPrefs>) => {
-      const previous = prefs;
-      setBusy(true);
-      setError("");
-      setPrefs((cur) => ({ ...cur, ...patch }));
-      try {
-        const saved = await apiJSON<UIPrefs>(
-          "/api/preferences/ui",
-          "PUT",
-          patch,
-          "Could not save preferences",
-        );
-        setPrefs(normalize(saved));
-      } catch (e) {
-        setPrefs(previous);
-        setError(e instanceof Error ? e.message : "Could not save preferences");
-      } finally {
-        setBusy(false);
-      }
-    },
-    [prefs],
-  );
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+
+  const save = useCallback(async (patch: Partial<UIPrefs>) => {
+    const previous = prefsRef.current;
+    setBusy(true);
+    setError("");
+    setPrefs((cur) => ({ ...cur, ...patch }));
+    try {
+      const saved = await apiJSON<UIPrefs>(
+        "/api/preferences/ui",
+        "PUT",
+        patch,
+        "Could not save preferences",
+      );
+      setPrefs(normalize(saved));
+    } catch (e) {
+      setPrefs(previous);
+      setError(e instanceof Error ? e.message : "Could not save preferences");
+    } finally {
+      setBusy(false);
+    }
+  }, []);
 
   const setSimple = useCallback(
     async (next: boolean) => {
@@ -90,18 +98,20 @@ export function useUIPrefs() {
 
   const togglePin = useCallback(
     async (id: string) => {
-      await save({ pins: withUnique(prefs.pins, id, !prefs.pins.includes(id)) });
+      const cur = prefsRef.current.pins;
+      await save({ pins: withUnique(cur, id, !cur.includes(id)) });
     },
-    [prefs.pins, save],
+    [save],
   );
 
   const toggleHomeHidden = useCallback(
     async (id: string) => {
+      const cur = prefsRef.current.home_hidden;
       await save({
-        home_hidden: withUnique(prefs.home_hidden, id, !prefs.home_hidden.includes(id)),
+        home_hidden: withUnique(cur, id, !cur.includes(id)),
       });
     },
-    [prefs.home_hidden, save],
+    [save],
   );
 
   const setHomeOrder = useCallback(
@@ -113,23 +123,38 @@ export function useUIPrefs() {
 
   const setTableCols = useCallback(
     async (table: string, columns: string[]) => {
-      await save({ table_cols: { ...prefs.table_cols, [table]: columns } });
+      await save({ table_cols: { ...prefsRef.current.table_cols, [table]: columns } });
     },
-    [prefs.table_cols, save],
+    [save],
   );
 
-  return {
-    prefs,
-    simple: prefs.simple_mode,
-    setSimple,
-    busy,
-    error,
-    togglePin,
-    isPinned: (id: string) => prefs.pins.includes(id),
-    toggleHomeHidden,
-    setHomeOrder,
-    setTableCols,
-  };
+  const isPinned = useCallback((id: string) => prefs.pins.includes(id), [prefs.pins]);
+
+  return useMemo(
+    () => ({
+      prefs,
+      simple: prefs.simple_mode,
+      setSimple,
+      busy,
+      error,
+      togglePin,
+      isPinned,
+      toggleHomeHidden,
+      setHomeOrder,
+      setTableCols,
+    }),
+    [
+      prefs,
+      setSimple,
+      busy,
+      error,
+      togglePin,
+      isPinned,
+      toggleHomeHidden,
+      setHomeOrder,
+      setTableCols,
+    ],
+  );
 }
 
 export type UIPrefsController = ReturnType<typeof useUIPrefs>;

@@ -468,6 +468,43 @@ func (a *app) meshGroupDeviceNames(ctx context.Context, ids []string) map[string
 	return out
 }
 
+// meshCapableSQL matches devices that can be a mesh node: an access point, or a router that
+// reports at least one Wi-Fi radio. A router with no radio cannot take part. Table alias d.
+const meshCapableSQL = `(d.role IN ('ap','access_point') OR (d.role = 'router' AND EXISTS (
+	SELECT 1 FROM device_records r WHERE r.device_id = d.id AND r.category = 'wifi' AND r.entity = 'radio')))`
+
+// withoutRouters drops routers that report no Wi-Fi radio. A router with radios is a valid
+// mesh node; one without radios must not be listed as a member.
+func (a *app) withoutRouters(ctx context.Context, ids []string) []string {
+	if len(ids) == 0 {
+		return ids
+	}
+	rows, err := a.db.Query(ctx, `SELECT d.id::text FROM devices d WHERE d.id = ANY($1::uuid[]) AND d.role = 'router' AND NOT EXISTS (
+		SELECT 1 FROM device_records r WHERE r.device_id = d.id AND r.category = 'wifi' AND r.entity = 'radio')`, ids)
+	if err != nil {
+		return ids
+	}
+	defer rows.Close()
+	routers := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil {
+			routers[id] = true
+		}
+	}
+	return filterMeshIDs(ids, routers)
+}
+
+func filterMeshIDs(ids []string, drop map[string]bool) []string {
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if !drop[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 // meshGroupMembersFromLinks builds member rows for a derived group. A member with a stored
 // wireless backhaul is wifi with its parent; every other member is wired.
 func (a *app) meshGroupMembersFromLinks(ctx context.Context, ids []string, names map[string]string) []meshGroupMemberView {
@@ -517,6 +554,7 @@ func (a *app) deriveMeshGroups(ctx context.Context) ([]meshGroupView, error) {
 				names[e.DeviceID] = e.DeviceName
 			}
 		}
+		ids = a.withoutRouters(ctx, ids)
 		if len(ids) < 2 {
 			continue
 		}
@@ -537,6 +575,7 @@ func (a *app) deriveMeshGroups(ctx context.Context) ([]meshGroupView, error) {
 		return nil, err
 	}
 	for _, comp := range meshLinkComponents(links) {
+		comp = a.withoutRouters(ctx, comp)
 		if len(comp) < 2 || meshGroupSubset(comp, out) {
 			continue
 		}
@@ -601,15 +640,16 @@ func (a *app) meshGroupPlanFor(ctx context.Context, req meshGroupPlanRequest) (m
 		return meshGroupPlan{}, errBadMeshGroup
 	}
 	var role string
-	if err := a.db.QueryRow(ctx, `SELECT role FROM devices WHERE id=$1`, deviceID).Scan(&role); err != nil {
+	var capable bool
+	if err := a.db.QueryRow(ctx, `SELECT d.role, `+meshCapableSQL+` FROM devices d WHERE d.id=$1`, deviceID).Scan(&role, &capable); err != nil {
 		if err == pgx.ErrNoRows {
 			return meshGroupPlan{}, errBadMeshGroup
 		}
 		return meshGroupPlan{}, err
 	}
-	if role != "ap" && role != "access_point" {
+	if !capable {
 		return meshGroupPlan{DeviceID: deviceID, Mode: mode, Backhaul: backhaul,
-			Steps: []meshGroupStep{}, Blockers: []string{"Only access points can join a mesh."}, Warnings: []string{}}, nil
+			Steps: []meshGroupStep{}, Blockers: []string{"Only access points, or routers with Wi-Fi radios, can join a mesh."}, Warnings: []string{}}, nil
 	}
 	nodes, err := a.meshNodes(ctx)
 	if err != nil {

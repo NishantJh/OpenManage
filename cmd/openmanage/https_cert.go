@@ -457,21 +457,16 @@ func (a *app) applyDeviceHTTPSCert(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, vMsg)
 		return
 	}
-	tx, err := a.db.Begin(r.Context())
-	if err != nil {
+	releaseOp, busyMsg, bErr := claimDirectOp(r.Context(), a.db, id, "https_cert")
+	if bErr != nil {
 		writeError(w, http.StatusInternalServerError, "could not lock device")
 		return
 	}
-	if busyMsg, bErr := claimDevice(r.Context(), tx, id, nil); bErr != nil {
-		_ = tx.Rollback(r.Context())
-		writeError(w, http.StatusInternalServerError, "could not lock device")
-		return
-	} else if busyMsg != "" {
-		_ = tx.Rollback(r.Context())
+	if busyMsg != "" {
 		writeError(w, http.StatusConflict, busyMsg)
 		return
 	}
-	_ = tx.Rollback(r.Context())
+	defer releaseOp()
 
 	if _, fail := a.captureBackup(r.Context(), id, user.ID); fail != nil {
 		writeError(w, fail.status, "pinned backup failed before certificate change: "+fail.msg)

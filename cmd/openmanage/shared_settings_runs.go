@@ -184,7 +184,7 @@ func (a *app) previewSharedSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	var in sharedPreviewRequest
 	if r.ContentLength != 0 {
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		if err := decodeJSONBody(w, r, 64<<10, &in); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid preview request")
 			return
 		}
@@ -356,7 +356,7 @@ func (a *app) applySharedSettings(w http.ResponseWriter, r *http.Request) {
 		AcknowledgeDisruption bool `json:"acknowledge_disruption"`
 	}
 	if r.ContentLength != 0 {
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		if err := decodeJSONBody(w, r, 4<<10, &in); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid shared settings request")
 			return
 		}

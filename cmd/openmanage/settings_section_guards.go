@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/NishantJh/OpenManage/cmd/openmanage/settingscatalog"
 	"net"
 	"strconv"
 	"strings"
@@ -182,6 +183,9 @@ func routeCoversManagement(address, target, netmask string) bool {
 // routeReplacesDefault reports whether an added or edited route takes over the default
 // route, which needs the typed device name before it is applied.
 func routeReplacesDefault(sectionType string, vals map[string]string) bool {
+	if settingscatalog.IsWireGuardPeerType(sectionType) {
+		return settingscatalog.WGReplacesDefaultRoute(vals)
+	}
 	if sectionType != "route" && sectionType != "route6" {
 		return false
 	}

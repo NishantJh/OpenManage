@@ -46,7 +46,33 @@ export const nice = (v: string) => friendly[v] ?? v;
 
 // niceValue is the plain value for one option. "none" means "open, no password" only for
 // Wi-Fi encryption; on other options (SQM link layer) it is simply "None".
+// Options whose 0/1 is a switch. Anything else keeps its number (metric, keep-alive).
+const switchOptions = new Set([
+  "enabled",
+  "enable_upnp",
+  "enable_natpmp",
+  "log_output",
+  "secure_mode",
+  "use_stun",
+  "route_allowed_ips",
+  "masq",
+  "mtu_fix",
+  "drop_invalid",
+  "syn_flood",
+  "synflood_protect",
+  "peerdns",
+  "defaultroute",
+  "force",
+  "ipv6",
+  "delegate",
+  "default",
+]);
+
 export function niceValue(option: string, value: string): string {
+  if (option === "disabled" && (value === "0" || value === "1"))
+    return value === "1" ? "Yes" : "No";
+  if (switchOptions.has(option) && (value === "0" || value === "1"))
+    return value === "1" ? "On" : "Off";
   if (value === "none") return option === "encryption" ? "Open (no password)" : "None";
   return nice(value);
 }
@@ -168,8 +194,23 @@ export function formatFieldValue(
   return niceValue(field.option, value);
 }
 
+// A catalog field names its section by position (@dropbear[0]), but a device may name that
+// section (dropbear.main on OpenWrt 25.12). UCI counts every section of the type, named ones
+// included, so @type[n] is the n-th section of that type in package order.
+export function sectionForField(
+  settings: DeviceSettings | null,
+  field: Pick<SettingField, "config" | "section">,
+) {
+  const sections = settings?.packages[field.config]?.sections ?? [];
+  const exact = sections.find((s) => s.name === field.section);
+  if (exact) return exact;
+  const m = /^@([A-Za-z0-9_-]+)\[(\d+)\]$/.exec(field.section);
+  if (!m) return undefined;
+  return sections.filter((s) => s.type === m[1])[Number(m[2])];
+}
+
 export function fieldValue(settings: DeviceSettings | null, field: SettingField): string {
-  const section = settings?.packages[field.config]?.sections.find((s) => s.name === field.section);
+  const section = sectionForField(settings, field);
   if (!section) return "Not on this device";
   const option = section.options.find((o) => o.name === field.option);
   if (field.secret || option?.secret) return "Hidden · secret value";
@@ -179,7 +220,7 @@ export function fieldValue(settings: DeviceSettings | null, field: SettingField)
 }
 
 export function rawFieldValue(settings: DeviceSettings, field: SettingField): string | null {
-  const section = settings.packages[field.config]?.sections.find((s) => s.name === field.section);
+  const section = sectionForField(settings, field);
   if (!section) return null;
   const option = section.options.find((o) => o.name === field.option);
   if (option?.secret || field.secret) return null;
@@ -215,7 +256,9 @@ export function isStaleConfigError(err: unknown): boolean {
   ) {
     return false;
   }
-  if (status === 409) return true;
+  // A 409 with its own reason ("a selected setting is not available on this device") is not a
+  // stale page: show that reason. Only a bare 409 or a stale-page message asks for a reload.
+  if (status === 409 && (msg === "" || msg === "conflict")) return true;
   return (
     msg.includes("changed since this page was loaded") ||
     msg.includes("changed on the device") ||
@@ -281,4 +324,99 @@ export function applyProgressSteps(
     { label: "Reachable", state: "todo" },
     { label: "Kept", state: "todo" },
   ];
+}
+
+// Plain nouns for a UCI section type, so a review never shows "cfg03dc81" or "network.interface".
+const sectionNouns: Record<string, string> = {
+  zone: "firewall zone",
+  forwarding: "zone forwarding",
+  redirect: "port forward",
+  rule: "firewall rule",
+  interface: "network",
+  device: "network device",
+  route: "route",
+  route6: "IPv6 route",
+  host: "host",
+  host_entry: "host name",
+  domain: "host name",
+  dnsmasq: "DNS and DHCP server",
+  dhcp: "DHCP pool",
+  "wifi-iface": "Wi-Fi network",
+  "wifi-device": "radio",
+  mount: "mount point",
+  upnpd: "UPnP",
+  service: "dynamic DNS entry",
+  ipset: "IP set",
+  wireguard_wg0: "WireGuard peer",
+};
+
+export function sectionNoun(sectionType: string | undefined): string {
+  if (!sectionType) return "setting";
+  if (sectionType.startsWith("wireguard_")) return "WireGuard peer";
+  return sectionNouns[sectionType] ?? sectionType.replace(/[_-]/g, " ");
+}
+
+// The name a person gave a section, never its generated id.
+export function sectionDisplayName(
+  c: Pick<ConfigBatchItem, "values" | "old_values" | "section_type">,
+): string {
+  const src = { ...(c.values ?? {}), ...(c.old_values ?? {}) };
+  const name = src.name ?? src.ssid ?? src.hostname ?? src.label ?? src.description ?? "";
+  return /^cfg[0-9a-f]{6}$/i.test(name) ? "" : name;
+}
+
+// sectionTitle: "Edit firewall zone “wan”". A verb and a plain noun, no raw id or UCI type.
+export function sectionTitle(
+  c: Pick<ConfigBatchItem, "op" | "values" | "old_values" | "section_type" | "created_section">,
+  past = false,
+): string {
+  const verbs: Record<string, [string, string]> = {
+    add_section: ["Add", "Added"],
+    edit_section: ["Edit", "Edited"],
+    delete_section: ["Delete", "Removed"],
+    reorder: ["Reorder", "Reordered"],
+  };
+  const [now, done] = verbs[c.op ?? ""] ?? ["Change", "Changed"];
+  const noun = c.op === "reorder" ? sectionNoun(c.section_type) + "s" : sectionNoun(c.section_type);
+  const name = c.op === "reorder" ? "" : sectionDisplayName(c);
+  return `${past ? done : now} ${noun}${name ? ` “${name}”` : ""}`;
+}
+
+function optionName(key: string): string {
+  const text = key.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function plainOptionValue(key: string, value: string | undefined): string {
+  if (value === undefined || value === "") return "(not set)";
+  const flag = key === "disabled" ? ["No", "Yes"] : ["Off", "On"];
+  if (value === "0") return flag[0];
+  if (value === "1") return flag[1];
+  return nice(value.replace(/\n/g, " ").replace(/,/g, " ").replace(/\s+/g, " ").trim());
+}
+
+// changedOptions lists only the options an edit changes, as "Name: old → new". Untouched
+// options, defaults the dialog resends and a comma versus space list are not shown.
+export function changedOptions(c: Pick<ConfigBatchItem, "op" | "values" | "old_values">): string[] {
+  const hide = (k: string) => k === "name" && c.op !== "add_section";
+  if (c.op === "edit_section") {
+    const oldV = c.old_values ?? {};
+    const newV = c.values ?? {};
+    const out: string[] = [];
+    for (const k of Object.keys(newV).sort()) {
+      if (hide(k)) continue;
+      const before = plainOptionValue(k, oldV[k]);
+      const after = plainOptionValue(k, newV[k]);
+      if (before !== after) out.push(`${optionName(k)}: ${before} → ${after}`);
+    }
+    return out;
+  }
+  if (c.op === "add_section" || c.op === "delete_section") {
+    const v = c.values ?? {};
+    return Object.keys(v)
+      .sort()
+      .filter((k) => !hide(k) && v[k] !== "")
+      .map((k) => `${optionName(k)}: ${plainOptionValue(k, v[k])}`);
+  }
+  return [];
 }

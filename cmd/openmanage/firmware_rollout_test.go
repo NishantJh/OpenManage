@@ -180,3 +180,27 @@ func TestFirmwareRolloutDraftRequiresStoredInventory(t *testing.T) {
 		t.Fatalf("failed draft left %d campaign rows", count)
 	}
 }
+
+func TestFirmwareRolloutDraftRefusesSnapshotDevice(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	a := &app{db: db}
+	ctx := context.Background()
+	deviceID, userID := seedDeviceAndUser(t, db)
+	manifest := firmwareManifest{Release: "SNAPSHOT", Revision: "r1", Target: "x86/64", Arch: "x86_64", BoardName: "generic", Model: "OpenWrt x86", PackageManager: "apk", Packages: []firmwarePackage{}, UserInstalled: []string{}, RemovedDefaults: []string{}}
+	encoded, _ := json.Marshal(manifest)
+	if _, err := db.Exec(ctx, `INSERT INTO firmware_inventories(device_id,digest,manifest) VALUES($1,$2,$3)`, deviceID, strings.Repeat("a", 64), encoded); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"version":"25.12.2","canary_device_id":"`+deviceID+`"}`))
+	req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: userID, Role: "admin"}))
+	rec := httptest.NewRecorder()
+	a.createFirmwareRollout(rec, req)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "snapshot") {
+		t.Fatalf("snapshot device: %d %s", rec.Code, rec.Body)
+	}
+	var count int
+	_ = db.QueryRow(ctx, `SELECT count(*) FROM firmware_rollouts`).Scan(&count)
+	if count != 0 {
+		t.Fatalf("draft left %d rows", count)
+	}
+}

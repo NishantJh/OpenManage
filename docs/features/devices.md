@@ -6,7 +6,10 @@ Add OpenWrt devices, see their health, and run named maintenance actions. Each d
 
 - **Devices** in the sidebar. The **Add a device** button is also on **Home** and in the command palette.
 - The device page has the tabs **Overview**, **Settings**, **Status**, **Tools**, **Backups** and **Firmware**.
-- **Tools**: **Find this device** and the maintenance actions, such as reboot.
+- **Status > Services** lists the programs the device starts at boot. Administrators can start, stop, restart, and turn each one on or off at boot. Network and SSH cannot be stopped here, and the firewall cannot be stopped, so a click cannot lock you out. The list is read when you press **Read now**; each change is read back from the device, and the read repeats for a few seconds until the state matches what you asked. A service with no process of its own, such as the firewall, shows **Active** and offers Restart. The Activity page names the service and the action. A line under the table says what a click is doing and that it worked; a stop-only script such as `umount` shows **Stops at shutdown**. On a narrow screen the table scrolls sideways and says so.
+- **Settings > Scheduled tasks** lists what the device does on a timer. Press **Read now**, then **Add a task**: pick what to do (restart or start a service, run a script found on the device, restart the device), pick when (every few minutes, hourly, daily, on chosen weekdays, monthly), and save. Times follow the device's clock, shown on the page. Scripts must be executable files in `/root`, `/usr/local/bin`, `/etc/scripts` or `/opt`. In Expert mode you can also run a custom command and edit the whole list as text; both need the device name typed, and a command that could lock you out needs a second tick. Tasks made by the Wi-Fi schedule are shown but cannot be changed here. The device keeps a copy of the old list and OpenManage puts it back if a change is not saved correctly. Activity names each change.
+- **Settings > Startup** (Expert) shows which services start at boot, with a button to turn each on or off, and the **startup script** (`/etc/rc.local`), commands that run once at the end of every boot. Editing it needs the device name typed; the device checks the syntax first and keeps the old script as a backup. A command that never finishes stops the device finishing its start-up, so end long commands with `&`. A change takes effect at the next restart.
+- **Tools**: **Find this device** (blinks the status light, only if OpenManage found one) and the maintenance actions, such as reboot and factory reset.
 - **Devices > Checks**: health checks for all devices.
 - **Settings > Schedules**: the **Automatic checks** switch and its interval. It is one switch for all devices.
 
@@ -20,6 +23,10 @@ Add OpenWrt devices, see their health, and run named maintenance actions. Each d
 
 If a check cannot run, the card **Needs you** on Home says which check and why. Press **Retry**.
 
+**Reset a device to factory settings** (administrators): on the device page, Maintenance, **Reset device to factory settings**. It offers an encrypted backup first, warns that the device loses its settings and password and leaves OpenManage, then asks you to tick the erase box, type the device name and re-enter your password. To manage it again, add it with the add-device wizard; it offers to reconnect the old record so the name and backups stay. The audit log notes whether a backup was on file.
+
+**Run check** also tests the internet connection (WAN state, gateway and internet ping), name lookups (own and upstream servers, made-up answers, DNS leaks, DNSSEC when on), the clock and unexpected restarts. Simple mode says what is wrong and how to fix it; Expert shows the numbers. Online devices are re-checked every 15 minutes in the background. Only built-in device tools are used. Targets: the gateway, 1.1.1.1, 9.9.9.9 and the device's own DNS servers.
+
 ## Safety and limits
 
 - The browser never sends a command. The server runs only the named actions it knows.
@@ -28,5 +35,9 @@ If a check cannot run, the card **Needs you** on Home says which check and why. 
 - Alerts go to the destination you choose. See [Notifications](notifications.md).
 - Each change is logged with who made it. The audit trail is kept for 90 days. Roles control who can do what.
 - Clients are never disconnected unless you opt in.
+- **Settings > Startup** reads the device the first time you open it, so the list is not empty. Turning a service on or off at boot shows what it is doing on the button.
+- Fleet settings, Time: choosing a city also sets the zone name on the devices. **Revert to profile** shows a line while it reads the device, until the preview appears.
+- **Settings > Scheduled tasks > Read now** also reads the services, so the Add-task form can offer them. The boot toggle takes a few seconds on small devices because it waits for the device to confirm; the button says what it is doing.
+- **Status** and **Tools** tabs are Expert mode only. In Simple mode a direct link shows a note with **Switch to Expert**. A **Degraded** device says its read-only checks failed; run a check for details.
 
 Design notes: ../dev/device-data.md

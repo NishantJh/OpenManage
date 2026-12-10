@@ -23,6 +23,8 @@ import {
   changeValue,
   formatFieldValue,
   niceLabel,
+  sectionTitle,
+  changedOptions,
   rawFieldValue,
   reviewTitle,
   type ApplyPhase,
@@ -53,6 +55,7 @@ export default function SettingsReviewDrawer({
   drafts,
   sectionOps = [],
   hasDisruptiveChange,
+  reconnectNote = false,
   ackDisruption,
   onAckDisruptionChange,
   needsRouterMoveAck,
@@ -89,6 +92,7 @@ export default function SettingsReviewDrawer({
   drafts: Record<string, string>;
   sectionOps?: PendingSectionOp[];
   hasDisruptiveChange: boolean;
+  reconnectNote?: boolean;
   ackDisruption: boolean;
   onAckDisruptionChange: (v: boolean) => void;
   needsRouterMoveAck: boolean;
@@ -123,7 +127,9 @@ export default function SettingsReviewDrawer({
   // The stored preview knows what the server will ask for, including an undo preview whose
   // items are not in the local basket at all.
   const previewNeedsName = Boolean(
-    preview?.changes.some((c) => c.management || c.address_change || c.default_route),
+    preview?.changes.some(
+      (c) => c.management || c.address_change || c.default_route || c.management_path,
+    ),
   );
   const typedNameRequired = hasAddressChange || defaultRouteChange || previewNeedsName;
   // A DFS batch waits for the radar check; the apply card then shows its own countdown and a
@@ -230,16 +236,12 @@ export default function SettingsReviewDrawer({
               <div className="settings-batch-diff">
                 {preview.changes.map((c, idx) => (
                   <div key={`${c.setting}-${c.section ?? idx}`}>
-                    <b>{niceLabel(c.label)}</b>
+                    <b>{c.op ? sectionTitle(c) : niceLabel(c.label)}</b>
                     {c.op ? (
                       <span className="config-value">
-                        {c.op === "add_section"
-                          ? `Add ${c.section_type ?? "section"}: ${changeValue(c, c.new_value || "(empty)")}`
-                          : c.op === "delete_section"
-                            ? `Delete ${c.section}`
-                            : c.op === "edit_section"
-                              ? `Edit ${c.section}: ${changeValue(c, c.old_value || "(empty)")} → ${changeValue(c, c.new_value || "(empty)")}`
-                              : `Reorder ${c.section_type ?? "sections"} (${c.order?.length ?? 0})`}
+                        {c.op === "reorder"
+                          ? `${c.order?.length ?? 0} items`
+                          : changedOptions(c).join("; ")}
                       </span>
                     ) : (
                       <>
@@ -266,6 +268,24 @@ export default function SettingsReviewDrawer({
                   This moves the device. OpenManage reconnects at the new address before confirming;
                   if it cannot, the rollback timer restores the old address. This batch cannot be
                   undone from history.
+                </div>
+              )}
+              {preview?.impact && preview.impact.length > 0 && (
+                <div className="notice" data-testid="impact-notice">
+                  <b>
+                    {preview.impact.every((line) => /reconnect/i.test(line))
+                      ? "This change makes devices reconnect:"
+                      : "This change touches how OpenManage reaches this device:"}
+                  </b>
+                  <ul>
+                    {preview.impact.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                  Applying arms a 60-second rollback.
+                  {typedNameRequired
+                    ? " It cannot be undone from history. Type the device name to confirm."
+                    : ""}
                 </div>
               )}
               {(defaultRouteChange || preview?.changes.some((c) => c.default_route)) && (
@@ -326,6 +346,12 @@ export default function SettingsReviewDrawer({
                 ))}
               </div>
             </div>
+            {reconnectNote && (
+              <Callout tone="info">
+                These changes make devices on this network reconnect. Tick the box below, then
+                preview again.
+              </Callout>
+            )}
             {hasDisruptiveChange && (
               <Checkbox
                 checked={ackDisruption}

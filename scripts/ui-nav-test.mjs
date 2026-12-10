@@ -91,6 +91,8 @@ try {
     assert.equal((await page.locator("aside nav a.active").allInnerTexts()).length, 1, `${p.label}: one active item`);
     assert.match(await page.locator("aside nav a.active").innerText(), new RegExp(p.section), `${p.label}: active item`);
     if (p.tab || (p.section === "Devices" && !p.direct)) assert.ok(await page.locator(".page-tabs a.on", { hasText: p.label }).count() > 0, `${p.label}: active tab`);
+    // Pages load as separate chunks: wait for the expected headings instead of reading once.
+    for (const h of p.has) await page.locator("h2", { hasText: h }).first().waitFor();
     const hs = await headings();
     for (const h of p.has) assert.ok(hs.includes(h), `${p.label}: missing "${h}"`);
     for (const h of p.absent) assert.ok(!hs.includes(h), `${p.label}: "${h}" belongs to another page`);
@@ -546,7 +548,24 @@ try {
   await mocked.locator("circle.fp-client").first().waitFor();
   const planSvg = mocked.locator("svg.fp-svg"), homeBox = await planSvg.getAttribute("viewBox");
   const living = mocked.getByRole("button", { name: /Living, room. Press Enter to zoom in/ });
-  const openLiving = () => living.click({ position: { x: 12, y: 12 } });
+  // The camera flies for 600 ms. Wait until the viewBox stops changing (10 frames in a row), so a
+  // step never fires Escape, Back or a breadcrumb click in the middle of a fly-in.
+  const settled = () => mocked.evaluate(() => new Promise(resolve => {
+    const box = () => document.querySelector("svg.fp-svg")?.getAttribute("viewBox");
+    let last = box(), still = 0;
+    const tick = () => {
+      const now = box();
+      still = now === last ? still + 1 : 0;
+      last = now;
+      if (still >= 10) resolve(now); else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }));
+  const openLiving = async () => {
+    await living.click({ position: { x: 12, y: 12 } });
+    await mocked.getByRole("button", { name: /Whole home/ }).waitFor();
+    await settled();
+  };
   const dragFrom = await living.boundingBox();
   await mocked.mouse.move(dragFrom.x + 20, dragFrom.y + 20);
   await mocked.mouse.down();

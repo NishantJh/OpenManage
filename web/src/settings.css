@@ -617,6 +617,9 @@
   box-shadow: none;
   border-top: 1px solid var(--line-soft);
 }
+.settings-tech .settings-package + .settings-package {
+  margin-top: var(--page-gap); /* same stack gap as every card stack */
+}
 .settings-tech .settings-package:first-of-type {
   border-top: 0;
 }
@@ -997,4 +1000,35 @@
   align-items: flex-start;
   gap: var(--space-2, 8px);
   min-width: 0;
+}
+
+.settings-summary-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3, 12px);
+  padding: var(--space-1, 4px) 0;
+  min-width: 0;
+}
+.settings-summary-row span {
+  color: var(--muted);
+}
+.settings-summary-row b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+/* Port forwarding: the Open a port card and the forwards list sit in one stack, and nothing may
+   push the page wider than a phone (long names and addresses wrap instead). */
+.port-forwarding-page .ui-card + .ui-card {
+  margin-top: var(--page-gap, var(--stack-gap));
+}
+.port-forwarding-page,
+.settings-fields {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.port-router-row {
+  justify-content: space-between;
 }

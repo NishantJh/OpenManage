@@ -64,6 +64,7 @@ export default function HomeHero({
       aria-label="Network summary"
     >
       <div className="home-hero-text">
+        <h1 className="sr-only">Home</h1>
         {greeting && (
           <div className="home-hero-eye">
             <Sun size={16} /> {greeting}

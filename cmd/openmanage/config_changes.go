@@ -71,6 +71,15 @@ var (
 		op.OutputLimit = dhcpHostsOutputLimit
 		return op
 	}()
+	// opUCIEnsureConfig creates an empty /etc/config/<package> when it is missing, so the first
+	// section of a package the device has never used (fstab without block-mount) can be added.
+	// opUCIConfigExists tells a missing package file from a failed read. Both read the name from
+	// the JSON line and accept only lower-case letters, digits, _ and -. Not in changeOperations:
+	// they are not ubus calls.
+	opUCIEnsureConfig = ubusWriteOperation("uci_ensure_config", "Create empty UCI package",
+		`read -r p && c=$(printf '%s' "$p" | sed -n 's/.*"config":"\([a-z0-9_-]\{1,32\}\)".*/\1/p') && [ -n "$c" ] && { [ -e "/etc/config/$c" ] || : > "/etc/config/$c"; }`)
+	opUCIConfigExists = readOperation("uci_config_exists", "Check UCI package file",
+		`read -r p && c=$(printf '%s' "$p" | sed -n 's/.*"config":"\([a-z0-9_-]\{1,32\}\)".*/\1/p') && [ -n "$c" ] && { [ -e "/etc/config/$c" ] && echo present || echo missing; }`)
 	opUCIGetInterfaces = func() operation {
 		op := ubusWriteOperation("uci_get_interfaces", "Read network interfaces", `read -r p && ubus call uci get "$p"`)
 		op.OutputLimit = dhcpHostsOutputLimit

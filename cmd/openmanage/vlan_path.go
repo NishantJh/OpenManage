@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"sort"
 	"strconv"
@@ -100,6 +101,9 @@ type vlanPathDevicePlan struct {
 	// MoveIfaces are the interfaces on the bare bridge. With filtering turned on they move
 	// to <bridge>.1 for the test, or the device's own address stops answering.
 	MoveIfaces []string
+	// DHCPPins holds, per moved proto=dhcp interface, the MAC and client id to keep so the
+	// DHCP server hands out the same address on <bridge>.1.
+	DHCPPins map[string]map[string]string
 	// RollbackSeconds is how long the device keeps the temporary configuration before it
 	// restores the old one by itself if OpenManage stops.
 	RollbackSeconds int
@@ -313,12 +317,14 @@ func buildVLANPathPreview(devices []vlanPlanInput, vlanID int, apID string, now 
 	if plan.AP.TogglesFiltering {
 		plan.AP.MoveIfaces = bareBridgeInterfaces(ap.Cfg, plan.AP.Bridge)
 	}
+	plan.Router.DHCPPins = vlanPathDHCPPins(router.Cfg, plan.Router.MoveIfaces, router.MAC)
+	plan.AP.DHCPPins = vlanPathDHCPPins(ap.Cfg, plan.AP.MoveIfaces, ap.MAC)
 	for _, d := range []struct {
 		id, name string
 		on       bool
 	}{{router.ID, router.Name, plan.Router.TogglesFiltering}, {ap.ID, ap.Name, plan.AP.TogglesFiltering}} {
 		if d.on {
-			add("warning", "lan_drop", d.id, d.name, "VLAN filtering is off on this device. The test turns it on and moves the device's address from its bare bridge to <bridge>.1 (same address), and puts both back at rollback. The address does not answer for a few seconds each time. Run it only when that is acceptable.")
+			add("warning", "lan_drop", d.id, d.name, "VLAN filtering is off on this device. The test turns it on and moves the device's address from its bare bridge to <bridge>.1 (same address; a device that gets its address by DHCP keeps its lease because its MAC and client id are pinned), and puts both back at rollback. The address does not answer for a few seconds each time. Run it only when that is acceptable.")
 		}
 	}
 	plan.Router.Changes = tempVLANChanges(router.Cfg, plan.Router, vlanID)
@@ -421,6 +427,42 @@ func vlanPortModesCompatible(netInfo networkConfigInfo) bool {
 	return netInfo.Bridge != "" && !netInfo.Swconfig && len(netInfo.BridgePorts) > 0
 }
 
+// vlanPathDHCPPins returns the MAC and client id to pin on each moved interface that gets
+// its address by DHCP. Without it the new <bridge>.1 device asks as a new client and the
+// server may offer another address, so the test would ping a dead address.
+func vlanPathMoveValues(d vlanPathDevicePlan, sec string) map[string]any {
+	vals := map[string]any{"device": d.Bridge + ".1"}
+	for k, v := range d.DHCPPins[sec] {
+		vals[k] = v
+	}
+	return vals
+}
+
+func vlanPathDHCPPins(cfg uciConfig, moved []string, mac string) map[string]map[string]string {
+	mac = strings.ToLower(strings.TrimSpace(mac))
+	if _, err := net.ParseMAC(mac); err != nil {
+		return nil
+	}
+	out := map[string]map[string]string{}
+	for _, sec := range moved {
+		if cfg["network."+sec+".proto"] != "dhcp" {
+			continue
+		}
+		pin := map[string]string{}
+		if cfg["network."+sec+".macaddr"] == "" {
+			pin["macaddr"] = mac
+		}
+		// A default DUID (25.12) makes the client id independent of the device: keep it.
+		if cfg["network."+sec+".clientid"] == "" && cfg["network.globals.dhcp_default_duid"] == "" {
+			pin["clientid"] = "01" + strings.ReplaceAll(mac, ":", "")
+		}
+		if len(pin) > 0 {
+			out[sec] = pin
+		}
+	}
+	return out
+}
+
 func tempVLANChanges(cfg uciConfig, d vlanPathDevicePlan, vlanID int) []configChange {
 	after := cloneUCI(cfg)
 	if d.VLAN1Ports != "" {
@@ -434,6 +476,9 @@ func tempVLANChanges(cfg uciConfig, d vlanPathDevicePlan, vlanID int) []configCh
 	if d.TogglesFiltering {
 		for _, sec := range d.MoveIfaces {
 			after["network."+sec+".device"] = d.Bridge + ".1"
+			for k, v := range d.DHCPPins[sec] {
+				after["network."+sec+"."+k] = v
+			}
 		}
 	}
 	addSection(after, "network", vlanPathIface, "interface", map[string]string{
@@ -901,7 +946,7 @@ func (a *app) applyVLANPathDevice(ctx context.Context, d vlanPathDevicePlan, vla
 			if d.TogglesFiltering {
 				for _, sec := range d.MoveIfaces {
 					if res := session.runWrite(opUCISet, map[string]any{"ubus_rpc_session": rpcID, "config": "network",
-						"section": sec, "values": map[string]any{"device": d.Bridge + ".1"}}); res.Status != "ok" {
+						"section": sec, "values": vlanPathMoveValues(d, sec)}); res.Status != "ok" {
 						return stageFailed + d.Name
 					}
 				}

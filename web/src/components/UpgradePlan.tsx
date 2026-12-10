@@ -10,6 +10,7 @@ import type {
   Role,
 } from "../types";
 import { Button, Callout, Card, Chevron, Select } from "./ui";
+import { releaseChoices, releaseWarning } from "./releaseChoices";
 
 function Names({
   title,
@@ -40,16 +41,6 @@ function Names({
     </div>
   );
 }
-
-const releaseLabel = (r: FirmwareRelease, current: string) =>
-  r.version +
-  (r.version === current
-    ? " (installed)"
-    : r.snapshot
-      ? " (snapshot)"
-      : r.release_candidate
-        ? " (release candidate)"
-        : "");
 
 // Picks the newest final release, or the installed one when nothing newer exists.
 function defaultRelease(releases: FirmwareRelease[], current: string) {
@@ -170,10 +161,7 @@ export default function UpgradePlan({
                 ariaLabel="Release"
                 value={version}
                 onChange={setVersion}
-                options={releases.map((r) => ({
-                  value: r.version,
-                  label: releaseLabel(r, current),
-                }))}
+                options={releaseChoices(releases, current)}
               />
             </div>
           ) : undefined
@@ -217,6 +205,11 @@ export default function UpgradePlan({
                 image it sends. Use https unless it is your own server on a trusted network.
               </Callout>
             ) : null}
+            {releaseWarning(releases, version, current) && (
+              <Callout tone="warn" className="plan-warnings">
+                {releaseWarning(releases, version, current)}
+              </Callout>
+            )}
             {busy && !plan && <p className="empty-line">Asking the build server…</p>}
             {plan && (
               <>

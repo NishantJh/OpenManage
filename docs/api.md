@@ -118,6 +118,8 @@ The network state is one short-lived snapshot that pages share. It is read-only 
 ## Health and monitoring
 
 - `POST /api/devices/{id}/health-check`: runs a fixed set of read-only diagnostics on an enrolled device.
+- `POST /api/devices/{id}/network-check`: runs the fixed read-only network checks (WAN, gateway and internet ping, DNS, NTP clock, restarts) on an enrolled device, stores the result and returns plain findings plus the numbers.
+- `GET /api/devices/{id}/network-check`: the last stored network check (from the 15 minute background lane or a manual run); never contacts the device.
 - `GET /api/monitoring/settings`: the persisted monitoring settings.
 - `PUT /api/monitoring/settings`: sets `enabled` and `interval_seconds` (60 to 3600). Optional fields, each keeping its value when omitted:
   - `snapshots_enabled` and `snapshot_interval_seconds` (900 to 86400): scheduled configuration snapshots.
@@ -168,6 +170,11 @@ Three guided checks that combine stored data with fixed, read-only device comman
 - `POST /api/devices/{id}/igmp-snooping/preview`: reads the live bridge configuration and returns the exact staged UCI operations and guards. Admin.
 - `POST /api/devices/{id}/igmp-snooping/apply`: applies `igmp_snooping` and `multicast_querier` through the 60-second rollback workflow. Audited as `device.igmp_snooping`. Admin.
 - `POST /api/devices/{id}/igmp-snooping/undo`: disables IGMP snooping and restores the prior querier settings. Audited as `device.igmp_snooping`. Admin.
+- `POST /api/devices/{id}/access/refresh`: one SSH read of the SSH keys and the root password state, stored (`system / ssh key`, `system / device access`) and returned from the store. Admin.
+- `GET /api/devices/{id}/access`: from the store only (no SSH): the device's SSH keys (type, comment, SHA256 fingerprint, `openmanage` flag for the key OpenManage uses; never the key text) and whether root has a password; `known` is false until the first refresh. Admin.
+- `POST /api/devices/{id}/ssh-keys`: adds one plain public key (no options, safe comment). Needs the admin's password; refuses duplicates; reads back the fingerprint. Audited as `device.ssh_key_add` (fingerprint only). Admin.
+- `POST /api/devices/{id}/ssh-keys/remove`: removes one key by fingerprint. No password re-check (it only takes access away). OpenManage's own key is refused, and so is the only key on a device that does not hold OpenManage's key. Audited as `device.ssh_key_remove`. Admin.
+- `POST /api/devices/{id}/device-password`: generates a new root password, sets it through the fixed `passwd` operation and returns it once (`Cache-Control: no-store`). Needs the admin's password and the typed device name. Never stored, logged or audited (`device.password_change` has no value). SSH key login is unaffected. Admin.
 - `GET /api/devices/{id}/https-cert`: stored `uhttpd` certificate metadata (subject, issuer, expiry, source), ACME readiness and the `redirect_https` state. No SSH and no key. Admin.
 - `POST /api/devices/{id}/https-cert/preview`: checks a pasted or uploaded PEM certificate and key (match, expiry, SAN or CN against the device). Returns a summary. The key is not logged or stored. Admin.
 - `POST /api/devices/{id}/https-cert/apply`: requires the admin password and the typed device name. Takes a pinned backup, writes `/etc/uhttpd.crt` and `/etc/uhttpd.key` (mode `0600`) with a 60-second restore timer, reloads `uhttpd` and probes port 443. Audited as `device.https_cert`. Admin.
@@ -178,6 +185,9 @@ Three guided checks that combine stored data with fixed, read-only device comman
 - `GET /api/devices/{id}/secrets`: up to 50 secret changes, with digests only. Admin.
 - `POST /api/devices/{id}/secrets`: previews a change to an allow-listed secret option (`wireless` key, SAE password, `r0kh`, `r1kh`; PPPoE and WireGuard keys; DDNS password; `uhttpd` key; SNMP community). RADIUS secrets are refused. New and old values are sealed, and only an HMAC digest is stored. Returns `change` and `acknowledge_disconnect_required`. Admin.
 - `POST /api/devices/{id}/secrets/{change}/apply`: applies a previewed secret change through the baseline snapshot, staged write, 60-second rollback and read-back. Requires `confirm_name`. Requires `acknowledge_disconnect: true` for wireless and network keys, and `admin_password` for TLS, roaming and VPN keys. Both sealed values are wiped at the end. Admin.
+- `POST /api/devices/{id}/wireguard/key` (`section`: wg0 to wg3): makes an X25519 key pair on the server, previews the private half through the sealed secret path (same `change` and apply route as above, with `admin_password`) and returns the `public_key`. The private key is never returned. Admin.
+- `POST /api/devices/{id}/wireguard/install` (`{confirm_name}`): installs `wireguard-tools` from the device's own feed, then re-reads the tunnel status. The device name must be typed. Audited. Admin.
+- `POST /api/devices/{id}/settings-packages/install` (`{page: upnp|ddns, confirm_name}`): installs the one fixed package set a Settings page needs (miniupnpd for the fw4 or iptables firewall, or ddns-scripts) from the device's own feed. The device name must be typed. Audited. Admin.
 - `GET /api/devices/{id}/wifi-secret`: up to 50 passphrase changes, without secrets. Admin.
 - `POST /api/devices/{id}/wifi-secret`: previews a Wi-Fi passphrase change for one network. Body `section`, and optionally `passphrase` (blank generates one). Returns the change and, when generated, the passphrase once. Admin.
 - `POST /api/devices/{id}/wifi-secret/{change}/apply`: applies the change after the stale check, baseline snapshot, staged write, 60-second rollback and read-back. Body must include `acknowledge_disconnect: true`. Admin.
@@ -254,6 +264,9 @@ Audit actions: `wifi.roaming_profile.preview`, `.apply` and `.undo`. They carry 
   - Address changes must stay on the management interface, use a private unicast address that is unused, and stay out of active DHCP pools.
   - DHCP pool changes are refused on an access point that is not the DHCP host.
   - Routes and firewall rules are checked for paths that would carry management traffic off the device.
+  - A change that cuts the management path is refused with a plain reason (management interface or bridge removed or emptied, last SSH listener deleted or off, SSH no longer listening on the management network, firewall zone no longer accepting SSH, Wi-Fi uplink off). The check (`managementImpact`) also rejects an address used by another device, a stored lease or a reservation, and several addresses on the management interface.
+  - A batch that only touches the management path returns `impact` (plain reasons) and `clients_reconnect`; each item carries `management_path`, and apply needs `confirm_name`.
+  - `network/interface` and `network/device` sections can be added, edited and deleted (a bridge's `ports` is written as a list). The guard refuses what a Wi-Fi network, DHCP server, zone, route, SSH listener or another network still uses.
   - Secret fields, raw UCI edits and management-access fields are not writable through batches.
   - Preview is metadata-only and expires after 10 minutes. A DFS channel change adds a note about the radar wait.
 
@@ -355,7 +368,8 @@ VLAN discovery and planning are read-only until an administrator applies a plan.
 
 ### Topology and links
 
-- `GET /api/network/topology`: the topology page model from the store, with no SSH. Each device has `status` (`ready`, `unsupported` or `unreadable`), `reason`, `release`, `switch` (`dsa`, `swconfig`, `bridge` or `unknown`), `ports`, `vlans`, `networks`, `warnings`, `read_at` and `offline`. Each link says which device and port an access point was seen behind, with a masked MAC hint. Any role.
+- `GET /api/network/topology`: the topology page model from the store, with no SSH. Each device has `status` (`ready`, `unsupported` or `unreadable`), `reason`, `release`, `switch` (`dsa`, `swconfig`, `bridge` or `unknown`), `ports`, `wan_ports` (Internet ports outside the LAN bridge), `vpn_ifaces` (seen tunnels), `vlans`, `networks`, `warnings`, `read_at` and `offline`. Each link says which device and port an access point was seen behind, with a masked MAC hint. Any role.
+- `GET /api/network/link-events`: the newest 50 port link changes (up, down, speed) between stored reads, kept 30 days. Same roles as the topology.
 - `POST /api/network/topology/refresh`: reads every enrolled device live, three at a time, within 20 seconds. Stores the configuration and observations, records link evidence and runs the connections resolver. Admin. The raw export never leaves the server.
 - `GET /api/network/links`: one row per node uplink: `{child_kind, child_id, child_port, parent_kind, parent_id, parent_port, medium, state, confidence, source, first_seen, last_seen, updated_by?}`. `state` is `confirmed`, `inferred`, `conflict` or `unknown`. No SSH. Any signed-in role.
 - `PUT /api/network/links`: body `{child_kind (device|switch), child_id, child_port, parent_kind (device|switch|internet), parent_id, parent_port, medium}`. Refuses loops, unknown nodes and a router with an uplink. Saves a confirmed link. Audited as `network.link.set`. No device is contacted. Admin.
@@ -462,7 +476,13 @@ Five commands per hour per chat. Over-limit commands get no reply. The standing 
 
 - `GET /api/devices/{id}/activity`: recent activity for one device.
 - `GET /api/devices/{id}/nrsyncd`: whether `nrsyncd` is installed and running.
-- `GET /api/devices/{id}/status`: the last stored status summary (routes, connections, firewall counters, process count). `POST /api/devices/{id}/status/read` runs a user-started read that refreshes it. Uses fixed commands. Admin and operator.
+- `GET /api/devices/{id}/status`: the last stored status summary (routes, connections, firewall counters, process count). `POST /api/devices/{id}/status/read` runs a user-started read that refreshes it. Uses fixed commands. Admin and operator. The snapshot also lists `services` (init scripts that use rc.common: name, enabled, running, locked).
+- `POST /api/devices/{id}/services`: body `{"name","action"}` with action `start`, `stop`, `restart`, `reload`, `enable` or `disable`. Admin only. Audited before it runs, refused while the device is busy, rate limited. `network`, `dropbear` and boot scripts refuse stop, restart and disable; `firewall` refuses stop and disable. Returns the service state read back from the device.
+- `GET /api/devices/{id}/tasks`: the stored summary of scheduled tasks (cron jobs with commands masked, whether cron runs, device clock), the startup script (exists, size, hash) and the scripts found in `/root`, `/usr/local/bin`, `/etc/scripts` and `/opt`. Admin and operator. No device call.
+- `POST /api/devices/{id}/tasks/read`: user-started read that refreshes that summary and returns the live crontab text and hash for the editor. Admin only.
+- `POST /api/devices/{id}/tasks/cron`: body `{"op":"add"|"update"|"delete"|"raw", ...}`. Add and update take `schedule` (five numeric fields) and `kind` (`service` with `name` and `action`, `script` with `path`, `reboot`, or `custom` with `command`). Delete and update take the `id` from the last read. Raw takes `raw` and `expect_hash`. `custom` and `raw` need `confirm_name` (the device name); lines that look dangerous return `422` with `risks` until `ack_risks` is true. Admin only. Audited first; the file is backed up on the device, replaced, read back and restored if the read-back differs. Lines inside the Wi-Fi schedule block are refused.
+- `POST /api/devices/{id}/tasks/startup/read`: the text of `/etc/rc.local` and its hash, never stored. Admin only.
+- `POST /api/devices/{id}/tasks/startup`: body `{content, expect_hash, confirm_name, ack_risks}`. Syntax-checked on the device with `sh -n` before it is saved; backed up, replaced, read back. Admin only.
 - `POST /api/devices/{id}/status/logs`: one scrubbed, capped read of the system or kernel log (`{kind, search, level, lines}`, up to 500 lines). Never stored. Admin, and operators only when `logs_for_operators` is on.
 - `GET /api/status/settings`, `PUT /api/status/settings`: the global `logs_for_operators` setting. Any role reads it. Admin writes it. Audited.
 - `GET /api/settings/best-practice`: best-practice checks from stored snapshots. Admin.

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { apiJSON } from "../api";
-import type { Device, HealthDetail, HealthResponse } from "../types";
+import type { Device, HealthDetail, HealthNet, HealthResponse } from "../types";
 
 export function useHealthCheck({
   setDevices,
@@ -20,6 +20,11 @@ export function useHealthCheck({
     // without asking the device again. Nothing is persisted.
     [healthDetails, setHealthDetails] = useState<Record<string, HealthDetail>>({}),
     [healthBusy, setHealthBusy] = useState(false),
+    // The network checks run beside the health check and may finish later (DNS and ping take
+    // longer than the SSH reads), so they have their own state.
+    [netResult, setNetResult] = useState<HealthNet | null>(null),
+    [netBusy, setNetBusy] = useState(false),
+    [netFailed, setNetFailed] = useState(false),
     // Set when a check meets a changed SSH identity; the dialog offers to accept the new key.
     [hostKeyDevice, setHostKeyDevice] = useState<Device | null>(null);
   async function runHealthCheck(d: Device) {
@@ -27,6 +32,7 @@ export function useHealthCheck({
     setHealthResult(null);
     setHealthBusy(true);
     setNotice("");
+    void runNetworkCheck(d);
     try {
       const data = await apiJSON<HealthResponse>(
         "/api/devices/" + d.id + "/health-check",
@@ -54,7 +60,29 @@ export function useHealthCheck({
       setHealthBusy(false);
     }
   }
+  async function runNetworkCheck(d: Device) {
+    setNetResult(null);
+    setNetFailed(false);
+    setNetBusy(true);
+    try {
+      setNetResult(
+        await apiJSON<HealthNet>(
+          "/api/devices/" + d.id + "/network-check",
+          "POST",
+          undefined,
+          "Network check failed",
+        ),
+      );
+    } catch {
+      setNetFailed(true);
+    } finally {
+      setNetBusy(false);
+    }
+  }
   return {
+    netResult,
+    netBusy,
+    netFailed,
     healthDevice,
     setHealthDevice,
     healthResult,

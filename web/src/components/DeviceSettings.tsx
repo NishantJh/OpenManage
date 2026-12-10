@@ -24,7 +24,10 @@ import type {
 import { deviceTabPath, navigate } from "../nav";
 import TemplateCopy from "./TemplateCopy";
 import WatchcatCard from "./WatchcatCard";
+import ScheduledTasksCard from "./ScheduledTasksCard";
+import StartupCard from "./StartupCard";
 import IGMPSnoopingCard from "./IGMPSnoopingCard";
+import DeviceAccessCard from "./DeviceAccessCard";
 import TrustedCertCard from "./TrustedCertCard";
 import FasterRoutingCard from "./FasterRoutingCard";
 import SqmOfferCard from "./sqm/SqmOfferCard";
@@ -54,12 +57,20 @@ import {
   filterCatalog,
   orderCatalog,
   panelSections,
+  sectionHasContent,
   sectionLabel,
 } from "./deviceSettingsCatalog";
 import SettingInput from "../settings/SettingInput";
 import SectionList from "../settings/SectionList";
+import SimpleNetworkCards from "../settings/SimpleNetworkCards";
 import OpenPortCard from "../settings/OpenPortCard";
 import DeviceSecretsCard from "./DeviceSecretsCard";
+import WireGuardToolCard from "./WireGuardToolCard";
+import SettingsPackageCard, {
+  ROUTER_ONLY_PAGES,
+  looksLikeRouter,
+  SETTINGS_PACKAGE_PAGES,
+} from "./SettingsPackageCard";
 import SettingsReviewDrawer from "../settings/SettingsReviewDrawer";
 import SettingsHistory from "../settings/SettingsHistory";
 import { sectionBand } from "./deviceRadios";
@@ -102,6 +113,8 @@ export default function DeviceSettings({
   onRead,
   initialSchema,
   initialSettings,
+  focus,
+  initialDeviceId,
 }: {
   devices: Device[];
   role: string;
@@ -110,11 +123,17 @@ export default function DeviceSettings({
   onRead?: (read: { at: string; source: string } | null) => void;
   initialSchema?: DeviceSettingsSchema | null;
   initialSettings?: DeviceSettings | null;
+  // "port-forwarding" shows only the port-forward list and the Open a port card, with the
+  // same basket, review and Undo as Device settings (the /port-forwarding page).
+  focus?: "port-forwarding";
+  initialDeviceId?: string;
 }) {
-  const [deviceId, setDeviceId] = useState(deviceFromPath),
+  const [deviceId, setDeviceId] = useState(() => initialDeviceId ?? deviceFromPath()),
     [schema, setSchema] = useState<DeviceSettingsSchema | null>(initialSchema ?? null),
     [settings, setSettings] = useState<DeviceSettings | null>(initialSettings ?? null);
-  const [pageKey, setPageKey] = useState(() => pageFromQuery() || "interfaces"),
+  const [pageKey, setPageKey] = useState(() =>
+      focus ? "firewall" : pageFromQuery() || "interfaces",
+    ),
     [sectionKey, setSectionKey] = useState(""),
     [query, setQuery] = useState(""),
     [reviewOpen, setReviewOpen] = useState(false),
@@ -244,6 +263,8 @@ export default function DeviceSettings({
     }
   }
   const [ackDisruption, setAckDisruption] = useState(false),
+    // The server asked for the tick on a change the page could not tell was disruptive.
+    [serverWantsAck, setServerWantsAck] = useState(false),
     [ackRouterMove, setAckRouterMove] = useState(false),
     [busy, setBusy] = useState(false),
     [staleError, setStaleError] = useState(false),
@@ -259,13 +280,14 @@ export default function DeviceSettings({
   const enrolled = useMemo(() => devices.filter((d) => d.has_key), [devices]);
 
   useEffect(() => {
+    if (focus) return;
     const onPop = () => {
       setDeviceId(deviceFromPath());
       setPageKey(pageFromQuery() || "interfaces");
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  }, [focus]);
 
   useEffect(() => {
     setSectionKey("");
@@ -402,7 +424,17 @@ export default function DeviceSettings({
   // Simple mode hides the Raw UCI menu entry and the routes page (L16 is Advanced only);
   // a direct ?page=advanced link still opens it.
   const pages = simple
-    ? allPages.filter((p) => p.key !== "advanced" && p.key !== "routes")
+    ? allPages.filter(
+        (p) =>
+          p.key !== "advanced" &&
+          p.key !== "routes" &&
+          p.key !== "storage" &&
+          p.key !== "lights" &&
+          p.key !== "startup" &&
+          p.key !== "upnp" &&
+          p.key !== "ddns" &&
+          p.key !== "wireguard",
+      )
     : allPages;
   const current = allPages.find((p) => p.key === pageKey) ?? pages[0];
   const selectedDevice = devices.find((d) => d.id === deviceId);
@@ -415,7 +447,12 @@ export default function DeviceSettings({
       (!query.trim() || matchesSectionQuery(query, s)) &&
       (!simple || !s.owner_link) &&
       // Port forwards are the Simple card (L18); the full list is Advanced only.
-      (!simple || s.type !== "redirect"),
+      (!simple || s.type !== "redirect") &&
+      // Adding and removing networks and bridges is Advanced (L12/L13).
+      (!simple || (s.type !== "interface" && s.type !== "device")) &&
+      // Zones (L17) are Advanced: Simple shows the guided cards instead.
+      (!simple || s.type !== "zone") &&
+      sectionHasContent(s.type, settings),
   );
   const pendingFor = (key: string, packages: string[] = [], fallback?: typeof pageFields) =>
     (settings
@@ -442,7 +479,7 @@ export default function DeviceSettings({
   // One basket for the whole device: edits on any page count, and a review sends them all.
   const changedFields = computeChangedFields(settings, allPages, drafts);
   const totalBasketCount = changedFields.length + sectionOps.length;
-  const hasDisruptiveChange = changedFields.some((f) => f.risk === "disruptive");
+  const hasDisruptiveChange = serverWantsAck || changedFields.some((f) => f.risk === "disruptive");
   const hasAddressChange = changedFields.some((f) => f.risk === "management");
   const defaultRouteChange = sectionOps.some(
     (op) =>
@@ -601,6 +638,10 @@ export default function DeviceSettings({
       if (isStaleConfigError(err)) {
         setStaleError(true);
         setReviewOpen(true);
+      } else if (err instanceof Error && err.message.startsWith("acknowledge that devices")) {
+        // Show the tick; the next preview carries it.
+        setServerWantsAck(true);
+        setReviewOpen(true);
       } else {
         setMessage({
           tone: "error",
@@ -710,10 +751,15 @@ export default function DeviceSettings({
         await handleOutcome(data);
       }
     } catch (e) {
-      // If the HTTP call dropped while the device restarted network/SSH, poll until resolved.
-      const polled = await pollBatchOutcome(fetchHistory, batchId, {
-        signal: pollAbort.current.signal,
-      });
+      // Only poll if the HTTP call dropped or timed out/5xx while the device restarted network/SSH.
+      // Synchronous 4xx responses (validation, confirmation, RBAC) never transition the batch.
+      const status = (e as { status?: number })?.status;
+      const shouldPoll = !status || status === 408 || status >= 500;
+      const polled = shouldPoll
+        ? await pollBatchOutcome(fetchHistory, batchId, {
+            signal: pollAbort.current.signal,
+          })
+        : null;
       if (pollAbort.current.signal.aborted) return;
       if (polled) {
         await handleOutcome(polled);
@@ -816,6 +862,7 @@ export default function DeviceSettings({
                   "settings-menu-item" + (p.key === (current?.key ?? pageKey) ? " active" : "")
                 }
                 ariaCurrent={p.key === (current?.key ?? pageKey) ? "page" : undefined}
+                ariaLabel={p.label}
                 onClick={() => selectPage(p.key)}
               >
                 <Icon size={16} />
@@ -833,6 +880,16 @@ export default function DeviceSettings({
           );
         })}
         {!catalogPages.length && <span className="settings-menu-empty">No settings match.</span>}
+        {simple && allPages.length > pages.length && (
+          <span className="settings-menu-empty">
+            {allPages.length - pages.length} more pages are in Expert mode (
+            {allPages
+              .filter((p) => !pages.includes(p))
+              .map((p) => p.label)
+              .join(", ")}
+            ). Turn on Expert to see them.
+          </span>
+        )}
       </div>
     );
   }
@@ -876,7 +933,40 @@ export default function DeviceSettings({
       {!loadingSchema && !schema && (
         <div className="notice">The settings schema is unavailable.</div>
       )}
-      {schema && (
+      {schema && focus === "port-forwarding" && deviceId && settings && selectedDevice && (
+        <div className="port-forwarding">
+          <OpenPortCard
+            section={
+              allCatalogSections.find((s) => s.package === "firewall" && s.type === "redirect") ??
+              null
+            }
+            deviceId={deviceId}
+            settings={settings}
+            role={role}
+            busy={busy}
+            onQueueOp={queueSectionOp}
+          />
+          {allCatalogSections
+            .filter((s) => s.package === "firewall" && s.type === "redirect")
+            .map((sec) => (
+              <SectionList
+                key={`${sec.package}.${sec.type}`}
+                section={sec}
+                settings={settings}
+                simple={simple}
+                role={role}
+                busy={busy}
+                sectionOps={sectionOps}
+                onQueueOp={queueSectionOp}
+                onRemoveQueuedOp={removeQueuedSectionOp}
+              />
+            ))}
+          {role === "admin" && (
+            <SettingsHistory history={history} busy={busy} onUndo={(id) => void undoBatch(id)} />
+          )}
+        </div>
+      )}
+      {schema && !focus && (
         <div className="settings-layout">
           <nav className="settings-menu" aria-label="Device settings sections">
             {phone ? (
@@ -994,11 +1084,71 @@ export default function DeviceSettings({
                     onChanged={() => void refreshSettings(true)}
                   />
                 )}
+                {current &&
+                  selectedDevice &&
+                  ROUTER_ONLY_PAGES.has(current.key) &&
+                  !looksLikeRouter(selectedDevice.role, settings) && (
+                    <Callout tone="info">
+                      This device is an access point. {current.label} belongs on the router that
+                      connects you to the internet; this device has no internet-side network.
+                    </Callout>
+                  )}
+                {current &&
+                  selectedDevice &&
+                  SETTINGS_PACKAGE_PAGES[current.key] &&
+                  looksLikeRouter(selectedDevice.role, settings) &&
+                  !settings.packages[SETTINGS_PACKAGE_PAGES[current.key].config] && (
+                    <SettingsPackageCard
+                      page={current.key}
+                      deviceId={deviceId}
+                      deviceName={selectedDevice.name}
+                      isAdmin={role === "admin"}
+                      onInstalled={() => void refreshSettings(true)}
+                    />
+                  )}
+                {role === "admin" &&
+                  current?.key === "wireguard" &&
+                  selectedDevice &&
+                  looksLikeRouter(selectedDevice.role, settings) && (
+                    <WireGuardToolCard deviceId={deviceId} deviceName={selectedDevice.name} />
+                  )}
+                {role === "admin" && current?.key === "wireguard" && selectedDevice && (
+                  <DeviceSecretsCard
+                    deviceId={deviceId}
+                    deviceName={selectedDevice.name}
+                    settings={settings}
+                    wireguardOnly
+                    onChanged={() => void refreshSettings(true)}
+                  />
+                )}
+                {current?.key === "tasks" && selectedDevice && (
+                  <ScheduledTasksCard
+                    deviceId={deviceId}
+                    deviceName={selectedDevice.name}
+                    role={role}
+                    simple={simple}
+                  />
+                )}
+                {!simple && current?.key === "startup" && selectedDevice && (
+                  <StartupCard deviceId={deviceId} deviceName={selectedDevice.name} role={role} />
+                )}
                 {!simple && role === "admin" && current?.key === "system" && (
                   <>
                     <WatchcatCard deviceId={deviceId} />
-                    <TrustedCertCard deviceId={deviceId} />
                   </>
+                )}
+                {role === "admin" && current?.key === "access" && selectedDevice && (
+                  <>
+                    <DeviceAccessCard
+                      deviceId={deviceId}
+                      deviceName={selectedDevice.name}
+                      simple={simple}
+                    />
+                    {!simple && <TrustedCertCard deviceId={deviceId} />}
+                  </>
+                )}
+                {simple && current?.key === "interfaces" && settings && (
+                  <SimpleNetworkCards settings={settings} />
                 )}
                 {!simple && role === "admin" && current?.key === "interfaces" && (
                   <IGMPSnoopingCard deviceId={deviceId} />
@@ -1172,6 +1322,12 @@ export default function DeviceSettings({
                     })}
                   </div>
                 )}
+                {current?.key === "wireguard" && settings && pageSections.length === 0 && (
+                  <Callout tone="info">
+                    No WireGuard tunnel yet. Add a network named wg0 with the WireGuard protocol
+                    under Interfaces, then add peers here.
+                  </Callout>
+                )}
                 {pageSections.map((sec) => (
                   <SectionList
                     key={`${sec.package}.${sec.type}`}
@@ -1257,7 +1413,7 @@ export default function DeviceSettings({
         </div>
       )}
       {!reviewOpen && message && <div className={message.tone}>{message.text}</div>}
-      {role === "admin" && selectedDevice && (
+      {role === "admin" && selectedDevice && !focus && (
         <details className="settings-more">
           <summary>
             <Copy size={16} />{" "}
@@ -1296,6 +1452,7 @@ export default function DeviceSettings({
         drafts={drafts}
         sectionOps={sectionOps}
         hasDisruptiveChange={hasDisruptiveChange}
+        reconnectNote={serverWantsAck && !preview}
         ackDisruption={ackDisruption}
         onAckDisruptionChange={setAckDisruption}
         needsRouterMoveAck={needsRouterMoveAck}

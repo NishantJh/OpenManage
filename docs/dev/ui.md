@@ -68,7 +68,7 @@ Rules:
 **Sidebar** (`web/src/nav.ts`, `components/Sidebar.tsx`), 11 items in three groups:
 
 - Overview: Home, Devices, Map, Usage.
-- Network: Wi-Fi, Guest Wi-Fi, Addresses, Connections.
+- Network: Wi-Fi, Guest Wi-Fi, Addresses, Connections, Port forwarding (router only).
 - Care: Updates, Activity, Settings.
 
 **Sizes.** Sidebar 248 px. Icon rail 68 px (`--sidebar-w` in `parts.css`). Expert can fold the sidebar to the rail, saved in `om_rail`. Every user gets the rail from 761 to 1100 px. The code value is 68 px; older text that says 64 px is wrong.
@@ -91,6 +91,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Map | `/floor-plan` | Floors shown as tabs in the page header |
 | Usage | `/usage` | One page |
 | Wi-Fi | `/wifi` | Networks, Clients, Roaming, Channels |
+| Port forwarding | `/port-forwarding` | Open a port card, list of forwards |
 | Guest Wi-Fi | `/guest-wifi` | One page |
 | Addresses | `/addresses` | One page with tabs |
 | Connections | `/network` | Picture |
@@ -170,6 +171,7 @@ Light is the default. Dark is `[data-theme="dark"]`, set from the top bar and sa
 ## Pictures and icons (was 3.4)
 
 Lucide icons only (sizes 16, 18, 20, 24). Every card header and empty state has one. Device art (`DeviceArt`) and `NetworkPicture` are drawn SVG, not photos. `Illustration` pieces stay under 3 KB. Charts are hand-rolled SVG (`chart.ts`, `Sparkline`, `SignalBars`). No CDN, no stock photos, no new packages.
+- Ports: always `PortIcon` (`components/ui/PortIcon.tsx`): Ethernet jack, Internet port, radio, tunnel, switch, USB, internal. Never pick a port icon inline.
 
 ## Motion kit (was 3.5)
 
@@ -253,7 +255,7 @@ A slice marked Part has an open item in Open work.
 | UX3 | Command palette and shortcuts | Part (see Open work) |
 | UX4 | Home top card | Built |
 | UX5 | Devices cards and table; Addresses page | Built |
-| UX6 | Device header and tabs | Built (Software tab not built) |
+| UX6 | Device header and tabs | Built (Software tab not built). Run check dialog has a Network section |
 | UX7 | Wi-Fi Networks tab | Built |
 | UX8 | Guided flow kit (`FlowShell`, `CopyBlock`, `SubSteps`, `CheckButton`) | Part (see Open work) |
 | UX9 | Device Settings: `FieldRow` and `BasketBar` | Built |

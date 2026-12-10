@@ -25,10 +25,16 @@ function optionChoices(
     return [...base, ...withCurrent, ...refChoices];
   }
   const vals = opt.options ?? [];
-  return vals.map((v) => ({
+  const list = vals.map((v) => ({
     value: v,
     label: opt.words?.[v] ?? v,
   }));
+  // An optional choice with no default can be left unset; without this entry the list
+  // shows its first item as if it were picked, and a user thinks "ext4" is the answer.
+  if (opt.kind === "enum" && !opt.required && !opt.default && !vals.includes("")) {
+    return [{ value: "", label: "Not set (device default)" }, ...list];
+  }
+  return list;
 }
 
 export default function SectionForm({
@@ -45,13 +51,27 @@ export default function SectionForm({
   simple?: boolean;
   submitLabel: string;
   initialValues?: Record<string, string>;
-  onSubmit: (values: Record<string, string>) => void;
+  onSubmit: (values: Record<string, string>, name?: string) => void;
   onCancel: () => void;
 }) {
-  const [values, setValues] = useState<Record<string, string>>(() => ({
-    ...initialSectionValues(section),
-    ...initialValues,
-  }));
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    const base = initialSectionValues(section);
+    // Editing: an unset choice-from-list option (a rule with no zone) means "any", not the
+    // add-form default; keep it unset so saving does not write a zone the rule never had.
+    if (initialValues) {
+      for (const opt of section.options) {
+        if (opt.ref && !opt.required && !(opt.name in initialValues)) delete base[opt.name];
+      }
+    }
+    return { ...base, ...initialValues };
+  });
+  const [name, setName] = useState("");
+  const [nameTouched, setNameTouched] = useState(false);
+  const askName = Boolean(section.name_label) && !initialValues;
+  const nameError =
+    askName && !/^[a-z][a-z0-9_]{0,14}$/.test(name)
+      ? "Use 1 to 15 lower-case letters, digits or underscores, starting with a letter"
+      : "";
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   // dirty tracks fields the user actually changed, so an edit can clear an option
   // (send "") without clearing every other empty field.
@@ -80,7 +100,8 @@ export default function SectionForm({
     const allTouched: Record<string, boolean> = {};
     for (const opt of visibleOptions) allTouched[opt.name] = true;
     setTouched(allTouched);
-    if (Object.keys(errors).length > 0) return;
+    setNameTouched(true);
+    if (Object.keys(errors).length > 0 || nameError) return;
     const cleaned: Record<string, string> = {};
     for (const opt of visibleOptions) {
       const val = (values[opt.name] ?? "").trim();
@@ -92,11 +113,35 @@ export default function SectionForm({
       const before = initialValues?.[opt.name] ?? "";
       if (dirty[opt.name] && before !== "") cleaned[opt.name] = "";
     }
-    onSubmit(cleaned);
+    onSubmit(cleaned, askName ? name : undefined);
   }
 
   return (
     <form className="settings-batch-editor" onSubmit={handleSubmit}>
+      {askName && (
+        <FieldRow
+          label={section.name_label ?? "Name"}
+          help={
+            nameTouched && nameError
+              ? `${nameError}. ${section.name_help ?? ""}`
+              : (section.name_help ?? "")
+          }
+          state={nameTouched && nameError ? "edited" : undefined}
+          render={({ labelId, describedBy }) => (
+            <TextInput
+              id={labelId}
+              ariaLabel={section.name_label ?? "Name"}
+              ariaDescribedBy={describedBy}
+              invalid={nameTouched && Boolean(nameError)}
+              value={name}
+              onChange={(next) => {
+                setNameTouched(true);
+                setName(next);
+              }}
+            />
+          )}
+        />
+      )}
       {visibleOptions.map((opt) => {
         const val = values[opt.name] ?? "";
         const err = touched[opt.name] ? validateSectionOption(opt, val) : "";
@@ -138,7 +183,11 @@ export default function SectionForm({
         );
       })}
       <div className="tools">
-        <Button variant="primary" type="submit" disabled={Object.keys(errors).length > 0}>
+        <Button
+          variant="primary"
+          type="submit"
+          disabled={Object.keys(errors).length > 0 || Boolean(nameError)}
+        >
           {submitLabel}
         </Button>
         <Button variant="ghost" onClick={onCancel}>

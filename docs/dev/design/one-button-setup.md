@@ -60,7 +60,7 @@ Built, not available. The route is absent while `routerSetupUnlocked` is false.
 - A fresh OpenWrt device answers at `192.168.1.1`, runs DHCP, has no root password. It never joins a live LAN before it has its own address.
 - Path A (v1): "Prepare a new device". Pick role and address from IPAM. Cable the device to the PC only. Paste one SSH line (sets LAN address and gateway, DHCP off, SSH on) or the LuCI block by the click path for that version. Plug in and enrol at that address. Replacing a router uses the same block with the address kept.
 - Checks before enrolling: device answers at the planned address, DHCP off, SSH on. A failed step is named. Commands are shown before they run; nothing is piped to a shell.
-- Fresh-device fingerprint (OB0): hostname `OpenWrt`, LAN `192.168.1.1`, no root password, no user packages. Anything else is adopt mode.
+- Fresh-device fingerprint (OB0): hostname `OpenWrt`, a LAN address (any: the prepare helper moves it; 25.12 stores it as a CIDR list, parsed with `lanAddress`), default or off Wi-Fi, no user packages. Anything else is adopt mode.
 - Enrol with the empty password; the first apply sets a generated device password. AP-only follow mode: [ap-only-mode](ap-only-mode.md) section 6.
 
 ## 7 SQM (OB4, OB5)

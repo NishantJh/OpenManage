@@ -24,6 +24,7 @@ var ingestReaderNotStored = map[string]string{
 	"portProbeDeps":                   "C3p device side: the probe stores its evidence (network_link_evidence, source=probe) in recordPortProbe after the send/read loop; this function only builds the session actions",
 	"revalidateACDecisions":           "safety re-check right before a write; the apply that follows ingests",
 	"exportDeviceConfigText":          "helper: returns the text; TestEveryFullConfigReadIsStored checks every caller stores it",
+	"collectHealthNet":                "helper: runNetworkCheck stores the result through ingestNetHealth",
 	"collectHealthDetail":             "helper: the health handler stores it through ingestHealthDetail",
 	"restoreDeviceBackup":             "restore: the run ends in ingestConfigExportAs source restore",
 	"restoreOnDevice":                 "restore helper: reads board and boot id around the write; result ingested by restoreDeviceBackup",
@@ -256,6 +257,7 @@ func TestEveryFullConfigReadIsStored(t *testing.T) {
 // fails TestEveryReadOperationHasABucket until it is listed here, so "where does this fact
 // go?" is answered when the read is written. Writes (opUCISet, opUCIApply, ...) are not reads.
 var readOperationBucket = map[string]string{
+	"opReadAuthorizedKeys":        "system / ssh key and system / device access (storeDeviceAccess in readDeviceAccess)",
 	"dfsRulesReadOperation":       "not stored: one-shot regulatory.db state for the radar-rules card (G4-lite); the region is stored by the channel scan",
 	"dfsRulesFetchOperation":      "not stored: binary copy of regulatory.db, parsed once to build the one-byte fix",
 	"settingsExportOperation":     "config: full export, ingestLiveExport (checked per read by TestEveryFullConfigReadIsStored)",
@@ -271,6 +273,9 @@ var readOperationBucket = map[string]string{
 	"refreshPackagesOperation":    "device / package (ingestPackageFacts)",
 	"boardFactsOperation":         "device / board, device / led (ingestBoardFacts, via ingestFactsAs)",
 	"offloadDetectOperation":      "system / offload (ingestOffloadFacts, via ingestFactsAs)",
+	"netStateOperation":           "device / network health (ingestNetHealth)",
+	"netPingOperation":            "device / network health (ingestNetHealth)",
+	"netDNSOperation":             "device / network health (ingestNetHealth)",
 	"healthDetailOperation":       "device / health detail, device / resources (ingestHealthDetail)",
 	"maintenanceServiceOperation": "device / services (ingestServices)",
 	"wifiClientsOperation":        "wifi_client_state and addresses / lease, addresses / neighbour (applyClientPoll, ingestObservationsAs)",
@@ -290,6 +295,11 @@ var readOperationBucket = map[string]string{
 	"statusConnectionsOperation":  "network / connection count (ingestStatusSnapshot)",
 	"statusCountersOperation":     "network / firewall counter (ingestStatusSnapshot)",
 	"statusProcessesOperation":    "device / process summary (ingestStatusSnapshot)",
+	"statusServicesOperation":     "device / service (ingestStatusSnapshot)",
+	"statusWireGuardOperation":    "network / wireguard tool, tunnel, peer status (ingestStatusSnapshot)",
+	"tasksReadOperation":          "device / cron job, cron service, startup script, task script (ingestTasks; job commands masked)",
+	"tasksCheckOperation":         "not stored: one executable check right before a task is written",
+	"serviceActionOperation":      "not stored: one init script action; the read-back after it stores device / service; the action is audited (L19)",
 	"statusSystemLogOperation":    "not stored: log text is never stored (L22); scrubbed and capped for one response",
 	"statusKernelLogOperation":    "not stored: log text is never stored (L22); scrubbed and capped for one response",
 	"locateStartOperation":        "not stored: sysfs LED trigger write for 30 s; the action and target are audited (L23)",
@@ -315,13 +325,14 @@ var readOperationBucket = map[string]string{
 	"opUCIGet":                    "not stored: one option re-read right before a single-setting write; the apply stores the full config",
 	"opUCIGetHosts":               "not stored: a slice of the dhcp config for a preview or an automatic check; the store holds the full config and refuses partial text (R28)",
 	"opUCIGetInterfaces":          "not stored: a slice of the network config for a preview or an automatic check; the store holds the full config and refuses partial text (R28)",
+	"opUCIConfigExists":           "not stored: whether a UCI package file exists, so a missing one reads as empty during a section add",
 	"opUCIGetConfig":              "not stored: live section IDs and order for batch section ops; the apply stores the full config",
 	"usteerPkgEnvOperation":       "not stored: one-shot package manager and arch check to match a confirmed nrsyncd package source during usteer setup",
 }
 
 // writeOperations are sent through runWrite and change the device or its rpcd session.
 var writeOperations = map[string]bool{
-	"opUCISet": true, "opUCIAdd": true, "opUCIDelete": true, "opUCIRevert": true, "opUCIOrder": true, "opUCIApply": true, "opUCIConfirm": true, "opUCIRollback": true,
+	"opUCISet": true, "opUCIAdd": true, "opUCIEnsureConfig": true, "opUCIDelete": true, "opUCIRevert": true, "opUCIOrder": true, "opUCIApply": true, "opUCIConfirm": true, "opUCIRollback": true,
 	"opSessionCreate": true, "opSessionGrant": true, "opSessionDestroy": true,
 }
 

@@ -74,7 +74,7 @@ func batchEditableField(f settingField) bool {
 		// NTP lists cannot affect clients; the upstream DNS list is allowed only with its
 		// strict IP/domain validator and the disruption acknowledgement.
 		// The upstream DNS list needs the disruption acknowledgement and a strict validator.
-		return f.Risk == riskSafe || (f.Config == "dhcp" && f.Option == "server")
+		return f.Risk == riskSafe || (f.Config == "dhcp" && f.Option == "server") || (f.Config == "uhttpd" && (f.Option == "listen_http" || f.Option == "listen_https"))
 	default:
 		return false
 	}
@@ -233,6 +233,16 @@ func interfaceFields(cfg uciConfig, managementAddress string) []settingField {
 		add("ipv6")
 		if cfg[path+".proto"] == "pppoe" {
 			add("username")
+		}
+	}
+	// Global network options (L13) live in the one `globals` section, not on an interface.
+	// They show only when the device has that section, under their own "Global options" tab.
+	if _, ok := cfg["network.globals"]; ok {
+		for _, key := range []string{"network.globals.ula_prefix", "network.globals.steering_flows"} {
+			if f, ok := settingsField(key); ok {
+				f.Group = "globals"
+				out = append(out, f)
+			}
 		}
 	}
 	return out

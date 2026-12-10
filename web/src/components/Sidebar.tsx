@@ -24,6 +24,7 @@ import {
   Settings2,
   Network,
   Pin,
+  DoorOpen,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Device } from "../types";
@@ -40,6 +41,7 @@ export const sectionIcons: Record<SectionKey, ReactNode> = {
   updates: <Download size={16} />,
   wifi: <Wifi size={16} />,
   guests: <QrCode size={16} />,
+  portForwarding: <DoorOpen size={16} />,
   network: <Network size={16} />,
   addresses: <Hash size={16} />,
   activity: <History size={16} />,
@@ -53,6 +55,7 @@ export const sectionTones: Record<SectionKey, Tone> = {
   updates: "orange",
   wifi: "violet",
   guests: "amber",
+  portForwarding: "teal",
   network: "green",
   addresses: "pink",
   activity: "slate",

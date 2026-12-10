@@ -1,0 +1,1 @@
+Build screenshots (demo data) for Settings > Scheduled tasks and Settings > Startup, 1440 and 390, light and dark, Simple and Expert. Startup is Expert only. No page mockup exists: the Settings mockup (docs/mockups/ui-v3/settings-light-1440.png) applies. `-add-` shows the Add a task dialog, `startup-edit` the script editor.

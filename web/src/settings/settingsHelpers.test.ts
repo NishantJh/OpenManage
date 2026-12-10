@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ConfigChangeBatchRecord } from "../types";
 import {
   applyProgressSteps,
+  changedOptions,
+  sectionTitle,
   boolOptionLabels,
   changeLabel,
   changeValue,
@@ -12,6 +14,7 @@ import {
   niceValue,
   uniqueChanges,
   reviewTitle,
+  fieldValue,
 } from "./settingsHelpers";
 
 describe("settingsHelpers", () => {
@@ -51,6 +54,9 @@ describe("settingsHelpers", () => {
   it("uses the open-network wording only for Wi-Fi encryption", () => {
     expect(niceValue("encryption", "none")).toBe("Open (no password)");
     expect(niceValue("linklayer", "none")).toBe("None");
+    expect(niceValue("enabled", "1")).toBe("On");
+    expect(niceValue("enable_upnp", "0")).toBe("Off");
+    expect(niceValue("metric", "1")).toBe("1");
     expect(changeValue({ setting: "sqm.@queue[0].linklayer" }, "none")).toBe("None");
     expect(changeValue({ setting: "wireless.default_radio0.encryption" }, "none")).toBe(
       "Open (no password)",
@@ -148,6 +154,11 @@ describe("settingsHelpers", () => {
     expect(isStaleConfigError(staleByStatus)).toBe(true);
     expect(isStaleConfigError(staleByMsg)).toBe(true);
     expect(isStaleConfigError(busyConflict)).toBe(false);
+    const withReason = Object.assign(
+      new Error("a selected setting is not available on this device"),
+      { status: 409 },
+    );
+    expect(isStaleConfigError(withReason)).toBe(false);
     expect(isStaleConfigError(new Error("invalid value"))).toBe(false);
   });
 
@@ -162,5 +173,60 @@ describe("settingsHelpers", () => {
     expect(applyProgressSteps("applied").every((s) => s.state === "done")).toBe(true);
     expect(applyProgressSteps("rolled_back")[3]).toEqual({ label: "Reachable", state: "current" });
     expect(applyProgressSteps("failed")[0]).toEqual({ label: "Backup", state: "current" });
+  });
+});
+
+describe("fieldValue with positional catalog sections", () => {
+  const settings = {
+    packages: {
+      dropbear: {
+        version: "v",
+        sections: [
+          {
+            name: "main",
+            type: "dropbear",
+            options: [{ name: "PasswordAuth", value: "on", secret: false }],
+          },
+        ],
+      },
+    },
+  } as unknown as import("../types").DeviceSettings;
+  const field = (section: string) =>
+    ({
+      config: "dropbear",
+      section,
+      option: "PasswordAuth",
+      kind: "enum",
+      secret: false,
+    }) as unknown as import("../types").SettingField;
+  it("reads a named section through its @type[n] position", () => {
+    expect(fieldValue(settings, field("@dropbear[0]"))).toBe("on");
+  });
+  it("still says Not on this device when no section of the type exists", () => {
+    expect(fieldValue(settings, field("@dropbear[1]"))).toBe("Not on this device");
+  });
+});
+
+describe("section change text", () => {
+  it("names a zone edit without its id and shows only changed options", () => {
+    const c = {
+      op: "edit_section" as const,
+      section: "cfg03dc81",
+      section_type: "zone",
+      values: { name: "wan", network: "wan wan6", mtu_fix: "0", masq: "1" },
+      old_values: { name: "wan", network: "wan\nwan6", mtu_fix: "0", masq: "0" },
+    };
+    expect(sectionTitle(c)).toBe("Edit firewall zone “wan”");
+    expect(sectionTitle(c, true)).toBe("Edited firewall zone “wan”");
+    expect(changedOptions(c)).toEqual(["Masq: Off → On"]);
+  });
+  it("hides a generated section id and names a plain delete", () => {
+    const c = {
+      op: "delete_section" as const,
+      section_type: "interface",
+      values: { proto: "static" },
+    };
+    expect(sectionTitle(c)).toBe("Delete network");
+    expect(changedOptions(c)).toEqual(["Proto: Fixed address"]);
   });
 });

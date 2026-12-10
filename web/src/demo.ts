@@ -116,6 +116,23 @@ const demoOffloadStates: Record<string, T.DeviceOffloadState> = {
   },
 };
 
+// Demo copy of the server's L4 reasons: SSH or network changes touch the management path.
+function demoImpact(changes: { setting?: string; config?: string }[]): {
+  impact?: string[];
+  clients_reconnect?: boolean;
+} {
+  const impact: string[] = [];
+  for (const c of changes) {
+    const area = c.config ?? (c.setting ?? "").split(".")[0];
+    if (area === "dropbear") impact.push("changes SSH, the way OpenManage reaches this device");
+    if (area === "network") {
+      impact.push("changes the network this device is managed through");
+      impact.push("devices on this network reconnect");
+    }
+  }
+  return impact.length ? { impact: [...new Set(impact)], clients_reconnect: true } : {};
+}
+
 function demoOffloadFor(id: string): T.DeviceOffloadState {
   const query = typeof location !== "undefined" ? location.search : "";
   if (id === "d1" && query.includes("offload=sqm")) {
@@ -562,8 +579,75 @@ let autoChannel: T.AutoChannelSettings = {
 };
 let roamingApplied = false;
 let demoStatusSettings: T.StatusSettings = { logs_for_operators: false };
+let demoTasks: T.DeviceTasks = {
+  read_at: now(),
+  cron: [
+    {
+      id: "a1b2c3d4e5f6",
+      schedule: "0 4 * * *",
+      command: "/etc/init.d/dnsmasq restart",
+      label: "Refresh DNS",
+      kind: "service",
+      name: "dnsmasq",
+      action: "restart",
+    },
+    {
+      id: "b2c3d4e5f6a1",
+      schedule: "30 3 * * 1",
+      command: "/root/backup-config.sh",
+      label: "",
+      kind: "script",
+      path: "/root/backup-config.sh",
+    },
+    {
+      id: "c3d4e5f6a1b2",
+      schedule: "0 22 * * 5",
+      command: "/sbin/uci set wireless.radio0.disabled=1",
+      label: "",
+      kind: "custom",
+      managed_by: "Wi-Fi schedule",
+    },
+  ],
+  cron_service: { present: true, enabled: true, running: true, clock: "14:05 IST" },
+  startup: { exists: true, size: 96, hash: "demo-hash" },
+  scripts: ["/root/backup-config.sh", "/usr/local/bin/check-wan.sh"],
+};
+let demoRcLocal =
+  "# Put your custom commands here that should be executed once\n# the system init finished. By default this file does nothing.\n\nexit 0\n";
 let demoStatus: T.DeviceStatusSnapshot = {
   read_at: now(),
+  services: [
+    { name: "dnsmasq", enabled: true, running: true, locked: false },
+    { name: "dropbear", enabled: true, running: true, locked: true },
+    { name: "firewall", enabled: true, running: true, locked: false },
+    { name: "network", enabled: true, running: true, locked: true },
+    { name: "odhcpd", enabled: true, running: true, locked: false },
+    { name: "sqm", enabled: false, running: false, locked: false },
+    { name: "uhttpd", enabled: true, running: true, locked: false },
+  ],
+  wireguard: {
+    checked: true,
+    installed: !(typeof location !== "undefined" && location.search.includes("wg=missing")),
+    tunnels: [
+      {
+        name: "wg0",
+        public_key: "HIgo9xNzJMWLKASShiTqIybxZ0U3wGLiUeJ1PKf8ykw=",
+        listen_port: 51820,
+      },
+    ],
+    peers: [
+      {
+        tunnel: "wg0",
+        public_key: "xTIBA5rboUvnH4htodjb6e697QjLERE7aNvK8cBcTRA=",
+        endpoint: "203.0.113.5:51820",
+        allowed_ips: "10.8.0.2/32",
+        last_handshake: Math.floor(Date.now() / 1000) - 42,
+        received: 18234567,
+        sent: 4412345,
+        keepalive: 25,
+      },
+    ],
+  },
   routes: [
     {
       family: "ipv4",
@@ -1335,6 +1419,15 @@ const maintenanceOps = [
     needs_name: false,
   },
   {
+    name: "factory_reset",
+    label: "Reset device to factory settings",
+    description:
+      "Erases every setting, Wi-Fi network and password on the device, then restarts it. The device leaves OpenManage until you set it up again.",
+    disruptive: false,
+    needs_name: true,
+    erases: true,
+  },
+  {
     name: "reboot",
     label: "Reboot device",
     description:
@@ -1519,6 +1612,39 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
               { name: "server", value: "0.openwrt.pool.ntp.org", secret: false },
             ],
           },
+          {
+            name: "led_power",
+            type: "led",
+            options: [
+              { name: "name", value: "Power", secret: false },
+              { name: "sysfs", value: "green:power", secret: false },
+              { name: "trigger", value: "default-on", secret: false },
+            ],
+          },
+          {
+            name: "led_wan",
+            type: "led",
+            options: [
+              { name: "name", value: "Internet", secret: false },
+              { name: "sysfs", value: "green:wan", secret: false },
+              { name: "trigger", value: "netdev", secret: false },
+            ],
+          },
+        ],
+      },
+      fstab: {
+        version: "1",
+        sections: [
+          {
+            name: "cfg040001",
+            type: "mount",
+            options: [
+              { name: "target", value: "/mnt/usb", secret: false },
+              { name: "uuid", value: "1234-ABCD", secret: false },
+              { name: "fstype", value: "ext4", secret: false },
+              { name: "enabled", value: "1", secret: false },
+            ],
+          },
         ],
       },
       network: {
@@ -1536,12 +1662,49 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
               { name: "dns", value: "192.168.1.1", secret: false },
             ],
           },
+          ...(d?.role === "router"
+            ? [
+                {
+                  name: "wan",
+                  type: "interface",
+                  options: [
+                    { name: "proto", value: "pppoe", secret: false },
+                    { name: "username", value: "home@provider.example", secret: false },
+                    { name: "device", value: "wan", secret: false },
+                  ],
+                },
+              ]
+            : []),
           {
             name: "guest",
             type: "interface",
             options: [
               { name: "proto", value: "static", secret: false },
               { name: "ipaddr", value: "192.168.2.1", secret: false },
+            ],
+          },
+          {
+            name: "wg0",
+            type: "interface",
+            options: [
+              { name: "proto", value: "wireguard", secret: false },
+              { name: "private_key", value: "", secret: true },
+              { name: "listen_port", value: "51820", secret: false },
+              { name: "addresses", value: "10.8.0.1/24", secret: false },
+            ],
+          },
+          {
+            name: "cfg020010",
+            type: "wireguard_wg0",
+            options: [
+              { name: "description", value: "phone", secret: false },
+              {
+                name: "public_key",
+                value: "xTIBA5rboUvnH4htodjb6e697QjLERE7aNvK8cBcTRA=",
+                secret: false,
+              },
+              { name: "allowed_ips", value: "10.8.0.2/32", secret: false },
+              { name: "persistent_keepalive", value: "25", secret: false },
             ],
           },
           {
@@ -1580,6 +1743,35 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
               { name: "src", value: "192.168.1.0/24", secret: false },
               { name: "lookup", value: "main", secret: false },
               { name: "priority", value: "1000", secret: false },
+            ],
+          },
+        ],
+      },
+      dropbear: {
+        version: "1",
+        sections: [
+          {
+            name: "dropbear",
+            type: "dropbear",
+            options: [
+              { name: "PasswordAuth", value: "on", secret: false },
+              { name: "RootPasswordAuth", value: "on", secret: false },
+              { name: "Port", value: "22", secret: false },
+              { name: "Interface", value: "lan", secret: false },
+            ],
+          },
+        ],
+      },
+      uhttpd: {
+        version: "1",
+        sections: [
+          {
+            name: "main",
+            type: "uhttpd",
+            options: [
+              { name: "listen_http", value: "0.0.0.0:80\n[::]:80", secret: false },
+              { name: "listen_https", value: "0.0.0.0:443\n[::]:443", secret: false },
+              { name: "rfc1918_filter", value: "1", secret: false },
             ],
           },
         ],
@@ -1668,6 +1860,7 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
             type: "zone",
             options: [
               { name: "name", value: "lan", secret: false },
+              { name: "network", value: "lan", secret: false },
               { name: "input", value: "REJECT", secret: false },
               { name: "output", value: "ACCEPT", secret: false },
               { name: "forward", value: "REJECT", secret: false },
@@ -1678,7 +1871,9 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
             type: "zone",
             options: [
               { name: "name", value: "wan", secret: false },
+              { name: "network", value: "wan wan6", secret: false },
               { name: "input", value: "DROP", secret: false },
+              { name: "masq", value: "1", secret: false },
               { name: "output", value: "ACCEPT", secret: false },
               { name: "forward", value: "DROP", secret: false },
             ],
@@ -1723,6 +1918,28 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
           },
         ],
       },
+      ...(d?.role === "router"
+        ? {
+            upnpd: {
+              version: "1",
+              sections: [
+                {
+                  name: "config",
+                  type: "upnpd",
+                  options: [
+                    { name: "enabled", value: "0", secret: false },
+                    { name: "enable_upnp", value: "1", secret: false },
+                    { name: "enable_natpmp", value: "1", secret: false },
+                    { name: "secure_mode", value: "1", secret: false },
+                    { name: "log_output", value: "0", secret: false },
+                    { name: "internal_iface", value: "lan", secret: false },
+                    { name: "port", value: "5000", secret: false },
+                  ],
+                },
+              ],
+            },
+          }
+        : {}),
       ...(demoHas("ob5-tuner") && d?.role === "router"
         ? {
             sqm: {
@@ -1801,7 +2018,7 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
         config: "network",
         section: "lan",
         option: "proto",
-        options: ["static", "dhcp", "pppoe", "none"],
+        options: ["static", "dhcp", "dhcpv6", "pppoe", "none"],
       },
       {
         key: "network.lan.device",
@@ -2206,20 +2423,43 @@ function buildDemoMeshView(): T.MeshView {
     warnings: ob62g
       ? ["5 GHz signal is weak (-68 dBm); 2.4 GHz mesh backhaul is recommended for reliability."]
       : [],
-    wpad: {
-      ready: true,
-      message: "All nodes run matching full wpad-mesh-mbedtls builds.",
-      target: "wpad-mesh-mbedtls",
-      nodes: [
-        {
-          device_id: "d2",
-          name: "Living room AP",
-          state: "ok",
-          detail: "wpad-mesh-mbedtls 2024",
+    wpad: demoHas("wpad-basic")
+      ? {
+          ready: false,
+          auto_swap: true,
+          message: "One access point has the basic Wi-Fi software. Both must match.",
+          target: "wpad-mesh-mbedtls",
+          nodes: [
+            {
+              device_id: "d2",
+              name: "Living room AP",
+              state: "ok",
+              detail: "wpad-mesh-mbedtls 2024",
+              package: "wpad-mesh-mbedtls",
+            },
+            {
+              device_id: "d3",
+              name: "Upstairs AP",
+              state: "basic_or_mini",
+              detail: "wpad-basic-mbedtls 2024",
+              package: "wpad-basic-mbedtls",
+            },
+          ],
+        }
+      : {
+          ready: true,
+          message: "All nodes run matching full wpad-mesh-mbedtls builds.",
+          target: "wpad-mesh-mbedtls",
+          nodes: [
+            {
+              device_id: "d2",
+              name: "Living room AP",
+              state: "ok",
+              detail: "wpad-mesh-mbedtls 2024",
+            },
+            { device_id: "d3", name: "Upstairs AP", state: "ok", detail: "wpad-mesh-mbedtls 2024" },
+          ],
         },
-        { device_id: "d3", name: "Upstairs AP", state: "ok", detail: "wpad-mesh-mbedtls 2024" },
-      ],
-    },
     nodes: [
       {
         device_id: "d2",
@@ -2249,6 +2489,23 @@ function buildDemoMeshView(): T.MeshView {
         wpad_package: "wpad-mesh-mbedtls",
         wpad_variant: "full",
       },
+      ...(demoHas("mesh-router")
+        ? [
+            {
+              device_id: "d1",
+              name: "Main router",
+              role: "router",
+              radio_5g: "radio1",
+              radio_2g: "radio0",
+              channel_5g: "36",
+              mesh_fwding: true,
+              stp: true,
+              mesh_peers: 1,
+              wpad_package: "wpad-mesh-mbedtls",
+              wpad_variant: "full",
+            },
+          ]
+        : []),
     ],
     ...(ob6
       ? {
@@ -2951,6 +3208,40 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         summary: "Restart if 1.1.1.1 does not answer for 30 minutes (check every 1 min).",
       } satisfies T.WatchcatPlan,
     ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/access(\/refresh)?$/);
+  if (m && (method === "GET" || method === "POST"))
+    return [
+      200,
+      {
+        keys: [
+          {
+            fingerprint: "SHA256:DemoOpenManageKeyFingerprint0123456789abcd",
+            type: "ssh-ed25519",
+            comment: "openmanage",
+            openmanage: true,
+          },
+          {
+            fingerprint: "SHA256:DemoLaptopKeyFingerprint0123456789abcdefgh",
+            type: "ssh-ed25519",
+            comment: "laptop@home",
+            openmanage: false,
+          },
+        ],
+        unreadable: 0,
+        password_set: true,
+        known: true,
+      } satisfies T.DeviceAccess,
+    ];
+  if (/^\/api\/devices\/[^/]+\/(ssh-keys|ssh-keys\/remove)$/.test(p) && method === "POST")
+    return [
+      200,
+      { keys: [], unreadable: 0, password_set: true, known: true } satisfies T.DeviceAccess,
+    ];
+  if (/^\/api\/devices\/[^/]+\/device-password$/.test(p) && method === "POST")
+    return [
+      200,
+      { password_set: true, password: "Demo-Pass-4829-Xk" } satisfies T.DevicePasswordResult,
+    ];
   m = p.match(/^\/api\/devices\/([^/]+)\/igmp-snooping$/);
   if (m && method === "GET") {
     const id = m[1];
@@ -3578,6 +3869,51 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.HealthResponse,
     ];
   }
+  m = p.match(/^\/api\/devices\/([^/]+)\/network-check$/);
+  if (m) {
+    const net: T.HealthNet = {
+      checked_at: now(),
+      findings: [
+        { id: "wan", severity: "ok", title: "Internet connection is up" },
+        { id: "internet", severity: "ok", title: "Internet reachable" },
+        { id: "dns", severity: "ok", title: "Name lookups work" },
+        {
+          id: "dns-leak",
+          severity: "warn",
+          title: "Name lookups may also go to the internet provider",
+          fix: 'You set your own DNS server, but the provider\'s servers are still used too. Turn off "use provider DNS" (ignore resolv file) so only your server sees your lookups.',
+        },
+        { id: "ntp", severity: "ok", title: "Clock is correct" },
+        {
+          id: "reboots",
+          severity: "info",
+          title: "Restarted in the last day",
+        },
+      ],
+      wan_iface: "wan",
+      wan_proto: "pppoe",
+      wan_up: true,
+      wan_uptime_s: 93600,
+      wan_addr: "49.37.1.2",
+      ip_changes_7d: 1,
+      gateway: "10.64.64.64",
+      gateway_ping: { sent: true, loss_pct: 0, avg_ms: 6.2 },
+      internet_ping: { sent: true, loss_pct: 0, avg_ms: 12.5 },
+      ipv6_ping: { sent: false, loss_pct: 0 },
+      dns: [
+        { server: "127.0.0.1", name: "openwrt.org", ok: true, ms: 20 },
+        { server: "10.0.0.53", name: "openwrt.org", ok: true, ms: 30 },
+        { server: "1.1.1.1", name: "om-check.invalid", ok: false, ms: 20 },
+      ],
+      dnssec: "off",
+      ntp_skew_s: 1,
+      ntp_running: true,
+      uptime_s: 5000,
+      reboots_24h: 1,
+      reboots_7d: 1,
+    };
+    return [200, method === "GET" ? { result: net } : net];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/backups$/);
   if (m && demoHas("ob3-router")) {
     const devId = m[1];
@@ -3666,23 +4002,38 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             label: "Interfaces",
             group: "Network",
             packages: ["network"],
-            fields: demoHas("ob3-router")
-              ? [
-                  {
-                    key: "network.globals.packet_steering",
-                    label: "Packet steering",
-                    kind: "bool",
-                    editable: true,
-                    unlock_required: false,
-                    secret: false,
-                    risk: "safe",
-                    help: "Spread network work over CPU cores on multi-core routers.",
-                    config: "network",
-                    section: "globals",
-                    option: "packet_steering",
-                  },
-                ]
-              : [],
+            fields: [
+              {
+                key: "network.globals.ula_prefix",
+                label: "IPv6 private prefix (ULA)",
+                kind: "string",
+                editable: true,
+                unlock_required: false,
+                secret: false,
+                risk: "disruptive",
+                help: "A private IPv6 network for this site, for example fd12:3456:789a::/48. Devices on it keep their addresses when the internet provider changes the public prefix.",
+                config: "network",
+                section: "globals",
+                option: "ula_prefix",
+              },
+              ...(demoHas("ob3-router")
+                ? [
+                    {
+                      key: "network.globals.packet_steering",
+                      label: "Packet steering",
+                      kind: "bool",
+                      editable: true,
+                      unlock_required: false,
+                      secret: false,
+                      risk: "safe",
+                      help: "Spread network work over CPU cores on multi-core routers.",
+                      config: "network",
+                      section: "globals",
+                      option: "packet_steering",
+                    },
+                  ]
+                : []),
+            ],
           },
           { key: "dhcp", label: "DHCP and DNS", group: "Network", packages: ["dhcp"], fields: [] },
           {
@@ -3698,6 +4049,135 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             group: "System",
             packages: ["system"],
             fields: settingFields,
+          },
+          {
+            key: "access",
+            label: "Access",
+            group: "System",
+            packages: ["dropbear", "uhttpd"],
+            fields: [
+              {
+                key: "dropbear.password_auth",
+                label: "Password login",
+                kind: "enum",
+                editable: true,
+                unlock_required: false,
+                secret: false,
+                risk: "disruptive",
+                help: "Allow password login over SSH. OpenManage uses its own key, so it keeps working when this is off.",
+                config: "dropbear",
+                section: "dropbear",
+                option: "PasswordAuth",
+                options: ["on", "off"],
+              },
+              {
+                key: "dropbear.root_password_auth",
+                label: "Root password login",
+                kind: "enum",
+                editable: true,
+                unlock_required: false,
+                secret: false,
+                risk: "disruptive",
+                help: "Allow the root account to log in with a password over SSH.",
+                config: "dropbear",
+                section: "dropbear",
+                option: "RootPasswordAuth",
+                options: ["on", "off"],
+              },
+              {
+                key: "dropbear.port",
+                label: "SSH port",
+                kind: "int",
+                editable: false,
+                unlock_required: false,
+                secret: false,
+                risk: "management",
+                help: "Port SSH listens on. Read-only here: OpenManage connects to this port.",
+                config: "dropbear",
+                section: "dropbear",
+                option: "Port",
+              },
+              {
+                key: "dropbear.interface",
+                label: "SSH listens on",
+                kind: "string",
+                editable: true,
+                unlock_required: false,
+                secret: false,
+                risk: "disruptive",
+                help: "Name of the local network SSH answers on. Never an internet-side network.",
+                config: "dropbear",
+                section: "dropbear",
+                option: "Interface",
+              },
+              {
+                key: "uhttpd.listen_http",
+                label: "Web page (HTTP) listens on",
+                kind: "list",
+                editable: true,
+                unlock_required: false,
+                secret: false,
+                risk: "disruptive",
+                help: "One address:port per line, for example 192.168.1.1:80. Use the HTTPS card to redirect to HTTPS.",
+                config: "uhttpd",
+                section: "main",
+                option: "listen_http",
+              },
+              {
+                key: "uhttpd.listen_https",
+                label: "Web page (HTTPS) listens on",
+                kind: "list",
+                editable: true,
+                unlock_required: false,
+                secret: false,
+                risk: "disruptive",
+                help: "One address:port per line, for example 192.168.1.1:443.",
+                config: "uhttpd",
+                section: "main",
+                option: "listen_https",
+              },
+              {
+                key: "uhttpd.rfc1918_filter",
+                label: "Block DNS rebinding",
+                kind: "bool",
+                editable: true,
+                unlock_required: false,
+                secret: false,
+                risk: "safe",
+                help: "Refuse web page requests that arrive from the internet side with a private address.",
+                config: "uhttpd",
+                section: "main",
+                option: "rfc1918_filter",
+              },
+            ],
+          },
+          {
+            key: "storage",
+            label: "Storage",
+            group: "System",
+            packages: ["fstab"],
+            fields: [],
+          },
+          {
+            key: "ddns",
+            label: "Dynamic DNS",
+            group: "Network",
+            packages: ["ddns"],
+            fields: [],
+          },
+          {
+            key: "wireguard",
+            label: "WireGuard",
+            group: "Network",
+            packages: ["network"],
+            fields: [],
+          },
+          {
+            key: "lights",
+            label: "Lights",
+            group: "System",
+            packages: ["system"],
+            fields: [],
           },
           {
             key: "routes",
@@ -3843,6 +4323,115 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
                 },
               ]
             : []),
+          ...[
+            {
+              key: "upnp",
+              label: "UPnP and NAT-PMP",
+              group: "Network",
+              packages: ["upnpd"],
+              fields: [
+                {
+                  key: "upnpd.config.enabled",
+                  label: "UPnP service on",
+                  kind: "bool",
+                  editable: true,
+                  unlock_required: false,
+                  secret: false,
+                  risk: "disruptive",
+                  help: "Let games and apps on your network open ports on this device by themselves. Leave off unless a program needs it.",
+                  config: "upnpd",
+                  section: "@upnpd[0]",
+                  option: "enabled",
+                },
+                {
+                  key: "upnpd.config.enable_upnp",
+                  label: "Allow UPnP",
+                  kind: "bool",
+                  editable: true,
+                  unlock_required: false,
+                  secret: false,
+                  risk: "disruptive",
+                  help: "Answer UPnP requests (used by most games and consoles).",
+                  config: "upnpd",
+                  section: "@upnpd[0]",
+                  option: "enable_upnp",
+                },
+                {
+                  key: "upnpd.config.enable_natpmp",
+                  label: "Allow NAT-PMP",
+                  kind: "bool",
+                  editable: true,
+                  unlock_required: false,
+                  secret: false,
+                  risk: "disruptive",
+                  help: "Answer NAT-PMP and PCP requests (used by some Apple and torrent apps).",
+                  config: "upnpd",
+                  section: "@upnpd[0]",
+                  option: "enable_natpmp",
+                },
+                {
+                  key: "upnpd.config.secure_mode",
+                  label: "Secure mode",
+                  kind: "bool",
+                  editable: true,
+                  unlock_required: false,
+                  secret: false,
+                  risk: "disruptive",
+                  help: "Keep on: a computer may then only open ports that lead to itself. Off lets any program forward ports to any device.",
+                  config: "upnpd",
+                  section: "@upnpd[0]",
+                  option: "secure_mode",
+                },
+                {
+                  key: "upnpd.config.log_output",
+                  label: "Write to log",
+                  kind: "bool",
+                  editable: true,
+                  unlock_required: false,
+                  secret: false,
+                  risk: "safe",
+                  help: "Add each opened or closed port to the system log.",
+                  config: "upnpd",
+                  section: "@upnpd[0]",
+                  option: "log_output",
+                },
+                {
+                  key: "upnpd.config.internal_iface",
+                  label: "Network it serves",
+                  kind: "string",
+                  editable: true,
+                  unlock_required: false,
+                  secret: false,
+                  risk: "disruptive",
+                  help: "The local network UPnP answers on, usually lan. Never an internet-side network.",
+                  config: "upnpd",
+                  section: "@upnpd[0]",
+                  option: "internal_iface",
+                },
+                {
+                  key: "upnpd.config.port",
+                  label: "Service port",
+                  kind: "int",
+                  editable: true,
+                  unlock_required: false,
+                  secret: false,
+                  risk: "disruptive",
+                  help: "Port the UPnP service listens on. 5000 is usual.",
+                  config: "upnpd",
+                  section: "@upnpd[0]",
+                  option: "port",
+                },
+              ],
+            },
+          ],
+          {
+            key: "tasks",
+            label: "Scheduled tasks",
+            group: "System",
+            packages: ["system"],
+            fields: [],
+          },
+          { key: "startup", label: "Startup", group: "System", packages: ["system"], fields: [] },
           { key: "software", label: "Software", group: "Software", packages: [], fields: [] },
           { key: "advanced", label: "Raw UCI", group: "Advanced", packages: [], fields: [] },
           ...(demoHas("ob4-sqm") && !demoHas("ob5-tuner")
@@ -4039,6 +4628,393 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             ],
           },
           {
+            page: "storage",
+            package: "fstab",
+            type: "mount",
+            label: "Mount points",
+            singular: "mount point",
+            help: "Attach a USB drive or partition at a folder. System folders are refused.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "target",
+            level: "advanced",
+            options: [
+              {
+                name: "target",
+                label: "Folder",
+                help: "Where the drive appears, for example /mnt/usb.",
+                kind: "string",
+                required: true,
+                placeholder: "/mnt/usb",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "uuid",
+                label: "Drive ID (UUID)",
+                help: "Preferred: the UUID of the partition.",
+                kind: "string",
+                placeholder: "1234-ABCD",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "fstype",
+                label: "File system",
+                help: "Leave empty to detect it.",
+                kind: "enum",
+                options: ["ext4", "vfat", "ntfs", "exfat", "btrfs", "f2fs"],
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "enabled",
+                label: "Mount at boot",
+                help: "Turn off to keep the entry without using it.",
+                kind: "bool",
+                default: "1",
+                options: ["1", "0"],
+                words: { "1": "On", "0": "Off" },
+                level: "advanced",
+                restart: "service",
+              },
+            ],
+          },
+          {
+            page: "firewall",
+            package: "firewall",
+            type: "forwarding",
+            label: "Zone forwarding",
+            singular: "forwarding",
+            help: "Let traffic go from one zone to another, for example lan to wan so your computers reach the internet. Never forward wan to lan: that exposes your network.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "src",
+            level: "advanced",
+            options: [
+              {
+                name: "src",
+                label: "From zone",
+                help: "Zone the traffic starts in.",
+                kind: "enum",
+                ref: "firewall/zone",
+                required: true,
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "dest",
+                label: "To zone",
+                help: "Zone the traffic may go to.",
+                kind: "enum",
+                ref: "firewall/zone",
+                required: true,
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "enabled",
+                label: "On",
+                help: "Turn off to keep the entry without using it.",
+                kind: "bool",
+                default: "1",
+                options: ["1", "0"],
+                words: { "1": "On", "0": "Off" },
+                level: "advanced",
+                restart: "service",
+              },
+            ],
+          },
+          {
+            page: "firewall",
+            package: "firewall",
+            type: "nat",
+            label: "Address translation (NAT)",
+            singular: "NAT rule",
+            help: "Change the sender address of traffic that leaves through a zone. Masquerade uses the address the zone has; Source NAT uses the one you choose. Most networks need none: the internet zone already shares its address.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "name",
+            level: "advanced",
+            options: [
+              {
+                name: "name",
+                label: "Name",
+                help: "Short plain name for this rule.",
+                kind: "string",
+                required: true,
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "src",
+                label: "Leaving through zone",
+                help: "The zone the traffic goes out of.",
+                kind: "enum",
+                ref: "firewall/zone",
+                required: true,
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "target",
+                label: "What to do",
+                help: "Masquerade: use the zone's own address. Source NAT: use the address below.",
+                kind: "enum",
+                options: ["MASQUERADE", "SNAT"],
+                words: { MASQUERADE: "Masquerade", SNAT: "Source NAT" },
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "enabled",
+                label: "On",
+                help: "Turn off to keep the rule without using it.",
+                kind: "bool",
+                default: "1",
+                options: ["1", "0"],
+                words: { "1": "On", "0": "Off" },
+                level: "advanced",
+                restart: "service",
+              },
+            ],
+          },
+          {
+            page: "firewall",
+            package: "firewall",
+            type: "ipset",
+            label: "IP sets",
+            singular: "IP set",
+            help: "A named list of addresses a traffic rule can match, for example a list of blocked computers. Up to 256 entries here.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "name",
+            level: "advanced",
+            options: [
+              {
+                name: "name",
+                label: "Name",
+                help: "Short name used by rules, for example blocked.",
+                kind: "string",
+                required: true,
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "match",
+                label: "What it matches",
+                help: "Which part of the traffic is compared with the entries, for example src_ip for the sender.",
+                kind: "string",
+                required: true,
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "entry",
+                label: "Entries",
+                help: "Addresses or networks, separated by spaces or new lines.",
+                kind: "string",
+                level: "advanced",
+                restart: "service",
+              },
+            ],
+          },
+          {
+            page: "ddns",
+            package: "ddns",
+            type: "service",
+            label: "Dynamic DNS",
+            singular: "dynamic DNS entry",
+            help: "Keep a name such as home.example.net pointing at this network when the internet address changes. The account password is not shown or typed here: set it with Device secrets (Settings > System), which seals it and never shows it again.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "domain",
+            name_label: "Entry name",
+            name_help:
+              "A short lower-case name: letters, digits and underscore, for example myddns.",
+            level: "advanced",
+            options: [
+              {
+                name: "enabled",
+                label: "On",
+                help: "Turn off to keep the entry without updating.",
+                kind: "bool",
+                options: ["1", "0"],
+                words: { "1": "On", "0": "Off" },
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "service_name",
+                label: "Provider",
+                help: "The provider name from the ddns-scripts list, for example duckdns.org or cloudflare.com-v4.",
+                kind: "string",
+                required: true,
+                placeholder: "duckdns.org",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "domain",
+                label: "Domain to update",
+                help: "The name that should follow this network's address.",
+                kind: "string",
+                required: true,
+                placeholder: "home.example.net",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "username",
+                label: "Account name",
+                help: "The user name or token name at the provider. The password goes in Device secrets.",
+                kind: "string",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "ip_source",
+                label: "Where the address comes from",
+                help: "Network: a network on this device. Web: ask an outside site. Interface: a named port.",
+                kind: "enum",
+                options: ["network", "web", "interface"],
+                words: {
+                  network: "A network on this device",
+                  web: "Ask a web site",
+                  interface: "A named port",
+                },
+                level: "advanced",
+                restart: "service",
+              },
+            ],
+          },
+          {
+            page: "wireguard",
+            package: "network",
+            type: "wireguard_wg0",
+            label: "Peers of wg0",
+            singular: "peer",
+            help: "Computers, phones or sites that connect through the tunnel wg0. Make the tunnel first under Interfaces (protocol WireGuard, name wg0), set its private key in Device secrets, then add peers here. Put the tunnel in a firewall zone (Settings > Firewall) or its traffic is blocked.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "description",
+            level: "advanced",
+            options: [
+              {
+                name: "description",
+                label: "Name",
+                help: "A short name for this peer, for example phone.",
+                kind: "string",
+                required: true,
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "public_key",
+                label: "Public key",
+                help: "The peer's public key (not a secret). Each peer on a tunnel needs its own.",
+                kind: "string",
+                required: true,
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "allowed_ips",
+                label: "Allowed addresses",
+                help: "Addresses this peer may use, for example 10.8.0.2/32. 0.0.0.0/0 sends all internet traffic through the peer.",
+                kind: "list",
+                required: true,
+                placeholder: "10.8.0.2/32",
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "endpoint_host",
+                label: "Peer address",
+                help: "Where to reach the peer: a host name or IP address. Leave empty if the peer calls in.",
+                kind: "string",
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "endpoint_port",
+                label: "Peer port",
+                help: "The peer's UDP port.",
+                kind: "port",
+                placeholder: "51820",
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "persistent_keepalive",
+                label: "Keep-alive (seconds)",
+                help: "Send a packet this often so a peer behind NAT stays reachable. 25 is usual; 0 is off.",
+                kind: "int",
+                min: 0,
+                max: 65535,
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "route_allowed_ips",
+                label: "Add routes",
+                help: "Send traffic for the allowed addresses through the tunnel. With 0.0.0.0/0 this replaces the internet route and needs the device name typed to confirm.",
+                kind: "bool",
+                default: "0",
+                options: ["0", "1"],
+                words: { "0": "No", "1": "Yes" },
+                level: "advanced",
+                restart: "interface",
+              },
+            ],
+          },
+          {
+            page: "lights",
+            package: "system",
+            type: "led",
+            label: "Lights",
+            singular: "light",
+            help: "What each light on the device shows. Choose Off to turn a light off; it stays off after a restart.",
+            can_add: false,
+            can_delete: false,
+            ordered: false,
+            title_from: "name",
+            level: "advanced",
+            options: [
+              {
+                name: "name",
+                label: "Name",
+                help: "Plain name of this light.",
+                kind: "string",
+                level: "advanced",
+                restart: "none",
+              },
+              {
+                name: "trigger",
+                label: "Shows",
+                help: "When the light is on.",
+                kind: "enum",
+                options: ["none", "default-on", "heartbeat", "netdev", "timer", "usbport"],
+                words: {
+                  none: "Off",
+                  "default-on": "Always on",
+                  heartbeat: "Heartbeat blink",
+                  netdev: "Network activity",
+                  timer: "Slow blink",
+                  usbport: "USB drive plugged in",
+                },
+                level: "advanced",
+                restart: "none",
+              },
+            ],
+          },
+          {
             page: "wireless",
             package: "wireless",
             type: "wifi-iface",
@@ -4075,6 +5051,304 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
               help: "Configure VLANs and port mappings under Connections.",
             },
             options: [],
+          },
+          {
+            page: "firewall",
+            package: "firewall",
+            type: "zone",
+            label: "Zones",
+            singular: "zone",
+            help: "A zone groups networks that share firewall rules. Each network belongs to one zone. The zone OpenManage manages this device through must keep letting it in.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "name",
+            level: "advanced",
+            options: [
+              {
+                name: "name",
+                label: "Name",
+                help: "Short name, for example guest. Up to 11 letters, digits, dash or underscore.",
+                kind: "string",
+                required: true,
+                placeholder: "guest",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "network",
+                label: "Networks in this zone",
+                help: "Network names separated by spaces, for example lan guest. A network can be in one zone only.",
+                kind: "string",
+                placeholder: "lan",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "input",
+                label: "Traffic to this device",
+                help: "What happens to traffic from this zone aimed at the device itself.",
+                kind: "enum",
+                options: ["ACCEPT", "REJECT", "DROP"],
+                words: {
+                  ACCEPT: "Allow",
+                  REJECT: "Refuse (tell the sender)",
+                  DROP: "Drop quietly",
+                },
+                default: "REJECT",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "output",
+                label: "Traffic from this device",
+                help: "What happens to traffic the device sends into this zone.",
+                kind: "enum",
+                options: ["ACCEPT", "REJECT", "DROP"],
+                words: {
+                  ACCEPT: "Allow",
+                  REJECT: "Refuse (tell the sender)",
+                  DROP: "Drop quietly",
+                },
+                default: "ACCEPT",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "forward",
+                label: "Traffic between networks in this zone",
+                help: "What happens to traffic that goes from one network of this zone to another.",
+                kind: "enum",
+                options: ["ACCEPT", "REJECT", "DROP"],
+                words: {
+                  ACCEPT: "Allow",
+                  REJECT: "Refuse (tell the sender)",
+                  DROP: "Drop quietly",
+                },
+                default: "REJECT",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "masq",
+                label: "Share one internet address (NAT)",
+                help: "On for the zone that faces the internet.",
+                kind: "enum",
+                options: ["0", "1"],
+                words: { "0": "No", "1": "Yes" },
+                default: "0",
+                level: "advanced",
+                restart: "service",
+              },
+            ],
+          },
+          {
+            page: "interfaces",
+            package: "network",
+            type: "interface",
+            label: "Networks",
+            singular: "network",
+            help: "Add or remove a network (LAN, guest, second WAN). The network OpenManage manages this device through cannot be removed or moved here; use its address fields above.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "proto",
+            level: "advanced",
+            options: [
+              {
+                name: "proto",
+                label: "How it gets an address",
+                help: "Static: you choose the address. DHCP: another device gives it. PPPoE: internet login (set the password in the guided setup). Unmanaged: the device leaves it alone.",
+                kind: "enum",
+                required: true,
+                default: "static",
+                options: ["static", "dhcp", "pppoe", "wireguard", "none"],
+                words: {
+                  dhcp: "From a DHCP server",
+                  none: "Unmanaged",
+                  pppoe: "PPPoE login",
+                  static: "Fixed address",
+                  wireguard: "WireGuard tunnel",
+                },
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "device",
+                label: "Port or bridge",
+                help: "The port or bridge this network uses, for example br-guest or eth1.",
+                kind: "string",
+                placeholder: "br-lan",
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "ipaddr",
+                label: "Address",
+                help: "Address with prefix, for example 192.168.20.1/24.",
+                kind: "cidr",
+                placeholder: "192.168.20.1/24",
+                depends: [{ option: "proto", in: ["static"] }],
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "gateway",
+                label: "Gateway",
+                help: "Next hop for a fixed-address network. Leave empty on a local network.",
+                kind: "ipv4",
+                depends: [{ option: "proto", in: ["static"] }],
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "username",
+                label: "PPPoE username",
+                help: "The password is never entered here.",
+                kind: "string",
+                depends: [{ option: "proto", in: ["pppoe"] }],
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "listen_port",
+                label: "Listen port",
+                help: "UDP port the tunnel waits on. 51820 is usual. Leave empty on a device that only calls out.",
+                kind: "port",
+                placeholder: "51820",
+                depends: [{ option: "proto", in: ["wireguard"] }],
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "addresses",
+                label: "Tunnel addresses",
+                help: "This device's address inside the tunnel, with prefix, for example 10.8.0.1/24. Separate several with spaces. Set the private key in Device secrets (Settings > System).",
+                kind: "list",
+                placeholder: "10.8.0.1/24",
+                depends: [{ option: "proto", in: ["wireguard"] }],
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "ip6assign",
+                label: "IPv6 prefix to hand out",
+                help: "Size of the IPv6 block this network gets from the provider's prefix, for example 64. Leave empty for no IPv6 on this network.",
+                kind: "int",
+                min: 1,
+                max: 64,
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "ip6addr",
+                label: "IPv6 address",
+                help: "Fixed IPv6 address with prefix, for example 2001:db8::1/64.",
+                kind: "ipv6cidr",
+                depends: [{ option: "proto", in: ["static"] }],
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "reqprefix",
+                label: "IPv6 prefix to ask for",
+                help: "auto lets the provider decide; no asks for none; a number asks for that prefix size.",
+                kind: "enum",
+                options: ["auto", "no", "48", "52", "56", "60", "62", "64"],
+                words: { auto: "Provider decides", no: "None" },
+                depends: [{ option: "proto", in: ["dhcpv6"] }],
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "metric",
+                label: "Priority",
+                help: "Lower numbers are preferred when several networks reach the internet.",
+                kind: "int",
+                level: "expert",
+                restart: "interface",
+              },
+              {
+                name: "mtu",
+                label: "MTU",
+                help: "Largest packet size. Leave empty unless your provider says otherwise.",
+                kind: "int",
+                level: "expert",
+                restart: "interface",
+                min: 576,
+                max: 9000,
+              },
+              {
+                name: "disabled",
+                label: "Turned off",
+                help: "Keep the network but bring it down.",
+                kind: "bool",
+                default: "0",
+                options: ["0", "1"],
+                words: { "0": "No", "1": "Yes" },
+                level: "advanced",
+                restart: "interface",
+              },
+            ],
+          },
+          {
+            page: "interfaces",
+            package: "network",
+            type: "device",
+            label: "Ports and bridges",
+            singular: "bridge",
+            help: "Group ports into a bridge, or set a port's size and address. Switch VLANs stay under Connections.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "name",
+            level: "advanced",
+            options: [
+              {
+                name: "name",
+                label: "Name",
+                help: "For example br-guest.",
+                kind: "string",
+                required: true,
+                placeholder: "br-guest",
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "type",
+                label: "Kind",
+                help: "A bridge joins several ports into one network.",
+                kind: "enum",
+                default: "bridge",
+                options: ["bridge", "8021q", "macvlan"],
+                words: {
+                  "8021q": "VLAN on a port",
+                  bridge: "Bridge",
+                  macvlan: "Second address on a port",
+                },
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "ports",
+                label: "Ports",
+                help: "Ports in the bridge, separated by spaces.",
+                kind: "string",
+                placeholder: "lan3 lan4",
+                level: "advanced",
+                restart: "interface",
+              },
+              {
+                name: "mtu",
+                label: "MTU",
+                help: "Largest packet size. Leave empty unless you know you need it.",
+                kind: "int",
+                level: "expert",
+                restart: "interface",
+                min: 576,
+                max: 9000,
+              },
+            ],
           },
           {
             page: "routes",
@@ -6721,7 +7995,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [
       200,
       {
-        build_server_enabled: true,
+        build_server_enabled: !demoHas("fw-off"),
         build_server_url: "https://sysupgrade.openwrt.org",
         updated_at: null,
       } satisfies T.FirmwareSettings,
@@ -7193,7 +8467,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           },
         ];
   m = p.match(/^\/api\/devices\/([^/]+)\/maintenance-ops$/);
-  if (m) return [200, []];
+  if (m) return [200, maintenanceOps];
   if (p === "/api/status/settings") {
     if (method === "PUT" && typeof body?.logs_for_operators === "boolean") {
       demoStatusSettings = { logs_for_operators: body.logs_for_operators };
@@ -7207,6 +8481,127 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     demoStatus = { ...demoStatus, read_at: now() };
     return [200, demoStatus];
   }
+  m = p.match(/^\/api\/devices\/([^/]+)\/tasks$/);
+  if (m && method === "GET") return [200, { ...demoTasks, cron_raw: undefined }];
+  m = p.match(/^\/api\/devices\/([^/]+)\/tasks\/read$/);
+  if (m && method === "POST") {
+    demoTasks = { ...demoTasks, read_at: now() };
+    const raw = demoTasks.cron.map((c) => c.schedule + " " + c.command).join("\n") + "\n";
+    return [200, { ...demoTasks, cron_raw: raw, cron_hash: "demo-cron-hash" }];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/tasks\/cron$/);
+  if (m && method === "POST") {
+    const risky = /reboot|firstboot|rm -rf/.test(body?.command ?? body?.raw ?? "");
+    if ((body?.kind === "custom" || body?.op === "raw") && body?.confirm_name !== "Main router")
+      return [400, { error: "type the device name to confirm" }];
+    if (risky && !body?.ack_risks)
+      return [
+        422,
+        {
+          error:
+            "This can lock you out of the device. A line restarts or powers off the device. Tick the box to go ahead.",
+        },
+      ];
+    if (body?.op === "delete") {
+      demoTasks = { ...demoTasks, cron: demoTasks.cron.filter((c) => c.id !== body.id) };
+    } else if (body?.op === "raw") {
+      return [200, demoTasks];
+    } else {
+      const command =
+        body?.kind === "service"
+          ? "/etc/init.d/" + body.name + " " + body.action
+          : body?.kind === "script"
+            ? body.path
+            : body?.kind === "reboot"
+              ? "/sbin/reboot"
+              : body?.command;
+      const row: T.CronTask = {
+        id: body?.id || Math.random().toString(16).slice(2, 14),
+        schedule: body?.schedule,
+        command,
+        label: body?.label ?? "",
+        kind: body?.kind,
+        name: body?.name,
+        action: body?.action,
+        path: body?.path,
+      };
+      demoTasks = {
+        ...demoTasks,
+        cron:
+          body?.op === "update"
+            ? demoTasks.cron.map((c) => (c.id === row.id ? row : c))
+            : [...demoTasks.cron, row],
+      };
+    }
+    return [200, demoTasks];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/tasks\/startup\/read$/);
+  if (m && method === "POST")
+    return [200, { exists: true, content: demoRcLocal, hash: "demo-hash" }];
+  m = p.match(/^\/api\/devices\/([^/]+)\/tasks\/startup$/);
+  if (m && method === "POST") {
+    if (body?.confirm_name !== "Main router")
+      return [400, { error: "type the device name to confirm" }];
+    if (/reboot|firstboot/.test(body?.content ?? "") && !body?.ack_risks)
+      return [
+        422,
+        {
+          error:
+            "This can stop the device starting or lock you out. A line restarts or powers off the device. Tick the box to go ahead.",
+        },
+      ];
+    demoRcLocal = body?.content ?? "";
+    demoTasks = {
+      ...demoTasks,
+      startup: { exists: true, size: demoRcLocal.length, hash: "demo-hash" },
+    };
+    return [200, { hash: "demo-hash", tasks: demoTasks }];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/services$/);
+  if (m && method === "POST") {
+    const row = demoStatus.services.find((x) => x.name === body?.name);
+    if (!row) return [400, { error: "that is not a valid service name" }];
+    if (row.locked && ["stop", "restart", "disable"].includes(body?.action))
+      return [400, { error: row.name + " carries the link OpenManage uses." }];
+    const next = { ...row };
+    if (body?.action === "start" || body?.action === "restart") next.running = true;
+    if (body?.action === "stop") next.running = false;
+    if (body?.action === "enable") next.enabled = true;
+    if (body?.action === "disable") next.enabled = false;
+    demoStatus = {
+      ...demoStatus,
+      services: demoStatus.services.map((x) => (x.name === row.name ? next : x)),
+    };
+    return [200, { name: row.name, action: body?.action, service: next }];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/wireguard\/install$/);
+  if (m && method === "POST") {
+    if (body?.confirm_name !== "Main router")
+      return [400, { error: "type the device name to confirm the install" }];
+    demoStatus = { ...demoStatus, wireguard: { ...demoStatus.wireguard!, installed: true } };
+    return [200, { installed: true }];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/wireguard\/key$/);
+  if (m && method === "POST")
+    return [
+      201,
+      {
+        change: {
+          id: 1,
+          device_id: m[1],
+          config: "network",
+          section: body?.section ?? "wg0",
+          option: "private_key",
+          status: "previewed",
+          detail: "",
+          created_at: now(),
+        },
+        acknowledge_disconnect_required: true,
+        public_key: "mNq8D0Jg2kO5y1u3bV7rXcEw9TzAaPfLhS4iUeQ6RoY=",
+      },
+    ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/secrets$/);
+  if (m && method === "GET") return [200, []];
   m = p.match(/^\/api\/devices\/([^/]+)\/status\/logs$/);
   if (m && method === "POST")
     return [
@@ -7274,6 +8669,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       status: "previewed",
       changes: (body?.changes ?? []) as T.ConfigBatchItem[],
       disruption_acknowledged: true,
+      ...demoImpact((body?.changes ?? []) as { setting?: string; config?: string }[]),
       detail: "",
       created_at: now(),
       expires_at: now(),
@@ -7434,6 +8830,32 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     }
     return [404, { error: "Not available in the demo" }];
   }
+  if (p === "/api/network/link-events")
+    return [
+      200,
+      {
+        events: [
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            port: "lan2",
+            up: true,
+            speed_mbps: 100,
+            prev_up: false,
+            at: new Date(Date.now() - 36e5).toISOString(),
+          },
+          {
+            device_id: "d1",
+            device_name: "Main router",
+            port: "lan2",
+            up: false,
+            prev_up: true,
+            prev_speed_mbps: 100,
+            at: new Date(Date.now() - 36e5 - 7000).toISOString(),
+          },
+        ],
+      },
+    ];
   if (p === "/api/network/topology" || p === "/api/network/topology/refresh")
     return [
       200,
@@ -7448,9 +8870,23 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             status: "ready",
             release: "24.10.4",
             switch: "dsa",
-            ports: [{ name: "lan1", kind: "ethernet", present: true, up: true, speed_mbps: 1000 }],
+            ports: [
+              { name: "lan1", kind: "ethernet", present: true, up: true, speed_mbps: 1000 },
+              { name: "lan2", kind: "ethernet", present: true, up: true, speed_mbps: 100 },
+              { name: "lan3", kind: "ethernet", present: true, up: true, speed_mbps: 2500 },
+              { name: "lan4", kind: "ethernet", present: true, up: false },
+            ],
+            wan_ports: [
+              { name: "wan", kind: "ethernet", present: true, up: true, speed_mbps: 2500 },
+            ],
+            vpn_ifaces: [{ name: "tailscale0", kind: "tailscale", up: true }],
             vlans: [],
-            networks: [],
+            networks: [
+              { name: "wan", proto: "dhcp", device: "wan", disabled: false },
+              { name: "wan6", proto: "dhcpv6", device: "wan", disabled: false },
+              { name: "wan2", proto: "dhcp", device: "lan4", disabled: false },
+              { name: "wg0", proto: "wireguard", disabled: false },
+            ],
             uplink_kind: "auto",
             uplink_name: "",
             uplink_port: "",

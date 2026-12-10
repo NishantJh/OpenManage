@@ -295,6 +295,8 @@ type statusSnapshot struct {
 	Connections statusConnections `json:"connections"`
 	Counters    []string          `json:"counters"`
 	Processes   statusProcess     `json:"processes"`
+	Services    []statusService   `json:"services"`
+	WireGuard   statusWireGuard   `json:"wireguard"`
 }
 
 // statusSections says which sub-reads returned ok, so a failed command never overwrites good
@@ -304,6 +306,8 @@ type statusSections struct {
 	Connections bool
 	Counters    bool
 	Processes   bool
+	Services    bool
+	WireGuard   bool
 }
 
 // statusRecords turns one read into volatile records. Route keys carry the position, so two
@@ -344,6 +348,12 @@ func statusRecords(s statusSnapshot, ok statusSections) []deviceRecord {
 			Fields: map[string]string{"total": strconv.Itoa(s.Processes.Total), "busy": strings.Join(busy, "\n")},
 		})
 	}
+	if ok.Services {
+		recs = append(recs, serviceRecords(s.Services)...)
+	}
+	if ok.WireGuard {
+		recs = append(recs, wireGuardRecords(s.WireGuard)...)
+	}
 	return recs
 }
 
@@ -361,6 +371,10 @@ func (a *app) ingestStatusSnapshot(ctx context.Context, source, deviceID string,
 				return ok.Counters
 			case c == "device" && e == entityStatusProcessSum:
 				return ok.Processes
+			case c == "device" && e == entityStatusService:
+				return ok.Services
+			case c == "network" && (e == entityWGTool || e == entityWGTunnel || e == entityWGPeerStatus):
+				return ok.WireGuard
 			}
 			return false
 		},
@@ -372,9 +386,12 @@ func (a *app) loadStatusSnapshot(ctx context.Context, deviceID string) (statusSn
 	var snap statusSnapshot
 	snap.Routes = []statusRoute{}
 	snap.Counters = []string{}
+	snap.Services = []statusService{}
+	snap.WireGuard = emptyWireGuard()
 	rows, err := a.db.Query(ctx, `SELECT entity,key,fields,last_seen FROM device_records
-		WHERE device_id=$1 AND (category='network' AND entity IN ($2,$3,$4) OR category='device' AND entity=$5)
-		ORDER BY entity,key`, deviceID, entityStatusRoute, entityStatusConnCount, entityStatusCounter, entityStatusProcessSum)
+		WHERE device_id=$1 AND (category='network' AND entity IN ($2,$3,$4,$7,$8,$9) OR category='device' AND entity IN ($5,$6))
+		ORDER BY entity,key`, deviceID, entityStatusRoute, entityStatusConnCount, entityStatusCounter, entityStatusProcessSum, entityStatusService,
+		entityWGTool, entityWGTunnel, entityWGPeerStatus)
 	if err != nil {
 		return snap, err
 	}
@@ -398,6 +415,10 @@ func (a *app) loadStatusSnapshot(ctx context.Context, deviceID string) (statusSn
 			snap.Connections.Max, _ = strconv.Atoi(f["max"])
 		case entityStatusCounter:
 			snap.Counters = append(snap.Counters, f["text"])
+		case entityStatusService:
+			snap.Services = append(snap.Services, statusService{Name: key, Enabled: f["enabled"] == "true", Running: f["running"] == "true", Active: f["active"] == "true" || f["running"] == "true", StopOnly: f["stop_only"] == "true", Locked: serviceLocked[key]})
+		case entityWGTool, entityWGTunnel, entityWGPeerStatus:
+			snap.WireGuard.addRecord(entity, key, f)
 		case entityStatusProcessSum:
 			snap.Processes.Total, _ = strconv.Atoi(f["total"])
 			if f["busy"] != "" {
@@ -437,6 +458,8 @@ func (a *app) readDeviceStatus(w http.ResponseWriter, r *http.Request) {
 	snap.Routes = []statusRoute{}
 	snap.Counters = []string{}
 	snap.Processes.Rows = []string{}
+	snap.Services = []statusService{}
+	snap.WireGuard = emptyWireGuard()
 	var got statusSections
 	res := session.run(statusRoutesOperation)
 	if res.Status == "ok" {
@@ -461,7 +484,20 @@ func (a *app) readDeviceStatus(w http.ResponseWriter, r *http.Request) {
 		snap.Processes = parseStatusProcesses(res.Output)
 		got.Processes = true
 	}
-	if !got.Routes && !got.Connections && !got.Counters && !got.Processes {
+	res = session.run(statusServicesOperation)
+	if res.Status == "ok" {
+		// no rc.common script at all is not a read: keep what was stored
+		if list := parseStatusServices(res.Output); len(list) > 0 {
+			snap.Services = list
+			got.Services = true
+		}
+	}
+	res = session.run(statusWireGuardOperation)
+	if res.Status == "ok" {
+		snap.WireGuard = parseStatusWireGuard(res.Output)
+		got.WireGuard = true
+	}
+	if !got.Routes && !got.Connections && !got.Counters && !got.Processes && !got.Services && !got.WireGuard {
 		writeError(w, http.StatusBadGateway, "could not read the device status")
 		return
 	}

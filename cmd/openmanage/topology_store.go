@@ -80,6 +80,7 @@ func portObservationRecords(obs vlanObservation) []deviceRecord {
 // ingestPortObservation stores one fixed port read. The newest read replaces the device's
 // earlier one. Best effort: a store failure never fails the read.
 func (a *app) ingestPortObservation(ctx context.Context, source, deviceID string, obs vlanObservation) {
+	a.recordLinkEvents(ctx, deviceID, obs)
 	w := recordWrite{
 		Records: portObservationRecords(obs),
 		Replace: isPortObservation,

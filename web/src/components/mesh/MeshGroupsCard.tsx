@@ -52,7 +52,7 @@ export function MeshGroupsCardView({
       icon={<Network size={16} />}
       tone="indigo"
       title="Mesh"
-      subtitle="Access points that share one Wi-Fi network."
+      subtitle="Devices that share one Wi-Fi network."
     >
       {leaveError && <Callout tone="info" title={leaveError} />}
       {list.groups.length === 0 ? (
@@ -62,7 +62,7 @@ export function MeshGroupsCardView({
           title={
             list.can_start_new
               ? "No mesh groups yet. Add an access point to start or join a mesh."
-              : "Mesh needs at least two access points managed by OpenManage. Add another access point to use it."
+              : "Mesh needs at least two devices with Wi-Fi radios managed by OpenManage. Add another to use it."
           }
         />
       ) : (

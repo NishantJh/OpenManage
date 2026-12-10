@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -98,6 +99,9 @@ type configBatchItem struct {
 	// DefaultRoute marks a route or rule that replaces the default route; applying it
 	// needs the typed device name.
 	DefaultRoute bool `json:"default_route,omitempty"`
+	// ManagementPath marks every item of a batch that touches the path OpenManage manages the
+	// device through (L4 managementImpact): applying needs the typed device name.
+	ManagementPath bool `json:"management_path,omitempty"`
 }
 
 type configChangeBatch struct {
@@ -106,8 +110,12 @@ type configChangeBatch struct {
 	DisruptionAcknowledged bool              `json:"disruption_acknowledged"`
 	// UndoOf is set on a batch that restores an earlier one; CanUndo on an applied batch
 	// that can still be undone (history list only).
-	UndoOf  *int64 `json:"undo_of,omitempty"`
-	CanUndo bool   `json:"can_undo,omitempty"`
+	// Impact lists the plain reasons the batch touches the management path or makes devices
+	// reconnect (preview only).
+	Impact           []string `json:"impact,omitempty"`
+	ClientsReconnect bool     `json:"clients_reconnect,omitempty"`
+	UndoOf           *int64   `json:"undo_of,omitempty"`
+	CanUndo          bool     `json:"can_undo,omitempty"`
 }
 
 func validateConfigBatch(in configBatchRequest) (bool, string) {
@@ -224,6 +232,15 @@ func anyAddressChange(items []configBatchItem) bool {
 }
 
 // hasManagementChanges reports whether the batch touches the management address.
+func anyManagementPath(items []configBatchItem) bool {
+	for _, item := range items {
+		if item.ManagementPath {
+			return true
+		}
+	}
+	return false
+}
+
 func hasManagementChanges(items []configBatchItem) bool {
 	for _, item := range items {
 		if item.Management {
@@ -247,7 +264,7 @@ func settingsVersionsMatch(cfg uciConfig, key []byte, expected map[string]string
 }
 
 func readSettingFromConfig(cfg uciConfig, f settingField) (string, bool) {
-	sectionPath := f.Config + "." + f.Section
+	sectionPath := settingSectionPath(cfg, f)
 	typ, ok := cfg[sectionPath]
 	// "disabled" is one option on both a Wi-Fi network and a radio; setup switches radios on.
 	radioOnOff := f.Config == "wireless" && f.Option == "disabled" && typ == "wifi-device"
@@ -401,6 +418,27 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	impact := managementImpact(cfg, positionalSectionItems(items, liveSections), target.Address, a.takenAddresses(ctx, deviceID, cfg))
+	if impact.Refuse != "" {
+		writeError(w, http.StatusBadRequest, impact.Refuse)
+		return
+	}
+	// Making clients reconnect needs the tick, whichever path the change took: the browser
+	// asks for it, and the server does not trust the browser to have asked.
+	if impact.ClientsReconnect {
+		if !in.AcknowledgeDisruption {
+			writeError(w, http.StatusBadRequest, "acknowledge that devices on this network will reconnect")
+			return
+		}
+		needsDisruptionAck = true
+	}
+	// A management-path batch needs the typed device name at apply, not at preview: the
+	// review shows why (Impact) and then asks for it.
+	if impact.Management {
+		for i := range items {
+			items[i].ManagementPath = true
+		}
+	}
 	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, deviceID).Variant, cfg, items); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
@@ -525,7 +563,7 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not record the settings preview")
 		return
 	}
-	writeJSON(w, http.StatusCreated, configChangeBatch{configChangeRecord: record, Changes: items, DisruptionAcknowledged: needsDisruptionAck})
+	writeJSON(w, http.StatusCreated, configChangeBatch{configChangeRecord: record, Changes: items, DisruptionAcknowledged: needsDisruptionAck, Impact: impact.Reasons, ClientsReconnect: impact.ClientsReconnect})
 }
 
 // buildConfigBatchItems compares requested changes with the live configuration. A non-zero
@@ -548,7 +586,7 @@ func buildConfigBatchItemsWithSections(cfg uciConfig, liveSections map[string][]
 		f, _ := settingsField(change.Setting)
 		oldValue, sectionExists := readSettingFromConfig(cfg, f)
 		if !sectionExists {
-			return nil, http.StatusConflict, "a selected setting is not available on this device"
+			return nil, http.StatusConflict, f.Label + " is not available on this device (its section or package is missing)"
 		}
 		if oldValue == change.Value {
 			return nil, http.StatusConflict, "one or more selected settings already have the requested value"
@@ -715,7 +753,7 @@ func (a *app) batchTypedNameRequirement(ctx context.Context, deviceID string, ch
 	if len(raw) > 0 {
 		_ = json.Unmarshal(raw, &items)
 	}
-	return anyAddressChange(items) || anyDefaultRoute(items), deviceName, true
+	return anyAddressChange(items) || anyDefaultRoute(items) || anyManagementPath(items), deviceName, true
 }
 
 // executeConfigChangeBatch claims a previewed batch, applies it with the rollback timer,
@@ -1032,6 +1070,9 @@ func (a *app) runConfigChangeBatchWithSecrets(ctx context.Context, batch *config
 	if msg := sectionGuardMessage(target.Address, batch.Changes); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
+	if impact := managementImpact(cfg, positionalSectionItems(batch.Changes, liveSections), target.Address, a.takenAddresses(ctx, batch.DeviceID, cfg)); impact.Refuse != "" {
+		return "failed", impact.Refuse + "; nothing was applied"
+	}
 	if msg := wifiSecurityGuard(a.deviceWifiPackageInfo(ctx, batch.DeviceID).Variant, cfg, batch.Changes, secrets.Wifi); msg != "" {
 		return "failed", msg + "; nothing was applied"
 	}
@@ -1347,4 +1388,38 @@ func validateBatchValue(f settingField, v string, restore bool) string {
 		return ""
 	}
 	return f.Validate(v)
+}
+
+var positionalSectionPattern = regexp.MustCompile(`^@([A-Za-z0-9_-]+)\[0\]$`)
+
+// settingSectionPath is the cfg key of a field's section. A field names its section as
+// @type[0] (UCI's own way to reach a package's one section), but a device may give that
+// section a name: stock miniupnpd ships `config upnpd 'config'`, and the export then has no
+// @upnpd[0]. When the positional key is missing and exactly one named section of that
+// type exists, the field means that section. The match is by type on the live device, not
+// by any fixed name. With several candidates nothing is guessed.
+func settingSectionPath(cfg uciConfig, f settingField) string {
+	path := f.Config + "." + f.Section
+	if _, ok := cfg[path]; ok {
+		return path
+	}
+	m := positionalSectionPattern.FindStringSubmatch(f.Section)
+	if m == nil {
+		return path
+	}
+	found := ""
+	for key, typ := range cfg {
+		parts := strings.Split(key, ".")
+		if len(parts) != 2 || parts[0] != f.Config || typ != m[1] {
+			continue
+		}
+		if found != "" {
+			return path
+		}
+		found = key
+	}
+	if found == "" {
+		return path
+	}
+	return found
 }

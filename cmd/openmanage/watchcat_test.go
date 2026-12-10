@@ -138,3 +138,37 @@ func TestWatchcatAdminOnlyAndAttention(t *testing.T) {
 		t.Fatalf("3 restarts attention = %#v", prob)
 	}
 }
+
+func TestUPnPRecordClass(t *testing.T) {
+	if cat, ent := recordClass("upnpd", "upnpd"); cat != "services" || ent != "upnp" {
+		t.Fatalf("upnpd class = %s / %s", cat, ent)
+	}
+}
+
+func TestDDNSRecordClass(t *testing.T) {
+	if cat, ent := recordClass("ddns", "service"); cat != "services" || ent != "ddns" {
+		t.Fatalf("ddns class = %s / %s", cat, ent)
+	}
+}
+
+func TestDDNSSectionValuesSkipSecrets(t *testing.T) {
+	raw := map[string]any{"service_name": "duckdns.org", "domain": "a.example.net", "password": "hunter2", "update_url": "https://u:p@x.example/u"}
+	got, err := sectionValuesForConfig("ddns", raw)
+	if err != nil || got["service_name"] != "duckdns.org" || got["password"] != "" || got["update_url"] != "" {
+		t.Fatalf("ddns values = %v, %v", got, err)
+	}
+	if _, err := sectionValuesForConfig("firewall", raw); err == nil {
+		t.Fatal("other packages must still refuse secret options")
+	}
+}
+
+func TestNetworkSectionValuesSkipWireGuardPrivateKey(t *testing.T) {
+	raw := map[string]any{"proto": "wireguard", "private_key": "AAAA", "listen_port": "51820"}
+	got, err := sectionValuesForConfig("network", raw)
+	if err != nil || got["proto"] != "wireguard" || got["listen_port"] != "51820" {
+		t.Fatalf("network values = %v, %v", got, err)
+	}
+	if _, has := got["private_key"]; has {
+		t.Fatal("private key must not enter read-back values")
+	}
+}

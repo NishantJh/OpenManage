@@ -1,11 +1,46 @@
 import { useEffect, useState } from "react";
 import { apiJSON } from "../../api";
-import type { DeviceLogs, DeviceStatusSnapshot, Role, StatusSettings } from "../../types";
-import { Button, Callout, Card, Chips, DataTable, Select, TextInput, timeAgo } from "../ui";
+import type {
+  DeviceLogs,
+  DeviceService,
+  DeviceServiceAction,
+  DeviceStatusSnapshot,
+  DeviceWireGuard,
+  Role,
+  StatusSettings,
+} from "../../types";
+import {
+  Button,
+  Callout,
+  Card,
+  Chips,
+  DataTable,
+  Select,
+  StatusPill,
+  TextInput,
+  timeAgo,
+  useConfirm,
+} from "../ui";
 
-type View = "routes" | "connections" | "counters" | "processes" | "logs";
+type View = "routes" | "connections" | "counters" | "processes" | "services" | "wireguard" | "logs";
+
+function fmtBytes(n: number): string {
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+  if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + " MB";
+  return (n / 1024 / 1024 / 1024).toFixed(1) + " GB";
+}
 
 const levels = ["", "emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"];
+
+const serviceActionWords: Record<string, [string, string]> = {
+  start: ["Starting", "started"],
+  stop: ["Stopping", "stopped"],
+  restart: ["Restarting", "restarted"],
+  reload: ["Reloading", "reloaded"],
+  enable: ["Turning on at boot", "now starts at boot"],
+  disable: ["Turning off at boot", "no longer starts at boot"],
+};
 
 function nothingStored(snapshot: DeviceStatusSnapshot | null): boolean {
   return !snapshot || snapshot.read_at.startsWith("0001");
@@ -22,6 +57,53 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
   const [search, setSearch] = useState("");
   const [logs, setLogs] = useState<DeviceLogs | null>(null);
   const [logsBusy, setLogsBusy] = useState(false);
+
+  const [serviceBusy, setServiceBusy] = useState("");
+  // What a service click is doing, then what it did, so a greyed button never looks stuck.
+  const [serviceNote, setServiceNote] = useState("");
+  const { confirm, dialog } = useConfirm();
+  const canChange = role === "admin";
+
+  async function changeService(svc: DeviceService, action: DeviceServiceAction) {
+    if (action === "stop" || action === "disable" || action === "restart") {
+      const ok = await confirm({
+        title: `${action[0].toUpperCase()}${action.slice(1)} ${svc.name}?`,
+        body:
+          action === "restart"
+            ? "It stops for a moment and starts again. Devices that use it may drop briefly."
+            : action === "stop"
+              ? "It stays off until it is started again or the device restarts."
+              : "It will not start the next time the device restarts.",
+        confirmLabel: action[0].toUpperCase() + action.slice(1),
+        danger: action !== "restart",
+      });
+      if (!ok) return;
+    }
+    setServiceBusy(svc.name);
+    setError("");
+    setServiceNote(`${serviceActionWords[action][0]} ${svc.name}…`);
+    try {
+      const out = await apiJSON<{ service: DeviceService | null }>(
+        base + "/services",
+        "POST",
+        { name: svc.name, action },
+        `Could not ${action} ${svc.name}`,
+      );
+      setServiceNote(`${svc.name}: ${serviceActionWords[action][1]}.`);
+      const next = out.service;
+      if (next && snapshot) {
+        setSnapshot({
+          ...snapshot,
+          services: snapshot.services.map((x) => (x.name === next.name ? next : x)),
+        });
+      }
+    } catch (e) {
+      setServiceNote("");
+      setError(e instanceof Error ? e.message : `Could not ${action} ${svc.name}`);
+    } finally {
+      setServiceBusy("");
+    }
+  }
 
   const logsVisible = role === "admin" || Boolean(settings?.logs_for_operators);
   const base = "/api/devices/" + encodeURIComponent(deviceId);
@@ -87,11 +169,16 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
     { key: "connections", label: "Connections" },
     { key: "counters", label: "Counters" },
     { key: "processes", label: "Processes" },
+    { key: "services", label: "Services" },
+    ...(snapshot?.wireguard?.checked && snapshot.wireguard.installed
+      ? [{ key: "wireguard" as View, label: "WireGuard" }]
+      : []),
     ...(logsVisible ? [{ key: "logs" as View, label: "Logs" }] : []),
   ];
 
   return (
     <>
+      {dialog}
       <Card
         title="Device status"
         subtitle="Read from the device when you ask, then kept as a snapshot."
@@ -137,6 +224,161 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
                   ? snapshot!.counters.join("\n")
                   : "The firewall reported no counters."}
               </pre>
+            )}
+            {view === "services" && (
+              <>
+                <p className="field-help">
+                  Programs the device starts at boot.{" "}
+                  {canChange
+                    ? "Network and SSH cannot be stopped here, so a click cannot lock you out."
+                    : "An administrator can start and stop them."}
+                </p>
+                {serviceNote && (
+                  <p className="field-help" role="status" aria-live="polite">
+                    {serviceNote}
+                  </p>
+                )}
+                <p className="field-help ui-scroll-hint">Scroll sideways to see every button.</p>
+                <DataTable
+                  ariaLabel="Services"
+                  columns={[
+                    { key: "name", label: "Service" },
+                    {
+                      key: "running",
+                      label: "Now",
+                      render: (r: DeviceService) => (
+                        <StatusPill tone={r.running || r.active ? "ok" : "mute"}>
+                          {r.running
+                            ? "Running"
+                            : r.active
+                              ? "Active"
+                              : r.stop_only
+                                ? "Not a program"
+                                : "Stopped"}
+                        </StatusPill>
+                      ),
+                    },
+                    {
+                      key: "enabled",
+                      label: "At boot",
+                      render: (r: DeviceService) =>
+                        r.stop_only ? "Stops at shutdown" : r.enabled ? "Starts" : "Off",
+                    },
+                    ...(canChange
+                      ? [
+                          {
+                            key: "actions",
+                            label: "",
+                            render: (r: DeviceService) => (
+                              <span className="row-actions">
+                                {r.running || r.active ? (
+                                  <>
+                                    {!r.locked && (
+                                      <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        disabled={serviceBusy !== ""}
+                                        onClick={() => changeService(r, "restart")}
+                                      >
+                                        Restart
+                                      </Button>
+                                    )}
+                                    {!r.locked && r.name !== "firewall" && (
+                                      <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        disabled={serviceBusy !== ""}
+                                        onClick={() => changeService(r, "stop")}
+                                      >
+                                        Stop
+                                      </Button>
+                                    )}
+                                  </>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    disabled={serviceBusy !== ""}
+                                    onClick={() => changeService(r, "start")}
+                                  >
+                                    Start
+                                  </Button>
+                                )}
+                                {r.enabled ? (
+                                  !r.locked &&
+                                  r.name !== "firewall" && (
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      disabled={serviceBusy !== ""}
+                                      onClick={() => changeService(r, "disable")}
+                                    >
+                                      Turn off at boot
+                                    </Button>
+                                  )
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    disabled={serviceBusy !== ""}
+                                    onClick={() => changeService(r, "enable")}
+                                  >
+                                    Start at boot
+                                  </Button>
+                                )}
+                              </span>
+                            ),
+                          },
+                        ]
+                      : []),
+                  ]}
+                  rows={snapshot!.services ?? []}
+                  rowKey={(r) => r.name}
+                  empty="No services were read. Read the device again."
+                />
+              </>
+            )}
+            {view === "wireguard" && snapshot!.wireguard && (
+              <>
+                <p className="field-help">
+                  {snapshot!.wireguard.tunnels.length} tunnel
+                  {snapshot!.wireguard.tunnels.length === 1 ? "" : "s"}. A peer that never shook
+                  hands has not connected yet.
+                </p>
+                <DataTable
+                  ariaLabel="WireGuard peers"
+                  columns={[
+                    { key: "tunnel", label: "Tunnel" },
+                    {
+                      key: "public_key",
+                      label: "Peer",
+                      render: (r: DeviceWireGuard["peers"][number]) => (
+                        <code>{r.public_key.slice(0, 8)}…</code>
+                      ),
+                    },
+                    { key: "endpoint", label: "Address" },
+                    {
+                      key: "last_handshake",
+                      label: "Last contact",
+                      render: (r: DeviceWireGuard["peers"][number]) =>
+                        r.last_handshake > 0 ? (
+                          timeAgo(new Date(r.last_handshake * 1000).toISOString())
+                        ) : (
+                          <StatusPill tone="mute">Never</StatusPill>
+                        ),
+                    },
+                    {
+                      key: "received",
+                      label: "In / out",
+                      render: (r: DeviceWireGuard["peers"][number]) =>
+                        fmtBytes(r.received) + " / " + fmtBytes(r.sent),
+                    },
+                  ]}
+                  rows={snapshot!.wireguard.peers}
+                  rowKey={(r) => r.tunnel + r.public_key}
+                  empty="No peers are configured."
+                />
+              </>
             )}
             {view === "processes" && (
               <>

@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/NishantJh/OpenManage/cmd/openmanage/settingscatalog"
@@ -25,20 +27,35 @@ type uciConfigSection struct {
 }
 
 var sectionOpAllowedTypes = map[string]bool{
-	"firewall/rule":     true,
-	"firewall/redirect": true,
-	"firewall/nat":      true,
-	"firewall/ipset":    true,
-	"network/route":     true,
-	"network/route6":    true,
-	"network/rule":      true,
-	"network/rule6":     true,
-	"dhcp/domain":       true,
-	"dhcp/cname":        true,
-	"dhcp/srvhost":      true,
-	"dhcp/mxhost":       true,
-	"dhcp/hostrecord":   true,
-	"sqm/queue":         true,
+	"firewall/rule":       true,
+	"firewall/zone":       true,
+	"firewall/redirect":   true,
+	"firewall/nat":        true,
+	"firewall/ipset":      true,
+	"firewall/forwarding": true,
+	"network/route":       true,
+	"network/route6":      true,
+	"network/rule":        true,
+	"network/rule6":       true,
+	"network/interface":   true,
+	"network/device":      true,
+	"dhcp/domain":         true,
+	"dhcp/cname":          true,
+	"dhcp/srvhost":        true,
+	"dhcp/mxhost":         true,
+	"dhcp/hostrecord":     true,
+	"sqm/queue":           true,
+	"system/led":          true,
+	"fstab/mount":         true,
+	"ddns/service":        true,
+}
+
+// sectionTypeAllowed adds the WireGuard peer types (wireguard_wg0 and so on) to the list.
+func sectionTypeAllowed(config, secType string) bool {
+	if config == "network" && settingscatalog.IsWireGuardPeerType(secType) {
+		return true
+	}
+	return sectionOpAllowedTypes[config+"/"+secType]
 }
 
 func isSectionOpKind(op string) bool {
@@ -64,6 +81,64 @@ func batchItemsHaveSectionOps(items []configBatchItem) bool {
 
 func validRealSectionID(s string) bool {
 	return s != "" && !strings.HasPrefix(s, "@") && uciSectionIDPattern.MatchString(s)
+}
+
+// sectionRefPattern matches a positional section reference such as @redirect[0]. `uci export`
+// names an anonymous section this way, so the stored settings carry no real cfgXXXXXX ID for
+// it. The server turns the reference into the real ID from the live read of the package
+// (resolveSectionRef) before it plans anything.
+var sectionRefPattern = regexp.MustCompile(`^@([A-Za-z0-9_-]{1,64})\[([0-9]{1,4})\]$`)
+
+func validSectionRef(s string) bool {
+	return validRealSectionID(s) || sectionRefPattern.MatchString(s)
+}
+
+// resolveSectionRef maps a positional @type[n] reference to the real section ID using the live
+// sections of the package. UCI counts every section of the type, named ones included, in
+// package order. A real ID passes through unchanged.
+func resolveSectionRef(secs []uciConfigSection, ref string) (string, bool) {
+	m := sectionRefPattern.FindStringSubmatch(ref)
+	if m == nil {
+		return ref, validRealSectionID(ref)
+	}
+	want, err := strconv.Atoi(m[2])
+	if err != nil {
+		return "", false
+	}
+	n := 0
+	for _, s := range secs {
+		if s.Type != m[1] {
+			continue
+		}
+		if n == want {
+			return s.ID, true
+		}
+		n++
+	}
+	return "", false
+}
+
+// resolveSectionRefs rewrites the positional references of one section operation in place.
+func resolveSectionRefs(secs []uciConfigSection, ch *configBatchInput) string {
+	if ch.Section != "" && ch.Op != "add_section" {
+		id, ok := resolveSectionRef(secs, ch.Section)
+		if !ok {
+			return "the selected section no longer exists on this device; refresh and try again"
+		}
+		ch.Section = id
+	}
+	if len(ch.Order) > 0 {
+		order := make([]string, len(ch.Order))
+		for i, ref := range ch.Order {
+			id, ok := resolveSectionRef(secs, ref)
+			if !ok {
+				return "one or more sections no longer exist on this device; refresh and try again"
+			}
+			order[i] = id
+		}
+		ch.Order = order
+	}
+	return ""
 }
 
 func sectionOpPackagesFromInputs(changes []configBatchInput) []string {
@@ -105,6 +180,9 @@ func validateSectionValuesInput(values map[string]string) string {
 		if k == "auth_server" || k == "acct_server" || k == "auth_port" || k == "acct_port" || k == "nasid" {
 			return "RADIUS options remain disabled"
 		}
+		if isListSectionOption(k) { // a bridge's port list is one entry per line when read back
+			v = strings.ReplaceAll(v, "\n", " ")
+		}
 		if strings.ContainsAny(v, "\r\n\x00") {
 			return "option values cannot contain newlines or control characters"
 		}
@@ -119,15 +197,15 @@ func validateSectionOpInput(ch configBatchInput) string {
 	if !uciSectionPattern.MatchString(ch.Config) {
 		return "invalid UCI package name for section operation"
 	}
-	if strings.HasPrefix(ch.Section, "@") {
-		return "section operations require a real section ID (such as cfg0a1b2c), not positional @type[n]"
+	if strings.HasPrefix(ch.Section, "@") && (ch.Op == "add_section" || !sectionRefPattern.MatchString(ch.Section)) {
+		return "section operations require a section ID (such as cfg0a1b2c) or a reference such as @redirect[0]"
 	}
 	switch ch.Op {
 	case "add_section":
 		if ch.Section != "" && !validRealSectionID(ch.Section) {
 			return "invalid section ID"
 		}
-		if !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
+		if !sectionTypeAllowed(ch.Config, ch.SectionType) {
 			return "this UCI section type cannot be added through batch section operations"
 		}
 		if msg := validateSectionValuesInput(ch.Values); msg != "" {
@@ -140,10 +218,10 @@ func validateSectionOpInput(ch configBatchInput) string {
 		}
 		return ""
 	case "edit_section":
-		if !validRealSectionID(ch.Section) {
-			return "edit_section requires a valid real section ID"
+		if !validSectionRef(ch.Section) {
+			return "edit_section requires a valid section ID"
 		}
-		if !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
+		if !sectionTypeAllowed(ch.Config, ch.SectionType) {
 			return "this UCI section type cannot be edited through batch section operations"
 		}
 		if len(ch.Values) == 0 {
@@ -161,15 +239,15 @@ func validateSectionOpInput(ch configBatchInput) string {
 		}
 		return ""
 	case "delete_section":
-		if !validRealSectionID(ch.Section) {
-			return "delete_section requires a valid real section ID"
+		if !validSectionRef(ch.Section) {
+			return "delete_section requires a valid section ID"
 		}
-		if ch.SectionType != "" && !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
+		if ch.SectionType != "" && !sectionTypeAllowed(ch.Config, ch.SectionType) {
 			return "this UCI section type cannot be deleted through batch section operations"
 		}
 		return ""
 	case "reorder":
-		if !sectionOpAllowedTypes[ch.Config+"/"+ch.SectionType] {
+		if !sectionTypeAllowed(ch.Config, ch.SectionType) {
 			return "this UCI section type cannot be reordered through batch section operations"
 		}
 		if len(ch.Order) < 2 {
@@ -177,8 +255,8 @@ func validateSectionOpInput(ch configBatchInput) string {
 		}
 		seen := map[string]bool{}
 		for _, id := range ch.Order {
-			if !validRealSectionID(id) {
-				return "reorder requires real section IDs (never positional @type[n])"
+			if !validSectionRef(id) {
+				return "reorder requires valid section IDs"
 			}
 			if seen[id] {
 				return "reorder section IDs must not repeat"
@@ -267,6 +345,11 @@ func readUCIConfigPackagesOnSession(sess *deviceSession, pkgs []string) (map[str
 	for _, pkg := range pkgs {
 		res := sess.runWrite(opUCIGetConfig, map[string]string{"config": pkg})
 		if res.Status != "ok" {
+			// A package file the device does not have yet reads as empty.
+			if chk := sess.runReadInput(opUCIConfigExists, map[string]string{"config": pkg}); chk.Status == "ok" && chk.Output == "missing" {
+				out[pkg] = nil
+				continue
+			}
 			return nil, fmt.Errorf("could not read sections for %s", pkg)
 		}
 		secs, err := parseUCIGetConfigOutput(res.Output)
@@ -295,6 +378,36 @@ func findUCISection(secs []uciConfigSection, id string) (uciConfigSection, bool)
 		}
 	}
 	return uciConfigSection{}, false
+}
+
+// deleteSecretNote warns that a deleted dynamic DNS entry loses its saved password, which is
+// never kept for undo.
+func deleteSecretNote(config string) string {
+	if config == "ddns" {
+		return ". Its saved password is removed too; an undo brings the entry back without it"
+	}
+	return ""
+}
+
+// sectionValuesForConfig reads a section's values for preview and read-back. Dynamic DNS
+// entries normally hold an account password or a URL with credentials. Those are skipped
+// for this package only: the entry can still be edited or deleted, the secret is never read
+// into a preview, undo record or audit row, and an undo of a delete brings the entry back
+// without its password (the page says so). Every other package still refuses.
+func sectionValuesForConfig(config string, raw map[string]any) (map[string]string, error) {
+	if config != "ddns" && config != "network" {
+		return sectionValuesForStorage(raw)
+	}
+	// network: a WireGuard interface holds its private_key; the secret never enters a
+	// preview, undo record or read-back compare (it is written by the sealed secret path).
+	kept := make(map[string]any, len(raw))
+	for k, v := range raw {
+		if ucicfg.SecretOptionName(k) || k == "update_url" || k == "update_script" {
+			continue
+		}
+		kept[k] = v
+	}
+	return sectionValuesForStorage(kept)
 }
 
 func sectionValuesForStorage(raw map[string]any) (map[string]string, error) {
@@ -338,7 +451,9 @@ func splitSectionEditValues(vals map[string]string) (set map[string]string, remo
 func sectionValuesToUCI(vals map[string]string) map[string]any {
 	out := make(map[string]any, len(vals))
 	for k, v := range vals {
-		if strings.Contains(v, "\n") {
+		if isListSectionOption(k) { // always a list: netifd reads a bridge's ports as one
+			out[k] = strings.Fields(v)
+		} else if strings.Contains(v, "\n") {
 			out[k] = strings.Split(v, "\n")
 		} else {
 			out[k] = v
@@ -365,6 +480,9 @@ func formatValuesSummary(vals map[string]string) string {
 
 func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInput) (configBatchItem, int, string) {
 	secs := live[ch.Config]
+	if msg := resolveSectionRefs(secs, &ch); msg != "" {
+		return configBatchItem{}, http.StatusConflict, msg
+	}
 	switch ch.Op {
 	case "add_section":
 		if ch.Section != "" {
@@ -397,16 +515,16 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 		if !ok {
 			return configBatchItem{}, http.StatusConflict, "the selected section no longer exists on this device; refresh and try again"
 		}
-		if !sectionOpAllowedTypes[ch.Config+"/"+sec.Type] || (ch.SectionType != "" && sec.Type != ch.SectionType) {
+		if !sectionTypeAllowed(ch.Config, sec.Type) || (ch.SectionType != "" && sec.Type != ch.SectionType) {
 			return configBatchItem{}, http.StatusBadRequest, "the target section type cannot be deleted here"
 		}
-		storedVals, err := sectionValuesForStorage(sec.Values)
+		storedVals, err := sectionValuesForConfig(ch.Config, sec.Values)
 		if err != nil {
 			return configBatchItem{}, http.StatusBadRequest, err.Error()
 		}
 		return configBatchItem{
 			Setting:     ch.Config + "." + sec.ID,
-			Label:       "Delete " + ch.Config + " " + sec.Type + " (" + sec.ID + ")",
+			Label:       "Delete " + ch.Config + " " + sec.Type + " (" + sec.ID + ")" + deleteSecretNote(ch.Config),
 			OldValue:    formatValuesSummary(storedVals),
 			Op:          "delete_section",
 			Config:      ch.Config,
@@ -420,10 +538,10 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 		if !ok {
 			return configBatchItem{}, http.StatusConflict, "the selected section no longer exists on this device; refresh and try again"
 		}
-		if !sectionOpAllowedTypes[ch.Config+"/"+sec.Type] || (ch.SectionType != "" && sec.Type != ch.SectionType) {
+		if !sectionTypeAllowed(ch.Config, sec.Type) || (ch.SectionType != "" && sec.Type != ch.SectionType) {
 			return configBatchItem{}, http.StatusBadRequest, "the target section type cannot be edited here"
 		}
-		oldVals, err := sectionValuesForStorage(sec.Values)
+		oldVals, err := sectionValuesForConfig(ch.Config, sec.Values)
 		if err != nil {
 			return configBatchItem{}, http.StatusBadRequest, err.Error()
 		}
@@ -520,7 +638,7 @@ func sectionBatchItemMatchesLive(live map[string][]uciConfigSection, it configBa
 		if !ok || sec.Type != it.SectionType {
 			return "the selected section changed after preview"
 		}
-		curVals, err := sectionValuesForStorage(sec.Values)
+		curVals, err := sectionValuesForConfig(it.Config, sec.Values)
 		if err != nil || formatValuesSummary(curVals) != it.OldValue {
 			return "the selected section changed after preview"
 		}
@@ -532,6 +650,9 @@ func sectionBatchItemMatchesLive(live map[string][]uciConfigSection, it configBa
 	}
 	return ""
 }
+
+// uciPackageNamePattern matches the package names opUCIEnsureConfig can create.
+var uciPackageNamePattern = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
 
 func stageSectionBatchItem(sess *deviceSession, rpcID string, it *configBatchItem) string {
 	switch it.Op {
@@ -546,6 +667,12 @@ func stageSectionBatchItem(sess *deviceSession, rpcID string, it *configBatchIte
 		}
 		if len(it.Values) > 0 {
 			payload["values"] = sectionValuesToUCI(it.Values)
+		}
+		if !uciPackageNamePattern.MatchString(it.Config) {
+			return "invalid settings package"
+		}
+		if res := sess.runWrite(opUCIEnsureConfig, map[string]any{"config": it.Config}); res.Status != "ok" {
+			return "could not prepare the settings file on the device"
 		}
 		res := sess.runWrite(opUCIAdd, payload)
 		if res.Status != "ok" {
@@ -628,12 +755,12 @@ func verifySectionBatchItems(live map[string][]uciConfigSection, items []configB
 			if !ok || sec.Type != it.SectionType {
 				return "the added section did not read back after applying"
 			}
-			gotVals, err := sectionValuesForStorage(sec.Values)
+			gotVals, err := sectionValuesForConfig(it.Config, sec.Values)
 			if err != nil {
 				return "the added section values could not be verified"
 			}
 			for k, want := range it.Values {
-				if gotVals[k] != want {
+				if !sameSectionValue(k, want, gotVals[k]) {
 					return "the added section option values did not read back"
 				}
 			}
@@ -646,7 +773,7 @@ func verifySectionBatchItems(live map[string][]uciConfigSection, items []configB
 			if !ok || sec.Type != it.SectionType {
 				return "the edited section did not read back after applying"
 			}
-			gotVals, err := sectionValuesForStorage(sec.Values)
+			gotVals, err := sectionValuesForConfig(it.Config, sec.Values)
 			if err != nil {
 				return "the edited section values could not be verified"
 			}
@@ -657,7 +784,7 @@ func verifySectionBatchItems(live map[string][]uciConfigSection, items []configB
 					}
 					continue
 				}
-				if gotVals[k] != want {
+				if !sameSectionValue(k, want, gotVals[k]) {
 					return "the edited section option values did not read back"
 				}
 			}
@@ -688,7 +815,7 @@ func invertSectionBatchItem(it configBatchItem) (configBatchInput, error) {
 			SectionType: it.SectionType,
 		}, nil
 	case "delete_section":
-		if !sectionOpAllowedTypes[it.Config+"/"+it.SectionType] {
+		if !sectionTypeAllowed(it.Config, it.SectionType) {
 			return configBatchInput{}, fmt.Errorf("section type %s.%s cannot be restored", it.Config, it.SectionType)
 		}
 		// Only reuse named section IDs on restore; anonymous cfgXXXXXX IDs are auto-assigned by uci add.
@@ -741,4 +868,56 @@ func invertSectionBatchItem(it configBatchItem) (configBatchInput, error) {
 	default:
 		return configBatchInput{}, fmt.Errorf("unsupported section op %q", it.Op)
 	}
+}
+
+// isListSectionOption names the options that are always a UCI list: a bridge's ports and
+// the networks of a firewall zone. The browser shows them as words separated by spaces.
+func isListSectionOption(name string) bool {
+	return name == "ports" || name == "network" || name == "entry" || name == "match" || name == "addresses" || name == "allowed_ips"
+}
+
+// sameSectionValue compares a value the browser sent with the one read back. A list option
+// is read back one entry per line, the browser sends it as words separated by spaces, so a
+// list compares by its entries.
+func sameSectionValue(option, want, got string) bool {
+	if want == got {
+		return true
+	}
+	if isListSectionOption(option) || strings.Contains(want, "\n") || strings.Contains(got, "\n") {
+		return slices.Equal(strings.Fields(want), strings.Fields(got))
+	}
+	return false
+}
+
+// positionalSectionItems returns the batch with each section operation that names an
+// anonymous section by its real cfgXXXXXX ID renamed to the position the stored export uses
+// ("@zone[0]"). The stored configuration names an anonymous section by position, a section
+// operation by the real ID read live, so a guard that reads the stored configuration by the
+// real ID would see nothing. Positions count per type in package order, as UCI does.
+func positionalSectionItems(items []configBatchItem, live map[string][]uciConfigSection) []configBatchItem {
+	if len(live) == 0 {
+		return items
+	}
+	pos := map[string]string{}
+	for pkg, secs := range live {
+		count := map[string]int{}
+		for _, sec := range secs {
+			n := count[sec.Type]
+			count[sec.Type]++
+			if sec.Anonymous {
+				pos[pkg+"."+sec.ID] = "@" + sec.Type + "[" + strconv.Itoa(n) + "]"
+			}
+		}
+	}
+	out := make([]configBatchItem, len(items))
+	copy(out, items)
+	for i, it := range out {
+		if !isSectionOpItem(it) || it.Op == "add_section" {
+			continue
+		}
+		if p, ok := pos[it.Config+"."+it.Section]; ok {
+			out[i].Section = p
+		}
+	}
+	return out
 }

@@ -1,0 +1,1 @@
+Build screenshots of the Health check Network section (VITE_DEMO=1), 1440 + 390, light + dark, Simple + Expert. No separate mockup: layout reuses the existing health-result card. Lab UI e2e pending (lab and CI runners offline 2026-12-08).

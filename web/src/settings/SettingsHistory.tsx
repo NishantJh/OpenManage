@@ -5,6 +5,8 @@ import {
   batchStatusText,
   batchStatusTone,
   changeLabel,
+  sectionTitle,
+  changedOptions,
   changeValues,
   uniqueChanges,
 } from "./settingsHelpers";
@@ -47,15 +49,9 @@ export default function SettingsHistory({
                         className="settings-history-item"
                         key={`${c.setting}-${c.section ?? idx}`}
                       >
-                        <b>{changeLabel(c)}</b>
+                        <b>{c.op ? sectionTitle(c, true) : changeLabel(c)}</b>
                         {c.op ? (
-                          <span className="config-value">
-                            {c.op === "add_section"
-                              ? `Added ${c.created_section ?? c.section_type ?? "section"}`
-                              : c.op === "delete_section"
-                                ? `Removed ${c.section}`
-                                : `Reordered ${c.section_type ?? "sections"}`}
-                          </span>
+                          <span className="config-value">{changedOptions(c).join("; ")}</span>
                         ) : values ? (
                           <>
                             <span className="config-value">{values.old}</span> →{" "}

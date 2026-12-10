@@ -8,6 +8,8 @@ import { navigate } from "../nav";
 import { connectionLook, linkLookWord, switchNodeID } from "../topologyGraph";
 import type {
   ConnectionLink,
+  DeviceSettings,
+  LinkEvent,
   NetworkPort,
   NetworkSwitch,
   NetworkTopology,
@@ -24,6 +26,8 @@ import {
   Disclosure,
   EmptyState,
   Field,
+  PortIcon,
+  Segmented,
   Select,
   StatusPill,
   TextInput,
@@ -31,6 +35,8 @@ import {
   useConfirm,
 } from "./ui";
 import NetworkTopologyGraph from "./NetworkTopologyGraph";
+import InfraBoard from "./infra/InfraBoard";
+import { deviceRadios } from "./deviceRadios";
 import ConnectionAskCard from "./ConnectionAskCard";
 import {
   CheckConnectionsButton,
@@ -216,6 +222,9 @@ export default function NetworkTopologyPage({
   // C3 also puts the same rows in the shared snapshot; use them when the endpoint is missing.
   const sharedLinks = networkState.state?.links;
   const usage: UsageInterface[] = useSharedUsage()?.interfaces ?? [];
+  const [linkEvents, setLinkEvents] = useState<LinkEvent[]>([]);
+  const [channels, setChannels] = useState<Record<string, { band: string; channel: string }[]>>({});
+  const [mapView, setMapView] = useState<"topology" | "infra">("topology");
   const [switchError, setSwitchError] = useState("");
   const [switchBusy, setSwitchBusy] = useState(false);
   const [switchForm, setSwitchForm] = useState(emptySwitchForm);
@@ -251,7 +260,14 @@ export default function NetworkTopologyPage({
       if (seq !== loadSeq.current) return;
       setTopology(t);
       setClients(c ?? []);
-      setConnectionLinks(l);
+      // The change log is optional: a failed read leaves the last list.
+      void apiJSON<{ events: LinkEvent[] }>("/api/network/link-events", "GET")
+        .then((r) => seq === loadSeq.current && setLinkEvents(r.events))
+        .catch(() => undefined);
+      // A live read lets the resolver write fresh links, so the rows fetched alongside it can be
+      // stale: read them again once the refresh is done.
+      setConnectionLinks(live ? ((await fetchConnectionLinks()) ?? l) : l);
+      if (seq !== loadSeq.current) return;
       if (live) void refreshState(); // a live read changes the wired clients too
       setClientWarning(
         c === null
@@ -270,6 +286,10 @@ export default function NetworkTopologyPage({
   async function loadLinks() {
     setConnectionLinks(await fetchConnectionLinks());
   }
+  // Opening Infrastructure reads the saved links again, so the drawing never lags the table.
+  useEffect(() => {
+    if (mapView === "infra" && isAdmin) void loadLinks();
+  }, [mapView]);
   async function refreshLinks() {
     await Promise.all([loadLinks(), loadSwitches()]);
   }
@@ -399,6 +419,34 @@ export default function NetworkTopologyPage({
         : t,
     );
   }
+  // Radio channels come from each device's stored settings (no device is contacted). Read only
+  // when the Infrastructure tab is open, at most 12 devices.
+  useEffect(() => {
+    if (mapView !== "infra" || !topology) return;
+    let live = true;
+    void Promise.all(
+      topology.devices.slice(0, 12).map((d) =>
+        apiJSON<DeviceSettings>(
+          "/api/devices/" + encodeURIComponent(d.device_id) + "/settings",
+          "GET",
+        )
+          .then(
+            (s) =>
+              [
+                d.device_id,
+                deviceRadios(s).map((r) => ({ band: r.bandLabel, channel: r.channel })),
+              ] as const,
+          )
+          .catch(() => null),
+      ),
+    ).then((rows) => {
+      if (!live) return;
+      setChannels(Object.fromEntries(rows.filter((r) => r !== null)));
+    });
+    return () => {
+      live = false;
+    };
+  }, [mapView, topology]);
   useEffect(() => {
     void load();
     void loadSwitches();
@@ -548,6 +596,35 @@ export default function NetworkTopologyPage({
             />
           )}
           {topology && devices.length > 0 && (
+            <div className="infra-tabs">
+              <Segmented
+                label="Map view"
+                value={mapView}
+                onChange={setMapView}
+                options={[
+                  { value: "topology", label: "Topology" },
+                  { value: "infra", label: "Infrastructure" },
+                ]}
+              />
+            </div>
+          )}
+          {topology && devices.length > 0 && mapView === "infra" && (
+            <InfraBoard
+              devices={devices}
+              switches={switches}
+              links={storeLinks}
+              usage={usage}
+              clients={clients}
+              foreignName={apOnly ? "Your router" : undefined}
+              linkEvents={linkEvents}
+              channels={channels}
+              loading={loading}
+              onRefresh={() => void load(true)}
+              canEdit={isAdmin}
+              onLinksChanged={refreshLinks}
+            />
+          )}
+          {topology && devices.length > 0 && mapView === "topology" && (
             <NetworkTopologyGraph
               devices={devices}
               links={links}
@@ -998,7 +1075,7 @@ export default function NetworkTopologyPage({
                     label: "PORT",
                     render: (p) => (
                       <span className="network-port-label">
-                        {p.kind === "wifi" ? <Wifi size={13} /> : <Cable size={13} />}
+                        <PortIcon kind={p.kind} name={p.name} size={13} />
                         <code>{p.name}</code>
                       </span>
                     ),

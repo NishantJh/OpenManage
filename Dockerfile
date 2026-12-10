@@ -22,4 +22,5 @@ COPY --from=backend /out/openmanage /app/openmanage
 USER openmanage
 EXPOSE 8080
 ENV LISTEN_ADDR=:8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD ["/app/openmanage", "healthcheck"]
 ENTRYPOINT ["/app/openmanage"]

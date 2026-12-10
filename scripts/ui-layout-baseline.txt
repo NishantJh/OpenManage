@@ -35,6 +35,10 @@ device-settings expert stress light 1440: page title is not the sidebar name
 device-settings expert stress light 390: page title is not the sidebar name
 device-settings simple stress light 1440: page title is not the sidebar name
 device-settings simple stress light 390: page title is not the sidebar name
+device-settings-access expert stress light 1440: page title is not the sidebar name
+device-settings-access expert stress light 390: page title is not the sidebar name
+device-settings-access simple stress light 1440: page title is not the sidebar name
+device-settings-access simple stress light 390: page title is not the sidebar name
 device-settings-firewall expert stress light 1440: page title is not the sidebar name
 device-settings-firewall expert stress light 390: page title is not the sidebar name
 device-settings-firewall simple stress light 1440: page title is not the sidebar name
@@ -45,32 +49,8 @@ device-settings-routes simple stress light 1440: page title is not the sidebar n
 device-settings-routes simple stress light 390: page title is not the sidebar name
 home expert empty light 1440: page title is not the sidebar name
 home expert empty light 390: page title is not the sidebar name
-home expert normal dark 1000: no page title: expected "Home"
-home expert normal dark 1440: no page title: expected "Home"
-home expert normal dark 390: no page title: expected "Home"
-home expert normal light 1000: no page title: expected "Home"
-home expert normal light 1440: no page title: expected "Home"
-home expert normal light 390: no page title: expected "Home"
-home expert stress dark 1000: no page title: expected "Home"
-home expert stress dark 1440: no page title: expected "Home"
-home expert stress dark 390: no page title: expected "Home"
-home expert stress light 1000: no page title: expected "Home"
-home expert stress light 1440: no page title: expected "Home"
-home expert stress light 390: no page title: expected "Home"
 home simple empty light 1440: page title is not the sidebar name
 home simple empty light 390: page title is not the sidebar name
-home simple normal dark 1000: no page title: expected "Home"
-home simple normal dark 1440: no page title: expected "Home"
-home simple normal dark 390: no page title: expected "Home"
-home simple normal light 1000: no page title: expected "Home"
-home simple normal light 1440: no page title: expected "Home"
-home simple normal light 390: no page title: expected "Home"
-home simple stress dark 1000: no page title: expected "Home"
-home simple stress dark 1440: no page title: expected "Home"
-home simple stress dark 390: no page title: expected "Home"
-home simple stress light 1000: no page title: expected "Home"
-home simple stress light 1440: no page title: expected "Home"
-home simple stress light 390: no page title: expected "Home"
 router expert stress light 1440: page title is not the sidebar name
 router expert stress light 390: page title is not the sidebar name
 router simple stress light 1440: page title is not the sidebar name

@@ -349,6 +349,7 @@ export default function NetworkPlan({
       );
       setApplyPreview(started);
       setApplying(true);
+      poll.current?.();
       poll.current = startPoll(() => {
         void checkApply(started.id);
       }, 2000);
@@ -373,6 +374,7 @@ export default function NetworkPlan({
       );
       setApplyPreview(started);
       setApplying(true);
+      poll.current?.();
       poll.current = startPoll(() => {
         void checkApply(started.id);
       }, 2000);
@@ -470,6 +472,7 @@ export default function NetworkPlan({
       );
       setSSIDApply(started);
       setSSIDApplying(true);
+      ssidPoll.current?.();
       ssidPoll.current = startPoll(() => {
         void checkSSID(started.id);
       }, 2000);
@@ -493,6 +496,7 @@ export default function NetworkPlan({
       );
       setSSIDApply(started);
       setSSIDApplying(true);
+      ssidPoll.current?.();
       ssidPoll.current = startPoll(() => {
         void checkSSID(started.id);
       }, 2000);
@@ -518,7 +522,17 @@ export default function NetworkPlan({
       </div>
     );
   }
-  if (simple) return <VlanWizard isAdmin={isAdmin} />;
+  if (simple) {
+    // The Link by Wi-Fi card is where Simple mode reaches the automatic Wi-Fi software swap.
+    return (
+      <div className="network-plan">
+        <VlanWizard isAdmin={isAdmin} />
+        <WidgetBoundary name="Link by Wi-Fi">
+          <LinkByWifiCard role={role} simple={simple} />
+        </WidgetBoundary>
+      </div>
+    );
+  }
   if (!isAdmin) return <div className="notice">Only administrators can build a VLAN plan.</div>;
 
   const apDevices = devices.filter((d) => d.role === "access_point");
@@ -587,6 +601,7 @@ export default function NetworkPlan({
       );
       setAPApply(started);
       setAPApplying(true);
+      apPoll.current?.();
       apPoll.current = startPoll(() => {
         void checkAPApply(started.id);
       }, 2000);
@@ -610,6 +625,7 @@ export default function NetworkPlan({
       );
       setAPApply(started);
       setAPApplying(true);
+      apPoll.current?.();
       apPoll.current = startPoll(() => {
         void checkAPApply(started.id);
       }, 2000);
@@ -959,6 +975,7 @@ export default function NetworkPlan({
                   >
                     Undo on router
                   </Button>
+                  {error && <div className="error">{error}</div>}
                 </>
               )}
               {applyPreview &&
@@ -1138,6 +1155,7 @@ export default function NetworkPlan({
                   >
                     Undo on this AP
                   </Button>
+                  {error && <div className="error">{error}</div>}
                 </>
               )}
               {apApply && ["failed", "rolled_back", "undone"].includes(apApply.status) && (

@@ -117,6 +117,7 @@ type Props = {
   healthDetail?: HealthDetail;
   attentionItems: AttentionItem[];
   simple: boolean;
+  onSimpleChange?: (simple: boolean) => void;
   onHealthCheck: (d: Device) => void;
   onEnroll: (d: Device) => void;
   onRemove: (d: Device) => void;
@@ -140,6 +141,7 @@ export default function DevicePage({
   healthDetail,
   attentionItems,
   simple,
+  onSimpleChange,
   onHealthCheck,
   onEnroll,
   onRemove,
@@ -734,7 +736,6 @@ export default function DevicePage({
                   />
                 )}
                 {role === "admin" &&
-                  device.has_key &&
                   (routerSetupUnlocked && device.role === "router" && onSetupRouter ? (
                     <Card
                       icon={<Wand2 size={17} />}
@@ -750,13 +751,15 @@ export default function DevicePage({
                       <p className="muted">Nothing changes until you confirm the preview.</p>
                     </Card>
                   ) : (
-                    <SetupPreview
-                      device={device}
-                      compact
-                      simple={simple}
-                      meshView={effectiveMeshView}
-                      onOpenWifiLink={() => setWifiLinkOpen(true)}
-                    />
+                    device.has_key && (
+                      <SetupPreview
+                        device={device}
+                        compact
+                        simple={simple}
+                        meshView={effectiveMeshView}
+                        onOpenWifiLink={() => setWifiLinkOpen(true)}
+                      />
+                    )
                   ))}
                 {shouldShowLinkByWifiAction(role, device, effectiveMeshView) && (
                   <Card
@@ -771,8 +774,7 @@ export default function DevicePage({
                     }
                   >
                     <p className="muted">
-                      Use a cable if you can. Start a guided check to bridge this access point over
-                      Wi-Fi.
+                      Use a cable if you can. Start a guided check to bridge this device over Wi-Fi.
                     </p>
                   </Card>
                 )}
@@ -826,6 +828,19 @@ export default function DevicePage({
             <div className="notice">Device settings are available to administrators.</div>
           )}
         </WidgetBoundary>
+      )}
+      {simple && (tab === "status" || tab === "tools") && (
+        <Callout tone="info" className="ui-gap-bottom">
+          <span>
+            {tab === "status" ? "Status and Services" : "Tools"} {tab === "status" ? "are" : "is"}{" "}
+            for Expert mode.
+          </span>
+          {onSimpleChange && (
+            <Button variant="secondary" size="sm" onClick={() => onSimpleChange(false)}>
+              Switch to Expert
+            </Button>
+          )}
+        </Callout>
       )}
       {tab === "status" && <StatusTab deviceId={device.id} role={role} />}
       {tab === "tools" && <ToolsTab deviceId={device.id} />}

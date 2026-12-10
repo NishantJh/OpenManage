@@ -56,7 +56,7 @@ export function FlowShell({
     if (dirty) setLeaving(true);
     else onClose();
   }
-  const ref = useDialog<HTMLElement>(embedded ? () => {} : requestClose);
+  const ref = useDialog<HTMLElement>(requestClose, !embedded);
   const full = !embedded && !short && steps.length > 1;
   const rail = (
     <aside className="ui-flow-rail" aria-label="Steps" tabIndex={0}>

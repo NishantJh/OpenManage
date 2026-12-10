@@ -7629,3 +7629,62 @@ progress.easy-spinner:indeterminate {
   flex: 1 1 14rem;
   max-width: 24rem;
 }
+.health-net {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.health-net li {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  font-size: 12px;
+}
+.health-net b {
+  display: block;
+  font-weight: 600;
+  color: var(--gray-139);
+}
+.health-net small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+.health-net-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.health-net-info .health-net-dot {
+  background: var(--muted);
+}
+.health-net-warn .health-net-dot {
+  background: var(--warn);
+}
+.health-net-bad .health-net-dot {
+  background: var(--bad);
+}
+.health-net-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Shown only where a table needs sideways scrolling. */
+.ui-scroll-hint {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .ui-scroll-hint {
+    display: block;
+  }
+}

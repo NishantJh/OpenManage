@@ -258,3 +258,29 @@ func TestPlanAPVLANMoveAppliesAndUndoes(t *testing.T) {
 		t.Fatal("undo did not restore br-lan")
 	}
 }
+
+func dhcpApCfg() map[string]string {
+	return map[string]string{
+		"network.lan": "interface", "network.lan.proto": "dhcp", "network.lan.device": "br-lan",
+	}
+}
+
+func TestPlanVLAN1PinsMACForDHCPClient(t *testing.T) {
+	t.Parallel()
+	cfg := dhcpApCfg()
+	var d vlanPlanDevice
+	vlanplan.PlanVLAN1(vlanplan.Target{Cfg: cfg, Net: vlanplan.NetworkInfo{BridgePorts: []string{"lan1"}}, Bridge: "br-lan", MAC: "AA:BB:CC:00:11:22"}, &d)
+	if cfg["network.lan.device"] != "br-lan.1" || cfg["network.lan.macaddr"] != "aa:bb:cc:00:11:22" || cfg["network.lan.clientid"] != "01aabbcc001122" {
+		t.Fatalf("not pinned: %+v", cfg)
+	}
+}
+
+func TestPlanVLAN1RefusesDHCPClientWithoutMAC(t *testing.T) {
+	t.Parallel()
+	cfg := dhcpApCfg()
+	var d vlanPlanDevice
+	vlanplan.PlanVLAN1(vlanplan.Target{Cfg: cfg, Net: vlanplan.NetworkInfo{BridgePorts: []string{"lan1"}}, Bridge: "br-lan"}, &d)
+	if d.Status != "blocked" || d.Reason == "" {
+		t.Fatalf("want blocked, got %+v", d)
+	}
+}

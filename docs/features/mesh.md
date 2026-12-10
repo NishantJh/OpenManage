@@ -6,7 +6,7 @@ Join access points into one Wi-Fi group over the air, for rooms a cable cannot r
 
 - **Add a device**: in the wizard, choose **Join a mesh?**, then **By Wi-Fi**. If the access point is already cabled, the wizard offers **Cable now, Wi-Fi later**. **No, just add it** skips the mesh.
 - **Wi-Fi > Networks > Mesh**: your mesh groups and their status.
-- **Link by Wi-Fi (WPA3 SAE mesh)** card: on the **Connections > VLAN plan** page and on the device page. It has the **Mesh link ID** field, the **No cable** option and the **Undo Wi-Fi link** button.
+- **Link by Wi-Fi (WPA3 SAE mesh)** card: on the **Connections > VLAN plan** page (in Simple mode below the VLAN wizard, where it also offers the automatic Wi-Fi software swap) and on the device page. It has the **Mesh link ID** field, the **No cable** option and the **Undo Wi-Fi link** button.
 
 ## How to use it
 
@@ -18,11 +18,13 @@ Join access points into one Wi-Fi group over the air, for rooms a cable cannot r
 
 ## Safety and limits
 
-- At least two access points are needed. Access points only. A router keeps its cable to the internet and cannot join by Wi-Fi.
+- At least two nodes are needed. Access points, and routers that have Wi-Fi radios, can be nodes. A router keeps its cable to the internet; an access point joins it by Wi-Fi.
 - In no-cable mode, each access point undoes itself after 5 minutes unless every access point shows the new link with traffic. One access point must stay cabled as the way back.
 - Wi-Fi uses about half the speed per hop. Use a cable where you can.
 - Prefer 5 GHz channels that are not DFS (36 to 48, 149 to 161). 2.4 GHz channels 1, 6 and 11 are the fallback. A weak signal is refused.
-- Every access point needs a matching `wpad-mesh` build. The card checks this and can install the right one.
+- Every access point needs a matching `wpad-mesh` build. The card checks this and can install the right one: Simple mode shows **Update now**, Expert mode shows **Change to wpad-mesh-…** per access point.
 - Clients reconnect briefly when the mesh is applied. SSIDs and passwords are not changed.
 
 Design notes: ../dev/design/one-button-setup.md
+
+A router is listed as a mesh member only when it reports Wi-Fi radios. A router with no radio is never listed.

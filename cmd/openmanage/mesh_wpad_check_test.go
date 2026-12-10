@@ -27,7 +27,7 @@ func TestMeshWpadCheck(t *testing.T) {
 			nodes:      nil,
 			wantReady:  false,
 			wantStates: nil,
-			wantMsgSub: "Add the access points",
+			wantMsgSub: "Add the devices",
 		},
 		{
 			name:       "single full mesh node still not ready",
@@ -36,7 +36,7 @@ func TestMeshWpadCheck(t *testing.T) {
 			wantStates: []string{"ok"},
 			wantTarget: "wpad-mesh-mbedtls",
 			wantBuild:  "2025.01.1",
-			wantMsgSub: "at least two access points",
+			wantMsgSub: "at least two devices",
 		},
 		{
 			name: "two matching wpad-mesh-mbedtls",

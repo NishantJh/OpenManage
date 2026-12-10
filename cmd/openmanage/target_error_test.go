@@ -3,7 +3,9 @@ package main
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"syscall"
 	"testing"
 )
 
@@ -22,6 +24,7 @@ func TestTargetError(t *testing.T) {
 		{"decrypt", errTargetDecrypt, http.StatusInternalServerError, "stored SSH credential could not be decrypted; verify the configured encryption key and restore"},
 		{"bad credential", errTargetBadCredential, http.StatusInternalServerError, "stored SSH credential is not a supported private key"},
 		{"wrapped not found", fmt.Errorf("x: %w", errTargetNotFound), http.StatusNotFound, "device not found"},
+		{"dial refused", &net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}, http.StatusBadGateway, "cannot reach the device"},
 		{"unknown error", errors.New("boom"), http.StatusInternalServerError, "could not load device"},
 	}
 	for _, c := range cases {

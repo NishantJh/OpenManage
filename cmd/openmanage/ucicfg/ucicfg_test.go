@@ -40,6 +40,7 @@ func TestSecretOptionName(t *testing.T) {
 	}{
 		{"password", true}, {"key", true}, {"psk", true}, {"r0kh", true},
 		{"pincode", true}, {"wps_pin", true}, {"auth_server", false}, {"ssid", false},
+		{"PasswordAuth", false}, {"RootPasswordAuth", false},
 	}
 	for _, c := range cases {
 		if got := SecretOptionName(c.opt); got != c.want {

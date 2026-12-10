@@ -48,7 +48,7 @@ R-numbers in this table are store review items, not Wi-Fi R slices.
 | Read during a change | Not stored while a change, restore or flash holds the device, unless it is OpenManage's own change (R5). |
 | Churn | ARP changes do not move `state_version`. Lease changes do (R16). |
 | Live reads | Keep the live read where safety needs it, then ingest. Triage and the batch preview check are exempt. |
-| Writes with no read-back | Read the export (and packages, for installs) after the write, then ingest. |
+| Writes with no read-back | Read the export (and packages, for installs) after the write, then ingest. Factory reset (`maintenance_ops.go`) has no store fact: the device leaves management; its audit note says `backup_on_file` or `no_backup_on_file`. |
 | Applies, rollback, restore, flash | Ingest with the matching source. |
 
 ### 3.4 Refresh buttons
@@ -147,14 +147,18 @@ Every fact OpenManage learns goes into a bucket. Nothing is read and dropped. A 
 | Facts | Model, board, release, MACs, radios, ports, packages, offload engines (`system / offload`, NO0) | `device_facts`, `device_records`, `device_port_counts` | Status poll, firmware inventory, installs, adopt |
 | Status | Online, health, uptime, memory, storage (logs never stored) | `devices`, `monitoring_checks` | Status poll, health button |
 | Observations | Leases, neighbours, bridge FDB, port link state, routes | `addresses / *`, `device_observations` (**planned**) | Client poll, topology reads, VLAN reads |
-| Links | What plugs into what. "I don't know" snoozes are `attention_dismissals` (7 days). | `network_links`, `network_link_evidence`, `attention_dismissals` | Wiring, topology poll and resolver, port probe |
+| Links | What plugs into what; port link changes (`port_link_events`, 30 days). "I don't know" snoozes are `attention_dismissals` (7 days). | `network_links`, `network_link_evidence`, `attention_dismissals` | Wiring, topology poll and resolver, port probe |
 | Clients | Wi-Fi clients, signal, roams, rooms, link rates and retries. MAC is sealed. | `wifi_clients`, `wifi_client_state`, `wifi_client_events`, `wifi_signal_hourly`, `wifi_room_stays` | Client poll, room calibration |
 | Radio environment | Channel scans, neighbour APs, DFS state, radar events, Map readings | `wifi_channel_state`, `wifi / neighbour AP`, `wifi / radar event`, `wifi / own BSSID`. `regdb_releases` is **planned**. | Auto channel read, Map AP signal read |
 | Traffic | Byte counters per interface, device and client | `usage_*` | Usage poll |
 | Probes and tests | Port, path, mesh, speed and SQM probes | `network_link_evidence`, `vlan_path_tests`, `probe / *` records | User-started or scheduled checks |
+| Network health | WAN state and address, gateway and internet ping, DNS lookups, DNSSEC, clock offset, restart history (volatile `device / network health`, key `network`; 15 min background poll + Run check; `GET /api/devices/{id}/network-check` reads the store only) | `device_records` (`ingestNetHealth`) | background lane in `monitoring.go`, Run check dialog |
+| Device access | SSH key type, comment and fingerprint (never key text) and whether root has a password (`system / ssh key`, `system / device access`; `GET /api/devices/{id}/access` reads the store only) | `device_records` | `POST /api/devices/{id}/access/refresh`, key and password writes |
 | Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas, anchors, Zigbee hints (read-only; never room samples) | `ha_areas`, `ha_anchors`, `ha_zigbee_hints`, name cache | rDNS, OUI, Home Assistant |
 | User layer | Everything in section 8.1 | As listed in 8.1 | Every page |
 | Changes | What changed, when, from where. Digests only for secrets and files. | `device_changes`, `audit_events` (90 days), `secret_changes`. `device_file_changes` is **planned**. | Ingest, `setUserFact` |
+
+Port forwarding page reads `firewall / port forward` (UCI `firewall.redirect`) from the stored settings; no new bucket.
 
 ### 9.2 Rules
 
@@ -183,6 +187,7 @@ A bucket is an exact place, not a blob. An SSID read from a backup lands as "Wi-
 - Unknown packages are stored as raw sections under `other / uci section (device, package, section)`.
 - One ingest writes a device at a time (advisory lock). A read that began before the newest stored read is dropped.
 - Option names such as key, psk, token and passphrase count as secret and are never stored readable.
+- Status and L20 reads store volatile `device` records with no change rows: `service` (enabled, running, active, stop_only), and for Scheduled tasks and Startup `cron_job` (schedule, kind, masked command, label, id), `cron_service` (present, enabled, running, device clock), `startup_script` (exists, size, hash; the text of `/etc/rc.local` and the live crontab are never stored) and `task_script` (executable files in `/root`, `/usr/local/bin`, `/etc/scripts`, `/opt`). Reader: `GET /api/devices/{id}/tasks`.
 
 ### 10.2 Login data
 
