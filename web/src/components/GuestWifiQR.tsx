@@ -4,6 +4,7 @@ import { QrCode, EyeOff, AlertTriangle, KeyRound, Send } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import GuestPassPreview from "./GuestPassPreview";
 import GuestPassKeys from "./GuestPassKeys";
+import { devicesByRadio } from "./guest/guestWifiGroups";
 import type { ChatDestination, Device, GuestWifiGroup, GuestWifiGroups } from "../types";
 import {
   Button,
@@ -232,6 +233,8 @@ export default function GuestWifiQR({
         {shownGroups.map((g) => {
           const member = representative(g),
             shownHere = shown?.key === g.key;
+          const byDevice = devicesByRadio(g.devices);
+          const deviceCount = byDevice.size;
           return (
             <div className="guest-network" key={g.key}>
               <div className="guest-network-head">
@@ -244,14 +247,19 @@ export default function GuestWifiQR({
                   </small>
                 </div>
                 <StatusPill tone={g.uniform ? "ok" : "warn"}>
-                  {g.devices.length} {g.devices.length === 1 ? "device" : "devices"}
+                  {deviceCount} {deviceCount === 1 ? "device" : "devices"}
                 </StatusPill>
               </div>
-              {g.devices.length > 1 && (
+              {deviceCount > 1 && (
                 <p className="guest-network-coverage">
-                  {g.uniform
-                    ? "One code works on " + g.devices.map((d) => d.device_name).join(", ") + "."
-                    : "Devices: " + g.devices.map((d) => d.device_name).join(", ") + "."}
+                  {g.uniform ? "One code works on " : "Devices: "}
+                  {[...byDevice.values()]
+                    .map(
+                      (d) =>
+                        d.name + " (" + d.radios + (d.radios === 1 ? " radio" : " radios") + ")",
+                    )
+                    .join(", ")}
+                  .
                 </p>
               )}
               {g.note && <div className="notice">{g.note}</div>}
