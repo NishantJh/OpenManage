@@ -256,11 +256,13 @@ func (a *app) locateDevice(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not check the device")
 		return
 	}
-	defer tx.Rollback(r.Context())
-	if busy, err := deviceBusy(r.Context(), tx, deviceID); err != nil {
+	busy, err := deviceBusy(r.Context(), tx, deviceID)
+	_ = tx.Rollback(r.Context())
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not check the device")
 		return
-	} else if busy != "" {
+	}
+	if busy != "" {
 		writeError(w, http.StatusConflict, "the device is busy ("+busy+"); find it again when that finishes")
 		return
 	}

@@ -522,7 +522,17 @@ export default function NetworkPlan({
       </div>
     );
   }
-  if (simple) return <VlanWizard isAdmin={isAdmin} />;
+  if (simple) {
+    // The Link by Wi-Fi card is where Simple mode reaches the automatic Wi-Fi software swap.
+    return (
+      <div className="network-plan">
+        <VlanWizard isAdmin={isAdmin} />
+        <WidgetBoundary name="Link by Wi-Fi">
+          <LinkByWifiCard role={role} simple={simple} />
+        </WidgetBoundary>
+      </div>
+    );
+  }
   if (!isAdmin) return <div className="notice">Only administrators can build a VLAN plan.</div>;
 
   const apDevices = devices.filter((d) => d.role === "access_point");

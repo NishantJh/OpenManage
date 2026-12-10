@@ -314,13 +314,22 @@ func (a *app) startVLANAPApply(w http.ResponseWriter, r *http.Request, undo bool
 		writeError(w, http.StatusConflict, "another access-point apply is running")
 		return
 	}
-	if _, err := tx.Exec(r.Context(), `UPDATE vlan_ap_apply_runs SET status=$2, started_at=NOW(), finished_at=NULL, detail='' WHERE id=$1`, id, status); err != nil {
+	expectedStatus := "previewed"
+	if undo {
+		expectedStatus = "applied"
+	}
+	tag, err := tx.Exec(r.Context(), `UPDATE vlan_ap_apply_runs SET status=$2, started_at=NOW(), finished_at=NULL, detail='' WHERE id=$1 AND status=$3`, id, status, expectedStatus)
+	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			writeError(w, http.StatusConflict, "another access-point apply is running")
 			return
 		}
 		writeError(w, http.StatusInternalServerError, "could not start the AP change")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusConflict, "this AP change is no longer in a runnable state")
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)

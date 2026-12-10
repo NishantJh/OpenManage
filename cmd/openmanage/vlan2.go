@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/NishantJh/OpenManage/cmd/openmanage/vlanplan"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // VLAN phase 2 (docs/vlans.md V9 and V10), dark behind vlan2Unlocked. V9 is the opt-in
@@ -541,8 +543,22 @@ func (a *app) startVLAN2(w http.ResponseWriter, r *http.Request, undo bool) {
 		writeError(w, http.StatusConflict, "another VLAN phase 2 change is running")
 		return
 	}
-	if _, err := tx.Exec(r.Context(), `UPDATE vlan2_runs SET status=$2, started_at=NOW(), finished_at=NULL, detail='' WHERE id=$1`, id, status); err != nil {
+	expectedStatus := "previewed"
+	if undo {
+		expectedStatus = "applied"
+	}
+	tag, err := tx.Exec(r.Context(), `UPDATE vlan2_runs SET status=$2, started_at=NOW(), finished_at=NULL, detail='' WHERE id=$1 AND status=$3`, id, status, expectedStatus)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			writeError(w, http.StatusConflict, "another VLAN phase 2 change is running")
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "could not start the change")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusConflict, "this change is no longer in a runnable state")
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)

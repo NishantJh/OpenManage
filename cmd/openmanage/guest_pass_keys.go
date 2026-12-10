@@ -377,7 +377,7 @@ func (a *app) createGuestPass(ctx context.Context, deviceID, section string, lif
 	expires := time.Now().Add(lifetime).UTC()
 	if _, err := a.db.Exec(ctx, `INSERT INTO guest_pass_keys(id,device_id,section,network,ssid,path,iface,key_ciphertext,created_by,source,chat_id,expires_at)
 		VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,'')::uuid,$10,$11,$12)`,
-		id, deviceID, n.Section, n.Network, n.SSID, path, iface, ciphertext, userID, source, chatID, expires); err != nil {
+		id, deviceID, n.Section, n.Network, n.SSID, path, iface, ciphertext, userID, source, maskChatID(chatID), expires); err != nil {
 		return guestPassCreated{}, http.StatusInternalServerError, "could not save the guest pass"
 	}
 	entries = append(entries, pskEntry{Key: key, MAC: "00:00:00:00:00:00", Expires: expires})
@@ -398,7 +398,7 @@ func (a *app) createGuestPass(ctx context.Context, deviceID, section string, lif
 	details := map[string]any{
 		"section": n.Section, "ssid": n.SSID, "lifetime_seconds": int(lifetime.Seconds()), "source": source}
 	if chatID != "" {
-		details["chat_id"] = chatID
+		details["chat_id"] = maskChatID(chatID)
 	}
 	tx, err := a.db.Begin(ctx)
 	if err == nil {

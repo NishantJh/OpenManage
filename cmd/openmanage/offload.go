@@ -784,13 +784,7 @@ func (a *app) applyDeviceOffload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tx, err := a.db.Begin(ctx)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "could not check device state")
-		return
-	}
-	busyMsg, berr := claimDevice(ctx, tx, deviceID, nil)
-	_ = tx.Rollback(ctx)
+	releaseOp, busyMsg, berr := claimDirectOp(ctx, a.db, deviceID, "offload")
 	if berr != nil {
 		writeError(w, http.StatusInternalServerError, "could not check device state")
 		return
@@ -799,6 +793,7 @@ func (a *app) applyDeviceOffload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, busyMsg)
 		return
 	}
+	defer releaseOp()
 
 	_, _, wantSW, wantHW := validateOffloadApply(state, req)
 

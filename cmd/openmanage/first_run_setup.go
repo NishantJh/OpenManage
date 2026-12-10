@@ -173,8 +173,8 @@ func (a *app) setupFirstRun(w http.ResponseWriter, r *http.Request) {
 	}
 	in.Username = strings.TrimSpace(in.Username)
 	switch {
-	case in.Username == "" || len(in.Username) > maxUsernameLength:
-		writeError(w, http.StatusBadRequest, "choose a user name of 1 to 128 characters")
+	case !validUsername.MatchString(in.Username):
+		writeError(w, http.StatusBadRequest, "username must start with a letter or number and use only letters, numbers, ., _, - (1 to 64 characters)")
 		return
 	case len(in.Password) < setupMinPassword:
 		writeError(w, http.StatusBadRequest, "the password needs at least 12 characters")

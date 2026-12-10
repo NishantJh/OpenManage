@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"net"
 	"sort"
 	"strconv"
 	"strings"
@@ -89,11 +90,29 @@ func (b *planBuilder) wifiPlanned(in setupAnswers) bool {
 	return len(apNetworks(b.cfg)) > 0 || len(apNetworksOrAll(b.cfg)) == 0
 }
 
-// isFreshDevice applies the fingerprint of section 6.1: hostname OpenWrt, LAN 192.168.1.1, no
-// root password hash, Wi-Fi off or named OpenWrt, no user-installed packages. A device whose
-// config lacks the LAN address or the system section is never called fresh.
+// lanAddress returns the first LAN address and its netmask. OpenWrt 25.12 stores ipaddr as a
+// list of CIDR entries ('192.168.1.1/24'); older builds use a plain address plus netmask.
+func lanAddress(cfg uciConfig) (addr, mask string) {
+	raw := strings.TrimSpace(strings.Split(cfg["network.lan.ipaddr"], "\n")[0])
+	mask = strings.TrimSpace(cfg["network.lan.netmask"])
+	if i := strings.Index(raw, "/"); i >= 0 {
+		if bits, err := strconv.Atoi(raw[i+1:]); err == nil && bits >= 0 && bits <= 32 {
+			mask = prefixNetmask(bits)
+		}
+		raw = raw[:i]
+	}
+	return raw, mask
+}
+
+// isFreshDevice applies the fingerprint of section 6.1: hostname OpenWrt, Wi-Fi off or named
+// OpenWrt, no user-installed packages. The LAN address is not compared: a device moved by the
+// prepare helper is still fresh. A device whose config lacks the LAN address or the system
+// section is never called fresh.
 func isFreshDevice(cfg uciConfig, userPackages int) bool {
-	if cfg["system.@system[0].hostname"] != "OpenWrt" || cfg["network.lan.ipaddr"] != "192.168.1.1" {
+	if cfg["system.@system[0].hostname"] != "OpenWrt" {
+		return false
+	}
+	if addr, _ := lanAddress(cfg); addr == "" {
 		return false
 	}
 	if userPackages > 0 {
@@ -393,7 +412,22 @@ func (b *planBuilder) router(in setupAnswers) {
 	if in.Address == "" {
 		b.plan.Needs = append(b.plan.Needs, "address")
 	} else {
-		b.set(l, "Router address", "network.lan.ipaddr", in.Address, "From your address plan.")
+		addr, cidr := in.Address, false
+		if strings.Contains(b.cfg["network.lan.ipaddr"], "/") {
+			// 25.12 keeps ipaddr as a CIDR list with no netmask: a bare address would drop the prefix.
+			if ones, ok := netmaskOnes(in.LANNetmask); ok && !strings.Contains(addr, "/") {
+				addr, cidr = addr+"/"+strconv.Itoa(ones), true
+			} else if merged, msg := withOldPrefix(b.cfg["network.lan.ipaddr"], addr); msg == "" {
+				addr = merged
+			}
+		}
+		if wanClash(b.cfg, in.Address, in.LANNetmask) {
+			b.plan.Blocked = append(b.plan.Blocked, "The home network address "+in.Address+" is inside the internet (WAN) network. Pick another address range.")
+		}
+		b.set(l, "Router address", "network.lan.ipaddr", addr, "From your address plan.")
+		if cidr {
+			in.LANNetmask = ""
+		}
 	}
 	if in.LANNetmask != "" {
 		b.set(l, "Netmask", "network.lan.netmask", in.LANNetmask, "From your address plan.")
@@ -534,4 +568,30 @@ func (a *app) deviceWifiAbsent(ctx context.Context, id string) bool {
 		return false
 	}
 	return absent
+}
+
+// netmaskOnes converts a dotted netmask to its prefix length.
+func netmaskOnes(mask string) (int, bool) {
+	ip := net.ParseIP(strings.TrimSpace(mask)).To4()
+	if ip == nil {
+		return 0, false
+	}
+	ones, bits := net.IPMask(ip).Size()
+	return ones, bits == 32 && ones >= 8 && ones <= 30
+}
+
+// wanClash reports whether the planned LAN address lies inside a static WAN network of the
+// stored config. A DHCP or PPPoE WAN address is not in the config, so this only catches the
+// static case; the suggestion itself never comes from the WAN interface.
+func wanClash(cfg uciConfig, addr, mask string) bool {
+	wanAddr := strings.TrimSpace(strings.Split(cfg["network.wan.ipaddr"], "\n")[0])
+	if wanAddr == "" || cfg["network.wan.proto"] != "static" {
+		return false
+	}
+	w, ok := parseSubnet(wanAddr, cfg["network.wan.netmask"])
+	if !ok || w.network == nil {
+		return false
+	}
+	ip := net.ParseIP(strings.TrimSpace(strings.Split(addr, "/")[0]))
+	return ip != nil && w.network.Contains(ip)
 }

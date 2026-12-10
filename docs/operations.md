@@ -129,6 +129,10 @@ Every column below is sealed with AES-256-GCM. Each value is bound to its row by
 | Temporary guest pass keys | `guest_pass_keys.key_ciphertext` | Unexpired guest QR codes cannot be shown again. Keys on devices keep working until they expire. |
 | Home Assistant MQTT credentials | `home_assistant_settings.credentials_ciphertext` | Room-presence publishing stops until re-entered. |
 | Home Assistant API token | `ha_api_settings.token_ciphertext` | Placement-hint import stops until re-entered. |
+| User two-step (TOTP) secrets | `user_totp.secret_ciphertext` | Users with two-step login cannot verify codes until an admin resets TOTP. |
+| VLAN phase 2 guest passphrases | `vlan2_runs.secret_ciphertext` | Previewed VLAN phase 2 AP guest runs lose their sealed passphrase; preview again. |
+| First-contact temporary SSH setup keys | `first_contact_runs.private_key_ciphertext` | Active first-contact discovery runs lose their temporary key; start a new run. |
+| Mesh undo snapshots | `mesh_apply_undo.state` | Stored mesh undo snapshots cannot be decrypted; mesh links stay up on devices. |
 
 Not covered by the key:
 
