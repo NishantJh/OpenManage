@@ -644,6 +644,9 @@ func (a *app) takenAddresses(ctx context.Context, deviceID string, cfg uciConfig
 				taken[addr] = name
 			}
 		}
+		if rows.Err() != nil {
+			clear(taken)
+		}
 		rows.Close()
 	}
 	if rows, err := a.db.Query(ctx, `SELECT ip, hostname FROM imported_leases`); err == nil {
@@ -655,6 +658,9 @@ func (a *app) takenAddresses(ctx context.Context, deviceID string, cfg uciConfig
 				}
 				taken[ip] = host
 			}
+		}
+		if rows.Err() != nil {
+			clear(taken)
 		}
 		rows.Close()
 	}

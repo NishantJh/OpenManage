@@ -5,13 +5,13 @@ import (
 	"log"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5"
 )
 
 // runBackupBatch takes a backup of enrolled devices whose newest backup was last
 // verified more than the backup interval ago (never less than a day, enforced by the
 // settings validation and the database). It runs under the monitoring lock.
-func (a *app) runBackupBatch(ctx context.Context, lockConn *pgxpool.Conn, settings monitoringSettings) {
+func (a *app) runBackupBatch(ctx context.Context, lockConn *pgx.Conn, settings monitoringSettings) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	ids, err := queryDeviceIDs(queryCtx, lockConn, `SELECT d.id::text
 		FROM devices d

@@ -73,6 +73,9 @@ func (a *app) routerAddress(ctx context.Context, cfg uciConfig, newAddress strin
 				routers = append(routers, addr)
 			}
 		}
+		if rows.Err() != nil {
+			routers = nil
+		}
 	}
 	return pickRouterAddress(cfg, newAddress, routers)
 }

@@ -86,6 +86,9 @@ func (a *app) loadTopologyLinks(ctx context.Context, inputs []vlanDeviceInput) [
 				names[id] = name
 			}
 		}
+		if rows.Err() != nil {
+			links = nil
+		}
 	}
 	return topologyLinks(inputs, links, names)
 }

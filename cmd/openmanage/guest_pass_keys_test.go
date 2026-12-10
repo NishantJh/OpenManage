@@ -89,3 +89,22 @@ func TestGuestPassKeyStatus(t *testing.T) {
 		t.Errorf("active = %q", got)
 	}
 }
+
+func TestGuestPassChatIDHash(t *testing.T) {
+	t.Parallel()
+	key := make([]byte, 32)
+	for i := range key {
+		key[i] = byte(i + 1)
+	}
+	if got := guestPassChatIDHash(key, "   "); got != nil {
+		t.Fatalf("empty chat id = %x, want nil", got)
+	}
+	h1 := guestPassChatIDHash(key, "-1001234567890")
+	h2 := guestPassChatIDHash(key, " -1001234567890 ")
+	if len(h1) != 32 || string(h1) != string(h2) {
+		t.Fatalf("hash not deterministic: %x vs %x", h1, h2)
+	}
+	if string(h1) == string(clientKey(key, "-1001234567890")) {
+		t.Fatal("chat_id_hash must be domain-separated from wifi clientKey")
+	}
+}

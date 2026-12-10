@@ -244,3 +244,50 @@ func TestGuestPassExpiryOfflineDeviceDoesNotStarveOthers(t *testing.T) {
 		t.Fatalf("attention items = %+v, err = %v", items, err)
 	}
 }
+
+func TestBackfillGuestPassChatIDHashes(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	router := ids["AP1"]
+	var id string
+	if err := a.db.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := sealGuestPassKey(id, "ABCDEFGHJKLMNPQR")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawChat := "-100987654321"
+	if _, err := a.db.Exec(ctx, `INSERT INTO guest_pass_keys(id,device_id,section,network,ssid,path,iface,key_ciphertext,source,chat_id,expires_at)
+		VALUES($1,$2,'guest2g','guest','Guest','/etc/hostapd/om-guest.psk','phy0-guest',$3,'bot',$4,NOW()+INTERVAL '1 hour')`,
+		id, router, sealed, rawChat); err != nil {
+		t.Fatal(err)
+	}
+	if err := backfillGuestPassChatIDHashes(ctx, a.db); err != nil {
+		t.Fatalf("backfill: %v", err)
+	}
+	// Idempotent second call.
+	if err := backfillGuestPassChatIDHashes(ctx, a.db); err != nil {
+		t.Fatalf("second backfill: %v", err)
+	}
+	var storedChat string
+	var storedHash []byte
+	if err := a.db.QueryRow(ctx, `SELECT chat_id, chat_id_hash FROM guest_pass_keys WHERE id=$1`, id).Scan(&storedChat, &storedHash); err != nil {
+		t.Fatal(err)
+	}
+	if storedChat != "" {
+		t.Fatalf("legacy chat_id not cleared: %q", storedChat)
+	}
+	encKey, err := encryptionKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantHash := guestPassChatIDHash(encKey, rawChat)
+	if string(storedHash) != string(wantHash) {
+		t.Fatalf("chat_id_hash mismatch: got %x want %x", storedHash, wantHash)
+	}
+	var foundID string
+	if err := a.db.QueryRow(ctx, `SELECT id::text FROM guest_pass_keys WHERE chat_id_hash=$1`, wantHash).Scan(&foundID); err != nil || foundID != id {
+		t.Fatalf("lookup by chat_id_hash: id=%q err=%v", foundID, err)
+	}
+}

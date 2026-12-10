@@ -149,6 +149,9 @@ func (a *app) loadPlanSwitchHints(ctx context.Context) []vlanManualSwitchInfo {
 				apBySwitch[swName] = append(apBySwitch[swName], apName)
 			}
 		}
+		if rows.Err() != nil {
+			clear(apBySwitch)
+		}
 		rows.Close()
 	}
 	rows, err := a.db.Query(ctx, `SELECT name, address, port_count FROM network_switches ORDER BY lower(name), id`)
@@ -163,6 +166,9 @@ func (a *app) loadPlanSwitchHints(ctx context.Context) []vlanManualSwitchInfo {
 			s.APNames = apBySwitch[s.Name]
 			out = append(out, s)
 		}
+	}
+	if rows.Err() != nil {
+		return nil
 	}
 	return out
 }

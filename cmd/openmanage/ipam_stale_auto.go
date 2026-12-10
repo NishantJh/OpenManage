@@ -212,6 +212,10 @@ func (a *app) evaluateStaleRule(ctx context.Context, deviceID string, now time.T
 			gone = append(gone, id)
 		}
 	}
+	if rows.Err() != nil {
+		rows.Close()
+		return
+	}
 	rows.Close()
 	for _, id := range gone {
 		_, _ = a.db.Exec(ctx, `DELETE FROM ipam_auto_changes WHERE id=$1 AND status IN ('confirming','waiting')`, id)
@@ -339,6 +343,10 @@ func (a *app) listStaleRules(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out = append(out, x)
+	}
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not read stale reservation rules")
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"rules": out, "daily_cap": autoDailyCap, "grace_hours": int(staleGrace / time.Hour)})
 }

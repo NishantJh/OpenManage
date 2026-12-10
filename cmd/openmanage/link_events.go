@@ -96,5 +96,9 @@ func (a *app) listLinkEvents(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, e)
 	}
+	if rows.Err() != nil {
+		writeError(w, http.StatusInternalServerError, "could not read link events")
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"events": out})
 }

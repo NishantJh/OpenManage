@@ -176,3 +176,69 @@ func TestDatabaseConfigAcceptsReservedCharactersInPGPassword(t *testing.T) {
 		t.Fatalf("password mismatch: got %q, want %q", got, want)
 	}
 }
+
+func TestValidateDatabasePassword(t *testing.T) {
+	t.Parallel()
+	for _, bad := range []string{
+		"",
+		"   ",
+		"changeme",
+		"CHANGE_ME",
+		"change-me",
+		"password",
+		"Password",
+		"postgres",
+		"secret",
+		"replace-with-a-random-password",
+		"your-db-password",
+	} {
+		if err := validateDatabasePassword(bad); err == nil {
+			t.Errorf("validateDatabasePassword(%q) = nil, want error", bad)
+		}
+	}
+	for _, ok := range []string{
+		"ci-only-not-a-secret",
+		"lab-db-password",
+		"K9v#2pL!8xQz7mR4wN",
+	} {
+		if err := validateDatabasePassword(ok); err != nil {
+			t.Errorf("validateDatabasePassword(%q) = %v, want nil", ok, err)
+		}
+	}
+}
+
+func TestListHandlersPropagateQueryErrors(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	for _, tc := range []struct {
+		name    string
+		path    string
+		handler http.HandlerFunc
+	}{
+		{"link_events", "/api/network/link-events", a.listLinkEvents},
+		{"package_installs", "/api/package-installs", a.listPackageInstalls},
+	} {
+		t.Run(tc.name+"/ok", func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			req.SetPathValue("id", ids["AP1"])
+			req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: "admin"}))
+			rec := httptest.NewRecorder()
+			tc.handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("%s ok: status %d body=%s", tc.name, rec.Code, rec.Body.String())
+			}
+		})
+		t.Run(tc.name+"/canceled", func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil).WithContext(canceled)
+			req.SetPathValue("id", ids["AP1"])
+			req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: "admin"}))
+			rec := httptest.NewRecorder()
+			tc.handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusInternalServerError {
+				t.Fatalf("%s canceled: status %d, want 500", tc.name, rec.Code)
+			}
+		})
+	}
+}

@@ -243,6 +243,9 @@ func (a *app) devicePackageNames(ctx context.Context, deviceID string) ([]string
 				names = append(names, k)
 			}
 		}
+		if rows.Err() != nil {
+			names = nil
+		}
 		rows.Close()
 	}
 	if len(names) > 0 {
@@ -295,6 +298,9 @@ func (a *app) deviceSmartHomeClientCount(ctx context.Context) int {
 		if rows.Scan(&name) == nil && classifyClientType(name) == clientTypeSmart {
 			count++
 		}
+	}
+	if rows.Err() != nil {
+		return 0
 	}
 	return count
 }

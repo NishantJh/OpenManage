@@ -292,6 +292,9 @@ func (a *app) evaluateAutoRule(ctx context.Context, deviceID string, now time.Ti
 			stale = append(stale, id)
 		}
 	}
+	if err := rows.Err(); err != nil {
+		log.Printf("ipam auto cleanup: %v", err)
+	}
 	rows.Close()
 	for _, id := range stale {
 		_, _ = a.db.Exec(ctx, `DELETE FROM ipam_auto_changes WHERE id=$1 AND status IN ('confirming','waiting')`, id)
