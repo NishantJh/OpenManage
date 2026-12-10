@@ -529,18 +529,6 @@ func reachNudge(l floorLayout, walls []reachWall, ap reachAPInput, lt lossTable,
 	return p0 + delta, used
 }
 
-// planExtent is the largest x or y any room or placement reaches, in metres.
-func planExtent(l floorLayout) float64 {
-	ext := 0.0
-	for _, r := range l.Rooms {
-		ext = math.Max(ext, math.Max(r.X+r.W, r.Y+r.H))
-	}
-	for _, p := range l.Placements {
-		ext = math.Max(ext, math.Max(p.X, p.Y))
-	}
-	return ext
-}
-
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
 // effectiveAPOrigin returns the ray/field origin for an AP. When the AP is assigned to a room
@@ -787,7 +775,9 @@ func estimateReachLinks(layout floorLayout, aps []reachAPInput, band int, sample
 	}
 	walls := reachRoomWalls(layout)
 	lt := lossTable{band: band, over: layout.LossOverrides}
-	cap := math.Min(reachMaxMetres, math.Max(planExtent(layout), 1))
+	// The ray cap is the model's own maximum, not the plan extent. Capping at the plan made a
+	// small plan report the same distance for Strong, Good and Weak (the summary looked stuck).
+	cap := reachMaxMetres
 	out := reachResult{
 		Band:   bandName,
 		Floors: map[string]float64{"strong": coverageGoodDBM, "usable": coverageFairDBM, "weak": coverageWeakDBM},

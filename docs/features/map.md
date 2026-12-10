@@ -4,7 +4,7 @@ Draw your home's rooms, walls and doors, place your access points, and see an es
 
 ## Where to find it
 
-- **Map** in the sidebar. The toolbar has **Select**, **Draw room**, **L-shaped room**, **Door**, **Wall**, **Add access point**, the plan picture, **Undo**, **Redo** and **Units**.
+- **Map** in the sidebar. The toolbar has **Select**, **Draw room**, **L-shaped room**, **Door**, **Wall**, **Add access point**, the plan picture, **Undo**, **Redo** and **Units**. Changes save by themselves; **Done** stays in place while the save status changes.
 - The side panel has two tabs: **Room** and **Walls**.
 - In Expert mode, the **Walls** tab adds the fit to your building, the floor type, and **Read AP signals**.
 - **Show reach from other floors** is a map option for multi-floor homes.
@@ -22,6 +22,7 @@ Draw your home's rooms, walls and doors, place your access points, and see an es
 
 - The range is an estimate. A signal varies by 5 to 8 dB from moment to moment. Furniture is not counted.
 - The line under the map says "Checked against N readings" or "Using typical values". After you calibrate rooms, expect the good edge to be within about 2 to 3 metres.
+- The per-access-point readout shows the real Strong, Good and Weak distances, capped at 40 m, not at the room size.
 - Reading access points is passive. Nothing is disconnected. An active scan skips any radio that has devices connected.
 - Set the floor type (concrete or wood) on the **Walls** tab in Expert mode.
 - The map never changes SSIDs or passwords.
