@@ -955,6 +955,8 @@ export type IpamAddress = {
   note?: string;
   fixed_ip: boolean;
   reservation_device_id?: string;
+  /** Enrolled non-DHCP-host device at this address; offers one-click reserve (admin only). */
+  managed_device_id?: string;
   macs?: string[];
   device_guess?: string;
   name_suggestion?: string;
@@ -2021,6 +2023,8 @@ export type NetworkPlanDevice = {
   role: string;
   status: "ready" | "unchanged" | "blocked";
   reason?: string;
+  /** "dhcp_duid": the UI offers a one-click reservation for this device. */
+  reason_code?: string;
   summary: string[];
   changes: ConfigChange[];
 };

@@ -47,6 +47,7 @@ import IpamPlanPanel, { PlanAutoRules } from "./IpamPlan";
 import IpamCheckQueue from "./IpamCheckQueue";
 import IpamApOnlyTools from "./IpamApOnlyTools";
 import IpamConflictFix from "./IpamConflictFix";
+import ReserveAddress from "./ReserveAddress";
 import "./ipam.css";
 import IpamReservations, { type ReservationDraft } from "./IpamReservations";
 
@@ -125,6 +126,9 @@ export default function Ipam({
       note: string;
       isNew?: boolean;
     } | null>(null),
+    [reserveAP, setReserveAP] = useState<{ ip: string; deviceId: string; name: string } | null>(
+      null,
+    ),
     [noteBusy, setNoteBusy] = useState(false),
     [noteError, setNoteError] = useState("");
   const formRef = useRef<HTMLDivElement>(null);
@@ -304,6 +308,10 @@ export default function Ipam({
       )}
     </Card>
   );
+  // An enrolled device at this address (not the DHCP host) can be reserved from the store alone,
+  // so this also works when client tracking is off and the row has no MAC.
+  const reservableDevice = (a: IpamAddress) =>
+    isAdmin && dhcpCapable && !!a.managed_device_id && !a.reservation_device_id;
   const reservable = (a: IpamAddress) =>
     isAdmin &&
     dhcpCapable &&
@@ -756,7 +764,20 @@ export default function Ipam({
                                   },
                                 ]
                               : []),
-                            ...(isAdmin && reservable(a)
+                            ...(reservableDevice(a)
+                              ? [
+                                  {
+                                    label: "Reserve this address",
+                                    onSelect: () =>
+                                      setReserveAP({
+                                        ip: a.ip,
+                                        deviceId: a.managed_device_id!,
+                                        name: a.hostname,
+                                      }),
+                                  },
+                                ]
+                              : []),
+                            ...(isAdmin && reservable(a) && !reservableDevice(a)
                               ? [
                                   {
                                     label: "Reserve this address",
@@ -862,6 +883,18 @@ export default function Ipam({
                         {a.in_pool ? " · In DHCP pool" : ""}
                         {roleOf(a.ip) ? ` · Role: ${roleOf(a.ip)}` : ""}
                       </div>
+                    </td>
+                  </tr>
+                )}
+                {reserveAP && reserveAP.ip === a.ip && (
+                  <tr>
+                    <td colSpan={showRowActions ? 5 : 4}>
+                      <ReserveAddress
+                        deviceId={reserveAP.deviceId}
+                        deviceName={reserveAP.name}
+                        onDone={() => void load()}
+                        onCancel={() => setReserveAP(null)}
+                      />
                     </td>
                   </tr>
                 )}

@@ -106,11 +106,14 @@ type Finding struct {
 }
 
 type Device struct {
-	DeviceID   string   `json:"device_id"`
-	DeviceName string   `json:"device_name"`
-	Role       string   `json:"role"`
-	Status     string   `json:"status"` // ready, unchanged, blocked
-	Reason     string   `json:"reason,omitempty"`
+	DeviceID   string `json:"device_id"`
+	DeviceName string `json:"device_name"`
+	Role       string `json:"role"`
+	Status     string `json:"status"` // ready, unchanged, blocked
+	Reason     string `json:"reason,omitempty"`
+	// ReasonCode names a reason the UI offers a one-click fix for ("dhcp_duid": reserve the
+	// device's address on the DHCP server). Empty for every other reason.
+	ReasonCode string   `json:"reason_code,omitempty"`
 	Summary    []string `json:"summary"`
 	Changes    []Change `json:"changes"`
 }
@@ -994,6 +997,9 @@ func PlanVLAN1(t Target, d *Device) {
 		moved := moveBareBridgeInterfaces(t.Cfg, t.Bridge)
 		if text := pinMovedDHCPClients(t.Cfg, moved, t.MAC); text != "" {
 			d.Status, d.Reason = "blocked", text
+			if t.Cfg["network.globals.dhcp_default_duid"] != "" {
+				d.ReasonCode = "dhcp_duid"
+			}
 			return
 		}
 		section := FreeSectionName(t.Cfg, "network", "vlan1")
