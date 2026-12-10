@@ -21,6 +21,7 @@ Get device alerts and a weekly digest in a chat or on your phone. Alerts name th
 - Tokens and webhooks are stored encrypted.
 - A destination that points at the OpenManage computer, a link-local address or `0.0.0.0` is refused with a plain reason.
 - Alerts come from automatic checks, which are one switch for all devices.
+- **Find chat ID** returns an empty list when no chat has messaged the bot yet; send a message first, then look again.
 - Guest Wi-Fi QR codes can be sent to the same chat destinations. See [Guest Wi-Fi](guest-wifi.md).
 - Delivery depends on the external service. If a message does not arrive, check the destination's status in this list.
 

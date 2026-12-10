@@ -113,8 +113,6 @@ func TestTelegramGetUpdatesRequestAndMapping(t *testing.T) {
 		{401, "sentinel-body " + testBotToken, errFindChatsToken},
 		{409, "sentinel-body webhook", errFindChatsHook},
 		{500, "sentinel-body", "Telegram rejected the request (HTTP 500)"},
-		{200, `{"ok":true,"result":[]}`, errFindChatsEmpty},
-		{200, `{"ok":true,"result":[{"message":{"chat":{"id":1,"type":"bogus"}}}]}`, errFindChatsEmpty},
 		{200, "<html>sentinel-body", errFindChatsReach},
 		{200, `{"result":[],"pad":"` + strings.Repeat("x", findChatsCap) + `"}`, errFindChatsReach},
 	}
@@ -123,6 +121,17 @@ func TestTelegramGetUpdatesRequestAndMapping(t *testing.T) {
 		_, err := telegramGetUpdates(context.Background(), newChatClient(), telegramAPIBase, testBotToken, findChatsCap)
 		if err == nil || err.Error() != c.want || strings.Contains(err.Error(), "sentinel") || strings.Contains(err.Error(), testBotToken) {
 			t.Errorf("status %d: got %v want %q", c.status, err, c.want)
+		}
+	}
+	// No chats is a normal answer: 200 with an empty list, no error.
+	for _, empty := range []string{
+		`{"ok":true,"result":[]}`,
+		`{"ok":true,"result":[{"message":{"chat":{"id":1,"type":"bogus"}}}]}`,
+	} {
+		status, body = 200, empty
+		chats, err := telegramGetUpdates(context.Background(), newChatClient(), telegramAPIBase, testBotToken, findChatsCap)
+		if err != nil || len(chats) != 0 {
+			t.Errorf("empty result: %v %+v", err, chats)
 		}
 	}
 }
@@ -248,13 +257,18 @@ func TestFindChatsEndToEnd(t *testing.T) {
 	}{
 		{401, "sentinel " + testBotToken, 502, errFindChatsToken},
 		{409, "sentinel", 502, errFindChatsHook},
-		{200, `{"ok":true,"result":[]}`, 404, errFindChatsEmpty},
 	} {
 		status, body = c.st, c.body
 		rec = call("admin", `{"bot_token":"`+testBotToken+`"}`)
 		if rec.Code != c.code || strings.TrimSpace(rec.Body.String()) != fmt.Sprintf(`{"error":%q}`, c.msg) {
 			t.Errorf("status %d: %d %s", c.st, rec.Code, rec.Body.String())
 		}
+	}
+	// No chats is 200 with an empty list, not an error.
+	status, body = 200, `{"ok":true,"result":[]}`
+	rec = call("admin", `{"bot_token":"`+testBotToken+`"}`)
+	if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != "[]" {
+		t.Errorf("empty chats: %d %s", rec.Code, rec.Body.String())
 	}
 
 	// Audit: kind, count, destination id; nothing sensitive.
