@@ -9316,6 +9316,9 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       groups: demoHas("stress") ? stressGroups : normalGroups,
       can_start_new: !demoHas("mesh-no-new"),
       default_name: "Home Wi-Fi",
+      node_ids: devices
+        .filter((d) => d.role === "access_point" || d.role === "router")
+        .map((d) => d.id),
     };
     return [200, list];
   }

@@ -180,18 +180,18 @@ export function MeshPartnerCard({
 }) {
   return (
     <div className="mesh-step-wrap">
-      <h1 className="mesh-step-title">Pick the first access point</h1>
+      <h1 className="mesh-step-title">Pick the first device</h1>
       <p className="muted mesh-step-sub">
-        Choose an existing access point to start this mesh with, and name the group.
+        Choose an existing device with Wi-Fi radios to start this mesh with, and name the group.
       </p>
       <section className="ui-card mesh-step-card">
         {partners.length === 0 ? (
           <Callout tone="warn">
-            No other access point is available yet. Add another access point first.
+            No other device with Wi-Fi radios is available yet. Add another one first.
           </Callout>
         ) : (
           <RadioChoiceGroup
-            legend="Existing access point"
+            legend="Existing device"
             name="mesh-partner-choice"
             value={partnerId}
             onChange={onPartnerChange}

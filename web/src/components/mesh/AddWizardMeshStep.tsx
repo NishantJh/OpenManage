@@ -157,7 +157,7 @@ export default function AddWizardMeshStep({
     };
   }, [initialDevices]);
 
-  const partners = availablePartnerAPs(devices, device.id, roomNames);
+  const partners = availablePartnerAPs(devices, device.id, roomNames, list?.node_ids);
   useEffect(() => {
     if (!partnerId && partners.length > 0) setPartnerId(partners[0].id);
   }, [partnerId, partners]);
