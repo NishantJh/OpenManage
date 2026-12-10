@@ -582,7 +582,7 @@ func wifiStageOperations(manager, oldPkg, oldVersion, newPkg string) (wifiStageO
 			StageOldFeed: packageOperation("wifi_package_stage_old_feed_apk", "Download the feed's build of the installed Wi-Fi package", "cd "+oldDir+" && apk fetch --recursive"+spec+oldPkg+" </dev/null >/dev/null 2>&1"+prune, wifiPkgStageTimout),
 			Feeds:        packageOperation("wifi_package_feeds_apk", "Refresh package lists", "apk update </dev/null >/dev/null 2>&1", wifiPkgStageTimout),
 			StageNew:     packageOperation("wifi_package_stage_new_apk", "Download the full Wi-Fi package", "cd "+newDir+" && apk fetch --recursive"+spec+newPkg+" </dev/null >/dev/null 2>&1"+prune, wifiPkgStageTimout),
-			StageOld:     packageOperation("wifi_package_stage_old_apk", "Download the installed Wi-Fi package", "cd "+oldDir+" && apk fetch --recursive"+spec+oldPkg+"="+oldVersion+" </dev/null >/dev/null 2>&1 && for f in *.apk; do [ \"$f\" = '"+oldPkg+"_"+oldVersion+".apk' ] || rm -f \"$f\"; done", wifiPkgStageTimout),
+			StageOld:     packageOperation("wifi_package_stage_old_apk", "Download the installed Wi-Fi package", "cd "+oldDir+" && apk fetch --recursive"+spec+oldPkg+"="+oldVersion+" </dev/null >/dev/null 2>&1 && for f in *.apk; do [ \"$f\" = '"+oldPkg+"_"+oldVersion+".apk' ] || rm -f \"$f\"; done && [ -f '"+oldPkg+"_"+oldVersion+".apk' ]", wifiPkgStageTimout),
 		}, true
 	}
 	return wifiStageOps{
