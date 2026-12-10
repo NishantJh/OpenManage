@@ -347,3 +347,10 @@ export function inspect(expectedTitle) {
   }
   return [...new Set(out)];
 }
+
+// consoleFinding turns a page or console error into a layout finding. The demo's strict body
+// check logs "[demo-strict] ..." as a console error, so a UI request with an unknown field
+// fails the guard like any other console error.
+export function consoleFinding(text) {
+  return `console error: ${String(text).slice(0, 80)}`;
+}

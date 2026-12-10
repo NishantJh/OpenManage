@@ -1,6 +1,7 @@
 // Demo mode: replaces fetch for /api/* with in-memory mock data so the UI runs on GitHub Pages with no backend.
 // Only imported when VITE_DEMO=1. Nothing here talks to a real device.
 import type * as T from "./types";
+import { checkBody } from "./demoStrict";
 import {
   stepsForBackhaul,
   type MeshGroupCommitResponse,
@@ -9652,6 +9653,18 @@ export function installDemo() {
         status: 200,
         headers: { "Content-Type": "image/svg+xml" },
       });
+    }
+    // Reject unknown request fields like the real server. VITE_DEMO_STRICT=0 is the only
+    // escape hatch, for debugging a demo-only route.
+    if (import.meta.env.VITE_DEMO_STRICT !== "0" && (body !== undefined || method !== "GET")) {
+      const err = checkBody(method, url, body);
+      if (err) {
+        console.error(`[demo-strict] ${method} ${url}: ${err}`);
+        return new Response(JSON.stringify({ error: `json: ${err}` }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
     }
     const res = route(url, method, body) ?? [404, { error: "Not available in the demo" }];
     await new Promise((r) => setTimeout(r, 60));

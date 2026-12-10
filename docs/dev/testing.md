@@ -21,6 +21,7 @@ How OpenManage is tested by hand, through the browser, on virtual and lab device
 8. **Finding tags.** Each finding is **General** (any user can hit it), **Device class** (some chips, releases or countries; name them) or **Lab only**. Record the OpenWrt release, target, model, Wi-Fi driver, `wpad` variant, country and internet state. Fixes detect device state. They do not match the lab.
 9. **Every click.** Click every button, link, tab, toggle and row once. Also try a double click, Back or reload mid-action, Cancel and Esc on dialogs, a second tab, and a half-filled form.
 10. **Reachability.** A feature with no control a user can find from the sidebar, Home or a device page is a finding, even when its API works.
+11. **Strict demo.** The demo backend rejects unknown request fields with 400 like the server. The allowed keys are generated from the server's `decodeJSONBody` structs into `web/src/demoBodySchemas.generated.json`; do not hand-edit it. Regenerate with `go test ./cmd/openmanage -run TestDemoSchema -update`. The layout guard and click audit fail on a `[demo-strict]` console error. Debug a demo-only route with `VITE_DEMO_STRICT=0`.
 
 **Severity:** Blocker (connection lost without opt-in, data lost, device left changed, crash, a journey impossible in the UI). Major (wrong result, missing confirmation or Undo, stale UI that misleads). Minor (wording, raw text, layout). Polish.
 
