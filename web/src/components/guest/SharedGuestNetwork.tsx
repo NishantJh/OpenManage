@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Home, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../../api";
 import { radioRestartOutcome } from "../../outcomes";
@@ -30,30 +30,43 @@ export default function SharedGuestNetwork({
   const [ack, setAck] = useState(false);
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const { confirm, dialog } = useConfirm();
+  const seeded = useRef(false);
+
+  const loadRuns = useCallback(async () => {
+    setRuns(
+      await apiJSON<GuestNetworkRun[]>(
+        "/api/guest-wifi/shared/runs",
+        "GET",
+        undefined,
+        "Could not load the shared guest network history",
+      ),
+    );
+  }, []);
 
   useEffect(() => {
     if (!isAdmin) return;
     let live = true;
     setLoading(true);
-    void apiJSON<GuestNetworkRun[]>(
-      "/api/guest-wifi/shared/runs",
-      "GET",
-      undefined,
-      "Could not load the shared guest network history",
-    )
-      .then((list) => {
-        if (live) {
-          setRuns(list);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
+    void loadRuns()
+      .catch(() => {})
+      .finally(() => {
         if (live) setLoading(false);
       });
     return () => {
       live = false;
     };
-  }, [isAdmin]);
+  }, [isAdmin, loadRuns]);
+
+  // Pre-tick the devices that can broadcast the guest network, so Plan is not disabled with no
+  // explanation on first visit. The user can untick any of them.
+  useEffect(() => {
+    if (seeded.current) return;
+    const ids = devices.filter((d) => d.status !== "unknown").map((d) => d.id);
+    if (ids.length) {
+      setSelected(new Set(ids));
+      seeded.current = true;
+    }
+  }, [devices]);
 
   const inEffect = runs.find(
     (r) => (r.status === "applied" || r.status === "partial") && !r.undone,
@@ -95,6 +108,9 @@ export default function SharedGuestNetwork({
       setPassphrase("");
       setRuns((prev) => [run, ...prev.filter((r) => r.id !== run.id)]);
       onChanged?.();
+      // The apply response does not carry the undo state; read the run list again so Remove
+      // is enabled without a page reload.
+      void loadRuns();
       if (run.status === "applied") {
         setNotice({ tone: "ok", text: "The guest network " + run.ssid + " is on every device." });
       } else {
@@ -138,6 +154,7 @@ export default function SharedGuestNetwork({
       );
       setRuns((prev) => prev.map((r) => (r.id === done.id ? done : r)));
       onChanged?.();
+      void loadRuns();
       setNotice({ tone: "ok", text: "The guest network " + run.ssid + " was removed." });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not remove the shared guest network");

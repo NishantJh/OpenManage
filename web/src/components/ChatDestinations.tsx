@@ -354,6 +354,11 @@ function BotChats({ dest, onChanged }: { dest: ChatDestination; onChanged: () =>
           </Button>
         </div>
         {findMsg && <Callout tone="error">{findMsg}</Callout>}
+        {found && found.length === 0 && (
+          <Callout tone="info">
+            No chats yet. Send a message to the bot or in the group, then try again.
+          </Callout>
+        )}
         {found && (
           <div className="chat-found" role="group" aria-label="Chats found">
             {found.map((c) => (
@@ -907,6 +912,11 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
                   </div>
                 </Field>
                 {findMsg && <Callout tone="error">{findMsg}</Callout>}
+                {found && found.length === 0 && (
+                  <Callout tone="info">
+                    No chats yet. Send a message to the bot or in the group, then try again.
+                  </Callout>
+                )}
                 {found && (
                   <div className="chat-found" role="group" aria-label="Chats found">
                     {found.map((c) => (
