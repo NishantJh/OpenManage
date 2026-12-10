@@ -30,6 +30,8 @@ export type MeshGroupList = {
   groups: MeshGroupView[];
   can_start_new: boolean;
   default_name: string;
+  // Devices the server counts as mesh nodes: access points, and routers with Wi-Fi radios.
+  node_ids?: string[];
 };
 
 export type MeshGroupStepKey = "ap_setup" | "roaming_profile" | "link_by_wifi";
@@ -213,9 +215,14 @@ export function availablePartnerAPs(
   devices: Device[],
   excludeDeviceId: string,
   roomNames: Record<string, string> = {},
+  nodeIds?: string[],
 ): PartnerAPOption[] {
+  // Same eligibility as the server: listed node ids win; without them fall back to access points.
   return devices
-    .filter((d) => d.role === "access_point" && d.id !== excludeDeviceId)
+    .filter(
+      (d) =>
+        d.id !== excludeDeviceId && (nodeIds ? nodeIds.includes(d.id) : d.role === "access_point"),
+    )
     .map((d) => ({
       id: d.id,
       name: d.name,
