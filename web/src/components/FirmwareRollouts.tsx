@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Rocket } from "lucide-react";
 import { startPoll } from "../useApi";
 import { apiJSON } from "../api";
-import { navigate } from "../nav";
+import { deviceTabPath, navigate } from "../nav";
 import type {
   Device,
   FirmwareHardwareQualification,
@@ -384,7 +384,7 @@ export default function FirmwareRollouts({
   const createBlockReason = !enrolled.length
     ? "Add devices before making an update plan."
     : buildServerOff
-      ? "No releases to choose: the firmware build server is off. Turn it on in Updates > Extra packages, then reopen this form."
+      ? "No releases to choose: the firmware build server is off. Turn it on in a device's Firmware tab, then reopen this form."
       : !version
         ? "No stable release is available yet. Refresh, or check the firmware settings."
         : !canaryID
@@ -413,17 +413,19 @@ export default function FirmwareRollouts({
     <section className="firmware-rollouts ui-stack">
       {buildServerOff && (
         <Callout tone="warn" className="backup-message">
-          Firmware build server is off. Turn it on in Updates &gt; Extra packages.{" "}
-          <a
-            href="/firmware"
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-              e.preventDefault();
-              navigate("/firmware");
-            }}
-          >
-            Open Updates
-          </a>
+          Firmware build server is off. Turn it on in a device's Firmware tab.{" "}
+          {enrolled.length > 0 && (
+            <a
+              href={deviceTabPath(enrolled[0].id, "updates")}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                e.preventDefault();
+                navigate(deviceTabPath(enrolled[0].id, "updates"));
+              }}
+            >
+              Open a device
+            </a>
+          )}
         </Callout>
       )}
       <Card

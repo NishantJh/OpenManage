@@ -6,7 +6,7 @@ Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its
 
 - **Updates** in the sidebar: the devices, their versions and the upgrades available.
 - A device's **Firmware** tab: start an upgrade plan for that device.
-- **Updates > Rollouts**: upgrade several devices in stages. Expert mode. If the build server is off, **Create plan** stays off and a line says to turn it on in Updates > Extra packages.
+- **Updates > Rollouts**: upgrade several devices in stages. Expert mode. If the build server is off, **Create plan** stays off and a line says to turn it on in a device's Firmware tab.
 - **Updates > Software** and **Updates > Extra packages**: package sets and custom package sources for each device. Expert mode.
 
 ## How to use it
@@ -19,7 +19,11 @@ Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its
 ## Safety and limits
 
 - The pre-flash backup holds your configuration. OpenManage can restore it over SSH while the device is reachable. It does not restore firmware.
+<<<<<<< HEAD
+- Official builds come from an external build server. Turn it on in a device's **Firmware** tab first. Until then, the package lists come from the device's own image copy.
+=======
 - Official builds come from an external build server. Turn it on in **Updates > Extra packages** first. In Expert mode, the same card has a **Build server address** field for a self-hosted server. Until then, the package lists come from the device's own image copy.
+>>>>>>> origin/main
 - OpenManage cannot recover a device that has been bricked. Keep a recovery method for your hardware, such as a serial console or your router's recovery mode, before you upgrade.
 
 Design notes: ../dev/design/firmware.md

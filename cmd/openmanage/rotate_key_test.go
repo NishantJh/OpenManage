@@ -356,6 +356,39 @@ func TestRotateKeyDryRunCountsAndChangesNothing(t *testing.T) {
 	verifyFixture(t, db, oldKey, f)
 }
 
+func TestRotateKeyReportColumnCountsMatch(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	oldKey := bytes.Repeat([]byte{10}, 32)
+	newKey := bytes.Repeat([]byte{11}, 32)
+	seedRotateFixture(t, db, oldKey)
+	counts, err := countSealedValues(context.Background(), db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := rotateEncryptionKey(context.Background(), db, oldKey, newKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(counts) != len(res.Counts) {
+		t.Fatalf("dry run has %d columns, real run has %d", len(counts), len(res.Counts))
+	}
+	if res.Counts["device_backups.digest"] != res.Counts["device_backups.ciphertext"] {
+		t.Fatalf("digest count = %d, ciphertext count = %d", res.Counts["device_backups.digest"], res.Counts["device_backups.ciphertext"])
+	}
+}
+
+func TestCheckSealedKey(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	key := bytes.Repeat([]byte{12}, 32)
+	seedRotateFixture(t, db, key)
+	if err := checkSealedKey(context.Background(), db, key); err != nil {
+		t.Fatalf("right key: %v", err)
+	}
+	if err := checkSealedKey(context.Background(), db, bytes.Repeat([]byte{13}, 32)); err == nil {
+		t.Fatal("wrong key was accepted")
+	}
+}
+
 func TestRotateKeyOutputCarriesNoKey(t *testing.T) {
 	const sentinel = "ROTATE-SECRET-SENTINEL"
 	t.Setenv("ROTATE_BAD_KEY", sentinel)

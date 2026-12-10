@@ -107,6 +107,7 @@ OpenManage serves plain HTTP on its own port. For routine use, put a TLS reverse
 - Do not commit `.env`, print the key into logs, attach it to issues, or store it beside an unencrypted database dump.
 - On first-run setup, OpenManage writes the key to `/data/encryption.key` in the `openmanage_data` volume, and shows it once as the recovery key. To restore on a new host, set that value as `OPENMANAGE_ENCRYPTION_KEY`.
 - Do not replace the key casually. Existing encrypted data needs the original key. Use only the rotation procedure below.
+- At startup, OpenManage opens one sealed row. A wrong key is logged and `/api/healthz` reports degraded, so the app does not look healthy until the first read fails.
 
 ### What the key seals
 
@@ -164,7 +165,7 @@ Rotation re-seals every column above in one transaction. Keep the old key and a 
      app rotate-key --old-key-env OLD_OPENMANAGE_KEY --new-key-env NEW_OPENMANAGE_KEY
    ```
 
-   The tool prints one count per sealed column and never prints a key. In one transaction, it:
+   The tool prints one count per sealed column and never prints a key. The dry run and the real run report the same columns. In one transaction, it:
 
    - locks every sealed table with `NOWAIT`, so a running app makes it refuse rather than wait;
    - refuses while any device job is in flight;

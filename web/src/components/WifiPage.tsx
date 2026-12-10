@@ -21,13 +21,14 @@ import WifiUsteerCard from "./WifiUsteerCard";
 import MeshGroupsCard from "./mesh/MeshGroupsCard";
 import { Callout, Disclosure, Tabs, WidgetBoundary } from "./ui";
 
-type Tab = "networks" | "clients" | "roaming" | "channels";
+type Tab = "networks" | "clients" | "roaming" | "channels" | "users";
 
 const tabs: { key: Tab; label: string }[] = [
   { key: "networks", label: "Networks" },
   { key: "clients", label: "Clients" },
   { key: "roaming", label: "Roaming" },
   { key: "channels", label: "Channels" },
+  { key: "users", label: "Wi-Fi users" },
 ];
 const tabKeys = tabs.map((t) => t.key);
 function tabFromURL(): Tab {
@@ -63,15 +64,18 @@ export default function WifiPage({
   onChanged: () => void;
   simple?: boolean;
 }) {
-  const [tab, setTab] = useState<Tab>(tabFromURL),
+  const isAdmin = role === "admin",
+    canWrite = isAdmin || role === "operator";
+  const [tab, setTab] = useState<Tab>(() => {
+      const t = tabFromURL();
+      return !isAdmin && t === "users" ? "networks" : t;
+    }),
     [moreOpen, setMoreOpen] = useState(false);
   const [autoFixTick, setAutoFixTick] = useState(0);
   const moreRef = useRef<HTMLDivElement>(null);
   const [report, setReport] = useState<RoamingReport | null>(null),
     [reportError, setReportError] = useState(""),
     [reportLoading, setReportLoading] = useState(true);
-  const isAdmin = role === "admin",
-    canWrite = isAdmin || role === "operator";
   async function loadReport(live = false) {
     setReportLoading(true);
     setReportError("");
@@ -129,7 +133,10 @@ export default function WifiPage({
     <>
       <div className="wifi-page">
         <Tabs
-          items={tabs.map((t) => ({ ...t, href: "/wifi?tab=" + t.key }))}
+          items={(isAdmin ? tabs : tabs.filter((t) => t.key !== "users")).map((t) => ({
+            ...t,
+            href: "/wifi?tab=" + t.key,
+          }))}
           value={tab}
           onChange={changeTab}
           label="Wi-Fi sections"
@@ -197,12 +204,7 @@ export default function WifiPage({
             )}
             <div className="wifi-more-checks" ref={moreRef}>
               <Disclosure title="More checks" open={moreOpen} onToggle={setMoreOpen}>
-                {isAdmin && (
-                  <>
-                    <BestPractice onChanged={onChanged} />
-                    <WifiSection devices={devices} onChanged={onChanged} />
-                  </>
-                )}
+                {isAdmin && <BestPractice onChanged={onChanged} />}
                 {canWrite && <WifiScore />}
                 {isAdmin && (
                   <div className="tools">
@@ -310,6 +312,12 @@ export default function WifiPage({
         {tab === "channels" && (
           <section className="audit-section">
             <AutoChannel onChanged={onChanged} simple={simple} />
+          </section>
+        )}
+
+        {tab === "users" && isAdmin && (
+          <section className="audit-section">
+            <WifiSection devices={devices} onChanged={onChanged} />
           </section>
         )}
       </div>
