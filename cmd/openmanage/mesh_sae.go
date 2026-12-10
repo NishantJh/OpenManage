@@ -406,7 +406,7 @@ func validateMeshApply(req meshApplyRequest, wpad meshWpadResult, cfgs map[strin
 	if minSignal != nil && *minSignal < meshSignalMinDBm {
 		return "", "", "", "stored signal between nodes is too weak (" + strconv.Itoa(*minSignal) + " dBm; minimum -75 dBm)"
 	}
-	noCable, msg := meshNoCableCheck(req, meshID, minSignal)
+	noCable, msg := meshNoCableCheck(req, meshID, minSignal, cfgs)
 	if msg != "" {
 		return "", "", "", msg
 	}
