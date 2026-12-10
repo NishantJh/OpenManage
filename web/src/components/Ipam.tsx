@@ -226,9 +226,14 @@ export default function Ipam({
   ];
   async function setRole(a: IpamAddress, role: string) {
     setTagError("");
+    const routerId = routerFor(a);
+    if (!routerId) {
+      setTagError("No router is available for this subnet");
+      return;
+    }
     try {
       await apiJSON(
-        `/api/devices/${routerFor(a)}/ipam-plan/tags`,
+        `/api/devices/${routerId}/ipam-plan/tags`,
         "PUT",
         { ip: a.ip, role },
         "Could not tag the device",

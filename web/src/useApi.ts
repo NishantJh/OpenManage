@@ -59,25 +59,33 @@ export function useApi<T>(
   const [error, setError] = useState("");
   const current = useRef(path);
   current.current = path;
+  const abortRef = useRef<AbortController | null>(null);
   const reload = useCallback(async () => {
     const asked = path;
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
     try {
-      const d = await apiJSON<T>(asked, "GET", undefined, fallback);
-      if (current.current !== asked) return;
+      const d = await apiJSON<T>(asked, "GET", undefined, fallback, { signal: ac.signal });
+      if (ac.signal.aborted || current.current !== asked) return;
       setData(d);
       setError("");
     } catch (e) {
-      if (current.current !== asked) return;
+      if (ac.signal.aborted || current.current !== asked) return;
       setError(e instanceof Error ? e.message : fallback);
     } finally {
-      if (current.current === asked) setLoading(false);
+      if (!ac.signal.aborted && current.current === asked) setLoading(false);
     }
   }, [path, fallback]);
   useEffect(() => {
     if (!enabled) return;
     setData(undefined);
+    setError("");
     setLoading(true);
     void reload();
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [reload, enabled]);
   usePoll(() => void reload(), pollMs ?? 0, enabled && !!pollMs);
   return { data, loading, error, reload };

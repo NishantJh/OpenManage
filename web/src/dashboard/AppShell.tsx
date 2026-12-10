@@ -98,6 +98,7 @@ export default function AppShell({
   });
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       const action = shortcutFor(e, performance.now() < chordRef.current);
       chordRef.current = 0;
       if (!action) return;

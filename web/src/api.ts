@@ -25,6 +25,7 @@ function noteUnauthorized(r: Response, path: string) {
 }
 
 // apiFetch sends a request with the CSRF header on every non-GET call and a JSON body when given one.
+// FormData and Blob bodies are passed through directly without overriding Content-Type.
 export function apiFetch(
   path: string,
   method: Method = "GET",
@@ -32,12 +33,13 @@ export function apiFetch(
   { csrf = true, signal }: { csrf?: boolean; signal?: AbortSignal } = {},
 ) {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const isRaw = body instanceof FormData || body instanceof Blob;
+  if (body !== undefined && !isRaw) headers["Content-Type"] = "application/json";
   if (method !== "GET" && csrf) headers["X-CSRF-Token"] = csrfToken();
   const request = fetch(path, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : isRaw ? body : JSON.stringify(body),
     signal,
   });
   request.then((r) => noteUnauthorized(r, path)).catch(() => {});
@@ -52,10 +54,12 @@ async function plainFailure(r: Response): Promise<Response> {
     if (typeof data?.error !== "string") return r;
     const error = plainError(data.error);
     if (error === data.error) return r;
+    const headers = new Headers(r.headers);
+    headers.delete("Content-Length");
     return new Response(JSON.stringify({ ...data, error }), {
       status: r.status,
       statusText: r.statusText,
-      headers: r.headers,
+      headers,
     });
   } catch {
     return r;

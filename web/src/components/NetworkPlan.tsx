@@ -349,6 +349,7 @@ export default function NetworkPlan({
       );
       setApplyPreview(started);
       setApplying(true);
+      poll.current?.();
       poll.current = startPoll(() => {
         void checkApply(started.id);
       }, 2000);
@@ -373,6 +374,7 @@ export default function NetworkPlan({
       );
       setApplyPreview(started);
       setApplying(true);
+      poll.current?.();
       poll.current = startPoll(() => {
         void checkApply(started.id);
       }, 2000);
@@ -470,6 +472,7 @@ export default function NetworkPlan({
       );
       setSSIDApply(started);
       setSSIDApplying(true);
+      ssidPoll.current?.();
       ssidPoll.current = startPoll(() => {
         void checkSSID(started.id);
       }, 2000);
@@ -493,6 +496,7 @@ export default function NetworkPlan({
       );
       setSSIDApply(started);
       setSSIDApplying(true);
+      ssidPoll.current?.();
       ssidPoll.current = startPoll(() => {
         void checkSSID(started.id);
       }, 2000);
@@ -597,6 +601,7 @@ export default function NetworkPlan({
       );
       setAPApply(started);
       setAPApplying(true);
+      apPoll.current?.();
       apPoll.current = startPoll(() => {
         void checkAPApply(started.id);
       }, 2000);
@@ -620,6 +625,7 @@ export default function NetworkPlan({
       );
       setAPApply(started);
       setAPApplying(true);
+      apPoll.current?.();
       apPoll.current = startPoll(() => {
         void checkAPApply(started.id);
       }, 2000);
