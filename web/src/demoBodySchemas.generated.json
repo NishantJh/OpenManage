@@ -1,0 +1,1536 @@
+{
+  "DELETE /api/devices/{id}": {
+    "fields": {
+      "confirm_name": {},
+      "delete_backups": {}
+    }
+  },
+  "DELETE /api/settings/best-practice/dismissals": {
+    "fields": {
+      "code": {},
+      "device_id": {}
+    }
+  },
+  "DELETE /api/shared-wifi": {
+    "fields": {
+      "key": {},
+      "scope_kind": {},
+      "scope_ref": {}
+    }
+  },
+  "PATCH /api/chat-destinations/{id}": {
+    "fields": {
+      "accept_commands": {},
+      "bot_key_text": {},
+      "bot_token": {},
+      "chat_id": {},
+      "disabled": {},
+      "kind": {},
+      "label": {},
+      "token": {},
+      "webhook_url": {}
+    }
+  },
+  "PATCH /api/devices/{id}": {
+    "fields": {
+      "dhcp_host": {},
+      "name": {},
+      "role": {}
+    }
+  },
+  "PATCH /api/devices/{id}/wiring/ports": {
+    "fields": {
+      "label": {},
+      "port": {}
+    }
+  },
+  "PATCH /api/network-users/{id}": {
+    "fields": {
+      "disabled": {}
+    }
+  },
+  "PATCH /api/network/switches/{id}": {
+    "fields": {
+      "address": {},
+      "name": {},
+      "notes": {},
+      "port_count": {},
+      "uplink_kind": {},
+      "uplink_local_port": {},
+      "uplink_name": {},
+      "uplink_port": {}
+    }
+  },
+  "PATCH /api/users/{id}": {
+    "fields": {
+      "admin_password": {},
+      "disabled": {},
+      "role": {}
+    }
+  },
+  "PATCH /api/wifi-clients/{id}": {
+    "fields": {
+      "hidden": {},
+      "label": {},
+      "pinned_room_id": {}
+    }
+  },
+  "POST /api/api-tokens": {
+    "fields": {
+      "code": {},
+      "days": {},
+      "name": {},
+      "password": {}
+    }
+  },
+  "POST /api/attention/{key}/dismiss": {
+    "fields": {
+      "days": {}
+    }
+  },
+  "POST /api/auth/login": {
+    "fields": {
+      "code": {},
+      "password": {},
+      "username": {}
+    }
+  },
+  "POST /api/auth/password": {
+    "fields": {
+      "current_password": {},
+      "new_password": {}
+    }
+  },
+  "POST /api/auth/totp/disable": {
+    "fields": {
+      "code": {},
+      "password": {}
+    }
+  },
+  "POST /api/auth/totp/enable": {
+    "fields": {
+      "code": {}
+    }
+  },
+  "POST /api/auth/totp/setup": {
+    "fields": {
+      "password": {}
+    }
+  },
+  "POST /api/bot-chats/{destination}": {
+    "fields": {
+      "chat_id": {},
+      "label": {},
+      "role": {}
+    }
+  },
+  "POST /api/chat-destinations": {
+    "fields": {
+      "accept_commands": {},
+      "bot_key_text": {},
+      "bot_token": {},
+      "chat_id": {},
+      "disabled": {},
+      "kind": {},
+      "label": {},
+      "token": {},
+      "webhook_url": {}
+    }
+  },
+  "POST /api/chat-destinations/telegram/find-chats": {
+    "fields": {
+      "bot_token": {},
+      "destination_id": {}
+    }
+  },
+  "POST /api/claim-checks/answer": {
+    "fields": {
+      "choice": {},
+      "device_id": {},
+      "kind": {},
+      "signature": {}
+    }
+  },
+  "POST /api/connections/asks/{key}/answer": {
+    "fields": {
+      "option": {},
+      "port": {}
+    }
+  },
+  "POST /api/device-bootstrap": {
+    "fields": {
+      "address": {},
+      "admin_password": {},
+      "device_id": {},
+      "dhcp_host": {},
+      "expected_fingerprint": {},
+      "name": {},
+      "password": {},
+      "role": {},
+      "username": {}
+    }
+  },
+  "POST /api/device-bootstrap/probe": {
+    "fields": {
+      "address": {}
+    }
+  },
+  "POST /api/devices": {
+    "fields": {
+      "address": {},
+      "dhcp_host": {},
+      "firmware": {},
+      "model": {},
+      "name": {},
+      "role": {}
+    }
+  },
+  "POST /api/devices/{id}/ap-speed/install": {
+    "fields": {
+      "confirm_name": {}
+    }
+  },
+  "POST /api/devices/{id}/ap-speed/run": {
+    "fields": {
+      "acknowledge_slowdown": {},
+      "peer_id": {}
+    }
+  },
+  "POST /api/devices/{id}/backups/{backup}/download": {
+    "fields": {
+      "password": {}
+    }
+  },
+  "POST /api/devices/{id}/backups/{backup}/restore": {
+    "fields": {
+      "accept_release_mismatch": {},
+      "confirm_name": {},
+      "password": {}
+    }
+  },
+  "POST /api/devices/{id}/config-change-batches": {
+    "fields": {
+      "acknowledge_disruption": {},
+      "acknowledge_router_move": {},
+      "base_versions": {
+        "open": true
+      },
+      "changes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "fields": {
+            "config": {},
+            "op": {},
+            "order": {
+              "type": "array",
+              "items": {}
+            },
+            "remove": {},
+            "section": {},
+            "section_type": {},
+            "setting": {},
+            "unlock_existing": {},
+            "value": {},
+            "values": {
+              "open": true
+            }
+          }
+        }
+      },
+      "confirm_name": {}
+    }
+  },
+  "POST /api/devices/{id}/config-change-batches/{change}/apply": {
+    "fields": {
+      "confirm_name": {}
+    }
+  },
+  "POST /api/devices/{id}/config-change-batches/{change}/undo": {
+    "fields": {
+      "acknowledge_disruption": {},
+      "setup_run": {}
+    }
+  },
+  "POST /api/devices/{id}/device-password": {
+    "fields": {
+      "confirm_name": {},
+      "password": {}
+    }
+  },
+  "POST /api/devices/{id}/dhcp-reservation-changes/{change}/undo": {
+    "allowEmpty": true,
+    "fields": {
+      "acknowledge_client_impact": {}
+    }
+  },
+  "POST /api/devices/{id}/dhcp-reservations/preview": {
+    "fields": {
+      "acknowledge_client_impact": {},
+      "acknowledge_duplicate_name": {},
+      "add_macs": {},
+      "from_ip": {},
+      "from_ip_prefixes": {
+        "type": "array",
+        "items": {}
+      },
+      "interface": {},
+      "ip": {},
+      "macs": {
+        "type": "array",
+        "items": {}
+      },
+      "name": {},
+      "op": {},
+      "pool_limit": {},
+      "pool_start": {},
+      "section": {},
+      "target_ip": {},
+      "target_mac": {},
+      "target_name": {}
+    }
+  },
+  "POST /api/devices/{id}/enroll": {
+    "fields": {
+      "admin_password": {},
+      "expected_fingerprint": {},
+      "private_key": {},
+      "username": {}
+    }
+  },
+  "POST /api/devices/{id}/firmware-upgrades": {
+    "fields": {
+      "version": {}
+    }
+  },
+  "POST /api/devices/{id}/firmware-upgrades/{job}/flash": {
+    "fields": {
+      "acknowledge_warnings": {},
+      "admin_password": {},
+      "confirm_name": {}
+    }
+  },
+  "POST /api/devices/{id}/guest-pass-keys": {
+    "fields": {
+      "lifetime": {},
+      "section": {}
+    }
+  },
+  "POST /api/devices/{id}/guest-pass-keys/{key}/send": {
+    "fields": {
+      "confirm_passphrase_leaves_network": {},
+      "destination_id": {},
+      "include_passphrase_text": {}
+    }
+  },
+  "POST /api/devices/{id}/guest-wifi/{section}/send": {
+    "fields": {
+      "confirm_passphrase_leaves_network": {},
+      "destination_id": {},
+      "include_passphrase_text": {}
+    }
+  },
+  "POST /api/devices/{id}/host-key/accept": {
+    "fields": {
+      "admin_password": {},
+      "fingerprint": {}
+    }
+  },
+  "POST /api/devices/{id}/https-cert/acme": {
+    "fields": {
+      "admin_password": {},
+      "confirm_name": {},
+      "domain": {},
+      "enabled": {},
+      "validation_method": {}
+    }
+  },
+  "POST /api/devices/{id}/https-cert/apply": {
+    "fields": {
+      "admin_password": {},
+      "cert_pem": {},
+      "confirm_name": {},
+      "key_pem": {}
+    }
+  },
+  "POST /api/devices/{id}/https-cert/preview": {
+    "fields": {
+      "admin_password": {},
+      "cert_pem": {},
+      "confirm_name": {},
+      "key_pem": {}
+    }
+  },
+  "POST /api/devices/{id}/https-cert/redirect": {
+    "fields": {
+      "redirect_https": {}
+    }
+  },
+  "POST /api/devices/{id}/igmp-snooping/preview": {
+    "fields": {
+      "acknowledge_mdns": {},
+      "enabled": {},
+      "guards": {
+        "open": true
+      },
+      "multicast_querier": {},
+      "section": {}
+    }
+  },
+  "POST /api/devices/{id}/locate": {
+    "fields": {
+      "stop": {}
+    }
+  },
+  "POST /api/devices/{id}/maintenance": {
+    "fields": {
+      "admin_password": {},
+      "confirm_disruptive": {},
+      "confirm_erase": {},
+      "confirm_name": {},
+      "op": {}
+    }
+  },
+  "POST /api/devices/{id}/offload": {
+    "fields": {
+      "acknowledge_disconnect": {},
+      "mode": {},
+      "wifi": {},
+      "wired": {}
+    }
+  },
+  "POST /api/devices/{id}/package-installs": {
+    "fields": {
+      "acknowledge_scripts": {},
+      "admin_password": {},
+      "confirm_name": {},
+      "source_id": {}
+    }
+  },
+  "POST /api/devices/{id}/package-reinstall-batches": {
+    "fields": {
+      "acknowledge_scripts": {},
+      "confirm_name": {},
+      "source_ids": {
+        "type": "array",
+        "items": {}
+      }
+    }
+  },
+  "POST /api/devices/{id}/package-removals": {
+    "fields": {
+      "acknowledge_scripts": {},
+      "admin_password": {},
+      "apply_now": {},
+      "confirm_name": {},
+      "confirm_package_name": {},
+      "package_name": {}
+    }
+  },
+  "POST /api/devices/{id}/reserve-address/preview": {
+    "fields": {
+      "acknowledge_client_impact": {},
+      "acknowledge_duplicate_name": {}
+    }
+  },
+  "POST /api/devices/{id}/secrets": {
+    "fields": {
+      "config": {},
+      "option": {},
+      "section": {},
+      "value": {}
+    }
+  },
+  "POST /api/devices/{id}/secrets/{change}/apply": {
+    "fields": {
+      "acknowledge_disconnect": {},
+      "admin_password": {},
+      "confirm_name": {}
+    }
+  },
+  "POST /api/devices/{id}/services": {
+    "fields": {
+      "action": {},
+      "name": {}
+    }
+  },
+  "POST /api/devices/{id}/settings-packages/install": {
+    "fields": {
+      "confirm_name": {},
+      "page": {}
+    }
+  },
+  "POST /api/devices/{id}/setup-apply": {
+    "fields": {
+      "acknowledge_disruption": {},
+      "address": {},
+      "channel_24": {},
+      "channel_5": {},
+      "confirm_name": {},
+      "country": {},
+      "cpu_cores": {},
+      "dhcp_limit": {},
+      "dhcp_start": {},
+      "full_wpad": {},
+      "gateway_dns": {},
+      "lan_netmask": {},
+      "mesh": {},
+      "name": {},
+      "passphrase": {},
+      "second_ap_near": {},
+      "skip": {
+        "type": "array",
+        "items": {}
+      },
+      "sqm_chosen": {},
+      "ssid": {},
+      "timezone": {},
+      "uplink_checked": {},
+      "uplink_in_wan": {},
+      "wan_password": {},
+      "wan_type": {},
+      "wan_username": {},
+      "zone_name": {}
+    }
+  },
+  "POST /api/devices/{id}/setup-plan": {
+    "fields": {
+      "address": {},
+      "channel_24": {},
+      "channel_5": {},
+      "country": {},
+      "cpu_cores": {},
+      "dhcp_limit": {},
+      "dhcp_start": {},
+      "full_wpad": {},
+      "gateway_dns": {},
+      "lan_netmask": {},
+      "mesh": {},
+      "name": {},
+      "second_ap_near": {},
+      "sqm_chosen": {},
+      "ssid": {},
+      "timezone": {},
+      "uplink_checked": {},
+      "uplink_in_wan": {},
+      "wan_type": {},
+      "wan_username": {},
+      "zone_name": {}
+    }
+  },
+  "POST /api/devices/{id}/sqm/apply": {
+    "fields": {
+      "acknowledge_disconnect": {}
+    }
+  },
+  "POST /api/devices/{id}/sqm/speedtest": {
+    "fields": {
+      "metered": {}
+    }
+  },
+  "POST /api/devices/{id}/sqm/tuner/apply": {
+    "fields": {
+      "acknowledge_disconnect": {},
+      "download_kbps": {},
+      "upload_kbps": {}
+    }
+  },
+  "POST /api/devices/{id}/ssh-keys": {
+    "fields": {
+      "password": {},
+      "public_key": {}
+    }
+  },
+  "POST /api/devices/{id}/ssh-keys/remove": {
+    "fields": {
+      "fingerprint": {}
+    }
+  },
+  "POST /api/devices/{id}/status/logs": {
+    "fields": {
+      "kind": {},
+      "level": {},
+      "lines": {},
+      "search": {}
+    }
+  },
+  "POST /api/devices/{id}/tasks/cron": {
+    "fields": {
+      "ack_risks": {},
+      "action": {},
+      "command": {},
+      "confirm_name": {},
+      "expect_hash": {},
+      "id": {},
+      "kind": {},
+      "label": {},
+      "name": {},
+      "op": {},
+      "path": {},
+      "raw": {},
+      "schedule": {}
+    }
+  },
+  "POST /api/devices/{id}/tasks/startup": {
+    "fields": {
+      "ack_risks": {},
+      "confirm_name": {},
+      "content": {},
+      "expect_hash": {}
+    }
+  },
+  "POST /api/devices/{id}/template": {
+    "fields": {
+      "acknowledge_disruption": {},
+      "keys": {
+        "type": "array",
+        "items": {}
+      },
+      "source_id": {}
+    }
+  },
+  "POST /api/devices/{id}/template/preview": {
+    "fields": {
+      "source_id": {}
+    }
+  },
+  "POST /api/devices/{id}/tools": {
+    "fields": {
+      "target": {},
+      "tool": {}
+    }
+  },
+  "POST /api/devices/{id}/watchcat/preview": {
+    "fields": {
+      "enabled": {},
+      "force_delay_seconds": {},
+      "guards": {
+        "open": true
+      },
+      "period_minutes": {},
+      "ping_host": {},
+      "ping_period_minutes": {}
+    }
+  },
+  "POST /api/devices/{id}/wifi-package-upgrades": {
+    "fields": {
+      "acknowledge_extra_packages": {},
+      "acknowledge_wifi_restart": {},
+      "apply_now": {},
+      "auto": {},
+      "confirm_name": {},
+      "target": {}
+    }
+  },
+  "POST /api/devices/{id}/wifi-secret": {
+    "fields": {
+      "passphrase": {},
+      "section": {}
+    }
+  },
+  "POST /api/devices/{id}/wifi-secret/{change}/apply": {
+    "fields": {
+      "acknowledge_disconnect": {}
+    }
+  },
+  "POST /api/devices/{id}/wifi/dfs-rules": {
+    "fields": {
+      "action": {},
+      "confirm_name": {}
+    }
+  },
+  "POST /api/devices/{id}/wireguard/install": {
+    "fields": {
+      "confirm_name": {}
+    }
+  },
+  "POST /api/devices/{id}/wireguard/key": {
+    "fields": {
+      "section": {}
+    }
+  },
+  "POST /api/firmware/hardware-qualifications": {
+    "fields": {
+      "board_name": {},
+      "evidence_reference": {},
+      "model": {},
+      "notes": {},
+      "physical_hardware": {},
+      "recovery_method": {},
+      "recovery_outcome": {},
+      "source_release": {},
+      "target_release": {},
+      "tested_on": {},
+      "upgrade_checks": {
+        "type": "array",
+        "items": {}
+      },
+      "upgrade_outcome": {}
+    }
+  },
+  "POST /api/firmware/rollouts": {
+    "fields": {
+      "batches": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {}
+        }
+      },
+      "canary_device_id": {},
+      "max_concurrent_flashes": {},
+      "version": {}
+    }
+  },
+  "POST /api/firmware/rollouts/{rollout}/pause": {
+    "fields": {
+      "reason": {}
+    }
+  },
+  "POST /api/first-contact/adopt": {
+    "fields": {
+      "keep_existing": {},
+      "mac": {},
+      "setup_run_id": {}
+    }
+  },
+  "POST /api/first-contact/check": {
+    "fields": {
+      "address": {}
+    }
+  },
+  "POST /api/first-contact/find": {
+    "fields": {
+      "setup_run_id": {},
+      "subnet": {}
+    }
+  },
+  "POST /api/first-contact/plan": {
+    "fields": {
+      "address": {},
+      "address_mode": {},
+      "gateway": {},
+      "prefix": {},
+      "role": {},
+      "subnet": {}
+    }
+  },
+  "POST /api/first-contact/root-password": {
+    "fields": {
+      "device_id": {},
+      "set": {}
+    }
+  },
+  "POST /api/floor-plan/reach/readings": {
+    "fields": {
+      "scan": {}
+    }
+  },
+  "POST /api/guest-network/preview": {
+    "fields": {
+      "include_aps": {
+        "type": "array",
+        "items": {}
+      },
+      "name": {},
+      "ssid": {},
+      "subnet": {},
+      "vlan_id": {}
+    }
+  },
+  "POST /api/guest-wifi/shared": {
+    "fields": {
+      "acknowledge_disruption": {},
+      "device_ids": {
+        "type": "array",
+        "items": {}
+      },
+      "passphrase": {},
+      "ssid": {}
+    }
+  },
+  "POST /api/guest-wifi/shared/{run}/apply": {
+    "fields": {
+      "acknowledge_disruption": {},
+      "device_ids": {
+        "type": "array",
+        "items": {}
+      },
+      "passphrase": {},
+      "ssid": {}
+    }
+  },
+  "POST /api/ipam/auto-changes/{id}/undo": {
+    "fields": {
+      "acknowledge_client_impact": {}
+    }
+  },
+  "POST /api/ipam/leases/import": {
+    "fields": {
+      "format": {},
+      "text": {}
+    }
+  },
+  "POST /api/ipam/queue/dismiss": {
+    "fields": {
+      "id": {},
+      "mode": {}
+    }
+  },
+  "POST /api/ipam/queue/restore": {
+    "fields": {
+      "id": {}
+    }
+  },
+  "POST /api/ipam/sweep": {
+    "fields": {
+      "device_id": {},
+      "subnet": {}
+    }
+  },
+  "POST /api/network-users": {
+    "fields": {
+      "password": {},
+      "username": {}
+    }
+  },
+  "POST /api/network-users/{id}/password": {
+    "fields": {
+      "password": {}
+    }
+  },
+  "POST /api/network/mesh-groups/commit": {
+    "fields": {
+      "ack": {},
+      "backhaul": {},
+      "blockers": {
+        "type": "array",
+        "items": {}
+      },
+      "device_id": {},
+      "group_id": {},
+      "group_name": {},
+      "mode": {},
+      "partner_device_id": {},
+      "ready": {},
+      "steps": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "fields": {
+            "detail": {},
+            "label": {},
+            "preview_route": {},
+            "step": {}
+          }
+        }
+      },
+      "warnings": {
+        "type": "array",
+        "items": {}
+      }
+    }
+  },
+  "POST /api/network/mesh-groups/plan": {
+    "fields": {
+      "backhaul": {},
+      "device_id": {},
+      "group_id": {},
+      "mode": {},
+      "name": {},
+      "partner_device_id": {}
+    }
+  },
+  "POST /api/network/mesh/apply": {
+    "fields": {
+      "acknowledge_disconnect": {},
+      "band": {},
+      "cable_connected": {},
+      "channel": {},
+      "confirm_no_cable": {},
+      "device_ids": {
+        "type": "array",
+        "items": {}
+      },
+      "encryption": {},
+      "key": {},
+      "mesh_id": {},
+      "no_cable_ids": {
+        "type": "array",
+        "items": {}
+      }
+    }
+  },
+  "POST /api/network/mesh/precheck": {
+    "fields": {
+      "device_ids": {
+        "type": "array",
+        "items": {}
+      }
+    }
+  },
+  "POST /api/network/mesh/preview": {
+    "fields": {
+      "acknowledge_disconnect": {},
+      "band": {},
+      "cable_connected": {},
+      "channel": {},
+      "confirm_no_cable": {},
+      "device_ids": {
+        "type": "array",
+        "items": {}
+      },
+      "encryption": {},
+      "key": {},
+      "mesh_id": {},
+      "no_cable_ids": {
+        "type": "array",
+        "items": {}
+      }
+    }
+  },
+  "POST /api/network/mesh/undo": {
+    "fields": {
+      "acknowledge_disconnect": {},
+      "cable_connected": {},
+      "device_ids": {
+        "type": "array",
+        "items": {}
+      }
+    }
+  },
+  "POST /api/network/switches": {
+    "fields": {
+      "address": {},
+      "name": {},
+      "notes": {},
+      "port_count": {},
+      "uplink_kind": {},
+      "uplink_local_port": {},
+      "uplink_name": {},
+      "uplink_port": {}
+    }
+  },
+  "POST /api/network/vlan-ap-applies/preview": {
+    "fields": {
+      "ap_device_id": {},
+      "router_run_id": {}
+    }
+  },
+  "POST /api/network/vlan-applies/preview": {
+    "fields": {
+      "access_ports": {
+        "type": "array",
+        "items": {}
+      },
+      "acknowledge_disconnect": {},
+      "dhcp_servers": {
+        "type": "array",
+        "items": {}
+      },
+      "dns_servers": {
+        "type": "array",
+        "items": {}
+      },
+      "extra_pinholes": {},
+      "home_assistant_ip": {},
+      "internet": {},
+      "lan_reach": {},
+      "lan_reaches": {},
+      "name": {},
+      "ntp_servers": {
+        "type": "array",
+        "items": {}
+      },
+      "nvr_ip": {},
+      "nvr_ports": {},
+      "preset": {},
+      "subnet": {},
+      "vlan_id": {}
+    }
+  },
+  "POST /api/network/vlan-path-tests/preview": {
+    "fields": {
+      "ap_device_id": {},
+      "vlan_id": {}
+    }
+  },
+  "POST /api/network/vlan-plan": {
+    "fields": {
+      "access_ports": {
+        "type": "array",
+        "items": {}
+      },
+      "acknowledge_disconnect": {},
+      "dhcp_servers": {
+        "type": "array",
+        "items": {}
+      },
+      "dns_servers": {
+        "type": "array",
+        "items": {}
+      },
+      "extra_pinholes": {},
+      "home_assistant_ip": {},
+      "internet": {},
+      "lan_reach": {},
+      "lan_reaches": {},
+      "name": {},
+      "ntp_servers": {
+        "type": "array",
+        "items": {}
+      },
+      "nvr_ip": {},
+      "nvr_ports": {},
+      "preset": {},
+      "subnet": {},
+      "vlan_id": {}
+    }
+  },
+  "POST /api/network/vlan-ssid-applies/preview": {
+    "fields": {
+      "acknowledge_reconnect": {},
+      "ap_apply_id": {},
+      "existing_section": {},
+      "mode": {},
+      "passphrase": {},
+      "router_apply_id": {},
+      "ssid": {}
+    }
+  },
+  "POST /api/network/vlan2/ap-guest/preview": {
+    "fields": {
+      "acknowledge_reconnect": {},
+      "ap_device_id": {},
+      "name": {},
+      "passphrase": {},
+      "ssid": {},
+      "subnet": {}
+    }
+  },
+  "POST /api/network/vlan2/mdns/install-avahi": {
+    "fields": {
+      "confirm_name": {},
+      "router_run_id": {}
+    }
+  },
+  "POST /api/network/vlan2/mdns/preview": {
+    "fields": {
+      "router_run_id": {}
+    }
+  },
+  "POST /api/package-sources": {
+    "fields": {
+      "url": {}
+    }
+  },
+  "POST /api/package-sources/{id}/confirm": {
+    "fields": {
+      "admin_password": {},
+      "sha256": {}
+    }
+  },
+  "POST /api/router/check": {
+    "fields": {
+      "address": {}
+    }
+  },
+  "POST /api/settings/best-practice/dismissals": {
+    "fields": {
+      "code": {},
+      "device_id": {}
+    }
+  },
+  "POST /api/settings/best-practice/fix": {
+    "fields": {
+      "acknowledge_disruption": {},
+      "code": {},
+      "device_id": {}
+    }
+  },
+  "POST /api/settings/best-practice/undo": {
+    "fields": {
+      "acknowledge_disruption": {},
+      "change_id": {}
+    }
+  },
+  "POST /api/setup": {
+    "fields": {
+      "code": {},
+      "password": {},
+      "router_kind": {},
+      "username": {}
+    }
+  },
+  "POST /api/shared-settings/adopt": {
+    "fields": {
+      "device_id": {},
+      "key": {}
+    }
+  },
+  "POST /api/shared-settings/preview": {
+    "fields": {
+      "device_id": {},
+      "device_ids": {
+        "type": "array",
+        "items": {}
+      }
+    }
+  },
+  "POST /api/shared-settings/runs/{run}/apply": {
+    "fields": {
+      "acknowledge_disruption": {}
+    }
+  },
+  "POST /api/shared-wifi/preview": {
+    "fields": {
+      "key": {}
+    }
+  },
+  "POST /api/shared-wifi/runs/{run}/apply": {
+    "fields": {
+      "acknowledge_disconnect": {}
+    }
+  },
+  "POST /api/tidy-up/answer": {
+    "fields": {
+      "choice": {},
+      "key": {},
+      "kind": {}
+    }
+  },
+  "POST /api/triage/runbooks/{id}/run": {
+    "allowEmpty": true,
+    "fields": {
+      "device_id": {}
+    }
+  },
+  "POST /api/users": {
+    "fields": {
+      "admin_password": {},
+      "password": {},
+      "role": {},
+      "username": {}
+    }
+  },
+  "POST /api/users/{id}/password": {
+    "fields": {
+      "admin_password": {},
+      "password": {}
+    }
+  },
+  "POST /api/wifi/calibration": {
+    "fields": {
+      "client": {},
+      "room_id": {}
+    }
+  },
+  "POST /api/wifi/optimize/{id}/apply": {
+    "fields": {
+      "acknowledge_disconnect": {},
+      "items": {
+        "type": "array",
+        "items": {}
+      }
+    }
+  },
+  "POST /api/wifi/optimize/{id}/undo": {
+    "fields": {
+      "acknowledge_disconnect": {}
+    }
+  },
+  "POST /api/wifi/roaming-profile/preview": {
+    "fields": {
+      "ssid": {}
+    }
+  },
+  "POST /api/wifi/roaming-profile/{run}/apply": {
+    "fields": {
+      "acknowledge_reconnect": {}
+    }
+  },
+  "POST /api/wifi/roaming-profile/{run}/undo": {
+    "fields": {
+      "acknowledge_reconnect": {}
+    }
+  },
+  "POST /api/wifi/schedules/{ssid}/pause": {
+    "fields": {
+      "duration_minutes": {},
+      "until": {}
+    }
+  },
+  "POST /api/wifi/smart-home/apply": {
+    "fields": {
+      "acknowledge_reconnect": {},
+      "mode": {},
+      "network": {},
+      "ssid": {}
+    }
+  },
+  "POST /api/wifi/smart-home/preview": {
+    "fields": {
+      "mode": {},
+      "network": {},
+      "ssid": {}
+    }
+  },
+  "POST /api/wifi/usteer/setup": {
+    "fields": {
+      "acknowledge_wireless_opt_in": {},
+      "apply_wireless_11k": {},
+      "device_id": {}
+    }
+  },
+  "POST /api/wifi/usteer/tune/apply": {
+    "fields": {
+      "new_value": {},
+      "reason": {},
+      "setting": {}
+    }
+  },
+  "PUT /api/devices/{id}/ipam-auto-rule": {
+    "fields": {
+      "action": {},
+      "enabled": {},
+      "notify_destination_id": {}
+    }
+  },
+  "PUT /api/devices/{id}/ipam-plan/auto": {
+    "fields": {
+      "enabled": {},
+      "notify_destination_id": {}
+    }
+  },
+  "PUT /api/devices/{id}/ipam-plan/roles/{name}": {
+    "fields": {
+      "end": {},
+      "start": {}
+    }
+  },
+  "PUT /api/devices/{id}/ipam-plan/tags": {
+    "fields": {
+      "ip": {},
+      "role": {}
+    }
+  },
+  "PUT /api/devices/{id}/ipam-stale-rule": {
+    "fields": {
+      "days": {},
+      "enabled": {},
+      "notify_destination_id": {}
+    }
+  },
+  "PUT /api/devices/{id}/package-set": {
+    "fields": {
+      "official_packages": {
+        "type": "array",
+        "items": {}
+      },
+      "removed_defaults": {
+        "type": "array",
+        "items": {}
+      },
+      "sources": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "fields": {
+            "mode": {},
+            "name": {},
+            "source_id": {}
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/devices/{id}/sqm/tuner": {
+    "fields": {
+      "acknowledge_disconnect": {},
+      "mode": {},
+      "scheduled_tests": {}
+    }
+  },
+  "PUT /api/devices/{id}/wifi-absent": {
+    "fields": {
+      "absent": {}
+    }
+  },
+  "PUT /api/devices/{id}/wiring": {
+    "fields": {
+      "detected_uplink": {},
+      "local_port": {},
+      "port_count": {},
+      "uplink_kind": {},
+      "uplink_name": {},
+      "uplink_port": {}
+    }
+  },
+  "PUT /api/firmware/settings": {
+    "fields": {
+      "build_server_enabled": {},
+      "build_server_url": {}
+    }
+  },
+  "PUT /api/floor-plan": {
+    "fields": {
+      "default_wall": {},
+      "doors": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "fields": {
+            "at": {},
+            "floor": {},
+            "id": {},
+            "kind": {},
+            "material": {},
+            "room": {},
+            "side": {},
+            "state": {},
+            "width": {}
+          }
+        }
+      },
+      "floors": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "fields": {
+            "id": {},
+            "name": {},
+            "slab": {}
+          }
+        }
+      },
+      "image": {
+        "type": "object",
+        "fields": {
+          "crop": {
+            "type": "object",
+            "fields": {
+              "h": {},
+              "w": {},
+              "x": {},
+              "y": {}
+            }
+          },
+          "px_h": {},
+          "px_w": {},
+          "version": {},
+          "width_m": {},
+          "x": {},
+          "y": {}
+        }
+      },
+      "loss_overrides": {
+        "open": true
+      },
+      "placements": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "fields": {
+            "device_id": {},
+            "floor": {},
+            "room_id": {},
+            "x": {},
+            "y": {}
+          }
+        }
+      },
+      "rooms": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "fields": {
+            "floor": {},
+            "group": {},
+            "h": {},
+            "id": {},
+            "name": {},
+            "w": {},
+            "walls": {
+              "type": "object",
+              "fields": {
+                "e": {},
+                "n": {},
+                "s": {},
+                "w": {}
+              }
+            },
+            "x": {},
+            "y": {}
+          }
+        }
+      },
+      "walls": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "fields": {
+            "floor": {},
+            "id": {},
+            "material": {},
+            "x1": {},
+            "x2": {},
+            "y1": {},
+            "y2": {}
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/guest-bot": {
+    "fields": {
+      "killed": {}
+    }
+  },
+  "PUT /api/guest-bot/devices": {
+    "fields": {
+      "allow_create": {},
+      "device_id": {}
+    }
+  },
+  "PUT /api/home-assistant": {
+    "fields": {
+      "ca_pem": {},
+      "clear_credentials": {},
+      "discovery_prefix": {},
+      "enabled": {},
+      "host": {},
+      "password": {},
+      "port": {},
+      "tls": {},
+      "topic_prefix": {},
+      "username": {}
+    }
+  },
+  "PUT /api/home-assistant/api": {
+    "fields": {
+      "ca_pem": {},
+      "clear_token": {},
+      "enabled": {},
+      "token": {},
+      "url": {}
+    }
+  },
+  "PUT /api/home-assistant/api/anchors/{id}": {
+    "fields": {
+      "excluded": {}
+    }
+  },
+  "PUT /api/home-assistant/api/areas/{id}": {
+    "fields": {
+      "room_id": {}
+    }
+  },
+  "PUT /api/ipam/notes/{ip}": {
+    "fields": {
+      "label": {},
+      "note": {}
+    }
+  },
+  "PUT /api/monitoring/settings": {
+    "fields": {
+      "alert_destination_id": {},
+      "backup_interval_seconds": {},
+      "backup_retention": {},
+      "backups_enabled": {},
+      "client_poll_interval_seconds": {},
+      "client_tracking_enabled": {},
+      "digest_enabled": {},
+      "digest_hour": {},
+      "digest_weekday": {},
+      "enabled": {},
+      "interval_seconds": {},
+      "roam_history_days": {},
+      "snapshot_interval_seconds": {},
+      "snapshots_enabled": {},
+      "usage_tracking_enabled": {}
+    }
+  },
+  "PUT /api/network/links": {
+    "fields": {
+      "child_id": {},
+      "child_kind": {},
+      "child_port": {},
+      "medium": {},
+      "parent_id": {},
+      "parent_kind": {},
+      "parent_port": {}
+    }
+  },
+  "PUT /api/preferences/ui": {
+    "open": true
+  },
+  "PUT /api/radius/settings": {
+    "fields": {
+      "server_address": {}
+    }
+  },
+  "PUT /api/shared-wifi": {
+    "fields": {
+      "band": {},
+      "encryption": {},
+      "passphrase": {},
+      "scope_kind": {},
+      "scope_ref": {},
+      "ssid": {}
+    }
+  },
+  "PUT /api/status/settings": {
+    "fields": {
+      "logs_for_operators": {}
+    }
+  },
+  "PUT /api/wifi/auto-channel": {
+    "fields": {
+      "acknowledged_drop": {},
+      "allow_dfs": {},
+      "enabled": {},
+      "quiet_enabled": {},
+      "quiet_end": {},
+      "quiet_start": {}
+    }
+  },
+  "PUT /api/wifi/roaming-excluded": {
+    "fields": {
+      "excluded": {},
+      "ssid": {}
+    }
+  },
+  "PUT /api/wifi/schedules/{ssid}": {
+    "fields": {
+      "enabled": {},
+      "windows": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "fields": {
+            "days": {
+              "type": "array",
+              "items": {}
+            },
+            "end": {},
+            "start": {}
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/wifi/usteer": {
+    "fields": {
+      "acknowledge_hard_kick": {},
+      "ask_to_move": {},
+      "auto_tune": {},
+      "band_steering": {},
+      "band_steering_min_snr": {},
+      "enabled": {},
+      "hard_kick": {},
+      "min_snr": {},
+      "roam_scan_snr": {},
+      "roam_trigger_snr": {}
+    }
+  }
+}
