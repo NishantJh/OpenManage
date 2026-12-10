@@ -45,12 +45,15 @@ var (
 )
 
 // updateHTTP only talks to https and refuses redirects off github.com or its release CDN.
-var updateHTTP = &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error {
-	if len(via) >= 5 || req.URL.Scheme != "https" || !updateHostOK(req.URL.Hostname()) {
-		return errors.New("redirect refused")
-	}
-	return nil
-}}
+var updateHTTP = &http.Client{
+	Timeout: 15 * time.Minute,
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 5 || req.URL.Scheme != "https" || !updateHostOK(req.URL.Hostname()) {
+			return errors.New("redirect refused")
+		}
+		return nil
+	},
+}
 
 func updateHostOK(h string) bool {
 	return h == "github.com" || h == "api.github.com" || h == "objects.githubusercontent.com" ||

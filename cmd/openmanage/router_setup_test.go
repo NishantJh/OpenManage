@@ -182,7 +182,10 @@ func TestSetupRunRowsHoldNoSecret(t *testing.T) {
 	a := &app{db: db}
 	secret := "pppoe-secret-1234"
 	stages := []setupStage{{Name: "Internet and home network", Status: "waiting"}}
-	rec, err := a.insertSetupRun(ctx, deviceID, userID, stages, 4)
+	rec, busyMsg, err := a.insertSetupRun(ctx, deviceID, userID, stages, 4)
+	if busyMsg != "" {
+		t.Fatalf("unexpected busy: %s", busyMsg)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,5 +208,30 @@ func TestSetupRunRowsHoldNoSecret(t *testing.T) {
 	body, _ := json.Marshal(setupRun{ID: rec.ID, DeviceID: deviceID, Stages: stages})
 	if strings.Contains(string(body), secret) {
 		t.Fatal("the run response holds the secret")
+	}
+}
+
+func TestRouterSetupSuggestionSkipsWAN(t *testing.T) {
+	v := ipamView{Subnets: []ipamSubnet{
+		{Interface: "wan", Router: "10.0.0.5", CIDR: "10.0.0.0/24"},
+		{Interface: "lan", Router: "192.168.7.1", CIDR: "192.168.7.0/24"},
+	}}
+	if a, _, _, _ := routerSetupIPAMSuggestion(v); a != "192.168.7.1" {
+		t.Fatalf("suggestion = %q, want the lan address", a)
+	}
+}
+
+func TestRouterPlanKeepsCIDRAndRefusesWANClash(t *testing.T) {
+	cfg := uciConfig{"network.lan.ipaddr": "192.168.1.1/24", "network.wan.proto": "static", "network.wan.ipaddr": "10.0.0.5", "network.wan.netmask": "255.255.255.0"}
+	p := buildSetupPlan(setupRoleRouter, cfg, 0, setupAnswers{Address: "192.168.9.1", LANNetmask: "255.255.255.0"})
+	if v, ok := planValue(p, "network.lan.ipaddr"); !ok || v != "192.168.9.1/24" {
+		t.Fatalf("address = %q", v)
+	}
+	if _, ok := planValue(p, "network.lan.netmask"); ok {
+		t.Error("netmask must not be written beside a CIDR address")
+	}
+	p = buildSetupPlan(setupRoleRouter, cfg, 0, setupAnswers{Address: "10.0.0.1", LANNetmask: "255.255.255.0"})
+	if len(p.Blocked) == 0 {
+		t.Error("a LAN inside the WAN network must be blocked")
 	}
 }

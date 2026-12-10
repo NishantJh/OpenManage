@@ -33,6 +33,7 @@ import {
   findRouterCandidate,
   resumeRouterSetupStep,
   secretStageActive,
+  setupFailedAtInternet,
   type WanCheckState,
 } from "./routerSetupHelpers";
 
@@ -271,7 +272,7 @@ export default function RouterSetupFlow({
         if (resumed.run && resumed.step >= 6) {
           setRun(resumed.run);
           setStep(resumed.step);
-          if (resumed.step === 7) void runInternetCheck();
+          if (resumed.step === 7 && setupFailedAtInternet(resumed.run)) void runInternetCheck();
           return;
         }
       } catch {
@@ -580,7 +581,15 @@ export default function RouterSetupFlow({
           onBackupNow={takeBackupNow}
           backupBusy={backupBusy}
           onReprobe={async () => {
+            // Read the device live first: the probe only uses what is stored.
+            await apiJSON(
+              `/api/devices/${encodeURIComponent(selectedDevice.id)}/refresh`,
+              "POST",
+              {},
+              "Could not read the device",
+            );
             const res = await runProbe(selectedDevice);
+            onChanged();
             if (!res.ok) throw new Error(res.reason || "Router checks failed");
           }}
           onBack={() => setStep(1)}
@@ -667,7 +676,7 @@ export default function RouterSetupFlow({
           onWifiPwSaved={setWifiPwSaved}
           onContinue={() => {
             setStep(7);
-            void runInternetCheck();
+            if (setupFailedAtInternet(run)) void runInternetCheck();
           }}
         />
       )}

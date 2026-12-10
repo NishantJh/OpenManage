@@ -751,10 +751,15 @@ export default function DeviceSettings({
         await handleOutcome(data);
       }
     } catch (e) {
-      // If the HTTP call dropped while the device restarted network/SSH, poll until resolved.
-      const polled = await pollBatchOutcome(fetchHistory, batchId, {
-        signal: pollAbort.current.signal,
-      });
+      // Only poll if the HTTP call dropped or timed out/5xx while the device restarted network/SSH.
+      // Synchronous 4xx responses (validation, confirmation, RBAC) never transition the batch.
+      const status = (e as { status?: number })?.status;
+      const shouldPoll = !status || status === 408 || status >= 500;
+      const polled = shouldPoll
+        ? await pollBatchOutcome(fetchHistory, batchId, {
+            signal: pollAbort.current.signal,
+          })
+        : null;
       if (pollAbort.current.signal.aborted) return;
       if (polled) {
         await handleOutcome(polled);
