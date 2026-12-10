@@ -171,7 +171,7 @@ Scope: one state store that consumers read. Rules: [device-data.md](docs/dev/dev
 
 Scope: four-step AP setup, router setup, SQM offer, Link by Wi-Fi, mesh join, no-cable mesh. User pages: [features/mesh.md](docs/features/mesh.md), [features/smart-queue.md](docs/features/smart-queue.md). Design: [design/one-button-setup.md](docs/dev/design/one-button-setup.md).
 
-- Status: Built OB0-OB2, MC1 (SAE-only mesh). Closed: OB3 fresh router setup. Open gates: OB4 and OB5 (SQM, `sqmUnlocked`), OB6 (Link by Wi-Fi, 5 min rollback), MJ1-MJ3 (mesh join). A router with Wi-Fi radios can be a mesh node.
+- Status: Built OB0-OB2, MC1 (SAE-only mesh). Closed: OB3 fresh router setup (fresh check no longer needs 192.168.1.1, 25.12 CIDR list parsed, Check again reads live, failed step named, device page card shows without a stored key; cabled hardware run pending). Open gates: OB4 and OB5 (SQM, `sqmUnlocked`), OB6 (Link by Wi-Fi, 5 min rollback), MJ1-MJ3 (mesh join). A router with Wi-Fi radios can be a mesh node.
 - L11 (SQM) and L12 (Link by Wi-Fi, LM1-LM4 fixed) passed. Open: live multi-AP unplug test for SAE mesh, LB5 (refresh reads installed packages), second-AP proof for OB2.
 - Note: Link by Wi-Fi uses a 5 min rollback window, not 60 s.
 
@@ -240,6 +240,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 - Status: Built. Simple and Expert, Ctrl+K, PWA (NB6).
 - Open: NB4 leftovers (UX11, UX12, UX15). Lab row L9 (PWA on a real phone).
 - Open findings from suite runs are listed in [testing](docs/dev/testing.md).
+- Simple mode: Link by Wi-Fi card (auto wpad swap) now shown under the VLAN wizard.
 - Minor findings from the 2026-12-09 lab runs: plain review text, one Activity row per change, Expert-only hints, WireGuard peer cards, mesh members done; Services S3/S5/S6, release picker grouping, VLAN and rollout leftovers open.
 
 ## Next

@@ -78,6 +78,11 @@ func routerSetupIPAMSuggestion(v ipamView) (address, netmask, dhcpStart, dhcpLim
 		if s.Router == "" || s.CIDR == "" {
 			continue
 		}
+		// Only the home network (the router's lan interface). A WAN or other interface
+		// address must never become the LAN suggestion.
+		if s.Interface != "" && s.Interface != "lan" {
+			continue
+		}
 		address = s.Router
 		if _, pfx, err := net.ParseCIDR(s.CIDR); err == nil {
 			ones, _ := pfx.Mask.Size()
@@ -150,6 +155,7 @@ func (a *app) routerSetupProbeHandler(w http.ResponseWriter, r *http.Request) {
 		DHCPStart: sc.Cfg["dhcp.lan.start"], DHCPLimit: sc.Cfg["dhcp.lan.limit"],
 		Blocked: []string{}, Notes: []string{},
 	}
+	out.LANAddress, out.LANNetmask = lanAddress(sc.Cfg)
 	if isFreshDevice(sc.Cfg, users) {
 		out.Mode = setupFresh
 	}
