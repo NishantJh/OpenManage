@@ -83,7 +83,7 @@ Replaces the basic `wpad` build on one AP with the full build of the same TLS fl
 - opkg (24.10) is hardware-validated. apk (25.12 and later) is validated on the lab AX23. apk preview runs `apk add --simulate` and lists other packages that would upgrade.
 - Preflight is read-only. Staging downloads to `/tmp/.om-wifi-pkg`. Needs 4 MiB free in `/tmp` with both sets staged.
 - The swap runs detached (`setsid`) from a fixed template. Read-back checks radios up, one `hostapd.*` ubus object per AP, and `bss_transition_request`. OpenManage repeats the read-back on its own.
-- Rollback on failure: remove the new package, reinstall the staged old one. Outcomes: `done`, `rolled_back`, `failed`, `cancelled`.
+- Rollback on failure: remove the new package, reinstall the staged old one. The exact installed build is preferred. If it left the feed (feed carries a newer build for the same release; device already on the latest firmware), the feed's current build of the same package plus any dependency the device lacks is staged instead, with a warning check. No other package is upgraded alone. Refused only if the feed has no build of that package. Outcomes: `done`, `rolled_back`, `failed`, `cancelled`.
 - Uplink refusal heuristic: refuses if an AP reaches the router over Wi-Fi (sta, mesh, adhoc, WDS), if there is no default route, or if the default route is wireless. Errs toward refusing.
 - Start needs the admin, the exact device name, `apply_now` and acknowledgement that Wi-Fi restarts. Audit `device.wifi_package_upgrade` records ids and flags only.
 - Cancel only before the swap starts. A server restart marks the job failed with a note to check the device.
