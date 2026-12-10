@@ -26,7 +26,7 @@ Status: E1, E2, E3 (pass keys, bot), E4 (bot-created networks), and E5 are built
 - Send: `POST /api/devices/{id}/guest-wifi/{section}/send` with `destination_id` and `confirm_passphrase_leaves_network: true` (required). What leaves the network: the QR (which contains the password), the caption, and for Telegram the token in the request URL. Targets: `api.telegram.org` or the stored Discord host, port 443 only; 15 s timeout; TLS verified; no redirects; status code only in errors.
 - Limit: 10 sends per user per hour. Audit `guest_wifi.qr_sent` with result `sent` or `failed`. If sent but audit fails, return 500 and say so.
 - Roles: admin and operator send and list; only admin adds, changes, or deletes destinations.
-- Telegram chat ID lookup: one `getUpdates` call, 256 KiB cap, at most 20 results, 10 lookups per hour.
+- Telegram chat ID lookup: one `getUpdates` call, 256 KiB cap, at most 20 results, 10 lookups per hour. No chats is a normal answer: 200 with an empty list, so the browser console stays clean; the UI says to send a message first.
 
 ## 3 Temporary pass keys (E3a file op, E3b per-device opt-in and preview, E3c temporary keys)
 
