@@ -19,6 +19,7 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
 2. To use one set of roaming settings on every access point, press **Apply roaming profile** in the **Roaming profile** card. Keep the undo available.
 3. For channels, turn on **Auto channel** to re-pick 5 GHz and 6 GHz channels every hour by congestion. It is off by default. Or pick channels yourself.
 4. To see a password, open the network card, press **Password**, then the eye button. It hides after 30 seconds. The copy button copies it.
+5. In the **802.11k neighbour sharing and usteer steering** card, save a changed setting before pressing **Install & apply to APs**. The card says why the button is off.
 
 ## Safety and limits
 
