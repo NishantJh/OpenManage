@@ -97,3 +97,10 @@ func TestMeshNoSignalReasonRadiosOff(t *testing.T) {
 		t.Fatalf("radios on: %q", msg)
 	}
 }
+
+func TestMeshNoSignalReasonPointsToCheckSignal(t *testing.T) {
+	msg := meshNoSignalReason([]string{"a"}, map[string]uciConfig{})
+	if !strings.Contains(msg, "Check signal") {
+		t.Fatalf("message must name the Check signal button: %q", msg)
+	}
+}

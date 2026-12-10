@@ -901,7 +901,10 @@ type meshNodePlan struct {
 	meshSec         string
 	hasExistingMesh bool
 	stpOn           bool
-	undo            meshNodeUndo
+	// foldSTP stages bridge stp=1 inside the mesh apply itself (no-cable nodes), so the one
+	// device-side rollback timer reverts radio, mesh and bridge together.
+	foldSTP bool
+	undo    meshNodeUndo
 }
 
 // readMeshNodePlan reads the live settings and records the old state for the undo.
@@ -1009,12 +1012,25 @@ func (a *app) meshApplySpec(ctx context.Context, p meshNodePlan, session *device
 					return "could not stage the new SAE mesh interface"
 				}
 			}
+			if p.foldSTP && p.undo.STPSection != "" {
+				if res := session.runWrite(opUCISet, map[string]any{
+					"ubus_rpc_session": rpcID,
+					"config":           "network",
+					"section":          p.undo.STPSection,
+					"values":           map[string]string{"stp": "1"},
+				}); res.Status != "ok" {
+					return "could not stage bridge spanning-tree protection"
+				}
+			}
 			return ""
 		},
 		Verify: func(verify *deviceSession, _ time.Time) string {
 			vcfg, err := readInsideRollbackWindow(verify)
 			if err != nil {
 				return "could not read configuration after applying mesh settings"
+			}
+			if p.foldSTP && p.undo.STPSection != "" && vcfg["network."+p.undo.STPSection+".stp"] != "1" {
+				return "bridge spanning-tree setting did not read back"
 			}
 			p := "wireless." + meshSec
 			if vcfg[p+".mode"] != "mesh" || vcfg[p+".encryption"] != "sae" || vcfg[p+".mesh_fwding"] != "1" || vcfg[p+".mesh_id"] != meshID {

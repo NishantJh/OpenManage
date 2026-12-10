@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { RefreshCw, Wifi } from "lucide-react";
+import { Radar, RefreshCw, Wifi } from "lucide-react";
 import { apiJSON } from "../../api";
 import type { MeshApplyResponse, MeshUndoResponse, MeshView, Role } from "../../types";
 import {
@@ -47,6 +47,8 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
   const [result, setResult] = useState<MeshApplyResponse | null>(null);
   const [keySaved, setKeySaved] = useState(false);
   const [undoResult, setUndoResult] = useState<MeshUndoResponse | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanned, setScanned] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -83,6 +85,26 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
     ...(setupMode === "nocable" ? { noCableIDs, typedMeshID } : {}),
   });
   const noCable = setupMode === "nocable";
+
+  // Scans from each ticked access point and stores the signal the no-cable check reads.
+  async function checkSignal() {
+    setScanning(true);
+    setError("");
+    try {
+      const next = await apiJSON<MeshView>(
+        "/api/network/mesh/precheck",
+        "POST",
+        { device_ids: selectedIDs },
+        "Could not check the signal between the access points",
+      );
+      setView(next);
+      setScanned(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not check the signal");
+    } finally {
+      setScanning(false);
+    }
+  }
 
   async function applyMesh() {
     setBusy(true);
@@ -318,6 +340,22 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
                         disabled={busy}
                       />
                     ))}
+                  <div className="tools">
+                    <Button
+                      size="sm"
+                      icon={<Radar size={14} className={scanning ? "spin" : ""} />}
+                      busy={scanning}
+                      disabled={scanning || busy || selectedIDs.length < 2}
+                      onClick={() => void checkSignal()}
+                    >
+                      Check signal
+                    </Button>
+                    <small className="muted">
+                      {scanned
+                        ? "Signal stored. Link access points is allowed when the access points can hear each other."
+                        : "Each ticked access point scans briefly. Required once before a no-cable link."}
+                    </small>
+                  </div>
                   <Callout tone="warn">
                     Without a cable, OpenManage can only reach these access points over the new
                     link. Each one undoes the change by itself after 5 minutes unless the link is
