@@ -12,14 +12,14 @@ Join access points into one Wi-Fi group over the air, for rooms a cable cannot r
 
 1. Add the access point with **Add a device**. Choose **Join a mesh?**, then **By Wi-Fi**.
 2. On the **Link by Wi-Fi** card, enter the **Mesh link ID** and apply. The card checks the signal first.
-3. The link applies with a 5-minute rollback. Unplug the temporary cable only after a wireless peer is visible.
+3. The link applies with a 5-minute rollback. Unplug the temporary cable only after a wireless peer is visible. A node with the link set up but no peer shows **No wireless peer yet** (not "configured"), with a note to keep the cables in; the access point restores itself within 5 minutes, or use **Undo Wi-Fi link** to go back now.
 4. **No cable**: pick **No cable** at the link step, tick each access point that has no cable, and enter the mesh link ID. At least one access point must stay cabled.
 5. To undo, press **Undo Wi-Fi link**. Each access point goes back to its old channel, mesh setting and bridge setting. A new link run clears the old undo message.
 
 ## Safety and limits
 
 - At least two nodes are needed. Access points, and routers that have Wi-Fi radios, can be nodes. A router keeps its cable to the internet; an access point joins it by Wi-Fi.
-- In no-cable mode, each access point undoes itself after 5 minutes unless every access point shows the new link with traffic. One access point must stay cabled as the way back.
+- In no-cable mode, each access point undoes itself after 5 minutes unless every access point shows the new link with traffic. One access point must stay cabled as the way back. Without a stored signal reading the app says why: a Wi-Fi radio switched off on an access point is named (Refresh cannot fix that; turn it on in Wi-Fi settings, or use cable mode).
 - Wi-Fi uses about half the speed per hop. Use a cable where you can.
 - Prefer 5 GHz channels that are not DFS (36 to 48, 149 to 161). 2.4 GHz channels 1, 6 and 11 are the fallback. A weak signal is refused.
 - Every access point needs the same `wpad-mesh` build. A different `-rN` revision of the same release is fine. A different release shows "Update firmware first". The card checks this and can install the right one: Simple mode shows **Update now**, Expert mode shows **Change to wpad-mesh-…** per access point.
