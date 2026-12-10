@@ -303,7 +303,11 @@ func buildFirmwareImage(ctx context.Context, serverURL string, plan firmwarePlan
 	}
 }
 
-var imageClient = &http.Client{Timeout: upgradeDownloadTimeout, CheckRedirect: refuseCrossHostRedirect}
+var imageClient = &http.Client{
+	Timeout:       upgradeDownloadTimeout,
+	Transport:     buildServerTransport(),
+	CheckRedirect: refuseCrossHostRedirect,
+}
 
 func downloadFirmwareImage(ctx context.Context, serverURL, binDir, name string) ([]byte, error) {
 	if !asuHashPattern.MatchString(binDir) || !asuImagePattern.MatchString(name) {

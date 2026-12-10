@@ -38,6 +38,14 @@ func (a *app) recoverInterruptedRuns(ctx context.Context) {
 		{"vlan path tests", `UPDATE vlan_path_tests SET status='failed',
 			detail='interrupted; the device rollback timers restored the old configuration',
 			finished_at=NOW() WHERE status='running'`},
+		{"vlan phase 2 runs", `UPDATE vlan2_runs SET status='failed',
+			detail=CASE WHEN status='undoing' THEN 'interrupted; the applied change may still be live'
+				ELSE 'interrupted; the device rollback timer restored the old configuration' END,
+			secret_ciphertext=NULL, finished_at=NOW() WHERE status IN ('applying','undoing')`},
+		{"guest network runs", `UPDATE guest_network_runs SET status='failed',
+			detail='interrupted by a server restart', finished_at=NOW()
+			WHERE status IN ('previewing','applying')`},
+		{"direct device operations", `DELETE FROM device_direct_ops`},
 		// Fleet and Wi-Fi runs.
 		{"shared Wi-Fi runs", `UPDATE shared_wifi_runs SET status='failed', detail='interrupted by a server restart', finished_at=NOW()
 			WHERE status IN ('previewing','applying')`},
