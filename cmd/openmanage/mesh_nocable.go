@@ -13,7 +13,8 @@ import (
 // time and relies on the cable to reach a node again. Here every node is armed with its own
 // rpcd rollback timer first, so a node the app cannot reach again reverts on the device
 // itself, with no cable and no app action:
-//  1. STP step on every node (no-cable nodes first), as in the cable path.
+//  1. STP step on cabled nodes, as in the cable path. No-cable nodes stage stp inside their
+//     armed apply instead, so the device timer reverts it with everything else.
 //  2. Arm: no-cable nodes first (their old Wi-Fi path may vanish once a cabled node changes
 //     channel), cabled nodes last. Nothing is confirmed yet.
 //  3. Settle: read back every node over a fresh connection (a no-cable node can only answer
@@ -176,9 +177,15 @@ func (a *app) applyMeshNoCable(ctx context.Context, req meshApplyRequest, names 
 		plan, msg := readMeshNodePlan(ctx, a, id, names[id], band)
 		n.plan = plan
 		if msg == "" {
-			var st string
-			if st, msg = a.meshSTPStep(ctx, &n.plan, userID); st != "applied" {
-				n.result.Status = st
+			if n.noCable {
+				// No way back but the device timer: stp is staged inside the armed apply so one
+				// timer reverts everything. A separate committed bridge rebuild is not used.
+				n.plan.foldSTP = !n.plan.stpOn && n.plan.undo.STPSection != ""
+			} else {
+				var st string
+				if st, msg = a.meshSTPStep(ctx, &n.plan, userID); st != "applied" {
+					n.result.Status = st
+				}
 			}
 		}
 		if msg != "" {
@@ -283,6 +290,9 @@ func (a *app) applyMeshNoCable(ctx context.Context, req meshApplyRequest, names 
 			return results(), "failed"
 		}
 		confirmed = append(confirmed, n)
+		if n.plan.foldSTP {
+			n.plan.undo.STPChanged = true // committed with the confirm; Undo restores it
+		}
 		n.result.Status = "applied"
 		n.result.Detail = ""
 		n.result.MeshPeers, n.result.FramesSeen = n.probe.Peers, n.probe.FramesSeen
@@ -383,7 +393,7 @@ func meshRadiosOffNames(ids []string, cfgs map[string]uciConfig) []string {
 func meshNoSignalReason(ids []string, cfgs map[string]uciConfig) string {
 	if off := meshRadiosOffNames(ids, cfgs); len(off) > 0 {
 		return "no signal reading between the access points: Wi-Fi radios are off on " + strings.Join(off, ", ") +
-			". Refresh cannot fix that. Turn the radios on in Wi-Fi settings and refresh, or link them with a setup cable (cable mode)."
+			". Turn the radios on in Wi-Fi settings and press Check signal, or link them with a setup cable (cable mode)."
 	}
-	return "no signal reading between the access points yet. Refresh the access points; if there is still none, they cannot hear each other, so link them with a setup cable (cable mode)."
+	return "no signal reading between the access points yet. Press Check signal in the No cable section of Link by Wi-Fi; if there is still none, they cannot hear each other, so link them with a setup cable (cable mode)."
 }
