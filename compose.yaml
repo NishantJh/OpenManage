@@ -40,6 +40,13 @@ services:
     security_opt: [no-new-privileges:true]
     mem_limit: 192m
     cpus: 1.0
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "/app/openmanage", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
     # Loopback-only by default. For LAN access, bind OPENMANAGE_PORT to a specific LAN IP
     # and restrict access with the host/router firewall. Use HTTPS for credentials/sessions.
 
