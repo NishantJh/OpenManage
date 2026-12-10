@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { UsteerState } from "../types";
-import WifiUsteerCard from "./WifiUsteerCard";
+import WifiUsteerCard, { usteerTuneApplyBody } from "./WifiUsteerCard";
 
 function makeState(devices: UsteerState["devices"]): UsteerState {
   return {
@@ -111,5 +111,20 @@ describe("WifiUsteerCard", () => {
       "usteer and 802.11k neighbour sync (nrsyncd) are installed and running.",
     );
     expect(html).not.toContain(">Retry<");
+  });
+});
+
+describe("usteerTuneApplyBody", () => {
+  it("sends only fields the server decodes", () => {
+    const body = usteerTuneApplyBody({
+      setting: "roam_trigger_snr",
+      label: "Roaming trigger SNR",
+      old_value: 20,
+      new_value: 18,
+      unit: "dB",
+      reason: "r",
+      evidence: [],
+    } as never);
+    expect(Object.keys(body).sort()).toEqual(["new_value", "reason", "setting"]);
   });
 });
