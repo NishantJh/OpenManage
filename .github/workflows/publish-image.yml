@@ -7,6 +7,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional vX.Y.Z to also tag the main tip with (re-publish a release whose tag build was refused)"
+        required: false
+        type: string
 permissions:
   contents: read
 # A running publish always finishes. Per ref, a newer run replaces one still waiting, so a
@@ -39,6 +44,7 @@ jobs:
         env:
           REF: ${{ github.ref }}
           REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
           auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
@@ -59,6 +65,12 @@ jobs:
             main_sha=$(git rev-parse FETCH_HEAD)
             git checkout --quiet --detach "$main_sha"
             sha=$main_sha
+            if [[ -n "$INPUT_VERSION" ]]; then
+              if ! [[ "$INPUT_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+                echo "::error::Version $INPUT_VERSION is not vX.Y.Z or vX.Y.Z-suffix"; exit 1
+              fi
+              echo "version=$INPUT_VERSION" >> "$GITHUB_OUTPUT"
+            fi
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "is_main_tip=$([[ $sha == "$main_sha" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
