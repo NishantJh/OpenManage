@@ -60,7 +60,7 @@ Retired numbers: 2, 6, 16. Code does not cite them. Section 8 is in section 12, 
 
 Scope: alerts, roles, audit log, backups, HTTPS, find-this-device, board facts. User page: [features/devices.md](docs/features/devices.md).
 
-- Status: Built. Alerts to ntfy and Gotify, roles, audit, encrypted backups, optional device HTTPS certificate, find this device (blink), board facts (S14). Audit 2026-12-09 fixes (also: build-server upstream host check, masked chat IDs in audit, token /me, graceful shutdown wait; web: Wi-Fi add submit, 4xx no-poll, dialog stack, route splitting): one live device-write lock for direct handlers, crash recovery for VLAN/guest runs, key rotation covers every sealed column.
+- Status: Built. Alerts to ntfy and Gotify, roles, audit, encrypted backups, optional device HTTPS certificate, find this device (blink), board facts (S14). Audit 2026-12-09 fixes (also: build-server upstream host check, masked chat IDs in audit, token /me, graceful shutdown wait; web: Wi-Fi add submit, 4xx no-poll, dialog stack, route splitting; CI: trust-gated self-hosted runner policy, SHA-pinned actions, Node 26 alignment): one live device-write lock for direct handlers, crash recovery for VLAN/guest runs, key rotation covers every sealed column.
 - Open: none.
 - Planned: SSH key rotation (1c), device reset (1d).
 - Design: [device-data.md](docs/dev/device-data.md).
