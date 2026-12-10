@@ -70,7 +70,7 @@ jobs:
       - name: Install govulncheck
         # Per-job GOBIN: a shared ~/go/bin on the persistent runners holds stale or corrupt
         # binaries ("already exists and is not an object file") and races between runners.
-        run: GOBIN="$RUNNER_TEMP/gobin" go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+        run: GOBIN="$RUNNER_TEMP/gobin" go install golang.org/x/vuln/cmd/govulncheck@latest
       - name: Scan Go dependencies and reachable code
         run: |
           "$RUNNER_TEMP/gobin/govulncheck" ./...
