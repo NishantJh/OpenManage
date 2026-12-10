@@ -507,3 +507,56 @@ func TestReachGridDiffractsThroughOpenDoorAndRespectsAPRoomID(t *testing.T) {
 		t.Fatalf("expected open door diffraction to improve adjacent off-axis signal: open=%.1f dBm, closed=%.1f dBm", adjOpen, adjClosed)
 	}
 }
+
+func TestBuildReachGridBoundedOnLargePlan(t *testing.T) {
+	t.Parallel()
+	rooms := make([]floorRoom, 0, 60)
+	doors := make([]floorDoor, 0, 60)
+	for i := 0; i < 60; i++ {
+		id := "r" + strconv.Itoa(i)
+		rooms = append(rooms, floorRoom{
+			ID:    id,
+			Name:  "Room " + strconv.Itoa(i),
+			X:     float64(i%10) * 20,
+			Y:     float64(i/10) * 30,
+			W:     20,
+			H:     30,
+			Walls: &floorWalls{N: "open", E: "concrete", S: "open", W: "concrete"},
+		})
+		doors = append(doors, floorDoor{
+			ID: "d" + strconv.Itoa(i), Room: id, Side: "e", At: 5, Width: 2, Material: "wood", State: "open",
+		})
+	}
+	layout := floorLayout{Rooms: rooms, Doors: doors}
+	walls := reachRoomWalls(layout)
+	lt := lossTable{band: 5}
+	portals := collectOpenPortals(walls, lt)
+	if len(portals) > reachMaxPortals {
+		t.Fatalf("portals = %d, want <= %d", len(portals), reachMaxPortals)
+	}
+	aps := []reachAPInput{
+		{ID: "ap1", X: 10, Y: 15, RoomID: "r0"},
+		{ID: "ap2", X: 150, Y: 120, RoomID: "r47"},
+	}
+	res := estimateReachLinks(layout, aps, 5, nil, nil)
+	if res.Grid == nil {
+		t.Fatal("expected bounded 2D grid on large plan, got nil")
+	}
+	cells := res.Grid.Cols * res.Grid.Rows
+	if cells > reachGridMaxCells || len(res.Grid.DBM) != cells {
+		t.Fatalf("grid cells = %d (dbm len %d), want <= %d", cells, len(res.Grid.DBM), reachGridMaxCells)
+	}
+	// Old clients still receive per-AP radial rays alongside the 2D grid.
+	for _, ap := range res.APs {
+		if len(ap.Rays["strong"]) == 0 || len(ap.Rays["usable"]) == 0 || len(ap.Rays["weak"]) == 0 {
+			t.Fatalf("AP %s missing backward-compatible rays: %+v", ap.DeviceID, ap.Rays)
+		}
+	}
+	body, err := json.Marshal(res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(body) > 100*1024 {
+		t.Fatalf("large-plan reach response = %d bytes, want <= 100 KB", len(body))
+	}
+}

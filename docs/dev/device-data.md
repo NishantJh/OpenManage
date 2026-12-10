@@ -114,7 +114,7 @@ Each fact has two layers: what devices report (discovered) and what the user typ
 | Kind | Tables |
 | --- | --- |
 | Labels and intent | `devices.name`, `wifi_clients.label`, `device_port_labels`, `ipam_notes`, `network_users`, `user_facts`, `ha_areas`, `ha_anchors` |
-| Map layout | `floor_plan` JSON. See [map](design/map.md). |
+| Map layout | `floor_plan` JSON (rooms, walls, doors, floors, AP placements with optional `room_id`). See [map](design/map.md). |
 | Claims | `devices.role`, `dhcp_host`, `wifi_absent`, confirmed `network_links`, `network_switches`, IPAM plan roles and tags |
 | Wanted state | `shared_settings`, `shared_wifi_secrets`, `guest_network_runs`, `vlan2_runs`, `device_package_sets`, reservations |
 | Choices and rules | Roaming exclusions, IPAM rules and dismissals, auto-channel and usteer settings, `wifi_schedules`, `attention_dismissals` |

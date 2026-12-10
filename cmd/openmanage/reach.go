@@ -591,8 +591,14 @@ type apPortalCache struct {
 	uy    float64
 }
 
+const (
+	reachMaxPortals   = 64
+	reachGridMaxCells = 2500
+)
+
 // collectOpenPortals samples representative points along every zero-loss opening (open doors
 // and open walls) so Wi-Fi signals can realistically diffract around doorframes into adjacent rooms.
+// Capped at reachMaxPortals so large plans with many openings keep compute cost bounded.
 func collectOpenPortals(walls []reachWall, lt lossTable) []openPortal {
 	var out []openPortal
 	for _, w := range walls {
@@ -617,6 +623,14 @@ func collectOpenPortals(walls []reachWall, lt lossTable) []openPortal {
 				y: w.Y1 + (w.Y2-w.Y1)*t,
 			})
 		}
+	}
+	if len(out) > reachMaxPortals {
+		sampled := make([]openPortal, 0, reachMaxPortals)
+		for i := 0; i < reachMaxPortals; i++ {
+			idx := i * len(out) / reachMaxPortals
+			sampled = append(sampled, out[idx])
+		}
+		return sampled
 	}
 	return out
 }
@@ -727,10 +741,10 @@ func buildReachGrid(layout floorLayout, walls []reachWall, lt lossTable, states 
 	x0, y0 := minX-pad, minY-pad
 	w, h := (maxX-minX)+pad*2, (maxY-minY)+pad*2
 	maxDim := math.Max(w, h)
-	step := math.Max(0.35, math.Ceil((maxDim/64)*20)/20)
+	step := math.Max(0.4, math.Ceil((maxDim/48)*20)/20)
 	cols := int(math.Ceil(w/step)) + 1
 	rows := int(math.Ceil(h/step)) + 1
-	if cols < 2 || rows < 2 || cols*rows > 10000 {
+	if cols < 2 || rows < 2 || cols*rows > reachGridMaxCells {
 		return nil
 	}
 	dbm := make([]float64, cols*rows)
@@ -741,6 +755,12 @@ func buildReachGrid(layout floorLayout, walls []reachWall, lt lossTable, states 
 			x := x0 + float64(ix)*step
 			best := -120.0
 			for _, st := range states {
+				// Exact free-space upper bound: wall and diffraction losses are non-negative,
+				// so a distant AP that cannot beat best in free space can be skipped without ray checks.
+				d := math.Hypot(x-st.ox, y-st.oy)
+				if st.model.P0-10*st.model.N*math.Log10(math.Max(d, reachMinMetres)) <= best {
+					continue
+				}
 				v := pointRSSIWithPortals(st, x, y, walls, lt)
 				if v > best {
 					best = v
