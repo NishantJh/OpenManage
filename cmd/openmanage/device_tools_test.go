@@ -1,6 +1,9 @@
 package main
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -66,5 +69,50 @@ func TestParseLocatePrevious(t *testing.T) {
 	}
 	if got := parseLocatePrevious(""); got != "" {
 		t.Fatalf("empty = %q", got)
+	}
+}
+
+func TestLocateDeviceClaimsDirectOpAndReleasesOnError(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	devID := ids["Router"]
+	if _, err := a.db.Exec(ctx, `UPDATE devices SET capabilities_json='{"locate_led":"green:status"}' WHERE id=$1`, devID); err != nil {
+		t.Fatal(err)
+	}
+	// Hold a locate claim and verify a second locate returns 409 Conflict.
+	release, busy, err := claimDirectOp(ctx, a.db, devID, "locate")
+	if err != nil || busy != "" {
+		t.Fatalf("initial claim: busy=%q err=%v", busy, err)
+	}
+	// A firmware flash or another direct op sees the device as busy while locate runs.
+	_, busy2, err := claimDirectOp(ctx, a.db, devID, "firmware")
+	if err != nil || busy2 == "" {
+		t.Fatalf("concurrent claim must be refused: busy=%q err=%v", busy2, err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/devices/"+devID+"/locate", strings.NewReader(`{}`))
+	req.SetPathValue("id", devID)
+	req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: "admin"}))
+	rec := httptest.NewRecorder()
+	a.locateDevice(rec, req)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("locate while claimed: status %d body %s", rec.Code, rec.Body.String())
+	}
+	release()
+
+	// After release, locate claims, fails at SSH (no reachable host), and releases the claim.
+	req2 := httptest.NewRequest(http.MethodPost, "/api/devices/"+devID+"/locate", strings.NewReader(`{}`))
+	req2.SetPathValue("id", devID)
+	req2 = req2.WithContext(context.WithValue(req2.Context(), userContextKey, authUser{ID: "u", Role: "admin"}))
+	rec2 := httptest.NewRecorder()
+	a.locateDevice(rec2, req2)
+	if rec2.Code == http.StatusConflict {
+		t.Fatalf("locate after release should not 409: %d %s", rec2.Code, rec2.Body.String())
+	}
+	var active int
+	if err := a.db.QueryRow(ctx, `SELECT COUNT(*) FROM device_direct_ops WHERE device_id=$1`, devID).Scan(&active); err != nil {
+		t.Fatal(err)
+	}
+	if active != 0 {
+		t.Fatalf("device_direct_ops leaked %d row(s) after error", active)
 	}
 }
