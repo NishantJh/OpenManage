@@ -240,6 +240,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 - Status: Built. Simple and Expert, Ctrl+K, PWA (NB6).
 - Open: NB4 leftovers (UX11, UX12, UX15). Lab row L9 (PWA on a real phone).
 - Open findings from suite runs are listed in [testing](docs/dev/testing.md).
+- Mesh wpad check compares package + upstream release, not the `-rN` revision (snapshot r7 vs stable r9 now match); a different release says "update firmware first", no dead-end button.
 - wpad swap no longer dead-ends when the installed build left the feed: rollback uses the feed's build of the same package (apk exact fetch now fails its file check so the fallback runs).
 - Simple mode: Link by Wi-Fi card (auto wpad swap) now shown under the VLAN wizard.
 - Minor findings from the 2026-12-09 lab runs: plain review text, one Activity row per change, Expert-only hints, WireGuard peer cards, mesh members done; Services S3/S5/S6, release picker grouping, VLAN and rollout leftovers open.

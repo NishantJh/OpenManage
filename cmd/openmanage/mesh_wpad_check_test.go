@@ -88,6 +88,18 @@ func TestMeshWpadCheck(t *testing.T) {
 			wantMsgSub: "Upstairs has wpad-mesh-mbedtls 2025.02.1",
 		},
 		{
+			name: "same upstream different packaging revision is ready",
+			nodes: []nodePackages{
+				meshNode("a", "Router", "wpad-mesh-openssl", "2025.08.26~ca266cc2-r7"),
+				meshNode("b", "AP", "wpad-mesh-openssl", "2025.08.26~ca266cc2-r9"),
+			},
+			wantReady:  true,
+			wantStates: []string{"ok", "ok"},
+			wantTarget: "wpad-mesh-openssl",
+			wantBuild:  "2025.08.26~ca266cc2",
+			wantMsgSub: "All mesh nodes run wpad-mesh-openssl 2025.08.26~ca266cc2.",
+		},
+		{
 			name: "mixed SSL libraries auto-pick wolfssl on a tie",
 			nodes: []nodePackages{
 				meshNode("a", "Living room", "wpad-mesh-mbedtls", "2025.01.1"),

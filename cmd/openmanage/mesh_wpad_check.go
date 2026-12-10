@@ -2,11 +2,22 @@ package main
 
 import (
 	"context"
+	"regexp"
 	"sort"
 	"strings"
 )
 
-// OB6a: every node that joins a mesh must run the same full wpad-mesh-* build, name and version.
+// pkgRevision matches the packaging revision at the end of a version: apk "-r7", opkg "-7".
+var pkgRevision = regexp.MustCompile(`-r?\d+$`)
+
+// wpadUpstream drops the packaging revision. Snapshot (-r7) and stable (-r9) builds of the
+// same hostapd release differ only there and speak the same 802.11s/SAE protocol; a different
+// upstream release or SSL library is what can break the mesh data path.
+func wpadUpstream(ver string) string {
+	return pkgRevision.ReplaceAllString(strings.TrimSpace(ver), "")
+}
+
+// OB6a: every node that joins a mesh must run the same full wpad-mesh-* flavour and upstream hostapd release; the packaging revision may differ.
 // Mixed wpad builds broke the SAE data path in the lab (2026-11-21). This is a read-only check
 // over the stored package bucket: no device is contacted and nothing is installed.
 
@@ -69,7 +80,7 @@ func meshTargetFor(pkg string) string {
 }
 
 // meshWpadCheck classifies every node in two passes and requires at least two nodes running
-// the exact same wpad-mesh-* build (name and version). When nodes disagree on SSL library it
+// the same wpad-mesh-* flavour and upstream hostapd release (the -rN packaging revision may differ). When nodes disagree on SSL library it
 // picks one itself (majority, then tlsLibraries order): simple users are never asked.
 func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 	out := meshWpadResult{Nodes: []meshWpadNode{}}
@@ -96,7 +107,7 @@ func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 			tlsSeen[lib]++
 		}
 		if meshWpadFull[pkg] {
-			k := buildKey{pkg: pkg, ver: ver}
+			k := buildKey{pkg: pkg, ver: wpadUpstream(ver)}
 			if fullCounts[k] == 0 {
 				fullOrder = append(fullOrder, k)
 			}
@@ -157,12 +168,12 @@ func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 			node.Detail = pkg + " " + ver + " is not a full mesh build"
 		default:
 			allUnknown = false
-			if pkg == reference && ver == referenceVersion {
+			if pkg == reference && wpadUpstream(ver) == referenceVersion {
 				node.State = "ok"
 				node.Detail = pkg + " " + ver
 			} else {
 				node.State = "mixed_build"
-				node.Detail = pkg + " " + ver + ", others run " + reference + " " + referenceVersion
+				node.Detail = pkg + " " + ver + ", others run " + reference + " " + referenceVersion + "; update this device's firmware to match"
 			}
 		}
 		out.Nodes = append(out.Nodes, node)
@@ -222,6 +233,12 @@ func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 		return out
 	}
 	out.Message = lead + " " + strings.Join(parts, "; ") + "."
+	for _, n := range out.Nodes {
+		if n.State == "mixed_build" {
+			out.Message += " Wi-Fi package builds that differ only in the -rN revision are fine; a different release needs a firmware update on that device first."
+			break
+		}
+	}
 	return out
 }
 

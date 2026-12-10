@@ -86,6 +86,31 @@ export default function Gallery() {
               }}
               onUpgrade={() => {}}
             />
+            <MeshWpadCard
+              view={{
+                ready: false,
+                message:
+                  "Every mesh access point must run the same full mesh Wi-Fi package. Router has wpad-mesh-openssl 2025.08.26~ca266cc2-r7; AP has wpad-mesh-openssl 2025.09.10~ab12cd34-r1. Wi-Fi package builds that differ only in the -rN revision are fine; a different release needs a firmware update on that device first.",
+                target: "wpad-mesh-openssl",
+                target_build: "2025.08.26~ca266cc2",
+                nodes: [
+                  {
+                    device_id: "a",
+                    name: "Router",
+                    state: "ok",
+                    detail: "wpad-mesh-openssl 2025.08.26~ca266cc2-r7",
+                  },
+                  {
+                    device_id: "b",
+                    name: "AP",
+                    state: "mixed_build",
+                    detail:
+                      "wpad-mesh-openssl 2025.09.10~ab12cd34-r1, others run wpad-mesh-openssl 2025.08.26~ca266cc2; update this device's firmware to match",
+                  },
+                ],
+              }}
+              onUpgrade={() => {}}
+            />
           </div>
         </Section>
         <Section title="Illustration">
