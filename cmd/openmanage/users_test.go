@@ -149,6 +149,7 @@ func TestChangeOwnPasswordRotatesSessionAndInvalidatesOldCookie(t *testing.T) {
 	// New session cookie must work without re-login.
 	newCheck := httptest.NewRequest(http.MethodGet, "/api/me", nil)
 	newCheck.AddCookie(&http.Cookie{Name: "om_session", Value: newSession})
+	newCheck.AddCookie(&http.Cookie{Name: "om_csrf", Value: newCSRF})
 	newRec := httptest.NewRecorder()
 	a.authMiddleware(http.HandlerFunc(a.me)).ServeHTTP(newRec, newCheck)
 	if newRec.Code != http.StatusOK {

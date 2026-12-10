@@ -75,10 +75,8 @@ func TestParseLocatePrevious(t *testing.T) {
 func TestLocateDeviceClaimsDirectOpAndReleasesOnError(t *testing.T) {
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
-	devID := ids["Router"]
-	if _, err := a.db.Exec(ctx, `UPDATE devices SET capabilities_json='{"locate_led":"green:status"}' WHERE id=$1`, devID); err != nil {
-		t.Fatal(err)
-	}
+	devID := ids["AP1"]
+	a.ingestBoardFacts(ctx, ingestSourcePoll, devID, boardLayout{Known: true, SwitchKind: "none", LEDs: []boardLED{{Name: "green:status", Role: "running", Trigger: "default-on"}}})
 	// Hold a locate claim and verify a second locate returns 409 Conflict.
 	release, busy, err := claimDirectOp(ctx, a.db, devID, "locate")
 	if err != nil || busy != "" {

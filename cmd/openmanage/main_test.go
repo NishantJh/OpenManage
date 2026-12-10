@@ -208,7 +208,7 @@ func TestValidateDatabasePassword(t *testing.T) {
 }
 
 func TestListHandlersPropagateQueryErrors(t *testing.T) {
-	a, _ := newWifiTestApp(t)
+	a, ids := newWifiTestApp(t)
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
 
@@ -222,6 +222,7 @@ func TestListHandlersPropagateQueryErrors(t *testing.T) {
 	} {
 		t.Run(tc.name+"/ok", func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			req.SetPathValue("id", ids["AP1"])
 			req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: "admin"}))
 			rec := httptest.NewRecorder()
 			tc.handler.ServeHTTP(rec, req)
@@ -231,6 +232,7 @@ func TestListHandlersPropagateQueryErrors(t *testing.T) {
 		})
 		t.Run(tc.name+"/canceled", func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, tc.path, nil).WithContext(canceled)
+			req.SetPathValue("id", ids["AP1"])
 			req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: "admin"}))
 			rec := httptest.NewRecorder()
 			tc.handler.ServeHTTP(rec, req)

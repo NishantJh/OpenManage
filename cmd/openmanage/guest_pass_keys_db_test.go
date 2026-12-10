@@ -248,7 +248,7 @@ func TestGuestPassExpiryOfflineDeviceDoesNotStarveOthers(t *testing.T) {
 func TestBackfillGuestPassChatIDHashes(t *testing.T) {
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
-	router := ids["Router"]
+	router := ids["AP1"]
 	var id string
 	if err := a.db.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&id); err != nil {
 		t.Fatal(err)
