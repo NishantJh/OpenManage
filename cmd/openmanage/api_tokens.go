@@ -68,6 +68,7 @@ func apiTokenMayRead(method, path string) bool {
 
 // tokenUser resolves a Bearer token to a read-only user and the token id, or false.
 // The first use after an idle hour is audited with the client address; busy tokens are not logged per request.
+// The rate limit protects handlers, not this lookup, so its map keys stay limited to real token ids.
 func (a *app) tokenUser(r *http.Request) (authUser, string, bool) {
 	h := r.Header.Get("Authorization")
 	if !strings.HasPrefix(h, "Bearer "+apiTokenPrefix) {
@@ -76,19 +77,26 @@ func (a *app) tokenUser(r *http.Request) (authUser, string, bool) {
 	tok := strings.TrimPrefix(h, "Bearer ")
 	var u authUser
 	var id string
-	var last *time.Time
-	err := a.db.QueryRow(r.Context(), `SELECT t.id::text,u.id::text,u.username,t.last_used_at FROM api_tokens t JOIN users u ON u.id=t.user_id
-		WHERE t.token_hash=$1 AND t.revoked_at IS NULL AND t.expires_at>NOW() AND u.disabled_at IS NULL`, tokenHash(tok)).Scan(&id, &u.ID, &u.Username, &last)
+	err := a.db.QueryRow(r.Context(), `SELECT t.id::text,u.id::text,u.username FROM api_tokens t JOIN users u ON u.id=t.user_id
+		WHERE t.token_hash=$1 AND t.revoked_at IS NULL AND t.expires_at>NOW() AND u.disabled_at IS NULL`, tokenHash(tok)).Scan(&id, &u.ID, &u.Username)
 	if err != nil {
 		return authUser{}, "", false
 	}
 	ip := requestClientIP(r)
-	if last == nil || time.Since(*last) > time.Hour {
-		_ = a.inTx(r.Context(), func(tx pgx.Tx) error {
-			return insertAuditEvent(r.Context(), tx, u.ID, "api_token.use", "api_token", id, map[string]string{"ip": ip})
-		})
-	}
-	_, _ = a.db.Exec(r.Context(), `UPDATE api_tokens SET last_used_at=NOW(),last_used_ip=$2 WHERE id=$1 AND (last_used_at IS NULL OR last_used_at<NOW()-INTERVAL '1 minute')`, id, ip)
+	// One atomic claim: only the request that moves last_used_at past an idle hour writes the audit row.
+	_ = a.inTx(r.Context(), func(tx pgx.Tx) error {
+		var claimed string
+		err := tx.QueryRow(r.Context(), `UPDATE api_tokens SET last_used_at=NOW(),last_used_ip=$2
+			WHERE id=$1 AND (last_used_at IS NULL OR last_used_at<NOW()-INTERVAL '1 hour') RETURNING id::text`, id, ip).Scan(&claimed)
+		if err == pgx.ErrNoRows {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return insertAuditEvent(r.Context(), tx, u.ID, "api_token.use", "api_token", id, map[string]string{"ip": ip})
+	})
+	_, _ = a.db.Exec(r.Context(), `UPDATE api_tokens SET last_used_at=NOW(),last_used_ip=$2 WHERE id=$1 AND last_used_at<NOW()-INTERVAL '1 minute'`, id, ip)
 	u.Role = roleReadonly
 	return u, id, true
 }
