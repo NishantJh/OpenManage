@@ -28,6 +28,8 @@ func DHCPField(section, option string) (Field, bool) {
 			f = BoolField(key, "Rebind protection", "dhcp", section, option, RiskDisruptive, "Reject upstream DNS answers that point into the local network.")
 		case "server":
 			f = ListField(key, "Upstream DNS servers", "dhcp", section, option, RiskDisruptive, "One server per line, optionally with /domain/.", ValidUpstreamDNSServer)
+		case "logqueries":
+			f = BoolField(key, "Log DNS lookups", "dhcp", section, option, RiskSafe, "Write every DNS lookup to the device log (kept in memory, lost on reboot). Live connections uses it to show website names. The log shows which sites your devices visit.")
 		case "cachesize":
 			f = IntField(key, "DNS cache size", "dhcp", section, option, 0, 1000000, RiskSafe, "Number of DNS answers dnsmasq caches.")
 		default:

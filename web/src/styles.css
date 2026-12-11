@@ -6390,6 +6390,18 @@ td:nth-child(4) {
   color: var(--text);
   overflow-wrap: anywhere;
 }
+.live-flow-dst {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.live-flow-dst-name {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.live-flow-dst code {
+  font-size: var(--fs-label);
+}
 .live-flow-device-ip {
   font-size: var(--fs-label);
   color: var(--muted);
