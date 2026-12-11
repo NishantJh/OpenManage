@@ -52,6 +52,28 @@ const kindLabel: Record<string, string> = {
   port: "Port",
 };
 
+// A device's headline Downloaded/Uploaded. Interfaces overlap (a bridge counts its ports, and a
+// Wi-Fi radio's traffic also crosses the uplink), so adding every row counts the same bytes two
+// or three times. Use what the device carries once: the Internet port on a router, else the port
+// set as its uplink, else the busiest non-bridge interface.
+export function deviceTraffic(rows: UsageInterface[]): { rx: number; tx: number } {
+  const sum = (list: UsageInterface[]) => ({
+    rx: list.reduce((s, r) => s + r.rx_bytes, 0),
+    tx: list.reduce((s, r) => s + r.tx_bytes, 0),
+  });
+  const wan = rows.filter((r) => r.kind === "wan");
+  if (wan.length) return sum(wan);
+  const local = rows[0]?.uplink_local_port;
+  const uplink = local ? rows.filter((r) => r.name === local) : [];
+  if (uplink.length) return sum(uplink);
+  const rest = rows.filter((r) => r.kind !== "bridge");
+  if (!rest.length) return { rx: 0, tx: 0 };
+  const busiest = rest.reduce((a, b) =>
+    b.rx_bytes + b.tx_bytes > a.rx_bytes + a.tx_bytes ? b : a,
+  );
+  return sum([busiest]);
+}
+
 type SortDir = "asc" | "desc";
 type SortState<K extends string> = { key: K; dir: SortDir };
 type PortKey = "device" | "port" | "type" | "connected" | "down" | "up" | "total";
@@ -308,8 +330,7 @@ function DeviceUsageCard({
 }) {
   const physical = physicalPorts(rows);
   const portCount = rows[0]?.port_count ?? 0;
-  const rx = rows.reduce((s, r) => s + r.rx_bytes, 0),
-    tx = rows.reduce((s, r) => s + r.tx_bytes, 0);
+  const { rx, tx } = deviceTraffic(rows);
   const clientKeys = new Set(rows.flatMap((r) => (r.clients ?? []).map((c) => c.mac_hint))).size;
   // Built once so the span and its hover title show the same full text.
   const meta = [
@@ -550,7 +571,10 @@ export default function Usage({
     .sort((a, b) => (a.rows[0]?.device_name ?? "").localeCompare(b.rows[0]?.device_name ?? ""));
   const fleetPeak = Math.max(
     1,
-    ...cards.map((c) => c.rows.reduce((s, r) => s + r.rx_bytes + r.tx_bytes, 0)),
+    ...cards.map((c) => {
+      const t = deviceTraffic(c.rows);
+      return t.rx + t.tx;
+    }),
   );
   const openMap = (id: string) => navigate("/floor-plan?device=" + encodeURIComponent(id));
   const openWiring = (id: string) => navigate("/devices/" + encodeURIComponent(id));

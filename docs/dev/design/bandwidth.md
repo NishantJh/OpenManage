@@ -71,3 +71,4 @@ Usage collection, per-device totals, WAN totals, live connections and the rules 
 - Destination names: router DNS log (`logread`, dnsmasq query logging, read-only) first, else capped PTR of the public IP (`rdns.publicName`, 16 per page, 1 s each). Never enables logging.
 - Device totals: Live connections device detail shows 24 h totals from `usage_device_hourly` (nlbwmon), matched by MAC via `clientIPs`; nil when none.
 - DNS logging: card shows hint + link to DHCP and DNS settings when `dnslog 0`; catalog field `dhcp.dnsmasq.logqueries` (Log DNS lookups) is the toggle.
+- Device card headline = `deviceTraffic` (WAN, else uplink port, else busiest non-bridge row); never the sum of overlapping rows.
