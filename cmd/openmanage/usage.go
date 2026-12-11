@@ -517,7 +517,8 @@ func (a *app) loadUsageView(ctx context.Context, hours int) (usageView, error) {
 		// Counters are the device's own view: rx is what the port received. On the WAN that is
 		// Internet download. On every other port (LAN, Wi-Fi AP, bridge, mesh) rx is what clients
 		// sent, so it is upload and tx is download. Swap so every row reads from the client side.
-		if !isWAN {
+		// The port a device's uplink is set on faces upstream, so it reads like the WAN.
+		if !isWAN && !(uplinkLocalPort != "" && uplinkLocalPort == iface) {
 			p.RX, p.TX = p.TX, p.RX
 		}
 		cur.RX += p.RX
