@@ -25,7 +25,7 @@ const (
 	usageFlowsMaxDevice = 50
 	usageFlowsTopRows   = 10
 	usageFlowsCacheTTL  = 10 * time.Second
-	usageFlowsMaxDNS    = 3000
+	usageFlowsMaxDNS    = 1000
 )
 
 // connectionTableOperation prints the accounting flag, then one `flow` line per valid
@@ -56,14 +56,15 @@ var connectionTableOperation = withFlowsOutput(withTimeout(usageFlowsTimeout, re
 		`printf "flow %s %s %s %d %d %d %d\n", R[i], S[i], D[i], P[i], U[i], W[i], O[i] } `+
 		`printf "total %d\n", total }' "$f"; `+
 		// Names the clients looked up, when dnsmasq query logging is on: "reply|cached NAME is IP".
-		// Read-only; on a device without logread or logging it prints nothing.
+		// An address that answered for two different names is left out (the log does not say which
+		// client asked), names are capped at 100 characters and 1000 lines, so the output stays far
+		// under the SSH cap. Read-only; on a device without logread or logging it prints nothing.
 		`echo "dnslog $(uci -q get dhcp.@dnsmasq[0].logqueries 2>/dev/null || echo 0)"; `+
 		`logread 2>/dev/null | tail -n 4000 | awk '/dnsmasq\[/ && ($0 ~ / reply / || $0 ~ / cached /) { `+
-		`for (i=1;i<NF;i++) if ($i=="reply" || $i=="cached") { n=$(i+1); if ($(i+2)=="is" && n!="" && ($(i+3) ~ /^[0-9.]+$/ || $(i+3) ~ /^[0-9a-fA-F]*:[0-9a-fA-F:]+$/)) N[$(i+3)]=n } } `+
-		`END { for (ip in N) print "dns " ip " " N[ip] }' | head -n `+strconv.Itoa(usageFlowsMaxDNS))))
+		`for (i=1;i<NF;i++) if ($i=="reply" || $i=="cached") { n=$(i+1); if ($(i+2)=="is" && n!="" && length(n)<=100 && ($(i+3) ~ /^[0-9.]+$/ || $(i+3) ~ /^[0-9a-fA-F]*:[0-9a-fA-F:]+$/)) { ip=$(i+3); if ((ip in N) && N[ip]!=n) A[ip]=1; N[ip]=n } } } `+
+		`END { for (ip in N) if (!(ip in A)) print "dns " ip " " N[ip] }' | head -n `+strconv.Itoa(usageFlowsMaxDNS))))
 
-// parseDNSNames reads the "dns IP NAME" lines: the website name a client last looked up for an
-// address. Names must look like host names; anything else is dropped.
+// parseDNSLogOn reads the "dnslog 0|1" line: whether dnsmasq query logging is on.
 func parseDNSLogOn(output string) bool {
 	for _, line := range strings.Split(output, "\n") {
 		if f := strings.Fields(line); len(f) == 2 && f[0] == "dnslog" {
@@ -73,6 +74,8 @@ func parseDNSLogOn(output string) bool {
 	return false
 }
 
+// parseDNSNames reads the "dns IP NAME" lines: the website name a client looked up for an
+// address. Names must look like host names; anything else is dropped.
 func parseDNSNames(output string) map[string]string {
 	out := map[string]string{}
 	for _, line := range strings.Split(output, "\n") {
