@@ -571,7 +571,10 @@ export default function Usage({
     .sort((a, b) => (a.rows[0]?.device_name ?? "").localeCompare(b.rows[0]?.device_name ?? ""));
   const fleetPeak = Math.max(
     1,
-    ...cards.map((c) => c.rows.reduce((s, r) => s + r.rx_bytes + r.tx_bytes, 0)),
+    ...cards.map((c) => {
+      const t = deviceTraffic(c.rows);
+      return t.rx + t.tx;
+    }),
   );
   const openMap = (id: string) => navigate("/floor-plan?device=" + encodeURIComponent(id));
   const openWiring = (id: string) => navigate("/devices/" + encodeURIComponent(id));
