@@ -207,7 +207,7 @@ Scope: rooms, walls, doors, floors, reach estimate, AP readings. User page: [fea
 
 ## 24. Security and accounts
 
-Scope: sign-in, two-step login, read-only API tokens, roles, audit, first-run setup. User page: [features/security.md](docs/features/security.md).
+Scope: sign-in, two-step login, read-only API tokens (rate limit, last-used address, use audit), roles, audit, first-run setup. MCP server for agents: later, read-only first. User page: [features/security.md](docs/features/security.md).
 
 - Status: Built.
 - Open: suite C minor items (see [testing](docs/dev/testing.md)).

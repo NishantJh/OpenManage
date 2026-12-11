@@ -10,7 +10,7 @@ Every route is under `/api`. Each route is listed once, with its role and its ma
 - Login sets an HttpOnly session cookie that expires after 12 hours. State-changing requests need the CSRF token.
 - Roles are **admin**, **operator** and **read-only**. A route marked "Admin" is administrator-only. Other routes state which roles they allow.
 - An expired or missing session returns `401`. The web UI then shows a session-expired message.
-- Read-only API tokens (`Authorization: Bearer omt_...`) may only read an allowlist of paths. They never see secrets, backups, users, RADIUS or audit data.
+- Read-only API tokens (`Authorization: Bearer omt_...`) may only read an allowlist of paths. They never see secrets, backups, users, RADIUS or audit data. Each token is limited to 120 requests a minute (`429` with `Retry-After`). The list returns `last_used_ip`. The first use after an idle hour is audited as `api_token.use`.
 - Passwords and secrets are never returned by a read route. Where a route returns one once, the response has `Cache-Control: no-store`.
 
 ## Health and sessions
