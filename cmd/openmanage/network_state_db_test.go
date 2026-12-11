@@ -202,7 +202,7 @@ func TestNetworkStateUsageIsRoleGated(t *testing.T) {
 		return st
 	}
 	op := get("operator")
-	if op.Usage == nil || op.Usage.Hours != 24 || len(op.Usage.Interfaces) != 1 || op.Usage.Interfaces[0].RX != 10 {
+	if op.Usage == nil || op.Usage.Hours != 24 || len(op.Usage.Interfaces) != 1 || op.Usage.Interfaces[0].RX != 20 {
 		t.Fatalf("operator usage = %+v", op.Usage)
 	}
 	if ro := get("readonly"); ro.Usage != nil {

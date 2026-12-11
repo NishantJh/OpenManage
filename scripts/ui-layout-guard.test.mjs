@@ -149,6 +149,14 @@ test("(m) an interactive target under 44 px fires at 390; a 48 px one stays quie
   assert.deepEqual(clean, []);
 });
 
+test("(r) a table clipped by its box fires; one that scrolls stays quiet", async () => {
+  const table = `<table style="width:600px"><tr><td>wide</td></tr></table>`;
+  const bad = await findingsOf(browser, `<div style="width:300px;overflow:hidden">${table}</div>`, { width: 390 });
+  assert.ok(bad.some((f) => f.startsWith("table clipped")), bad.join("; "));
+  const clean = await findingsOf(browser, `<div style="width:300px;overflow-x:auto">${table}</div>`, { width: 390 });
+  assert.ok(!clean.some((f) => f.startsWith("table clipped")), clean.join("; "));
+});
+
 test("(n) the page h1 must name the sidebar item", async () => {
   const bad = await findingsOf(browser, `<h1>Something else entirely</h1>`, {
     title: "Fixture page",

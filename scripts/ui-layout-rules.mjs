@@ -247,6 +247,18 @@ export function inspect(expectedTitle) {
       if (lists[i].contains(lists[j]) || lists[j].contains(lists[i])) continue;
       out.push(`two tab rows: ${label(lists[i])} and ${label(lists[j])}`);
     }
+  // (r) a table wider than its box must scroll sideways, not be clipped: the nearest ancestor
+  // that is narrower than the table needs overflow-x auto/scroll.
+  for (const tb of document.querySelectorAll("table")) {
+    if (!vis(tb)) continue;
+    const tw = tb.getBoundingClientRect().width;
+    for (let p = tb.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (p.getBoundingClientRect().width >= tw - 1) continue;
+      const ox = getComputedStyle(p).overflowX;
+      if (ox !== "auto" && ox !== "scroll") out.push(`table clipped, no sideways scroll: ${label(tb)} in ${label(p)}`);
+      break;
+    }
+  }
   // (m) phone touch rule: interactive targets are at least 44x44 at phone widths. Inline text
   // links inside a sentence are the standard WCAG exception; an input inside its <label>
   // taps as the whole label, so the label is the target; skip links are keyboard-first
