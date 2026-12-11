@@ -735,7 +735,10 @@ func (j *upgradeJob) stageOnDevice(ctx context.Context, image []byte, imageHash 
 	if err == nil {
 		a.ingestManifest(ctx, ingestSourceRefresh, j.deviceID, m)
 	}
-	if err != nil || int64(m.MemAvailableKB)*1024 < int64(len(image))+upgradeRAMMargin {
+	if err != nil || m.MemAvailableKB == 0 {
+		return "", "could not read the device's free memory"
+	}
+	if int64(m.MemAvailableKB)*1024 < int64(len(image))+upgradeRAMMargin {
 		return "", memoryShortfall(int64(m.MemAvailableKB)*1024, int64(len(image)))
 	}
 	// Clear anything an earlier attempt left, or a local process squatting on the name;
