@@ -514,6 +514,12 @@ func (a *app) loadUsageView(ctx context.Context, hours int) (usageView, error) {
 				PortCount: portCount, UplinkKind: uplinkKind, UplinkName: uplinkName, UplinkPort: uplinkPort, LocalPort: uplinkLocalPort, Label: label, Series: []usagePoint{}, Clients: []portClientView{}})
 			cur = &out.Interfaces[len(out.Interfaces)-1]
 		}
+		// Counters are the device's own view: rx is what the port received. On the WAN that is
+		// Internet download. On every other port (LAN, Wi-Fi AP, bridge, mesh) rx is what clients
+		// sent, so it is upload and tx is download. Swap so every row reads from the client side.
+		if !isWAN {
+			p.RX, p.TX = p.TX, p.RX
+		}
 		cur.RX += p.RX
 		cur.TX += p.TX
 		cur.Series = append(cur.Series, p)

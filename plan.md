@@ -129,7 +129,7 @@ Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. 
 
 Scope: usage tracking, live connections. User pages: [features/usage.md](docs/features/usage.md), [features/live-connections.md](docs/features/live-connections.md).
 
-- Status: Built usage tracking (B0 code). Open: B0 on OpenWrt 24.10, B2a. B3a and B3b live connections built (L5 passed).
+- Status: Built usage tracking (B0 code). Non-WAN port down/up swapped to client view (fix/usage-direction). Open: B0 on OpenWrt 24.10, B2a. B3a and B3b live connections built (L5 passed).
 - Design: [design/bandwidth.md](docs/dev/design/bandwidth.md).
 
 ## 14. Central settings

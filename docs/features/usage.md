@@ -12,7 +12,7 @@ See the traffic per interface, per device and per Wi-Fi client. OpenManage colle
 
 1. Turn on usage tracking for the router.
 2. Open **Usage**. The numbers appear after the next few readings, about every 5 minutes.
-3. Read the traffic by interface, by device or by Wi-Fi client.
+3. Read the traffic by interface, by device or by Wi-Fi client. Downloaded and Uploaded are always from the clients' side, so a Wi-Fi or LAN port shows what its devices downloaded and uploaded. On a narrow screen a wide table scrolls sideways.
 
 ## Safety and limits
 

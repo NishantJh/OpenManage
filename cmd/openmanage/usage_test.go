@@ -291,3 +291,36 @@ func TestParseWANPhysAndOffload(t *testing.T) {
 		t.Fatal("bad offload line accepted")
 	}
 }
+
+// Non-WAN ports count from the device's side (rx = sent by clients), so the API swaps them.
+func TestUsageNonWANPortSwapsDirection(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	id := ids["AP1"]
+	t0 := time.Now().UTC().Add(-30 * time.Minute)
+	for i, c := range []ifaceCounter{{"br-lan", 1000, 500}, {"br-lan", 1600, 700}} {
+		tx0, err := a.db.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := applyUsage(ctx, tx0, id, "eth1", []ifaceCounter{c}, nil, t0.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx0.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	view, err := a.loadUsageView(ctx, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range view.Interfaces {
+		if i.Name == "br-lan" {
+			if i.RX != 200 || i.TX != 600 {
+				t.Fatalf("down=%d up=%d, want 200/600", i.RX, i.TX)
+			}
+			return
+		}
+	}
+	t.Fatal("br-lan missing")
+}

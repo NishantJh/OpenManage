@@ -1131,6 +1131,12 @@ nav a.active svg {
   overflow: hidden;
 }
 
+/* A wide table inside a card scrolls sideways instead of being clipped (needs the higher
+   specificity: .table-card above loads later than the narrow-screen .table-scroll rule). */
+.table-card.table-scroll {
+  overflow-x: auto;
+}
+
 .table-meta {
   min-height: 50px;
   color: var(--muted);
