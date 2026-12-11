@@ -116,7 +116,7 @@ Each rule is part of its slice's "done when".
 - P3 (L9): changes that open SSH or the web page to the internet are refused or typed-name gated.
 - P4 (L22): logs Admin-only by default; a setting opens them to Operator. Scrubbed.
 - P5 (L23): Operator may run diagnostics. Rate limited, target audited, arguments checked.
-- P10 to P12: API tokens hashed and scoped; first-run setup only while no admin exists; UI preferences use an allow-list.
+- P10 to P12: API tokens hashed and scoped (120 requests a minute per token, in-memory window; last address kept in `api_tokens.last_used_ip`; first use after an idle hour audited as `api_token.use`); first-run setup only while no admin exists; UI preferences use an allow-list.
 
 ### 5.8 Device HTTPS certificate (L11)
 

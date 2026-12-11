@@ -1024,7 +1024,12 @@ func (a *app) authMiddleware(next http.Handler) http.Handler {
 		}
 		cookie, err := r.Cookie("om_session")
 		if err != nil || cookie.Value == "" {
-			if tu, ok := a.tokenUser(r); ok && apiTokenMayRead(r.Method, r.URL.Path) {
+			if tu, tid, ok := a.tokenUser(r); ok && apiTokenMayRead(r.Method, r.URL.Path) {
+				if !apiTokenAllow(tid, time.Now()) {
+					w.Header().Set("Retry-After", "60")
+					writeError(w, http.StatusTooManyRequests, "too many requests; slow down")
+					return
+				}
 				ctx := context.WithValue(r.Context(), userContextKey, tu)
 				ctx = context.WithValue(ctx, tokenAuthContextKey, true)
 				next.ServeHTTP(w, r.WithContext(ctx))
