@@ -33,6 +33,9 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
   const [view, setView] = useState<MeshView | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  // busyAction names the run that is in flight, so the Link and Undo buttons keep their own
+  // labels instead of both showing "Applying SAE mesh…".
+  const [busyAction, setBusyAction] = useState<"" | "apply" | "undo">("");
   const [error, setError] = useState("");
   const [selectedIDs, setSelectedIDs] = useState<string[]>([]);
   const [meshID, setMeshID] = useState("om-mesh");
@@ -108,6 +111,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
 
   async function applyMesh() {
     setBusy(true);
+    setBusyAction("apply");
     setError("");
     setResult(null);
     // A new run replaces the old result, so the previous "link was undone" callout must go.
@@ -140,14 +144,19 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
       setError(e instanceof Error ? e.message : "Could not apply wireless mesh");
     } finally {
       setBusy(false);
+      setBusyAction("");
     }
   }
 
   async function undoMesh() {
     if (!view) return;
     setBusy(true);
+    setBusyAction("undo");
     setError("");
     setUndoResult(null);
+    // Clear the old success text at once: the undo is running, so the page must not keep
+    // showing "Wireless mesh linked…" while the devices are being restored.
+    setResult(null);
     try {
       const res = await apiJSON<MeshUndoResponse>(
         "/api/network/mesh/undo",
@@ -159,13 +168,17 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
         },
         "Could not undo the Wi-Fi link",
       );
+      // The API returns after every device is verified, so show the result now and stop the
+      // busy label before the slower readiness refresh.
       setUndoResult(res);
-      setResult(null);
+      setBusy(false);
+      setBusyAction("");
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not undo the Wi-Fi link");
     } finally {
       setBusy(false);
+      setBusyAction("");
     }
   }
 
@@ -390,11 +403,11 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
               <div className="tools">
                 <Button
                   variant="primary"
-                  busy={busy}
-                  disabled={!check.ok || busy}
+                  busy={busyAction === "apply"}
+                  disabled={!check.ok || busy || loading}
                   onClick={() => void applyMesh()}
                 >
-                  {busy ? "Applying SAE mesh…" : "Link access points"}
+                  {busyAction === "apply" ? "Applying SAE mesh…" : "Link access points"}
                 </Button>
                 {!check.ok && <small className="muted">{check.reason}</small>}
               </div>
@@ -409,11 +422,11 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
               </p>
               <div className="tools">
                 <Button
-                  busy={busy}
-                  disabled={busy || !cableConnected || !ackDisconnect}
+                  busy={busyAction === "undo"}
+                  disabled={busy || loading || !cableConnected || !ackDisconnect}
                   onClick={() => void undoMesh()}
                 >
-                  Undo Wi-Fi link
+                  {busyAction === "undo" ? "Undoing Wi-Fi link…" : "Undo Wi-Fi link"}
                 </Button>
               </div>
             </div>
