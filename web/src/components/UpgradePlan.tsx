@@ -247,6 +247,11 @@ export default function UpgradePlan({
                 {releaseWarning(releases, version, current)}
               </Callout>
             )}
+            {enabled && canPlan && releases.length > 0 && !plan && !busy && (
+              <p className="empty-line">
+                Choose a release above to see what the update keeps, renames or leaves out.
+              </p>
+            )}
             {busy && !plan && <p className="empty-line">Asking the build server…</p>}
             {plan && (
               <>

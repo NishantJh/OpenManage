@@ -14,6 +14,16 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+func TestMemoryShortfallNamesFreeAndNeeded(t *testing.T) {
+	t.Parallel()
+	msg := memoryShortfall(24*1<<20, 9*1<<20)
+	for _, want := range []string{"24.0 MB free", "25.0 MB", "9.0 MB image", "16.0 MB safety margin", "Reboot"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("memoryShortfall lacks %q: %s", want, msg)
+		}
+	}
+}
+
 func TestUpgradePathProblem(t *testing.T) {
 	branches := []string{"23.05", "24.10", "25.12"}
 	for name, tc := range map[string]struct {

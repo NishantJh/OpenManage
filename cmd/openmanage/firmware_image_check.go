@@ -62,11 +62,13 @@ func checkBuiltImage(pre firmwareManifest, plan firmwarePlan, built map[string]s
 	for name := range built {
 		have[name] = true
 		have[abiFree(name)] = true
+		have[abiVersionFree(name)] = true
 	}
 	installed := make(map[string]bool, len(pre.Packages)*2)
 	for _, p := range pre.Packages {
 		installed[p.Name] = true
 		installed[abiFree(p.Name)] = true
+		installed[abiVersionFree(p.Name)] = true
 	}
 	builtAny := func(match func(string) bool) bool {
 		for name := range built {
@@ -128,7 +130,7 @@ func checkBuiltImage(pre firmwareManifest, plan firmwarePlan, built map[string]s
 	var lostModules, lostDrivers []string
 	for _, p := range pre.Packages {
 		n := p.Name
-		if !strings.HasPrefix(n, "kmod-") || have[n] || have[abiFree(n)] || (renamed[n] != "" && have[renamed[n]]) {
+		if !strings.HasPrefix(n, "kmod-") || have[n] || have[abiFree(n)] || have[abiVersionFree(n)] || (renamed[n] != "" && have[renamed[n]]) {
 			continue
 		}
 		if isWifiDriver(n) {
@@ -158,7 +160,7 @@ func checkBuiltImage(pre firmwareManifest, plan firmwarePlan, built map[string]s
 	for _, r := range plan.Renamed {
 		// Only a rename that really happened accounts for the old name; a wpad variant
 		// change can lose features (802.11r/v), so it still warns.
-		if (have[r.To] || have[abiFree(r.To)]) && !isWpad(r.From) {
+		if (have[r.To] || have[abiFree(r.To)] || have[abiVersionFree(r.To)]) && !isWpad(r.From) {
 			announced[r.From] = true
 		}
 	}
@@ -166,7 +168,7 @@ func checkBuiltImage(pre firmwareManifest, plan firmwarePlan, built map[string]s
 	for _, p := range pre.Packages {
 		n := p.Name
 		switch {
-		case have[n] || have[abiFree(n)] || announced[n]:
+		case have[n] || have[abiFree(n)] || have[abiVersionFree(n)] || announced[n]:
 		case strings.HasPrefix(n, "lib"), strings.HasPrefix(n, "kmod-"), isPackageManager(n), baseCritical[n]:
 			// Libraries change names between releases; the others are covered above.
 		default:

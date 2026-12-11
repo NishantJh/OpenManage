@@ -80,6 +80,18 @@ func TestCheckBuiltImageAcceptsEquivalents(t *testing.T) {
 	}
 }
 
+func TestCheckBuiltImageAcceptsABIVersionRename(t *testing.T) {
+	t.Parallel()
+	// A same-release reinstall renames libgcc1 -> libgcc and jansson4 -> jansson. The old
+	// names are not losses when the base name is in the image.
+	pre := firmwareManifest{Packages: pkgs(append(fullDevice, "libgcc1", "jansson4")...)}
+	built := manifestOf(append(fullDevice, "libgcc", "jansson")...)
+	blockers, warnings := checkBuiltImage(pre, firmwarePlan{}, built)
+	if len(blockers) != 0 || len(warnings) != 0 {
+		t.Fatalf("blockers=%v warnings=%v", blockers, warnings)
+	}
+}
+
 func TestCheckBuiltImageWarnsOnOtherLossAndSkipsAnnounced(t *testing.T) {
 	t.Parallel()
 	pre := firmwareManifest{Packages: pkgs(append(fullDevice, "watchcat", "owut", "luci-theme-fluent", "ethtool")...)}

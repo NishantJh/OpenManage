@@ -92,6 +92,22 @@ func TestPlanPackages(t *testing.T) {
 	}
 }
 
+func TestPlanPackagesABIVersionRename(t *testing.T) {
+	t.Parallel()
+	// A same-release reinstall lists libgcc1/jansson4, but the feed names them libgcc/jansson.
+	// They are kept under the feed name, not reported as unavailable.
+	m := firmwareManifest{UserInstalled: []string{"libgcc1", "jansson4"}}
+	available := map[string]bool{"libgcc": true, "jansson": true}
+	var plan firmwarePlan
+	planPackages(m, map[string]bool{}, available, nil, 0, 0, &plan)
+	if !slices.Equal(plan.Kept, []string{"libgcc", "jansson"}) {
+		t.Fatalf("kept = %v", plan.Kept)
+	}
+	if len(plan.Unavailable) != 0 {
+		t.Fatalf("unavailable = %v", plan.Unavailable)
+	}
+}
+
 // fakeASU serves the ASU and upstream JSON the plan reads, in the shapes the ASU
 // server (asu/main.py, asu/util.py) and owut use.
 func fakeASU(t *testing.T) (*httptest.Server, *atomic.Int32) {
