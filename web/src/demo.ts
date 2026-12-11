@@ -6439,8 +6439,16 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           created_at: ago(4000),
           expires_at: now(),
           last_used_at: ago(3),
+          last_used_ip: "192.168.1.50",
         },
-        { id: "t2", name: "Grafana", created_at: ago(900), expires_at: now(), last_used_at: null },
+        {
+          id: "t2",
+          name: "Grafana",
+          created_at: ago(900),
+          expires_at: now(),
+          last_used_at: null,
+          last_used_ip: null,
+        },
       ],
     ];
   }
