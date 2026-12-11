@@ -42,10 +42,11 @@ func diffAgainstStock(m firmwareManifest, stock []string) (added, removed []stri
 	for _, p := range m.Packages {
 		installed[p.Name] = true
 		installed[abiFree(p.Name)] = true
+		installed[abiVersionFree(p.Name)] = true
 	}
 	added, removed = []string{}, []string{}
 	for _, name := range m.UserInstalled {
-		if !inStock[name] && !inStock[abiFree(name)] {
+		if !inStock[name] && !inStock[abiFree(name)] && !inStock[abiVersionFree(name)] {
 			added = append(added, name)
 		}
 	}

@@ -11,7 +11,7 @@ Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its
 
 ## How to use it
 
-1. Open the upgrade plan. It shows the package differences, so you see what will change.
+1. Open the upgrade plan. Choose the release in the list at the top of the card. It shows the package differences, so you see what will change.
 2. OpenManage prepares the image, checks its hash, and takes a backup. The backup is pinned.
 3. To flash, type the device name in the confirm step. Nothing is flashed until you do.
 4. For a rollout, the first device is a canary. It upgrades alone, and you check it. After that, at most two devices upgrade at once.
@@ -19,12 +19,10 @@ Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its
 ## Safety and limits
 
 - The pre-flash backup holds your configuration. OpenManage can restore it over SSH while the device is reachable. It does not restore firmware.
-<<<<<<< HEAD
-- Official builds come from an external build server. Turn it on in a device's **Firmware** tab first. Until then, the package lists come from the device's own image copy.
-=======
-- Official builds come from an external build server. Turn it on in **Updates > Extra packages** first. In Expert mode, the same card has a **Build server address** field for a self-hosted server. Until then, the package lists come from the device's own image copy.
->>>>>>> origin/main
+- Official builds come from an external build server. Turn it on in a device's **Firmware** tab first. In Expert mode, the same card has a **Build server address** field for a self-hosted server. Until then, the package lists come from the device's own image copy.
 - OpenManage cannot recover a device that has been bricked. Keep a recovery method for your hardware, such as a serial console or your router's recovery mode, before you upgrade.
+- If the device has too little free memory, the plan says how much is free and how much the flash needs, and suggests a reboot or stopping optional services.
+- A same-release reinstall can rename a library (`libgcc1` to `libgcc`, `jansson4` to `jansson`). The plan and the after-flash check treat that as a rename, not a lost package, and a version bump alone is not a change.
 
 Design notes: ../dev/design/firmware.md
 - The release list on **Updates** puts the installed release first, then final releases, release candidates and snapshots, each named. Choosing the same release, an older one or a non-final one shows a warning.

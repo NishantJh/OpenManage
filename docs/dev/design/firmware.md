@@ -34,13 +34,13 @@ Firmware upgrade, staged rollout, device config backup, package sources, package
 ### Flash and verify design
 
 - Inventory (`firmware_inventory`): user-installed packages (opkg status or apk world), removed defaults compared with `/rom`, custom feed lines (credentials stripped), extroot detection. Newest 20 kept.
-- Plan (`GET /api/devices/{id}/firmware-plan`): every release the build server offers, with blockers (extroot, no board name, no image, apk back to opkg) and warnings (same release, downgrade, snapshot, RC, new branch, opkg to apk, packages missing from feeds).
-- Preparing (`firmware_upgrades`, one open job per device): build on the server, download and hash-check the image, check RAM, pin a backup, stage in `/tmp/.om-firmware`, run `sysupgrade -T`. Ready jobs expire after 30 minutes.
+- Plan (`GET /api/devices/{id}/firmware-plan`): every release the build server offers, with blockers (extroot, no board name, no image, apk back to opkg) and warnings (same release, downgrade, snapshot, RC, new branch, opkg to apk, packages missing from feeds). An ABI-version rename (`libgcc1` to `libgcc`, `jansson4` to `jansson`) is kept under the feed name, not reported as missing.
+- Preparing (`firmware_upgrades`, one open job per device): build on the server, download and hash-check the image, check RAM, pin a backup, stage in `/tmp/.om-firmware`, run `sysupgrade -T`. A RAM shortfall names the free memory, the image size and the margin, and suggests a reboot or stopping optional services. Ready jobs expire after 30 minutes.
 - Flashing: re-checks the live device (boot id, digests, hash, `sysupgrade -T`), then one detached `sysupgrade` command.
-- Verifying: polls up to 10 minutes. After restart it checks host key, release, board, health, expected packages and config drift (review only). Outcomes: `done`, `done_with_warnings`, `needs_attention`.
+- Verifying: polls up to 10 minutes. After restart it checks host key, release, board, health, expected packages and config drift (review only). The package diff compares installed names, so a same-release version bump is not a removal. Outcomes: `done`, `done_with_warnings`, `needs_attention`.
 - Rollout resume (`POST /api/firmware/rollouts/{id}/resume`, admin): refused while a device is mid-job, needs attention, or was stopped after a flash may have been sent.
 - Restart test: `scripts/openwrt-vm-flash-test.sh` (manual workflow, QEMU x86-64). Not a hardware test.
-- Build image check: the ASU manifest is compared with the device inventory. Blocks on a missing package manager, dropbear, core packages, uhttpd or LuCI, wpad or hostapd, or any kmod. Other losses are warnings.
+- Build image check: the ASU manifest is compared with the device inventory. Blocks on a missing package manager, dropbear, core packages, uhttpd or LuCI, wpad or hostapd, or any kmod. Other losses are warnings. An ABI-version rename counts as present when the base name is in the image.
 
 ### Device config backup (Phase 0)
 

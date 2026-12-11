@@ -595,6 +595,9 @@ func planPackages(m firmwareManifest, defaults map[string]bool, available map[st
 		if m := abiSuffixPattern.FindStringSubmatch(name); m != nil && available[m[1]] {
 			return m[1], true
 		}
+		if base := abiVersionFree(name); base != name && available[base] {
+			return base, true
+		}
 		return "", false
 	}
 	requested := map[string]bool{}

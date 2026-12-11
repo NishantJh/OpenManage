@@ -260,6 +260,40 @@ func TestWebUICheckAndPackageDiff(t *testing.T) {
 	}
 }
 
+func TestPackageDiffSameReleaseKeepsInstalledPackages(t *testing.T) {
+	t.Parallel()
+	// A same-release reinstall can drop a package from the world set while it stays
+	// installed. It is not a removal, and a version bump is not a change.
+	before := firmwareManifest{
+		World:    []string{"dnsmasq", "iwinfo", "luci", "hostapd-utils"},
+		Packages: []firmwarePackage{{Name: "dnsmasq", Version: "2.90-r2"}, {Name: "iwinfo", Version: "1"}, {Name: "luci", Version: "1"}, {Name: "hostapd-utils", Version: "r7"}},
+	}
+	after := firmwareManifest{
+		World:    []string{},
+		Packages: []firmwarePackage{{Name: "dnsmasq", Version: "2.90-r4"}, {Name: "iwinfo", Version: "2"}, {Name: "luci", Version: "2"}, {Name: "hostapd-utils", Version: "r9"}},
+	}
+	if c := packageDiffCheck(before, after, firmwarePlan{}); c.Status != "ok" {
+		t.Fatalf("same-release version bumps must not warn: %+v", c)
+	}
+}
+
+func TestABIVersionFree(t *testing.T) {
+	t.Parallel()
+	cases := map[string]string{
+		"libgcc1":  "libgcc",
+		"jansson4": "jansson",
+		"dnsmasq":  "dnsmasq",
+		"libfoo2":  "libfoo",
+		"openssl3": "openssl",
+		"123":      "123",
+	}
+	for in, want := range cases {
+		if got := abiVersionFree(in); got != want {
+			t.Errorf("abiVersionFree(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestRecoveryNamesIncludesNotIncludedAndRemoved(t *testing.T) {
 	before := firmwareManifest{World: []string{"luci", "tcpdump", "theme"}, Packages: []firmwarePackage{{Name: "luci"}, {Name: "tcpdump"}, {Name: "theme"}}}
 	after := firmwareManifest{World: []string{"luci"}, Packages: []firmwarePackage{{Name: "luci"}}}
