@@ -7533,9 +7533,13 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         connections: 42,
         up_bytes: noAcct ? 0 : 84_000_000,
         down_bytes: noAcct ? 0 : 1_120_000_000,
+        total_down_bytes: noAcct ? undefined : 6_400_000_000,
+        total_up_bytes: noAcct ? undefined : 410_000_000,
+        total_hours: 24,
         top: [
           {
             dst: "151.101.1.69",
+            dst_name: "www.reddit.com",
             port: 443,
             proto: "tcp",
             service: "HTTPS",
@@ -7545,6 +7549,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           },
           {
             dst: "140.82.121.4",
+            dst_name: "github.com",
             port: 22,
             proto: "tcp",
             service: "SSH",

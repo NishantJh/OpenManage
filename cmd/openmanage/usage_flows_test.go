@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -91,7 +92,7 @@ func TestBuildUsageFlowsNamesAndCaps(t *testing.T) {
 		rows = append(rows, usageFlowRow{Proto: "tcp", Src: "192.168.1.50", Dst: "1.1.1.1", DPort: 443, Up: int64(i + 1), Down: int64(i + 1)})
 	}
 	rows = append(rows, usageFlowRow{Proto: "udp", Src: "192.168.1.99", Dst: "8.8.8.8", DPort: 53, Up: 1, Down: 1})
-	view := a.buildUsageFlows(rows, 99, true, time.Now())
+	view := a.buildUsageFlows(context.Background(), rows, 99, true, time.Now(), nil)
 	if !view.Available || !view.Accounting || view.TotalConnections != 99 {
 		t.Fatalf("view = %#v", view)
 	}
@@ -183,5 +184,42 @@ func TestUsageFlowsRoutesAreDarkWhileLocked(t *testing.T) {
 		if strings.Contains(p, "/api/usage/flows") {
 			t.Fatalf("locked gate registered %s", p)
 		}
+	}
+}
+
+func TestParseDNSNames(t *testing.T) {
+	got := parseDNSNames("dns 93.184.216.34 www.Example.com.\ndns 2606:4700::1 cdn.x.net\ndns 1.2.3.4 bad name\ndns bogus a.com\ndns 5.6.7.8 -evil.com\ntotal 3")
+	if len(got) != 2 || got["93.184.216.34"] != "www.example.com" || got["2606:4700::1"] != "cdn.x.net" {
+		t.Fatalf("%v", got)
+	}
+}
+
+func TestNameDestinationsPrefersRouterDNSLogThenPTR(t *testing.T) {
+	a := &app{}
+	calls := 0
+	a.rdns.lookup = func(_ context.Context, ip string) ([]string, error) {
+		calls++
+		if ip == "8.8.8.8" {
+			return []string{"dns.google."}, nil
+		}
+		return nil, errors.New("none")
+	}
+	devs := []usageFlowDevice{{Top: []usageFlowTop{{Dst: "93.184.216.34"}, {Dst: "8.8.8.8"}, {Dst: "192.168.1.9"}, {Dst: "1.1.1.1"}}}}
+	a.nameDestinations(context.Background(), devs, map[string]string{"93.184.216.34": "www.example.com"})
+	top := devs[0].Top
+	if top[0].DstName != "www.example.com" || top[1].DstName != "dns.google" || top[2].DstName != "" || top[3].DstName != "" {
+		t.Fatalf("%+v", top)
+	}
+	if calls != 2 {
+		t.Fatalf("lookups = %d, want 2 (log hit and private skipped)", calls)
+	}
+}
+
+func TestFillDeviceTotalsWithoutDBLeavesNil(t *testing.T) {
+	a := &app{}
+	devs := []usageFlowDevice{{IP: "192.168.1.5"}}
+	a.fillDeviceTotals(context.Background(), devs)
+	if devs[0].TotalDown != nil || devs[0].TotalUp != nil {
+		t.Fatalf("%+v", devs[0])
 	}
 }

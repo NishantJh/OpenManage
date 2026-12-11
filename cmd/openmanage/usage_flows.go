@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,6 +25,7 @@ const (
 	usageFlowsMaxDevice = 50
 	usageFlowsTopRows   = 10
 	usageFlowsCacheTTL  = 10 * time.Second
+	usageFlowsMaxDNS    = 3000
 )
 
 // connectionTableOperation prints the accounting flag, then one `flow` line per valid
@@ -52,7 +54,33 @@ var connectionTableOperation = withFlowsOutput(withTimeout(usageFlowsTimeout, re
 		`tw=W[i];W[i]=W[best];W[best]=tw; to=O[i];O[i]=O[best];O[best]=to; `+
 		`tr=R[i];R[i]=R[best];R[best]=tr } `+
 		`printf "flow %s %s %s %d %d %d %d\n", R[i], S[i], D[i], P[i], U[i], W[i], O[i] } `+
-		`printf "total %d\n", total }' "$f"`)))
+		`printf "total %d\n", total }' "$f"; `+
+		// Names the clients looked up, when dnsmasq query logging is on: "reply|cached NAME is IP".
+		// Read-only; on a device without logread or logging it prints nothing.
+		`logread 2>/dev/null | tail -n 4000 | awk '/dnsmasq\[/ && ($0 ~ / reply / || $0 ~ / cached /) { `+
+		`for (i=1;i<NF;i++) if ($i=="reply" || $i=="cached") { n=$(i+1); if ($(i+2)=="is" && n!="" && ($(i+3) ~ /^[0-9.]+$/ || $(i+3) ~ /^[0-9a-fA-F]*:[0-9a-fA-F:]+$/)) N[$(i+3)]=n } } `+
+		`END { for (ip in N) print "dns " ip " " N[ip] }' | head -n `+strconv.Itoa(usageFlowsMaxDNS))))
+
+// parseDNSNames reads the "dns IP NAME" lines: the website name a client last looked up for an
+// address. Names must look like host names; anything else is dropped.
+func parseDNSNames(output string) map[string]string {
+	out := map[string]string{}
+	for _, line := range strings.Split(output, "\n") {
+		f := strings.Fields(line)
+		if len(f) != 3 || f[0] != "dns" {
+			continue
+		}
+		ip := net.ParseIP(f[1])
+		name := strings.ToLower(strings.TrimSuffix(f[2], "."))
+		if ip == nil || len(name) > 253 || !dnsNamePattern.MatchString(name) {
+			continue
+		}
+		out[ip.String()] = name
+	}
+	return out
+}
+
+var dnsNamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$`)
 
 func withFlowsOutput(op operation) operation {
 	op.OutputLimit = usageFlowsOutputCap
@@ -148,7 +176,10 @@ func usageFlowServiceName(port int) string {
 }
 
 type usageFlowTop struct {
-	Dst       string `json:"dst"`
+	Dst string `json:"dst"`
+	// DstName is the website or host name for Dst: a name a client looked up (router DNS
+	// log), a home device name, or a reverse-DNS name. Empty when none is known.
+	DstName   string `json:"dst_name,omitempty"`
 	Port      int    `json:"port"`
 	Proto     string `json:"proto"`
 	Service   string `json:"service,omitempty"`
@@ -158,12 +189,18 @@ type usageFlowTop struct {
 }
 
 type usageFlowDevice struct {
-	Name        string         `json:"name"`
-	IP          string         `json:"ip"`
-	Connections int            `json:"connections"`
-	Up          int64          `json:"up_bytes"`
-	Down        int64          `json:"down_bytes"`
-	Top         []usageFlowTop `json:"top"`
+	Name        string `json:"name"`
+	IP          string `json:"ip"`
+	Connections int    `json:"connections"`
+	Up          int64  `json:"up_bytes"`
+	Down        int64  `json:"down_bytes"`
+	// TotalUp and TotalDown are the device's full usage over the last TotalHours, from the
+	// stored per-device totals (nlbwmon). Nil when none are stored for it, so the page never
+	// shows a zero for "unknown".
+	TotalUp    *int64         `json:"total_up_bytes,omitempty"`
+	TotalDown  *int64         `json:"total_down_bytes,omitempty"`
+	TotalHours int            `json:"total_hours,omitempty"`
+	Top        []usageFlowTop `json:"top"`
 }
 
 type usageFlowsView struct {
@@ -200,7 +237,7 @@ func (c *usageFlowsCache) set(deviceID string, view usageFlowsView, now time.Tim
 
 // buildUsageFlows groups the rows by source address and names each device from the
 // in-memory lease and neighbour caches. An unknown address keeps its IP as the name.
-func (a *app) buildUsageFlows(rows []usageFlowRow, total int, accounting bool, readAt time.Time) usageFlowsView {
+func (a *app) buildUsageFlows(ctx context.Context, rows []usageFlowRow, total int, accounting bool, readAt time.Time, dns map[string]string) usageFlowsView {
 	ipName := map[string]string{}
 	for mac, ip := range a.clientIPs.all() {
 		if name := a.leaseNames.lookup(mac); name != "" {
@@ -222,7 +259,7 @@ func (a *app) buildUsageFlows(rows []usageFlowRow, total int, accounting bool, r
 		d.Up += row.Up
 		d.Down += row.Down
 		d.Top = append(d.Top, usageFlowTop{Dst: row.Dst, Port: row.DPort, Proto: row.Proto,
-			Service: usageFlowServiceName(row.DPort), Up: row.Up, Down: row.Down, Offloaded: row.Offloaded})
+			DstName: ipName[row.Dst], Service: usageFlowServiceName(row.DPort), Up: row.Up, Down: row.Down, Offloaded: row.Offloaded})
 	}
 	out := usageFlowsView{Available: true, Accounting: accounting, TotalConnections: total,
 		ReadAt: readAt, Devices: make([]usageFlowDevice, 0, len(byIP))}
@@ -235,6 +272,8 @@ func (a *app) buildUsageFlows(rows []usageFlowRow, total int, accounting bool, r
 		}
 		out.Devices = append(out.Devices, *d)
 	}
+	a.nameDestinations(ctx, out.Devices, dns)
+	a.fillDeviceTotals(ctx, out.Devices)
 	sort.SliceStable(out.Devices, func(i, j int) bool {
 		return out.Devices[i].Up+out.Devices[i].Down > out.Devices[j].Up+out.Devices[j].Down
 	})
@@ -291,7 +330,7 @@ func (a *app) getUsageFlows(w http.ResponseWriter, r *http.Request) {
 	available, accounting, total, rows := parseConnectionTable(output)
 	view := usageFlowsView{Available: available, Accounting: accounting, Devices: []usageFlowDevice{}}
 	if available {
-		view = a.buildUsageFlows(rows, total, accounting, now)
+		view = a.buildUsageFlows(r.Context(), rows, total, accounting, now, parseDNSNames(output))
 	}
 	a.flowsCache.set(deviceID, view, now)
 	a.auditUsageFlows(r, deviceID, view)
@@ -311,4 +350,80 @@ func (a *app) auditUsageFlows(r *http.Request, deviceID string, view usageFlowsV
 		return
 	}
 	_ = tx.Commit(r.Context())
+}
+
+// nameDestinations fills DstName on the rows that will be shown. The router's DNS log wins
+// because it holds the name the client asked for; a reverse (PTR) lookup is the fallback, for
+// at most rdnsMaxPerPoll addresses within a short budget, so the page never waits on DNS.
+func (a *app) nameDestinations(parent context.Context, devices []usageFlowDevice, dns map[string]string) {
+	ctx, cancel := context.WithTimeout(parent, rdnsPollBudget)
+	defer cancel()
+	lookups := 0
+	for di := range devices {
+		for ti := range devices[di].Top {
+			t := &devices[di].Top[ti]
+			if name := dns[t.Dst]; name != "" {
+				t.DstName = name
+				continue
+			}
+			if t.DstName != "" || lookups >= rdnsMaxPerPoll || ctx.Err() != nil {
+				continue
+			}
+			name, fresh := a.rdns.publicName(ctx, t.Dst)
+			t.DstName = name
+			if fresh {
+				lookups++
+			}
+		}
+	}
+}
+
+const usageFlowTotalHours = 24
+
+// fillDeviceTotals adds each device's stored usage for the last day, so the card shows more than
+// the bytes of connections open right now. Devices are matched by MAC through the in-memory
+// address cache; a device with no stored usage keeps nil totals.
+func (a *app) fillDeviceTotals(ctx context.Context, devices []usageFlowDevice) {
+	if a.db == nil || len(devices) == 0 {
+		return
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		return
+	}
+	idByIP := map[string][]byte{}
+	for mac, ip := range a.clientIPs.all() {
+		idByIP[ip] = clientKey(key, mac)
+	}
+	var keys [][]byte
+	for _, d := range devices {
+		if k := idByIP[d.IP]; k != nil {
+			keys = append(keys, k)
+		}
+	}
+	if len(keys) == 0 {
+		return
+	}
+	rows, err := a.db.Query(ctx, `SELECT client_key, SUM(down_bytes)::bigint, SUM(up_bytes)::bigint FROM usage_device_hourly
+		WHERE hour >= date_trunc('hour', NOW()) - ($2::int - 1) * INTERVAL '1 hour' AND client_key = ANY($1::bytea[])
+		GROUP BY client_key`, keys, usageFlowTotalHours)
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	type tot struct{ down, up int64 }
+	byKey := map[string]tot{}
+	for rows.Next() {
+		var k []byte
+		var t tot
+		if rows.Scan(&k, &t.down, &t.up) == nil {
+			byKey[string(k)] = t
+		}
+	}
+	for i := range devices {
+		if t, ok := byKey[string(idByIP[devices[i].IP])]; ok {
+			down, up := t.down, t.up
+			devices[i].TotalDown, devices[i].TotalUp, devices[i].TotalHours = &down, &up, usageFlowTotalHours
+		}
+	}
 }

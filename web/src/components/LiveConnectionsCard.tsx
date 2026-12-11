@@ -295,6 +295,13 @@ function LiveConnectionsBody({
 
               {isOpen && (
                 <div className="live-flow-device-detail">
+                  {dev.total_down_bytes !== undefined && dev.total_up_bytes !== undefined && (
+                    <p className="live-flow-day-total num">
+                      Last {dev.total_hours ?? 24} hours, all traffic: Down{" "}
+                      {bytesText(Math.max(0, dev.total_down_bytes))} · Up{" "}
+                      {bytesText(Math.max(0, dev.total_up_bytes))}
+                    </p>
+                  )}
                   {top.length === 0 ? (
                     <p className="muted">No destination rows for this device.</p>
                   ) : (
@@ -318,7 +325,16 @@ function LiveConnectionsBody({
                           {top.map((t, ti) => (
                             <tr key={`${t.dst}-${t.port}-${t.proto}-${ti}`}>
                               <td data-label="Destination">
-                                <code>{t.dst}</code>
+                                {t.dst_name ? (
+                                  <span className="live-flow-dst">
+                                    <span className="live-flow-dst-name" title={t.dst_name}>
+                                      {t.dst_name}
+                                    </span>
+                                    <code className="muted">{t.dst}</code>
+                                  </span>
+                                ) : (
+                                  <code>{t.dst}</code>
+                                )}
                               </td>
                               <td data-label="Service">{formatFlowService(t)}</td>
                               <td data-label="Protocol">
