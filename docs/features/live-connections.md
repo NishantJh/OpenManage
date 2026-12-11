@@ -25,7 +25,7 @@ Design notes: ../dev/design/bandwidth.md
 
 ## Website names
 
-Each destination shows a name above its address when one is known. The name comes from the device's DNS log (what a device asked for, needs dnsmasq query logging on the router), or else from a reverse lookup of the address, which often gives a hosting name. Devices that use their own DNS or DNS over HTTPS show the address only. OpenManage never turns logging on by itself.
+Each destination shows a name above its address when one is known. The name comes from the device's DNS log (what a device asked for, needs dnsmasq query logging on the router), or else from a reverse lookup of the address, which often gives a hosting name. Devices that use their own DNS or DNS over HTTPS show the address only. OpenManage never turns logging on by itself. When it is off, the card says so and links to **DHCP and DNS** in the device settings, where **Log DNS lookups** turns it on. The log holds the sites your devices visit, in the device's memory only.
 
 ## Device totals
 

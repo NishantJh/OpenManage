@@ -223,3 +223,9 @@ func TestFillDeviceTotalsWithoutDBLeavesNil(t *testing.T) {
 		t.Fatalf("%+v", devs[0])
 	}
 }
+
+func TestParseDNSLogOn(t *testing.T) {
+	if !parseDNSLogOn("acct 1\ndnslog 1\n") || parseDNSLogOn("dnslog 0\n") || parseDNSLogOn("acct 1\n") {
+		t.Fatal("dnslog flag")
+	}
+}

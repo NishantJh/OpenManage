@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Activity, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
+import { navigate } from "../nav";
 import { readDevicesNow } from "../stateRefresh";
 import type { Device, Role, UsageFlowsView } from "../types";
 import { bytesText } from "./ui/format";
@@ -248,6 +249,22 @@ function LiveConnectionsBody({
           Byte accounting is off on this router; only connection counts are shown. Install nlbwmon
           on the main router for sizes.
         </Callout>
+      )}
+
+      {data.router_id && data.dns_log === false && (
+        <p className="live-flow-offload-note muted">
+          Website names need DNS logging on the device, which is off.{" "}
+          <a
+            href={"/settings/" + encodeURIComponent(data.router_id) + "?page=dhcp"}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              navigate("/settings/" + encodeURIComponent(data.router_id ?? "") + "?page=dhcp");
+            }}
+          >
+            Open DHCP and DNS settings
+          </a>
+        </p>
       )}
 
       {showOffloadNote && (

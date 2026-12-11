@@ -7683,6 +7683,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         total_connections: 65,
         read_at: ago(1),
         devices: baseDevices,
+        router_id: "d1",
+        dns_log: demoHas("dns-log"),
       } satisfies T.UsageFlowsView,
     ];
   }

@@ -57,12 +57,22 @@ var connectionTableOperation = withFlowsOutput(withTimeout(usageFlowsTimeout, re
 		`printf "total %d\n", total }' "$f"; `+
 		// Names the clients looked up, when dnsmasq query logging is on: "reply|cached NAME is IP".
 		// Read-only; on a device without logread or logging it prints nothing.
+		`echo "dnslog $(uci -q get dhcp.@dnsmasq[0].logqueries 2>/dev/null || echo 0)"; `+
 		`logread 2>/dev/null | tail -n 4000 | awk '/dnsmasq\[/ && ($0 ~ / reply / || $0 ~ / cached /) { `+
 		`for (i=1;i<NF;i++) if ($i=="reply" || $i=="cached") { n=$(i+1); if ($(i+2)=="is" && n!="" && ($(i+3) ~ /^[0-9.]+$/ || $(i+3) ~ /^[0-9a-fA-F]*:[0-9a-fA-F:]+$/)) N[$(i+3)]=n } } `+
 		`END { for (ip in N) print "dns " ip " " N[ip] }' | head -n `+strconv.Itoa(usageFlowsMaxDNS))))
 
 // parseDNSNames reads the "dns IP NAME" lines: the website name a client last looked up for an
 // address. Names must look like host names; anything else is dropped.
+func parseDNSLogOn(output string) bool {
+	for _, line := range strings.Split(output, "\n") {
+		if f := strings.Fields(line); len(f) == 2 && f[0] == "dnslog" {
+			return f[1] == "1"
+		}
+	}
+	return false
+}
+
 func parseDNSNames(output string) map[string]string {
 	out := map[string]string{}
 	for _, line := range strings.Split(output, "\n") {
@@ -209,6 +219,10 @@ type usageFlowsView struct {
 	TotalConnections int               `json:"total_connections"`
 	ReadAt           time.Time         `json:"read_at"`
 	Devices          []usageFlowDevice `json:"devices"`
+	// RouterID is the device that was read; DNSLog says whether its DNS query logging is on, which
+	// website names need. The page links to the setting when it is off.
+	RouterID string `json:"router_id,omitempty"`
+	DNSLog   bool   `json:"dns_log"`
 }
 
 // usageFlowsCache keeps the last answer in memory for ten seconds. It holds no per-user
@@ -331,6 +345,7 @@ func (a *app) getUsageFlows(w http.ResponseWriter, r *http.Request) {
 	view := usageFlowsView{Available: available, Accounting: accounting, Devices: []usageFlowDevice{}}
 	if available {
 		view = a.buildUsageFlows(r.Context(), rows, total, accounting, now, parseDNSNames(output))
+		view.RouterID, view.DNSLog = deviceID, parseDNSLogOn(output)
 	}
 	a.flowsCache.set(deviceID, view, now)
 	a.auditUsageFlows(r, deviceID, view)

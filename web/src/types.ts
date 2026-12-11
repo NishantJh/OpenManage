@@ -1869,6 +1869,8 @@ export type UsageFlowsView = {
   total_connections: number;
   read_at: string;
   devices: UsageFlowDevice[];
+  router_id?: string;
+  dns_log?: boolean;
 };
 export type ClientUsage = {
   id: string;
