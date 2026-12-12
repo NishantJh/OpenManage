@@ -398,8 +398,29 @@ type reachCrossing struct {
 	dy   float64
 }
 
+// reachMinObliqueCos caps the slant penalty: a ray at more than about 70 degrees from the wall
+// normal pays at most 1/0.35 (about 2.9 times) the table loss.
+const reachMinObliqueCos = 0.35
+
+// obliqueFactor scales a wall's table loss for a ray that crosses it at a slant: the ray goes
+// through more material, so loss / max(cos a, 0.35), where a is the angle between the ray (unit
+// dx, dy) and the wall normal. A perpendicular crossing keeps the table loss exactly.
+func obliqueFactor(dx, dy, wx, wy float64) float64 {
+	length := math.Hypot(wx, wy)
+	if length < 1e-12 {
+		return 1
+	}
+	cosA := math.Abs(dx*wy-dy*wx) / length
+	if cosA >= 1-1e-9 {
+		return 1
+	}
+	return 1 / math.Max(cosA, reachMinObliqueCos)
+}
+
 // wallCrossings lists where the line crosses a wall up to cap, merging collinear walls at the
 // same distance: a shared edge is one wall, and an open door/wall wins over a grazing jamb hit.
+// Each crossing's loss includes the slant penalty (obliqueFactor), so the rays, the grid and the
+// fit all see the same wall loss.
 func wallCrossings(ax, ay, dx, dy float64, walls []reachWall, lt lossTable, cap float64) []reachCrossing {
 	var hits []reachCrossing
 	for _, w := range walls {
@@ -408,6 +429,9 @@ func wallCrossings(ax, ay, dx, dy float64, walls []reachWall, lt lossTable, cap 
 			continue
 		}
 		loss := lt.loss(w.Material)
+		if loss > 0 {
+			loss *= obliqueFactor(dx, dy, w.X2-w.X1, w.Y2-w.Y1)
+		}
 		openDoor := strings.HasPrefix(w.Material, "door:") && loss <= 0
 		hits = append(hits, reachCrossing{d: d, loss: loss, open: openDoor, dx: w.X2 - w.X1, dy: w.Y2 - w.Y1})
 	}
