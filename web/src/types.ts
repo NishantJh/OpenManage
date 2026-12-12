@@ -1966,6 +1966,7 @@ export type NetworkLink = {
   kind: "wired" | "wifi" | "unknown";
   medium?: "cable" | "wifi_backhaul" | "wifi" | string;
   speed_mbps?: number | null;
+  retries_pct?: number | null;
   duplex?: string | null;
   hops?: number | null;
   mac_hint?: string;

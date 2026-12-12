@@ -66,10 +66,10 @@ func computeLinkHops(inputs []vlanDeviceInput, links []networkLink) map[string]i
 // device with no stored link gets an "unknown" row with a plain note. switchNames maps a stored
 // switch id to its name (an unmanaged switch has no device row).
 func topologyLinks(inputs []vlanDeviceInput, links []networkLink, switchNames map[string]string) []vlanTopologyLink {
-	return topologyLinksWithRates(inputs, links, switchNames, nil)
+	return topologyLinksWithRates(inputs, links, switchNames, nil, nil)
 }
 
-func topologyLinksWithRates(inputs []vlanDeviceInput, links []networkLink, switchNames map[string]string, wifiRates map[string]int) []vlanTopologyLink {
+func topologyLinksWithRates(inputs []vlanDeviceInput, links []networkLink, switchNames map[string]string, wifiRates, wifiRetries map[string]int) []vlanTopologyLink {
 	if len(inputs) > vlanMaxDevices {
 		inputs = inputs[:vlanMaxDevices]
 	}
@@ -114,6 +114,10 @@ func topologyLinksWithRates(inputs []vlanDeviceInput, links []networkLink, switc
 			if r := wifiRates[d.ID]; r > 0 {
 				rv := r
 				link.SpeedMbps = &rv
+			}
+			if r := wifiRetries[d.ID]; r > 0 {
+				rv := r
+				link.RetriesPct = &rv
 			}
 		default:
 			link.Kind = "wired"
@@ -163,16 +167,19 @@ func cableLinkSpeed(byID map[string]vlanDeviceInput, child vlanDeviceInput, l ne
 	return 0
 }
 
-// loadWifiBackhaulRates reads the latest stored link_rate_mbps from wifi_signal_hourly for any
-// device whose LAN MAC appears as a Wi-Fi station. Store-only: no new polls or SSH reads.
-func (a *app) loadWifiBackhaulRates(ctx context.Context, inputs []vlanDeviceInput) map[string]int {
+// loadWifiBackhaulRates reads the latest stored link_rate_mbps and retry percentage from
+// wifi_signal_hourly for any device whose LAN MAC appears as a Wi-Fi station. Store-only: no
+// new polls or SSH reads. The retry percentage is tx_retries over tx_packets for the latest
+// hour; a row without counters yields no retry value.
+func (a *app) loadWifiBackhaulRates(ctx context.Context, inputs []vlanDeviceInput) (map[string]int, map[string]int) {
 	rates := map[string]int{}
+	retries := map[string]int{}
 	if len(inputs) == 0 {
-		return rates
+		return rates, retries
 	}
 	key, err := encryptionKey()
 	if err != nil {
-		return rates
+		return rates, retries
 	}
 	byKey := map[string]string{}
 	keys := make([][]byte, 0, len(inputs))
@@ -185,26 +192,34 @@ func (a *app) loadWifiBackhaulRates(ctx context.Context, inputs []vlanDeviceInpu
 		keys = append(keys, ck)
 	}
 	if len(keys) == 0 {
-		return rates
+		return rates, retries
 	}
-	rows, err := a.db.Query(ctx, `SELECT DISTINCT ON (client_key) client_key, link_rate_mbps
+	rows, err := a.db.Query(ctx, `SELECT DISTINCT ON (client_key) client_key, link_rate_mbps, tx_retries, tx_packets
 		FROM wifi_signal_hourly
-		WHERE client_key = ANY($1::bytea[]) AND link_rate_mbps IS NOT NULL AND link_rate_mbps > 0
+		WHERE client_key = ANY($1::bytea[])
 		ORDER BY client_key, hour DESC`, keys)
 	if err != nil {
-		return rates
+		return rates, retries
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var ck []byte
-		var rate int
-		if rows.Scan(&ck, &rate) == nil && rate > 0 {
-			if devID, ok := byKey[string(ck)]; ok {
-				rates[devID] = rate
-			}
+		var rate, txRetries, txPackets *int64
+		if rows.Scan(&ck, &rate, &txRetries, &txPackets) != nil {
+			continue
+		}
+		devID, ok := byKey[string(ck)]
+		if !ok {
+			continue
+		}
+		if rate != nil && *rate > 0 {
+			rates[devID] = int(*rate)
+		}
+		if txRetries != nil && txPackets != nil && *txPackets > 0 {
+			retries[devID] = int(*txRetries * 100 / *txPackets)
 		}
 	}
-	return rates
+	return rates, retries
 }
 
 // loadTopologyLinks reads the stored links, switch names and stored backhaul rates for
@@ -228,6 +243,6 @@ func (a *app) loadTopologyLinks(ctx context.Context, inputs []vlanDeviceInput) [
 			links = nil
 		}
 	}
-	rates := a.loadWifiBackhaulRates(ctx, inputs)
-	return topologyLinksWithRates(inputs, links, names, rates)
+	rates, retries := a.loadWifiBackhaulRates(ctx, inputs)
+	return topologyLinksWithRates(inputs, links, names, rates, retries)
 }

@@ -50,12 +50,9 @@ export function describeLink(fact: LinkFact, simple: boolean): DescribedLink {
       slow = true;
       slowReason = `Wi-Fi retries are ${Math.round(retries)}% (over 15%). Interference or distance may be slowing this link.`;
     }
-  } else if (sp != null && sp < 1000 && (cap == null || cap >= 1000)) {
+  } else if (sp != null && sp < 1000 && cap != null && cap >= 1000) {
     slow = true;
-    slowReason =
-      cap != null
-        ? `Cable is running at ${formatSpeedWords(sp)}, but both ends can do ${formatSpeedWords(cap)}. Check the cable or port.`
-        : `Cable is running at ${formatSpeedWords(sp)} (below 1 Gbit). Check the cable or port.`;
+    slowReason = `Cable is running at ${formatSpeedWords(sp)}, but both ends can do ${formatSpeedWords(cap)}. Check the cable or port.`;
   }
 
   const speedText = formatSpeedWords(sp);

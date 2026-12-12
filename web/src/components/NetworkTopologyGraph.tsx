@@ -691,6 +691,7 @@ export default function NetworkTopologyGraph({
                   medium: topoLink.medium,
                   kind: topoLink.kind,
                   speedMbps: topoLink.speed_mbps,
+                  retriesPct: topoLink.retries_pct,
                   duplex: topoLink.duplex,
                   port: topoLink.port,
                   hops: topoLink.hops,
@@ -698,16 +699,20 @@ export default function NetworkTopologyGraph({
                 simple,
               )
             : null;
-          const edgeCaption = described
-            ? [
-                described.label,
-                !simple && described.port ? described.port : "",
-                described.hopBadge,
-                described.slow ? "Slow" : "",
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : e.label;
+          // A stored link that identifies nothing (kind unknown, no port) must not replace a
+          // legacy caption that does name the uplink or LAN port.
+          const identifies = !!topoLink && (topoLink.kind !== "unknown" || !!topoLink.port);
+          const edgeCaption =
+            described && identifies
+              ? [
+                  described.label,
+                  !simple && described.port ? described.port : "",
+                  described.hopBadge,
+                  described.slow ? "Slow" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : e.label;
           return (
             <g
               key={e.from + "-" + e.to}

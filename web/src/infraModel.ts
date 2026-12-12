@@ -275,6 +275,7 @@ export function buildInfra(input: InfraInput): InfraModel {
       kind: tl?.kind,
       speedMbps,
       capableMbps,
+      retriesPct: tl?.retries_pct ?? null,
       duplex: tl?.duplex ?? null,
       port: l.parent_port || tl?.port,
       hops: tl?.hops ?? null,
