@@ -15,7 +15,9 @@ Keep calls and games smooth when the line is busy. The router shapes traffic so 
 3. Apply. The shaped rate is set to about 90% of the measured speed.
 4. If the router already has a queue section on the wrong interface, the button says **Fix** and the card names the old and new interface. **Check again** reads the router now and reloads the card.
 5. To tune it, use the tuner card. It suggests small rate changes from your speed tests and lag. **Check now** reads the device first, so the rates shown are live. Apply a suggestion yourself, or turn on **Auto**.
-6. To undo a change, use **Undo** in the recent changes list.
+6. **Find best settings** (tuner card, any time): pauses smart queue, measures your real line speed, tries a few limits and shows the best with the lag each one gave. Nothing changes until you press **Apply these limits**. Takes about 10 minutes. The internet pauses for a few seconds, several times; Wi-Fi stays up. If anything fails your old limits come back.
+7. **Night tune** (Auto mode only): tick **Re-tune smart queue every night**, pick a start hour, and OpenManage runs the same test while the line is quiet and keeps the best limits. It skips a busy night or a metered line. See **Past tests** for each result.
+8. To undo a change, use **Undo** in the recent changes list.
 
 ## Safety and limits
 
@@ -23,6 +25,8 @@ Keep calls and games smooth when the line is busy. The router shapes traffic so 
 - Top speed drops a little, about 10%, in exchange for steady latency.
 - The internet pauses for a few seconds when SQM is applied or restarted. Wi-Fi stays connected.
 - **Auto** is off by default. It keeps the rate between 50% and 95% of the best measured speed. It never runs while the device is busy or on a metered line.
+- The speed test runs from the OpenManage host. Find best settings and night tune only work when that host is behind the router being tuned; if the test does not pass through the router, the run stops and your old limits stay.
+- A speed test taken while smart queue is on reads the capped rate. Those results are marked "capped by smart queue" and are never used to set limits; use **Find best settings**.
 - Nothing is installed before the package line is shown and confirmed.
 - Known issue: on some routers, the SQM fields can show "Not on this device" right after an apply. Check the result on the router's page.
 

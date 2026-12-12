@@ -1489,6 +1489,68 @@ let demoSqmTunerState = {
   updated_at: ago(60),
 };
 
+let demoSqmNight = {
+  night_tune: false,
+  night_hour: 3,
+  night_tz: "UTC",
+  running: false,
+  pollsLeft: 0,
+  nextId: 1,
+  runs: [] as T.SqmNightRun[],
+};
+
+function demoNightRun(): T.SqmNightRun {
+  const cands: T.SqmNightCandidate[] = [0.95, 0.9, 0.85].map((f) => ({
+    fraction: f,
+    down_kbps: Math.round(200000 * f),
+    up_kbps: Math.round(40000 * f),
+    down_mbps: 200 * f,
+    idle_ms: 10,
+    loaded_ms: f > 0.92 ? 70 : 16,
+    bloat_ms: f > 0.92 ? 60 : 6,
+  }));
+  return {
+    id: demoSqmNight.nextId++,
+    trigger: "manual",
+    status: "suggested",
+    started_at: now(),
+    finished_at: now(),
+    prior_down_kbps: demoSqmTunerState.currentDownKbps,
+    prior_up_kbps: demoSqmTunerState.currentUpKbps,
+    base_down_mbps: 200,
+    base_up_mbps: 40,
+    base_bloat_ms: 140,
+    chosen_down_kbps: 180000,
+    chosen_up_kbps: 36000,
+    candidates: cands,
+    note: "Fastest rate that keeps lag under load low. Your old settings are back until you apply this.",
+  };
+}
+
+function demoSqmNightState(): T.SqmNightState {
+  if (demoSqmNight.running && --demoSqmNight.pollsLeft <= 0) {
+    demoSqmNight.running = false;
+    demoSqmNight.runs = [
+      demoNightRun(),
+      ...demoSqmNight.runs.map((r) =>
+        r.status === "suggested" ? { ...r, status: "superseded" as const } : r,
+      ),
+    ];
+  }
+  const top = demoSqmNight.runs[0];
+  return {
+    settings: {
+      night_tune: demoSqmNight.night_tune,
+      night_hour: demoSqmNight.night_hour,
+      night_tz: demoSqmNight.night_tz,
+    },
+    mode: demoSqmTunerState.mode,
+    running: demoSqmNight.running,
+    runs: demoSqmNight.runs,
+    suggestion: top && top.status === "suggested" ? top : null,
+  };
+}
+
 function demoSqmTunerResponse(): T.SqmTunerState {
   const minKbps = Math.round(demoSqmTunerState.bestDownKbps * 0.5);
   const maxKbps = Math.round(demoSqmTunerState.bestDownKbps * 0.95);
@@ -3415,6 +3477,70 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       };
       return [200, { mode, scheduled_tests: scheduled }];
     }
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/night$/);
+  if (m) {
+    if (!demoHas("ob5-tuner")) return [404, { error: "Not found" }];
+    if (method === "GET") return [200, demoSqmNightState()];
+    if (method === "PUT") {
+      if (demoSqmTunerState.mode !== "auto" && body?.night_tune) {
+        return [409, { error: "turn Auto on first: the night run changes the rate on its own" }];
+      }
+      if (body?.night_tune && !demoSqmNight.night_tune && !body?.acknowledge_disconnect) {
+        return [400, { error: "tick the confirmation: each night run pauses SQM" }];
+      }
+      demoSqmNight = {
+        ...demoSqmNight,
+        night_tune: Boolean(body?.night_tune),
+        night_hour: Number(body?.night_hour ?? 3),
+        night_tz: String(body?.night_tz ?? "UTC"),
+      };
+      return [
+        200,
+        {
+          night_tune: demoSqmNight.night_tune,
+          night_hour: demoSqmNight.night_hour,
+          night_tz: demoSqmNight.night_tz,
+        },
+      ];
+    }
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/night\/run$/);
+  if (m && method === "POST") {
+    if (!demoHas("ob5-tuner")) return [404, { error: "Not found" }];
+    if (!body?.acknowledge_disconnect) {
+      return [400, { error: "tick the confirmation: the test pauses smart queue" }];
+    }
+    demoSqmNight.running = true;
+    demoSqmNight.pollsLeft = 2;
+    return [202, { run_id: demoSqmNight.nextId, running: true }];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/night\/apply$/);
+  if (m && method === "POST") {
+    if (!demoHas("ob5-tuner")) return [404, { error: "Not found" }];
+    const run = demoSqmNight.runs.find((r) => r.id === Number(body?.run_id));
+    if (!run || run.status !== "suggested") {
+      return [409, { error: "that suggestion is no longer current: run the test again" }];
+    }
+    demoSqmTunerState = {
+      ...demoSqmTunerState,
+      currentDownKbps: run.chosen_down_kbps,
+      currentUpKbps: run.chosen_up_kbps,
+      updated_at: now(),
+    };
+    demoSqmNight.runs = demoSqmNight.runs.map((r) =>
+      r.id === run.id ? { ...r, status: "applied" as const } : r,
+    );
+    demoSettingsCache.delete(m[1]);
+    return [
+      200,
+      {
+        status: "applied",
+        detail: "Applied (demo).",
+        down_kbps: run.chosen_down_kbps,
+        up_kbps: run.chosen_up_kbps,
+      },
+    ];
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/tuner\/run$/);
   if (m && method === "POST") {
