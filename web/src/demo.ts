@@ -1618,6 +1618,61 @@ function demoSqmTunerResponse(): T.SqmTunerState {
 
 const demoSettingsCache = new Map<string, T.DeviceSettings>();
 const demoBatchesCache = new Map<string, T.ConfigChangeBatchRecord[]>();
+let demoLed: {
+  enabled: boolean;
+  group: string;
+  judge: "internet" | "gateway";
+  custom: boolean;
+  mapping: Record<string, T.LedStyle> | null;
+} = { enabled: true, group: "status", judge: "internet", custom: false, mapping: null };
+
+function demoLedView(): T.LedStatus {
+  const preset: Record<string, T.LedStyle> = {
+    ok: { color: "green", pattern: "breathe" },
+    attention: { color: "yellow", pattern: "slow" },
+    tether: { color: "blue", pattern: "breathe" },
+    no_internet: { color: "red", pattern: "slow" },
+    link_down: { color: "red", pattern: "fast" },
+  };
+  const m = demoLed.mapping ?? preset;
+  const info: [string, string, string][] = [
+    ["ok", "All good", "The device reaches its gateway and the internet."],
+    ["attention", "Needs a look", "The device answers but a health check failed."],
+    ["tether", "Phone or modem link", "The internet comes in over a USB or mobile link."],
+    ["no_internet", "No internet", "The device reaches its gateway but not the internet."],
+    ["link_down", "Link down", "The device has no route or cannot reach its gateway."],
+  ];
+  return {
+    available: true,
+    enabled: demoLed.enabled,
+    group: demoLed.group,
+    groups: [
+      {
+        key: "status",
+        leds: ["green:status", "red:status", "blue:status"],
+        colors: ["blue", "green", "red"],
+        can_color: true,
+        can_blink: true,
+        can_breathe: true,
+      },
+    ],
+    judge: demoLed.judge,
+    custom: demoLed.custom,
+    states: info.map(([key, label, help]) => ({
+      key,
+      label,
+      help,
+      color: m[key].color,
+      pattern: m[key].pattern,
+      approx: false,
+      lit: [],
+    })),
+    colors: ["green", "yellow", "red", "blue", "white", "off"],
+    patterns: ["steady", "breathe", "slow", "fast"],
+    current_state: "ok",
+  };
+}
+
 let demoBatchNextId = 1;
 let demoSectionNextId = 3;
 
@@ -5801,7 +5856,10 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     }
   }
   if (p === "/api/feature-gates" && method === "GET")
-    return [200, { vlan2: false, ap_only: demoHas("sweep"), guest_bot_create: true }];
+    return [
+      200,
+      { vlan2: false, ap_only: demoHas("sweep"), guest_bot_create: true, led_status: true },
+    ];
   // ?sweep previews the AP-only ping sweep table (full MAC, maker, known name).
   if (p === "/api/ipam/sweep" && method === "POST")
     return [
@@ -8824,6 +8882,21 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ran_at: now(),
       } satisfies T.DeviceToolResult,
     ];
+  m = p.match(/^\/api\/devices\/([^/]+)\/led-status(\/try)?$/);
+  if (m) {
+    if (m[2] && method === "POST") return [200, { state: body?.state ?? "ok" }];
+    if (method === "PUT") {
+      demoLed = {
+        enabled: !!body?.enabled,
+        group: String(body?.group || "status"),
+        judge: body?.judge === "gateway" ? "gateway" : "internet",
+        custom: !!body?.mapping,
+        mapping: (body?.mapping as Record<string, T.LedStyle> | null) ?? null,
+      };
+      return [200, { status: demoLedView(), restored: true }];
+    }
+    return [200, demoLedView()];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/locate$/);
   if (m && method === "POST")
     return [200, body?.stop ? { led: "status", stopped: true } : { led: "status", seconds: 30 }];

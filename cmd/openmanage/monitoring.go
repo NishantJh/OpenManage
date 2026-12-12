@@ -603,7 +603,9 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 	}
 	cfg := a.readConfigCheck(ctx, session, deviceID)
 	if failures > 0 {
+		a.ledStatusTick(ctx, session, deviceID, "degraded", inv.Layout)
 		return "degraded", strings.TrimSpace(strconv.Itoa(failures) + " read-only health command(s) failed"), inv, cfg
 	}
+	a.ledStatusTick(ctx, session, deviceID, "online", inv.Layout)
 	return "online", "SSH and read-only health checks passed", inv, cfg
 }

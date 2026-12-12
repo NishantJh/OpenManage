@@ -377,6 +377,11 @@
       "section": {}
     }
   },
+  "POST /api/devices/{id}/led-status/try": {
+    "fields": {
+      "state": {}
+    }
+  },
   "POST /api/devices/{id}/locate": {
     "fields": {
       "stop": {}
@@ -1230,6 +1235,16 @@
       "days": {},
       "enabled": {},
       "notify_destination_id": {}
+    }
+  },
+  "PUT /api/devices/{id}/led-status": {
+    "fields": {
+      "enabled": {},
+      "group": {},
+      "judge": {},
+      "mapping": {
+        "open": true
+      }
     }
   },
   "PUT /api/devices/{id}/package-set": {

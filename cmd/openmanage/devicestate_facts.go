@@ -19,6 +19,8 @@ import (
 //
 //	device / device     (key "device")     model, board, release, ... merged from several sources
 //	device / package    (key = name)       version, user_installed, hold
+//	device / light state (key "state")     the status light's judged state (ok, attention, tether,
+//	                                       no_internet, link_down) with gateway and internet reach; volatile
 //	device / resources  (key "resources")  free space and memory; volatile, never a change
 //	wifi   / radio state (key = radio)     up, ssids; volatile, never a change
 //	wifi   / mesh uplink (key "uplink")    gateway port, mesh/WDS peer counts (S4)
@@ -29,6 +31,7 @@ const (
 	entityDevice      = "device"
 	entityPackage     = "package"
 	entityResources   = "resources"
+	entityLightState  = "light state"
 	entityOffload     = "offload"
 	entityRadioUp     = "radio state"
 	entityUsteerSetup = "usteer setup"
@@ -62,7 +65,7 @@ func isConfigRecord(category, entity string) bool { return recordDomain(category
 // volatileRecord marks records that change on every read (free space, link up). They are stored
 // but never produce a change row or move the state version.
 func volatileRecord(category, entity string) bool {
-	return entity == entityLED || entity == entityResources || entity == entityRadioUp || entity == entityHealthDetail || entity == entityUsteerSetup ||
+	return entity == entityLED || entity == entityLightState || entity == entityResources || entity == entityRadioUp || entity == entityHealthDetail || entity == entityUsteerSetup ||
 		entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
 		entity == entityOwnBSSID || entity == entityAPReading || entity == entityNetHealth ||
 		entity == entityStatusRoute || entity == entityStatusConnCount || entity == entityStatusCounter || entity == entityStatusProcessSum || entity == entityStatusService || isTaskEntity(entity) ||

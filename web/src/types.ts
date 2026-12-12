@@ -71,6 +71,38 @@ export type DeviceCapabilities = {
   switch_kind?: string;
   locate_led?: string;
 };
+export type LedStyle = { color: string; pattern: string };
+export type LedStateView = {
+  key: string;
+  label: string;
+  help: string;
+  color: string;
+  pattern: string;
+  approx: boolean;
+  lit: string[];
+};
+export type LedGroupView = {
+  key: string;
+  leds: string[];
+  colors: string[];
+  can_color: boolean;
+  can_blink: boolean;
+  can_breathe: boolean;
+};
+export type LedStatus = {
+  available: boolean;
+  reason?: string;
+  enabled: boolean;
+  group: string;
+  groups: LedGroupView[];
+  judge: "internet" | "gateway";
+  custom: boolean;
+  states: LedStateView[];
+  colors: string[];
+  patterns: string[];
+  current_state?: string;
+  last_applied_at?: string;
+};
 export type DeviceToolResult = {
   tool: string;
   target: string;

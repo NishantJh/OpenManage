@@ -172,7 +172,7 @@ Port forwarding page reads `firewall / port forward` (UCI `firewall.redirect`) f
 ### 9.3 Slices
 
 - **S13 coverage guard** (built). The test from rule 9.2.1. Probes, scans, rDNS, OUI and HA results go to their buckets.
-- **S14 board facts** (built, `board_facts.go`). The poll and Refresh read `/etc/board.json` and `/sys/class/leds`. Stored as `device / board` and `device / led`. `capabilities` derives switch kind, Locate LED and bands. Unsupported fields are hidden with the reason. No hand-made board table.
+- **S14 board facts** (built, `board_facts.go`). The poll and Refresh read `/etc/board.json` and `/sys/class/leds`. Stored as `device / board` and `device / led`. `capabilities` derives switch kind, Locate LED and bands. Unsupported fields are hidden with the reason. No hand-made board table. LED records also keep `max`, `multi`, `can_timer`, `can_pattern` for the status light ([design](design/led-status.md)). `device / light state` (key `state`, volatile) holds the judged state, gateway and internet reach and the default-route driver.
 
 ## 10. Exact place for every fact
 

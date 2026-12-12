@@ -52,6 +52,7 @@ import DeviceRadiosCard from "./DeviceRadiosCard";
 import DeviceSettings from "./DeviceSettings";
 import StatusTab from "./devices/StatusTab";
 import ToolsTab from "./devices/ToolsTab";
+import StatusLightCard from "./devices/StatusLightCard";
 import MaintenanceCard from "./MaintenanceCard";
 import DevicePortsCard from "./DevicePortsCard";
 import WifiPackageUpgrade from "./WifiPackageUpgrade";
@@ -698,6 +699,9 @@ export default function DevicePage({
                 )}
                 {(role === "admin" || role === "operator") && (
                   <DevicePortsCard device={device} role={role} />
+                )}
+                {device.status !== "offline" && (
+                  <StatusLightCard deviceId={device.id} simple={simple} />
                 )}
                 <Card
                   icon={<Users size={16} />}
