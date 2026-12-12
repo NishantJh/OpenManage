@@ -38,7 +38,12 @@ export default function KickClientButton({
         { ban_seconds: 0 },
         "Could not disconnect this device",
       );
-      toast(label + " was disconnected. It may rejoin in a moment.", "ok");
+      toast(
+        label.charAt(0).toUpperCase() +
+          label.slice(1) +
+          " was disconnected. It may rejoin in a moment.",
+        "ok",
+      );
       window.setTimeout(() => void refresh(), 4000);
     } catch (e) {
       toast(e instanceof Error ? e.message : "Could not disconnect this device", "bad");

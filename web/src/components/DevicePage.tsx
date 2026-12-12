@@ -658,7 +658,7 @@ export default function DevicePage({
                           {r.clientId && (
                             <KickClientButton
                               clientId={r.clientId}
-                              label={r.name}
+                              label={r.name === "Unnamed device" ? "this device" : r.name}
                               connected
                               role={role}
                             />
@@ -734,7 +734,7 @@ export default function DevicePage({
                             r.clientId ? (
                               <KickClientButton
                                 clientId={r.clientId}
-                                label={r.name}
+                                label={r.name === "Unnamed device" ? "this device" : r.name}
                                 connected
                                 role={role}
                               />
