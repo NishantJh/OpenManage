@@ -706,6 +706,12 @@ func (a *app) loadSQMState(ctx context.Context, deviceID string) (sqmOfferState,
 			IdleMs: atoi(raw["idle_ms"]), LoadedMs: atoi(raw["loaded_ms"]), Host: raw["host"],
 			Metered: raw["metered"] == "true", Varies: raw["varies"] == "true", Shaped: raw["shaped"] == "true",
 		}
+		// Records written before the shaped marker existed have no field. Treat a missing
+		// marker as shaped, the same as the history reader, so the recommendation the UI
+		// shows is one Apply will accept.
+		if _, ok := raw["shaped"]; !ok {
+			s.Shaped = true
+		}
 		if t, err := time.Parse(time.RFC3339, raw["tested_at"]); err == nil {
 			s.TestedAt = t
 		}

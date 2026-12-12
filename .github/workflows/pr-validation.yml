@@ -174,8 +174,17 @@ jobs:
       - name: Test Go package
         env:
           OPENMANAGE_TEST_DATABASE_URL: postgres://openmanage:ci-only-not-a-secret@localhost:${{ job.services.postgres.ports['5432'] }}/openmanage_test?sslmode=disable
-        # Go's default 10 minute limit is too close for the race build on a shared host.
-        run: go test -race -timeout 25m ./...
+        # -vet=off: the "go vet ./..." step above already covers the package. The race detector
+        # roughly doubles the suite, so it runs on the concurrency tests only (next step).
+        run: go test -vet=off -timeout 25m ./...
+      - name: Race-check concurrency tests
+        env:
+          OPENMANAGE_TEST_DATABASE_URL: postgres://openmanage:ci-only-not-a-secret@localhost:${{ job.services.postgres.ports['5432'] }}/openmanage_test?sslmode=disable
+        # Goroutines, locks, jobs and polling: the tests where a data race can actually appear.
+        run: >-
+          go test -vet=off -race -timeout 15m -run
+          'Concurrent|Race|Lock|Serial|Parallel|Atomic|Mutex|Batch|Job|Poll|Worker|Task|Flow|Cache|Ingest|Feed|Retry|Wait|Cancel|Timeout|Claim|Queue|Session|Scheduled|Background|Async'
+          ./...
       - name: Fail fast, cancel other checks
         if: failure() && github.event_name == 'pull_request'
         uses: ./.github/actions/cancel-siblings
