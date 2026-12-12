@@ -71,6 +71,8 @@ Rules:
 - Network: Wi-Fi, Guest Wi-Fi, Addresses, Connections, Port forwarding (router only).
 - Care: Updates, Activity, Settings.
 
+Planned regroup by task (Internet, Local network, Security, Health & logs): [design/task-hubs.md](design/task-hubs.md). Not built.
+
 **Sizes.** Sidebar 248 px. Icon rail 68 px (`--sidebar-w` in `parts.css`). Expert can fold the sidebar to the rail, saved in `om_rail`. Every user gets the rail from 761 to 1100 px. The code value is 68 px; older text that says 64 px is wrong.
 
 **Phone (760 px and under).** Bottom bar: Home, Devices, Wi-Fi, Map, More. More opens a `BottomSheet` with the other sections. Tables become cards. Targets are 44 px.
