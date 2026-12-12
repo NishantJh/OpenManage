@@ -53,6 +53,7 @@ Words: **Built** = shipped and on. **Open** = built and on, but a lab or real-de
 | 26 | Faster routing | Built NO0-NO3. Planned NO4 (NSS/SFE) |
 | 27 | AP speed test | Built (L16 passed). Open: cabled-pair link word retest |
 | 28 | UI | Built Simple/Expert, Ctrl+K, PWA. Open NB4 leftovers (UX11, UX12, UX15) |
+| 29 | Dual WAN | Design done. Planned D1-D5 (D1 lab check first) |
 
 Retired numbers: 2, 6, 16. Code does not cite them. Section 8 is in section 12, and section 9 is in section 14.
 
@@ -245,6 +246,12 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 - wpad swap no longer dead-ends when the installed build left the feed: rollback uses the feed's build of the same package (apk exact fetch now fails its file check so the fallback runs).
 - Simple mode: Link by Wi-Fi card (auto wpad swap) now shown under the VLAN wizard.
 - Minor findings from the 2026-12-09 lab runs: plain review text, one Activity row per change, Expert-only hints, WireGuard peer cards, mesh members done; Services S3/S5/S6, release picker grouping, VLAN and rollout leftovers open.
+
+## 29. Dual WAN
+
+Scope: second internet connection, failover (default) and load balance, via `mwan3`. Design: [design/dual-wan.md](docs/dev/design/dual-wan.md).
+
+- Status: design done 2026-12-12. Planned D1-D5. Gate `dualWanUnlocked` closed until the lab UI run passes.
 
 ## Next
 
