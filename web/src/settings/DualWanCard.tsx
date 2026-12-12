@@ -1,0 +1,238 @@
+import { useState } from "react";
+import type { DeviceSettings, PendingSectionOp } from "../types";
+import {
+  Button,
+  Callout,
+  Card,
+  Checkbox,
+  FieldRow,
+  RadioChoiceGroup,
+  Select,
+} from "../components/ui";
+import {
+  buildDualWanOps,
+  freePorts,
+  handEdited,
+  planLabel,
+  wanLines,
+  type WanMode,
+} from "./dualWanModel";
+
+// The Simple-mode card for dual WAN (plan.md 29): pick the second internet connection and how
+// to use it, then queue the changes in the same basket as every other settings change, so they
+// go through preview, backup, rollback and Undo.
+export default function DualWanCard({
+  settings,
+  role,
+  busy,
+  onQueueOp,
+}: {
+  settings: DeviceSettings;
+  role: string;
+  busy: boolean;
+  onQueueOp: (op: PendingSectionOp) => void;
+}) {
+  const lines = wanLines(settings);
+  const ports = freePorts(settings);
+  const [mode, setMode] = useState<WanMode>("failover");
+  const [primary, setPrimary] = useState("");
+  const [backup, setBackup] = useState("");
+  const [port, setPort] = useState("");
+  const [proto, setProto] = useState<"dhcp" | "pppoe">("dhcp");
+  const [ack, setAck] = useState(false);
+  const [done, setDone] = useState("");
+  const [error, setError] = useState("");
+
+  const first = primary && lines.includes(primary) ? primary : (lines[0] ?? "");
+  const others = lines.filter((l) => l !== first);
+  const useNewPort = others.length === 0 || backup === "__new";
+  const second = useNewPort ? "wan2" : backup && others.includes(backup) ? backup : others[0];
+  const canEdit = role === "admin" && !busy;
+
+  if (handEdited(settings)) {
+    return (
+      <Card
+        title="Managed by hand"
+        subtitle="This device already has its own internet backup setup."
+      >
+        <p className="muted">
+          OpenManage will not overwrite it. Change it in Settings, Internet backup, in Expert mode.
+        </p>
+      </Card>
+    );
+  }
+  if (lines.length === 0) {
+    return (
+      <Card
+        title="No internet connection found"
+        subtitle="This device has no internet-side network."
+      >
+        <p className="muted">
+          Set up the first internet connection on this device before adding a backup.
+        </p>
+      </Card>
+    );
+  }
+
+  function apply() {
+    setError("");
+    const newPort = useNewPort ? ports.find((p) => p.port === port) : undefined;
+    if (useNewPort && !newPort) {
+      setError("Pick the port to use for the second connection.");
+      return;
+    }
+    if (useNewPort && !ack) {
+      setError("Tick the box to confirm nothing important is plugged into that port.");
+      return;
+    }
+    if (!second || second === first) {
+      setError("Pick two different connections.");
+      return;
+    }
+    const ops = buildDualWanOps({
+      primary: first,
+      backup: second,
+      mode,
+      newPort,
+      newProto: proto,
+      settings,
+    });
+    ops.forEach(onQueueOp);
+    setDone(`Added ${ops.length} changes to the basket. Review them below, then apply.`);
+  }
+
+  return (
+    <Card
+      title="Add a second internet connection"
+      subtitle="If the first one stops working, the second takes over. Or use both at once."
+    >
+      <div className="ui-stack">
+        <p className="muted">
+          Found: {lines.map((l) => `“${l}”`).join(", ")}
+          {ports.length > 0 && others.length === 0 ? ". You have no second connection yet." : "."}
+        </p>
+        {lines.length > 1 && (
+          <FieldRow
+            label="Main connection"
+            help="Used first."
+            render={({ labelId, describedBy }) => (
+              <Select
+                id={labelId}
+                ariaLabel="Main connection"
+                ariaDescribedBy={describedBy}
+                value={first}
+                onChange={setPrimary}
+                options={lines.map((l) => ({ value: l, label: l }))}
+              />
+            )}
+          />
+        )}
+        {others.length > 0 && (
+          <FieldRow
+            label="Second connection"
+            help="The backup, or the other half of a shared pair."
+            render={({ labelId, describedBy }) => (
+              <Select
+                id={labelId}
+                ariaLabel="Second connection"
+                ariaDescribedBy={describedBy}
+                value={useNewPort ? "__new" : second}
+                onChange={setBackup}
+                options={[
+                  ...others.map((l) => ({ value: l, label: l })),
+                  ...(ports.length > 0 ? [{ value: "__new", label: "Use a free port…" }] : []),
+                ]}
+              />
+            )}
+          />
+        )}
+        {useNewPort && ports.length > 0 && (
+          <>
+            <FieldRow
+              label="Port for the second connection"
+              help="This port leaves your home network and becomes the second internet port."
+              render={({ labelId, describedBy }) => (
+                <Select
+                  id={labelId}
+                  ariaLabel="Port for the second connection"
+                  ariaDescribedBy={describedBy}
+                  value={port}
+                  onChange={setPort}
+                  options={[
+                    { value: "", label: "Pick a port" },
+                    ...ports.map((p) => ({ value: p.port, label: p.port })),
+                  ]}
+                />
+              )}
+            />
+            <FieldRow
+              label="How it gets an address"
+              help="Most providers and phone hotspots use automatic (DHCP)."
+              render={({ labelId, describedBy }) => (
+                <Select
+                  id={labelId}
+                  ariaLabel="How it gets an address"
+                  ariaDescribedBy={describedBy}
+                  value={proto}
+                  onChange={(v) => setProto(v === "pppoe" ? "pppoe" : "dhcp")}
+                  options={[
+                    { value: "dhcp", label: "Automatic (DHCP)" },
+                    { value: "pppoe", label: "PPPoE login" },
+                  ]}
+                />
+              )}
+            />
+            <Checkbox
+              checked={ack}
+              onChange={setAck}
+              label="Nothing I need is plugged into this port"
+              help="Anything connected to it will leave your home network."
+            />
+          </>
+        )}
+        {useNewPort && ports.length === 0 && (
+          <Callout tone="info">
+            This device has no free port to turn into a second internet port. Plug a modem into
+            another device or use an existing second connection.
+          </Callout>
+        )}
+        <RadioChoiceGroup
+          legend="How should it work?"
+          value={mode}
+          onChange={setMode}
+          options={[
+            {
+              value: "failover",
+              title: "Backup only",
+              description:
+                "Use the first one. Switch to the second only if the first stops working.",
+              badge: "Recommended",
+            },
+            {
+              value: "balance",
+              title: "Use both",
+              description:
+                "Share traffic between both. If one stops, the other carries everything.",
+            },
+          ]}
+        />
+        {second && second !== first && <p className="muted">{planLabel(mode, first, second)}</p>}
+        {error && <Callout tone="error">{error}</Callout>}
+        {done && <Callout tone="ok">{done}</Callout>}
+        <div className="tools">
+          <Button
+            variant="primary"
+            disabled={!canEdit || (useNewPort && ports.length === 0)}
+            onClick={apply}
+          >
+            Add to basket
+          </Button>
+        </div>
+        <p className="muted">
+          Nothing changes until you apply the basket. The router checks itself afterwards and goes
+          back if it breaks.
+        </p>
+      </div>
+    </Card>
+  );
+}

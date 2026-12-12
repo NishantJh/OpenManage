@@ -30,6 +30,7 @@ import RoomPresence from "../components/RoomPresence";
 import WifiPage from "../components/WifiPage";
 import GuestWifiPage from "../components/GuestWifiPage";
 import PortForwardingPage from "../components/PortForwardingPage";
+import InternetBackupPage from "../components/InternetBackupPage";
 const Ipam = lazy(() => import("../components/Ipam"));
 import Usage from "../components/Usage";
 const NetworkTopology = lazy(() => import("../components/NetworkTopology"));
@@ -48,6 +49,10 @@ const headings: Record<PageKey, [string, string]> = {
   guestWifi: [
     "Guest Wi-Fi",
     "Show the QR code for an existing guest network and send it to a chat.",
+  ],
+  internetBackup: [
+    "Internet backup",
+    "Add a second internet connection. If one goes down, the other takes over, or use both. Changes go through review and Undo.",
   ],
   portForwarding: [
     "Port forwarding",
@@ -343,6 +348,14 @@ export default function PageRouter({
             simple={simple}
             onAddRouter={onAddRouter}
             onRefreshDevices={onRefreshDevices}
+          />
+        )}
+        {page === "internetBackup" && (
+          <InternetBackupPage
+            devices={devices}
+            role={role}
+            simple={simple}
+            onAddRouter={onAddRouter}
           />
         )}
         {page === "ipam" && <Ipam role={role} simple={simple} onAddRouter={onAddRouter} />}

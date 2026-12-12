@@ -9,6 +9,7 @@ import { Button, Callout, Card, Field, TextInput } from "./ui";
 export const SETTINGS_PACKAGE_PAGES: Record<string, { what: string; config: string }> = {
   upnp: { what: "the UPnP service (miniupnpd)", config: "upnpd" },
   ddns: { what: "the Dynamic DNS scripts (ddns-scripts)", config: "ddns" },
+  mwan3: { what: "the internet backup tool (mwan3)", config: "mwan3" },
 };
 
 // SettingsPackageCard tells the plain reason a page has no values ("this device does not have
@@ -88,7 +89,7 @@ export default function SettingsPackageCard({
 }
 
 // Pages for features only the device that connects to the internet can use.
-export const ROUTER_ONLY_PAGES = new Set(["upnp", "ddns", "wireguard"]);
+export const ROUTER_ONLY_PAGES = new Set(["upnp", "ddns", "wireguard", "mwan3"]);
 
 // looksLikeRouter reads the device's own config: it has an internet-side network (wan) or a
 // firewall zone that masquerades. The stored role can be wrong (a new device starts as an

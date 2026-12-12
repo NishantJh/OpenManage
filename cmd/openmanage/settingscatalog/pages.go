@@ -129,6 +129,7 @@ var Pages = []Page{
 	},
 	SQMPage,
 	UPnPPage,
+	Mwan3Page,
 	{
 		// Dynamic DNS entries are a typed catalog section (L21). The account password has no
 		// field here: it goes through Device secrets.

@@ -94,5 +94,7 @@ describe("port forwarding page", () => {
     expect(pathOf("portForwarding")).toBe("/port-forwarding");
     expect(sectionOf("portForwarding").group).toBe("network");
     expect(adminOnlyPages).toContain("portForwarding");
+    expect(pathOf("internetBackup")).toBe("/internet-backup");
+    expect(adminOnlyPages).toContain("internetBackup");
   });
 });

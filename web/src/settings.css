@@ -1020,10 +1020,13 @@
 
 /* Port forwarding: the Open a port card and the forwards list sit in one stack, and nothing may
    push the page wider than a phone (long names and addresses wrap instead). */
-.port-forwarding-page .ui-card + .ui-card {
+.port-forwarding-page .ui-card + .ui-card,
+.internet-backup-page .ui-card + .ui-card,
+.internet-backup .ui-card + .ui-card {
   margin-top: var(--page-gap, var(--stack-gap));
 }
 .port-forwarding-page,
+.internet-backup-page,
 .settings-fields {
   min-width: 0;
   max-width: 100%;

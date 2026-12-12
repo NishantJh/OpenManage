@@ -158,6 +158,8 @@ Every fact OpenManage learns goes into a bucket. Nothing is read and dropped. A 
 | User layer | Everything in section 8.1 | As listed in 8.1 | Every page |
 | Changes | What changed, when, from where. Digests only for secrets and files. | `device_changes`, `audit_events` (90 days), `secret_changes`. `device_file_changes` is **planned**. | Ingest, `setUserFact` |
 
+Internet backup page reads `network / interface`, `network / device` and `network / multiwan *` (UCI `mwan3`) from the stored settings; no new bucket. Live link status (`network / wan link`) is planned (D2).
+
 Port forwarding page reads `firewall / port forward` (UCI `firewall.redirect`) from the stored settings; no new bucket.
 
 ### 9.2 Rules

@@ -68,7 +68,7 @@ Rules:
 **Sidebar** (`web/src/nav.ts`, `components/Sidebar.tsx`), 11 items in three groups:
 
 - Overview: Home, Devices, Map, Usage.
-- Network: Wi-Fi, Guest Wi-Fi, Addresses, Connections, Port forwarding (router only).
+- Network: Wi-Fi, Guest Wi-Fi, Addresses, Connections, Port forwarding (router only), Internet backup (router only).
 - Care: Updates, Activity, Settings.
 
 Planned regroup by task (Internet, Local network, Security, Health & logs): [design/task-hubs.md](design/task-hubs.md). Not built.
@@ -94,6 +94,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Usage | `/usage` | One page |
 | Wi-Fi | `/wifi` | Networks, Clients, Roaming, Channels, Wi-Fi users (RADIUS, administrators) |
 | Port forwarding | `/port-forwarding` | Open a port card, list of forwards |
+| Internet backup | `/internet-backup` | Simple: one card (second connection, mode). Expert adds connections, line order, policies, rules. Needs `mwan3`: asks before install |
 | Guest Wi-Fi | `/guest-wifi` | One page |
 | Addresses | `/addresses` | One page with tabs |
 | Connections | `/network` | Picture (Topology and Infrastructure views stay synced via store-only reads) |
