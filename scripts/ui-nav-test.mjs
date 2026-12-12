@@ -509,14 +509,14 @@ try {
   const sheet = mocked.locator(".fp-sheet"), sheetHandle = sheet.getByRole("button", { name: /8 devices/ });
   await sheetHandle.waitFor();
   await sheetHandle.click();
-  await sheet.getByRole("tab", { name: /Devices/ }).waitFor();
+  await sheet.getByRole("radio", { name: /Devices/ }).waitFor();
   const sheetBox = await sheet.boundingBox(), navBox = await mocked.locator(".mobile-nav").boundingBox();
   assert.ok(sheetBox.y + sheetBox.height <= navBox.y + 1, "the sheet clears the page switcher");
   assert.ok(await noSideScroll(), "no sideways scroll with the sheet open");
-  await sheet.getByRole("tab", { name: "Roaming" }).click();
+  await sheet.getByRole("radio", { name: /Roaming/ }).click();
   await sheet.getByText("No roaming yet. Moves between access points appear here.").waitFor();
   await sheetHandle.click();
-  await sheet.getByRole("tab", { name: /Devices/ }).waitFor({ state: "hidden" });
+  await sheet.getByRole("radio", { name: /Devices/ }).waitFor({ state: "hidden" });
   console.log("PASS: phone map uses a bottom sheet for devices");
   const plan = mocked.locator("svg.fp-svg"), before = await plan.getAttribute("viewBox"), svgBox = await plan.boundingBox();
   const at = (fx, fy) => ({ clientX: svgBox.x + svgBox.width * fx, clientY: svgBox.y + svgBox.height * fy });
