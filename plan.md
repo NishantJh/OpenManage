@@ -196,7 +196,7 @@ Scope: what is connected to what, ask cards, probe, path test. User page: [featu
 
 - Status: Built C0-C9, C3p, and N3 (Check connections).
 - Open: refresh after add shows "Unreadable" until Refresh (suite F-1).
-- Infrastructure view (built, lab run open): Topology card tab with Board and Tree drawings, filters, port icons everywhere, WAN speed, tunnels, saved link-change log (migration 117), channel label. Design: design/connections.md section 9. Drag-to-correct built (admins drag a device or switch onto a port or switch, or use Move; saves "You set this" with Undo). Topology and Infrastructure views stay synced via store-only reloads on toggle and switch/link edits. Next: containers, provider name, lab UI run.
+- Infrastructure view (built, lab run open): Topology card tab with Board and Tree drawings, filters, port icons everywhere, WAN speed, tunnels, saved link-change log (migration 117), channel label. Design: design/connections.md section 9. Drag-to-correct built (admins drag a device or switch onto a port or switch, or use Move; saves "You set this" with Undo). Topology and Infrastructure views stay synced via store-only reloads on toggle and switch/link edits. Next: containers, provider name, lab UI run. Device page Ports card shows link state and saved switch (fix/port-neighbors; lab UI run open).
 
 ## 23. Map
 

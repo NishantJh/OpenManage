@@ -141,3 +141,7 @@ Limits: switches the router cannot query have no FDB, so the switch port still c
 - Add switch (admins): toolbar button, dialog asks name, optional port count and where it plugs in (router port, switch or AP). POSTs `/api/network/switches` (unmanaged, no address), then saves its uplink link; removes the switch again if the link fails. A switch with no link is not drawn, so the place is required.
 - Radios: from usage tiles or connected clients, plus any band in the device's stored settings (so a radio with no client still shows). A drop on the card's current parent saves nothing. Refresh reads the saved links again after the live read (the resolver writes them during it), and opening the tab re-reads them.
 - Known gaps: containers and provider name (no stored source). Pick the parent port on a switch target in the same dialog.
+
+### Device page port cards
+
+The Ports card on the device page reads the same store as the Infrastructure view, with no device contact: link state and speed from `/api/network/topology`, and saved switches or devices behind a port from `/api/network/links` and `/api/network/switches` (`ports/portLinks.ts`). A port with link is "Connected" even with no traffic in the last hour; a port with no link is "No link" whatever old counters say. A saved switch or device on the port names the card ("Switch · Hall"). A port with link and nothing known behind it reads "Link up" with "device not identified". Without a stored read the card falls back to counters and clients.

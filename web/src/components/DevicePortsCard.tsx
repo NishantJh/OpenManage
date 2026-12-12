@@ -3,10 +3,20 @@ import { startPoll } from "../useApi";
 import { Cable, Pencil, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
-import type { Device, Role, UsageInterface, UsageView } from "../types";
+import { fetchConnectionLinks } from "../connectionsApi";
+import type {
+  Device,
+  NetworkDevice,
+  NetworkSwitch,
+  NetworkTopology,
+  Role,
+  UsageInterface,
+  UsageView,
+} from "../types";
 import { portTileCount } from "./PortTiles";
 import DeviceWiringCard from "./DeviceWiringCard";
 import PortGrid from "./ports/PortGrid";
+import { buildPortInfo, portInfoFor, type PortInfoMap } from "./ports/portLinks";
 import PortNoteDialog from "./ports/PortNoteDialog";
 import type { PortEdit } from "./ports/portState";
 import { Button, Card, EmptyState, StatusPill, useAutoClear } from "./ui";
@@ -34,6 +44,7 @@ export default function DevicePortsCard({
   const [wiringOpen, setWiringOpen] = useState(false);
   const [wireKey, setWireKey] = useState(0);
   const [liveNames, setLiveNames] = useState<Set<string>>(new Set());
+  const [info, setInfo] = useState<PortInfoMap>(new Map());
   const totals = useRef<Map<string, number>>(new Map());
 
   useEffect(() => {
@@ -65,6 +76,19 @@ export default function DevicePortsCard({
         }
         setLiveNames(grew);
       });
+    // Link state and saved connections come from the store (no device contact). Best effort:
+    // without them the ports still show from the usage counters.
+    const readInfo = () =>
+      Promise.all([
+        apiJSON<NetworkTopology>("/api/network/topology", "GET").catch(() => null),
+        fetchConnectionLinks(),
+        apiJSON<NetworkSwitch[]>("/api/network/switches", "GET").catch(() => null),
+      ]).then(([t, links, sw]) => {
+        if (!live || !t) return;
+        const devs: NetworkDevice[] = t.devices ?? [];
+        setInfo(buildPortInfo(device.id, devs, links ?? [], sw ?? []));
+      });
+    void readInfo();
     read()
       .catch((e) => {
         if (live)
@@ -76,6 +100,7 @@ export default function DevicePortsCard({
     // The server reads devices every 5 minutes, so re-read on that beat while the tab is visible.
     const stop = startPoll(() => {
       read().catch(() => {});
+      void readInfo();
     }, 300000);
     return () => {
       live = false;
@@ -112,8 +137,11 @@ export default function DevicePortsCard({
 
   const bayRows = rows.filter((r) => r.kind !== "wifi");
   const portCount = rows[0]?.port_count ?? 0;
-  const connected = (r: UsageInterface) =>
-    (r.clients?.length ?? 0) > 0 || r.rx_bytes + r.tx_bytes > 0;
+  const connected = (r: UsageInterface) => {
+    const p = r.kind === "port" ? portInfoFor(info, r.name) : undefined;
+    if (p) return p.up || p.behind.length > 0 || (r.clients?.length ?? 0) > 0;
+    return (r.clients?.length ?? 0) > 0 || r.rx_bytes + r.tx_bytes > 0;
+  };
   const isAP = !bayRows.some((r) => r.kind === "wan");
   const inUse =
     bayRows.filter((r) => r.kind !== "bridge" && connected(r)).length +
@@ -180,6 +208,7 @@ export default function DevicePortsCard({
         <>
           <PortGrid
             rows={bayRows}
+            info={info}
             onEdit={canEdit ? beginEdit : undefined}
             liveNames={liveNames}
             footer={
