@@ -417,6 +417,152 @@ func obliqueFactor(dx, dy, wx, wy float64) float64 {
 	return 1 / math.Max(cosA, reachMinObliqueCos)
 }
 
+type preparedWall struct {
+	x1, y1, x2, y2 float64
+	sx, sy         float64
+	invLen         float64
+	minX, maxX     float64
+	minY, maxY     float64
+	loss           float64
+	open           bool
+}
+
+// prepareWalls resolves each wall's material loss and geometry once per reach estimate so the
+// grid and diffraction graph do not repeat string lookups or bounding checks per ray.
+func prepareWalls(walls []reachWall, lt lossTable) []preparedWall {
+	out := make([]preparedWall, 0, len(walls))
+	for _, w := range walls {
+		loss := lt.loss(w.Material)
+		openDoor := strings.HasPrefix(w.Material, "door:") && loss <= 0
+		if loss <= 0 && !openDoor {
+			continue
+		}
+		sx, sy := w.X2-w.X1, w.Y2-w.Y1
+		invLen := 0.0
+		if length := math.Hypot(sx, sy); length >= 1e-12 {
+			invLen = 1 / length
+		}
+		minX, maxX := w.X1, w.X2
+		if minX > maxX {
+			minX, maxX = maxX, minX
+		}
+		minY, maxY := w.Y1, w.Y2
+		if minY > maxY {
+			minY, maxY = maxY, minY
+		}
+		out = append(out, preparedWall{
+			x1: w.X1, y1: w.Y1, x2: w.X2, y2: w.Y2,
+			sx: sx, sy: sy, invLen: invLen,
+			minX: minX, maxX: maxX, minY: minY, maxY: maxY,
+			loss: loss, open: openDoor,
+		})
+	}
+	return out
+}
+
+func rayHitPrepared(ax, ay, dx, dy float64, w preparedWall) (float64, bool) {
+	qx, qy := w.x1-ax, w.y1-ay
+	den := dx*w.sy - dy*w.sx
+	if math.Abs(den) < 1e-12 {
+		if math.Abs(qx*dy-qy*dx) > 1e-6 {
+			return 0, false
+		}
+		t1 := qx*dx + qy*dy
+		t2 := (w.x2-ax)*dx + (w.y2-ay)*dy
+		if t1 > t2 {
+			t1, t2 = t2, t1
+		}
+		if t2 <= 0 || t1 <= reachWallEPS {
+			return 0, false
+		}
+		return t1, true
+	}
+	t := (qx*w.sy - qy*w.sx) / den
+	u := (qx*dy - qy*dx) / den
+	if t <= 1e-6 || u < -1e-9 || u > 1+1e-9 {
+		return 0, false
+	}
+	return t, true
+}
+
+func pathLossRayPrepared(ax, ay, dx, dy float64, pw []preparedWall, cap float64) float64 {
+	if len(pw) == 0 || cap <= 1e-6 {
+		return 0
+	}
+	bx, by := ax+dx*cap, ay+dy*cap
+	rMinX, rMaxX := ax, bx
+	if rMinX > rMaxX {
+		rMinX, rMaxX = rMaxX, rMinX
+	}
+	rMinY, rMaxY := ay, by
+	if rMinY > rMaxY {
+		rMinY, rMaxY = rMaxY, rMinY
+	}
+	rMinX -= 1e-5
+	rMaxX += 1e-5
+	rMinY -= 1e-5
+	rMaxY += 1e-5
+	var buf [16]reachCrossing
+	merged := buf[:0]
+	for _, w := range pw {
+		if w.maxX < rMinX || w.minX > rMaxX || w.maxY < rMinY || w.minY > rMaxY {
+			continue
+		}
+		d, ok := rayHitPrepared(ax, ay, dx, dy, w)
+		if !ok || d >= cap {
+			continue
+		}
+		loss := w.loss
+		if loss > 0 && w.invLen > 0 {
+			cosA := math.Abs(dx*w.sy-dy*w.sx) * w.invLen
+			if cosA < 1-1e-9 {
+				loss /= math.Max(cosA, reachMinObliqueCos)
+			}
+		}
+		found := false
+		for i := range merged {
+			if math.Abs(merged[i].d-d) < 1e-6 && math.Abs(merged[i].dx*w.sy-merged[i].dy*w.sx) < 1e-9 {
+				if merged[i].open || w.open {
+					merged[i].open = true
+					merged[i].loss = 0
+				} else if loss > merged[i].loss {
+					merged[i].loss = loss
+				}
+				found = true
+				break
+			}
+		}
+		if !found {
+			merged = append(merged, reachCrossing{d: d, loss: loss, open: w.open, dx: w.sx, dy: w.sy})
+		}
+	}
+	total := 0.0
+	for _, h := range merged {
+		total += h.loss
+	}
+	return total
+}
+
+func pathLossSegment(ax, ay, bx, by float64, pw []preparedWall, trimStart, trimEnd bool) float64 {
+	length := math.Hypot(bx-ax, by-ay)
+	if length < 1e-4 {
+		return 0
+	}
+	dx, dy := (bx-ax)/length, (by-ay)/length
+	start := 0.0
+	if trimStart {
+		start = math.Min(0.02, length*0.1)
+	}
+	end := length
+	if trimEnd {
+		end = math.Max(start, length-math.Min(0.02, length*0.1))
+	}
+	if end-start < 1e-4 {
+		return 0
+	}
+	return pathLossRayPrepared(ax+dx*start, ay+dy*start, dx, dy, pw, end-start)
+}
+
 // wallCrossings lists where the line crosses a wall up to cap, merging collinear walls at the
 // same distance: a shared edge is one wall, and an open door/wall wins over a grazing jamb hit.
 // Each crossing's loss includes the slant penalty (obliqueFactor), so the rays, the grid and the
@@ -595,17 +741,27 @@ type openPortal struct {
 	x, y float64
 }
 
-type apPortalCache struct {
-	x, y  float64
-	d1    float64
-	loss1 float64
-	ux    float64
-	uy    float64
+// reachNode is one diffraction vertex as reached from one access point along its dominant path.
+type reachNode struct {
+	x, y   float64
+	d      float64 // unfolded path length from the AP origin, m
+	w      float64 // table wall loss summed along the path (K is applied on use)
+	e      float64 // knife-edge loss of the bends before this vertex
+	ux, uy float64 // direction the path arrives in, to price the bend at this vertex
 }
 
 const (
-	reachMaxPortals   = 64
+	// reachMaxPortals caps the diffraction vertices per access point (nearest first).
+	reachMaxPortals   = 128
 	reachGridMaxCells = 2500
+	// reachVertexOffset moves a vertex off a jamb or corner, into the opening and to each side of
+	// it, so a path through it never grazes the wall it diffracts around.
+	reachVertexOffset = 0.15
+	// reachThinEdgeDB is the most wall loss a vertex-to-vertex hop may cross (a thin door or
+	// drywall). Thicker hops are left out of the graph; the direct path still covers them.
+	reachThinEdgeDB = 6.0
+	// reachPortalRadius bounds which openings an access point considers, m.
+	reachPortalRadius = 20.0
 )
 
 // collectOpenPortals samples representative points along every zero-loss opening (open doors
@@ -658,36 +814,185 @@ func nearestPortals(portals []openPortal, ox, oy, maxDist float64, max int) []op
 	return near
 }
 
-// pathLossSegment computes wall loss along (ax,ay)->(bx,by), trimming tiny endpoint epsilons
-// so segments starting or ending at an open portal never self-hit the doorframe.
-func pathLossSegment(ax, ay, bx, by float64, walls []reachWall, lt lossTable, trimStart, trimEnd bool) float64 {
-	length := math.Hypot(bx-ax, by-ay)
-	if length < 1e-4 {
-		return 0
+type reachAPState struct {
+	ox, oy float64
+	model  reachModel
+	nodes  []reachNode // diffraction vertices reachable from this AP, cheapest first
+}
+
+// reachOpenSpans lists every opening a signal can bend around: zero-loss walls (open doors,
+// open walls) and the open joins between parts of one grouped room, which emit no wall.
+func reachOpenSpans(l floorLayout, walls []reachWall, lt lossTable) []reachWall {
+	var out []reachWall
+	for _, w := range walls {
+		if lt.loss(w.Material) <= 0 {
+			out = append(out, w)
+		}
 	}
-	dx, dy := (bx-ax)/length, (by-ay)/length
-	start := 0.0
-	if trimStart {
-		start = math.Min(0.02, length*0.1)
+	for i := range l.Rooms {
+		for j := i + 1; j < len(l.Rooms); j++ {
+			a, b := l.Rooms[i], l.Rooms[j]
+			if a.Group == "" || a.Group != b.Group || l.floorOf(a.Floor) != l.floorOf(b.Floor) {
+				continue
+			}
+			if m, ok := sharedRoomEdge(a, b); ok {
+				out = append(out, reachWall{m.x1, m.y1, m.x2, m.y2, "open"})
+			}
+		}
 	}
-	end := length
-	if trimEnd {
-		end = math.Max(start, length-math.Min(0.02, length*0.1))
+	return out
+}
+
+// reachVertices builds the diffraction graph's vertices: the sample points inside each opening
+// (collectOpenPortals) plus, at each end of every opening (the jambs and the room corners beside
+// it), two points reachVertexOffset into the opening and to either side of it. The side points
+// let a path run along a hall from one door to the next without grazing the hall wall.
+func reachVertices(l floorLayout, walls []reachWall, lt lossTable) []openPortal {
+	out := collectOpenPortals(walls, lt)
+	for _, s := range reachOpenSpans(l, walls, lt) {
+		length := math.Hypot(s.X2-s.X1, s.Y2-s.Y1)
+		if length < 0.25 {
+			continue
+		}
+		ux, uy := (s.X2-s.X1)/length, (s.Y2-s.Y1)/length
+		nx, ny := -uy, ux
+		ends := []openPortal{{s.X1 + ux*reachVertexOffset, s.Y1 + uy*reachVertexOffset}, {s.X2 - ux*reachVertexOffset, s.Y2 - uy*reachVertexOffset}}
+		if length < 2*reachVertexOffset {
+			ends = []openPortal{{(s.X1 + s.X2) / 2, (s.Y1 + s.Y2) / 2}}
+		}
+		for _, e := range ends {
+			out = append(out,
+				openPortal{e.x + nx*reachVertexOffset, e.y + ny*reachVertexOffset},
+				openPortal{e.x - nx*reachVertexOffset, e.y - ny*reachVertexOffset})
+		}
 	}
-	if end-start < 1e-4 {
-		return 0
+	// Shared edges and touching openings repeat points; keep one per 5 cm.
+	dedup := out[:0]
+	seen := map[[2]int64]bool{}
+	for _, p := range out {
+		k := [2]int64{int64(math.Round(p.x * 20)), int64(math.Round(p.y * 20))}
+		if !seen[k] {
+			seen[k] = true
+			dedup = append(dedup, p)
+		}
 	}
-	loss := 0.0
-	for _, h := range wallCrossings(ax+dx*start, ay+dy*start, dx, dy, walls, lt, end-start) {
-		loss += h.loss
+	return dedup
+}
+
+// reachVisibility memoises vertex-to-vertex wall loss for one estimate, shared by every AP and
+// band pass, so the graph is not rebuilt per grid cell. A negative value marks a hop that
+// crosses more than reachThinEdgeDB.
+type reachVisibility struct {
+	pts   []openPortal
+	index map[openPortal]int
+	pw    []preparedWall
+	memo  map[[2]int]float64
+}
+
+func newReachVisibility(pts []openPortal, pw []preparedWall) *reachVisibility {
+	idx := make(map[openPortal]int, len(pts))
+	for i, p := range pts {
+		idx[p] = i
 	}
+	return &reachVisibility{pts: pts, index: idx, pw: pw, memo: map[[2]int]float64{}}
+}
+
+func (v *reachVisibility) hop(i, j int) float64 {
+	if i > j {
+		i, j = j, i
+	}
+	k := [2]int{i, j}
+	if loss, ok := v.memo[k]; ok {
+		return loss
+	}
+	a, b := v.pts[i], v.pts[j]
+	loss := pathLossSegment(a.x, a.y, b.x, b.y, v.pw, true, true)
+	if loss > reachThinEdgeDB {
+		loss = -1
+	}
+	v.memo[k] = loss
 	return loss
 }
 
-type reachAPState struct {
-	ox, oy  float64
-	model   reachModel
-	portals []apPortalCache
+// reachNodeCost orders paths: the dB a path has lost so far, using its unfolded length.
+func reachNodeCost(m reachModel, d, w, e float64) float64 {
+	return 10*m.N*math.Log10(math.Max(d, reachMinMetres)) + m.K*w + e
+}
+
+// reachDominantPaths runs Dijkstra from the AP origin over its nearest vertices. The first hop
+// may cross any wall (as the old single portal did); later hops only thin ones. Each vertex keeps
+// the cheapest path's unfolded length, wall loss, bend loss and arrival direction. Path length is
+// summed before the log, as in the single-hop model: summing a log term per hop would charge two
+// 5 m legs 31 dB instead of the 22 dB of one 10 m path.
+func reachDominantPaths(ox, oy float64, m reachModel, near []openPortal, vis *reachVisibility) []reachNode {
+	n := len(near)
+	if n == 0 {
+		return nil
+	}
+	ids := make([]int, n)
+	nodes := make([]reachNode, n)
+	cost := make([]float64, n)
+	done := make([]bool, n)
+	for k, p := range near {
+		ids[k] = vis.index[p]
+		cost[k] = math.Inf(1)
+		d := math.Hypot(p.x-ox, p.y-oy)
+		if d < 1e-4 {
+			continue
+		}
+		w := pathLossSegment(ox, oy, p.x, p.y, vis.pw, false, true)
+		nodes[k] = reachNode{x: p.x, y: p.y, d: d, w: w, ux: (p.x - ox) / d, uy: (p.y - oy) / d}
+		cost[k] = reachNodeCost(m, d, w, 0)
+	}
+	for {
+		cur := -1
+		for k := range nodes {
+			if !done[k] && !math.IsInf(cost[k], 1) && (cur < 0 || cost[k] < cost[cur]) {
+				cur = k
+			}
+		}
+		if cur < 0 {
+			break
+		}
+		done[cur] = true
+		c := nodes[cur]
+		for k := range nodes {
+			if done[k] {
+				continue
+			}
+			p := near[k]
+			seg := math.Hypot(p.x-c.x, p.y-c.y)
+			if seg < 1e-4 {
+				continue
+			}
+			// Lower bound before the wall check: a hop that cannot win even through open air is skipped.
+			if reachNodeCost(m, c.d+seg, c.w, c.e+reachMinKnifeLoss) >= cost[k] {
+				continue
+			}
+			lw := vis.hop(ids[cur], ids[k])
+			if lw < 0 {
+				continue
+			}
+			vx, vy := (p.x-c.x)/seg, (p.y-c.y)/seg
+			e := c.e + knifeEdgeLoss(bendAngle(c.ux, c.uy, vx, vy))
+			if nc := reachNodeCost(m, c.d+seg, c.w+lw, e); nc < cost[k] {
+				cost[k] = nc
+				nodes[k] = reachNode{x: p.x, y: p.y, d: c.d + seg, w: c.w + lw, e: e, ux: vx, uy: vy}
+			}
+		}
+	}
+	out := make([]reachNode, 0, n)
+	order := make([]int, 0, n)
+	for k := range nodes {
+		if !math.IsInf(cost[k], 1) {
+			order = append(order, k)
+		}
+	}
+	sort.SliceStable(order, func(a, b int) bool { return cost[order[a]] < cost[order[b]] })
+	for _, k := range order {
+		out = append(out, nodes[k])
+	}
+	return out
 }
 
 // reachMinKnifeLoss is the knife-edge loss of a path that passes an edge without bending.
@@ -710,27 +1015,37 @@ func bendAngle(ux, uy, vx, vy float64) float64 {
 	return math.Acos(c)
 }
 
-func pointRSSIWithPortals(ap reachAPState, tx, ty float64, walls []reachWall, lt lossTable) float64 {
+// pointRSSIWithPortals is the field at one point: the best of the direct line and, for each
+// vertex on the AP's dominant-path graph, the path to that vertex plus a final leg to the point.
+// floor is the best signal already found at this point (e.g. from another AP); paths that cannot
+// beat it are skipped.
+func pointRSSIWithPortals(ap reachAPState, tx, ty float64, pw []preparedWall, floor float64) float64 {
 	d := math.Hypot(tx-ap.ox, ty-ap.oy)
-	directLoss := pathLossT(ap.ox, ap.oy, tx, ty, walls, lt)
+	directLoss := 0.0
+	if d >= 1e-9 {
+		directLoss = pathLossRayPrepared(ap.ox, ap.oy, (tx-ap.ox)/d, (ty-ap.oy)/d, pw, d)
+	}
 	best := ap.model.P0 - 10*ap.model.N*math.Log10(math.Max(d, reachMinMetres)) - ap.model.K*directLoss
-	if directLoss <= 0 || len(ap.portals) == 0 {
+	if floor > best {
+		best = floor
+	}
+	if directLoss <= 0 || len(ap.nodes) == 0 {
 		return best
 	}
-	for _, p := range ap.portals {
+	for _, p := range ap.nodes {
 		d2 := math.Hypot(tx-p.x, ty-p.y)
-		dTot := p.d1 + d2
-		// Fast upper bound: even with zero second-leg wall loss and minimum diffraction, can it beat direct?
-		upper := ap.model.P0 - 10*ap.model.N*math.Log10(math.Max(dTot, reachMinMetres)) - ap.model.K*p.loss1 - reachMinKnifeLoss
+		dTot := p.d + d2
+		// Fast upper bound: even with zero last-leg wall loss and minimum diffraction, can it beat best?
+		upper := ap.model.P0 - 10*ap.model.N*math.Log10(math.Max(dTot, reachMinMetres)) - ap.model.K*p.w - p.e - reachMinKnifeLoss
 		if upper <= best {
 			continue
 		}
-		loss2 := pathLossSegment(p.x, p.y, tx, ty, walls, lt, true, false)
+		loss2 := pathLossSegment(p.x, p.y, tx, ty, pw, true, false)
 		diffLoss := reachMinKnifeLoss
-		if d2 > 1e-4 && p.d1 > 1e-4 {
+		if d2 > 1e-4 {
 			diffLoss = knifeEdgeLoss(bendAngle(p.ux, p.uy, (tx-p.x)/d2, (ty-p.y)/d2))
 		}
-		cand := ap.model.P0 - 10*ap.model.N*math.Log10(math.Max(dTot, reachMinMetres)) - ap.model.K*(p.loss1+loss2) - diffLoss
+		cand := ap.model.P0 - 10*ap.model.N*math.Log10(math.Max(dTot, reachMinMetres)) - ap.model.K*(p.w+loss2) - p.e - diffLoss
 		if cand > best {
 			best = cand
 		}
@@ -738,7 +1053,7 @@ func pointRSSIWithPortals(ap reachAPState, tx, ty float64, walls []reachWall, lt
 	return best
 }
 
-func buildReachGrid(layout floorLayout, walls []reachWall, lt lossTable, states []reachAPState) *reachGrid {
+func buildReachGrid(layout floorLayout, pw []preparedWall, states []reachAPState) *reachGrid {
 	if len(layout.Rooms) == 0 || len(states) == 0 {
 		return nil
 	}
@@ -805,7 +1120,7 @@ func buildReachGrid(layout floorLayout, walls []reachWall, lt lossTable, states 
 				if st.model.P0-10*st.model.N*math.Log10(math.Max(d, reachMinMetres)) <= best {
 					continue
 				}
-				v := pointRSSIWithPortals(st, x, y, walls, lt)
+				v := pointRSSIWithPortals(st, x, y, pw, best)
 				if v > best {
 					best = v
 				}
@@ -855,7 +1170,9 @@ func estimateReachLinks(layout floorLayout, aps []reachAPInput, band int, sample
 	}
 	fitted, info := fitReachLinks(layout, walls, sameFloor, lt, base, samples, links)
 	out.Fit = info
-	portals := collectOpenPortals(walls, lt)
+	pw := prepareWalls(walls, lt)
+	portals := reachVertices(layout, walls, lt)
+	vis := newReachVisibility(portals, pw)
 	states := make([]reachAPState, 0, len(aps))
 	for _, ap := range aps {
 		m := fitted
@@ -882,19 +1199,10 @@ func estimateReachLinks(layout floorLayout, aps []reachAPInput, band int, sample
 		}
 		out.APs = append(out.APs, res)
 
-		cachedPortals := make([]apPortalCache, 0, reachMaxPortals)
-		for _, p := range nearestPortals(portals, ox, oy, 20, reachMaxPortals) {
-			d1 := math.Hypot(p.x-ox, p.y-oy)
-			l1 := pathLossSegment(ox, oy, p.x, p.y, walls, lt, false, true)
-			ux, uy := 0.0, 0.0
-			if d1 > 1e-4 {
-				ux, uy = (p.x-ox)/d1, (p.y-oy)/d1
-			}
-			cachedPortals = append(cachedPortals, apPortalCache{x: p.x, y: p.y, d1: d1, loss1: l1, ux: ux, uy: uy})
-		}
-		states = append(states, reachAPState{ox: ox, oy: oy, model: m, portals: cachedPortals})
+		nodes := reachDominantPaths(ox, oy, m, nearestPortals(portals, ox, oy, reachPortalRadius, reachMaxPortals), vis)
+		states = append(states, reachAPState{ox: ox, oy: oy, model: m, nodes: nodes})
 	}
-	out.Grid = buildReachGrid(layout, walls, lt, states)
+	out.Grid = buildReachGrid(layout, pw, states)
 	return out
 }
 

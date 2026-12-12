@@ -672,6 +672,96 @@ func TestReachKnifeEdgeLoss(t *testing.T) {
 	}
 }
 
+func TestReachMultiHopLShapedHall(t *testing.T) {
+	t.Parallel()
+	// L-shaped concrete hall: horizontal wing h1 (0..6, 0..2), vertical wing h2 (4..6, 2..8),
+	// and a room r (6..10, 4..8) off h2. AP sits at (1, 1) in h1; room r is two open doors away.
+	makeLayout := func(d1State, d2State string) floorLayout {
+		return floorLayout{
+			Rooms: []floorRoom{
+				{ID: "h1", Name: "Hall 1", X: 0, Y: 0, W: 6, H: 2,
+					Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+				{ID: "h2", Name: "Hall 2", X: 4, Y: 2, W: 2, H: 6,
+					Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+				{ID: "r", Name: "Room", X: 6, Y: 4, W: 4, H: 4,
+					Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+			},
+			Doors: []floorDoor{
+				{ID: "d1", Room: "h2", Side: "n", At: 0.4, Width: 1.2, Material: "solid_wood", State: d1State},
+				{ID: "d2", Room: "r", Side: "w", At: 1.5, Width: 1.0, Material: "solid_wood", State: d2State},
+			},
+		}
+	}
+	sample := func(g *reachGrid, x, y float64) float64 {
+		t.Helper()
+		if g == nil {
+			t.Fatal("expected non-nil grid")
+		}
+		ix := int(math.Round((x - g.X0) / g.Step))
+		iy := int(math.Round((y - g.Y0) / g.Step))
+		return g.DBM[iy*g.Cols+ix]
+	}
+	ap := []reachAPInput{{ID: "ap1", X: 1.0, Y: 1.0, RoomID: "h1"}}
+	bothOpen := estimateReachLinks(makeLayout("open", "open"), ap, 5, nil, nil)
+	bothClosed := estimateReachLinks(makeLayout("closed", "closed"), ap, 5, nil, nil)
+	onlySecondOpen := estimateReachLinks(makeLayout("closed", "open"), ap, 5, nil, nil)
+
+	gotOpen := sample(bothOpen.Grid, 8.0, 6.0)
+	gotClosed := sample(bothClosed.Grid, 8.0, 6.0)
+	gotOneDoor := sample(onlySecondOpen.Grid, 8.0, 6.0)
+	if gotOpen < coverageWeakDBM {
+		t.Fatalf("room two doors away = %.1f dBm, want >= %.1f dBm", gotOpen, coverageWeakDBM)
+	}
+	if gotOpen <= gotClosed+20 {
+		t.Fatalf("multi-hop (%.1f dBm) did not beat direct-only (%.1f dBm) by >20 dB", gotOpen, gotClosed)
+	}
+	if gotOpen <= gotOneDoor+10 {
+		t.Fatalf("two-hop path (%.1f dBm) did not beat single-door path (%.1f dBm) by >10 dB", gotOpen, gotOneDoor)
+	}
+}
+
+func TestReachGridNoOpeningsMatchesDirect(t *testing.T) {
+	t.Parallel()
+	l := floorLayout{
+		Rooms: []floorRoom{
+			{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 4,
+				Walls: &floorWalls{N: "brick", E: "concrete", S: "brick", W: "brick"}},
+			{ID: "b", Name: "B", X: 4, Y: 0, W: 4, H: 4,
+				Walls: &floorWalls{N: "brick", E: "brick", S: "brick", W: "concrete"}},
+		},
+		Doors: []floorDoor{
+			{ID: "d1", Room: "a", Side: "e", At: 1.5, Width: 1.0, Material: "solid_wood", State: "closed"},
+		},
+	}
+	ap := reachAPInput{ID: "ap", X: 2, Y: 2, RoomID: "a"}
+	res := estimateReachLinks(l, []reachAPInput{ap}, 5, nil, nil)
+	walls := reachRoomWalls(l)
+	lt := lossTable{band: 5}
+	if verts := reachVertices(l, walls, lt); len(verts) != 0 {
+		t.Fatalf("expected 0 vertices with no openings, got %d", len(verts))
+	}
+	g := res.Grid
+	if g == nil {
+		t.Fatal("expected grid")
+	}
+	for iy := 0; iy < g.Rows; iy++ {
+		y := g.Y0 + float64(iy)*g.Step
+		for ix := 0; ix < g.Cols; ix++ {
+			x := g.X0 + float64(ix)*g.Step
+			d := math.Hypot(x-ap.X, y-ap.Y)
+			direct := reachP0Five - 10*reachPathLossN*math.Log10(math.Max(d, reachMinMetres)) - pathLossT(ap.X, ap.Y, x, y, walls, lt)
+			if direct < -120 {
+				direct = -120
+			}
+			want := math.Round(direct*10) / 10
+			got := g.DBM[iy*g.Cols+ix]
+			if math.Abs(got-want) > 1e-9 {
+				t.Fatalf("cell (%d,%d) at (%.2f,%.2f) = %.1f dBm, want direct %.1f dBm", ix, iy, x, y, got, want)
+			}
+		}
+	}
+}
+
 func TestReachFitMeasuresFromTheSameOriginAsTheField(t *testing.T) {
 	t.Parallel()
 	// AP mounted on the concrete wall between A (its room) and B. A reading in B is behind that wall.
