@@ -20,6 +20,7 @@ import {
   useMediaQuery,
 } from "../ui";
 import { useDiagnosis } from "./useDiagnosis";
+import DataTab from "./DataTab";
 import RoamsTab from "./RoamsTab";
 import {
   buildSignalGeometry,
@@ -27,7 +28,7 @@ import {
   type ClientSignalPoint,
 } from "./signalSeries";
 
-type DetailTab = "signal" | "roams" | "diagnosis";
+type DetailTab = "signal" | "roams" | "data" | "diagnosis";
 type SignalRange = "24h" | "7d";
 
 const verdictTone: Record<string, "warn" | "info"> = { warning: "warn", note: "info" };
@@ -289,11 +290,13 @@ export default function DeviceDetailDrawer({
         options={[
           { value: "signal", label: "Signal" },
           { value: "roams", label: "Roams" },
+          { value: "data", label: "Data" },
           { value: "diagnosis", label: "Why & health" },
         ]}
       />
       {tab === "signal" && <SignalTab clientId={clientId} simple={simple} />}
       {tab === "roams" && <RoamsTab clientId={clientId} simple={simple} />}
+      {tab === "data" && <DataTab clientId={clientId} simple={simple} onClose={onClose} />}
       {tab === "diagnosis" && (
         <>
           {state.phase === "loading" && <Skeleton rows={4} label="Diagnosing this device" />}
