@@ -73,6 +73,8 @@ export function eligibleSqmRouter(
 
 export function isSqmAlreadyOn(state: SqmOfferState | null | undefined): boolean {
   if (!state?.plan?.items?.length) return false;
+  // A queue on the wrong interface is not working; offer the repair instead of hiding the card.
+  if (sqmStaleInterface(state)) return false;
   // The queue section may be named (sqm.eth1) or anonymous (sqm.@queue[0]).
   return state.plan.items.some((it) => /^sqm\..+\.enabled$/.test(it.key) && it.before === "1");
 }

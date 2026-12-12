@@ -118,6 +118,13 @@ export default function SqmOfferResult({
       {metered ? (
         <Callout tone="info">
           Metered line: one capped run, no schedule, so loaded before/after grading stayed off.
+          {beforeSpeed && (
+            <>
+              {" "}
+              Measured {formatSpeedMbps(beforeSpeed.down_mbps)} down ·{" "}
+              {formatSpeedMbps(beforeSpeed.up_mbps)} up.
+            </>
+          )}
         </Callout>
       ) : (
         <div className="sqm-grades">
