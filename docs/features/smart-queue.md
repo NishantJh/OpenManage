@@ -10,13 +10,14 @@ Keep calls and games smooth when the line is busy. The router shapes traffic so 
 
 ## How to use it
 
-1. Press **Turn on** on the offer. It runs a short speed test from the OpenManage host, about 30 seconds.
+1. Press **Turn on** on the offer. It runs a short speed test from the OpenManage host to a public speed server, about 30 seconds. The result shows the measured download and upload in Mbit/s.
 2. Read the package line. The offer installs `sqm-scripts` and `kmod-sched-cake` after you confirm.
 3. Apply. The shaped rate is set to about 90% of the measured speed.
-4. To tune it, use the tuner card. It suggests small rate changes from your speed tests and lag. **Check now** reads the device first, so the rates shown are live. Apply a suggestion yourself, or turn on **Auto**.
-5. **Find best settings** (tuner card, any time): pauses smart queue, measures your real line speed, tries a few limits and shows the best with the lag each one gave. Nothing changes until you press **Apply these limits**. Takes about 10 minutes. The internet pauses for a few seconds, several times; Wi-Fi stays up. If anything fails your old limits come back.
-6. **Night tune** (Auto mode only): tick **Re-tune smart queue every night**, pick a start hour, and OpenManage runs the same test while the line is quiet and keeps the best limits. It skips a busy night or a metered line. See **Past tests** for each result.
-7. To undo a change, use **Undo** in the recent changes list.
+4. If the router already has a queue section on the wrong interface, the button says **Fix** and the card names the old and new interface. **Check again** reads the router now and reloads the card.
+5. To tune it, use the tuner card. It suggests small rate changes from your speed tests and lag. **Check now** reads the device first, so the rates shown are live. Apply a suggestion yourself, or turn on **Auto**.
+6. **Find best settings** (tuner card, any time): pauses smart queue, measures your real line speed, tries a few limits and shows the best with the lag each one gave. Nothing changes until you press **Apply these limits**. Takes about 10 minutes. The internet pauses for a few seconds, several times; Wi-Fi stays up. If anything fails your old limits come back.
+7. **Night tune** (Auto mode only): tick **Re-tune smart queue every night**, pick a start hour, and OpenManage runs the same test while the line is quiet and keeps the best limits. It skips a busy night or a metered line. See **Past tests** for each result.
+8. To undo a change, use **Undo** in the recent changes list.
 
 ## Safety and limits
 

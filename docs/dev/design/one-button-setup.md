@@ -67,10 +67,10 @@ Built, not available. The route is absent while `routerSetupUnlocked` is false.
 
 Live (`sqmUnlocked`). SQM Auto stays off; setup never turns it on.
 
-- Offer on the router card after WAN is up: "Keep your internet smooth when it is busy." Options: turn on, not now (remembered), what does this do.
+- Offer on the router card after WAN is up: "Keep your internet smooth when it is busy." Options: turn on, not now (remembered), what does this do. **Check again** runs `POST /sqm/check` and reloads the card. When an existing queue section points at a non-WAN interface, the button says **Fix** and the card names the old and new interface.
 - The speed test runs from the app host, not the router, against a public host list (four hosts, first answer wins). The app host must be wired and behind this router, or the test is refused. Metered line: one short capped run, no schedule. Otherwise three runs; take a high but stable value.
 - One option table, shared with the `sqm` catalog page: packages `sqm-scripts` and `kmod-sched-cake` (shown before the click); interface is the WAN device carrying traffic (`pppoe-wan` on PPPoE); qdisc `cake`, script `piece_of_cake.qos`; rates 90% of measured (85% if runs vary by more than 10%); overhead `ethernet` 44 bytes (PPPoE or cable refines); flow offload off for shaped traffic, as one ticked item; CPU check from stored facts.
-- Apply restarts SQM (a few seconds; Wi-Fi stays up) through the normal rollback path. The queue section is the first `queue` section, or a new one that undo deletes. Result: plain A to F grade from loaded latency increase.
+- Apply restarts SQM (a few seconds; Wi-Fi stays up) through the normal rollback path. The queue section is the first `queue` section, or a new one that undo deletes. Result: plain A to F grade from loaded latency increase, with the measured download and upload in Mbit/s on the result screen.
 
 ### 7.4 Tuner (OB5)
 
