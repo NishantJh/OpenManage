@@ -191,6 +191,11 @@ func (a *app) loadSpeedHistory(ctx context.Context, deviceID string) ([]speedTes
 			IdleMs: atoi(f["idle_ms"]), LoadedMs: atoi(f["loaded_ms"]), Host: f["host"],
 			Metered: f["metered"] == "true", Shaped: f["shaped"] == "true",
 		}
+		// Records written before the shaped marker existed have no field. Treat a missing
+		// marker as shaped: a capped rate must never be used as the line speed.
+		if _, ok := f["shaped"]; !ok {
+			res.Shaped = true
+		}
 		if t, err := time.Parse(time.RFC3339, f["tested_at"]); err == nil {
 			res.TestedAt = t
 		}
@@ -454,6 +459,14 @@ func (a *app) applySQMTuner(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
+	// Reserve the device for this write. A night run takes the same reservation, so a run
+	// that starts after this check cannot slip in between the reads and the apply and score
+	// a rate this request did not set.
+	if _, running := sqmNightActive.LoadOrStore(deviceID, true); running {
+		writeError(w, http.StatusConflict, "a smart queue test is running on this device; try again when it finishes")
+		return
+	}
+	defer sqmNightActive.Delete(deviceID)
 	var in struct {
 		DownloadKbps          int  `json:"download_kbps"`
 		UploadKbps            int  `json:"upload_kbps"`
@@ -572,6 +585,9 @@ func (a *app) runDueSQMTests(ctx context.Context) {
 		if err != nil {
 			continue
 		}
+		// The scheduled test runs with SQM on, so it reads the capped rate. Mark it, or the
+		// tuner treats the capped rate as the line speed.
+		res.Shaped = state.CurrentDownKbps > 0
 		a.storeSpeedHistory(ctx, id, res)
 		a.storeSpeedLatest(ctx, id, res)
 	}
