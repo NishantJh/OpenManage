@@ -252,7 +252,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 
 Scope: second internet connection, failover (default) and load balance, via `mwan3`. Design: [design/dual-wan.md](docs/dev/design/dual-wan.md).
 
-- Status: design done 2026-12-12. Planned D1-D5. Gate `dualWanUnlocked` closed until the lab UI run passes.
+- Status: design done 2026-12-12. D1 passed in Docker 2026-12-12 (mwan3 works on fw4). Planned D2-D5. Gate `dualWanUnlocked` closed until the lab UI run passes.
 
 ## Next
 
