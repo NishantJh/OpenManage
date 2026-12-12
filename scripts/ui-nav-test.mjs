@@ -40,8 +40,9 @@ const pages = [
   { section: "Devices", label: "Devices", path: "/devices", h1: "Devices", has: ["All devices"], absent: ["Monitoring history"] },
   { section: "Devices", direct: true, label: "Device settings", path: "/settings", h1: "Device settings", has: ["Pick a device to see its settings"], absent: ["All devices", "Monitoring history"] },
   { section: "Devices", direct: true, label: "Backups", path: "/backups", h1: "Backups", has: ["Pick a device to back up"], absent: ["All devices", "Monitoring history"] },
-  { section: "Devices", tab: "Checks", label: "Checks", path: "/checks", h1: "Checks", has: ["Monitoring history"], absent: ["All devices"] },
-  { section: "Addresses", label: "Addresses", path: "/addresses", h1: "Addresses", has: ["Networks", "Check my addresses"], absent: ["All devices", "Monitoring history"] },
+  { section: "Local network", label: "Local network", path: "/local-network", h1: "Local network", has: ["Networks", "Check my addresses"], absent: ["All devices", "Monitoring history"] },
+  { section: "Internet", label: "Internet", path: "/internet", h1: "Internet", has: [], absent: ["All devices", "Monitoring history"] },
+  { section: "Security", label: "Security", path: "/security", h1: "Security", has: [], absent: ["All devices", "Monitoring history"] },
   // A fresh install has no usage data, so /usage is one empty state (tracking off) with no
   // section headings; the "Tracking"/"Internet traffic" headings exist only with data.
   { section: "Usage", label: "Usage", path: "/usage", h1: "Usage", has: [], absent: ["All devices", "Monitoring history"] },
@@ -50,11 +51,12 @@ const pages = [
   { section: "Updates", tab: "Rollouts", label: "Rollouts", path: "/firmware/rollouts", h1: "Rollouts", has: ["Update several devices"], absent: ["All devices", "Monitoring history", "Update a device", "Software on this device", "Desired package set"] },
   { section: "Updates", tab: "Software", label: "Software", path: "/firmware/software", h1: "Software", has: ["Software on this device"], absent: ["All devices", "Monitoring history", "Update a device", "Update several devices"] },
   { section: "Updates", tab: "Extra packages", label: "Extra packages", path: "/firmware/packages", h1: "Extra packages", has: [], absent: ["All devices", "Monitoring history", "Update a device", "Update several devices", "Software on this device"] },
-  { section: "Wi-Fi", label: "Wi-Fi", path: "/wifi", h1: "Wi-Fi", has: ["Your Wi-Fi networks"], absent: ["All devices", "Monitoring history"] },
+  { section: "Wi-Fi & mesh", label: "Wi-Fi & mesh", path: "/wifi", h1: "Wi-Fi & mesh", has: ["Your Wi-Fi networks"], absent: ["All devices", "Monitoring history"] },
   { section: "Guest Wi-Fi", label: "Guest Wi-Fi", path: "/guest-wifi", h1: "Guest Wi-Fi", has: ["Guest Wi-Fi QR"], absent: ["All devices", "Monitoring history"] },
   { section: "Settings", label: "Settings", path: "/preferences", h1: "Settings", has: [], absent: ["All devices", "Monitoring history"] },
   { section: "Settings", tab: "People", label: "People", path: "/preferences", h1: "Settings", has: ["People"], absent: ["All devices", "Monitoring history"] },
-  { section: "Activity", label: "Activity", path: "/activity", h1: "Activity", has: [], absent: ["All devices", "Monitoring history"] },
+  { section: "Health & logs", label: "Checks", path: "/health", h1: "Health & logs", has: ["Monitoring history"], absent: ["All devices"] },
+  { section: "Health & logs", tab: "Activity", label: "Activity", path: "/health", h1: "Health & logs", has: [], absent: ["All devices", "Monitoring history"] },
 ];
 // Sidebar item for a page: its section. Pages that are tabs are reached through the section's first page.
 const sectionFirst = Object.fromEntries(pages.filter(p => !p.tab && !p.direct).map(p => [p.section, p]));
@@ -90,7 +92,7 @@ try {
     await page.locator("h1", { hasText: p.h1 }).waitFor();
     assert.equal((await page.locator("aside nav a.active").allInnerTexts()).length, 1, `${p.label}: one active item`);
     assert.match(await page.locator("aside nav a.active").innerText(), new RegExp(p.section), `${p.label}: active item`);
-    if (p.tab || (p.section === "Devices" && !p.direct)) assert.ok(await page.locator(".page-tabs a.on", { hasText: p.label }).count() > 0, `${p.label}: active tab`);
+    if (p.tab) assert.ok(await page.locator(".page-tabs a.on", { hasText: p.label }).count() > 0, `${p.label}: active tab`);
     // Pages load as separate chunks: wait for the expected headings instead of reading once.
     for (const h of p.has) await page.locator("h2", { hasText: h }).first().waitFor();
     const hs = await headings();
@@ -112,13 +114,13 @@ try {
     await check(p);
   }
   await page.goBack();
-  await check(pages.find(p => p.label === "People"));
-  await page.goto(baseUrl + "/checks"); // deep link / reload must hit the SPA fallback
-  await page.locator("aside nav a.active", { hasText: "Devices" }).waitFor();
-  await check(pages.find(p => p.path === "/checks"));
-  await page.goto(baseUrl + "/monitoring"); // old address redirects
-  await page.locator("aside nav a.active", { hasText: "Devices" }).waitFor();
-  await check(pages.find(p => p.path === "/checks"));
+  await check(pages.find(p => p.label === "Checks"));
+  await page.goto(baseUrl + "/checks"); // deep link / reload redirects to /health?tab=checks
+  await page.locator("aside nav a.active", { hasText: "Health & logs" }).waitFor();
+  await check(pages.find(p => p.label === "Checks"));
+  await page.goto(baseUrl + "/monitoring"); // old address redirects to /health?tab=checks
+  await page.locator("aside nav a.active", { hasText: "Health & logs" }).waitFor();
+  await check(pages.find(p => p.label === "Checks"));
   // Phone width hides the sidebar; the page switcher must still reach every page. Four sections
   // are anchors in the bottom bar; the rest open from the More sheet.
   await page.setViewportSize({ width: 390, height: 800 });
@@ -507,14 +509,14 @@ try {
   const sheet = mocked.locator(".fp-sheet"), sheetHandle = sheet.getByRole("button", { name: /8 devices/ });
   await sheetHandle.waitFor();
   await sheetHandle.click();
-  await sheet.getByRole("tab", { name: /Devices/ }).waitFor();
+  await sheet.getByRole("radio", { name: /Devices/ }).waitFor();
   const sheetBox = await sheet.boundingBox(), navBox = await mocked.locator(".mobile-nav").boundingBox();
   assert.ok(sheetBox.y + sheetBox.height <= navBox.y + 1, "the sheet clears the page switcher");
   assert.ok(await noSideScroll(), "no sideways scroll with the sheet open");
-  await sheet.getByRole("tab", { name: "Roaming" }).click();
+  await sheet.getByRole("radio", { name: /Roaming/ }).click();
   await sheet.getByText("No roaming yet. Moves between access points appear here.").waitFor();
   await sheetHandle.click();
-  await sheet.getByRole("tab", { name: /Devices/ }).waitFor({ state: "hidden" });
+  await sheet.getByRole("radio", { name: /Devices/ }).waitFor({ state: "hidden" });
   console.log("PASS: phone map uses a bottom sheet for devices");
   const plan = mocked.locator("svg.fp-svg"), before = await plan.getAttribute("viewBox"), svgBox = await plan.boundingBox();
   const at = (fx, fy) => ({ clientX: svgBox.x + svgBox.width * fx, clientY: svgBox.y + svgBox.height * fy });

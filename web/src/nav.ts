@@ -5,8 +5,6 @@ export const pages = [
   { path: "/devices", key: "devices", label: "Devices" },
   { path: "/settings", key: "deviceSettings", label: "Device settings" },
   { path: "/backups", key: "backups", label: "Backups" },
-  { path: "/checks", key: "checks", label: "Checks" },
-  { path: "/addresses", key: "ipam", label: "Addresses" },
   { path: "/usage", key: "usage", label: "Usage" },
   { path: "/preferences", key: "appSettings", label: "Settings" },
   { path: "/floor-plan", key: "floorplan", label: "Map" },
@@ -14,21 +12,19 @@ export const pages = [
   { path: "/firmware/rollouts", key: "firmwareRollouts", label: "Rollouts" },
   { path: "/firmware/software", key: "firmwareSoftware", label: "Software" },
   { path: "/firmware/packages", key: "firmwarePackages", label: "Extra packages" },
-  { path: "/wifi", key: "wifi", label: "Wi-Fi" },
+  { path: "/wifi", key: "wifi", label: "Wi-Fi & mesh" },
   { path: "/guest-wifi", key: "guestWifi", label: "Guest Wi-Fi" },
-  { path: "/port-forwarding", key: "portForwarding", label: "Port forwarding" },
-  { path: "/network", key: "network", label: "Connections" },
-  { path: "/network/plan", key: "networkPlan", label: "VLAN plan" },
-  { path: "/network/path-test", key: "networkPathTest", label: "Path test" },
+  { path: "/internet", key: "internet", label: "Internet" },
+  { path: "/local-network", key: "localNetwork", label: "Local network" },
+  { path: "/security", key: "security", label: "Security" },
+  { path: "/health", key: "health", label: "Health & logs" },
   { path: "/people", key: "people", label: "People" },
-  { path: "/activity", key: "activity", label: "Activity" },
   { path: "/devices/:id", key: "device", label: "Device" },
 ] as const;
 export type PageKey = (typeof pages)[number]["key"];
 
 // Pages for experts: hidden from tabs in simple mode, still reachable by direct URL.
 export const advancedPages: PageKey[] = [
-  "networkPathTest",
   "firmwareSoftware",
   "firmwarePackages",
   "firmwareRollouts",
@@ -41,27 +37,22 @@ export function isExpertOnlyPage(page: PageKey): boolean {
 }
 
 // Pages only administrators can use (hidden from tabs and the palette for others).
-export const adminOnlyPages: PageKey[] = [
-  "deviceSettings",
-  "appSettings",
-  "people",
-  "portForwarding",
-];
+export const adminOnlyPages: PageKey[] = ["deviceSettings", "appSettings", "people"];
 
 export type SectionKey =
   | "home"
   | "devices"
   | "map"
   | "usage"
-  | "updates"
   | "wifi"
   | "guests"
-  | "portForwarding"
-  | "addresses"
-  | "network"
-  | "activity"
+  | "internet"
+  | "localNetwork"
+  | "security"
+  | "updates"
+  | "health"
   | "settings";
-export type SectionGroup = "overview" | "network" | "care";
+export type SectionGroup = "overview" | "network" | "system";
 // The sidebar shows sections; a section with several pages shows them as tabs above the page.
 export const sections: {
   key: SectionKey;
@@ -75,38 +66,27 @@ export const sections: {
     key: "devices",
     label: "Devices",
     group: "overview",
-    pages: ["devices", "deviceSettings", "backups", "checks", "device"],
-    tabs: ["devices", "checks"],
+    pages: ["devices", "deviceSettings", "backups", "device"],
+    tabs: ["devices"],
   },
   { key: "map", label: "Map", group: "overview", pages: ["floorplan"] },
   { key: "usage", label: "Usage", group: "overview", pages: ["usage"] },
-  { key: "wifi", label: "Wi-Fi", group: "network", pages: ["wifi"] },
+  { key: "wifi", label: "Wi-Fi & mesh", group: "network", pages: ["wifi"] },
   { key: "guests", label: "Guest Wi-Fi", group: "network", pages: ["guestWifi"] },
-  { key: "addresses", label: "Addresses", group: "network", pages: ["ipam"] },
-  {
-    key: "portForwarding",
-    label: "Port forwarding",
-    group: "network",
-    pages: ["portForwarding"],
-  },
-  {
-    key: "network",
-    label: "Connections",
-    group: "network",
-    pages: ["network", "networkPlan", "networkPathTest"],
-    tabs: ["network", "networkPlan", "networkPathTest"],
-  },
+  { key: "internet", label: "Internet", group: "network", pages: ["internet"] },
+  { key: "localNetwork", label: "Local network", group: "network", pages: ["localNetwork"] },
+  { key: "security", label: "Security", group: "network", pages: ["security"] },
   {
     key: "updates",
     label: "Updates",
-    group: "care",
+    group: "system",
     pages: ["firmware", "firmwareRollouts", "firmwareSoftware", "firmwarePackages"],
   },
-  { key: "activity", label: "Activity", group: "care", pages: ["activity"] },
+  { key: "health", label: "Health & logs", group: "system", pages: ["health"] },
   {
     key: "settings",
     label: "Settings",
-    group: "care",
+    group: "system",
     pages: ["appSettings", "people"],
     tabs: ["appSettings"],
   },
@@ -118,13 +98,103 @@ export function pathOf(page: PageKey) {
   return pages.find((p) => p.key === page)!.path;
 }
 
+// Hub tabs reachable directly from the command palette.
+export const hubTabLinks: {
+  id: string;
+  label: string;
+  hint: string;
+  path: string;
+  keywords?: string;
+  adminOnly?: boolean;
+}[] = [
+  {
+    id: "tab-map-picture",
+    label: "Network picture",
+    hint: "Map",
+    path: "/floor-plan?tab=picture",
+    keywords: "connections topology infrastructure ports cables",
+  },
+  { id: "tab-wifi-networks", label: "Networks", hint: "Wi-Fi & mesh", path: "/wifi?tab=networks" },
+  { id: "tab-wifi-clients", label: "Clients", hint: "Wi-Fi & mesh", path: "/wifi?tab=clients" },
+  { id: "tab-wifi-roaming", label: "Roaming", hint: "Wi-Fi & mesh", path: "/wifi?tab=roaming" },
+  { id: "tab-wifi-channels", label: "Channels", hint: "Wi-Fi & mesh", path: "/wifi?tab=channels" },
+  {
+    id: "tab-wifi-users",
+    label: "Wi-Fi users",
+    hint: "Wi-Fi & mesh",
+    path: "/wifi?tab=users",
+    keywords: "radius accounts",
+    adminOnly: true,
+  },
+  {
+    id: "tab-local-addresses",
+    label: "Addresses",
+    hint: "Local network",
+    path: "/local-network?tab=addresses",
+    keywords: "ipam ip leases",
+  },
+  {
+    id: "tab-local-reservations",
+    label: "Reservations",
+    hint: "Local network",
+    path: "/local-network?tab=reservations",
+    keywords: "dhcp static lease",
+  },
+  {
+    id: "tab-local-segments",
+    label: "Segments",
+    hint: "Local network",
+    path: "/local-network?tab=segments",
+    keywords: "vlan plan network",
+  },
+  {
+    id: "tab-security-port-forwarding",
+    label: "Port forwarding",
+    hint: "Security",
+    path: "/security?tab=port-forwarding",
+    keywords: "nat open port forward",
+    adminOnly: true,
+  },
+  {
+    id: "tab-health-checks",
+    label: "Checks",
+    hint: "Health & logs",
+    path: "/health?tab=checks",
+    keywords: "monitoring health history",
+  },
+  {
+    id: "tab-health-activity",
+    label: "Activity",
+    hint: "Health & logs",
+    path: "/health?tab=activity",
+    keywords: "audit log access history",
+  },
+  {
+    id: "tab-health-path-test",
+    label: "Path test",
+    hint: "Health & logs",
+    path: "/health?tab=path-test",
+    keywords: "vlan cable test",
+  },
+];
+
 // Old addresses still work: the server stored some of them in attention items, and bookmarks may use them.
-const legacyPaths: Record<string, string> = {
+export const legacyPaths: Record<string, string> = {
   "/configuration": "/wifi",
   "/map": "/floor-plan",
-  "/monitoring": "/checks",
   // People is a tab of Settings now; the old address keeps working.
   "/people": "/preferences?tab=people",
+  // Task hubs (H0): moved pages redirect to their new hub and tab.
+  "/addresses": "/local-network",
+  "/port-forwarding": "/security?tab=port-forwarding",
+  "/checks": "/health?tab=checks",
+  "/activity": "/health?tab=activity",
+  "/network": "/floor-plan?tab=picture",
+  "/network/plan": "/local-network?tab=segments",
+  "/network/path-test": "/health?tab=path-test",
+  // Older redirect chains kept working.
+  "/monitoring": "/health?tab=checks",
+  "/access": "/health?tab=activity",
 };
 
 export function mergeLegacyPath(legacy: string, search: string, hash: string): string {
@@ -133,15 +203,18 @@ export function mergeLegacyPath(legacy: string, search: string, hash: string): s
   return legacy + mergedSearch + hash;
 }
 
+export function resolveLegacyPath(pathname: string, search = "", hash = ""): string | null {
+  const legacy = legacyPaths[pathname.replace(/\/+$/, "")];
+  return legacy ? mergeLegacyPath(legacy, search, hash) : null;
+}
+
 function currentPage(): PageKey {
-  const legacy = legacyPaths[window.location.pathname.replace(/\/+$/, "")];
-  if (legacy)
-    window.history.replaceState(
-      null,
-      "",
-      mergeLegacyPath(legacy, window.location.search, window.location.hash),
-    );
-  if (window.location.pathname.replace(/\/+$/, "") === "/access") return "activity"; // old address of the audit log
+  const moved = resolveLegacyPath(
+    window.location.pathname,
+    window.location.search,
+    window.location.hash,
+  );
+  if (moved) window.history.replaceState(null, "", moved);
   if (window.location.pathname.startsWith("/settings/")) return "deviceSettings";
   if (window.location.pathname.replace(/\/+$/, "") === "/firmware/advanced")
     return "firmwareSoftware"; // old combined page
