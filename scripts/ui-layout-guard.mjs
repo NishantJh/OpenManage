@@ -164,7 +164,7 @@ try {
         // loaded runner does not read that h1 as the page title.
         await page.locator(".shell").first().waitFor({ timeout: 30000 }).catch(() => {});
         await page.locator("h1").first().waitFor({ timeout: 15000 }).catch(() => {});
-        await page.waitForTimeout(200);
+        await page.waitForTimeout(400);
         // Open every <details> so content hidden in a collapsed section is checked too.
         await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
         const findings = await page.evaluate(inspect, mockupMap.routes[path]?.name ?? null);
