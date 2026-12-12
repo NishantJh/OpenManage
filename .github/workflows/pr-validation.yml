@@ -82,15 +82,12 @@ jobs:
           node --test scripts/prune-branches.test.mjs scripts/workflow-policy.test.mjs
           node scripts/workflow-policy.mjs
 
-  validate:
-    # Manual dispatches may use the persistent runner only from trusted main-branch code.
-    # Docs-only PRs skip this job (a skipped job counts as passing). If scope itself fails its
-    # outputs are empty, so everything runs: it can never hide a real check.
+  validate-go:
+    # Go checks run in parallel with validate-web on the second runner. Wall time is the slower of the two.
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.go != 'false' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     # Trust-gated: self-hosted only for non-PR events or same-repo collaborator PRs with ci-go.
     runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'ci-go') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))) && (vars.CI_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
-    # The layout guard walks 59 pages; on a loaded shared runner it can pass 30 minutes.
     timeout-minutes: 45
     permissions:
       contents: read
@@ -113,23 +110,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Clean up leaked smoke volumes
-        # A cancelled or killed smoke run can leave its stack behind. Remove only
-        # volumes from the smoke project prefix; lab, Immich and user data are skipped.
-        if: always()
-        run: bash scripts/ci-volume-cleanup.sh
+      - name: Use persistent build caches on the runner
+        # Fixed runner-disk paths, not GitHub Actions cache (no Actions storage, #840). Keeps Go and npm builds warm.
+        run: |
+          c="$HOME/.cache/openmanage-ci"
+          mkdir -p "$c/go-build" "$c/go-mod" "$c/npm"
+          {
+            echo "GOCACHE=$c/go-build"
+            echo "GOMODCACHE=$c/go-mod"
+            echo "npm_config_cache=$c/npm"
+          } >> "$GITHUB_ENV"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        if: needs.scope.outputs.docs_only != 'true'
         with:
           go-version: "1.27.5"
           cache: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        # The smoke test's browser step needs node even when only Go changed.
-        if: needs.scope.outputs.docs_only != 'true'
-        with:
-          node-version: "26"
       - name: Check Go formatting
-        if: (needs.scope.outputs.go != 'false')
         shell: bash
         run: |
           mapfile -t files < <(find cmd -name '*.go' -type f)
@@ -140,69 +135,21 @@ jobs:
             gofmt -d "${files[@]}"
             exit 1
           fi
-      - name: UI control gate
-        if: (needs.scope.outputs.web != 'false')
-        # Ratchet: no new raw select, checkbox, button, table, details menu, window.confirm or
-        # inline style outside web/src/components/ui. See docs/ui.md rule 0.
-        run: bash scripts/ui-control-gate.sh
-      - name: Build frontend
-        if: (needs.scope.outputs.web != 'false')
-        working-directory: web
-        run: |
-          npm ci --no-audit --no-fund
-          npm run format:check
-          npm run lint
-          npm test
-          npm run build
-      - name: UI layout guard
-        if: (needs.scope.outputs.web != 'false')
-        # Demo build at 390/1000/1440, light/dark, Simple/Expert, normal/stress data: fails on
-        # overlapping or clipped text, sideways scroll, one-word wrap, console errors, plus the
-        # mockup-plan rules in scripts/ui-layout-rules.mjs (one primary per card, raw controls,
-        # card nesting, headings, repeated sentences, one tab row, 44 px targets, the page h1).
-        # The rules have a self-test (fixtures that must fire and must stay quiet) that runs in
-        # this step with the same Playwright install.
-        run: |
-          cd web
-          VITE_DEMO=1 npx vite build --outDir "$RUNNER_TEMP/demo-dist" --emptyOutDir
-          cd ..
-          mkdir -p "$RUNNER_TEMP/pw"
-          (cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0 && npx playwright install chromium >/dev/null)
-          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node --test scripts/ui-layout-guard.test.mjs
-          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node scripts/ui-layout-guard.mjs --serve "$RUNNER_TEMP/demo-dist" "$RUNNER_TEMP/layout-guard"
-          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node scripts/ui-retry-guard.mjs --serve "$RUNNER_TEMP/demo-dist"
-      - name: Keep layout guard screenshots on the runner
-        # Self-hosted runner disk, not GitHub artifacts (they fill the free Actions storage).
-        # Read them at ~/ci-out/layout-guard/<run>-<attempt>; folders older than 7 days go.
-        if: failure() && needs.scope.outputs.web != 'false'
-        shell: bash
-        run: |
-          out="$HOME/ci-out/layout-guard"
-          mkdir -p "$out"
-          find "$out" -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} +
-          if [ -d "$RUNNER_TEMP/layout-guard" ]; then
-            cp -a "$RUNNER_TEMP/layout-guard" "$out/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          fi
       - name: Prepare embedded assets
-        if: needs.scope.outputs.docs_only != 'true'
-        # Web unchanged: Go tests only need the embed pattern satisfied, so an empty page will do.
+        # Go checks only need the embed pattern satisfied; the real bundle is built and checked in validate-web.
         run: |
           mkdir -p cmd/openmanage/web/dist
-          if [ -d web/dist ]; then cp -a web/dist/. cmd/openmanage/web/dist/; else echo '<!doctype html>' > cmd/openmanage/web/dist/index.html; fi
+          echo '<!doctype html>' > cmd/openmanage/web/dist/index.html
       - name: Vet Go package
-        if: (needs.scope.outputs.go != 'false')
         run: go vet ./...
-      - name: Staticcheck
-        if: (needs.scope.outputs.go != 'false')
+      - name: Staticcheck and dead code
+        # The two tools are independent; run them side by side. Both builds are cached on the runner.
         run: |
           export GOBIN="$RUNNER_TEMP/gobin"
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
-          "$GOBIN/staticcheck" ./...
-      - name: Dead code
-        if: (needs.scope.outputs.go != 'false')
-        run: |
-          export GOBIN="$RUNNER_TEMP/gobin"
           go install golang.org/x/tools/cmd/deadcode@v0.52.0
+          "$GOBIN/staticcheck" ./... &
+          sc=$!
           out="$("$GOBIN/deadcode" ./...)"
           # .deadcode-allow lists built-but-unwired functions (name # task, why). Only those
           # exact names are dropped; anything else still fails. Delete a line in the same PR
@@ -216,42 +163,137 @@ jobs:
               out="$(printf '%s' "$out" | grep -v "unreachable func: $name$" || true)"
             done < .deadcode-allow
           fi
-          if [ -n "$out" ]; then echo "$out"; exit 1; fi
+          rc=0
+          wait "$sc" || rc=1
+          if [ -n "$out" ]; then echo "$out"; rc=1; fi
+          exit "$rc"
       - name: Verify dependency metadata
-        if: needs.scope.outputs.docs_only != 'true'
         run: |
           go mod tidy -diff
           git diff --exit-code -- go.mod go.sum web/package.json web/package-lock.json
       - name: Test Go package
-        if: (needs.scope.outputs.go != 'false')
         env:
           OPENMANAGE_TEST_DATABASE_URL: postgres://openmanage:ci-only-not-a-secret@localhost:${{ job.services.postgres.ports['5432'] }}/openmanage_test?sslmode=disable
-        # The PostgreSQL-backed suite runs in about four minutes alone. Two PR
-        # validations sharing the runner host can double that, which is too close
-        # to Go's ten-minute default for a mocked timeout to mean a real hang.
+        # Go's default 10 minute limit is too close for the race build on a shared host.
         run: go test -race -timeout 25m ./...
+      - name: Fail fast, cancel other checks
+        if: failure() && github.event_name == 'pull_request'
+        uses: ./.github/actions/cancel-siblings
+
+  validate-web:
+    # Frontend gates, layout guard, Docker build and smoke test. Runs in parallel with validate-go.
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'ci-go') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))) && (vars.CI_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
+    # The layout guard walks 59 pages; on a loaded shared runner it can pass 30 minutes.
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: write # fail-fast: cancel sibling runs of the same commit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Clean up leaked smoke volumes
+        # A cancelled or killed smoke run can leave its stack behind. Remove only
+        # volumes from the smoke project prefix; lab, Immich and user data are skipped.
+        if: always()
+        run: bash scripts/ci-volume-cleanup.sh
+      - name: Use persistent build caches on the runner
+        # Fixed runner-disk paths, not GitHub Actions cache (no Actions storage, #840). Keeps Go and npm builds warm.
+        run: |
+          c="$HOME/.cache/openmanage-ci"
+          mkdir -p "$c/go-build" "$c/go-mod" "$c/npm"
+          {
+            echo "GOCACHE=$c/go-build"
+            echo "GOMODCACHE=$c/go-mod"
+            echo "npm_config_cache=$c/npm"
+          } >> "$GITHUB_ENV"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        # The smoke test's browser step needs node even when only Go changed.
+        with:
+          node-version: "26"
+      - name: UI control gate
+        if: needs.scope.outputs.web != 'false'
+        # Ratchet: no new raw select, checkbox, button, table, details menu, window.confirm or
+        # inline style outside web/src/components/ui. See docs/ui.md rule 0.
+        run: bash scripts/ui-control-gate.sh
+      - name: Build frontend
+        if: needs.scope.outputs.web != 'false'
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run format:check
+          npm run lint
+          npm test
+          npm run build
+      - name: UI layout guard
+        if: needs.scope.outputs.web != 'false'
+        # Demo build at 390/1000/1440, light/dark, Simple/Expert, normal/stress data: fails on
+        # overlapping or clipped text, sideways scroll, one-word wrap, console errors, plus the
+        # mockup-plan rules in scripts/ui-layout-rules.mjs (one primary per card, raw controls,
+        # card nesting, headings, repeated sentences, one tab row, 44 px targets, the page h1).
+        # The rules have a self-test (fixtures that must fire and must stay quiet) that runs in
+        # this step with the same Playwright install. The Playwright install is kept on the runner
+        # (~/.cache/openmanage-ci/pw) and reused while the pinned version is unchanged.
+        run: |
+          cd web
+          VITE_DEMO=1 npx vite build --outDir "$RUNNER_TEMP/demo-dist" --emptyOutDir
+          cd ..
+          pw="$HOME/.cache/openmanage-ci/pw-1.63.0"
+          if [ ! -d "$pw/node_modules/playwright" ]; then
+            mkdir -p "$pw"
+            (cd "$pw" && npm init -y >/dev/null && npm install --no-audit --no-fund --silent playwright@1.63.0)
+          fi
+          (cd "$pw" && npx playwright install chromium >/dev/null)
+          NODE_PATH="$pw/node_modules" node --test scripts/ui-layout-guard.test.mjs
+          NODE_PATH="$pw/node_modules" node scripts/ui-layout-guard.mjs --serve "$RUNNER_TEMP/demo-dist" "$RUNNER_TEMP/layout-guard"
+          NODE_PATH="$pw/node_modules" node scripts/ui-retry-guard.mjs --serve "$RUNNER_TEMP/demo-dist"
+      - name: Keep layout guard screenshots on the runner
+        # Self-hosted runner disk, not GitHub artifacts (they fill the free Actions storage).
+        # Read them at ~/ci-out/layout-guard/<run>-<attempt>; folders older than 7 days go.
+        if: failure() && needs.scope.outputs.web != 'false'
+        shell: bash
+        run: |
+          out="$HOME/ci-out/layout-guard"
+          mkdir -p "$out"
+          find "$out" -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} +
+          if [ -d "$RUNNER_TEMP/layout-guard" ]; then
+            cp -a "$RUNNER_TEMP/layout-guard" "$out/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          fi
       - name: Validate Compose configuration
-        if: needs.scope.outputs.docs_only != 'true'
         env:
           POSTGRES_PASSWORD: ci-only-not-a-secret
           OPENMANAGE_ADMIN_PASSWORD: ci-only-not-a-secret-password
         run: docker compose config --quiet
       - name: Build Docker image
-        if: needs.scope.outputs.docs_only != 'true'
         run: docker build -t openmanage:pr .
-
       - name: Run disposable end-to-end smoke test
-        if: needs.scope.outputs.docs_only != 'true'
         run: bash scripts/smoke-test.sh
-
       - name: Clean up leaked smoke volumes
         if: always()
         run: bash scripts/ci-volume-cleanup.sh
-
       - name: Prune old build cache
         if: always()
         run: docker builder prune --filter until=72h -f
-
       - name: Fail fast, cancel other checks
         if: failure() && github.event_name == 'pull_request'
         uses: ./.github/actions/cancel-siblings
+
+  validate:
+    # Single required check: passes when validate-go and validate-web passed or were skipped by scope.
+    # Hosted, seconds, runs no PR code.
+    name: validate
+    needs: [scope, validate-go, validate-web]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every validate job to pass or skip
+        env:
+          RESULTS: ${{ needs.validate-go.result }} ${{ needs.validate-web.result }}
+        run: |
+          echo "results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "*|*" cancelled "*) echo "::error::A validate job did not pass."; exit 1 ;;
+          esac
