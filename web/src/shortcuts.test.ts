@@ -31,7 +31,11 @@ describe("shortcutFor", () => {
   });
   it("g starts a chord and the next key goes to a page", () => {
     expect(shortcutFor(key("g"), false)).toEqual({ type: "chord" });
+    expect(shortcutFor(key("h"), true)).toEqual({ type: "go", page: "home" });
     expect(shortcutFor(key("w"), true)).toEqual({ type: "go", page: "wifi" });
+    expect(shortcutFor(key("i"), true)).toEqual({ type: "go", page: "internet" });
+    expect(shortcutFor(key("l"), true)).toEqual({ type: "go", page: "localNetwork" });
+    expect(shortcutFor(key("a"), true)).toEqual({ type: "go", page: "localNetwork" });
     expect(shortcutFor(key("z"), true)).toBeNull();
   });
   it("ignores keys with modifiers", () => {

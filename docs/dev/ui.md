@@ -65,13 +65,13 @@ Rules:
 4. One tab row per page. A second level is a segmented control inside a card, or a settings list.
 5. One device = device page. Whole network = sidebar page. A preference = Settings.
 
-**Sidebar** (`web/src/nav.ts`, `components/Sidebar.tsx`), 11 items in three groups:
+**Sidebar** (`web/src/nav.ts`, `components/Sidebar.tsx`), 12 items in three groups:
 
 - Overview: Home, Devices, Map, Usage.
-- Network: Wi-Fi, Guest Wi-Fi, Addresses, Connections, Port forwarding (router only).
-- Care: Updates, Activity, Settings.
+- Network: Wi-Fi & mesh, Guest Wi-Fi, Internet, Local network, Security.
+- System: Updates, Health & logs, Settings.
 
-Planned regroup by task (Internet, Local network, Security, Health & logs): [design/task-hubs.md](design/task-hubs.md). Not built.
+Regroup by task (Internet, Local network, Security, Health & logs): [design/task-hubs.md](design/task-hubs.md). H0 shell built; H1-H6 follow.
 
 **Sizes.** Sidebar 248 px. Icon rail 68 px (`--sidebar-w` in `parts.css`). Expert can fold the sidebar to the rail, saved in `om_rail`. Every user gets the rail from 761 to 1100 px. The code value is 68 px; older text that says 64 px is wrong.
 
@@ -88,20 +88,18 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Sidebar item | Route | Tabs (`?tab=`) and notes |
 | --- | --- | --- |
 | Home | `/` | Needs-you card, tiles, devices, actions, activity |
-| Devices | `/devices` | Devices, Checks (`/checks`) |
+| Devices | `/devices` | All devices |
 | Device | `/devices/:id` | Overview, Settings, Backups, Firmware (`updates`). Status and Tools are hidden in Simple |
-| Map | `/floor-plan` | Floors shown as tabs in the page header; 2D signal grid and AP `Room` assignment in Inspector |
+| Map | `/floor-plan` | Floor plan (default) and Network picture (`?tab=picture`, Topology & Infrastructure). Floors shown inside Floor plan |
 | Usage | `/usage` | One page |
-| Wi-Fi | `/wifi` | Networks, Clients, Roaming, Channels, Wi-Fi users (RADIUS, administrators) |
-| Port forwarding | `/port-forwarding` | Open a port card, list of forwards |
+| Wi-Fi & mesh | `/wifi` | Networks, Clients, Roaming, Channels, Wi-Fi users (RADIUS, administrators) |
 | Guest Wi-Fi | `/guest-wifi` | One page |
-| Addresses | `/addresses` | One page with tabs |
-| Connections | `/network` | Picture (Topology and Infrastructure views stay synced via store-only reads) |
-| Connections | `/network/plan` | VLAN plan |
-| Connections | `/network/path-test` | Path test. Expert only (direct URL works in Simple with a notice) |
+| Internet | `/internet` | Placeholder (link to router Settings / AP-only notice) until H2 |
+| Local network | `/local-network` | Addresses tabs (default) and Segments (`?tab=segments`, VLAN plan) until H3 |
+| Security | `/security` | Port forwarding (default) until H4 |
 | Updates | `/firmware` | Firmware |
 | Updates | `/firmware/rollouts`, `/firmware/software`, `/firmware/packages` | Rollouts, Software, Extra packages. Expert only (direct URL and `Open Extra packages` button work in Simple with a notice) |
-| Activity | `/activity` | One page |
+| Health & logs | `/health` | Checks (`?tab=checks`), Activity (`?tab=activity`), Path test (`?tab=path-test`, Expert) |
 | Settings | `/preferences` | Tabs: `people`, `schedules`, `notifications`, `integrations` |
 
 Routes that are not in the sidebar:
@@ -109,7 +107,7 @@ Routes that are not in the sidebar:
 - `/settings`: device picker for Device settings. `/settings/:id`: device Settings tab.
 - `/backups`: device picker for backups.
 - `/people`: redirects to `/preferences?tab=people`.
-- Legacy redirects in `nav.ts`: `/configuration` to `/wifi`, `/map` to `/floor-plan`, `/monitoring` to `/checks`, `/access` to `/activity`, `/firmware/advanced` to `/firmware/software`.
+- Legacy redirects in `nav.ts`: `/configuration` to `/wifi`, `/map` to `/floor-plan`, `/addresses` to `/local-network`, `/port-forwarding` to `/security?tab=port-forwarding`, `/checks` and `/monitoring` to `/health?tab=checks`, `/activity` and `/access` to `/health?tab=activity`, `/network` to `/floor-plan?tab=picture`, `/network/plan` to `/local-network?tab=segments`, `/network/path-test` to `/health?tab=path-test`, `/firmware/advanced` to `/firmware/software`.
 
 Labels "Updates" and "Connections" are label changes only; URLs are unchanged.
 
@@ -126,7 +124,7 @@ Keys (`web/src/shortcuts.ts`, same in both modes):
 | Keys | Action |
 | --- | --- |
 | Ctrl/⌘ K, or `/` | Open the command palette and search |
-| `g` then `h d w a m u s` | Go to Home, Devices, Wi-Fi, Addresses, Map, Updates, Settings |
+| `g` then `h d w i l m u s` | Go to Home, Devices, Wi-Fi & mesh, Internet, Local network (also `g a`), Map, Updates, Settings |
 | `[` | Fold or open the sidebar (Expert) |
 | `?` | Show the shortcut list |
 | `Esc` | Close what is open |

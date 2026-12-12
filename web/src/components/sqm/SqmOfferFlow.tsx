@@ -236,8 +236,9 @@ export default function SqmOfferFlow({
         <div className="sqm-step-body">
           <h3>Is your internet limited by data?</h3>
           <p className="muted">
-            Make sure this app host connects to {router.name} by cable, not Wi-Fi. Test traffic uses
-            your router&apos;s public address to reach a public speed server.
+            Make sure this app host connects to {router.name} by cable, not Wi-Fi. Test traffic runs
+            from this app host to a public speed server, so it measures the path from the app host
+            to the internet.
           </p>
 
           <Segmented

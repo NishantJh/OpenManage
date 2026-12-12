@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Trash2, Wifi } from "lucide-react";
-import { Button, Chevron, Tabs, timeAgo } from "../ui";
+import { Button, Chevron, Segmented, timeAgo } from "../ui";
 import ApPollStatus from "../ApPollStatus";
 import type {
   Device,
@@ -80,13 +80,13 @@ export default function DevicesPanel({
         : "left " + (e.from_device_id ? nameOf(e.from_device_id) : "the network");
   const body = (
     <>
-      <Tabs
+      <Segmented
         label="Map side panel"
         value={panel}
         onChange={setPanel}
-        items={[
-          { key: "devices", label: "Devices", count: clients.length },
-          { key: "roaming", label: "Roaming", count: events.length },
+        options={[
+          { value: "devices", label: `Devices (${clients.length})` },
+          { value: "roaming", label: `Roaming (${events.length})` },
         ]}
       />
       <ApPollStatus devices={devices} tracking={tracking} />
