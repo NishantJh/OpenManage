@@ -146,7 +146,7 @@ Docker Engine and the Compose plugin must be installed, and the runner account m
 
 ### Other workflow rules
 
-- `validate-go` (format, vet, staticcheck, dead code, tidy, `go test -race`) and `validate-web` (frontend gates, layout guard, Docker build, smoke test) run in parallel, one per runner, so wall time is the slower job. `validate` is the single required check and fails when either failed or was cancelled. The Playwright install is cached on the runner in `~/.cache/openmanage-ci/pw-<version>`.
+- `validate-go` (format, vet, staticcheck, dead code, tidy, `go test -race`) and `validate-web` (frontend gates, layout guard, Docker build, smoke test) run in parallel, one per runner, so wall time is the slower job. `validate` is the single required check and fails when either failed or was cancelled. Go build, Go module, npm and Playwright caches live on the runner disk under `~/.cache/openmanage-ci/` (set through `GITHUB_ENV`, not Actions cache), so runs stay warm.
 - The layout guard runs in `validate-web` after the Playwright install. It runs the rules tests in `scripts/ui-layout-guard.test.mjs`, then walks each route against `scripts/ui-mockup-map.json`. A new route needs a map entry.
 - The OpenWrt lab image defaults to `openwrt/rootfs:x86-64-25.12.6` (apk). Manual runs can pick another tag with `openwrt_image`, for example `x86-64-24.10.4` for opkg. The value must match `^openwrt/rootfs:x86-64-[0-9A-Za-z._-]{1,40}$`.
 - Image publishing: nightly at 03:17 UTC when `main` has changed, `v*` tags on `main`, and manual dispatch. Nightly tags are `sha-<commit>`, `latest` and `main`. A release tag adds `vX.Y.Z`. The job's token has `packages: write` only while the job runs.

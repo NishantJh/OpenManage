@@ -110,6 +110,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Use persistent build caches on the runner
+        # Fixed runner-disk paths, not GitHub Actions cache (no Actions storage, #840). Keeps Go and npm builds warm.
+        run: |
+          c="$HOME/.cache/openmanage-ci"
+          mkdir -p "$c/go-build" "$c/go-mod" "$c/npm"
+          {
+            echo "GOCACHE=$c/go-build"
+            echo "GOMODCACHE=$c/go-mod"
+            echo "npm_config_cache=$c/npm"
+          } >> "$GITHUB_ENV"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: "1.27.5"
@@ -189,6 +199,16 @@ jobs:
         # volumes from the smoke project prefix; lab, Immich and user data are skipped.
         if: always()
         run: bash scripts/ci-volume-cleanup.sh
+      - name: Use persistent build caches on the runner
+        # Fixed runner-disk paths, not GitHub Actions cache (no Actions storage, #840). Keeps Go and npm builds warm.
+        run: |
+          c="$HOME/.cache/openmanage-ci"
+          mkdir -p "$c/go-build" "$c/go-mod" "$c/npm"
+          {
+            echo "GOCACHE=$c/go-build"
+            echo "GOMODCACHE=$c/go-mod"
+            echo "npm_config_cache=$c/npm"
+          } >> "$GITHUB_ENV"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         # The smoke test's browser step needs node even when only Go changed.
         with:
