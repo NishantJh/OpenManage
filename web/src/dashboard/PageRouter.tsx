@@ -1,7 +1,7 @@
 import { Suspense, lazy } from "react";
 import { useFocusTarget } from "../focus";
 import type { Dispatch, SetStateAction } from "react";
-import { Plus, RefreshCw, AlertTriangle, Info, Clock } from "lucide-react";
+import { Plus, RefreshCw, AlertTriangle, Info } from "lucide-react";
 import type {
   Device,
   AuditEvent,
@@ -17,65 +17,51 @@ import { sectionIcons, sectionTones } from "../components/Sidebar";
 import SectionTabs from "../components/SectionTabs";
 const DevicePage = lazy(() => import("../components/DevicePage"));
 import { can } from "../permissions";
-import MonitoringHistory from "../components/MonitoringHistory";
 import DeviceTable from "../components/DeviceTable";
 import { updateReadyIds } from "../components/devices/deviceFilters";
 import DevicePickerPage from "../components/DevicePickerPage";
-import AuditLog from "../components/AuditLog";
 import SettingsLink from "../components/SettingsLink";
 import DeviceFirmware from "../components/DeviceFirmware";
 import FirmwareRollouts from "../components/FirmwareRollouts";
 import SoftwareSources from "../components/SoftwareSources";
-import RoomPresence from "../components/RoomPresence";
 import WifiPage from "../components/WifiPage";
 import GuestWifiPage from "../components/GuestWifiPage";
 import PortForwardingPage from "../components/PortForwardingPage";
-const Ipam = lazy(() => import("../components/Ipam"));
 import Usage from "../components/Usage";
-const NetworkTopology = lazy(() => import("../components/NetworkTopology"));
-const NetworkPlan = lazy(() => import("../components/NetworkPlan"));
-import NetworkPathTest from "../components/NetworkPathTest";
 import Home from "../components/Home";
-const FloorPlan = lazy(() => import("../components/floorplan/MapPage"));
 import AppSettings from "../components/AppSettings";
+import {
+  HealthHubPlaceholder,
+  InternetPlaceholder,
+  LocalNetworkPlaceholder,
+  MapHub,
+} from "../components/hubs/HubPlaceholders";
 import { Button, Callout, Card, CoachMark, PageHeader } from "../components/ui";
 
 const headings: Record<PageKey, [string, string]> = {
   home: ["Home", "What is running, and what needs you."],
   devices: ["Devices", "Every OpenWrt device you manage."],
-  floorplan: ["Map", "Where your access points and devices sit, room by room."],
-  wifi: ["Wi-Fi", "Your Wi-Fi networks, who is connected, roaming and channels."],
+  floorplan: ["Map", "Where your access points and devices sit, and how they connect."],
+  wifi: ["Wi-Fi & mesh", "Your Wi-Fi networks, who is connected, roaming and channels."],
   guestWifi: [
     "Guest Wi-Fi",
     "Show the QR code for an existing guest network and send it to a chat.",
   ],
-  portForwarding: [
-    "Port forwarding",
-    "Let something on the internet reach one device on your network. Changes go through review and Undo.",
+  internet: ["Internet", "Your WAN connection, smart queue, Dynamic DNS and IPv6."],
+  localNetwork: [
+    "Local network",
+    "IP addresses, DHCP reservations and VLAN segments across your network.",
   ],
-  checks: ["Checks", "Scheduled health checks and their history."],
-  ipam: [
-    "Addresses",
-    "Which IP addresses your network uses, and where each one comes from. Add, change or remove reservations here.",
+  security: [
+    "Security",
+    "Port forwarding, firewall, UPnP and VPN. Changes go through review and Undo.",
   ],
+  health: ["Health & logs", "Scheduled health checks, activity history and diagnostics."],
   usage: [
     "Usage",
     "How much data your devices send and receive. Off until you turn it on; view only.",
   ],
-  network: [
-    "Connections",
-    "Ports, VLANs and how your devices connect. OpenManage never configures a switch.",
-  ],
-  networkPlan: [
-    "VLAN plan",
-    "What a new VLAN would change on each device, and the switch ports to set by hand. Nothing is applied.",
-  ],
-  networkPathTest: [
-    "Path test",
-    "Check that a VLAN really crosses the cable and any switch, then roll both devices back. Temporary and time-limited.",
-  ],
   people: ["People", "Who can sign in to OpenManage, and what they can do."],
-  activity: ["Activity", "Who did what, and when."],
   backups: ["Backups", "Back up a device, restore it, and spot changes made outside OpenManage."],
   firmware: ["Updates", "Update one device's firmware. Nothing is installed until you confirm."],
   firmwareRollouts: ["Rollouts", "Staged updates for several devices, one batch at a time."],
@@ -201,13 +187,6 @@ export default function PageRouter({
         <RefreshCw size={15} /> Retry
       </Button>
     </Callout>
-  ) : page === "checks" && monitorError ? (
-    <Callout tone="error" icon={<AlertTriangle size={15} />}>
-      <span>{monitorError}</span>
-      <Button variant="secondary" size="sm" onClick={onReloadMonitoring}>
-        <RefreshCw size={15} /> Retry
-      </Button>
-    </Callout>
   ) : notice ? (
     <Callout tone="ok">
       <span>{notice}</span>
@@ -243,25 +222,6 @@ export default function PageRouter({
       <SectionTabs role={role} simple={simple} />
       {topBanner}
       <Suspense fallback={<p className="muted">Loading…</p>}>
-        {page === "checks" && (
-          <Card
-            icon={<Clock size={16} />}
-            tone="indigo"
-            title="Scheduled checks"
-            subtitle="OpenManage keeps checking your devices even when this page is closed."
-          >
-            {can("update_monitoring_settings") ? (
-              <SettingsLink tab="schedules">The check interval and automatic checks</SettingsLink>
-            ) : (
-              <p className="muted">
-                An administrator sets the check interval and automatic checks.
-              </p>
-            )}
-          </Card>
-        )}
-        {page === "checks" && (
-          <MonitoringHistory monitorHistory={monitorHistory} onRefresh={onReloadMonitoring} />
-        )}
         {deviceRoute && (
           <DevicePage
             key={deviceRoute.id}
@@ -336,7 +296,18 @@ export default function PageRouter({
         {page === "guestWifi" && (
           <GuestWifiPage devices={devices} role={role} simple={simple} onAddRouter={onAddRouter} />
         )}
-        {page === "portForwarding" && (
+        {page === "internet" && (
+          <InternetPlaceholder devices={devices} onAddRouter={() => onAddRouter()} />
+        )}
+        {page === "localNetwork" && (
+          <LocalNetworkPlaceholder
+            role={role}
+            simple={simple}
+            onAddRouter={onAddRouter}
+            fallback={<p className="muted">Loading…</p>}
+          />
+        )}
+        {page === "security" && (
           <PortForwardingPage
             devices={devices}
             role={role}
@@ -345,32 +316,32 @@ export default function PageRouter({
             onRefreshDevices={onRefreshDevices}
           />
         )}
-        {page === "ipam" && <Ipam role={role} simple={simple} onAddRouter={onAddRouter} />}
         {page === "usage" && (
           <Usage role={role} devices={devices} simple={simple} onAddRouter={onAddRouter} />
         )}
-        {page === "network" && <NetworkTopology role={role} simple={simple} />}
-        {page === "networkPlan" && <NetworkPlan role={role} onAddRouter={onAddRouter} />}
-        {page === "networkPathTest" && (
-          <NetworkPathTest role={role} simple={simple} onAddRouter={onAddRouter} />
-        )}
         {page === "floorplan" && (
-          <FloorPlan
+          <MapHub
             devices={devices}
             role={role}
-            onChanged={onChanged}
             simple={simple}
-            presence={<RoomPresence />}
+            onChanged={onChanged}
+            fallback={<p className="muted">Loading…</p>}
           />
         )}
-        {page === "activity" && (
-          <AuditLog
-            audit={audit}
+        {page === "health" && (
+          <HealthHubPlaceholder
             devices={devices}
             role={role}
+            simple={simple}
+            onSimpleChange={onSimpleChange}
+            monitorError={monitorError}
+            monitorHistory={monitorHistory}
+            onReloadMonitoring={onReloadMonitoring}
+            audit={audit}
             auditLoading={auditLoading}
             auditError={auditError}
-            onRefresh={onChanged}
+            onChanged={onChanged}
+            onAddRouter={onAddRouter}
           />
         )}
         {page === "home" && (
