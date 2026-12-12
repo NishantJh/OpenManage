@@ -17,6 +17,7 @@ export const pages = [
   { path: "/wifi", key: "wifi", label: "Wi-Fi" },
   { path: "/guest-wifi", key: "guestWifi", label: "Guest Wi-Fi" },
   { path: "/port-forwarding", key: "portForwarding", label: "Port forwarding" },
+  { path: "/internet-backup", key: "internetBackup", label: "Internet backup" },
   { path: "/network", key: "network", label: "Connections" },
   { path: "/network/plan", key: "networkPlan", label: "VLAN plan" },
   { path: "/network/path-test", key: "networkPathTest", label: "Path test" },
@@ -46,6 +47,7 @@ export const adminOnlyPages: PageKey[] = [
   "appSettings",
   "people",
   "portForwarding",
+  "internetBackup",
 ];
 
 export type SectionKey =
@@ -57,6 +59,7 @@ export type SectionKey =
   | "wifi"
   | "guests"
   | "portForwarding"
+  | "internetBackup"
   | "addresses"
   | "network"
   | "activity"
@@ -88,6 +91,12 @@ export const sections: {
     label: "Port forwarding",
     group: "network",
     pages: ["portForwarding"],
+  },
+  {
+    key: "internetBackup",
+    label: "Internet backup",
+    group: "network",
+    pages: ["internetBackup"],
   },
   {
     key: "network",

@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import type { DeviceSettings } from "../types";
+import { buildDualWanOps, freePorts, handEdited, wanLines } from "./dualWanModel";
+
+function settings(
+  extra: Record<string, { name: string; type: string; options: Record<string, string> }[]> = {},
+): DeviceSettings {
+  const mk = (x: { name: string; type: string; options: Record<string, string> }) => ({
+    name: x.name,
+    type: x.type,
+    options: Object.entries(x.options).map(([name, value]) => ({ name, value, secret: false })),
+  });
+  const base: Record<string, { name: string; type: string; options: Record<string, string> }[]> = {
+    network: [
+      { name: "lan", type: "interface", options: { proto: "static" } },
+      { name: "wan", type: "interface", options: { proto: "dhcp" } },
+      { name: "wan6", type: "interface", options: { proto: "dhcpv6" } },
+      {
+        name: "cfg1",
+        type: "device",
+        options: { name: "br-lan", type: "bridge", ports: "lan1 lan2 lan3" },
+      },
+    ],
+    firewall: [
+      { name: "z1", type: "zone", options: { name: "wan", masq: "1", network: "wan wan6" } },
+    ],
+    ...extra,
+  };
+  const packages: DeviceSettings["packages"] = {};
+  for (const [k, v] of Object.entries(base)) packages[k] = { version: "", sections: v.map(mk) };
+  return { device_id: "d", captured_at: "", read_at: "", read_source: "poll", packages };
+}
+
+describe("dual WAN model", () => {
+  it("finds internet lines, not the LAN or the IPv6 companion", () => {
+    expect(wanLines(settings())).toEqual(["wan"]);
+  });
+  it("lists LAN bridge ports, never the last one", () => {
+    expect(freePorts(settings()).map((p) => p.port)).toEqual(["lan1", "lan2", "lan3"]);
+    const one = settings({
+      network: [
+        { name: "c", type: "device", options: { name: "br-lan", type: "bridge", ports: "lan1" } },
+      ],
+    });
+    expect(freePorts(one)).toEqual([]);
+  });
+  it("builds failover with a new port", () => {
+    const s = settings();
+    const port = freePorts(s)[2];
+    const ops = buildDualWanOps({
+      primary: "wan",
+      backup: "wan2",
+      mode: "failover",
+      newPort: port,
+      settings: s,
+    });
+    const bridge = ops.find((o) => o.config === "network" && o.section_type === "device");
+    expect(bridge?.values?.ports).toBe("lan1 lan2");
+    const zone = ops.find((o) => o.config === "firewall");
+    expect(zone?.values?.network).toBe("wan wan6 wan2");
+    const policy = ops.find((o) => o.section_type === "policy");
+    expect(policy?.values?.use_member).toBe("om_wan_m1_w1 om_wan2_m2_w1");
+    expect(ops.filter((o) => o.section_type === "rule").map((o) => o.section)).toEqual([
+      "default_rule_v4",
+      "https",
+    ]);
+    expect(new Set(ops.map((o) => o.id)).size).toBe(ops.length);
+  });
+  it("edits stock rules and balances at one rank", () => {
+    const s = settings({
+      mwan3: [
+        { name: "default_rule_v4", type: "rule", options: { use_policy: "balanced" } },
+        { name: "wan", type: "interface", options: { enabled: "1" } },
+      ],
+    });
+    const ops = buildDualWanOps({ primary: "wan", backup: "wan2", mode: "balance", settings: s });
+    expect(ops.find((o) => o.section === "default_rule_v4")?.op).toBe("edit_section");
+    expect(ops.find((o) => o.section === "wan")?.op).toBe("edit_section");
+    expect(ops.find((o) => o.section === "wan2")?.op).toBe("add_section");
+    expect(ops.find((o) => o.section === "om_wan2_m1_w1")?.values?.metric).toBe("1");
+    expect(ops.find((o) => o.section_type === "policy")?.section).toBe("om_balanced");
+  });
+  it("flags a hand-made connection", () => {
+    expect(handEdited(settings())).toBe(false);
+    const s = settings({ mwan3: [{ name: "mine", type: "interface", options: { enabled: "1" } }] });
+    expect(handEdited(s)).toBe(true);
+  });
+});

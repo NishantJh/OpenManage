@@ -53,7 +53,7 @@ Words: **Built** = shipped and on. **Open** = built and on, but a lab or real-de
 | 26 | Faster routing | Built NO0-NO3. Planned NO4 (NSS/SFE) |
 | 27 | AP speed test | Built (L16 passed). Open: cabled-pair link word retest |
 | 28 | UI | Built Simple/Expert, Ctrl+K, PWA. Open NB4 leftovers (UX11, UX12, UX15) |
-| 29 | Dual WAN | Design done. Planned D1-D5 (D1 lab check first) |
+| 29 | Dual WAN | D1, D3, D4 built. Open D5 (lab UI run). Planned D2 |
 
 Retired numbers: 2, 6, 16. Code does not cite them. Section 8 is in section 12, and section 9 is in section 14.
 

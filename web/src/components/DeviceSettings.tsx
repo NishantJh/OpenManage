@@ -64,6 +64,7 @@ import SettingInput from "../settings/SettingInput";
 import SectionList from "../settings/SectionList";
 import SimpleNetworkCards from "../settings/SimpleNetworkCards";
 import OpenPortCard from "../settings/OpenPortCard";
+import DualWanCard from "../settings/DualWanCard";
 import DeviceSecretsCard from "./DeviceSecretsCard";
 import WireGuardToolCard from "./WireGuardToolCard";
 import SettingsPackageCard, {
@@ -125,7 +126,7 @@ export default function DeviceSettings({
   initialSettings?: DeviceSettings | null;
   // "port-forwarding" shows only the port-forward list and the Open a port card, with the
   // same basket, review and Undo as Device settings (the /port-forwarding page).
-  focus?: "port-forwarding";
+  focus?: "port-forwarding" | "internet-backup";
   initialDeviceId?: string;
 }) {
   const [deviceId, setDeviceId] = useState(() => initialDeviceId ?? deviceFromPath()),
@@ -961,6 +962,42 @@ export default function DeviceSettings({
                 onRemoveQueuedOp={removeQueuedSectionOp}
               />
             ))}
+          {role === "admin" && (
+            <SettingsHistory history={history} busy={busy} onUndo={(id) => void undoBatch(id)} />
+          )}
+        </div>
+      )}
+      {schema && focus === "internet-backup" && deviceId && settings && selectedDevice && (
+        <div className="internet-backup">
+          {!settings.packages.mwan3 ? (
+            <SettingsPackageCard
+              page="mwan3"
+              deviceId={deviceId}
+              deviceName={selectedDevice.name}
+              isAdmin={role === "admin"}
+              onInstalled={() => void refreshSettings(true)}
+            />
+          ) : (
+            <>
+              <DualWanCard settings={settings} role={role} busy={busy} onQueueOp={queueSectionOp} />
+              {!simple &&
+                allCatalogSections
+                  .filter((s) => s.package === "mwan3")
+                  .map((sec) => (
+                    <SectionList
+                      key={`${sec.package}.${sec.type}`}
+                      section={sec}
+                      settings={settings}
+                      simple={simple}
+                      role={role}
+                      busy={busy}
+                      sectionOps={sectionOps}
+                      onQueueOp={queueSectionOp}
+                      onRemoveQueuedOp={removeQueuedSectionOp}
+                    />
+                  ))}
+            </>
+          )}
           {role === "admin" && (
             <SettingsHistory history={history} busy={busy} onUndo={(id) => void undoBatch(id)} />
           )}

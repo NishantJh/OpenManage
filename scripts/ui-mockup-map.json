@@ -36,6 +36,7 @@
     "/usage": { "name": "Usage", "mockup": null, "reason": "no Usage mockup (before | after per the handoff)" },
     "/guest-wifi": { "name": "Guest Wi-Fi", "mockup": null, "reason": "no Guest Wi-Fi mockup yet (P14 pending)" },
     "/port-forwarding": { "name": "Port forwarding", "mockup": null, "reason": "mockup is designs/ui-v3/port-forward/ (new page)" },
+    "/internet-backup": { "name": "Internet backup", "mockup": null, "reason": "mockup is designs/ui-v3/dual-wan/ (new page)" },
     "/activity": { "name": "Activity", "mockup": null, "reason": "no Activity mockup yet (P15 pending)" },
     "/checks": { "name": "Checks", "mockup": null, "reason": "no Checks mockup yet" },
     "/backups": { "name": "Backups", "mockup": null, "reason": "no Backups mockup yet" },
