@@ -90,7 +90,8 @@ jobs:
     if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     # Trust-gated: self-hosted only for non-PR events or same-repo collaborator PRs with ci-go.
     runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'ci-go') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))) && (vars.CI_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    # The layout guard walks 59 pages; on a loaded shared runner it can pass 30 minutes.
+    timeout-minutes: 45
     permissions:
       contents: read
       actions: write # fail-fast: cancel sibling runs of the same commit
