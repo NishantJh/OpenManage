@@ -370,6 +370,9 @@ type vlanTopologyLink struct {
 	BehindDeviceName string `json:"behind_device_name,omitempty"`
 	Port             string `json:"port,omitempty"`
 	Kind             string `json:"kind"` // wired, wifi, unknown
+	Medium           string `json:"medium,omitempty"`
+	SpeedMbps        *int   `json:"speed_mbps"`
+	Hops             *int   `json:"hops"`
 	MACHint          string `json:"mac_hint,omitempty"`
 	Note             string `json:"note,omitempty"`
 }
