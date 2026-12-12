@@ -2708,6 +2708,8 @@ export type SqmSpeedTest = {
   metered: boolean;
   tested_at: string;
   varies?: boolean;
+  /** Smart queue was on for the test, so it read the capped rate. */
+  shaped?: boolean;
 };
 
 export type SqmTcStats = {
@@ -2811,6 +2813,58 @@ export type SqmTunerRunResult = {
   suggestion?: SqmTunerSuggestion;
   status?: string;
   detail?: string;
+};
+
+export type SqmNightCandidate = {
+  fraction: number;
+  down_kbps: number;
+  up_kbps: number;
+  down_mbps: number;
+  idle_ms: number;
+  loaded_ms: number;
+  bloat_ms: number;
+  error?: string;
+};
+
+export type SqmNightRunStatus =
+  | "running"
+  | "kept"
+  | "unchanged"
+  | "suggested"
+  | "applied"
+  | "superseded"
+  | "failed"
+  | "restore_failed";
+
+export type SqmNightRun = {
+  id: number;
+  trigger: "schedule" | "manual";
+  status: SqmNightRunStatus;
+  started_at: string;
+  finished_at: string | null;
+  prior_down_kbps: number;
+  prior_up_kbps: number;
+  base_down_mbps: number;
+  base_up_mbps: number;
+  base_bloat_ms: number;
+  chosen_down_kbps: number;
+  chosen_up_kbps: number;
+  candidates: SqmNightCandidate[];
+  note: string;
+};
+
+export type SqmNightSettings = {
+  night_tune: boolean;
+  night_hour: number;
+  night_tz: string;
+};
+
+export type SqmNightState = {
+  settings: SqmNightSettings;
+  mode: SqmTunerMode;
+  running: boolean;
+  runs: SqmNightRun[];
+  suggestion: SqmNightRun | null;
 };
 
 export type SqmTunerApplyResult = {

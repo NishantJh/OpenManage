@@ -126,11 +126,7 @@ export default function HealthHub({
               title="Live device commands"
               subtitle="Recent fixed commands OpenManage ran on a device."
               action={
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setActivityOpen((v) => !v)}
-                >
+                <Button variant="secondary" size="sm" onClick={() => setActivityOpen((v) => !v)}>
                   {activityOpen ? "Hide command log" : "Open command log"}
                 </Button>
               }

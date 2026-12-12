@@ -19,10 +19,20 @@ function opt(section: { options: { name: string; value?: string }[] }, name: str
 export function extractBlockedClients(settings: DeviceSettings | null): BlockedRow[] {
   if (!settings) return [];
   const sections = settings.packages.firewall?.sections ?? [];
+  const blockingRules = sections.filter((s) => {
+    if (s.type !== "rule") return false;
+    const action = opt(s, "target").toUpperCase();
+    // A disabled rule does not affect traffic, so it blocks nothing.
+    return (action === "DROP" || action === "REJECT") && opt(s, "enabled") !== "0";
+  });
+  // An IP set is only a reusable match list. It blocks nothing unless an enabled DROP or
+  // REJECT rule uses it, so an unused set must not read as blocked clients.
+  const usedSets = new Set(blockingRules.map((s) => opt(s, "ipset")).filter(Boolean));
   const rows: BlockedRow[] = [];
   for (const s of sections) {
     if (s.type === "ipset") {
       const name = opt(s, "name") || s.name;
+      if (!usedSets.has(name)) continue;
       const match = opt(s, "match") || "address";
       const entries = opt(s, "entry")
         .split(/[\s,]+/)
@@ -48,8 +58,8 @@ export function extractBlockedClients(settings: DeviceSettings | null): BlockedR
         }
       }
     } else if (s.type === "rule") {
+      if (!blockingRules.includes(s)) continue;
       const action = opt(s, "target").toUpperCase();
-      if (action !== "DROP" && action !== "REJECT") continue;
       const client = opt(s, "src_mac") || opt(s, "src_ip") || opt(s, "ipset");
       if (!client) continue;
       rows.push({
