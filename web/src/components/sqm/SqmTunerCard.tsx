@@ -9,6 +9,7 @@ import {
   plainSuggestionReason,
 } from "./sqmTunerHelpers";
 import { SqmTunerDetails, SqmTunerModeControls, SqmTunerUndoBanner } from "./SqmTunerControls";
+import SqmNightPanel from "./SqmNightPanel";
 import { SqmTunerSuggestionForm } from "./SqmTunerSuggestionForm";
 import { type AppliedTunerChange, useSqmTuner } from "./useSqmTuner";
 
@@ -157,6 +158,16 @@ export default function SqmTunerCard({
               </p>
             </Callout>
           )
+        )}
+
+        {variant === "settings" && (
+          <SqmNightPanel
+            key={`${device.id}:${settings.mode}`}
+            deviceId={device.id}
+            role={role}
+            sqmUnlocked={sqmUnlocked}
+            onApplied={onApplied}
+          />
         )}
 
         <SqmTunerDetails settings={settings} suggestion={suggestion} history={history} />
