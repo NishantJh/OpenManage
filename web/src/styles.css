@@ -7705,3 +7705,28 @@ progress.easy-spinner:indeterminate {
     display: block;
   }
 }
+
+/* SQM night tune and Find best settings. Tokens only. */
+.sqm-night {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-3);
+}
+.sqm-night .sqm-tuner-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sqm-night-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.sqm-night-result {
+  display: grid;
+  gap: var(--space-2);
+}
+.sqm-night-result > p {
+  margin: 0;
+  font-size: var(--fs-small);
+}

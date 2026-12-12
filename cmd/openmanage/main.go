@@ -537,6 +537,10 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 		handle("PUT /api/devices/{id}/sqm/tuner", a.putSQMTuner)
 		handleLong("POST /api/devices/{id}/sqm/tuner/run", refreshFleetTimeout+10*time.Second, a.runSQMTuner)
 		handle("POST /api/devices/{id}/sqm/tuner/apply", a.applySQMTuner)
+		handle("GET /api/devices/{id}/sqm/night", a.getSQMNight)
+		handle("PUT /api/devices/{id}/sqm/night", a.putSQMNight)
+		handleLong("POST /api/devices/{id}/sqm/night/run", refreshFleetTimeout+10*time.Second, a.runSQMNightNow)
+		handleLong("POST /api/devices/{id}/sqm/night/apply", refreshFleetTimeout+10*time.Second, a.applySQMNightSuggestion)
 	}
 	handle("POST /api/first-contact/plan", a.firstContactPlanHandler)
 	handle("POST /api/first-contact/check", a.firstContactCheckHandler)
@@ -698,6 +702,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/wifi-clients/{id}/diagnosis", a.diagnoseWifiClient)
 	handle("GET /api/wifi-clients/status", a.wifiPollStatus)
 	handle("PATCH /api/wifi-clients/{id}", a.updateWifiClient)
+	handle("POST /api/wifi-clients/{id}/kick", a.kickWifiClient)
 	handle("DELETE /api/wifi-clients", a.clearWifiClients)
 	handle("GET /api/wifi-client-events", a.listWifiClientEvents)
 	handle("GET /api/wifi/room-stays", a.wifiRoomStays)
@@ -855,7 +860,13 @@ func runApp(ctx context.Context) {
 	// source, so a key file is not mistaken for a missing key.
 	if key, keyErr := encryptionKey(); keyErr != nil {
 		if errors.Is(keyErr, errEncryptionKeyMissing) {
-			log.Printf("encryption key: not configured yet; set OPENMANAGE_ENCRYPTION_KEY, or, if first-run setup is pending, it will create %s", keyFilePath())
+			// First-run setup only creates the key file when no user exists yet. Say which
+			// case this is, so an operator does not wait for a setup flow that cannot run.
+			if users, err := hasUsers(ctx, pool); err == nil && !users {
+				log.Printf("encryption key: not configured yet; first-run setup will create %s, or set OPENMANAGE_ENCRYPTION_KEY", keyFilePath())
+			} else {
+				log.Printf("encryption key: not configured; set OPENMANAGE_ENCRYPTION_KEY (first-run setup has already run, so it will not create %s)", keyFilePath())
+			}
 		} else {
 			log.Printf("encryption key: %v; sealed data is unavailable", keyErr)
 		}

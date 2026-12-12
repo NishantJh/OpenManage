@@ -18,11 +18,14 @@ import (
 )
 
 const (
-	configBatchSetting     = "settings.batch"
-	configBatchBodyLimit   = 32 * 1024
-	configBatchMaxItems    = 64
-	configBatchMaxGroups   = 16
-	configBatchMaxPackages = 128
+	configBatchSetting = "settings.batch"
+	// configNightBatchSetting marks the batches a smart-queue night run makes (pause, each
+	// candidate, restore). The history groups them under one "Smart queue test" row.
+	configNightBatchSetting = "sqm.night_batch"
+	configBatchBodyLimit    = 32 * 1024
+	configBatchMaxItems     = 64
+	configBatchMaxGroups    = 16
+	configBatchMaxPackages  = 128
 	// The roaming profile writes several options on every radio of an access point in one
 	// batch, so its batches may be larger than the ones the settings editor accepts.
 	roamingBatchMaxItems  = 48
@@ -601,6 +604,12 @@ func buildConfigBatchItemsWithSections(cfg uciConfig, liveSections map[string][]
 
 // insertConfigBatchPreview stores one previewed batch and its audit event in tx.
 func insertConfigBatchPreview(ctx context.Context, tx pgx.Tx, userID, deviceID string, items []configBatchItem, versions map[string]string, ack bool) (configChangeRecord, error) {
+	return insertConfigBatchPreviewAs(ctx, tx, userID, deviceID, configBatchSetting, items, versions, ack)
+}
+
+// insertConfigBatchPreviewAs is insertConfigBatchPreview with a caller-chosen setting label,
+// so the history can group a smart-queue night run's batches.
+func insertConfigBatchPreviewAs(ctx context.Context, tx pgx.Tx, userID, deviceID, setting string, items []configBatchItem, versions map[string]string, ack bool) (configChangeRecord, error) {
 	var record configChangeRecord
 	changesJSON, err := json.Marshal(items)
 	if err != nil {
@@ -613,7 +622,7 @@ func insertConfigBatchPreview(ctx context.Context, tx pgx.Tx, userID, deviceID s
 	err = scanConfigChange(tx.QueryRow(ctx, `INSERT INTO config_changes
 		(device_id,setting,old_value,new_value,status,created_by,batch_changes,base_versions,disruption_acknowledged)
 		VALUES($1,$2,'','', 'previewed',$3,$4,$5,$6) RETURNING `+configChangeColumns,
-		deviceID, configBatchSetting, userID, changesJSON, versionsJSON, ack), &record)
+		deviceID, setting, userID, changesJSON, versionsJSON, ack), &record)
 	if err != nil {
 		return record, err
 	}
@@ -641,7 +650,7 @@ func scanConfigChangeBatch(row pgx.Row, out *configChangeBatch, versions *map[st
 	if err != nil {
 		return err
 	}
-	c.Label = "Settings batch"
+	c.Label = configChangeLabel(c.Setting)
 	c.ExpiresAt = c.CreatedAt.Add(changePreviewTTL)
 	if err := json.Unmarshal(rawChanges, &out.Changes); err != nil {
 		return err
