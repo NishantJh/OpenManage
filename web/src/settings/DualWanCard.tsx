@@ -8,6 +8,7 @@ import {
   FieldRow,
   RadioChoiceGroup,
   Select,
+  TextInput,
 } from "../components/ui";
 import {
   buildDualWanOps,
@@ -40,6 +41,7 @@ export default function DualWanCard({
   const [port, setPort] = useState("");
   const [proto, setProto] = useState<"dhcp" | "pppoe">("dhcp");
   const [ack, setAck] = useState(false);
+  const [username, setUsername] = useState("");
   const [done, setDone] = useState("");
   const [error, setError] = useState("");
 
@@ -85,6 +87,10 @@ export default function DualWanCard({
       setError("Tick the box to confirm nothing important is plugged into that port.");
       return;
     }
+    if (useNewPort && proto === "pppoe" && !username.trim()) {
+      setError("Enter the PPPoE username from your provider.");
+      return;
+    }
     if (!second || second === first) {
       setError("Pick two different connections.");
       return;
@@ -95,6 +101,7 @@ export default function DualWanCard({
       mode,
       newPort,
       newProto: proto,
+      newUsername: username.trim(),
       settings,
     });
     if (ops.length === 0) {
@@ -186,6 +193,28 @@ export default function DualWanCard({
                 />
               )}
             />
+            {proto === "pppoe" && (
+              <>
+                <FieldRow
+                  label="PPPoE username"
+                  help="From your provider."
+                  render={({ labelId, describedBy }) => (
+                    <TextInput
+                      id={labelId}
+                      ariaLabel="PPPoE username"
+                      ariaDescribedBy={describedBy}
+                      value={username}
+                      onChange={setUsername}
+                      autoComplete="off"
+                    />
+                  )}
+                />
+                <Callout tone="info">
+                  The password is never typed here. After you apply, set it in Settings, System,
+                  Device secrets, for this new connection.
+                </Callout>
+              </>
+            )}
             <Checkbox
               checked={ack}
               onChange={setAck}

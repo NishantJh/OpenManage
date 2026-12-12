@@ -90,6 +90,8 @@ export type DualWanPlan = {
   // Set when the backup line is a LAN bridge port that must first become its own network.
   newPort?: FreePort;
   newProto?: "dhcp" | "pppoe";
+  // PPPoE account name. The password is a secret: it is set after apply, in Device secrets.
+  newUsername?: string;
   settings: DeviceSettings;
 };
 
@@ -169,7 +171,12 @@ export function buildDualWanOps(p: DualWanPlan): PendingSectionOp[] {
       "network",
       "interface",
       p.backup,
-      { proto: p.newProto ?? "dhcp", device: p.newPort.port, metric: String(backupMetric) },
+      {
+        proto: p.newProto ?? "dhcp",
+        device: p.newPort.port,
+        metric: String(backupMetric),
+        ...(p.newProto === "pppoe" && p.newUsername ? { username: p.newUsername } : {}),
+      },
       `Add internet connection “${p.backup}” on port ${p.newPort.port}`,
     );
     const zone = sections(s, "firewall", "zone").find(

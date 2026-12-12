@@ -66,6 +66,22 @@ describe("dual WAN model", () => {
     ]);
     expect(new Set(ops.map((o) => o.id)).size).toBe(ops.length);
   });
+  it("adds the PPPoE username to a new backup, never a password", () => {
+    const s = settings();
+    const ops = buildDualWanOps({
+      primary: "wan",
+      backup: "wan2",
+      mode: "failover",
+      newPort: freePorts(s)[2],
+      newProto: "pppoe",
+      newUsername: "user@isp",
+      settings: s,
+    });
+    const iface = ops.find((o) => o.config === "network" && o.section === "wan2");
+    expect(iface?.values?.proto).toBe("pppoe");
+    expect(iface?.values?.username).toBe("user@isp");
+    expect(JSON.stringify(ops)).not.toContain("password");
+  });
   it("edits stock rules and balances at one rank", () => {
     const s = settings({
       mwan3: [

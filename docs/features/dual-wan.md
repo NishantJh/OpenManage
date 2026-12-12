@@ -24,3 +24,7 @@ Expert mode lists every connection, the order and share of each line, the polici
 ## Limits
 
 IPv6, a USB modem or phone as the second connection, and sending one device out one connection are planned. Tested only in a virtual lab so far.
+
+## PPPoE second connection
+
+If the second connection needs a PPPoE login, pick **PPPoE login** and enter the username. After you apply, set the password in **Settings > System > Device secrets**. OpenManage never asks for it in the basket.

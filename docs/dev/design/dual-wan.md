@@ -37,7 +37,7 @@ Router only: shown when the device is a router (marked, or has a `wan` interface
 
 ## What gets written
 
-Network (new second WAN when none exists): move chosen port out of `br-lan` into a new `wan2` interface (proto dhcp by default; user can pick pppoe or static in Expert), add to the `wan` firewall zone `network` list, set unique metrics (`wan` 10, `wan2` 20 only if unset).
+Network (new second WAN when none exists): move chosen port out of `br-lan` into a new `wan2` interface (proto dhcp by default; the Simple card also offers PPPoE: it asks for the username and queues it; the password is never typed there, the card tells the user to set it in Device secrets after apply; static in Expert), add to the `wan` firewall zone `network` list, set unique metrics (`wan` 10, `wan2` 20 only if unset).
 
 mwan3. Member, policy and rule sections are prefixed `om_`. Interface sections must be named exactly like the netifd interface (`wan`, `wan2`); an `om_` name leaves mwan3 "disabled". So we mark our interface sections with `option om_managed '1'`:
 
