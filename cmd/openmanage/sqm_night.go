@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -43,6 +44,8 @@ const (
 	// A WAN that moves more than this many bytes per second is busy.
 	sqmNightIdleBytesPerSec = 50_000
 	sqmNightSuggestionAge   = 24 * time.Hour
+	// The speed test pulls 64 MiB; at least this much must arrive on the device's WAN port.
+	sqmNightMinPathBytes = 8 << 20
 )
 
 // sqmNightFractions are the shaped rates tried, as a share of the measured line speed.
@@ -124,6 +127,10 @@ type sqmNightOps interface {
 	ReadBack(ctx context.Context) (enabled bool, downKbps, upKbps int, err error)
 }
 
+// errSQMNightPath means the speed test did not go through the device being tuned (the app
+// host sits elsewhere on the network), so its numbers say nothing about this device's line.
+var errSQMNightPath = errors.New("the speed test did not pass through this device: the OpenManage host must be behind the device being tuned")
+
 type sqmNightOutcome struct {
 	Status                   string
 	Note                     string
@@ -182,7 +189,9 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 	}
 	if base.DownMbps <= 0 {
 		note := "The speed test did not finish while smart queue was paused."
-		if lastErr != nil {
+		if errors.Is(lastErr, errSQMNightPath) {
+			note = errSQMNightPath.Error() + "."
+		} else if lastErr != nil {
 			note = "The speed test did not finish while smart queue was paused (" + lastErr.Error() + ")."
 		}
 		return fail(note)
@@ -292,9 +301,17 @@ func plainBatchDetail(status, detail string) string {
 func (o deviceNightOps) Measure(ctx context.Context, unshaped bool) (speedTestResult, error) {
 	mctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
+	// The test only means something when its traffic crosses this device's WAN port.
+	iface := o.a.nightWANInterface(ctx, o.deviceID)
+	before, beforeErr := o.a.ifaceRxBytes(ctx, o.deviceID, iface)
 	res, err := sqmSpeedTest(mctx, false)
 	if err != nil {
 		return res, err
+	}
+	if iface != "" && beforeErr == nil {
+		if after, aerr := o.a.ifaceRxBytes(ctx, o.deviceID, iface); aerr == nil && after-before < sqmNightMinPathBytes {
+			return speedTestResult{}, errSQMNightPath
+		}
 	}
 	if unshaped {
 		// Only the paused baseline is the line speed; shaped probes stay in the run record.
@@ -732,4 +749,62 @@ func (a *app) applySQMNightSuggestion(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"status": status, "detail": detail,
 		"down_kbps": run.ChosenDownKbps, "up_kbps": run.ChosenUpKbps, "previous_down_kbps": down, "previous_up_kbps": up})
+}
+
+// sqmIfaceBytesOperation reads the received-byte counter of every interface. It is fixed
+// and takes no input; the caller picks the WAN interface from the output.
+var sqmIfaceBytesOperation = operation{
+	Name: "sqm_iface_bytes", Label: "Interface counters", Class: operationRead, Roles: rolesAdmin,
+	Timeout: healthCheckTimeout, OutputLimit: 8 * 1024, Audit: auditBestEffort,
+	command: `for d in /sys/class/net/*; do [ -r "$d/statistics/rx_bytes" ] && echo "$(basename "$d") $(cat "$d/statistics/rx_bytes")"; done; true`,
+}
+
+// parseIfaceBytes returns the received bytes of one interface from the operation output.
+func parseIfaceBytes(out, iface string) (int64, bool) {
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) == 2 && f[0] == iface {
+			n, err := strconv.ParseInt(f[1], 10, 64)
+			return n, err == nil
+		}
+	}
+	return 0, false
+}
+
+// nightWANInterface is the device the queue shapes, or the WAN device; empty when unknown.
+func (a *app) nightWANInterface(ctx context.Context, deviceID string) string {
+	sc, found, err := a.stateConfigOf(ctx, deviceID)
+	if err != nil || !found {
+		return ""
+	}
+	if section, ok := sqmQueueSection(sc.Cfg); ok {
+		if v := sc.Cfg["sqm."+section+".interface"]; v != "" {
+			return v
+		}
+	}
+	return sqmWANInterface(sc.Cfg)
+}
+
+func (a *app) ifaceRxBytes(ctx context.Context, deviceID, iface string) (int64, error) {
+	if iface == "" {
+		return 0, errors.New("no interface")
+	}
+	target, err := a.loadDeviceTarget(ctx, deviceID)
+	if err != nil {
+		return 0, err
+	}
+	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
+	if err != nil {
+		return 0, errors.New("could not open a verified SSH session to the device")
+	}
+	defer session.Close()
+	res := session.run(sqmIfaceBytesOperation)
+	if res.Status != "ok" {
+		return 0, errors.New("could not read the interface counters")
+	}
+	n, ok := parseIfaceBytes(res.Output, iface)
+	if !ok {
+		return 0, errors.New("interface not found")
+	}
+	return n, nil
 }

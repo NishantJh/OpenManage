@@ -24,6 +24,7 @@ Keep calls and games smooth when the line is busy. The router shapes traffic so 
 - Top speed drops a little, about 10%, in exchange for steady latency.
 - The internet pauses for a few seconds when SQM is applied or restarted. Wi-Fi stays connected.
 - **Auto** is off by default. It keeps the rate between 50% and 95% of the best measured speed. It never runs while the device is busy or on a metered line.
+- The speed test runs from the OpenManage host. Find best settings and night tune only work when that host is behind the router being tuned; if the test does not pass through the router, the run stops and your old limits stay.
 - A speed test taken while smart queue is on reads the capped rate. Those results are marked "capped by smart queue" and are never used to set limits; use **Find best settings**.
 - Nothing is installed before the package line is shown and confirmed.
 - Known issue: on some routers, the SQM fields can show "Not on this device" right after an apply. Check the result on the router's page.

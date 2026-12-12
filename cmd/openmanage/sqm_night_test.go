@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -12,6 +13,7 @@ type fakeNightOps struct {
 	down, up         int
 	failSetAt        int // 1-based SetQueue call that fails, 0 never
 	failMeasure      bool
+	pathErr          error
 	calls            int
 	lineMbps, upMbps float64
 	bloatFor         func(downKbps int) int
@@ -30,6 +32,9 @@ func (f *fakeNightOps) SetQueue(_ context.Context, enabled bool, down, up int) e
 
 func (f *fakeNightOps) Measure(_ context.Context, unshaped bool) (speedTestResult, error) {
 	f.measures++
+	if f.pathErr != nil {
+		return speedTestResult{}, f.pathErr
+	}
 	if f.failMeasure {
 		return speedTestResult{}, errors.New("no host answered")
 	}
@@ -107,6 +112,25 @@ func TestSQMNightRestoresOnFailures(t *testing.T) {
 		if f.down != 50000 || f.up != 10000 || !f.enabled {
 			t.Fatalf("%s: old values not restored: %d/%d %v", name, f.down, f.up, f.enabled)
 		}
+	}
+}
+
+func TestSQMNightPathFailureRestoresAndSaysWhy(t *testing.T) {
+	f := newFake()
+	f.pathErr = errSQMNightPath
+	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	if o.Status != sqmNightFailed || !strings.Contains(o.Note, "behind the device") || f.down != 50000 || !f.enabled {
+		t.Fatalf("outcome %+v device %+v", o, f)
+	}
+}
+
+func TestParseIfaceBytes(t *testing.T) {
+	out := "lo 100\neth1 123456\npppoe-wan 987654321\n"
+	if n, ok := parseIfaceBytes(out, "pppoe-wan"); !ok || n != 987654321 {
+		t.Fatalf("got %d %v", n, ok)
+	}
+	if _, ok := parseIfaceBytes(out, "wan"); ok {
+		t.Fatal("must match whole name")
 	}
 }
 
