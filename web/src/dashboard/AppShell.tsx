@@ -206,10 +206,7 @@ export default function AppShell({
             label: "SQM (smart queue)",
             hint: "Stops lag when the line is busy",
             keywords: "sqm cake bufferbloat lag latency queue router",
-            run: () => {
-              const r = devices.find((d) => d.role === "router");
-              navigate(r ? "/settings/" + r.id : "/settings");
-            },
+            run: () => navigate("/internet?tab=sqm"),
           },
           {
             id: "feat-mesh",
