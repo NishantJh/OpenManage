@@ -13,9 +13,7 @@ type fakeNightOps struct {
 	failSetAt        int // 1-based SetQueue call that fails, 0 never
 	failMeasure      bool
 	calls            int
-	paused           bool
 	lineMbps, upMbps float64
-	capMbps          float64
 	bloatFor         func(downKbps int) int
 	badReadBack      bool
 	measures         int

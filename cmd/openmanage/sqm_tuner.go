@@ -240,8 +240,7 @@ func (a *app) getSQMTuner(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read the speed history")
 		return
 	}
-	best := bestMeasuredKbps(history, nil)
-	best = bestMeasuredKbps(history, state.Speed)
+	best := bestMeasuredKbps(history, state.Speed)
 	down := state.CurrentDownKbps
 	suggestion := buildSQMTunerSuggestion(history, state.Stats, down, best)
 	writeJSON(w, http.StatusOK, map[string]any{
