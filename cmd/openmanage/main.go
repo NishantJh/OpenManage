@@ -855,7 +855,7 @@ func runApp(ctx context.Context) {
 	// source, so a key file is not mistaken for a missing key.
 	if key, keyErr := encryptionKey(); keyErr != nil {
 		if errors.Is(keyErr, errEncryptionKeyMissing) {
-			log.Printf("encryption key: not configured yet; first-run setup will create %s, or set OPENMANAGE_ENCRYPTION_KEY", keyFilePath())
+			log.Printf("encryption key: not configured yet; set OPENMANAGE_ENCRYPTION_KEY, or, if first-run setup is pending, it will create %s", keyFilePath())
 		} else {
 			log.Printf("encryption key: %v; sealed data is unavailable", keyErr)
 		}

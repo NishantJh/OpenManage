@@ -107,7 +107,7 @@ OpenManage serves plain HTTP on its own port. For routine use, put a TLS reverse
 - Do not commit `.env`, print the key into logs, attach it to issues, or store it beside an unencrypted database dump.
 - On first-run setup, OpenManage writes the key to `/data/encryption.key` in the `openmanage_data` volume, and shows it once as the recovery key. To restore on a new host, set that value as `OPENMANAGE_ENCRYPTION_KEY`.
 - Do not replace the key casually. Existing encrypted data needs the original key. Use only the rotation procedure below.
-- At startup, OpenManage opens one sealed row and logs which key source it used (`OPENMANAGE_ENCRYPTION_KEY` or the key file). A wrong key is logged and `/api/healthz` reports degraded, so the app does not look healthy until the first read fails. If no key is configured yet, the log says first-run setup will create the key file.
+- At startup, OpenManage opens one sealed row and logs which key source it used (`OPENMANAGE_ENCRYPTION_KEY` or the key file). A wrong key is logged and `/api/healthz` reports degraded, so the app does not look healthy until the first read fails. If no key is configured yet, the log says to set `OPENMANAGE_ENCRYPTION_KEY`, or that first-run setup, if pending, will create the key file.
 
 ### What the key seals
 
