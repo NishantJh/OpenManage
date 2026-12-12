@@ -459,12 +459,14 @@ func (a *app) applySQMTuner(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	// A night run is measuring rates on this device; a manual apply would score a rate the
-	// run did not set and could overwrite the run's result.
-	if _, running := sqmNightActive.Load(deviceID); running {
+	// Reserve the device for this write. A night run takes the same reservation, so a run
+	// that starts after this check cannot slip in between the reads and the apply and score
+	// a rate this request did not set.
+	if _, running := sqmNightActive.LoadOrStore(deviceID, true); running {
 		writeError(w, http.StatusConflict, "a smart queue test is running on this device; try again when it finishes")
 		return
 	}
+	defer sqmNightActive.Delete(deviceID)
 	var in struct {
 		DownloadKbps          int  `json:"download_kbps"`
 		UploadKbps            int  `json:"upload_kbps"`
