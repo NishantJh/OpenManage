@@ -26,13 +26,13 @@ import FirmwareRollouts from "../components/FirmwareRollouts";
 import SoftwareSources from "../components/SoftwareSources";
 import WifiPage from "../components/WifiPage";
 import GuestWifiPage from "../components/GuestWifiPage";
-import PortForwardingPage from "../components/PortForwardingPage";
 import Usage from "../components/Usage";
 import Home from "../components/Home";
 import AppSettings from "../components/AppSettings";
 import { HealthHubPlaceholder, MapHub } from "../components/hubs/HubPlaceholders";
 import InternetHub from "../components/hubs/InternetHub";
 import LocalNetworkHub from "../components/hubs/LocalNetworkHub";
+import SecurityHub from "../components/hubs/SecurityHub";
 import { Button, Callout, Card, CoachMark, PageHeader } from "../components/ui";
 
 const headings: Record<PageKey, [string, string]> = {
@@ -314,11 +314,11 @@ export default function PageRouter({
           />
         )}
         {page === "security" && (
-          <PortForwardingPage
+          <SecurityHub
             devices={devices}
             role={role}
             simple={simple}
-            onAddRouter={onAddRouter}
+            onAddRouter={() => onAddRouter()}
             onRefreshDevices={onRefreshDevices}
           />
         )}
