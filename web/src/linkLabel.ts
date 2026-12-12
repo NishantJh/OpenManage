@@ -34,8 +34,7 @@ export function formatSpeedWords(mbps: number | null | undefined): string {
 }
 
 export function describeLink(fact: LinkFact, simple: boolean): DescribedLink {
-  const isWifi =
-    fact.medium === "wifi_backhaul" || fact.medium === "wifi" || fact.kind === "wifi";
+  const isWifi = fact.medium === "wifi_backhaul" || fact.medium === "wifi" || fact.kind === "wifi";
   const iconKind: "radio" | "uplink" = isWifi ? "radio" : "uplink";
   const sp = fact.speedMbps != null && fact.speedMbps > 0 ? fact.speedMbps : null;
   const cap = fact.capableMbps != null && fact.capableMbps > 0 ? fact.capableMbps : null;
@@ -51,27 +50,16 @@ export function describeLink(fact: LinkFact, simple: boolean): DescribedLink {
       slow = true;
       slowReason = `Wi-Fi retries are ${Math.round(retries)}% (over 15%). Interference or distance may be slowing this link.`;
     }
-  } else if (sp != null && sp < 1000 && (cap == null || cap >= 1000)) {
+  } else if (sp != null && sp < 1000 && cap != null && cap >= 1000) {
     slow = true;
-    slowReason =
-      cap != null
-        ? `Cable is running at ${formatSpeedWords(sp)}, but both ends can do ${formatSpeedWords(cap)}. Check the cable or port.`
-        : `Cable is running at ${formatSpeedWords(sp)} (below 1 Gbit). Check the cable or port.`;
+    slowReason = `Cable is running at ${formatSpeedWords(sp)}, but both ends can do ${formatSpeedWords(cap)}. Check the cable or port.`;
   }
 
   const speedText = formatSpeedWords(sp);
-  const speedWords = isWifi
-    ? speedText
-      ? `Wi-Fi ${speedText}`
-      : "Wi-Fi"
-    : speedText || "Cable";
+  const speedWords = isWifi ? (speedText ? `Wi-Fi ${speedText}` : "Wi-Fi") : speedText || "Cable";
 
   const hopBadge =
-    fact.hops != null && fact.hops > 0
-      ? fact.hops === 1
-        ? "1 hop"
-        : `${fact.hops} hops`
-      : "";
+    fact.hops != null && fact.hops > 0 ? (fact.hops === 1 ? "1 hop" : `${fact.hops} hops`) : "";
 
   const duplex = fact.duplex?.trim() || undefined;
   const port = fact.port?.trim() || undefined;

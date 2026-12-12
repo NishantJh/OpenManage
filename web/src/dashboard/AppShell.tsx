@@ -2,7 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Search, LogOut, KeyRound, Moon, Sun, Bell, Menu } from "lucide-react";
 import type { Device, NetworkState, Role } from "../types";
-import { adminOnlyPages, navigate, pages, pathOf, sectionOf, sections, usePage } from "../nav";
+import {
+  adminOnlyPages,
+  hubTabLinks,
+  navigate,
+  pages,
+  pathOf,
+  sectionOf,
+  sections,
+  usePage,
+} from "../nav";
 import { isApOnlyMode } from "../networkMode";
 import { useOptionalNetworkState } from "../networkState";
 import { shortcutFor } from "../shortcuts";
@@ -142,6 +151,16 @@ export default function AppShell({
         hint: sectionOf(x.key).label === x.label ? undefined : sectionOf(x.key).label,
         run: () => navigate(x.path),
       })),
+    ...hubTabLinks
+      .filter((t) => role === "admin" || !t.adminOnly)
+      .map((t) => ({
+        id: t.id,
+        group: "Go to" as const,
+        label: t.label,
+        hint: t.hint,
+        keywords: t.keywords,
+        run: () => navigate(t.path),
+      })),
     ...devices.map((d) => ({
       id: "dev-" + d.id,
       group: "Devices" as const,
@@ -187,10 +206,7 @@ export default function AppShell({
             label: "SQM (smart queue)",
             hint: "Stops lag when the line is busy",
             keywords: "sqm cake bufferbloat lag latency queue router",
-            run: () => {
-              const r = devices.find((d) => d.role === "router");
-              navigate(r ? "/settings/" + r.id : "/settings");
-            },
+            run: () => navigate("/internet?tab=sqm"),
           },
           {
             id: "feat-mesh",
@@ -260,7 +276,7 @@ export default function AppShell({
             label: "DHCP reservations (not managed)",
             hint: "Copy list",
             keywords: "dhcp reservations router copy",
-            run: () => navigate("/addresses?tab=reservations"),
+            run: () => navigate("/local-network?tab=reservations"),
           },
         ]
       : []),

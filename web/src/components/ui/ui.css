@@ -471,6 +471,14 @@
   border-top: 1px solid var(--line);
 }
 @media (max-width: 760px) {
+  .ui-segment {
+    flex-wrap: wrap;
+  }
+  .ui-tabs a,
+  .ui-tabs button {
+    min-width: 44px;
+    justify-content: center;
+  }
   /* 44 px touch targets on phones (ui.md checklist item 7, guard rule "small target"). */
   .ui-input,
   .ui-select,

@@ -35,7 +35,10 @@ export function clearLinkEventsCache() {
   cachedEvents = null;
 }
 
-function sourceBadge(link?: ConnectionLink): { label: string; tone: "ok" | "info" | "warn" | "mute" } {
+function sourceBadge(link?: ConnectionLink): {
+  label: string;
+  tone: "ok" | "info" | "warn" | "mute";
+} {
   if (!link) return { label: "Unknown", tone: "mute" };
   if (link.state === "confirmed") return { label: "You set this", tone: "ok" };
   if (link.state === "conflict") return { label: "Needs review", tone: "warn" };

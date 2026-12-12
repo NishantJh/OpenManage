@@ -51,6 +51,10 @@ describe("describeLink", () => {
     );
     expect(fastEthOnly.slow).toBe(false);
     expect(fastEthOnly.label).toBe("100 Mbit");
+
+    // Capability unknown: a 100 Mbit link may be 100 Mbit-only, so it is not called slow.
+    const unknownCap = describeLink({ medium: "cable", speedMbps: 100, hops: 1 }, true);
+    expect(unknownCap.slow).toBe(false);
   });
 
   it("handles Wi-Fi backhaul speed and retry thresholds", () => {

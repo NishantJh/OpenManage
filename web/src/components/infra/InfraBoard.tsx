@@ -434,40 +434,43 @@ export default function InfraBoard({
           </div>
         </Modal>
       )}
-      {detailNode && detailNode.deviceId && detailNode.linkFact && (() => {
-        const cl = links.find(
-          (l) => l.child_kind === "device" && l.child_id === detailNode.deviceId,
-        );
-        const parentName = cl
-          ? cl.parent_kind === "device"
-            ? (devices.find((d) => d.device_id === cl.parent_id)?.device_name ?? "Router")
-            : cl.parent_kind === "switch"
-              ? (switches.find((s) => s.id === cl.parent_id)?.name ?? "Switch")
-              : (foreignName ?? "Internet")
-          : model.root.title;
-        const target: LinkDetailTarget = {
-          deviceId: detailNode.deviceId,
-          deviceName: detailNode.title,
-          parentName,
-          parentDeviceId: cl?.parent_kind === "device" ? cl.parent_id : undefined,
-          parentPort: cl?.parent_port || detailNode.linkFact.port,
-          childPort: cl?.child_port || undefined,
-          linkFact: detailNode.linkFact,
-          connectionLink: cl,
-        };
-        return (
-          <LinkDetailDrawer
-            target={target}
-            simple={simple}
-            canEdit={dnd.canEdit}
-            onFixLink={() => {
-              setMoving(detailNode.id);
-              setPick("");
-            }}
-            onClose={() => setDetailNode(null)}
-          />
-        );
-      })()}
+      {detailNode &&
+        detailNode.deviceId &&
+        detailNode.linkFact &&
+        (() => {
+          const cl = links.find(
+            (l) => l.child_kind === "device" && l.child_id === detailNode.deviceId,
+          );
+          const parentName = cl
+            ? cl.parent_kind === "device"
+              ? (devices.find((d) => d.device_id === cl.parent_id)?.device_name ?? "Router")
+              : cl.parent_kind === "switch"
+                ? (switches.find((s) => s.id === cl.parent_id)?.name ?? "Switch")
+                : (foreignName ?? "Internet")
+            : model.root.title;
+          const target: LinkDetailTarget = {
+            deviceId: detailNode.deviceId,
+            deviceName: detailNode.title,
+            parentName,
+            parentDeviceId: cl?.parent_kind === "device" ? cl.parent_id : undefined,
+            parentPort: cl?.parent_port || detailNode.linkFact.port,
+            childPort: cl?.child_port || undefined,
+            linkFact: detailNode.linkFact,
+            connectionLink: cl,
+          };
+          return (
+            <LinkDetailDrawer
+              target={target}
+              simple={simple}
+              canEdit={dnd.canEdit}
+              onFixLink={() => {
+                setMoving(detailNode.id);
+                setPick("");
+              }}
+              onClose={() => setDetailNode(null)}
+            />
+          );
+        })()}
       <div className="ib-foot">
         <span>
           <b>{model.online}</b> online
