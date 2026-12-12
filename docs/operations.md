@@ -107,7 +107,7 @@ OpenManage serves plain HTTP on its own port. For routine use, put a TLS reverse
 - Do not commit `.env`, print the key into logs, attach it to issues, or store it beside an unencrypted database dump.
 - On first-run setup, OpenManage writes the key to `/data/encryption.key` in the `openmanage_data` volume, and shows it once as the recovery key. To restore on a new host, set that value as `OPENMANAGE_ENCRYPTION_KEY`.
 - Do not replace the key casually. Existing encrypted data needs the original key. Use only the rotation procedure below.
-- At startup, OpenManage opens one sealed row. A wrong key is logged and `/api/healthz` reports degraded, so the app does not look healthy until the first read fails.
+- At startup, OpenManage opens one sealed row and logs which key source it used (`OPENMANAGE_ENCRYPTION_KEY` or the key file). A wrong key is logged and `/api/healthz` reports degraded, so the app does not look healthy until the first read fails. If no key is configured yet, the log says to set `OPENMANAGE_ENCRYPTION_KEY`, or that first-run setup, if pending, will create the key file.
 
 ### What the key seals
 
@@ -156,7 +156,7 @@ Rotation re-seals every column above in one transaction. Keep the old key and a 
    ```
 
 2. **Back up.** Take a database dump (see [Create a database backup](#create-a-database-backup)). Keep it until step 6 passes.
-3. **Make the new key.** Run `openssl rand -base64 32` and store the result in your vault first.
+3. **Make the new key.** Run `openssl rand -base64 32` and store the result in your vault first. The rotation tool reads the old key from an environment variable, not from the key file. If the app uses `/data/encryption.key` and `OPENMANAGE_ENCRYPTION_KEY` is unset, set `OPENMANAGE_ENCRYPTION_KEY` to that file's value before you rotate.
 4. **Count, then rotate.** Put the old and new keys in environment variables. The flags name the variables, so no key value appears in the process list:
 
    ```sh
@@ -179,6 +179,7 @@ Rotation re-seals every column above in one transaction. Keep the old key and a 
 Rules:
 
 - Rotate only with the app stopped and no device write in progress.
+- Set the old key explicitly. The tool reads it from an environment variable; it does not read `/data/encryption.key`. If your key lives only in that file, export its value as `OPENMANAGE_ENCRYPTION_KEY` for the rotation.
 - Keep the `--dry-run` output with the dump. It needs no key.
 - Old dumps and Proxmox backups still hold data under the old key. Keep the old key while any of them is kept.
 - The keyed hashes and digests are not rotated. Client history stops matching after rotation.
