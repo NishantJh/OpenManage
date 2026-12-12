@@ -313,6 +313,15 @@ export default function SqmOfferFlow({
         </div>
       )}
 
+      {step === 3 && beforeSpeed?.shaped && (
+        <div className="sqm-step-body">
+          <Callout tone="info">
+            This test ran while smart queue was on, so it read the capped rate. Turn smart queue off
+            to measure the real line speed.
+          </Callout>
+        </div>
+      )}
+
       {alreadySmooth && beforeSpeed && (
         <div className="sqm-step-body">
           <Callout tone="ok" title="Your internet already stays smooth">

@@ -4,7 +4,7 @@ Keep calls and games smooth when the line is busy. The router shapes traffic so 
 
 ## Where to find it
 
-- **Home**: the offer card **Keep your internet smooth when it is busy.** It appears when your router is online and has an internet port.
+- **Home**: the offer card **Keep your internet smooth when it is busy.** It appears when your router is online and has an internet port. When smart queue is already on, the card shows **Open the tuner** instead of **Turn on**.
 - The same offer card is on the router's **Overview** tab.
 - **Device settings**: pick the router, then the **Smart queue (SQM)** section.
 
@@ -15,7 +15,7 @@ Keep calls and games smooth when the line is busy. The router shapes traffic so 
 3. Apply. The shaped rate is set to about 90% of the measured speed.
 4. To tune it, use the tuner card. It suggests small rate changes from your speed tests and lag. **Check now** reads the device first, so the rates shown are live. Apply a suggestion yourself, or turn on **Auto**.
 5. **Find best settings** (tuner card, any time): pauses smart queue, measures your real line speed, tries a few limits and shows the best with the lag each one gave. Nothing changes until you press **Apply these limits**. Takes about 10 minutes. The internet pauses for a few seconds, several times; Wi-Fi stays up. If anything fails your old limits come back.
-6. **Night tune** (Auto mode only): tick **Re-tune smart queue every night**, pick a start hour, and OpenManage runs the same test while the line is quiet and keeps the best limits. It skips a busy night or a metered line. See **Past tests** for each result.
+6. **Night tune** (Auto mode only): tick **Re-tune smart queue every night**, pick a start hour, and OpenManage runs the same test while the line is quiet and keeps the best limits. It skips a busy night or a metered line. See **Past tests** for each result. The pause, each tried limit and the restore appear as one **Smart queue test** row in **Recent changes**, not as separate Off/On rows.
 7. To undo a change, use **Undo** in the recent changes list.
 
 ## Safety and limits

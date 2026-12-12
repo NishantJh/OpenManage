@@ -98,9 +98,16 @@ func buildSQMTunerSuggestion(history []speedTestResult, stats tcStats, currentKb
 			return out
 		}
 	}
-	// Raising: the last three tests are all at least 10% above the set rate.
-	if len(history) >= 3 {
-		last := history[len(history)-3:]
+	// Raising: the last three unshaped tests are all at least 10% above the set rate. A test
+	// taken while SQM shaped the line reads the capped rate and must not block a raise.
+	unshaped := make([]speedTestResult, 0, len(history))
+	for _, s := range history {
+		if !s.Shaped {
+			unshaped = append(unshaped, s)
+		}
+	}
+	if len(unshaped) >= 3 {
+		last := unshaped[len(unshaped)-3:]
 		allFaster := true
 		sum := 0.0
 		for _, s := range last {
@@ -315,13 +322,15 @@ func (a *app) putSQMTuner(w http.ResponseWriter, r *http.Request) {
 
 // applySQMRate applies a two-item rate change through the normal settings batch.
 func (a *app) applySQMRate(ctx context.Context, deviceID, userID string, downKbps, upKbps int) (string, string, error) {
-	return a.setSQMQueue(ctx, deviceID, userID, nil, downKbps, upKbps)
+	return a.setSQMQueue(ctx, deviceID, userID, configBatchSetting, nil, downKbps, upKbps)
 }
 
 // setSQMQueue changes the enabled flag (when enabled is not nil) and the rates of the
 // device's own queue section, named or anonymous, as one normal settings batch (audited,
-// read back, rolled back on loss of contact). Values already set are left alone.
-func (a *app) setSQMQueue(ctx context.Context, deviceID, userID string, enabled *bool, downKbps, upKbps int) (string, string, error) {
+// read back, rolled back on loss of contact). Values already set are left alone. setting
+// labels the batch in the history; a night run passes configNightBatchSetting so its
+// pause/restore batches group under one row.
+func (a *app) setSQMQueue(ctx context.Context, deviceID, userID, setting string, enabled *bool, downKbps, upKbps int) (string, string, error) {
 	_, cfg, err := readDeviceUCIExport(ctx, a, deviceID)
 	if err != nil {
 		return "", "", err
@@ -370,7 +379,7 @@ func (a *app) setSQMQueue(ctx context.Context, deviceID, userID string, enabled 
 		return "", "", err
 	}
 	defer tx.Rollback(ctx)
-	rec, err := insertConfigBatchPreview(ctx, tx, userID, deviceID, items, settingsVersionMap(cfg, key), true)
+	rec, err := insertConfigBatchPreviewAs(ctx, tx, userID, deviceID, setting, items, settingsVersionMap(cfg, key), true)
 	if err == nil {
 		err = tx.Commit(ctx)
 	}
