@@ -66,6 +66,17 @@ export function handEdited(settings: DeviceSettings | null | undefined): boolean
   return userIface;
 }
 
+// changedValues keeps only the values that differ from the live section (lists compare by their
+// entries). An edit with nothing left is dropped: the server refuses a change that changes nothing.
+function changedValues(live: DeviceSettingsSection | undefined, want: Record<string, string>) {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(want)) {
+    const cur = live ? opt(live, k) : "";
+    if (words(cur).join(" ") !== words(v).join(" ")) out[k] = v;
+  }
+  return out;
+}
+
 let seq = 0;
 function opId(kind: string, what: string): string {
   seq += 1;
@@ -95,105 +106,147 @@ const IFACE_VALUES: Record<string, string> = {
 };
 
 // buildDualWanOps returns the basket changes for a failover or balanced pair. Existing sections
-// are edited, missing ones added, so running it twice never makes duplicates.
+// are edited (only the values that differ), missing ones added, so running it twice, or switching
+// from backup to both, never makes duplicates or an edit that changes nothing.
 export function buildDualWanOps(p: DualWanPlan): PendingSectionOp[] {
   const ops: PendingSectionOp[] = [];
   const s = p.settings;
+  const find = (pkg: string, type: string, name: string) =>
+    sections(s, pkg, type).find((x) => x.name === name);
+  // put adds a section, or edits the live one with only the values that differ.
+  const put = (
+    config: string,
+    type: string,
+    name: string,
+    values: Record<string, string>,
+    summary: string,
+  ) => {
+    const live = find(config, type, name);
+    if (!live) {
+      ops.push({
+        id: opId("add", `${config}.${type}.${name}`),
+        op: "add_section",
+        config,
+        section: name,
+        section_type: type,
+        values,
+        summary,
+      });
+      return;
+    }
+    const diff = changedValues(live, values);
+    if (Object.keys(diff).length === 0) return;
+    ops.push({
+      id: opId("edit", `${config}.${type}.${name}`),
+      op: "edit_section",
+      config,
+      section: name,
+      section_type: type,
+      values: diff,
+      summary,
+    });
+  };
+
+  // Two default routes at the same metric make netifd drop one, and mwan3 then marks a line
+  // offline. Each internet line gets its own route priority (docs/dev/design/dual-wan.md).
+  const primaryNet = find("network", "interface", p.primary);
+  const primaryMetric = Number(primaryNet ? opt(primaryNet, "metric") : "") || 10;
+  const backupNet = find("network", "interface", p.backup);
+  const backupHave = Number(backupNet ? opt(backupNet, "metric") : "") || 0;
+  const backupMetric =
+    backupHave > 0 && backupHave !== primaryMetric ? backupHave : primaryMetric + 10;
+
   if (p.newPort) {
     const left = p.newPort.ports.filter((x) => x !== p.newPort!.port).join(" ");
-    ops.push({
-      id: opId("edit", `br-lan.${p.newPort.port}`),
-      op: "edit_section",
-      config: "network",
-      section: p.newPort.bridgeId,
-      section_type: "device",
-      values: { ports: left },
-      summary: `Take port ${p.newPort.port} out of the home network`,
-    });
-    ops.push({
-      id: opId("add", `network.${p.backup}`),
-      op: "add_section",
-      config: "network",
-      section: p.backup,
-      section_type: "interface",
-      values: { proto: p.newProto ?? "dhcp", device: p.newPort.port },
-      summary: `Add internet connection “${p.backup}” on port ${p.newPort.port}`,
-    });
+    put(
+      "network",
+      "device",
+      p.newPort.bridgeId,
+      { ports: left },
+      `Take port ${p.newPort.port} out of the home network`,
+    );
+    put(
+      "network",
+      "interface",
+      p.backup,
+      { proto: p.newProto ?? "dhcp", device: p.newPort.port, metric: String(backupMetric) },
+      `Add internet connection “${p.backup}” on port ${p.newPort.port}`,
+    );
     const zone = sections(s, "firewall", "zone").find(
       (z) => opt(z, "masq") === "1" || words(opt(z, "network")).includes(p.primary),
     );
     if (zone) {
-      ops.push({
-        id: opId("edit", `firewall.${zone.name}`),
-        op: "edit_section",
-        config: "firewall",
-        section: zone.name,
-        section_type: "zone",
-        values: { network: [...words(opt(zone, "network")), p.backup].join(" ") },
-        summary: `Put “${p.backup}” in the internet firewall zone`,
-      });
+      put(
+        "firewall",
+        "zone",
+        zone.name,
+        { network: [...words(opt(zone, "network")), p.backup].join(" ") },
+        `Put “${p.backup}” in the internet firewall zone`,
+      );
     }
+  } else if (backupNet) {
+    put(
+      "network",
+      "interface",
+      p.backup,
+      { metric: String(backupMetric) },
+      `Give “${p.backup}” its own route priority`,
+    );
   }
-  const have = new Set(sections(s, "mwan3", "interface").map((x) => x.name));
+  if (primaryNet) {
+    put(
+      "network",
+      "interface",
+      p.primary,
+      { metric: String(primaryMetric) },
+      `Give “${p.primary}” its own route priority`,
+    );
+  }
+
   for (const name of [p.primary, p.backup]) {
-    ops.push({
-      id: opId(have.has(name) ? "edit" : "add", `interface.${name}`),
-      op: have.has(name) ? "edit_section" : "add_section",
-      config: "mwan3",
-      section: name,
-      section_type: "interface",
-      values: { ...IFACE_VALUES, om_managed: "1" },
-      summary: `Watch internet connection “${name}”`,
-    });
+    put(
+      "mwan3",
+      "interface",
+      name,
+      { ...IFACE_VALUES, om_managed: "1" },
+      `Watch internet connection “${name}”`,
+    );
   }
-  const m = (name: string, iface: string, metric: number) => ({
-    name,
-    iface,
-    metric,
-  });
+  const m = (name: string, iface: string, metric: number) => ({ name, iface, metric });
   const members =
     p.mode === "failover"
       ? [m(`om_${p.primary}_m1_w1`, p.primary, 1), m(`om_${p.backup}_m2_w1`, p.backup, 2)]
       : [m(`om_${p.primary}_m1_w1`, p.primary, 1), m(`om_${p.backup}_m1_w1`, p.backup, 1)];
-  const haveMember = new Set(sections(s, "mwan3", "member").map((x) => x.name));
   for (const x of members) {
-    ops.push({
-      id: opId(haveMember.has(x.name) ? "edit" : "add", `member.${x.name}`),
-      op: haveMember.has(x.name) ? "edit_section" : "add_section",
-      config: "mwan3",
-      section: x.name,
-      section_type: "member",
-      values: { interface: x.iface, metric: String(x.metric), weight: "1" },
-      summary: `Rank “${x.iface}” ${x.metric === 1 ? "first" : "as backup"}`,
-    });
+    put(
+      "mwan3",
+      "member",
+      x.name,
+      { interface: x.iface, metric: String(x.metric), weight: "1" },
+      `Rank “${x.iface}” ${x.metric === 1 ? "first" : "as backup"}`,
+    );
   }
   const policy = p.mode === "failover" ? "om_failover" : "om_balanced";
-  const havePolicy = new Set(sections(s, "mwan3", "policy").map((x) => x.name));
-  ops.push({
-    id: opId(havePolicy.has(policy) ? "edit" : "add", `policy.${policy}`),
-    op: havePolicy.has(policy) ? "edit_section" : "add_section",
-    config: "mwan3",
-    section: policy,
-    section_type: "policy",
-    values: { use_member: members.map((x) => x.name).join(" "), last_resort: "unreachable" },
-    summary:
-      p.mode === "failover" ? "Use the backup only when the first line is down" : "Use both lines",
-  });
-  const rules = sections(s, "mwan3", "rule");
-  for (const [name, extra] of [
+  put(
+    "mwan3",
+    "policy",
+    policy,
+    { use_member: members.map((x) => x.name).join(" "), last_resort: "unreachable" },
+    p.mode === "failover" ? "Use the backup only when the first line is down" : "Use both lines",
+  );
+  const stockRules: [string, Record<string, string>][] = [
     ["default_rule_v4", { dest_ip: "0.0.0.0/0", family: "ipv4" }],
     ["https", { sticky: "1", dest_port: "443", proto: "tcp" }],
-  ] as [string, Record<string, string>][]) {
-    const exists = rules.some((r) => r.name === name);
-    ops.push({
-      id: opId(exists ? "edit" : "add", `rule.${name}`),
-      op: exists ? "edit_section" : "add_section",
-      config: "mwan3",
-      section: name,
-      section_type: "rule",
-      values: exists ? { use_policy: policy } : { ...extra, use_policy: policy },
-      summary: `Send ${name === "https" ? "web (HTTPS) traffic" : "all other traffic"} by this plan`,
-    });
+  ];
+  for (const [name, extra] of stockRules) {
+    const exists = Boolean(find("mwan3", "rule", name));
+    put(
+      "mwan3",
+      "rule",
+      name,
+      exists ? { use_policy: policy } : { ...extra, use_policy: policy },
+      `Send ${name === "https" ? "web (HTTPS) traffic" : "all other traffic"} by this plan`,
+    );
   }
   return ops;
 }

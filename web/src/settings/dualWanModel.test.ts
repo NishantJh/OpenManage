@@ -85,4 +85,52 @@ describe("dual WAN model", () => {
     const s = settings({ mwan3: [{ name: "mine", type: "interface", options: { enabled: "1" } }] });
     expect(handEdited(s)).toBe(true);
   });
+  it("gives each line its own route priority", () => {
+    const s = settings();
+    const ops = buildDualWanOps({
+      primary: "wan",
+      backup: "wan2",
+      mode: "failover",
+      newPort: freePorts(s)[2],
+      settings: s,
+    });
+    expect(ops.find((o) => o.config === "network" && o.section === "wan")?.values?.metric).toBe(
+      "10",
+    );
+    expect(ops.find((o) => o.config === "network" && o.section === "wan2")?.values?.metric).toBe(
+      "20",
+    );
+  });
+  it("skips edits that change nothing when run again or switched to both", () => {
+    const s = settings();
+    const first = buildDualWanOps({
+      primary: "wan",
+      backup: "wan2",
+      mode: "failover",
+      newPort: freePorts(s)[2],
+      settings: s,
+    });
+    // Pretend the first plan was applied: build the live config from it.
+    const live = settings({
+      mwan3: first
+        .filter((o) => o.config === "mwan3")
+        .map((o) => ({ name: o.section ?? "", type: o.section_type, options: o.values ?? {} })),
+    });
+    const again = buildDualWanOps({
+      primary: "wan",
+      backup: "wan2",
+      mode: "failover",
+      settings: live,
+    });
+    expect(again.filter((o) => o.config === "mwan3")).toEqual([]);
+    const both = buildDualWanOps({
+      primary: "wan",
+      backup: "wan2",
+      mode: "balance",
+      settings: live,
+    });
+    const edits = both.filter((o) => o.op === "edit_section");
+    for (const o of edits) expect(Object.keys(o.values ?? {}).length).toBeGreaterThan(0);
+    expect(both.some((o) => o.section === "om_balanced" && o.op === "add_section")).toBe(true);
+  });
 });

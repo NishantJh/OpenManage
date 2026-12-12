@@ -1948,9 +1948,45 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
                   ],
                 },
                 {
+                  name: "wan2",
+                  type: "interface",
+                  options: [
+                    { name: "enabled", value: "1", secret: false },
+                    { name: "track_ip", value: "1.0.0.1 9.9.9.10 8.8.4.4", secret: false },
+                    { name: "reliability", value: "2", secret: false },
+                    { name: "om_managed", value: "1", secret: false },
+                  ],
+                },
+                {
+                  name: "om_wan_m1_w1",
+                  type: "member",
+                  options: [
+                    { name: "interface", value: "wan", secret: false },
+                    { name: "metric", value: "1", secret: false },
+                    { name: "weight", value: "1", secret: false },
+                  ],
+                },
+                {
+                  name: "om_wan2_m2_w1",
+                  type: "member",
+                  options: [
+                    { name: "interface", value: "wan2", secret: false },
+                    { name: "metric", value: "2", secret: false },
+                    { name: "weight", value: "1", secret: false },
+                  ],
+                },
+                {
+                  name: "om_failover",
+                  type: "policy",
+                  options: [
+                    { name: "use_member", value: "om_wan_m1_w1 om_wan2_m2_w1", secret: false },
+                    { name: "last_resort", value: "unreachable", secret: false },
+                  ],
+                },
+                {
                   name: "default_rule_v4",
                   type: "rule",
-                  options: [{ name: "use_policy", value: "balanced", secret: false }],
+                  options: [{ name: "use_policy", value: "om_failover", secret: false }],
                 },
                 {
                   name: "https",

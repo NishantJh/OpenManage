@@ -1,6 +1,6 @@
 # Dual WAN
 
-Plan for a second internet connection on a router: failover (default) or load balance. Built on the OpenWrt `mwan3` package. LuCI parity: Network > Load Balancing. Status: D1, D3, D4 built 2026-12-12 (lab UI run D5 pending). D2 (live link status, carrier and USB detection) planned. User page when built: `docs/features/dual-wan.md`. Plan section: [plan.md 29](../../../plan.md).
+Plan for a second internet connection on a router: failover (default) or load balance. Built on the OpenWrt `mwan3` package. LuCI parity: Network > Load Balancing. Status: D1, D3, D4 built 2026-12-12 (D5 lab UI run: install, apply, auto-start, failover, balance and Expert passed 2026-12-12 in Docker; rerun after fixes pending). D2 (live link status, carrier and USB detection) planned. User page when built: `docs/features/dual-wan.md`. Plan section: [plan.md 29](../../../plan.md).
 
 ## Sources
 
@@ -90,6 +90,8 @@ The lab router (LAN 192.168.2.1) reaches the main LAN through its WAN (192.168.1
 - Guard: `mwan3SectionGuard` refuses `lan`, `loopback`, `guest` as an internet line.
 - Install: `mwan3` entry in `device_settings_package.go` (typed device name, audited).
 - UI: `InternetBackupPage` + `DeviceSettings focus="internet-backup"`, Simple card `settings/DualWanCard.tsx`, pure plan builder `settings/dualWanModel.ts`. Reads only stored settings: lines are networks in a masquerading zone or named `wan*`; free ports are `br-lan` ports (never the last).
+- Route priority: each internet line gets its own `network` metric (primary keeps its own or gets 10, backup primary+10). Two default routes at one metric make netifd drop one and mwan3 marks a line offline (lab D5).
+- Switching Backup only to Use both re-uses the same card: only values that differ are edited.
 - A "Managed by hand" state when the device has an interface section that is neither stock nor ours.
 - No feature gate: like UPnP and WireGuard it is on, lab UI row pending. Our interface sections carry `om_managed 1`.
 

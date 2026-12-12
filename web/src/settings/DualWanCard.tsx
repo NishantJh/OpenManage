@@ -216,7 +216,9 @@ export default function DualWanCard({
             },
           ]}
         />
-        {second && second !== first && <p className="muted">{planLabel(mode, first, second)}</p>}
+        {second && second !== first && !(useNewPort && ports.length === 0) && (
+          <p className="muted">{planLabel(mode, first, second)}</p>
+        )}
         {error && <Callout tone="error">{error}</Callout>}
         {done && <Callout tone="ok">{done}</Callout>}
         <div className="tools">
