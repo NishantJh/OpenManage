@@ -22,8 +22,14 @@ try {
   function DockerOk { & wsl.exe -d $Distro -u root -- docker info *> $null; return ($LASTEXITCODE -eq 0) }
 
   # 1. Distro must start (a wsl call boots it; systemd then starts the runner services).
-  $null = WslRoot "true"
-  if ($LASTEXITCODE -ne 0) { Log "WSL distro $Distro will not start: wsl --shutdown, retry"; wsl.exe --shutdown; Start-Sleep 8; $null = WslRoot "true" }
+  $out = (WslRoot "true") -join " "
+  if ($LASTEXITCODE -ne 0) {
+    # Disk locked/missing (e.g. distro VHD on a drive being cloned) or WSL broken. Do NOT shutdown or restart Docker: it cannot help.
+    $clean = ($out -replace "`0","").Trim()
+    $last = if (Test-Path "$log.wsl") { (Get-Item "$log.wsl").LastWriteTime } else { [datetime]::MinValue }
+    if (((Get-Date) - $last).TotalMinutes -ge $CooldownMin) { Log "WSL distro $Distro unavailable (disk locked or missing?): $clean. Backing off, will retry next run."; New-Item "$log.wsl" -ItemType File -Force | Out-Null }
+    exit 3
+  }
   # systemd must be PID 1 for the services.
   $init = (WslRoot "ps -p 1 -o comm=") -join ""
   if ($init -notmatch "systemd") { Log "systemd is not PID 1 in $Distro (init=$init). Add [boot] systemd=true to /etc/wsl.conf. Stopping."; exit 2 }

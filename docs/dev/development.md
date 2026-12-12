@@ -139,6 +139,8 @@ Docker Engine and the Compose plugin must be installed, and the runner account m
 
 ### Windows PC runners: watchdog
 
+If the distro cannot start (for example its drive is locked), the watchdog logs it every 15 minutes and retries without restarting anything.
+
 Runners in WSL2 on a Windows PC go offline when Docker Desktop or the WSL distro stops. A Scheduled Task runs `scripts/ci/runner-watchdog/runner-watchdog.ps1` at logon and every 5 minutes. It checks in order: distro starts and systemd is PID 1, `docker info` answers in WSL, each runner service is active. It restarts only what is broken (Docker Desktop via `docker desktop restart`, with a 15 minute cooldown), restarts all runner services after a Docker restart, and logs to `%USERPROFILE%\runner-watchdog.log`.
 
 Install once, PowerShell as admin, from the repo root:
