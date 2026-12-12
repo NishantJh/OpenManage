@@ -96,7 +96,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Guest Wi-Fi | `/guest-wifi` | One page |
 | Internet | `/internet` | Connection (default), Dual WAN (`?tab=dual-wan`, coming soon), Speed & smart queue (`?tab=sqm`), Dynamic DNS (`?tab=ddns`), IPv6 (`?tab=ipv6`, Expert) |
 | Local network | `/local-network` | Addresses (default, inner segmented control), DHCP and DNS (`?tab=dhcp`), Segments (`?tab=segments`, VLAN plan) |
-| Security | `/security` | Port forwarding (default) until H4 |
+| Security | `/security` | Port forwarding (default), Firewall (`?tab=firewall`), UPnP (`?tab=upnp`), VPN (`?tab=vpn`), Blocked clients (`?tab=blocked`) |
 | Updates | `/firmware` | Firmware |
 | Updates | `/firmware/rollouts`, `/firmware/software`, `/firmware/packages` | Rollouts, Software, Extra packages. Expert only (direct URL and `Open Extra packages` button work in Simple with a notice) |
 | Health & logs | `/health` | Checks (`?tab=checks`), Activity (`?tab=activity`), Path test (`?tab=path-test`, Expert) |
