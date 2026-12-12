@@ -599,10 +599,25 @@ try {
   const firstRoom = mocked.locator("rect.fp-room").first();
   await firstRoom.focus();
   await mocked.keyboard.press("Enter");
+  // Reduced motion must land at the destination at once. Check within 150 ms, well before the
+  // 600 ms animation could finish, that the viewBox is already stable and not the home box.
+  // Waiting for the button first is not enough: on a loaded runner that wait can outlast the
+  // animation, so a check made after it would pass even when reduced motion was ignored.
+  const landedBox = await mocked.evaluate(async (home) => {
+    const box = () => document.querySelector("svg.fp-svg")?.getAttribute("viewBox");
+    const start = performance.now();
+    let last = box(), still = 0;
+    while (performance.now() - start < 150) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const now = box();
+      if (now === last) still++;
+      else { still = 0; last = now; }
+      if (still >= 3 && now !== home) return now;
+    }
+    return box();
+  }, homeBox);
+  assert.notEqual(landedBox, homeBox, "reduced motion lands at the room at once");
   await mocked.getByRole("button", { name: /Whole home/ }).waitFor();
-  // Not wall-clock: a loaded runner is slow. With reduced motion the camera must already be at
-  // its final box, so the viewBox does not change while the 600 ms animation would have run.
-  const landedBox = await planSvg.getAttribute("viewBox");
   await mocked.waitForTimeout(900);
   assert.equal(await planSvg.getAttribute("viewBox"), landedBox, "reduced motion lands without the 600 ms camera animation");
   assert.equal(await mocked.evaluate(() => document.activeElement?.tagName), "rect", "focus stays on the room");

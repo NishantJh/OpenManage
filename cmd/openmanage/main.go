@@ -859,7 +859,13 @@ func runApp(ctx context.Context) {
 	// source, so a key file is not mistaken for a missing key.
 	if key, keyErr := encryptionKey(); keyErr != nil {
 		if errors.Is(keyErr, errEncryptionKeyMissing) {
-			log.Printf("encryption key: not configured yet; set OPENMANAGE_ENCRYPTION_KEY, or, if first-run setup is pending, it will create %s", keyFilePath())
+			// First-run setup only creates the key file when no user exists yet. Say which
+			// case this is, so an operator does not wait for a setup flow that cannot run.
+			if users, err := hasUsers(ctx, pool); err == nil && !users {
+				log.Printf("encryption key: not configured yet; first-run setup will create %s, or set OPENMANAGE_ENCRYPTION_KEY", keyFilePath())
+			} else {
+				log.Printf("encryption key: not configured; set OPENMANAGE_ENCRYPTION_KEY (first-run setup has already run, so it will not create %s)", keyFilePath())
+			}
 		} else {
 			log.Printf("encryption key: %v; sealed data is unavailable", keyErr)
 		}
