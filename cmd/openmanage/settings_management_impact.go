@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -438,10 +439,7 @@ func applyBatchToConfig(cfg uciConfig, items []configBatchItem) uciConfig {
 					}
 				}
 			case "add_section":
-				id := it.CreatedSection
-				if id == "" {
-					id = "new" + strconv.Itoa(i)
-				}
+				id := newSectionID(it, i)
 				out[it.Config+"."+id] = it.SectionType
 				for k, v := range it.Values {
 					out[it.Config+"."+id+"."+k] = v
@@ -797,6 +795,19 @@ func interfaceInUse(cfg uciConfig, name string) string {
 	return ""
 }
 
+// newSectionID is the key a section added by this batch has in the after-state: the real ID
+// once it is created, else the name the user gave it (a named section such as wan2), else a
+// placeholder by position.
+func newSectionID(it configBatchItem, i int) string {
+	switch {
+	case it.CreatedSection != "":
+		return it.CreatedSection
+	case it.Section != "":
+		return it.Section
+	}
+	return "new" + strconv.Itoa(i)
+}
+
 // firewallZoneGuard (L17) judges adding, editing and deleting firewall zones: a valid unique
 // name, only networks that exist, each network in one zone, and no deleting or renaming a
 // zone that forwardings, rules or redirects still name. Whether the management network keeps
@@ -809,10 +820,7 @@ func firewallZoneGuard(before, after uciConfig, items []configBatchItem) string 
 		}
 		id := it.Section
 		if it.Op == "add_section" {
-			id = it.CreatedSection
-			if id == "" {
-				id = "new" + strconv.Itoa(i)
-			}
+			id = newSectionID(it, i)
 		}
 		oldName := before["firewall."+it.Section+".name"]
 		if it.Op == "delete_section" {
@@ -853,7 +861,9 @@ func firewallZoneGuard(before, after uciConfig, items []configBatchItem) string 
 		}
 		names[name] = id
 		for _, n := range strings.Fields(after[path+".network"]) {
-			if touched[id] && after["network."+n] != "interface" {
+			// Only a network this change adds to the zone is judged: a stale name the zone
+			// already listed before is not this change's problem.
+			if touched[id] && after["network."+n] != "interface" && !slices.Contains(strings.Fields(before[path+".network"]), n) {
 				return "zone " + name + " lists network " + n + ", which this device does not have"
 			}
 			if prev, dup := owner[n]; dup && (touched[id] || touched[prev]) {

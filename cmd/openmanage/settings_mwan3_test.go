@@ -56,3 +56,18 @@ func TestMwan3CatalogValidation(t *testing.T) {
 		t.Fatal("mwan3 install entry missing")
 	}
 }
+
+// A named new network (wan2) added in the same batch as the zone edit that lists it is a known
+// network, and a stale name the zone already listed is not judged again.
+func TestFirewallZoneGuardNamedNewNetwork(t *testing.T) {
+	cfg := impactFixture("router")
+	cfg["firewall.zw.network"] = "wan wan6" // wan6 has no network section: stale before the change
+	add := configBatchItem{Op: "add_section", Config: "network", Section: "wan2", SectionType: "interface", Values: map[string]string{"proto": "dhcp", "device": "eth1"}}
+	zone := edit("firewall", "zw", "zone", "network", "wan wan6 wan2")
+	if got := managementImpact(cfg, []configBatchItem{add, zone}, "192.168.2.1", nil).Refuse; got != "" {
+		t.Fatalf("named new network refused: %q", got)
+	}
+	if got := managementImpact(cfg, []configBatchItem{zone}, "192.168.2.1", nil).Refuse; !strings.Contains(got, "wan2") {
+		t.Fatalf("a network that does not exist must still be refused: %q", got)
+	}
+}
