@@ -133,6 +133,12 @@ export default function SqmOfferResult({
               )}
             </div>
             <p className="sqm-grade-detail">{beforeGrade.detail}</p>
+            {beforeSpeed && (
+              <p className="sqm-grade-detail muted">
+                {formatSpeedMbps(beforeSpeed.down_mbps)} down ·{" "}
+                {formatSpeedMbps(beforeSpeed.up_mbps)} up
+              </p>
+            )}
           </div>
           <div className="sqm-grade-card">
             <span className="sqm-grade-label">After</span>
@@ -146,6 +152,12 @@ export default function SqmOfferResult({
               )}
             </div>
             <p className="sqm-grade-detail">{afterDescription}</p>
+            {afterSpeed && (
+              <p className="sqm-grade-detail muted">
+                {formatSpeedMbps(afterSpeed.down_mbps)} down · {formatSpeedMbps(afterSpeed.up_mbps)}{" "}
+                up
+              </p>
+            )}
           </div>
         </div>
       )}

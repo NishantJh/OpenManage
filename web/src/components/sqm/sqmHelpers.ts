@@ -77,6 +77,23 @@ export function isSqmAlreadyOn(state: SqmOfferState | null | undefined): boolean
   return state.plan.items.some((it) => /^sqm\..+\.enabled$/.test(it.key) && it.before === "1");
 }
 
+// sqmStaleInterface returns the existing queue interface when it differs from the real WAN,
+// so the offer is a repair, not a first turn-on. A section that does not exist yet has an
+// empty before and is not stale.
+export function sqmStaleInterface(
+  state: SqmOfferState | null | undefined,
+): { before: string; after: string } | null {
+  const items = state?.plan?.items;
+  if (!items?.length) return null;
+  const iface = items.find((it) => /^sqm\..+\.interface$/.test(it.key));
+  if (!iface || !iface.before || iface.before === iface.after) return null;
+  return { before: iface.before, after: iface.after };
+}
+
+export function sqmOfferNeedsFix(state: SqmOfferState | null | undefined): boolean {
+  return sqmStaleInterface(state) !== null;
+}
+
 export function shouldShowSqmOffer({
   role,
   gateOpen,
