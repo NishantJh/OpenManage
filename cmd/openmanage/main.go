@@ -537,6 +537,10 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 		handle("PUT /api/devices/{id}/sqm/tuner", a.putSQMTuner)
 		handleLong("POST /api/devices/{id}/sqm/tuner/run", refreshFleetTimeout+10*time.Second, a.runSQMTuner)
 		handle("POST /api/devices/{id}/sqm/tuner/apply", a.applySQMTuner)
+		handle("GET /api/devices/{id}/sqm/night", a.getSQMNight)
+		handle("PUT /api/devices/{id}/sqm/night", a.putSQMNight)
+		handleLong("POST /api/devices/{id}/sqm/night/run", refreshFleetTimeout+10*time.Second, a.runSQMNightNow)
+		handleLong("POST /api/devices/{id}/sqm/night/apply", refreshFleetTimeout+10*time.Second, a.applySQMNightSuggestion)
 	}
 	handle("POST /api/first-contact/plan", a.firstContactPlanHandler)
 	handle("POST /api/first-contact/check", a.firstContactCheckHandler)

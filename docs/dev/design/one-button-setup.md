@@ -79,6 +79,17 @@ Live (`sqmUnlocked`). SQM Auto stays off; setup never turns it on.
 - Check now reads the device first (full config + SQM probe), then reloads the card; a failed read is an error, never stale numbers.
 - Modes: Ask (default); Auto within bounds (opt-in, audited, undoable, changes only the two rates). Auto runs only off-peak (02:00-05:00 UTC), after six hours idle, never on a metered line or while busy.
 
+### 7.5 Find best settings and night tune
+
+- Why: a speed test taken while SQM shapes the line reads the capped rate, and a rate set from it sinks further each round. The real line speed is only known with SQM paused. A test taken with SQM on is stored with `shaped=true`; the tuner's best measured speed ignores shaped tests.
+- One run (`runSQMNight`, `cmd/openmanage/sqm_night.go`): read the live queue (needs an enabled queue section with rates), pause SQM (`enabled=0`), settle, measure twice (best download wins; this baseline is stored as the unshaped speed), then for 95%, 90% and 85% of the measured line speed set download and upload, settle, run the speed test and record idle and loaded latency. Rates follow OpenWrt SQM guidance: a little under the line rate; script, qdisc, link layer and overhead are left as the owner set them.
+- Score: loaded latency at most 15 ms over idle is good; the fastest good rate wins; with none good, the least laggy wins; a rate that could not be tested never wins.
+- Every change is a normal settings batch on the device's own queue section (named or anonymous), so it is audited, read back and rolled back on loss of contact. Any failure, cancel or odd read-back puts the old enabled flag and rates back; if even that fails the run is `restore_failed` and the card says to check the device. A run row is stored first; a `running` row this process does not own (restart mid-run) is restored on the next scheduler tick.
+- Find best settings (any time, admin, needs the pause acknowledgement): runs the same steps, puts the old values back, stores a `suggested` run. The card shows the line speed, each tried rate and its lag, and offers Apply (a second acknowledgement). Apply refuses a suggestion older than 24 h or when the rates changed since the run.
+- Night tune (Auto mode only, separate opt-in with acknowledgement, per device): start hour and the browser time zone, three-hour window, at most once every 20 h. Needs: Auto on, not metered, device not busy, WAN idle (under 50 KB/s over 20 s on the `tc` counters; unknown counters rely on the window). Keeps the best rate; no confirmation per run. Turning Auto off turns night tune off.
+- Never touches Wi-Fi or clients. Internet pauses a few seconds per step; the acknowledgement says so.
+- Stored: `sqm_tuner_settings.night_*`, `sqm_night_runs` (prior and chosen rates, baseline, candidates, note). Routes: `/sqm/night` (GET, PUT), `/sqm/night/run`, `/sqm/night/apply`.
+
 ## 8 Wi-Fi link (OB6)
 
 Live (`wifiLinkUnlocked`). Two-node lab matrix open. A separate button, not part of AP setup: wired is best, the test needs the AP at its final place, other APs must exist first, and a wrong link can strand a device.
@@ -137,7 +148,7 @@ Live (`meshJoinUnlocked`). A group is a named set of APs acting as one Wi-Fi net
 | 8.2 | Forwarding choice: HWMP or batman-adv | Lab run |
 | MJ2 | Add-wizard join or new step, partner pick, plan and done cards | Planned. Needs MJ1, O4, AE1-AE4 |
 | MJ3 | Wi-Fi page Mesh card; Home card; Expert-only leave | Planned. Needs MJ2 |
-| Not built | Switch setup, RADIUS, VLAN-carrying links, AP guest zone, batman-adv multi-hop, time-of-day SQM | Not planned here |
+| Not built | Switch setup, RADIUS, VLAN-carrying links, AP guest zone, batman-adv multi-hop | Not planned here |
 
 ## Decisions
 
