@@ -600,10 +600,13 @@ try {
   await mocked.emulateMedia({ reducedMotion: "reduce" });
   const firstRoom = mocked.locator("rect.fp-room").first();
   await firstRoom.focus();
-  const started = Date.now();
   await mocked.keyboard.press("Enter");
   await mocked.getByRole("button", { name: /Whole home/ }).waitFor();
-  assert.ok(Date.now() - started < 500, "reduced motion lands without the 600 ms camera animation");
+  // Not wall-clock: a loaded runner is slow. With reduced motion the camera must already be at
+  // its final box, so the viewBox does not change while the 600 ms animation would have run.
+  const landedBox = await planSvg.getAttribute("viewBox");
+  await mocked.waitForTimeout(900);
+  assert.equal(await planSvg.getAttribute("viewBox"), landedBox, "reduced motion lands without the 600 ms camera animation");
   assert.equal(await mocked.evaluate(() => document.activeElement?.tagName), "rect", "focus stays on the room");
   await mocked.keyboard.press("Escape");
   await mocked.locator(".fp-crumb").waitFor({ state: "detached" });

@@ -61,7 +61,7 @@ Retired numbers: 2, 6, 16. Code does not cite them. Section 8 is in section 12, 
 
 Scope: alerts, roles, audit log, backups, HTTPS, find-this-device, board facts. User page: [features/devices.md](docs/features/devices.md).
 
-- Status: Built. Alerts to ntfy and Gotify, roles, audit, encrypted backups, optional device HTTPS certificate, find this device (blink), board facts (S14). Audit 2026-12-09 fixes (also: build-server upstream host check, masked chat IDs in audit, token /me, graceful shutdown wait; web: Wi-Fi add submit, 4xx no-poll, dialog stack, route splitting; web minors: useDialog on custom modals, remove-device error retention, useUIPrefs save ordering, NetworkPlan/SetupPreview unmount timer guards, ApiTokens revoke lock, parallel DevicePage loads; backend minors: hashed guest_pass_keys.chat_id, locate claimDirectOp, VLAN AP finish status guard, dedicated monitor advisory-lock conn, session rotation on password change, HA/MQTT link-local dial block, placeholder DB password refusal, rows.Err sweep; CI: trust-gated self-hosted runner policy, SHA-pinned actions, Node 26 alignment): one live device-write lock for direct handlers, crash recovery for VLAN/guest runs, key rotation covers every sealed column. Lab minors 2026-12-10: add-device duplicate text once, Escape dismisses the leave prompt, link-local alert wording.
+- Status: Built. Alerts to ntfy and Gotify, roles, audit, encrypted backups, optional device HTTPS certificate, find this device (blink), board facts (S14). Audit 2026-12-09 fixes (also: build-server upstream host check, masked chat IDs in audit, token /me, graceful shutdown wait; web: Wi-Fi add submit, 4xx no-poll, dialog stack, route splitting; web minors: useDialog on custom modals, remove-device error retention, useUIPrefs save ordering, NetworkPlan/SetupPreview unmount timer guards, ApiTokens revoke lock, parallel DevicePage loads; backend minors: hashed guest_pass_keys.chat_id, locate claimDirectOp, VLAN AP finish status guard, dedicated monitor advisory-lock conn, session rotation on password change, HA/MQTT link-local dial block, placeholder DB password refusal, rows.Err sweep; CI: trust-gated self-hosted runner policy, SHA-pinned actions, Node 26 alignment): one live device-write lock for direct handlers, crash recovery for VLAN/guest runs, key rotation covers every sealed column. Lab minors 2026-12-10: add-device duplicate text once, Escape dismisses the leave prompt, link-local alert wording. Find this device is in More actions in Simple mode.
 - Open: none.
 - Planned: SSH key rotation (1c), device reset (1d).
 - Design: [device-data.md](docs/dev/device-data.md).
@@ -78,7 +78,7 @@ Scope: preview diff, backup, apply, rollback, read-back, confirm, undo, audit. U
 
 Scope: rotate the encryption key and re-seal stored secrets. Protect the key. Procedure in [operations](docs/operations.md#protect-the-encryption-key).
 
-- Status: Built (`rotate_key.go`). SSH key rotation is planned (see §1). Startup opens one sealed row; a wrong key logs and marks health degraded. Dry run and real run report the same columns.
+- Status: Built (`rotate_key.go`). SSH key rotation is planned (see §1). Startup opens one sealed row and logs the key source (`OPENMANAGE_ENCRYPTION_KEY` or the key file); a wrong key logs and marks health degraded. Dry run and real run report the same columns. The rotation tool reads the old key from an environment variable, not the key file.
 
 ## 5. Firmware
 
@@ -174,7 +174,9 @@ Scope: one state store that consumers read. Rules: [device-data.md](docs/dev/dev
 Scope: four-step AP setup, router setup, SQM offer, Link by Wi-Fi, mesh join, no-cable mesh. User pages: [features/mesh.md](docs/features/mesh.md), [features/smart-queue.md](docs/features/smart-queue.md). Design: [design/one-button-setup.md](docs/dev/design/one-button-setup.md).
 
 - Status: Built OB0-OB2, MC1 (SAE-only mesh). Closed: OB3 fresh router setup (fresh check no longer needs 192.168.1.1, 25.12 CIDR list parsed, Check again reads live, failed step named, device page card shows without a stored key; cabled hardware run pending). Open gates: OB4 and OB5 (SQM, `sqmUnlocked`), OB6 (Link by Wi-Fi, 5 min rollback), MJ1-MJ3 (mesh join). A router with Wi-Fi radios can be a mesh node, also in the Add device wizard partner list (`node_ids` from the server).
+- SQM night tune (feat/sqm-night-tune): Find best settings (pause SQM, measure, try 95/90/85%, suggest, apply) and night tune (Auto only, opt-in, restores on any failure); tests with SQM on marked shaped and ignored. Lab UI run pending.
 - SQM fix (fix/sqm-check-now): speed test 4 parallel streams (low rates on fast lines), tuner current rate from live config, no cut on cumulative drops, Check now reads device live; Usteer Refresh reads devices. L11 (SQM) and L12 (Link by Wi-Fi, LM1-LM4 fixed) passed. Open: live multi-AP unplug test for SAE mesh, LB5 (refresh reads installed packages), second-AP proof for OB2.
+- SQM offer minors 2026-12-12: **Check again** runs the live check, a stale queue interface shows **Fix** with the old and new interface, the result screen shows the measured Mbit/s down and up, and the speed-test text names the app-host path.
 - Note: Link by Wi-Fi uses a 5 min rollback window, not 60 s. A new link run clears the old undo message; mesh undo restores the bridge STP. The Undo button shows its own "Undoing Wi-Fi link…" label, and the old success text clears as soon as the undo starts.
 
 ## 20. AP-only mode
@@ -252,7 +254,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 
 Scope: second internet connection, failover (default) and load balance, via `mwan3`. Design: [design/dual-wan.md](docs/dev/design/dual-wan.md).
 
-- Status: design done 2026-12-12. Planned D1-D5. Gate `dualWanUnlocked` closed until the lab UI run passes.
+- Status: design done 2026-12-12. D1 passed in Docker 2026-12-12 (mwan3 works on fw4). Planned D2-D5. Gate `dualWanUnlocked` closed until the lab UI run passes.
 
 ## Next
 

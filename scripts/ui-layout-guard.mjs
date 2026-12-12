@@ -129,6 +129,20 @@ const browser = await chromium.launch({ executablePath: process.env.OPENMANAGE_U
 mkdirSync(outDir, { recursive: true });
 const found = new Set();
 let shots = 0;
+// Page loads are independent, so run a few at once. The guard walks ~340 pages; sequential
+// loads take 20-35 minutes on a loaded shared runner. Keep the pool small so it does not
+// starve the runner.
+const concurrency = Number(process.env.OPENMANAGE_LAYOUT_CONCURRENCY || 4);
+async function runPool(items, worker) {
+  let next = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (next < items.length) {
+      const item = items[next++];
+      await worker(item);
+    }
+  });
+  await Promise.all(runners);
+}
 try {
   for (const theme of ["light", "dark"])
     for (const width of [390, 1000, 1440]) {
@@ -137,29 +151,52 @@ try {
       if (!fullRun && !liteRun) continue;
       const ctx = await browser.newContext({ viewport: { width, height: 900 } });
       await ctx.addInitScript((t) => localStorage.setItem("om_theme", t), theme);
+      const tasks = [];
       for (const mode of modes)
         for (const [name, path, data, scope] of jobs) {
           if (scope === "full" ? !fullRun : !liteRun) continue;
-          const id = `${name}-${mode}-${data}-${theme}-${width}`;
-          const page = await ctx.newPage();
-          const errs = [];
-          page.on("pageerror", (e) => errs.push(e.message));
-          page.on("console", (m) => m.type() === "error" && errs.push(m.text()));
-          const q = [data === "normal" ? "" : data, mode === "expert" ? "expert" : ""].filter(Boolean);
-          await page.goto(baseUrl + path + (q.length ? (path.includes("?") ? "&" : "?") + q.join("&") : ""));
-          await page.locator("h1").first().waitFor({ timeout: 15000 }).catch(() => {});
-          await page.waitForTimeout(400);
-          // Open every <details> so content hidden in a collapsed section is checked too.
-          await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
-          const findings = await page.evaluate(inspect, mockupMap.routes[path]?.name ?? null);
-          for (const e of errs) findings.push(consoleFinding(e));
-          for (const f of findings) found.add(`${name} ${mode} ${data} ${theme} ${width}: ${f}`);
-          if (findings.length || flags.includes("--shots")) {
-            await page.screenshot({ path: `${outDir}/${id}.png`, fullPage: true });
-            shots++;
-          }
-          await page.close();
+          tasks.push({ name, path, data, mode });
         }
+      await runPool(tasks, async ({ name, path, data, mode }) => {
+        const id = `${name}-${mode}-${data}-${theme}-${width}`;
+        const page = await ctx.newPage();
+        const errs = [];
+        page.on("pageerror", (e) => errs.push(e.message));
+        page.on("console", (m) => m.type() === "error" && errs.push(m.text()));
+        const q = [data === "normal" ? "" : data, mode === "expert" ? "expert" : ""].filter(Boolean);
+        await page.goto(baseUrl + path + (q.length ? (path.includes("?") ? "&" : "?") + q.join("&") : ""));
+        // The session check renders a transient "OpenManage" h1. Wait for the app shell so a
+        // loaded runner does not read that h1 as the page title.
+        await page.locator(".shell").first().waitFor({ timeout: 30000 }).catch(() => {});
+        await page.locator("h1").first().waitFor({ timeout: 15000 }).catch(() => {});
+        // Four pages share the runner's CPU, so wait for the layout to stop changing instead
+        // of a fixed delay. Fonts first, then the body height stable for three checks.
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          let last = -1;
+          let stable = 0;
+          for (let i = 0; i < 30; i++) {
+            const h = document.body.scrollHeight;
+            if (h === last) stable++;
+            else {
+              stable = 0;
+              last = h;
+            }
+            if (stable >= 3) break;
+            await new Promise((r) => setTimeout(r, 100));
+          }
+        });
+        // Open every <details> so content hidden in a collapsed section is checked too.
+        await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+        const findings = await page.evaluate(inspect, mockupMap.routes[path]?.name ?? null);
+        for (const e of errs) findings.push(consoleFinding(e));
+        for (const f of findings) found.add(`${name} ${mode} ${data} ${theme} ${width}: ${f}`);
+        if (findings.length || flags.includes("--shots")) {
+          await page.screenshot({ path: `${outDir}/${id}.png`, fullPage: true });
+          shots++;
+        }
+        await page.close();
+      });
       await ctx.close();
     }
 } finally {

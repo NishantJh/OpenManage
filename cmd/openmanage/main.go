@@ -537,6 +537,10 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 		handle("PUT /api/devices/{id}/sqm/tuner", a.putSQMTuner)
 		handleLong("POST /api/devices/{id}/sqm/tuner/run", refreshFleetTimeout+10*time.Second, a.runSQMTuner)
 		handle("POST /api/devices/{id}/sqm/tuner/apply", a.applySQMTuner)
+		handle("GET /api/devices/{id}/sqm/night", a.getSQMNight)
+		handle("PUT /api/devices/{id}/sqm/night", a.putSQMNight)
+		handleLong("POST /api/devices/{id}/sqm/night/run", refreshFleetTimeout+10*time.Second, a.runSQMNightNow)
+		handleLong("POST /api/devices/{id}/sqm/night/apply", refreshFleetTimeout+10*time.Second, a.applySQMNightSuggestion)
 	}
 	handle("POST /api/first-contact/plan", a.firstContactPlanHandler)
 	handle("POST /api/first-contact/check", a.firstContactCheckHandler)
@@ -851,12 +855,20 @@ func runApp(ctx context.Context) {
 	trustedProxies = parseTrustedProxies(env("OPENMANAGE_TRUSTED_PROXY", ""))
 	a := &app{db: pool, secureCookie: strings.EqualFold(env("OPENMANAGE_COOKIE_SECURE", "false"), "true"), guestBot: newGuestBotManager()}
 	// A wrong key must not look healthy until the first read fails. Open one sealed row now
-	// and report the problem in the log and on the health endpoint.
+	// and report the problem in the log and on the health endpoint. The log names the key
+	// source, so a key file is not mistaken for a missing key.
 	if key, keyErr := encryptionKey(); keyErr != nil {
-		log.Printf("encryption key: %v; sealed data is unavailable", keyErr)
-	} else if err := checkSealedKey(ctx, pool, key); err != nil {
-		a.keyErr = err
-		log.Printf("encryption key: %v; sealed data cannot be read with this key", err)
+		if errors.Is(keyErr, errEncryptionKeyMissing) {
+			log.Printf("encryption key: not configured yet; set OPENMANAGE_ENCRYPTION_KEY, or, if first-run setup is pending, it will create %s", keyFilePath())
+		} else {
+			log.Printf("encryption key: %v; sealed data is unavailable", keyErr)
+		}
+	} else {
+		log.Printf("encryption key: loaded from %s", encryptionKeySource())
+		if err := checkSealedKey(ctx, pool, key); err != nil {
+			a.keyErr = err
+			log.Printf("encryption key: %v; sealed data cannot be read with this key", err)
+		}
 	}
 	mux := http.NewServeMux()
 	registerRoutes(a, mux.HandleFunc)
