@@ -66,6 +66,11 @@ const pages = [
 const extraPages = [
   ["usage", "/usage"],
   ["guest", "/guest-wifi"],
+  ["internet", "/internet"],
+  ["local-network", "/local-network"],
+  ["security", "/security"],
+  ["health", "/health"],
+  ["map-picture", "/floor-plan?tab=picture"],
   ["activity", "/activity"],
   ["checks", "/checks"],
   ["backups", "/backups"],

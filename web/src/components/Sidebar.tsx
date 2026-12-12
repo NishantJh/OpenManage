@@ -16,15 +16,15 @@ import {
   Download,
   Wifi,
   QrCode,
-  History,
-  Hash,
+  Globe,
+  Shield,
+  HeartPulse,
   PanelLeftClose,
   PanelLeftOpen,
   ChartColumn,
   Settings2,
   Network,
   Pin,
-  DoorOpen,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Device } from "../types";
@@ -38,13 +38,13 @@ export const sectionIcons: Record<SectionKey, ReactNode> = {
   devices: <Router size={16} />,
   map: <MapPinned size={16} />,
   usage: <ChartColumn size={16} />,
-  updates: <Download size={16} />,
   wifi: <Wifi size={16} />,
   guests: <QrCode size={16} />,
-  portForwarding: <DoorOpen size={16} />,
-  network: <Network size={16} />,
-  addresses: <Hash size={16} />,
-  activity: <History size={16} />,
+  internet: <Globe size={16} />,
+  localNetwork: <Network size={16} />,
+  security: <Shield size={16} />,
+  updates: <Download size={16} />,
+  health: <HeartPulse size={16} />,
   settings: <Settings2 size={16} />,
 };
 export const sectionTones: Record<SectionKey, Tone> = {
@@ -52,16 +52,16 @@ export const sectionTones: Record<SectionKey, Tone> = {
   devices: "indigo",
   map: "teal",
   usage: "cyan",
-  updates: "orange",
   wifi: "violet",
   guests: "amber",
-  portForwarding: "teal",
-  network: "green",
-  addresses: "pink",
-  activity: "slate",
+  internet: "blue",
+  localNetwork: "green",
+  security: "teal",
+  updates: "orange",
+  health: "slate",
   settings: "gray",
 };
-const groupLabel = { overview: "Overview", network: "Network", care: "Care" } as const;
+const groupLabel = { overview: "Overview", network: "Network", system: "System" } as const;
 
 export default function Sidebar({
   devices,
@@ -155,7 +155,7 @@ export default function Sidebar({
             ))}
           </>
         )}
-        {(["overview", "network", "care"] as const).map((group) => (
+        {(["overview", "network", "system"] as const).map((group) => (
           <Fragment key={group}>
             <div className="nav-group">{groupLabel[group]}</div>
             {visible
