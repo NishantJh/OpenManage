@@ -94,7 +94,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Usage | `/usage` | One page |
 | Wi-Fi & mesh | `/wifi` | Networks, Clients, Roaming, Channels, Wi-Fi users (RADIUS, administrators) |
 | Guest Wi-Fi | `/guest-wifi` | One page |
-| Internet | `/internet` | Connection (default), Dual WAN (`?tab=dual-wan`, coming soon), Speed & smart queue (`?tab=sqm`), Dynamic DNS (`?tab=ddns`), IPv6 (`?tab=ipv6`, Expert) |
+| Internet | `/internet` | Connection (default), Dual WAN (`?tab=dual-wan`: Simple card, Expert lists; asks before installing mwan3), Speed & smart queue (`?tab=sqm`), Dynamic DNS (`?tab=ddns`), IPv6 (`?tab=ipv6`, Expert) |
 | Local network | `/local-network` | Addresses (default, inner segmented control), DHCP and DNS (`?tab=dhcp`), Segments (`?tab=segments`, VLAN plan) |
 | Security | `/security` | Port forwarding (default), Firewall (`?tab=firewall`), UPnP (`?tab=upnp`), VPN (`?tab=vpn`), Blocked clients (`?tab=blocked`) |
 | Updates | `/firmware` | Firmware |

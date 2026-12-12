@@ -8,7 +8,7 @@ You would install `mwan3` and `luci-app-mwan3` on the router, then fill in Netwo
 
 ## With OpenManage
 
-Open **Internet backup** in the sidebar (Network). If the router does not have the `mwan3` package, OpenManage asks first and installs it after you type the device name. Pick the second connection and how it should work, press **Add to basket**, review, apply. Undo restores the old setup.
+Open **Internet** in the sidebar, then the **Dual WAN** tab. If the router does not have the `mwan3` package, OpenManage asks first and installs it after you type the device name. Pick the second connection and how it should work, press **Add to basket**, review, apply. Undo restores the old setup.
 
 ## What it does
 
