@@ -523,6 +523,17 @@
       "acknowledge_disconnect": {}
     }
   },
+  "POST /api/devices/{id}/sqm/night/apply": {
+    "fields": {
+      "acknowledge_disconnect": {},
+      "run_id": {}
+    }
+  },
+  "POST /api/devices/{id}/sqm/night/run": {
+    "fields": {
+      "acknowledge_disconnect": {}
+    }
+  },
   "POST /api/devices/{id}/sqm/speedtest": {
     "fields": {
       "metered": {}
@@ -1247,6 +1258,14 @@
           }
         }
       }
+    }
+  },
+  "PUT /api/devices/{id}/sqm/night": {
+    "fields": {
+      "acknowledge_disconnect": {},
+      "night_hour": {},
+      "night_tune": {},
+      "night_tz": {}
     }
   },
   "PUT /api/devices/{id}/sqm/tuner": {

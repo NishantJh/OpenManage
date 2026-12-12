@@ -56,6 +56,18 @@ func encryptionKey() ([]byte, error) {
 	return key, nil
 }
 
+// encryptionKeySource names where encryptionKey reads the key from, for the startup log.
+// It returns "" when no key is configured yet (first-run setup creates the key file).
+func encryptionKeySource() string {
+	if strings.TrimSpace(os.Getenv("OPENMANAGE_ENCRYPTION_KEY")) != "" {
+		return "OPENMANAGE_ENCRYPTION_KEY"
+	}
+	if readKeyFile() != "" {
+		return "key file " + keyFilePath()
+	}
+	return ""
+}
+
 var (
 	errEncryptionKeyMissing = errors.New("OPENMANAGE_ENCRYPTION_KEY is not configured")
 	errEncryptionKeyInvalid = errors.New("OPENMANAGE_ENCRYPTION_KEY must be base64 encoding of exactly 32 random bytes")

@@ -13,6 +13,8 @@ import (
 // ingestReaderNotStored lists functions that read a device (session.run) and do not end in
 // ingest or capture, with the reason (docs/device-data.md 9.2 rule 1).
 var ingestReaderNotStored = map[string]string{
+	"readIfaceBytes":                  "night tune path check: counters compared once inside one run, never stored",
+	"ifaceRxBytes":                    "night tune path check: two counter reads compared once inside one run to prove the speed test crossed this device; a lone counter means nothing stored",
 	"readDFSRules":                    "G4-lite: one-shot read of the regulatory database state, shown once in the radar-rules card; the Wi-Fi config it reads is stored (ingestLiveExport); the radar region itself is stored by the channel scan (wifi_channel_state)",
 	"runDFSRulesApply":                "G4-lite: read-back after a regulatory.db install, judged once for the confirm-or-restore decision; the channel scan stores the region on its next read",
 	"runDFSRulesUndo":                 "G4-lite: read-back after a regulatory.db restore, shown once; the channel scan stores the region on its next read",
@@ -313,6 +315,7 @@ var readOperationBucket = map[string]string{
 	"opTriagePing":                "not stored: triage text shown once (allowed kind)",
 	"meshScanOperation":           "OB6 dark: strongest neighbour AP per interface goes to the neighbour AP entity (wifi)",
 	"opRootPasswordState":         "not stored: OB3 check that the device password is set, shown once",
+	"sqmIfaceBytesOperation":      "not stored: rx counters read twice inside one night-tune probe and compared once (path check)",
 	"sqmProbeOperation":           "OB4 dark: CPU to system/cpu and tc counters to probe/stats",
 	"opAPSpeedCheck":              "probe / ap_speed_tool: installed flag and version (storeAPSpeedTool)",
 	"connectionTableOperation":    "not stored: live connections shown once from a 10 s memory cache (B3a, allowed kind)",

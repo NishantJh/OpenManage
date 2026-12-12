@@ -203,6 +203,7 @@ export function SqmTunerDetails({ settings, suggestion, history }: DetailsProps)
                     Mbps · idle {h.idle_ms} ms, loaded {h.loaded_ms} ms
                     {h.host ? ` (${h.host})` : ""}
                     {h.metered ? " · metered" : ""}
+                    {h.shaped ? " · capped by smart queue" : ""}
                   </li>
                 ))}
             </ul>
