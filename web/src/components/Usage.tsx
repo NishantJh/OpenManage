@@ -605,6 +605,7 @@ export default function Usage({
             ) : undefined
           }
         />
+        <InternetHealthCard role={role} simple={simple} />
         <LiveConnectionsCard
           role={role}
           enabled={usage.live_connections_enabled}
