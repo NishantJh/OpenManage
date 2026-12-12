@@ -164,9 +164,23 @@ try {
         // loaded runner does not read that h1 as the page title.
         await page.locator(".shell").first().waitFor({ timeout: 30000 }).catch(() => {});
         await page.locator("h1").first().waitFor({ timeout: 15000 }).catch(() => {});
-        // Four pages share the runner's CPU, so give the layout a little longer to settle
-        // before measuring touch targets.
-        await page.waitForTimeout(800);
+        // Four pages share the runner's CPU, so wait for the layout to stop changing instead
+        // of a fixed delay. Fonts first, then the body height stable for three checks.
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          let last = -1;
+          let stable = 0;
+          for (let i = 0; i < 30; i++) {
+            const h = document.body.scrollHeight;
+            if (h === last) stable++;
+            else {
+              stable = 0;
+              last = h;
+            }
+            if (stable >= 3) break;
+            await new Promise((r) => setTimeout(r, 100));
+          }
+        });
         // Open every <details> so content hidden in a collapsed section is checked too.
         await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
         const findings = await page.evaluate(inspect, mockupMap.routes[path]?.name ?? null);
