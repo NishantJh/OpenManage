@@ -587,7 +587,8 @@ func sqmAlreadyOn(cfg uciConfig) bool {
 }
 
 // sqmWANInterface is the device that carries WAN traffic. On PPPoE the shaped device is
-// pppoe-wan, not the Ethernet port.
+// pppoe-wan, not the Ethernet port. Prefer the section's device, then ifname; a DSA port
+// named "wan" is a real device, so use it when the section exists but names neither.
 func sqmWANInterface(cfg uciConfig) string {
 	if cfg["network.wan.proto"] == "pppoe" {
 		return "pppoe-wan"
@@ -597,6 +598,9 @@ func sqmWANInterface(cfg uciConfig) string {
 	}
 	if d := cfg["network.wan.ifname"]; d != "" {
 		return d
+	}
+	if cfg["network.wan"] == "interface" {
+		return "wan"
 	}
 	return ""
 }
@@ -887,6 +891,9 @@ func (a *app) runSQMSpeedTest(w http.ResponseWriter, r *http.Request) {
 		res.Shaped = true
 	}
 	a.storeSpeedLatest(r.Context(), deviceID, res)
+	// Keep the test in the history too, so the tuner's Recent speed tests shows it with the
+	// "capped by smart queue" note. bestMeasuredKbps skips shaped tests.
+	a.storeSpeedHistory(r.Context(), deviceID, res)
 	state, err := a.loadSQMState(r.Context(), deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the SQM state")

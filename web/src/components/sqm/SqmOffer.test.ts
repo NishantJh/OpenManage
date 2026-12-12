@@ -20,6 +20,7 @@ import {
   fetchSqmGate,
   gradeTone,
   hasWanUp,
+  isAlreadySmooth,
   isSqmAlreadyOn,
   isSqmGateOpen,
   latencyGrade,
@@ -288,7 +289,7 @@ describe("OB4 SQM offer gate and eligibility", () => {
     expect(await fetchSqmGate()).toBe(true);
   });
 
-  it("hides when not admin, in AP-only mode, offline, missing WAN, dismissed via Not now, or already enabled", () => {
+  it("hides when not admin, in AP-only mode, offline, missing WAN, or dismissed via Not now; shows the tuner link when already enabled", () => {
     const net = makeNetworkState();
     expect(eligibleSqmRouter("operator" as Role, [routerDevice], net)).toBeNull();
     expect(eligibleSqmRouter("readonly" as Role, [routerDevice], net)).toBeNull();
@@ -368,6 +369,7 @@ describe("OB4 SQM offer gate and eligibility", () => {
       },
     });
     expect(isSqmAlreadyOn(namedSection)).toBe(true);
+    // An already-on queue keeps the card so it can link to the tuner instead of "Turn on".
     expect(
       shouldShowSqmOffer({
         role: "admin",
@@ -376,7 +378,7 @@ describe("OB4 SQM offer gate and eligibility", () => {
         networkState: net,
         state: alreadyOn,
       }),
-    ).toBe(false);
+    ).toBe(true);
 
     // Keep FlowShell open on result even if already enabled after apply
     expect(
@@ -388,6 +390,33 @@ describe("OB4 SQM offer gate and eligibility", () => {
         state: alreadyOn,
         flowOpen: true,
       }),
+    ).toBe(true);
+  });
+});
+
+describe("SQM offer already-on and shaped tests", () => {
+  it("shows the tuner link instead of Turn on when SQM is already on", () => {
+    const net = makeNetworkState();
+    const on = makeSqmState({ current_down_kbps: 90000, current_up_kbps: 20000 });
+    const html = renderToStaticMarkup(
+      createElement(SqmOfferCard, {
+        role: "admin",
+        devices: [routerDevice],
+        networkState: net,
+        initialGateOpen: true,
+        initialState: on,
+      }),
+    );
+    expect(html).toContain("Open the tuner");
+    expect(html).not.toContain(">Turn on<");
+  });
+
+  it("does not call a shaped test already smooth", () => {
+    expect(
+      isAlreadySmooth({ ...sampleBeforeSpeed, idle_ms: 10, loaded_ms: 12, shaped: true }),
+    ).toBe(false);
+    expect(
+      isAlreadySmooth({ ...sampleBeforeSpeed, idle_ms: 10, loaded_ms: 12, shaped: false }),
     ).toBe(true);
   });
 });
