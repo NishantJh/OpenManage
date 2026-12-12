@@ -659,6 +659,19 @@ func TestReachObliqueWallPenalty(t *testing.T) {
 	}
 }
 
+func TestReachKnifeEdgeLoss(t *testing.T) {
+	t.Parallel()
+	if got := knifeEdgeLoss(0); got != 5 {
+		t.Fatalf("straight through = %.2f dB, want 5", got)
+	}
+	if got := knifeEdgeLoss(math.Pi / 2); math.Abs(got-8.01) > 0.01 {
+		t.Fatalf("90 deg = %.2f dB, want about 8", got)
+	}
+	if knifeEdgeLoss(math.Pi/4) <= knifeEdgeLoss(0) || knifeEdgeLoss(math.Pi) <= knifeEdgeLoss(math.Pi/2) {
+		t.Fatal("knife-edge loss must grow with the bend")
+	}
+}
+
 func TestReachFitMeasuresFromTheSameOriginAsTheField(t *testing.T) {
 	t.Parallel()
 	// AP mounted on the concrete wall between A (its room) and B. A reading in B is behind that wall.

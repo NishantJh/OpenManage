@@ -690,6 +690,26 @@ type reachAPState struct {
 	portals []apPortalCache
 }
 
+// reachMinKnifeLoss is the knife-edge loss of a path that passes an edge without bending.
+const reachMinKnifeLoss = 5.0
+
+// knifeEdgeLoss is the extra loss in dB when the signal bends phi radians around a door jamb or
+// wall corner: 5 + 10 log10(1 + 2 phi / pi). Straight through is 5 dB, a right angle about 8 dB.
+func knifeEdgeLoss(phi float64) float64 {
+	return reachMinKnifeLoss + 10*math.Log10(1+2*phi/math.Pi)
+}
+
+// bendAngle is the angle in radians between two unit directions.
+func bendAngle(ux, uy, vx, vy float64) float64 {
+	c := ux*vx + uy*vy
+	if c > 1 {
+		c = 1
+	} else if c < -1 {
+		c = -1
+	}
+	return math.Acos(c)
+}
+
 func pointRSSIWithPortals(ap reachAPState, tx, ty float64, walls []reachWall, lt lossTable) float64 {
 	d := math.Hypot(tx-ap.ox, ty-ap.oy)
 	directLoss := pathLossT(ap.ox, ap.oy, tx, ty, walls, lt)
@@ -697,26 +717,18 @@ func pointRSSIWithPortals(ap reachAPState, tx, ty float64, walls []reachWall, lt
 	if directLoss <= 0 || len(ap.portals) == 0 {
 		return best
 	}
-	const minDiffLoss = 1.5
 	for _, p := range ap.portals {
 		d2 := math.Hypot(tx-p.x, ty-p.y)
 		dTot := p.d1 + d2
 		// Fast upper bound: even with zero second-leg wall loss and minimum diffraction, can it beat direct?
-		upper := ap.model.P0 - 10*ap.model.N*math.Log10(math.Max(dTot, reachMinMetres)) - ap.model.K*p.loss1 - minDiffLoss
+		upper := ap.model.P0 - 10*ap.model.N*math.Log10(math.Max(dTot, reachMinMetres)) - ap.model.K*p.loss1 - reachMinKnifeLoss
 		if upper <= best {
 			continue
 		}
 		loss2 := pathLossSegment(p.x, p.y, tx, ty, walls, lt, true, false)
-		diffLoss := minDiffLoss
+		diffLoss := reachMinKnifeLoss
 		if d2 > 1e-4 && p.d1 > 1e-4 {
-			cosA := p.ux*((tx-p.x)/d2) + p.uy*((ty-p.y)/d2)
-			if cosA > 1 {
-				cosA = 1
-			} else if cosA < -1 {
-				cosA = -1
-			}
-			alpha := math.Acos(cosA)
-			diffLoss = minDiffLoss + 2.5*math.Min(1, alpha/(math.Pi/2))
+			diffLoss = knifeEdgeLoss(bendAngle(p.ux, p.uy, (tx-p.x)/d2, (ty-p.y)/d2))
 		}
 		cand := ap.model.P0 - 10*ap.model.N*math.Log10(math.Max(dTot, reachMinMetres)) - ap.model.K*(p.loss1+loss2) - diffLoss
 		if cand > best {
