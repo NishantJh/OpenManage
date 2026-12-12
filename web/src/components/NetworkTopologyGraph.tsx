@@ -21,6 +21,7 @@ import {
   type ConnectionEdge,
   type LinkLook,
 } from "../topologyGraph";
+import { describeLink } from "../linkLabel";
 import { AddSwitchForm, ConnectionFixForm, type FixChild } from "./ConnectionFix";
 import { Button, StatusPill, useToast } from "./ui";
 
@@ -80,6 +81,7 @@ export default function NetworkTopologyGraph({
   connectionLinks,
   hasLinkFeed,
   canEdit,
+  simple = false,
   apOnly = false,
   routerKind = "unknown",
   focusRequest = null,
@@ -93,6 +95,7 @@ export default function NetworkTopologyGraph({
   connectionLinks: ConnectionLink[];
   hasLinkFeed: boolean;
   canEdit: boolean;
+  simple?: boolean;
   apOnly?: boolean;
   routerKind?: RouterKind;
   focusRequest?: { id: string; openFix?: boolean; seq: number } | null;
@@ -681,6 +684,30 @@ export default function NetworkTopologyGraph({
           const mx = labelAt.x,
             labelY = labelAt.y;
           const selectable = e.to !== router?.device_id && e.to !== foreign?.id;
+          const topoLink = linkOf.get(e.to);
+          const described = topoLink
+            ? describeLink(
+                {
+                  medium: topoLink.medium,
+                  kind: topoLink.kind,
+                  speedMbps: topoLink.speed_mbps,
+                  duplex: topoLink.duplex,
+                  port: topoLink.port,
+                  hops: topoLink.hops,
+                },
+                simple,
+              )
+            : null;
+          const edgeCaption = described
+            ? [
+                described.label,
+                !simple && described.port ? described.port : "",
+                described.hopBadge,
+                described.slow ? "Slow" : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : e.label;
           return (
             <g
               key={e.from + "-" + e.to}
@@ -701,7 +728,8 @@ export default function NetworkTopologyGraph({
               }
             >
               <title>
-                {linkLookWord[e.look]} · {e.label}
+                {linkLookWord[e.look]} · {edgeCaption}
+                {described?.slowReason ? ` — ${described.slowReason}` : ""}
               </title>
               {selectable && (
                 <path
@@ -715,20 +743,20 @@ export default function NetworkTopologyGraph({
               <path
                 d={d}
                 fill="none"
-                stroke={stroke}
+                stroke={described?.slow ? "var(--warn)" : stroke}
                 strokeWidth="1.5"
                 strokeDasharray={dashed ? "5 4" : undefined}
               />
-              {e.label && (
+              {edgeCaption && (
                 <text
                   x={mx}
                   y={labelY - 9}
-                  fill="var(--muted)"
+                  fill={described?.slow ? "var(--warn-ink, var(--warn))" : "var(--muted)"}
                   fontSize="8.5"
                   textAnchor="middle"
                   pointerEvents="none"
                 >
-                  {e.label}
+                  {edgeCaption}
                 </text>
               )}
               {e.look === "unsure" && (
