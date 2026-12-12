@@ -103,6 +103,7 @@ export default function Ipam({
   networkState: networkStateProp,
   initialView,
   initialTab,
+  embedded = false,
 }: {
   role: Role;
   simple?: boolean;
@@ -110,6 +111,7 @@ export default function Ipam({
   networkState?: NetworkState | null;
   initialView?: IpamView;
   initialTab?: Tab;
+  embedded?: boolean;
 }) {
   const [view, setView] = useState<IpamView | null>(initialView ?? null),
     [error, setError] = useState(""),
@@ -444,12 +446,21 @@ export default function Ipam({
   return (
     <div className="ipam">
       <div className="ipam-tabs">
-        <Tabs
-          items={baseTabs}
-          value={moreCurrent ? ("" as Tab) : tab}
-          onChange={changeTab}
-          label="Address sections"
-        />
+        {embedded ? (
+          <Segmented
+            options={baseTabs.map((t) => ({ value: t.key, label: t.label }))}
+            value={moreCurrent ? ("" as Tab) : tab}
+            onChange={changeTab}
+            label="Address sections"
+          />
+        ) : (
+          <Tabs
+            items={baseTabs}
+            value={moreCurrent ? ("" as Tab) : tab}
+            onChange={changeTab}
+            label="Address sections"
+          />
+        )}
         {moreTabs.length > 0 && (
           <Menu
             label={moreCurrent ? moreCurrent.label : "More"}
