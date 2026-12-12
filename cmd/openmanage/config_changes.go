@@ -114,15 +114,22 @@ const configChangeColumns = `id, device_id::text, setting, old_value, new_value,
 func scanConfigChange(row pgx.Row, c *configChangeRecord) error {
 	err := row.Scan(&c.ID, &c.DeviceID, &c.Setting, &c.OldValue, &c.NewValue, &c.Status, &c.Detail, &c.CreatedAt, &c.FinishedAt)
 	if err == nil {
-		switch c.Setting {
-		case configBatchSetting:
-			c.Label = "Settings batch"
-		case dhcpReservationSetting:
-			c.Label = "DHCP reservation"
-		default:
-			c.Label = c.Setting
-		}
+		c.Label = configChangeLabel(c.Setting)
 		c.ExpiresAt = c.CreatedAt.Add(changePreviewTTL)
 	}
 	return err
+}
+
+// configChangeLabel is the plain name the history shows for a change row.
+func configChangeLabel(setting string) string {
+	switch setting {
+	case configBatchSetting:
+		return "Settings batch"
+	case configNightBatchSetting:
+		return "Smart queue test"
+	case dhcpReservationSetting:
+		return "DHCP reservation"
+	default:
+		return setting
+	}
 }

@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
 import { Gauge } from "lucide-react";
 import type { Device, NetworkState, Role, SqmOfferState } from "../../types";
-import { Button, Callout, Card, Disclosure, RefreshButton } from "../ui";
+import { Button, Callout, Card, Disclosure, RefreshButton, StatusPill } from "../ui";
 import SqmOfferFlow from "./SqmOfferFlow";
 import {
   SQM_OFFER_COPY,
   eligibleSqmRouter,
   fetchSqmGate,
   fetchSqmState,
+  isSqmAlreadyOn,
   postSqmCheck,
   postSqmNotNow,
   shouldShowSqmOffer,
   sqmStaleInterface,
 } from "./sqmHelpers";
+import { navigate } from "../../nav";
 
 export type SqmOfferCardProps = {
   role: Role;
@@ -93,6 +95,38 @@ export default function SqmOfferCard({
   });
 
   if (!visible || !router || !state) return null;
+
+  // SQM is already on: offer the tuner instead of a "Turn on" button that would re-apply
+  // the same queue. A queue on the wrong interface is not "on" (isSqmAlreadyOn returns
+  // false), so the repair card below still shows.
+  if (isSqmAlreadyOn(state)) {
+    return (
+      <Card
+        className={`sqm-offer-card${variant === "devices" ? " sqm-offer-devices" : ""}`}
+        icon={<Gauge size={16} aria-hidden="true" />}
+        tone="violet"
+        title={SQM_OFFER_COPY.title}
+        subtitle={`Router · ${router.name}`}
+        action={<StatusPill tone="ok">On</StatusPill>}
+      >
+        <p className="sqm-offer-copy">
+          Smooth internet is on. Adjust the speed limit in the tuner.
+        </p>
+        <div className="sqm-offer-actions">
+          {variant === "settings" ? (
+            <span className="muted">Use the tuner below.</span>
+          ) : (
+            <Button
+              variant="primary"
+              onClick={() => navigate(`/settings/${encodeURIComponent(router.id)}?page=sqm`)}
+            >
+              Open the tuner
+            </Button>
+          )}
+        </div>
+      </Card>
+    );
+  }
 
   const stale = sqmStaleInterface(state);
 
