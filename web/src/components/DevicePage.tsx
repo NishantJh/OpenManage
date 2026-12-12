@@ -1,7 +1,7 @@
 import ChangesCard from "./ChangesCard";
 import SetupPreview from "./SetupPreview";
 import ApSpeedCard from "./apspeed/ApSpeedCard";
-import SqmOfferCard from "./sqm/SqmOfferCard";
+import { Gauge } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -737,15 +737,26 @@ export default function DevicePage({
                 />
                 <ChangesCard deviceId={device.id} role={role} limit={4} simple={simple} />
                 <ApSpeedCard role={role} device={device} devices={devices} />
-                {device.role === "router" && (
-                  <SqmOfferCard
-                    role={role}
-                    devices={devices}
-                    device={device}
-                    networkState={networkState}
-                    variant="device"
-                    onApplied={onChanged}
-                  />
+                {device.role === "router" && role === "admin" && (
+                  <Card
+                    icon={<Gauge size={17} />}
+                    tone="blue"
+                    title="Speed & smart queue"
+                    action={
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => navigate("/internet?tab=sqm")}
+                      >
+                        Open
+                      </Button>
+                    }
+                  >
+                    <p className="muted">
+                      Keep calls and games smooth when your internet is busy. Smart queue setup and
+                      tuning live under Internet &gt; Speed &amp; smart queue.
+                    </p>
+                  </Card>
                 )}
                 {role === "admin" &&
                   (routerSetupUnlocked && device.role === "router" && onSetupRouter ? (

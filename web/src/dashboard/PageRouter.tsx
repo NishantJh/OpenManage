@@ -32,10 +32,10 @@ import Home from "../components/Home";
 import AppSettings from "../components/AppSettings";
 import {
   HealthHubPlaceholder,
-  InternetPlaceholder,
   LocalNetworkPlaceholder,
   MapHub,
 } from "../components/hubs/HubPlaceholders";
+import InternetHub from "../components/hubs/InternetHub";
 import { Button, Callout, Card, CoachMark, PageHeader } from "../components/ui";
 
 const headings: Record<PageKey, [string, string]> = {
@@ -297,7 +297,14 @@ export default function PageRouter({
           <GuestWifiPage devices={devices} role={role} simple={simple} onAddRouter={onAddRouter} />
         )}
         {page === "internet" && (
-          <InternetPlaceholder devices={devices} onAddRouter={() => onAddRouter()} />
+          <InternetHub
+            devices={devices}
+            role={role}
+            simple={simple}
+            onSimpleChange={onSimpleChange}
+            onAddRouter={() => onAddRouter()}
+            onRefreshDevices={onRefreshDevices}
+          />
         )}
         {page === "localNetwork" && (
           <LocalNetworkPlaceholder

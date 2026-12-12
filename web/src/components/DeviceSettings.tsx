@@ -93,6 +93,11 @@ import {
   mergeRefreshedSettings,
   pollBatchOutcome,
 } from "../settings/settingsBasket";
+import {
+  filterFieldsForFocus,
+  focusPageKey,
+  type DeviceSettingsFocus,
+} from "../settings/settingsFocus";
 import "../settings.css";
 
 const pageIcons: Record<string, typeof Router> = {
@@ -123,16 +128,16 @@ export default function DeviceSettings({
   onRead?: (read: { at: string; source: string } | null) => void;
   initialSchema?: DeviceSettingsSchema | null;
   initialSettings?: DeviceSettings | null;
-  // "port-forwarding" shows only the port-forward list and the Open a port card, with the
-  // same basket, review and Undo as Device settings (the /port-forwarding page).
-  focus?: "port-forwarding";
+  // Focus mode renders one hub tab's settings slice without the left catalog, reusing the
+  // same basket, preview, review drawer, rollback and Undo as Device settings.
+  focus?: DeviceSettingsFocus;
   initialDeviceId?: string;
 }) {
   const [deviceId, setDeviceId] = useState(() => initialDeviceId ?? deviceFromPath()),
     [schema, setSchema] = useState<DeviceSettingsSchema | null>(initialSchema ?? null),
     [settings, setSettings] = useState<DeviceSettings | null>(initialSettings ?? null);
   const [pageKey, setPageKey] = useState(() =>
-      focus ? "firewall" : pageFromQuery() || "interfaces",
+      focus ? focusPageKey(focus) : pageFromQuery() || "interfaces",
     ),
     [sectionKey, setSectionKey] = useState(""),
     [query, setQuery] = useState(""),
@@ -440,20 +445,24 @@ export default function DeviceSettings({
   const selectedDevice = devices.find((d) => d.id === deviceId);
   const packageNames =
     current?.key === "advanced" ? Object.keys(settings?.packages ?? {}) : (current?.packages ?? []);
-  const pageFields = current ? fieldsForPage(current.key, settings, current.fields) : [];
-  const pageSections = allCatalogSections.filter(
-    (s) =>
-      s.page === current?.key &&
-      (!query.trim() || matchesSectionQuery(query, s)) &&
-      (!simple || !s.owner_link) &&
-      // Port forwards are the Simple card (L18); the full list is Advanced only.
-      (!simple || s.type !== "redirect") &&
-      // Adding and removing networks and bridges is Advanced (L12/L13).
-      (!simple || (s.type !== "interface" && s.type !== "device")) &&
-      // Zones (L17) are Advanced: Simple shows the guided cards instead.
-      (!simple || s.type !== "zone") &&
-      sectionHasContent(s.type, settings),
-  );
+  const rawPageFields = current ? fieldsForPage(current.key, settings, current.fields) : [];
+  const pageFields = filterFieldsForFocus(focus, rawPageFields, settings);
+  const pageSections =
+    focus === "ipv6"
+      ? []
+      : allCatalogSections.filter(
+          (s) =>
+            s.page === current?.key &&
+            (!query.trim() || matchesSectionQuery(query, s)) &&
+            (!simple || !s.owner_link) &&
+            // Port forwards are the Simple card (L18); the full list is Advanced only.
+            (!simple || s.type !== "redirect") &&
+            // Adding and removing networks and bridges is Advanced (L12/L13).
+            (!simple || (s.type !== "interface" && s.type !== "device")) &&
+            // Zones (L17) are Advanced: Simple shows the guided cards instead.
+            (!simple || s.type !== "zone") &&
+            sectionHasContent(s.type, settings),
+        );
   const pendingFor = (key: string, packages: string[] = [], fallback?: typeof pageFields) =>
     (settings
       ? fieldsForPage(key, settings, fallback).filter((f) => {
@@ -966,40 +975,43 @@ export default function DeviceSettings({
           )}
         </div>
       )}
-      {schema && !focus && (
-        <div className="settings-layout">
-          <nav className="settings-menu" aria-label="Device settings sections">
-            {phone ? (
-              <details className="settings-picker" ref={pickerRef}>
-                <summary>
-                  <span className="settings-picker-name">{current?.label ?? "Settings"}</span>
-                  {pendingFor(current?.key ?? "", current?.packages ?? [], current?.fields) > 0 && (
-                    <span className="settings-pending">
-                      {pendingFor(current?.key ?? "", current?.packages ?? [], current?.fields)}
-                    </span>
-                  )}
-                  <Chevron />
-                </summary>
-                <SearchInput
-                  value={query}
-                  onChange={setQuery}
-                  label="Search settings"
-                  placeholder="Search settings"
-                />
-                {catalogList()}
-              </details>
-            ) : (
-              <>
-                <SearchInput
-                  value={query}
-                  onChange={setQuery}
-                  label="Search settings"
-                  placeholder="Search settings"
-                />
-                {catalogList()}
-              </>
-            )}
-          </nav>
+      {schema && focus !== "port-forwarding" && (
+        <div className={focus ? "ui-page-stack" : "settings-layout"}>
+          {!focus && (
+            <nav className="settings-menu" aria-label="Device settings sections">
+              {phone ? (
+                <details className="settings-picker" ref={pickerRef}>
+                  <summary>
+                    <span className="settings-picker-name">{current?.label ?? "Settings"}</span>
+                    {pendingFor(current?.key ?? "", current?.packages ?? [], current?.fields) >
+                      0 && (
+                      <span className="settings-pending">
+                        {pendingFor(current?.key ?? "", current?.packages ?? [], current?.fields)}
+                      </span>
+                    )}
+                    <Chevron />
+                  </summary>
+                  <SearchInput
+                    value={query}
+                    onChange={setQuery}
+                    label="Search settings"
+                    placeholder="Search settings"
+                  />
+                  {catalogList()}
+                </details>
+              ) : (
+                <>
+                  <SearchInput
+                    value={query}
+                    onChange={setQuery}
+                    label="Search settings"
+                    placeholder="Search settings"
+                  />
+                  {catalogList()}
+                </>
+              )}
+            </nav>
+          )}
           <section className="settings-content" aria-label={current?.label ?? "Settings"}>
             <div className="settings-content-head">
               <div className="settings-content-heading">
@@ -1147,10 +1159,15 @@ export default function DeviceSettings({
                     {!simple && <TrustedCertCard deviceId={deviceId} />}
                   </>
                 )}
-                {simple && current?.key === "interfaces" && settings && (
-                  <SimpleNetworkCards settings={settings} />
-                )}
-                {!simple && role === "admin" && current?.key === "interfaces" && (
+                {((simple && !focus) || focus === "wan") &&
+                  current?.key === "interfaces" &&
+                  settings && (
+                    <SimpleNetworkCards
+                      settings={settings}
+                      only={focus === "wan" ? "internet" : undefined}
+                    />
+                  )}
+                {!simple && !focus && role === "admin" && current?.key === "interfaces" && (
                   <IGMPSnoopingCard deviceId={deviceId} />
                 )}
                 {securityWarning && <Callout tone="warn">{securityWarning}</Callout>}

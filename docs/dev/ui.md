@@ -94,7 +94,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Usage | `/usage` | One page |
 | Wi-Fi & mesh | `/wifi` | Networks, Clients, Roaming, Channels, Wi-Fi users (RADIUS, administrators) |
 | Guest Wi-Fi | `/guest-wifi` | One page |
-| Internet | `/internet` | Placeholder (link to router Settings / AP-only notice) until H2 |
+| Internet | `/internet` | Connection (default), Dual WAN (`?tab=dual-wan`, coming soon), Speed & smart queue (`?tab=sqm`), Dynamic DNS (`?tab=ddns`), IPv6 (`?tab=ipv6`, Expert) |
 | Local network | `/local-network` | Addresses tabs (default) and Segments (`?tab=segments`, VLAN plan) until H3 |
 | Security | `/security` | Port forwarding (default) until H4 |
 | Updates | `/firmware` | Firmware |

@@ -47,9 +47,15 @@ function Row({ label, value }: { label: string; value: string }) {
 // Simple-mode summary of the two networks people ask about first (L12). The values come
 // from the stored configuration. Changes use the fields below, so they go through the same
 // basket, preview, rollback and Undo as every other change.
-export default function SimpleNetworkCards({ settings }: { settings: DeviceSettings }) {
-  const wan = findWanSection(settings);
-  const lan = findLanSection(settings);
+export default function SimpleNetworkCards({
+  settings,
+  only,
+}: {
+  settings: DeviceSettings;
+  only?: "internet" | "local";
+}) {
+  const wan = only === "local" ? null : findWanSection(settings);
+  const lan = only === "internet" ? null : findLanSection(settings);
   const pool = (settings.packages.dhcp?.sections ?? []).find(
     (s) => s.type === "dhcp" && lan && opt(settings, "dhcp", s.name, "interface") === lan,
   );
