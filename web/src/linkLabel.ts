@@ -34,8 +34,7 @@ export function formatSpeedWords(mbps: number | null | undefined): string {
 }
 
 export function describeLink(fact: LinkFact, simple: boolean): DescribedLink {
-  const isWifi =
-    fact.medium === "wifi_backhaul" || fact.medium === "wifi" || fact.kind === "wifi";
+  const isWifi = fact.medium === "wifi_backhaul" || fact.medium === "wifi" || fact.kind === "wifi";
   const iconKind: "radio" | "uplink" = isWifi ? "radio" : "uplink";
   const sp = fact.speedMbps != null && fact.speedMbps > 0 ? fact.speedMbps : null;
   const cap = fact.capableMbps != null && fact.capableMbps > 0 ? fact.capableMbps : null;
@@ -60,18 +59,10 @@ export function describeLink(fact: LinkFact, simple: boolean): DescribedLink {
   }
 
   const speedText = formatSpeedWords(sp);
-  const speedWords = isWifi
-    ? speedText
-      ? `Wi-Fi ${speedText}`
-      : "Wi-Fi"
-    : speedText || "Cable";
+  const speedWords = isWifi ? (speedText ? `Wi-Fi ${speedText}` : "Wi-Fi") : speedText || "Cable";
 
   const hopBadge =
-    fact.hops != null && fact.hops > 0
-      ? fact.hops === 1
-        ? "1 hop"
-        : `${fact.hops} hops`
-      : "";
+    fact.hops != null && fact.hops > 0 ? (fact.hops === 1 ? "1 hop" : `${fact.hops} hops`) : "";
 
   const duplex = fact.duplex?.trim() || undefined;
   const port = fact.port?.trim() || undefined;

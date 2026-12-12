@@ -1,5 +1,19 @@
 # OpenManage
 
+<p align="center">
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
+  <a href="COMMERCIAL.md"><img alt="Commercial license" src="https://img.shields.io/badge/commercial%20license-%2450%20one--time-informational"></a>
+  <a href="https://github.com/NishantJh/OpenManage/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/NishantJh/OpenManage?sort=semver"></a>
+  <a href="https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/NishantJh/OpenManage/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="go.mod"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/NishantJh/OpenManage"></a>
+  <a href="web/package.json"><img alt="Node 26" src="https://img.shields.io/badge/node-26-339933?logo=node.js&logoColor=white"></a>
+  <a href="https://openwrt.org"><img alt="OpenWrt 25.12" src="https://img.shields.io/badge/OpenWrt-25.12-00B5E2?logo=openwrt&logoColor=white"></a>
+  <a href="https://github.com/NishantJh/OpenManage/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/NishantJh/OpenManage"></a>
+  <a href="https://github.com/NishantJh/OpenManage/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/NishantJh/OpenManage"></a>
+  <a href="https://github.com/NishantJh/OpenManage/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/NishantJh/OpenManage?style=flat"></a>
+  <a href="https://ko-fi.com/nishant19836"><img alt="Sponsor on Ko-fi" src="https://img.shields.io/badge/sponsor-Ko--fi-FF5E5B?logo=kofi&logoColor=white"></a>
+</p>
+
 ![Home page](docs/images/home-light.webp)
 
 OpenManage is a self-hosted control plane for OpenWrt routers and access points. It shows every device on one page, and it guides you through changes such as adding a device, setting up an access point, building a VLAN, upgrading firmware, and restoring a backup.

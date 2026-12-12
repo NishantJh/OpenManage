@@ -57,7 +57,9 @@ jobs:
   go-vulnerability-scan:
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.go != 'false' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'ci-go') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))) && (vars.CI_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
+    # Hosted runner: these jobs take under a minute and run in parallel, so they never queue
+    # behind the long validate jobs on the two self-hosted runners.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
@@ -86,7 +88,9 @@ jobs:
   frontend-dependency-audit:
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.web != 'false' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'ci-go') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))) && (vars.CI_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
+    # Hosted runner: these jobs take under a minute and run in parallel, so they never queue
+    # behind the long validate jobs on the two self-hosted runners.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
@@ -132,7 +136,9 @@ jobs:
     # Semgrep rules come from a pinned commit of the public semgrep-rules repo, not the registry.
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.queued != 'false' && needs.scope.outputs.docs_only != 'true' && needs.scope.outputs.go != 'false' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
-    runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'ci-go') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))) && (vars.CI_RUNNER || 'ubuntu-latest') || 'ubuntu-latest' }}
+    # Hosted runner: these jobs take under a minute and run in parallel, so they never queue
+    # behind the long validate jobs on the two self-hosted runners.
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
