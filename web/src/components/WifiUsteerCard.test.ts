@@ -79,7 +79,7 @@ describe("WifiUsteerCard", () => {
       }),
     );
 
-    expect(html).toContain("hidden in Simple mode");
+    expect(html).toContain("Updates → Extra packages");
     expect(html).toContain("Open Extra packages");
   });
 
