@@ -1,1 +1,2 @@
-Internet backup (dual WAN), build shots at 1440 and 390, light and dark, Simple and Expert (demo data). No standalone mockup: new page, design in docs/dev/design/dual-wan.md.
+Internet backup (dual WAN). `mock-*` = static kit-CSS markup written from docs/dev/design/dual-wan.md. `build-*` = the page on demo data. `compare-*` = mockup left, build right. 1440 and 390, light and dark, Simple and Expert.
+Differs from mockup: (1) Expert list cards show demo rows, the mock shows empty states. (2) The Add button of an Expert list card sits at the header right in the build, under the title in the mock. The Simple card has no difference.
