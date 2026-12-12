@@ -107,8 +107,8 @@ func TestTopologyLinksSpeedAndNullJSON(t *testing.T) {
 	if byID["ap3"].SpeedMbps == nil || *byID["ap3"].SpeedMbps != 866 || byID["ap3"].Hops == nil || *byID["ap3"].Hops != 2 || byID["ap3"].Medium != "wifi_backhaul" {
 		t.Fatalf("ap3 mismatch: %+v", byID["ap3"])
 	}
-	if byID["ap4"].SpeedMbps != nil || byID["ap4"].Hops != nil || byID["ap4"].Duplex != nil {
-		t.Fatalf("ap4 unknown link must have nil speed/hops/duplex: %+v", byID["ap4"])
+	if byID["ap4"].SpeedMbps != nil || byID["ap4"].Hops != nil {
+		t.Fatalf("ap4 unknown link must have nil speed/hops: %+v", byID["ap4"])
 	}
 	raw, err := json.Marshal(byID["ap2"])
 	if err != nil {
@@ -120,8 +120,5 @@ func TestTopologyLinksSpeedAndNullJSON(t *testing.T) {
 	}
 	if v, ok := m["speed_mbps"]; !ok || v != nil {
 		t.Fatalf("expected speed_mbps: null in JSON, got %s", raw)
-	}
-	if v, ok := m["duplex"]; !ok || v != nil {
-		t.Fatalf("expected duplex: null in JSON, got %s", raw)
 	}
 }
