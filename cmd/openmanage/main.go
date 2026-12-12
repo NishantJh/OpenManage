@@ -205,14 +205,6 @@ type auditEvent struct {
 // migrationLockKey is the advisory lock that serialises migrations between app instances.
 const migrationLockKey int64 = 0x4f4d4d4947 // "OMMIG"
 
-// migrationLockSQL locks per schema. Production runs in one schema, so instances still
-// serialise; each test schema gets its own lock, so parallel DB tests do not wait on each
-// other while they apply the same migrations.
-const (
-	migrationLockSQL   = `SELECT pg_advisory_lock(CASE WHEN current_schema() = 'public' THEN $1 ELSE $1 + hashtext(current_schema())::bigint END)`
-	migrationUnlockSQL = `SELECT pg_advisory_unlock(CASE WHEN current_schema() = 'public' THEN $1 ELSE $1 + hashtext(current_schema())::bigint END)`
-)
-
 // applyMigrations applies each embedded migration once, in name order, and records it in
 // schema_migrations. A database that predates the table (every file has been re-run on
 // every start until now) gets one more full run, which is safe because those files are
@@ -229,10 +221,10 @@ func applyMigrations(ctx context.Context, db *pgxpool.Pool) error {
 		return err
 	}
 	defer conn.Release()
-	if _, err = conn.Exec(ctx, migrationLockSQL, migrationLockKey); err != nil {
+	if _, err = conn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrationLockKey); err != nil {
 		return fmt.Errorf("migration lock: %w", err)
 	}
-	defer func() { _, _ = conn.Exec(context.Background(), migrationUnlockSQL, migrationLockKey) }()
+	defer func() { _, _ = conn.Exec(context.Background(), "SELECT pg_advisory_unlock($1)", migrationLockKey) }()
 	if _, err = conn.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
 		name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`); err != nil {
 		return fmt.Errorf("migration table: %w", err)
