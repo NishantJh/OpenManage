@@ -1,10 +1,8 @@
-import { useEffect, useState } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import { apiJSON } from "../../api";
 import { describeLink, formatSpeedWords, type LinkFact } from "../../linkLabel";
 import { describeLinkEvent } from "../../infraModel";
 import { navigate } from "../../nav";
-import type { ConnectionLink, LinkEvent } from "../../types";
+import type { ConnectionLink } from "../../types";
 import {
   BottomSheet,
   Button,
@@ -16,6 +14,7 @@ import {
   timeAgo,
   useMediaQuery,
 } from "../ui";
+import { useLinkEvents } from "./useLinkEvents";
 
 export type LinkDetailTarget = {
   deviceId: string;
@@ -27,13 +26,6 @@ export type LinkDetailTarget = {
   linkFact: LinkFact;
   connectionLink?: ConnectionLink;
 };
-
-let cachedEvents: { at: number; items: LinkEvent[] } | null = null;
-const CACHE_TTL_MS = 30_000;
-
-export function clearLinkEventsCache() {
-  cachedEvents = null;
-}
 
 function sourceBadge(link?: ConnectionLink): {
   label: string;
@@ -60,57 +52,22 @@ export default function LinkDetailDrawer({
   onClose: () => void;
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
-  const [events, setEvents] = useState<LinkEvent[]>(() =>
-    cachedEvents && Date.now() - cachedEvents.at < CACHE_TTL_MS ? cachedEvents.items : [],
-  );
-  const [loading, setLoading] = useState(
-    () => !(cachedEvents && Date.now() - cachedEvents.at < CACHE_TTL_MS),
-  );
-  const [error, setError] = useState("");
-  const [reloadTick, setReloadTick] = useState(0);
-
-  useEffect(() => {
-    if (reloadTick === 0 && cachedEvents && Date.now() - cachedEvents.at < CACHE_TTL_MS) {
-      setEvents(cachedEvents.items);
-      setLoading(false);
-      return;
-    }
-    let alive = true;
-    setLoading(true);
-    setError("");
-    apiJSON<{ events?: LinkEvent[] } | LinkEvent[]>(
-      "/api/network/link-events?limit=25",
-      "GET",
-      undefined,
-      "Could not load link changes",
-    )
-      .then((res) => {
-        if (!alive) return;
-        const list = Array.isArray(res) ? res : (res?.events ?? []);
-        cachedEvents = { at: Date.now(), items: list };
-        setEvents(list);
-      })
-      .catch((e) => {
-        if (alive) setError(e instanceof Error ? e.message : "Could not load link changes");
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [reloadTick]);
+  const { events, loading, error, reload } = useLinkEvents([
+    target.deviceId,
+    target.parentDeviceId ?? "",
+  ]);
 
   const d = describeLink(target.linkFact, simple);
   const src = sourceBadge(target.connectionLink);
+  const samePort = (evPort: string, want?: string) =>
+    !want || evPort.toLowerCase() === want.toLowerCase();
   const matched = events
-    .filter(
-      (ev) =>
-        ev.device_id === target.deviceId ||
-        (target.parentDeviceId &&
-          ev.device_id === target.parentDeviceId &&
-          (!target.parentPort || ev.port.toLowerCase() === target.parentPort.toLowerCase())),
-    )
+    .filter((ev) => {
+      if (ev.device_id === target.deviceId) return samePort(ev.port, target.childPort);
+      if (target.parentDeviceId && ev.device_id === target.parentDeviceId)
+        return samePort(ev.port, target.parentPort);
+      return false;
+    })
     .slice(0, 5);
 
   const actions = (
@@ -206,7 +163,7 @@ export default function LinkDetailDrawer({
         {error && (
           <Callout tone="error" icon={<AlertTriangle size={15} />}>
             <span>{error}</span>
-            <Button variant="secondary" size="sm" onClick={() => setReloadTick((n) => n + 1)}>
+            <Button variant="secondary" size="sm" onClick={reload}>
               <RefreshCw size={14} /> Retry
             </Button>
           </Callout>
