@@ -3,12 +3,14 @@ import type {
   LinkEvent,
   NetworkDevice,
   NetworkIface,
+  NetworkLink,
   NetworkPort,
   NetworkSwitch,
   UsageInterface,
   WifiClient,
 } from "./types";
 import { connectionLook, type LinkLook } from "./topologyGraph";
+import type { LinkFact } from "./linkLabel";
 
 // Pure model and layout for the Infrastructure view of Topology (plan.md section Topology).
 // It reads only what the store already serves: ports, networks, saved links, usage tiles and
@@ -34,6 +36,7 @@ export type InfraNode = {
   // Stored channel of a radio, shown when the Channel label is on.
   channel?: string;
   look?: LinkLook;
+  linkFact?: LinkFact;
   children: InfraNode[];
   search: string;
 };
@@ -67,6 +70,7 @@ export type InfraInput = {
   devices: NetworkDevice[];
   switches: NetworkSwitch[];
   links: ConnectionLink[];
+  topologyLinks?: NetworkLink[];
   usage: UsageInterface[];
   clients: WifiClient[];
   // Stored radio channels per device id: band label ("5 GHz") and channel ("36" or "Auto").
@@ -186,6 +190,7 @@ export function buildInfra(input: InfraInput): InfraModel {
   const router = devices.find((d) => d.role === "router");
   const deviceByID = new Map(devices.map((d) => [d.device_id, d]));
   const switchByID = new Map(switches.map((s) => [s.id, s]));
+  const topoLinkByID = new Map((input.topologyLinks ?? []).map((l) => [l.device_id, l]));
 
   const wanList = router ? wanIfaces(router.networks) : [];
   const wanPorts = router?.wan_ports ?? [];
@@ -258,6 +263,22 @@ export function buildInfra(input: InfraInput): InfraModel {
     visited.add(key);
     const radios = wifiBranches(d, key);
     const below = childNodes(key, null, undefined);
+    const tl = topoLinkByID.get(d.device_id);
+    const parentDev = l.parent_kind === "device" ? deviceByID.get(l.parent_id) : undefined;
+    const parentCap = parentDev ? maxSpeed(parentDev.ports) : 0;
+    const childCap = maxSpeed(d.ports);
+    const capableMbps =
+      parentCap > 0 && childCap > 0 ? Math.min(parentCap, childCap) : childCap || parentCap || null;
+    const speedMbps = tl?.speed_mbps ?? (portSpeed && portSpeed > 0 ? portSpeed : null);
+    const linkFact: LinkFact = {
+      medium: tl?.medium ?? l.medium,
+      kind: tl?.kind,
+      speedMbps,
+      capableMbps,
+      duplex: tl?.duplex ?? null,
+      port: l.parent_port || tl?.port,
+      hops: tl?.hops ?? null,
+    };
     return {
       id: key,
       kind: d.role === "router" ? "router" : "ap",
@@ -272,6 +293,7 @@ export function buildInfra(input: InfraInput): InfraModel {
       warn: warnFor(portSpeed, d),
       deviceId: d.device_id,
       look,
+      linkFact,
       children: [...below, ...radios],
       search: `${d.device_name} ${d.address}`.toLowerCase(),
     };

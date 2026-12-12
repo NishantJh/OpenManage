@@ -1964,6 +1964,10 @@ export type NetworkLink = {
   behind_device_name?: string;
   port?: string;
   kind: "wired" | "wifi" | "unknown";
+  medium?: "cable" | "wifi_backhaul" | "wifi" | string;
+  speed_mbps?: number | null;
+  duplex?: string | null;
+  hops?: number | null;
   mac_hint?: string;
   note?: string;
 };

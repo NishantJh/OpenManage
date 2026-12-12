@@ -600,3 +600,24 @@
   margin: 0;
   font-size: 12px;
 }
+
+.ib-link-fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
+.ib-link-fact code {
+  font-size: var(--fs-label);
+  color: var(--text-2);
+}
+.ib-hop-badge {
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: var(--fs-label);
+}
