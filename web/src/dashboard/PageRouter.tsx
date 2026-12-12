@@ -297,7 +297,7 @@ export default function PageRouter({
           <GuestWifiPage devices={devices} role={role} simple={simple} onAddRouter={onAddRouter} />
         )}
         {page === "internet" && (
-          <InternetPlaceholder devices={devices} onAddRouter={() => onAddRouter()} />
+          <InternetPlaceholder devices={devices} role={role} onAddRouter={() => onAddRouter()} />
         )}
         {page === "localNetwork" && (
           <LocalNetworkPlaceholder
