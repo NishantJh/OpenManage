@@ -541,3 +541,14 @@ func TestSQMAlreadyOn(t *testing.T) {
 		t.Fatal("disabled or missing queue must not count")
 	}
 }
+
+func TestParallelTransferSumsStreams(t *testing.T) {
+	t.Parallel()
+	n, d, err := parallelTransfer(4, func() (int64, time.Duration, error) { return 10 << 20, time.Second, nil })
+	if err != nil || n != 40<<20 || d != time.Second {
+		t.Fatalf("got %d %v %v", n, d, err)
+	}
+	if _, _, err := parallelTransfer(3, func() (int64, time.Duration, error) { return 0, 0, errors.New("no") }); err == nil {
+		t.Fatal("all streams failing must fail")
+	}
+}

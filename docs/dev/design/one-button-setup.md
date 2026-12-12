@@ -75,7 +75,8 @@ Live (`sqmUnlocked`). SQM Auto stays off; setup never turns it on.
 ### 7.4 Tuner (OB5)
 
 - Inputs from the store: speed-test history, loaded latency, WAN byte counters, `tc -s qdisc` stats (offered only when `sqm-scripts` is installed), time of day.
-- Raise after three tests at least 10% above the set rate. Lower 5% after two lagging tests, or when loaded latency rises 30 ms or more. Bounds: 50% to 95% of the best measured speed.
+- Raise after three tests at least 10% above the set rate. Lower 5% after two lagging tests (loaded latency 30 ms or more over idle). Cumulative `tc` drop and overlimit counters never trigger a cut: a healthy cake queue always has both. The set rate is the live queue value (`sqm.<section>.download`), never the offer plan. Speed tests run four parallel streams (16 MB down, 4 MB up each) so a fast line is not read at TCP slow-start speed. Bounds: 50% to 95% of the best measured speed.
+- Check now reads the device first (full config + SQM probe), then reloads the card; a failed read is an error, never stale numbers.
 - Modes: Ask (default); Auto within bounds (opt-in, audited, undoable, changes only the two rates). Auto runs only off-peak (02:00-05:00 UTC), after six hours idle, never on a metered line or while busy.
 
 ## 8 Wi-Fi link (OB6)

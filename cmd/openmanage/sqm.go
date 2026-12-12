@@ -187,8 +187,13 @@ type speedTestClient interface {
 // runSpeedTest measures one host from the list. A metered line gets a short run and no
 // loaded-latency pass. The result is stored by the caller.
 func runSpeedTest(ctx context.Context, client speedTestClient, hosts []speedTestHost, metered bool) (speedTestResult, error) {
-	downBytes, upBytes := int64(10<<20), int64(2<<20)
+	// One short stream measures TCP slow start, not the line: a 10 MB file on a 200 Mbit/s
+	// link ends in under half a second and reads far too low, and the offer sets 90% of
+	// it. Parallel streams fill the pipe; a metered line keeps one tiny stream.
+	streams := speedTestStreams
+	downBytes, upBytes := int64(16<<20), int64(4<<20)
 	if metered {
+		streams = 1
 		downBytes, upBytes = 2<<20, 512<<10
 	}
 	var lastErr error
@@ -197,7 +202,9 @@ func runSpeedTest(ctx context.Context, client speedTestClient, hosts []speedTest
 		if strings.Contains(downURL, "%d") {
 			downURL = fmt.Sprintf(downURL, downBytes)
 		}
-		n, d, err := client.Download(ctx, downURL, downBytes)
+		n, d, err := parallelTransfer(streams, func() (int64, time.Duration, error) {
+			return client.Download(ctx, downURL, downBytes)
+		})
 		if err != nil || n <= 0 || d <= 0 {
 			lastErr = err
 			continue
@@ -205,7 +212,9 @@ func runSpeedTest(ctx context.Context, client speedTestClient, hosts []speedTest
 		res := speedTestResult{Host: h.Name, Metered: metered, TestedAt: time.Now().UTC()}
 		res.DownMbps = mbps(n, d)
 		if h.Up != "" {
-			if un, ud, uerr := client.Upload(ctx, h.Up, upBytes); uerr == nil && un > 0 && ud > 0 {
+			if un, ud, uerr := parallelTransfer(streams, func() (int64, time.Duration, error) {
+				return client.Upload(ctx, h.Up, upBytes)
+			}); uerr == nil && un > 0 && ud > 0 {
 				res.UpMbps = mbps(un, ud)
 			}
 		}
@@ -225,6 +234,56 @@ func runSpeedTest(ctx context.Context, client speedTestClient, hosts []speedTest
 		lastErr = errors.New("no speed test host answered")
 	}
 	return speedTestResult{}, lastErr
+}
+
+// speedTestStreams is how many transfers run at once on a non-metered line.
+const speedTestStreams = 4
+
+// parallelTransfer runs the same transfer on several streams at once. The result is the
+// bytes of every stream that finished and the longest stream time, so the speed is the
+// sum over the window. It fails only when every stream failed.
+func parallelTransfer(streams int, run func() (int64, time.Duration, error)) (int64, time.Duration, error) {
+	if streams < 1 {
+		streams = 1
+	}
+	type result struct {
+		n   int64
+		d   time.Duration
+		err error
+	}
+	results := make([]result, streams)
+	var wg sync.WaitGroup
+	for i := range results {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			n, d, err := run()
+			results[i] = result{n, d, err}
+		}()
+	}
+	wg.Wait()
+	var total int64
+	var longest time.Duration
+	var firstErr error
+	for _, r := range results {
+		if r.err != nil || r.n <= 0 || r.d <= 0 {
+			if firstErr == nil {
+				firstErr = r.err
+			}
+			continue
+		}
+		total += r.n
+		if r.d > longest {
+			longest = r.d
+		}
+	}
+	if total <= 0 {
+		if firstErr == nil {
+			firstErr = errors.New("no stream finished")
+		}
+		return 0, 0, firstErr
+	}
+	return total, longest, nil
 }
 
 func mbps(bytes int64, d time.Duration) float64 {
@@ -597,6 +656,10 @@ type sqmOfferState struct {
 	NotNow    bool             `json:"not_now"`
 	OffloadOn bool             `json:"offload_on"`
 	Warnings  []string         `json:"warnings"`
+	// CurrentDownKbps and CurrentUpKbps are the rates the device shapes with now (0 when
+	// SQM is off), read from the stored queue section, not from the offer plan.
+	CurrentDownKbps int `json:"current_down_kbps"`
+	CurrentUpKbps   int `json:"current_up_kbps"`
 }
 
 // loadSQMState reads only the store: packages, CPU, the latest speed test, the latest tc
@@ -659,6 +722,7 @@ func (a *app) loadSQMState(ctx context.Context, deviceID string) (sqmOfferState,
 	if found {
 		cfg = sc.Cfg
 	}
+	out.CurrentDownKbps, out.CurrentUpKbps = currentSQMRates(cfg)
 	out.OffloadOn = cfg["firewall.@defaults[0].flow_offloading"] == "1" || cfg["firewall.@defaults[0].flow_offloading_hw"] == "1"
 	if out.Speed != nil {
 		out.Plan = buildSQMPlan(cfg, *out.Speed, out.CPU, packages)
@@ -722,11 +786,7 @@ func (a *app) checkSQM(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
-	if _, err := a.probeSQM(r.Context(), deviceID); err != nil {
-		status, msg := targetError(err)
-		if status == 0 {
-			status = http.StatusBadGateway
-		}
+	if status, msg := a.readSQMLive(r.Context(), deviceID); status != 0 {
 		writeError(w, status, msg)
 		return
 	}
@@ -736,6 +796,27 @@ func (a *app) checkSQM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, state)
+}
+
+// readSQMLive reads the device now: the SQM probe (CPU, service, tc counters) and the full
+// configuration, so the stored queue rates are live too. It returns a non-zero HTTP status
+// and a plain message when the device could not be read; stale data is never shown as fresh.
+func (a *app) readSQMLive(ctx context.Context, deviceID string) (int, string) {
+	if _, err := a.probeSQM(ctx, deviceID); err != nil {
+		status, msg := targetError(err)
+		if status == 0 {
+			status = http.StatusBadGateway
+		}
+		return status, msg
+	}
+	if res := a.refreshDeviceWith(ctx, deviceID, a.readDeviceNow); !res.OK {
+		msg := res.Error
+		if msg == "" {
+			msg = "could not read the device"
+		}
+		return http.StatusBadGateway, msg
+	}
+	return 0, ""
 }
 
 // probeSQM runs the read-only SQM check and ingests its CPU and tc facts. It is used by

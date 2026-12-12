@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Radio, RefreshCw, RotateCcw, SlidersHorizontal, Undo2 } from "lucide-react";
+import { Radio, RotateCcw, SlidersHorizontal, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate, pathOf } from "../nav";
 import type { Role, UsteerState } from "../types";
@@ -11,6 +11,7 @@ import {
   DataTable,
   Disclosure,
   Field,
+  RefreshButton,
   StatusPill,
   TextInput,
   shortTime,
@@ -195,14 +196,7 @@ export default function WifiUsteerCard({
       title="802.11k neighbour sharing and usteer steering"
       subtitle="Shares neighbour reports across access points (nrsyncd) so usteer and phones see the whole fleet."
       action={
-        <Button
-          size="sm"
-          icon={<RefreshCw size={14} className={loading ? "spin" : ""} />}
-          onClick={() => void load()}
-          disabled={loading || busy !== ""}
-        >
-          Refresh
-        </Button>
+        <RefreshButton readDevices onRefresh={() => load()} disabled={loading || busy !== ""} />
       }
     >
       <div className="ui-stack">
