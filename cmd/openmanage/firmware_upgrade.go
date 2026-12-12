@@ -55,6 +55,19 @@ const (
 	upgradeListLimit       = 10
 )
 
+// memoryShortfall explains a failed RAM check with the numbers the device reported, so a
+// small-RAM device says how much is free, how much the flash needs, and what to do.
+func memoryShortfall(free, image int64) string {
+	need := image + upgradeRAMMargin
+	return fmt.Sprintf("the device has %s free but needs %s to stage and flash this image (a %s image plus a %s safety margin). Reboot the device or stop optional services to free memory",
+		formatMB(free), formatMB(need), formatMB(image), formatMB(upgradeRAMMargin))
+}
+
+// formatMB renders a byte count in MB with one decimal, for messages a person reads.
+func formatMB(n int64) string {
+	return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+}
+
 // upgradeImageSlots bounds how many images are held in memory at once (download to
 // staged), since each can be up to upgradeImageLimit.
 var upgradeImageSlots = make(chan struct{}, 2)
@@ -593,7 +606,7 @@ func (j *upgradeJob) run(ctx context.Context) {
 		return
 	}
 	if int64(manifest.MemAvailableKB)*1024 < int64(len(image))+upgradeRAMMargin {
-		fail("the device does not have enough free memory to stage and flash this image")
+		fail(memoryShortfall(int64(manifest.MemAvailableKB)*1024, int64(len(image))))
 		return
 	}
 
@@ -722,8 +735,11 @@ func (j *upgradeJob) stageOnDevice(ctx context.Context, image []byte, imageHash 
 	if err == nil {
 		a.ingestManifest(ctx, ingestSourceRefresh, j.deviceID, m)
 	}
-	if err != nil || int64(m.MemAvailableKB)*1024 < int64(len(image))+upgradeRAMMargin {
-		return "", "the device no longer has enough free memory to stage this image"
+	if err != nil || m.MemAvailableKB == 0 {
+		return "", "could not read the device's free memory"
+	}
+	if int64(m.MemAvailableKB)*1024 < int64(len(image))+upgradeRAMMargin {
+		return "", memoryShortfall(int64(m.MemAvailableKB)*1024, int64(len(image)))
 	}
 	// Clear anything an earlier attempt left, or a local process squatting on the name;
 	// the upload then creates the directory itself or fails.

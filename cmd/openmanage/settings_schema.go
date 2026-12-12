@@ -144,7 +144,7 @@ func dhcpFields(cfg uciConfig) []settingField {
 	dnsmasqSection, _ := detectDNSService(cfg)
 	var out []settingField
 	if dnsmasqSection != "" {
-		for _, option := range []string{"domain", "local", "rebind_protection", "server", "cachesize"} {
+		for _, option := range []string{"domain", "local", "rebind_protection", "server", "cachesize", "logqueries"} {
 			if f, ok := dhcpField(dnsmasqSection, option); ok {
 				out = append(out, f)
 			}

@@ -1844,6 +1844,7 @@ export type UsageView = {
 };
 export type UsageFlowTop = {
   dst: string;
+  dst_name?: string;
   port: number;
   proto: string;
   service?: string;
@@ -1857,6 +1858,9 @@ export type UsageFlowDevice = {
   connections: number;
   up_bytes: number;
   down_bytes: number;
+  total_down_bytes?: number;
+  total_up_bytes?: number;
+  total_hours?: number;
   top: UsageFlowTop[];
 };
 export type UsageFlowsView = {
@@ -1865,6 +1869,8 @@ export type UsageFlowsView = {
   total_connections: number;
   read_at: string;
   devices: UsageFlowDevice[];
+  router_id?: string;
+  dns_log?: boolean;
 };
 export type ClientUsage = {
   id: string;
@@ -2759,6 +2765,8 @@ export type SqmOfferState = {
   not_now: boolean;
   offload_on: boolean;
   warnings: string[];
+  current_down_kbps?: number;
+  current_up_kbps?: number;
 };
 
 export type SqmSpeedTestResponse = {

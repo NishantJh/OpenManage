@@ -23,7 +23,7 @@ Usage collection, per-device totals, WAN totals, live connections and the rules 
 
 | Source | Gives | Needs | Blind spots |
 | --- | --- | --- | --- |
-| Interface counters (`ubus call network.device status`) | Bytes per AP, radio, port, WAN | Nothing | No per-client split |
+| Interface counters (`ubus call network.device status`; rx/tx are the device's own view, so the API swaps them on every non-WAN port except a port set as the device's uplink: rx there = client upload) | Bytes per AP, radio, port, WAN | Nothing | No per-client split |
 | Wi-Fi station stats (`hostapd get_clients`) | rx and tx per Wi-Fi client | Client tracking | Wired clients |
 | `nlbwmon` on the main router | Bytes per device and protocol, wired too | Opt-in package | Offload hides flows |
 | `/proc/net/nf_conntrack` | Live flows | `nf_conntrack_acct=1` | Offloaded flows, large tables |
@@ -68,3 +68,7 @@ Usage collection, per-device totals, WAN totals, live connections and the rules 
 - Per-client Wi-Fi and wired per-device usage are both needed. The Usage page is complete only when both exist.
 - 30-day hourly retention. View-only alerts.
 - Flow data is live only. Destinations are admin only.
+- Destination names: router DNS log (`logread`, dnsmasq query logging, read-only) first, else capped PTR of the public IP (`rdns.publicName`, 16 per page, 1 s each). Never enables logging.
+- Device totals: Live connections device detail shows 24 h totals from `usage_device_hourly` (nlbwmon), matched by MAC via `clientIPs`; nil when none.
+- DNS logging: card shows hint + link to DHCP and DNS settings when `dnslog 0`; catalog field `dhcp.dnsmasq.logqueries` (Log DNS lookups) is the toggle.
+- Device card headline = `deviceTraffic` (WAN, else uplink port, else busiest non-bridge row); never the sum of overlapping rows.

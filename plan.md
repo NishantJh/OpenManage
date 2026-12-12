@@ -83,7 +83,7 @@ Scope: rotate the encryption key and re-seal stored secrets. Protect the key. Pr
 
 Scope: upgrade plans, checked images, desired package sets (5a-5d), staged rollout with one canary. User page: [features/firmware.md](docs/features/firmware.md).
 
-- Status: Built. Package sets 5a-5d, plans, flash, rollout. Qualification needs physical hardware within 365 days. Build-server text points to the device Firmware tab. Expert build-server address field on the device Firmware tab.
+- Status: Built. Package sets 5a-5d, plans, flash, rollout. Qualification needs physical hardware within 365 days. Build-server text points to the device Firmware tab. Expert build-server address field on the device Firmware tab. Flash minors 2026-12-10: RAM shortfall names free and needed memory, ABI-version renames (`libgcc1` to `libgcc`) are not losses, the package diff compares installed names, and the plan points to the release list.
 - Open: build-server opt-in and staged plan run on real hardware (suite F). Physical qualification record.
 - Planned: self-hosted ASU mode (2a).
 - Design: [design/firmware.md](docs/dev/design/firmware.md).
@@ -129,7 +129,7 @@ Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. 
 
 Scope: usage tracking, live connections. User pages: [features/usage.md](docs/features/usage.md), [features/live-connections.md](docs/features/live-connections.md).
 
-- Status: Built usage tracking (B0 code). Open: B0 on OpenWrt 24.10, B2a. B3a and B3b live connections built (L5 passed).
+- Status: Built usage tracking (B0 code). Non-WAN port down/up swapped to client view. Live connections show destination names (DNS log, PTR fallback). Open: B0 on OpenWrt 24.10, B2a. B3a and B3b live connections built (L5 passed).
 - Design: [design/bandwidth.md](docs/dev/design/bandwidth.md).
 
 ## 14. Central settings
@@ -173,8 +173,8 @@ Scope: one state store that consumers read. Rules: [device-data.md](docs/dev/dev
 Scope: four-step AP setup, router setup, SQM offer, Link by Wi-Fi, mesh join, no-cable mesh. User pages: [features/mesh.md](docs/features/mesh.md), [features/smart-queue.md](docs/features/smart-queue.md). Design: [design/one-button-setup.md](docs/dev/design/one-button-setup.md).
 
 - Status: Built OB0-OB2, MC1 (SAE-only mesh). Closed: OB3 fresh router setup (fresh check no longer needs 192.168.1.1, 25.12 CIDR list parsed, Check again reads live, failed step named, device page card shows without a stored key; cabled hardware run pending). Open gates: OB4 and OB5 (SQM, `sqmUnlocked`), OB6 (Link by Wi-Fi, 5 min rollback), MJ1-MJ3 (mesh join). A router with Wi-Fi radios can be a mesh node, also in the Add device wizard partner list (`node_ids` from the server).
-- L11 (SQM) and L12 (Link by Wi-Fi, LM1-LM4 fixed) passed. Open: live multi-AP unplug test for SAE mesh, LB5 (refresh reads installed packages), second-AP proof for OB2.
-- Note: Link by Wi-Fi uses a 5 min rollback window, not 60 s. A new link run clears the old undo message; mesh undo restores the bridge STP.
+- SQM fix (fix/sqm-check-now): speed test 4 parallel streams (low rates on fast lines), tuner current rate from live config, no cut on cumulative drops, Check now reads device live; Usteer Refresh reads devices. L11 (SQM) and L12 (Link by Wi-Fi, LM1-LM4 fixed) passed. Open: live multi-AP unplug test for SAE mesh, LB5 (refresh reads installed packages), second-AP proof for OB2.
+- Note: Link by Wi-Fi uses a 5 min rollback window, not 60 s. A new link run clears the old undo message; mesh undo restores the bridge STP. The Undo button shows its own "Undoing Wi-Fi link…" label, and the old success text clears as soon as the undo starts.
 
 ## 20. AP-only mode
 
@@ -207,7 +207,7 @@ Scope: rooms, walls, doors, floors, reach estimate, AP readings. User page: [fea
 
 ## 24. Security and accounts
 
-Scope: sign-in, two-step login, read-only API tokens, roles, audit, first-run setup. User page: [features/security.md](docs/features/security.md).
+Scope: sign-in, two-step login, read-only API tokens (rate limit, last-used address, use audit), roles, audit, first-run setup. MCP server for agents: later, read-only first. User page: [features/security.md](docs/features/security.md).
 
 - Status: Built.
 - Open: suite C minor items (see [testing](docs/dev/testing.md)).

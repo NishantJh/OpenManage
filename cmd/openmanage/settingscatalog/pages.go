@@ -50,6 +50,7 @@ var Pages = []Page{
 			Removable(BoolField("dhcp.dnsmasq.domainneeded", "Ignore plain names", "dhcp", "dnsmasq", "domainneeded", RiskSafe, "Do not send names without a dot to the upstream DNS servers.")),
 			Removable(BoolField("dhcp.dnsmasq.boguspriv", "Block private reverse lookups", "dhcp", "dnsmasq", "boguspriv", RiskSafe, "Do not send reverse lookups for private addresses upstream.")),
 			Removable(BoolField("dhcp.dnsmasq.expandhosts", "Add the domain to local names", "dhcp", "dnsmasq", "expandhosts", RiskSafe, "Append the local domain to plain host names.")),
+			Removable(BoolField("dhcp.dnsmasq.logqueries", "Log DNS lookups", "dhcp", "dnsmasq", "logqueries", RiskSafe, "Write every DNS lookup to the device log (kept in memory, lost on reboot). Live connections uses it to show website names. The log shows which sites your devices visit.")),
 			Removable(BoolField("dhcp.dnsmasq.authoritative", "Authoritative DHCP", "dhcp", "dnsmasq", "authoritative", RiskDisruptive, "Answer DHCP requests as the only DHCP server on the network.")),
 		},
 	},

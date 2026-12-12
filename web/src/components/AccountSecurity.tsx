@@ -178,6 +178,7 @@ type Token = {
   created_at: string;
   expires_at: string;
   last_used_at: string | null;
+  last_used_ip?: string | null;
 };
 
 export function ApiTokensModal({ onClose }: { onClose: () => void }) {
@@ -270,7 +271,9 @@ export function ApiTokensModal({ onClose }: { onClose: () => void }) {
               <small>
                 Expires {new Date(t.expires_at).toLocaleDateString()} ·{" "}
                 {t.last_used_at
-                  ? "used " + new Date(t.last_used_at).toLocaleString()
+                  ? "used " +
+                    new Date(t.last_used_at).toLocaleString() +
+                    (t.last_used_ip ? " from " + t.last_used_ip : "")
                   : "never used"}
               </small>
             </span>

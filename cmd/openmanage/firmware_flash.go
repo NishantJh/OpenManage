@@ -95,16 +95,31 @@ func abiFree(name string) string {
 	return name
 }
 
+// abiVersionFree drops a trailing ABI version suffix (libgcc1 -> libgcc, jansson4 ->
+// jansson). It is only used as a fallback when the exact name is absent, so a real package
+// that ends in a digit is never renamed away.
+func abiVersionFree(name string) string {
+	i := len(name)
+	for i > 0 && name[i-1] >= '0' && name[i-1] <= '9' {
+		i--
+	}
+	if i == len(name) || i == 0 {
+		return name
+	}
+	return name[:i]
+}
+
 // missingPackages lists the expected packages the device does not report.
 func missingPackages(expected []string, installed []firmwarePackage) []string {
 	have := map[string]bool{}
 	for _, p := range installed {
 		have[p.Name] = true
 		have[abiFree(p.Name)] = true
+		have[abiVersionFree(p.Name)] = true
 	}
 	var out []string
 	for _, name := range expected {
-		if !have[name] && !have[abiFree(name)] {
+		if !have[name] && !have[abiFree(name)] && !have[abiVersionFree(name)] {
 			out = append(out, name)
 		}
 	}
@@ -203,22 +218,25 @@ func packageDiffCheck(before, after firmwareManifest, plan firmwarePlan) upgrade
 		skip[r.From] = true
 	}
 	skipNoise := func(name string) bool { return skip[name] || strings.HasPrefix(name, "kmod-") }
+	// A package is only removed when it is no longer installed at all. The world set can
+	// change on a same-release reinstall (a package stays installed but stops being
+	// top-level), so compare against every installed package, not just the after world.
 	have := map[string]bool{}
-	for _, p := range topLevelPackages(after) {
-		have[p.Name], have[abiFree(p.Name)] = true, true
+	for _, p := range after.Packages {
+		have[p.Name], have[abiFree(p.Name)], have[abiVersionFree(p.Name)] = true, true, true
 	}
 	known := map[string]bool{}
-	for _, p := range topLevelPackages(before) {
-		known[p.Name], known[abiFree(p.Name)] = true, true
+	for _, p := range before.Packages {
+		known[p.Name], known[abiFree(p.Name)], known[abiVersionFree(p.Name)] = true, true, true
 	}
 	var removed, added []string
 	for _, p := range topLevelPackages(before) {
-		if !have[p.Name] && !have[abiFree(p.Name)] && !skipNoise(p.Name) {
+		if !have[p.Name] && !have[abiFree(p.Name)] && !have[abiVersionFree(p.Name)] && !skipNoise(p.Name) {
 			removed = append(removed, p.Name)
 		}
 	}
 	for _, p := range topLevelPackages(after) {
-		if !known[p.Name] && !known[abiFree(p.Name)] && !skipNoise(p.Name) {
+		if !known[p.Name] && !known[abiFree(p.Name)] && !known[abiVersionFree(p.Name)] && !skipNoise(p.Name) {
 			added = append(added, p.Name)
 		}
 	}
@@ -245,12 +263,12 @@ func removedTopLevel(before, after firmwareManifest, plan firmwarePlan) []string
 		skip[r.From] = true
 	}
 	have := map[string]bool{}
-	for _, p := range topLevelPackages(after) {
-		have[p.Name], have[abiFree(p.Name)] = true, true
+	for _, p := range after.Packages {
+		have[p.Name], have[abiFree(p.Name)], have[abiVersionFree(p.Name)] = true, true, true
 	}
 	var out []string
 	for _, p := range topLevelPackages(before) {
-		if !have[p.Name] && !have[abiFree(p.Name)] && !skip[p.Name] && !strings.HasPrefix(p.Name, "kmod-") {
+		if !have[p.Name] && !have[abiFree(p.Name)] && !have[abiVersionFree(p.Name)] && !skip[p.Name] && !strings.HasPrefix(p.Name, "kmod-") {
 			out = append(out, p.Name)
 		}
 	}

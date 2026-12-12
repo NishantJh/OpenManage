@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -27,6 +28,27 @@ var apiTokenAllowed = []string{
 // Path parts that reveal secrets or stored files, refused even under an allowed prefix.
 var apiTokenDenied = []string{"wifi-secret", "/secrets", "guest-pass", "backups", "qr.svg", "config-snapshots", "/settings", "radius"}
 
+// Per-token request limit: a fixed one-minute window, kept in memory. A token over the limit gets 429.
+const apiTokenRatePerMinute = 120
+
+var apiTokenRate = struct {
+	sync.Mutex
+	win   map[string]int
+	start time.Time
+}{win: map[string]int{}}
+
+// apiTokenAllow counts one request for the token and reports whether it is within the limit.
+func apiTokenAllow(id string, now time.Time) bool {
+	apiTokenRate.Lock()
+	defer apiTokenRate.Unlock()
+	if now.Sub(apiTokenRate.start) >= time.Minute {
+		apiTokenRate.win = map[string]int{}
+		apiTokenRate.start = now
+	}
+	apiTokenRate.win[id]++
+	return apiTokenRate.win[id] <= apiTokenRatePerMinute
+}
+
 func apiTokenMayRead(method, path string) bool {
 	if method != http.MethodGet && method != http.MethodHead {
 		return false
@@ -44,11 +66,13 @@ func apiTokenMayRead(method, path string) bool {
 	return false
 }
 
-// tokenUser resolves a Bearer token to a read-only user, or false.
-func (a *app) tokenUser(r *http.Request) (authUser, bool) {
+// tokenUser resolves a Bearer token to a read-only user and the token id, or false.
+// The first use after an idle hour is audited with the client address; busy tokens are not logged per request.
+// The rate limit protects handlers, not this lookup, so its map keys stay limited to real token ids.
+func (a *app) tokenUser(r *http.Request) (authUser, string, bool) {
 	h := r.Header.Get("Authorization")
 	if !strings.HasPrefix(h, "Bearer "+apiTokenPrefix) {
-		return authUser{}, false
+		return authUser{}, "", false
 	}
 	tok := strings.TrimPrefix(h, "Bearer ")
 	var u authUser
@@ -56,11 +80,25 @@ func (a *app) tokenUser(r *http.Request) (authUser, bool) {
 	err := a.db.QueryRow(r.Context(), `SELECT t.id::text,u.id::text,u.username FROM api_tokens t JOIN users u ON u.id=t.user_id
 		WHERE t.token_hash=$1 AND t.revoked_at IS NULL AND t.expires_at>NOW() AND u.disabled_at IS NULL`, tokenHash(tok)).Scan(&id, &u.ID, &u.Username)
 	if err != nil {
-		return authUser{}, false
+		return authUser{}, "", false
 	}
-	_, _ = a.db.Exec(r.Context(), `UPDATE api_tokens SET last_used_at=NOW() WHERE id=$1 AND (last_used_at IS NULL OR last_used_at<NOW()-INTERVAL '1 minute')`, id)
+	ip := requestClientIP(r)
+	// One atomic claim: only the request that moves last_used_at past an idle hour writes the audit row.
+	_ = a.inTx(r.Context(), func(tx pgx.Tx) error {
+		var claimed string
+		err := tx.QueryRow(r.Context(), `UPDATE api_tokens SET last_used_at=NOW(),last_used_ip=$2
+			WHERE id=$1 AND (last_used_at IS NULL OR last_used_at<NOW()-INTERVAL '1 hour') RETURNING id::text`, id, ip).Scan(&claimed)
+		if err == pgx.ErrNoRows {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return insertAuditEvent(r.Context(), tx, u.ID, "api_token.use", "api_token", id, map[string]string{"ip": ip})
+	})
+	_, _ = a.db.Exec(r.Context(), `UPDATE api_tokens SET last_used_at=NOW(),last_used_ip=$2 WHERE id=$1 AND last_used_at<NOW()-INTERVAL '1 minute'`, id, ip)
 	u.Role = roleReadonly
-	return u, true
+	return u, id, true
 }
 
 type apiTokenRecord struct {
@@ -69,13 +107,14 @@ type apiTokenRecord struct {
 	CreatedAt  time.Time  `json:"created_at"`
 	ExpiresAt  time.Time  `json:"expires_at"`
 	LastUsedAt *time.Time `json:"last_used_at"`
+	LastUsedIP *string    `json:"last_used_ip"`
 }
 
 func (a *app) listAPITokens(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "list_api_tokens") {
 		return
 	}
-	rows, err := a.db.Query(r.Context(), `SELECT id::text,name,created_at,expires_at,last_used_at FROM api_tokens
+	rows, err := a.db.Query(r.Context(), `SELECT id::text,name,created_at,expires_at,last_used_at,last_used_ip FROM api_tokens
 		WHERE revoked_at IS NULL AND expires_at>NOW() ORDER BY created_at DESC`)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load tokens")
@@ -85,7 +124,7 @@ func (a *app) listAPITokens(w http.ResponseWriter, r *http.Request) {
 	out := []apiTokenRecord{}
 	for rows.Next() {
 		var t apiTokenRecord
-		if err := rows.Scan(&t.ID, &t.Name, &t.CreatedAt, &t.ExpiresAt, &t.LastUsedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.Name, &t.CreatedAt, &t.ExpiresAt, &t.LastUsedAt, &t.LastUsedIP); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read tokens")
 			return
 		}

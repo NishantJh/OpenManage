@@ -11,11 +11,8 @@ import (
 )
 
 func TestCurrentSQMRatesNamedSection(t *testing.T) {
-	plan := sqmPlan{Items: []setupItem{
-		{Key: "sqm.eth1.download", After: "90000"},
-		{Key: "sqm.eth1.upload", After: "18000"},
-	}}
-	down, up := currentSQMRates(plan)
+	cfg := uciConfig{"sqm.eth1": "queue", "sqm.eth1.enabled": "1", "sqm.eth1.download": "90000", "sqm.eth1.upload": "18000"}
+	down, up := currentSQMRates(cfg)
 	if down != 90000 || up != 18000 {
 		t.Fatalf("currentSQMRates = %d/%d, want 90000/18000", down, up)
 	}
@@ -140,5 +137,23 @@ func TestSQMTunerRoutesAreDarkWhileLocked(t *testing.T) {
 		if strings.Contains(p, "/sqm/tuner") {
 			t.Fatalf("locked gate registered %s", p)
 		}
+	}
+}
+
+func TestCurrentSQMRatesIgnoresDisabledAndMissing(t *testing.T) {
+	if d, u := currentSQMRates(uciConfig{}); d != 0 || u != 0 {
+		t.Fatalf("no section = %d/%d", d, u)
+	}
+	off := uciConfig{"sqm.@queue[0]": "queue", "sqm.@queue[0].enabled": "0", "sqm.@queue[0].download": "50000", "sqm.@queue[0].upload": "9000"}
+	if d, u := currentSQMRates(off); d != 0 || u != 0 {
+		t.Fatalf("disabled queue = %d/%d", d, u)
+	}
+}
+
+func TestTunerDoesNotLowerOnCumulativeDrops(t *testing.T) {
+	history := []speedTestResult{{DownMbps: 190, IdleMs: 10, LoadedMs: 15}, {DownMbps: 195, IdleMs: 10, LoadedMs: 14}}
+	got := buildSQMTunerSuggestion(history, tcStats{Dropped: 5000, Overlimits: 90000}, 180000, 195000)
+	if got.Action != "" {
+		t.Fatalf("drops alone must not cut the rate: %+v", got)
 	}
 }

@@ -62,14 +62,16 @@ func buildSQMTunerSuggestion(history []speedTestResult, stats tcStats, currentKb
 		out.Reason = "SQM is not set up yet; use the offer first."
 		return out
 	}
-	// Lowering: two loaded tests at least 30 ms over idle, or drops with overlimits.
+	// Lowering: two loaded tests at least 30 ms over idle. The tc drop and overlimit
+	// counters are cumulative and a healthy cake queue always has both, so they are no
+	// evidence of lag and never trigger a cut.
 	lagging := 0
 	for _, s := range history {
 		if s.LoadedMs > 0 && s.IdleMs > 0 && s.LoadedMs-s.IdleMs >= sqmTunerLatencyRise {
 			lagging++
 		}
 	}
-	if lagging >= 2 || (stats.Dropped > 0 && stats.Overlimits > 0) {
+	if lagging >= 2 {
 		next := int(float64(currentKbps) * sqmTunerLowerStep)
 		if next < out.MinKbps {
 			next = out.MinKbps
@@ -180,21 +182,16 @@ func (a *app) storeSpeedHistory(ctx context.Context, deviceID string, res speedT
 	}, true)
 }
 
-// currentSQMRates reads the shaped rates from the plan items, or 0 when SQM is not set up.
-// The queue section may be named (sqm.eth1) or anonymous (sqm.@queue[0]).
-func currentSQMRates(plan sqmPlan) (down, up int) {
-	for _, it := range plan.Items {
-		if !strings.HasPrefix(it.Key, "sqm.") {
-			continue
-		}
-		switch {
-		case strings.HasSuffix(it.Key, ".download"):
-			down = atoi(it.After)
-		case strings.HasSuffix(it.Key, ".upload"):
-			up = atoi(it.After)
-		}
+// currentSQMRates reads the rates the device really shapes with from its stored queue
+// section, or 0 when SQM is off or not set up. The queue section may be named (sqm.eth1)
+// or anonymous (sqm.@queue[0]). The offer plan holds the rates the offer would set, never
+// these, so the tuner must not read the plan.
+func currentSQMRates(cfg uciConfig) (down, up int) {
+	section, found := sqmQueueSection(cfg)
+	if !found || cfg["sqm."+section+".enabled"] != "1" {
+		return 0, 0
 	}
-	return
+	return atoi(cfg["sqm."+section+".download"]), atoi(cfg["sqm."+section+".upload"])
 }
 
 func (a *app) getSQMTuner(w http.ResponseWriter, r *http.Request) {
@@ -230,7 +227,7 @@ func (a *app) getSQMTuner(w http.ResponseWriter, r *http.Request) {
 	if state.Speed != nil && int(state.Speed.DownMbps*1000) > best {
 		best = int(state.Speed.DownMbps * 1000)
 	}
-	down, _ := currentSQMRates(state.Plan)
+	down := state.CurrentDownKbps
 	suggestion := buildSQMTunerSuggestion(history, state.Stats, down, best)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"settings": settings, "suggestion": suggestion, "history": history,
@@ -356,6 +353,11 @@ func (a *app) runSQMTuner(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"mode": settings.Mode, "applied": false, "busy": true})
 		return
 	}
+	// Check now reads the device first: the rates and counters must be live, not a snapshot.
+	if status, msg := a.readSQMLive(r.Context(), deviceID); status != 0 {
+		writeError(w, status, msg)
+		return
+	}
 	state, err := a.loadSQMState(r.Context(), deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the SQM state")
@@ -372,7 +374,7 @@ func (a *app) runSQMTuner(w http.ResponseWriter, r *http.Request) {
 			best = int(s.DownMbps * 1000)
 		}
 	}
-	currentDown, currentUp := currentSQMRates(state.Plan)
+	currentDown, currentUp := state.CurrentDownKbps, state.CurrentUpKbps
 	suggestion := buildSQMTunerSuggestion(history, state.Stats, currentDown, best)
 	if settings.Mode != sqmTunerAuto || suggestion.Action == "" {
 		writeJSON(w, http.StatusOK, map[string]any{"mode": settings.Mode, "suggestion": suggestion, "applied": false})
@@ -431,7 +433,7 @@ func (a *app) applySQMTuner(w http.ResponseWriter, r *http.Request) {
 			best = int(s.DownMbps * 1000)
 		}
 	}
-	currentDown, currentUp := currentSQMRates(state.Plan)
+	currentDown, currentUp := state.CurrentDownKbps, state.CurrentUpKbps
 	suggestion := buildSQMTunerSuggestion(history, state.Stats, currentDown, best)
 	if suggestion.MaxKbps <= 0 {
 		writeError(w, http.StatusConflict, "run a speed test first: the tuner needs a measured speed")

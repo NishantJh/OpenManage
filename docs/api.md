@@ -10,7 +10,7 @@ Every route is under `/api`. Each route is listed once, with its role and its ma
 - Login sets an HttpOnly session cookie that expires after 12 hours. State-changing requests need the CSRF token.
 - Roles are **admin**, **operator** and **read-only**. A route marked "Admin" is administrator-only. Other routes state which roles they allow.
 - An expired or missing session returns `401`. The web UI then shows a session-expired message.
-- Read-only API tokens (`Authorization: Bearer omt_...`) may only read an allowlist of paths. They never see secrets, backups, users, RADIUS or audit data.
+- Read-only API tokens (`Authorization: Bearer omt_...`) may only read an allowlist of paths. They never see secrets, backups, users, RADIUS or audit data. Each token is limited to 120 requests a minute (`429` with `Retry-After`). The list returns `last_used_ip`. The first use after an idle hour is audited as `api_token.use`.
 - Passwords and secrets are never returned by a read route. Where a route returns one once, the response has `Cache-Control: no-store`.
 
 ## Health and sessions
@@ -91,14 +91,14 @@ The network state is one short-lived snapshot that pages share. It is read-only 
 - `POST /api/devices/{id}/router-setup-probe`: not registered while router setup is switched off in this build. When on, it reads stored configuration and makes one bounded TCP connect to port 22, returning the WAN type, LAN values, IPAM suggestion, backup status and blockers. Admin.
 - `GET /api/devices/{id}/sqm`: the SQM offer from stored data only: package presence, CPU facts, latest speed test and `tc` counters, plan, and the "Not now" fact. Admin.
 - `GET /api/devices/{id}/ap-speed`, `POST /api/devices/{id}/ap-speed/install` (`{confirm_name}`) and `POST /api/devices/{id}/ap-speed/run` (`{peer_id, acknowledge_slowdown}`): run `iperf3` between two enrolled devices. The install step asks for the device name first. `409` `needs_install` lists devices without `iperf3`. Admin. See [AP speed test](dev/design/ap-speed-test.md).
-- `POST /api/devices/{id}/sqm/check`: one read-only probe (CPU, SQM config, service state, `tc -s qdisc`). Ingests the result. Admin.
+- `POST /api/devices/{id}/sqm/check`: one live read of the device (SQM probe: CPU, service state, `tc -s qdisc`, plus the full config), stored, then the state is returned with `current_down_kbps` and `current_up_kbps`. Admin.
 - `POST /api/devices/{id}/sqm/speedtest`: body `{"metered": bool}`. Measures download, upload, idle and loaded latency from the app host. HTTPS only. Private and link-local addresses are refused. Admin.
 - `POST /api/devices/{id}/sqm/preview`: the plan from stored state. Admin.
 - `POST /api/devices/{id}/sqm/apply`: body `{"acknowledge_disconnect": true}`. Installs `sqm-scripts` and `kmod-sched-cake` when missing, then applies the plan through the settings batch with preview, backup, 60-second rollback and read-back. Admin.
 - `POST /api/devices/{id}/sqm/not-now`: records "Not now" as a user fact. Admin.
 - `GET /api/devices/{id}/sqm/tuner`: tuner settings, stored speed history and one bounded suggestion. Admin.
 - `PUT /api/devices/{id}/sqm/tuner`: body `{"mode": "ask"|"auto", "scheduled_tests": bool, "acknowledge_disconnect": bool}`. Ask is the default. Auto needs the acknowledgement and is audited. Admin.
-- `POST /api/devices/{id}/sqm/tuner/run`: runs the tuner once. Ask returns the suggestion. Auto applies it through the settings batch unless the device is busy. Admin.
+- `POST /api/devices/{id}/sqm/tuner/run`: reads the device live, then runs the tuner once. Ask returns the suggestion. Auto applies it through the settings batch unless the device is busy. Admin.
 - `POST /api/devices/{id}/sqm/tuner/apply`: body `{"download_kbps", "upload_kbps", "acknowledge_disconnect": true}`. The rate is clamped to 50 to 95 percent of the suggestion. Admin.
 - `GET /api/network/mesh`: stored mesh readiness from device packages (`wpad-mesh-*`), radios, bridge STP flags and signal readings, with `link_health` (`ok`, `weak`, `down`, `unknown`). Read-only. Any signed-in role.
 - `POST /api/network/mesh/precheck`: body `{"device_ids": [...]}`. One read-only `iw scan` per access point. Ingests neighbour APs and returns the mesh view. Admin.

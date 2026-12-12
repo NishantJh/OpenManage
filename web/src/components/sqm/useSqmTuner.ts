@@ -199,7 +199,10 @@ export function useSqmTuner({
         return;
       }
       if (res.suggestion) {
-        updateState({ ...state, suggestion: res.suggestion });
+        // The server read the device first, so reload the card: current rates, counters and
+        // the parent settings must show that fresh read, not the page's older copy.
+        await load();
+        onApplied?.();
         setNotice({
           tone: "info",
           text: hasActionableSuggestion(res.suggestion)

@@ -21,7 +21,7 @@ Each fact has one owner. Pages and features read through the `devicestate` acces
 | Addresses (leases, neighbours) | `addresses / lease`, `addresses / neighbour` records | `device_observations` is **planned**, not in code |
 | Links | `network_links`, `network_link_evidence` | Connections C1-C3 |
 | Mesh groups | `mesh_groups`, `mesh_group_members` | Built. Written only by the user's commit |
-| Usage | `usage_counters`, `usage_hourly` | Time series, not state |
+| Usage | `usage_counters`, `usage_hourly` (raw device-side rx/tx; the API swaps them on non-WAN ports) | Time series, not state |
 
 Every row carries `read_at` and `source`. Sources: poll, backup, refresh, apply, rollback, restore, flash, preview, outside_change.
 

@@ -93,3 +93,45 @@ func (r *reverseDNS) name(ctx context.Context, ip string) string {
 	r.mu.Unlock()
 	return name
 }
+
+// publicName is the reverse (PTR) name of a public Internet address, kept whole because a CDN
+// name like "ec2-1-2-3-4.compute.amazonaws.com" is the only hint there is. It is the fallback
+// when the router has no DNS log for the address. fresh is true when a network lookup ran, so
+// the caller can cap how many run per page. Private addresses return "" (see name).
+func (r *reverseDNS) publicName(ctx context.Context, ip string) (name string, fresh bool) {
+	parsed := net.ParseIP(ip)
+	if parsed == nil || !parsed.IsGlobalUnicast() || parsed.IsPrivate() {
+		return "", false
+	}
+	key := "pub:" + ip
+	now := time.Now()
+	r.mu.Lock()
+	if e, ok := r.cache[key]; ok && now.Before(e.till) {
+		r.mu.Unlock()
+		return e.name, false
+	}
+	r.mu.Unlock()
+	lookup := r.lookup
+	if lookup == nil {
+		lookup = resolverFor(os.Getenv("OPENMANAGE_DNS_SERVER")).LookupAddr
+	}
+	lctx, cancel := context.WithTimeout(ctx, rdnsTimeout)
+	defer cancel()
+	if ptrs, err := lookup(lctx, ip); err == nil && len(ptrs) > 0 {
+		n := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(ptrs[0]), "."))
+		if len(n) <= 253 && dnsNamePattern.MatchString(n) {
+			name = n
+		}
+	}
+	ttl := rdnsMissTTL
+	if name != "" {
+		ttl = rdnsHitTTL
+	}
+	r.mu.Lock()
+	if r.cache == nil || len(r.cache) >= rdnsCacheLimit {
+		r.cache = map[string]rdnsEntry{}
+	}
+	r.cache[key] = rdnsEntry{name: name, till: now.Add(ttl)}
+	r.mu.Unlock()
+	return name, true
+}
