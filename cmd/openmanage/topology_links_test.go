@@ -93,7 +93,7 @@ func TestTopologyLinksSpeedAndNullJSON(t *testing.T) {
 		{ChildKind: linkDevice, ChildID: "ap2", ParentKind: linkDevice, ParentID: "r", ParentPort: "lan2", Medium: mediumCable, State: linkConfirmed},
 		{ChildKind: linkDevice, ChildID: "ap3", ParentKind: linkDevice, ParentID: "ap1", Medium: mediumWifiBackhaul, State: linkInferred},
 	}
-	out := topologyLinksWithRates(inputs, links, nil, map[string]int{"ap3": 866})
+	out := topologyLinksWithRates(inputs, links, nil, map[string]int{"ap3": 866}, map[string]int{"ap3": 22})
 	byID := map[string]vlanTopologyLink{}
 	for _, l := range out {
 		byID[l.DeviceID] = l
@@ -106,6 +106,12 @@ func TestTopologyLinksSpeedAndNullJSON(t *testing.T) {
 	}
 	if byID["ap3"].SpeedMbps == nil || *byID["ap3"].SpeedMbps != 866 || byID["ap3"].Hops == nil || *byID["ap3"].Hops != 2 || byID["ap3"].Medium != "wifi_backhaul" {
 		t.Fatalf("ap3 mismatch: %+v", byID["ap3"])
+	}
+	if byID["ap3"].RetriesPct == nil || *byID["ap3"].RetriesPct != 22 {
+		t.Fatalf("ap3 retries mismatch: %+v", byID["ap3"])
+	}
+	if byID["ap1"].RetriesPct != nil {
+		t.Fatalf("a wired link must have no retry percentage: %+v", byID["ap1"])
 	}
 	if byID["ap4"].SpeedMbps != nil || byID["ap4"].Hops != nil {
 		t.Fatalf("ap4 unknown link must have nil speed/hops: %+v", byID["ap4"])

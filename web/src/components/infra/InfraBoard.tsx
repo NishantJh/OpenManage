@@ -15,6 +15,7 @@ import type {
   ConnectionLink,
   LinkEvent,
   NetworkDevice,
+  NetworkLink,
   NetworkSwitch,
   UsageInterface,
   WifiClient,
@@ -46,6 +47,7 @@ export default function InfraBoard({
   devices,
   switches,
   links,
+  topologyLinks,
   usage,
   clients,
   foreignName,
@@ -54,11 +56,13 @@ export default function InfraBoard({
   loading,
   onRefresh,
   canEdit = false,
+  simple = false,
   onLinksChanged,
 }: {
   devices: NetworkDevice[];
   switches: NetworkSwitch[];
   links: ConnectionLink[];
+  topologyLinks?: NetworkLink[];
   usage: UsageInterface[];
   clients: WifiClient[];
   foreignName?: string;
@@ -68,6 +72,7 @@ export default function InfraBoard({
   onRefresh: () => void;
   // Admins can move a card to another port. Writes only the connections store, never a device.
   canEdit?: boolean;
+  simple?: boolean;
   onLinksChanged?: () => Promise<void> | void;
 }) {
   const toast = useToast();
@@ -79,8 +84,18 @@ export default function InfraBoard({
   const [swWhere, setSwWhere] = useState("");
   const [swBusy, setSwBusy] = useState(false);
   const model = useMemo(
-    () => buildInfra({ devices, switches, links, usage, clients, foreignName, channels }),
-    [devices, switches, links, usage, clients, foreignName, channels],
+    () =>
+      buildInfra({
+        devices,
+        switches,
+        links,
+        topologyLinks,
+        usage,
+        clients,
+        foreignName,
+        channels,
+      }),
+    [devices, switches, links, topologyLinks, usage, clients, foreignName, channels],
   );
   const [view, setView] = useState<"board" | "tree">("board");
   const [showWan, setShowWan] = useState(true);
@@ -321,9 +336,21 @@ export default function InfraBoard({
       </div>
       <DndContext.Provider value={dnd}>
         {shown === "board" ? (
-          <BoardView model={model} filters={filters} matches={matches} onToggle={toggle} />
+          <BoardView
+            model={model}
+            filters={filters}
+            matches={matches}
+            onToggle={toggle}
+            simple={simple}
+          />
         ) : (
-          <TreeView model={model} filters={filters} matches={matches} onToggle={toggle} />
+          <TreeView
+            model={model}
+            filters={filters}
+            matches={matches}
+            onToggle={toggle}
+            simple={simple}
+          />
         )}
       </DndContext.Provider>
       {dnd.canEdit && (

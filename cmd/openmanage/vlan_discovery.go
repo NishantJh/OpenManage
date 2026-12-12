@@ -372,6 +372,7 @@ type vlanTopologyLink struct {
 	Kind             string `json:"kind"` // wired, wifi, unknown
 	Medium           string `json:"medium,omitempty"`
 	SpeedMbps        *int   `json:"speed_mbps"`
+	RetriesPct       *int   `json:"retries_pct"`
 	Hops             *int   `json:"hops"`
 	MACHint          string `json:"mac_hint,omitempty"`
 	Note             string `json:"note,omitempty"`

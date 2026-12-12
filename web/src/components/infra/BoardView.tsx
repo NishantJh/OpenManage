@@ -4,7 +4,7 @@ import { type InfraModel, type InfraNode, flatten } from "../../infraModel";
 import { looseNodes, plugsOf, type Plug } from "../../infraFace";
 import { Button, PortIcon } from "../ui";
 import type { InfraFilters } from "./InfraBoard";
-import { NodeIcon, nodeSub, plugClass } from "./parts";
+import { LinkFactLine, NodeIcon, nodeSub, plugClass } from "./parts";
 import { MoveButton, dndClass, dragProps, dropProps, useDnd } from "./dnd";
 
 // Board: Internet on top, the router as a card with a strip of plugs, one lane under each plug.
@@ -13,11 +13,13 @@ export default function BoardView({
   filters,
   matches,
   onToggle,
+  simple = false,
 }: {
   model: InfraModel;
   filters: InfraFilters;
   matches: Set<string>;
   onToggle: (id: string) => void;
+  simple?: boolean;
 }) {
   const plugs = plugsOf(model, { showVpn: filters.showVpn });
   const q = filters.query;
@@ -79,6 +81,7 @@ export default function BoardView({
             filters={filters}
             matches={matches}
             onToggle={onToggle}
+            simple={simple}
             showLabels
           />
         ))}
@@ -99,6 +102,7 @@ export default function BoardView({
               filters={filters}
               matches={matches}
               onToggle={onToggle}
+              simple={simple}
             />
           </section>
         )}
@@ -147,12 +151,14 @@ function Lane({
   filters,
   matches,
   onToggle,
+  simple = false,
 }: {
   model: InfraModel;
   plug: Plug;
   filters: InfraFilters;
   matches: Set<string>;
   onToggle: (id: string) => void;
+  simple?: boolean;
   showLabels?: boolean;
 }) {
   const node = plug.node!;
@@ -192,6 +198,7 @@ function Lane({
           filters={filters}
           matches={matches}
           onToggle={onToggle}
+          simple={simple}
         />
       ) : (
         !node.children.length && (
@@ -216,12 +223,14 @@ function NodeList({
   filters,
   matches,
   onToggle,
+  simple = false,
 }: {
   model: InfraModel;
   nodes: InfraNode[];
   filters: InfraFilters;
   matches: Set<string>;
   onToggle: (id: string) => void;
+  simple?: boolean;
 }) {
   const d = useDnd();
   return (
@@ -253,6 +262,7 @@ function NodeList({
                   <b>{n.title}</b>
                 )}
                 <small>{nodeSub(n, filters)}</small>
+                <LinkFactLine node={n} simple={simple} />
                 {n.warn && <div className="ib-warn">{n.warn}</div>}
               </div>
               <MoveButton id={n.id} title={n.title} model={model} />
@@ -274,6 +284,7 @@ function NodeList({
                 filters={filters}
                 matches={matches}
                 onToggle={onToggle}
+                simple={simple}
               />
             )}
           </li>
