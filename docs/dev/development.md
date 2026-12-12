@@ -104,7 +104,7 @@ Workflows are in `.github/workflows/`. Three runner kinds are in use:
 | Workflow | Trigger | Runner |
 | --- | --- | --- |
 | `ci.yml` | Push to `main` | `CI_RUNNER` (VM when set) |
-| `pr-validation.yml` | Pull requests | `validate-scope` and `scripts-tests`: GitHub-hosted. `workflow-lint` and `validate`: `CI_RUNNER` only when trust-gated (same-repo collaborator PR with `ci-go`), else `ubuntu-latest` |
+| `pr-validation.yml` | Pull requests | `validate-scope`, `scripts-tests` and the `validate` result check: GitHub-hosted. `workflow-lint`, `validate-go` and `validate-web`: `CI_RUNNER` only when trust-gated (same-repo collaborator PR with `ci-go`), else `ubuntu-latest` |
 | `security-checks.yml` | Pull requests, `main` and scheduled runs | `security-scope`: GitHub-hosted. Other jobs: `CI_RUNNER` on `main`/schedule/dispatch or trust-gated same-repo collaborator PR with `ci-go`, else `ubuntu-latest` |
 | `dependency-lockfiles.yml` | Push to `main` | `CI_RUNNER` for generation. The publish job is GitHub-hosted |
 | `publish-image.yml` | Nightly, `v*` tags, manual on `main` | GitHub-hosted |
@@ -146,7 +146,8 @@ Docker Engine and the Compose plugin must be installed, and the runner account m
 
 ### Other workflow rules
 
-- The layout guard runs in `validate` after the Playwright install. It runs the rules tests in `scripts/ui-layout-guard.test.mjs`, then walks each route against `scripts/ui-mockup-map.json`. A new route needs a map entry.
+- `validate-go` (format, vet, staticcheck, dead code, tidy, `go test -race`) and `validate-web` (frontend gates, layout guard, Docker build, smoke test) run in parallel, one per runner, so wall time is the slower job. `validate` is the single required check and fails when either failed or was cancelled. Go build, Go module, npm and Playwright caches live on the runner disk under `~/.cache/openmanage-ci/` (set through `GITHUB_ENV`, not Actions cache), so runs stay warm.
+- The layout guard runs in `validate-web` after the Playwright install. It runs the rules tests in `scripts/ui-layout-guard.test.mjs`, then walks each route against `scripts/ui-mockup-map.json`. A new route needs a map entry.
 - The OpenWrt lab image defaults to `openwrt/rootfs:x86-64-25.12.6` (apk). Manual runs can pick another tag with `openwrt_image`, for example `x86-64-24.10.4` for opkg. The value must match `^openwrt/rootfs:x86-64-[0-9A-Za-z._-]{1,40}$`.
 - Image publishing: nightly at 03:17 UTC when `main` has changed, `v*` tags on `main`, and manual dispatch. Nightly tags are `sha-<commit>`, `latest` and `main`. A release tag adds `vX.Y.Z`. The job's token has `packages: write` only while the job runs.
 - No GitHub Actions artifacts or caches are used for sharing. Layout-guard screenshots from a failed run stay on the runner disk for seven days. The Docker build cache lives in GHCR under the `:buildcache` tag.

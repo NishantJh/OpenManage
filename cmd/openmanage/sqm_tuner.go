@@ -98,9 +98,16 @@ func buildSQMTunerSuggestion(history []speedTestResult, stats tcStats, currentKb
 			return out
 		}
 	}
-	// Raising: the last three tests are all at least 10% above the set rate.
-	if len(history) >= 3 {
-		last := history[len(history)-3:]
+	// Raising: the last three unshaped tests are all at least 10% above the set rate. A test
+	// taken while SQM shaped the line reads the capped rate and must not block a raise.
+	unshaped := make([]speedTestResult, 0, len(history))
+	for _, s := range history {
+		if !s.Shaped {
+			unshaped = append(unshaped, s)
+		}
+	}
+	if len(unshaped) >= 3 {
+		last := unshaped[len(unshaped)-3:]
 		allFaster := true
 		sum := 0.0
 		for _, s := range last {
@@ -190,6 +197,11 @@ func (a *app) loadSpeedHistory(ctx context.Context, deviceID string) ([]speedTes
 			DownMbps: parseFloat(f["down_mbps"]), UpMbps: parseFloat(f["up_mbps"]),
 			IdleMs: atoi(f["idle_ms"]), LoadedMs: atoi(f["loaded_ms"]), Host: f["host"],
 			Metered: f["metered"] == "true", Shaped: f["shaped"] == "true",
+		}
+		// Records written before the shaped marker existed have no field. Treat a missing
+		// marker as shaped: a capped rate must never be used as the line speed.
+		if _, ok := f["shaped"]; !ok {
+			res.Shaped = true
 		}
 		if t, err := time.Parse(time.RFC3339, f["tested_at"]); err == nil {
 			res.TestedAt = t
@@ -315,13 +327,15 @@ func (a *app) putSQMTuner(w http.ResponseWriter, r *http.Request) {
 
 // applySQMRate applies a two-item rate change through the normal settings batch.
 func (a *app) applySQMRate(ctx context.Context, deviceID, userID string, downKbps, upKbps int) (string, string, error) {
-	return a.setSQMQueue(ctx, deviceID, userID, nil, downKbps, upKbps)
+	return a.setSQMQueue(ctx, deviceID, userID, configBatchSetting, nil, downKbps, upKbps)
 }
 
 // setSQMQueue changes the enabled flag (when enabled is not nil) and the rates of the
 // device's own queue section, named or anonymous, as one normal settings batch (audited,
-// read back, rolled back on loss of contact). Values already set are left alone.
-func (a *app) setSQMQueue(ctx context.Context, deviceID, userID string, enabled *bool, downKbps, upKbps int) (string, string, error) {
+// read back, rolled back on loss of contact). Values already set are left alone. setting
+// labels the batch in the history; a night run passes configNightBatchSetting so its
+// pause/restore batches group under one row.
+func (a *app) setSQMQueue(ctx context.Context, deviceID, userID, setting string, enabled *bool, downKbps, upKbps int) (string, string, error) {
 	_, cfg, err := readDeviceUCIExport(ctx, a, deviceID)
 	if err != nil {
 		return "", "", err
@@ -370,7 +384,7 @@ func (a *app) setSQMQueue(ctx context.Context, deviceID, userID string, enabled 
 		return "", "", err
 	}
 	defer tx.Rollback(ctx)
-	rec, err := insertConfigBatchPreview(ctx, tx, userID, deviceID, items, settingsVersionMap(cfg, key), true)
+	rec, err := insertConfigBatchPreviewAs(ctx, tx, userID, deviceID, setting, items, settingsVersionMap(cfg, key), true)
 	if err == nil {
 		err = tx.Commit(ctx)
 	}
@@ -454,6 +468,14 @@ func (a *app) applySQMTuner(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return
 	}
+	// Reserve the device for this write. A night run takes the same reservation, so a run
+	// that starts after this check cannot slip in between the reads and the apply and score
+	// a rate this request did not set.
+	if _, running := sqmNightActive.LoadOrStore(deviceID, true); running {
+		writeError(w, http.StatusConflict, "a smart queue test is running on this device; try again when it finishes")
+		return
+	}
+	defer sqmNightActive.Delete(deviceID)
 	var in struct {
 		DownloadKbps          int  `json:"download_kbps"`
 		UploadKbps            int  `json:"upload_kbps"`
@@ -572,6 +594,9 @@ func (a *app) runDueSQMTests(ctx context.Context) {
 		if err != nil {
 			continue
 		}
+		// The scheduled test runs with SQM on, so it reads the capped rate. Mark it, or the
+		// tuner treats the capped rate as the line speed.
+		res.Shaped = state.CurrentDownKbps > 0
 		a.storeSpeedHistory(ctx, id, res)
 		a.storeSpeedLatest(ctx, id, res)
 	}
