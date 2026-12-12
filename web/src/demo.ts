@@ -6631,6 +6631,12 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     (p === "/api/network-state/refresh" || /^\/api\/devices\/[^/]+\/refresh$/.test(p))
   )
     return [200, { state_version: 1, devices: [] }];
+  if (method === "POST" && /^\/api\/wifi-clients\/[^/]+\/kick$/.test(p)) {
+    const ban = Number(body?.ban_seconds ?? 0);
+    if (!Number.isInteger(ban) || ban < 0 || ban > 3600)
+      return [400, { error: "ban_seconds must be 0 to 3600" }];
+    return [200, { kicked: true, device_id: "d2", ban_seconds: ban }];
+  }
   if (/^\/api\/wifi-clients\/[^/]+\/diagnosis$/.test(p)) {
     const next: T.DiagVerdict = {
       code: "weak_signal",

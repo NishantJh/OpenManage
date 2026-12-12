@@ -239,7 +239,7 @@ export default function WifiPage({
           </>
         )}
 
-        {tab === "clients" && <WifiClients devices={devices} />}
+        {tab === "clients" && <WifiClients devices={devices} role={role} />}
 
         {tab === "roaming" && (
           <>

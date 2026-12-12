@@ -1288,6 +1288,12 @@ details[open] > summary .ui-chev {
   flex-wrap: wrap;
   margin-top: 10px;
 }
+.ui-table-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
 .settings-links {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));

@@ -83,6 +83,10 @@ Two opt-in links, both off by default (Configuration > Home Assistant).
 - Migrations 038, 050 and 092 are additive. Rolling back loses settings and mappings, not device config.
 - Not tested on a real HA or real APs.
 
+### Kick a client (L18 base)
+
+`POST /api/wifi-clients/{id}/kick` (`kick_client.go`) runs the typed operation `wifi_client_kick` on the AP and interface in `wifi_client_state`. It calls hostapd ubus `del_client` with `deauth` and reason 5. `ban_time` is in milliseconds; the API takes `ban_seconds` (0 to 3600) so "Block device" can reuse it, but the UI sends 0. With no ubus object it falls back to `hostapd_cli deauthenticate`, never with a ban. The MAC is opened from the sealed row on the server; the browser sends no address. One click plus a confirm; never automatic. UI: `KickClientButton` on the Wi-Fi Clients table and the device page "Connected now" list. Lab row open.
+
 ## Open work
 
 | id | item | needs |
