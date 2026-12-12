@@ -80,6 +80,8 @@ const extraPages = [
   ["security-vpn", "/security?tab=vpn"],
   ["security-blocked", "/security?tab=blocked"],
   ["health", "/health"],
+  ["health-activity", "/health?tab=activity"],
+  ["health-diagnostics", "/health?tab=diagnostics"],
   ["map-picture", "/floor-plan?tab=picture"],
   ["activity", "/activity"],
   ["checks", "/checks"],
