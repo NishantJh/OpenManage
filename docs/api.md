@@ -421,6 +421,8 @@ VLAN discovery and planning are read-only until an administrator applies a plan.
 - `DELETE /api/wifi-clients`: deletes every tracked client, its last location and its history. Admin.
 - `GET /api/wifi-client-events`: association history (connect, roam, disconnect with RSSI), newest first.
 - `GET /api/wifi/room-stays?from=&to=&client=`: time spent per room and per device, with one client's timeline when `client` is set. Masked hints only. Any role.
+- `GET /api/internet-health?range=1h|24h|7d&device=<id>`: minute-ping history of the router (delay, loss, jitter to the gateway, 1.1.1.1, 9.9.9.9), bucketed, plus stored speed tests and `outages` (start, end, seconds, ongoing). Store only. Operator and admin.
+- `PUT /api/internet-health`: body `{enabled}`; turns the minute pings on or off. Admin.
 - `GET /api/usage?hours=24`: per-interface byte counters, 1 to 720 hours. Returns `{enabled, hours, collecting, interfaces}`. Each interface has `rx_bytes`, `tx_bytes`, an hourly `series`, a friendly `label` and its `clients`. A wired client's `attachment` describes where it is plugged in. Operator and admin. Collection needs `usage_tracking_enabled`.
 - `GET /api/usage/clients?hours=24`: the top 100 Wi-Fi clients by bytes. Needs client tracking and usage tracking. Operator and admin.
 - `GET /api/usage/devices?hours=24`: the top 100 devices by Internet bytes, from nlbwmon on the WAN router. `available` is false when no WAN router has nlbwmon. Read-only on the device. Operator and admin.

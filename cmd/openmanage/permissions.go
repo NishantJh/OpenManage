@@ -215,6 +215,8 @@ var permissions = map[string][]string{
 	"run_sqm_tuner":                             rolesAdmin,
 	"apply_sqm_tuner":                           rolesAdmin,
 	"get_sqm_night":                             rolesAdmin,
+	"get_internet_health":                       rolesOperate,
+	"put_internet_health":                       rolesAdmin,
 	"put_sqm_night":                             rolesAdmin,
 	"run_sqm_night":                             rolesAdmin,
 	"apply_sqm_night":                           rolesAdmin,

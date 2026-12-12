@@ -132,6 +132,7 @@ Scope: usage tracking, live connections. User pages: [features/usage.md](docs/fe
 
 - Status: Built usage tracking (B0 code). Non-WAN port down/up swapped to client view. Live connections show destination names (DNS log, PTR fallback). Open: B0 on OpenWrt 24.10, B2a. B3a and B3b live connections built (L5 passed).
 - Design: [design/bandwidth.md](docs/dev/design/bandwidth.md).
+- Internet health history (feat/internet-health): built on Usage; minute pings, outage durations, 7 days. Design: [design/internet-health.md](docs/dev/design/internet-health.md). Open: lab UI run; move the card into the Internet hub (H2) when it merges.
 
 ## 14. Central settings
 

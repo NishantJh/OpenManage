@@ -1444,6 +1444,11 @@
       "room_id": {}
     }
   },
+  "PUT /api/internet-health": {
+    "fields": {
+      "enabled": {}
+    }
+  },
   "PUT /api/ipam/notes/{ip}": {
     "fields": {
       "label": {},

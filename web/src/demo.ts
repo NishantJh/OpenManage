@@ -4008,6 +4008,9 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.HealthResponse,
     ];
   }
+  if (p === "/api/internet-health" && method === "PUT")
+    return [200, { enabled: body?.enabled === true }];
+  if (p === "/api/internet-health") return [200, demoInternetHealth(path)];
   m = p.match(/^\/api\/devices\/([^/]+)\/network-check$/);
   if (m) {
     const net: T.HealthNet = {
@@ -9830,5 +9833,51 @@ export function installDemo() {
       status: res[0],
       headers: { "Content-Type": "application/json" },
     });
+  };
+}
+
+// Deterministic demo series for the Internet health card: steady line, one short wobble.
+function demoInternetHealth(path: string) {
+  const range = /range=(1h|7d)/.exec(path)?.[1] ?? "24h";
+  const span = range === "1h" ? 3600 : range === "7d" ? 604800 : 86400;
+  const bucket = range === "1h" ? 60 : range === "7d" ? 1800 : 300;
+  const end = Math.floor(Date.now() / 1000 / bucket) * bucket;
+  const n = Math.floor(span / bucket);
+  const mk = (base: number, lossAt: number) =>
+    Array.from({ length: n }, (_, i) => {
+      const t = end - (n - 1 - i) * bucket;
+      const wobble = Math.sin(i / 7) * 2 + ((i * 7919) % 5) * 0.4;
+      const bad = i > n * 0.62 && i < n * 0.66;
+      return {
+        t,
+        loss: bad && lossAt ? 8 : 0,
+        ms: base + wobble + (bad ? 60 : 0),
+        jitter: 1.5 + Math.abs(wobble) / 3 + (bad ? 12 : 0),
+      };
+    });
+  const t0 = end - Math.floor(span / 2);
+  return {
+    enabled: true,
+    device: { id: "d1", name: "Main router" },
+    range,
+    bucket_s: bucket,
+    series: [
+      { target: "gateway", points: mk(1, 0) },
+      { target: "1.1.1.1", points: mk(14, 1) },
+      { target: "9.9.9.9", points: mk(17, 1) },
+    ],
+    outages: [
+      {
+        start: end - Math.floor(span * 0.38),
+        end: end - Math.floor(span * 0.38) + 240,
+        seconds: 300,
+        ongoing: false,
+      },
+    ],
+    speed: [
+      { t: t0 - span / 5, down_mbps: 468, up_mbps: 92, idle_ms: 12, loaded_ms: 19, shaped: false },
+      { t: t0, down_mbps: 455, up_mbps: 90, idle_ms: 13, loaded_ms: 21, shaped: false },
+      { t: end - 600, down_mbps: 471, up_mbps: 94, idle_ms: 12, loaded_ms: 18, shaped: false },
+    ],
   };
 }
