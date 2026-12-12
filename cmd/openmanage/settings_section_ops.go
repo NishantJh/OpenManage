@@ -844,6 +844,10 @@ func invertSectionBatchItem(it configBatchItem) (configBatchInput, error) {
 		}
 		vals := make(map[string]string, len(it.OldValues))
 		for k, v := range it.OldValues {
+			// A list is stored one entry per line; the validators and the editor take words.
+			if isListSectionOption(k) || strings.Contains(v, "\n") {
+				v = strings.Join(strings.Fields(v), " ")
+			}
 			vals[k] = v
 		}
 		// Options the edit added must be removed again, not just left at their new value.

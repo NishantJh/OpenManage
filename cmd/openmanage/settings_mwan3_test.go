@@ -71,3 +71,32 @@ func TestFirewallZoneGuardNamedNewNetwork(t *testing.T) {
 		t.Fatalf("a network that does not exist must still be refused: %q", got)
 	}
 }
+
+// Undoing an edit of a list option (a zone's networks, read back one per line) must give the
+// validators words, not newlines.
+func TestInvertSectionEditJoinsListOldValues(t *testing.T) {
+	it := configBatchItem{
+		Op: "edit_section", Config: "firewall", Section: "cfg0a1b2c", SectionType: "zone",
+		Values:    map[string]string{"network": "wan wan6 wan2"},
+		OldValues: map[string]string{"network": "wan\nwan6"},
+	}
+	inv, err := invertSectionBatchItem(it)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := inv.Values["network"]; got != "wan wan6" {
+		t.Fatalf("old list not joined by spaces: %q", got)
+	}
+	if msg := settingscatalog.ValidateSectionOptionValues(mustSection(t, "firewall", "zone"), inv.Values); msg != "" {
+		t.Fatalf("validator refused the undo values: %s", msg)
+	}
+}
+
+func mustSection(t *testing.T, pkg, typ string) settingscatalog.CatalogSection {
+	t.Helper()
+	sec, ok := settingscatalog.LookupSection(pkg, typ)
+	if !ok {
+		t.Fatalf("no catalog section %s/%s", pkg, typ)
+	}
+	return sec
+}

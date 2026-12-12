@@ -97,6 +97,10 @@ export default function DualWanCard({
       newProto: proto,
       settings,
     });
+    if (ops.length === 0) {
+      setDone("This device already works this way. Nothing to change.");
+      return;
+    }
     ops.forEach(onQueueOp);
     setDone(`Added ${ops.length} changes to the basket. Review them below, then apply.`);
   }

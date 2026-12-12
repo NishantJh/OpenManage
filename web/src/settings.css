@@ -1027,10 +1027,15 @@
 }
 .port-forwarding-page,
 .internet-backup-page,
+.internet-backup,
 .settings-fields {
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+.internet-backup .table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
 }
 .port-router-row {
   justify-content: space-between;
