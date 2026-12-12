@@ -1,0 +1,90 @@
+# Dual WAN
+
+Plan for a second internet connection on a router: failover (default) or load balance. Built on the OpenWrt `mwan3` package. LuCI parity: Network > Load Balancing. Status: design only. User page when built: `docs/features/dual-wan.md`. Plan section: [plan.md 29](../../../plan.md).
+
+## Sources
+
+- OpenWrt `mwan3` package (openwrt/packages `net/mwan3`, 2.12.x) and its default `/etc/config/mwan3`. The wiki page "mwan3" and forum threads give the same practice: one `interface` section per WAN with `track_ip` entries, `member` (metric + weight), `policy`, then a `rule` that uses the policy.
+- Practice we follow: three or more `track_ip` hosts, `reliability` of 2, so one lost ping never marks a link down. `interval 5`, `down 3`, `up 3`, `count 1`, `timeout 2`. Each WAN interface has its own unique `network` metric. The default rule points at one policy. Sticky `https` rule stays so TLS sessions keep one exit while balancing.
+- Known trap from the forum: failover that only works when the cable is unplugged means `track_ip` is unset or unreachable through that link. We always set trackers and read back the status.
+- Verify on the lab (not from memory): on 25.12 with fw4, `mwan3` still depends on `iptables` + `ipset` (Makefile 2.12.5). Whether it needs `iptables-nft` or has an nftables build is a lab check (D1). If it does not work on fw4, the feature stays gated on that firmware family and says so.
+
+## Rules
+
+- Typed operations and catalog sections only. No raw `mwan3` or `ip` command from the browser.
+- `mwan3` is an extra package. Both Simple and Expert ask before installing it. Install reuses `settings-packages/install` (fixed list, administrator types the device name, audited). Never installs `luci-app-mwan3`.
+- Needed `mwan3` dependencies come from the same signed index. No single-package upgrade rule applies: if the install needs a newer base package, say "update firmware first".
+- Never change the path OpenManage uses to reach the device. A WAN or port that carries the management address cannot be moved or removed. Policy routing never touches traffic to the device itself.
+- A port that is plugged in and carries LAN clients is shown with that warning. Moving it needs the reconnect tick (already enforced server side). Nothing is moved on its own.
+- Writes follow preview, backup, apply, 60 s rollback, read-back, undo.
+- SSIDs, passwords, clients: untouched.
+- Existing `/etc/config/mwan3` that differs from the stock file (user-made) is never overwritten. The page shows "Managed by hand" and offers only the Expert catalog editor.
+
+## Detect (read-only, stored)
+
+One read per device writes typed facts to the store, bucket `network / wan candidate` and `network / wan link`. Consumers read only the store. "Check now" refreshes from the device.
+
+| Fact | Source on device | Notes |
+|---|---|---|
+| WAN-like interfaces | `network` config (proto dhcp, pppoe, static with gateway; firewall zone `wan`) and `ubus call network.interface dump` | Names are read, never assumed (`wan`, `wan2`, `wanb`, ...). A second one that already exists is used as is |
+| Free ports | `network.device` bridge ports and `/sys/class/net/*/carrier` | A DSA port in `br-lan` with no carrier is a safe candidate. One with carrier shows "in use" |
+| USB tether or modem | `/sys/class/net/*/device` driver `cdc_ether`, `rndis_host`, `ipheth`, `cdc_ncm` | Offered as proto dhcp. QMI, MBIM, ModemManager need other packages: listed as "not supported yet" |
+| Wi-Fi uplink | Out of scope v1 | |
+| mwan3 | package installed, `/etc/config/mwan3` stock or edited | Chooses card state |
+| Link health | `ubus call mwan3 status` | Per interface: online, offline, tracking, since when. Volatile |
+
+Router only: shown when the device is a router (marked, or has a `wan` interface or masquerading zone), same rule as UPnP and WireGuard.
+
+## What gets written
+
+Network (new second WAN when none exists): move chosen port out of `br-lan` into a new `wan2` interface (proto dhcp by default; user can pick pppoe or static in Expert), add to the `wan` firewall zone `network` list, set unique metrics (`wan` 10, `wan2` 20 only if unset).
+
+mwan3, section names prefixed `om_` so we own only what we wrote:
+
+- `interface`: one per WAN, trackers default `1.1.1.1`, `9.9.9.9`, `8.8.8.8` (Expert editable), IPv4. IPv6 follows the WAN family.
+- `member`: `om_<if>_m1_w<weight>` (primary or balance) and `om_<if>_m2_w<weight>` (backup).
+- `policy`: `om_failover` (primary m1, backup m2) or `om_balanced` (both m1, weights).
+- `rule`: edits `default_rule_v4` and `default_rule_v6` `use_policy` to ours. Stock `https` sticky rule kept.
+
+Then `mwan3` enable and restart through the existing service control. All edits are catalog sections through the safe change workflow.
+
+## UI
+
+- Path: **Internet > Dual WAN** tab once the task hubs land ([task-hubs](task-hubs.md) H2); until then **Network > Internet backup** next to Port forwarding. Also a "Backup internet" chip on the router card on Home when a second WAN is online or when one is offered. Both listed in docs/dev/ui.md.
+- Simple: one guided card at a time.
+  1. "Add a second internet connection". Shows what was found ("Port 4 is free", "USB phone found"). Pick one.
+  2. "How should it work?" Two choices: **Backup only** (default, recommended) or **Use both**.
+  3. Package card if `mwan3` is missing (ask, type the device name).
+  4. Review changes, apply, then a status card: each connection Online/Offline and which one is in use.
+  Plain words: "Connection 1", "Connection 2", with the port or modem name underneath. No `mwan3` words.
+- Expert adds: tracking hosts, interval, down/up counts, metric, weights, interface protocol for the new port, rule list (future: send one device out Connection 2, planned), raw status table.
+- Status card uses "Check now" which reads live from the device.
+- Empty state: no router, no free port, no tether: says what to plug in, no dead buttons.
+
+## Rollback
+
+Safe change workflow 60 s rollback. Undo restores the port to `br-lan`, removes `om_` mwan3 sections, restores the default rule policy, stops mwan3. Package stays installed (removal is a separate typed op, already in Software). A failed automatic change is not retried.
+
+## Data
+
+New store facts `network / wan candidate`, `network / wan link` (volatile). Added to [device-data.md](../device-data.md) when built. No migration if facts fit existing `device_facts` bucket shape; confirm in D2.
+
+## Slices
+
+| Id | Slice | Needs |
+|---|---|---|
+| D0 | This design + plan line | none |
+| D1 | Lab check: `mwan3` on 25.12 fw4, which packages pull in, status output | lab router, second WAN source |
+| D2 | Detect read + store + candidate API | D1 |
+| D3 | Catalog sections (mwan3 interface/member/policy/rule), guards (management path, stock-config check, unique metric), package install entry | D1 |
+| D4 | Page: Simple flow, Expert fields, status, Home chip | D2, D3 |
+| D5 | Lab UI run: failover (unplug), return, balance split, undo | lab, gate `dualWanUnlocked` closed until pass |
+
+## Lab test
+
+The lab router (LAN 192.168.2.1) reaches the main LAN through its WAN (192.168.1.214). A second WAN needs a second uplink: a spare lab LAN port cabled to the main LAN as `wan2` (DHCP) or a USB tether. The run must not use `lan4` (the uplink to the main LAN) and never touches 192.168.1.1. Failover is tested by unplugging the primary and checking `ubus call mwan3 status` plus a client ping through the router. The management address is reachable over WAN 1, so the run uses the 60 s rollback as the safety net and the device session asks before the first write.
+
+## Open
+
+- D1 result decides the fw4 story.
+- Whether USB tether detection is worth v1 without a phone in the lab: kept in design, may ship behind "found" only.

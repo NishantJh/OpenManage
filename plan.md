@@ -53,6 +53,7 @@ Words: **Built** = shipped and on. **Open** = built and on, but a lab or real-de
 | 26 | Faster routing | Built NO0-NO3. Planned NO4 (NSS/SFE) |
 | 27 | AP speed test | Built (L16 passed). Open: cabled-pair link word retest |
 | 28 | UI | Built Simple/Expert, Ctrl+K, PWA. Open NB4 leftovers (UX11, UX12, UX15) |
+| 29 | Dual WAN | Design done. Planned D1-D5 (D1 lab check first) |
 
 Retired numbers: 2, 6, 16. Code does not cite them. Section 8 is in section 12, and section 9 is in section 14.
 
@@ -77,7 +78,7 @@ Scope: preview diff, backup, apply, rollback, read-back, confirm, undo, audit. U
 
 Scope: rotate the encryption key and re-seal stored secrets. Protect the key. Procedure in [operations](docs/operations.md#protect-the-encryption-key).
 
-- Status: Built (`rotate_key.go`). SSH key rotation is planned (see §1). Startup opens one sealed row; a wrong key logs and marks health degraded. Dry run and real run report the same columns.
+- Status: Built (`rotate_key.go`). SSH key rotation is planned (see §1). Startup opens one sealed row and logs the key source (`OPENMANAGE_ENCRYPTION_KEY` or the key file); a wrong key logs and marks health degraded. Dry run and real run report the same columns. The rotation tool reads the old key from an environment variable, not the key file.
 
 ## 5. Firmware
 
@@ -240,11 +241,18 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 
 - Status: Built. Simple and Expert, Ctrl+K, PWA (NB6). Demo backend rejects unknown request fields from a schema generated from the server structs.
 - Open: NB4 leftovers (UX11, UX12, UX15). Lab row L9 (PWA on a real phone).
+- Task hubs (Flux-inspired, option B picked 2026-12-12): [design/task-hubs.md](docs/dev/design/task-hubs.md), slices H0-H6, build waits for owner go.
 - Open findings from suite runs are listed in [testing](docs/dev/testing.md).
 - Mesh wpad check compares package + upstream release, not the `-rN` revision (snapshot r7 vs stable r9 now match); a different release says "update firmware first", no dead-end button.
 - wpad swap no longer dead-ends when the installed build left the feed: rollback uses the feed's build of the same package (apk exact fetch now fails its file check so the fallback runs).
 - Simple mode: Link by Wi-Fi card (auto wpad swap) now shown under the VLAN wizard.
 - Minor findings from the 2026-12-09 lab runs: plain review text, one Activity row per change, Expert-only hints, WireGuard peer cards, mesh members done; Services S3/S5/S6, release picker grouping, VLAN and rollout leftovers open.
+
+## 29. Dual WAN
+
+Scope: second internet connection, failover (default) and load balance, via `mwan3`. Design: [design/dual-wan.md](docs/dev/design/dual-wan.md).
+
+- Status: design done 2026-12-12. Planned D1-D5. Gate `dualWanUnlocked` closed until the lab UI run passes.
 
 ## Next
 
