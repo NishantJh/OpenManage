@@ -696,6 +696,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("DELETE /api/floor-plan/image", a.deleteFloorPlanImage)
 	handle("GET /api/wifi-clients", a.listWifiClients)
 	handle("GET /api/wifi-clients/{id}/diagnosis", a.diagnoseWifiClient)
+	handle("GET /api/wifi-clients/{id}/signal", a.wifiClientSignal)
 	handle("GET /api/wifi-clients/status", a.wifiPollStatus)
 	handle("PATCH /api/wifi-clients/{id}", a.updateWifiClient)
 	handle("DELETE /api/wifi-clients", a.clearWifiClients)
