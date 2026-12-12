@@ -72,6 +72,8 @@ const extraPages = [
   ["internet-ddns", "/internet?tab=ddns"],
   ["internet-ipv6", "/internet?tab=ipv6"],
   ["local-network", "/local-network"],
+  ["local-network-dhcp", "/local-network?tab=dhcp"],
+  ["local-network-segments", "/local-network?tab=segments"],
   ["security", "/security"],
   ["health", "/health"],
   ["map-picture", "/floor-plan?tab=picture"],

@@ -181,6 +181,14 @@ export const hubTabLinks: {
     keywords: "dhcp static lease",
   },
   {
+    id: "tab-local-dhcp",
+    label: "DHCP and DNS",
+    hint: "Local network",
+    path: "/local-network?tab=dhcp",
+    keywords: "dnsmasq dhcp dns leases upstream resolvers",
+    adminOnly: true,
+  },
+  {
     id: "tab-local-segments",
     label: "Segments",
     hint: "Local network",

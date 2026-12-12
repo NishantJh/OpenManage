@@ -30,12 +30,9 @@ import PortForwardingPage from "../components/PortForwardingPage";
 import Usage from "../components/Usage";
 import Home from "../components/Home";
 import AppSettings from "../components/AppSettings";
-import {
-  HealthHubPlaceholder,
-  LocalNetworkPlaceholder,
-  MapHub,
-} from "../components/hubs/HubPlaceholders";
+import { HealthHubPlaceholder, MapHub } from "../components/hubs/HubPlaceholders";
 import InternetHub from "../components/hubs/InternetHub";
+import LocalNetworkHub from "../components/hubs/LocalNetworkHub";
 import { Button, Callout, Card, CoachMark, PageHeader } from "../components/ui";
 
 const headings: Record<PageKey, [string, string]> = {
@@ -307,10 +304,12 @@ export default function PageRouter({
           />
         )}
         {page === "localNetwork" && (
-          <LocalNetworkPlaceholder
+          <LocalNetworkHub
+            devices={devices}
             role={role}
             simple={simple}
             onAddRouter={onAddRouter}
+            onRefreshDevices={onRefreshDevices}
             fallback={<p className="muted">Loading…</p>}
           />
         )}
