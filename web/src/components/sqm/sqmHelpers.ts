@@ -72,9 +72,32 @@ export function eligibleSqmRouter(
 }
 
 export function isSqmAlreadyOn(state: SqmOfferState | null | undefined): boolean {
-  if (!state?.plan?.items?.length) return false;
+  if (!state) return false;
+  // A queue on the wrong interface is not working; offer the repair instead of hiding the card.
+  if (sqmStaleInterface(state)) return false;
+  // The stored queue rates are the live truth; the plan items are absent when no speed test
+  // has run yet, so they alone would miss an already-on queue.
+  if ((state.current_down_kbps ?? 0) > 0) return true;
+  if (!state.plan?.items?.length) return false;
   // The queue section may be named (sqm.eth1) or anonymous (sqm.@queue[0]).
   return state.plan.items.some((it) => /^sqm\..+\.enabled$/.test(it.key) && it.before === "1");
+}
+
+// sqmStaleInterface returns the existing queue interface when it differs from the real WAN,
+// so the offer is a repair, not a first turn-on. A section that does not exist yet has an
+// empty before and is not stale.
+export function sqmStaleInterface(
+  state: SqmOfferState | null | undefined,
+): { before: string; after: string } | null {
+  const items = state?.plan?.items;
+  if (!items?.length) return null;
+  const iface = items.find((it) => /^sqm\..+\.interface$/.test(it.key));
+  if (!iface || !iface.before || iface.before === iface.after) return null;
+  return { before: iface.before, after: iface.after };
+}
+
+export function sqmOfferNeedsFix(state: SqmOfferState | null | undefined): boolean {
+  return sqmStaleInterface(state) !== null;
 }
 
 export function shouldShowSqmOffer({
@@ -102,7 +125,7 @@ export function shouldShowSqmOffer({
   if (!state || !state.enabled) return false;
   if (!force && (dismissed || state.not_now)) return false;
   if (!hasWanUp(router.id, networkState, state)) return false;
-  if (isSqmAlreadyOn(state)) return false;
+  // An already-on queue still shows the card, with a link to the tuner instead of "Turn on".
   return true;
 }
 
@@ -140,8 +163,10 @@ export function sqmVerdict(before?: SqmSpeedTest | null, after?: SqmSpeedTest | 
 }
 
 // True when the quiet-versus-busy test already scored A: smooth internet has nothing to fix.
+// A test taken while SQM was on read the capped rate, so it cannot say the line is already
+// smooth.
 export function isAlreadySmooth(speed?: SqmSpeedTest | null): boolean {
-  if (!speed || speed.metered) return false;
+  if (!speed || speed.metered || speed.shaped) return false;
   return latencyGrade(speed.idle_ms, speed.loaded_ms).letter === "A";
 }
 

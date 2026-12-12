@@ -509,14 +509,14 @@ try {
   const sheet = mocked.locator(".fp-sheet"), sheetHandle = sheet.getByRole("button", { name: /8 devices/ });
   await sheetHandle.waitFor();
   await sheetHandle.click();
-  await sheet.getByRole("tab", { name: /Devices/ }).waitFor();
+  await sheet.getByRole("radio", { name: /Devices/ }).waitFor();
   const sheetBox = await sheet.boundingBox(), navBox = await mocked.locator(".mobile-nav").boundingBox();
   assert.ok(sheetBox.y + sheetBox.height <= navBox.y + 1, "the sheet clears the page switcher");
   assert.ok(await noSideScroll(), "no sideways scroll with the sheet open");
-  await sheet.getByRole("tab", { name: "Roaming" }).click();
+  await sheet.getByRole("radio", { name: /Roaming/ }).click();
   await sheet.getByText("No roaming yet. Moves between access points appear here.").waitFor();
   await sheetHandle.click();
-  await sheet.getByRole("tab", { name: /Devices/ }).waitFor({ state: "hidden" });
+  await sheet.getByRole("radio", { name: /Devices/ }).waitFor({ state: "hidden" });
   console.log("PASS: phone map uses a bottom sheet for devices");
   const plan = mocked.locator("svg.fp-svg"), before = await plan.getAttribute("viewBox"), svgBox = await plan.boundingBox();
   const at = (fx, fy) => ({ clientX: svgBox.x + svgBox.width * fx, clientY: svgBox.y + svgBox.height * fy });
@@ -600,10 +600,28 @@ try {
   await mocked.emulateMedia({ reducedMotion: "reduce" });
   const firstRoom = mocked.locator("rect.fp-room").first();
   await firstRoom.focus();
-  const started = Date.now();
   await mocked.keyboard.press("Enter");
+  // Reduced motion must land at the destination at once. Check within 150 ms, well before the
+  // 600 ms animation could finish, that the viewBox is already stable and not the home box.
+  // Waiting for the button first is not enough: on a loaded runner that wait can outlast the
+  // animation, so a check made after it would pass even when reduced motion was ignored.
+  const landedBox = await mocked.evaluate(async (home) => {
+    const box = () => document.querySelector("svg.fp-svg")?.getAttribute("viewBox");
+    const start = performance.now();
+    let last = box(), still = 0;
+    while (performance.now() - start < 150) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const now = box();
+      if (now === last) still++;
+      else { still = 0; last = now; }
+      if (still >= 3 && now !== home) return now;
+    }
+    return box();
+  }, homeBox);
+  assert.notEqual(landedBox, homeBox, "reduced motion lands at the room at once");
   await mocked.getByRole("button", { name: /Whole home/ }).waitFor();
-  assert.ok(Date.now() - started < 500, "reduced motion lands without the 600 ms camera animation");
+  await mocked.waitForTimeout(900);
+  assert.equal(await planSvg.getAttribute("viewBox"), landedBox, "reduced motion lands without the 600 ms camera animation");
   assert.equal(await mocked.evaluate(() => document.activeElement?.tagName), "rect", "focus stays on the room");
   await mocked.keyboard.press("Escape");
   await mocked.locator(".fp-crumb").waitFor({ state: "detached" });

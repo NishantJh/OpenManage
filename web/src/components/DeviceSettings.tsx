@@ -448,7 +448,9 @@ export default function DeviceSettings({
   const rawPageFields = current ? fieldsForPage(current.key, settings, current.fields) : [];
   const pageFields = filterFieldsForFocus(focus, rawPageFields, settings);
   const pageSections =
-    focus === "ipv6"
+    // The IPv6 tab and the Connection tab are field-only: generic Networks, Ports and
+    // bridges, and zone cards would put LAN and bridge editors under Internet.
+    focus === "ipv6" || focus === "wan"
       ? []
       : allCatalogSections.filter(
           (s) =>

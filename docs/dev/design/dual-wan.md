@@ -7,7 +7,7 @@ Plan for a second internet connection on a router: failover (default) or load ba
 - OpenWrt `mwan3` package (openwrt/packages `net/mwan3`, 2.12.x) and its default `/etc/config/mwan3`. The wiki page "mwan3" and forum threads give the same practice: one `interface` section per WAN with `track_ip` entries, `member` (metric + weight), `policy`, then a `rule` that uses the policy.
 - Practice we follow: three or more `track_ip` hosts, `reliability` of 2, so one lost ping never marks a link down. `interval 5`, `down 3`, `up 3`, `count 1`, `timeout 2`. Each WAN interface has its own unique `network` metric. The default rule points at one policy. Sticky `https` rule stays so TLS sessions keep one exit while balancing.
 - Known trap from the forum: failover that only works when the cable is unplugged means `track_ip` is unset or unreachable through that link. We always set trackers and read back the status.
-- Verify on the lab (not from memory): on 25.12 with fw4, `mwan3` still depends on `iptables` + `ipset` (Makefile 2.12.5). Whether it needs `iptables-nft` or has an nftables build is a lab check (D1). If it does not work on fw4, the feature stays gated on that firmware family and says so.
+- D1 (Docker lab, OpenWrt 25.12.6 fw4, 2026-12-12): works. `apk add mwan3` gives mwan3 2.12.0-r3 and about 159 packages (13.5 MiB), backend `iptables-nft` next to fw4. Failover, return and 50/50 balance passed. A `CONNMARK is not supported` warning prints on install and status but the rules work. Not yet proven: real hardware (flow offload), IPv6, DHCP wan2, DSA port move.
 
 ## Rules
 
@@ -39,12 +39,13 @@ Router only: shown when the device is a router (marked, or has a `wan` interface
 
 Network (new second WAN when none exists): move chosen port out of `br-lan` into a new `wan2` interface (proto dhcp by default; user can pick pppoe or static in Expert), add to the `wan` firewall zone `network` list, set unique metrics (`wan` 10, `wan2` 20 only if unset).
 
-mwan3, section names prefixed `om_` so we own only what we wrote:
+mwan3. Member, policy and rule sections are prefixed `om_`. Interface sections must be named exactly like the netifd interface (`wan`, `wan2`); an `om_` name leaves mwan3 "disabled". So we mark our interface sections with `option om_managed '1'`:
 
 - `interface`: one per WAN, trackers default `1.1.1.1`, `9.9.9.9`, `8.8.8.8` (Expert editable), IPv4. IPv6 follows the WAN family.
 - `member`: `om_<if>_m1_w<weight>` (primary or balance) and `om_<if>_m2_w<weight>` (backup).
 - `policy`: `om_failover` (primary m1, backup m2) or `om_balanced` (both m1, weights).
-- `rule`: edits `default_rule_v4` and `default_rule_v6` `use_policy` to ours. Stock `https` sticky rule kept.
+- `rule`: repoint `default_rule_v4` and the stock sticky `https` rule to our policy. IPv6 rule untouched in v1. Stock policies and members that point at removed interfaces are removed on our first write only if the file is the stock file, so no `unreachable` leftovers.
+- After a port is relinked, `network reload` is needed; the apply step runs it.
 
 Then `mwan3` enable and restart through the existing service control. All edits are catalog sections through the safe change workflow.
 
@@ -74,7 +75,7 @@ New store facts `network / wan candidate`, `network / wan link` (volatile). Adde
 | Id | Slice | Needs |
 |---|---|---|
 | D0 | This design + plan line | none |
-| D1 | Lab check: `mwan3` on 25.12 fw4, which packages pull in, status output | lab router, second WAN source |
+| D1 | Lab check: `mwan3` on 25.12 fw4 | Done in Docker; real hardware row left for D5 |
 | D2 | Detect read + store + candidate API | D1 |
 | D3 | Catalog sections (mwan3 interface/member/policy/rule), guards (management path, stock-config check, unique metric), package install entry | D1 |
 | D4 | Page: Simple flow, Expert fields, status, Home chip | D2, D3 |
@@ -82,7 +83,7 @@ New store facts `network / wan candidate`, `network / wan link` (volatile). Adde
 
 ## Lab test
 
-The lab router (LAN 192.168.2.1) reaches the main LAN through its WAN (192.168.1.214). A second WAN needs a second uplink: a spare lab LAN port cabled to the main LAN as `wan2` (DHCP) or a USB tether. The run must not use `lan4` (the uplink to the main LAN) and never touches 192.168.1.1. Failover is tested by unplugging the primary and checking `ubus call mwan3 status` plus a client ping through the router. The management address is reachable over WAN 1, so the run uses the 60 s rollback as the safety net and the device session asks before the first write.
+Virtual lab only (owner has no second device): Docker OpenWrt rootfs with two uplink networks, static proto (no DHCP in Docker). Failover = `docker network disconnect` of the primary. Hardware items stay open. For a real device: the lab router (LAN 192.168.2.1) reaches the main LAN through its WAN (192.168.1.214). A second WAN needs a second uplink: a spare lab LAN port cabled to the main LAN as `wan2` (DHCP) or a USB tether. The run must not use `lan4` (the uplink to the main LAN) and never touches 192.168.1.1. Failover is tested by unplugging the primary and checking `ubus call mwan3 status` plus a client ping through the router. The management address is reachable over WAN 1, so the run uses the 60 s rollback as the safety net and the device session asks before the first write.
 
 ## Open
 

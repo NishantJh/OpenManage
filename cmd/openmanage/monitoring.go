@@ -264,6 +264,7 @@ func (a *app) monitorLoop(ctx context.Context) {
 			}
 			if lastSQMTuner.IsZero() || time.Since(lastSQMTuner) >= time.Hour {
 				a.runDueSQMTests(ctx)
+				a.runDueSQMNight(ctx)
 				lastSQMTuner = time.Now()
 			}
 			a.runDueMonitoringChecks(ctx)

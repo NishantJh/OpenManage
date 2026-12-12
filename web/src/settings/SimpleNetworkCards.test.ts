@@ -23,6 +23,20 @@ describe("simple network cards", () => {
     expect(findWanSection(settings({ lan: "static", wan: "dhcp", wan6: "dhcpv6" }))).toBe("wan");
     expect(findWanSection(settings({ lan: "static", loopback: "static" }))).toBeNull();
   });
+  it("finds a WAN whose name is not wan from the firewall zone", () => {
+    const s = settings({ lan: "static", uplink: "dhcp" });
+    s.packages.firewall = {
+      version: "1",
+      sections: [
+        {
+          name: "wan",
+          type: "zone",
+          options: [{ name: "network", value: "uplink", secret: false }],
+        },
+      ],
+    } as unknown as DeviceSettings["packages"][string];
+    expect(findWanSection(s)).toBe("uplink");
+  });
   it("finds the local network", () => {
     expect(findLanSection(settings({ loopback: "static", lan: "static" }))).toBe("lan");
     expect(findLanSection(settings({ loopback: "static", home: "static" }))).toBe("home");

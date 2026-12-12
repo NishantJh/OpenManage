@@ -100,6 +100,10 @@ The network state is one short-lived snapshot that pages share. It is read-only 
 - `PUT /api/devices/{id}/sqm/tuner`: body `{"mode": "ask"|"auto", "scheduled_tests": bool, "acknowledge_disconnect": bool}`. Ask is the default. Auto needs the acknowledgement and is audited. Admin.
 - `POST /api/devices/{id}/sqm/tuner/run`: reads the device live, then runs the tuner once. Ask returns the suggestion. Auto applies it through the settings batch unless the device is busy. Admin.
 - `POST /api/devices/{id}/sqm/tuner/apply`: body `{"download_kbps", "upload_kbps", "acknowledge_disconnect": true}`. The rate is clamped to 50 to 95 percent of the suggestion. Admin.
+- `GET /api/devices/{id}/sqm/night`: night tune settings, running flag, last 10 runs and the current suggestion. Admin.
+- `PUT /api/devices/{id}/sqm/night`: body `{"night_tune": bool, "night_hour": 0-23, "night_tz": "Area/City", "acknowledge_disconnect": bool}`. Night tune needs tuner Auto and the acknowledgement. Admin.
+- `POST /api/devices/{id}/sqm/night/run`: body `{"acknowledge_disconnect": true}`. Find best settings: pauses SQM, measures, tries rates, puts the old values back, stores a suggestion. Returns 202; poll GET. Admin.
+- `POST /api/devices/{id}/sqm/night/apply`: body `{"run_id", "acknowledge_disconnect": true}`. Sets the suggested rates if the rates did not change since the run. Admin.
 - `GET /api/network/mesh`: stored mesh readiness from device packages (`wpad-mesh-*`), radios, bridge STP flags and signal readings, with `link_health` (`ok`, `weak`, `down`, `unknown`). Read-only. Any signed-in role.
 - `POST /api/network/mesh/precheck`: body `{"device_ids": [...]}`. One read-only `iw scan` per access point. Ingests neighbour APs and returns the mesh view. Admin.
 - `POST /api/network/mesh/preview`: the plan for a mesh apply (band, channel, mesh ID, nodes, blockers, warnings, 300-second rollback window). No key is generated and nothing is written. Admin.

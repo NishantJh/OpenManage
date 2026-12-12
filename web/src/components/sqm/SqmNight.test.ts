@@ -1,0 +1,56 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { SqmNightRun } from "../../types";
+import { NightResult, nightStatusLabel } from "./SqmNightPanel";
+
+const run: SqmNightRun = {
+  id: 1,
+  trigger: "manual",
+  status: "suggested",
+  started_at: "2026-12-12T03:00:00Z",
+  finished_at: "2026-12-12T03:10:00Z",
+  prior_down_kbps: 50000,
+  prior_up_kbps: 10000,
+  base_down_mbps: 200,
+  base_up_mbps: 40,
+  base_bloat_ms: 140,
+  chosen_down_kbps: 180000,
+  chosen_up_kbps: 36000,
+  candidates: [
+    {
+      fraction: 0.95,
+      down_kbps: 190000,
+      up_kbps: 38000,
+      down_mbps: 190,
+      idle_ms: 10,
+      loaded_ms: 70,
+      bloat_ms: 60,
+    },
+    {
+      fraction: 0.9,
+      down_kbps: 180000,
+      up_kbps: 36000,
+      down_mbps: 180,
+      idle_ms: 10,
+      loaded_ms: 16,
+      bloat_ms: 6,
+    },
+  ],
+  note: "",
+};
+
+describe("night tune result", () => {
+  it("shows the real line speed, each tried rate and the best one", () => {
+    const html = renderToStaticMarkup(createElement(NightResult, { run }));
+    expect(html).toContain("200 / 40 Mbit/s");
+    expect(html).toContain("+60 ms lag under load");
+    expect(html).toContain("180 Mbit/s down");
+    expect(html).toContain("best");
+  });
+  it("names every status in plain words", () => {
+    expect(nightStatusLabel("restore_failed")).toMatch(/not restored/);
+    expect(nightStatusLabel("failed")).toMatch(/restored/);
+    expect(nightStatusLabel("kept")).toBe("Best limits kept");
+  });
+});
