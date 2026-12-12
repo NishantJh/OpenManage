@@ -159,6 +159,8 @@ type speedTestResult struct {
 	Metered  bool      `json:"metered"`
 	TestedAt time.Time `json:"tested_at"`
 	Varies   bool      `json:"varies"`
+	// Shaped is true when SQM was on for the test, so the result reads the capped rate.
+	Shaped bool `json:"shaped"`
 }
 
 type speedTestHost struct {
@@ -698,7 +700,7 @@ func (a *app) loadSQMState(ctx context.Context, deviceID string) (sqmOfferState,
 		s := speedTestResult{
 			DownMbps: parseFloat(raw["down_mbps"]), UpMbps: parseFloat(raw["up_mbps"]),
 			IdleMs: atoi(raw["idle_ms"]), LoadedMs: atoi(raw["loaded_ms"]), Host: raw["host"],
-			Metered: raw["metered"] == "true", Varies: raw["varies"] == "true",
+			Metered: raw["metered"] == "true", Varies: raw["varies"] == "true", Shaped: raw["shaped"] == "true",
 		}
 		if t, err := time.Parse(time.RFC3339, raw["tested_at"]); err == nil {
 			s.TestedAt = t
@@ -880,6 +882,10 @@ func (a *app) runSQMSpeedTest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "the speed test did not finish: "+err.Error())
 		return
 	}
+	// SQM on means the test read the capped rate; mark it so nothing sets rates from it.
+	if before, err := a.loadSQMState(r.Context(), deviceID); err == nil && before.CurrentDownKbps > 0 {
+		res.Shaped = true
+	}
 	a.storeSpeedLatest(r.Context(), deviceID, res)
 	state, err := a.loadSQMState(r.Context(), deviceID)
 	if err != nil {
@@ -897,7 +903,7 @@ func (a *app) storeSpeedLatest(ctx context.Context, deviceID string, res speedTe
 			"down_mbps": strconv.FormatFloat(res.DownMbps, 'f', 2, 64),
 			"up_mbps":   strconv.FormatFloat(res.UpMbps, 'f', 2, 64),
 			"idle_ms":   strconv.Itoa(res.IdleMs), "loaded_ms": strconv.Itoa(res.LoadedMs),
-			"host": res.Host, "metered": strconv.FormatBool(res.Metered), "varies": strconv.FormatBool(res.Varies),
+			"host": res.Host, "metered": strconv.FormatBool(res.Metered), "varies": strconv.FormatBool(res.Varies), "shaped": strconv.FormatBool(res.Shaped),
 			"tested_at": res.TestedAt.Format(time.RFC3339),
 		},
 	})

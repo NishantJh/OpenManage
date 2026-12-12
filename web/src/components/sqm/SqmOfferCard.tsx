@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { Gauge } from "lucide-react";
 import type { Device, NetworkState, Role, SqmOfferState } from "../../types";
-import { Button, Callout, Card, Disclosure } from "../ui";
+import { Button, Callout, Card, Disclosure, RefreshButton } from "../ui";
 import SqmOfferFlow from "./SqmOfferFlow";
 import {
   SQM_OFFER_COPY,
   eligibleSqmRouter,
   fetchSqmGate,
   fetchSqmState,
+  postSqmCheck,
   postSqmNotNow,
   shouldShowSqmOffer,
+  sqmStaleInterface,
 } from "./sqmHelpers";
 
 export type SqmOfferCardProps = {
@@ -43,6 +45,7 @@ export default function SqmOfferCard({
   const [dismissed, setDismissed] = useState(false);
   const [notNowBusy, setNotNowBusy] = useState(false);
   const [notNowError, setNotNowError] = useState("");
+  const [checkError, setCheckError] = useState("");
   const [explainOpen, setExplainOpen] = useState(initialExplainOpen);
   const [flowOpen, setFlowOpen] = useState(false);
 
@@ -91,6 +94,20 @@ export default function SqmOfferCard({
 
   if (!visible || !router || !state) return null;
 
+  const stale = sqmStaleInterface(state);
+
+  async function checkAgain() {
+    if (!router) return;
+    setCheckError("");
+    try {
+      const next = await postSqmCheck(router.id);
+      setState(next);
+    } catch (e) {
+      setCheckError(e instanceof Error ? e.message : "Could not check router queue status");
+      throw e;
+    }
+  }
+
   async function handleNotNow() {
     if (!router) return;
     setNotNowBusy(true);
@@ -116,14 +133,22 @@ export default function SqmOfferCard({
         tone="violet"
         title={SQM_OFFER_COPY.title}
         subtitle={`Router · ${router.name}`}
+        action={<RefreshButton label="Check again" onRefresh={() => checkAgain()} />}
       >
         <p className="sqm-offer-copy">{SQM_OFFER_COPY.body}</p>
 
+        {stale && (
+          <Callout tone="warn">
+            The existing smart queue is set to <code>{stale.before}</code>, which is not your
+            internet interface. Fixing it changes it to <code>{stale.after}</code>.
+          </Callout>
+        )}
+        {checkError && <Callout tone="error">{checkError}</Callout>}
         {notNowError && <Callout tone="error">{notNowError}</Callout>}
 
         <div className="sqm-offer-actions">
           <Button variant="primary" onClick={() => setFlowOpen(true)}>
-            {SQM_OFFER_COPY.turnOnLabel}
+            {stale ? "Fix" : SQM_OFFER_COPY.turnOnLabel}
           </Button>
           {variant !== "settings" && (
             <Button

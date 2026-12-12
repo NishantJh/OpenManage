@@ -50,9 +50,11 @@ function useUrlTab(valid: readonly string[], fallback: string, sectionKey: strin
 
 export function InternetPlaceholder({
   devices,
+  role,
   onAddRouter,
 }: {
   devices: Device[];
+  role: Role;
   onAddRouter?: () => void;
 }) {
   const netCtx = useOptionalNetworkState();
@@ -66,7 +68,9 @@ export function InternetPlaceholder({
             Your main router is not managed by OpenManage. Internet settings stay read-only in
             access-point-only mode.
           </span>
-          {onAddRouter && (
+          {/* Adding a router runs bootstrap_device, which is admin-only. Do not offer the
+              wizard to a read-only user who cannot finish it. */}
+          {onAddRouter && role === "admin" && (
             <Button variant="secondary" size="sm" onClick={onAddRouter}>
               Add OpenWrt router
             </Button>
@@ -80,8 +84,8 @@ export function InternetPlaceholder({
     <div className="ui-page-stack">
       <Callout tone="info" icon={<Globe size={15} />}>
         <span>
-          Internet settings (WAN connection, smart queue, Dynamic DNS and IPv6) are moving here.
-          For now, edit them in your router&apos;s Settings page.
+          Internet settings (WAN connection, smart queue, Dynamic DNS and IPv6) are moving here. For
+          now, edit them in your router&apos;s Settings page.
         </span>
         <Button variant="secondary" size="sm" onClick={() => navigate(target)}>
           {router ? "Open " + router.name + " settings" : "Open device settings"}

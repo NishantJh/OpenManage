@@ -157,3 +157,11 @@ func TestTunerDoesNotLowerOnCumulativeDrops(t *testing.T) {
 		t.Fatalf("drops alone must not cut the rate: %+v", got)
 	}
 }
+
+func TestBuildSQMTunerSuggestionFarBelowLine(t *testing.T) {
+	// 20 Mbit/s set on a measured 200 Mbit/s line: raise to 90% of it, no history needed.
+	got := buildSQMTunerSuggestion(nil, tcStats{}, 20000, 200000)
+	if got.Action != "raise" || got.RecommendedKbps != 180000 {
+		t.Fatalf("suggestion = %+v", got)
+	}
+}

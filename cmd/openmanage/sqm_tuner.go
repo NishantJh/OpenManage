@@ -53,6 +53,9 @@ func buildSQMTunerSuggestion(history []speedTestResult, stats tcStats, currentKb
 	out := sqmTunerSuggestion{CurrentKbps: currentKbps}
 	if bestKbps <= 0 {
 		out.Reason = "Run a speed test first: the tuner needs a measured speed."
+		if currentKbps > 0 {
+			out.Reason = "Tests taken while smart queue is on read the capped rate. Use Find best settings: it pauses smart queue to measure the real line."
+		}
 		return out
 	}
 	out.MinKbps = int(float64(bestKbps) * sqmTunerMinRatio)
@@ -61,6 +64,19 @@ func buildSQMTunerSuggestion(history []speedTestResult, stats tcStats, currentKb
 	if currentKbps <= 0 {
 		out.Reason = "SQM is not set up yet; use the offer first."
 		return out
+	}
+	// A limit far under the real line speed is the bug this tuner exists to undo: raise to
+	// 90% of the best measured (SQM-off) speed.
+	if currentKbps < out.MinKbps {
+		next := int(float64(bestKbps) * 0.90)
+		if next > out.MaxKbps {
+			next = out.MaxKbps
+		}
+		if next > currentKbps {
+			out.Action, out.RecommendedKbps = "raise", next
+			out.Reason = "The limit is far below your measured line speed, so most of your internet is unused."
+			return out
+		}
 	}
 	// Lowering: two loaded tests at least 30 ms over idle. The tc drop and overlimit
 	// counters are cumulative and a healthy cake queue always has both, so they are no
@@ -109,6 +125,25 @@ func buildSQMTunerSuggestion(history []speedTestResult, stats tcStats, currentKb
 	return out
 }
 
+// bestMeasuredKbps is the fastest download measured with SQM off. A test taken while SQM
+// shaped the line reads the capped rate, so it is never the line speed.
+func bestMeasuredKbps(history []speedTestResult, latest *speedTestResult) int {
+	best := 0
+	all := append([]speedTestResult{}, history...)
+	if latest != nil {
+		all = append(all, *latest)
+	}
+	for _, s := range all {
+		if s.Shaped {
+			continue
+		}
+		if k := int(s.DownMbps * 1000); k > best {
+			best = k
+		}
+	}
+	return best
+}
+
 // sqmTunerDue decides whether a scheduled speed test may run: opt-in, not metered, WAN
 // idle for five minutes, off-peak (02:00-05:00 UTC), and at least six hours since the last.
 func sqmTunerDue(lastTest, now time.Time, wanIdle, metered bool) bool {
@@ -154,7 +189,7 @@ func (a *app) loadSpeedHistory(ctx context.Context, deviceID string) ([]speedTes
 		res := speedTestResult{
 			DownMbps: parseFloat(f["down_mbps"]), UpMbps: parseFloat(f["up_mbps"]),
 			IdleMs: atoi(f["idle_ms"]), LoadedMs: atoi(f["loaded_ms"]), Host: f["host"],
-			Metered: f["metered"] == "true",
+			Metered: f["metered"] == "true", Shaped: f["shaped"] == "true",
 		}
 		if t, err := time.Parse(time.RFC3339, f["tested_at"]); err == nil {
 			res.TestedAt = t
@@ -176,7 +211,7 @@ func (a *app) storeSpeedHistory(ctx context.Context, deviceID string, res speedT
 			"down_mbps": strconv.FormatFloat(res.DownMbps, 'f', 2, 64),
 			"up_mbps":   strconv.FormatFloat(res.UpMbps, 'f', 2, 64),
 			"idle_ms":   strconv.Itoa(res.IdleMs), "loaded_ms": strconv.Itoa(res.LoadedMs),
-			"host": res.Host, "metered": strconv.FormatBool(res.Metered),
+			"host": res.Host, "metered": strconv.FormatBool(res.Metered), "shaped": strconv.FormatBool(res.Shaped),
 			"tested_at": res.TestedAt.Format(time.RFC3339),
 		},
 	}, true)
@@ -218,15 +253,7 @@ func (a *app) getSQMTuner(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read the speed history")
 		return
 	}
-	best := 0
-	for _, s := range history {
-		if int(s.DownMbps*1000) > best {
-			best = int(s.DownMbps * 1000)
-		}
-	}
-	if state.Speed != nil && int(state.Speed.DownMbps*1000) > best {
-		best = int(state.Speed.DownMbps * 1000)
-	}
+	best := bestMeasuredKbps(history, state.Speed)
 	down := state.CurrentDownKbps
 	suggestion := buildSQMTunerSuggestion(history, state.Stats, down, best)
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -269,7 +296,7 @@ func (a *app) putSQMTuner(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(r.Context())
 	if _, err = tx.Exec(r.Context(), `INSERT INTO sqm_tuner_settings(device_id,mode,scheduled_tests,updated_by,updated_at)
 		VALUES($1,$2,$3,$4,NOW()) ON CONFLICT (device_id) DO UPDATE SET mode=EXCLUDED.mode,
-		scheduled_tests=EXCLUDED.scheduled_tests, updated_by=EXCLUDED.updated_by, updated_at=NOW()`,
+		scheduled_tests=EXCLUDED.scheduled_tests, night_tune=sqm_tuner_settings.night_tune AND EXCLUDED.mode='auto', updated_by=EXCLUDED.updated_by, updated_at=NOW()`,
 		deviceID, in.Mode, in.ScheduledTests, user.ID); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the tuner settings")
 		return
@@ -288,27 +315,55 @@ func (a *app) putSQMTuner(w http.ResponseWriter, r *http.Request) {
 
 // applySQMRate applies a two-item rate change through the normal settings batch.
 func (a *app) applySQMRate(ctx context.Context, deviceID, userID string, downKbps, upKbps int) (string, string, error) {
+	return a.setSQMQueue(ctx, deviceID, userID, nil, downKbps, upKbps)
+}
+
+// setSQMQueue changes the enabled flag (when enabled is not nil) and the rates of the
+// device's own queue section, named or anonymous, as one normal settings batch (audited,
+// read back, rolled back on loss of contact). Values already set are left alone.
+func (a *app) setSQMQueue(ctx context.Context, deviceID, userID string, enabled *bool, downKbps, upKbps int) (string, string, error) {
 	_, cfg, err := readDeviceUCIExport(ctx, a, deviceID)
 	if err != nil {
 		return "", "", err
+	}
+	section, found := sqmQueueSection(cfg)
+	if !found {
+		return "", "", errSQMRateUnavailable
 	}
 	key, err := encryptionKey()
 	if err != nil {
 		return "", "", err
 	}
+	type want struct{ option, label, value string }
+	var wants []want
+	if enabled != nil {
+		v := "0"
+		if *enabled {
+			v = "1"
+		}
+		wants = append(wants, want{"enabled", "Smart queue on", v})
+	}
+	if downKbps > 0 {
+		wants = append(wants, want{"download", "Download speed", strconv.Itoa(downKbps)})
+	}
+	if upKbps > 0 {
+		wants = append(wants, want{"upload", "Upload speed", strconv.Itoa(upKbps)})
+	}
 	items := []configBatchItem{}
-	for _, it := range []struct {
-		key, label, value string
-	}{
-		{"sqm.@queue[0].download", "Download speed", strconv.Itoa(downKbps)},
-		{"sqm.@queue[0].upload", "Upload speed", strconv.Itoa(upKbps)},
-	} {
-		f, ok := settingsField(it.key)
+	for _, w := range wants {
+		k := "sqm." + section + "." + w.option
+		if cfg[k] == w.value {
+			continue
+		}
+		f, ok := settingsField(k)
 		if !ok || !batchEditableField(f) {
 			return "", "", errSQMRateUnavailable
 		}
-		items = append(items, configBatchItem{Setting: f.Key, Label: it.label, OldValue: cfg[it.key], NewValue: it.value,
-			UnlockExisting: requiresExistingValueUnlock(f, cfg[it.key])})
+		items = append(items, configBatchItem{Setting: f.Key, Label: w.label, OldValue: cfg[k], NewValue: w.value,
+			UnlockExisting: requiresExistingValueUnlock(f, cfg[k])})
+	}
+	if len(items) == 0 {
+		return "applied", "Nothing to change.", nil
 	}
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
@@ -368,12 +423,7 @@ func (a *app) runSQMTuner(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read the speed history")
 		return
 	}
-	best := 0
-	for _, s := range history {
-		if int(s.DownMbps*1000) > best {
-			best = int(s.DownMbps * 1000)
-		}
-	}
+	best := bestMeasuredKbps(history, nil)
 	currentDown, currentUp := state.CurrentDownKbps, state.CurrentUpKbps
 	suggestion := buildSQMTunerSuggestion(history, state.Stats, currentDown, best)
 	if settings.Mode != sqmTunerAuto || suggestion.Action == "" {
@@ -427,12 +477,7 @@ func (a *app) applySQMTuner(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not read the speed history")
 		return
 	}
-	best := 0
-	for _, s := range history {
-		if int(s.DownMbps*1000) > best {
-			best = int(s.DownMbps * 1000)
-		}
-	}
+	best := bestMeasuredKbps(history, nil)
 	currentDown, currentUp := state.CurrentDownKbps, state.CurrentUpKbps
 	suggestion := buildSQMTunerSuggestion(history, state.Stats, currentDown, best)
 	if suggestion.MaxKbps <= 0 {

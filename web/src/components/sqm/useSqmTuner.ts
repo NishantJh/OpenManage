@@ -203,11 +203,14 @@ export function useSqmTuner({
         // the parent settings must show that fresh read, not the page's older copy.
         await load();
         onApplied?.();
+        const measured = res.suggestion.max_kbps > 0;
         setNotice({
-          tone: "info",
+          tone: measured ? "info" : "warn",
           text: hasActionableSuggestion(res.suggestion)
             ? "Checked: a speed limit adjustment is ready to review."
-            : "Checked: your current limit matches your recent speed tests.",
+            : measured
+              ? "Checked: your current limit matches your recent speed tests."
+              : "Checked: no speed has been measured with smart queue off yet, so there is nothing to compare. Use Find best settings.",
         });
       }
     } catch (e) {
