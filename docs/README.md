@@ -20,6 +20,7 @@ Start with the [README](../README.md).
 | [Smart queue](features/smart-queue.md) | Queue settings |
 | [DFS channels](features/dfs-channels.md) | DFS channel use by country |
 | [AP speed test](features/ap-speed-test.md) | Access point to access point throughput |
+| [Status light](features/status-light.md) | Show the network state on a device light |
 | [Guest Wi-Fi](features/guest-wifi.md) | QR codes, shared guest network, temporary keys |
 | [VLANs](features/vlans.md) | VLAN plans and path tests |
 | [IoT VLAN and Home Assistant](features/iot-vlan-home-assistant.md) | IoT network preset |

@@ -11,7 +11,7 @@ For contributors and coding agents. Users start at [docs/README.md](../README.md
 | [release.md](release.md) | Tagging a release, images, Windows builds |
 | [design/](design/) | One design doc per topic: rules, how it works, open work |
 
-Design docs: [settings](design/settings.md) (incl. LuCI parity table), [wifi](design/wifi.md), [map](design/map.md), [dfs](design/dfs.md), [firmware](design/firmware.md), [vlans](design/vlans.md), [addresses](design/addresses.md), [bandwidth](design/bandwidth.md), [offload](design/offload.md), [connections](design/connections.md), [one-button-setup](design/one-button-setup.md), [ap-only-mode](design/ap-only-mode.md), [guest-wifi](design/guest-wifi.md), [wireguard](design/wireguard.md), [guided-care](design/guided-care.md), [ap-speed-test](design/ap-speed-test.md), [windows-app](design/windows-app.md), [task-hubs](design/task-hubs.md).
+Design docs: [settings](design/settings.md) (incl. LuCI parity table), [wifi](design/wifi.md), [map](design/map.md), [dfs](design/dfs.md), [firmware](design/firmware.md), [vlans](design/vlans.md), [addresses](design/addresses.md), [bandwidth](design/bandwidth.md), [offload](design/offload.md), [connections](design/connections.md), [one-button-setup](design/one-button-setup.md), [ap-only-mode](design/ap-only-mode.md), [guest-wifi](design/guest-wifi.md), [wireguard](design/wireguard.md), [guided-care](design/guided-care.md), [ap-speed-test](design/ap-speed-test.md), [windows-app](design/windows-app.md), [task-hubs](design/task-hubs.md), [led-status](design/led-status.md).
 
 Other inputs read by code: `docs/api.md` (route test), `docs/radius.md` step 3 (lab script), `docs/mockups/` (layout guard), `docs/tests/fixtures/` (Go tests).
 

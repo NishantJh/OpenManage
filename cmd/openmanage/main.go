@@ -521,6 +521,11 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	if routerSetupUnlocked {
 		handle("POST /api/devices/{id}/router-setup-probe", a.routerSetupProbeHandler)
 	}
+	if ledStatusUnlocked {
+		handle("GET /api/devices/{id}/led-status", a.getLEDStatus)
+		handle("PUT /api/devices/{id}/led-status", a.putLEDStatus)
+		handleLong("POST /api/devices/{id}/led-status/try", 45*time.Second, a.tryLEDStatus)
+	}
 	if apSpeedUnlocked {
 		handle("GET /api/devices/{id}/ap-speed", a.getAPSpeed)
 		handleLong("POST /api/devices/{id}/ap-speed/install", packageJobTimeout, a.installAPSpeed)

@@ -24,19 +24,26 @@ const (
 	switchNone     = "none"
 )
 
-// boardFactsOperation prints /etc/board.json and one line per LED (name|trigger|brightness).
+// boardFactsOperation prints /etc/board.json and one line per LED
+// (name|trigger list|brightness|max brightness|multicolor index).
 // Every word is a shell builtin or the stock BusyBox `cat` (checked by the word-list test).
 var boardFactsOperation = operation{
 	Name: "board_facts", Label: "Board layout", Class: operationRead, Roles: readOnlyRoles,
 	Timeout: healthCheckTimeout, OutputLimit: 32 * 1024, Audit: auditBestEffort,
 	command: `echo @@board; cat /etc/board.json
-echo @@leds; for d in /sys/class/leds/*; do if [ -e "$d/trigger" ]; then echo "${d##*/}|$(cat "$d/trigger")|$(cat "$d/brightness")"; fi; done
+echo @@leds; for d in /sys/class/leds/*; do if [ -e "$d/trigger" ]; then echo "${d##*/}|$(cat "$d/trigger")|$(cat "$d/brightness")|$(cat "$d/max_brightness" 2>/dev/null)|$(cat "$d/multi_index" 2>/dev/null)"; fi; done
 true`,
 }
 
 type boardLED struct {
 	Name, Role, Trigger, Brightness string
 	InBoard                         bool
+	// Max is max_brightness (0 when unread). Multi is the multicolor channel order ("red green
+	// blue"), empty for a single-color LED. CanTimer and CanPattern say the kernel lists those
+	// triggers, so a blink or a breathing pattern can be set at run time.
+	Max                  int
+	Multi                string
+	CanTimer, CanPattern bool
 }
 
 // boardLayout is what one read of a device's board description found.
@@ -115,18 +122,41 @@ func parseBoardFacts(out string) boardLayout {
 	}
 	for _, line := range strings.Split(ledText, "\n") {
 		parts := strings.Split(strings.TrimSpace(line), "|")
-		if len(parts) != 3 || parts[0] == "" || len(l.LEDs) >= 64 {
+		if (len(parts) != 3 && len(parts) != 5) || parts[0] == "" || len(l.LEDs) >= 64 {
 			continue
 		}
 		role, inBoard := bjLED[parts[0]]
 		if !inBoard {
 			role = ledRoleFromName(parts[0])
 		}
-		l.LEDs = append(l.LEDs, boardLED{Name: cleanInventoryField(parts[0]), Role: cleanInventoryField(role),
-			Trigger: selectedTrigger(parts[1]), Brightness: cleanInventoryField(parts[2]), InBoard: inBoard})
+		led := boardLED{Name: cleanInventoryField(parts[0]), Role: cleanInventoryField(role),
+			Trigger: selectedTrigger(parts[1]), Brightness: cleanInventoryField(parts[2]), InBoard: inBoard}
+		for _, w := range strings.Fields(strings.NewReplacer("[", " ", "]", " ").Replace(parts[1])) {
+			led.CanTimer = led.CanTimer || w == "timer"
+			led.CanPattern = led.CanPattern || w == "pattern"
+		}
+		if len(parts) == 5 {
+			led.Max, _ = strconv.Atoi(strings.TrimSpace(parts[3]))
+			led.Multi = cleanMultiIndex(parts[4])
+		}
+		l.LEDs = append(l.LEDs, led)
 	}
 	return l
 }
+
+// cleanMultiIndex keeps a multicolor channel list only when it is words of letters (red green blue).
+func cleanMultiIndex(s string) string {
+	var out []string
+	for _, w := range strings.Fields(s) {
+		if !ledWord.MatchString(w) || len(out) >= 6 {
+			return ""
+		}
+		out = append(out, strings.ToLower(w))
+	}
+	return strings.Join(out, " ")
+}
+
+var ledWord = regexp.MustCompile(`^[A-Za-z]{2,12}$`)
 
 func cleanPortList(in []string) []string {
 	var out []string
@@ -169,7 +199,8 @@ func boardRecords(l boardLayout) []deviceRecord {
 	recs := []deviceRecord{{Category: "device", Entity: entityBoard, Key: "board", Fields: f}}
 	for _, led := range l.LEDs {
 		recs = append(recs, deviceRecord{Category: "device", Entity: entityLED, Key: led.Name, Fields: map[string]string{
-			"role": led.Role, "trigger": led.Trigger, "brightness": led.Brightness, "in_board_json": strconv.FormatBool(led.InBoard)}})
+			"role": led.Role, "trigger": led.Trigger, "brightness": led.Brightness, "in_board_json": strconv.FormatBool(led.InBoard),
+			"max": strconv.Itoa(led.Max), "multi": led.Multi, "can_timer": strconv.FormatBool(led.CanTimer), "can_pattern": strconv.FormatBool(led.CanPattern)}})
 	}
 	return recs
 }

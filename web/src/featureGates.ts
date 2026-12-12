@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { apiJSON } from "./api";
 
-export type FeatureGates = { vlan2: boolean; ap_only: boolean; guest_bot_create: boolean };
+export type FeatureGates = {
+  vlan2: boolean;
+  ap_only: boolean;
+  guest_bot_create: boolean;
+  led_status: boolean;
+};
 
 // Compile-time gates from the server. A feature still in lab testing shows "Not available".
 export function useFeatureGates(): FeatureGates | null {
@@ -9,7 +14,9 @@ export function useFeatureGates(): FeatureGates | null {
   useEffect(() => {
     apiJSON<FeatureGates>("/api/feature-gates", "GET", undefined, "Could not check features")
       .then(setGates)
-      .catch(() => setGates({ vlan2: false, ap_only: false, guest_bot_create: false }));
+      .catch(() =>
+        setGates({ vlan2: false, ap_only: false, guest_bot_create: false, led_status: false }),
+      );
   }, []);
   return gates;
 }
