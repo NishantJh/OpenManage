@@ -80,8 +80,8 @@ export function InternetPlaceholder({
     <div className="ui-page-stack">
       <Callout tone="info" icon={<Globe size={15} />}>
         <span>
-          Internet settings (WAN connection, smart queue, Dynamic DNS and IPv6) are moving here.
-          For now, edit them in your router&apos;s Settings page.
+          Internet settings (WAN connection, smart queue, Dynamic DNS and IPv6) are moving here. For
+          now, edit them in your router&apos;s Settings page.
         </span>
         <Button variant="secondary" size="sm" onClick={() => navigate(target)}>
           {router ? "Open " + router.name + " settings" : "Open device settings"}
