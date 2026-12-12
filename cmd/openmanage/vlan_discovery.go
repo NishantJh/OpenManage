@@ -364,20 +364,6 @@ type vlanTopologyDevice struct {
 }
 
 type vlanTopologyLink struct {
-<<<<<<< HEAD
-	DeviceID         string  `json:"device_id"`
-	DeviceName       string  `json:"device_name"`
-	BehindDeviceID   string  `json:"behind_device_id,omitempty"`
-	BehindDeviceName string  `json:"behind_device_name,omitempty"`
-	Port             string  `json:"port,omitempty"`
-	Kind             string  `json:"kind"` // wired, wifi, unknown
-	Medium           string  `json:"medium,omitempty"`
-	SpeedMbps        *int    `json:"speed_mbps"`
-	Duplex           *string `json:"duplex"`
-	Hops             *int    `json:"hops"`
-	MACHint          string  `json:"mac_hint,omitempty"`
-	Note             string  `json:"note,omitempty"`
-=======
 	DeviceID         string `json:"device_id"`
 	DeviceName       string `json:"device_name"`
 	BehindDeviceID   string `json:"behind_device_id,omitempty"`
@@ -389,7 +375,6 @@ type vlanTopologyLink struct {
 	Hops             *int   `json:"hops"`
 	MACHint          string `json:"mac_hint,omitempty"`
 	Note             string `json:"note,omitempty"`
->>>>>>> origin/main
 }
 
 type vlanTopology struct {
