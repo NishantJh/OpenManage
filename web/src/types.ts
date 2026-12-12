@@ -2765,6 +2765,8 @@ export type SqmOfferState = {
   not_now: boolean;
   offload_on: boolean;
   warnings: string[];
+  current_down_kbps?: number;
+  current_up_kbps?: number;
 };
 
 export type SqmSpeedTestResponse = {
