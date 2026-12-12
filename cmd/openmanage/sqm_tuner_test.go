@@ -59,10 +59,41 @@ func TestBuildSQMTunerSuggestionBounds(t *testing.T) {
 	}
 }
 
+func TestSQMWANInterfaceUsesDevice(t *testing.T) {
+	cases := map[string]struct {
+		cfg  uciConfig
+		want string
+	}{
+		"pppoe":   {uciConfig{"network.wan.proto": "pppoe", "network.wan.device": "eth1"}, "pppoe-wan"},
+		"device":  {uciConfig{"network.wan.device": "eth1"}, "eth1"},
+		"ifname":  {uciConfig{"network.wan.ifname": "eth0.2"}, "eth0.2"},
+		"dsa wan": {uciConfig{"network.wan": "interface", "network.wan.proto": "dhcp"}, "wan"},
+		"none":    {uciConfig{}, ""},
+	}
+	for name, tc := range cases {
+		if got := sqmWANInterface(tc.cfg); got != tc.want {
+			t.Errorf("%s: got %q want %q", name, got, tc.want)
+		}
+	}
+}
+
 func TestBuildSQMTunerSuggestionNoMeasurement(t *testing.T) {
 	got := buildSQMTunerSuggestion(nil, tcStats{}, 100000, 0)
 	if got.Action != "" || got.Reason == "" {
 		t.Fatalf("no measurement must not suggest: %+v", got)
+	}
+}
+
+func TestBuildSQMTunerSuggestionOnlyShapedTests(t *testing.T) {
+	// Every stored test ran while SQM shaped the line, so none is the real line speed.
+	history := []speedTestResult{
+		{DownMbps: 90, IdleMs: 10, LoadedMs: 12, Shaped: true},
+		{DownMbps: 91, IdleMs: 10, LoadedMs: 13, Shaped: true},
+		{DownMbps: 92, IdleMs: 10, LoadedMs: 14, Shaped: true},
+	}
+	got := buildSQMTunerSuggestion(history, tcStats{}, 100000, bestMeasuredKbps(history, nil))
+	if got.Action != "" || !strings.Contains(got.Reason, "capped rate") {
+		t.Fatalf("only shaped tests must not suggest a rate: %+v", got)
 	}
 }
 
