@@ -13,6 +13,7 @@ import (
 // ingestReaderNotStored lists functions that read a device (session.run) and do not end in
 // ingest or capture, with the reason (docs/device-data.md 9.2 rule 1).
 var ingestReaderNotStored = map[string]string{
+	"readIfaceBytes":                  "night tune path check: counters compared once inside one run, never stored",
 	"ifaceRxBytes":                    "night tune path check: two counter reads compared once inside one run to prove the speed test crossed this device; a lone counter means nothing stored",
 	"readDFSRules":                    "G4-lite: one-shot read of the regulatory database state, shown once in the radar-rules card; the Wi-Fi config it reads is stored (ingestLiveExport); the radar region itself is stored by the channel scan (wifi_channel_state)",
 	"runDFSRulesApply":                "G4-lite: read-back after a regulatory.db install, judged once for the confirm-or-restore decision; the channel scan stores the region on its next read",

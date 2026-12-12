@@ -65,6 +65,19 @@ func buildSQMTunerSuggestion(history []speedTestResult, stats tcStats, currentKb
 		out.Reason = "SQM is not set up yet; use the offer first."
 		return out
 	}
+	// A limit far under the real line speed is the bug this tuner exists to undo: raise to
+	// 90% of the best measured (SQM-off) speed.
+	if currentKbps < out.MinKbps {
+		next := int(float64(bestKbps) * 0.90)
+		if next > out.MaxKbps {
+			next = out.MaxKbps
+		}
+		if next > currentKbps {
+			out.Action, out.RecommendedKbps = "raise", next
+			out.Reason = "The limit is far below your measured line speed, so most of your internet is unused."
+			return out
+		}
+	}
 	// Lowering: two loaded tests at least 30 ms over idle. The tc drop and overlimit
 	// counters are cumulative and a healthy cake queue always has both, so they are no
 	// evidence of lag and never trigger a cut.

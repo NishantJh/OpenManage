@@ -214,3 +214,12 @@ func TestBestMeasuredIgnoresShaped(t *testing.T) {
 		t.Fatalf("best %d", got)
 	}
 }
+
+func TestSQMNightUnverifiedPathFailsClosed(t *testing.T) {
+	f := newFake()
+	f.pathErr = errSQMNightUnverified
+	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	if o.Status != sqmNightFailed || !strings.Contains(o.Note, "Could not confirm") || f.down != 50000 || !f.enabled {
+		t.Fatalf("outcome %+v device %+v", o, f)
+	}
+}
