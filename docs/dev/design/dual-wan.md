@@ -50,7 +50,7 @@ Then `mwan3` enable and restart through the existing service control. All edits 
 
 ## UI
 
-- Path: **Network > Internet backup** (new page next to Port forwarding in the existing Network group; no new sidebar group). Also a "Backup internet" chip on the router card on Home when a second WAN is online or when one is offered. Both listed in docs/dev/ui.md.
+- Path: **Internet > Dual WAN** tab once the task hubs land ([task-hubs](task-hubs.md) H2); until then **Network > Internet backup** next to Port forwarding. Also a "Backup internet" chip on the router card on Home when a second WAN is online or when one is offered. Both listed in docs/dev/ui.md.
 - Simple: one guided card at a time.
   1. "Add a second internet connection". Shows what was found ("Port 4 is free", "USB phone found"). Pick one.
   2. "How should it work?" Two choices: **Backup only** (default, recommended) or **Use both**.
