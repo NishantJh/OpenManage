@@ -561,7 +561,7 @@ export default function DevicePage({
                         },
                       ]
                     : []),
-                  ...(simple && locateCaps?.locate_led
+                  ...(simple && canWrite && locateCaps?.locate_led
                     ? [
                         {
                           label: locating ? "Stop blinking the light" : "Find this device",
