@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import InternetHealthCard from "./InternetHealthCard";
 import { Activity, ChartColumn, Globe, Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
@@ -664,6 +665,7 @@ export default function Usage({
         devices={devices}
         onAddRouter={onAddRouter}
       />
+      <InternetHealthCard role={role} simple={simple} />
       <Card
         icon={<Globe size={16} />}
         tone="cyan"

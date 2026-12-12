@@ -720,6 +720,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("PUT /api/monitoring/settings", a.updateMonitoringSettings)
 	handle("GET /api/monitoring/history", a.listMonitoringHistory)
 	handle("GET /api/usage", a.getUsage)
+	handle("GET /api/internet-health", a.getInternetHealth)
+	handle("PUT /api/internet-health", a.putInternetHealth)
 	handle("GET /api/usage/clients", a.getClientUsage)
 	handle("GET /api/usage/devices", a.getDeviceUsage)
 	if liveFlowsUnlocked {

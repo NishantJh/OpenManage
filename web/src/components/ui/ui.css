@@ -3677,3 +3677,88 @@ details.table-card > .ui-table-wrap {
     order: 3;
   }
 }
+
+/* Internet health card (docs/dev/design/internet-health.md) */
+.ih-verdict {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.ih-ok .usage-dot {
+  background: var(--ok);
+}
+.ih-warn .usage-dot {
+  background: var(--warn);
+}
+.ih-bad .usage-dot {
+  background: var(--bad);
+}
+.ih-idle .usage-dot {
+  background: var(--line);
+}
+.ih-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.ih-tiles > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ih-tiles b {
+  font-size: var(--fs-title, 1.25rem);
+}
+.ih-h {
+  margin: 14px 0 4px;
+  font-size: var(--fs-label);
+  text-transform: none;
+}
+.ih-line-a {
+  stroke: var(--primary);
+}
+.ih-line-b {
+  stroke: var(--violet);
+}
+.ih-line-c {
+  stroke: var(--muted, #98a2b3);
+  stroke-dasharray: 4 3;
+}
+.ih-line-a-fill {
+  fill: var(--primary);
+}
+.ih-line-b-fill {
+  fill: var(--violet);
+}
+.ih-lossbar {
+  fill: var(--bad);
+}
+.ih-loss {
+  height: 40px;
+}
+.ih-dot-0 {
+  background: var(--primary);
+}
+.ih-dot-1 {
+  background: var(--violet);
+}
+.ih-dot-2 {
+  background: var(--muted, #98a2b3);
+}
+.ih-setting {
+  margin-top: 16px;
+}
+.ih-outages {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.ih-outages span {
+  margin-left: 8px;
+}
