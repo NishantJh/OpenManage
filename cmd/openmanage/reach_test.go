@@ -139,10 +139,11 @@ func TestEstimateReachDoorsInBothBands(t *testing.T) {
 		wantOpen := math.Pow(10, (p0-coverageGoodDBM)/(10*reachPathLossN))
 		wantWood := math.Pow(10, (p0-woodLoss-coverageGoodDBM)/(10*reachPathLossN))
 		wantGlass := math.Pow(10, (p0-glassLoss-coverageGoodDBM)/(10*reachPathLossN))
-		wantBrick := math.Pow(10, (p0-brickLoss-coverageGoodDBM)/(10*reachPathLossN))
+		// Ray k=9 crosses the brick at 45°: slant penalty brick / cos 45°.
+		wantBrick := math.Pow(10, (p0-brickLoss*math.Sqrt2-coverageGoodDBM)/(10*reachPathLossN))
 
 		// Doorway (0 dB): east ray (k=0) through doorway reaches as far as open air, while ray
-		// k=9 (45° SE, crossing x=4 at y=7 beside the doorway) takes full brick loss.
+		// k=9 (45° SE, crossing x=4 at y=7 beside the doorway) takes the slanted brick loss.
 		withDoorway := floorLayout{
 			Rooms: baseRooms,
 			Doors: []floorDoor{{ID: "d1", Room: "a", Side: "e", At: 4.55, Width: 0.9, Kind: "doorway"}},
@@ -192,8 +193,8 @@ func TestEstimateReachGroupedRoomHasNoJoinLoss(t *testing.T) {
 		// Ray k=18 (90° south, x=2 crosses y=4 inside [0..3.5] join): zero wall loss.
 		wantOpen := math.Pow(10, (p0-coverageGoodDBM)/(10*reachPathLossN))
 		reachRayNear(t, res.APs[0].Rays["strong"][18], wantOpen, 0.03, "south through join band "+strconv.Itoa(band))
-		// Ray k=9 (45° SE, crosses y=4 at x=4 inside [3.5..6] exposed outer brick): full brick loss.
-		wantBrick := math.Pow(10, (p0-brick-coverageGoodDBM)/(10*reachPathLossN))
+		// Ray k=9 (45° SE, crosses y=4 at x=4 inside [3.5..6] exposed outer brick): brick / cos 45°.
+		wantBrick := math.Pow(10, (p0-brick*math.Sqrt2-coverageGoodDBM)/(10*reachPathLossN))
 		reachRayNear(t, res.APs[0].Rays["strong"][9], wantBrick, 0.03, "SE through exposed outer brick band "+strconv.Itoa(band))
 	}
 }
@@ -418,7 +419,8 @@ func TestReachFreeWallSplitByCollinearDoors(t *testing.T) {
 		}
 		res := estimateReachLinks(padReach(layout), []reachAPInput{{ID: "ap", X: 2, Y: 5}}, 24, nil, nil)
 		wantOpen := math.Pow(10, (reachP0TwoFour-coverageGoodDBM)/(10*reachPathLossN))
-		wantBrick := math.Pow(10, (reachP0TwoFour-6-coverageGoodDBM)/(10*reachPathLossN))
+		// The SE ray meets the free wall at 45°: brick / cos 45°.
+		wantBrick := math.Pow(10, (reachP0TwoFour-6*math.Sqrt2-coverageGoodDBM)/(10*reachPathLossN))
 		reachRayNear(t, res.APs[0].Rays["strong"][0], wantOpen, 0.03, tc.name+" east ray through doorway")
 		reachRayNear(t, res.APs[0].Rays["strong"][9], wantBrick, 0.03, tc.name+" SE ray through solid free wall")
 	}
@@ -618,6 +620,145 @@ func TestReachKeepsNearestPortalWhenPlanHasManyOpenings(t *testing.T) {
 	pas, kit := at(1.4, 5.2), at(5.0, 6.0)
 	if pas < coverageFairDBM || pas <= kit {
 		t.Fatalf("passage behind an open doorway = %.1f dBm, kitchen behind concrete = %.1f dBm; passage must be better", pas, kit)
+	}
+}
+
+func TestReachObliqueWallPenalty(t *testing.T) {
+	t.Parallel()
+	// One 16 dB concrete wall (5 GHz) along x=4.
+	walls := []reachWall{{4, -50, 4, 50, "concrete"}}
+	lt := lossTable{band: 5}
+	if got := pathLossT(0, 0, 8, 0, walls, lt); got != 16 {
+		t.Fatalf("perpendicular = %.3f dB, want 16", got)
+	}
+	sixty := math.Pi / 3
+	if got := pathLossT(0, 0, 12*math.Cos(sixty), 12*math.Sin(sixty), walls, lt); math.Abs(got-32) > 1e-6 {
+		t.Fatalf("60 deg = %.3f dB, want 32", got)
+	}
+	// Near grazing the penalty is capped at 1/0.35.
+	eighty := 80 * math.Pi / 180
+	if got := pathLossT(0, 0, 30*math.Cos(eighty), 30*math.Sin(eighty), walls, lt); math.Abs(got-16/reachMinObliqueCos) > 1e-6 {
+		t.Fatalf("80 deg = %.3f dB, want %.3f", got, 16/reachMinObliqueCos)
+	}
+	// An open wall stays 0 dB at any angle.
+	open := []reachWall{{4, -50, 4, 50, "open"}}
+	if got := pathLossT(0, 0, 4, 7, open, lt); got != 0 {
+		t.Fatalf("open wall at a slant = %.3f dB, want 0", got)
+	}
+	// The ray reach and the fit see the same slanted loss as the grid.
+	m := reachModel{P0: reachP0Five, N: reachPathLossN, K: 1}
+	ray := reachDistance(0, 0, sixty, walls, lt, m, -100, reachMaxMetres)
+	if want := math.Pow(10, (reachP0Five-32+100)/(10*reachPathLossN)); math.Abs(ray-want) > 1e-6 {
+		t.Fatalf("60 deg ray = %.2f m, want %.2f m", ray, want)
+	}
+	l := floorLayout{Rooms: []floorRoom{{ID: "b", X: 5, Y: 6, W: 2, H: 2}}}
+	samples := []roomSample{{RoomID: "b", Signals: map[string]float64{"ap": -70}}}
+	pts := fitPoints(l, walls, []reachAPInput{{ID: "ap", X: 0, Y: 0}}, lt, samples)
+	if len(pts) != 1 || math.Abs(pts[0].w-pathLossT(0, 0, 6, 7, walls, lt)) > 1e-9 || pts[0].w <= 16 {
+		t.Fatalf("fit point wall loss = %+v, want the slanted loss", pts)
+	}
+}
+
+func TestReachKnifeEdgeLoss(t *testing.T) {
+	t.Parallel()
+	if got := knifeEdgeLoss(0); got != 5 {
+		t.Fatalf("straight through = %.2f dB, want 5", got)
+	}
+	if got := knifeEdgeLoss(math.Pi / 2); math.Abs(got-8.01) > 0.01 {
+		t.Fatalf("90 deg = %.2f dB, want about 8", got)
+	}
+	if knifeEdgeLoss(math.Pi/4) <= knifeEdgeLoss(0) || knifeEdgeLoss(math.Pi) <= knifeEdgeLoss(math.Pi/2) {
+		t.Fatal("knife-edge loss must grow with the bend")
+	}
+}
+
+func TestReachMultiHopLShapedHall(t *testing.T) {
+	t.Parallel()
+	// L-shaped concrete hall: horizontal wing h1 (0..6, 0..2), vertical wing h2 (4..6, 2..8),
+	// and a room r (6..10, 4..8) off h2. AP sits at (1, 1) in h1; room r is two open doors away.
+	makeLayout := func(d1State, d2State string) floorLayout {
+		return floorLayout{
+			Rooms: []floorRoom{
+				{ID: "h1", Name: "Hall 1", X: 0, Y: 0, W: 6, H: 2,
+					Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+				{ID: "h2", Name: "Hall 2", X: 4, Y: 2, W: 2, H: 6,
+					Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+				{ID: "r", Name: "Room", X: 6, Y: 4, W: 4, H: 4,
+					Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+			},
+			Doors: []floorDoor{
+				{ID: "d1", Room: "h2", Side: "n", At: 0.4, Width: 1.2, Material: "solid_wood", State: d1State},
+				{ID: "d2", Room: "r", Side: "w", At: 1.5, Width: 1.0, Material: "solid_wood", State: d2State},
+			},
+		}
+	}
+	sample := func(g *reachGrid, x, y float64) float64 {
+		t.Helper()
+		if g == nil {
+			t.Fatal("expected non-nil grid")
+		}
+		ix := int(math.Round((x - g.X0) / g.Step))
+		iy := int(math.Round((y - g.Y0) / g.Step))
+		return g.DBM[iy*g.Cols+ix]
+	}
+	ap := []reachAPInput{{ID: "ap1", X: 1.0, Y: 1.0, RoomID: "h1"}}
+	bothOpen := estimateReachLinks(makeLayout("open", "open"), ap, 5, nil, nil)
+	bothClosed := estimateReachLinks(makeLayout("closed", "closed"), ap, 5, nil, nil)
+	onlySecondOpen := estimateReachLinks(makeLayout("closed", "open"), ap, 5, nil, nil)
+
+	gotOpen := sample(bothOpen.Grid, 8.0, 6.0)
+	gotClosed := sample(bothClosed.Grid, 8.0, 6.0)
+	gotOneDoor := sample(onlySecondOpen.Grid, 8.0, 6.0)
+	if gotOpen < coverageWeakDBM {
+		t.Fatalf("room two doors away = %.1f dBm, want >= %.1f dBm", gotOpen, coverageWeakDBM)
+	}
+	if gotOpen <= gotClosed+20 {
+		t.Fatalf("multi-hop (%.1f dBm) did not beat direct-only (%.1f dBm) by >20 dB", gotOpen, gotClosed)
+	}
+	if gotOpen <= gotOneDoor+10 {
+		t.Fatalf("two-hop path (%.1f dBm) did not beat single-door path (%.1f dBm) by >10 dB", gotOpen, gotOneDoor)
+	}
+}
+
+func TestReachGridNoOpeningsMatchesDirect(t *testing.T) {
+	t.Parallel()
+	l := floorLayout{
+		Rooms: []floorRoom{
+			{ID: "a", Name: "A", X: 0, Y: 0, W: 4, H: 4,
+				Walls: &floorWalls{N: "brick", E: "concrete", S: "brick", W: "brick"}},
+			{ID: "b", Name: "B", X: 4, Y: 0, W: 4, H: 4,
+				Walls: &floorWalls{N: "brick", E: "brick", S: "brick", W: "concrete"}},
+		},
+		Doors: []floorDoor{
+			{ID: "d1", Room: "a", Side: "e", At: 1.5, Width: 1.0, Material: "solid_wood", State: "closed"},
+		},
+	}
+	ap := reachAPInput{ID: "ap", X: 2, Y: 2, RoomID: "a"}
+	res := estimateReachLinks(l, []reachAPInput{ap}, 5, nil, nil)
+	walls := reachRoomWalls(l)
+	lt := lossTable{band: 5}
+	if verts := reachVertices(l, walls, lt); len(verts) != 0 {
+		t.Fatalf("expected 0 vertices with no openings, got %d", len(verts))
+	}
+	g := res.Grid
+	if g == nil {
+		t.Fatal("expected grid")
+	}
+	for iy := 0; iy < g.Rows; iy++ {
+		y := g.Y0 + float64(iy)*g.Step
+		for ix := 0; ix < g.Cols; ix++ {
+			x := g.X0 + float64(ix)*g.Step
+			d := math.Hypot(x-ap.X, y-ap.Y)
+			direct := reachP0Five - 10*reachPathLossN*math.Log10(math.Max(d, reachMinMetres)) - pathLossT(ap.X, ap.Y, x, y, walls, lt)
+			if direct < -120 {
+				direct = -120
+			}
+			want := math.Round(direct*10) / 10
+			got := g.DBM[iy*g.Cols+ix]
+			if math.Abs(got-want) > 1e-9 {
+				t.Fatalf("cell (%d,%d) at (%.2f,%.2f) = %.1f dBm, want direct %.1f dBm", ix, iy, x, y, got, want)
+			}
+		}
 	}
 }
 
