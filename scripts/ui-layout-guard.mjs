@@ -142,6 +142,9 @@ try {
           page.on("console", (m) => m.type() === "error" && errs.push(m.text()));
           const q = [data === "normal" ? "" : data, mode === "expert" ? "expert" : ""].filter(Boolean);
           await page.goto(baseUrl + path + (q.length ? (path.includes("?") ? "&" : "?") + q.join("&") : ""));
+          // The session check renders a transient "OpenManage" h1. On a loaded runner it can
+          // still be on screen when the guard reads the title, so wait for it to leave first.
+          await page.locator(".auth-screen").waitFor({ state: "detached", timeout: 30000 }).catch(() => {});
           await page.locator("h1").first().waitFor({ timeout: 15000 }).catch(() => {});
           await page.waitForTimeout(400);
           // Open every <details> so content hidden in a collapsed section is checked too.
