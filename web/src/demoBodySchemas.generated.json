@@ -1119,6 +1119,11 @@
       "password": {}
     }
   },
+  "POST /api/wifi-clients/{id}/kick": {
+    "fields": {
+      "ban_seconds": {}
+    }
+  },
   "POST /api/wifi/calibration": {
     "fields": {
       "client": {},

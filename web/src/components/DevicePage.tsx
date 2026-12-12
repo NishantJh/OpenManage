@@ -2,6 +2,7 @@ import ChangesCard from "./ChangesCard";
 import SetupPreview from "./SetupPreview";
 import ApSpeedCard from "./apspeed/ApSpeedCard";
 import SqmOfferCard from "./sqm/SqmOfferCard";
+import KickClientButton from "./KickClientButton";
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -304,6 +305,7 @@ export default function DevicePage({
     signal: number | null;
     today: number | null;
     wired: boolean;
+    clientId?: string;
   };
   const usageBytes = new Map<string, number>();
   for (const u of usageClients) {
@@ -324,6 +326,7 @@ export default function DevicePage({
     signal: c.signal_dbm,
     today: todayFor(c.mac_hint, c.label || c.name || ""),
     wired: false,
+    clientId: c.id,
   }));
   const known = new Set(clients.map((c) => c.mac_hint));
   const wiredRows: ClientRow[] = [];
@@ -652,6 +655,14 @@ export default function DevicePage({
                       {connectedRows.map((r) => (
                         <div className="ui-client-row" key={r.key}>
                           <b>{r.name}</b>
+                          {r.clientId && (
+                            <KickClientButton
+                              clientId={r.clientId}
+                              label={r.name}
+                              connected
+                              role={role}
+                            />
+                          )}
                           <span className="ui-client-today num">
                             {r.today === null ? "—" : bytesText(r.today)}
                           </span>
@@ -715,6 +726,19 @@ export default function DevicePage({
                             ) : (
                               <span className="num">{bytesText(r.today)}</span>
                             ),
+                        },
+                        {
+                          key: "kick",
+                          label: "",
+                          render: (r) =>
+                            r.clientId ? (
+                              <KickClientButton
+                                clientId={r.clientId}
+                                label={r.name}
+                                connected
+                                role={role}
+                              />
+                            ) : null,
                         },
                       ]}
                     />
