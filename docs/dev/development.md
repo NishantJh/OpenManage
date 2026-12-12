@@ -137,6 +137,20 @@ sudo apt-get install -y qemu-system-x86 qemu-utils iproute2 iptables eapoltest
 
 Docker Engine and the Compose plugin must be installed, and the runner account must use Docker without sudo. The VM flash test downloads official OpenWrt x86-64 images. The browser checks need Chromium's system libraries.
 
+### Windows PC runners: watchdog
+
+If the distro cannot start (for example its drive is locked), the watchdog logs it every 15 minutes and retries without restarting anything.
+
+Runners in WSL2 on a Windows PC go offline when Docker Desktop or the WSL distro stops. A Scheduled Task runs `scripts/ci/runner-watchdog/runner-watchdog.ps1` at logon and every 5 minutes. It checks in order: distro starts and systemd is PID 1, `docker info` answers in WSL, each runner service is active. It restarts only what is broken (Docker Desktop via `docker desktop restart`, with a 15 minute cooldown), restarts all runner services after a Docker restart, and logs to `%USERPROFILE%\runner-watchdog.log`.
+
+Install once, PowerShell as admin, from the repo root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\ci\runner-watchdog\install.ps1
+```
+
+Check: `Get-ScheduledTask OMRunnerWatchdog`, then `Get-Content $env:USERPROFILE\runner-watchdog.log -Tail 20`. Services and distro name are script parameters. `scripts/ci/runner-status.sh` shows runner state from GitHub (needs a repo-admin token; the cloud agent proxy blocks that API, so cloud threads can only see queued runs that never start).
+
 ### PR validation scope
 
 - A `scope` job classifies each pull request with the `change-scope` action, on the runner `CI_RUNNER` selects. A docs-only pull request (only `docs/` and `*.md` changed) skips the build, tests, Docker build and smoke test, so it finishes in about a minute. The checks still report, so they never block a required-check rule.
