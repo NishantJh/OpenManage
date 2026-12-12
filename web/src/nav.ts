@@ -256,6 +256,13 @@ export const hubTabLinks: {
     path: "/health?tab=path-test",
     keywords: "vlan cable test",
   },
+  {
+    id: "tab-health-diagnostics",
+    label: "Diagnostics",
+    hint: "Health & logs",
+    path: "/health?tab=diagnostics",
+    keywords: "ping traceroute dns tools led locate",
+  },
 ];
 
 // Old addresses still work: the server stored some of them in attention items, and bookmarks may use them.

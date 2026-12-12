@@ -29,7 +29,8 @@ import GuestWifiPage from "../components/GuestWifiPage";
 import Usage from "../components/Usage";
 import Home from "../components/Home";
 import AppSettings from "../components/AppSettings";
-import { HealthHubPlaceholder, MapHub } from "../components/hubs/HubPlaceholders";
+import { MapHub } from "../components/hubs/HubPlaceholders";
+import HealthHub from "../components/hubs/HealthHub";
 import InternetHub from "../components/hubs/InternetHub";
 import LocalNetworkHub from "../components/hubs/LocalNetworkHub";
 import SecurityHub from "../components/hubs/SecurityHub";
@@ -335,7 +336,7 @@ export default function PageRouter({
           />
         )}
         {page === "health" && (
-          <HealthHubPlaceholder
+          <HealthHub
             devices={devices}
             role={role}
             simple={simple}
