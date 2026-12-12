@@ -3,7 +3,7 @@ import { Router, Wifi } from "lucide-react";
 import type { InfraNode } from "../../infraModel";
 import type { Plug } from "../../infraFace";
 import { describeLink } from "../../linkLabel";
-import { PortIcon, StatusPill } from "../ui";
+import { Button, PortIcon, StatusPill } from "../ui";
 import type { InfraFilters } from "./InfraBoard";
 
 export function NodeIcon({ node, size }: { node: InfraNode; size: number }) {
@@ -30,7 +30,15 @@ export function nodeSub(n: InfraNode, f: Pick<InfraFilters, "showSsid" | "showCh
   return parts.filter(Boolean).join(" · ");
 }
 
-export function LinkFactLine({ node, simple = false }: { node: InfraNode; simple?: boolean }) {
+export function LinkFactLine({
+  node,
+  simple = false,
+  onInspect,
+}: {
+  node: InfraNode;
+  simple?: boolean;
+  onInspect?: () => void;
+}) {
   if (!node.linkFact) return null;
   const d = describeLink(node.linkFact, simple);
   return (
@@ -43,6 +51,16 @@ export function LinkFactLine({ node, simple = false }: { node: InfraNode; simple
         <span title={d.slowReason} aria-label={d.slowReason}>
           <StatusPill tone="warn">Slow</StatusPill>
         </span>
+      )}
+      {onInspect && (
+        <Button
+          variant="link"
+          size="sm"
+          ariaLabel={`Link details for ${node.title}`}
+          onClick={onInspect}
+        >
+          Details
+        </Button>
       )}
     </div>
   );

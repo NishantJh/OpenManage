@@ -13,12 +13,14 @@ export default function BoardView({
   filters,
   matches,
   onToggle,
+  onInspectLink,
   simple = false,
 }: {
   model: InfraModel;
   filters: InfraFilters;
   matches: Set<string>;
   onToggle: (id: string) => void;
+  onInspectLink?: (node: InfraNode) => void;
   simple?: boolean;
 }) {
   const plugs = plugsOf(model, { showVpn: filters.showVpn });
@@ -81,6 +83,7 @@ export default function BoardView({
             filters={filters}
             matches={matches}
             onToggle={onToggle}
+            onInspectLink={onInspectLink}
             simple={simple}
             showLabels
           />
@@ -102,6 +105,7 @@ export default function BoardView({
               filters={filters}
               matches={matches}
               onToggle={onToggle}
+              onInspectLink={onInspectLink}
               simple={simple}
             />
           </section>
@@ -151,6 +155,7 @@ function Lane({
   filters,
   matches,
   onToggle,
+  onInspectLink,
   simple = false,
 }: {
   model: InfraModel;
@@ -158,6 +163,7 @@ function Lane({
   filters: InfraFilters;
   matches: Set<string>;
   onToggle: (id: string) => void;
+  onInspectLink?: (node: InfraNode) => void;
   simple?: boolean;
   showLabels?: boolean;
 }) {
@@ -198,6 +204,7 @@ function Lane({
           filters={filters}
           matches={matches}
           onToggle={onToggle}
+          onInspectLink={onInspectLink}
           simple={simple}
         />
       ) : (
@@ -223,6 +230,7 @@ function NodeList({
   filters,
   matches,
   onToggle,
+  onInspectLink,
   simple = false,
 }: {
   model: InfraModel;
@@ -230,6 +238,7 @@ function NodeList({
   filters: InfraFilters;
   matches: Set<string>;
   onToggle: (id: string) => void;
+  onInspectLink?: (node: InfraNode) => void;
   simple?: boolean;
 }) {
   const d = useDnd();
@@ -262,7 +271,11 @@ function NodeList({
                   <b>{n.title}</b>
                 )}
                 <small>{nodeSub(n, filters)}</small>
-                <LinkFactLine node={n} simple={simple} />
+                <LinkFactLine
+                  node={n}
+                  simple={simple}
+                  onInspect={onInspectLink && n.linkFact ? () => onInspectLink(n) : undefined}
+                />
                 {n.warn && <div className="ib-warn">{n.warn}</div>}
               </div>
               <MoveButton id={n.id} title={n.title} model={model} />
@@ -284,6 +297,7 @@ function NodeList({
                 filters={filters}
                 matches={matches}
                 onToggle={onToggle}
+                onInspectLink={onInspectLink}
                 simple={simple}
               />
             )}

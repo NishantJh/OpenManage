@@ -28,6 +28,7 @@ import { clearConnectionLink, saveConnectionLink, toLinkInput } from "../../conn
 import { buildMove, moveTargets, parseNodeId, sameParent } from "../../infraMove";
 import { DndContext, useDndState } from "./dnd";
 import BoardView from "./BoardView";
+import LinkDetailDrawer, { type LinkDetailTarget } from "./LinkDetailDrawer";
 import TreeView from "./TreeView";
 import "./board.css";
 
@@ -77,6 +78,7 @@ export default function InfraBoard({
 }) {
   const toast = useToast();
   const [moving, setMoving] = useState<string | null>(null);
+  const [detailNode, setDetailNode] = useState<InfraNode | null>(null);
   const [pick, setPick] = useState("");
   const [adding, setAdding] = useState(false);
   const [swName, setSwName] = useState("");
@@ -341,6 +343,7 @@ export default function InfraBoard({
             filters={filters}
             matches={matches}
             onToggle={toggle}
+            onInspectLink={setDetailNode}
             simple={simple}
           />
         ) : (
@@ -349,6 +352,7 @@ export default function InfraBoard({
             filters={filters}
             matches={matches}
             onToggle={toggle}
+            onInspectLink={setDetailNode}
             simple={simple}
           />
         )}
@@ -430,6 +434,40 @@ export default function InfraBoard({
           </div>
         </Modal>
       )}
+      {detailNode && detailNode.deviceId && detailNode.linkFact && (() => {
+        const cl = links.find(
+          (l) => l.child_kind === "device" && l.child_id === detailNode.deviceId,
+        );
+        const parentName = cl
+          ? cl.parent_kind === "device"
+            ? (devices.find((d) => d.device_id === cl.parent_id)?.device_name ?? "Router")
+            : cl.parent_kind === "switch"
+              ? (switches.find((s) => s.id === cl.parent_id)?.name ?? "Switch")
+              : (foreignName ?? "Internet")
+          : model.root.title;
+        const target: LinkDetailTarget = {
+          deviceId: detailNode.deviceId,
+          deviceName: detailNode.title,
+          parentName,
+          parentDeviceId: cl?.parent_kind === "device" ? cl.parent_id : undefined,
+          parentPort: cl?.parent_port || detailNode.linkFact.port,
+          childPort: cl?.child_port || undefined,
+          linkFact: detailNode.linkFact,
+          connectionLink: cl,
+        };
+        return (
+          <LinkDetailDrawer
+            target={target}
+            simple={simple}
+            canEdit={dnd.canEdit}
+            onFixLink={() => {
+              setMoving(detailNode.id);
+              setPick("");
+            }}
+            onClose={() => setDetailNode(null)}
+          />
+        );
+      })()}
       <div className="ib-foot">
         <span>
           <b>{model.online}</b> online
