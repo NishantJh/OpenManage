@@ -621,3 +621,35 @@
   color: var(--text-2);
   font-size: var(--fs-label);
 }
+
+.ib-drawer-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ib-drawer-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+}
+.ib-drawer-facts dt {
+  font-size: var(--fs-label);
+  color: var(--muted);
+  font-weight: 600;
+}
+.ib-drawer-facts dd {
+  margin: 2px 0 0;
+  color: var(--text);
+}
+.ib-drawer-events li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ib-drawer-events li:last-child {
+  border-bottom: 0;
+}
