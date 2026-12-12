@@ -78,7 +78,7 @@ Scope: preview diff, backup, apply, rollback, read-back, confirm, undo, audit. U
 
 Scope: rotate the encryption key and re-seal stored secrets. Protect the key. Procedure in [operations](docs/operations.md#protect-the-encryption-key).
 
-- Status: Built (`rotate_key.go`). SSH key rotation is planned (see §1). Startup opens one sealed row; a wrong key logs and marks health degraded. Dry run and real run report the same columns.
+- Status: Built (`rotate_key.go`). SSH key rotation is planned (see §1). Startup opens one sealed row and logs the key source (`OPENMANAGE_ENCRYPTION_KEY` or the key file); a wrong key logs and marks health degraded. Dry run and real run report the same columns. The rotation tool reads the old key from an environment variable, not the key file.
 
 ## 5. Firmware
 
