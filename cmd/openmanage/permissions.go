@@ -93,6 +93,8 @@ var permissions = map[string][]string{
 	"change_device_tasks":                       rolesAdmin,
 	"locate_device":                             rolesOperate,
 	"kick_wifi_client":                          rolesOperate,
+	"wake_ipam_device":                          rolesOperate,
+	"install_wol_package":                       rolesAdmin,
 	"run_device_tool":                           rolesOperate,
 	"run_network_probe":                         rolesOperate,
 	"run_ipam_sweep":                            rolesAdmin,

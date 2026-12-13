@@ -800,6 +800,17 @@
       "subnet": {}
     }
   },
+  "POST /api/ipam/wake": {
+    "fields": {
+      "ip": {}
+    }
+  },
+  "POST /api/ipam/wake/install": {
+    "fields": {
+      "confirm_name": {},
+      "device_id": {}
+    }
+  },
   "POST /api/network-users": {
     "fields": {
       "password": {},
