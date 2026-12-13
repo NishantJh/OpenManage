@@ -223,10 +223,25 @@ func parsePackageLines(lines []string) map[string]firmwarePackage {
 	return out
 }
 
-// splitApkInfoLine splits an `apk info -v` line ("kmod-sched-cake-6.6.73.2024-r1") into package
-// name and version at the first '-' followed by an ASCII digit. Bare package names return ver "".
+// splitApkInfoLine splits an `apk info -v` line ("kmod-sched-cake-6.6.73.2024-r1" or
+// "kmod-8021q-6.6.73-r1") into package name and version. It skips any trailing "-r<digits>"
+// release suffix and splits at the last '-' followed by an ASCII digit. Bare package names
+// return ver "".
 func splitApkInfoLine(line string) (name, ver string) {
-	for i := 0; i < len(line)-1; i++ {
+	end := len(line)
+	if idx := strings.LastIndex(line, "-r"); idx > 0 && idx+2 < len(line) {
+		allDigits := true
+		for i := idx + 2; i < len(line); i++ {
+			if line[i] < '0' || line[i] > '9' {
+				allDigits = false
+				break
+			}
+		}
+		if allDigits {
+			end = idx
+		}
+	}
+	for i := end - 2; i >= 0; i-- {
 		if line[i] == '-' && line[i+1] >= '0' && line[i+1] <= '9' {
 			return line[:i], line[i+1:]
 		}

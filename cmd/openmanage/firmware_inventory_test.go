@@ -42,13 +42,14 @@ func TestParseInstalledPackagesApkAndOpkgCLI(t *testing.T) {
 		opkgPkgs[1].Name != "sqm-scripts" || opkgPkgs[1].Version != "1.6.0-1" {
 		t.Fatalf("opkg list-installed = %+v", opkgPkgs)
 	}
-	// apk info -v format: "name-version" (plus bare name fallback)
-	apkOut := "@@installed\nkmod-sched-cake-6.6.73.2024-r1\nmwan3-2.12.0-r3\netherwake\ninvalid line here\n"
+	// apk info -v format: "name-version" (including numeric tokens in name, plus bare name fallback)
+	apkOut := "@@installed\nkmod-8021q-6.6.73-r1\nkmod-sched-cake-6.6.73.2024-r1\nmwan3-2.12.0-r3\netherwake\ninvalid line here\n"
 	apkPkgs := parseInstalledPackages(apkOut)
-	if len(apkPkgs) != 3 ||
+	if len(apkPkgs) != 4 ||
 		apkPkgs[0].Name != "etherwake" || apkPkgs[0].Version != "" ||
-		apkPkgs[1].Name != "kmod-sched-cake" || apkPkgs[1].Version != "6.6.73.2024-r1" ||
-		apkPkgs[2].Name != "mwan3" || apkPkgs[2].Version != "2.12.0-r3" {
+		apkPkgs[1].Name != "kmod-8021q" || apkPkgs[1].Version != "6.6.73-r1" ||
+		apkPkgs[2].Name != "kmod-sched-cake" || apkPkgs[2].Version != "6.6.73.2024-r1" ||
+		apkPkgs[3].Name != "mwan3" || apkPkgs[3].Version != "2.12.0-r3" {
 		t.Fatalf("apk info -v = %+v", apkPkgs)
 	}
 }
