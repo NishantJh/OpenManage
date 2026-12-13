@@ -16,6 +16,7 @@
     "/devices/d2/backups": { "name": "Device", "mockup": "docs/mockups/ui-v3/device-light-1440.png" },
     "/devices/d2/updates": { "name": "Device", "mockup": "docs/mockups/ui-v3/device-light-1440.png" },
     "/wifi": { "name": "Wi-Fi & mesh", "mockup": "docs/mockups/ui-v3/wifi-light-1440.png" },
+    "/wifi?tab=mesh": { "name": "Wi-Fi & mesh", "mockup": null, "reason": "task hubs H1 Mesh & extend tab" },
     "/wifi?tab=clients": { "name": "Wi-Fi & mesh", "mockup": "docs/mockups/ui-v3/wifi-light-1440.png" },
     "/wifi?tab=roaming": { "name": "Wi-Fi & mesh", "mockup": "docs/mockups/ui-v3/wifi-light-1440.png" },
     "/wifi?tab=channels": { "name": "Wi-Fi & mesh", "mockup": "docs/mockups/ui-v3/wifi-light-1440.png" },
