@@ -167,6 +167,7 @@ func (a *app) wakeIPAMDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	session, err := openDeviceSession(r.Context(), target, wolTimeout)
 	if err != nil {
+		_ = a.recordToolRun(r.Context(), user.ID, routerID, "wol_wake", hint, "failed", "")
 		status, msg := targetError(err)
 		writeError(w, status, msg)
 		return
@@ -242,6 +243,7 @@ func (a *app) installWoLPackage(w http.ResponseWriter, r *http.Request) {
 	}
 	session, err := openDeviceSession(r.Context(), target, packageInstallTTL)
 	if err != nil {
+		_ = a.recordToolRun(r.Context(), user.ID, deviceID, "wol_install_etherwake", wolPackage, "failed", "")
 		status, msg := targetError(err)
 		writeError(w, status, msg)
 		return

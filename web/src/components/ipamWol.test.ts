@@ -22,9 +22,9 @@ describe("isOfflineWakeable", () => {
 
   it("returns true for offline reserved or leased rows with a MAC", () => {
     expect(isOfflineWakeable(row({ last_seen: null }), now)).toBe(true);
-    expect(isOfflineWakeable(row({ sources: ["lease"], last_seen: "2026-12-13T11:30:00Z" }), now)).toBe(
-      true,
-    );
+    expect(
+      isOfflineWakeable(row({ sources: ["lease"], last_seen: "2026-12-13T11:30:00Z" }), now),
+    ).toBe(true);
   });
 
   it("returns false for recently online rows or rows without lease/reservation MAC", () => {

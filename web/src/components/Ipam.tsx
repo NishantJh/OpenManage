@@ -30,7 +30,7 @@ import RouterRequiredCard from "./RouterRequiredCard";
 import DhcpHostPicker from "./DhcpHostPicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MoreHorizontal, Network } from "lucide-react";
-import { apiJSON } from "../api";
+import { apiFetch, apiJSON } from "../api";
 import { isApOnlyMode } from "../networkMode";
 import { useOptionalNetworkState } from "../networkState";
 import { can } from "../permissions";
@@ -170,12 +170,7 @@ export default function Ipam({
     setWakeBusyIP(a.ip);
     setWakeNotice(null);
     try {
-      const r = await fetch("/api/ipam/wake", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ip: a.ip }),
-      });
+      const r = await apiFetch("/api/ipam/wake", "POST", { ip: a.ip });
       const body = (await r.json().catch(() => ({}))) as {
         sent?: boolean;
         router_name?: string;
@@ -203,7 +198,9 @@ export default function Ipam({
         } else {
           setWakeNotice({
             tone: "warn",
-            text: body.error || "Wake on LAN needs the etherwake package installed by an administrator.",
+            text:
+              body.error ||
+              "Wake on LAN needs the etherwake package installed by an administrator.",
           });
         }
         return;
@@ -872,107 +869,107 @@ export default function Ipam({
                           )}
                           <Menu
                             ariaLabel={"Actions for " + a.ip}
-                          label=""
-                          icon={<MoreHorizontal size={16} />}
-                          items={[
-                            ...(canNote
-                              ? [
-                                  {
-                                    label: a.label || a.note ? "Edit note" : "Add note",
-                                    disabled: noteBusy,
-                                    onSelect: () => {
-                                      setNoteError("");
-                                      setNoteEdit({
-                                        ip: a.ip,
-                                        label: a.label ?? "",
-                                        note: a.note ?? "",
-                                      });
+                            label=""
+                            icon={<MoreHorizontal size={16} />}
+                            items={[
+                              ...(canNote
+                                ? [
+                                    {
+                                      label: a.label || a.note ? "Edit note" : "Add note",
+                                      disabled: noteBusy,
+                                      onSelect: () => {
+                                        setNoteError("");
+                                        setNoteEdit({
+                                          ip: a.ip,
+                                          label: a.label ?? "",
+                                          note: a.note ?? "",
+                                        });
+                                      },
                                     },
-                                  },
-                                ]
-                              : []),
-                            ...(reservableDevice(a)
-                              ? [
-                                  {
-                                    label: "Reserve this address",
-                                    onSelect: () =>
-                                      setReserveAP({
-                                        ip: a.ip,
-                                        deviceId: a.managed_device_id!,
-                                        name: a.hostname,
-                                      }),
-                                  },
-                                ]
-                              : []),
-                            ...(isAdmin && reservable(a) && !reservableDevice(a)
-                              ? [
-                                  {
-                                    label: "Reserve this address",
-                                    onSelect: () =>
-                                      reserve({
-                                        op: "add",
-                                        deviceId: routerFor(a),
-                                        fromIP: a.ip,
-                                        ip: a.ip,
-                                        name: hostSlug(a.hostname) || (a.name_suggestion ?? ""),
-                                        macs: "",
-                                      }),
-                                  },
-                                ]
-                              : []),
-                            ...(isAdmin && dhcpCapable && a.reservation_device_id
-                              ? [
-                                  {
-                                    label: "Edit reservation",
-                                    onSelect: () =>
-                                      reserve({
-                                        op: "edit",
-                                        deviceId: a.reservation_device_id!,
-                                        targetIP: a.ip,
-                                        ip: a.ip,
-                                        name: hostSlug(a.hostname) || (a.name_suggestion ?? ""),
-                                        macs: "",
-                                      }),
-                                  },
-                                  {
-                                    label: "Remove reservation",
-                                    onSelect: () =>
-                                      reserve({
-                                        op: "remove",
-                                        deviceId: a.reservation_device_id!,
-                                        targetIP: a.ip,
-                                        ip: a.ip,
-                                        name: "",
-                                        macs: "",
-                                      }),
-                                  },
-                                ]
-                              : []),
-                            ...(canTag && !roleOf(a.ip) && suggestionByIP[a.ip]
-                              ? [
-                                  {
-                                    label: "Use " + suggestionByIP[a.ip],
-                                    onSelect: () => void setRole(a, suggestionByIP[a.ip]),
-                                  },
-                                ]
-                              : []),
-                          ]}
-                          footer={
-                            canTag &&
-                            (reservable(a) || roleOf(a.ip) !== "") &&
-                            (roleNames(routerFor(a)).length > 0 || roleOf(a.ip) !== "") ? (
-                              <Select
-                                ariaLabel={"Role for " + a.ip}
-                                value={roleOf(a.ip)}
-                                onChange={(v) => void setRole(a, v)}
-                                options={[
-                                  { value: "", label: "No role" },
-                                  ...roleNames(routerFor(a)).map((n) => ({ value: n, label: n })),
-                                ]}
-                              />
-                            ) : undefined
-                          }
-                        />
+                                  ]
+                                : []),
+                              ...(reservableDevice(a)
+                                ? [
+                                    {
+                                      label: "Reserve this address",
+                                      onSelect: () =>
+                                        setReserveAP({
+                                          ip: a.ip,
+                                          deviceId: a.managed_device_id!,
+                                          name: a.hostname,
+                                        }),
+                                    },
+                                  ]
+                                : []),
+                              ...(isAdmin && reservable(a) && !reservableDevice(a)
+                                ? [
+                                    {
+                                      label: "Reserve this address",
+                                      onSelect: () =>
+                                        reserve({
+                                          op: "add",
+                                          deviceId: routerFor(a),
+                                          fromIP: a.ip,
+                                          ip: a.ip,
+                                          name: hostSlug(a.hostname) || (a.name_suggestion ?? ""),
+                                          macs: "",
+                                        }),
+                                    },
+                                  ]
+                                : []),
+                              ...(isAdmin && dhcpCapable && a.reservation_device_id
+                                ? [
+                                    {
+                                      label: "Edit reservation",
+                                      onSelect: () =>
+                                        reserve({
+                                          op: "edit",
+                                          deviceId: a.reservation_device_id!,
+                                          targetIP: a.ip,
+                                          ip: a.ip,
+                                          name: hostSlug(a.hostname) || (a.name_suggestion ?? ""),
+                                          macs: "",
+                                        }),
+                                    },
+                                    {
+                                      label: "Remove reservation",
+                                      onSelect: () =>
+                                        reserve({
+                                          op: "remove",
+                                          deviceId: a.reservation_device_id!,
+                                          targetIP: a.ip,
+                                          ip: a.ip,
+                                          name: "",
+                                          macs: "",
+                                        }),
+                                    },
+                                  ]
+                                : []),
+                              ...(canTag && !roleOf(a.ip) && suggestionByIP[a.ip]
+                                ? [
+                                    {
+                                      label: "Use " + suggestionByIP[a.ip],
+                                      onSelect: () => void setRole(a, suggestionByIP[a.ip]),
+                                    },
+                                  ]
+                                : []),
+                            ]}
+                            footer={
+                              canTag &&
+                              (reservable(a) || roleOf(a.ip) !== "") &&
+                              (roleNames(routerFor(a)).length > 0 || roleOf(a.ip) !== "") ? (
+                                <Select
+                                  ariaLabel={"Role for " + a.ip}
+                                  value={roleOf(a.ip)}
+                                  onChange={(v) => void setRole(a, v)}
+                                  options={[
+                                    { value: "", label: "No role" },
+                                    ...roleNames(routerFor(a)).map((n) => ({ value: n, label: n })),
+                                  ]}
+                                />
+                              ) : undefined
+                            }
+                          />
                         </div>
                       ),
                     },
@@ -1324,9 +1321,7 @@ export default function Ipam({
             <TextInput
               label={`Type ${wolInstall.routerName} to confirm`}
               value={wolInstall.confirmName}
-              onChange={(v) =>
-                setWolInstall((prev) => (prev ? { ...prev, confirmName: v } : null))
-              }
+              onChange={(v) => setWolInstall((prev) => (prev ? { ...prev, confirmName: v } : null))}
               autoComplete="off"
             />
             {wolInstall.error && <Callout tone="error">{wolInstall.error}</Callout>}
