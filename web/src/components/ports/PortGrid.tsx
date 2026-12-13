@@ -128,7 +128,7 @@ function RowCard({
     <PortCard
       label={label}
       kind={kind}
-      status={rowStatus(row, info)}
+      status={rowStatus(row, info, localPort)}
       live={live}
       title={title}
       meta={meta}
@@ -254,7 +254,7 @@ export default function PortGrid({
     ...radios.map((r) => <RowCard key={r.name} row={r} live={lv(r)} />),
   ];
   const statuses = [...ethernet, ...radios, ...(uplinkRow ? [uplinkRow] : [])].map((r) =>
-    rowStatus(r, info),
+    rowStatus(r, info, r.kind === "wan" ? meta?.uplink_local_port : undefined),
   );
   const connected =
     statuses.filter((x) => x === "connected").length + (uplink && !uplinkRow ? 1 : 0);
