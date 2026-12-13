@@ -1064,7 +1064,8 @@ export default function PlanCanvas({
                       ? (e) => {
                           if (
                             downAt.current &&
-                            Math.hypot(e.clientX - downAt.current.x, e.clientY - downAt.current.y) > 5
+                            Math.hypot(e.clientX - downAt.current.x, e.clientY - downAt.current.y) >
+                              5
                           ) {
                             return;
                           }

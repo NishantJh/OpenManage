@@ -57,7 +57,9 @@ function formatDwell(seconds: number): string {
 
 // summarizeRoams writes a single plain sentence for Simple mode so casual users do not have to
 // read two tables just to know whether a device stayed put or bounced between access points.
-export function summarizeRoams(data: Pick<ClientRoamsResponse, "window_days" | "roam_count" | "ping_pong_count" | "time_on_ap">): string {
+export function summarizeRoams(
+  data: Pick<ClientRoamsResponse, "window_days" | "roam_count" | "ping_pong_count" | "time_on_ap">,
+): string {
   const totalSec = data.time_on_ap.reduce((acc, a) => acc + Math.max(0, a.seconds), 0);
   const top = data.time_on_ap[0];
   const topPart =
@@ -71,7 +73,8 @@ export function summarizeRoams(data: Pick<ClientRoamsResponse, "window_days" | "
   }
   const moveWord = data.roam_count === 1 ? "1 move" : `${data.roam_count} moves`;
   if (data.ping_pong_count > 0) {
-    const bounceWord = data.ping_pong_count === 1 ? "1 quick bounce" : `${data.ping_pong_count} quick bounces`;
+    const bounceWord =
+      data.ping_pong_count === 1 ? "1 quick bounce" : `${data.ping_pong_count} quick bounces`;
     return `${topPart}, with ${moveWord} (${bounceWord}).`;
   }
   return `${topPart}, with ${moveWord}.`;
@@ -155,10 +158,7 @@ export default function RoamsTab({ clientId, simple }: { clientId: string; simpl
 
   const roamsListBlock =
     data.roams.length === 0 ? (
-      <EmptyState
-        tone="slate"
-        title={`No roams recorded in the last ${data.window_days} days.`}
-      />
+      <EmptyState tone="slate" title={`No roams recorded in the last ${data.window_days} days.`} />
     ) : phone ? (
       <div className="ui-stack">
         {data.roams.map((r) => {
@@ -183,8 +183,7 @@ export default function RoamsTab({ clientId, simple }: { clientId: string; simpl
           {
             key: "move",
             label: "Move",
-            render: (r) =>
-              `${r.from_device_name || "Unknown"} → ${r.to_device_name || "Unknown"}`,
+            render: (r) => `${r.from_device_name || "Unknown"} → ${r.to_device_name || "Unknown"}`,
           },
           ...(!simple
             ? [
