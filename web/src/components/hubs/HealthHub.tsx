@@ -10,6 +10,30 @@ import NetworkPathTest from "../NetworkPathTest";
 import SettingsLink from "../SettingsLink";
 import ToolsTab from "../devices/ToolsTab";
 import { Button, Callout, Card, EmptyState, Select, Tabs } from "../ui";
+import { HubTabHeader, LuciFold } from "./HubTabChrome";
+
+const HEALTH_TAB_META: Record<HealthTab, { title: string; purpose: string; luci: string }> = {
+  checks: {
+    title: "Checks",
+    purpose: "Scheduled reachability checks and recent check history.",
+    luci: "Status → Overview",
+  },
+  activity: {
+    title: "Activity",
+    purpose: "Who changed what in OpenManage and live device commands.",
+    luci: "Status → System Log",
+  },
+  "path-test": {
+    title: "Path test",
+    purpose: "Verify that a VLAN crosses cables and unmanaged switches cleanly.",
+    luci: "Network → Diagnostics / Interfaces",
+  },
+  diagnostics: {
+    title: "Diagnostics",
+    purpose: "Run ping, traceroute, DNS lookup or blink a device LED.",
+    luci: "Network → Diagnostics",
+  },
+};
 
 const HEALTH_TABS = ["checks", "activity", "path-test", "diagnostics"] as const;
 type HealthTab = (typeof HEALTH_TABS)[number];
@@ -85,11 +109,14 @@ export default function HealthHub({
     { key: "diagnostics", label: "Diagnostics", href: "/health?tab=diagnostics" },
   ];
 
+  const meta = HEALTH_TAB_META[tab];
+
   return (
     <div className="ui-page-stack">
       <div className="page-tabs">
         <Tabs label="Health and logs views" value={tab} onChange={setTab} items={items} />
       </div>
+      <HubTabHeader hub="Health & logs" title={meta.title} purpose={meta.purpose} />
       {tab === "checks" && monitorError && (
         <Callout tone="error" icon={<AlertTriangle size={15} />}>
           <span>{monitorError}</span>
@@ -206,6 +233,7 @@ export default function HealthHub({
             }
           />
         ))}
+      <LuciFold simple={simple} luciPath={meta.luci} />
     </div>
   );
 }

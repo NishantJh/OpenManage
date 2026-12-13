@@ -247,7 +247,7 @@ export function AddSwitchForm({
           disabled={!name.trim()}
           onClick={() => void add()}
         >
-          Add switch
+          Save switch
         </Button>
         <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
           Cancel

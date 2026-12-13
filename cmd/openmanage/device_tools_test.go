@@ -2,8 +2,12 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -61,15 +65,192 @@ func TestToolCommandsKeepTheTargetOnStdin(t *testing.T) {
 
 func TestParseLocatePrevious(t *testing.T) {
 	t.Parallel()
-	if got := parseLocatePrevious("noise\nprevious=timer\n"); got != "timer" {
+	if got := parseLocateRestore("noise\nprevious=timer\n").Trigger; got != "timer" {
 		t.Fatalf("previous = %q", got)
 	}
-	if got := parseLocatePrevious("previous=none"); got != "none" {
+	if got := parseLocateRestore("previous=none").Trigger; got != "none" {
 		t.Fatalf("none = %q", got)
 	}
-	if got := parseLocatePrevious(""); got != "" {
+	if got := parseLocateRestore("").Trigger; got != "" {
 		t.Fatalf("empty = %q", got)
 	}
+	st := parseLocateRestore("previous=none\nbrightness=1\nmulti_intensity=255 128 0\n")
+	if st.Trigger != "none" || st.Brightness != "1" || st.MultiIntensity != "255 128 0" {
+		t.Fatalf("restore = %+v", st)
+	}
+	bad := parseLocateRestore("previous=none;rm\nbrightness=1;x\nmulti_intensity=1;2\n")
+	if bad.Trigger != "" || bad.Brightness != "" || bad.MultiIntensity != "" {
+		t.Fatalf("invalid values must be dropped: %+v", bad)
+	}
+}
+
+// fakeJSONFilterBin writes a tiny POSIX sh jsonfilter shim into dir so locateStartOperation
+// and stopLocateOperation can run unmodified against a fake sysfs directory on any Linux host.
+func fakeJSONFilterBin(t *testing.T) string {
+	t.Helper()
+	binDir := t.TempDir()
+	script := `#!/bin/sh
+# Minimal jsonfilter -e '@.<key>' shim for unit tests.
+key=""
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = "-e" ]; then key="${2#@.}"; shift 2; else shift; fi
+done
+input=$(cat)
+python3 -c 'import json,sys
+d=json.loads(sys.argv[1])
+v=d.get(sys.argv[2],"")
+if v != "":
+    sys.stdout.write(str(v))
+' "$input" "$key"
+`
+	p := filepath.Join(binDir, "jsonfilter")
+	if err := os.WriteFile(p, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return binDir
+}
+
+func runLocateShell(t *testing.T, binDir, sysfsDir, rawCmd string, payload map[string]string, syncSleep bool) (string, error) {
+	t.Helper()
+	cmdText := strings.ReplaceAll(rawCmd, "/sys/class/leds", sysfsDir)
+	if syncSleep {
+		// Replace the 30 s background sleep with a synchronous 0 s restore so the test observes
+		// the restored sysfs files deterministically without waiting 30 s.
+		cmdText = strings.ReplaceAll(cmdText, "sleep 30;", "sleep 0;")
+		cmdText = strings.ReplaceAll(cmdText, ") >/dev/null 2>&1 &", ") >/dev/null 2>&1;")
+	}
+	b, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sh", "-c", cmdText)
+	cmd.Stdin = strings.NewReader(string(b) + "\n")
+	cmd.Env = append(os.Environ(), "PATH="+binDir+":"+os.Getenv("PATH"))
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+func TestLocateCommandsRestoreBrightnessAndMultiIntensity(t *testing.T) {
+	t.Parallel()
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 needed for jsonfilter test shim")
+	}
+	binDir := fakeJSONFilterBin(t)
+
+	// Case 1: power LED with trigger=none, brightness=1, no multi_intensity (AX23 regression).
+	t.Run("none trigger restores brightness without multi_intensity", func(t *testing.T) {
+		sysfs := t.TempDir()
+		ledDir := filepath.Join(sysfs, "green:power")
+		if err := os.MkdirAll(ledDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.WriteFile(filepath.Join(ledDir, "trigger"), []byte("[none] timer default-on\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(ledDir, "brightness"), []byte("1\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(ledDir, "delay_on"), []byte("0\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(ledDir, "delay_off"), []byte("0\n"), 0o644)
+
+		out, err := runLocateShell(t, binDir, sysfs, locateStartOperation.command, map[string]string{"led": "green:power"}, true)
+		if err != nil {
+			t.Fatalf("start failed: %v (%s)", err, out)
+		}
+		st := parseLocateRestore(out)
+		if st.Trigger != "none" || st.Brightness != "1" || st.MultiIntensity != "" {
+			t.Fatalf("parsed restore = %+v (out=%q)", st, out)
+		}
+		trig, _ := os.ReadFile(filepath.Join(ledDir, "trigger"))
+		bri, _ := os.ReadFile(filepath.Join(ledDir, "brightness"))
+		if strings.TrimSpace(string(trig)) != "none" || strings.TrimSpace(string(bri)) != "1" {
+			t.Fatalf("after auto-restore: trigger=%q brightness=%q", trig, bri)
+		}
+
+		// Simulate kernel zeroing brightness on trigger change, then Stop restores brightness=1.
+		_ = os.WriteFile(filepath.Join(ledDir, "trigger"), []byte("none [timer]\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(ledDir, "brightness"), []byte("0\n"), 0o644)
+		stopOut, err := runLocateShell(t, binDir, sysfs, stopLocateOperation.command, map[string]string{
+			"led": "green:power", "trigger": st.Trigger, "brightness": st.Brightness,
+		}, false)
+		if err != nil || !strings.Contains(stopOut, "restored") {
+			t.Fatalf("stop failed: %v (%s)", err, stopOut)
+		}
+		trig, _ = os.ReadFile(filepath.Join(ledDir, "trigger"))
+		bri, _ = os.ReadFile(filepath.Join(ledDir, "brightness"))
+		if strings.TrimSpace(string(trig)) != "none" || strings.TrimSpace(string(bri)) != "1" {
+			t.Fatalf("after stop: trigger=%q brightness=%q", trig, bri)
+		}
+	})
+
+	// Case 2: multicolor LED with multi_intensity file present.
+	t.Run("none trigger restores multi_intensity and brightness", func(t *testing.T) {
+		sysfs := t.TempDir()
+		ledDir := filepath.Join(sysfs, "rgb:status")
+		if err := os.MkdirAll(ledDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.WriteFile(filepath.Join(ledDir, "trigger"), []byte("[none] timer\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(ledDir, "brightness"), []byte("255\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(ledDir, "multi_intensity"), []byte("255 128 0\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(ledDir, "delay_on"), []byte("0\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(ledDir, "delay_off"), []byte("0\n"), 0o644)
+
+		out, err := runLocateShell(t, binDir, sysfs, locateStartOperation.command, map[string]string{"led": "rgb:status"}, true)
+		if err != nil {
+			t.Fatalf("start failed: %v (%s)", err, out)
+		}
+		st := parseLocateRestore(out)
+		if st.Trigger != "none" || st.Brightness != "255" || st.MultiIntensity != "255 128 0" {
+			t.Fatalf("parsed restore = %+v", st)
+		}
+		_ = os.WriteFile(filepath.Join(ledDir, "brightness"), []byte("0\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(ledDir, "multi_intensity"), []byte("0 0 0\n"), 0o644)
+		if stopOut, err := runLocateShell(t, binDir, sysfs, stopLocateOperation.command, map[string]string{
+			"led": "rgb:status", "trigger": st.Trigger, "brightness": st.Brightness, "multi_intensity": st.MultiIntensity,
+		}, false); err != nil || !strings.Contains(stopOut, "restored") {
+			t.Fatalf("stop failed: %v (%s)", err, stopOut)
+		}
+		bri, _ := os.ReadFile(filepath.Join(ledDir, "brightness"))
+		mi, _ := os.ReadFile(filepath.Join(ledDir, "multi_intensity"))
+		if strings.TrimSpace(string(bri)) != "255" || strings.TrimSpace(string(mi)) != "255 128 0" {
+			t.Fatalf("after stop: brightness=%q multi_intensity=%q", bri, mi)
+		}
+	})
+
+	// Case 3: non-none trigger (e.g. netdev) must NOT overwrite brightness.
+	t.Run("non-none trigger leaves brightness untouched", func(t *testing.T) {
+		sysfs := t.TempDir()
+		ledDir := filepath.Join(sysfs, "green:wan")
+		if err := os.MkdirAll(ledDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.WriteFile(filepath.Join(ledDir, "trigger"), []byte("none [timer]\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(ledDir, "brightness"), []byte("0\n"), 0o644)
+		if stopOut, err := runLocateShell(t, binDir, sysfs, stopLocateOperation.command, map[string]string{
+			"led": "green:wan", "trigger": "netdev", "brightness": "1",
+		}, false); err != nil || !strings.Contains(stopOut, "restored") {
+			t.Fatalf("stop failed: %v (%s)", err, stopOut)
+		}
+		trig, _ := os.ReadFile(filepath.Join(ledDir, "trigger"))
+		bri, _ := os.ReadFile(filepath.Join(ledDir, "brightness"))
+		if strings.TrimSpace(string(trig)) != "netdev" || strings.TrimSpace(string(bri)) != "0" {
+			t.Fatalf("non-none trigger should not write brightness: trigger=%q brightness=%q", trig, bri)
+		}
+	})
+
+	// Case 4: shell case guards reject invalid characters.
+	t.Run("shell case rejects unsafe inputs", func(t *testing.T) {
+		sysfs := t.TempDir()
+		ledDir := filepath.Join(sysfs, "green:power")
+		_ = os.MkdirAll(ledDir, 0o755)
+		for _, payload := range []map[string]string{
+			{"led": "../etc", "trigger": "none"},
+			{"led": "green:power", "trigger": "none;id"},
+			{"led": "green:power", "trigger": "none", "brightness": "1;id"},
+			{"led": "green:power", "trigger": "none", "multi_intensity": "1;id"},
+		} {
+			if _, err := runLocateShell(t, binDir, sysfs, stopLocateOperation.command, payload, false); err == nil {
+				t.Fatalf("expected shell case refusal for %+v", payload)
+			}
+		}
+	})
 }
 
 func TestLocateDeviceClaimsDirectOpAndReleasesOnError(t *testing.T) {
