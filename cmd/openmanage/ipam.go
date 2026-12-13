@@ -432,8 +432,9 @@ type ipamView struct {
 	NetworkMode string `json:"network_mode"`
 	// LiveAsOf is the newest poll behind the live data. LiveStale is true when that poll is
 	// older than ipamObsMaxAge (for example just after a restart): the page shows "as of".
-	LiveAsOf  *time.Time `json:"live_as_of"`
-	LiveStale bool       `json:"live_stale"`
+	LiveAsOf    *time.Time `json:"live_as_of"`
+	LiveStale   bool       `json:"live_stale"`
+	WolUnlocked bool       `json:"wol_unlocked,omitempty"`
 }
 
 type ipamRow struct {
@@ -465,7 +466,7 @@ type ipamRowRes struct {
 // Rows carry masked hints plus the full MACs; ipamForRole strips the full ones for everyone
 // but administrators.
 func buildIPAMView(in ipamInputs) ipamView {
-	v := ipamView{Subnets: []ipamSubnet{}, Addresses: []ipamAddress{}, Routers: []ipamRouterStatus{}, Conflicts: []ipamConflict{}, Notes: []string{}}
+	v := ipamView{Subnets: []ipamSubnet{}, Addresses: []ipamAddress{}, Routers: []ipamRouterStatus{}, Conflicts: []ipamConflict{}, Notes: []string{}, WolUnlocked: wolUnlocked}
 	v.NetworkMode = in.NetworkMode
 	if v.NetworkMode == "" {
 		v.NetworkMode = "router"

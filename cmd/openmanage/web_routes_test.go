@@ -29,6 +29,8 @@ var (
 		"/api/guest-bot/networks/{x}":                    !guestBotCreateUnlocked,
 		"/api/ipam/sweep":                                !apOnlyUnlocked,
 		"/api/ipam/leases/import":                        !apOnlyUnlocked,
+		"/api/ipam/wake":                                 !wolUnlocked,
+		"/api/ipam/wake/install":                         !wolUnlocked,
 		"/api/guest-wifi/wizard":                         true, // demo-only until backend lands
 		"/api/devices/{x}/ap-speed":                      !apSpeedUnlocked,
 		"/api/devices/{x}/ap-speed/install":              !apSpeedUnlocked,

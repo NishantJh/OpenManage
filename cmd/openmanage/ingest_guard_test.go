@@ -309,6 +309,8 @@ var readOperationBucket = map[string]string{
 	"locateStartOperation":        "not stored: sysfs LED trigger write for 30 s; the action and target are audited (L23)",
 	"stopLocateOperation":         "not stored: sysfs LED trigger restore; the action is audited (L23)",
 	"kickClientOperation":         "not stored: hostapd deauth of one client; the action and masked client are audited",
+	"wolWakeOperation":            "not stored: typed etherwake magic packet on the LAN router; the action and masked MAC are audited",
+	"wolInstallOperation":         "not stored: extra package install of etherwake; followed immediately by refreshPackagesOperation -> ingestPackageFacts",
 	"vlanPathPingOperation":       "vlan_path_tests: the test result row",
 	"vlanPathEvidenceOperation":   "vlan_path_tests: the test result row",
 	"opGuestIfaceMap":             "not stored: interface names for one guest write; the write path stores the new config",

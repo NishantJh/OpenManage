@@ -1,4 +1,5 @@
 import { macText } from "./ipamMac";
+import { isOfflineWakeable } from "./ipamWol";
 import { ipamConflictFocus, ipamPoolFocus } from "../attentionTarget";
 import { focusAttr } from "../focus";
 import {
@@ -10,6 +11,7 @@ import {
   EmptyState,
   Field,
   Menu,
+  Modal,
   RefreshButton,
   SearchInput,
   Segmented,
@@ -20,6 +22,7 @@ import {
   TextInput,
   timeAgo,
   shortTime,
+  useConfirm,
 } from "./ui";
 import StateFreshness from "./StateFreshness";
 import UserFactLine from "./UserFactLine";
@@ -142,7 +145,108 @@ export default function Ipam({
   // operation roles, so these controls keep the admin check and are listed in the PR.
   const canNote = can("put_i_p_a_m_note");
   const canTag = can("put_plan_tag");
-  const showRowActions = canNote || canTag || isAdmin;
+  const canWake = Boolean(view?.wol_unlocked) && can("wake_ipam_device");
+  const showRowActions = canNote || canTag || isAdmin || canWake;
+  const { confirm, dialog: confirmDialog } = useConfirm();
+  const [wakeBusyIP, setWakeBusyIP] = useState("");
+  const [wakeNotice, setWakeNotice] = useState<{ tone: "ok" | "warn"; text: string } | null>(null);
+  const [wolInstall, setWolInstall] = useState<{
+    deviceId: string;
+    routerName: string;
+    ip: string;
+    confirmName: string;
+    busy: boolean;
+    error: string;
+  } | null>(null);
+
+  async function wakeDevice(a: IpamAddress) {
+    const label = a.label || a.hostname || a.ip;
+    const ok = await confirm({
+      title: `Wake ${label}?`,
+      body: `Send a Wake on LAN packet to ${label} (${a.ip}) from your router? This wakes sleeping devices that have Wake on LAN turned on.`,
+      confirmLabel: "Wake",
+    });
+    if (!ok) return;
+    setWakeBusyIP(a.ip);
+    setWakeNotice(null);
+    try {
+      const r = await fetch("/api/ipam/wake", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ip: a.ip }),
+      });
+      const body = (await r.json().catch(() => ({}))) as {
+        sent?: boolean;
+        router_name?: string;
+        missing_package?: string;
+        device_id?: string;
+        error?: string;
+      };
+      if (r.ok && body.sent) {
+        setWakeNotice({
+          tone: "ok",
+          text: `Sent a Wake on LAN packet to ${label} from ${body.router_name || "the router"}.`,
+        });
+        return;
+      }
+      if (body.missing_package === "etherwake" && body.device_id) {
+        if (isAdmin) {
+          setWolInstall({
+            deviceId: body.device_id,
+            routerName: body.router_name || "the router",
+            ip: a.ip,
+            confirmName: "",
+            busy: false,
+            error: "",
+          });
+        } else {
+          setWakeNotice({
+            tone: "warn",
+            text: body.error || "Wake on LAN needs the etherwake package installed by an administrator.",
+          });
+        }
+        return;
+      }
+      setWakeNotice({
+        tone: "warn",
+        text: body.error || "Could not send Wake on LAN packet.",
+      });
+    } catch {
+      setWakeNotice({ tone: "warn", text: "Could not reach the server to send Wake on LAN." });
+    } finally {
+      setWakeBusyIP("");
+    }
+  }
+
+  async function confirmInstallWol() {
+    if (!wolInstall) return;
+    setWolInstall((prev) => (prev ? { ...prev, busy: true, error: "" } : null));
+    try {
+      await apiJSON<{ installed: boolean }>(
+        "/api/ipam/wake/install",
+        "POST",
+        { device_id: wolInstall.deviceId, confirm_name: wolInstall.confirmName.trim() },
+        "Could not install etherwake",
+      );
+      const routerName = wolInstall.routerName;
+      setWolInstall(null);
+      setWakeNotice({
+        tone: "ok",
+        text: `Installed etherwake on ${routerName}. Press Wake again to wake the device.`,
+      });
+    } catch (e) {
+      setWolInstall((prev) =>
+        prev
+          ? {
+              ...prev,
+              busy: false,
+              error: e instanceof Error ? e.message : "Could not install etherwake",
+            }
+          : null,
+      );
+    }
+  }
   const [tab, setTab] = useState<Tab>(() => {
     if (initialTab) return initialTab;
     const t = new URLSearchParams(window.location.search).get("tab") ?? "";
@@ -589,6 +693,7 @@ export default function Ipam({
         </>
       )}
 
+      {wakeNotice && <Callout tone={wakeNotice.tone}>{wakeNotice.text}</Callout>}
       {tab === "addresses" && (
         <>
           <div className="section-head">
@@ -754,8 +859,19 @@ export default function Ipam({
                       key: "actions",
                       label: "",
                       render: (a: IpamAddress) => (
-                        <Menu
-                          ariaLabel={"Actions for " + a.ip}
+                        <div className="tools">
+                          {canWake && isOfflineWakeable(a) && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={wakeBusyIP !== ""}
+                              onClick={() => void wakeDevice(a)}
+                            >
+                              {wakeBusyIP === a.ip ? "Waking…" : "Wake"}
+                            </Button>
+                          )}
+                          <Menu
+                            ariaLabel={"Actions for " + a.ip}
                           label=""
                           icon={<MoreHorizontal size={16} />}
                           items={[
@@ -857,6 +973,7 @@ export default function Ipam({
                             ) : undefined
                           }
                         />
+                        </div>
                       ),
                     },
                   ]
@@ -1189,6 +1306,50 @@ export default function Ipam({
             </>
           )}
         </>
+      )}
+      {confirmDialog}
+      {wolInstall && (
+        <Modal
+          title="Install Wake on LAN package?"
+          onClose={() => {
+            if (!wolInstall.busy) setWolInstall(null);
+          }}
+        >
+          <div className="ui-stack">
+            <p>
+              Sending Wake on LAN packets from <strong>{wolInstall.routerName}</strong> requires the
+              extra OpenWrt package <code>etherwake</code>. Nothing is installed without your
+              confirmation, and base packages are never upgraded one by one.
+            </p>
+            <TextInput
+              label={`Type ${wolInstall.routerName} to confirm`}
+              value={wolInstall.confirmName}
+              onChange={(v) =>
+                setWolInstall((prev) => (prev ? { ...prev, confirmName: v } : null))
+              }
+              autoComplete="off"
+            />
+            {wolInstall.error && <Callout tone="error">{wolInstall.error}</Callout>}
+            <div className="tools">
+              <Button
+                variant="primary"
+                disabled={
+                  wolInstall.busy || wolInstall.confirmName.trim() !== wolInstall.routerName
+                }
+                onClick={() => void confirmInstallWol()}
+              >
+                {wolInstall.busy ? "Installing…" : "Install etherwake"}
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={wolInstall.busy}
+                onClick={() => setWolInstall(null)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

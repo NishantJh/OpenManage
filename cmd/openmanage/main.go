@@ -621,6 +621,10 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 		handleLong("POST /api/network/vlan2/mdns/install-avahi", packageJobTimeout, a.installVLAN2Avahi)
 	}
 	handle("GET /api/ipam", a.listIPAM)
+	if wolUnlocked {
+		handle("POST /api/ipam/wake", a.wakeIPAMDevice)
+		handleLong("POST /api/ipam/wake/install", packageInstallTTL+30*time.Second, a.installWoLPackage)
+	}
 	if apOnlyUnlocked {
 		handleLong("POST /api/ipam/sweep", 35*time.Second, a.runIPAMSweep)
 		handle("POST /api/ipam/leases/import", a.importLeasesHandler)
