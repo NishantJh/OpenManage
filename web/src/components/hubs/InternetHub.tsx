@@ -6,6 +6,35 @@ import DeviceSettings from "../DeviceSettings";
 import InternetBackupPage from "../InternetBackupPage";
 import { Button, Callout, Tabs } from "../ui";
 import RouterHubShell from "./RouterHubShell";
+import { HubTabHeader, LuciFold } from "./HubTabChrome";
+
+const INTERNET_TAB_META: Record<InternetTab, { title: string; purpose: string; luci: string }> = {
+  connection: {
+    title: "Connection",
+    purpose: "How your router connects to your internet provider.",
+    luci: "Network → Interfaces → WAN / WAN6",
+  },
+  "dual-wan": {
+    title: "Dual WAN",
+    purpose: "Failover or load balancing across a second internet line.",
+    luci: "Network → MultiWAN Manager (mwan3)",
+  },
+  sqm: {
+    title: "Speed & smart queue",
+    purpose: "Keep calls and games smooth when your connection is busy.",
+    luci: "Network → SQM QoS",
+  },
+  ddns: {
+    title: "Dynamic DNS",
+    purpose: "Keep a domain name pointed at your changing home IP address.",
+    luci: "Services → Dynamic DNS",
+  },
+  ipv6: {
+    title: "IPv6",
+    purpose: "WAN6 delegation and local IPv6 ULA prefix settings.",
+    luci: "Network → Interfaces → WAN6 & Global network options",
+  },
+};
 
 const INTERNET_TABS = ["connection", "dual-wan", "sqm", "ddns", "ipv6"] as const;
 type InternetTab = (typeof INTERNET_TABS)[number];
@@ -60,11 +89,14 @@ export default function InternetHub({
     ...(!simple ? [{ key: "ipv6" as const, label: "IPv6", href: "/internet?tab=ipv6" }] : []),
   ];
 
+  const meta = INTERNET_TAB_META[tab];
+
   return (
     <div className="ui-page-stack">
       <div className="page-tabs">
         <Tabs label="Internet views" value={tab} onChange={setTab} items={items} />
       </div>
+      <HubTabHeader hub="Internet" title={meta.title} purpose={meta.purpose} />
       <RouterHubShell
         hubName="Internet"
         apOnlyNote="Your main router is not managed by OpenManage. Internet settings stay read-only in access-point-only mode."
@@ -141,6 +173,7 @@ export default function InternetHub({
           </>
         )}
       </RouterHubShell>
+      <LuciFold simple={simple} luciPath={meta.luci} />
     </div>
   );
 }

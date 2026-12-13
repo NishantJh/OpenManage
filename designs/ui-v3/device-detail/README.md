@@ -1,0 +1,1 @@
+Device detail drawer (Wi-Fi & mesh > Clients > Why?). Build screenshots from the demo build: Signal, Roams, Data tabs, 1440 + 390, light + dark, Simple + Expert. No mockup existed (ext slices B1-B3 skipped it).

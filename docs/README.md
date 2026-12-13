@@ -27,7 +27,8 @@ Start with the [README](../README.md).
 | [Usage](features/usage.md) | Usage tracking |
 | [Live connections](features/live-connections.md) | Live traffic per device |
 | [Notifications](features/notifications.md) | Alert destinations and weekly digest |
-| [Security](features/security.md) | Sign-in, two-step login, tokens, roles, audit |
+| [Account security](features/account-security.md) | Sign-in, two-step login, tokens, roles, audit |
+| [Security (network)](features/security.md) | Port forwarding, firewall, UPnP, VPN, blocked clients |
 | [Access points without a router](features/ap-only.md) | AP-only mode |
 | [RADIUS](features/radius.md) | WPA2-Enterprise sign-in |
 
