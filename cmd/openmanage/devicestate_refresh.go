@@ -31,6 +31,9 @@ type refreshRead struct {
 	// Packages is the installed package list. Nil when the read failed; the stored list
 	// is kept then.
 	Packages []firmwarePackage
+	// Obs is the read-only port/neighbour observation. Nil when the read failed; the stored
+	// observation is kept then.
+	Obs *vlanObservation
 }
 
 // deviceRefreshResult is one device's outcome. Error is plain words, never device output.
@@ -92,6 +95,10 @@ func (a *app) readDeviceNow(ctx context.Context, deviceID string) (refreshRead, 
 		u := parseMeshUplink(splitInventorySections(res.Output)["uplink"])
 		out.Mesh = &u
 	}
+	if res := session.run(vlanObservationOperation); res.Status == "ok" {
+		obs := parseVLANObservation(res.Output)
+		out.Obs = &obs
+	}
 	return out, nil
 }
 
@@ -120,6 +127,9 @@ func (a *app) refreshDeviceWith(ctx context.Context, deviceID string, read func(
 	}
 	if got.Packages != nil {
 		a.ingestPackageFacts(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, got.Packages)
+	}
+	if got.Obs != nil {
+		a.ingestPortObservation(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, *got.Obs)
 	}
 	a.clearFollowMisses(context.WithoutCancel(ctx), deviceID)
 	now := time.Now().UTC()

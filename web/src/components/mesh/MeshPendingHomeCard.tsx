@@ -139,7 +139,7 @@ export default function MeshPendingHomeCard({
     <MeshPendingHomeCardView
       pending={pending}
       onOpenDevice={(deviceId) => navigate(`/devices/${encodeURIComponent(deviceId)}`)}
-      onOpenRoaming={() => navigate("/wifi?tab=roaming")}
+      onOpenRoaming={() => navigate("/wifi?tab=mesh")}
     />
   );
 }

@@ -1018,6 +1018,7 @@ export default function NetworkTopologyPage({
                 {
                   key: "behind",
                   label: "CONNECTED TO",
+                  className: "topo-connected-cell",
                   render: (l) =>
                     l.behind_device_name ? (
                       <>

@@ -49,4 +49,27 @@ func TestBuildClientUsageDailyCap30(t *testing.T) {
 	if len(res.Daily) != 30 {
 		t.Fatalf("expected cap at 30 days, got %d", len(res.Daily))
 	}
+	if res.TotalDown != 3000 || res.TotalUp != 1500 {
+		t.Fatalf("30-day totals must match included 30 rows: down=%d up=%d", res.TotalDown, res.TotalUp)
+	}
+}
+
+func TestBuildClientUsageDailyWindow7HasAtMost7Rows(t *testing.T) {
+	now := time.Date(2026, 12, 12, 15, 30, 0, 0, time.UTC)
+	rows := make([]rawUsageHour, 0, 10)
+	for i := 0; i < 10; i++ {
+		rows = append(rows, rawUsageHour{
+			Hour: now.AddDate(0, 0, -i), DownBytes: 100, UpBytes: 25,
+		})
+	}
+	res := buildClientUsageDaily("c1", rows, 7, now)
+	if len(res.Daily) != 7 {
+		t.Fatalf("7-day window must return 7 daily rows (today + 6 past), got %d", len(res.Daily))
+	}
+	if res.Daily[0].Day != "2026-12-06" || res.Daily[6].Day != "2026-12-12" {
+		t.Fatalf("unexpected 7-day range: %s .. %s", res.Daily[0].Day, res.Daily[6].Day)
+	}
+	if res.TotalDown != 700 || res.TotalUp != 175 {
+		t.Fatalf("7-day totals must agree with 7 daily rows: down=%d up=%d", res.TotalDown, res.TotalUp)
+	}
 }
