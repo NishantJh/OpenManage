@@ -111,7 +111,7 @@ Scope: VLAN plans, purposes, tagged path tests, mDNS reflector, AP guest zone. U
 
 Scope: address inventory, reservations, conflicts, stale cleanup. User page: [features/addresses.md](docs/features/addresses.md).
 
-- Status: Built I1-I5, I2b, I3b. Automatic rules I3b, I5 and stale removal are opt-in per router, off by default. Part 0 and P1-P10 are in the design doc.
+- Status: Built I1-I5, I2b, I3b, B4 Wake on LAN (behind default-closed `wolUnlocked` gate until lab UI pass). Automatic rules I3b, I5 and stale removal are opt-in per router, off by default. Part 0 and P1-P10 are in the design doc.
 - Open: P9 real-device test.
 - Planned: IPAM v2 (Part 0, A1-A4, B2-B4, C1-C3), new-device alerts, rogue DHCP, DHCP options, wake-on-LAN.
 - Design: [design/addresses.md](docs/dev/design/addresses.md).
@@ -202,7 +202,7 @@ Scope: what is connected to what, ask cards, probe, path test. User page: [featu
 
 - Status: Built C0-C9, C3p, and N3 (Check connections).
 - Open: none (suite F-1 live read on connection add passed lab UI re-run 2026-12-13).
-- Infrastructure view (built, lab run open): Topology card tab with Board and Tree drawings, filters, port icons everywhere, WAN speed, tunnels, saved link-change log (migration 117), channel label. Design: design/connections.md section 9. Drag-to-correct built (admins drag a device or switch onto a port or switch, or use Move; saves "You set this" with Undo). Topology and Infrastructure views stay synced via store-only reloads on toggle and switch/link edits. Network map detail: A1 hop facts, A2 link labels (`linkLabel.ts`), and A3 link detail drawer (`LinkDetailDrawer.tsx`) built; A4 awaits A1-A3 merge. Next: containers, provider name, lab UI run. Device page Ports card shows link state, idle no-link ports and saved switch (lab UI run passed 2026-12-13).
+- Infrastructure view (built, lab run open): Topology card tab with Board and Tree drawings, filters, port icons everywhere, WAN speed, tunnels, saved link-change log (migration 117), channel label. Design: design/connections.md section 9. Drag-to-correct built (admins drag a device or switch onto a port or switch, or use Move; saves "You set this" with Undo). Topology and Infrastructure views stay synced via store-only reloads on toggle and switch/link edits. Network map detail: A1-A4 built (hop facts, link labels, link detail drawer, cheap speed-change history). Next: containers, provider name, lab UI run. Device page Ports card shows link state, idle no-link ports and saved switch (lab UI run passed 2026-12-13).
 
 ## 23. Map
 
@@ -257,7 +257,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 
 Scope: second internet connection, failover (default) and load balance, via `mwan3`. Design: [design/dual-wan.md](docs/dev/design/dual-wan.md).
 
-- Status: design done 2026-12-12. D1 passed in Docker 2026-12-12 (mwan3 works on fw4). Planned D2-D5. Gate `dualWanUnlocked` closed until the lab UI run passes.
+- Status: D1, D2 live status (`ubus call mwan3 status`), D3, D4 built; minor fixes and generic guards added. Open D5 (lab UI run). Gate `dualWanUnlocked` closed until the lab UI run passes.
 
 ## Next
 

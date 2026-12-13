@@ -87,3 +87,25 @@ export function describeLink(fact: LinkFact, simple: boolean): DescribedLink {
     slowReason,
   };
 }
+
+export function summarizeSpeedChange(
+  events: {
+    up: boolean;
+    prev_up: boolean;
+    speed_mbps?: number;
+    prev_speed_mbps?: number;
+    at: string;
+  }[],
+): string {
+  const hit = events.find(
+    (e) =>
+      e.up && e.prev_up && e.speed_mbps && e.prev_speed_mbps && e.speed_mbps !== e.prev_speed_mbps,
+  );
+  if (!hit || !hit.speed_mbps || !hit.prev_speed_mbps) return "";
+  const d = new Date(hit.at);
+  const when = Number.isNaN(d.getTime())
+    ? ""
+    : " on " + d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const verb = hit.speed_mbps < hit.prev_speed_mbps ? "Slowed to" : "Sped up to";
+  return `${verb} ${formatSpeedWords(hit.speed_mbps)}${when}`;
+}

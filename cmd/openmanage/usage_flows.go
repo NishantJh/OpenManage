@@ -199,6 +199,7 @@ type usageFlowTop struct {
 	Up        int64  `json:"up_bytes"`
 	Down      int64  `json:"down_bytes"`
 	Offloaded bool   `json:"offloaded"`
+	Count     int    `json:"count,omitempty"`
 }
 
 type usageFlowDevice struct {
@@ -224,8 +225,9 @@ type usageFlowsView struct {
 	Devices          []usageFlowDevice `json:"devices"`
 	// RouterID is the device that was read; DNSLog says whether its DNS query logging is on, which
 	// website names need. The page links to the setting when it is off.
-	RouterID string `json:"router_id,omitempty"`
-	DNSLog   bool   `json:"dns_log"`
+	RouterID         string `json:"router_id,omitempty"`
+	DNSLog           bool   `json:"dns_log"`
+	ClientTrackingOn *bool  `json:"client_tracking_on,omitempty"`
 }
 
 // usageFlowsCache keeps the last answer in memory for ten seconds. It holds no per-user
@@ -261,28 +263,66 @@ func (a *app) buildUsageFlows(ctx context.Context, rows []usageFlowRow, total in
 			ipName[ip] = name
 		}
 	}
+	type topKey struct {
+		dst   string
+		port  int
+		proto string
+	}
 	byIP := map[string]*usageFlowDevice{}
+	topByIP := map[string]map[topKey]*usageFlowTop{}
 	for _, row := range rows {
 		d := byIP[row.Src]
 		if d == nil {
 			name := ipName[row.Src]
+			if name == "" && dns != nil {
+				name = dns[row.Src]
+			}
 			if name == "" {
 				name = row.Src
 			}
 			d = &usageFlowDevice{Name: name, IP: row.Src, Top: []usageFlowTop{}}
 			byIP[row.Src] = d
+			topByIP[row.Src] = map[topKey]*usageFlowTop{}
 		}
 		d.Connections++
 		d.Up += row.Up
 		d.Down += row.Down
-		d.Top = append(d.Top, usageFlowTop{Dst: row.Dst, Port: row.DPort, Proto: row.Proto,
-			DstName: ipName[row.Dst], Service: usageFlowServiceName(row.DPort), Up: row.Up, Down: row.Down, Offloaded: row.Offloaded})
+		tk := topKey{dst: row.Dst, port: row.DPort, proto: row.Proto}
+		if cur, ok := topByIP[row.Src][tk]; ok {
+			cur.Up += row.Up
+			cur.Down += row.Down
+			cur.Count++
+			cur.Offloaded = cur.Offloaded || row.Offloaded
+		} else {
+			entry := &usageFlowTop{Dst: row.Dst, Port: row.DPort, Proto: row.Proto,
+				DstName: ipName[row.Dst], Service: usageFlowServiceName(row.DPort), Up: row.Up, Down: row.Down, Offloaded: row.Offloaded, Count: 1}
+			topByIP[row.Src][tk] = entry
+		}
 	}
 	out := usageFlowsView{Available: true, Accounting: accounting, TotalConnections: total,
 		ReadAt: readAt, Devices: make([]usageFlowDevice, 0, len(byIP))}
-	for _, d := range byIP {
+	if a.db != nil {
+		var trackingOn bool
+		if err := a.db.QueryRow(ctx, `SELECT client_tracking_enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&trackingOn); err == nil {
+			out.ClientTrackingOn = &trackingOn
+		}
+	}
+	for ip, d := range byIP {
+		for _, entry := range topByIP[ip] {
+			d.Top = append(d.Top, *entry)
+		}
 		sort.SliceStable(d.Top, func(i, j int) bool {
-			return d.Top[i].Up+d.Top[i].Down > d.Top[j].Up+d.Top[j].Down
+			ti, tj := d.Top[i].Up+d.Top[i].Down, d.Top[j].Up+d.Top[j].Down
+			if ti != tj {
+				return ti > tj
+			}
+			if d.Top[i].Dst != d.Top[j].Dst {
+				return d.Top[i].Dst < d.Top[j].Dst
+			}
+			if d.Top[i].Port != d.Top[j].Port {
+				return d.Top[i].Port < d.Top[j].Port
+			}
+			return d.Top[i].Proto < d.Top[j].Proto
 		})
 		if len(d.Top) > usageFlowsTopRows {
 			d.Top = d.Top[:usageFlowsTopRows]
@@ -292,7 +332,11 @@ func (a *app) buildUsageFlows(ctx context.Context, rows []usageFlowRow, total in
 	a.nameDestinations(ctx, out.Devices, dns)
 	a.fillDeviceTotals(ctx, out.Devices)
 	sort.SliceStable(out.Devices, func(i, j int) bool {
-		return out.Devices[i].Up+out.Devices[i].Down > out.Devices[j].Up+out.Devices[j].Down
+		ti, tj := out.Devices[i].Up+out.Devices[i].Down, out.Devices[j].Up+out.Devices[j].Down
+		if ti != tj {
+			return ti > tj
+		}
+		return out.Devices[i].IP < out.Devices[j].IP
 	})
 	if len(out.Devices) > usageFlowsMaxDevice {
 		out.Devices = out.Devices[:usageFlowsMaxDevice]

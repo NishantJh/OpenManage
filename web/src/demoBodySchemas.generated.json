@@ -520,7 +520,8 @@
   },
   "POST /api/devices/{id}/sqm/apply": {
     "fields": {
-      "acknowledge_disconnect": {}
+      "acknowledge_disconnect": {},
+      "confirm_low_rate": {}
     }
   },
   "POST /api/devices/{id}/sqm/night/apply": {
@@ -797,6 +798,17 @@
     "fields": {
       "device_id": {},
       "subnet": {}
+    }
+  },
+  "POST /api/ipam/wake": {
+    "fields": {
+      "ip": {}
+    }
+  },
+  "POST /api/ipam/wake/install": {
+    "fields": {
+      "confirm_name": {},
+      "device_id": {}
     }
   },
   "POST /api/network-users": {

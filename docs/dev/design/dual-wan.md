@@ -88,7 +88,10 @@ Virtual lab only (owner has no second device): Docker OpenWrt rootfs with two up
 ## Built
 
 - Catalog: `settingscatalog/mwan3.go` (interface, member, policy, rule; page `mwan3`). Lists `track_ip` and `use_member` are list options. Section ops allowed in `settings_section_ops.go`; records are `network / multiwan <type>`.
-- Guard: `mwan3SectionGuard` refuses `lan`, `loopback`, `guest` as an internet line.
+- Guard: `mwan3SectionGuardWithConfig` refuses `lan`, `loopback`, `guest`, interfaces on `br-lan`, and networks belonging only to non-WAN firewall zones.
+- Live status (D2): `POST /api/devices/{id}/mwan3-status/check` runs `ubus call mwan3 status` and stores volatile `network / wan link` facts; `GET /api/devices/{id}/mwan3-status` reads the store only. DualWanCard shows per-line Online/Offline badges with a Check now button.
+- Stock leftovers: `buildDualWanOps` deletes unused stock sections (`wan6`, `wanb`, `wanb6`, stock policies, `default_rule_v6`) on first write of a stock config, and Expert lists hide unused stock leftovers.
+- Hand-edited detection: `handEdited` flags non-stock interface names as well as stock-named interfaces with customised `track_ip` or `reliability` (when not `om_managed`).
 - Install: `mwan3` entry in `device_settings_package.go` (typed device name, audited).
 - UI: `InternetBackupPage` + `DeviceSettings focus="internet-backup"`, Simple card `settings/DualWanCard.tsx`, pure plan builder `settings/dualWanModel.ts`. Reads only stored settings: lines are networks in a masquerading zone or named `wan*`; free ports are `br-lan` ports (never the last).
 - Route priority: each internet line gets its own `network` metric (primary keeps its own or gets 10, backup primary+10). Two default routes at one metric make netifd drop one and mwan3 marks a line offline (lab D5).
@@ -98,6 +101,6 @@ Virtual lab only (owner has no second device): Docker OpenWrt rootfs with two up
 
 ## Open
 
-- Live status read (D2): `ubus call mwan3 status` into a volatile fact, shown on the card. Carrier and USB tether detection.
+- Carrier and USB tether detection (D2 remaining).
 - Does `ubus uci apply` restart mwan3 on config change? The lab UI run checks it; if not, the apply adds an `/etc/init.d/mwan3 restart`.
 - Whether USB tether detection is worth v1 without a phone in the lab: kept in design, may ship behind "found" only.

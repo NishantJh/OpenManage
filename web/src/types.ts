@@ -1147,6 +1147,7 @@ export type IpamView = {
   notes: string[];
   live_as_of: string | null;
   live_stale: boolean;
+  wol_unlocked?: boolean;
 };
 export type ChatDestination = {
   id: string;
@@ -1852,6 +1853,7 @@ export type UsageFlowTop = {
   up_bytes: number;
   down_bytes: number;
   offloaded: boolean;
+  count?: number;
 };
 export type UsageFlowDevice = {
   name: string;
@@ -1872,6 +1874,7 @@ export type UsageFlowsView = {
   devices: UsageFlowDevice[];
   router_id?: string;
   dns_log?: boolean;
+  client_tracking_on?: boolean;
 };
 export type ClientUsage = {
   id: string;

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { RefreshCw } from "lucide-react";
+import { apiJSON } from "../api";
 import type { DeviceSettings, PendingSectionOp } from "../types";
 import {
   Button,
@@ -8,8 +10,27 @@ import {
   FieldRow,
   RadioChoiceGroup,
   Select,
+  shortTime,
+  StatusPill,
   TextInput,
 } from "../components/ui";
+
+type Mwan3InterfaceStatus = {
+  name: string;
+  status: string;
+  enabled: boolean;
+  running: boolean;
+  up: boolean;
+  tracking?: string;
+  online_sec: number;
+  offline_sec: number;
+  uptime_sec: number;
+};
+
+type Mwan3StatusResponse = {
+  checked_at?: string;
+  interfaces: Mwan3InterfaceStatus[];
+};
 import {
   buildDualWanOps,
   freePorts,
@@ -44,6 +65,48 @@ export default function DualWanCard({
   const [username, setUsername] = useState("");
   const [done, setDone] = useState("");
   const [error, setError] = useState("");
+  const [linkStatus, setLinkStatus] = useState<Mwan3StatusResponse | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState("");
+
+  useEffect(() => {
+    if (!settings.device_id || !settings.packages?.mwan3) return;
+    let alive = true;
+    apiJSON<Mwan3StatusResponse>(
+      `/api/devices/${settings.device_id}/mwan3-status`,
+      "GET",
+      undefined,
+      "Could not load link status",
+    )
+      .then((res) => {
+        if (alive) setLinkStatus(res);
+      })
+      .catch(() => {
+        /* stored status is optional until checked */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [settings.device_id, settings.packages?.mwan3]);
+
+  async function checkNow() {
+    if (!settings.device_id) return;
+    setChecking(true);
+    setCheckError("");
+    try {
+      const res = await apiJSON<Mwan3StatusResponse>(
+        `/api/devices/${settings.device_id}/mwan3-status/check`,
+        "POST",
+        {},
+        "Could not check internet backup status",
+      );
+      setLinkStatus(res);
+    } catch (e) {
+      setCheckError(e instanceof Error ? e.message : "Could not check internet backup status");
+    } finally {
+      setChecking(false);
+    }
+  }
 
   const first = primary && lines.includes(primary) ? primary : (lines[0] ?? "");
   const others = lines.filter((l) => l !== first);
@@ -267,6 +330,41 @@ export default function DualWanCard({
           Nothing changes until you apply the basket. The router checks itself afterwards and goes
           back if it breaks.
         </p>
+        {settings.packages?.mwan3 && (
+          <div className="ui-stack">
+            <div className="tools">
+              <strong>Live connection status</strong>
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<RefreshCw size={14} />}
+                disabled={checking || busy}
+                onClick={() => void checkNow()}
+              >
+                {checking ? "Checking…" : "Check now"}
+              </Button>
+              {linkStatus?.checked_at && (
+                <span className="muted">Checked {shortTime(linkStatus.checked_at)}</span>
+              )}
+            </div>
+            {checkError && <Callout tone="warn">{checkError}</Callout>}
+            {linkStatus && linkStatus.interfaces.length > 0 ? (
+              <ul className="plain-list">
+                {linkStatus.interfaces.map((st) => (
+                  <li key={st.name} className="tools">
+                    <span>{st.name}</span>
+                    <StatusPill tone={st.status === "online" ? "ok" : "warn"}>
+                      {st.status === "online" ? "Online" : st.status || "Offline"}
+                    </StatusPill>
+                    {st.tracking && <span className="muted">Tracking: {st.tracking}</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">Press Check now to read live line status from the router.</p>
+            )}
+          </div>
+        )}
       </div>
     </Card>
   );
