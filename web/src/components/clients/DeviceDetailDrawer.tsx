@@ -8,7 +8,6 @@ import {
   BottomSheet,
   Button,
   Callout,
-  DataTable,
   Disclosure,
   Drawer,
   EmptyState,
@@ -24,7 +23,7 @@ import DataTab from "./DataTab";
 import RoamsTab from "./RoamsTab";
 import { buildSignalGeometry, summarizeSignal, type ClientSignalPoint } from "./signalSeries";
 
-type DetailTab = "signal" | "roams" | "data" | "diagnosis";
+export type DetailTab = "signal" | "roams" | "data" | "diagnosis";
 type SignalRange = "24h" | "7d";
 
 const verdictTone: Record<string, "warn" | "info"> = { warning: "warn", note: "info" };
@@ -32,6 +31,19 @@ const verdictLabel: Record<string, string> = { warning: "Warning", note: "Note" 
 
 const signalCache = new Map<string, { at: number; points: ClientSignalPoint[] }>();
 const SIGNAL_CACHE_TTL_MS = 60_000;
+
+export function FactList({ facts }: { facts: [string, string][] }) {
+  return (
+    <dl className="ui-dl">
+      {facts.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 function VerdictRow({ verdict }: { verdict: DiagVerdict }) {
   return (
@@ -63,17 +75,15 @@ function VerdictRow({ verdict }: { verdict: DiagVerdict }) {
 
 function DiagnosisPanel({ d, onClose }: { d: ClientDiagnosis; onClose: () => void }) {
   const next = d.next;
-  const facts = [
-    {
-      ap: d.device_name || "Unknown",
-      room: d.room_name || "Unknown",
-      signal: d.signal_dbm === undefined ? "Unknown" : `${d.signal_dbm} dBm`,
-      connected: d.connected_since ? fullTime(d.connected_since) : "Unknown",
-      roams: `${d.roams_24h} in 24 h · ${d.roams_7d} in 7 d`,
-      drops: `${d.disconnects_24h}`,
-      pingpong: `${d.ping_pong_24h}`,
-      lease: d.lease_known ? "Yes" : "No",
-    },
+  // Key/value facts: two columns on desktop, stacked on phone (ui-dl), so no column wraps
+  // into three lines and nothing scrolls sideways at 390 px.
+  const facts: [string, string][] = [
+    ["Access point", d.device_name || "Unknown"],
+    ["Room", d.room_name || "Unknown"],
+    ["Signal", d.signal_dbm === undefined ? "Unknown" : `${d.signal_dbm} dBm`],
+    ["Connected since", d.connected_since ? fullTime(d.connected_since) : "Unknown"],
+    ["Roams", `${d.roams_24h} in 24 h · ${d.roams_7d} in 7 d`],
+    ["Drops (24 h)", `${d.disconnects_24h}`],
   ];
   return (
     <div className="ui-stack">
@@ -107,18 +117,7 @@ function DiagnosisPanel({ d, onClose }: { d: ClientDiagnosis; onClose: () => voi
           ))}
         </ul>
       )}
-      <DataTable
-        rows={facts}
-        rowKey={() => d.client_id}
-        empty="No facts."
-        columns={[
-          { key: "ap", label: "Access point", render: (r) => r.ap },
-          { key: "room", label: "Room", render: (r) => r.room },
-          { key: "signal", label: "Signal", render: (r) => r.signal },
-          { key: "roams", label: "Roams", render: (r) => r.roams },
-          { key: "drops", label: "Drops (24 h)", render: (r) => r.drops },
-        ]}
-      />
+      <FactList facts={facts} />
     </div>
   );
 }
@@ -230,23 +229,15 @@ function SignalTab({ clientId, simple }: { clientId: string; simple: boolean }) 
                   />
                 )}
               </svg>
-              <DataTable
-                rows={[
-                  {
-                    id: "stats",
-                    median: `${summary.latestMedian} dBm`,
-                    range: `${summary.minDbm} to ${summary.maxDbm} dBm`,
-                    rate: summary.avgLinkRate != null ? `${summary.avgLinkRate} Mbit/s` : "Unknown",
-                    retries: summary.avgRetryPct != null ? `${summary.avgRetryPct}%` : "Unknown",
-                  },
-                ]}
-                rowKey={(r) => r.id}
-                empty="No readings."
-                columns={[
-                  { key: "median", label: "Latest median", render: (r) => r.median },
-                  { key: "range", label: "Min / max", render: (r) => r.range },
-                  { key: "rate", label: "Link rate", render: (r) => r.rate },
-                  { key: "retries", label: "Retries", render: (r) => r.retries },
+              <FactList
+                facts={[
+                  ["Latest median", `${summary.latestMedian} dBm`],
+                  ["Min / max", `${summary.minDbm} to ${summary.maxDbm} dBm`],
+                  [
+                    "Link rate",
+                    summary.avgLinkRate != null ? `${summary.avgLinkRate} Mbit/s` : "Unknown",
+                  ],
+                  ["Retries", summary.avgRetryPct != null ? `${summary.avgRetryPct}%` : "Unknown"],
                 ]}
               />
             </>

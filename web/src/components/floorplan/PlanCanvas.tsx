@@ -99,6 +99,7 @@ export default function PlanCanvas({
   foreignRouter = null,
   onToggleDoor,
   wallDraft = null,
+  onOpenClient,
 }: {
   svg: RefObject<SVGSVGElement | null>;
   plan: Plan;
@@ -155,6 +156,7 @@ export default function PlanCanvas({
   // View mode: click a door to flip it open or closed (the range redraws).
   onToggleDoor?: (id: string) => void;
   wallDraft?: WallDraft | null;
+  onOpenClient?: (c: Dot["c"]) => void;
 }) {
   const downAt = useRef<{ x: number; y: number } | null>(null);
   const [read, setRead] = useState<{ fx: number; fy: number; text: string } | null>(null);
@@ -1057,6 +1059,14 @@ export default function PlanCanvas({
                   opacity={confidenceOpacity[c.placement_confidence] ?? 1}
                   onPointerEnter={() => setHover(c.id)}
                   onPointerLeave={() => setHover("")}
+                  onClick={
+                    !editing && onOpenClient
+                      ? (e) => {
+                          e.stopPropagation();
+                          onOpenClient(c);
+                        }
+                      : undefined
+                  }
                 >
                   <circle
                     cx={x}
