@@ -17,4 +17,6 @@ A light with several colors uses colors (green, yellow, blue, red). A one-color 
 
 Expert mode also lets you pick which light, judge by the gateway only (for a device with no internet by design) and change each look. **Use the preset** goes back.
 
+The light is set during automatic checks (Settings > Schedules). If they are off, the card offers to turn them on.
+
 OpenManage sets the light while it runs and writes nothing to the device's flash. After a restart OpenManage sets it again at the next check. If OpenManage stops, the light keeps its last look until the device restarts. Turning the switch off puts the light back as it was.

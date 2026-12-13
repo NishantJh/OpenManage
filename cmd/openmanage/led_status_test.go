@@ -154,3 +154,24 @@ func TestBoardFactsParsesColorFields(t *testing.T) {
 		t.Errorf("odd index kept: %q", got)
 	}
 }
+
+func TestLEDGroupsSkipBoardNamedActivityLights(t *testing.T) {
+	u := ledUnitsFromRecords(ledRecs("green:lan|none|0|1||true|false", "green:wan|none|0|1||true|false", "orange:wan|none|0|1||true|false",
+		"mt76-phy0|none|0|255||true|false", "green:wifi5g|none|0|1||true|false", "green:power|none|1|1||true|false", "green:wps|none|0|1||true|false"))
+	for i := range u {
+		u[i].Role = u[i].Function // board.json keys give roles such as "lan"
+	}
+	g := ledGroups(u)
+	if len(g) != 2 || g[0].Key != "power" || g[1].Key != "wps" {
+		t.Fatalf("%+v", g)
+	}
+}
+
+func TestLEDWriteCommandsTolerateAbsentFields(t *testing.T) {
+	// jsonfilter exits 1 for a missing field; assignments must not be chained with &&.
+	for _, op := range []operation{ledApplyOperation, ledRestoreOperation} {
+		if strings.Contains(op.command, "&& t=$(f") || strings.Contains(op.command, "&& i=$(f") || strings.Contains(op.command, "&& on=$(f") {
+			t.Errorf("%s chains field reads with &&", op.Name)
+		}
+	}
+}

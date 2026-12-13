@@ -167,7 +167,7 @@ func ledGroups(units []ledUnit) []ledGroup {
 	by := map[string]*ledGroup{}
 	var order []string
 	for _, u := range units {
-		if u.Role == "port" || u.Role == "wifi" {
+		if ledIsActivity(u) {
 			continue
 		}
 		g := by[u.Function]
@@ -365,4 +365,19 @@ func ledMatches(acts []ledAction, units []ledUnit) bool {
 		}
 	}
 	return true
+}
+
+// ledIsActivity is true for port and Wi-Fi activity lights, judged by the LED's own name (the
+// stored role can be a board.json key such as "lan"). They show traffic, not status.
+func ledIsActivity(u ledUnit) bool {
+	n := strings.ToLower(u.Name)
+	if u.Role == "port" || u.Role == "wifi" {
+		return true
+	}
+	for _, w := range []string{"lan", "wan", "port", "eth", "wlan", "wifi", "wi-fi", "mt76", "phy", "wireless", "2g", "5g", "6g", "usb"} {
+		if strings.Contains(n, w) {
+			return true
+		}
+	}
+	return false
 }

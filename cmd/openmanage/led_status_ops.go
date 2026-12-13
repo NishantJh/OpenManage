@@ -26,8 +26,8 @@ var ledProbeOperation = operation{
 var ledApplyOperation = operation{
 	Name: "led_status_apply", Label: "Set the status light", Class: operationWrite, Roles: rolesOperate,
 	Timeout: 10 * time.Second, OutputLimit: 512, Audit: auditTransactional,
-	command: `read -r p && f() { printf '%s' "$p" | jsonfilter -e "@.$1" 2>/dev/null; } && ` +
-		`l=$(f led) && t=$(f trigger) && b=$(f brightness) && on=$(f delay_on) && off=$(f delay_off) && i=$(f intensity) && pt=$(f pattern) && ` +
+	command: `read -r p; f() { printf '%s' "$p" | jsonfilter -e "@.$1" 2>/dev/null; }; ` +
+		`l=$(f led); t=$(f trigger); b=$(f brightness); on=$(f delay_on); off=$(f delay_off); i=$(f intensity); pt=$(f pattern); ` +
 		`[ -n "$l" ] && case "$l$t$b$on$off" in *[!A-Za-z0-9_.:-]*) exit 2 ;; esac && case "$i$pt" in *[!0-9\ ]*) exit 2 ;; esac && ` +
 		`case "$t" in none|timer|pattern) ;; *) exit 2 ;; esac && d="/sys/class/leds/$l" && [ -d "$d" ] || exit 2; ` +
 		`echo none > "$d/trigger" || exit 1; ` +
@@ -41,7 +41,7 @@ var ledApplyOperation = operation{
 var ledRestoreOperation = operation{
 	Name: "led_status_restore", Label: "Restore the status light", Class: operationWrite, Roles: rolesOperate,
 	Timeout: 10 * time.Second, OutputLimit: 512, Audit: auditTransactional,
-	command: `read -r p && f() { printf '%s' "$p" | jsonfilter -e "@.$1" 2>/dev/null; } && l=$(f led) && t=$(f trigger) && b=$(f brightness) && ` +
+	command: `read -r p; f() { printf '%s' "$p" | jsonfilter -e "@.$1" 2>/dev/null; }; l=$(f led); t=$(f trigger); b=$(f brightness); ` +
 		`[ -n "$l" ] && [ -n "$t" ] && case "$l$t$b" in *[!A-Za-z0-9_.:-]*) exit 2 ;; esac && d="/sys/class/leds/$l" && [ -d "$d" ] || exit 2; ` +
 		`echo "$t" > "$d/trigger" 2>/dev/null; [ "$t" = none ] && echo "${b:-0}" > "$d/brightness"; echo ok`,
 }

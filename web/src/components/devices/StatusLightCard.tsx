@@ -3,7 +3,7 @@ import { Lightbulb } from "lucide-react";
 import { apiJSON } from "../../api";
 import { useFeatureGates } from "../../featureGates";
 import { can } from "../../permissions";
-import type { LedStateView, LedStatus, LedStyle } from "../../types";
+import type { LedStateView, LedStatus, LedStyle, MonitoringSettings } from "../../types";
 import { Button, Callout, Card, Select, Toggle } from "../ui";
 
 const colorName: Record<string, string> = {
@@ -41,6 +41,7 @@ function StatusLightBody({ deviceId, simple }: { deviceId: string; simple: boole
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [draft, setDraft] = useState<Record<string, LedStyle> | null>(null);
+  const [mon, setMon] = useState<MonitoringSettings | null>(null);
   const canChange = can("put_led_status");
   const canTry = can("try_led_status");
 
@@ -52,6 +53,29 @@ function StatusLightBody({ deviceId, simple }: { deviceId: string; simple: boole
       })
       .catch((e) => setError(e instanceof Error ? e.message : "Could not load the status light"));
   }, [base]);
+  useEffect(() => {
+    apiJSON<MonitoringSettings>("/api/monitoring/settings", "GET", undefined, "")
+      .then(setMon)
+      .catch(() => setMon(null));
+  }, []);
+  async function turnOnChecks() {
+    if (!mon) return;
+    setBusy(true);
+    try {
+      setMon(
+        await apiJSON<MonitoringSettings>(
+          "/api/monitoring/settings",
+          "PUT",
+          { enabled: true, interval_seconds: mon.interval_seconds },
+          "Could not turn on automatic checks",
+        ),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not turn on automatic checks");
+    } finally {
+      setBusy(false);
+    }
+  }
   useEffect(() => {
     setView(null);
     setDraft(null);
@@ -86,13 +110,18 @@ function StatusLightBody({ deviceId, simple }: { deviceId: string; simple: boole
     }
   }
 
+  const mins = mon ? Math.max(1, Math.round(mon.interval_seconds / 60)) : 0;
+  const every = mon?.enabled ? ` (every ${mins} minute${mins === 1 ? "" : "s"})` : "";
+
   async function show(state: string) {
     setBusy(true);
     setError("");
     setNote("");
     try {
       await apiJSON(base + "/try", "POST", { state }, "Could not set the light");
-      setNote("Showing it now. The real state comes back at the next check, in under a minute.");
+      setNote(
+        "Showing it now. The real state comes back at the next automatic check" + every + ".",
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not set the light");
     } finally {
@@ -179,6 +208,19 @@ function StatusLightBody({ deviceId, simple }: { deviceId: string; simple: boole
           })
         }
       />
+      {view.enabled && mon && !mon.enabled && (
+        <Callout tone="warn">
+          <span>
+            The light is only set during automatic checks, and they are off. Without them it never
+            changes and never returns to normal.
+          </span>
+          {can("update_monitoring_settings") && (
+            <Button size="sm" variant="secondary" disabled={busy} onClick={turnOnChecks}>
+              Turn on automatic checks
+            </Button>
+          )}
+        </Callout>
+      )}
       {view.enabled && (
         <>
           <ul className="status-light-list">{rows}</ul>
@@ -229,6 +271,9 @@ function StatusLightBody({ deviceId, simple }: { deviceId: string; simple: boole
                 >
                   Save looks
                 </Button>
+                <span className="field-help">
+                  Looks take effect at the next automatic check{every}.
+                </span>
                 {(view.custom || draft) && (
                   <Button
                     variant="secondary"
