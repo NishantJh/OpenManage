@@ -3776,3 +3776,9 @@ details.table-card > .ui-table-wrap {
 .ih-outages span {
   margin-left: 8px;
 }
+
+.topo-connected-cell {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 11rem;
+}

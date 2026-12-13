@@ -54,8 +54,15 @@ const portLabel = (name: string) => {
 
 // Link state from the stored read wins when there is one: a cable with link is connected even if
 // nothing talked in the last hour, and a port with no link is not, whatever old counters say.
-const rowStatus = (row: UsageInterface, info?: PortInfoMap): PortStatus => {
-  const p = row.kind === "port" ? portInfoFor(info, row.name) : undefined;
+export const portInfoForRow = (row: UsageInterface, info?: PortInfoMap, localPort?: string) =>
+  row.kind === "port"
+    ? portInfoFor(info, row.name)
+    : row.kind === "wan"
+      ? portInfoFor(info, localPort || row.name)
+      : undefined;
+
+const rowStatus = (row: UsageInterface, info?: PortInfoMap, localPort?: string): PortStatus => {
+  const p = portInfoForRow(row, info, localPort);
   const clients = (row.clients?.length ?? 0) > 0;
   if (p) return p.up || p.behind.length > 0 || clients ? "connected" : "nolink";
   return clients || row.rx_bytes + row.tx_bytes > 0 ? "connected" : "nolink";
@@ -66,6 +73,7 @@ const rowStatus = (row: UsageInterface, info?: PortInfoMap): PortStatus => {
 function RowCard({
   row,
   info,
+  localPort,
   uplink,
   uplinkName,
   uplinkSub,
@@ -76,7 +84,7 @@ function RowCard({
   const parts = wifi ? wifiParts(row.label) : null;
   const first = row.clients?.[0]?.name;
   const clients = row.clients?.length ?? 0;
-  const pi = row.kind === "port" ? portInfoFor(info, row.name) : undefined;
+  const pi = portInfoForRow(row, info, localPort);
   const behind = pi?.behind ?? [];
   // A saved switch or device on this port is the best name for what is plugged in; otherwise the
   // first client, then plain "Link up" when a cable has link but nothing is known behind it.
