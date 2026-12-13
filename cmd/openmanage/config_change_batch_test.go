@@ -101,7 +101,7 @@ func TestValidateConfigBatchBoundsItemCountAndUCISections(t *testing.T) {
 			Values:      map[string]string{"name": fmt.Sprintf("r-%d", i)},
 		})
 	}
-	if _, msg := validateConfigBatch(configBatchRequest{BaseVersions: versions, Changes: seventeen}); !strings.Contains(msg, "at most 16 UCI sections") {
+	if _, msg := validateConfigBatch(configBatchRequest{BaseVersions: versions, Changes: seventeen}); !strings.Contains(msg, fmt.Sprintf("at most %d UCI sections", configBatchMaxGroups)) {
 		t.Fatalf("too many sections error = %q", msg)
 	}
 }

@@ -408,6 +408,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	}
 	handle("GET /api/devices/{id}/status", a.getDeviceStatus)
 	handle("POST /api/devices/{id}/status/read", a.readDeviceStatus)
+	handle("GET /api/devices/{id}/mwan3-status", a.getMwan3Status)
+	handle("POST /api/devices/{id}/mwan3-status/check", a.checkMwan3Status)
 	handle("POST /api/devices/{id}/status/logs", a.readDeviceLogs)
 	handle("GET /api/status/settings", a.getStatusSettings)
 	handle("PUT /api/status/settings", a.updateStatusSettings)
@@ -626,6 +628,10 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 		handleLong("POST /api/network/vlan2/mdns/install-avahi", packageJobTimeout, a.installVLAN2Avahi)
 	}
 	handle("GET /api/ipam", a.listIPAM)
+	if wolUnlocked {
+		handle("POST /api/ipam/wake", a.wakeIPAMDevice)
+		handleLong("POST /api/ipam/wake/install", packageInstallTTL+30*time.Second, a.installWoLPackage)
+	}
 	if apOnlyUnlocked {
 		handleLong("POST /api/ipam/sweep", 35*time.Second, a.runIPAMSweep)
 		handle("POST /api/ipam/leases/import", a.importLeasesHandler)
@@ -708,6 +714,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/wifi-clients/{id}/signal", a.wifiClientSignal)
 	handle("GET /api/wifi-clients/{id}/roams", a.wifiClientRoams)
 	handle("GET /api/wifi-clients/{id}/usage", a.wifiClientUsageDaily)
+	handle("GET /api/wifi-clients/{id}/sites", a.wifiClientSites)
+	handle("PUT /api/wifi-clients/{id}/sites/exclude", a.updateClientSiteExclude)
 	handle("GET /api/wifi-clients/status", a.wifiPollStatus)
 	handle("PATCH /api/wifi-clients/{id}", a.updateWifiClient)
 	handle("POST /api/wifi-clients/{id}/kick", a.kickWifiClient)
@@ -737,6 +745,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 		handle("GET /api/usage/flows", a.getUsageFlows)
 	}
 	handle("DELETE /api/usage", a.clearUsage)
+	handle("DELETE /api/usage/sites", a.clearSiteHistory)
 }
 
 func main() {

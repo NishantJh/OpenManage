@@ -78,6 +78,7 @@ import { sectionBand } from "./deviceRadios";
 import { DfsRulesCard, type DfsRulesStatus } from "./DfsRulesCard";
 import { dfsRegionIsKnown, regionFromLive, type DfsRegionInfo } from "../dfsChannels";
 import { matchesSectionQuery, replacesDefaultRoute } from "../settings/sectionUtils";
+import { sectionOpCausesReconnect } from "../settings/settingsHelpers";
 import {
   deviceFromPath,
   fieldValue,
@@ -140,7 +141,9 @@ export default function DeviceSettings({
   const [pageKey, setPageKey] = useState(() =>
       focus ? focusPageKey(focus) : pageFromQuery() || "interfaces",
     ),
-    [sectionKey, setSectionKey] = useState(""),
+    [sectionKey, setSectionKey] = useState(
+      () => new URLSearchParams(window.location.search).get("section") ?? "",
+    ),
     [query, setQuery] = useState(""),
     [reviewOpen, setReviewOpen] = useState(false),
     [loadingSchema, setLoadingSchema] = useState(true),
@@ -148,6 +151,7 @@ export default function DeviceSettings({
     [reloadTick, setReloadTick] = useState(0),
     [error, setError] = useState("");
   const pickerRef = useRef<HTMLDetailsElement>(null);
+  const prevPageKeyRef = useRef(pageKey);
   const phone = useMediaQuery(PHONE_QUERY);
   const [drafts, setDrafts] = useState<Record<string, string>>({}),
     [sectionOps, setSectionOps] = useState<PendingSectionOp[]>([]),
@@ -296,7 +300,10 @@ export default function DeviceSettings({
   }, [focus]);
 
   useEffect(() => {
-    setSectionKey("");
+    if (prevPageKeyRef.current !== pageKey) {
+      prevPageKeyRef.current = pageKey;
+      setSectionKey("");
+    }
   }, [pageKey]);
 
   useEffect(() => {
@@ -482,16 +489,27 @@ export default function DeviceSettings({
     ),
   );
   const sections = current ? panelSections(current.key, pageFields) : [];
-  const activeSection = sections.some((s) => s.key === sectionKey)
-    ? sectionKey
-    : (sections[0]?.key ?? "");
+  const activeSection =
+    sections.find((s) => s.key === sectionKey)?.key ??
+    (sectionKey
+      ? sections.find(
+          (s) =>
+            s.key.toLowerCase().includes(sectionKey.toLowerCase()) ||
+            s.label.toLowerCase().includes(sectionKey.toLowerCase()),
+        )?.key
+      : undefined) ??
+    sections[0]?.key ??
+    "";
   const visiblePageFields = activeSection
     ? pageFields.filter((f) => f.group === activeSection)
     : pageFields;
   // One basket for the whole device: edits on any page count, and a review sends them all.
   const changedFields = computeChangedFields(settings, allPages, drafts);
   const totalBasketCount = changedFields.length + sectionOps.length;
-  const hasDisruptiveChange = serverWantsAck || changedFields.some((f) => f.risk === "disruptive");
+  const hasDisruptiveChange =
+    serverWantsAck ||
+    changedFields.some((f) => f.risk === "disruptive") ||
+    sectionOps.some(sectionOpCausesReconnect);
   const hasAddressChange = changedFields.some((f) => f.risk === "management");
   const defaultRouteChange = sectionOps.some(
     (op) =>

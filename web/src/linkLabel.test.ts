@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeLink, formatSpeedWords } from "./linkLabel";
+import { describeLink, formatSpeedWords, summarizeSpeedChange } from "./linkLabel";
 
 describe("formatSpeedWords", () => {
   it("formats gigabit and megabit speeds cleanly", () => {
@@ -81,5 +81,33 @@ describe("describeLink", () => {
     expect(unknown.label).toBe("Cable");
     expect(unknown.hopBadge).toBe("");
     expect(unknown.slow).toBe(false);
+  });
+});
+
+describe("summarizeSpeedChange", () => {
+  it("formats a slowdown and speedup as a one-line summary", () => {
+    expect(
+      summarizeSpeedChange([
+        {
+          up: true,
+          prev_up: true,
+          prev_speed_mbps: 1000,
+          speed_mbps: 100,
+          at: "2026-12-03T10:00:00Z",
+        },
+      ]),
+    ).toBe("Slowed to 100 Mbit on Dec 3");
+    expect(
+      summarizeSpeedChange([
+        {
+          up: true,
+          prev_up: true,
+          prev_speed_mbps: 100,
+          speed_mbps: 1000,
+          at: "2026-12-04T10:00:00Z",
+        },
+      ]),
+    ).toBe("Sped up to 1 Gbit on Dec 4");
+    expect(summarizeSpeedChange([])).toBe("");
   });
 });

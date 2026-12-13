@@ -451,7 +451,7 @@ export function flatten(node: InfraNode): InfraNode[] {
 // ---- link-change log ----
 
 export function describeLinkEvent(e: LinkEvent) {
-  const port = e.port;
+  const port = e.port === "wifi_backhaul" ? "Wi-Fi backhaul" : e.port;
   if (!e.up) return `${port} down`;
   if (!e.prev_up) return `${port} up ${formatSpeed(e.speed_mbps)}`.trim();
   return `${port} now ${formatSpeed(e.speed_mbps)}`.trim();
