@@ -251,6 +251,11 @@ func (a *app) monitorLoop(ctx context.Context) {
 		defer trackingWG.Done()
 		a.trackingLoop(ctx)
 	}()
+	trackingWG.Add(1)
+	go func() {
+		defer trackingWG.Done()
+		a.internetHealthLoop(ctx)
+	}()
 	defer trackingWG.Wait()
 	for {
 		select {
@@ -264,6 +269,7 @@ func (a *app) monitorLoop(ctx context.Context) {
 			}
 			if lastSQMTuner.IsZero() || time.Since(lastSQMTuner) >= time.Hour {
 				a.runDueSQMTests(ctx)
+				a.runDueSQMNight(ctx)
 				lastSQMTuner = time.Now()
 			}
 			a.runDueMonitoringChecks(ctx)
@@ -281,6 +287,7 @@ func (a *app) pruneMonitoringHistory(parent context.Context) {
 	a.pruneAuditEvents(parent)
 	a.pruneLinkEvidence(parent)
 	a.pruneClientLinks(parent)
+	a.pruneInternetHealth(ctx)
 }
 
 // auditRetentionDays is how long the audit log is kept (decided 2026-11-23). The list route pages

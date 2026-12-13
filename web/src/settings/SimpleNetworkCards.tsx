@@ -18,8 +18,21 @@ function opt(settings: DeviceSettings, config: string, section: string, name: st
 // The internet-facing network: one that logs in (PPPoE), or the one called wan, or any
 // network that is not the local one and has its own port. Found from the device's own
 // configuration, never by a fixed name.
+// The internet-facing network: the one the firewall's wan zone names, else one that logs in
+// (PPPoE), else the one called wan. The zone is configuration, so a WAN named `uplink` is
+// still found.
 export function findWanSection(settings: DeviceSettings): string | null {
   const nets = (settings.packages.network?.sections ?? []).filter((s) => s.type === "interface");
+  const zone = (settings.packages.firewall?.sections ?? []).find(
+    (s) => s.type === "zone" && s.name === "wan",
+  );
+  const zoneNets = zone
+    ? opt(settings, "firewall", zone.name, "network")
+        .split(/[\s,]+/)
+        .filter(Boolean)
+    : [];
+  const fromZone = nets.find((s) => zoneNets.includes(s.name));
+  if (fromZone) return fromZone.name;
   const proto = (n: string) => opt(settings, "network", n, "proto");
   const pppoe = nets.find((s) => proto(s.name) === "pppoe");
   if (pppoe) return pppoe.name;
@@ -47,9 +60,15 @@ function Row({ label, value }: { label: string; value: string }) {
 // Simple-mode summary of the two networks people ask about first (L12). The values come
 // from the stored configuration. Changes use the fields below, so they go through the same
 // basket, preview, rollback and Undo as every other change.
-export default function SimpleNetworkCards({ settings }: { settings: DeviceSettings }) {
-  const wan = findWanSection(settings);
-  const lan = findLanSection(settings);
+export default function SimpleNetworkCards({
+  settings,
+  only,
+}: {
+  settings: DeviceSettings;
+  only?: "internet" | "local";
+}) {
+  const wan = only === "local" ? null : findWanSection(settings);
+  const lan = only === "internet" ? null : findLanSection(settings);
   const pool = (settings.packages.dhcp?.sections ?? []).find(
     (s) => s.type === "dhcp" && lan && opt(settings, "dhcp", s.name, "interface") === lan,
   );

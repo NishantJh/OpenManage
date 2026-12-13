@@ -100,6 +100,10 @@ The network state is one short-lived snapshot that pages share. It is read-only 
 - `PUT /api/devices/{id}/sqm/tuner`: body `{"mode": "ask"|"auto", "scheduled_tests": bool, "acknowledge_disconnect": bool}`. Ask is the default. Auto needs the acknowledgement and is audited. Admin.
 - `POST /api/devices/{id}/sqm/tuner/run`: reads the device live, then runs the tuner once. Ask returns the suggestion. Auto applies it through the settings batch unless the device is busy. Admin.
 - `POST /api/devices/{id}/sqm/tuner/apply`: body `{"download_kbps", "upload_kbps", "acknowledge_disconnect": true}`. The rate is clamped to 50 to 95 percent of the suggestion. Admin.
+- `GET /api/devices/{id}/sqm/night`: night tune settings, running flag, last 10 runs and the current suggestion. Admin.
+- `PUT /api/devices/{id}/sqm/night`: body `{"night_tune": bool, "night_hour": 0-23, "night_tz": "Area/City", "acknowledge_disconnect": bool}`. Night tune needs tuner Auto and the acknowledgement. Admin.
+- `POST /api/devices/{id}/sqm/night/run`: body `{"acknowledge_disconnect": true}`. Find best settings: pauses SQM, measures, tries rates, puts the old values back, stores a suggestion. Returns 202; poll GET. Admin.
+- `POST /api/devices/{id}/sqm/night/apply`: body `{"run_id", "acknowledge_disconnect": true}`. Sets the suggested rates if the rates did not change since the run. Admin.
 - `GET /api/network/mesh`: stored mesh readiness from device packages (`wpad-mesh-*`), radios, bridge STP flags and signal readings, with `link_health` (`ok`, `weak`, `down`, `unknown`). Read-only. Any signed-in role.
 - `POST /api/network/mesh/precheck`: body `{"device_ids": [...]}`. One read-only `iw scan` per access point. Ingests neighbour APs and returns the mesh view. Admin.
 - `POST /api/network/mesh/preview`: the plan for a mesh apply (band, channel, mesh ID, nodes, blockers, warnings, 300-second rollback window). No key is generated and nothing is written. Admin.
@@ -413,10 +417,16 @@ VLAN discovery and planning are read-only until an administrator applies a plan.
 - `GET /api/wifi-clients`: connected and recently seen clients. Tracking is opt-in. Each client has `device_id`, `estimated_device_id`, `placement_confidence` (`high`, `medium`, `low` or `associated-only`) and `signals`. `interface_label` gives the SSID and band. Names and masked MAC hints only. Any role.
 - `GET /api/wifi-clients/status`: each AP's latest poll outcome. Held in memory, so empty until the first poll.
 - `PATCH /api/wifi-clients/{id}`: sets a label or hides a client. Admin or operator.
+- `POST /api/wifi-clients/{id}/kick`: disconnects one connected client now. Body `{ban_seconds}` (0 to 3600, default 0; only sent by a later Block device). Sends hostapd `del_client` (deauth, reason 5) on the AP and interface the store lists; falls back to `hostapd_cli deauthenticate` when there is no ubus object and no ban. 409 when the client is not connected. 20 a minute per user. Audited with the masked MAC hint. Admin or operator. The client may rejoin at once.
 - `GET /api/wifi-clients/{id}/diagnosis`: a read-only diagnosis from stored state: current AP and room, signal, roams, ping-pong roams, drops and whether the latest poll had a lease. Returns `verdicts` (`far_ap`, `weak_signal`, `many_drops`, `ping_pong`, `no_lease` or `ok`) with evidence and one `next`. No SSH. Any role.
+- `GET /api/wifi-clients/{id}/signal?range=24h|7d`: hourly signal history from `wifi_signal_hourly`, at most 168 points `{hour, median_dbm, min_dbm, max_dbm, link_rate_mbps, retry_pct, samples}`. Store only, cached 60 seconds. Any role.
+- `GET /api/wifi-clients/{id}/roams`: the newest 50 roams inside `roam_history_days` with `roam_count`, `roams_per_day`, `ping_pong_count`, `drops`, `time_on_ap` and `excluded`. Store only. Any role.
+- `GET /api/wifi-clients/{id}/usage?days=7|30`: daily up and down bytes from the usage tables (at most 30 rows) with today, total and peak hour. `source` is `nlbwmon`, `wifi` or `none`. Store only. Admin or operator (same as `GET /api/usage/clients`).
 - `DELETE /api/wifi-clients`: deletes every tracked client, its last location and its history. Admin.
 - `GET /api/wifi-client-events`: association history (connect, roam, disconnect with RSSI), newest first.
 - `GET /api/wifi/room-stays?from=&to=&client=`: time spent per room and per device, with one client's timeline when `client` is set. Masked hints only. Any role.
+- `GET /api/internet-health?range=1h|24h|7d&device=<id>`: minute-ping history of the router (delay, loss, jitter to the gateway, 1.1.1.1, 9.9.9.9), bucketed, plus stored speed tests and `outages` (start, end, seconds, ongoing). Store only. Operator and admin.
+- `PUT /api/internet-health`: body `{enabled}`; turns the minute pings on or off. Admin.
 - `GET /api/usage?hours=24`: per-interface byte counters, 1 to 720 hours. Returns `{enabled, hours, collecting, interfaces}`. Each interface has `rx_bytes`, `tx_bytes`, an hourly `series`, a friendly `label` and its `clients`. A wired client's `attachment` describes where it is plugged in. Operator and admin. Collection needs `usage_tracking_enabled`.
 - `GET /api/usage/clients?hours=24`: the top 100 Wi-Fi clients by bytes. Needs client tracking and usage tracking. Operator and admin.
 - `GET /api/usage/devices?hours=24`: the top 100 devices by Internet bytes, from nlbwmon on the WAN router. `available` is false when no WAN router has nlbwmon. Read-only on the device. Operator and admin.

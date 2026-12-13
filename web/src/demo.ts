@@ -1489,6 +1489,68 @@ let demoSqmTunerState = {
   updated_at: ago(60),
 };
 
+let demoSqmNight = {
+  night_tune: false,
+  night_hour: 3,
+  night_tz: "UTC",
+  running: false,
+  pollsLeft: 0,
+  nextId: 1,
+  runs: [] as T.SqmNightRun[],
+};
+
+function demoNightRun(): T.SqmNightRun {
+  const cands: T.SqmNightCandidate[] = [0.95, 0.9, 0.85].map((f) => ({
+    fraction: f,
+    down_kbps: Math.round(200000 * f),
+    up_kbps: Math.round(40000 * f),
+    down_mbps: 200 * f,
+    idle_ms: 10,
+    loaded_ms: f > 0.92 ? 70 : 16,
+    bloat_ms: f > 0.92 ? 60 : 6,
+  }));
+  return {
+    id: demoSqmNight.nextId++,
+    trigger: "manual",
+    status: "suggested",
+    started_at: now(),
+    finished_at: now(),
+    prior_down_kbps: demoSqmTunerState.currentDownKbps,
+    prior_up_kbps: demoSqmTunerState.currentUpKbps,
+    base_down_mbps: 200,
+    base_up_mbps: 40,
+    base_bloat_ms: 140,
+    chosen_down_kbps: 180000,
+    chosen_up_kbps: 36000,
+    candidates: cands,
+    note: "Fastest rate that keeps lag under load low. Your old settings are back until you apply this.",
+  };
+}
+
+function demoSqmNightState(): T.SqmNightState {
+  if (demoSqmNight.running && --demoSqmNight.pollsLeft <= 0) {
+    demoSqmNight.running = false;
+    demoSqmNight.runs = [
+      demoNightRun(),
+      ...demoSqmNight.runs.map((r) =>
+        r.status === "suggested" ? { ...r, status: "superseded" as const } : r,
+      ),
+    ];
+  }
+  const top = demoSqmNight.runs[0];
+  return {
+    settings: {
+      night_tune: demoSqmNight.night_tune,
+      night_hour: demoSqmNight.night_hour,
+      night_tz: demoSqmNight.night_tz,
+    },
+    mode: demoSqmTunerState.mode,
+    running: demoSqmNight.running,
+    runs: demoSqmNight.runs,
+    suggestion: top && top.status === "suggested" ? top : null,
+  };
+}
+
 function demoSqmTunerResponse(): T.SqmTunerState {
   const minKbps = Math.round(demoSqmTunerState.bestDownKbps * 0.5);
   const maxKbps = Math.round(demoSqmTunerState.bestDownKbps * 0.95);
@@ -1673,6 +1735,19 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
                     { name: "proto", value: "pppoe", secret: false },
                     { name: "username", value: "home@provider.example", secret: false },
                     { name: "device", value: "wan", secret: false },
+                  ],
+                },
+              ]
+            : []),
+          ...(d?.role === "router"
+            ? [
+                {
+                  name: "cfg050001",
+                  type: "device",
+                  options: [
+                    { name: "name", value: "br-lan", secret: false },
+                    { name: "type", value: "bridge", secret: false },
+                    { name: "ports", value: "lan1 lan2 lan3 lan4", secret: false },
                   ],
                 },
               ]
@@ -1922,6 +1997,66 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
       },
       ...(d?.role === "router"
         ? {
+            mwan3: {
+              version: "1",
+              sections: [
+                {
+                  name: "wan",
+                  type: "interface",
+                  options: [
+                    { name: "enabled", value: "1", secret: false },
+                    { name: "track_ip", value: "1.1.1.1 9.9.9.9 8.8.8.8", secret: false },
+                    { name: "reliability", value: "2", secret: false },
+                  ],
+                },
+                {
+                  name: "wan2",
+                  type: "interface",
+                  options: [
+                    { name: "enabled", value: "1", secret: false },
+                    { name: "track_ip", value: "1.0.0.1 9.9.9.10 8.8.4.4", secret: false },
+                    { name: "reliability", value: "2", secret: false },
+                    { name: "om_managed", value: "1", secret: false },
+                  ],
+                },
+                {
+                  name: "om_wan_m1_w1",
+                  type: "member",
+                  options: [
+                    { name: "interface", value: "wan", secret: false },
+                    { name: "metric", value: "1", secret: false },
+                    { name: "weight", value: "1", secret: false },
+                  ],
+                },
+                {
+                  name: "om_wan2_m2_w1",
+                  type: "member",
+                  options: [
+                    { name: "interface", value: "wan2", secret: false },
+                    { name: "metric", value: "2", secret: false },
+                    { name: "weight", value: "1", secret: false },
+                  ],
+                },
+                {
+                  name: "om_failover",
+                  type: "policy",
+                  options: [
+                    { name: "use_member", value: "om_wan_m1_w1 om_wan2_m2_w1", secret: false },
+                    { name: "last_resort", value: "unreachable", secret: false },
+                  ],
+                },
+                {
+                  name: "default_rule_v4",
+                  type: "rule",
+                  options: [{ name: "use_policy", value: "om_failover", secret: false }],
+                },
+                {
+                  name: "https",
+                  type: "rule",
+                  options: [{ name: "use_policy", value: "balanced", secret: false }],
+                },
+              ],
+            },
             upnpd: {
               version: "1",
               sections: [
@@ -3416,6 +3551,70 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       return [200, { mode, scheduled_tests: scheduled }];
     }
   }
+  m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/night$/);
+  if (m) {
+    if (!demoHas("ob5-tuner")) return [404, { error: "Not found" }];
+    if (method === "GET") return [200, demoSqmNightState()];
+    if (method === "PUT") {
+      if (demoSqmTunerState.mode !== "auto" && body?.night_tune) {
+        return [409, { error: "turn Auto on first: the night run changes the rate on its own" }];
+      }
+      if (body?.night_tune && !demoSqmNight.night_tune && !body?.acknowledge_disconnect) {
+        return [400, { error: "tick the confirmation: each night run pauses SQM" }];
+      }
+      demoSqmNight = {
+        ...demoSqmNight,
+        night_tune: Boolean(body?.night_tune),
+        night_hour: Number(body?.night_hour ?? 3),
+        night_tz: String(body?.night_tz ?? "UTC"),
+      };
+      return [
+        200,
+        {
+          night_tune: demoSqmNight.night_tune,
+          night_hour: demoSqmNight.night_hour,
+          night_tz: demoSqmNight.night_tz,
+        },
+      ];
+    }
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/night\/run$/);
+  if (m && method === "POST") {
+    if (!demoHas("ob5-tuner")) return [404, { error: "Not found" }];
+    if (!body?.acknowledge_disconnect) {
+      return [400, { error: "tick the confirmation: the test pauses smart queue" }];
+    }
+    demoSqmNight.running = true;
+    demoSqmNight.pollsLeft = 2;
+    return [202, { run_id: demoSqmNight.nextId, running: true }];
+  }
+  m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/night\/apply$/);
+  if (m && method === "POST") {
+    if (!demoHas("ob5-tuner")) return [404, { error: "Not found" }];
+    const run = demoSqmNight.runs.find((r) => r.id === Number(body?.run_id));
+    if (!run || run.status !== "suggested") {
+      return [409, { error: "that suggestion is no longer current: run the test again" }];
+    }
+    demoSqmTunerState = {
+      ...demoSqmTunerState,
+      currentDownKbps: run.chosen_down_kbps,
+      currentUpKbps: run.chosen_up_kbps,
+      updated_at: now(),
+    };
+    demoSqmNight.runs = demoSqmNight.runs.map((r) =>
+      r.id === run.id ? { ...r, status: "applied" as const } : r,
+    );
+    demoSettingsCache.delete(m[1]);
+    return [
+      200,
+      {
+        status: "applied",
+        detail: "Applied (demo).",
+        down_kbps: run.chosen_down_kbps,
+        up_kbps: run.chosen_up_kbps,
+      },
+    ];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/sqm\/tuner\/run$/);
   if (m && method === "POST") {
     if (!demoHas("ob5-tuner")) return [404, { error: "Not found" }];
@@ -3882,6 +4081,9 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       } satisfies T.HealthResponse,
     ];
   }
+  if (p === "/api/internet-health" && method === "PUT")
+    return [200, { enabled: body?.enabled === true }];
+  if (p === "/api/internet-health") return [200, demoInternetHealth(path)];
   m = p.match(/^\/api\/devices\/([^/]+)\/network-check$/);
   if (m) {
     const net: T.HealthNet = {
@@ -4183,6 +4385,13 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             label: "WireGuard",
             group: "Network",
             packages: ["network"],
+            fields: [],
+          },
+          {
+            key: "mwan3",
+            label: "Internet backup",
+            group: "Network",
+            packages: ["mwan3"],
             fields: [],
           },
           {
@@ -4902,6 +5111,154 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
                   interface: "A named port",
                 },
                 level: "advanced",
+                restart: "service",
+              },
+            ],
+          },
+          {
+            page: "mwan3",
+            package: "mwan3",
+            type: "interface",
+            label: "Internet connections",
+            singular: "internet connection",
+            help: "Each internet line the router can use. The name must be the network's own name, such as wan or wan2.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "",
+            name_label: "Network name",
+            name_help: "The existing network this line uses, for example wan or wan2.",
+            level: "advanced",
+            options: [
+              {
+                name: "enabled",
+                label: "Watch this line",
+                help: "Off keeps the line out of failover and balancing.",
+                kind: "bool",
+                default: "1",
+                options: ["1", "0"],
+                words: { "1": "On", "0": "Off" },
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "track_ip",
+                label: "Test addresses",
+                help: "Internet addresses pinged to see if the line works.",
+                kind: "list",
+                required: true,
+                placeholder: "1.1.1.1 9.9.9.9 8.8.8.8",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "reliability",
+                label: "Tests that must answer",
+                help: "How many test addresses must answer for the line to count as up.",
+                kind: "int",
+                default: "2",
+                min: 1,
+                max: 8,
+                level: "advanced",
+                restart: "service",
+              },
+            ],
+          },
+          {
+            page: "mwan3",
+            package: "mwan3",
+            type: "member",
+            label: "Line order",
+            singular: "line entry",
+            help: "Puts a line at a rank (metric) with a share (weight). Lower rank is used first.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "interface",
+            name_label: "Entry name",
+            level: "expert",
+            options: [
+              {
+                name: "interface",
+                label: "Internet connection",
+                help: "One of the connections above.",
+                kind: "enum",
+                ref: "mwan3/interface",
+                required: true,
+                level: "expert",
+                restart: "service",
+              },
+              {
+                name: "metric",
+                label: "Rank",
+                help: "1 is used first. A higher rank is a backup.",
+                kind: "int",
+                default: "1",
+                min: 1,
+                max: 1000,
+                level: "expert",
+                restart: "service",
+              },
+              {
+                name: "weight",
+                label: "Share",
+                help: "Relative share of traffic when ranks are equal.",
+                kind: "int",
+                default: "1",
+                min: 1,
+                max: 1000,
+                level: "expert",
+                restart: "service",
+              },
+            ],
+          },
+          {
+            page: "mwan3",
+            package: "mwan3",
+            type: "policy",
+            label: "Ways to use the lines",
+            singular: "way to use the lines",
+            help: "A policy lists line entries.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "",
+            name_label: "Policy name",
+            level: "expert",
+            options: [
+              {
+                name: "use_member",
+                label: "Line entries",
+                help: "Entries from Line order, separated by spaces.",
+                kind: "list",
+                required: true,
+                level: "expert",
+                restart: "service",
+              },
+            ],
+          },
+          {
+            page: "mwan3",
+            package: "mwan3",
+            type: "rule",
+            label: "Rules",
+            singular: "rule",
+            help: "Picks which policy handles which traffic.",
+            can_add: true,
+            can_delete: true,
+            ordered: true,
+            title_from: "",
+            name_label: "Rule name",
+            level: "expert",
+            options: [
+              {
+                name: "use_policy",
+                label: "Policy",
+                help: "The way to use the lines for this traffic.",
+                kind: "enum",
+                ref: "mwan3/policy",
+                required: true,
+                level: "expert",
                 restart: "service",
               },
             ],
@@ -6505,6 +6862,91 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     (p === "/api/network-state/refresh" || /^\/api\/devices\/[^/]+\/refresh$/.test(p))
   )
     return [200, { state_version: 1, devices: [] }];
+  if (method === "POST" && /^\/api\/wifi-clients\/[^/]+\/kick$/.test(p)) {
+    const ban = Number(body?.ban_seconds ?? 0);
+    if (!Number.isInteger(ban) || ban < 0 || ban > 3600)
+      return [400, { error: "ban_seconds must be 0 to 3600" }];
+    return [200, { kicked: true, device_id: "d2", ban_seconds: ban }];
+  }
+  if (/^\/api\/wifi-clients\/[^/]+\/signal$/.test(p)) {
+    const week = path.includes("range=7d");
+    const n = week ? 168 : 24;
+    const points = Array.from({ length: n }, (_, i) => {
+      const dbm = -58 - Math.round(10 * Math.abs(Math.sin(i / 5)));
+      return {
+        hour: ago((n - i) * 60),
+        median_dbm: dbm,
+        min_dbm: dbm - 6,
+        max_dbm: dbm + 4,
+        link_rate_mbps: 866,
+        retry_pct: 3 + (i % 4),
+        samples: 12,
+      };
+    });
+    return [200, { client_id: "c1", range: week ? "7d" : "24h", points }];
+  }
+  if (/^\/api\/wifi-clients\/[^/]+\/roams$/.test(p)) {
+    return [
+      200,
+      {
+        client_id: "c1",
+        window_days: 30,
+        excluded: false,
+        roam_count: 3,
+        roams_per_day: 0.1,
+        ping_pong_count: 1,
+        drops: 0,
+        time_on_ap: [
+          { device_id: "d2", device_name: "Living room AP", seconds: 70000 },
+          { device_id: "d3", device_name: "Upstairs AP", seconds: 16000 },
+        ],
+        roams: [
+          {
+            from_device_id: "d2",
+            from_device_name: "Living room AP",
+            to_device_id: "d3",
+            to_device_name: "Upstairs AP",
+            signal_dbm: -67,
+            bounce: false,
+            at: ago(300),
+          },
+          {
+            from_device_id: "d3",
+            from_device_name: "Upstairs AP",
+            to_device_id: "d2",
+            to_device_name: "Living room AP",
+            signal_dbm: -62,
+            bounce: true,
+            at: ago(1500),
+          },
+        ],
+      },
+    ];
+  }
+  if (/^\/api\/wifi-clients\/[^/]+\/usage$/.test(p)) {
+    const gb = 1024 ** 3;
+    return [
+      200,
+      {
+        client_id: "c1",
+        days: 7,
+        enabled: true,
+        nlbw_available: true,
+        source: "nlbwmon",
+        today_down_bytes: 2.1 * gb,
+        today_up_bytes: 0.2 * gb,
+        total_down_bytes: 14 * gb,
+        total_up_bytes: 1.6 * gb,
+        peak_hour: ago(600),
+        peak_bytes: 1.1 * gb,
+        daily: Array.from({ length: 7 }, (_, i) => ({
+          day: ago((6 - i) * 1440).slice(0, 10),
+          down_bytes: (1 + ((i * 7) % 5)) * 0.8 * gb,
+          up_bytes: 0.2 * gb,
+        })),
+      },
+    ];
+  }
   if (/^\/api\/wifi-clients\/[^/]+\/diagnosis$/.test(p)) {
     const next: T.DiagVerdict = {
       code: "weak_signal",
@@ -9704,5 +10146,51 @@ export function installDemo() {
       status: res[0],
       headers: { "Content-Type": "application/json" },
     });
+  };
+}
+
+// Deterministic demo series for the Internet health card: steady line, one short wobble.
+function demoInternetHealth(path: string) {
+  const range = /range=(1h|7d)/.exec(path)?.[1] ?? "24h";
+  const span = range === "1h" ? 3600 : range === "7d" ? 604800 : 86400;
+  const bucket = range === "1h" ? 60 : range === "7d" ? 1800 : 300;
+  const end = Math.floor(Date.now() / 1000 / bucket) * bucket;
+  const n = Math.floor(span / bucket);
+  const mk = (base: number, lossAt: number) =>
+    Array.from({ length: n }, (_, i) => {
+      const t = end - (n - 1 - i) * bucket;
+      const wobble = Math.sin(i / 7) * 2 + ((i * 7919) % 5) * 0.4;
+      const bad = i > n * 0.62 && i < n * 0.66;
+      return {
+        t,
+        loss: bad && lossAt ? 8 : 0,
+        ms: base + wobble + (bad ? 60 : 0),
+        jitter: 1.5 + Math.abs(wobble) / 3 + (bad ? 12 : 0),
+      };
+    });
+  const t0 = end - Math.floor(span / 2);
+  return {
+    enabled: true,
+    device: { id: "d1", name: "Main router" },
+    range,
+    bucket_s: bucket,
+    series: [
+      { target: "gateway", points: mk(1, 0) },
+      { target: "1.1.1.1", points: mk(14, 1) },
+      { target: "9.9.9.9", points: mk(17, 1) },
+    ],
+    outages: [
+      {
+        start: end - Math.floor(span * 0.38),
+        end: end - Math.floor(span * 0.38) + 240,
+        seconds: 300,
+        ongoing: false,
+      },
+    ],
+    speed: [
+      { t: t0 - span / 5, down_mbps: 468, up_mbps: 92, idle_ms: 12, loaded_ms: 19, shaped: false },
+      { t: t0, down_mbps: 455, up_mbps: 90, idle_ms: 13, loaded_ms: 21, shaped: false },
+      { t: end - 600, down_mbps: 471, up_mbps: 94, idle_ms: 12, loaded_ms: 18, shaped: false },
+    ],
   };
 }

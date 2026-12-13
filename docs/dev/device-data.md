@@ -21,6 +21,7 @@ Each fact has one owner. Pages and features read through the `devicestate` acces
 | Addresses (leases, neighbours) | `addresses / lease`, `addresses / neighbour` records | `device_observations` is **planned**, not in code |
 | Links | `network_links`, `network_link_evidence` | Connections C1-C3 |
 | Mesh groups | `mesh_groups`, `mesh_group_members` | Built. Written only by the user's commit |
+| Internet health | `internet_health_samples` (loss, delay, jitter per gateway, 1.1.1.1, 9.9.9.9; one reading a minute per router; kept 7 days), `internet_health_settings` | Time series, not state. Speed comes from the stored SQM speed tests |
 | Usage | `usage_counters`, `usage_hourly` (raw device-side rx/tx; the API swaps them on non-WAN ports) | Time series, not state |
 
 Every row carries `read_at` and `source`. Sources: poll, backup, refresh, apply, rollback, restore, flash, preview, outside_change.
@@ -144,19 +145,21 @@ Every fact OpenManage learns goes into a bucket. Nothing is read and dropped. A 
 | Bucket | Holds | Owner table(s) | Fed by |
 | --- | --- | --- | --- |
 | Config | Full UCI per device | `config_snapshots` | Polls on change, backups, Refresh, applies, rollbacks, restores, flashes |
-| Facts | Model, board, release, MACs, radios, ports, packages, offload engines (`system / offload`, NO0) | `device_facts`, `device_records`, `device_port_counts` | Status poll, firmware inventory, installs, adopt |
+| Facts | Model, board, release, MACs, radios, ports, installed packages (`device / package` via Refresh `apk`/`opkg` read and firmware inventory), offload engines (`system / offload`, NO0) | `device_facts`, `device_records`, `device_port_counts` | Status poll, Refresh, firmware inventory, installs, adopt |
 | Status | Online, health, uptime, memory, storage (logs never stored) | `devices`, `monitoring_checks` | Status poll, health button |
 | Observations | Leases, neighbours, bridge FDB, port link state, routes | `addresses / *`, `device_observations` (**planned**) | Client poll, topology reads, VLAN reads |
-| Links | What plugs into what; port link changes (`port_link_events`, 30 days). "I don't know" snoozes are `attention_dismissals` (7 days). | `network_links`, `network_link_evidence`, `attention_dismissals` | Wiring, topology poll and resolver, port probe |
-| Clients | Wi-Fi clients, signal, roams, rooms, link rates and retries. MAC is sealed. | `wifi_clients`, `wifi_client_state`, `wifi_client_events`, `wifi_signal_hourly`, `wifi_room_stays` | Client poll, room calibration |
+| Links | What plugs into what; per-hop medium, negotiated/backhaul speed (`speed_mbps`, null when unknown) and hop count from router (`topologyLinks`); port link changes (`port_link_events`, 30 days). "I don't know" snoozes are `attention_dismissals` (7 days). | `network_links`, `network_link_evidence`, `wifi_signal_hourly`, `attention_dismissals` | Wiring, topology poll and resolver, port probe |
+| Clients | Wi-Fi clients, signal, roams, rooms, link rates and retries (`GET /api/wifi-clients/{id}/signal` reads `wifi_signal_hourly`, 60 s cache, <= 168 hourly points). MAC is sealed. | `wifi_clients`, `wifi_client_state`, `wifi_client_events`, `wifi_signal_hourly`, `wifi_room_stays` | Client poll, room calibration |
 | Radio environment | Channel scans, neighbour APs, DFS state, radar events, Map readings | `wifi_channel_state`, `wifi / neighbour AP`, `wifi / radar event`, `wifi / own BSSID`. `regdb_releases` is **planned**. | Auto channel read, Map AP signal read |
 | Traffic | Byte counters per interface, device and client | `usage_*` | Usage poll |
-| Probes and tests | Port, path, mesh, speed and SQM probes | `network_link_evidence`, `vlan_path_tests`, `probe / *` records | User-started or scheduled checks |
+| Probes and tests | Port, path, mesh, speed and SQM probes | `network_link_evidence`, `vlan_path_tests`, `probe / *` records | User-started or scheduled checks. Speed-test facts carry `shaped` (SQM was on, so the rate is capped). SQM night runs: `sqm_night_runs` |
 | Network health | WAN state and address, gateway and internet ping, DNS lookups, DNSSEC, clock offset, restart history (volatile `device / network health`, key `network`; 15 min background poll + Run check; `GET /api/devices/{id}/network-check` reads the store only) | `device_records` (`ingestNetHealth`) | background lane in `monitoring.go`, Run check dialog |
 | Device access | SSH key type, comment and fingerprint (never key text) and whether root has a password (`system / ssh key`, `system / device access`; `GET /api/devices/{id}/access` reads the store only) | `device_records` | `POST /api/devices/{id}/access/refresh`, key and password writes |
 | Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas, anchors, Zigbee hints (read-only; never room samples) | `ha_areas`, `ha_anchors`, `ha_zigbee_hints`, name cache | rDNS, OUI, Home Assistant |
 | User layer | Everything in section 8.1 | As listed in 8.1 | Every page |
 | Changes | What changed, when, from where. Digests only for secrets and files. | `device_changes`, `audit_events` (90 days), `secret_changes`. `device_file_changes` is **planned**. | Ingest, `setUserFact` |
+
+Internet backup page reads `network / interface`, `network / device` and `network / multiwan *` (UCI `mwan3`) from the stored settings; no new bucket. Live link status (`network / wan link`) is planned (D2).
 
 Port forwarding page reads `firewall / port forward` (UCI `firewall.redirect`) from the stored settings; no new bucket.
 

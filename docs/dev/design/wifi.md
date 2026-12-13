@@ -83,6 +83,19 @@ Two opt-in links, both off by default (Configuration > Home Assistant).
 - Migrations 038, 050 and 092 are additive. Rolling back loses settings and mappings, not device config.
 - Not tested on a real HA or real APs.
 
+### Kick a client (L18 base)
+
+`POST /api/wifi-clients/{id}/kick` (`kick_client.go`) runs the typed operation `wifi_client_kick` on the AP and interface in `wifi_client_state`. It calls hostapd ubus `del_client` with `deauth` and reason 5. `ban_time` is in milliseconds; the API takes `ban_seconds` (0 to 3600) so "Block device" can reuse it, but the UI sends 0. With no ubus object it falls back to `hostapd_cli deauthenticate`, never with a ban. The MAC is opened from the sealed row on the server; the browser sends no address. One click plus a confirm; never automatic. UI: `KickClientButton` on the Wi-Fi Clients table and the device page "Connected now" list. Lab row open.
+
+### Device detail drawer (B1-B3)
+
+`WhyDrawer` (Wi-Fi & mesh > Clients > **Why?**) opens `DeviceDetailDrawer`: Signal, Roams, Data, Why & health tabs. Drawer on desktop, bottom sheet on phone. All reads come from the store, with a 60 s browser cache per client and tab, and no new poll or device read.
+
+- **Signal**: `GET /api/wifi-clients/{id}/signal?range=24h|7d` (`client_signal.go`) merges `wifi_signal_hourly` into at most 168 hourly points (median dBm from the histogram, min and max, link rate, retry %). Simple shows a sentence and band. Expert adds the chart and numbers.
+- **Roams**: `GET /api/wifi-clients/{id}/roams` (`client_roams.go`) returns the newest 50 roams from `wifi_client_events` inside `roam_history_days`, roams per day, ping-pong count, time on each AP. Excluded clients (`wifi_roaming_excluded`) show a notice.
+- **Data**: `GET /api/wifi-clients/{id}/usage?days=7|30` (`client_usage_daily.go`) sums `usage_client_hourly` or `usage_device_hourly` into at most 30 days. Without nlbwmon the tab says so and links to Usage.
+- Build screenshots: `designs/ui-v3/device-detail/`. Lab UI run open. Sites visited (B4) not built.
+
 ## Open work
 
 | id | item | needs |

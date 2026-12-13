@@ -53,6 +53,7 @@ Words: **Built** = shipped and on. **Open** = built and on, but a lab or real-de
 | 26 | Faster routing | Built NO0-NO3. Planned NO4 (NSS/SFE) |
 | 27 | AP speed test | Built (L16 passed). Open: cabled-pair link word retest |
 | 28 | UI | Built Simple/Expert, Ctrl+K, PWA. Open NB4 leftovers (UX11, UX12, UX15) |
+| 29 | Dual WAN | D1, D3, D4 built. Open D5 (lab UI run). Planned D2 |
 
 Retired numbers: 2, 6, 16. Code does not cite them. Section 8 is in section 12, and section 9 is in section 14.
 
@@ -60,7 +61,7 @@ Retired numbers: 2, 6, 16. Code does not cite them. Section 8 is in section 12, 
 
 Scope: alerts, roles, audit log, backups, HTTPS, find-this-device, board facts. User page: [features/devices.md](docs/features/devices.md).
 
-- Status: Built. Alerts to ntfy and Gotify, roles, audit, encrypted backups, optional device HTTPS certificate, find this device (blink), board facts (S14). Audit 2026-12-09 fixes (also: build-server upstream host check, masked chat IDs in audit, token /me, graceful shutdown wait; web: Wi-Fi add submit, 4xx no-poll, dialog stack, route splitting; web minors: useDialog on custom modals, remove-device error retention, useUIPrefs save ordering, NetworkPlan/SetupPreview unmount timer guards, ApiTokens revoke lock, parallel DevicePage loads; backend minors: hashed guest_pass_keys.chat_id, locate claimDirectOp, VLAN AP finish status guard, dedicated monitor advisory-lock conn, session rotation on password change, HA/MQTT link-local dial block, placeholder DB password refusal, rows.Err sweep; CI: trust-gated self-hosted runner policy, SHA-pinned actions, Node 26 alignment): one live device-write lock for direct handlers, crash recovery for VLAN/guest runs, key rotation covers every sealed column. Lab minors 2026-12-10: add-device duplicate text once, Escape dismisses the leave prompt, link-local alert wording.
+- Status: Built. Alerts to ntfy and Gotify, roles, audit, encrypted backups, optional device HTTPS certificate, find this device (blink), board facts (S14). Audit 2026-12-09 fixes (also: build-server upstream host check, masked chat IDs in audit, token /me, graceful shutdown wait; web: Wi-Fi add submit, 4xx no-poll, dialog stack, route splitting; web minors: useDialog on custom modals, remove-device error retention, useUIPrefs save ordering, NetworkPlan/SetupPreview unmount timer guards, ApiTokens revoke lock, parallel DevicePage loads; backend minors: hashed guest_pass_keys.chat_id, locate claimDirectOp, VLAN AP finish status guard, dedicated monitor advisory-lock conn, session rotation on password change, HA/MQTT link-local dial block, placeholder DB password refusal, rows.Err sweep; CI: trust-gated self-hosted runner policy, PR validate split into parallel go + web jobs (perf/ci-split-validate), SHA-pinned actions, Node 26 alignment): one live device-write lock for direct handlers, crash recovery for VLAN/guest runs, key rotation covers every sealed column. Lab minors 2026-12-10: add-device duplicate text once, Escape dismisses the leave prompt, link-local alert wording. Find this device is in More actions in Simple mode.
 - CI runner watchdog (2026-12-12): PC Scheduled Task restarts Docker Desktop/WSL/runner services; built, untested on the PC. See docs/dev/development.md.
 - Open: none.
 - Planned: SSH key rotation (1c), device reset (1d).
@@ -78,13 +79,13 @@ Scope: preview diff, backup, apply, rollback, read-back, confirm, undo, audit. U
 
 Scope: rotate the encryption key and re-seal stored secrets. Protect the key. Procedure in [operations](docs/operations.md#protect-the-encryption-key).
 
-- Status: Built (`rotate_key.go`). SSH key rotation is planned (see §1). Startup opens one sealed row; a wrong key logs and marks health degraded. Dry run and real run report the same columns.
+- Status: Built (`rotate_key.go`). SSH key rotation is planned (see §1). Startup opens one sealed row and logs the key source (`OPENMANAGE_ENCRYPTION_KEY` or the key file); a wrong key logs and marks health degraded. Dry run and real run report the same columns. The rotation tool reads the old key from an environment variable, not the key file.
 
 ## 5. Firmware
 
 Scope: upgrade plans, checked images, desired package sets (5a-5d), staged rollout with one canary. User page: [features/firmware.md](docs/features/firmware.md).
 
-- Status: Built. Package sets 5a-5d, plans, flash, rollout. Qualification needs physical hardware within 365 days. Build-server text points to the device Firmware tab. Expert build-server address field on the device Firmware tab. Flash minors 2026-12-10: RAM shortfall names free and needed memory, ABI-version renames (`libgcc1` to `libgcc`) are not losses, the package diff compares installed names, and the plan points to the release list.
+- Status: Built. Package sets 5a-5d, plans, flash, rollout. Qualification needs physical hardware within 365 days. Build-server text points to the device Firmware tab. Expert build-server address field on the device Firmware tab. Flash minors 2026-12-10: RAM shortfall names free and needed memory, ABI-version renames (`libgcc1` to `libgcc`) are not losses, the package diff compares installed names, and the plan points to the release list. Extra packages tab is visible in Simple mode (fix/package-install-entry).
 - Open: build-server opt-in and staged plan run on real hardware (suite F). Physical qualification record.
 - Planned: self-hosted ASU mode (2a).
 - Design: [design/firmware.md](docs/dev/design/firmware.md).
@@ -124,6 +125,7 @@ Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. 
 - Open: real-AP tests R1-R9, R1b, R9 rollback. Auto-package swap lab run (waits on L12). Quality QS2.
 - Planned: R7 Zigbee presence hints, usteer threshold changes (4c).
 - Fixed 2026-12-10: "Apply suggested value" sent extra fields, server rejected ("invalid tuning request"); UI now sends only setting, new_value, reason; demo mirrors strict check.
+- Built: device detail drawer on Wi-Fi Clients (Signal, Roams, Data tabs; lab run open; Sites not built). Disconnect (kick) a connected client from Wi-Fi Clients and device page. Lab run pending (needs the AX23 temp password); ban not tested.
 - Design: [design/wifi.md](docs/dev/design/wifi.md).
 
 ## 13. Bandwidth and usage
@@ -132,6 +134,7 @@ Scope: usage tracking, live connections. User pages: [features/usage.md](docs/fe
 
 - Status: Built usage tracking (B0 code). Non-WAN port down/up swapped to client view. Live connections show destination names (DNS log, PTR fallback). Open: B0 on OpenWrt 24.10, B2a. B3a and B3b live connections built (L5 passed).
 - Design: [design/bandwidth.md](docs/dev/design/bandwidth.md).
+- Internet health history (feat/internet-health): built on Usage; minute pings, outage durations, 7 days. Design: [design/internet-health.md](docs/dev/design/internet-health.md). Open: lab UI run; move the card into the Internet hub (H2) when it merges.
 
 ## 14. Central settings
 
@@ -174,7 +177,10 @@ Scope: one state store that consumers read. Rules: [device-data.md](docs/dev/dev
 Scope: four-step AP setup, router setup, SQM offer, Link by Wi-Fi, mesh join, no-cable mesh. User pages: [features/mesh.md](docs/features/mesh.md), [features/smart-queue.md](docs/features/smart-queue.md). Design: [design/one-button-setup.md](docs/dev/design/one-button-setup.md).
 
 - Status: Built OB0-OB2, MC1 (SAE-only mesh). Closed: OB3 fresh router setup (fresh check no longer needs 192.168.1.1, 25.12 CIDR list parsed, Check again reads live, failed step named, device page card shows without a stored key; cabled hardware run pending). Open gates: OB4 and OB5 (SQM, `sqmUnlocked`), OB6 (Link by Wi-Fi, 5 min rollback), MJ1-MJ3 (mesh join). A router with Wi-Fi radios can be a mesh node, also in the Add device wizard partner list (`node_ids` from the server).
+- SQM night tune (feat/sqm-night-tune): Find best settings (pause SQM, measure, try 95/90/85%, suggest, apply) and night tune (Auto only, opt-in, restores on any failure); tests with SQM on marked shaped and ignored. Lab UI run pending.
+- SQM night tune minors 2026-12-12: the offer card shows **Open the tuner** when smart queue is on, a shaped speed test is stored in history and marked "capped by smart queue" (not "already smooth"), the settings history wraps at phone width and groups a night run under one **Smart queue test** row, the tuner says so when only shaped tests exist, and the WAN interface falls back to the DSA port name.
 - SQM fix (fix/sqm-check-now): speed test 4 parallel streams (low rates on fast lines), tuner current rate from live config, no cut on cumulative drops, Check now reads device live; Usteer Refresh reads devices. L11 (SQM) and L12 (Link by Wi-Fi, LM1-LM4 fixed) passed. Open: live multi-AP unplug test for SAE mesh, LB5 (refresh reads installed packages), second-AP proof for OB2.
+- SQM offer minors 2026-12-12: **Check again** runs the live check, a stale queue interface shows **Fix** with the old and new interface, the result screen shows the measured Mbit/s down and up, and the speed-test text names the app-host path.
 - Note: Link by Wi-Fi uses a 5 min rollback window, not 60 s. A new link run clears the old undo message; mesh undo restores the bridge STP. The Undo button shows its own "Undoing Wi-Fi link…" label, and the old success text clears as soon as the undo starts.
 
 ## 20. AP-only mode
@@ -196,14 +202,14 @@ Scope: DFS channel allow, country rules. User page: [features/dfs-channels.md](d
 Scope: what is connected to what, ask cards, probe, path test. User page: [features/live-connections.md](docs/features/live-connections.md). Design: [design/connections.md](docs/dev/design/connections.md).
 
 - Status: Built C0-C9, C3p, and N3 (Check connections).
-- Open: refresh after add shows "Unreadable" until Refresh (suite F-1).
-- Infrastructure view (built, lab run open): Topology card tab with Board and Tree drawings, filters, port icons everywhere, WAN speed, tunnels, saved link-change log (migration 117), channel label. Design: design/connections.md section 9. Drag-to-correct built (admins drag a device or switch onto a port or switch, or use Move; saves "You set this" with Undo). Topology and Infrastructure views stay synced via store-only reloads on toggle and switch/link edits. Next: containers, provider name, lab UI run.
+- Open: none (suite F-1 live read on connection add passed lab UI re-run 2026-12-13).
+- Infrastructure view (built, lab run open): Topology card tab with Board and Tree drawings, filters, port icons everywhere, WAN speed, tunnels, saved link-change log (migration 117), channel label. Design: design/connections.md section 9. Drag-to-correct built (admins drag a device or switch onto a port or switch, or use Move; saves "You set this" with Undo). Topology and Infrastructure views stay synced via store-only reloads on toggle and switch/link edits. Network map detail: A1 hop facts, A2 link labels (`linkLabel.ts`), and A3 link detail drawer (`LinkDetailDrawer.tsx`) built; A4 awaits A1-A3 merge. Next: containers, provider name, lab UI run. Device page Ports card shows link state, idle no-link ports and saved switch (lab UI run passed 2026-12-13).
 
 ## 23. Map
 
 Scope: rooms, walls, doors, floors, reach estimate, AP readings. User page: [features/map.md](docs/features/map.md). Design: [design/map.md](docs/dev/design/map.md).
 
-- Status: Built M1-M6, WD1-WD6. Added 2D open-door/open-wall diffraction grid (bounded), AP `room_id` ownership in Inspector, and AP-room reach grading. Reach summary shows real band distances; Done stays put while saving.
+- Status: Built M1-M6, WD1-WD6. Added 2D open-door/open-wall diffraction grid (bounded), AP `room_id` ownership in Inspector, and AP-room reach grading. Reach summary shows real band distances; Done stays put while saving. Reach fix (fix/signal-estimate): fit/nudge/links use the AP's RF origin, per-AP nearest portals, grid never dropped on big plans. Reach v2 (ext/reach-model-v2): oblique wall penalty, knife-edge diffraction loss, multi-hop dominant-path vertex graph, fit `n` capped at 2.8.
 - L17 AP-to-AP readings passed.
 
 ## 24. Security and accounts
@@ -241,11 +247,18 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 
 - Status: Built. Simple and Expert, Ctrl+K, PWA (NB6). Demo backend rejects unknown request fields from a schema generated from the server structs.
 - Open: NB4 leftovers (UX11, UX12, UX15). Lab row L9 (PWA on a real phone).
+- Task hubs (option B picked 2026-12-12): [design/task-hubs.md](docs/dev/design/task-hubs.md), H0-H6 built; lab UI run open.
 - Open findings from suite runs are listed in [testing](docs/dev/testing.md).
 - Mesh wpad check compares package + upstream release, not the `-rN` revision (snapshot r7 vs stable r9 now match); a different release says "update firmware first", no dead-end button.
 - wpad swap no longer dead-ends when the installed build left the feed: rollback uses the feed's build of the same package (apk exact fetch now fails its file check so the fallback runs).
 - Simple mode: Link by Wi-Fi card (auto wpad swap) now shown under the VLAN wizard.
 - Minor findings from the 2026-12-09 lab runs: plain review text, one Activity row per change, Expert-only hints, WireGuard peer cards, mesh members done; Services S3/S5/S6, release picker grouping, VLAN and rollout leftovers open.
+
+## 29. Dual WAN
+
+Scope: second internet connection, failover (default) and load balance, via `mwan3`. Design: [design/dual-wan.md](docs/dev/design/dual-wan.md).
+
+- Status: design done 2026-12-12. D1 passed in Docker 2026-12-12 (mwan3 works on fw4). Planned D2-D5. Gate `dualWanUnlocked` closed until the lab UI run passes.
 
 ## Next
 

@@ -2,7 +2,8 @@ import type { CSSProperties } from "react";
 import { Router, Wifi } from "lucide-react";
 import type { InfraNode } from "../../infraModel";
 import type { Plug } from "../../infraFace";
-import { PortIcon } from "../ui";
+import { describeLink } from "../../linkLabel";
+import { Button, PortIcon, StatusPill } from "../ui";
 import type { InfraFilters } from "./InfraBoard";
 
 export function NodeIcon({ node, size }: { node: InfraNode; size: number }) {
@@ -27,6 +28,42 @@ export function nodeSub(n: InfraNode, f: Pick<InfraFilters, "showSsid" | "showCh
     );
   if (f.showSsid && n.ssid) parts.push(n.ssid);
   return parts.filter(Boolean).join(" · ");
+}
+
+export function LinkFactLine({
+  node,
+  simple = false,
+  onInspect,
+}: {
+  node: InfraNode;
+  simple?: boolean;
+  onInspect?: () => void;
+}) {
+  if (!node.linkFact) return null;
+  const d = describeLink(node.linkFact, simple);
+  return (
+    <div className="ib-link-fact">
+      <PortIcon kind={d.iconKind} size={12} />
+      <span>{d.label}</span>
+      {!simple && d.port && <code>{d.port}</code>}
+      {d.hopBadge && <span className="ib-hop-badge">{d.hopBadge}</span>}
+      {d.slow && (
+        <span title={d.slowReason} aria-label={d.slowReason}>
+          <StatusPill tone="warn">Slow</StatusPill>
+        </span>
+      )}
+      {onInspect && (
+        <Button
+          variant="link"
+          size="sm"
+          ariaLabel={`Link details for ${node.title}`}
+          onClick={onInspect}
+        >
+          Details
+        </Button>
+      )}
+    </div>
+  );
 }
 
 // Absolute position and size of a laid-out card, in layout pixels.
