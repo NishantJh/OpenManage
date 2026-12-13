@@ -6,7 +6,7 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
 
 - **Wi-Fi** in the sidebar. Tabs:
   - **Networks**: each network card. The **Password** button shows its password. The **Mesh** card lists your mesh groups.
-  - **Clients**: the Wi-Fi clients connected now. **Disconnect** kicks one off Wi-Fi.
+  - **Clients**: the Wi-Fi clients connected now. **Disconnect** kicks one off Wi-Fi. **Why?** opens the device details: **Signal** (24 hours or 7 days), **Roams** (recent moves between access points and time on each), **Data** (use per day for 7 or 30 days) and **Why & health** (the advice).
   - **Roaming**: the **Roaming advisor**, the **Roaming check**, the **Roaming profile**, the **802.11k neighbour sharing and usteer steering** card, and the **Learned roaming settings** card. When `nrsyncd` is missing on offline servers, the card's **Open Extra packages** button opens **Updates > Extra packages** directly so you can upload and confirm an `.apk`/`.ipk` package before clicking **Retry**.
   - **Channels**: the **Auto channel** card.
   - **Wi-Fi users**: the advanced Wi-Fi sign-in (RADIUS), with **Add Wi-Fi user**. Administrators only.
