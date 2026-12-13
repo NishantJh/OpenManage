@@ -89,7 +89,7 @@ func TestBuildUsageFlowsNamesAndCaps(t *testing.T) {
 	a.clientIPs.set("d1", map[string]string{"aa:bb:cc:00:00:01": "192.168.1.50"})
 	var rows []usageFlowRow
 	for i := 0; i < usageFlowsTopRows+5; i++ {
-		rows = append(rows, usageFlowRow{Proto: "tcp", Src: "192.168.1.50", Dst: "1.1.1.1", DPort: 443, Up: int64(i + 1), Down: int64(i + 1)})
+		rows = append(rows, usageFlowRow{Proto: "tcp", Src: "192.168.1.50", Dst: "1.1.1.1", DPort: 443 + i, Up: int64(i + 1), Down: int64(i + 1)})
 	}
 	rows = append(rows, usageFlowRow{Proto: "udp", Src: "192.168.1.99", Dst: "8.8.8.8", DPort: 53, Up: 1, Down: 1})
 	view := a.buildUsageFlows(context.Background(), rows, 99, true, time.Now(), nil)
