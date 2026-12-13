@@ -6,7 +6,7 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
 
 - **Wi-Fi** in the sidebar. Tabs:
   - **Networks**: each network card. The **Password** button shows its password. The **Mesh** card lists your mesh groups.
-  - **Clients**: the Wi-Fi clients connected now.
+  - **Clients**: the Wi-Fi clients connected now. **Disconnect** kicks one off Wi-Fi.
   - **Roaming**: the **Roaming advisor**, the **Roaming check**, the **Roaming profile**, the **802.11k neighbour sharing and usteer steering** card, and the **Learned roaming settings** card. When `nrsyncd` is missing on offline servers, the card's **Open Extra packages** button opens **Updates > Extra packages** directly (with an Expert-mode notice in Simple mode) so you can upload and confirm an `.apk`/`.ipk` package before clicking **Retry**.
   - **Channels**: the **Auto channel** card.
   - **Wi-Fi users**: the advanced Wi-Fi sign-in (RADIUS), with **Add Wi-Fi user**. Administrators only.
@@ -20,6 +20,14 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
 3. For channels, turn on **Auto channel** to re-pick 5 GHz and 6 GHz channels every hour by congestion. It is off by default. Or pick channels yourself.
 4. To see a password, open the network card, press **Password**, then the eye button. It hides after 30 seconds. The copy button copies it.
 5. In the **802.11k neighbour sharing and usteer steering** card, save a changed setting before pressing **Install & apply to APs**. The card says why the button is off.
+
+## Disconnect a device from Wi-Fi
+
+1. Open **Wi-Fi**, then **Clients**. You can also use **Connected now** on a device page.
+2. Press **Disconnect** on the device's row and confirm.
+3. The device drops off at once. It can rejoin with its saved password, so this is a nudge, not a block.
+
+Administrators and operators only. It never runs by itself. Each use is in the audit log with the masked address.
 
 ## Safety and limits
 

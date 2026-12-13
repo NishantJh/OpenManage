@@ -658,6 +658,32 @@
 .settings-batch-history th {
   font-size: var(--fs-small);
 }
+/* At phone width the three-column table clips the Result text. Stack each row so the
+   result and its detail wrap instead of scrolling sideways. */
+@media (max-width: 600px) {
+  .table-scroll .settings-batch-history table {
+    min-width: 0;
+  }
+  .settings-batch-history thead {
+    display: none;
+  }
+  .settings-batch-history tbody,
+  .settings-batch-history tr,
+  .settings-batch-history td {
+    display: block;
+    width: auto;
+  }
+  .settings-batch-history tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .settings-batch-history td {
+    padding: 2px 0;
+  }
+  .settings-batch-history td small {
+    overflow-wrap: anywhere;
+  }
+}
 @media (max-width: 800px) {
   .settings-layout {
     grid-template-columns: 1fr;
@@ -1020,14 +1046,22 @@
 
 /* Port forwarding: the Open a port card and the forwards list sit in one stack, and nothing may
    push the page wider than a phone (long names and addresses wrap instead). */
-.port-forwarding-page .ui-card + .ui-card {
+.port-forwarding-page .ui-card + .ui-card,
+.internet-backup-page .ui-card + .ui-card,
+.internet-backup .ui-card + .ui-card {
   margin-top: var(--page-gap, var(--stack-gap));
 }
 .port-forwarding-page,
+.internet-backup-page,
+.internet-backup,
 .settings-fields {
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+.internet-backup .table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
 }
 .port-router-row {
   justify-content: space-between;
