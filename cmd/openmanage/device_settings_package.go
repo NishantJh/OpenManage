@@ -23,11 +23,16 @@ const upnpInstallScript = `if [ -x /sbin/fw4 ]; then P=miniupnpd-nftables; else 
 const ddnsInstallScript = `(opkg update >/dev/null 2>&1; opkg install ddns-scripts ddns-scripts-services 2>&1) || ` +
 	`(apk update >/dev/null 2>&1; apk add ddns-scripts ddns-scripts-services 2>&1)`
 
+const mwan3InstallScript = `(opkg update >/dev/null 2>&1; opkg install mwan3 2>&1) || ` +
+	`(apk update >/dev/null 2>&1; apk add mwan3 2>&1)`
+
 var settingsPackageInstalls = map[string]settingsPackageInstall{
 	"upnp": {Page: "upnp", Label: "UPnP service (miniupnpd)", Package: "upnpd",
 		Op: packageOperation("settings_install_upnp", "Install UPnP service", upnpInstallScript, packageInstallTTL)},
 	"ddns": {Page: "ddns", Label: "Dynamic DNS scripts (ddns-scripts)", Package: "ddns",
 		Op: packageOperation("settings_install_ddns", "Install Dynamic DNS scripts", ddnsInstallScript, packageInstallTTL)},
+	"mwan3": {Page: "mwan3", Label: "Internet backup (mwan3)", Package: "mwan3",
+		Op: packageOperation("settings_install_mwan3", "Install internet backup (mwan3)", mwan3InstallScript, packageInstallTTL)},
 }
 
 // installSettingsPackage serves POST /api/devices/{id}/settings-packages/install. It is the

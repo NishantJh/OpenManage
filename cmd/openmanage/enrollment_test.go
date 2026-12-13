@@ -9,6 +9,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -112,6 +114,28 @@ func TestEncryptionKeyConfiguration(t *testing.T) {
 	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString([]byte("too short")))
 	if _, err := encryptionKey(); err == nil {
 		t.Fatal("short encryption key must fail closed")
+	}
+}
+
+func TestEncryptionKeySource(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("OPENMANAGE_DATA_DIR", dir)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", "")
+	if got := encryptionKeySource(); got != "" {
+		t.Fatalf("no key configured: source = %q", got)
+	}
+	// A key file is the default source.
+	key := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x37}, 32))
+	if err := os.WriteFile(filepath.Join(dir, keyFileName), []byte(key+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := encryptionKeySource(); !strings.Contains(got, keyFileName) {
+		t.Fatalf("key file source = %q", got)
+	}
+	// The environment variable wins over the key file.
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", key)
+	if got := encryptionKeySource(); got != "OPENMANAGE_ENCRYPTION_KEY" {
+		t.Fatalf("env source = %q", got)
 	}
 }
 
