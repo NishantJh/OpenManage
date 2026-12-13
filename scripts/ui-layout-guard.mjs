@@ -95,6 +95,7 @@ const extraPages = [
   ["packages", "/firmware/packages"],
   ["people", "/people"],
   ["router", "/devices/d1"],
+  ["wifi-mesh", "/wifi?tab=mesh"],
   ["wifi-clients", "/wifi?tab=clients"],
   ["wifi-roaming", "/wifi?tab=roaming"],
   ["wifi-channels", "/wifi?tab=channels"],
