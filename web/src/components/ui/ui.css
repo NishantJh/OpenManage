@@ -3796,3 +3796,9 @@ details.table-card > .ui-table-wrap {
 .hub-tab-purpose {
   margin: 0;
 }
+
+.topo-connected-cell {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 11rem;
+}
