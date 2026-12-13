@@ -1062,6 +1062,12 @@ export default function PlanCanvas({
                   onClick={
                     !editing && onOpenClient
                       ? (e) => {
+                          if (
+                            downAt.current &&
+                            Math.hypot(e.clientX - downAt.current.x, e.clientY - downAt.current.y) > 5
+                          ) {
+                            return;
+                          }
                           e.stopPropagation();
                           onOpenClient(c);
                         }

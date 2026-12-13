@@ -263,7 +263,7 @@ export default function DeviceDetailDrawer({
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
   const [tab, setTab] = useState<DetailTab>(initialTab);
-  const { state, reload } = useDiagnosis(clientId, true);
+  const { state, reload } = useDiagnosis(clientId, tab === "diagnosis");
 
   const body = (
     <div className="ui-page-stack">
@@ -284,16 +284,21 @@ export default function DeviceDetailDrawer({
       {tab === "diagnosis" && (
         <>
           {state.phase === "loading" && <Skeleton rows={4} label="Diagnosing this device" />}
-          {state.phase === "error" && (
-            <Callout tone="warn" icon={<AlertTriangle size={15} />}>
-              <span>{state.message}</span>
-              <div className="ui-inline-actions">
-                <Button size="sm" onClick={() => void reload()}>
-                  Retry
-                </Button>
-              </div>
-            </Callout>
-          )}
+          {state.phase === "error" &&
+            (state.message.toLowerCase().includes("not found") ? (
+              <p className="hint">
+                No Wi-Fi health data for this device yet. It may be wired or not yet seen on Wi-Fi.
+              </p>
+            ) : (
+              <Callout tone="warn" icon={<AlertTriangle size={15} />}>
+                <span>{state.message}</span>
+                <div className="ui-inline-actions">
+                  <Button size="sm" onClick={() => void reload()}>
+                    Retry
+                  </Button>
+                </div>
+              </Callout>
+            ))}
           {state.phase === "ready" && <DiagnosisPanel d={state.data} onClose={onClose} />}
         </>
       )}
