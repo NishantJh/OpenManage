@@ -249,16 +249,16 @@ func TestVLANSSIDGuardsAndMoveV7(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if msg := checkVLANSSIDSafety(cfg, wifiPackageInfo{Variant: variantUnknown}, "new", ""); msg == "" {
+	if msg := checkVLANSSIDSafety(cfg, wifiPackageInfo{Variant: variantUnknown}, "new", "", ""); msg == "" {
 		t.Fatal("unknown wpad variant must fail closed")
 	}
 	dfsCfg := cloneUCI(cfg)
 	dfsCfg["wireless.radio1.channel"] = "100"
-	if msg := checkVLANSSIDSafety(dfsCfg, wifiPackageInfo{Variant: variantFull}, "new", ""); !strings.Contains(msg, "DFS") {
+	if msg := checkVLANSSIDSafety(dfsCfg, wifiPackageInfo{Variant: variantFull}, "new", "", ""); !strings.Contains(msg, "DFS") {
 		t.Fatalf("DFS channel 100 must be refused, got %q", msg)
 	}
 	cfg["wireless.radio1.channel"] = "36"
-	if msg := checkVLANSSIDSafety(cfg, wifiPackageInfo{Variant: variantBasic}, "new", ""); msg != "" {
+	if msg := checkVLANSSIDSafety(cfg, wifiPackageInfo{Variant: variantBasic}, "new", "", ""); msg != "" {
 		t.Fatalf("non-DFS basic wpad should pass new-SSID check, got %q", msg)
 	}
 	if enc := vlanSSIDEncryptionFor(wifiPackageInfo{Variant: variantBasic}); enc != "psk2" {
@@ -280,7 +280,7 @@ func TestVLANSSIDGuardsAndMoveV7(t *testing.T) {
 	// RADIUS existing section must be refused on move.
 	radiusCfg := cloneUCI(cfg)
 	radiusCfg["wireless.default_radio0.auth_server"] = "192.168.1.10"
-	if msg := checkVLANSSIDSafety(radiusCfg, wifiPackageInfo{Variant: variantFull}, "move", "default_radio0"); !strings.Contains(msg, "RADIUS") {
+	if msg := checkVLANSSIDSafety(radiusCfg, wifiPackageInfo{Variant: variantFull}, "move", "default_radio0", ""); !strings.Contains(msg, "RADIUS") {
 		t.Fatalf("RADIUS section must be refused, got %q", msg)
 	}
 

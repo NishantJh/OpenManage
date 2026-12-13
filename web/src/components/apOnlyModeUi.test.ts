@@ -432,7 +432,9 @@ describe("Affected router pages in router vs ap_only modes", () => {
         }),
       ),
     );
-    expect(routerHtml).toContain("Shared guest network");
+    expect(routerHtml).toContain("Create guest Wi-Fi");
+    expect(routerHtml).toContain("Separate guest VLAN");
+    expect(routerHtml).toContain("Shared guest Wi-Fi");
     expect(routerHtml).not.toContain("Needs an OpenWrt router");
   });
 

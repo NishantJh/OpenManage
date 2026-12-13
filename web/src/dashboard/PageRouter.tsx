@@ -82,7 +82,7 @@ const coach: Partial<Record<PageKey, string>> = {
   home: "Start here: what needs you, and what is running.",
   devices: "Pick a device to see its health, settings and backups.",
   floorplan: "Drag a device to its room. Wall types estimate Wi-Fi reach.",
-  wifi: "Pick a network to manage it. Roaming is under Expert.",
+  wifi: "Manage your Wi-Fi networks, channels, and roaming here. Switch to Expert for tuning.",
   usage: "Choose a range, then a device to see its ports and clients.",
   appSettings: "Schedules, notifications and integrations live here.",
 };

@@ -126,7 +126,7 @@ func vlanRADIUSConfigured(cfg uciConfig, sec string) bool {
 
 // checkVLANSSIDSafety enforces V5b/V7 Wi-Fi guards before generating ops: fail closed on
 // unknown wpad variant, refuse DFS channels (52-144), and keep RADIUS disabled.
-func checkVLANSSIDSafety(cfg uciConfig, info wifiPackageInfo, mode, existingSec string) string {
+func checkVLANSSIDSafety(cfg uciConfig, info wifiPackageInfo, mode, existingSec, existingSSID string) string {
 	if info.Variant == variantUnknown {
 		return "cannot tell which Wi-Fi package (wpad) is installed on this device; run an inventory check on Updates first"
 	}
@@ -141,11 +141,32 @@ func checkVLANSSIDSafety(cfg uciConfig, info wifiPackageInfo, mode, existingSec 
 		}
 	}
 	if mode == "move" {
-		if !uciSectionPattern.MatchString(existingSec) || cfg["wireless."+existingSec] != "wifi-iface" {
-			return "choose an existing Wi-Fi SSID section on this device"
-		}
-		if vlanRADIUSConfigured(cfg, existingSec) {
-			return "RADIUS/enterprise authentication is off and is not supported here"
+		if existingSec != "" {
+			if !uciSectionPattern.MatchString(existingSec) || cfg["wireless."+existingSec] != "wifi-iface" {
+				return "choose an existing Wi-Fi SSID section on this device"
+			}
+			if vlanRADIUSConfigured(cfg, existingSec) {
+				return "RADIUS/enterprise authentication is off and is not supported here"
+			}
+		} else if existingSSID != "" {
+			matched := false
+			for _, sec := range uciSections(cfg, "wireless", "wifi-iface") {
+				if strings.TrimSpace(cfg["wireless."+sec+".ssid"]) != existingSSID {
+					continue
+				}
+				if m := strings.TrimSpace(cfg["wireless."+sec+".mode"]); m != "" && m != "ap" {
+					continue
+				}
+				matched = true
+				if vlanRADIUSConfigured(cfg, sec) {
+					return "RADIUS/enterprise authentication is off and is not supported here"
+				}
+			}
+			if !matched {
+				return "no AP Wi-Fi network with that name was found on this device"
+			}
+		} else {
+			return "choose an existing Wi-Fi name or section on this device"
 		}
 	}
 	return ""
@@ -242,6 +263,60 @@ func vlanSSIDMovePlan(cfg uciConfig, targetNetwork, existingSec string) (string,
 		New:  targetNetwork,
 	}}
 	return ssid, ops, undo, changes, ""
+}
+
+// vlanSSIDMoveBySSIDPlan moves every AP wifi-iface section matching targetSSID on this device
+// onto targetNetwork in one atomic batch, keeping the Wi-Fi name and passphrase unchanged.
+func vlanSSIDMoveBySSIDPlan(cfg uciConfig, targetNetwork, targetSSID string) (string, string, []vlanApplyOp, []vlanApplyOp, []configChange, string) {
+	targetSSID = strings.TrimSpace(targetSSID)
+	if targetSSID == "" {
+		return "", "", nil, nil, nil, "choose an existing Wi-Fi name on this device"
+	}
+	var matchedSections []string
+	var ops, undo []vlanApplyOp
+	var changes []configChange
+	foundAny := false
+	for _, sec := range uciSections(cfg, "wireless", "wifi-iface") {
+		if strings.TrimSpace(cfg["wireless."+sec+".ssid"]) != targetSSID {
+			continue
+		}
+		if mode := strings.TrimSpace(cfg["wireless."+sec+".mode"]); mode != "" && mode != "ap" {
+			continue
+		}
+		foundAny = true
+		if vlanRADIUSConfigured(cfg, sec) {
+			return "", "", nil, nil, nil, "RADIUS/enterprise authentication is off and is not supported here"
+		}
+		oldNet := cfg["wireless."+sec+".network"]
+		if oldNet == targetNetwork {
+			continue
+		}
+		matchedSections = append(matchedSections, sec)
+		ops = append(ops, vlanApplyOp{
+			Kind: "set_option", Config: "wireless", Section: sec,
+			Option: "network", Value: targetNetwork,
+		})
+		changeKind := "changed"
+		if oldNet == "" {
+			changeKind = "added"
+			undo = append(undo, vlanApplyOp{Kind: "delete_option", Config: "wireless", Section: sec, Option: "network"})
+		} else {
+			undo = append(undo, vlanApplyOp{Kind: "set_option", Config: "wireless", Section: sec, Option: "network", Value: oldNet})
+		}
+		changes = append(changes, configChange{
+			Path: "wireless." + sec + ".network",
+			Kind: changeKind,
+			Old:  oldNet,
+			New:  targetNetwork,
+		})
+	}
+	if !foundAny {
+		return "", "", nil, nil, nil, "no AP Wi-Fi network with that name was found on this device"
+	}
+	if len(ops) == 0 {
+		return "", "", nil, nil, nil, "this SSID already points to " + targetNetwork
+	}
+	return targetSSID, strings.Join(matchedSections, ","), ops, undo, changes, ""
 }
 
 // readWifiPackageInfoLive reads the installed package list from the device when no stored
@@ -372,19 +447,25 @@ func (a *app) previewVLANSSID(w http.ResponseWriter, r *http.Request) {
 	if pkgInfo.Variant == variantUnknown {
 		pkgInfo = a.readWifiPackageInfoLive(r.Context(), targetDeviceID)
 	}
-	if safetyMsg := checkVLANSSIDSafety(cfg, pkgInfo, mode, strings.TrimSpace(in.ExistingSection)); safetyMsg != "" {
+	if safetyMsg := checkVLANSSIDSafety(cfg, pkgInfo, mode, strings.TrimSpace(in.ExistingSection), strings.TrimSpace(in.SSID)); safetyMsg != "" {
 		writeError(w, http.StatusConflict, safetyMsg)
 		return
 	}
 
 	var ssid string
+	var existingSecRecord string
 	var generated bool
 	var passphrase string
 	var ops, undo []vlanApplyOp
 	var changes []configChange
 	if mode == "move" {
 		existingSec := strings.TrimSpace(in.ExistingSection)
-		ssid, ops, undo, changes, msg = vlanSSIDMovePlan(cfg, netName, existingSec)
+		if existingSec != "" {
+			existingSecRecord = existingSec
+			ssid, ops, undo, changes, msg = vlanSSIDMovePlan(cfg, netName, existingSec)
+		} else {
+			ssid, existingSecRecord, ops, undo, changes, msg = vlanSSIDMoveBySSIDPlan(cfg, netName, strings.TrimSpace(in.SSID))
+		}
 		if msg != "" {
 			writeError(w, http.StatusBadRequest, msg)
 			return
@@ -439,7 +520,7 @@ func (a *app) previewVLANSSID(w http.ResponseWriter, r *http.Request) {
 	err := a.db.QueryRow(r.Context(), `INSERT INTO vlan_ssid_runs
 		(ap_apply_id,router_apply_id,ap_device_id,ap_name,vlan_id,name,ssid,generated,mode,existing_section,status,guards,ops,undo_ops,changes,created_by,expires_at)
 		VALUES (NULLIF($1,0),NULLIF($2,0),$3,$4,$5,$6,$7,$8,$9,$10,'previewed',$11,$12,$13,$14,$15,$16) RETURNING id`,
-		apApplyID, routerApplyID, targetDeviceID, targetDeviceName, vlanID, netName, ssid, generated, mode, strings.TrimSpace(in.ExistingSection),
+		apApplyID, routerApplyID, targetDeviceID, targetDeviceName, vlanID, netName, ssid, generated, mode, existingSecRecord,
 		string(guardsJSON), string(opsJSON), string(undoJSON), string(changesJSON), user.ID, now.Add(vlanSSIDPreviewTTL)).Scan(&id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the Wi-Fi mapping preview")
@@ -459,7 +540,7 @@ func (a *app) previewVLANSSID(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	run := vlanSSIDRun{ID: id, APApplyID: apApplyID, RouterApplyID: routerApplyID, APDeviceID: targetDeviceID, APName: targetDeviceName,
-		VLANID: vlanID, Name: netName, SSID: ssid, Generated: generated, Mode: mode, ExistingSection: strings.TrimSpace(in.ExistingSection),
+		VLANID: vlanID, Name: netName, SSID: ssid, Generated: generated, Mode: mode, ExistingSection: existingSecRecord,
 		Status: "previewed", Ops: ops, UndoOps: undo, Changes: changes, CreatedAt: now, ExpiresAt: now.Add(vlanSSIDPreviewTTL), guards: guards}
 	out := vlanSSIDPreview{vlanSSIDRun: run}
 	if generated {

@@ -294,40 +294,40 @@ export default function WifiUsteerCard({
                       />
                     </Field>
                   </div>
+                </>
+              )}
 
-                  {isAdmin && enabled && !dirty && (
-                    <>
-                      <Checkbox
-                        label={
-                          simple
-                            ? "Also help phones switch to the nearest access point"
-                            : "Also enable 802.11k (and 802.11v on full wpad) on AP SSIDs"
-                        }
-                        checked={apply11k}
-                        onChange={(v) => {
-                          setApply11k(v);
-                          if (!v) setAck11k(false);
-                        }}
-                        disabled={busy !== ""}
-                        help={
-                          simple
-                            ? "Only done where the access point supports it."
-                            : "Writes ieee80211k=1 (and bss_transition=1 only where full wpad is confirmed; never writes bss_transition=0 on limited builds)."
-                        }
-                      />
-                      {apply11k && (
-                        <Checkbox
-                          label={
-                            simple
-                              ? "Wi-Fi restarts for a moment on each access point. Go ahead."
-                              : "I understand updating wireless 802.11k/v options briefly reloads Wi-Fi on each access point."
-                          }
-                          checked={ack11k}
-                          onChange={setAck11k}
-                          disabled={busy !== ""}
-                        />
-                      )}
-                    </>
+              {isAdmin && enabled && !dirty && (
+                <>
+                  <Checkbox
+                    label={
+                      simple
+                        ? "Also help phones switch to the nearest access point"
+                        : "Also enable 802.11k (and 802.11v on full wpad) on AP SSIDs"
+                    }
+                    checked={apply11k}
+                    onChange={(v) => {
+                      setApply11k(v);
+                      if (!v) setAck11k(false);
+                    }}
+                    disabled={busy !== ""}
+                    help={
+                      simple
+                        ? "Only done where the access point supports it."
+                        : "Writes ieee80211k=1 (and bss_transition=1 only where full wpad is confirmed; never writes bss_transition=0 on limited builds)."
+                    }
+                  />
+                  {apply11k && (
+                    <Checkbox
+                      label={
+                        simple
+                          ? "Wi-Fi restarts for a moment on each access point. Go ahead."
+                          : "I understand updating wireless 802.11k/v options briefly reloads Wi-Fi on each access point."
+                      }
+                      checked={ack11k}
+                      onChange={setAck11k}
+                      disabled={busy !== ""}
+                    />
                   )}
                 </>
               )}
@@ -336,7 +336,7 @@ export default function WifiUsteerCard({
                 <>
                   {!state.settings.enabled && (
                     <Callout tone="info">
-                      Turn on Wi-Fi sign-in before applying it to access points.
+                      Turn on steering before applying it to access points.
                     </Callout>
                   )}
                   {dirty && state.settings.enabled && (

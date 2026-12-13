@@ -267,8 +267,16 @@ export default function WifiPage({
               </WidgetBoundary>
             </Section>
             <Section
-              title="Steering and 802.11k neighbour sharing"
-              desc="Share 802.11k neighbour reports across access points (nrsyncd) and guide roaming with usteer. Observe-only and soft hints by default; hard disconnect is opt-in."
+              title={
+                simple
+                  ? "Help phones switch access points"
+                  : "Steering and 802.11k neighbour sharing"
+              }
+              desc={
+                simple
+                  ? "Guides phones to the strongest access point automatically without dropping connections."
+                  : "Share 802.11k neighbour reports across access points (nrsyncd) and guide roaming with usteer. Observe-only and soft hints by default; hard disconnect is opt-in."
+              }
             >
               <div id="steering-setup">
                 <WidgetBoundary name="Steering and 802.11k neighbour sharing">
@@ -276,25 +284,27 @@ export default function WifiPage({
                 </WidgetBoundary>
               </div>
             </Section>
-            <Section
-              title="Roaming check"
-              desc="Do all access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed."
-            >
-              {isAdmin ? (
-                <WidgetBoundary name="Roaming check">
-                  <WifiRoaming
-                    report={report}
-                    error={reportError}
-                    loading={reportLoading}
-                    onRefresh={() => void loadReport(true)}
-                    onExclude={(ssid, next) => void excludeNetwork(ssid, next)}
-                  />
-                </WidgetBoundary>
-              ) : (
-                <Callout tone="info">The roaming check is available to administrators.</Callout>
-              )}
-            </Section>
-            {isAdmin && (
+            {!simple && (
+              <Section
+                title="Roaming check"
+                desc="Do all access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed."
+              >
+                {isAdmin ? (
+                  <WidgetBoundary name="Roaming check">
+                    <WifiRoaming
+                      report={report}
+                      error={reportError}
+                      loading={reportLoading}
+                      onRefresh={() => void loadReport(true)}
+                      onExclude={(ssid, next) => void excludeNetwork(ssid, next)}
+                    />
+                  </WidgetBoundary>
+                ) : (
+                  <Callout tone="info">The roaming check is available to administrators.</Callout>
+                )}
+              </Section>
+            )}
+            {isAdmin && !simple && (
               <Section
                 title="Roaming profile"
                 desc="Turn on the standard roaming helpers for one network on all access points at once, with a backup and one-click undo."
@@ -304,7 +314,7 @@ export default function WifiPage({
                 </WidgetBoundary>
               </Section>
             )}
-            {isAdmin && (
+            {isAdmin && !simple && (
               <Section
                 title="Learned roaming settings"
                 desc="Waits until enough roaming data is collected, then suggests turning on fast roaming and later shows whether it helped. This only suggests."

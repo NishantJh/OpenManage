@@ -94,8 +94,8 @@ export default function GuestVlanCheck() {
           </p>
         )}
         {plan?.ready && (
-          <Button variant="secondary" onClick={() => navigate("/network/plan")}>
-            Open VLAN plan
+          <Button variant="primary" onClick={() => navigate("/local-network?tab=segments")}>
+            Isolate Guest Wi-Fi on its own VLAN
           </Button>
         )}
       </div>
