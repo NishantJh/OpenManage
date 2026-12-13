@@ -103,33 +103,51 @@ jobs:
             echo "::error::Invalid commit SHA '$EXPECTED_SHA'; refusing to publish."
             exit 1
           fi
+          deadline=$((SECONDS + 900))
+          missing_deadline=$((SECONDS + 60))
           for workflow in ci.yml security-checks.yml; do
             path=".github/workflows/${workflow}"
-            runs="$(gh api --paginate --jq '.workflow_runs[]' \
-              "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/runs?head_sha=${EXPECTED_SHA}&branch=main&per_page=100" \
-              | jq -s '.')"
-            run="$(jq -c --arg path "$path" --arg sha "$EXPECTED_SHA" --arg repo "$GITHUB_REPOSITORY" '
-              [.[]
-                | select(.path == $path
-                    and (.event == "push" or .event == "workflow_dispatch" or .event == "schedule")
-                    and .head_branch == "main"
-                    and .head_sha == $sha
-                    and (.head_repository.full_name // "") == $repo)]
-              | sort_by([(.run_started_at // .created_at), .id])
-              | last // empty
-            ' <<<"$runs")"
-            if [[ -z "$run" ]]; then
-              echo "::error::No main-branch run for $workflow on $EXPECTED_SHA; refusing to publish."
-              exit 1
-            fi
-            status="$(jq -r '.status' <<<"$run")"
-            conclusion="$(jq -r '.conclusion // ""' <<<"$run")"
-            run_url="$(jq -r '.html_url // ""' <<<"$run")"
-            if [[ "$status" != "completed" || "$conclusion" != "success" ]]; then
-              echo "::error::$workflow for $EXPECTED_SHA is $status/$conclusion ($run_url); refusing to publish."
-              exit 1
-            fi
-            echo "$workflow passed for $EXPECTED_SHA ($run_url)"
+            while true; do
+              runs="$(gh api --paginate --jq '.workflow_runs[]' \
+                "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/runs?head_sha=${EXPECTED_SHA}&branch=main&per_page=100" \
+                | jq -s '.')"
+              run="$(jq -c --arg path "$path" --arg sha "$EXPECTED_SHA" --arg repo "$GITHUB_REPOSITORY" '
+                [.[]
+                  | select(.path == $path
+                      and (.event == "push" or .event == "workflow_dispatch" or .event == "schedule")
+                      and .head_branch == "main"
+                      and .head_sha == $sha
+                      and (.head_repository.full_name // "") == $repo)]
+                | sort_by([(.run_started_at // .created_at), .id])
+                | last // empty
+              ' <<<"$runs")"
+              if [[ -z "$run" ]]; then
+                if (( SECONDS >= missing_deadline )); then
+                  echo "::error::No main-branch run for $workflow on $EXPECTED_SHA; refusing to publish."
+                  exit 1
+                fi
+                echo "Waiting for $workflow run to appear for $EXPECTED_SHA..."
+                sleep 15
+                continue
+              fi
+              status="$(jq -r '.status' <<<"$run")"
+              conclusion="$(jq -r '.conclusion // ""' <<<"$run")"
+              run_url="$(jq -r '.html_url // ""' <<<"$run")"
+              if [[ "$status" == "completed" ]]; then
+                if [[ "$conclusion" == "success" ]]; then
+                  echo "$workflow passed for $EXPECTED_SHA ($run_url)"
+                  break
+                fi
+                echo "::error::$workflow for $EXPECTED_SHA is $status/$conclusion ($run_url); refusing to publish."
+                exit 1
+              fi
+              if (( SECONDS >= deadline )); then
+                echo "::error::Timed out waiting for $workflow on $EXPECTED_SHA ($status; $run_url); refusing to publish."
+                exit 1
+              fi
+              echo "Waiting for $workflow on $EXPECTED_SHA ($status; $run_url)..."
+              sleep 15
+            done
           done
       - name: Choose tags
         if: steps.seen.outputs.skip != 'true'
