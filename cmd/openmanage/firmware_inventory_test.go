@@ -33,6 +33,27 @@ func TestParseInstalledPackages(t *testing.T) {
 	}
 }
 
+func TestParseInstalledPackagesApkAndOpkgCLI(t *testing.T) {
+	t.Parallel()
+	// opkg list-installed format: "name - version"
+	opkgOut := "@@installed\netherwake - 1.09-5\nsqm-scripts - 1.6.0-1\nbad line with spaces\n"
+	opkgPkgs := parseInstalledPackages(opkgOut)
+	if len(opkgPkgs) != 2 || opkgPkgs[0].Name != "etherwake" || opkgPkgs[0].Version != "1.09-5" ||
+		opkgPkgs[1].Name != "sqm-scripts" || opkgPkgs[1].Version != "1.6.0-1" {
+		t.Fatalf("opkg list-installed = %+v", opkgPkgs)
+	}
+	// apk info -v format: "name-version" (including numeric tokens in name, plus bare name fallback)
+	apkOut := "@@installed\nkmod-8021q-6.6.73-r1\nkmod-sched-cake-6.6.73.2024-r1\nmwan3-2.12.0-r3\netherwake\ninvalid line here\n"
+	apkPkgs := parseInstalledPackages(apkOut)
+	if len(apkPkgs) != 4 ||
+		apkPkgs[0].Name != "etherwake" || apkPkgs[0].Version != "" ||
+		apkPkgs[1].Name != "kmod-8021q" || apkPkgs[1].Version != "6.6.73-r1" ||
+		apkPkgs[2].Name != "kmod-sched-cake" || apkPkgs[2].Version != "6.6.73.2024-r1" ||
+		apkPkgs[3].Name != "mwan3" || apkPkgs[3].Version != "2.12.0-r3" {
+		t.Fatalf("apk info -v = %+v", apkPkgs)
+	}
+}
+
 // The fixtures are the real command output from the OpenWrt rootfs containers the lab
 // uses. Containers have no /rom and no board_name, so ROM comparisons are unknown.
 func TestParseFirmwareInventoryOpkgFixture(t *testing.T) {
