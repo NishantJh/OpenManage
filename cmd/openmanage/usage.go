@@ -503,6 +503,16 @@ func (a *app) loadUsageView(ctx context.Context, hours int) (usageView, error) {
 	if err := a.db.QueryRow(ctx, `SELECT usage_tracking_enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&out.Enabled); err != nil {
 		return usageView{}, err
 	}
+	detectedUplink := map[string]string{}
+	if urows, uerr := a.db.Query(ctx, `SELECT child_id, child_port FROM network_links WHERE child_kind='device' AND child_port <> ''`); uerr == nil {
+		for urows.Next() {
+			var cid, cport string
+			if urows.Scan(&cid, &cport) == nil && cid != "" && cport != "" {
+				detectedUplink[cid] = cport
+			}
+		}
+		urows.Close()
+	}
 	rows, err := a.db.Query(ctx, `SELECT u.device_id::text, d.name, u.iface, u.hour, u.rx_bytes, u.tx_bytes, COALESCE(c.is_wan, FALSE),
 			COALESCE(pc.port_count, 0), COALESCE(ul.kind, 'auto'), COALESCE(ul.name, ''), COALESCE(ul.port, ''), COALESCE(ul.local_port, ''), COALESCE(NULLIF(pl.label, ''), c.label, '')
 		FROM usage_hourly u JOIN devices d ON d.id=u.device_id
@@ -516,16 +526,6 @@ func (a *app) loadUsageView(ctx context.Context, hours int) (usageView, error) {
 		return usageView{}, err
 	}
 	defer rows.Close()
-	detectedUplink := map[string]string{}
-	if urows, uerr := a.db.Query(ctx, `SELECT child_id, child_port FROM network_links WHERE child_kind='device' AND child_port <> ''`); uerr == nil {
-		for urows.Next() {
-			var cid, cport string
-			if urows.Scan(&cid, &cport) == nil && cid != "" && cport != "" {
-				detectedUplink[cid] = cport
-			}
-		}
-		urows.Close()
-	}
 	var cur *usageInterface
 	for rows.Next() {
 		var id, name, iface string

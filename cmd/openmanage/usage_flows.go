@@ -312,7 +312,17 @@ func (a *app) buildUsageFlows(ctx context.Context, rows []usageFlowRow, total in
 			d.Top = append(d.Top, *entry)
 		}
 		sort.SliceStable(d.Top, func(i, j int) bool {
-			return d.Top[i].Up+d.Top[i].Down > d.Top[j].Up+d.Top[j].Down
+			ti, tj := d.Top[i].Up+d.Top[i].Down, d.Top[j].Up+d.Top[j].Down
+			if ti != tj {
+				return ti > tj
+			}
+			if d.Top[i].Dst != d.Top[j].Dst {
+				return d.Top[i].Dst < d.Top[j].Dst
+			}
+			if d.Top[i].Port != d.Top[j].Port {
+				return d.Top[i].Port < d.Top[j].Port
+			}
+			return d.Top[i].Proto < d.Top[j].Proto
 		})
 		if len(d.Top) > usageFlowsTopRows {
 			d.Top = d.Top[:usageFlowsTopRows]
@@ -322,7 +332,11 @@ func (a *app) buildUsageFlows(ctx context.Context, rows []usageFlowRow, total in
 	a.nameDestinations(ctx, out.Devices, dns)
 	a.fillDeviceTotals(ctx, out.Devices)
 	sort.SliceStable(out.Devices, func(i, j int) bool {
-		return out.Devices[i].Up+out.Devices[i].Down > out.Devices[j].Up+out.Devices[j].Down
+		ti, tj := out.Devices[i].Up+out.Devices[i].Down, out.Devices[j].Up+out.Devices[j].Down
+		if ti != tj {
+			return ti > tj
+		}
+		return out.Devices[i].IP < out.Devices[j].IP
 	})
 	if len(out.Devices) > usageFlowsMaxDevice {
 		out.Devices = out.Devices[:usageFlowsMaxDevice]

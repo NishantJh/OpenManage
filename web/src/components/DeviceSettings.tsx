@@ -150,6 +150,7 @@ export default function DeviceSettings({
     [reloadTick, setReloadTick] = useState(0),
     [error, setError] = useState("");
   const pickerRef = useRef<HTMLDetailsElement>(null);
+  const prevPageKeyRef = useRef(pageKey);
   const phone = useMediaQuery(PHONE_QUERY);
   const [drafts, setDrafts] = useState<Record<string, string>>({}),
     [sectionOps, setSectionOps] = useState<PendingSectionOp[]>([]),
@@ -298,7 +299,10 @@ export default function DeviceSettings({
   }, [focus]);
 
   useEffect(() => {
-    setSectionKey("");
+    if (prevPageKeyRef.current !== pageKey) {
+      prevPageKeyRef.current = pageKey;
+      setSectionKey("");
+    }
   }, [pageKey]);
 
   useEffect(() => {
@@ -484,9 +488,17 @@ export default function DeviceSettings({
     ),
   );
   const sections = current ? panelSections(current.key, pageFields) : [];
-  const activeSection = sections.some((s) => s.key === sectionKey)
-    ? sectionKey
-    : (sections[0]?.key ?? "");
+  const activeSection =
+    sections.find((s) => s.key === sectionKey)?.key ??
+    (sectionKey
+      ? sections.find(
+          (s) =>
+            s.key.toLowerCase().includes(sectionKey.toLowerCase()) ||
+            s.label.toLowerCase().includes(sectionKey.toLowerCase()),
+        )?.key
+      : undefined) ??
+    sections[0]?.key ??
+    "";
   const visiblePageFields = activeSection
     ? pageFields.filter((f) => f.group === activeSection)
     : pageFields;
