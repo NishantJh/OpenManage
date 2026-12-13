@@ -548,8 +548,8 @@ func TestBuildReachGridBoundedOnLargePlan(t *testing.T) {
 	walls := reachRoomWalls(layout)
 	lt := lossTable{band: 5}
 	portals := collectOpenPortals(walls, lt)
-	if len(portals) > reachMaxPortals {
-		t.Fatalf("portals = %d, want <= %d", len(portals), reachMaxPortals)
+	if got := nearestPortals(portals, 10, 15, 20, reachMaxPortals); len(got) > reachMaxPortals {
+		t.Fatalf("portals per AP = %d, want <= %d", len(got), reachMaxPortals)
 	}
 	aps := []reachAPInput{
 		{ID: "ap1", X: 10, Y: 15, RoomID: "r0"},
@@ -575,5 +575,64 @@ func TestBuildReachGridBoundedOnLargePlan(t *testing.T) {
 	}
 	if len(body) > 100*1024 {
 		t.Fatalf("large-plan reach response = %d bytes, want <= 100 KB", len(body))
+	}
+}
+
+func TestReachGridNeverDropsForBigSquarePlan(t *testing.T) {
+	t.Parallel()
+	l := floorLayout{Rooms: []floorRoom{{ID: "a", Name: "Hall", X: 0, Y: 0, W: 19.5, H: 19.5}}}
+	res := estimateReachLinks(l, []reachAPInput{{ID: "ap", X: 5, Y: 5, RoomID: "a"}}, 5, nil, nil)
+	if res.Grid == nil {
+		t.Fatal("expected a coarser grid, got none (the UI would lose door diffraction)")
+	}
+	if len(res.Grid.DBM) > reachGridMaxCells {
+		t.Fatalf("grid has %d cells, budget %d", len(res.Grid.DBM), reachGridMaxCells)
+	}
+}
+
+func TestReachKeepsNearestPortalWhenPlanHasManyOpenings(t *testing.T) {
+	t.Parallel()
+	// A row of 20 open-plan cells (each shares an "open" wall with the next) far outnumbers
+	// the portal budget; the passage next to the AP behind a concrete wall must still be lit
+	// through its doorway.
+	var rooms []floorRoom
+	for i := 0; i < 20; i++ {
+		rooms = append(rooms, floorRoom{ID: "c" + strconv.Itoa(i), X: float64(i) * 3, Y: 10, W: 3, H: 6,
+			Walls: &floorWalls{N: "open", E: "open", S: "open", W: "open"}})
+	}
+	rooms = append(rooms,
+		floorRoom{ID: "top", X: 0, Y: 0, W: 8, H: 4, Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+		floorRoom{ID: "pas", X: 0, Y: 4, W: 3, H: 4, Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+		floorRoom{ID: "kit", X: 3, Y: 4, W: 4, H: 4, Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+	)
+	l := floorLayout{Rooms: rooms,
+		Doors: []floorDoor{{ID: "d", Room: "pas", Side: "n", At: 0.5, Width: 1.8, Material: "solid_wood", State: "open"}}}
+	res := estimateReachLinks(l, []reachAPInput{{ID: "ap", X: 3.6, Y: 3.9, RoomID: "top"}}, 5, nil, nil)
+	g := res.Grid
+	if g == nil {
+		t.Fatal("no grid")
+	}
+	at := func(x, y float64) float64 {
+		return g.DBM[int(math.Round((y-g.Y0)/g.Step))*g.Cols+int(math.Round((x-g.X0)/g.Step))]
+	}
+	pas, kit := at(1.4, 5.2), at(5.0, 6.0)
+	if pas < coverageFairDBM || pas <= kit {
+		t.Fatalf("passage behind an open doorway = %.1f dBm, kitchen behind concrete = %.1f dBm; passage must be better", pas, kit)
+	}
+}
+
+func TestReachFitMeasuresFromTheSameOriginAsTheField(t *testing.T) {
+	t.Parallel()
+	// AP mounted on the concrete wall between A (its room) and B. A reading in B is behind that wall.
+	l := floorLayout{Rooms: []floorRoom{
+		{ID: "a", X: 0, Y: 0, W: 4, H: 4, Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+		{ID: "b", X: 4, Y: 0, W: 4, H: 4, Walls: &floorWalls{N: "concrete", E: "concrete", S: "concrete", W: "concrete"}},
+	}}
+	ap := reachAPInput{ID: "ap", X: 4, Y: 2, RoomID: "a"}
+	// Room B centre is 2 m away through one concrete wall: typical model says about -40-6.6-16 = -62.6.
+	one := []roomSample{{RoomID: "b", Signals: map[string]float64{"ap": -62.6}}}
+	res := estimateReachLinks(l, []reachAPInput{ap}, 5, one, nil)
+	if res.APs[0].P0Used < reachP0Five-1 || res.APs[0].P0Used > reachP0Five+1 {
+		t.Fatalf("a reading that matches the model must not move P0 (wall behind the AP was skipped): P0=%.1f", res.APs[0].P0Used)
 	}
 }

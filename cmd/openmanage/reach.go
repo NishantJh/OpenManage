@@ -586,7 +586,8 @@ const (
 
 // collectOpenPortals samples representative points along every zero-loss opening (open doors
 // and open walls) so Wi-Fi signals can realistically diffract around doorframes into adjacent rooms.
-// Capped at reachMaxPortals so large plans with many openings keep compute cost bounded.
+// Each access point keeps only its reachMaxPortals nearest ones (see nearestPortals), so the cap
+// bounds compute without dropping the openings next to a given AP.
 func collectOpenPortals(walls []reachWall, lt lossTable) []openPortal {
 	var out []openPortal
 	for _, w := range walls {
@@ -612,15 +613,25 @@ func collectOpenPortals(walls []reachWall, lt lossTable) []openPortal {
 			})
 		}
 	}
-	if len(out) > reachMaxPortals {
-		sampled := make([]openPortal, 0, reachMaxPortals)
-		for i := 0; i < reachMaxPortals; i++ {
-			idx := i * len(out) / reachMaxPortals
-			sampled = append(sampled, out[idx])
-		}
-		return sampled
-	}
 	return out
+}
+
+// nearestPortals returns up to max portals within maxDist of (ox, oy), nearest first. A global
+// uniform subsample used to drop the doorway beside an AP on plans with many openings.
+func nearestPortals(portals []openPortal, ox, oy, maxDist float64, max int) []openPortal {
+	near := make([]openPortal, 0, len(portals))
+	for _, p := range portals {
+		if math.Hypot(p.x-ox, p.y-oy) <= maxDist {
+			near = append(near, p)
+		}
+	}
+	sort.SliceStable(near, func(i, j int) bool {
+		return math.Hypot(near[i].x-ox, near[i].y-oy) < math.Hypot(near[j].x-ox, near[j].y-oy)
+	})
+	if len(near) > max {
+		near = near[:max]
+	}
+	return near
 }
 
 // pathLossSegment computes wall loss along (ax,ay)->(bx,by), trimming tiny endpoint epsilons
@@ -729,9 +740,18 @@ func buildReachGrid(layout floorLayout, walls []reachWall, lt lossTable, states 
 	x0, y0 := minX-pad, minY-pad
 	w, h := (maxX-minX)+pad*2, (maxY-minY)+pad*2
 	maxDim := math.Max(w, h)
+	// Smallest step (multiple of 5 cm, at least 0.4 m) that keeps the grid inside the cell budget,
+	// so a big plan gets a coarser field instead of none (the UI then lost every doorway).
 	step := math.Max(0.4, math.Ceil((maxDim/48)*20)/20)
-	cols := int(math.Ceil(w/step)) + 1
-	rows := int(math.Ceil(h/step)) + 1
+	var cols, rows int
+	for {
+		cols = int(math.Ceil(w/step)) + 1
+		rows = int(math.Ceil(h/step)) + 1
+		if cols*rows <= reachGridMaxCells || step > 5 {
+			break
+		}
+		step += 0.05
+	}
 	if cols < 2 || rows < 2 || cols*rows > reachGridMaxCells {
 		return nil
 	}
@@ -785,10 +805,16 @@ func estimateReachLinks(layout floorLayout, aps []reachAPInput, band int, sample
 		Note:   "Estimate, not a measurement",
 	}
 	base := reachModel{P0: p0Base, N: reachPathLossN, K: 1}
+	// Fit, nudge and AP-to-AP links all measure from the same RF origin as the field itself: a
+	// wall-mounted AP sits just inside its own room. Measuring from the raw on-wall point skipped
+	// its mounting wall for the room behind it, so readings looked like "no wall, weak signal" and
+	// pushed the fitted exponent up, which dimmed open areas too.
 	var sameFloor []reachAPInput
 	for _, ap := range aps {
 		if !ap.OtherFloor {
-			sameFloor = append(sameFloor, ap)
+			eff := ap
+			eff.X, eff.Y = effectiveAPOrigin(layout, ap)
+			sameFloor = append(sameFloor, eff)
 		}
 	}
 	fitted, info := fitReachLinks(layout, walls, sameFloor, lt, base, samples, links)
@@ -802,7 +828,9 @@ func estimateReachLinks(layout floorLayout, aps []reachAPInput, band int, sample
 			m.P0 -= ap.SlabLoss
 		} else if info.Level == fitTypical || info.Level == fitP0 {
 			// Too few readings for a shared fit: tune this access point's own P0 as before.
-			m.P0, used = reachNudge(layout, walls, ap, lt, p0Base, samples)
+			eff := ap
+			eff.X, eff.Y = effectiveAPOrigin(layout, ap)
+			m.P0, used = reachNudge(layout, walls, eff, lt, p0Base, samples)
 		} else {
 			used = countAPReadings(ap, samples)
 		}
@@ -818,12 +846,9 @@ func estimateReachLinks(layout floorLayout, aps []reachAPInput, band int, sample
 		}
 		out.APs = append(out.APs, res)
 
-		cachedPortals := make([]apPortalCache, 0, len(portals))
-		for _, p := range portals {
+		cachedPortals := make([]apPortalCache, 0, reachMaxPortals)
+		for _, p := range nearestPortals(portals, ox, oy, 20, reachMaxPortals) {
 			d1 := math.Hypot(p.x-ox, p.y-oy)
-			if d1 > 20 {
-				continue
-			}
 			l1 := pathLossSegment(ox, oy, p.x, p.y, walls, lt, false, true)
 			ux, uy := 0.0, 0.0
 			if d1 > 1e-4 {

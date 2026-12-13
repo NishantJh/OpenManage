@@ -84,7 +84,7 @@ Scope: rotate the encryption key and re-seal stored secrets. Protect the key. Pr
 
 Scope: upgrade plans, checked images, desired package sets (5a-5d), staged rollout with one canary. User page: [features/firmware.md](docs/features/firmware.md).
 
-- Status: Built. Package sets 5a-5d, plans, flash, rollout. Qualification needs physical hardware within 365 days. Build-server text points to the device Firmware tab. Expert build-server address field on the device Firmware tab. Flash minors 2026-12-10: RAM shortfall names free and needed memory, ABI-version renames (`libgcc1` to `libgcc`) are not losses, the package diff compares installed names, and the plan points to the release list.
+- Status: Built. Package sets 5a-5d, plans, flash, rollout. Qualification needs physical hardware within 365 days. Build-server text points to the device Firmware tab. Expert build-server address field on the device Firmware tab. Flash minors 2026-12-10: RAM shortfall names free and needed memory, ABI-version renames (`libgcc1` to `libgcc`) are not losses, the package diff compares installed names, and the plan points to the release list. Extra packages tab is visible in Simple mode (fix/package-install-entry).
 - Open: build-server opt-in and staged plan run on real hardware (suite F). Physical qualification record.
 - Planned: self-hosted ASU mode (2a).
 - Design: [design/firmware.md](docs/dev/design/firmware.md).
@@ -133,6 +133,7 @@ Scope: usage tracking, live connections. User pages: [features/usage.md](docs/fe
 
 - Status: Built usage tracking (B0 code). Non-WAN port down/up swapped to client view. Live connections show destination names (DNS log, PTR fallback). Open: B0 on OpenWrt 24.10, B2a. B3a and B3b live connections built (L5 passed).
 - Design: [design/bandwidth.md](docs/dev/design/bandwidth.md).
+- Internet health history (feat/internet-health): built on Usage; minute pings, outage durations, 7 days. Design: [design/internet-health.md](docs/dev/design/internet-health.md). Open: lab UI run; move the card into the Internet hub (H2) when it merges.
 
 ## 14. Central settings
 
@@ -201,13 +202,13 @@ Scope: what is connected to what, ask cards, probe, path test. User page: [featu
 
 - Status: Built C0-C9, C3p, and N3 (Check connections).
 - Open: refresh after add shows "Unreadable" until Refresh (suite F-1).
-- Infrastructure view (built, lab run open): Topology card tab with Board and Tree drawings, filters, port icons everywhere, WAN speed, tunnels, saved link-change log (migration 117), channel label. Design: design/connections.md section 9. Drag-to-correct built (admins drag a device or switch onto a port or switch, or use Move; saves "You set this" with Undo). Topology and Infrastructure views stay synced via store-only reloads on toggle and switch/link edits. Network map detail: A1 hop facts, A2 link labels (`linkLabel.ts`), and A3 link detail drawer (`LinkDetailDrawer.tsx`) built; A4 awaits A1-A3 merge. Next: containers, provider name, lab UI run.
+- Infrastructure view (built, lab run open): Topology card tab with Board and Tree drawings, filters, port icons everywhere, WAN speed, tunnels, saved link-change log (migration 117), channel label. Design: design/connections.md section 9. Drag-to-correct built (admins drag a device or switch onto a port or switch, or use Move; saves "You set this" with Undo). Topology and Infrastructure views stay synced via store-only reloads on toggle and switch/link edits. Network map detail: A1 hop facts, A2 link labels (`linkLabel.ts`), and A3 link detail drawer (`LinkDetailDrawer.tsx`) built; A4 awaits A1-A3 merge. Next: containers, provider name, lab UI run. Device page Ports card shows link state, idle no-link ports and saved switch (lab UI run passed 2026-12-13).
 
 ## 23. Map
 
 Scope: rooms, walls, doors, floors, reach estimate, AP readings. User page: [features/map.md](docs/features/map.md). Design: [design/map.md](docs/dev/design/map.md).
 
-- Status: Built M1-M6, WD1-WD6. Added 2D open-door/open-wall diffraction grid (bounded), AP `room_id` ownership in Inspector, and AP-room reach grading. Reach summary shows real band distances; Done stays put while saving.
+- Status: Built M1-M6, WD1-WD6. Added 2D open-door/open-wall diffraction grid (bounded), AP `room_id` ownership in Inspector, and AP-room reach grading. Reach summary shows real band distances; Done stays put while saving. Reach fix (fix/signal-estimate): fit/nudge/links use the AP's RF origin, per-AP nearest portals, grid never dropped on big plans.
 - L17 AP-to-AP readings passed.
 
 ## 24. Security and accounts
