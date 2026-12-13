@@ -38,6 +38,7 @@ export default function DevicesPanel({
   calibrated,
   calibrateNext,
   reach,
+  onOpenClient,
 }: {
   clients: WifiClient[];
   events: WifiClientEvent[];
@@ -58,6 +59,7 @@ export default function DevicesPanel({
   calibrated: { done: number; total: number };
   calibrateNext?: () => void;
   reach?: { view: ReachView; unit: Unit } | null;
+  onOpenClient?: (c: WifiClient) => void;
 }) {
   const [panel, setPanelState] = useState<Panel>(panelFromURL),
     [open, setOpen] = useState(false);
@@ -169,6 +171,7 @@ export default function DevicesPanel({
                 apName={nameOf(c.device_id)}
                 namedRoom={namedRoom(c)}
                 patchClient={patchClient}
+                onOpenClient={onOpenClient}
               />
             ))}
           </ul>

@@ -23,6 +23,7 @@ import PortGrid from "./ports/PortGrid";
 import { usageOffloadNote } from "./fasterRoutingHelpers";
 import { usageEmptyTitle } from "./usageEmpty";
 import LiveConnectionsCard from "./LiveConnectionsCard";
+import DeviceDetailDrawer from "./clients/DeviceDetailDrawer";
 import { bytesText } from "./ui/format";
 import {
   Button,
@@ -431,6 +432,7 @@ export default function Usage({
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false);
   const [portSort, setPortSort] = useState<SortState<PortKey>>({ key: "total", dir: "desc" });
+  const [detailClient, setDetailClient] = useState<{ id: string; label: string } | null>(null);
   const [clientSort, setClientSort] = useState<SortState<ClientKey>>({ key: "total", dir: "desc" });
   const [devSort, setDevSort] = useState<SortState<ClientKey | "kind">>({
     key: "total",
@@ -816,7 +818,7 @@ export default function Usage({
         tone="cyan"
         title="Top devices (Internet)"
         className="usage-section usage-table-card"
-        subtitle="Biggest Internet users over the same period, Wi-Fi and wired. Hidden devices are left out. Click a device name to show it on the map."
+        subtitle="Biggest Internet users over the same period, Wi-Fi and wired. Hidden devices are left out. Click a device name for details."
       >
         {devUsage && !devUsage.available ? (
           <div className="notice">
@@ -851,8 +853,10 @@ export default function Usage({
                         variant="link"
                         linkTone="inherit"
                         className="ui-btn-link-nowrap"
-                        onClick={() => openMap(c.id)}
-                        title={"Show " + (c.name || "Unnamed device") + " on the map"}
+                        onClick={() =>
+                          setDetailClient({ id: c.id, label: c.name || "Unnamed device" })
+                        }
+                        title={"Open details for " + (c.name || "Unnamed device")}
                       >
                         {c.name || "Unnamed device"}
                       </Button>
@@ -941,6 +945,15 @@ export default function Usage({
           </Table>
         </div>
       </Card>
+      {detailClient && (
+        <DeviceDetailDrawer
+          clientId={detailClient.id}
+          label={detailClient.label}
+          simple={simple}
+          initialTab="data"
+          onClose={() => setDetailClient(null)}
+        />
+      )}
       {dialog}
     </div>
   );

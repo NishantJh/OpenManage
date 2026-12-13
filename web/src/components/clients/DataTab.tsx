@@ -2,7 +2,18 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../../api";
 import { navigate } from "../../nav";
-import { Button, Callout, DataTable, EmptyState, Segmented, Skeleton, StatusPill } from "../ui";
+import {
+  Button,
+  Callout,
+  DataTable,
+  EmptyState,
+  ListRow,
+  PHONE_QUERY,
+  Segmented,
+  Skeleton,
+  StatusPill,
+  useMediaQuery,
+} from "../ui";
 
 type UsageDay = {
   day: string;
@@ -49,6 +60,7 @@ export default function DataTab({
   simple: boolean;
   onClose: () => void;
 }) {
+  const phone = useMediaQuery(PHONE_QUERY);
   const [days, setDays] = useState<"7" | "30">("7");
   const [data, setData] = useState<ClientUsageDailyResponse | null>(() => {
     const hit = usageCache.get(`${clientId}:7`);
@@ -154,6 +166,20 @@ export default function DataTab({
           </div>
           {data.daily.length === 0 ? (
             <EmptyState tone="slate" title={`No data usage recorded in the last ${days} days.`} />
+          ) : phone ? (
+            <div className="ui-stack">
+              {[...data.daily].reverse().map((r) => (
+                <ListRow
+                  key={r.day}
+                  title={r.day}
+                  subtitle={
+                    simple
+                      ? `Down ${fmtBytes(r.down_bytes)} · Up ${fmtBytes(r.up_bytes)}`
+                      : `Down ${fmtBytes(r.down_bytes)} · Up ${fmtBytes(r.up_bytes)} · Total ${fmtBytes(r.down_bytes + r.up_bytes)}`
+                  }
+                />
+              ))}
+            </div>
           ) : (
             <DataTable
               rows={[...data.daily].reverse()}
