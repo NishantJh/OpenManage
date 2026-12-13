@@ -68,6 +68,7 @@ export default function WifiAdvisor({
             setLocalTrigger(0);
             onAutoFixTriggered?.();
           }}
+          onDone={() => void load()}
         />
       </div>
       <div className="advisor-meta">
@@ -238,17 +239,21 @@ function Suggestion({ group, onApply }: { group: AdvisorSuggestion[]; onApply?: 
           <b>Suggested setting:</b> {s.setting}
         </p>
       )}
-      {s.kind === "setting" && s.code !== "neighbor_sync_missing" && onApply && (
-        <div className="tools">
-          <Button
-            variant={s.severity === "warning" ? "primary" : "secondary"}
-            size="sm"
-            onClick={onApply}
-          >
-            Review &amp; apply
-          </Button>
-        </div>
-      )}
+      {s.kind === "setting" &&
+        s.code !== "neighbor_sync_missing" &&
+        s.code !== "smart_home_tuning" &&
+        s.code !== "type_sticky" &&
+        onApply && (
+          <div className="tools">
+            <Button
+              variant={s.severity === "warning" ? "primary" : "secondary"}
+              size="sm"
+              onClick={onApply}
+            >
+              Review &amp; apply
+            </Button>
+          </div>
+        )}
       {s.code === "neighbor_sync_missing" && (
         <p>
           <Button

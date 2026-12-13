@@ -80,10 +80,12 @@ export default function OptimizePanel({
   role,
   autoTrigger = 0,
   onAutoTriggered,
+  onDone,
 }: {
   role: Role;
   autoTrigger?: number;
   onAutoTriggered?: () => void;
+  onDone?: () => void;
 }) {
   const { state, preview, apply, undo, reload, reset } = useOptimizeRun();
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -101,6 +103,12 @@ export default function OptimizePanel({
       void preview();
     }
   }, [autoTrigger, isAdmin, run, state.phase, preview, onAutoTriggered]);
+
+  useEffect(() => {
+    if (run?.status === "applied" || run?.status === "undone") {
+      onDone?.();
+    }
+  }, [run?.id, run?.status, onDone]);
 
   useEffect(() => {
     if (run?.status === "previewed") {
@@ -228,7 +236,11 @@ export default function OptimizePanel({
             </small>
           </div>
           {run.items.length === 0 && (
-            <Callout tone="info">Nothing needs changing right now.</Callout>
+            <Callout tone="info">
+              {run.skipped.length > 0
+                ? "No automatic changes could be made right now. See why below."
+                : "Nothing needs changing right now."}
+            </Callout>
           )}
           {run.items.length > 0 && (
             <ul className="optimize-list">
@@ -245,17 +257,26 @@ export default function OptimizePanel({
             </ul>
           )}
           {excludeError && <Callout tone="error">{excludeError}</Callout>}
-          {run.skipped.length > 0 && (
-            <Disclosure title={"Not changed (" + run.skipped.length + ")"}>
-              <ul>
+          {run.skipped.length > 0 &&
+            (run.items.length === 0 ? (
+              <ul className="advisor-also">
                 {run.skipped.map((s, i) => (
                   <li key={i}>
                     <b>{s.device_name}</b> — {s.item}: {s.reason}
                   </li>
                 ))}
               </ul>
-            </Disclosure>
-          )}
+            ) : (
+              <Disclosure title={"Not changed (" + run.skipped.length + ")"}>
+                <ul>
+                  {run.skipped.map((s, i) => (
+                    <li key={i}>
+                      <b>{s.device_name}</b> — {s.item}: {s.reason}
+                    </li>
+                  ))}
+                </ul>
+              </Disclosure>
+            ))}
           {run.notes.map((note) => (
             <Callout tone="info" key={note}>
               {note}
