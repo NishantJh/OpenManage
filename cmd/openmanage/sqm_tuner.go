@@ -78,11 +78,16 @@ func buildSQMTunerSuggestion(history []speedTestResult, stats tcStats, currentKb
 			return out
 		}
 	}
-	// Lowering: two loaded tests at least 30 ms over idle. The tc drop and overlimit
-	// counters are cumulative and a healthy cake queue always has both, so they are no
-	// evidence of lag and never trigger a cut.
+	// Lowering: at least two of the most recent three tests at least 30 ms over idle.
+	// Looking only at recent tests prevents ancient pre-SQM lagging runs from cutting the
+	// rate repeatedly on every check, and requiring two prevents a single bad sample from
+	// lowering the rate. Cumulative tc drop/overlimit counters never trigger a cut.
+	recent := history
+	if len(recent) > 3 {
+		recent = recent[len(recent)-3:]
+	}
 	lagging := 0
-	for _, s := range history {
+	for _, s := range recent {
 		if s.LoadedMs > 0 && s.IdleMs > 0 && s.LoadedMs-s.IdleMs >= sqmTunerLatencyRise {
 			lagging++
 		}

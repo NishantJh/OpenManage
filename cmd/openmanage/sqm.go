@@ -586,23 +586,44 @@ func sqmAlreadyOn(cfg uciConfig) bool {
 	return found && cfg["sqm."+section+".enabled"] == "1"
 }
 
-// sqmWANInterface is the device that carries WAN traffic. On PPPoE the shaped device is
-// pppoe-wan, not the Ethernet port. Prefer the section's device, then ifname; a DSA port
-// named "wan" is a real device, so use it when the section exists but names neither.
+// sqmWANInterface is the Linux network device that carries WAN traffic. On PPPoE the shaped
+// device is pppoe-wan, not the Ethernet port. Prefer the section's device (resolving any UCI
+// @iface alias), then ifname; if neither is set, keep an existing physical SQM queue device
+// before falling back to "wan" (a DSA port named "wan").
 func sqmWANInterface(cfg uciConfig) string {
-	if cfg["network.wan.proto"] == "pppoe" {
-		return "pppoe-wan"
-	}
-	if d := cfg["network.wan.device"]; d != "" {
+	iface := "wan"
+	for hops := 0; hops < 4; hops++ {
+		if cfg["network."+iface+".proto"] == "pppoe" {
+			return "pppoe-" + iface
+		}
+		d := strings.TrimSpace(cfg["network."+iface+".device"])
+		if d == "" {
+			d = strings.TrimSpace(cfg["network."+iface+".ifname"])
+		}
+		if d == "" {
+			break
+		}
+		if alias, ok := strings.CutPrefix(d, "@"); ok && alias != "" && alias != iface {
+			iface = alias
+			continue
+		}
 		return d
 	}
-	if d := cfg["network.wan.ifname"]; d != "" {
-		return d
+	if sec, ok := sqmQueueSection(cfg); ok {
+		if existing := strings.TrimSpace(cfg["sqm."+sec+".interface"]); existing != "" && existing != "wan" {
+			return existing
+		}
 	}
 	if cfg["network.wan"] == "interface" {
 		return "wan"
 	}
 	return ""
+}
+
+// sqmRateBelowHalfUnshaped reports whether downKbps is below 50% of the best unshaped speed
+// measurement (when one exists). Setting a rate that low requires explicit plain-words confirm.
+func sqmRateBelowHalfUnshaped(downKbps, bestUnshapedKbps int) bool {
+	return bestUnshapedKbps > 0 && downKbps > 0 && downKbps < int(float64(bestUnshapedKbps)*sqmTunerMinRatio)
 }
 
 // sqmCPUCeiling is the conservative shaping ceiling per known CPU family. Values are
@@ -979,6 +1000,7 @@ func (a *app) applySQM(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		AcknowledgeDisconnect bool `json:"acknowledge_disconnect"`
+		ConfirmLowRate        bool `json:"confirm_low_rate"`
 	}
 	if err := decodeJSONBody(w, r, 4*1024, &in); err != nil || !in.AcknowledgeDisconnect {
 		writeError(w, http.StatusBadRequest, "tick the confirmation: applying SQM restarts the shaper and the internet pauses for a few seconds")
@@ -992,6 +1014,17 @@ func (a *app) applySQM(w http.ResponseWriter, r *http.Request) {
 	if state.Speed == nil {
 		writeError(w, http.StatusConflict, "run the speed test first: the offer needs a measured speed")
 		return
+	}
+	if state.Speed.Shaped {
+		writeError(w, http.StatusConflict, "that speed test ran while smart queue was on and measured the capped rate; pause smart queue or use Find best settings first")
+		return
+	}
+	if history, err := a.loadSpeedHistory(r.Context(), deviceID); err == nil {
+		bestUnshaped := bestMeasuredKbps(history, nil)
+		if sqmRateBelowHalfUnshaped(state.Plan.DownloadKbps, bestUnshaped) && !in.ConfirmLowRate {
+			writeError(w, http.StatusConflict, "this would set download below half of your last unshaped speed test; confirm that you want this lower rate")
+			return
+		}
 	}
 	user := currentUser(r)
 	// Keep the measurement taken before SQM so the result card can grade before and after.
