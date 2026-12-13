@@ -52,6 +52,7 @@
   "PATCH /api/network/switches/{id}": {
     "fields": {
       "address": {},
+      "managed": {},
       "name": {},
       "notes": {},
       "port_count": {},
@@ -913,6 +914,7 @@
   "POST /api/network/switches": {
     "fields": {
       "address": {},
+      "managed": {},
       "name": {},
       "notes": {},
       "port_count": {},

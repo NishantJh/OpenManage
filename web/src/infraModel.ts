@@ -253,7 +253,8 @@ export function buildInfra(input: InfraInput): InfraModel {
         lines: [s.managed ? "Managed switch" : "Unmanaged switch", plural(count, "device")],
         look,
         children: sub,
-        search: `${s.name} ${s.managed ? "managed" : "unmanaged"} switch ${s.address}`.toLowerCase(),
+        search:
+          `${s.name} ${s.managed ? "managed" : "unmanaged"} switch ${s.address}`.toLowerCase(),
       };
     }
     const d = deviceByID.get(l.child_id);
