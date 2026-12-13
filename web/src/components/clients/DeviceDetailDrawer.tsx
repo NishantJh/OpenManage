@@ -22,13 +22,14 @@ import {
 import { useDiagnosis } from "./useDiagnosis";
 import DataTab from "./DataTab";
 import RoamsTab from "./RoamsTab";
+import SitesTab from "./SitesTab";
 import {
   buildSignalGeometry,
   summarizeSignal,
   type ClientSignalPoint,
 } from "./signalSeries";
 
-type DetailTab = "signal" | "roams" | "data" | "diagnosis";
+type DetailTab = "signal" | "roams" | "data" | "sites" | "diagnosis";
 type SignalRange = "24h" | "7d";
 
 const verdictTone: Record<string, "warn" | "info"> = { warning: "warn", note: "info" };
@@ -268,12 +269,14 @@ export default function DeviceDetailDrawer({
   clientId,
   label,
   simple = false,
+  isAdmin = false,
   initialTab = "signal",
   onClose,
 }: {
   clientId: string;
   label: string;
   simple?: boolean;
+  isAdmin?: boolean;
   initialTab?: DetailTab;
   onClose: () => void;
 }) {
@@ -291,12 +294,14 @@ export default function DeviceDetailDrawer({
           { value: "signal", label: "Signal" },
           { value: "roams", label: "Roams" },
           { value: "data", label: "Data" },
+          { value: "sites", label: "Sites" },
           { value: "diagnosis", label: "Why & health" },
         ]}
       />
       {tab === "signal" && <SignalTab clientId={clientId} simple={simple} />}
       {tab === "roams" && <RoamsTab clientId={clientId} simple={simple} />}
       {tab === "data" && <DataTab clientId={clientId} simple={simple} onClose={onClose} />}
+      {tab === "sites" && <SitesTab clientId={clientId} isAdmin={isAdmin} onClose={onClose} />}
       {tab === "diagnosis" && (
         <>
           {state.phase === "loading" && <Skeleton rows={4} label="Diagnosing this device" />}

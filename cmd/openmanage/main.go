@@ -699,6 +699,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/wifi-clients/{id}/signal", a.wifiClientSignal)
 	handle("GET /api/wifi-clients/{id}/roams", a.wifiClientRoams)
 	handle("GET /api/wifi-clients/{id}/usage", a.wifiClientUsageDaily)
+	handle("GET /api/wifi-clients/{id}/sites", a.wifiClientSites)
+	handle("PUT /api/wifi-clients/{id}/sites/exclude", a.updateClientSiteExclude)
 	handle("GET /api/wifi-clients/status", a.wifiPollStatus)
 	handle("PATCH /api/wifi-clients/{id}", a.updateWifiClient)
 	handle("DELETE /api/wifi-clients", a.clearWifiClients)
@@ -725,6 +727,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 		handle("GET /api/usage/flows", a.getUsageFlows)
 	}
 	handle("DELETE /api/usage", a.clearUsage)
+	handle("DELETE /api/usage/sites", a.clearSiteHistory)
 }
 
 func main() {
