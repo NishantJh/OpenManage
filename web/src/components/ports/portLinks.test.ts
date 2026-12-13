@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectionLink, NetworkDevice, NetworkSwitch } from "../../types";
-import { buildPortInfo, portInfoFor } from "./portLinks";
+import { buildPortInfo, portInfoFor, withIdlePorts } from "./portLinks";
 
 const dev = (ports: Partial<NetworkDevice["ports"][number]>[]) =>
   ({
@@ -30,7 +30,7 @@ describe("buildPortInfo", () => {
       [],
       [],
     );
-    expect(portInfoFor(m, "LAN1")).toEqual({ up: true, speedMbps: 1000, behind: [] });
+    expect(portInfoFor(m, "LAN1")).toEqual({ up: true, speedMbps: 1000, behind: [], lan: true });
     expect(portInfoFor(m, "lan2")?.up).toBe(false);
   });
   it("names a switch saved behind the port", () => {
@@ -48,5 +48,23 @@ describe("buildPortInfo", () => {
   });
   it("is empty for an unknown device", () => {
     expect(buildPortInfo("zz", [dev([{ name: "lan1" }])], [], []).size).toBe(0);
+  });
+});
+
+describe("withIdlePorts", () => {
+  it("adds a no-traffic row for an Ethernet port the usage read lacks", () => {
+    const info = buildPortInfo(
+      "r1",
+      [dev([{ name: "lan1", up: true }, { name: "lan2" }, { name: "cpu", kind: "conduit" }])],
+      [],
+      [],
+    );
+    const base = { name: "lan1", kind: "port", device_id: "r1", rx_bytes: 5, tx_bytes: 5 } as never;
+    const out = withIdlePorts([base], info);
+    expect(out.map((r) => r.name)).toEqual(["lan1", "lan2"]);
+    expect(out[1].rx_bytes).toBe(0);
+  });
+  it("leaves rows alone when there are none", () => {
+    expect(withIdlePorts([], new Map())).toEqual([]);
   });
 });

@@ -16,7 +16,7 @@ import type {
 import { portTileCount } from "./PortTiles";
 import DeviceWiringCard from "./DeviceWiringCard";
 import PortGrid from "./ports/PortGrid";
-import { buildPortInfo, portInfoFor, type PortInfoMap } from "./ports/portLinks";
+import { buildPortInfo, portInfoFor, withIdlePorts, type PortInfoMap } from "./ports/portLinks";
 import PortNoteDialog from "./ports/PortNoteDialog";
 import type { PortEdit } from "./ports/portState";
 import { Button, Card, EmptyState, StatusPill, useAutoClear } from "./ui";
@@ -135,7 +135,10 @@ export default function DevicePortsCard({
     }
   }
 
-  const bayRows = rows.filter((r) => r.kind !== "wifi");
+  const bayRows = withIdlePorts(
+    rows.filter((r) => r.kind !== "wifi"),
+    info,
+  );
   const portCount = rows[0]?.port_count ?? 0;
   const connected = (r: UsageInterface) => {
     const p = r.kind === "port" ? portInfoFor(info, r.name) : undefined;
