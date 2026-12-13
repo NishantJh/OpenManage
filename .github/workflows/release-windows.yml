@@ -194,4 +194,12 @@ jobs:
           foreach ($f in $files) {
             if ($assets -notcontains $f.Name) { throw "release $env:REF_NAME is missing $($f.Name)" }
           }
+          # A draft release hides its assets from users. Deleting and re-pushing a tag turns the
+          # release into an untagged draft, so publish it once the files are attached.
+          $draft = gh release view $env:REF_NAME --json isDraft --jq '.isDraft'
+          if ($LASTEXITCODE -ne 0) { throw "could not read the release state" }
+          if ($draft -eq 'true') {
+            gh release edit $env:REF_NAME --draft=false --latest
+            if ($LASTEXITCODE -ne 0) { throw "could not publish the release $env:REF_NAME" }
+          }
           "Release $env:REF_NAME has: $($assets -join ', ')" | Out-File -Append $env:GITHUB_STEP_SUMMARY
