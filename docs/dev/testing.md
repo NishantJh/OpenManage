@@ -117,8 +117,8 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 | E-6 to E-12 | Guest, Wi-Fi, device header | No refresh after create; "2 devices" wording; duplicate change rows; password shown once; no snapshot button on the default network; stale last seen | Minor |
 | E-10 | Easy setup | Generated password shown once only | Minor |
 | E-13, E-14 | Undo title; Expert UCI paths | Wording | Polish |
-| F-1 | Connections | "Unreadable" until Refresh after add | Minor |
-| LB5 | Device refresh | Installed packages not read (no apk or opkg list in `devicestate_refresh.go`) | Open. Severity not recorded |
+| F-1 | Connections | "Unreadable" until Refresh after add. Fixed in code (`putNetworkLink` runs bounded live port read for unread enrolled devices; `readDeviceNow` also reads ports); lab re-run pending | Minor (fixed) |
+| LB5 | Device refresh | Installed packages read during Refresh (`refreshPackagesOperation` with `apk info -v` / `opkg list-installed` fallback into `device / package`). Fixed in code; lab re-run pending | Fixed (retest pending) |
 | LB6, LB7 | Speed test kept; nft counters | Not verified in code | Unverified |
 
 ## 6 Open handoff items
