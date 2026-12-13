@@ -52,6 +52,7 @@
   "PATCH /api/network/switches/{id}": {
     "fields": {
       "address": {},
+      "managed": {},
       "name": {},
       "notes": {},
       "port_count": {},
@@ -377,6 +378,11 @@
       "section": {}
     }
   },
+  "POST /api/devices/{id}/led-status/try": {
+    "fields": {
+      "state": {}
+    }
+  },
   "POST /api/devices/{id}/locate": {
     "fields": {
       "stop": {}
@@ -520,7 +526,8 @@
   },
   "POST /api/devices/{id}/sqm/apply": {
     "fields": {
-      "acknowledge_disconnect": {}
+      "acknowledge_disconnect": {},
+      "confirm_low_rate": {}
     }
   },
   "POST /api/devices/{id}/sqm/night/apply": {
@@ -799,6 +806,17 @@
       "subnet": {}
     }
   },
+  "POST /api/ipam/wake": {
+    "fields": {
+      "ip": {}
+    }
+  },
+  "POST /api/ipam/wake/install": {
+    "fields": {
+      "confirm_name": {},
+      "device_id": {}
+    }
+  },
   "POST /api/network-users": {
     "fields": {
       "password": {},
@@ -913,6 +931,7 @@
   "POST /api/network/switches": {
     "fields": {
       "address": {},
+      "managed": {},
       "name": {},
       "notes": {},
       "port_count": {},
@@ -1237,6 +1256,16 @@
       "notify_destination_id": {}
     }
   },
+  "PUT /api/devices/{id}/led-status": {
+    "fields": {
+      "enabled": {},
+      "group": {},
+      "judge": {},
+      "mapping": {
+        "open": true
+      }
+    }
+  },
   "PUT /api/devices/{id}/package-set": {
     "fields": {
       "official_packages": {
@@ -1474,6 +1503,7 @@
       "enabled": {},
       "interval_seconds": {},
       "roam_history_days": {},
+      "site_history_enabled": {},
       "snapshot_interval_seconds": {},
       "snapshots_enabled": {},
       "usage_tracking_enabled": {}
@@ -1511,6 +1541,11 @@
   "PUT /api/status/settings": {
     "fields": {
       "logs_for_operators": {}
+    }
+  },
+  "PUT /api/wifi-clients/{id}/sites/exclude": {
+    "fields": {
+      "excluded": {}
     }
   },
   "PUT /api/wifi/auto-channel": {

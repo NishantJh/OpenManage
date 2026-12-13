@@ -15,6 +15,7 @@ See every subnet and address across your devices in one list. Each conflict come
 2. Work through **Check my addresses**. Press **Apply** on a card to make a change. Press **Skip** to hide a card for you, or **Later** to hide it for seven days.
 3. To pin a device, add a reservation on the **Reservations** tab. Nothing is reserved until you add it.
 4. To pin one of your own devices (an access point, for example), open **Addresses**, use the **⋯** menu on its row and choose **Reserve this address**, then **Apply**. This works even when client tracking is off. A VLAN path test or plan that stops because a device gets its address by DHCP shows the same button.
+5. **Wake on LAN**: on an offline device row that has a stored lease or reservation, press **Wake** (available in Simple and Expert mode once enabled after lab verification) and confirm. OpenManage sends a typed `etherwake` packet from the router serving the LAN and logs it in Activity. If `etherwake` is not installed on the router, OpenManage asks an administrator to confirm before installing it.
 
 ## Safety and limits
 

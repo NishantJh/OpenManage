@@ -24,6 +24,7 @@ type networkSwitch struct {
 	Name      string    `json:"name"`
 	Address   string    `json:"address"`
 	PortCount int       `json:"port_count"`
+	Managed   bool      `json:"managed"`
 	Notes     string    `json:"notes"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -181,10 +182,10 @@ func saveSwitchUplink(ctx context.Context, tx pgx.Tx, switchID, kind, name, port
 	}
 }
 
-const networkSwitchColumns = `id::text, name, address, port_count, notes, created_at, updated_at`
+const networkSwitchColumns = `id::text, name, address, port_count, managed, notes, created_at, updated_at`
 
 func scanNetworkSwitch(row pgx.Row, s *networkSwitch) error {
-	return row.Scan(&s.ID, &s.Name, &s.Address, &s.PortCount, &s.Notes, &s.CreatedAt, &s.UpdatedAt)
+	return row.Scan(&s.ID, &s.Name, &s.Address, &s.PortCount, &s.Managed, &s.Notes, &s.CreatedAt, &s.UpdatedAt)
 }
 
 func validNetworkSwitchName(name string) bool {
@@ -280,6 +281,7 @@ func (a *app) createNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 		Name            string `json:"name"`
 		Address         string `json:"address"`
 		PortCount       int    `json:"port_count"`
+		Managed         bool   `json:"managed"`
 		Notes           string `json:"notes"`
 		UplinkKind      string `json:"uplink_kind"`
 		UplinkName      string `json:"uplink_name"`
@@ -320,8 +322,8 @@ func (a *app) createNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var s networkSwitch
-	err = scanNetworkSwitch(tx.QueryRow(r.Context(), `INSERT INTO network_switches(name,address,port_count,notes)
-		VALUES($1,$2,$3,$4) RETURNING `+networkSwitchColumns, in.Name, in.Address, in.PortCount, in.Notes), &s)
+	err = scanNetworkSwitch(tx.QueryRow(r.Context(), `INSERT INTO network_switches(name,address,port_count,managed,notes)
+		VALUES($1,$2,$3,$4,$5) RETURNING `+networkSwitchColumns, in.Name, in.Address, in.PortCount, in.Managed, in.Notes), &s)
 	if err == nil {
 		err = setUserFact(r.Context(), tx, ufSwitch, s.ID, actor.ID, false)
 	}
@@ -373,6 +375,7 @@ func (a *app) updateNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 		Name            *string `json:"name"`
 		Address         *string `json:"address"`
 		PortCount       *int    `json:"port_count"`
+		Managed         *bool   `json:"managed"`
 		Notes           *string `json:"notes"`
 		UplinkKind      *string `json:"uplink_kind"`
 		UplinkName      *string `json:"uplink_name"`
@@ -383,7 +386,7 @@ func (a *app) updateNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid switch")
 		return
 	}
-	if in.Name == nil && in.Address == nil && in.PortCount == nil && in.Notes == nil &&
+	if in.Name == nil && in.Address == nil && in.PortCount == nil && in.Managed == nil && in.Notes == nil &&
 		in.UplinkKind == nil && in.UplinkName == nil && in.UplinkPort == nil && in.UplinkLocalPort == nil {
 		writeError(w, http.StatusBadRequest, "request must change at least one field")
 		return
@@ -405,7 +408,7 @@ func (a *app) updateNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not update the switch")
 		return
 	}
-	name, address, portCount, notes := before.Name, before.Address, before.PortCount, before.Notes
+	name, address, portCount, managed, notes := before.Name, before.Address, before.PortCount, before.Managed, before.Notes
 	if in.Name != nil {
 		name = strings.TrimSpace(*in.Name)
 	}
@@ -414,6 +417,9 @@ func (a *app) updateNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.PortCount != nil {
 		portCount = *in.PortCount
+	}
+	if in.Managed != nil {
+		managed = *in.Managed
 	}
 	if in.Notes != nil {
 		notes = strings.TrimSpace(*in.Notes)
@@ -453,8 +459,8 @@ func (a *app) updateNetworkSwitch(w http.ResponseWriter, r *http.Request) {
 	}
 	var after networkSwitch
 	err = scanNetworkSwitch(tx.QueryRow(r.Context(), `UPDATE network_switches
-		SET name=$2, address=$3, port_count=$4, notes=$5, updated_at=NOW() WHERE id=$1 RETURNING `+networkSwitchColumns,
-		id, name, address, portCount, notes), &after)
+		SET name=$2, address=$3, port_count=$4, managed=$5, notes=$6, updated_at=NOW() WHERE id=$1 RETURNING `+networkSwitchColumns,
+		id, name, address, portCount, managed, notes), &after)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "switch not found")
 		return

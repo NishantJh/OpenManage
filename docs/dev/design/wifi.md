@@ -94,7 +94,8 @@ Two opt-in links, both off by default (Configuration > Home Assistant).
 - **Signal**: `GET /api/wifi-clients/{id}/signal?range=24h|7d` (`client_signal.go`) merges `wifi_signal_hourly` into at most 168 hourly points (median dBm from the histogram, min and max, link rate, retry %). Simple shows a sentence and band. Expert adds the chart and numbers.
 - **Roams**: `GET /api/wifi-clients/{id}/roams` (`client_roams.go`) returns the newest 50 roams from `wifi_client_events` inside `roam_history_days`, roams per day, ping-pong count, time on each AP. Excluded clients (`wifi_roaming_excluded`) show a notice.
 - **Data**: `GET /api/wifi-clients/{id}/usage?days=7|30` (`client_usage_daily.go`) sums `usage_client_hourly` or `usage_device_hourly` into at most 30 days. Without nlbwmon the tab says so and links to Usage.
-- Build screenshots: `designs/ui-v3/device-detail/`. Lab UI run open. Sites visited (B4) not built.
+- **Sites** (B4): opt-in `site_history_enabled` (Settings > General > Sites visited, default off). `GET /api/wifi-clients/{id}/sites` reads `usage_site_daily` (main domain only, HMAC client key, top 20 per device per day, 14 days, 5,000-row cap) and needs `get_client_usage`. Per-device exclude in `usage_site_excluded`; `DELETE /api/usage/sites` clears all. Rows are folded from the existing flows read, never an extra poll.
+- Build screenshots: `designs/ui-v3/device-detail/`. Lab UI run open for Sites.
 
 ## Open work
 

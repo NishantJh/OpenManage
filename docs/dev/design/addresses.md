@@ -95,7 +95,7 @@ Addresses v2 (design, 2026-11-14; owner rule: "must not scare casual users"). Dn
 | B1 | Find quiet devices (user-started scan, max /24) | Build |
 | B2 | Second DHCP server warning | Spike on the lab. BusyBox `udhcpc` cannot discover without taking a lease |
 | B3 | Per-device settings (lease time, DNS, hide from local DNS) | Reuse settings-editor validation |
-| B4 | Wake on LAN (typed `etherwake`) | Package check first |
+| B4 | Wake on LAN (typed `etherwake`) | Built behind default-closed `wolUnlocked` gate until lab UI pass. Package check first; extra package install asks admin |
 | B5 | Full OUI list bundled offline | Build |
 | C1 | Export and import (import is a review queue, no bulk apply) | Later, on request |
 | C2 | Known devices only (dynamic DHCP off on IoT VLANs; never main LAN in Simple) | Later, on request |
