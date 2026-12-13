@@ -1,5 +1,5 @@
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import { describeLink, formatSpeedWords, type LinkFact } from "../../linkLabel";
+import { describeLink, formatSpeedWords, summarizeSpeedChange, type LinkFact } from "../../linkLabel";
 import { describeLinkEvent } from "../../infraModel";
 import { navigate } from "../../nav";
 import type { ConnectionLink } from "../../types";
@@ -160,6 +160,9 @@ export default function LinkDetailDrawer({
       </dl>
       <div>
         <div className="ui-subhead">Recent link changes</div>
+        {!loading && !error && summarizeSpeedChange(matched) && (
+          <p className="muted">{summarizeSpeedChange(matched)}</p>
+        )}
         {error && (
           <Callout tone="error" icon={<AlertTriangle size={15} />}>
             <span>{error}</span>
