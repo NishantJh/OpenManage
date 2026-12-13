@@ -393,6 +393,22 @@ func deleteSecretNote(config string) string {
 	return ""
 }
 
+// sectionOpLabel builds a plain preview/history label for a section operation using the catalog's
+// singular noun when known (for example "Add internet connection (wan2)" instead of "Add mwan3 interface").
+func sectionOpLabel(verb, config, secType, sectionID string) string {
+	noun := config + " " + secType
+	if def, ok := settingscatalog.LookupSection(config, secType); ok && def.Singular != "" {
+		noun = def.Singular
+	}
+	if verb == "Reorder" {
+		return "Reorder " + noun + "s"
+	}
+	if sectionID != "" {
+		return verb + " " + noun + " (" + sectionID + ")"
+	}
+	return verb + " " + noun
+}
+
 // sectionValuesForConfig reads a section's values for preview and read-back. Dynamic DNS
 // entries normally hold an account password or a URL with credentials. Those are skipped
 // for this package only: the entry can still be edited or deleted, the secret is never read
@@ -504,7 +520,7 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 		}
 		return configBatchItem{
 			Setting:      setting,
-			Label:        "Add " + ch.Config + " " + ch.SectionType,
+			Label:        sectionOpLabel("Add", ch.Config, ch.SectionType, ch.Section),
 			NewValue:     formatValuesSummary(vals),
 			Op:           "add_section",
 			Config:       ch.Config,
@@ -528,7 +544,7 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 		}
 		return configBatchItem{
 			Setting:     ch.Config + "." + sec.ID,
-			Label:       "Delete " + ch.Config + " " + sec.Type + " (" + sec.ID + ")" + deleteSecretNote(ch.Config),
+			Label:       sectionOpLabel("Delete", ch.Config, sec.Type, sec.ID) + deleteSecretNote(ch.Config),
 			OldValue:    formatValuesSummary(storedVals),
 			Op:          "delete_section",
 			Config:      ch.Config,
@@ -584,7 +600,7 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 		}
 		return configBatchItem{
 			Setting:      ch.Config + "." + sec.ID,
-			Label:        "Edit " + ch.Config + " " + sec.Type + " (" + sec.ID + ")",
+			Label:        sectionOpLabel("Edit", ch.Config, sec.Type, sec.ID),
 			OldValue:     formatValuesSummary(oldVals),
 			NewValue:     formatValuesSummary(merged),
 			Op:           "edit_section",
@@ -615,7 +631,7 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 		}
 		return configBatchItem{
 			Setting:     ch.Config + "." + ch.SectionType + ".reorder",
-			Label:       "Reorder " + ch.Config + " " + ch.SectionType + " sections",
+			Label:       sectionOpLabel("Reorder", ch.Config, ch.SectionType, ""),
 			OldValue:    strings.Join(curOrder, ", "),
 			NewValue:    strings.Join(ch.Order, ", "),
 			Op:          "reorder",

@@ -284,7 +284,9 @@ export default function SettingsReviewDrawer({
                   </ul>
                   Applying arms a 60-second rollback.
                   {typedNameRequired
-                    ? " It cannot be undone from history. Type the device name to confirm."
+                    ? managementChange
+                      ? " It cannot be undone from history. Type the device name to confirm."
+                      : " Type the device name to confirm."
                     : ""}
                 </div>
               )}

@@ -62,6 +62,10 @@ func managementImpact(cfg uciConfig, items []configBatchItem, address string, ta
 		res.Refuse = msg
 		return res
 	}
+	if msg := mwan3ConfigGuard(after, items); msg != "" {
+		res.Refuse = msg
+		return res
+	}
 	if msg := wireguardGuard(after, items, address); msg != "" {
 		res.Refuse = msg
 		return res
@@ -540,13 +544,13 @@ func managementTouch(cfg uciConfig, items []configBatchItem, path pathFacts) (bo
 		return false
 	}
 	for _, it := range items {
-		config, section := it.Config, it.Section
+		config, section, option := it.Config, it.Section, ""
 		if !isSectionOpItem(it) {
 			f, ok := settingsField(it.Setting)
 			if !ok {
 				continue
 			}
-			config, section = f.Config, f.Section
+			config, section, option = f.Config, f.Section, f.Option
 		}
 		switch config {
 		case "network":
@@ -554,7 +558,7 @@ func managementTouch(cfg uciConfig, items []configBatchItem, path pathFacts) (bo
 			if typ == "" {
 				typ = it.SectionType
 			}
-			if typ == "interface" && isMgmtIface(section) {
+			if typ == "interface" && isMgmtIface(section) && touchesMgmtInterfaceAddress(it, option) {
 				add("changes the network this device is managed through")
 			}
 			if typ == "device" && isMgmtDevice(cfg["network."+section+".name"]) {
@@ -569,7 +573,7 @@ func managementTouch(cfg uciConfig, items []configBatchItem, path pathFacts) (bo
 			}
 			if typ == "zone" {
 				for _, n := range strings.Fields(cfg["firewall."+section+".network"]) {
-					if isMgmtIface(n) {
+					if isMgmtIface(n) && touchesMgmtFirewallZone(cfg, it, section, option, isMgmtIface) {
 						add("changes the firewall zone this device is managed through")
 					}
 				}
@@ -584,6 +588,69 @@ func managementTouch(cfg uciConfig, items []configBatchItem, path pathFacts) (bo
 		}
 	}
 	return len(reasons) > 0, reasons
+}
+
+// touchesMgmtInterfaceAddress reports whether an edit to a management network interface actually
+// changes its address, protocol, device or enabled state (not a benign option like route metric).
+func touchesMgmtInterfaceAddress(it configBatchItem, option string) bool {
+	isAddrOpt := func(k string) bool {
+		switch k {
+		case "ipaddr", "netmask", "gateway", "proto", "device", "ifname", "disabled":
+			return true
+		}
+		return false
+	}
+	if !isSectionOpItem(it) {
+		return isAddrOpt(option)
+	}
+	if it.Op == "delete_section" {
+		return true
+	}
+	for k := range it.Values {
+		if isAddrOpt(k) {
+			return true
+		}
+	}
+	return false
+}
+
+// touchesMgmtFirewallZone reports whether an edit to a firewall zone holding a management
+// interface changes policies or removes a management interface (merely appending another network
+// such as wan2 to the zone's network list does not touch how OpenManage reaches the device).
+func touchesMgmtFirewallZone(cfg uciConfig, it configBatchItem, section, option string, isMgmtIface func(string) bool) bool {
+	if !isSectionOpItem(it) {
+		if option != "network" {
+			return true
+		}
+		next := map[string]bool{}
+		for _, n := range strings.Fields(it.NewValue) {
+			next[n] = true
+		}
+		for _, n := range strings.Fields(cfg["firewall."+section+".network"]) {
+			if isMgmtIface(n) && !next[n] {
+				return true
+			}
+		}
+		return false
+	}
+	if it.Op == "delete_section" {
+		return true
+	}
+	for k, v := range it.Values {
+		if k != "network" {
+			return true
+		}
+		next := map[string]bool{}
+		for _, n := range strings.Fields(v) {
+			next[n] = true
+		}
+		for _, n := range strings.Fields(cfg["firewall."+section+".network"]) {
+			if isMgmtIface(n) && !next[n] {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // clientsReconnect reports whether the batch makes connected clients reconnect: it touches a

@@ -301,6 +301,7 @@ var readOperationBucket = map[string]string{
 	"statusProcessesOperation":    "device / process summary (ingestStatusSnapshot)",
 	"statusServicesOperation":     "device / service (ingestStatusSnapshot)",
 	"statusWireGuardOperation":    "network / wireguard tool, tunnel, peer status (ingestStatusSnapshot)",
+	"mwan3StatusOperation":        "network / wan link (ingestMwan3Status, volatile)",
 	"tasksReadOperation":          "device / cron job, cron service, startup script, task script (ingestTasks; job commands masked)",
 	"tasksCheckOperation":         "not stored: one executable check right before a task is written",
 	"serviceActionOperation":      "not stored: one init script action; the read-back after it stores device / service; the action is audited (L19)",

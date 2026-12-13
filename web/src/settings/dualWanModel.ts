@@ -56,14 +56,63 @@ export function mwan3Present(settings: DeviceSettings | null | undefined): boole
   return Boolean(settings?.packages?.mwan3);
 }
 
-// handEdited says the device's mwan3 file is not the stock one and not ours: it has a policy
-// or member that OpenManage did not write and a connection beyond the stock names.
+const STOCK_IFACES = new Set(["wan", "wan6", "wanb", "wanb6"]);
+const STOCK_UNUSED_IFACES = new Set(["wan6", "wanb", "wanb6"]);
+const STOCK_POLICIES = new Set(["wan_only", "wanb_only", "balanced", "wan_wanb", "wanb_wan"]);
+const STOCK_TRACK_IPS = new Set([
+  "8.8.4.4",
+  "8.8.8.8",
+  "208.67.222.222",
+  "208.67.220.220",
+  "2606:4700:4700::1111",
+  "2606:4700:4700::1001",
+  "2001:4860:4860::8844",
+  "2001:4860:4860::8888",
+  "2620:0:ccd::2",
+  "2620:0:ccc::2",
+]);
+
+// handEdited says the device's mwan3 file is not the stock one and not ours: it has a connection
+// beyond the stock names, or a stock-named connection whose track_ip or reliability was customised.
 export function handEdited(settings: DeviceSettings | null | undefined): boolean {
-  const stock = new Set(["wan", "wan6", "wanb", "wanb6"]);
-  const userIface = sections(settings, "mwan3", "interface").some(
-    (s) => !stock.has(s.name) && opt(s, "om_managed") !== "1",
-  );
-  return userIface;
+  return sections(settings, "mwan3", "interface").some((s) => {
+    if (opt(s, "om_managed") === "1") return false;
+    if (!STOCK_IFACES.has(s.name)) return true;
+    const trackers = words(opt(s, "track_ip"));
+    if (trackers.some((ip) => !STOCK_TRACK_IPS.has(ip))) return true;
+    const rel = opt(s, "reliability").trim();
+    if (rel !== "" && rel !== "2") return true;
+    return false;
+  });
+}
+
+// isUnusedMwan3StockSection reports whether a mwan3 section is an unused OpenWrt stock leftover
+// (wan6, wanb, wanb6, stock policies, stock members for missing interfaces, default_rule_v6) that
+// would clutter Expert lists when not used by this device.
+export function isUnusedMwan3StockSection(
+  settings: DeviceSettings | null | undefined,
+  type: string,
+  sec: DeviceSettingsSection,
+): boolean {
+  if (opt(sec, "om_managed") === "1" || sec.name.startsWith("om_")) return false;
+  const activeLines = new Set(wanLines(settings));
+  if (type === "interface") {
+    return STOCK_UNUSED_IFACES.has(sec.name) && !activeLines.has(sec.name);
+  }
+  if (type === "member") {
+    const iface = opt(sec, "interface");
+    return (
+      /^(wan6?|wanb6?)_m\d+_w\d+$/.test(sec.name) &&
+      (STOCK_UNUSED_IFACES.has(iface) || !activeLines.has(iface))
+    );
+  }
+  if (type === "policy") {
+    return STOCK_POLICIES.has(sec.name);
+  }
+  if (type === "rule") {
+    return sec.name === "default_rule_v6" && !activeLines.has("wan6") && !activeLines.has("wanb6");
+  }
+  return false;
 }
 
 // changedValues keeps only the values that differ from the live section (lists compare by their
@@ -254,6 +303,37 @@ export function buildDualWanOps(p: DualWanPlan): PendingSectionOp[] {
       exists ? { use_policy: policy } : { ...extra, use_policy: policy },
       `Send ${name === "https" ? "web (HTTPS) traffic" : "all other traffic"} by this plan`,
     );
+  }
+  // On first write of a stock mwan3 file, remove unused stock leftovers (wan6, wanb, wanb6,
+  // stock policies, default_rule_v6) so no unreachable entries remain (docs/dev/design/dual-wan.md).
+  const hasOmPolicy = sections(s, "mwan3", "policy").some((x) => x.name.startsWith("om_"));
+  if (!hasOmPolicy && !handEdited(s)) {
+    const keep = new Set([p.primary, p.backup]);
+    const del = (type: string, name: string, summary: string) => {
+      ops.push({
+        id: opId("del", `mwan3.${type}.${name}`),
+        op: "delete_section",
+        config: "mwan3",
+        section: name,
+        section_type: type,
+        summary,
+      });
+    };
+    for (const sec of sections(s, "mwan3", "interface")) {
+      if (!keep.has(sec.name) && STOCK_UNUSED_IFACES.has(sec.name) && opt(sec, "om_managed") !== "1") {
+        del("interface", sec.name, `Remove unused stock connection “${sec.name}”`);
+      }
+    }
+    for (const sec of sections(s, "mwan3", "policy")) {
+      if (STOCK_POLICIES.has(sec.name)) {
+        del("policy", sec.name, `Remove unused stock policy “${sec.name}”`);
+      }
+    }
+    for (const sec of sections(s, "mwan3", "rule")) {
+      if (sec.name === "default_rule_v6" && !keep.has("wan6") && !keep.has("wanb6")) {
+        del("rule", sec.name, "Remove unused stock IPv6 rule");
+      }
+    }
   }
   return ops;
 }
