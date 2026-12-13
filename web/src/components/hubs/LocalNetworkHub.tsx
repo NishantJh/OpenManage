@@ -5,6 +5,28 @@ import { SECTION_HOME_EVENT, navigate } from "../../nav";
 import DeviceSettings from "../DeviceSettings";
 import { Tabs } from "../ui";
 import RouterHubShell from "./RouterHubShell";
+import { HubTabHeader, LuciFold } from "./HubTabChrome";
+
+const LOCAL_TAB_META: Record<
+  LocalNetworkTab,
+  { title: string; purpose: string; luci: string }
+> = {
+  addresses: {
+    title: "Addresses",
+    purpose: "See active IP addresses, leases, reservations and conflicts.",
+    luci: "Network → DHCP and DNS → Static Leases / Status → Overview",
+  },
+  dhcp: {
+    title: "DHCP and DNS",
+    purpose: "Address pools, local hostnames and upstream DNS resolvers.",
+    luci: "Network → DHCP and DNS",
+  },
+  segments: {
+    title: "Segments",
+    purpose: "Plan VLANs across your router and access points before applying.",
+    luci: "Network → Interfaces → Devices (Bridge VLAN filtering)",
+  },
+};
 
 const Ipam = lazy(() => import("../Ipam"));
 const NetworkPlan = lazy(() => import("../NetworkPlan"));
@@ -54,6 +76,8 @@ export default function LocalNetworkHub({
     navigate(u.pathname + u.search + u.hash);
   }
 
+  const meta = LOCAL_TAB_META[tab];
+
   return (
     <div className="ui-page-stack">
       <div className="page-tabs">
@@ -68,6 +92,7 @@ export default function LocalNetworkHub({
           ]}
         />
       </div>
+      <HubTabHeader hub="Local network" title={meta.title} purpose={meta.purpose} />
       <Suspense fallback={fallback}>
         {tab === "addresses" && (
           <Ipam role={role} simple={simple} onAddRouter={onAddRouter} embedded />
@@ -96,6 +121,7 @@ export default function LocalNetworkHub({
         )}
         {tab === "segments" && <NetworkPlan role={role} onAddRouter={onAddRouter} />}
       </Suspense>
+      <LuciFold simple={simple} luciPath={meta.luci} />
     </div>
   );
 }

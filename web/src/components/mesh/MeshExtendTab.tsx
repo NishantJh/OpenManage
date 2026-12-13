@@ -14,6 +14,7 @@ import {
 } from "../ui";
 import MeshGroupsCard from "./MeshGroupsCard";
 import WifiLinkFlow from "./WifiLinkFlow";
+import { HubTabHeader, LuciFold } from "../hubs/HubTabChrome";
 import { fetchMeshGroups } from "./meshGroupViewHelpers";
 import type { MeshGroupList, MeshGroupMemberView } from "./meshGroupTypes";
 
@@ -275,6 +276,11 @@ export default function MeshExtendTab({
 
   return (
     <div className="ui-page-stack">
+      <HubTabHeader
+        hub="Wi-Fi & mesh"
+        title="Mesh & extend"
+        purpose="Extend Wi-Fi to weak rooms, check backhaul links, and manage access point roles."
+      />
       <div className="ui-kpi-grid">
         <KpiTile
           icon={<Wifi size={18} />}
@@ -320,6 +326,8 @@ export default function MeshExtendTab({
       <WidgetBoundary name="Mesh">
         <MeshGroupsCard role={role} simple={simple} onOpenRoaming={onOpenRoaming} />
       </WidgetBoundary>
+
+      <LuciFold simple={simple} luciPath="Network → Wireless" />
 
       {linkFlowDevice && (
         <WifiLinkFlow

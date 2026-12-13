@@ -6,6 +6,38 @@ import PortForwardingPage from "../PortForwardingPage";
 import { Tabs } from "../ui";
 import BlockedClientsTab from "./BlockedClientsTab";
 import RouterHubShell from "./RouterHubShell";
+import { HubTabHeader, LuciFold } from "./HubTabChrome";
+
+const SECURITY_TAB_META: Record<
+  SecurityTab,
+  { title: string; purpose: string; luci: string }
+> = {
+  "port-forwarding": {
+    title: "Port forwarding",
+    purpose: "Let something on the internet reach one device on your network.",
+    luci: "Network → Firewall → Port Forwards",
+  },
+  firewall: {
+    title: "Firewall",
+    purpose: "Traffic zones, rules, NAT and IP sets on your router.",
+    luci: "Network → Firewall",
+  },
+  upnp: {
+    title: "UPnP",
+    purpose: "Automatic port mapping requests from apps and consoles.",
+    luci: "Services → UPnP",
+  },
+  vpn: {
+    title: "VPN",
+    purpose: "WireGuard tunnels, peers and keys.",
+    luci: "Network → Interfaces (WireGuard)",
+  },
+  blocked: {
+    title: "Blocked clients",
+    purpose: "Clients blocked by firewall IP sets or drop rules.",
+    luci: "Network → Firewall → IP Sets / Traffic Rules",
+  },
+};
 
 const SECURITY_TABS = ["port-forwarding", "firewall", "upnp", "vpn", "blocked"] as const;
 type SecurityTab = (typeof SECURITY_TABS)[number];
@@ -50,6 +82,8 @@ export default function SecurityHub({
     navigate(u.pathname + u.search + u.hash);
   }
 
+  const meta = SECURITY_TAB_META[tab];
+
   return (
     <div className="ui-page-stack">
       <div className="page-tabs">
@@ -66,6 +100,7 @@ export default function SecurityHub({
           ]}
         />
       </div>
+      <HubTabHeader hub="Security" title={meta.title} purpose={meta.purpose} />
       {tab === "port-forwarding" ? (
         <PortForwardingPage
           devices={devices}
@@ -125,6 +160,7 @@ export default function SecurityHub({
           )}
         </RouterHubShell>
       )}
+      <LuciFold simple={simple} luciPath={meta.luci} />
     </div>
   );
 }
