@@ -131,3 +131,19 @@ func TestUndoInputsWifiStillNeedsAck(t *testing.T) {
 		t.Fatalf("disruptive=%v why=%q", disruptive, why)
 	}
 }
+
+// A list option is read back one entry per line; the batch carries it space-joined. Undo must
+// compare the entries, or a batch that edited a list (a zone's networks) could never be undone.
+func TestUndoSectionEditComparesListEntries(t *testing.T) {
+	fix := []configBatchItem{{
+		Op: "edit_section", Config: "firewall", Section: "zw", SectionType: "zone",
+		Values:    map[string]string{"network": "wan wan6 wan2"},
+		OldValues: map[string]string{"network": "wan wan6"},
+	}}
+	live := map[string][]uciConfigSection{"firewall": {{
+		ID: "zw", Type: "zone", Values: map[string]any{"network": []string{"wan", "wan6", "wan2"}},
+	}}}
+	if _, _, why := undoInputsWithSections(uciConfig{}, live, fix); why != "" {
+		t.Fatalf("undo refused: %q", why)
+	}
+}

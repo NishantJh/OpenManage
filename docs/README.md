@@ -11,6 +11,7 @@ Start with the [README](../README.md).
 | [Devices](features/devices.md) | Device list, health, maintenance, factory reset |
 | [Backups and settings](features/backups-and-settings.md) | Settings changes, preview, backup, rollback |
 | [Port forwarding](features/port-forwarding.md) | Open a port to a device |
+| [Internet backup](features/dual-wan.md) | Second internet connection, failover or shared |
 | [Addresses](features/addresses.md) | Conflicts, reservations, DHCP cleanup |
 | [Firmware](features/firmware.md) | Upgrade plans, staged rollouts |
 | [Wi-Fi](features/wifi.md) | Roaming, channels, Wi-Fi quality |

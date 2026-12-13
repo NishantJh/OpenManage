@@ -83,6 +83,8 @@ func recordClass(pkg, typ string) (category, entity string) {
 		return "services", "upnp rule"
 	case "ddns/service":
 		return "services", "ddns"
+	case "mwan3/interface", "mwan3/member", "mwan3/policy", "mwan3/rule", "mwan3/globals":
+		return "network", "multiwan " + typ
 	case "acme/acme", "acme/cert":
 		return "services", "acme"
 	}

@@ -20,6 +20,7 @@ import {
   fetchSqmGate,
   gradeTone,
   hasWanUp,
+  isAlreadySmooth,
   isSqmAlreadyOn,
   isSqmGateOpen,
   latencyGrade,
@@ -27,6 +28,8 @@ import {
   postSqmNotNow,
   runSpeedTestAndPreview,
   shouldShowSqmOffer,
+  sqmOfferNeedsFix,
+  sqmStaleInterface,
 } from "./sqmHelpers";
 
 const routerDevice: Device = {
@@ -288,7 +291,7 @@ describe("OB4 SQM offer gate and eligibility", () => {
     expect(await fetchSqmGate()).toBe(true);
   });
 
-  it("hides when not admin, in AP-only mode, offline, missing WAN, dismissed via Not now, or already enabled", () => {
+  it("hides when not admin, in AP-only mode, offline, missing WAN, or dismissed via Not now; shows the tuner link when already enabled", () => {
     const net = makeNetworkState();
     expect(eligibleSqmRouter("operator" as Role, [routerDevice], net)).toBeNull();
     expect(eligibleSqmRouter("readonly" as Role, [routerDevice], net)).toBeNull();
@@ -368,6 +371,7 @@ describe("OB4 SQM offer gate and eligibility", () => {
       },
     });
     expect(isSqmAlreadyOn(namedSection)).toBe(true);
+    // An already-on queue keeps the card so it can link to the tuner instead of "Turn on".
     expect(
       shouldShowSqmOffer({
         role: "admin",
@@ -376,7 +380,7 @@ describe("OB4 SQM offer gate and eligibility", () => {
         networkState: net,
         state: alreadyOn,
       }),
-    ).toBe(false);
+    ).toBe(true);
 
     // Keep FlowShell open on result even if already enabled after apply
     expect(
@@ -389,6 +393,109 @@ describe("OB4 SQM offer gate and eligibility", () => {
         flowOpen: true,
       }),
     ).toBe(true);
+  });
+});
+
+describe("SQM offer already-on and shaped tests", () => {
+  it("shows the tuner link instead of Turn on when SQM is already on", () => {
+    const net = makeNetworkState();
+    const on = makeSqmState({ current_down_kbps: 90000, current_up_kbps: 20000 });
+    const html = renderToStaticMarkup(
+      createElement(SqmOfferCard, {
+        role: "admin",
+        devices: [routerDevice],
+        networkState: net,
+        initialGateOpen: true,
+        initialState: on,
+      }),
+    );
+    expect(html).toContain("Open the tuner");
+    expect(html).not.toContain(">Turn on<");
+  });
+
+  it("does not call a shaped test already smooth", () => {
+    expect(
+      isAlreadySmooth({ ...sampleBeforeSpeed, idle_ms: 10, loaded_ms: 12, shaped: true }),
+    ).toBe(false);
+    expect(
+      isAlreadySmooth({ ...sampleBeforeSpeed, idle_ms: 10, loaded_ms: 12, shaped: false }),
+    ).toBe(true);
+  });
+});
+
+describe("SQM offer stale queue section", () => {
+  it("treats an existing queue on the wrong interface as a fix, not a turn-on", () => {
+    const stale = makeSqmState({
+      plan: {
+        ...makeSqmState().plan,
+        interface: "wan",
+        items: [
+          {
+            key: "sqm.eth1.interface",
+            group: "Edit smart queue",
+            label: "Internet interface",
+            before: "eth1",
+            after: "wan",
+            reason: "",
+          },
+        ],
+      },
+    });
+    expect(sqmStaleInterface(stale)).toEqual({ before: "eth1", after: "wan" });
+    expect(sqmOfferNeedsFix(stale)).toBe(true);
+
+    // A new section has an empty before, so it is a normal turn-on.
+    const fresh = makeSqmState({
+      plan: {
+        ...makeSqmState().plan,
+        interface: "wan",
+        items: [
+          {
+            key: "sqm.queue.interface",
+            group: "Create smart queue",
+            label: "Internet interface",
+            before: "",
+            after: "wan",
+            reason: "",
+          },
+        ],
+      },
+    });
+    expect(sqmStaleInterface(fresh)).toBeNull();
+    expect(sqmOfferNeedsFix(fresh)).toBe(false);
+  });
+
+  it("shows Fix and the stale interface on the offer card", () => {
+    const net = makeNetworkState();
+    const stale = makeSqmState({
+      plan: {
+        ...makeSqmState().plan,
+        interface: "wan",
+        items: [
+          {
+            key: "sqm.eth1.interface",
+            group: "Edit smart queue",
+            label: "Internet interface",
+            before: "eth1",
+            after: "wan",
+            reason: "",
+          },
+        ],
+      },
+    });
+    const html = renderToStaticMarkup(
+      createElement(SqmOfferCard, {
+        role: "admin",
+        devices: [routerDevice],
+        networkState: net,
+        initialGateOpen: true,
+        initialState: stale,
+      }),
+    );
+    expect(html).toContain(">Fix<");
+    expect(html).toContain("eth1");
+    expect(html).toContain("wan");
+    expect(html).toContain("Check again");
   });
 });
 
@@ -704,7 +811,10 @@ describe("OB4 SQM offer card copy, Not now memory, and FlowShell stages", () => 
       expect(outside).toContain("After");
       expect(outside).toContain(expectedBefore);
       expect(outside).toContain(expectedAfter);
-      expect(outside).not.toContain("Mbit/s");
+      // The down/up numbers are on the result screen, not only behind Details.
+      expect(outside).toContain("Mbit/s");
+      expect(outside).toContain("down");
+      expect(outside).toContain("up");
       expect(outside).not.toContain("kbps");
       expect(outside).not.toContain("SQM");
       expect(outside).not.toContain("cake");

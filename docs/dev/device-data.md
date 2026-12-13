@@ -148,7 +148,7 @@ Every fact OpenManage learns goes into a bucket. Nothing is read and dropped. A 
 | Facts | Model, board, release, MACs, radios, ports, packages, offload engines (`system / offload`, NO0) | `device_facts`, `device_records`, `device_port_counts` | Status poll, firmware inventory, installs, adopt |
 | Status | Online, health, uptime, memory, storage (logs never stored) | `devices`, `monitoring_checks` | Status poll, health button |
 | Observations | Leases, neighbours, bridge FDB, port link state, routes | `addresses / *`, `device_observations` (**planned**) | Client poll, topology reads, VLAN reads |
-| Links | What plugs into what; port link changes (`port_link_events`, 30 days). "I don't know" snoozes are `attention_dismissals` (7 days). | `network_links`, `network_link_evidence`, `attention_dismissals` | Wiring, topology poll and resolver, port probe |
+| Links | What plugs into what; per-hop medium, negotiated/backhaul speed (`speed_mbps`, null when unknown) and hop count from router (`topologyLinks`); port link changes (`port_link_events`, 30 days). "I don't know" snoozes are `attention_dismissals` (7 days). | `network_links`, `network_link_evidence`, `wifi_signal_hourly`, `attention_dismissals` | Wiring, topology poll and resolver, port probe |
 | Clients | Wi-Fi clients, signal, roams, rooms, link rates and retries. MAC is sealed. | `wifi_clients`, `wifi_client_state`, `wifi_client_events`, `wifi_signal_hourly`, `wifi_room_stays` | Client poll, room calibration |
 | Radio environment | Channel scans, neighbour APs, DFS state, radar events, Map readings | `wifi_channel_state`, `wifi / neighbour AP`, `wifi / radar event`, `wifi / own BSSID`. `regdb_releases` is **planned**. | Auto channel read, Map AP signal read |
 | Traffic | Byte counters per interface, device and client | `usage_*` | Usage poll |
@@ -158,6 +158,8 @@ Every fact OpenManage learns goes into a bucket. Nothing is read and dropped. A 
 | Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas, anchors, Zigbee hints (read-only; never room samples) | `ha_areas`, `ha_anchors`, `ha_zigbee_hints`, name cache | rDNS, OUI, Home Assistant |
 | User layer | Everything in section 8.1 | As listed in 8.1 | Every page |
 | Changes | What changed, when, from where. Digests only for secrets and files. | `device_changes`, `audit_events` (90 days), `secret_changes`. `device_file_changes` is **planned**. | Ingest, `setUserFact` |
+
+Internet backup page reads `network / interface`, `network / device` and `network / multiwan *` (UCI `mwan3`) from the stored settings; no new bucket. Live link status (`network / wan link`) is planned (D2).
 
 Port forwarding page reads `firewall / port forward` (UCI `firewall.redirect`) from the stored settings; no new bucket.
 

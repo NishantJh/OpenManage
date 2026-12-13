@@ -1739,6 +1739,19 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
                 },
               ]
             : []),
+          ...(d?.role === "router"
+            ? [
+                {
+                  name: "cfg050001",
+                  type: "device",
+                  options: [
+                    { name: "name", value: "br-lan", secret: false },
+                    { name: "type", value: "bridge", secret: false },
+                    { name: "ports", value: "lan1 lan2 lan3 lan4", secret: false },
+                  ],
+                },
+              ]
+            : []),
           {
             name: "guest",
             type: "interface",
@@ -1984,6 +1997,66 @@ function buildDemoDeviceSettings(id: string): T.DeviceSettings {
       },
       ...(d?.role === "router"
         ? {
+            mwan3: {
+              version: "1",
+              sections: [
+                {
+                  name: "wan",
+                  type: "interface",
+                  options: [
+                    { name: "enabled", value: "1", secret: false },
+                    { name: "track_ip", value: "1.1.1.1 9.9.9.9 8.8.8.8", secret: false },
+                    { name: "reliability", value: "2", secret: false },
+                  ],
+                },
+                {
+                  name: "wan2",
+                  type: "interface",
+                  options: [
+                    { name: "enabled", value: "1", secret: false },
+                    { name: "track_ip", value: "1.0.0.1 9.9.9.10 8.8.4.4", secret: false },
+                    { name: "reliability", value: "2", secret: false },
+                    { name: "om_managed", value: "1", secret: false },
+                  ],
+                },
+                {
+                  name: "om_wan_m1_w1",
+                  type: "member",
+                  options: [
+                    { name: "interface", value: "wan", secret: false },
+                    { name: "metric", value: "1", secret: false },
+                    { name: "weight", value: "1", secret: false },
+                  ],
+                },
+                {
+                  name: "om_wan2_m2_w1",
+                  type: "member",
+                  options: [
+                    { name: "interface", value: "wan2", secret: false },
+                    { name: "metric", value: "2", secret: false },
+                    { name: "weight", value: "1", secret: false },
+                  ],
+                },
+                {
+                  name: "om_failover",
+                  type: "policy",
+                  options: [
+                    { name: "use_member", value: "om_wan_m1_w1 om_wan2_m2_w1", secret: false },
+                    { name: "last_resort", value: "unreachable", secret: false },
+                  ],
+                },
+                {
+                  name: "default_rule_v4",
+                  type: "rule",
+                  options: [{ name: "use_policy", value: "om_failover", secret: false }],
+                },
+                {
+                  name: "https",
+                  type: "rule",
+                  options: [{ name: "use_policy", value: "balanced", secret: false }],
+                },
+              ],
+            },
             upnpd: {
               version: "1",
               sections: [
@@ -4315,6 +4388,13 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             fields: [],
           },
           {
+            key: "mwan3",
+            label: "Internet backup",
+            group: "Network",
+            packages: ["mwan3"],
+            fields: [],
+          },
+          {
             key: "lights",
             label: "Lights",
             group: "System",
@@ -5031,6 +5111,154 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
                   interface: "A named port",
                 },
                 level: "advanced",
+                restart: "service",
+              },
+            ],
+          },
+          {
+            page: "mwan3",
+            package: "mwan3",
+            type: "interface",
+            label: "Internet connections",
+            singular: "internet connection",
+            help: "Each internet line the router can use. The name must be the network's own name, such as wan or wan2.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "",
+            name_label: "Network name",
+            name_help: "The existing network this line uses, for example wan or wan2.",
+            level: "advanced",
+            options: [
+              {
+                name: "enabled",
+                label: "Watch this line",
+                help: "Off keeps the line out of failover and balancing.",
+                kind: "bool",
+                default: "1",
+                options: ["1", "0"],
+                words: { "1": "On", "0": "Off" },
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "track_ip",
+                label: "Test addresses",
+                help: "Internet addresses pinged to see if the line works.",
+                kind: "list",
+                required: true,
+                placeholder: "1.1.1.1 9.9.9.9 8.8.8.8",
+                level: "advanced",
+                restart: "service",
+              },
+              {
+                name: "reliability",
+                label: "Tests that must answer",
+                help: "How many test addresses must answer for the line to count as up.",
+                kind: "int",
+                default: "2",
+                min: 1,
+                max: 8,
+                level: "advanced",
+                restart: "service",
+              },
+            ],
+          },
+          {
+            page: "mwan3",
+            package: "mwan3",
+            type: "member",
+            label: "Line order",
+            singular: "line entry",
+            help: "Puts a line at a rank (metric) with a share (weight). Lower rank is used first.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "interface",
+            name_label: "Entry name",
+            level: "expert",
+            options: [
+              {
+                name: "interface",
+                label: "Internet connection",
+                help: "One of the connections above.",
+                kind: "enum",
+                ref: "mwan3/interface",
+                required: true,
+                level: "expert",
+                restart: "service",
+              },
+              {
+                name: "metric",
+                label: "Rank",
+                help: "1 is used first. A higher rank is a backup.",
+                kind: "int",
+                default: "1",
+                min: 1,
+                max: 1000,
+                level: "expert",
+                restart: "service",
+              },
+              {
+                name: "weight",
+                label: "Share",
+                help: "Relative share of traffic when ranks are equal.",
+                kind: "int",
+                default: "1",
+                min: 1,
+                max: 1000,
+                level: "expert",
+                restart: "service",
+              },
+            ],
+          },
+          {
+            page: "mwan3",
+            package: "mwan3",
+            type: "policy",
+            label: "Ways to use the lines",
+            singular: "way to use the lines",
+            help: "A policy lists line entries.",
+            can_add: true,
+            can_delete: true,
+            ordered: false,
+            title_from: "",
+            name_label: "Policy name",
+            level: "expert",
+            options: [
+              {
+                name: "use_member",
+                label: "Line entries",
+                help: "Entries from Line order, separated by spaces.",
+                kind: "list",
+                required: true,
+                level: "expert",
+                restart: "service",
+              },
+            ],
+          },
+          {
+            page: "mwan3",
+            package: "mwan3",
+            type: "rule",
+            label: "Rules",
+            singular: "rule",
+            help: "Picks which policy handles which traffic.",
+            can_add: true,
+            can_delete: true,
+            ordered: true,
+            title_from: "",
+            name_label: "Rule name",
+            level: "expert",
+            options: [
+              {
+                name: "use_policy",
+                label: "Policy",
+                help: "The way to use the lines for this traffic.",
+                kind: "enum",
+                ref: "mwan3/policy",
+                required: true,
+                level: "expert",
                 restart: "service",
               },
             ],
@@ -6634,6 +6862,12 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     (p === "/api/network-state/refresh" || /^\/api\/devices\/[^/]+\/refresh$/.test(p))
   )
     return [200, { state_version: 1, devices: [] }];
+  if (method === "POST" && /^\/api\/wifi-clients\/[^/]+\/kick$/.test(p)) {
+    const ban = Number(body?.ban_seconds ?? 0);
+    if (!Number.isInteger(ban) || ban < 0 || ban > 3600)
+      return [400, { error: "ban_seconds must be 0 to 3600" }];
+    return [200, { kicked: true, device_id: "d2", ban_seconds: ban }];
+  }
   if (/^\/api\/wifi-clients\/[^/]+\/diagnosis$/.test(p)) {
     const next: T.DiagVerdict = {
       code: "weak_signal",
