@@ -180,7 +180,7 @@ export default function MeshExtendTab({
               }))}
             />
           )}
-          <div className="ui-kpi-grid">
+          <div className="ui-grid">
             {modeOptions.map((opt) => {
               const current = opt.key === activeMode;
               return (

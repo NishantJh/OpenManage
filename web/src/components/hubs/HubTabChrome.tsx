@@ -33,7 +33,10 @@ export function LuciFold({
   if (simple) return null;
   return (
     <Card
-      collapsible={{ id: "luci-" + luciPath.toLowerCase().replace(/[^a-z0-9]+/g, "-"), defaultOpen: false }}
+      collapsible={{
+        id: "luci-" + luciPath.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        defaultOpen: false,
+      }}
       icon={<Compass size={16} />}
       tone="slate"
       title="Where to see this in LuCI"

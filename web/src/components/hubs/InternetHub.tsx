@@ -8,10 +8,7 @@ import { Button, Callout, Tabs } from "../ui";
 import RouterHubShell from "./RouterHubShell";
 import { HubTabHeader, LuciFold } from "./HubTabChrome";
 
-const INTERNET_TAB_META: Record<
-  InternetTab,
-  { title: string; purpose: string; luci: string }
-> = {
+const INTERNET_TAB_META: Record<InternetTab, { title: string; purpose: string; luci: string }> = {
   connection: {
     title: "Connection",
     purpose: "How your router connects to your internet provider.",

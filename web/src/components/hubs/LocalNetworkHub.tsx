@@ -7,10 +7,7 @@ import { Tabs } from "../ui";
 import RouterHubShell from "./RouterHubShell";
 import { HubTabHeader, LuciFold } from "./HubTabChrome";
 
-const LOCAL_TAB_META: Record<
-  LocalNetworkTab,
-  { title: string; purpose: string; luci: string }
-> = {
+const LOCAL_TAB_META: Record<LocalNetworkTab, { title: string; purpose: string; luci: string }> = {
   addresses: {
     title: "Addresses",
     purpose: "See active IP addresses, leases, reservations and conflicts.",

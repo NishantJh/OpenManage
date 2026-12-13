@@ -8,10 +8,7 @@ import BlockedClientsTab from "./BlockedClientsTab";
 import RouterHubShell from "./RouterHubShell";
 import { HubTabHeader, LuciFold } from "./HubTabChrome";
 
-const SECURITY_TAB_META: Record<
-  SecurityTab,
-  { title: string; purpose: string; luci: string }
-> = {
+const SECURITY_TAB_META: Record<SecurityTab, { title: string; purpose: string; luci: string }> = {
   "port-forwarding": {
     title: "Port forwarding",
     purpose: "Let something on the internet reach one device on your network.",

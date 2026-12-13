@@ -12,10 +12,7 @@ import ToolsTab from "../devices/ToolsTab";
 import { Button, Callout, Card, EmptyState, Select, Tabs } from "../ui";
 import { HubTabHeader, LuciFold } from "./HubTabChrome";
 
-const HEALTH_TAB_META: Record<
-  HealthTab,
-  { title: string; purpose: string; luci: string }
-> = {
+const HEALTH_TAB_META: Record<HealthTab, { title: string; purpose: string; luci: string }> = {
   checks: {
     title: "Checks",
     purpose: "Scheduled reachability checks and recent check history.",
