@@ -148,10 +148,10 @@ Every fact OpenManage learns goes into a bucket. Nothing is read and dropped. A 
 | Facts | Model, board, release, MACs, radios, ports, installed packages (`device / package` via Refresh `apk`/`opkg` read and firmware inventory), offload engines (`system / offload`, NO0) | `device_facts`, `device_records`, `device_port_counts` | Status poll, Refresh, firmware inventory, installs, adopt |
 | Status | Online, health, uptime, memory, storage (logs never stored) | `devices`, `monitoring_checks` | Status poll, health button |
 | Observations | Leases, neighbours, bridge FDB, port link state, routes | `addresses / *`, `device_observations` (**planned**) | Client poll, topology reads, VLAN reads |
-| Links | What plugs into what; per-hop medium, negotiated/backhaul speed (`speed_mbps`, null when unknown) and hop count from router (`topologyLinks`); port link changes (`port_link_events`, 30 days). "I don't know" snoozes are `attention_dismissals` (7 days). | `network_links`, `network_link_evidence`, `wifi_signal_hourly`, `attention_dismissals` | Wiring, topology poll and resolver, port probe |
+| Links | What plugs into what; per-hop medium, negotiated/backhaul speed (`speed_mbps`, null when unknown) and hop count from router (`topologyLinks`); port link changes and Wi-Fi backhaul rate changes of 25% or more (`port_link_events`, port `wifi_backhaul`, 30 days, 200 rows per device, written only when the rate changed). "I don't know" snoozes are `attention_dismissals` (7 days). | `network_links`, `network_link_evidence`, `wifi_signal_hourly`, `attention_dismissals` | Wiring, topology poll and resolver, port probe |
 | Clients | Wi-Fi clients, signal, roams, rooms, link rates and retries (`GET /api/wifi-clients/{id}/signal` reads `wifi_signal_hourly`, 60 s cache, <= 168 hourly points). MAC is sealed. | `wifi_clients`, `wifi_client_state`, `wifi_client_events`, `wifi_signal_hourly`, `wifi_room_stays` | Client poll, room calibration |
 | Radio environment | Channel scans, neighbour APs, DFS state, radar events, Map readings | `wifi_channel_state`, `wifi / neighbour AP`, `wifi / radar event`, `wifi / own BSSID`. `regdb_releases` is **planned**. | Auto channel read, Map AP signal read |
-| Traffic | Byte counters per interface, device and client | `usage_*` | Usage poll |
+| Traffic | Byte counters per interface, device and client; opt-in daily top domains per device (`usage_site_daily`, eTLD+1 only, HMAC `client_key`, top 20/device/day, 14 days, 5,000-row hard cap, off by default, per-device exclude in `usage_site_excluded`) | `usage_*`, `usage_site_daily`, `usage_site_excluded` | Usage poll |
 | Probes and tests | Port, path, mesh, speed and SQM probes | `network_link_evidence`, `vlan_path_tests`, `probe / *` records | User-started or scheduled checks. Speed-test facts carry `shaped` (SQM was on, so the rate is capped). SQM night runs: `sqm_night_runs` |
 | Network health | WAN state and address, gateway and internet ping, DNS lookups, DNSSEC, clock offset, restart history (volatile `device / network health`, key `network`; 15 min background poll + Run check; `GET /api/devices/{id}/network-check` reads the store only) | `device_records` (`ingestNetHealth`) | background lane in `monitoring.go`, Run check dialog |
 | Device access | SSH key type, comment and fingerprint (never key text) and whether root has a password (`system / ssh key`, `system / device access`; `GET /api/devices/{id}/access` reads the store only) | `device_records` | `POST /api/devices/{id}/access/refresh`, key and password writes |
@@ -159,7 +159,7 @@ Every fact OpenManage learns goes into a bucket. Nothing is read and dropped. A 
 | User layer | Everything in section 8.1 | As listed in 8.1 | Every page |
 | Changes | What changed, when, from where. Digests only for secrets and files. | `device_changes`, `audit_events` (90 days), `secret_changes`. `device_file_changes` is **planned**. | Ingest, `setUserFact` |
 
-Internet backup page reads `network / interface`, `network / device` and `network / multiwan *` (UCI `mwan3`) from the stored settings; no new bucket. Live link status (`network / wan link`) is planned (D2).
+Internet backup page reads `network / interface`, `network / device`, `network / multiwan *` (UCI `mwan3`), and volatile live link status `network / wan link` (`POST /api/devices/{id}/mwan3-status/check`, `GET /api/devices/{id}/mwan3-status` reads store only).
 
 Port forwarding page reads `firewall / port forward` (UCI `firewall.redirect`) from the stored settings; no new bucket.
 
@@ -175,7 +175,7 @@ Port forwarding page reads `firewall / port forward` (UCI `firewall.redirect`) f
 ### 9.3 Slices
 
 - **S13 coverage guard** (built). The test from rule 9.2.1. Probes, scans, rDNS, OUI and HA results go to their buckets.
-- **S14 board facts** (built, `board_facts.go`). The poll and Refresh read `/etc/board.json` and `/sys/class/leds`. Stored as `device / board` and `device / led`. `capabilities` derives switch kind, Locate LED and bands. Unsupported fields are hidden with the reason. No hand-made board table.
+- **S14 board facts** (built, `board_facts.go`). The poll and Refresh read `/etc/board.json` and `/sys/class/leds`. Stored as `device / board` and `device / led`. `capabilities` derives switch kind, Locate LED and bands. Unsupported fields are hidden with the reason. No hand-made board table. LED records also keep `max`, `multi`, `can_timer`, `can_pattern` for the status light ([design](design/led-status.md)). `device / light state` (key `state`, volatile) holds the judged state, gateway and internet reach and the default-route driver.
 
 ## 10. Exact place for every fact
 

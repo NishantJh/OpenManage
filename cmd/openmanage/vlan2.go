@@ -703,5 +703,6 @@ func (a *app) getFeatureGates(w http.ResponseWriter, r *http.Request) {
 		"vlan2":            vlan2Unlocked,
 		"ap_only":          apOnlyUnlocked,
 		"guest_bot_create": guestBotCreateUnlocked,
+		"led_status":       ledStatusUnlocked,
 	})
 }

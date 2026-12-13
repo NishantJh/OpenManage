@@ -78,6 +78,7 @@ import { sectionBand } from "./deviceRadios";
 import { DfsRulesCard, type DfsRulesStatus } from "./DfsRulesCard";
 import { dfsRegionIsKnown, regionFromLive, type DfsRegionInfo } from "../dfsChannels";
 import { matchesSectionQuery, replacesDefaultRoute } from "../settings/sectionUtils";
+import { sectionOpCausesReconnect } from "../settings/settingsHelpers";
 import {
   deviceFromPath,
   fieldValue,
@@ -505,7 +506,10 @@ export default function DeviceSettings({
   // One basket for the whole device: edits on any page count, and a review sends them all.
   const changedFields = computeChangedFields(settings, allPages, drafts);
   const totalBasketCount = changedFields.length + sectionOps.length;
-  const hasDisruptiveChange = serverWantsAck || changedFields.some((f) => f.risk === "disruptive");
+  const hasDisruptiveChange =
+    serverWantsAck ||
+    changedFields.some((f) => f.risk === "disruptive") ||
+    sectionOps.some(sectionOpCausesReconnect);
   const hasAddressChange = changedFields.some((f) => f.risk === "management");
   const defaultRouteChange = sectionOps.some(
     (op) =>

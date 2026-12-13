@@ -96,7 +96,7 @@ func TestCapabilitiesFromRecords(t *testing.T) {
 func TestBoardFactsCommandUsesOnlyStockTools(t *testing.T) {
 	allowed := map[string]bool{"echo": true, "board": true, "leds": true, "cat": true, "etc": true, "json": true, "for": true, "d": true,
 		"in": true, "sys": true, "class": true, "do": true, "if": true, "e": true, "trigger": true, "then": true, "brightness": true,
-		"fi": true, "done": true, "true": true}
+		"fi": true, "done": true, "true": true, "max_brightness": true, "multi_index": true, "dev": true, "null": true}
 	for _, w := range regexp.MustCompile(`[A-Za-z][A-Za-z0-9_-]*`).FindAllString(boardFactsOperation.command, -1) {
 		if !allowed[w] {
 			t.Errorf("board command uses %q", w)

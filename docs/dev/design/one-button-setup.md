@@ -91,6 +91,10 @@ Live (`sqmUnlocked`). SQM Auto stays off; setup never turns it on.
 - Path check: the speed test leaves from the OpenManage host, so it only measures this device when the host is behind it. Each probe reads the WAN interface's received bytes (`sqm_iface_bytes`, fixed read op; interface = queue `interface`, else the WAN device) before and after; under 8 MiB for a 64 MiB test means the traffic did not cross this device, the run stops, old values come back and the card says so. The check fails closed: if the interface (queue `interface`, else the WAN device, first one that exists) or its counter cannot be read, the run stops.
 - Never touches Wi-Fi or clients. Internet pauses a few seconds per step; the acknowledgement says so.
 - Stored: `sqm_tuner_settings.night_*`, `sqm_night_runs` (prior and chosen rates, baseline, candidates, note). Routes: `/sqm/night` (GET, PUT), `/sqm/night/run`, `/sqm/night/apply`.
+- Rate-lowering audit & guards (2026-12-13):
+  - **Tuner (`sqm_tuner.go`)**: lowering counts only the most recent 3 speed tests (at least 2 of 3 with >= 30 ms loaded latency rise) so old pre-SQM lagging tests never trigger repeated 5% cuts, and a single slow sample never lowers the rate. Auto mode stays off (`ask`) by default.
+  - **Offer (`sqm.go`)**: refuses applying a shaped speed test as the line rate, and requires explicit plain-words confirmation (`confirm_low_rate`) before setting download below 50% of the best unshaped speed test. `sqmWANInterface` resolves UCI `@iface` aliases and preserves an existing physical SQM queue device rather than falling back to the logical name `wan` when a physical netdev is configured.
+  - **Night tune (`sqm_night.go`)**: when `keep=true` (Auto) would lower below `priorDown`, requires both baseline probes to succeed (`goodBase >= 2`) and refuses auto-lowering below 50% of `priorDown`; in either case it restores prior settings and stores a `suggested` run for owner confirmation.
 
 ## 8 Wi-Fi link (OB6)
 

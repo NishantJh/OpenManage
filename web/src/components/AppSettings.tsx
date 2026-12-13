@@ -21,6 +21,7 @@ import MonitoringScheduleCard from "./MonitoringScheduleCard";
 import BackupSettingsCard from "./BackupSettingsCard";
 import SnapshotScheduleCard from "./SnapshotScheduleCard";
 import DigestCard from "./DigestCard";
+import SiteHistoryCard from "./SiteHistoryCard";
 import ChatDestinations from "./ChatDestinations";
 import HomeAssistantSettings from "./HomeAssistantSettings";
 import HomeAssistantPlacement from "./HomeAssistantPlacement";
@@ -187,6 +188,9 @@ export default function AppSettings({
           </section>
           <section className="audit-section">
             <SharedWifiSettings devices={devices} onChanged={onChanged} />
+          </section>
+          <section className="audit-section">
+            <SiteHistoryCard settings={settings} isAdmin onSaved={onSaved} />
           </section>
           <section className="audit-section">
             <StatusLogsCard />

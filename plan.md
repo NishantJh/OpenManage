@@ -111,7 +111,7 @@ Scope: VLAN plans, purposes, tagged path tests, mDNS reflector, AP guest zone. U
 
 Scope: address inventory, reservations, conflicts, stale cleanup. User page: [features/addresses.md](docs/features/addresses.md).
 
-- Status: Built I1-I5, I2b, I3b. Automatic rules I3b, I5 and stale removal are opt-in per router, off by default. Part 0 and P1-P10 are in the design doc.
+- Status: Built I1-I5, I2b, I3b, B4 Wake on LAN (behind default-closed `wolUnlocked` gate until lab UI pass). Automatic rules I3b, I5 and stale removal are opt-in per router, off by default. Part 0 and P1-P10 are in the design doc.
 - Open: P9 real-device test.
 - Planned: IPAM v2 (Part 0, A1-A4, B2-B4, C1-C3), new-device alerts, rogue DHCP, DHCP options, wake-on-LAN.
 - Design: [design/addresses.md](docs/dev/design/addresses.md).
@@ -124,7 +124,7 @@ Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. 
 - Open: real-AP tests R1-R9, R1b, R9 rollback. Auto-package swap lab run (waits on L12). Quality QS2.
 - Planned: R7 Zigbee presence hints, usteer threshold changes (4c).
 - Fixed 2026-12-10: "Apply suggested value" sent extra fields, server rejected ("invalid tuning request"); UI now sends only setting, new_value, reason; demo mirrors strict check.
-- Built: device detail drawer on Wi-Fi Clients (Signal, Roams, Data tabs; lab run open; Sites not built). Disconnect (kick) a connected client from Wi-Fi Clients and device page. Lab run pending (needs the AX23 temp password); ban not tested.
+- Built: device detail drawer on Wi-Fi Clients (Signal, Roams, Data tabs; Sites opt-in tab built, lab run open). Disconnect (kick) a connected client from Wi-Fi Clients and device page. Lab run pending (needs the AX23 temp password); ban not tested.
 - Design: [design/wifi.md](docs/dev/design/wifi.md).
 
 ## 13. Bandwidth and usage
@@ -140,6 +140,7 @@ Scope: usage tracking, live connections. User pages: [features/usage.md](docs/fe
 Scope: settings catalog, editor, device Settings tab, fleet settings and drift. User page: [features/backups-and-settings.md](docs/features/backups-and-settings.md).
 
 - Status: Built S1 and the device Settings tab (partial). L19 Storage, Lights and Status > Services (start, stop, restart, boot on or off) built 2026-12-08/09 (lab UI run 2026-12-08: edit and delete of anonymous sections, Lights edit and Find this device fixed in fix/section-refs; Storage Add mount point on a device with no fstab now creates the file; lab retest pending). Services fix (fix/service-status): instance-less services (firewall, sqm) show Active with Restart; Activity names service + action. L12 IPv6 + Simple Internet/Local cards, L17 zones, server-enforced reconnect tick built 2026-12-08 (lab UI run found 2 Blockers, fixed in fix/zone-guards: zone guards resolve anonymous cfg IDs, list read-back compares by entries; lab retest pending).
+- Status light (L19): built 2026-12-12 behind `ledStatusUnlocked` (closed); lab UI run on router + AP pending. [Design](docs/dev/design/led-status.md), [user page](docs/features/status-light.md).
 - L20 scheduled tasks + startup script (rc.local) built 2026-12-09 (Settings > Scheduled tasks, Settings > Startup; lab UI run pending); `firewall.user` still skipped, see [settings design 5.11](docs/dev/design/settings.md). UPnP page built 2026-12-09 (lab pending). 12-09 fix: stock named section found by type, real 409 reason shown, UPnP/DDNS install card, service state re-read after settle, WireGuard check route, global options on Interfaces.
 - Dynamic DNS page built 2026-12-09 (lab pending); password uses the existing sealed Device secrets path.
 - Zone forwarding, NAT and IP sets built 2026-12-09 (L18; lab pending).
@@ -202,7 +203,7 @@ Scope: what is connected to what, ask cards, probe, path test. User page: [featu
 
 - Status: Built C0-C9, C3p, and N3 (Check connections).
 - Open: none (suite F-1 live read on connection add passed lab UI re-run 2026-12-13).
-- Infrastructure view (built, lab run open): Topology card tab with Board and Tree drawings, filters, port icons everywhere, WAN speed, tunnels, saved link-change log (migration 117), channel label. Design: design/connections.md section 9. Drag-to-correct built (admins drag a device or switch onto a port or switch, or use Move; saves "You set this" with Undo). Topology and Infrastructure views stay synced via store-only reloads on toggle and switch/link edits. Network map detail: A1 hop facts, A2 link labels (`linkLabel.ts`), and A3 link detail drawer (`LinkDetailDrawer.tsx`) built; A4 awaits A1-A3 merge. Next: containers, provider name, lab UI run. Device page Ports card shows link state, idle no-link ports and saved switch (lab UI run passed 2026-12-13).
+- Infrastructure view (built, lab run open): Topology card tab with Board and Tree drawings, filters, port icons everywhere, WAN speed, tunnels, saved link-change log (migration 117), channel label. Design: design/connections.md section 9. Drag-to-correct built (admins drag a device or switch onto a port or switch, or use Move; saves "You set this" with Undo). Topology and Infrastructure views stay synced via store-only reloads on toggle and switch/link edits. Network map detail: A1-A4 built (hop facts, link labels, link detail drawer, cheap speed-change history). Next: containers, provider name, lab UI run. Device page Ports card shows link state, idle no-link ports and saved switch (lab UI run passed 2026-12-13).
 
 ## 23. Map
 
@@ -257,7 +258,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 
 Scope: second internet connection, failover (default) and load balance, via `mwan3`. Design: [design/dual-wan.md](docs/dev/design/dual-wan.md).
 
-- Status: design done 2026-12-12. D1 passed in Docker 2026-12-12 (mwan3 works on fw4). Planned D2-D5. Gate `dualWanUnlocked` closed until the lab UI run passes.
+- Status: D1, D2 live status (`ubus call mwan3 status`), D3, D4 built; minor fixes and generic guards added. Open D5 (lab UI run). Gate `dualWanUnlocked` closed until the lab UI run passes.
 
 ## Next
 

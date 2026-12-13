@@ -287,16 +287,20 @@ export function postSqmPreview(deviceId: string): Promise<SqmOfferState> {
 export function postSqmApply(
   deviceId: string,
   acknowledgeDisconnect: boolean,
+  confirmLowRate = false,
 ): Promise<SqmApplyResponse> {
   if (!acknowledgeDisconnect) {
     return Promise.reject(
       new Error("Tick the confirmation before applying smooth internet settings."),
     );
   }
+  const body = confirmLowRate
+    ? { acknowledge_disconnect: true, confirm_low_rate: true }
+    : { acknowledge_disconnect: true };
   return apiJSON<SqmApplyResponse>(
     `/api/devices/${encodeURIComponent(deviceId)}/sqm/apply`,
     "POST",
-    { acknowledge_disconnect: true },
+    body,
     "Could not turn on smooth internet",
   );
 }
