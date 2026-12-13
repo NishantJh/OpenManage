@@ -91,9 +91,7 @@ export default function MeshExtendTab({
   const activeMode = activeDevice
     ? modeOf(activeDevice, memberByDevice.get(activeDevice.id))
     : "cable_ap";
-  const linkCandidate =
-    wifiDevices.find((d) => d.role !== "router" && d.has_key) ??
-    (activeDevice?.has_key ? activeDevice : null);
+  const linkCandidate = wifiDevices.find((d) => d.role !== "router" && d.has_key) ?? null;
 
   const extendCard = (
     <Card
@@ -295,17 +293,38 @@ export default function MeshExtendTab({
         />
         <KpiTile
           icon={<Radio size={18} />}
-          tone={roamingIssues > 0 ? "amber" : "teal"}
+          tone={!report ? "blue" : roamingIssues > 0 ? "amber" : "teal"}
           label="Roaming"
-          value={roamingIssues > 0 ? `${roamingIssues} to check` : "Good"}
-          footer={roamingCount > 0 ? `${roamingCount} shared networks` : "No shared networks yet"}
+          value={!report ? "Not checked" : roamingIssues > 0 ? `${roamingIssues} to check` : "Good"}
+          footer={
+            !report
+              ? "Roaming check unavailable"
+              : roamingCount > 0
+                ? `${roamingCount} shared networks`
+                : "No shared networks yet"
+          }
         />
         <KpiTile
           icon={<Cable size={18} />}
           tone={weakestDbm !== null && weakestDbm < -75 ? "amber" : "blue"}
           label="Weakest link"
-          value={weakestDbm !== null ? `${weakestDbm} dBm` : "All wired"}
-          footer={weakestName || "No wireless backhaul links"}
+          value={
+            weakestDbm !== null
+              ? `${weakestDbm} dBm`
+              : !meshList
+                ? "Unknown"
+                : wifiBackhaulCount > 0
+                  ? "No signal data"
+                  : "All wired"
+          }
+          footer={
+            weakestName ||
+            (!meshList
+              ? "Mesh links not loaded"
+              : wifiBackhaulCount > 0
+                ? "Wi-Fi backhaul without a reading"
+                : "No wireless backhaul links")
+          }
         />
       </div>
 
