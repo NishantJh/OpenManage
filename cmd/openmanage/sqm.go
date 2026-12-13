@@ -481,6 +481,8 @@ type sqmPlan struct {
 	// CreateSection is true when the device has no queue section yet, so applying creates
 	// one instead of editing an existing section.
 	CreateSection bool `json:"create_section"`
+	// CPUCapped is true when DownloadKbps was lowered to the router's CPU ceiling.
+	CPUCapped bool `json:"cpu_capped,omitempty"`
 }
 
 // buildSQMPlan turns a measurement and stored facts into the settings the offer applies.
@@ -508,6 +510,7 @@ func buildSQMPlan(cfg uciConfig, speed speedTestResult, cpu sqmCPU, packages map
 	if cap, ok := sqmCPUCeiling(cpu); ok && down > cap {
 		p.Warnings = append(p.Warnings, fmt.Sprintf("This CPU shapes about %d Mbit/s; the target is lowered to that.", cap/1000))
 		down = cap
+		p.CPUCapped = true
 	}
 	if up <= 0 {
 		p.Warnings = append(p.Warnings, "The upload speed was not measured; the upload rate is left at the download rate's share.")
@@ -1021,7 +1024,7 @@ func (a *app) applySQM(w http.ResponseWriter, r *http.Request) {
 	}
 	if history, err := a.loadSpeedHistory(r.Context(), deviceID); err == nil {
 		bestUnshaped := bestMeasuredKbps(history, nil)
-		if sqmRateBelowHalfUnshaped(state.Plan.DownloadKbps, bestUnshaped) && !in.ConfirmLowRate {
+		if !state.Plan.CPUCapped && sqmRateBelowHalfUnshaped(state.Plan.DownloadKbps, bestUnshaped) && !in.ConfirmLowRate {
 			writeError(w, http.StatusConflict, "this would set download below half of your last unshaped speed test; confirm that you want this lower rate")
 			return
 		}
