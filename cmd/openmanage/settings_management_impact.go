@@ -760,7 +760,7 @@ func networkSectionGuard(cfg uciConfig, items []configBatchItem, path pathFacts)
 		}
 		return false
 	}
-	for _, it := range items {
+	for idx, it := range items {
 		if !isSectionOpItem(it) || it.Config != "network" {
 			continue
 		}
@@ -789,7 +789,9 @@ func networkSectionGuard(cfg uciConfig, items []configBatchItem, path pathFacts)
 				if isMgmt(it.Section) {
 					return "this is the network OpenManage manages the device through and cannot be removed"
 				}
-				if who := interfaceInUse(cfg, it.Section); who != "" {
+				// Judge on the config as earlier items in this batch leave it, so a zone edit listed
+				// before the delete (an Undo, or a basket) clears the reference first.
+				if who := interfaceInUse(applyBatchToConfig(cfg, items[:idx]), it.Section); who != "" {
 					return "network " + it.Section + " is still used by " + who + "; remove that first"
 				}
 			}

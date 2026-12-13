@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -114,7 +115,6 @@ func (a *app) putNetworkLink(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save the connection")
 		return
 	}
-	defer a.invalidateNetworkState()
 	if err := insertAuditEvent(r.Context(), tx, user.ID, "network.link.set", "network_link", l.ChildKind+":"+l.ChildID,
 		map[string]any{"child_kind": l.ChildKind, "parent_kind": l.ParentKind, "child_port": l.ChildPort,
 			"parent_port": l.ParentPort, "medium": l.Medium}); err != nil {
@@ -125,7 +125,34 @@ func (a *app) putNetworkLink(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save the connection")
 		return
 	}
+	// F-1: if an enrolled device on this link has never had a port read yet, run one bounded live
+	// read now so the Connections view shows real data immediately instead of "Unreadable".
+	if l.ChildKind == linkDevice {
+		a.ensureDevicePortRead(r.Context(), l.ChildID)
+	}
+	if l.ParentKind == linkDevice && l.ParentID != l.ChildID {
+		a.ensureDevicePortRead(r.Context(), l.ParentID)
+	}
+	a.invalidateNetworkState()
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// ensureDevicePortRead runs one bounded live port read for an enrolled device only when it has
+// no stored port observation yet. Best effort: never fails the connection save if unreachable.
+func (a *app) ensureDevicePortRead(ctx context.Context, deviceID string) {
+	if a == nil || a.db == nil || !validUUID(deviceID) {
+		return
+	}
+	var hasKey, hasObs bool
+	if err := a.db.QueryRow(ctx, `SELECT
+		EXISTS(SELECT 1 FROM device_credentials WHERE device_id=$1),
+		EXISTS(SELECT 1 FROM device_records WHERE device_id=$1 AND category='network' AND entity=$2)`,
+		deviceID, entityPortSum).Scan(&hasKey, &hasObs); err != nil || !hasKey || hasObs {
+		return
+	}
+	rctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	_, _, _, _ = a.readVLADevice(rctx, deviceID)
 }
 
 // linkNodeRole returns whether a node exists and, for a device, its role. Switches have no role.
@@ -170,7 +197,6 @@ func (a *app) deleteNetworkLink(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not clear the connection")
 		return
 	}
-	defer a.invalidateNetworkState()
 	if had {
 		if err := insertAuditEvent(r.Context(), tx, user.ID, "network.link.clear", "network_link", kind+":"+id,
 			map[string]any{"child_kind": kind}); err != nil {
@@ -182,5 +208,6 @@ func (a *app) deleteNetworkLink(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not clear the connection")
 		return
 	}
+	a.invalidateNetworkState()
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
