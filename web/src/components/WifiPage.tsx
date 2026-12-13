@@ -18,13 +18,14 @@ import WifiSuggestions from "./WifiSuggestions";
 import WifiAccessPoints from "./WifiAccessPoints";
 import WifiScore from "./WifiScore";
 import WifiUsteerCard from "./WifiUsteerCard";
-import MeshGroupsCard from "./mesh/MeshGroupsCard";
+import MeshExtendTab from "./mesh/MeshExtendTab";
 import { Callout, Disclosure, Tabs, WidgetBoundary } from "./ui";
 
-type Tab = "networks" | "clients" | "roaming" | "channels" | "users";
+type Tab = "networks" | "mesh" | "clients" | "roaming" | "channels" | "users";
 
 const tabs: { key: Tab; label: string }[] = [
   { key: "networks", label: "Networks" },
+  { key: "mesh", label: "Mesh & extend" },
   { key: "clients", label: "Clients" },
   { key: "roaming", label: "Roaming" },
   { key: "channels", label: "Channels" },
@@ -57,11 +58,13 @@ export default function WifiPage({
   devices,
   role,
   onChanged,
+  onAddDevice,
   simple = false,
 }: {
   devices: Device[];
   role: Role;
   onChanged: () => void;
+  onAddDevice?: () => void;
   simple?: boolean;
 }) {
   const isAdmin = role === "admin",
@@ -179,13 +182,6 @@ export default function WifiPage({
                   onOpenRoaming={() => changeTab("roaming")}
                   onChanged={onChanged}
                 />
-                <WidgetBoundary name="Mesh">
-                  <MeshGroupsCard
-                    role={role}
-                    simple={simple}
-                    onOpenRoaming={() => changeTab("roaming")}
-                  />
-                </WidgetBoundary>
               </div>
               {isAdmin && (
                 <div className="ui-device-col">
@@ -237,6 +233,18 @@ export default function WifiPage({
               </Disclosure>
             </div>
           </>
+        )}
+
+        {tab === "mesh" && (
+          <MeshExtendTab
+            devices={devices}
+            role={role}
+            simple={simple}
+            report={report}
+            onAddDevice={onAddDevice}
+            onOpenRoaming={() => changeTab("roaming")}
+            onChanged={onChanged}
+          />
         )}
 
         {tab === "clients" && <WifiClients devices={devices} role={role} simple={simple} />}

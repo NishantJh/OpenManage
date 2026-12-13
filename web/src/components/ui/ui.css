@@ -3776,3 +3776,23 @@ details.table-card > .ui-table-wrap {
 .ih-outages span {
   margin-left: 8px;
 }
+
+.hub-tab-head {
+  display: grid;
+  gap: 2px;
+}
+.hub-tab-eyebrow {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.hub-tab-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.hub-tab-purpose {
+  margin: 0;
+}
