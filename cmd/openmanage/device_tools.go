@@ -356,8 +356,3 @@ func parseLocateRestore(out string) locateRestoreState {
 	}
 	return st
 }
-
-// parseLocatePrevious reads the trigger name printed by the start operation.
-func parseLocatePrevious(out string) string {
-	return parseLocateRestore(out).Trigger
-}

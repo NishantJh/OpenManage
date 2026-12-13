@@ -65,13 +65,13 @@ func TestToolCommandsKeepTheTargetOnStdin(t *testing.T) {
 
 func TestParseLocatePrevious(t *testing.T) {
 	t.Parallel()
-	if got := parseLocatePrevious("noise\nprevious=timer\n"); got != "timer" {
+	if got := parseLocateRestore("noise\nprevious=timer\n").Trigger; got != "timer" {
 		t.Fatalf("previous = %q", got)
 	}
-	if got := parseLocatePrevious("previous=none"); got != "none" {
+	if got := parseLocateRestore("previous=none").Trigger; got != "none" {
 		t.Fatalf("none = %q", got)
 	}
-	if got := parseLocatePrevious(""); got != "" {
+	if got := parseLocateRestore("").Trigger; got != "" {
 		t.Fatalf("empty = %q", got)
 	}
 	st := parseLocateRestore("previous=none\nbrightness=1\nmulti_intensity=255 128 0\n")
