@@ -1,8 +1,9 @@
 import ChangesCard from "./ChangesCard";
 import SetupPreview from "./SetupPreview";
 import ApSpeedCard from "./apspeed/ApSpeedCard";
-import SqmOfferCard from "./sqm/SqmOfferCard";
-import { useEffect, useState } from "react";
+import KickClientButton from "./KickClientButton";
+import { Gauge } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   ArrowLeft,
@@ -36,6 +37,7 @@ import type {
   ClientUsageView,
   DeviceBackup,
   Device,
+  DeviceCapabilities,
   HealthDetail,
   MeshView,
   MonitoringCheck,
@@ -170,6 +172,11 @@ export default function DevicePage({
   const [settingsRead, setSettingsRead] = useState<{ at: string; source: string } | null>(null);
   const [fetchedMeshView, setFetchedMeshView] = useState<MeshView | null>(null);
   const [wifiLinkOpen, setWifiLinkOpen] = useState(false);
+  // Simple mode has no Tools tab, so "Find this device" is offered from More actions.
+  const [locateCaps, setLocateCaps] = useState<DeviceCapabilities | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locateMsg, setLocateMsg] = useState("");
+  const locateTimer = useRef<number | null>(null);
   const effectiveMeshView = meshViewProp !== undefined ? meshViewProp : fetchedMeshView;
   useEffect(() => {
     setActivityOpen(false);
@@ -179,6 +186,24 @@ export default function DevicePage({
     setSettingsRead(null);
     setFetchedMeshView(null);
     setWifiLinkOpen(false);
+    setLocating(false);
+    setLocateMsg("");
+    if (locateTimer.current) window.clearTimeout(locateTimer.current);
+  }, [device?.id]);
+  useEffect(() => {
+    if (!device) return;
+    let live = true;
+    apiJSON<DeviceCapabilities>(
+      "/api/devices/" + encodeURIComponent(device.id) + "/capabilities",
+      "GET",
+      undefined,
+      "Could not load capabilities",
+    )
+      .then((data) => live && setLocateCaps(data))
+      .catch(() => live && setLocateCaps(null));
+    return () => {
+      live = false;
+    };
   }, [device?.id]);
   useEffect(() => {
     if (!device) return;
@@ -297,6 +322,36 @@ export default function DevicePage({
     }
   }
   const canWrite = role === "admin" || role === "operator";
+  // locate blinks the device's status light for 30 seconds, or stops it early. It is the
+  // same call the Tools tab makes; Simple mode offers it from More actions.
+  async function locate() {
+    if (!device) return;
+    const stop = locating;
+    setLocateMsg("");
+    try {
+      await apiJSON<{ led: string }>(
+        "/api/devices/" + encodeURIComponent(device.id) + "/locate",
+        "POST",
+        { stop },
+        "Could not reach the status light",
+      );
+      setLocating(!stop);
+      setLocateMsg(
+        stop
+          ? "The status light is back to normal."
+          : "The status light blinks for 30 seconds so you can tell this device apart.",
+      );
+      if (locateTimer.current) window.clearTimeout(locateTimer.current);
+      if (!stop) {
+        locateTimer.current = window.setTimeout(() => {
+          setLocating(false);
+          setLocateMsg("");
+        }, 31000);
+      }
+    } catch (e) {
+      setLocateMsg(e instanceof Error ? e.message : "Could not reach the status light");
+    }
+  }
   type ClientRow = {
     key: string;
     name: string;
@@ -304,6 +359,7 @@ export default function DevicePage({
     signal: number | null;
     today: number | null;
     wired: boolean;
+    clientId?: string;
   };
   const usageBytes = new Map<string, number>();
   for (const u of usageClients) {
@@ -324,6 +380,7 @@ export default function DevicePage({
     signal: c.signal_dbm,
     today: todayFor(c.mac_hint, c.label || c.name || ""),
     wired: false,
+    clientId: c.id,
   }));
   const known = new Set(clients.map((c) => c.mac_hint));
   const wiredRows: ClientRow[] = [];
@@ -507,6 +564,14 @@ export default function DevicePage({
                         },
                       ]
                     : []),
+                  ...(simple && canWrite && locateCaps?.locate_led
+                    ? [
+                        {
+                          label: locating ? "Stop blinking the light" : "Find this device",
+                          onSelect: () => void locate(),
+                        },
+                      ]
+                    : []),
                   ...(role === "admin"
                     ? [
                         {
@@ -537,6 +602,11 @@ export default function DevicePage({
               </a>
             </>
           )}
+        </Callout>
+      )}
+      {locateMsg && (
+        <Callout tone={locating ? "info" : "ok"} className="ui-gap-bottom">
+          {locateMsg}
         </Callout>
       )}
       {confirmRemove && (
@@ -652,6 +722,14 @@ export default function DevicePage({
                       {connectedRows.map((r) => (
                         <div className="ui-client-row" key={r.key}>
                           <b>{r.name}</b>
+                          {r.clientId && (
+                            <KickClientButton
+                              clientId={r.clientId}
+                              label={r.name === "Unnamed device" ? "this device" : r.name}
+                              connected
+                              role={role}
+                            />
+                          )}
                           <span className="ui-client-today num">
                             {r.today === null ? "—" : bytesText(r.today)}
                           </span>
@@ -716,6 +794,19 @@ export default function DevicePage({
                               <span className="num">{bytesText(r.today)}</span>
                             ),
                         },
+                        {
+                          key: "kick",
+                          label: "",
+                          render: (r) =>
+                            r.clientId ? (
+                              <KickClientButton
+                                clientId={r.clientId}
+                                label={r.name === "Unnamed device" ? "this device" : r.name}
+                                connected
+                                role={role}
+                              />
+                            ) : null,
+                        },
                       ]}
                     />
                   )}
@@ -737,15 +828,26 @@ export default function DevicePage({
                 />
                 <ChangesCard deviceId={device.id} role={role} limit={4} simple={simple} />
                 <ApSpeedCard role={role} device={device} devices={devices} />
-                {device.role === "router" && (
-                  <SqmOfferCard
-                    role={role}
-                    devices={devices}
-                    device={device}
-                    networkState={networkState}
-                    variant="device"
-                    onApplied={onChanged}
-                  />
+                {device.role === "router" && role === "admin" && (
+                  <Card
+                    icon={<Gauge size={17} />}
+                    tone="blue"
+                    title="Speed & smart queue"
+                    action={
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => navigate("/internet?tab=sqm")}
+                      >
+                        Open
+                      </Button>
+                    }
+                  >
+                    <p className="muted">
+                      Keep calls and games smooth when your internet is busy. Smart queue setup and
+                      tuning live under Internet &gt; Speed &amp; smart queue.
+                    </p>
+                  </Card>
                 )}
                 {role === "admin" &&
                   (routerSetupUnlocked && device.role === "router" && onSetupRouter ? (

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Globe, Minus, Plus } from "lucide-react";
 import { navigate } from "../../nav";
-import { flatten, type InfraModel } from "../../infraModel";
+import { flatten, type InfraModel, type InfraNode } from "../../infraModel";
 import {
   FACE_HEAD,
   FACE_W,
@@ -15,7 +15,7 @@ import {
 } from "../../infraFace";
 import { Button, PortIcon } from "../ui";
 import type { InfraFilters } from "./InfraBoard";
-import { NodeIcon, at, fitted, nodeSub, plugClass } from "./parts";
+import { LinkFactLine, NodeIcon, at, fitted, nodeSub, plugClass } from "./parts";
 import { MoveButton, dndClass, dragProps, dropProps, useDnd } from "./dnd";
 
 const curve = (x1: number, y1: number, x2: number, y2: number) => {
@@ -30,11 +30,15 @@ export default function TreeView({
   filters,
   matches,
   onToggle,
+  onInspectLink,
+  simple = false,
 }: {
   model: InfraModel;
   filters: InfraFilters;
   matches: Set<string>;
   onToggle: (id: string) => void;
+  onInspectLink?: (node: InfraNode) => void;
+  simple?: boolean;
 }) {
   const d = useDnd();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -151,6 +155,11 @@ export default function TreeView({
                   <b>{n.title}</b>
                 )}
                 <small>{nodeSub(n, filters)}</small>
+                <LinkFactLine
+                  node={n}
+                  simple={simple}
+                  onInspect={onInspectLink && n.linkFact ? () => onInspectLink(n) : undefined}
+                />
                 {n.warn && <div className="ib-warn">{n.warn}</div>}
               </div>
               <MoveButton id={n.id} title={n.title} model={model} />

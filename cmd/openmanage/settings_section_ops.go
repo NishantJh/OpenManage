@@ -48,6 +48,10 @@ var sectionOpAllowedTypes = map[string]bool{
 	"system/led":          true,
 	"fstab/mount":         true,
 	"ddns/service":        true,
+	"mwan3/interface":     true,
+	"mwan3/member":        true,
+	"mwan3/policy":        true,
+	"mwan3/rule":          true,
 }
 
 // sectionTypeAllowed adds the WireGuard peer types (wireguard_wg0 and so on) to the list.
@@ -840,6 +844,10 @@ func invertSectionBatchItem(it configBatchItem) (configBatchInput, error) {
 		}
 		vals := make(map[string]string, len(it.OldValues))
 		for k, v := range it.OldValues {
+			// A list is stored one entry per line; the validators and the editor take words.
+			if isListSectionOption(k) || strings.Contains(v, "\n") {
+				v = strings.Join(strings.Fields(v), " ")
+			}
 			vals[k] = v
 		}
 		// Options the edit added must be removed again, not just left at their new value.
@@ -873,7 +881,7 @@ func invertSectionBatchItem(it configBatchItem) (configBatchInput, error) {
 // isListSectionOption names the options that are always a UCI list: a bridge's ports and
 // the networks of a firewall zone. The browser shows them as words separated by spaces.
 func isListSectionOption(name string) bool {
-	return name == "ports" || name == "network" || name == "entry" || name == "match" || name == "addresses" || name == "allowed_ips"
+	return name == "ports" || name == "network" || name == "entry" || name == "match" || name == "addresses" || name == "allowed_ips" || name == "track_ip" || name == "use_member"
 }
 
 // sameSectionValue compares a value the browser sent with the one read back. A list option

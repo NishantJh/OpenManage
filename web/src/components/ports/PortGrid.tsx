@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { UsageInterface } from "../../types";
 import { bytesText } from "../ui/format";
+import { formatSpeed } from "../../infraModel";
+import { portInfoFor, type PortInfoMap } from "./portLinks";
 import { physicalPorts, portNumber, wifiParts } from "../PortTiles";
 import PortCard, { type PortStatus } from "./PortCard";
 import "./ports.css";
@@ -36,6 +38,7 @@ const uplinkText = (meta?: UsageInterface, bridge?: UsageInterface) => {
 };
 
 type Opts = {
+  info?: PortInfoMap;
   localPort?: string;
   uplink?: boolean;
   uplinkName?: string;
@@ -49,13 +52,20 @@ const portLabel = (name: string) => {
   return n ? "LAN " + n : name;
 };
 
-const rowStatus = (row: UsageInterface): PortStatus =>
-  (row.clients?.length ?? 0) > 0 || row.rx_bytes + row.tx_bytes > 0 ? "connected" : "nolink";
+// Link state from the stored read wins when there is one: a cable with link is connected even if
+// nothing talked in the last hour, and a port with no link is not, whatever old counters say.
+const rowStatus = (row: UsageInterface, info?: PortInfoMap): PortStatus => {
+  const p = row.kind === "port" ? portInfoFor(info, row.name) : undefined;
+  const clients = (row.clients?.length ?? 0) > 0;
+  if (p) return p.up || p.behind.length > 0 || clients ? "connected" : "nolink";
+  return clients || row.rx_bytes + row.tx_bytes > 0 ? "connected" : "nolink";
+};
 
 // One row of data as one card. Port notes are the port's name, so the note saved under
 // Network -> Devices and ports is what the card shows.
 function RowCard({
   row,
+  info,
   uplink,
   uplinkName,
   uplinkSub,
@@ -66,8 +76,16 @@ function RowCard({
   const parts = wifi ? wifiParts(row.label) : null;
   const first = row.clients?.[0]?.name;
   const clients = row.clients?.length ?? 0;
-  const who =
-    row.label || (first ? first + (clients > 1 ? ` +${clients - 1}` : "") : "Nothing connected");
+  const pi = row.kind === "port" ? portInfoFor(info, row.name) : undefined;
+  const behind = pi?.behind ?? [];
+  // A saved switch or device on this port is the best name for what is plugged in; otherwise the
+  // first client, then plain "Link up" when a cable has link but nothing is known behind it.
+  const named = behind.length
+    ? behind[0] + (behind.length > 1 ? ` +${behind.length - 1}` : "")
+    : first
+      ? first + (clients > 1 ? ` +${clients - 1}` : "")
+      : "";
+  const who = row.label || named || (pi?.up ? "Link up" : "Nothing connected");
   const title = uplink
     ? uplinkName || row.label || row.name
     : wifi
@@ -82,7 +100,14 @@ function RowCard({
     ? uplinkSub || "not seen"
     : wifi
       ? clientsText(row)
-      : [clients ? clientsText(row) : "", traffic].filter(Boolean).join(" · ");
+      : [
+          pi?.up ? formatSpeed(pi.speedMbps) : "",
+          clients ? clientsText(row) : "",
+          pi?.up && !clients && !behind.length ? "device not identified" : "",
+          traffic,
+        ]
+          .filter(Boolean)
+          .join(" · ");
   const label = uplink
     ? "Uplink"
     : row.kind === "wan"
@@ -95,7 +120,7 @@ function RowCard({
     <PortCard
       label={label}
       kind={kind}
-      status={rowStatus(row)}
+      status={rowStatus(row, info)}
       live={live}
       title={title}
       meta={meta}
@@ -129,11 +154,13 @@ function UplinkCard({ meta, bridge }: { meta?: UsageInterface; bridge?: UsageInt
 // instead of appearing twice.
 export default function PortGrid({
   rows,
+  info,
   onEdit,
   liveNames,
   footer,
 }: {
   rows: UsageInterface[];
+  info?: PortInfoMap;
   onEdit?: (row: UsageInterface) => void;
   liveNames?: Set<string>;
   footer?: ReactNode;
@@ -188,6 +215,7 @@ export default function PortGrid({
         <RowCard
           key={r.name}
           row={r}
+          info={info}
           localPort={meta?.uplink_local_port}
           live={lv(r)}
           onEdit={edit(r)}
@@ -197,7 +225,7 @@ export default function PortGrid({
     ...rest.map((r) => ({
       key: r.name,
       order: order(r.name, r.kind),
-      node: <RowCard key={r.name} row={r} live={lv(r)} onEdit={edit(r)} />,
+      node: <RowCard key={r.name} row={r} info={info} live={lv(r)} onEdit={edit(r)} />,
     })),
   ];
   if (uplink) {
@@ -217,7 +245,9 @@ export default function PortGrid({
     ...cards.map((c) => c.node),
     ...radios.map((r) => <RowCard key={r.name} row={r} live={lv(r)} />),
   ];
-  const statuses = [...ethernet, ...radios, ...(uplinkRow ? [uplinkRow] : [])].map(rowStatus);
+  const statuses = [...ethernet, ...radios, ...(uplinkRow ? [uplinkRow] : [])].map((r) =>
+    rowStatus(r, info),
+  );
   const connected =
     statuses.filter((x) => x === "connected").length + (uplink && !uplinkRow ? 1 : 0);
   const nolink = statuses.length - statuses.filter((x) => x === "connected").length;
