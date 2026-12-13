@@ -260,7 +260,9 @@ function LiveConnectionsBody({
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
               e.preventDefault();
               navigate(
-                "/settings/" + encodeURIComponent(data.router_id ?? "") + "?page=dhcp&section=dnsmasq",
+                "/settings/" +
+                  encodeURIComponent(data.router_id ?? "") +
+                  "?page=dhcp&section=dnsmasq",
               );
             }}
           >
