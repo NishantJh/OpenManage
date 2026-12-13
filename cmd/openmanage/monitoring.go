@@ -48,6 +48,8 @@ type monitoringSettings struct {
 	AlertDestinationID *string `json:"alert_destination_id"`
 	// UsageTrackingEnabled turns on per-interface byte counting (bandwidth tracking).
 	UsageTrackingEnabled bool `json:"usage_tracking_enabled"`
+	// SiteHistoryEnabled is opt-in (default off) daily top-domain rollup per device.
+	SiteHistoryEnabled bool `json:"site_history_enabled"`
 	// Weekly digest schedule. Weekday is ISO 1=Monday ... 7=Sunday; Hour is 0-23 on the
 	// server clock. ServerTime is a display-only formatted server time, not a column.
 	DigestEnabled    bool       `json:"digest_enabled"`
@@ -59,12 +61,12 @@ type monitoringSettings struct {
 
 const monitoringSettingsColumns = `enabled, interval_seconds, snapshots_enabled, snapshot_interval_seconds,
 	client_tracking_enabled, client_poll_interval_seconds, updated_at, backups_enabled, backup_interval_seconds, backup_retention, roam_history_days, alert_destination_id::text, usage_tracking_enabled,
-	digest_enabled, digest_weekday, digest_hour, digest_last_sent_at`
+	digest_enabled, digest_weekday, digest_hour, digest_last_sent_at, site_history_enabled`
 
 func scanMonitoringSettings(row pgx.Row, s *monitoringSettings) error {
 	return row.Scan(&s.Enabled, &s.IntervalSeconds, &s.SnapshotsEnabled, &s.SnapshotIntervalSeconds,
 		&s.ClientTrackingEnabled, &s.ClientPollIntervalSeconds, &s.UpdatedAt, &s.BackupsEnabled, &s.BackupIntervalSeconds, &s.BackupRetention, &s.RoamHistoryDays, &s.AlertDestinationID, &s.UsageTrackingEnabled,
-		&s.DigestEnabled, &s.DigestWeekday, &s.DigestHour, &s.DigestLastSentAt)
+		&s.DigestEnabled, &s.DigestWeekday, &s.DigestHour, &s.DigestLastSentAt, &s.SiteHistoryEnabled)
 }
 
 type monitoringCheck struct {
@@ -107,6 +109,7 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 		BackupRetention           *int  `json:"backup_retention"`
 		RoamHistoryDays           *int  `json:"roam_history_days"`
 		UsageTrackingEnabled      *bool `json:"usage_tracking_enabled"`
+		SiteHistoryEnabled        *bool `json:"site_history_enabled"`
 		DigestEnabled             *bool `json:"digest_enabled"`
 		DigestWeekday             *int  `json:"digest_weekday"`
 		DigestHour                *int  `json:"digest_hour"`
@@ -177,11 +180,12 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 			usage_tracking_enabled=COALESCE($12, usage_tracking_enabled),
 			digest_enabled=COALESCE($13, digest_enabled),
 			digest_weekday=COALESCE($14, digest_weekday),
-			digest_hour=COALESCE($15, digest_hour), updated_at=NOW()
+			digest_hour=COALESCE($15, digest_hour),
+			site_history_enabled=COALESCE($16, site_history_enabled), updated_at=NOW()
 		WHERE id=TRUE
 		RETURNING `+monitoringSettingsColumns, in.Enabled, in.IntervalSeconds, in.SnapshotsEnabled, in.SnapshotIntervalSeconds,
 		in.ClientTrackingEnabled, in.ClientPollIntervalSeconds, in.BackupsEnabled, in.BackupIntervalSeconds, in.BackupRetention, in.RoamHistoryDays, in.AlertDestinationID, in.UsageTrackingEnabled,
-		in.DigestEnabled, in.DigestWeekday, in.DigestHour), &settings)
+		in.DigestEnabled, in.DigestWeekday, in.DigestHour, in.SiteHistoryEnabled), &settings)
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, user.ID, "monitoring.settings.update", "monitoring", "settings",
 			map[string]any{"enabled": settings.Enabled, "interval_seconds": settings.IntervalSeconds,
