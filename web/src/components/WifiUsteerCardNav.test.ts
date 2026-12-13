@@ -54,11 +54,11 @@ describe("WifiUsteerCard Open Extra packages navigation", () => {
       }),
     );
 
-    expect(container.textContent).toContain("hidden in Simple mode");
+    expect(container.textContent).toContain("Updates → Extra packages");
     fireEvent.click(getByRole("button", { name: "Open Extra packages" }));
     expect(window.location.pathname).toBe("/firmware/packages");
     expect(pathOf("firmwarePackages")).toBe("/firmware/packages");
-    expect(isExpertOnlyPage("firmwarePackages")).toBe(true);
+    expect(isExpertOnlyPage("firmwarePackages")).toBe(false);
   });
 
   it("navigates to /firmware/packages in Expert mode with the same button", () => {
@@ -73,7 +73,6 @@ describe("WifiUsteerCard Open Extra packages navigation", () => {
     );
 
     expect(container.textContent).toContain("Updates → Extra packages");
-    expect(container.textContent).not.toContain("hidden in Simple mode");
     fireEvent.click(getByRole("button", { name: "Open Extra packages" }));
     expect(window.location.pathname).toBe("/firmware/packages");
   });

@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -16,7 +17,17 @@ const (
 	linkEventKeepDays   = 30
 	linkEventKeepPerDev = 200
 	linkEventListMax    = 50
+	linkEventFilterMax  = 8
 )
+
+// nullableIDs returns nil for an empty list so the query's $2::text[] IS NULL branch matches
+// every device, and the list otherwise.
+func nullableIDs(ids []string) any {
+	if len(ids) == 0 {
+		return nil
+	}
+	return ids
+}
 
 type linkEvent struct {
 	DeviceID   string    `json:"device_id"`
@@ -75,13 +86,34 @@ func (a *app) recordLinkEvents(ctx context.Context, deviceID string, next vlanOb
 }
 
 // listLinkEvents serves GET /api/network/link-events: the newest changes across devices.
+// `device_id` may repeat or be comma-separated, so a link drawer can ask for the two devices
+// on one connection and still get their history when the global list is full.
 func (a *app) listLinkEvents(w http.ResponseWriter, r *http.Request) {
 	if !requireOperationRoles(w, r, []operation{vlanObservationOperation, settingsExportOperation}) {
 		return
 	}
+	var ids []string
+	for _, raw := range r.URL.Query()["device_id"] {
+		for _, id := range strings.Split(raw, ",") {
+			id = strings.ToLower(strings.TrimSpace(id))
+			if id == "" {
+				continue
+			}
+			if !validUUID(id) {
+				writeError(w, http.StatusBadRequest, "invalid device ID")
+				return
+			}
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) > linkEventFilterMax {
+		writeError(w, http.StatusBadRequest, "too many device IDs")
+		return
+	}
 	rows, err := a.db.Query(r.Context(), `SELECT e.device_id::text, d.name, e.port, e.up, e.speed_mbps, e.prev_up, e.prev_speed_mbps, e.at
 		FROM port_link_events e JOIN devices d ON d.id = e.device_id
-		ORDER BY e.at DESC, e.id DESC LIMIT $1`, linkEventListMax)
+		WHERE $2::text[] IS NULL OR e.device_id::text = ANY($2::text[])
+		ORDER BY e.at DESC, e.id DESC LIMIT $1`, linkEventListMax, nullableIDs(ids))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the link changes")
 		return

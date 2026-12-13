@@ -21,6 +21,8 @@ export default function SectionTabs({ role, simple = false }: { role: string; si
     (k) =>
       k !== "device" &&
       (role === "admin" || !adminOnlyPages.includes(k)) &&
+      // Extra packages needs admin or operator; read-only users would get an empty page.
+      (k !== "firmwarePackages" || role === "admin" || role === "operator") &&
       (!simple || !advancedPages.includes(k)),
   );
   if (route) return null;
