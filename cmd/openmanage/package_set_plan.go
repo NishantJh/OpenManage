@@ -37,13 +37,13 @@ func (a *app) addGuestKeepWarning(ctx context.Context, deviceID string, manifest
 	if err != nil || !found {
 		return
 	}
-	plan.Warnings = append(plan.Warnings, guestKeepWarnings(cfg, manifest.KeepList, a.guestLabelsFor(ctx, deviceID))...)
+	plan.Warnings = append(plan.Warnings, guestKeepWarnings(cfg, deviceID, manifest.KeepList, a.guestLabelsFor(ctx, deviceID))...)
 }
 
-func guestKeepWarnings(cfg uciConfig, keep []string, labelled map[string]bool) []string {
+func guestKeepWarnings(cfg uciConfig, deviceID string, keep []string, labelled map[string]bool) []string {
 	var out []string
 	seen := map[string]bool{}
-	for _, n := range guestPassNetworks(cfg, labelled) {
+	for _, n := range guestPassNetworks(cfg, deviceID, labelled) {
 		if !n.Enabled || n.File == "" || seen[n.File] {
 			continue
 		}
