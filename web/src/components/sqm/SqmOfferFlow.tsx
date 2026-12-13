@@ -158,12 +158,12 @@ export default function SqmOfferFlow({
     }
   }
 
-  async function handleApply() {
+  async function handleApply(confirmLowRate = false) {
     setApplyBusy(true);
     setApplyError("");
     const isMetered = meteredChoice === "yes";
     try {
-      const apply = await postSqmApply(router.id, disconnectAck);
+      const apply = await postSqmApply(router.id, disconnectAck, confirmLowRate);
       if (!mountedRef.current) return;
       setApplyBusy(false);
       if (apply.status !== "applied") {
@@ -341,19 +341,33 @@ export default function SqmOfferFlow({
       )}
 
       {step === 3 && !alreadySmooth && (
-        <SqmOfferPreview
-          routerName={router.name}
-          state={state}
-          offloadAck={offloadAck}
-          disconnectAck={disconnectAck}
-          applyBusy={applyBusy}
-          applyError={applyError}
-          initialDetailsOpen={initialDetailsOpen}
-          onOffloadAckChange={setOffloadAck}
-          onDisconnectAckChange={setDisconnectAck}
-          onBack={() => setStep(1)}
-          onApply={() => void handleApply()}
-        />
+        <>
+          <SqmOfferPreview
+            routerName={router.name}
+            state={state}
+            offloadAck={offloadAck}
+            disconnectAck={disconnectAck}
+            applyBusy={applyBusy}
+            applyError={applyError}
+            initialDetailsOpen={initialDetailsOpen}
+            onOffloadAckChange={setOffloadAck}
+            onDisconnectAckChange={setDisconnectAck}
+            onBack={() => setStep(1)}
+            onApply={() => void handleApply(false)}
+          />
+          {applyError.toLowerCase().includes("below half") && (
+            <div className="modal-actions">
+              <Button
+                variant="primary"
+                busy={applyBusy}
+                disabled={applyBusy || !disconnectAck}
+                onClick={() => void handleApply(true)}
+              >
+                Confirm lower rate and apply
+              </Button>
+            </div>
+          )}
+        </>
       )}
 
       {step === 4 && (

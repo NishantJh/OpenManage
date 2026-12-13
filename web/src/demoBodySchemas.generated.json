@@ -520,7 +520,8 @@
   },
   "POST /api/devices/{id}/sqm/apply": {
     "fields": {
-      "acknowledge_disconnect": {}
+      "acknowledge_disconnect": {},
+      "confirm_low_rate": {}
     }
   },
   "POST /api/devices/{id}/sqm/night/apply": {
