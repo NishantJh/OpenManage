@@ -141,33 +141,58 @@ func (a *app) recordToolRun(ctx context.Context, userID, deviceID, action, targe
 	return tx.Commit(ctx) == nil
 }
 
-// locateRestores remembers the trigger each device had before "Find this device" replaced
+// locateRestoreState holds the LED state read before "Find this device" switches the LED
+// to timer, so both the 30 s device-side restore and Stop can put back trigger, brightness
+// (when trigger is none) and multi_intensity (when present).
+type locateRestoreState struct {
+	Trigger        string
+	Brightness     string
+	MultiIntensity string
+}
+
+var (
+	locateNamePattern      = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,64}$`)
+	locateBriPattern       = regexp.MustCompile(`^[0-9]{1,5}$`)
+	locateIntensityPattern = regexp.MustCompile(`^[0-9]+( [0-9]+)*$`)
+)
+
+// locateRestores remembers the LED state each device had before "Find this device" replaced
 // it with timer, so Stop can put it back without a second read. In memory only: the device
-// itself restores the trigger after locateSeconds.
+// itself restores the state after locateSeconds.
 var locateRestores = struct {
 	sync.Mutex
-	byDevice map[string]string
-}{byDevice: map[string]string{}}
+	byDevice map[string]locateRestoreState
+}{byDevice: map[string]locateRestoreState{}}
 
 var locateStartOperation = operation{
 	Name: "locate_led_start", Label: "Blink the status light", Class: operationWrite, Roles: rolesOperate,
 	Timeout: 15 * time.Second, OutputLimit: 1024, Audit: auditTransactional,
 	command: `read -r p && l=$(printf '%s' "$p" | jsonfilter -e '@.led' 2>/dev/null) && ` +
 		`case "$l" in ""|*[!A-Za-z0-9_.:-]*) exit 2 ;; esac; d="/sys/class/leds/$l"; [ -d "$d" ] || exit 2; ` +
-		`cur=$(sed -n 's/.*\[\(.*\)\].*/\1/p' "$d/trigger" 2>/dev/null); echo "previous=${cur:-none}"; ` +
+		`cur=$(sed -n 's/.*\[\(.*\)\].*/\1/p' "$d/trigger" 2>/dev/null); cur=${cur:-none}; ` +
+		`bri=$(tr -cd '0-9' < "$d/brightness" 2>/dev/null); ` +
+		`mi=""; [ -f "$d/multi_intensity" ] && mi=$(tr -cd '0-9 ' < "$d/multi_intensity" 2>/dev/null | sed 's/^ *//;s/ *$//;s/  */ /g'); ` +
+		`echo "previous=$cur"; [ -n "$bri" ] && echo "brightness=$bri"; [ -n "$mi" ] && echo "multi_intensity=$mi"; ` +
 		`echo timer > "$d/trigger" && echo 200 > "$d/delay_on" && echo 200 > "$d/delay_off" && ` +
-		`{ [ -n "$cur" ] && (sleep ` + strconv.Itoa(locateSeconds) + `; echo "$cur" > "$d/trigger") >/dev/null 2>&1 & } ; true`,
+		`{ (sleep ` + strconv.Itoa(locateSeconds) + `; echo "$cur" > "$d/trigger"; if [ "$cur" = "none" ]; then [ -n "$mi" ] && [ -f "$d/multi_intensity" ] && echo "$mi" > "$d/multi_intensity"; [ -n "$bri" ] && echo "$bri" > "$d/brightness"; fi) >/dev/null 2>&1 & } ; true`,
 }
 
-// stopLocateOperation restores one known trigger. The name is checked twice: in Go and in
-// the fixed case pattern.
+// stopLocateOperation restores one known trigger, plus multi_intensity (if present) and
+// brightness when the trigger is none. Every field is checked in Go and in the shell case.
 var stopLocateOperation = operation{
 	Name: "locate_led_stop", Label: "Restore the status light", Class: operationWrite, Roles: rolesOperate,
 	Timeout: 10 * time.Second, OutputLimit: 1024, Audit: auditTransactional,
 	command: `read -r p && l=$(printf '%s' "$p" | jsonfilter -e '@.led' 2>/dev/null) && ` +
 		`t=$(printf '%s' "$p" | jsonfilter -e '@.trigger' 2>/dev/null) && ` +
-		`case "$l$t" in ""|*[!A-Za-z0-9_.:-]*) exit 2 ;; esac; ` +
-		`d="/sys/class/leds/$l"; [ -n "$t" ] && echo "$t" > "$d/trigger" && echo restored`,
+		`bri=$(printf '%s' "$p" | jsonfilter -e '@.brightness' 2>/dev/null); ` +
+		`mi=$(printf '%s' "$p" | jsonfilter -e '@.multi_intensity' 2>/dev/null); ` +
+		`case "$l" in ""|*[!A-Za-z0-9_.:-]*) exit 2 ;; esac; ` +
+		`case "$t" in ""|*[!A-Za-z0-9_.:-]*) exit 2 ;; esac; ` +
+		`case "$bri" in *[!0-9]*) exit 2 ;; esac; ` +
+		`case "$mi" in *[!0-9\ ]*) exit 2 ;; esac; ` +
+		`d="/sys/class/leds/$l"; [ -d "$d" ] || exit 2; ` +
+		`echo "$t" > "$d/trigger" && ` +
+		`{ if [ "$t" = "none" ]; then { [ -z "$mi" ] || [ ! -f "$d/multi_intensity" ] || echo "$mi" > "$d/multi_intensity"; } && { [ -z "$bri" ] || echo "$bri" > "$d/brightness"; }; fi; } && echo restored`,
 }
 
 // deviceCapabilitiesHandler exposes what the stored facts let this device do, so the Tools
@@ -219,8 +244,14 @@ func (a *app) locateDevice(w http.ResponseWriter, r *http.Request) {
 		locateRestores.Lock()
 		prev := locateRestores.byDevice[deviceID]
 		locateRestores.Unlock()
-		if prev == "" {
+		if prev.Trigger == "" {
 			writeError(w, http.StatusConflict, "the 30 second timer already restored the light")
+			return
+		}
+		if !locateNamePattern.MatchString(caps.LocateLED) || !locateNamePattern.MatchString(prev.Trigger) ||
+			(prev.Brightness != "" && !locateBriPattern.MatchString(prev.Brightness)) ||
+			(prev.MultiIntensity != "" && !locateIntensityPattern.MatchString(prev.MultiIntensity)) {
+			writeError(w, http.StatusConflict, "stored status light state is not valid")
 			return
 		}
 		release, busy, err := claimDirectOp(r.Context(), a.db, deviceID, "locate")
@@ -250,7 +281,14 @@ func (a *app) locateDevice(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer session.Close()
-		res := session.runWrite(stopLocateOperation, map[string]string{"led": caps.LocateLED, "trigger": prev})
+		payload := map[string]string{"led": caps.LocateLED, "trigger": prev.Trigger}
+		if prev.Brightness != "" {
+			payload["brightness"] = prev.Brightness
+		}
+		if prev.MultiIntensity != "" {
+			payload["multi_intensity"] = prev.MultiIntensity
+		}
+		res := session.runWrite(stopLocateOperation, payload)
 		if res.Status != "ok" {
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "could not stop the status light"})
 			return
@@ -293,8 +331,8 @@ func (a *app) locateDevice(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "could not blink the status light"})
 		return
 	}
-	prev := parseLocatePrevious(res.Output)
-	if prev != "" && prev != "none" {
+	prev := parseLocateRestore(res.Output)
+	if prev.Trigger != "" {
 		locateRestores.Lock()
 		locateRestores.byDevice[deviceID] = prev
 		locateRestores.Unlock()
@@ -302,12 +340,19 @@ func (a *app) locateDevice(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"led": caps.LocateLED, "seconds": locateSeconds})
 }
 
-// parseLocatePrevious reads the trigger name printed by the start operation.
-func parseLocatePrevious(out string) string {
+// parseLocateRestore reads trigger, brightness and multi_intensity printed by locateStartOperation.
+// Every value is validated against its fixed pattern; invalid values are dropped.
+func parseLocateRestore(out string) locateRestoreState {
+	var st locateRestoreState
 	for _, line := range strings.Split(out, "\n") {
-		if v, ok := strings.CutPrefix(strings.TrimSpace(line), "previous="); ok {
-			return v
+		line = strings.TrimSpace(line)
+		if v, ok := strings.CutPrefix(line, "previous="); ok && locateNamePattern.MatchString(v) {
+			st.Trigger = v
+		} else if v, ok := strings.CutPrefix(line, "brightness="); ok && locateBriPattern.MatchString(v) {
+			st.Brightness = v
+		} else if v, ok := strings.CutPrefix(line, "multi_intensity="); ok && len(v) <= 64 && locateIntensityPattern.MatchString(v) {
+			st.MultiIntensity = v
 		}
 	}
-	return ""
+	return st
 }
