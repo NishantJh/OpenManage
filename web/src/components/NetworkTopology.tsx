@@ -630,6 +630,7 @@ export default function NetworkTopologyPage({
               devices={devices}
               switches={switches}
               links={storeLinks}
+              topologyLinks={links}
               usage={usage}
               clients={clients}
               foreignName={apOnly ? "Your router" : undefined}
@@ -638,6 +639,7 @@ export default function NetworkTopologyPage({
               loading={loading}
               onRefresh={() => void load(true)}
               canEdit={isAdmin}
+              simple={simple}
               onLinksChanged={refreshLinks}
             />
           )}
@@ -651,6 +653,7 @@ export default function NetworkTopologyPage({
               connectionLinks={storeLinks}
               hasLinkFeed={hasLinkFeed}
               canEdit={isAdmin}
+              simple={simple}
               apOnly={apOnly}
               routerKind={routerKind}
               focusRequest={focusRequest}
