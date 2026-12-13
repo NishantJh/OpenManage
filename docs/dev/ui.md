@@ -92,7 +92,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Device | `/devices/:id` | Overview, Settings, Backups, Firmware (`updates`). Status and Tools are hidden in Simple |
 | Map | `/floor-plan` | Floor plan (default) and Network picture (`?tab=picture`, Topology & Infrastructure). Floors shown inside Floor plan |
 | Usage | `/usage` | One page |
-| Wi-Fi & mesh | `/wifi` | Networks, Clients, Roaming, Channels, Wi-Fi users (RADIUS, administrators) |
+| Wi-Fi & mesh | `/wifi` | Networks, Mesh & extend (`?tab=mesh`), Clients (**Why?** opens the device detail drawer: Signal, Roams, Data, Why & health), Roaming, Channels, Wi-Fi users (RADIUS, administrators) |
 | Guest Wi-Fi | `/guest-wifi` | One page |
 | Internet | `/internet` | Connection (default), Dual WAN (`?tab=dual-wan`: Simple card, Expert lists; asks before installing mwan3), Speed & smart queue (`?tab=sqm`), Dynamic DNS (`?tab=ddns`), IPv6 (`?tab=ipv6`, Expert) |
 | Local network | `/local-network` | Addresses (default, inner segmented control), DHCP and DNS (`?tab=dhcp`), Segments (`?tab=segments`, VLAN plan) |

@@ -16,7 +16,7 @@ const (
 	fitFull    = "full"    // 6+ readings with and without walls: P0, n and K
 
 	fitNMin = 1.8
-	fitNMax = 3.5
+	fitNMax = 2.8 // walls are explicit (ITU-R P.1238 / COST 231 multi-wall: n stays near 2.0-2.8)
 	fitKMin = 0.5
 	fitKMax = 2.0
 )

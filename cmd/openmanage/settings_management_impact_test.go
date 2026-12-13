@@ -162,6 +162,23 @@ func TestNetworkSectionGuard(t *testing.T) {
 	}
 }
 
+func TestDeleteNetworkAfterZoneEditInSameBatch(t *testing.T) {
+	cfg := impactFixture("router")
+	cfg["network.wan2"], cfg["network.wan2.proto"] = "interface", "dhcp"
+	cfg["firewall.zw"], cfg["firewall.zw.name"], cfg["firewall.zw.network"] = "zone", "wan", "wan wan2"
+	delNet := configBatchItem{Op: "delete_section", Config: "network", Section: "wan2", SectionType: "interface"}
+	zone := edit("firewall", "zw", "zone", "network", "wan")
+	if got := managementImpact(cfg, []configBatchItem{delNet}, "192.168.2.1", nil); !strings.Contains(got.Refuse, "still used by") {
+		t.Fatalf("delete alone must refuse: %q", got.Refuse)
+	}
+	if got := managementImpact(cfg, []configBatchItem{zone, delNet}, "192.168.2.1", nil); got.Refuse != "" {
+		t.Fatalf("zone edit first must allow the delete: %q", got.Refuse)
+	}
+	if got := managementImpact(cfg, []configBatchItem{delNet, zone}, "192.168.2.1", nil); !strings.Contains(got.Refuse, "still used by") {
+		t.Fatalf("delete before zone edit must refuse: %q", got.Refuse)
+	}
+}
+
 func TestFirewallZoneGuard(t *testing.T) {
 	cfg := impactFixture("router")
 	cfg["network.guest"], cfg["network.guest.proto"] = "interface", "none"
