@@ -4,7 +4,15 @@ import { apiJSON } from "../../api";
 import { useNetworkState } from "../../networkState";
 import { startPoll } from "../../useApi";
 import { useUIPrefsContext } from "../../useUIPrefs";
-import type { Device, NetworkPlan, VlanAPApplyRun, VlanApplyRun, VlanSSIDRun } from "../../types";
+import type {
+  Device,
+  GuestWifiGroup,
+  GuestWifiGroups,
+  NetworkPlan,
+  VlanAPApplyRun,
+  VlanApplyRun,
+  VlanSSIDRun,
+} from "../../types";
 import ConfigDiff from "../ConfigDiff";
 import {
   Button,
@@ -32,16 +40,28 @@ import {
 // Simple-mode 7-step guided wizard for VLANs phase 1: plain words, one step at a time,
 // store-backed plan preview, Horaco switch recipe marked untested, Safety Rule 3 router
 // apply (with V6 opt-in access ports), one AP at a time, and V5b/V7 SSID mapping.
-export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
+export default function VlanWizard({
+  isAdmin,
+  initialPreset = "guest",
+  initialMoveSsid = "",
+  onComplete,
+}: {
+  isAdmin: boolean;
+  initialPreset?: string;
+  initialMoveSsid?: string;
+  onComplete?: () => void;
+}) {
   // The Path test page is Expert only; say so instead of leaving a Simple user to hunt for it.
-  const expertNote = useUIPrefsContext().simple
-    ? " Path test is in Expert mode: switch to Expert to open it."
-    : "";
+  const simpleMode = useUIPrefsContext().simple;
+  const expertNote = simpleMode ? " Path test is in Expert mode: switch to Expert to open it." : "";
   const devices: Device[] = useNetworkState().state?.devices ?? [];
   const apDevices = devices.filter((d) => d.role === "access_point");
 
   const [step, setStep] = useState(1);
-  const [preset, setPreset] = useState("guest");
+  const [preset, setPreset] = useState(initialPreset);
+  const [existingGuests, setExistingGuests] = useState<GuestWifiGroup[]>([]);
+  const [reuseExistingGuest, setReuseExistingGuest] = useState(true);
+  const [selectedExistingSsid, setSelectedExistingSsid] = useState(initialMoveSsid);
   const [name, setName] = useState("");
   const [vlanID, setVLANID] = useState("");
   const [subnet, setSubnet] = useState("");
@@ -66,7 +86,8 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
 
   const [ssidTargetKind, setSSIDTargetKind] = useState<"ap" | "router">("ap");
   const [ssidSourceAP, setSSIDSourceAP] = useState("");
-  const [ssidMode, setSSIDMode] = useState<"new" | "move">("new");
+  const [ssidMode, setSSIDMode] = useState<"new" | "move">(initialMoveSsid ? "move" : "new");
+  const [existingSsid, setExistingSsid] = useState(initialMoveSsid);
   const [existingSection, setExistingSection] = useState("");
   const [ssid, setSSID] = useState("");
   const [passphrase, setPassphrase] = useState("");
@@ -85,6 +106,26 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
     },
     [],
   );
+
+  // Detect any existing Guest Wi-Fi sharing the home LAN so the Guest VLAN flow can offer to
+  // move that exact Wi-Fi name onto the new VLAN without changing its password.
+  useEffect(() => {
+    if (!isAdmin) return;
+    let active = true;
+    void apiJSON<GuestWifiGroups>("/api/guest-wifi", "GET")
+      .then((res) => {
+        if (!active) return;
+        const onLan = (res.groups ?? []).filter((g) => !g.disabled && g.network === "lan");
+        setExistingGuests(onLan);
+        if (!initialMoveSsid && onLan.length > 0) {
+          setSelectedExistingSsid((prev) => prev || onLan[0].ssid);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, initialMoveSsid]);
 
   if (!isAdmin) {
     return (
@@ -132,6 +173,11 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
         "Could not build the plan",
       );
       setPlan(built);
+      if (preset === "guest" && reuseExistingGuest && selectedExistingSsid) {
+        setSSIDMode("move");
+        setExistingSsid(selectedExistingSsid);
+        setExistingSection("");
+      }
       setStep(2);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not build the plan");
@@ -269,6 +315,7 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
       routerApplyID: routerApply ? String(routerApply.id) : "",
       mode: ssidMode,
       existingSection,
+      existingSsid,
       ssid,
       passphrase,
       acknowledgeReconnect: ssidAck,
@@ -395,6 +442,32 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
             ]}
           />
           <p className="muted">{presetPlainDescription(preset)}</p>
+          {preset === "guest" && existingGuests.length > 0 && (
+            <Callout tone="info" title="Existing guest Wi-Fi detected">
+              <div className="ui-stack">
+                <Checkbox
+                  checked={reuseExistingGuest}
+                  onChange={setReuseExistingGuest}
+                  label={
+                    existingGuests.length === 1
+                      ? `Move existing "${existingGuests[0].ssid}" onto this separate guest VLAN (keeps the same Wi-Fi name and password)`
+                      : "Move an existing guest Wi-Fi onto this separate guest VLAN (keeps the same Wi-Fi name and password)"
+                  }
+                />
+                {reuseExistingGuest && existingGuests.length > 1 && (
+                  <Select
+                    label="Guest Wi-Fi to move"
+                    value={selectedExistingSsid}
+                    onChange={setSelectedExistingSsid}
+                    options={existingGuests.map((g) => ({
+                      value: g.ssid,
+                      label: `${g.ssid} (${g.devices.length} ${g.devices.length === 1 ? "device" : "devices"})`,
+                    }))}
+                  />
+                )}
+              </div>
+            </Callout>
+          )}
           {preset === "custom" && (
             <div className="ui-controls-row">
               <Field
@@ -715,7 +788,16 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
             <Button variant="secondary" onClick={() => setStep(4)}>
               Back
             </Button>
-            <Button variant="primary" disabled={!nextOK} onClick={() => setStep(6)}>
+            <Button
+              variant="primary"
+              disabled={!nextOK}
+              onClick={() => {
+                if (appliedAPs.length === 0) {
+                  setSSIDTargetKind("router");
+                }
+                setStep(6);
+              }}
+            >
               Next: Wi-Fi name
             </Button>
           </div>
@@ -777,16 +859,51 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
               </Field>
             </div>
           ) : (
-            <Field
-              label="Existing Wi-Fi section name"
-              help="Keeps the existing Wi-Fi name and passphrase unchanged; connected clients reconnect cleanly."
-            >
-              <TextInput
-                value={existingSection}
-                placeholder="e.g. default_radio0"
-                onChange={setExistingSection}
-              />
-            </Field>
+            <div className="ui-stack">
+              {existingGuests.length > 0 && (
+                <Select
+                  label="Existing Wi-Fi network"
+                  value={existingSection ? "__custom__" : existingSsid}
+                  onChange={(v) => {
+                    if (v === "__custom__") {
+                      setExistingSsid("");
+                    } else {
+                      setExistingSsid(v);
+                      setExistingSection("");
+                    }
+                  }}
+                  options={[
+                    ...existingGuests.map((g) => ({
+                      value: g.ssid,
+                      label: `${g.ssid} (currently on ${g.network})`,
+                    })),
+                    ...(!simpleMode
+                      ? [{ value: "__custom__", label: "Other (enter UCI section name)" }]
+                      : []),
+                  ]}
+                />
+              )}
+              {(existingGuests.length === 0 || (!simpleMode && !existingSsid)) && (
+                <Field
+                  label={simpleMode ? "Existing Wi-Fi name (SSID)" : "Existing Wi-Fi section name"}
+                  help="Keeps the existing Wi-Fi name and passphrase unchanged; connected clients reconnect cleanly."
+                >
+                  <TextInput
+                    value={simpleMode ? existingSsid : existingSection}
+                    placeholder={simpleMode ? "e.g. Guest-Wifi" : "e.g. default_radio0"}
+                    onChange={(v) => {
+                      if (simpleMode) {
+                        setExistingSsid(v);
+                        setExistingSection("");
+                      } else {
+                        setExistingSection(v);
+                        setExistingSsid("");
+                      }
+                    }}
+                  />
+                </Field>
+              )}
+            </div>
           )}
           <Checkbox
             checked={ssidAck}
@@ -843,9 +960,16 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
             before the router step (it cannot run once the VLAN exists) and verify traffic before
             pressing Save on the switch.{expertNote}
           </Callout>
-          <Button variant="secondary" onClick={() => setStep(1)}>
-            Start another network
-          </Button>
+          <div className="ui-controls-row">
+            <Button variant="secondary" onClick={() => setStep(1)}>
+              Start another network
+            </Button>
+            {onComplete && (
+              <Button variant="primary" onClick={onComplete}>
+                Done
+              </Button>
+            )}
+          </div>
         </Card>
       )}
     </FlowShell>

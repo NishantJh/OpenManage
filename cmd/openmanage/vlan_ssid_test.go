@@ -185,3 +185,67 @@ func TestVLANSSIDRunStoredAndWiped(t *testing.T) {
 		t.Fatalf("list: %d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestVLANSSIDMoveBySSIDPlan(t *testing.T) {
+	cfg, err := parseUCIExport(`package wireless
+
+config wifi-device 'radio0'
+	option band '2g'
+
+config wifi-device 'radio1'
+	option band '5g'
+
+config wifi-iface 'om_guest_radio0'
+	option device 'radio0'
+	option mode 'ap'
+	option ssid 'Guest-Wifi'
+	option network 'lan'
+	option encryption 'psk2'
+
+config wifi-iface 'om_guest_radio1'
+	option device 'radio1'
+	option mode 'ap'
+	option ssid 'Guest-Wifi'
+	option network 'lan'
+	option encryption 'psk2'
+
+config wifi-iface 'default_radio0'
+	option device 'radio0'
+	option mode 'ap'
+	option ssid 'Home'
+	option network 'lan'
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if msg := checkVLANSSIDSafety(cfg, wifiPackageInfo{Variant: variantFull}, "move", "", "Guest-Wifi"); msg != "" {
+		t.Fatalf("unexpected safety error: %s", msg)
+	}
+	ssid, secs, ops, undo, changes, msg := vlanSSIDMoveBySSIDPlan(cfg, "guest", "Guest-Wifi")
+	if msg != "" {
+		t.Fatalf("unexpected move error: %s", msg)
+	}
+	if ssid != "Guest-Wifi" {
+		t.Fatalf("ssid=%q", ssid)
+	}
+	if secs != "om_guest_radio0,om_guest_radio1" {
+		t.Fatalf("secs=%q", secs)
+	}
+	if len(ops) != 2 || len(undo) != 2 || len(changes) != 2 {
+		t.Fatalf("expected 2 ops/undo/changes, got %d/%d/%d", len(ops), len(undo), len(changes))
+	}
+	for i, op := range ops {
+		if op.Option != "network" || op.Value != "guest" {
+			t.Fatalf("op[%d]=%#v", i, op)
+		}
+		if undo[i].Option != "network" || undo[i].Value != "lan" {
+			t.Fatalf("undo[%d]=%#v", i, undo[i])
+		}
+	}
+	if _, _, _, _, _, msg := vlanSSIDMoveBySSIDPlan(cfg, "lan", "Guest-Wifi"); !strings.Contains(msg, "already points to lan") {
+		t.Fatalf("expected already-points error, got %q", msg)
+	}
+	if _, _, _, _, _, msg := vlanSSIDMoveBySSIDPlan(cfg, "guest", "Missing"); msg == "" {
+		t.Fatal("expected error for missing SSID")
+	}
+}

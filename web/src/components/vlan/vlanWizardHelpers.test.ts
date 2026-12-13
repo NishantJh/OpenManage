@@ -95,6 +95,27 @@ describe("vlanWizardHelpers", () => {
         acknowledge_reconnect: true,
       },
     });
+
+    const moveBySsid = buildSsidPreviewPayload({
+      targetKind: "router",
+      apApplyID: "",
+      routerApplyID: "9",
+      mode: "move",
+      existingSection: "",
+      existingSsid: "Guest-Wifi",
+      ssid: "",
+      passphrase: "",
+      acknowledgeReconnect: true,
+    });
+    expect(moveBySsid).toEqual({
+      ok: true,
+      body: {
+        mode: "move",
+        router_apply_id: 9,
+        ssid: "Guest-Wifi",
+        acknowledge_reconnect: true,
+      },
+    });
   });
 
   it("gates wizard step progression on blockers and router apply", () => {

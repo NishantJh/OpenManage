@@ -79,6 +79,7 @@ export type SsidTargetInput = {
   routerApplyID: string;
   mode: "new" | "move";
   existingSection: string;
+  existingSsid?: string;
   ssid: string;
   passphrase: string;
   acknowledgeReconnect: boolean;
@@ -100,8 +101,10 @@ export function buildSsidPreviewPayload(
     body.router_apply_id = id;
   }
   if (input.mode === "move") {
-    if (!input.existingSection.trim()) {
-      return { ok: false, error: "Enter the existing Wi-Fi section name to move." };
+    const sec = input.existingSection.trim();
+    const moveSsid = (input.existingSsid ?? "").trim();
+    if (!sec && !moveSsid) {
+      return { ok: false, error: "Choose an existing Wi-Fi name or section to move." };
     }
     if (!input.acknowledgeReconnect) {
       return {
@@ -109,7 +112,11 @@ export function buildSsidPreviewPayload(
         error: "Tick the reconnect confirmation before moving an existing Wi-Fi name.",
       };
     }
-    body.existing_section = input.existingSection.trim();
+    if (sec) {
+      body.existing_section = sec;
+    } else {
+      body.ssid = moveSsid;
+    }
     body.acknowledge_reconnect = true;
     return { ok: true, body };
   }

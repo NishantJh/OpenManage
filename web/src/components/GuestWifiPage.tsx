@@ -1,12 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ShieldCheck, Wifi } from "lucide-react";
+import { apiJSON } from "../api";
+import { navigate } from "../nav";
 import { isApOnlyMode } from "../networkMode";
 import { useOptionalNetworkState } from "../networkState";
-import type { Device, NetworkState, Role } from "../types";
+import type { Device, GuestWifiGroup, GuestWifiGroups, NetworkState, Role } from "../types";
 import GuestWifiQR from "./GuestWifiQR";
 import RouterRequiredCard from "./RouterRequiredCard";
-import GuestVlanCheck from "./guest/GuestVlanCheck";
 import SharedGuestNetwork from "./guest/SharedGuestNetwork";
 import SettingsLink from "./SettingsLink";
+import { Button, Card } from "./ui";
+import VlanWizard from "./vlan/VlanWizard";
 
 export default function GuestWifiPage({
   devices,
@@ -22,16 +26,76 @@ export default function GuestWifiPage({
   networkState?: NetworkState | null;
 }) {
   const canWrite = role === "admin" || role === "operator";
+  const isAdmin = role === "admin";
   const netCtx = useOptionalNetworkState();
   const apOnly = isApOnlyMode(networkStateProp !== undefined ? networkStateProp : netCtx?.state);
   const [guestVersion, setGuestVersion] = useState(0);
+  const [guestGroups, setGuestGroups] = useState<GuestWifiGroup[]>([]);
+  const [setupMode, setSetupMode] = useState<"shared" | "vlan">("vlan");
+  const [showUpgradeVlan, setShowUpgradeVlan] = useState(false);
+
+  useEffect(() => {
+    if (!canWrite) return;
+    let active = true;
+    void apiJSON<GuestWifiGroups>("/api/guest-wifi", "GET")
+      .then((res) => {
+        if (active) setGuestGroups((res.groups ?? []).filter((g) => !g.disabled));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [canWrite, guestVersion]);
+
+  const activeLanGuest = guestGroups.find((g) => g.network === "lan");
+  const hasAnyGuest = guestGroups.length > 0;
+
   return (
     <div>
-      <SharedGuestNetwork
-        devices={devices}
-        role={role}
-        onChanged={() => setGuestVersion((v) => v + 1)}
-      />
+      {isAdmin && !apOnly && !hasAnyGuest && (
+        <section className="audit-section">
+          <Card
+            icon={<Wifi size={18} />}
+            tone="teal"
+            title="Create guest Wi-Fi"
+            subtitle="Choose whether guests get their own separate network (recommended) or share your home LAN."
+          >
+            <div className="ui-controls-row">
+              <Button
+                variant={setupMode === "vlan" ? "primary" : "secondary"}
+                icon={<ShieldCheck size={15} />}
+                onClick={() => setSetupMode("vlan")}
+              >
+                Separate guest network (VLAN — recommended)
+              </Button>
+              <Button
+                variant={setupMode === "shared" ? "primary" : "secondary"}
+                icon={<Wifi size={15} />}
+                onClick={() => setSetupMode("shared")}
+              >
+                Quick shared guest Wi-Fi (same LAN)
+              </Button>
+            </div>
+          </Card>
+        </section>
+      )}
+
+      {isAdmin && !apOnly && !hasAnyGuest && setupMode === "vlan" ? (
+        <section className="audit-section">
+          <VlanWizard
+            isAdmin={isAdmin}
+            initialPreset="guest"
+            onComplete={() => setGuestVersion((v) => v + 1)}
+          />
+        </section>
+      ) : (
+        <SharedGuestNetwork
+          devices={devices}
+          role={role}
+          onChanged={() => setGuestVersion((v) => v + 1)}
+        />
+      )}
+
       {apOnly && (
         <RouterRequiredCard
           action="preview_guest_wizard"
@@ -41,6 +105,7 @@ export default function GuestWifiPage({
           onAddRouter={onAddRouter}
         />
       )}
+
       {canWrite ? (
         <section className="audit-section">
           <GuestWifiQR devices={devices} role={role} refreshKey={guestVersion} />
@@ -48,12 +113,49 @@ export default function GuestWifiPage({
       ) : (
         <div className="notice">Only administrators and operators can show the guest Wi-Fi QR.</div>
       )}
-      {role === "admin" && !apOnly && (
+
+      {isAdmin && !apOnly && activeLanGuest && (
         <section className="audit-section">
-          <GuestVlanCheck />
+          {showUpgradeVlan ? (
+            <VlanWizard
+              isAdmin={isAdmin}
+              initialPreset="guest"
+              initialMoveSsid={activeLanGuest.ssid}
+              onComplete={() => {
+                setShowUpgradeVlan(false);
+                setGuestVersion((v) => v + 1);
+              }}
+            />
+          ) : (
+            <Card
+              icon={<ShieldCheck size={18} />}
+              title={`Separate "${activeLanGuest.ssid}" onto a guest VLAN`}
+              tone="green"
+              subtitle={`"${activeLanGuest.ssid}" currently shares your home LAN. Move it onto its own isolated guest VLAN without changing its Wi-Fi name or password.`}
+            >
+              <div className="ui-controls-row">
+                <Button
+                  variant="primary"
+                  icon={<ShieldCheck size={15} />}
+                  onClick={() => setShowUpgradeVlan(true)}
+                >
+                  Move {activeLanGuest.ssid} to a guest VLAN
+                </Button>
+                {!simple && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => navigate("/local-network?tab=segments")}
+                  >
+                    Open all VLAN segments
+                  </Button>
+                )}
+              </div>
+            </Card>
+          )}
         </section>
       )}
-      {role === "admin" && (
+
+      {isAdmin && (
         <SettingsLink tab="notifications">
           Device alerts and the chat destinations for guest QR codes
         </SettingsLink>
