@@ -395,25 +395,30 @@ export default function VlanWizard({ isAdmin }: { isAdmin: boolean }) {
             ]}
           />
           <p className="muted">{presetPlainDescription(preset)}</p>
-          <div className="ui-controls-row">
-            <Field label="Name (optional)">
-              <TextInput value={name} maxLength={12} placeholder="guest" onChange={setName} />
-            </Field>
-            <Field label="VLAN number (optional)">
-              <TextInput
-                value={vlanID}
-                placeholder="automatic"
-                onChange={(v) => setVLANID(v.replace(/\D/g, "").slice(0, 4))}
-              />
-            </Field>
-            <Field label="Address range (optional)">
-              <TextInput
-                value={subnet}
-                placeholder="automatic, e.g. 192.168.20.0/24"
-                onChange={setSubnet}
-              />
-            </Field>
-          </div>
+          {preset === "custom" && (
+            <div className="ui-controls-row">
+              <Field
+                label="Interface ID (optional)"
+                help="Up to 12 lowercase letters, digits, or _."
+              >
+                <TextInput value={name} maxLength={12} placeholder="guest" onChange={setName} />
+              </Field>
+              <Field label="VLAN number (optional)">
+                <TextInput
+                  value={vlanID}
+                  placeholder="automatic"
+                  onChange={(v) => setVLANID(v.replace(/\D/g, "").slice(0, 4))}
+                />
+              </Field>
+              <Field label="Address range (optional)">
+                <TextInput
+                  value={subnet}
+                  placeholder="automatic, e.g. 192.168.20.0/24"
+                  onChange={setSubnet}
+                />
+              </Field>
+            </div>
+          )}
           {(preset === "iot" || preset === "custom") && (
             <Field label="Home Assistant IP (optional)">
               <TextInput

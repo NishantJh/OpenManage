@@ -6,10 +6,19 @@ import {
   canAdvanceWizardStep,
   hasBlockingFinding,
   presetPlainDescription,
+  sanitizeVlanInterfaceName,
 } from "./vlanWizardHelpers";
 import type { NetworkPlan } from "../../types";
 
 describe("vlanWizardHelpers", () => {
+  it("sanitizes human-typed network names into valid UCI interface IDs", () => {
+    expect(sanitizeVlanInterfaceName("Guest-Wifi")).toBe("guest_wifi");
+    expect(sanitizeVlanInterfaceName("  guest-wifi  ")).toBe("guest_wifi");
+    expect(sanitizeVlanInterfaceName("lan")).toBe("");
+    expect(sanitizeVlanInterfaceName("wan")).toBe("");
+    expect(sanitizeVlanInterfaceName("123-iot")).toBe("iot");
+  });
+
   it("defines 7 plain-word wizard steps", () => {
     expect(WIZARD_STEPS).toHaveLength(7);
     for (const s of WIZARD_STEPS) {

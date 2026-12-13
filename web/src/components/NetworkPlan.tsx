@@ -1,4 +1,5 @@
 import ReserveAddress from "./ReserveAddress";
+import { sanitizeVlanInterfaceName } from "./vlan/vlanWizardHelpers";
 import { useEffect, useRef, useState } from "react";
 import { isApOnlyMode } from "../networkMode";
 import { useOptionalNetworkState } from "../networkState";
@@ -254,7 +255,8 @@ export default function NetworkPlan({
     setUndoAck(false);
     setApplyNotice("");
     const body: Record<string, unknown> = { preset };
-    if (name.trim()) body.name = name.trim();
+    const cleanName = sanitizeVlanInterfaceName(name);
+    if (cleanName) body.name = cleanName;
     if (vlanID.trim()) body.vlan_id = Number(vlanID.trim());
     if (subnet.trim()) body.subnet = subnet.trim();
     if (homeAssistantIP.trim()) body.home_assistant_ip = homeAssistantIP.trim();
@@ -694,7 +696,10 @@ export default function NetworkPlan({
           />
           <p className="muted">{presets.find((p) => p.key === preset)?.description}</p>
           <div className="ui-controls-row">
-            <Field label="Name (optional)" help="Up to 12 characters.">
+            <Field
+              label="Interface ID (optional)"
+              help="1–12 lowercase letters, digits or _ (e.g. guest). Hyphens and capitals are auto-converted."
+            >
               <TextInput value={name} maxLength={12} placeholder="guest" onChange={setName} />
             </Field>
             <Field label="VLAN id (optional)" help="Leave empty for a suggested ID.">

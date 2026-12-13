@@ -31,9 +31,29 @@ export function hasBlockingFinding(plan: NetworkPlan | null): boolean {
   return plan.findings.some((f) => f.severity === "blocker");
 }
 
+const RESERVED_VLAN_NAMES = new Set(["lan", "wan", "loopback"]);
+
+// sanitizeVlanInterfaceName converts a human-typed network name (e.g. "Guest-Wifi") into a valid
+// OpenWrt UCI interface identifier (1-12 lowercase letters, digits, or underscores, starting with
+// a letter, not lan/wan/loopback). Returns "" when nothing valid can be formed so the server
+// picks its default.
+export function sanitizeVlanInterfaceName(raw: string): string {
+  let s = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, "_")
+    .replace(/^[^a-z]+/, "")
+    .replace(/_+$/, "")
+    .slice(0, 12)
+    .replace(/_+$/, "");
+  if (!s || RESERVED_VLAN_NAMES.has(s)) return "";
+  return s;
+}
+
 export function buildPlanPayload(form: VlanWizardForm): Record<string, unknown> {
   const body: Record<string, unknown> = { preset: form.preset };
-  if (form.name.trim()) body.name = form.name.trim();
+  const cleanName = sanitizeVlanInterfaceName(form.name);
+  if (cleanName) body.name = cleanName;
   if (form.vlanID.trim()) body.vlan_id = Number(form.vlanID.trim());
   if (form.subnet.trim()) body.subnet = form.subnet.trim();
   if (form.homeAssistantIP.trim()) body.home_assistant_ip = form.homeAssistantIP.trim();
