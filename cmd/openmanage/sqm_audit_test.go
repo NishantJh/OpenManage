@@ -59,7 +59,6 @@ type fakeNightAuditOps struct {
 	measures    []speedTestResult
 	measureErrs []error
 	mIdx        int
-	restored    bool
 	lastDown    int
 	lastUp      int
 }
