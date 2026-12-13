@@ -550,7 +550,7 @@ func (a *app) botGuestCandidates(ctx context.Context, wantKey bool) ([]botGuestC
 		aps := guestAccessPoints(cfg, d.id, a.guestLabelsFor(ctx, d.id))
 		seen := map[string]bool{}
 		if wantKey {
-			for _, n := range guestPassNetworks(cfg, a.guestLabelsFor(ctx, d.id)) {
+			for _, n := range guestPassNetworks(cfg, d.id, a.guestLabelsFor(ctx, d.id)) {
 				if !n.Available || !n.Enabled || seen[n.Network] {
 					continue
 				}

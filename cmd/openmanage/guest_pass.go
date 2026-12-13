@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"sort"
 	"strings"
@@ -41,7 +42,13 @@ type guestPassPreview struct {
 	HostapdUtilsNote  string `json:"hostapd_utils_note,omitempty"`
 }
 
-const guestNeedsUtilsNote = "Guest passes need the small add-on hostapd-utils on this device. It is not installed. Install it first (Software, Extra packages); until then passes cannot be made."
+const guestHostapdUtilsPackage = "hostapd-utils"
+
+const guestNeedsUtilsNote = "Guest passes need the small add-on hostapd-utils installed on each device broadcasting the guest Wi-Fi."
+
+var opGuestHostapdUtilsInstall = packageOperation("guest_hostapd_utils_install", "Install hostapd-utils",
+	`(opkg update >/dev/null 2>&1; opkg install `+guestHostapdUtilsPackage+` 2>&1) || (apk update >/dev/null 2>&1; apk add `+guestHostapdUtilsPackage+` 2>&1)`,
+	packageInstallTTL)
 
 // guestUtilsNeeded reports whether the device's stored package list is known and lacks hostapd-utils.
 func guestUtilsNeeded(c deviceCapabilities) bool { return c.WpadKnown && !c.HostapdUtils }
@@ -52,9 +59,9 @@ func guestPassFile(network string) string { return "/etc/hostapd/om-" + network 
 
 // guestPassNetworks plans the switch for every guest access point in a configuration. A
 // shared guest network on lan carries its label fact, so it is listed here too.
-func guestPassNetworks(cfg uciConfig, labelled map[string]bool) []guestPassNetwork {
+func guestPassNetworks(cfg uciConfig, deviceID string, labelled map[string]bool) []guestPassNetwork {
 	out := []guestPassNetwork{}
-	for _, ap := range guestAccessPoints(cfg, "", labelled) {
+	for _, ap := range guestAccessPoints(cfg, deviceID, labelled) {
 		path := "wireless." + ap.Section
 		n := guestPassNetwork{Section: ap.Section, SSID: ap.SSID, Network: ap.Network, Changes: []guestPassChange{}}
 		enc, pmf, file := cfg[path+".encryption"], cfg[path+".ieee80211w"], cfg[path+".wpa_psk_file"]
@@ -125,7 +132,7 @@ func (a *app) guestPassPreviewHandler(w http.ResponseWriter, r *http.Request) {
 		out.Note = "No configuration snapshot is stored for this device yet. Capture one first."
 	} else {
 		out.CapturedAt = &captured
-		out.Networks = guestPassNetworks(cfg, a.guestLabelsFor(r.Context(), deviceID))
+		out.Networks = guestPassNetworks(cfg, deviceID, a.guestLabelsFor(r.Context(), deviceID))
 		if len(out.Networks) == 0 {
 			out.Note = "No guest network was found in the latest snapshot."
 		}
@@ -135,4 +142,59 @@ func (a *app) guestPassPreviewHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
+}
+
+// installGuestHostapdUtils serves POST /api/devices/{id}/guest-pass/install-utils.
+// Admin-only typed package install of hostapd-utils followed by a package list refresh.
+func (a *app) installGuestHostapdUtils(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "install_guest_hostapd_utils") || !requireOperationRoles(w, r, []operation{opGuestHostapdUtilsInstall}) {
+		return
+	}
+	deviceID := strings.ToLower(r.PathValue("id"))
+	if !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	target, err := a.loadDeviceTarget(r.Context(), deviceID)
+	if err != nil {
+		status, msg := targetError(err)
+		writeError(w, status, msg)
+		return
+	}
+	releaseOp, why, err := claimDirectOp(r.Context(), a.db, deviceID, "guest_hostapd_utils_install")
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not check the device")
+		return
+	}
+	if why != "" {
+		writeError(w, http.StatusConflict, why)
+		return
+	}
+	defer releaseOp()
+	user := currentUser(r)
+	if !a.recordToolRun(r.Context(), user.ID, deviceID, "guest_hostapd_utils_install", guestHostapdUtilsPackage, "started", "") {
+		writeError(w, http.StatusInternalServerError, "could not record the action in the audit log; nothing was run")
+		return
+	}
+	session, err := openDeviceSession(r.Context(), target, packageInstallTTL)
+	if err != nil {
+		_ = a.recordToolRun(r.Context(), user.ID, deviceID, "guest_hostapd_utils_install", guestHostapdUtilsPackage, "failed", "")
+		status, msg := targetError(err)
+		writeError(w, status, msg)
+		return
+	}
+	defer session.Close()
+	res := session.runWrite(opGuestHostapdUtilsInstall, nil)
+	if res.Status != "ok" {
+		_ = a.recordToolRun(r.Context(), user.ID, deviceID, "guest_hostapd_utils_install", guestHostapdUtilsPackage, "failed", "")
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "could not install hostapd-utils on " + target.Name + "; if a base package needs upgrading, update firmware first"})
+		return
+	}
+	if pkgRes := session.run(refreshPackagesOperation); pkgRes.Status == "ok" {
+		if pkgs := parseInstalledPackages(pkgRes.Output); pkgs != nil {
+			a.ingestPackageFacts(context.WithoutCancel(r.Context()), ingestSourceApply, deviceID, pkgs)
+		}
+	}
+	_ = a.recordToolRun(r.Context(), user.ID, deviceID, "guest_hostapd_utils_install", guestHostapdUtilsPackage, "success", "")
+	writeJSON(w, http.StatusOK, map[string]any{"installed": true, "package": guestHostapdUtilsPackage, "device_id": deviceID})
 }

@@ -338,7 +338,18 @@ export default function GuestWifiQR({
           title="Temporary guest passes"
           subtitle="Time-limited visitor keys for this guest network."
         >
-          {passDevice && <GuestPassPreview deviceID={passDevice} />}
+          {(keyDevices.length > 0 || passDevice) && (
+            <GuestPassPreview
+              devices={
+                keyDevices.length > 0
+                  ? keyDevices.map(([id, name]) => ({ id, name }))
+                  : passDevice
+                    ? [{ id: passDevice, name: "this device" }]
+                    : []
+              }
+              refreshKey={refreshKey}
+            />
+          )}
           {keyDevices.length > 0 && <GuestPassKeys devices={keyDevices} />}
         </Card>
       )}

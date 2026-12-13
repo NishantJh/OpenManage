@@ -319,6 +319,7 @@ var readOperationBucket = map[string]string{
 	"vlanPathEvidenceOperation":   "vlan_path_tests: the test result row",
 	"opGuestIfaceMap":             "not stored: interface names for one guest write; the write path stores the new config",
 	"opGuestHostapdCli":           "not stored: hostapd_cli present check before one guest write",
+	"opGuestHostapdUtilsInstall":  "device / package (refreshPackagesOperation + ingestPackageFacts after hostapd-utils install)",
 	"opTriageRouteDump":           "not stored: triage text shown once (allowed kind)",
 	"opTriagePing":                "not stored: triage text shown once (allowed kind)",
 	"meshScanOperation":           "OB6 dark: strongest neighbour AP per interface goes to the neighbour AP entity (wifi)",

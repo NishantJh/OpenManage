@@ -561,6 +561,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/devices/{id}/template/runs/{run}/release-backup", a.releaseTemplateBackup)
 	handle("GET /api/devices/{id}/guest-wifi", a.listGuestWifi)
 	handle("GET /api/devices/{id}/guest-pass", a.guestPassPreviewHandler)
+	handle("POST /api/devices/{id}/guest-pass/install-utils", a.installGuestHostapdUtils)
 	handle("GET /api/devices/{id}/guest-pass-keys", a.listGuestPassKeys)
 	handle("POST /api/devices/{id}/guest-pass-keys", a.createGuestPassKey)
 	handle("GET /api/devices/{id}/guest-pass-keys/{key}", a.getGuestPassKey)
