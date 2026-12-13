@@ -145,7 +145,7 @@ Every fact OpenManage learns goes into a bucket. Nothing is read and dropped. A 
 | Bucket | Holds | Owner table(s) | Fed by |
 | --- | --- | --- | --- |
 | Config | Full UCI per device | `config_snapshots` | Polls on change, backups, Refresh, applies, rollbacks, restores, flashes |
-| Facts | Model, board, release, MACs, radios, ports, packages, offload engines (`system / offload`, NO0) | `device_facts`, `device_records`, `device_port_counts` | Status poll, firmware inventory, installs, adopt |
+| Facts | Model, board, release, MACs, radios, ports, installed packages (`device / package` via Refresh `apk`/`opkg` read and firmware inventory), offload engines (`system / offload`, NO0) | `device_facts`, `device_records`, `device_port_counts` | Status poll, Refresh, firmware inventory, installs, adopt |
 | Status | Online, health, uptime, memory, storage (logs never stored) | `devices`, `monitoring_checks` | Status poll, health button |
 | Observations | Leases, neighbours, bridge FDB, port link state, routes | `addresses / *`, `device_observations` (**planned**) | Client poll, topology reads, VLAN reads |
 | Links | What plugs into what; per-hop medium, negotiated/backhaul speed (`speed_mbps`, null when unknown) and hop count from router (`topologyLinks`); port link changes and Wi-Fi backhaul rate changes of 25% or more (`port_link_events`, port `wifi_backhaul`, 30 days, 200 rows per device, written only when the rate changed). "I don't know" snoozes are `attention_dismissals` (7 days). | `network_links`, `network_link_evidence`, `wifi_signal_hourly`, `attention_dismissals` | Wiring, topology poll and resolver, port probe |

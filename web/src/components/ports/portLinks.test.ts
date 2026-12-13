@@ -35,7 +35,18 @@ describe("buildPortInfo", () => {
   });
   it("names a switch saved behind the port", () => {
     const m = buildPortInfo("r1", [dev([{ name: "lan1", up: true }])], [link({})], sw);
-    expect(portInfoFor(m, "lan1")?.behind).toEqual(["Hall switch"]);
+    expect(portInfoFor(m, "lan1")?.behind).toEqual(["Switch · Hall switch"]);
+  });
+  it("resolves WAN port speed for WAN tiles", async () => {
+    const { portInfoForRow } = await import("./PortGrid");
+    const d = {
+      ...dev([{ name: "lan1", up: true, speed_mbps: 1000 }]),
+      wan_ports: [{ name: "wan", kind: "ethernet", present: true, up: true, speed_mbps: 100 }],
+    } as unknown as NetworkDevice;
+    const m = buildPortInfo("r1", [d], [], []);
+    const pi = portInfoForRow({ name: "pppoe-wan", kind: "wan" } as never, m, "wan");
+    expect(pi?.up).toBe(true);
+    expect(pi?.speedMbps).toBe(100);
   });
   it("ignores clients and other devices' links", () => {
     const m = buildPortInfo(

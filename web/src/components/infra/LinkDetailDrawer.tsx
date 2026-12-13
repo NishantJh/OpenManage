@@ -64,10 +64,15 @@ export default function LinkDetailDrawer({
 
   const d = describeLink(target.linkFact, simple);
   const src = sourceBadge(target.connectionLink);
+  const isWifiBackhaul = target.linkFact.medium === "wifi_backhaul";
   const samePort = (evPort: string, want?: string) =>
     !want || evPort.toLowerCase() === want.toLowerCase();
   const matched = events
     .filter((ev) => {
+      if (isWifiBackhaul) {
+        return ev.device_id === target.deviceId && ev.port === "wifi_backhaul";
+      }
+      if (ev.port === "wifi_backhaul") return false;
       if (ev.device_id === target.deviceId) return samePort(ev.port, target.childPort);
       if (target.parentDeviceId && ev.device_id === target.parentDeviceId)
         return samePort(ev.port, target.parentPort);
