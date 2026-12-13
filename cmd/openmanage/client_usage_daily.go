@@ -158,6 +158,9 @@ func (a *app) loadClientUsageDaily(ctx context.Context, id string, days int, now
 // wifiClientUsageDaily handles GET /api/wifi-clients/{id}/usage?days=7|30.
 // Downsamples hourly rows to <= 30 UTC days server-side. Store-only read.
 func (a *app) wifiClientUsageDaily(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "get_client_usage") {
+		return
+	}
 	id := r.PathValue("id")
 	if !clientIDPattern.MatchString(id) {
 		writeError(w, http.StatusBadRequest, "invalid client ID")
