@@ -1486,6 +1486,7 @@
       "enabled": {},
       "interval_seconds": {},
       "roam_history_days": {},
+      "site_history_enabled": {},
       "snapshot_interval_seconds": {},
       "snapshots_enabled": {},
       "usage_tracking_enabled": {}
@@ -1523,6 +1524,11 @@
   "PUT /api/status/settings": {
     "fields": {
       "logs_for_operators": {}
+    }
+  },
+  "PUT /api/wifi-clients/{id}/sites/exclude": {
+    "fields": {
+      "excluded": {}
     }
   },
   "PUT /api/wifi/auto-channel": {
