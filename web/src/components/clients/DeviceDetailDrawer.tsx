@@ -22,11 +22,7 @@ import {
 import { useDiagnosis } from "./useDiagnosis";
 import DataTab from "./DataTab";
 import RoamsTab from "./RoamsTab";
-import {
-  buildSignalGeometry,
-  summarizeSignal,
-  type ClientSignalPoint,
-} from "./signalSeries";
+import { buildSignalGeometry, summarizeSignal, type ClientSignalPoint } from "./signalSeries";
 
 type DetailTab = "signal" | "roams" | "data" | "diagnosis";
 type SignalRange = "24h" | "7d";
@@ -127,13 +123,7 @@ function DiagnosisPanel({ d, onClose }: { d: ClientDiagnosis; onClose: () => voi
   );
 }
 
-function SignalTab({
-  clientId,
-  simple,
-}: {
-  clientId: string;
-  simple: boolean;
-}) {
+function SignalTab({ clientId, simple }: { clientId: string; simple: boolean }) {
   const [range, setRange] = useState<SignalRange>("24h");
   const [points, setPoints] = useState<ClientSignalPoint[]>([]);
   const [loading, setLoading] = useState(true);
@@ -178,7 +168,13 @@ function SignalTab({
   const summary = summarizeSignal(points, range);
   const geom = buildSignalGeometry(points, 320, 96);
   const tone =
-    summary.band === "good" ? "ok" : summary.band === "ok" ? "info" : summary.band === "weak" ? "warn" : "mute";
+    summary.band === "good"
+      ? "ok"
+      : summary.band === "ok"
+        ? "info"
+        : summary.band === "weak"
+          ? "warn"
+          : "mute";
 
   return (
     <div className="ui-stack">
@@ -203,10 +199,7 @@ function SignalTab({
       )}
       {loading && !error && <Skeleton rows={3} label="Loading signal history" />}
       {!loading && !error && summary.band === "none" && (
-        <EmptyState
-          tone="slate"
-          title="No signal readings yet for this device."
-        />
+        <EmptyState tone="slate" title="No signal readings yet for this device." />
       )}
       {!loading && !error && summary.band !== "none" && (
         <>

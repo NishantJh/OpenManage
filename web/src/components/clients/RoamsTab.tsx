@@ -43,13 +43,7 @@ function formatDwell(seconds: number): string {
   return rem > 0 ? `${hrs} h ${rem} m` : `${hrs} h`;
 }
 
-export default function RoamsTab({
-  clientId,
-  simple,
-}: {
-  clientId: string;
-  simple: boolean;
-}) {
+export default function RoamsTab({ clientId, simple }: { clientId: string; simple: boolean }) {
   const [data, setData] = useState<ClientRoamsResponse | null>(() => {
     const hit = roamsCache.get(clientId);
     return hit && Date.now() - hit.at < ROAMS_CACHE_TTL_MS ? hit.data : null;
@@ -144,7 +138,8 @@ export default function RoamsTab({
             {
               key: "move",
               label: "Move",
-              render: (r) => `${r.from_device_name || "Unknown"} → ${r.to_device_name || "Unknown"}`,
+              render: (r) =>
+                `${r.from_device_name || "Unknown"} → ${r.to_device_name || "Unknown"}`,
             },
             ...(!simple
               ? [

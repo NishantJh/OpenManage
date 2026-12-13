@@ -2,15 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../../api";
 import { navigate } from "../../nav";
-import {
-  Button,
-  Callout,
-  DataTable,
-  EmptyState,
-  Segmented,
-  Skeleton,
-  StatusPill,
-} from "../ui";
+import { Button, Callout, DataTable, EmptyState, Segmented, Skeleton, StatusPill } from "../ui";
 
 type UsageDay = {
   day: string;
@@ -150,15 +142,18 @@ export default function DataTab({
             </StatusPill>
             {data.peak_hour && (
               <span className="muted">
-                Peak hour: {new Date(data.peak_hour).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit" })} ({fmtBytes(data.peak_bytes)})
+                Peak hour:{" "}
+                {new Date(data.peak_hour).toLocaleString([], {
+                  month: "short",
+                  day: "numeric",
+                  hour: "2-digit",
+                })}{" "}
+                ({fmtBytes(data.peak_bytes)})
               </span>
             )}
           </div>
           {data.daily.length === 0 ? (
-            <EmptyState
-              tone="slate"
-              title={`No data usage recorded in the last ${days} days.`}
-            />
+            <EmptyState tone="slate" title={`No data usage recorded in the last ${days} days.`} />
           ) : (
             <DataTable
               rows={[...data.daily].reverse()}

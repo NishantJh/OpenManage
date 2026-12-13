@@ -31,10 +31,7 @@ export function signalBandOf(dbm: number | null): SignalBand {
   return "weak";
 }
 
-export function summarizeSignal(
-  points: ClientSignalPoint[],
-  range: "24h" | "7d",
-): SignalSummary {
+export function summarizeSignal(points: ClientSignalPoint[], range: "24h" | "7d"): SignalSummary {
   const valid = points.filter((p) => p.median_dbm != null);
   if (valid.length === 0) {
     return {
@@ -109,9 +106,7 @@ export function buildSignalGeometry(
   const loDbm = -95,
     hiDbm = -35;
   const xAt = (i: number) =>
-    valid.length === 1
-      ? width / 2
-      : pad + (i / (valid.length - 1)) * Math.max(1, width - pad * 2);
+    valid.length === 1 ? width / 2 : pad + (i / (valid.length - 1)) * Math.max(1, width - pad * 2);
   const yAt = (dbm: number) => {
     const clamped = Math.max(loDbm, Math.min(hiDbm, dbm));
     const t = (clamped - loDbm) / (hiDbm - loDbm);
