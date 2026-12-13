@@ -1,16 +1,14 @@
 import { useEffect, useState } from "react";
-import { Globe, Info } from "lucide-react";
+import { Info } from "lucide-react";
 import type { Device, Role } from "../../types";
 import { SECTION_HOME_EVENT, navigate } from "../../nav";
 import DeviceSettings from "../DeviceSettings";
-import { Button, Callout, Card, Tabs } from "../ui";
+import InternetBackupPage from "../InternetBackupPage";
+import { Button, Callout, Tabs } from "../ui";
 import RouterHubShell from "./RouterHubShell";
 
 const INTERNET_TABS = ["connection", "dual-wan", "sqm", "ddns", "ipv6"] as const;
 type InternetTab = (typeof INTERNET_TABS)[number];
-
-// Gate for Dual WAN UI (D4, docs/dev/design/dual-wan.md). Stays closed until D4 lands.
-const dualWanUnlocked = false;
 
 function readInternetTab(): InternetTab {
   const t = new URLSearchParams(window.location.search).get("tab") ?? "";
@@ -88,18 +86,14 @@ export default function InternetHub({
                 onAddRouter={onAddRouter}
               />
             )}
-            {tab === "dual-wan" && !dualWanUnlocked && (
-              <Card
-                icon={<Globe size={16} />}
-                tone="blue"
-                title="Dual WAN — Coming soon"
-                subtitle="Automatic failover and load balancing across two internet connections."
-              >
-                <p className="muted">
-                  Second-WAN failover and load balancing via mwan3 will appear here once Dual WAN
-                  support is ready.
-                </p>
-              </Card>
+            {tab === "dual-wan" && (
+              <InternetBackupPage
+                devices={devices}
+                role={role}
+                simple={simple}
+                onAddRouter={onAddRouter}
+                onRefreshDevices={onRefreshDevices}
+              />
             )}
             {tab === "sqm" && (
               <DeviceSettings

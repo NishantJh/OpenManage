@@ -64,6 +64,7 @@ import SettingInput from "../settings/SettingInput";
 import SectionList from "../settings/SectionList";
 import SimpleNetworkCards from "../settings/SimpleNetworkCards";
 import OpenPortCard from "../settings/OpenPortCard";
+import DualWanCard from "../settings/DualWanCard";
 import DeviceSecretsCard from "./DeviceSecretsCard";
 import WireGuardToolCard from "./WireGuardToolCard";
 import SettingsPackageCard, {
@@ -977,7 +978,43 @@ export default function DeviceSettings({
           )}
         </div>
       )}
-      {schema && focus !== "port-forwarding" && (
+      {schema && focus === "internet-backup" && deviceId && settings && selectedDevice && (
+        <div className="internet-backup">
+          {!settings.packages.mwan3 ? (
+            <SettingsPackageCard
+              page="mwan3"
+              deviceId={deviceId}
+              deviceName={selectedDevice.name}
+              isAdmin={role === "admin"}
+              onInstalled={() => void refreshSettings(true)}
+            />
+          ) : (
+            <>
+              <DualWanCard settings={settings} role={role} busy={busy} onQueueOp={queueSectionOp} />
+              {!simple &&
+                allCatalogSections
+                  .filter((s) => s.package === "mwan3")
+                  .map((sec) => (
+                    <SectionList
+                      key={`${sec.package}.${sec.type}`}
+                      section={sec}
+                      settings={settings}
+                      simple={simple}
+                      role={role}
+                      busy={busy}
+                      sectionOps={sectionOps}
+                      onQueueOp={queueSectionOp}
+                      onRemoveQueuedOp={removeQueuedSectionOp}
+                    />
+                  ))}
+            </>
+          )}
+          {role === "admin" && (
+            <SettingsHistory history={history} busy={busy} onUndo={(id) => void undoBatch(id)} />
+          )}
+        </div>
+      )}
+      {schema && focus !== "port-forwarding" && focus !== "internet-backup" && (
         <div className={focus ? "ui-page-stack" : "settings-layout"}>
           {!focus && (
             <nav className="settings-menu" aria-label="Device settings sections">

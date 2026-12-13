@@ -2,7 +2,16 @@ import type { DeviceSettings, SettingField } from "../types";
 import { findWanSection } from "./SimpleNetworkCards";
 
 export type DeviceSettingsFocus =
-  "port-forwarding" | "wan" | "ddns" | "ipv6" | "sqm" | "dhcp" | "firewall" | "upnp" | "wireguard";
+  | "port-forwarding"
+  | "wan"
+  | "ddns"
+  | "ipv6"
+  | "sqm"
+  | "dhcp"
+  | "firewall"
+  | "upnp"
+  | "wireguard"
+  | "internet-backup";
 
 const FOCUS_PAGE: Record<DeviceSettingsFocus, string> = {
   "port-forwarding": "firewall",
@@ -14,6 +23,7 @@ const FOCUS_PAGE: Record<DeviceSettingsFocus, string> = {
   firewall: "firewall",
   upnp: "upnp",
   wireguard: "wireguard",
+  "internet-backup": "interfaces",
 };
 
 export function focusPageKey(focus: DeviceSettingsFocus): string {

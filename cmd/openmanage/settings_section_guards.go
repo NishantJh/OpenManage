@@ -39,6 +39,10 @@ func sectionGuardMessage(address string, items []configBatchItem) string {
 			if msg := redirectSectionGuard(address, vals); msg != "" {
 				return msg
 			}
+		case "mwan3/interface", "mwan3/member":
+			if msg := mwan3SectionGuard(it.SectionType, it.Section, vals); msg != "" {
+				return msg
+			}
 		}
 	}
 	return ""
@@ -222,4 +226,22 @@ func anyDefaultRoute(items []configBatchItem) bool {
 		}
 	}
 	return false
+}
+
+// mwan3NotInternet are networks that never carry an internet line. Putting one under mwan3
+// would policy-route the local network or the device's own loopback.
+var mwan3NotInternet = map[string]bool{"lan": true, "loopback": true, "guest": true}
+
+// mwan3SectionGuard refuses a connection or entry that names a local network as an internet
+// line (docs/dev/design/dual-wan.md). The router's own traffic is never policy-routed by
+// mwan3, so the management path is not touched by the other options.
+func mwan3SectionGuard(sectionType, section string, vals map[string]string) string {
+	name := strings.TrimSpace(section)
+	if sectionType == "member" {
+		name = strings.TrimSpace(vals["interface"])
+	}
+	if mwan3NotInternet[strings.ToLower(name)] {
+		return name + " is a local network, not an internet connection. Pick the network that goes to the internet, such as wan or wan2"
+	}
+	return ""
 }
