@@ -6,6 +6,7 @@ See the traffic per interface, per device and per Wi-Fi client. OpenManage colle
 
 - **Usage** in the sidebar.
 - To turn tracking on, open a device's page, go to the **Overview** tab and press **Turn on usage tracking** in the **Ports** card.
+- The **Ports** card shows cable link and speed for each port, and names a switch or device you saved on that port (Network → Topology). A port with link but no known device reads **Link up**.
 - For connections open right now, see the **Live connections** card on the same page. See [Live connections](live-connections.md).
 
 ## How to use it
