@@ -124,7 +124,7 @@ Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. 
 - Open: real-AP tests R1-R9, R1b, R9 rollback. Auto-package swap lab run (waits on L12). Quality QS2.
 - Planned: R7 Zigbee presence hints, usteer threshold changes (4c).
 - Fixed 2026-12-10: "Apply suggested value" sent extra fields, server rejected ("invalid tuning request"); UI now sends only setting, new_value, reason; demo mirrors strict check.
-- Built: device detail drawer on Wi-Fi Clients (Signal, Roams, Data tabs; lab run open; Sites not built). Disconnect (kick) a connected client from Wi-Fi Clients and device page. Lab run pending (needs the AX23 temp password); ban not tested.
+- Built: device detail drawer on Wi-Fi Clients (Signal, Roams, Data tabs; Sites opt-in tab built, lab run open). Disconnect (kick) a connected client from Wi-Fi Clients and device page. Lab run pending (needs the AX23 temp password); ban not tested.
 - Design: [design/wifi.md](docs/dev/design/wifi.md).
 
 ## 13. Bandwidth and usage

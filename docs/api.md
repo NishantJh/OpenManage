@@ -422,6 +422,9 @@ VLAN discovery and planning are read-only until an administrator applies a plan.
 - `GET /api/wifi-clients/{id}/signal?range=24h|7d`: hourly signal history from `wifi_signal_hourly`, at most 168 points `{hour, median_dbm, min_dbm, max_dbm, link_rate_mbps, retry_pct, samples}`. Store only, cached 60 seconds. Any role.
 - `GET /api/wifi-clients/{id}/roams`: the newest 50 roams inside `roam_history_days` with `roam_count`, `roams_per_day`, `ping_pong_count`, `drops`, `time_on_ap` and `excluded`. Store only. Any role.
 - `GET /api/wifi-clients/{id}/usage?days=7|30`: daily up and down bytes from the usage tables (at most 30 rows) with today, total and peak hour. `source` is `nlbwmon`, `wifi` or `none`. Store only. Admin or operator (same as `GET /api/usage/clients`).
+- `GET /api/wifi-clients/{id}/sites?days=1|7`: the client's top sites (main domain only) from the opt-in site history, with `enabled` and `excluded` flags. Empty and `enabled=false` while the setting is off. Admin or operator.
+- `PUT /api/wifi-clients/{id}/sites/exclude`: body `{excluded}`. Stops recording sites for one client and removes its rows when turned on. Admin.
+- `DELETE /api/usage/sites`: clears all stored site history. Admin.
 - `DELETE /api/wifi-clients`: deletes every tracked client, its last location and its history. Admin.
 - `GET /api/wifi-client-events`: association history (connect, roam, disconnect with RSSI), newest first.
 - `GET /api/wifi/room-stays?from=&to=&client=`: time spent per room and per device, with one client's timeline when `client` is set. Masked hints only. Any role.

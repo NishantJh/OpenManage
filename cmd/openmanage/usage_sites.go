@@ -192,6 +192,9 @@ type clientSitesResponse struct {
 // wifiClientSites handles GET /api/wifi-clients/{id}/sites?days=1|7.
 // Pure store-only read; side-effect free.
 func (a *app) wifiClientSites(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "get_client_usage") {
+		return
+	}
 	id := r.PathValue("id")
 	if !clientIDPattern.MatchString(id) {
 		writeError(w, http.StatusBadRequest, "invalid client ID")

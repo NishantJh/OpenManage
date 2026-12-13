@@ -485,6 +485,7 @@ const settings: T.MonitoringSettings = {
   digest_enabled: false,
   digest_weekday: 1,
   digest_hour: 9,
+  site_history_enabled: false,
   server_time: "Mon 9 Nov 09:00 UTC",
 };
 // Stress profile (?stress): 5 access points with 30-character names, many attention items, so

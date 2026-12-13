@@ -141,7 +141,7 @@ export default function SitesTab({
             variant="secondary"
             onClick={() => {
               onClose();
-              navigate("/preferences?tab=schedules");
+              navigate("/preferences?tab=general");
             }}
           >
             Open Settings
