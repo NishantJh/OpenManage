@@ -30,6 +30,7 @@ export default function PortForwardingPage({
     try {
       await apiJSON<Device>("/api/devices/" + id, "PATCH", { role: "router" }, "Could not save");
       await onRefreshDevices?.();
+      setPicked(id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save");
     } finally {

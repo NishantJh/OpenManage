@@ -2,6 +2,7 @@ import type {
   ConfigBatchItem,
   ConfigChangeBatchRecord,
   DeviceSettings,
+  PendingSectionOp,
   SettingField,
 } from "../types";
 import type { SubStepState } from "../components/ui";
@@ -350,24 +351,43 @@ const sectionNouns: Record<string, string> = {
   wireguard_wg0: "WireGuard peer",
 };
 
-export function sectionNoun(sectionType: string | undefined): string {
+const mwan3SectionNouns: Record<string, string> = {
+  interface: "internet connection",
+  member: "line entry",
+  policy: "way to use the lines",
+  rule: "rule",
+};
+
+export function sectionNoun(sectionType: string | undefined, config?: string): string {
   if (!sectionType) return "setting";
+  if (config === "mwan3" && mwan3SectionNouns[sectionType]) {
+    return mwan3SectionNouns[sectionType];
+  }
   if (sectionType.startsWith("wireguard_")) return "WireGuard peer";
   return sectionNouns[sectionType] ?? sectionType.replace(/[_-]/g, " ");
 }
 
 // The name a person gave a section, never its generated id.
 export function sectionDisplayName(
-  c: Pick<ConfigBatchItem, "values" | "old_values" | "section_type">,
+  c: Pick<ConfigBatchItem, "config" | "section" | "values" | "old_values" | "section_type">,
 ): string {
   const src = { ...(c.values ?? {}), ...(c.old_values ?? {}) };
-  const name = src.name ?? src.ssid ?? src.hostname ?? src.label ?? src.description ?? "";
+  const name =
+    src.name ??
+    src.ssid ??
+    src.hostname ??
+    src.label ??
+    src.description ??
+    (c.config === "mwan3" ? (c.section ?? "") : "");
   return /^cfg[0-9a-f]{6}$/i.test(name) ? "" : name;
 }
 
 // sectionTitle: "Edit firewall zone “wan”". A verb and a plain noun, no raw id or UCI type.
 export function sectionTitle(
-  c: Pick<ConfigBatchItem, "op" | "values" | "old_values" | "section_type" | "created_section">,
+  c: Pick<
+    ConfigBatchItem,
+    "op" | "config" | "section" | "values" | "old_values" | "section_type" | "created_section"
+  >,
   past = false,
 ): string {
   const verbs: Record<string, [string, string]> = {
@@ -377,7 +397,8 @@ export function sectionTitle(
     reorder: ["Reorder", "Reordered"],
   };
   const [now, done] = verbs[c.op ?? ""] ?? ["Change", "Changed"];
-  const noun = c.op === "reorder" ? sectionNoun(c.section_type) + "s" : sectionNoun(c.section_type);
+  const baseNoun = sectionNoun(c.section_type, c.config);
+  const noun = c.op === "reorder" ? baseNoun + "s" : baseNoun;
   const name = c.op === "reorder" ? "" : sectionDisplayName(c);
   return `${past ? done : now} ${noun}${name ? ` “${name}”` : ""}`;
 }
@@ -387,12 +408,62 @@ function optionName(key: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+const NUMERIC_OPTION_KEYS = new Set([
+  "metric",
+  "weight",
+  "reliability",
+  "count",
+  "timeout",
+  "interval",
+  "down",
+  "up",
+  "size",
+  "max_ttl",
+  "mtu",
+  "port",
+  "src_port",
+  "dest_port",
+  "vlan",
+  "priority",
+  "limit",
+  "channel",
+  "txpower",
+]);
+
 function plainOptionValue(key: string, value: string | undefined): string {
   if (value === undefined || value === "") return "(not set)";
-  const flag = key === "disabled" ? ["No", "Yes"] : ["Off", "On"];
-  if (value === "0") return flag[0];
-  if (value === "1") return flag[1];
+  if (!NUMERIC_OPTION_KEYS.has(key)) {
+    const flag = key === "disabled" ? ["No", "Yes"] : ["Off", "On"];
+    if (value === "0") return flag[0];
+    if (value === "1") return flag[1];
+  }
   return nice(value.replace(/\n/g, " ").replace(/,/g, " ").replace(/\s+/g, " ").trim());
+}
+
+// sectionOpCausesReconnect mirrors the server's clientsReconnect check so the reconnect
+// acknowledge tick is shown before the first Preview click instead of after a 400.
+export function sectionOpCausesReconnect(
+  op: Pick<PendingSectionOp, "op" | "config" | "section" | "section_type" | "values">,
+): boolean {
+  if (op.config === "network") {
+    if (op.section_type === "device") {
+      if (op.op === "add_section" && !(op.values?.ports ?? "").trim()) return false;
+      return true;
+    }
+    if (op.section_type === "interface") {
+      const sec = (op.section ?? "").toLowerCase();
+      if (sec.startsWith("wan")) return false;
+      if (op.op === "delete_section" || op.op === "add_section") return true;
+      const keys = Object.keys(op.values ?? {});
+      return keys.some((k) =>
+        ["ipaddr", "netmask", "device", "disabled", "proto", "mtu"].includes(k),
+      );
+    }
+  }
+  if (op.config === "wireless" && op.section_type === "wifi-iface") {
+    return true;
+  }
+  return false;
 }
 
 // changedOptions lists only the options an edit changes, as "Name: old → new". Untouched

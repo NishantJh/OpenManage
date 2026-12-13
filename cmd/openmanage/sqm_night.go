@@ -178,14 +178,19 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 		return fail("Could not pause smart queue: " + err.Error() + ".")
 	}
 	nightPause(ctx, sqmNightSettle)
-	// Two probes: one slow probe must not set the ceiling.
+	// Two probes: one slow probe must not set the ceiling, and a single surviving sample
+	// never auto-lowers the rate without explicit confirmation.
 	var base speedTestResult
 	var lastErr error
+	goodBase := 0
 	for i := 0; i < 2; i++ {
 		res, err := ops.Measure(ctx, true)
 		if err != nil {
 			lastErr = err
 			continue
+		}
+		if res.DownMbps > 0 {
+			goodBase++
 		}
 		if res.DownMbps > base.DownMbps {
 			base = res
@@ -240,6 +245,28 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 	}
 	win := out.Candidates[idx]
 	out.ChosenDown, out.ChosenUp = win.DownKbps, win.UpKbps
+	if keep && win.DownKbps < priorDown {
+		// Never auto-lower on a single baseline sample or below 50% of the prior rate;
+		// restore the old settings and ask the owner to confirm instead.
+		if goodBase < 2 {
+			if !restore() {
+				out.Status, out.Note = sqmNightRestoreFail, "Only one baseline speed test succeeded, so the lower rate was not kept automatically, and the old settings could not be restored: check smart queue on the device."
+				return out
+			}
+			out.Status = sqmNightSuggested
+			out.Note = "Only one baseline speed test succeeded, so the lower rate was not applied automatically. Your old settings are back until you confirm."
+			return out
+		}
+		if sqmRateBelowHalfUnshaped(win.DownKbps, priorDown) {
+			if !restore() {
+				out.Status, out.Note = sqmNightRestoreFail, "The tested rate is below half of your current rate, so it was not kept automatically, and the old settings could not be restored: check smart queue on the device."
+				return out
+			}
+			out.Status = sqmNightSuggested
+			out.Note = "The tested rate is below half of your current rate, so it was not applied automatically. Your old settings are back until you confirm."
+			return out
+		}
+	}
 	if !keep {
 		if !restore() {
 			out.Status, out.Note = sqmNightRestoreFail, "Could not put the old SQM settings back: check smart queue on the device."

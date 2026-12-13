@@ -24,7 +24,7 @@ const (
 	configNightBatchSetting = "sqm.night_batch"
 	configBatchBodyLimit    = 32 * 1024
 	configBatchMaxItems     = 64
-	configBatchMaxGroups    = 16
+	configBatchMaxGroups    = 32
 	configBatchMaxPackages  = 128
 	// The roaming profile writes several options on every radio of an access point in one
 	// batch, so its batches may be larger than the ones the settings editor accepts.

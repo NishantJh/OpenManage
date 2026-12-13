@@ -18,12 +18,14 @@ import {
   fullTime,
   useMediaQuery,
 } from "../ui";
+import { can } from "../../permissions";
 import { useDiagnosis } from "./useDiagnosis";
 import DataTab from "./DataTab";
 import RoamsTab from "./RoamsTab";
+import SitesTab from "./SitesTab";
 import { buildSignalGeometry, summarizeSignal, type ClientSignalPoint } from "./signalSeries";
 
-export type DetailTab = "signal" | "roams" | "data" | "diagnosis";
+export type DetailTab = "signal" | "roams" | "data" | "sites" | "diagnosis";
 type SignalRange = "24h" | "7d";
 
 const verdictTone: Record<string, "warn" | "info"> = { warning: "warn", note: "info" };
@@ -252,17 +254,23 @@ export default function DeviceDetailDrawer({
   clientId,
   label,
   simple = false,
+  isAdmin = false,
   initialTab = "signal",
   onClose,
 }: {
   clientId: string;
   label: string;
   simple?: boolean;
+  isAdmin?: boolean;
   initialTab?: DetailTab;
   onClose: () => void;
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
-  const [tab, setTab] = useState<DetailTab>(initialTab);
+  const canSeeSites = can("get_client_usage");
+  const canManageSites = isAdmin || can("update_monitoring_settings");
+  const [tab, setTab] = useState<DetailTab>(
+    initialTab === "sites" && !canSeeSites ? "signal" : initialTab,
+  );
   const { state, reload } = useDiagnosis(clientId, tab === "diagnosis");
 
   const body = (
@@ -275,12 +283,16 @@ export default function DeviceDetailDrawer({
           { value: "signal", label: "Signal" },
           { value: "roams", label: "Roams" },
           { value: "data", label: "Data" },
+          ...(canSeeSites ? [{ value: "sites" as const, label: "Sites" }] : []),
           { value: "diagnosis", label: "Why & health" },
         ]}
       />
       {tab === "signal" && <SignalTab clientId={clientId} simple={simple} />}
       {tab === "roams" && <RoamsTab clientId={clientId} simple={simple} />}
       {tab === "data" && <DataTab clientId={clientId} simple={simple} onClose={onClose} />}
+      {tab === "sites" && canSeeSites && (
+        <SitesTab clientId={clientId} isAdmin={canManageSites} onClose={onClose} />
+      )}
       {tab === "diagnosis" && (
         <>
           {state.phase === "loading" && <Skeleton rows={4} label="Diagnosing this device" />}

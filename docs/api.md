@@ -166,6 +166,8 @@ Three guided checks that combine stored data with fixed, read-only device comman
 
 - `GET /api/config-schema`: the settings menu (`pages`), the flat field metadata, and the catalog `sections` used by the device settings view. `editable` is true only for administrators and for fields the controlled-change policy allows. Any signed-in role.
 - `GET /api/devices/{id}/settings`: reads the live UCI export over the pinned SSH connection. Returns package, section and option data. Secret-looking options are omitted and marked `secret`. Each package has a keyed `version` token for stale-view detection. `fields` lists the Wi-Fi fields on this device. Passphrases are never listed. Admin. No configuration changes are made.
+- `GET /api/devices/{id}/mwan3-status`: stored per-line Dual WAN (`mwan3`) interface status from `device_records` without SSH. Any signed-in role.
+- `POST /api/devices/{id}/mwan3-status/check`: runs one bounded read-only `mwan3` status check over SSH, stores the per-line status, and returns it. Admin/operator.
 - `GET /api/devices/{id}/watchcat`: stored watchcat status without SSH. Admin.
 - `POST /api/devices/{id}/watchcat/preview`: reads the live configuration, enforces the bounded watchcat rules (at least 10 minutes, AP-only local router target, a three-restart-per-24-hour breaker), and returns the exact staged diff. Admin.
 - `POST /api/devices/{id}/watchcat/apply`: applies a previewed watchcat configuration through the 60-second rollback workflow. Audited as `device.watchcat`. Admin.
@@ -422,6 +424,9 @@ VLAN discovery and planning are read-only until an administrator applies a plan.
 - `GET /api/wifi-clients/{id}/signal?range=24h|7d`: hourly signal history from `wifi_signal_hourly`, at most 168 points `{hour, median_dbm, min_dbm, max_dbm, link_rate_mbps, retry_pct, samples}`. Store only, cached 60 seconds. Any role.
 - `GET /api/wifi-clients/{id}/roams`: the newest 50 roams inside `roam_history_days` with `roam_count`, `roams_per_day`, `ping_pong_count`, `drops`, `time_on_ap` and `excluded`. Store only. Any role.
 - `GET /api/wifi-clients/{id}/usage?days=7|30`: daily up and down bytes from the usage tables (at most 30 rows) with today, total and peak hour. `source` is `nlbwmon`, `wifi` or `none`. Store only. Admin or operator (same as `GET /api/usage/clients`).
+- `GET /api/wifi-clients/{id}/sites?days=1|7`: the client's top sites (main domain only) from the opt-in site history, with `enabled` and `excluded` flags. Empty and `enabled=false` while the setting is off. Admin or operator.
+- `PUT /api/wifi-clients/{id}/sites/exclude`: body `{excluded}`. Stops recording sites for one client and removes its rows when turned on. Admin.
+- `DELETE /api/usage/sites`: clears all stored site history. Admin.
 - `DELETE /api/wifi-clients`: deletes every tracked client, its last location and its history. Admin.
 - `GET /api/wifi-client-events`: association history (connect, roam, disconnect with RSSI), newest first.
 - `GET /api/wifi/room-stays?from=&to=&client=`: time spent per room and per device, with one client's timeline when `client` is set. Masked hints only. Any role.
