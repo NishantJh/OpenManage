@@ -61,15 +61,18 @@ func (a *app) loadLearnedInput(ctx context.Context, now time.Time) (learnedInput
 	// only the comparisons are shown.
 	if key, err := encryptionKey(); err == nil {
 		if devices, status, _ := a.loadRoamingDevices(ctx, key); status == 0 {
-			in.Networks = learnedNetworks(devices, applied)
+			in.Networks = learnedNetworks(devices, applied, in.Advisor.RoamingExcluded)
 		}
 	}
 	return in, nil
 }
 
-// learnedNetworks lists the SSIDs offered by access points in a personal-security mode.
-func learnedNetworks(devices []roamingDevice, applied map[string]bool) []learnedNetwork {
+// learnedNetworks lists the SSIDs offered by access points in a personal-security mode,
+// excluding user-excluded networks and marking networks whose UCI config already has
+// roaming enabled as applied so "Apply to all access points" is never a no-op.
+func learnedNetworks(devices []roamingDevice, applied, excluded map[string]bool) []learnedNetwork {
 	byName := map[string]map[string]bool{}
+	needsChange := map[string]bool{}
 	for _, d := range devices {
 		for path, typ := range d.Cfg {
 			parts := strings.Split(path, ".")
@@ -80,21 +83,26 @@ func learnedNetworks(devices []roamingDevice, applied map[string]bool) []learned
 				continue
 			}
 			ssid := d.Cfg[path+".ssid"]
-			if ssid == "" || d.Cfg[path+".disabled"] == "1" {
+			if ssid == "" || d.Cfg[path+".disabled"] == "1" || excluded[ssid] {
 				continue
 			}
-			if ok, _ := roamingEncryptionOK(d.Cfg[path+".encryption"]); !ok {
+			enc := d.Cfg[path+".encryption"]
+			ok, psk := roamingEncryptionOK(enc)
+			if !ok {
 				continue
 			}
 			if byName[ssid] == nil {
 				byName[ssid] = map[string]bool{}
 			}
 			byName[ssid][d.Name] = true
+			if sectionNeedsRoamingProfile(d.Cfg, path, psk) {
+				needsChange[ssid] = true
+			}
 		}
 	}
 	out := make([]learnedNetwork, 0, len(byName))
 	for ssid, aps := range byName {
-		n := learnedNetwork{SSID: ssid, Applied: applied[ssid]}
+		n := learnedNetwork{SSID: ssid, Applied: applied[ssid] || !needsChange[ssid]}
 		for ap := range aps {
 			n.APs = append(n.APs, ap)
 		}
@@ -103,4 +111,19 @@ func learnedNetworks(devices []roamingDevice, applied map[string]bool) []learned
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].SSID < out[j].SSID })
 	return out
+}
+
+// sectionNeedsRoamingProfile reports whether a wifi-iface section is missing any of the
+// core 802.11r/k roaming options that the profile would apply.
+func sectionNeedsRoamingProfile(cfg uciConfig, path string, psk bool) bool {
+	if !roamingValueEqual("ieee80211r", cfg[path+".ieee80211r"], "1") ||
+		!roamingValueEqual("ieee80211k", cfg[path+".ieee80211k"], "1") ||
+		!roamingValueEqual("ft_over_ds", cfg[path+".ft_over_ds"], "0") ||
+		strings.TrimSpace(cfg[path+".mobility_domain"]) == "" {
+		return true
+	}
+	if psk && !roamingValueEqual("ft_psk_generate_local", cfg[path+".ft_psk_generate_local"], "1") {
+		return true
+	}
+	return false
 }

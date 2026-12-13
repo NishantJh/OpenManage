@@ -799,8 +799,9 @@ func pingPong(in Input) []Suggestion {
 			Title: fmt.Sprintf("Devices bounce between %s and %s", in.name(p.a), in.name(p.b)),
 			Detail: fmt.Sprintf("Devices moved from one of these access points to the other and back within %d minutes, %d times. That usually means both are about equally strong where the devices sit, or steering is too eager.",
 				int(PingPongWindow.Minutes()), a.bounces),
-			Setting: roamingAdvice(in, []string{p.a, p.b}, "Lowering the transmit power on one of the two can also help."),
-			Devices: in.names(p.a, p.b),
+			Setting:   roamingAdvice(in, []string{p.a, p.b}, "Lowering the transmit power on one of the two can also help."),
+			Devices:   in.names(p.a, p.b),
+			DeviceIDs: []string{p.a, p.b},
 		}
 		setEvidence(&s, hourSpan{a.span.from, a.span.to}, a.clients,
 			Figure{"Roams between the two", float64(a.roams), "roams"},

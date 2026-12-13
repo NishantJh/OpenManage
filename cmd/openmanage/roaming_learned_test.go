@@ -157,8 +157,29 @@ config wifi-iface 'c'
 	if err != nil {
 		t.Fatal(err)
 	}
-	nets := learnedNetworks([]roamingDevice{{ID: "1", Name: "Hall", Cfg: cfg}, {ID: "2", Name: "Bed", Cfg: cfg}}, map[string]bool{"Home": true})
+	nets := learnedNetworks([]roamingDevice{{ID: "1", Name: "Hall", Cfg: cfg}, {ID: "2", Name: "Bed", Cfg: cfg}}, map[string]bool{"Home": true}, nil)
 	if len(nets) != 1 || nets[0].SSID != "Home" || len(nets[0].APs) != 2 || !nets[0].Applied {
 		t.Fatalf("%+v", nets)
+	}
+	// Excluded SSIDs are omitted.
+	if ex := learnedNetworks([]roamingDevice{{ID: "1", Name: "Hall", Cfg: cfg}}, nil, map[string]bool{"Home": true}); len(ex) != 0 {
+		t.Fatalf("excluded SSID should be omitted: %+v", ex)
+	}
+	// Network already carrying 802.11r/k in UCI is marked Applied even without a profile run row.
+	cfgOn, err := parseUCIExport(`package wireless
+config wifi-iface 'a'
+	option mode 'ap'
+	option ssid 'Home'
+	option encryption 'sae'
+	option ieee80211r '1'
+	option ieee80211k '1'
+	option ft_over_ds '0'
+	option mobility_domain '1234'
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if on := learnedNetworks([]roamingDevice{{ID: "1", Name: "Hall", Cfg: cfgOn}}, nil, nil); len(on) != 1 || !on[0].Applied {
+		t.Fatalf("already-configured UCI roaming should be marked Applied: %+v", on)
 	}
 }

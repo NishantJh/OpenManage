@@ -130,7 +130,23 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 		plan.Skipped = append(plan.Skipped, advisorRadioSkip{DeviceName: device, Item: item, Reason: reason})
 	}
 
-	// Transmit power: the weak AP for a sticky client, and one of the two overlapping APs.
+	// Transmit power: the weak AP for a sticky client, and one of the two overlapping/bouncing APs.
+	hasFixedPowerAboveMin := func(devID string) bool {
+		cfg := cfgByID[devID]
+		if cfg == nil {
+			return false
+		}
+		for _, radio := range wirelessRadios(cfg) {
+			if cfg["wireless."+radio+".disabled"] == "1" {
+				continue
+			}
+			cur, err := strconv.Atoi(strings.TrimSpace(cfg["wireless."+radio+".txpower"]))
+			if err == nil && cur > advisorMinTXPowerDBM {
+				return true
+			}
+		}
+		return false
+	}
 	powerTargets := map[string]bool{}
 	for _, s := range rep.Suggestions {
 		switch s.Code {
@@ -138,10 +154,15 @@ func buildAdvisorRadioPlan(rep advisorReport, devices []roamingDevice, roles map
 			if len(s.DeviceIDs) > 0 {
 				powerTargets[s.DeviceIDs[0]] = true
 			}
-		case "ap_overlap":
+		case "ap_overlap", "ping_pong":
 			if len(s.DeviceIDs) > 0 {
-				// The pair is sorted by device ID, so this choice is stable.
-				powerTargets[s.DeviceIDs[0]] = true
+				// Prefer an AP in the pair that actually has a lowerable fixed txpower; fall back
+				// to the first sorted device ID so the skip reason is still reported.
+				chosen := s.DeviceIDs[0]
+				if !hasFixedPowerAboveMin(chosen) && len(s.DeviceIDs) > 1 && hasFixedPowerAboveMin(s.DeviceIDs[1]) {
+					chosen = s.DeviceIDs[1]
+				}
+				powerTargets[chosen] = true
 			}
 		}
 	}
