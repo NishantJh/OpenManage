@@ -4,6 +4,7 @@ import { navigate } from "../nav";
 import type { CatalogSection, DeviceSettings, PendingSectionOp } from "../types";
 import { Button, Callout, Card, Drawer } from "../components/ui";
 import SectionForm from "./SectionForm";
+import { isUnusedMwan3StockSection } from "./dualWanModel";
 import { isSectionRef, reorderIds, sectionOpConflictReason, sectionRowTitle } from "./sectionUtils";
 
 function describeSectionOptions(
@@ -89,7 +90,11 @@ export default function SectionList({
       o.op === "edit_section" && o.config === section.package && o.section_type === section.type,
   );
 
-  let visibleRows = rawRows.filter((r) => !pendingDeletes.has(r.name));
+  let visibleRows = rawRows.filter(
+    (r) =>
+      !pendingDeletes.has(r.name) &&
+      !(section.package === "mwan3" && isUnusedMwan3StockSection(settings, section.type, r)),
+  );
   if (pendingReorder?.order) {
     const byId = new Map(visibleRows.map((r) => [r.name, r]));
     const ordered = pendingReorder.order

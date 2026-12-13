@@ -14,11 +14,67 @@ import (
 // first read of a device is a baseline and writes nothing. Best effort: never fails a read.
 
 const (
-	linkEventKeepDays   = 30
-	linkEventKeepPerDev = 200
-	linkEventListMax    = 50
-	linkEventFilterMax  = 8
+	linkEventKeepDays     = 30
+	linkEventKeepPerDev   = 200
+	linkEventListMax      = 50
+	linkEventFilterMax    = 8
+	wifiBackhaulEventPort = "wifi_backhaul"
+	wifiBackhaulDeltaPct  = 25
 )
+
+// wifiBackhaulRateChanged returns true only when both rates are positive and |delta| >= 25%.
+// Unchanged or unknown reads return false so no row is written.
+func wifiBackhaulRateChanged(prevMbps, nextMbps int) bool {
+	if prevMbps <= 0 || nextMbps <= 0 || prevMbps == nextMbps {
+		return false
+	}
+	diff := nextMbps - prevMbps
+	if diff < 0 {
+		diff = -diff
+	}
+	return diff*100 >= prevMbps*wifiBackhaulDeltaPct
+}
+
+// diffWifiBackhaulRates compares previous and next Wi-Fi backhaul rates per device and returns
+// linkEvent rows only for devices whose rate changed by at least 25%.
+func diffWifiBackhaulRates(prev, next map[string]int) []linkEvent {
+	var out []linkEvent
+	for devID, n := range next {
+		p, ok := prev[devID]
+		if !ok || !wifiBackhaulRateChanged(p, n) {
+			continue
+		}
+		out = append(out, linkEvent{
+			DeviceID:  devID,
+			Port:      wifiBackhaulEventPort,
+			Up:        true,
+			SpeedMbps: n,
+			PrevUp:    true,
+			PrevSpeed: p,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].DeviceID < out[j].DeviceID })
+	return out
+}
+
+// recordWifiBackhaulRateEvents persists wifi_backhaul rate changes (|delta| >= 25%) into
+// port_link_events, applying the existing 200 rows/device and 30-day retention cap.
+func (a *app) recordWifiBackhaulRateEvents(ctx context.Context, prev, next map[string]int) int {
+	events := diffWifiBackhaulRates(prev, next)
+	written := 0
+	for _, e := range events {
+		if _, err := a.db.Exec(ctx, `INSERT INTO port_link_events (device_id, port, up, speed_mbps, prev_up, prev_speed_mbps)
+			VALUES ($1::uuid, $2, $3, $4, $5, $6)`, e.DeviceID, e.Port, e.Up, e.SpeedMbps, e.PrevUp, e.PrevSpeed); err != nil {
+			log.Printf("wifi backhaul speed change could not be stored for device %s", e.DeviceID)
+			continue
+		}
+		written++
+		_, _ = a.db.Exec(ctx, `DELETE FROM port_link_events WHERE device_id = $1::uuid AND (at < now() - make_interval(days => $2)
+			OR id NOT IN (SELECT id FROM port_link_events WHERE device_id = $1::uuid ORDER BY at DESC, id DESC LIMIT $3))`,
+			e.DeviceID, linkEventKeepDays, linkEventKeepPerDev)
+	}
+	return written
+}
 
 // nullableIDs returns nil for an empty list so the query's $2::text[] IS NULL branch matches
 // every device, and the list otherwise.
@@ -77,12 +133,59 @@ func (a *app) recordLinkEvents(ctx context.Context, deviceID string, next vlanOb
 			return
 		}
 	}
-	if len(events) == 0 {
+	wrote := len(events) > 0
+	if a.checkDeviceWifiBackhaulRate(ctx, deviceID) > 0 {
+		wrote = true
+	}
+	if !wrote {
 		return
 	}
 	_, _ = a.db.Exec(ctx, `DELETE FROM port_link_events WHERE device_id = $1::uuid AND (at < now() - make_interval(days => $2)
 		OR id NOT IN (SELECT id FROM port_link_events WHERE device_id = $1::uuid ORDER BY at DESC, id DESC LIMIT $3))`,
 		deviceID, linkEventKeepDays, linkEventKeepPerDev)
+}
+
+// checkDeviceWifiBackhaulRate looks up the device's own LAN MAC in wifi_signal_hourly (via its
+// client_key, matching loadWifiBackhaulRates) and records a wifi_backhaul speed-change event
+// when |delta| >= 25% against the prior event or the immediately preceding hour.
+func (a *app) checkDeviceWifiBackhaulRate(ctx context.Context, deviceID string) int {
+	key, err := encryptionKey()
+	if err != nil {
+		return 0
+	}
+	var mac string
+	if err := a.db.QueryRow(ctx, `SELECT mac FROM device_facts WHERE device_id = $1::uuid AND mac <> ''`, deviceID).Scan(&mac); err != nil || mac == "" {
+		return 0
+	}
+	ck := clientKey(key, mac)
+	rows, err := a.db.Query(ctx, `SELECT link_rate_mbps FROM wifi_signal_hourly
+		WHERE client_key = $1::bytea AND link_rate_mbps IS NOT NULL AND link_rate_mbps > 0
+		ORDER BY hour DESC LIMIT 2`, ck)
+	if err != nil {
+		return 0
+	}
+	var rates []int
+	for rows.Next() {
+		var r int
+		if rows.Scan(&r) == nil && r > 0 {
+			rates = append(rates, r)
+		}
+	}
+	rows.Close()
+	if len(rates) == 0 {
+		return 0
+	}
+	nextMbps := rates[0]
+	var prevMbps int
+	if err := a.db.QueryRow(ctx, `SELECT speed_mbps FROM port_link_events
+		WHERE device_id = $1::uuid AND port = $2 ORDER BY at DESC, id DESC LIMIT 1`,
+		deviceID, wifiBackhaulEventPort).Scan(&prevMbps); err != nil {
+		if len(rates) < 2 {
+			return 0
+		}
+		prevMbps = rates[1]
+	}
+	return a.recordWifiBackhaulRateEvents(ctx, map[string]int{deviceID: prevMbps}, map[string]int{deviceID: nextMbps})
 }
 
 // listLinkEvents serves GET /api/network/link-events: the newest changes across devices.

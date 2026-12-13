@@ -118,7 +118,6 @@ func (a *app) updateDeviceRole(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not update device")
 		return
 	}
-	defer a.invalidateNetworkState()
 	action, details := "device.update_role", map[string]any{"role": d.Role, "dhcp_host": d.DHCPHost, "name": d.Name}
 	if in.Name != nil && in.Role == nil && in.DHCPHost == nil {
 		// A rename is its own event so the Activity list can say so in plain words.
@@ -131,6 +130,7 @@ func (a *app) updateDeviceRole(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not update device and record audit event")
 		return
 	}
+	a.invalidateNetworkState()
 	d.Enrollable = isPrivateDeviceIP(d.Address)
 	writeJSON(w, http.StatusOK, d)
 }

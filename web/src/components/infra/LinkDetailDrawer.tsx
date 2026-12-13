@@ -1,5 +1,10 @@
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import { describeLink, formatSpeedWords, type LinkFact } from "../../linkLabel";
+import {
+  describeLink,
+  formatSpeedWords,
+  summarizeSpeedChange,
+  type LinkFact,
+} from "../../linkLabel";
 import { describeLinkEvent } from "../../infraModel";
 import { navigate } from "../../nav";
 import type { ConnectionLink } from "../../types";
@@ -59,10 +64,15 @@ export default function LinkDetailDrawer({
 
   const d = describeLink(target.linkFact, simple);
   const src = sourceBadge(target.connectionLink);
+  const isWifiBackhaul = target.linkFact.medium === "wifi_backhaul";
   const samePort = (evPort: string, want?: string) =>
     !want || evPort.toLowerCase() === want.toLowerCase();
   const matched = events
     .filter((ev) => {
+      if (isWifiBackhaul) {
+        return ev.device_id === target.deviceId && ev.port === "wifi_backhaul";
+      }
+      if (ev.port === "wifi_backhaul") return false;
       if (ev.device_id === target.deviceId) return samePort(ev.port, target.childPort);
       if (target.parentDeviceId && ev.device_id === target.parentDeviceId)
         return samePort(ev.port, target.parentPort);
@@ -160,6 +170,9 @@ export default function LinkDetailDrawer({
       </dl>
       <div>
         <div className="ui-subhead">Recent link changes</div>
+        {!loading && !error && summarizeSpeedChange(matched) && (
+          <p className="muted">{summarizeSpeedChange(matched)}</p>
+        )}
         {error && (
           <Callout tone="error" icon={<AlertTriangle size={15} />}>
             <span>{error}</span>

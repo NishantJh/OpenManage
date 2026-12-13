@@ -236,12 +236,84 @@ var mwan3NotInternet = map[string]bool{"lan": true, "loopback": true, "guest": t
 // line (docs/dev/design/dual-wan.md). The router's own traffic is never policy-routed by
 // mwan3, so the management path is not touched by the other options.
 func mwan3SectionGuard(sectionType, section string, vals map[string]string) string {
+	return mwan3SectionGuardWithConfig(nil, sectionType, section, vals)
+}
+
+// mwan3SectionGuardWithConfig checks both the static local-network denylist and the device's
+// actual network and firewall state: any interface sitting on a LAN bridge (such as br-lan) or
+// belonging only to a non-WAN firewall zone is refused, regardless of its custom name.
+func mwan3SectionGuardWithConfig(cfg uciConfig, sectionType, section string, vals map[string]string) string {
 	name := strings.TrimSpace(section)
 	if sectionType == "member" {
 		name = strings.TrimSpace(vals["interface"])
 	}
+	if name == "" {
+		return ""
+	}
 	if mwan3NotInternet[strings.ToLower(name)] {
 		return name + " is a local network, not an internet connection. Pick the network that goes to the internet, such as wan or wan2"
+	}
+	if len(cfg) == 0 {
+		return ""
+	}
+	// Check whether the interface sits on loopback or a LAN bridge (br-lan / any bridge carried by a non-WAN zone).
+	dev := strings.TrimSpace(cfg["network."+name+".device"])
+	if dev == "" {
+		dev = strings.TrimSpace(cfg["network."+name+".ifname"])
+	}
+	if dev == "lo" || dev == "br-lan" || cfg["network."+name+".proto"] == "none" {
+		return name + " is a local network, not an internet connection. Pick the network that goes to the internet, such as wan or wan2"
+	}
+	// Check firewall zones: if zones are configured and this network appears in a non-WAN zone
+	// (no masquerade and not named wan*) and not in any WAN zone, refuse it.
+	inWanZone := false
+	inLocalZone := false
+	for path, typ := range cfg {
+		parts := strings.Split(path, ".")
+		if len(parts) != 2 || parts[0] != "firewall" || typ != "zone" {
+			continue
+		}
+		zoneName := strings.ToLower(strings.TrimSpace(cfg[path+".name"]))
+		isWan := cfg[path+".masq"] == "1" || strings.HasPrefix(zoneName, "wan")
+		for _, n := range strings.Fields(cfg[path+".network"]) {
+			if n == name {
+				if isWan {
+					inWanZone = true
+				} else {
+					inLocalZone = true
+				}
+			}
+		}
+	}
+	if inLocalZone && !inWanZone {
+		return name + " is a local network, not an internet connection. Pick the network that goes to the internet, such as wan or wan2"
+	}
+	return ""
+}
+
+// mwan3ConfigGuard runs mwan3SectionGuardWithConfig against the post-batch configuration so
+// custom LAN names are refused while newly created WAN interfaces in the same batch are allowed.
+func mwan3ConfigGuard(after uciConfig, items []configBatchItem) string {
+	for _, it := range items {
+		if !isSectionOpItem(it) || it.Op == "delete_section" || it.Op == "reorder" {
+			continue
+		}
+		if it.Config != "mwan3" || (it.SectionType != "interface" && it.SectionType != "member") {
+			continue
+		}
+		vals := it.Values
+		if it.Op == "edit_section" && len(it.OldValues) > 0 {
+			vals = make(map[string]string, len(it.OldValues)+len(it.Values))
+			for k, v := range it.OldValues {
+				vals[k] = v
+			}
+			for k, v := range it.Values {
+				vals[k] = v
+			}
+		}
+		if msg := mwan3SectionGuardWithConfig(after, it.SectionType, it.Section, vals); msg != "" {
+			return msg
+		}
 	}
 	return ""
 }

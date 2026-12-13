@@ -250,10 +250,11 @@ export function buildInfra(input: InfraInput): InfraModel {
         id: key,
         kind: "switch",
         title: s.name,
-        lines: [plural(count, "device")],
+        lines: [s.managed ? "Managed switch" : "Unmanaged switch", plural(count, "device")],
         look,
         children: sub,
-        search: `${s.name} switch ${s.address}`.toLowerCase(),
+        search:
+          `${s.name} ${s.managed ? "managed" : "unmanaged"} switch ${s.address}`.toLowerCase(),
       };
     }
     const d = deviceByID.get(l.child_id);
@@ -451,7 +452,7 @@ export function flatten(node: InfraNode): InfraNode[] {
 // ---- link-change log ----
 
 export function describeLinkEvent(e: LinkEvent) {
-  const port = e.port;
+  const port = e.port === "wifi_backhaul" ? "Wi-Fi backhaul" : e.port;
   if (!e.up) return `${port} down`;
   if (!e.prev_up) return `${port} up ${formatSpeed(e.speed_mbps)}`.trim();
   return `${port} now ${formatSpeed(e.speed_mbps)}`.trim();

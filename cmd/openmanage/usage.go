@@ -382,6 +382,8 @@ func (a *app) pruneUsage(parent context.Context) {
 	_, _ = a.db.Exec(ctx, `DELETE FROM usage_client_counters WHERE read_at < NOW() - INTERVAL '7 days'`)
 	_, _ = a.db.Exec(ctx, `DELETE FROM usage_device_hourly WHERE hour < NOW() - $1 * INTERVAL '1 day'`, usageRetentionDays)
 	_, _ = a.db.Exec(ctx, `DELETE FROM usage_device_counters WHERE read_at < NOW() - INTERVAL '7 days'`)
+	_, _ = a.db.Exec(ctx, `DELETE FROM usage_site_daily WHERE day < CURRENT_DATE - $1::int`, siteHistoryKeepDays)
+	_ = a.recordSiteDaily(ctx, time.Now(), nil)
 }
 
 type usagePoint struct {
@@ -593,6 +595,9 @@ func (a *app) clearUsage(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		_, err = tx.Exec(r.Context(), `DELETE FROM usage_device_counters`)
+	}
+	if err == nil {
+		_, err = tx.Exec(r.Context(), `DELETE FROM usage_site_daily`)
 	}
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, actor.ID, "usage.clear", "usage", "", map[string]any{"rows": tag.RowsAffected()})
