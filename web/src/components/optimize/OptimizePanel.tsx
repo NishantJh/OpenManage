@@ -230,9 +230,11 @@ export default function OptimizePanel({
       {run?.status === "previewed" && (
         <>
           <div className="roaming-head">
-            <b>Ready to apply</b>
+            <b>{run.items.length === 0 ? "Preview complete" : "Ready to apply"}</b>{" "}
             <small>
-              {run.items.length} change{run.items.length === 1 ? "" : "s"} · tick the ones you want
+              {run.items.length === 0
+                ? "0 changes"
+                : `${run.items.length} change${run.items.length === 1 ? "" : "s"} · tick the ones you want`}
             </small>
           </div>
           {run.items.length === 0 && (
