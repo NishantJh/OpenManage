@@ -477,6 +477,23 @@ func (a *app) getUsage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// shouldSwapUsageDirection returns true when a non-WAN interface's rx/tx counters should be
+// swapped to read from the client side. The router's WAN, a device's configured or auto-detected
+// uplink port, and br-lan on a device with an uplink all face upstream and are not swapped.
+func shouldSwapUsageDirection(iface string, isWAN bool, uplinkLocalPort, detectedUplinkPort string) bool {
+	if isWAN {
+		return false
+	}
+	eff := uplinkLocalPort
+	if eff == "" {
+		eff = detectedUplinkPort
+	}
+	if eff != "" && (iface == eff || iface == "br-lan") {
+		return false
+	}
+	return true
+}
+
 // loadUsageView builds the usage answer for the last `hours`. Shared by GET /api/usage and the
 // network state snapshot (N3), so the two cannot drift.
 func (a *app) loadUsageView(ctx context.Context, hours int) (usageView, error) {
@@ -499,6 +516,16 @@ func (a *app) loadUsageView(ctx context.Context, hours int) (usageView, error) {
 		return usageView{}, err
 	}
 	defer rows.Close()
+	detectedUplink := map[string]string{}
+	if urows, uerr := a.db.Query(ctx, `SELECT child_id, child_port FROM network_links WHERE child_kind='device' AND child_port <> ''`); uerr == nil {
+		for urows.Next() {
+			var cid, cport string
+			if urows.Scan(&cid, &cport) == nil && cid != "" && cport != "" {
+				detectedUplink[cid] = cport
+			}
+		}
+		urows.Close()
+	}
 	var cur *usageInterface
 	for rows.Next() {
 		var id, name, iface string
@@ -517,8 +544,9 @@ func (a *app) loadUsageView(ctx context.Context, hours int) (usageView, error) {
 		// Counters are the device's own view: rx is what the port received. On the WAN that is
 		// Internet download. On every other port (LAN, Wi-Fi AP, bridge, mesh) rx is what clients
 		// sent, so it is upload and tx is download. Swap so every row reads from the client side.
-		// The port a device's uplink is set on faces upstream, so it reads like the WAN.
-		if !isWAN && !(uplinkLocalPort != "" && uplinkLocalPort == iface) {
+		// The port a device's uplink is set or auto-detected on (and br-lan alongside it) faces
+		// upstream, so it reads like the WAN.
+		if shouldSwapUsageDirection(iface, isWAN, uplinkLocalPort, detectedUplink[id]) {
 			p.RX, p.TX = p.TX, p.RX
 		}
 		cur.RX += p.RX

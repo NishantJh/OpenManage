@@ -255,14 +255,32 @@ function LiveConnectionsBody({
         <p className="live-flow-offload-note muted">
           Website names need DNS logging on the device, which is off.{" "}
           <a
-            href={"/settings/" + encodeURIComponent(data.router_id) + "?page=dhcp"}
+            href={"/settings/" + encodeURIComponent(data.router_id) + "?page=dhcp&section=dnsmasq"}
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
               e.preventDefault();
-              navigate("/settings/" + encodeURIComponent(data.router_id ?? "") + "?page=dhcp");
+              navigate(
+                "/settings/" + encodeURIComponent(data.router_id ?? "") + "?page=dhcp&section=dnsmasq",
+              );
             }}
           >
             Open DHCP and DNS settings
+          </a>
+        </p>
+      )}
+
+      {data.client_tracking_on === false && (
+        <p className="live-flow-offload-note muted">
+          24 h device totals need client tracking, which is off.{" "}
+          <a
+            href="/preferences?tab=schedules"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              navigate("/preferences?tab=schedules");
+            }}
+          >
+            Open Schedules
           </a>
         </p>
       )}
@@ -352,6 +370,9 @@ function LiveConnectionsBody({
                                 ) : (
                                   <code>{t.dst}</code>
                                 )}
+                                {t.count && t.count > 1 ? (
+                                  <span className="muted"> · {t.count}×</span>
+                                ) : null}
                               </td>
                               <td data-label="Service">{formatFlowService(t)}</td>
                               <td data-label="Protocol">

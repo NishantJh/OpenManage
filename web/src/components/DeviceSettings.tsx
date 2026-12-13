@@ -140,7 +140,9 @@ export default function DeviceSettings({
   const [pageKey, setPageKey] = useState(() =>
       focus ? focusPageKey(focus) : pageFromQuery() || "interfaces",
     ),
-    [sectionKey, setSectionKey] = useState(""),
+    [sectionKey, setSectionKey] = useState(
+      () => new URLSearchParams(window.location.search).get("section") ?? "",
+    ),
     [query, setQuery] = useState(""),
     [reviewOpen, setReviewOpen] = useState(false),
     [loadingSchema, setLoadingSchema] = useState(true),
