@@ -14,16 +14,25 @@ describe("internetVerdict", () => {
     expect(internetVerdict([{ target: "gateway", points: [pt(1, 0, 1)] }]).tone).toBe("idle");
   });
   it("is steady on low delay and no loss", () => {
-    const v = internetVerdict([{ target: "1.1.1.1", points: [pt(1000, 0, 12)] }]);
+    const v = internetVerdict([{ target: "1.1.1.1", points: [pt(1000, 0, 12)] }], 1100);
     expect(v.tone).toBe("ok");
     expect(v.ms).toBe(12);
   });
   it("warns on loss or delay and flags down", () => {
-    expect(internetVerdict([{ target: "1.1.1.1", points: [pt(1000, 10, 12)] }]).tone).toBe("warn");
-    expect(internetVerdict([{ target: "1.1.1.1", points: [pt(1000, 0, 200)] }]).tone).toBe("warn");
-    expect(internetVerdict([{ target: "9.9.9.9", points: [pt(1000, 100, null, null)] }]).tone).toBe(
-      "bad",
+    expect(internetVerdict([{ target: "1.1.1.1", points: [pt(1000, 10, 12)] }], 1100).tone).toBe(
+      "warn",
     );
+    expect(internetVerdict([{ target: "1.1.1.1", points: [pt(1000, 0, 200)] }], 1100).tone).toBe(
+      "warn",
+    );
+    expect(
+      internetVerdict([{ target: "9.9.9.9", points: [pt(1000, 100, null, null)] }], 1100).tone,
+    ).toBe("bad");
+  });
+  it("is idle when the newest reading is old", () => {
+    const v = internetVerdict([{ target: "1.1.1.1", points: [pt(1000, 0, 12)] }], 1000 + 7200);
+    expect(v.tone).toBe("idle");
+    expect(v.title).toBe("No recent readings");
   });
 });
 

@@ -282,7 +282,8 @@ func (a *app) getInternetHealth(w http.ResponseWriter, r *http.Request) {
 	var name string
 	var err error
 	if deviceID == "" {
-		err = a.db.QueryRow(ctx, `SELECT id::text,name FROM devices WHERE role='router' ORDER BY created_at,id LIMIT 1`).Scan(&deviceID, &name)
+		err = a.db.QueryRow(ctx, `SELECT id::text,name FROM devices WHERE role='router'
+			ORDER BY (status IN ('online','degraded')) DESC, created_at, id LIMIT 1`).Scan(&deviceID, &name)
 	} else if !validUUID(deviceID) {
 		writeError(w, http.StatusBadRequest, "invalid device ID")
 		return

@@ -39,6 +39,9 @@ export type Verdict = {
   jitter: number | null;
 };
 
+/** Newest bucket older than this (widest bucket is 30 min) means sampling stopped. */
+const STALE_AFTER_S = 3600;
+
 const avg = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 
 export function targetLabel(target: string, simple: boolean): string {
@@ -49,12 +52,15 @@ export function targetLabel(target: string, simple: boolean): string {
 }
 
 /** Latest reading over the public hosts only, using the newest bucket of each. */
-export function internetVerdict(series: HealthSeries[]): Verdict {
+export function internetVerdict(series: HealthSeries[], now: number = Date.now() / 1000): Verdict {
   const pub = series.filter((s) => s.target !== "gateway");
   const last = pub.map((s) => s.points[s.points.length - 1]).filter(Boolean);
   if (last.length === 0)
     return { tone: "idle", title: "No readings yet", ms: null, loss: null, jitter: null };
   const newest = Math.max(...last.map((p) => p.t));
+  // Sampling stopped (device offline): an old reading is not a current verdict.
+  if (now - newest > STALE_AFTER_S)
+    return { tone: "idle", title: "No recent readings", ms: null, loss: null, jitter: null };
   const recent = last.filter((p) => p.t >= newest - 600);
   const loss = avg(recent.map((p) => p.loss)) ?? 0;
   const ms = avg(recent.flatMap((p) => (p.ms == null ? [] : [p.ms])));
