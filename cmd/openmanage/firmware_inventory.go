@@ -33,9 +33,9 @@ const (
 )
 
 // packageDBReadScript reads the installed package database directly (the opkg status file,
-// or the apk installed database). It prints "name<TAB>version<TAB>flags" lines. The refresh
-// and the firmware inventory share it so both see the same list.
-const packageDBReadScript = `pkgs() { if [ -f "$1/lib/apk/db/installed" ]; then awk '/^P:/{p=substr($0,3)} /^V:/{v=substr($0,3)} /^$/{if(p!="")print p"\t"v"\t-";p=v=""} END{if(p!="")print p"\t"v"\t-"}' "$1/lib/apk/db/installed"; elif [ -f "$1/usr/lib/opkg/status" ]; then awk '/^Package:/{p=$2} /^Version:/{v=$2} /^Status:/{s=($4=="installed")?$3:""} /^$/{if(p!=""&&s!="")print p"\t"v"\t"s;p=v=s=""} END{if(p!=""&&s!="")print p"\t"v"\t"s}' "$1/usr/lib/opkg/status"; fi; }`
+// or the apk installed database), falling back to `apk info -v` or `opkg list-installed` when
+// the database file is not at the standard path. The refresh and firmware inventory share it.
+const packageDBReadScript = `pkgs() { if [ -f "$1/lib/apk/db/installed" ]; then awk '/^P:/{p=substr($0,3)} /^V:/{v=substr($0,3)} /^$/{if(p!="")print p"\t"v"\t-";p=v=""} END{if(p!="")print p"\t"v"\t-"}' "$1/lib/apk/db/installed"; elif [ -f "$1/usr/lib/opkg/status" ]; then awk '/^Package:/{p=$2} /^Version:/{v=$2} /^Status:/{s=($4=="installed")?$3:""} /^$/{if(p!=""&&s!="")print p"\t"v"\t"s;p=v=s=""} END{if(p!=""&&s!="")print p"\t"v"\t"s}' "$1/usr/lib/opkg/status"; elif [ -z "$1" ] && command -v apk >/dev/null; then apk info -v; elif [ -z "$1" ] && command -v opkg >/dev/null; then opkg list-installed; fi; }`
 
 // firmwareInventoryCommand prints fixed sections, each introduced by an "@@name" line.
 // It reads the package database directly (opkg status file, or the apk installed
@@ -162,31 +162,91 @@ func splitInventorySections(output string) map[string][]string {
 	return sections
 }
 
-// parsePackageLines reads "name<TAB>version<TAB>flags" lines. flags is the opkg
-// Status flag field (for example "user" or "ok,hold"), or "-" for apk. Invalid lines
-// are dropped, so a misbehaving device cannot inject odd names.
+// parsePackageLines reads "name<TAB>version<TAB>flags" lines (from the DB awk),
+// "name - version" lines (from `opkg list-installed`), or "name-version" lines (from `apk info -v`).
+// Invalid lines are dropped, so a misbehaving device cannot inject odd names.
 func parsePackageLines(lines []string) map[string]firmwarePackage {
 	out := map[string]firmwarePackage{}
-	for _, line := range lines {
-		fields := strings.Split(line, "\t")
-		if len(fields) != 3 || !packageNamePattern.MatchString(fields[0]) || len(out) >= firmwareInventoryMaxPackages {
+	for _, raw := range lines {
+		if len(out) >= firmwareInventoryMaxPackages {
+			break
+		}
+		line := strings.TrimSpace(raw)
+		if line == "" {
 			continue
 		}
-		pkg := firmwarePackage{Name: fields[0]}
-		if packageVersionPattern.MatchString(fields[1]) {
-			pkg.Version = fields[1]
-		}
-		for _, flag := range strings.Split(fields[2], ",") {
-			switch flag {
-			case "user":
-				pkg.UserInstalled = true
-			case "hold":
-				pkg.Hold = true
+		if fields := strings.Split(line, "\t"); len(fields) == 3 {
+			if !packageNamePattern.MatchString(fields[0]) {
+				continue
 			}
+			pkg := firmwarePackage{Name: fields[0]}
+			if packageVersionPattern.MatchString(fields[1]) {
+				pkg.Version = fields[1]
+			}
+			for _, flag := range strings.Split(fields[2], ",") {
+				switch flag {
+				case "user":
+					pkg.UserInstalled = true
+				case "hold":
+					pkg.Hold = true
+				}
+			}
+			out[pkg.Name] = pkg
+			continue
 		}
-		out[pkg.Name] = pkg
+		// opkg list-installed: "pkg-name - 1.2.3-r1"
+		if name, ver, ok := strings.Cut(line, " - "); ok {
+			name, ver = strings.TrimSpace(name), strings.TrimSpace(ver)
+			if !packageNamePattern.MatchString(name) {
+				continue
+			}
+			pkg := firmwarePackage{Name: name}
+			if packageVersionPattern.MatchString(ver) {
+				pkg.Version = ver
+			}
+			out[pkg.Name] = pkg
+			continue
+		}
+		// apk info -v: "pkg-name-1.2.3-r1" (no spaces)
+		if !strings.ContainsAny(line, " \t") {
+			name, ver := splitApkInfoLine(line)
+			if !packageNamePattern.MatchString(name) {
+				continue
+			}
+			pkg := firmwarePackage{Name: name}
+			if ver != "" && packageVersionPattern.MatchString(ver) {
+				pkg.Version = ver
+			}
+			out[pkg.Name] = pkg
+		}
 	}
 	return out
+}
+
+// splitApkInfoLine splits an `apk info -v` line ("kmod-sched-cake-6.6.73.2024-r1" or
+// "kmod-8021q-6.6.73-r1") into package name and version. It skips any trailing "-r<digits>"
+// release suffix and splits at the last '-' followed by an ASCII digit. Bare package names
+// return ver "".
+func splitApkInfoLine(line string) (name, ver string) {
+	end := len(line)
+	if idx := strings.LastIndex(line, "-r"); idx > 0 && idx+2 < len(line) {
+		allDigits := true
+		for i := idx + 2; i < len(line); i++ {
+			if line[i] < '0' || line[i] > '9' {
+				allDigits = false
+				break
+			}
+		}
+		if allDigits {
+			end = idx
+		}
+	}
+	for i := end - 2; i >= 0; i-- {
+		if line[i] == '-' && line[i+1] >= '0' && line[i+1] <= '9' {
+			return line[:i], line[i+1:]
+		}
+	}
+	return line, ""
 }
 
 // parseInstalledPackages reads the package list a Refresh stores. Invalid lines are

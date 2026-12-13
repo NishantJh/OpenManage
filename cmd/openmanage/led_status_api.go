@@ -222,14 +222,19 @@ func (a *app) putLEDStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	user := currentUser(r)
 	originals := old.Originals
-	if in.Enabled && (!old.Enabled || old.GroupKey != g.Key) {
+	restored := true
+	if in.Enabled && old.Enabled && old.GroupKey != g.Key {
+		// Switching groups while enabled: put the previous group's LEDs back and keep the
+		// remembered stock originals instead of overwriting them with driven states.
+		restored = a.restoreLEDs(r.Context(), deviceID, old.Originals)
+	}
+	if in.Enabled && !old.Enabled {
 		// Remember how the lights were before OpenManage took them, so Off can put them back.
 		originals = nil
 		for _, u := range units {
 			originals = append(originals, ledOriginal{LED: u.Name, Trigger: u.Trigger, Brightness: u.Brightness})
 		}
 	}
-	restored := true
 	if !in.Enabled && old.Enabled {
 		restored = a.restoreLEDs(r.Context(), deviceID, old.Originals)
 	}
@@ -260,7 +265,9 @@ func (a *app) putLEDStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	units2, _ := a.loadLEDUnits(r.Context(), deviceID)
 	c, _ := a.loadLEDConfig(r.Context(), deviceID)
-	writeJSON(w, http.StatusOK, map[string]any{"status": buildLEDView(units2, c), "restored": restored})
+	v := buildLEDView(units2, c)
+	_, v.OtherService = a.loadLightState(r.Context(), deviceID)
+	writeJSON(w, http.StatusOK, map[string]any{"status": v, "restored": restored})
 }
 
 // restoreLEDs puts every remembered LED back, then lets the device's own led script re-apply
@@ -352,15 +359,18 @@ func (a *app) tryLEDStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	session, err := openDeviceSession(r.Context(), target, 15*time.Second)
 	if err != nil {
+		_ = a.recordToolRun(r.Context(), user.ID, deviceID, "led_status_try", in.State, "failed", "")
 		status, msg := targetError(err)
 		writeError(w, status, msg)
 		return
 	}
 	defer session.Close()
 	if !runLEDActions(session, acts) {
+		_ = a.recordToolRun(r.Context(), user.ID, deviceID, "led_status_try", in.State, "failed", "")
 		writeError(w, http.StatusBadGateway, "could not set the status light")
 		return
 	}
+	_ = a.recordToolRun(r.Context(), user.ID, deviceID, "led_status_try", in.State, "success", "")
 	writeJSON(w, http.StatusOK, map[string]any{"state": in.State})
 }
 

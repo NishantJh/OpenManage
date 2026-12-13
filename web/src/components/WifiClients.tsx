@@ -2,7 +2,8 @@ import { useState } from "react";
 import StateFreshness from "./StateFreshness";
 import UserFactLine from "./UserFactLine";
 import { Users } from "lucide-react";
-import type { Device, WifiClient } from "../types";
+import type { Device, Role, WifiClient } from "../types";
+import KickClientButton from "./KickClientButton";
 import { useNetworkState } from "../networkState";
 import { Button, Callout, Card, DataTable, EmptyState, StatusPill, timeAgo } from "./ui";
 import WhyDrawer from "./clients/WhyDrawer";
@@ -10,7 +11,15 @@ import { navigate } from "../nav";
 
 // The client list comes from the shared network snapshot, not a page-specific fetch, so it is
 // the same data the Map and the device page read (plan.md Section 18).
-export default function WifiClients({ devices }: { devices: Device[] }) {
+export default function WifiClients({
+  devices,
+  role,
+  simple = false,
+}: {
+  devices: Device[];
+  role: Role;
+  simple?: boolean;
+}) {
   const { state, error, loading, refresh } = useNetworkState();
   const clients = state?.clients ?? null;
   const [why, setWhy] = useState<WifiClient | null>(null);
@@ -96,14 +105,22 @@ export default function WifiClients({ devices }: { devices: Device[] }) {
             key: "why",
             label: "",
             render: (c) => (
-              <Button
-                size="sm"
-                variant="ghost"
-                ariaLabel={"Why: " + (c.label || c.name || "unnamed device")}
-                onClick={() => setWhy(c)}
-              >
-                Why?
-              </Button>
+              <div className="ui-table-actions">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  ariaLabel={"Why: " + (c.label || c.name || "unnamed device")}
+                  onClick={() => setWhy(c)}
+                >
+                  Why?
+                </Button>
+                <KickClientButton
+                  clientId={c.id}
+                  label={c.label || c.name || "this device"}
+                  connected={c.connected}
+                  role={role}
+                />
+              </div>
             ),
           },
         ]}
@@ -112,6 +129,7 @@ export default function WifiClients({ devices }: { devices: Device[] }) {
         <WhyDrawer
           clientId={why.id}
           label={why.label || why.name || "Device"}
+          simple={simple}
           onClose={() => setWhy(null)}
         />
       )}

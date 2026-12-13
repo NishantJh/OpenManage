@@ -13,6 +13,7 @@ import (
 // ingestReaderNotStored lists functions that read a device (session.run) and do not end in
 // ingest or capture, with the reason (docs/device-data.md 9.2 rule 1).
 var ingestReaderNotStored = map[string]string{
+	"sampleInternetHealth":            "time series in internet_health_samples (like usage_hourly), not device_records",
 	"readIfaceBytes":                  "night tune path check: counters compared once inside one run, never stored",
 	"ifaceRxBytes":                    "night tune path check: two counter reads compared once inside one run to prove the speed test crossed this device; a lone counter means nothing stored",
 	"readDFSRules":                    "G4-lite: one-shot read of the regulatory database state, shown once in the radar-rules card; the Wi-Fi config it reads is stored (ingestLiveExport); the radar region itself is stored by the channel scan (wifi_channel_state)",
@@ -278,6 +279,7 @@ var readOperationBucket = map[string]string{
 	"netStateOperation":           "device / network health (ingestNetHealth)",
 	"netPingOperation":            "device / network health (ingestNetHealth)",
 	"netDNSOperation":             "device / network health (ingestNetHealth)",
+	"internetHealthOperation":     "internet_health_samples (time series, Traffic-style; pruned after 7 days)",
 	"healthDetailOperation":       "device / health detail, device / resources (ingestHealthDetail)",
 	"maintenanceServiceOperation": "device / services (ingestServices)",
 	"wifiClientsOperation":        "wifi_client_state and addresses / lease, addresses / neighbour (applyClientPoll, ingestObservationsAs)",
@@ -309,6 +311,7 @@ var readOperationBucket = map[string]string{
 	"ledApplyOperation":           "not stored: sysfs LED write at run time; the light settings and each change are audited (status light)",
 	"ledRestoreOperation":         "not stored: sysfs LED restore; the settings change is audited (status light)",
 	"ledReloadOperation":          "not stored: re-runs the device's own led script; the settings change is audited (status light)",
+	"kickClientOperation":         "not stored: hostapd deauth of one client; the action and masked client are audited",
 	"vlanPathPingOperation":       "vlan_path_tests: the test result row",
 	"vlanPathEvidenceOperation":   "vlan_path_tests: the test result row",
 	"opGuestIfaceMap":             "not stored: interface names for one guest write; the write path stores the new config",

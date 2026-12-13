@@ -1,6 +1,6 @@
 # Dual WAN
 
-Plan for a second internet connection on a router: failover (default) or load balance. Built on the OpenWrt `mwan3` package. LuCI parity: Network > Load Balancing. Status: design only. User page when built: `docs/features/dual-wan.md`. Plan section: [plan.md 29](../../../plan.md).
+Plan for a second internet connection on a router: failover (default) or load balance. Built on the OpenWrt `mwan3` package. LuCI parity: Network > Load Balancing. Status: D1, D3, D4 built 2026-12-12 (D5 lab UI run: install, apply, auto-start, failover, balance and Expert passed 2026-12-12 in Docker; rerun after fixes pending). D2 (live link status, carrier and USB detection) planned. User page when built: `docs/features/dual-wan.md`. Plan section: [plan.md 29](../../../plan.md).
 
 ## Sources
 
@@ -37,7 +37,7 @@ Router only: shown when the device is a router (marked, or has a `wan` interface
 
 ## What gets written
 
-Network (new second WAN when none exists): move chosen port out of `br-lan` into a new `wan2` interface (proto dhcp by default; user can pick pppoe or static in Expert), add to the `wan` firewall zone `network` list, set unique metrics (`wan` 10, `wan2` 20 only if unset).
+Network (new second WAN when none exists): move chosen port out of `br-lan` into a new `wan2` interface (proto dhcp by default; the Simple card also offers PPPoE: it asks for the username and queues it; the password is never typed there, the card tells the user to set it in Device secrets after apply; static in Expert), add to the `wan` firewall zone `network` list, set unique metrics (`wan` 10, `wan2` 20 only if unset).
 
 mwan3. Member, policy and rule sections are prefixed `om_`. Interface sections must be named exactly like the netifd interface (`wan`, `wan2`); an `om_` name leaves mwan3 "disabled". So we mark our interface sections with `option om_managed '1'`:
 
@@ -51,7 +51,7 @@ Then `mwan3` enable and restart through the existing service control. All edits 
 
 ## UI
 
-- Path: **Internet > Dual WAN** tab once the task hubs land ([task-hubs](task-hubs.md) H2); until then **Network > Internet backup** next to Port forwarding. Also a "Backup internet" chip on the router card on Home when a second WAN is online or when one is offered. Both listed in docs/dev/ui.md.
+- Path: **Internet > Dual WAN** tab (`/internet?tab=dual-wan`, [task-hubs](task-hubs.md) H2). Also a "Backup internet" chip on the router card on Home when a second WAN is online or when one is offered. Both listed in docs/dev/ui.md.
 - Simple: one guided card at a time.
   1. "Add a second internet connection". Shows what was found ("Port 4 is free", "USB phone found"). Pick one.
   2. "How should it work?" Two choices: **Backup only** (default, recommended) or **Use both**.
@@ -85,7 +85,19 @@ New store facts `network / wan candidate`, `network / wan link` (volatile). Adde
 
 Virtual lab only (owner has no second device): Docker OpenWrt rootfs with two uplink networks, static proto (no DHCP in Docker). Failover = `docker network disconnect` of the primary. Hardware items stay open. For a real device: the lab router (LAN 192.168.2.1) reaches the main LAN through its WAN (192.168.1.214). A second WAN needs a second uplink: a spare lab LAN port cabled to the main LAN as `wan2` (DHCP) or a USB tether. The run must not use `lan4` (the uplink to the main LAN) and never touches 192.168.1.1. Failover is tested by unplugging the primary and checking `ubus call mwan3 status` plus a client ping through the router. The management address is reachable over WAN 1, so the run uses the 60 s rollback as the safety net and the device session asks before the first write.
 
+## Built
+
+- Catalog: `settingscatalog/mwan3.go` (interface, member, policy, rule; page `mwan3`). Lists `track_ip` and `use_member` are list options. Section ops allowed in `settings_section_ops.go`; records are `network / multiwan <type>`.
+- Guard: `mwan3SectionGuard` refuses `lan`, `loopback`, `guest` as an internet line.
+- Install: `mwan3` entry in `device_settings_package.go` (typed device name, audited).
+- UI: `InternetBackupPage` + `DeviceSettings focus="internet-backup"`, Simple card `settings/DualWanCard.tsx`, pure plan builder `settings/dualWanModel.ts`. Reads only stored settings: lines are networks in a masquerading zone or named `wan*`; free ports are `br-lan` ports (never the last).
+- Route priority: each internet line gets its own `network` metric (primary keeps its own or gets 10, backup primary+10). Two default routes at one metric make netifd drop one and mwan3 marks a line offline (lab D5).
+- Switching Backup only to Use both re-uses the same card: only values that differ are edited.
+- A "Managed by hand" state when the device has an interface section that is neither stock nor ours.
+- No feature gate: like UPnP and WireGuard it is on, lab UI row pending. Our interface sections carry `om_managed 1`.
+
 ## Open
 
-- D1 result decides the fw4 story.
+- Live status read (D2): `ubus call mwan3 status` into a volatile fact, shown on the card. Carrier and USB tether detection.
+- Does `ubus uci apply` restart mwan3 on config change? The lab UI run checks it; if not, the apply adds an `/etc/init.d/mwan3 restart`.
 - Whether USB tether detection is worth v1 without a phone in the lab: kept in design, may ship behind "found" only.

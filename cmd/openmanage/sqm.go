@@ -587,7 +587,8 @@ func sqmAlreadyOn(cfg uciConfig) bool {
 }
 
 // sqmWANInterface is the device that carries WAN traffic. On PPPoE the shaped device is
-// pppoe-wan, not the Ethernet port.
+// pppoe-wan, not the Ethernet port. Prefer the section's device, then ifname; a DSA port
+// named "wan" is a real device, so use it when the section exists but names neither.
 func sqmWANInterface(cfg uciConfig) string {
 	if cfg["network.wan.proto"] == "pppoe" {
 		return "pppoe-wan"
@@ -597,6 +598,9 @@ func sqmWANInterface(cfg uciConfig) string {
 	}
 	if d := cfg["network.wan.ifname"]; d != "" {
 		return d
+	}
+	if cfg["network.wan"] == "interface" {
+		return "wan"
 	}
 	return ""
 }
@@ -701,6 +705,12 @@ func (a *app) loadSQMState(ctx context.Context, deviceID string) (sqmOfferState,
 			DownMbps: parseFloat(raw["down_mbps"]), UpMbps: parseFloat(raw["up_mbps"]),
 			IdleMs: atoi(raw["idle_ms"]), LoadedMs: atoi(raw["loaded_ms"]), Host: raw["host"],
 			Metered: raw["metered"] == "true", Varies: raw["varies"] == "true", Shaped: raw["shaped"] == "true",
+		}
+		// Records written before the shaped marker existed have no field. Treat a missing
+		// marker as shaped, the same as the history reader, so the recommendation the UI
+		// shows is one Apply will accept.
+		if _, ok := raw["shaped"]; !ok {
+			s.Shaped = true
 		}
 		if t, err := time.Parse(time.RFC3339, raw["tested_at"]); err == nil {
 			s.TestedAt = t
@@ -887,6 +897,9 @@ func (a *app) runSQMSpeedTest(w http.ResponseWriter, r *http.Request) {
 		res.Shaped = true
 	}
 	a.storeSpeedLatest(r.Context(), deviceID, res)
+	// Keep the test in the history too, so the tuner's Recent speed tests shows it with the
+	// "capped by smart queue" note. bestMeasuredKbps skips shaped tests.
+	a.storeSpeedHistory(r.Context(), deviceID, res)
 	state, err := a.loadSQMState(r.Context(), deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the SQM state")

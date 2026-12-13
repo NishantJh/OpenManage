@@ -1,7 +1,9 @@
 import ChangesCard from "./ChangesCard";
 import SetupPreview from "./SetupPreview";
 import ApSpeedCard from "./apspeed/ApSpeedCard";
-import SqmOfferCard from "./sqm/SqmOfferCard";
+import KickClientButton from "./KickClientButton";
+import DeviceDetailDrawer from "./clients/DeviceDetailDrawer";
+import { Gauge } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
@@ -163,6 +165,7 @@ export default function DevicePage({
   const [usageClients, setUsageClients] = useState<ClientUsage[]>([]);
   const [checks, setChecks] = useState<MonitoringCheck[]>([]);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
+  const [detailClient, setDetailClient] = useState<{ id: string; label: string } | null>(null);
   const phone = useMediaQuery(PHONE_QUERY);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false),
@@ -359,6 +362,7 @@ export default function DevicePage({
     signal: number | null;
     today: number | null;
     wired: boolean;
+    clientId?: string;
   };
   const usageBytes = new Map<string, number>();
   for (const u of usageClients) {
@@ -379,6 +383,7 @@ export default function DevicePage({
     signal: c.signal_dbm,
     today: todayFor(c.mac_hint, c.label || c.name || ""),
     wired: false,
+    clientId: c.id,
   }));
   const known = new Set(clients.map((c) => c.mac_hint));
   const wiredRows: ClientRow[] = [];
@@ -723,6 +728,28 @@ export default function DevicePage({
                       {connectedRows.map((r) => (
                         <div className="ui-client-row" key={r.key}>
                           <b>{r.name}</b>
+                          {r.clientId && (
+                            <div className="ui-cluster">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() =>
+                                  setDetailClient({
+                                    id: r.clientId!,
+                                    label: r.name === "Unnamed device" ? "Device" : r.name,
+                                  })
+                                }
+                              >
+                                Details
+                              </Button>
+                              <KickClientButton
+                                clientId={r.clientId}
+                                label={r.name === "Unnamed device" ? "this device" : r.name}
+                                connected
+                                role={role}
+                              />
+                            </div>
+                          )}
                           <span className="ui-client-today num">
                             {r.today === null ? "—" : bytesText(r.today)}
                           </span>
@@ -787,6 +814,33 @@ export default function DevicePage({
                               <span className="num">{bytesText(r.today)}</span>
                             ),
                         },
+                        {
+                          key: "kick",
+                          label: "",
+                          render: (r) =>
+                            r.clientId ? (
+                              <div className="ui-cluster">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() =>
+                                    setDetailClient({
+                                      id: r.clientId!,
+                                      label: r.name === "Unnamed device" ? "Device" : r.name,
+                                    })
+                                  }
+                                >
+                                  Details
+                                </Button>
+                                <KickClientButton
+                                  clientId={r.clientId}
+                                  label={r.name === "Unnamed device" ? "this device" : r.name}
+                                  connected
+                                  role={role}
+                                />
+                              </div>
+                            ) : null,
+                        },
                       ]}
                     />
                   )}
@@ -808,15 +862,26 @@ export default function DevicePage({
                 />
                 <ChangesCard deviceId={device.id} role={role} limit={4} simple={simple} />
                 <ApSpeedCard role={role} device={device} devices={devices} />
-                {device.role === "router" && (
-                  <SqmOfferCard
-                    role={role}
-                    devices={devices}
-                    device={device}
-                    networkState={networkState}
-                    variant="device"
-                    onApplied={onChanged}
-                  />
+                {device.role === "router" && role === "admin" && (
+                  <Card
+                    icon={<Gauge size={17} />}
+                    tone="blue"
+                    title="Speed & smart queue"
+                    action={
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => navigate("/internet?tab=sqm")}
+                      >
+                        Open
+                      </Button>
+                    }
+                  >
+                    <p className="muted">
+                      Keep calls and games smooth when your internet is busy. Smart queue setup and
+                      tuning live under Internet &gt; Speed &amp; smart queue.
+                    </p>
+                  </Card>
                 )}
                 {role === "admin" &&
                   (routerSetupUnlocked && device.role === "router" && onSetupRouter ? (
@@ -995,6 +1060,15 @@ export default function DevicePage({
                 .catch(() => {});
             }
           }}
+        />
+      )}
+      {detailClient && (
+        <DeviceDetailDrawer
+          clientId={detailClient.id}
+          label={detailClient.label}
+          simple={simple}
+          initialTab="signal"
+          onClose={() => setDetailClient(null)}
         />
       )}
     </div>

@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   advancedPages,
   deviceTabPath,
+  hubTabLinks,
   isExpertOnlyPage,
   mergeLegacyPath,
   pages,
   pathOf,
+  resolveLegacyPath,
   sectionOf,
+  sections,
 } from "./nav";
+import { filterItems } from "./components/ui/palette";
 
 describe("deviceTabPath", () => {
   it("builds the overview address", () => {
@@ -88,11 +92,63 @@ describe("mergeLegacyPath", () => {
   });
 });
 
-describe("port forwarding page", () => {
-  it("has its own address in the Network group and is admin only", async () => {
-    const { adminOnlyPages } = await import("./nav");
-    expect(pathOf("portForwarding")).toBe("/port-forwarding");
-    expect(sectionOf("portForwarding").group).toBe("network");
-    expect(adminOnlyPages).toContain("portForwarding");
+describe("task hubs shell (H0)", () => {
+  it("keeps sidebar at 12 items across overview, network, and system", () => {
+    expect(sections.length).toBe(12);
+    expect(sections.filter((s) => s.group === "overview").map((s) => s.label)).toEqual([
+      "Home",
+      "Devices",
+      "Map",
+      "Usage",
+    ]);
+    expect(sections.filter((s) => s.group === "network").map((s) => s.label)).toEqual([
+      "Wi-Fi & mesh",
+      "Guest Wi-Fi",
+      "Internet",
+      "Local network",
+      "Security",
+    ]);
+    expect(sections.filter((s) => s.group === "system").map((s) => s.label)).toEqual([
+      "Updates",
+      "Health & logs",
+      "Settings",
+    ]);
+  });
+
+  it("redirects every moved route and keeps older chains working", () => {
+    expect(resolveLegacyPath("/addresses")).toBe("/local-network");
+    expect(resolveLegacyPath("/addresses", "?tab=reservations")).toBe(
+      "/local-network?tab=reservations",
+    );
+    expect(resolveLegacyPath("/port-forwarding")).toBe("/security?tab=port-forwarding");
+    expect(resolveLegacyPath("/checks")).toBe("/health?tab=checks");
+    expect(resolveLegacyPath("/activity")).toBe("/health?tab=activity");
+    expect(resolveLegacyPath("/network")).toBe("/floor-plan?tab=picture");
+    expect(resolveLegacyPath("/network/plan")).toBe("/local-network?tab=segments");
+    expect(resolveLegacyPath("/network/path-test")).toBe("/health?tab=path-test");
+    expect(resolveLegacyPath("/monitoring")).toBe("/health?tab=checks");
+    expect(resolveLegacyPath("/access")).toBe("/health?tab=activity");
+    expect(resolveLegacyPath("/checks", "?stress&expert", "#top")).toBe(
+      "/health?tab=checks&stress&expert#top",
+    );
+  });
+
+  it("exposes hub tabs in the command palette", () => {
+    const items = hubTabLinks.map((t) => ({
+      id: t.id,
+      group: "Go to" as const,
+      label: t.label,
+      hint: t.hint,
+      keywords: t.keywords,
+      run: () => {},
+    }));
+    expect(filterItems(items, "network picture").map((i) => i.id)).toContain("tab-map-picture");
+    expect(filterItems(items, "port forwarding").map((i) => i.id)).toContain(
+      "tab-security-port-forwarding",
+    );
+    expect(filterItems(items, "segments").map((i) => i.id)).toContain("tab-local-segments");
+    expect(filterItems(items, "checks").map((i) => i.id)).toContain("tab-health-checks");
+    expect(filterItems(items, "activity").map((i) => i.id)).toContain("tab-health-activity");
+    expect(filterItems(items, "path test").map((i) => i.id)).toContain("tab-health-path-test");
   });
 });

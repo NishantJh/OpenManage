@@ -105,7 +105,7 @@ func undoInputsWithSections(cfg uciConfig, live map[string][]uciConfigSection, f
 						}
 						continue
 					}
-					if cur[k] != want {
+					if !sameSectionValue(k, want, cur[k]) {
 						return nil, false, "the section changed again after the fix, so it was not touched"
 					}
 				}

@@ -289,7 +289,7 @@ type deviceNightOps struct {
 }
 
 func (o deviceNightOps) SetQueue(ctx context.Context, enabled bool, downKbps, upKbps int) error {
-	status, detail, err := o.a.setSQMQueue(ctx, o.deviceID, o.userID, &enabled, downKbps, upKbps)
+	status, detail, err := o.a.setSQMQueue(ctx, o.deviceID, o.userID, configNightBatchSetting, &enabled, downKbps, upKbps)
 	if err != nil {
 		return err
 	}
@@ -756,7 +756,7 @@ func (a *app) applySQMNightSuggestion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	on := true
-	status, detail, err := a.setSQMQueue(r.Context(), deviceID, currentUser(r).ID, &on, run.ChosenDownKbps, run.ChosenUpKbps)
+	status, detail, err := a.setSQMQueue(r.Context(), deviceID, currentUser(r).ID, configBatchSetting, &on, run.ChosenDownKbps, run.ChosenUpKbps)
 	if err != nil {
 		writeError(w, http.StatusConflict, err.Error())
 		return

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Trash2, Wifi } from "lucide-react";
-import { Button, Chevron, Tabs, timeAgo } from "../ui";
+import { Button, Chevron, Segmented, timeAgo } from "../ui";
 import ApPollStatus from "../ApPollStatus";
 import type {
   Device,
@@ -38,6 +38,7 @@ export default function DevicesPanel({
   calibrated,
   calibrateNext,
   reach,
+  onOpenClient,
 }: {
   clients: WifiClient[];
   events: WifiClientEvent[];
@@ -58,6 +59,7 @@ export default function DevicesPanel({
   calibrated: { done: number; total: number };
   calibrateNext?: () => void;
   reach?: { view: ReachView; unit: Unit } | null;
+  onOpenClient?: (c: WifiClient) => void;
 }) {
   const [panel, setPanelState] = useState<Panel>(panelFromURL),
     [open, setOpen] = useState(false);
@@ -80,13 +82,13 @@ export default function DevicesPanel({
         : "left " + (e.from_device_id ? nameOf(e.from_device_id) : "the network");
   const body = (
     <>
-      <Tabs
+      <Segmented
         label="Map side panel"
         value={panel}
         onChange={setPanel}
-        items={[
-          { key: "devices", label: "Devices", count: clients.length },
-          { key: "roaming", label: "Roaming", count: events.length },
+        options={[
+          { value: "devices", label: `Devices (${clients.length})` },
+          { value: "roaming", label: `Roaming (${events.length})` },
         ]}
       />
       <ApPollStatus devices={devices} tracking={tracking} />
@@ -169,6 +171,7 @@ export default function DevicesPanel({
                 apName={nameOf(c.device_id)}
                 namedRoom={namedRoom(c)}
                 patchClient={patchClient}
+                onOpenClient={onOpenClient}
               />
             ))}
           </ul>

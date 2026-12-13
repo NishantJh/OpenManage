@@ -1,10 +1,10 @@
-# Task hubs (Flux-inspired layout)
+# Task hubs layout
 
-Plan for regrouping the sidebar by task instead of by object. Status: design only, owner picked option B on 2026-12-12. Build waits for the owner's go. Mockups: project files `designs/ui-v3/flux-ia/` (before = real demo build, after = wireframe). Plan section: [plan.md 28](../../../plan.md).
+Plan for regrouping the sidebar by task instead of by object. Status: option B picked 2026-12-12. H0 and H2-H5 built; H1 and H6 open. Mockups: project files `designs/ui-v3/task-hubs-ia/` (before = real demo build, after = wireframe). Plan section: [plan.md 28](../../../plan.md).
 
 ## Why
 
-Flux (GPL, ideas only, no code or art copied) groups its sidebar by what the user wants to do: Internet, Local network, Security, Wi-Fi & Mesh, each a hub with plain tabs. OpenManage groups by object: internet, DNS, firewall, smart queue, VPN and dynamic DNS live in Devices > router > Settings under LuCI names. Mesh setup is spread over four places (Wi-Fi Networks card, device page Link by Wi-Fi, Add device step, Home card).
+Task-first sidebars group by what the user wants to do: Internet, Local network, Security, Wi-Fi & Mesh, each a hub with plain tabs. OpenManage groups by object: internet, DNS, firewall, smart queue, VPN and dynamic DNS live in Devices > router > Settings under LuCI names. Mesh setup is spread over four places (Wi-Fi Networks card, device page Link by Wi-Fi, Add device step, Home card).
 
 ## Rules
 
