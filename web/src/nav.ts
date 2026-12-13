@@ -111,6 +111,13 @@ export const hubTabLinks: {
     keywords: "connections topology infrastructure ports cables",
   },
   { id: "tab-wifi-networks", label: "Networks", hint: "Wi-Fi & mesh", path: "/wifi?tab=networks" },
+  {
+    id: "tab-wifi-mesh",
+    label: "Mesh & extend",
+    hint: "Wi-Fi & mesh",
+    path: "/wifi?tab=mesh",
+    keywords: "mesh backhaul extender access point link by wi-fi",
+  },
   { id: "tab-wifi-clients", label: "Clients", hint: "Wi-Fi & mesh", path: "/wifi?tab=clients" },
   { id: "tab-wifi-roaming", label: "Roaming", hint: "Wi-Fi & mesh", path: "/wifi?tab=roaming" },
   { id: "tab-wifi-channels", label: "Channels", hint: "Wi-Fi & mesh", path: "/wifi?tab=channels" },

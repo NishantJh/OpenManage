@@ -289,7 +289,13 @@ export default function PageRouter({
           />
         )}
         {page === "wifi" && (
-          <WifiPage devices={devices} role={role} simple={simple} onChanged={onChanged} />
+          <WifiPage
+            devices={devices}
+            role={role}
+            simple={simple}
+            onAddDevice={onAdd}
+            onChanged={onChanged}
+          />
         )}
         {page === "guestWifi" && (
           <GuestWifiPage devices={devices} role={role} simple={simple} onAddRouter={onAddRouter} />

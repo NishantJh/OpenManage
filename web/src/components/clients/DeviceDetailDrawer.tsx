@@ -8,7 +8,6 @@ import {
   BottomSheet,
   Button,
   Callout,
-  DataTable,
   Disclosure,
   Drawer,
   EmptyState,
@@ -19,13 +18,14 @@ import {
   fullTime,
   useMediaQuery,
 } from "../ui";
+import { can } from "../../permissions";
 import { useDiagnosis } from "./useDiagnosis";
 import DataTab from "./DataTab";
 import RoamsTab from "./RoamsTab";
 import SitesTab from "./SitesTab";
 import { buildSignalGeometry, summarizeSignal, type ClientSignalPoint } from "./signalSeries";
 
-type DetailTab = "signal" | "roams" | "data" | "sites" | "diagnosis";
+export type DetailTab = "signal" | "roams" | "data" | "sites" | "diagnosis";
 type SignalRange = "24h" | "7d";
 
 const verdictTone: Record<string, "warn" | "info"> = { warning: "warn", note: "info" };
@@ -33,6 +33,19 @@ const verdictLabel: Record<string, string> = { warning: "Warning", note: "Note" 
 
 const signalCache = new Map<string, { at: number; points: ClientSignalPoint[] }>();
 const SIGNAL_CACHE_TTL_MS = 60_000;
+
+export function FactList({ facts }: { facts: [string, string][] }) {
+  return (
+    <dl className="ui-dl">
+      {facts.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 function VerdictRow({ verdict }: { verdict: DiagVerdict }) {
   return (
@@ -64,17 +77,15 @@ function VerdictRow({ verdict }: { verdict: DiagVerdict }) {
 
 function DiagnosisPanel({ d, onClose }: { d: ClientDiagnosis; onClose: () => void }) {
   const next = d.next;
-  const facts = [
-    {
-      ap: d.device_name || "Unknown",
-      room: d.room_name || "Unknown",
-      signal: d.signal_dbm === undefined ? "Unknown" : `${d.signal_dbm} dBm`,
-      connected: d.connected_since ? fullTime(d.connected_since) : "Unknown",
-      roams: `${d.roams_24h} in 24 h · ${d.roams_7d} in 7 d`,
-      drops: `${d.disconnects_24h}`,
-      pingpong: `${d.ping_pong_24h}`,
-      lease: d.lease_known ? "Yes" : "No",
-    },
+  // Key/value facts: two columns on desktop, stacked on phone (ui-dl), so no column wraps
+  // into three lines and nothing scrolls sideways at 390 px.
+  const facts: [string, string][] = [
+    ["Access point", d.device_name || "Unknown"],
+    ["Room", d.room_name || "Unknown"],
+    ["Signal", d.signal_dbm === undefined ? "Unknown" : `${d.signal_dbm} dBm`],
+    ["Connected since", d.connected_since ? fullTime(d.connected_since) : "Unknown"],
+    ["Roams", `${d.roams_24h} in 24 h · ${d.roams_7d} in 7 d`],
+    ["Drops (24 h)", `${d.disconnects_24h}`],
   ];
   return (
     <div className="ui-stack">
@@ -108,18 +119,7 @@ function DiagnosisPanel({ d, onClose }: { d: ClientDiagnosis; onClose: () => voi
           ))}
         </ul>
       )}
-      <DataTable
-        rows={facts}
-        rowKey={() => d.client_id}
-        empty="No facts."
-        columns={[
-          { key: "ap", label: "Access point", render: (r) => r.ap },
-          { key: "room", label: "Room", render: (r) => r.room },
-          { key: "signal", label: "Signal", render: (r) => r.signal },
-          { key: "roams", label: "Roams", render: (r) => r.roams },
-          { key: "drops", label: "Drops (24 h)", render: (r) => r.drops },
-        ]}
-      />
+      <FactList facts={facts} />
     </div>
   );
 }
@@ -231,23 +231,15 @@ function SignalTab({ clientId, simple }: { clientId: string; simple: boolean }) 
                   />
                 )}
               </svg>
-              <DataTable
-                rows={[
-                  {
-                    id: "stats",
-                    median: `${summary.latestMedian} dBm`,
-                    range: `${summary.minDbm} to ${summary.maxDbm} dBm`,
-                    rate: summary.avgLinkRate != null ? `${summary.avgLinkRate} Mbit/s` : "Unknown",
-                    retries: summary.avgRetryPct != null ? `${summary.avgRetryPct}%` : "Unknown",
-                  },
-                ]}
-                rowKey={(r) => r.id}
-                empty="No readings."
-                columns={[
-                  { key: "median", label: "Latest median", render: (r) => r.median },
-                  { key: "range", label: "Min / max", render: (r) => r.range },
-                  { key: "rate", label: "Link rate", render: (r) => r.rate },
-                  { key: "retries", label: "Retries", render: (r) => r.retries },
+              <FactList
+                facts={[
+                  ["Latest median", `${summary.latestMedian} dBm`],
+                  ["Min / max", `${summary.minDbm} to ${summary.maxDbm} dBm`],
+                  [
+                    "Link rate",
+                    summary.avgLinkRate != null ? `${summary.avgLinkRate} Mbit/s` : "Unknown",
+                  ],
+                  ["Retries", summary.avgRetryPct != null ? `${summary.avgRetryPct}%` : "Unknown"],
                 ]}
               />
             </>
@@ -274,8 +266,12 @@ export default function DeviceDetailDrawer({
   onClose: () => void;
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
-  const [tab, setTab] = useState<DetailTab>(initialTab);
-  const { state, reload } = useDiagnosis(clientId, true);
+  const canSeeSites = can("get_client_usage");
+  const canManageSites = isAdmin || can("update_monitoring_settings");
+  const [tab, setTab] = useState<DetailTab>(
+    initialTab === "sites" && !canSeeSites ? "signal" : initialTab,
+  );
+  const { state, reload } = useDiagnosis(clientId, tab === "diagnosis");
 
   const body = (
     <div className="ui-page-stack">
@@ -287,27 +283,34 @@ export default function DeviceDetailDrawer({
           { value: "signal", label: "Signal" },
           { value: "roams", label: "Roams" },
           { value: "data", label: "Data" },
-          { value: "sites", label: "Sites" },
+          ...(canSeeSites ? [{ value: "sites" as const, label: "Sites" }] : []),
           { value: "diagnosis", label: "Why & health" },
         ]}
       />
       {tab === "signal" && <SignalTab clientId={clientId} simple={simple} />}
       {tab === "roams" && <RoamsTab clientId={clientId} simple={simple} />}
       {tab === "data" && <DataTab clientId={clientId} simple={simple} onClose={onClose} />}
-      {tab === "sites" && <SitesTab clientId={clientId} isAdmin={isAdmin} onClose={onClose} />}
+      {tab === "sites" && canSeeSites && (
+        <SitesTab clientId={clientId} isAdmin={canManageSites} onClose={onClose} />
+      )}
       {tab === "diagnosis" && (
         <>
           {state.phase === "loading" && <Skeleton rows={4} label="Diagnosing this device" />}
-          {state.phase === "error" && (
-            <Callout tone="warn" icon={<AlertTriangle size={15} />}>
-              <span>{state.message}</span>
-              <div className="ui-inline-actions">
-                <Button size="sm" onClick={() => void reload()}>
-                  Retry
-                </Button>
-              </div>
-            </Callout>
-          )}
+          {state.phase === "error" &&
+            (state.message.toLowerCase().includes("not found") ? (
+              <p className="hint">
+                No Wi-Fi health data for this device yet. It may be wired or not yet seen on Wi-Fi.
+              </p>
+            ) : (
+              <Callout tone="warn" icon={<AlertTriangle size={15} />}>
+                <span>{state.message}</span>
+                <div className="ui-inline-actions">
+                  <Button size="sm" onClick={() => void reload()}>
+                    Retry
+                  </Button>
+                </div>
+              </Callout>
+            ))}
           {state.phase === "ready" && <DiagnosisPanel d={state.data} onClose={onClose} />}
         </>
       )}

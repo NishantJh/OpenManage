@@ -31,7 +31,7 @@ Each feature has its own page in [docs/features](docs/features/).
 - **Wi-Fi and map:** roaming checks, channel advice from your data, and a floor plan. See [Wi-Fi](docs/features/wifi.md) and [map](docs/features/map.md).
 - **Connections:** what is connected to what. See [connections](docs/features/connections.md).
 - **Guest Wi-Fi and VLANs:** shared guest networks, temporary keys, and VLAN plans. See [guest Wi-Fi](docs/features/guest-wifi.md) and [VLANs](docs/features/vlans.md).
-- **Security:** typed operations, encrypted secrets, roles, and two-step sign-in. See [security](docs/features/security.md).
+- **Security:** typed operations, encrypted secrets, roles, and two-step sign-in. See [account security](docs/features/account-security.md).
 - **RADIUS (optional):** WPA2-Enterprise sign-in. Off by default. See [RADIUS](docs/features/radius.md).
 
 ## Safety model
@@ -42,7 +42,7 @@ Each feature has its own page in [docs/features](docs/features/).
 - **Undo.** Most changes can be undone from the history, even after later changes.
 - **No free-form commands.** The browser sends named actions. It never sends a shell command.
 
-Details: [security](docs/features/security.md).
+Details: [account security](docs/features/account-security.md).
 
 ## Quick install (Docker)
 

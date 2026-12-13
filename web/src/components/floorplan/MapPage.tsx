@@ -46,6 +46,7 @@ import CalibrateDialog from "./CalibrateDialog";
 import RoomDetail from "./RoomDetail";
 import RoomsBar from "./RoomsBar";
 import { useCalibration } from "./useCalibration";
+import DeviceDetailDrawer from "../clients/DeviceDetailDrawer";
 import PlanCanvas from "./PlanCanvas";
 import ZoomControls from "./ZoomControls";
 import { usePanZoom } from "./usePanZoom";
@@ -134,6 +135,7 @@ export default function MapPage({
   const canEdit = role !== "readonly",
     isAdmin = role === "admin",
     phone = useMediaQuery(PHONE_QUERY);
+  const [detailClient, setDetailClient] = useState<{ id: string; label: string } | null>(null);
   const [focusId, setFocusId] = useState(
     () => new URLSearchParams(window.location.search).get("device") ?? "",
   );
@@ -1578,6 +1580,9 @@ export default function MapPage({
               firstFloor={firstFloor}
               joinTargetId={joinTargetId}
               onJoinPick={handleJoinPick}
+              onOpenClient={(c) =>
+                setDetailClient({ id: c.id, label: c.label || c.name || "Unknown device" })
+              }
               wallsOn={wallsOn}
               reach={reachOn && reachData ? { view: reachData, animate: reachAnimate } : null}
               onToggleDoor={!editing && canEdit && reachOn ? toggleDoor : undefined}
@@ -1802,6 +1807,9 @@ export default function MapPage({
                 calibrated={{ done: cal.readyCount, total: logicalRooms.length }}
                 calibrateNext={cal.next ? () => setCalRoom(cal.next!.id) : undefined}
                 reach={reachOn && reachData ? { view: reachData, unit } : null}
+                onOpenClient={(c) =>
+                  setDetailClient({ id: c.id, label: c.label || c.name || "Unknown device" })
+                }
               />
             )}
           </div>
@@ -1840,6 +1848,15 @@ export default function MapPage({
           onChanged={() => void loadClients()}
           onReset={() => void resetCal(calRoom)}
           onClose={() => setCalRoom("")}
+        />
+      )}
+      {detailClient && (
+        <DeviceDetailDrawer
+          clientId={detailClient.id}
+          label={detailClient.label}
+          simple={simple}
+          initialTab="signal"
+          onClose={() => setDetailClient(null)}
         />
       )}
       {dialog}

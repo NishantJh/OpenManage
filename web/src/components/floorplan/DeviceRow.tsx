@@ -17,6 +17,7 @@ export default function DeviceRow({
   apName,
   namedRoom,
   patchClient,
+  onOpenClient,
 }: {
   c: WifiClient;
   rooms: FloorRoom[];
@@ -25,6 +26,7 @@ export default function DeviceRow({
   apName: string;
   namedRoom: FloorRoom | undefined;
   patchClient: (c: WifiClient, change: Change) => Promise<void>;
+  onOpenClient?: (c: WifiClient) => void;
 }) {
   const [mode, setMode] = useState<"view" | "name" | "room">("view"),
     [draft, setDraft] = useState("");
@@ -71,6 +73,15 @@ export default function DeviceRow({
               }
             }}
           />
+        ) : onOpenClient ? (
+          <Button
+            variant="link"
+            linkTone="inherit"
+            className="ui-btn-link-nowrap"
+            onClick={() => onOpenClient(c)}
+          >
+            {shown}
+          </Button>
         ) : (
           <b>{shown}</b>
         )}

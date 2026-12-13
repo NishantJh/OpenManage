@@ -35,13 +35,16 @@ type rawUsageHour struct {
 	UpBytes   int64
 }
 
-// buildClientUsageDaily aggregates hourly usage rows into at most 30 UTC daily buckets so the
-// drawer's totals agree to the byte with GET /api/usage/devices and GET /api/usage/clients.
+// buildClientUsageDaily aggregates hourly usage rows into at most `days` UTC daily buckets
+// (today + days-1 past days) so "7 days" always has at most 7 daily rows and totals agree
+// to the byte with the daily rows.
 func buildClientUsageDaily(clientID string, rows []rawUsageHour, days int, now time.Time) clientUsageDailyResponse {
 	if days != 30 {
 		days = 7
 	}
-	todayKey := now.UTC().Format("2006-01-02")
+	todayStart := now.UTC().Truncate(24 * time.Hour)
+	windowStart := todayStart.AddDate(0, 0, -(days - 1))
+	todayKey := todayStart.Format("2006-01-02")
 	byDay := map[string]*clientUsageDay{}
 	var totalDown, totalUp, todayDown, todayUp, peakBytes int64
 	var peakHour *time.Time
@@ -51,6 +54,9 @@ func buildClientUsageDaily(clientID string, rows []rawUsageHour, days int, now t
 			continue
 		}
 		h := r.Hour.UTC().Truncate(time.Hour)
+		if h.Before(windowStart) {
+			continue
+		}
 		dayKey := h.Format("2006-01-02")
 		d, ok := byDay[dayKey]
 		if !ok {
@@ -78,8 +84,8 @@ func buildClientUsageDaily(clientID string, rows []rawUsageHour, days int, now t
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	if len(keys) > 30 {
-		keys = keys[len(keys)-30:]
+	if len(keys) > days {
+		keys = keys[len(keys)-days:]
 	}
 	daily := make([]clientUsageDay, 0, len(keys))
 	for _, k := range keys {
@@ -103,18 +109,17 @@ func (a *app) loadClientUsageDaily(ctx context.Context, id string, days int, now
 	if days != 30 {
 		days = 7
 	}
-	hours := days * 24
 	var enabled bool
 	if err := a.db.QueryRow(ctx, `SELECT usage_tracking_enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&enabled); err != nil {
 		return clientUsageDailyResponse{}, err
 	}
 	nlbwAvail := a.usageNlbw.any()
 
-	const window = `hour >= date_trunc('hour', NOW()) - ($2::int - 1) * INTERVAL '1 hour'`
+	const window = `hour >= (date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') - ($2::int - 1) * INTERVAL '1 day'`
 	readTable := func(table string) ([]rawUsageHour, error) {
 		rows, err := a.db.Query(ctx, `SELECT hour, down_bytes, up_bytes FROM `+table+`
 			WHERE client_key=decode($1,'hex') AND `+window+`
-			ORDER BY hour ASC LIMIT 720`, id, hours)
+			ORDER BY hour ASC LIMIT 720`, id, days)
 		if err != nil {
 			return nil, err
 		}

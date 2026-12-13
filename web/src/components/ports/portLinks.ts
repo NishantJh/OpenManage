@@ -35,9 +35,10 @@ export function buildPortInfo(
     if (l.child_kind === "client" || l.parent_kind !== "device" || l.parent_id !== deviceId)
       continue;
     if (!l.parent_port) continue;
-    const name =
+    const rawName =
       l.child_kind === "switch" ? switchName.get(l.child_id) : deviceName.get(l.child_id);
-    if (!name) continue;
+    if (!rawName) continue;
+    const name = l.child_kind === "switch" ? "Switch · " + rawName : rawName;
     const info = out.get(key(l.parent_port)) ?? { up: true, behind: [] };
     // A saved connection on a port means a cable is there, even if the link read is older.
     info.behind = [...info.behind, name];

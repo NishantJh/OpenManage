@@ -349,6 +349,7 @@ func (a *app) getUsageFlows(w http.ResponseWriter, r *http.Request) {
 	if available {
 		view = a.buildUsageFlows(r.Context(), rows, total, accounting, now, parseDNSNames(output))
 		view.RouterID, view.DNSLog = deviceID, parseDNSLogOn(output)
+		a.recordFlowSiteHistory(r.Context(), now, view.Devices)
 	}
 	a.flowsCache.set(deviceID, view, now)
 	a.auditUsageFlows(r, deviceID, view)

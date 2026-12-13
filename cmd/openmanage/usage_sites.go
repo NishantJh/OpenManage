@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"net"
 	"net/http"
 	"sort"
@@ -147,9 +146,6 @@ func (a *app) recordSiteDaily(ctx context.Context, day time.Time, rows []siteDai
 		erows.Close()
 	}
 	folded := foldSiteRollups(rows, excluded)
-	if len(folded) == 0 {
-		return nil
-	}
 	dayStr := day.UTC().Format("2006-01-02")
 	for _, r := range folded {
 		ck, err := hex.DecodeString(r.ClientKeyHex)
@@ -173,6 +169,47 @@ func (a *app) recordSiteDaily(ctx context.Context, day time.Time, rows []siteDai
 		LIMIT $1
 	)`, siteHistoryHardRowCap)
 	return nil
+}
+
+// recordFlowSiteHistory extracts per-client site rollups from a live flows view and persists
+// them when site_history_enabled is on. Best-effort and bounded.
+func (a *app) recordFlowSiteHistory(ctx context.Context, now time.Time, devices []usageFlowDevice) {
+	if a.db == nil || len(devices) == 0 {
+		return
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		return
+	}
+	hexByIP := map[string]string{}
+	for mac, ip := range a.clientIPs.all() {
+		hexByIP[ip] = hex.EncodeToString(clientKey(key, mac))
+	}
+	var rows []siteDailyRollup
+	for _, d := range devices {
+		ckHex := hexByIP[d.IP]
+		if ckHex == "" {
+			continue
+		}
+		for _, t := range d.Top {
+			site := t.DstName
+			if site == "" {
+				site = t.Dst
+			}
+			if site == "" {
+				continue
+			}
+			rows = append(rows, siteDailyRollup{
+				ClientKeyHex: ckHex,
+				Site:         site,
+				UpBytes:      t.Up,
+				DownBytes:    t.Down,
+			})
+		}
+	}
+	if len(rows) > 0 {
+		_ = a.recordSiteDaily(ctx, now, rows)
+	}
 }
 
 type clientSiteRow struct {
@@ -256,22 +293,34 @@ func (a *app) updateClientSiteExclude(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Excluded bool `json:"excluded"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+	if err := decodeJSONBody(w, r, 4096, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+	user := currentUser(r)
 	ctx := r.Context()
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save preference")
+		return
+	}
+	defer tx.Rollback(ctx)
 	if body.Excluded {
-		if _, err := a.db.Exec(ctx, `INSERT INTO usage_site_excluded(client_key) VALUES(decode($1,'hex')) ON CONFLICT DO NOTHING`, id); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO usage_site_excluded(client_key) VALUES(decode($1,'hex')) ON CONFLICT DO NOTHING`, id); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not save preference")
 			return
 		}
-		_, _ = a.db.Exec(ctx, `DELETE FROM usage_site_daily WHERE client_key=decode($1,'hex')`, id)
+		_, _ = tx.Exec(ctx, `DELETE FROM usage_site_daily WHERE client_key=decode($1,'hex')`, id)
 	} else {
-		if _, err := a.db.Exec(ctx, `DELETE FROM usage_site_excluded WHERE client_key=decode($1,'hex')`, id); err != nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM usage_site_excluded WHERE client_key=decode($1,'hex')`, id); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not save preference")
 			return
 		}
+	}
+	_ = insertAuditEvent(ctx, tx, user.ID, "usage.sites.exclude", "wifi_client", id, map[string]any{"excluded": body.Excluded})
+	if err := tx.Commit(ctx); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not save preference")
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"client_id": id, "excluded": body.Excluded})
 }
@@ -281,7 +330,20 @@ func (a *app) clearSiteHistory(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "clear_usage") {
 		return
 	}
-	if _, err := a.db.Exec(r.Context(), `DELETE FROM usage_site_daily`); err != nil {
+	user := currentUser(r)
+	ctx := r.Context()
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not clear site history")
+		return
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `DELETE FROM usage_site_daily`); err != nil {
+		writeError(w, http.StatusInternalServerError, "could not clear site history")
+		return
+	}
+	_ = insertAuditEvent(ctx, tx, user.ID, "usage.sites.clear", "usage", "sites", map[string]any{"cleared": true})
+	if err := tx.Commit(ctx); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not clear site history")
 		return
 	}
