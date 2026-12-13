@@ -107,7 +107,11 @@ export function isUnusedMwan3StockSection(
     );
   }
   if (type === "policy") {
-    return STOCK_POLICIES.has(sec.name);
+    if (!STOCK_POLICIES.has(sec.name) || handEdited(settings)) return false;
+    const usedByRule = sections(settings, "mwan3", "rule").some(
+      (r) => opt(r, "use_policy") === sec.name,
+    );
+    return !usedByRule;
   }
   if (type === "rule") {
     return sec.name === "default_rule_v6" && !activeLines.has("wan6") && !activeLines.has("wanb6");
@@ -320,7 +324,11 @@ export function buildDualWanOps(p: DualWanPlan): PendingSectionOp[] {
       });
     };
     for (const sec of sections(s, "mwan3", "interface")) {
-      if (!keep.has(sec.name) && STOCK_UNUSED_IFACES.has(sec.name) && opt(sec, "om_managed") !== "1") {
+      if (
+        !keep.has(sec.name) &&
+        STOCK_UNUSED_IFACES.has(sec.name) &&
+        opt(sec, "om_managed") !== "1"
+      ) {
         del("interface", sec.name, `Remove unused stock connection “${sec.name}”`);
       }
     }

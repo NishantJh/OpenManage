@@ -174,7 +174,9 @@ describe("dual WAN model", () => {
     ).toBe(true);
     const ops = buildDualWanOps({ primary: "wan", backup: "wan2", mode: "failover", settings: s });
     const deleted = ops.filter((o) => o.op === "delete_section").map((o) => o.section);
-    expect(deleted).toEqual(expect.arrayContaining(["wan6", "wanb", "wan_only", "default_rule_v6"]));
+    expect(deleted).toEqual(
+      expect.arrayContaining(["wan6", "wanb", "wan_only", "default_rule_v6"]),
+    );
   });
   it("gives each line its own route priority", () => {
     const s = settings();

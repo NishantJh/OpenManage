@@ -595,7 +595,7 @@ func managementTouch(cfg uciConfig, items []configBatchItem, path pathFacts) (bo
 func touchesMgmtInterfaceAddress(it configBatchItem, option string) bool {
 	isAddrOpt := func(k string) bool {
 		switch k {
-		case "ipaddr", "netmask", "gateway", "proto", "device", "ifname", "disabled":
+		case "ipaddr", "netmask", "gateway", "defaultroute", "proto", "device", "ifname", "disabled":
 			return true
 		}
 		return false
