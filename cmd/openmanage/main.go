@@ -408,6 +408,8 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	}
 	handle("GET /api/devices/{id}/status", a.getDeviceStatus)
 	handle("POST /api/devices/{id}/status/read", a.readDeviceStatus)
+	handle("GET /api/devices/{id}/mwan3-status", a.getMwan3Status)
+	handle("POST /api/devices/{id}/mwan3-status/check", a.checkMwan3Status)
 	handle("POST /api/devices/{id}/status/logs", a.readDeviceLogs)
 	handle("GET /api/status/settings", a.getStatusSettings)
 	handle("PUT /api/status/settings", a.updateStatusSettings)

@@ -51,7 +51,7 @@ func recordDomain(category, entity string) string {
 		return "observations"
 	case category == "network" && (entity == entityStatusRoute || entity == entityStatusConnCount || entity == entityStatusCounter),
 		category == "device" && (entity == entityStatusProcessSum || entity == entityStatusService || isTaskEntity(entity)),
-		category == "network" && (entity == entityWGTool || entity == entityWGTunnel || entity == entityWGPeerStatus):
+		category == "network" && (entity == entityWGTool || entity == entityWGTunnel || entity == entityWGPeerStatus || entity == entityWanLink):
 		return "facts"
 	}
 	return "config"
@@ -66,7 +66,7 @@ func volatileRecord(category, entity string) bool {
 		entity == entityNeighbourAP || entity == entityChanSurvey || entity == entityRadarEvent || entity == entityDFSChannel ||
 		entity == entityOwnBSSID || entity == entityAPReading || entity == entityNetHealth ||
 		entity == entityStatusRoute || entity == entityStatusConnCount || entity == entityStatusCounter || entity == entityStatusProcessSum || entity == entityStatusService || isTaskEntity(entity) ||
-		entity == entityWGTool || entity == entityWGTunnel || entity == entityWGPeerStatus ||
+		entity == entityWGTool || entity == entityWGTunnel || entity == entityWGPeerStatus || entity == entityWanLink ||
 		(isPortObservation(category, entity) && entity != entityLiveRoute && entity != entityPortSum)
 }
 

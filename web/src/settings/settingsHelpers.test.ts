@@ -3,6 +3,7 @@ import type { ConfigChangeBatchRecord } from "../types";
 import {
   applyProgressSteps,
   changedOptions,
+  sectionOpCausesReconnect,
   sectionTitle,
   boolOptionLabels,
   changeLabel,
@@ -228,5 +229,61 @@ describe("section change text", () => {
     };
     expect(sectionTitle(c)).toBe("Delete network");
     expect(changedOptions(c)).toEqual(["Proto: Fixed address"]);
+  });
+  it("uses mwan3 catalog labels and keeps numeric options as numbers", () => {
+    const c = {
+      op: "add_section" as const,
+      config: "mwan3",
+      section: "om_wan_m1_w1",
+      section_type: "member",
+      values: { interface: "wan", metric: "1", weight: "1" },
+    };
+    expect(sectionTitle(c)).toBe("Add line entry “om_wan_m1_w1”");
+    expect(changedOptions(c)).toEqual(["Interface: wan", "Metric: 1", "Weight: 1"]);
+    expect(
+      sectionTitle({
+        op: "edit_section",
+        config: "mwan3",
+        section: "wan",
+        section_type: "interface",
+        values: { count: "1", enabled: "1" },
+        old_values: { count: "2", enabled: "0" },
+      }),
+    ).toBe("Edit internet connection “wan”");
+    expect(
+      changedOptions({
+        op: "edit_section",
+        values: { count: "1", enabled: "1" },
+        old_values: { count: "2", enabled: "0" },
+      }),
+    ).toEqual(["Count: 2 → 1", "Enabled: Off → On"]);
+  });
+  it("detects section ops that make clients reconnect before first preview", () => {
+    expect(
+      sectionOpCausesReconnect({
+        op: "edit_section",
+        config: "network",
+        section: "cfg1",
+        section_type: "device",
+        values: { ports: "lan1 lan2" },
+      }),
+    ).toBe(true);
+    expect(
+      sectionOpCausesReconnect({
+        op: "add_section",
+        config: "network",
+        section_type: "device",
+        values: {},
+      }),
+    ).toBe(false);
+    expect(
+      sectionOpCausesReconnect({
+        op: "add_section",
+        config: "mwan3",
+        section: "wan2",
+        section_type: "interface",
+        values: { enabled: "1" },
+      }),
+    ).toBe(false);
   });
 });
