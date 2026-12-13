@@ -208,6 +208,12 @@ function StatusLightBody({ deviceId, simple }: { deviceId: string; simple: boole
           })
         }
       />
+      {view.enabled && view.other_service && (
+        <Callout tone="warn">
+          Another program on this device may control its lights: {view.other_service}. It can
+          override the status light, so the light may flicker or show its own look.
+        </Callout>
+      )}
       {view.enabled && mon && !mon.enabled && (
         <Callout tone="warn">
           <span>

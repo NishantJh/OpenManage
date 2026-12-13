@@ -175,3 +175,19 @@ func TestLEDWriteCommandsTolerateAbsentFields(t *testing.T) {
 		}
 	}
 }
+
+func TestLEDProbeOtherServiceAndOneStepBreathing(t *testing.T) {
+	if p := parseLEDProbe("gw=1.1.1.1\nledsvc=wan-led\nledsvc=other\nnet=1"); p.OtherService != "wan-led" {
+		t.Errorf("%+v", p)
+	}
+	u := ledUnitsFromRecords(ledRecs("green:status|none|0|1||true|true"))
+	g, _ := pickLEDGroup(ledGroups(u), "")
+	if _, approx := ledPlan(g, ledStyle{"green", "breathe"}); !approx {
+		t.Error("breathing on a 1-step light is a blink: flag it")
+	}
+	u = ledUnitsFromRecords(ledRecs("green:status|none|0|255||true|true"))
+	g, _ = pickLEDGroup(ledGroups(u), "")
+	if _, approx := ledPlan(g, ledStyle{"green", "breathe"}); approx {
+		t.Error("a ramping light breathes for real")
+	}
+}

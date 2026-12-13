@@ -67,17 +67,17 @@ func (a *app) loadLEDUnits(ctx context.Context, deviceID string) ([]ledUnit, err
 }
 
 // loadLightState reads the judged state the poll stored ("" when none yet).
-func (a *app) loadLightState(ctx context.Context, deviceID string) string {
+func (a *app) loadLightState(ctx context.Context, deviceID string) (state, otherService string) {
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	defer tx.Rollback(ctx)
 	recs, err := loadDeviceRecords(ctx, tx, deviceID, func(c, e string) bool { return c == "device" && e == entityLightState })
 	if err != nil || len(recs) == 0 {
-		return ""
+		return "", ""
 	}
-	return recs[0].Fields["state"]
+	return recs[0].Fields["state"], recs[0].Fields["led_service"]
 }
 
 type ledStateView struct {
@@ -111,6 +111,7 @@ type ledStatusView struct {
 	Colors        []string       `json:"colors"`
 	Patterns      []string       `json:"patterns"`
 	CurrentState  string         `json:"current_state,omitempty"`
+	OtherService  string         `json:"other_service,omitempty"`
 	LastAppliedAt *time.Time     `json:"last_applied_at,omitempty"`
 }
 
@@ -168,8 +169,11 @@ func (a *app) getLEDStatus(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		var c ledConfig
 		if c, err = a.loadLEDConfig(r.Context(), deviceID); err == nil {
-			c.LastState = a.loadLightState(r.Context(), deviceID)
-			writeJSON(w, http.StatusOK, buildLEDView(units, c))
+			var other string
+			c.LastState, other = a.loadLightState(r.Context(), deviceID)
+			v := buildLEDView(units, c)
+			v.OtherService = other
+			writeJSON(w, http.StatusOK, v)
 			return
 		}
 	}
@@ -438,6 +442,7 @@ func (a *app) ingestLightState(ctx context.Context, deviceID, state string, p le
 	f := map[string]string{"state": state, "gateway_ok": strconv.FormatBool(p.GatewayOK), "internet_ok": strconv.FormatBool(p.NetOK)}
 	put(f, "dev", p.Dev)
 	put(f, "driver", p.Driver)
+	put(f, "led_service", p.OtherService)
 	w := recordWrite{Records: []deviceRecord{{Category: "device", Entity: entityLightState, Key: "state", Fields: f}},
 		Replace: func(c, e string) bool { return c == "device" && e == entityLightState }}
 	if err := a.ingestRecords(ictx, ingestSourcePoll, deviceID, w); err != nil {

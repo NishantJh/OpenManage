@@ -19,6 +19,7 @@ var ledProbeOperation = operation{
 		`echo "gw=$gw"; echo "dev=$dev"; ` +
 		`[ -n "$dev" ] && { drv=$(readlink "/sys/class/net/$dev/device/driver" 2>/dev/null); echo "drv=${drv##*/}"; }; ` +
 		`[ -n "$gw" ] && { ping -c 2 -W 2 "$gw" >/dev/null 2>&1 && echo gwok=1 || echo gwok=0; }; ` +
+		`for f in /etc/rc.d/S*; do [ -e "$f" ] || continue; n=${f##*/S[0-9][0-9]}; case "$n" in led) ;; *led*) echo "ledsvc=$n" ;; esac; done; ` +
 		`ping -c 2 -W 2 1.1.1.1 >/dev/null 2>&1 && echo net=1 || echo net=0; true`,
 }
 
@@ -57,8 +58,11 @@ var ledReloadOperation = operation{
 // ledProbe is what the probe printed.
 type ledProbe struct {
 	Gateway, Dev, Driver string
-	GatewayOK, NetOK     bool
-	Known                bool
+	// OtherService names a boot service with "led" in its name (other than the stock led
+	// script). Such a service often rewrites the same lights.
+	OtherService     string
+	GatewayOK, NetOK bool
+	Known            bool
 }
 
 func parseLEDProbe(out string) ledProbe {
@@ -75,6 +79,10 @@ func parseLEDProbe(out string) ledProbe {
 			p.Dev = ledToken(v)
 		case "drv":
 			p.Driver = ledToken(v)
+		case "ledsvc":
+			if p.OtherService == "" {
+				p.OtherService = ledToken(v)
+			}
 		case "gwok":
 			p.GatewayOK = v == "1"
 		case "net":

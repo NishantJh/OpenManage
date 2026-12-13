@@ -101,6 +101,7 @@ export type LedStatus = {
   colors: string[];
   patterns: string[];
   current_state?: string;
+  other_service?: string;
   last_applied_at?: string;
 };
 export type DeviceToolResult = {

@@ -339,6 +339,8 @@ func ledPlan(g ledGroup, st ledStyle) (acts []ledAction, approx bool) {
 		case "breathe":
 			if u.CanPattern {
 				a.Trigger, a.Pattern = "pattern", "0 1000 "+strconv.Itoa(u.Max)+" 1000"
+				// A light with one brightness step cannot ramp: it blinks once a second.
+				approx = approx || u.Max <= 1
 			} else {
 				approx = true
 			}
