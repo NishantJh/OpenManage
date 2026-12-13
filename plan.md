@@ -124,7 +124,7 @@ Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. 
 - Open: real-AP tests R1-R9, R1b, R9 rollback. Auto-package swap lab run (waits on L12). Quality QS2.
 - Planned: R7 Zigbee presence hints, usteer threshold changes (4c).
 - Fixed 2026-12-10: "Apply suggested value" sent extra fields, server rejected ("invalid tuning request"); UI now sends only setting, new_value, reason; demo mirrors strict check.
-- Built: Disconnect (kick) a connected client from Wi-Fi Clients and device page. Lab run pending (needs the AX23 temp password); ban not tested.
+- Built: device detail drawer on Wi-Fi Clients (Signal, Roams, Data tabs; lab run open; Sites not built). Disconnect (kick) a connected client from Wi-Fi Clients and device page. Lab run pending (needs the AX23 temp password); ban not tested.
 - Design: [design/wifi.md](docs/dev/design/wifi.md).
 
 ## 13. Bandwidth and usage
@@ -208,7 +208,7 @@ Scope: what is connected to what, ask cards, probe, path test. User page: [featu
 
 Scope: rooms, walls, doors, floors, reach estimate, AP readings. User page: [features/map.md](docs/features/map.md). Design: [design/map.md](docs/dev/design/map.md).
 
-- Status: Built M1-M6, WD1-WD6. Added 2D open-door/open-wall diffraction grid (bounded), AP `room_id` ownership in Inspector, and AP-room reach grading. Reach summary shows real band distances; Done stays put while saving. Reach fix (fix/signal-estimate): fit/nudge/links use the AP's RF origin, per-AP nearest portals, grid never dropped on big plans.
+- Status: Built M1-M6, WD1-WD6. Added 2D open-door/open-wall diffraction grid (bounded), AP `room_id` ownership in Inspector, and AP-room reach grading. Reach summary shows real band distances; Done stays put while saving. Reach fix (fix/signal-estimate): fit/nudge/links use the AP's RF origin, per-AP nearest portals, grid never dropped on big plans. Reach v2 (ext/reach-model-v2): oblique wall penalty, knife-edge diffraction loss, multi-hop dominant-path vertex graph, fit `n` capped at 2.8.
 - L17 AP-to-AP readings passed.
 
 ## 24. Security and accounts
@@ -246,7 +246,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 
 - Status: Built. Simple and Expert, Ctrl+K, PWA (NB6). Demo backend rejects unknown request fields from a schema generated from the server structs.
 - Open: NB4 leftovers (UX11, UX12, UX15). Lab row L9 (PWA on a real phone).
-- Task hubs (Flux-inspired, option B picked 2026-12-12): [design/task-hubs.md](docs/dev/design/task-hubs.md), H0-H6 built; lab UI run open.
+- Task hubs (option B picked 2026-12-12): [design/task-hubs.md](docs/dev/design/task-hubs.md), H0-H6 built; lab UI run open.
 - Open findings from suite runs are listed in [testing](docs/dev/testing.md).
 - Mesh wpad check compares package + upstream release, not the `-rN` revision (snapshot r7 vs stable r9 now match); a different release says "update firmware first", no dead-end button.
 - wpad swap no longer dead-ends when the installed build left the feed: rollback uses the feed's build of the same package (apk exact fetch now fails its file check so the fallback runs).

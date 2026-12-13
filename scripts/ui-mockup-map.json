@@ -22,7 +22,7 @@
     "/wifi?tab=channels": { "name": "Wi-Fi & mesh", "mockup": "docs/mockups/ui-v3/wifi-light-1440.png" },
     "/floor-plan": { "name": "Map", "mockup": "docs/mockups/ui-v3/map-light-1440.png" },
     "/floor-plan?tab=picture": { "name": "Map", "mockup": null, "reason": "task hubs H0: Network picture tab on Map" },
-    "/internet": { "name": "Internet", "mockup": null, "reason": "task hubs H2 Internet hub (wireframe in designs/ui-v3/flux-ia/)" },
+    "/internet": { "name": "Internet", "mockup": null, "reason": "task hubs H2 Internet hub (wireframe in designs/ui-v3/task-hubs-ia/)" },
     "/internet?tab=dual-wan": { "name": "Internet", "mockup": null, "reason": "task hubs H2 Dual WAN placeholder" },
     "/internet?tab=sqm": { "name": "Internet", "mockup": null, "reason": "task hubs H2 Speed & smart queue" },
     "/internet?tab=ddns": { "name": "Internet", "mockup": null, "reason": "task hubs H2 Dynamic DNS" },
