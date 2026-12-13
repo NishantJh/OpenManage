@@ -66,14 +66,14 @@ export default function GuestWifiPage({
                 icon={<ShieldCheck size={15} />}
                 onClick={() => setSetupMode("vlan")}
               >
-                Separate guest network (VLAN — recommended)
+                Separate guest VLAN (recommended)
               </Button>
               <Button
                 variant={setupMode === "shared" ? "primary" : "secondary"}
                 icon={<Wifi size={15} />}
                 onClick={() => setSetupMode("shared")}
               >
-                Quick shared guest Wi-Fi (same LAN)
+                Shared guest Wi-Fi (same LAN)
               </Button>
             </div>
           </Card>
