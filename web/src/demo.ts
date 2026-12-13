@@ -6868,6 +6868,85 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       return [400, { error: "ban_seconds must be 0 to 3600" }];
     return [200, { kicked: true, device_id: "d2", ban_seconds: ban }];
   }
+  if (/^\/api\/wifi-clients\/[^/]+\/signal$/.test(p)) {
+    const week = path.includes("range=7d");
+    const n = week ? 168 : 24;
+    const points = Array.from({ length: n }, (_, i) => {
+      const dbm = -58 - Math.round(10 * Math.abs(Math.sin(i / 5)));
+      return {
+        hour: ago((n - i) * 60),
+        median_dbm: dbm,
+        min_dbm: dbm - 6,
+        max_dbm: dbm + 4,
+        link_rate_mbps: 866,
+        retry_pct: 3 + (i % 4),
+        samples: 12,
+      };
+    });
+    return [200, { client_id: "c1", range: week ? "7d" : "24h", points }];
+  }
+  if (/^\/api\/wifi-clients\/[^/]+\/roams$/.test(p)) {
+    return [
+      200,
+      {
+        client_id: "c1",
+        window_days: 30,
+        excluded: false,
+        roam_count: 3,
+        roams_per_day: 0.1,
+        ping_pong_count: 1,
+        drops: 0,
+        time_on_ap: [
+          { device_id: "d2", device_name: "Living room AP", seconds: 70000 },
+          { device_id: "d3", device_name: "Upstairs AP", seconds: 16000 },
+        ],
+        roams: [
+          {
+            from_device_id: "d2",
+            from_device_name: "Living room AP",
+            to_device_id: "d3",
+            to_device_name: "Upstairs AP",
+            signal_dbm: -67,
+            bounce: false,
+            at: ago(300),
+          },
+          {
+            from_device_id: "d3",
+            from_device_name: "Upstairs AP",
+            to_device_id: "d2",
+            to_device_name: "Living room AP",
+            signal_dbm: -62,
+            bounce: true,
+            at: ago(1500),
+          },
+        ],
+      },
+    ];
+  }
+  if (/^\/api\/wifi-clients\/[^/]+\/usage$/.test(p)) {
+    const gb = 1024 ** 3;
+    return [
+      200,
+      {
+        client_id: "c1",
+        days: 7,
+        enabled: true,
+        nlbw_available: true,
+        source: "nlbwmon",
+        today_down_bytes: 2.1 * gb,
+        today_up_bytes: 0.2 * gb,
+        total_down_bytes: 14 * gb,
+        total_up_bytes: 1.6 * gb,
+        peak_hour: ago(600),
+        peak_bytes: 1.1 * gb,
+        daily: Array.from({ length: 7 }, (_, i) => ({
+          day: ago((6 - i) * 1440).slice(0, 10),
+          down_bytes: (1 + ((i * 7) % 5)) * 0.8 * gb,
+          up_bytes: 0.2 * gb,
+        })),
+      },
+    ];
+  }
   if (/^\/api\/wifi-clients\/[^/]+\/diagnosis$/.test(p)) {
     const next: T.DiagVerdict = {
       code: "weak_signal",
