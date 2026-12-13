@@ -9364,6 +9364,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         name: body?.name || "New switch",
         address: body?.address || "",
         port_count: body?.port_count ?? 0,
+        managed: Boolean(body?.managed),
         notes: body?.notes || "",
         uplink_kind: body?.uplink_kind || "auto",
         uplink_name: body?.uplink_name || "",
@@ -9386,7 +9387,13 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     if (method === "PATCH") {
       networkSwitches = networkSwitches.map((s) =>
         s.id === m![1]
-          ? { ...s, ...body, port_count: body?.port_count ?? s.port_count, updated_at: now() }
+          ? {
+              ...s,
+              ...body,
+              port_count: body?.port_count ?? s.port_count,
+              managed: body?.managed !== undefined ? Boolean(body.managed) : s.managed,
+              updated_at: now(),
+            }
           : s,
       );
       return [200, networkSwitches.find((s) => s.id === m![1]) ?? {}];

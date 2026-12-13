@@ -73,6 +73,7 @@ const emptySwitchForm = {
   name: "",
   address: "",
   port_count: "",
+  managed: false,
   notes: "",
   uplink_kind: "auto",
   uplink_name: "",
@@ -351,6 +352,7 @@ export default function NetworkTopologyPage({
       name,
       address: switchForm.address.trim(),
       port_count: Number(switchForm.port_count) || 0,
+      managed: switchForm.managed,
       notes: switchForm.notes.trim(),
       uplink_kind: switchForm.uplink_kind || "auto",
       uplink_name: switchForm.uplink_kind === "switch" ? switchForm.uplink_name : "",
@@ -410,6 +412,7 @@ export default function NetworkTopologyPage({
       name: s.name,
       address: s.address,
       port_count: String(s.port_count),
+      managed: Boolean(s.managed),
       notes: s.notes,
       uplink_kind: s.uplink_kind || "auto",
       uplink_name: s.uplink_name || "",
@@ -721,9 +724,14 @@ export default function NetworkTopologyPage({
               <div className="network-switch-text">
                 <b>{s.name}</b>
                 <small>
-                  {[s.address, s.port_count ? `${s.port_count} ports` : "", s.notes]
+                  {[
+                    s.managed ? "Managed" : "Unmanaged",
+                    s.address,
+                    s.port_count ? `${s.port_count} ports` : "",
+                    s.notes,
+                  ]
                     .filter(Boolean)
-                    .join(" · ") || "No address or notes."}
+                    .join(" · ")}
                 </small>
                 {/* One line per access point, so a long list wraps at spaces instead of
                     squeezing into one comma-joined string (audit P12, H5). */}
@@ -824,6 +832,20 @@ export default function NetworkTopologyPage({
                   onChange={(v) =>
                     setSwitchForm({ ...switchForm, port_count: v.replace(/\D/g, "").slice(0, 3) })
                   }
+                />
+              </Field>
+              <Field
+                label="Type"
+                help="Records whether this switch supports VLANs or management. OpenManage never configures switches."
+              >
+                <Select
+                  ariaLabel="Switch type"
+                  value={switchForm.managed ? "managed" : "unmanaged"}
+                  onChange={(v) => setSwitchForm({ ...switchForm, managed: v === "managed" })}
+                  options={[
+                    { value: "unmanaged", label: "Unmanaged" },
+                    { value: "managed", label: "Managed" },
+                  ]}
                 />
               </Field>
               <Field label="Notes" help="Optional. Do not store passwords or keys here.">

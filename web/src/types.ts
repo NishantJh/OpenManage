@@ -1958,6 +1958,7 @@ export type NetworkSwitch = {
   name: string;
   address: string;
   port_count: number;
+  managed?: boolean;
   notes: string;
   created_at: string;
   updated_at: string;
