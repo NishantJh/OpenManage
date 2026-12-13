@@ -416,13 +416,9 @@ export default function WifiUsteerCard({
                   download pinned <code>nrsyncd</code> v1.0.5 automatically.
                 </p>
                 <p>
-                  <b>Manual / offline:</b> open <b>Updates → Extra packages</b> (
-                  {simple
-                    ? "an Expert-mode tab hidden in Simple mode — the button below opens it directly"
-                    : "Expert mode"}
-                  ), upload or add an <code>nrsyncd</code> <code>.apk</code> or <code>.ipk</code>{" "}
-                  package for your device architecture, and click <b>Confirm</b> on it before
-                  returning here.
+                  <b>Manual / offline:</b> open <b>Updates → Extra packages</b>, upload or add an{" "}
+                  <code>nrsyncd</code> <code>.apk</code> or <code>.ipk</code> package for your
+                  device architecture, and click <b>Confirm</b> on it before returning here.
                 </p>
                 <Button
                   size="sm"

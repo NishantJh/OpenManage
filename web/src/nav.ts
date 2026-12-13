@@ -24,11 +24,7 @@ export const pages = [
 export type PageKey = (typeof pages)[number]["key"];
 
 // Pages for experts: hidden from tabs in simple mode, still reachable by direct URL.
-export const advancedPages: PageKey[] = [
-  "firmwareSoftware",
-  "firmwarePackages",
-  "firmwareRollouts",
-];
+export const advancedPages: PageKey[] = ["firmwareSoftware", "firmwareRollouts"];
 
 // isExpertOnlyPage says whether a page is hidden from tabs in Simple mode but still reachable
 // by direct URL. The page shows a notice and a switch to Expert mode when opened this way.

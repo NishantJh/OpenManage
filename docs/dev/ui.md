@@ -98,7 +98,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Local network | `/local-network` | Addresses (default, inner segmented control), DHCP and DNS (`?tab=dhcp`), Segments (`?tab=segments`, VLAN plan) |
 | Security | `/security` | Port forwarding (default), Firewall (`?tab=firewall`), UPnP (`?tab=upnp`), VPN (`?tab=vpn`), Blocked clients (`?tab=blocked`) |
 | Updates | `/firmware` | Firmware |
-| Updates | `/firmware/rollouts`, `/firmware/software`, `/firmware/packages` | Rollouts, Software, Extra packages. Expert only (direct URL and `Open Extra packages` button work in Simple with a notice) |
+| Updates | `/firmware/rollouts`, `/firmware/software`, `/firmware/packages` | Rollouts, Software, Extra packages. Rollouts and Software are Expert only. Extra packages shows as a tab in Simple and Expert (user-started custom installs) |
 | Health & logs | `/health` | Checks (`?tab=checks`), Activity (`?tab=activity`), Path test (`?tab=path-test`, Expert), Diagnostics (`?tab=diagnostics`, device Tools) |
 | Settings | `/preferences` | Tabs: `people`, `schedules`, `notifications`, `integrations` |
 
