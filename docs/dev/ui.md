@@ -71,7 +71,7 @@ Rules:
 - Network: Wi-Fi & mesh, Guest Wi-Fi, Internet, Local network, Security.
 - System: Updates, Health & logs, Settings.
 
-Regroup by task (Internet, Local network, Security, Health & logs): [design/task-hubs.md](design/task-hubs.md). H0 shell built; H1-H6 follow.
+Regroup by task (Internet, Local network, Security, Health & logs): [design/task-hubs.md](design/task-hubs.md). H0 and H2-H5 built; H1 and H6 open.
 
 **Sizes.** Sidebar 248 px. Icon rail 68 px (`--sidebar-w` in `parts.css`). Expert can fold the sidebar to the rail, saved in `om_rail`. Every user gets the rail from 761 to 1100 px. The code value is 68 px; older text that says 64 px is wrong.
 
