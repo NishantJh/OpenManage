@@ -200,7 +200,7 @@ export default function NetworkTopologyGraph({
       id: s.id,
       kind: "switch" as const,
       label: s.name,
-      sub: "Unmanaged switch",
+      sub: s.sw?.managed ? "Managed switch" : "Unmanaged switch",
       sw: s.sw,
     })),
     ...others.map((d) => ({
@@ -971,10 +971,10 @@ export default function NetworkTopologyGraph({
                 : selected.unmanaged
                   ? (selected.detailText ?? "Not managed by OpenManage. Read-only gateway node.")
                   : selected.sw
-                    ? `Unmanaged switch${selected.sw.port_count ? " · " + selected.sw.port_count + " ports" : ""}${selected.sw.address ? " · " + selected.sw.address : ""}${selected.sw.notes ? " · " + selected.sw.notes : ""}`
+                    ? `${selected.sw.managed ? "Managed switch" : "Unmanaged switch"}${selected.sw.port_count ? " · " + selected.sw.port_count + " ports" : ""}${selected.sw.address ? " · " + selected.sw.address : ""}${selected.sw.notes ? " · " + selected.sw.notes : ""}`
                     : selected.kind === "internet"
                       ? "Internet uplink"
-                      : "Unmanaged switch"}
+                      : "Switch"}
             </small>
             {selectedEdge && (
               <small className="topo-link-line">

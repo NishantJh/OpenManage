@@ -83,6 +83,7 @@ export default function InfraBoard({
   const [adding, setAdding] = useState(false);
   const [swName, setSwName] = useState("");
   const [swPorts, setSwPorts] = useState("");
+  const [swManaged, setSwManaged] = useState(false);
   const [swWhere, setSwWhere] = useState("");
   const [swBusy, setSwBusy] = useState(false);
   const model = useMemo(
@@ -239,7 +240,13 @@ export default function InfraBoard({
       created = await apiJSON<Sw>(
         "/api/network/switches",
         "POST",
-        { name: swName.trim(), address: "", port_count: Number(swPorts) || 0, notes: "" },
+        {
+          name: swName.trim(),
+          address: "",
+          port_count: Number(swPorts) || 0,
+          managed: swManaged,
+          notes: "",
+        },
         "Could not add the switch",
       );
       const input = buildMove(model, `switch:${created.id}`, swWhere, undefined);
@@ -250,6 +257,7 @@ export default function InfraBoard({
       setAdding(false);
       setSwName("");
       setSwPorts("");
+      setSwManaged(false);
       setSwWhere("");
     } catch (e) {
       if (created)
@@ -382,6 +390,15 @@ export default function InfraBoard({
             <Field label="Number of ports (optional)">
               <TextInput value={swPorts} ariaLabel="Number of ports" onChange={setSwPorts} />
             </Field>
+            <Select
+              label="Type"
+              value={swManaged ? "managed" : "unmanaged"}
+              onChange={(v) => setSwManaged(v === "managed")}
+              options={[
+                { value: "unmanaged", label: "Unmanaged" },
+                { value: "managed", label: "Managed" },
+              ]}
+            />
             <Select
               label="Plugged into"
               value={swWhere}
