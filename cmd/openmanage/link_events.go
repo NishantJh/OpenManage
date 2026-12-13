@@ -157,7 +157,13 @@ func (a *app) recordDeviceWifiBackhaulRate(ctx context.Context, deviceID string,
 	if err := a.db.QueryRow(ctx, `SELECT speed_mbps FROM port_link_events
 		WHERE device_id = $1::uuid AND port = $2 ORDER BY at DESC, id DESC LIMIT 1`,
 		deviceID, wifiBackhaulEventPort).Scan(&prevMbps); err != nil {
-		return 0
+		// No change recorded yet: compare with the oldest stored reading in the window, so the
+		// first real change is caught without inserting a row for every poll.
+		if err := a.db.QueryRow(ctx, `SELECT link_rate_mbps FROM wifi_signal_hourly
+			WHERE device_id = $1::uuid AND link_rate_mbps > 0 AND hour >= now() - make_interval(days => $2)
+			ORDER BY hour ASC LIMIT 1`, deviceID, linkEventKeepDays).Scan(&prevMbps); err != nil {
+			return 0
+		}
 	}
 	return a.recordWifiBackhaulRateEvents(ctx, map[string]int{deviceID: prevMbps}, map[string]int{deviceID: nextMbps})
 }

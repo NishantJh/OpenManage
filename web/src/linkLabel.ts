@@ -89,15 +89,17 @@ export function describeLink(fact: LinkFact, simple: boolean): DescribedLink {
 }
 
 export function summarizeSpeedChange(
-  events: { up: boolean; prev_up: boolean; speed_mbps?: number; prev_speed_mbps?: number; at: string }[],
+  events: {
+    up: boolean;
+    prev_up: boolean;
+    speed_mbps?: number;
+    prev_speed_mbps?: number;
+    at: string;
+  }[],
 ): string {
   const hit = events.find(
     (e) =>
-      e.up &&
-      e.prev_up &&
-      e.speed_mbps &&
-      e.prev_speed_mbps &&
-      e.speed_mbps !== e.prev_speed_mbps,
+      e.up && e.prev_up && e.speed_mbps && e.prev_speed_mbps && e.speed_mbps !== e.prev_speed_mbps,
   );
   if (!hit || !hit.speed_mbps || !hit.prev_speed_mbps) return "";
   const d = new Date(hit.at);

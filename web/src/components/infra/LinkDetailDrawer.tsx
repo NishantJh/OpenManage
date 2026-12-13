@@ -1,5 +1,10 @@
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import { describeLink, formatSpeedWords, summarizeSpeedChange, type LinkFact } from "../../linkLabel";
+import {
+  describeLink,
+  formatSpeedWords,
+  summarizeSpeedChange,
+  type LinkFact,
+} from "../../linkLabel";
 import { describeLinkEvent } from "../../infraModel";
 import { navigate } from "../../nav";
 import type { ConnectionLink } from "../../types";
