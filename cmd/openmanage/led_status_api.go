@@ -371,6 +371,9 @@ func (a *app) tryLEDStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = a.recordToolRun(r.Context(), user.ID, deviceID, "led_status_try", in.State, "success", "")
+	// The preview may share a trigger with the real state (slow and fast are both timers), so
+	// forget the applied state: the next poll then writes the real look again.
+	_, _ = a.db.Exec(r.Context(), `UPDATE led_status SET last_state='' WHERE device_id=$1`, deviceID)
 	writeJSON(w, http.StatusOK, map[string]any{"state": in.State})
 }
 
