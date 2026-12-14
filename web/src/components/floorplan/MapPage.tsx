@@ -1494,6 +1494,19 @@ export default function MapPage({
             </div>
           )}
           <div role="status">
+            {canEdit && !editing && !editPrompt && planReady && planOk && unplaced.length > 0 && (
+              <Callout className="fp-unplaced">
+                {unplaced.length === 1
+                  ? unplaced[0].name + " is not on the map yet."
+                  : unplaced.length + " devices are not on the map yet."}{" "}
+                <Button
+                  variant="link"
+                  onClick={() => (phone ? setEditPrompt(true) : setEditing(true))}
+                >
+                  Place on map
+                </Button>
+              </Callout>
+            )}
             {editPrompt && !editing && (
               <Callout className="fp-edit-prompt">
                 Editing works best on a larger screen.{" "}
