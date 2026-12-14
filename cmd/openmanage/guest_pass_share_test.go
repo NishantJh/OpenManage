@@ -80,7 +80,7 @@ func TestGuestPassShareRefusals(t *testing.T) {
 			t.Fatalf("read-only QR: %d", rec.Code)
 		}
 	}
-	t.Setenv("OPENMANAGE_GUEST_PASS_KEYS", "")
+	t.Setenv("OPENMANAGE_GUEST_PASS_KEYS", "0")
 	rec := httptest.NewRecorder()
 	a.guestPassQR(rec, guestPassReq(http.MethodGet, deviceID, testGuestPassID, "admin", adminID, ""))
 	if rec.Code != http.StatusNotFound {

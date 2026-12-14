@@ -2,7 +2,7 @@
 
 Guest QR (E1, E2), temporary pass keys (E3), the chat bot (E3d, E4), the shared guest network (E5), and the open-encrypted option (OWE, planned). User page: [guest Wi-Fi](../../features/guest-wifi.md).
 
-Status: E1, E2, E3 (pass keys, bot), E4 (bot-created networks), and E5 are built and live. Pass keys are behind the flag `OPENMANAGE_GUEST_PASS_KEYS`, off by default. E4 is on (`guestBotCreateUnlocked` is true) and passed its lab row with a real bot token. OWE is planned.
+Status: E1, E2, E3 (pass keys, one-click enable + create UI, bot), E4 (bot-created networks), and E5 are built and live. Pass keys are enabled by default (disable via `OPENMANAGE_GUEST_PASS_KEYS=0`). E4 is on (`guestBotCreateUnlocked` is true) and passed its lab row with a real bot token. OWE is planned.
 
 ## Rules
 
@@ -86,7 +86,6 @@ WPA3 OWE (`encryption owe`) is a choice in the guest network editor. Plain words
 | id | Item | Needs |
 | --- | --- | --- |
 | OWE | Lab: OWE-only refuses an old phone with a card; transition mode takes both; QR shows "no password" | WPA3 client |
-| E3 | "Create guest pass" button on the Wi-Fi page (API and list exist) | Build |
 | E5 | Disconnecting guests with removed keys: a separate opt-in | Build |
 | E3d | Discord commands: not planned (Discord cannot receive commands here) | None |
 

@@ -66,6 +66,17 @@ func WirelessField(section, option string) (Field, bool) {
 		f = EnumField(key, "Management frame protection (802.11w)", "wireless", section, option, RiskDisruptive, "0 off, 1 optional (older phones still join), 2 required.", "0", "1", "2")
 		f.SectionType = "wifi-iface"
 		f.Removable = true // a best-practice fix undo restores "unset"
+	case "wpa_psk_file":
+		f = NewField(key, "Guest key file", "wireless", section, option, KindString, RiskDisruptive,
+			"Path to the hostapd WPA2 per-client key file under /etc/hostapd or /tmp.", func(v string) string {
+				if !PSKFilePathPattern.MatchString(v) {
+					return "guest key file must be under /etc/hostapd or /tmp with a safe filename"
+				}
+				return ""
+			})
+		f.SectionType = "wifi-iface"
+		f.Removable = true
+		f.PlainOption = true // file path only, not a secret
 	case "channel":
 		f = ChannelField(key, "Channel", "wireless", section, option, RiskDisruptive, "Radio channel, or 'auto'.")
 		f.SectionType = "wifi-device"
@@ -101,7 +112,10 @@ func WirelessField(section, option string) (Field, bool) {
 	return f, true
 }
 
-var MobilityDomainPattern = regexp.MustCompile(`^[0-9a-fA-F]{4}$`)
+var (
+	MobilityDomainPattern = regexp.MustCompile(`^[0-9a-fA-F]{4}$`)
+	PSKFilePathPattern    = regexp.MustCompile(`^/(etc/hostapd|tmp)/[A-Za-z0-9_.-]{1,40}$`)
+)
 
 var roamingBoolLabels = map[string]string{
 	"ieee80211r": "Fast roaming (802.11r)", "ieee80211k": "Neighbour reports (802.11k)",

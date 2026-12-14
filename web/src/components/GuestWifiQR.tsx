@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { QrCode, EyeOff, AlertTriangle, KeyRound, Send } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
-import GuestPassPreview from "./GuestPassPreview";
+import GuestPassPreview, { type GuestPassReadyTarget } from "./GuestPassPreview";
 import GuestPassKeys from "./GuestPassKeys";
 import { devicesByRadio } from "./guest/guestWifiGroups";
 import type { ChatDestination, Device, GuestWifiGroup, GuestWifiGroups } from "../types";
@@ -49,6 +49,8 @@ export default function GuestWifiQR({
   const [shown, setShown] = useState<{ key: string; url: string } | null>(null),
     [busy, setBusy] = useState(""),
     [pick, setPick] = useState("");
+  const [readyPassTargets, setReadyPassTargets] = useState<GuestPassReadyTarget[]>([]);
+  const [passRefreshKey, setPassRefreshKey] = useState(0);
   const [sendTarget, setSendTarget] = useState<{
       group: GuestWifiGroup;
       deviceID: string;
@@ -348,9 +350,17 @@ export default function GuestWifiQR({
                     : []
               }
               refreshKey={refreshKey}
+              onReadyTargets={setReadyPassTargets}
+              onEnabled={() => setPassRefreshKey((k) => k + 1)}
             />
           )}
-          {keyDevices.length > 0 && <GuestPassKeys devices={keyDevices} />}
+          {keyDevices.length > 0 && (
+            <GuestPassKeys
+              devices={keyDevices}
+              readyTargets={readyPassTargets}
+              refreshKey={refreshKey + passRefreshKey}
+            />
+          )}
         </Card>
       )}
       {sendTarget && (
