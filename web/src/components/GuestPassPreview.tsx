@@ -222,7 +222,8 @@ export default function GuestPassPreview({
         (r) =>
           r.preview &&
           r.preview.networks.some(
-            (n) => n.ssid === group.ssid && n.network === group.network && n.available && !n.enabled,
+            (n) =>
+              n.ssid === group.ssid && n.network === group.network && n.available && !n.enabled,
           ),
       )
       .map((r) => r.device);
@@ -273,9 +274,7 @@ export default function GuestPassPreview({
   const missingUtils = rows.filter((r) => r.preview?.needs_hostapd_utils).map((r) => r.device);
   const firstError = rows.find((r) => r.error)?.error;
   const allReady =
-    groups.length > 0 &&
-    missingUtils.length === 0 &&
-    groups.every((g) => g.available && g.enabled);
+    groups.length > 0 && missingUtils.length === 0 && groups.every((g) => g.available && g.enabled);
   const busy = refreshing || installing || enabling !== "";
 
   return (

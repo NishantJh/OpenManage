@@ -245,8 +245,7 @@ export default function GuestPassKeys({
                 onChange={setTargetIdx}
                 options={readyTargets.map((t, i) => ({
                   value: String(i),
-                  label:
-                    devices.length > 1 ? `${t.ssid || "(no name)"} (${t.deviceName})` : t.ssid,
+                  label: devices.length > 1 ? `${t.ssid || "(no name)"} (${t.deviceName})` : t.ssid,
                 }))}
               />
             </Field>
