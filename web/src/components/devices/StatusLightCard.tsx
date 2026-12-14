@@ -102,7 +102,9 @@ function StatusLightBody({ deviceId, simple }: { deviceId: string; simple: boole
       setView(r.status);
       setDraft(null);
       if (!next.enabled && !r.restored)
-        setNote("The device could not be reached. Its light goes back to normal when it restarts.");
+        setNote(
+          "Some lights could not be restored now. They go back to normal when the device restarts.",
+        );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save the status light");
     } finally {
