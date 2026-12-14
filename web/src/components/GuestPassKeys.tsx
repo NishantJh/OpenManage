@@ -237,7 +237,7 @@ export default function GuestPassKeys({
   return (
     <div className="guest-pass-keys" {...focusAttr("guest_keys:" + devices[0][0])}>
       {canCreate && readyTargets.length > 0 && (
-        <div className="ui-controls-row" style={{ alignItems: "flex-end", marginBottom: 12 }}>
+        <div className="ui-controls-row guest-pass-create-row">
           {readyTargets.length > 1 && (
             <Field label="Guest network">
               <Select
@@ -356,20 +356,20 @@ export default function GuestPassKeys({
           onClose={() => setShownQR(null)}
         >
           {shownQR.url && (
-            <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
+            <div className="guest-pass-qr-wrap">
               <img
                 src={shownQR.url}
                 alt={`Guest pass QR for ${shownQR.ssid}`}
-                style={{ width: 220, height: 220, background: "#fff", padding: 8, borderRadius: 8 }}
+                className="guest-pass-qr-img"
               />
             </div>
           )}
           {shownQR.key && (
-            <div className="ui-controls-row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+            <div className="ui-controls-row guest-pass-secret-row">
               <div>
                 <small>Temporary password</small>
                 <div>
-                  <code style={{ fontSize: "1.05em", letterSpacing: "0.06em" }}>{shownQR.key}</code>
+                  <code className="guest-pass-secret-code">{shownQR.key}</code>
                 </div>
               </div>
               <Button
