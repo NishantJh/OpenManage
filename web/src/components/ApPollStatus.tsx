@@ -46,9 +46,9 @@ export default function ApPollStatus({
     <>
       {silent && heard > 0 && (
         <Callout tone="warn">
-          The access points answered, but none listed a connected device, while usteer hears{" "}
-          {heard}. Check that Wi-Fi is on and hostapd is running on each access point (Wi-Fi page),
-          then wait for the next poll.
+          The access points answered, but none listed a connected device, while usteer hears {heard}
+          . Check that Wi-Fi is on and hostapd is running on each access point (Wi-Fi page), then
+          wait for the next poll.
         </Callout>
       )}
       {error && <Callout tone="warn">{error}</Callout>}
