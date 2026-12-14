@@ -156,10 +156,7 @@ export default function IpamReservations({
               Use suggested {suggested}
             </Button>
           )}
-          <Field
-            label={draft.needName ? "New name" : "Name"}
-            help={guess ? `Looks like: ${guess}.` : undefined}
-          >
+          <Field label={draft.needName ? "New name" : "Name"}>
             <TextInput
               placeholder={
                 draft.needName ? "e.g. kitchen-speaker" : "Optional, e.g. living-room-tv"
@@ -171,7 +168,10 @@ export default function IpamReservations({
             />
           </Field>
           {fromDevice ? (
-            <Field label={draft.addMacs ? "MAC addresses (current and new)" : "MAC address"}>
+            <Field
+              label={draft.addMacs ? "MAC addresses (current and new)" : "MAC address"}
+              help={guess ? `Looks like: ${guess}.` : undefined}
+            >
               <TextInput
                 readOnly
                 value={shownMacs || `Taken from the device at ${draft.fromIP}`}
@@ -179,7 +179,7 @@ export default function IpamReservations({
               />
             </Field>
           ) : (
-            <Field label="MAC address">
+            <Field label="MAC address" help={guess ? `Looks like: ${guess}.` : undefined}>
               <TextInput
                 placeholder={
                   draft.op === "edit"
@@ -290,7 +290,11 @@ export default function IpamReservations({
                 : "Failed"}
             .
           </b>{" "}
-          {rc.result.detail}
+          {rc.result.status === "applied"
+            ? rc.result.detail
+                .replace(/^applied(?:,\s*|\s+)?/i, "")
+                .replace(/^[a-z]/, (c) => c.toUpperCase())
+            : rc.result.detail}
         </Callout>
       )}
     </div>

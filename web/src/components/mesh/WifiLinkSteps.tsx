@@ -73,9 +73,12 @@ export function WifiLinkStep1({
   const [swapError, setSwapError] = useState("");
   const isSignalBlocker = (b: string) => /too weak/i.test(b) || /-75\s*dBm/i.test(b);
   const isFallbackWarning = (w: string) => /2\.4\s*GHz/i.test(w) || /-65\s*dBm/i.test(w);
-  const nonSignalBlockers = (view?.blockers ?? []).filter((b) => !isSignalBlocker(b));
-  const extraWarnings = (view?.warnings ?? []).filter((w) => !isFallbackWarning(w));
   const wpadReady = view?.wpad.ready ?? false;
+  const wpadUnknown = Boolean(view && view.wpad.nodes.some((n) => n.state === "unknown"));
+  const nonSignalBlockers = (view?.blockers ?? []).filter(
+    (b) => !isSignalBlocker(b) && (wpadReady || b !== view?.wpad.message),
+  );
+  const extraWarnings = (view?.warnings ?? []).filter((w) => !isFallbackWarning(w));
   const canContinue =
     Boolean(view) &&
     parents.length > 0 &&
@@ -159,13 +162,19 @@ export function WifiLinkStep1({
         </Callout>
       )}
 
-      {view && !wpadReady && view.wpad.auto_swap && (
+      {view && parents.length > 0 && !wpadReady && view.wpad.auto_swap && (
         <AutoWpadSwap wpad={view.wpad} onChanged={onRunPrecheck} />
       )}
-      {view && !wpadReady && !view.wpad.auto_swap && (
-        <Callout tone="warn" title="Wi-Fi software update needed">
-          Both access points need matching Wi-Fi link software before they can connect. Nothing to
-          choose: OpenManage uses the right one. Open Details below to see each access point.
+      {view && parents.length > 0 && !wpadReady && !view.wpad.auto_swap && (
+        <Callout
+          tone="warn"
+          title={
+            wpadUnknown ? "Refresh devices to check Wi-Fi software" : "Wi-Fi software update needed"
+          }
+        >
+          {wpadUnknown
+            ? "Refresh each access point first so OpenManage can confirm both run matching Wi-Fi mesh software. Open Details below to check each device."
+            : "Both access points need matching Wi-Fi link software before they can connect. OpenManage selects the right package automatically. Open Details below to see each access point."}
         </Callout>
       )}
 

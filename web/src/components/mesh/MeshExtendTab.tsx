@@ -104,7 +104,11 @@ export default function MeshExtendTab({
         <Button
           variant="primary"
           onClick={() => {
-            if (isAdmin && linkCandidate) setLinkFlowDevice(linkCandidate);
+            const preferred =
+              activeDevice?.role === "access_point" && activeDevice.has_key
+                ? activeDevice
+                : linkCandidate;
+            if (isAdmin && preferred) setLinkFlowDevice(preferred);
             else if (onAddDevice) onAddDevice();
             else navigate("/devices");
           }}
@@ -181,12 +185,13 @@ export default function MeshExtendTab({
           <div className="ui-grid">
             {modeOptions.map((opt) => {
               const current = opt.key === activeMode;
+              const blockedExtender = opt.key === "extender" && activeDevice.role === "router";
               return (
                 <Card key={opt.key} title={opt.title} tone={current ? "violet" : "gray"}>
                   <div className="ui-stack">
                     {current && <StatusPill tone="ok">Current mode</StatusPill>}
                     <p className="muted">{opt.desc}</p>
-                    {!current && (
+                    {!current && !blockedExtender && (
                       <Button variant="secondary" size="sm" onClick={opt.onAction}>
                         {opt.actionLabel}
                       </Button>

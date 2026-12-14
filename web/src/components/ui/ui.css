@@ -305,9 +305,11 @@
   display: block;
   min-width: 0;
 }
-.ui-select {
+select.ui-select {
   -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
+  background-image: none;
   padding-right: 34px;
   cursor: pointer;
 }
@@ -346,9 +348,11 @@
   flex: none;
   color: var(--muted);
 }
-.ui-search .ui-input {
+.ui-search .ui-input,
+.ui-search > input.ui-input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
   border: 0;
   background: transparent;
+  box-shadow: none;
   padding: 0;
 }
 .ui-search:focus-within {
@@ -1812,7 +1816,7 @@ details[open] > summary .ui-chev {
 /* Home (U6) */
 .ui-home-kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: var(--page-gap);
   margin: 0;
 }
@@ -2296,13 +2300,30 @@ details[open] > summary .ui-chev {
   .ui-tabs {
     display: flex;
     width: 100%;
+    gap: 2px;
   }
   .ui-tabs button,
   .ui-tabs a {
     height: auto;
     min-height: 44px;
-    padding: 0 10px;
+    padding: 0 8px;
     font-size: 11px;
+  }
+}
+@media (max-width: 520px) {
+  .ui-tabs {
+    gap: 1px;
+    padding: 3px;
+  }
+  .ui-tabs button,
+  .ui-tabs a {
+    padding: 0 6px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .ui-tabs button svg,
+  .ui-tabs a svg {
+    display: none;
   }
 }
 

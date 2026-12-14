@@ -83,9 +83,13 @@ export default function InternetHub({
 
   const items: { key: InternetTab; label: string; href: string }[] = [
     { key: "connection", label: "Connection", href: "/internet" },
-    { key: "dual-wan", label: "Dual WAN", href: "/internet?tab=dual-wan" },
+    ...(!simple
+      ? [{ key: "dual-wan" as const, label: "Dual WAN", href: "/internet?tab=dual-wan" }]
+      : []),
     { key: "sqm", label: "Speed & smart queue", href: "/internet?tab=sqm" },
-    { key: "ddns", label: "Dynamic DNS", href: "/internet?tab=ddns" },
+    ...(!simple
+      ? [{ key: "ddns" as const, label: "Dynamic DNS", href: "/internet?tab=ddns" }]
+      : []),
     ...(!simple ? [{ key: "ipv6" as const, label: "IPv6", href: "/internet?tab=ipv6" }] : []),
   ];
 

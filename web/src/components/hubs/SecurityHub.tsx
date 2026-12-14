@@ -91,8 +91,12 @@ export default function SecurityHub({
           items={[
             { key: "port-forwarding", label: "Port forwarding", href: "/security" },
             { key: "firewall", label: "Firewall", href: "/security?tab=firewall" },
-            { key: "upnp", label: "UPnP", href: "/security?tab=upnp" },
-            { key: "vpn", label: "VPN", href: "/security?tab=vpn" },
+            ...(!simple
+              ? [
+                  { key: "upnp" as const, label: "UPnP", href: "/security?tab=upnp" },
+                  { key: "vpn" as const, label: "VPN", href: "/security?tab=vpn" },
+                ]
+              : []),
             { key: "blocked", label: "Blocked clients", href: "/security?tab=blocked" },
           ]}
         />

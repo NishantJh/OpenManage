@@ -171,7 +171,9 @@ export default function SharedGuestNetwork({
     <section className="audit-section">
       {dialog}
       {error ? (
-        <Callout tone="error">{error}</Callout>
+        <Callout tone="error">
+          {error.replace(/^[a-z]/, (c) => c.toUpperCase()) + (/[.!?]$/.test(error) ? "" : ".")}
+        </Callout>
       ) : notice ? (
         <Callout tone={notice.tone === "error" ? "error" : "ok"}>
           <span>{notice.text}</span>

@@ -1090,7 +1090,9 @@ export default function DeviceSettings({
                                 ? "Software and package management are available on the Firmware page."
                                 : current?.key === "advanced"
                                   ? "The full device configuration, for experts. This is view-only; nothing here can be changed."
-                                  : "Shown as they are on the device right now. Passwords stay hidden; change Wi-Fi passwords on the Wi-Fi page."}
+                                  : current?.key === "wireless"
+                                    ? "Shown as they are on the device right now. Passwords stay hidden; change Wi-Fi passwords on the Wi-Fi page."
+                                    : "Shown as they are on the device right now. Saved passwords stay hidden."}
                 </p>
                 {settings && (
                   <div className="settings-read">
@@ -1264,6 +1266,7 @@ export default function DeviceSettings({
                   )}
                 {simple &&
                   current?.key === "firewall" &&
+                  focus !== "firewall" &&
                   selectedDevice?.role === "router" &&
                   (() => {
                     const redirect = allCatalogSections.find(

@@ -329,8 +329,8 @@ export default function FleetSettings({
         </header>
         <div className="table-meta">
           <span>
-            Only safe settings (time zone and NTP) can be shared. Wi-Fi names and passwords are
-            never touched.
+            Only safe shared settings (such as time zone, NTP, and DNS defaults) can be synced
+            across devices. Wi-Fi names and passwords are never touched.
           </span>
         </div>
         {error && <Callout tone="error">{error}</Callout>}
