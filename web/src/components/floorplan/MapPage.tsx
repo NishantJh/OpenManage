@@ -1184,7 +1184,8 @@ export default function MapPage({
   function placeDevice(id: string) {
     const load = (r: FloorRoom) => view.placements.filter((a) => inRoom(r, a.x, a.y, EPS)).length,
       r = [...view.rooms].sort((a, b) => load(a) - load(b))[0],
-      pos = r ? { x: r.x + r.w / 2, y: r.y + Math.min(WALL_INSET, r.h / 2) } : { x: 1, y: 1 };
+      // Place near the bottom wall so the AP badge never overlaps the room label at top center.
+      pos = r ? { x: r.x + r.w / 2, y: r.y + Math.max(r.h / 2, r.h - WALL_INSET) } : { x: 1, y: 1 };
     change({
       ...plan,
       placements: [
@@ -1460,7 +1461,7 @@ export default function MapPage({
                     onChange={setCrossFloor}
                   />
                 )}
-                {reachOn && !simple && (
+                {reachOn && (
                   <Segmented
                     label="Band"
                     value={band}

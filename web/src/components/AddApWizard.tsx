@@ -389,14 +389,14 @@ export default function AddApWizard({
           : step === meshStep && showMeshStep
             ? existing
               ? "Set up " + existing.name
-              : "Add an access point"
+              : "Add a device"
             : step === radiusStep && wantsRadius
               ? "Set up RADIUS on it"
               : existing
                 ? "Set up " + existing.name
-                : isAp
-                  ? "Add an access point"
-                  : "Add an OpenWrt router"
+                : step === 1 || !isAp
+                  ? "Add a device"
+                  : "Add an access point"
       }
       subtitle={
         step === 1

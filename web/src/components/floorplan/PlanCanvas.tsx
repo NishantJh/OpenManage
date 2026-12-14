@@ -832,6 +832,10 @@ export default function PlanCanvas({
               )}
               {material !== "none" && open && (
                 <>
+                  <path
+                    d={`M${g.x1},${g.y1} L${lx},${ly} A${len},${len} 0 0 ${sweep} ${g.x2},${g.y2} Z`}
+                    fill="transparent"
+                  />
                   <line
                     x1={g.x1}
                     y1={g.y1}

@@ -1970,6 +1970,7 @@ tr.selected td {
 }
 .mesh-wpad-list li > span:first-child {
   display: grid;
+  gap: 2px;
   flex: 1 1 12rem;
   min-width: 0;
 }
@@ -2077,7 +2078,7 @@ tr.selected td {
   display: grid;
   gap: var(--space-3);
 }
-.device-firmware .section-head select {
+.device-firmware .section-head .ui-select-wrap {
   max-width: 220px;
 }
 .firmware-device-cards {
@@ -2251,7 +2252,7 @@ tr.selected td {
 .upgrade-plan {
   margin: 24px 0;
 }
-.upgrade-plan .section-head select {
+.upgrade-plan .section-head .ui-select-wrap {
   max-width: 240px;
 }
 .upgrade-plan .firmware-facts {

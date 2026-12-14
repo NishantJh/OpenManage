@@ -747,7 +747,7 @@ export default function NetworkTopologyPage({
                 )}
               </div>
               <StatusPill tone="info">
-                {aps.length} AP{aps.length === 1 ? "" : "s"}
+                {`${aps.length} ${aps.length === 1 ? "AP" : "APs"}`}
               </StatusPill>
               {isAdmin && (
                 <div className="row-actions">
@@ -785,17 +785,17 @@ export default function NetworkTopologyPage({
                   {d.uplink_port ? " · " + d.uplink_port : ""}
                 </small>
               ))}
-              <small>Set on the access point's Wiring card.</small>
+              <small>Set via Change where this is plugged in.</small>
             </div>
             <StatusPill tone="info">
-              {group.devices.length} AP{group.devices.length === 1 ? "" : "s"}
+              {`${group.devices.length} ${group.devices.length === 1 ? "AP" : "APs"}`}
             </StatusPill>
           </div>
         ))}
         {devices.some((d) => d.uplink_kind === "router") && (
           <p className="muted">
-            Some access points connect directly to the router. Change that on their Wiring card if a
-            switch sits in between.
+            Some access points connect directly to the router. Select an access point above and use
+            Change where this is plugged in if a switch sits in between.
           </p>
         )}
         {isAdmin && formOpen && (

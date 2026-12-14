@@ -981,6 +981,7 @@
       "nvr_ip": {},
       "nvr_ports": {},
       "preset": {},
+      "router_only": {},
       "subnet": {},
       "vlan_id": {}
     }
@@ -1019,6 +1020,7 @@
       "nvr_ip": {},
       "nvr_ports": {},
       "preset": {},
+      "router_only": {},
       "subnet": {},
       "vlan_id": {}
     }

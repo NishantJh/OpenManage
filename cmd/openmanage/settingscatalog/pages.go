@@ -42,7 +42,7 @@ var Pages = []Page{
 			Removable(ListField("dhcp.dnsmasq.server", "Upstream DNS servers", "dhcp", "dnsmasq", "server", RiskDisruptive, "One server per line, optionally with /domain/.", ValidUpstreamDNSServer)),
 			IntField("dhcp.lan.start", "Start", "dhcp", "lan", "start", 0, 254, RiskDisruptive, "First address of the DHCP pool."),
 			IntField("dhcp.lan.limit", "Limit", "dhcp", "lan", "limit", 1, 254, RiskDisruptive, "Number of addresses in the DHCP pool."),
-			Removable(BoolField("dhcp.lan.ignore", "DHCP server off on LAN", "dhcp", "lan", "ignore", RiskDisruptive, "1 stops this device handing out addresses on the LAN, 0 turns it back on.")),
+			Removable(BoolField("dhcp.lan.ignore", "DHCP server off on LAN", "dhcp", "lan", "ignore", RiskDisruptive, "Stop this device handing out addresses on the LAN.")),
 			LeaseTimeField("dhcp.lan.leasetime", "dhcp", "lan"),
 			// L15 resolver options. Names and aliases are catalog sections (sections.go).
 			Removable(IntField("dhcp.dnsmasq.cachesize", "DNS cache size", "dhcp", "dnsmasq", "cachesize", 0, 10000, RiskSafe, "Number of DNS answers kept. 0 turns the cache off.")),

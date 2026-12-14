@@ -77,6 +77,11 @@ export default function SimpleNetworkCards({
   const poolOff = pool ? opt(settings, "dhcp", pool.name, "ignore") === "1" : false;
   return (
     <>
+      {only === "internet" && !wan && (
+        <Card title="Internet" subtitle="How this device connects to your provider.">
+          <p className="muted">No internet-facing (WAN) interface is configured on this device.</p>
+        </Card>
+      )}
       {wan && (
         <Card title="Internet" subtitle="How this device connects to your provider.">
           <Row

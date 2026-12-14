@@ -349,12 +349,10 @@ function parseDeviceRoute(): { id: string; tab: DeviceTab } | null {
     .map(decodeURIComponent);
   if (parts[0] === "settings" && parts.length === 2) return { id: parts[1], tab: "settings" };
   if (parts[0] === "devices" && parts.length >= 2) {
+    const rawTab = parts[2] === "firmware" ? "updates" : parts[2];
     const tab: DeviceTab =
-      parts[2] === "backups" ||
-      parts[2] === "updates" ||
-      parts[2] === "status" ||
-      parts[2] === "tools"
-        ? parts[2]
+      rawTab === "backups" || rawTab === "updates" || rawTab === "status" || rawTab === "tools"
+        ? rawTab
         : "overview";
     return { id: parts[1], tab };
   }

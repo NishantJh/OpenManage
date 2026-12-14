@@ -840,7 +840,7 @@ export default function Home({
             <div className="home-feature-grid">
               {[
                 {
-                  term: "SQM (smart queue)",
+                  term: simple ? "Keep calls & video smooth" : "SQM (smart queue)",
                   tone: "cyan",
                   icon: <Zap size={18} />,
                   text: "Keeps calls and video smooth when the Internet line is busy.",
@@ -875,17 +875,23 @@ export default function Home({
                     navigate(ap ? "/devices/" + ap.id + "?focus=ap-speed" : "/devices");
                   },
                 },
-                {
-                  term: "DFS channels",
-                  tone: "teal",
-                  icon: <Radar size={18} />,
-                  text: "Use the less crowded 5 GHz channels, with radar checks built in.",
-                  go: () => navigate("/wifi?tab=channels"),
-                },
+                ...(!simple
+                  ? [
+                      {
+                        term: "DFS channels",
+                        tone: "teal" as const,
+                        icon: <Radar size={18} />,
+                        text: "Use the less crowded 5 GHz channels, with radar checks built in.",
+                        go: () => navigate("/wifi?tab=channels"),
+                      },
+                    ]
+                  : []),
                 ...(devices.some((d) => d.role === "router")
                   ? [
                       {
-                        term: "VLANs, IoT and mDNS",
+                        term: simple
+                          ? "Separate guest & smart-home networks"
+                          : "VLANs, IoT and mDNS",
                         tone: "indigo",
                         icon: <Network size={18} />,
                         text: "Keep smart-home gear and guests on their own network, and let casting still work.",

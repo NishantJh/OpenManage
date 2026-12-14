@@ -136,10 +136,16 @@ export default function WifiPage({
     <>
       <div className="wifi-page">
         <Tabs
-          items={(isAdmin ? tabs : tabs.filter((t) => t.key !== "users")).map((t) => ({
-            ...t,
-            href: "/wifi?tab=" + t.key,
-          }))}
+          items={tabs
+            .filter(
+              (t) =>
+                (isAdmin || t.key !== "users") &&
+                (!simple || (t.key !== "channels" && t.key !== "users")),
+            )
+            .map((t) => ({
+              ...t,
+              href: "/wifi?tab=" + t.key,
+            }))}
           value={tab}
           onChange={changeTab}
           label="Wi-Fi sections"
@@ -215,18 +221,23 @@ export default function WifiPage({
                         }}
                       >
                         Time zone and NTP
-                      </a>{" "}
-                      ·{" "}
-                      <a
-                        href="/preferences?tab=integrations"
-                        onClick={(e) => {
-                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                          e.preventDefault();
-                          navigate("/preferences?tab=integrations");
-                        }}
-                      >
-                        Home Assistant
                       </a>
+                      {!simple && (
+                        <>
+                          {" "}
+                          ·{" "}
+                          <a
+                            href="/preferences?tab=integrations"
+                            onClick={(e) => {
+                              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                              e.preventDefault();
+                              navigate("/preferences?tab=integrations");
+                            }}
+                          >
+                            Home Assistant
+                          </a>
+                        </>
+                      )}
                     </p>
                   </div>
                 )}

@@ -44,7 +44,7 @@ func DHCPField(section, option string) (Field, bool) {
 		case "leasetime":
 			f = LeaseTimeField(key, "dhcp", section)
 		case "ignore":
-			f = BoolField(key, "DHCP server off", "dhcp", section, option, RiskDisruptive, "1 stops this device handing out addresses on this pool.")
+			f = BoolField(key, "DHCP server off", "dhcp", section, option, RiskDisruptive, "Stop this device handing out addresses on this pool.")
 			f.Removable = true
 		case "ra", "dhcpv6", "ndp":
 			// IPv6 hand-out modes. Setup turns them off on an access point, where the router does it.

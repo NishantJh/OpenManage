@@ -74,6 +74,7 @@ export default function VlanWizard({
   const [extraPinholes, setExtraPinholes] = useState("");
   const [accessPortsText, setAccessPortsText] = useState("");
   const [ackDisconnect, setAckDisconnect] = useState(false);
+  const [routerOnly, setRouterOnly] = useState(false);
 
   const [plan, setPlan] = useState<NetworkPlan | null>(null);
   const [routerApply, setRouterApply] = useState<VlanApplyRun | null>(null);
@@ -140,7 +141,7 @@ export default function VlanWizard({
     .map((s) => s.trim())
     .filter(Boolean);
 
-  function currentPayload() {
+  function currentPayload(overrideRouterOnly = routerOnly) {
     return buildPlanPayload({
       preset,
       name,
@@ -155,21 +156,23 @@ export default function VlanWizard({
       extraPinholes,
       accessPorts,
       acknowledgeDisconnect: ackDisconnect,
+      routerOnly: overrideRouterOnly,
     });
   }
 
-  async function buildAndAdvance() {
+  async function buildAndAdvance(overrideRouterOnly = routerOnly) {
     setBusy(true);
     setError("");
     setNotice("");
     setRouterApply(null);
     setAPApply(null);
     setSSIDApply(null);
+    if (overrideRouterOnly !== routerOnly) setRouterOnly(overrideRouterOnly);
     try {
       const built = await apiJSON<NetworkPlan>(
         "/api/network/vlan-plan",
         "POST",
-        currentPayload(),
+        currentPayload(overrideRouterOnly),
         "Could not build the plan",
       );
       setPlan(built);
@@ -544,7 +547,7 @@ export default function VlanWizard({
             </>
           )}
           <div className="ui-controls-row">
-            <Button variant="primary" busy={busy} onClick={() => void buildAndAdvance()}>
+            <Button variant="primary" busy={busy} onClick={() => void buildAndAdvance(false)}>
               Check network plan
             </Button>
           </div>
@@ -607,6 +610,11 @@ export default function VlanWizard({
             <Button variant="secondary" onClick={() => setStep(1)}>
               Back
             </Button>
+            {blockers.some((f) => f.code === "no_wired_ap" || f.code === "ap_path_unknown") && (
+              <Button variant="secondary" busy={busy} onClick={() => void buildAndAdvance(true)}>
+                Use router-only plan
+              </Button>
+            )}
             <Button
               variant="primary"
               disabled={hasBlockingFinding(plan)}
@@ -740,8 +748,12 @@ export default function VlanWizard({
           tone="green"
           subtitle="Apply tagged VLAN settings to one access point at a time."
         >
-          {apDevices.length === 0 ? (
-            <p className="muted">No separate access points — skip ahead to Wi-Fi.</p>
+          {(plan?.devices.filter((d) => d.role === "access_point").length ?? apDevices.length) ===
+          0 ? (
+            <p className="muted">
+              No access points included in this plan — skip ahead to add a Wi-Fi name on the router
+              if needed.
+            </p>
           ) : (
             <>
               <Select
