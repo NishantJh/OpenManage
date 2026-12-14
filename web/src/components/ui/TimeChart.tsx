@@ -237,7 +237,7 @@ export default function TimeChart({
               y1={y(baseline.value)}
               y2={y(baseline.value)}
             />
-            <text className="tc-baselab" x={width - R} y={y(baseline.value) - 5} textAnchor="end">
+            <text className="tc-baselab" x={L + 6} y={y(baseline.value) - 5} textAnchor="start">
               {baseline.label}
             </text>
           </g>

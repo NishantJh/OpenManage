@@ -4157,6 +4157,10 @@ details.table-card > .ui-table-wrap {
   fill: var(--text-soft);
   font-size: var(--fs-micro, 11px);
   font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 .tc-shade {
   fill: var(--bad);

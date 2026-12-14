@@ -21,3 +21,5 @@ Generalize: new kit `TimeChart` (gridlines, units, hover/tap readout, keyboard) 
 
 ## Build (option A)
 `build-A-<width>-<theme>-<mode>.png`: the built card in demo mode (`VITE_DEMO=1`, `/usage`, with a chart readout open), 1440 and 390, light and dark, Simple and Expert. Not built yet: dual WAN "Line" picker.
+
+Compare: `compare-A-<width>-<theme>-<mode>.png` = mockup | build. Differs from mockup: real demo numbers; Expert "Connection" shows protocol only (no interface name); dual WAN "Line" picker not built yet (follow-up); baseline label sits at chart left.

@@ -153,7 +153,7 @@ export default function InternetHealthCard({
                 <span className="muted">
                   {simple
                     ? "Lower is better. Point at the chart for details."
-                    : `${Math.round(bucketS / 60)} min buckets · hover for values`}
+                    : `${Math.round(bucketS / 60)} min buckets · point or tap for values`}
                 </span>
               </div>
               <InternetHealthChart
