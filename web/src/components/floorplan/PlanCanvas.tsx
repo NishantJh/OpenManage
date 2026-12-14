@@ -286,6 +286,8 @@ export default function PlanCanvas({
         onPointerCancel={(e) => {
           pz.up(e);
           ed.up();
+          // The browser took the gesture over (a scroll swipe): drop any readout it set.
+          setRead(null);
         }}
         role="group"
         aria-label="Floor plan"
