@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Internet health v2 — mockup (options A and B)</title>
+<!-- Real app tokens and kit styles, so the mockup matches the build. -->
+<link rel="stylesheet" href="../../../web/src/theme.css">
+<link rel="stylesheet" href="../../../web/src/components/ui/ui.css">
+<link rel="stylesheet" href="../../../web/src/components/ui/parts.css">
+<style>
+@font-face{font-family:"Plus Jakarta Sans";font-weight:400;src:url(file:///tmp/fonts/package/files/plus-jakarta-sans-latin-400-normal.woff2)}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:500;src:url(file:///tmp/fonts/package/files/plus-jakarta-sans-latin-500-normal.woff2)}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:600;src:url(file:///tmp/fonts/package/files/plus-jakarta-sans-latin-600-normal.woff2)}
+@font-face{font-family:"Plus Jakarta Sans";font-weight:700;src:url(file:///tmp/fonts/package/files/plus-jakarta-sans-latin-700-normal.woff2)}
+body{margin:0;background:var(--bg);font-family:var(--font);color:var(--text);font-size:14px}
+.page{max-width:1180px;margin:0 auto;padding:28px 32px}
+.opt-tag{font:600 12px var(--font);color:var(--muted);margin:0 0 10px;letter-spacing:.02em;text-transform:uppercase}
+.ui-card-body{padding:16px 20px 20px}
+.muted{color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+/* verdict */
+.ihx-verdict{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;background:var(--ok-soft);border:1px solid color-mix(in srgb,var(--ok) 30%,transparent)}
+.ihx-verdict .dot{width:12px;height:12px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 5px color-mix(in srgb,var(--ok) 22%,transparent);flex:none}
+.ihx-verdict b{font-size:16px;display:block}
+.ihx-verdict span{color:var(--text-soft)}
+.ihx-verdict .when{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}
+/* kpis */
+.ihx-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.ihx-kpi{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface-2);min-width:0}
+.ihx-kpi .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ihx-kpi .lab{color:var(--muted);font-size:12.5px;font-weight:600}
+.ihx-kpi .val{font-size:24px;font-weight:700;margin:6px 0 2px;letter-spacing:-.01em}
+.ihx-kpi .val small{font-size:13px;font-weight:600;color:var(--muted);margin-left:3px}
+.ihx-kpi .foot{font-size:12px;color:var(--muted)}
+.ihx-kpi .ui-pill{height:20px;padding:0 8px;font-size:11px}
+/* use cases */
+.ihx-uses{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ihx-uses .lab{font-weight:600;color:var(--text-soft);margin-right:4px}
+.ihx-use{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px;background:var(--surface)}
+.ihx-use svg{width:16px;height:16px;stroke:var(--text-soft)}
+.ihx-use em{font-style:normal;font-weight:700;font-size:12px}
+.g-great{color:var(--ok-ink)} .g-good{color:var(--ok-ink)} .g-fair{color:var(--warn-ink)} .g-poor{color:var(--bad-ink)}
+/* section heads */
+.ihx-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:20px 0 8px}
+.ihx-h h4{margin:0;font-size:14px;font-weight:700}
+.ihx-h .muted{font-size:12px}
+/* uptime strip */
+.ihx-strip{display:grid;gap:2px;height:30px}
+.ihx-strip i{border-radius:3px;background:var(--ok)}
+.ihx-strip i.w{background:var(--warn)} .ihx-strip i.b{background:var(--bad)} .ihx-strip i.n{background:var(--surface-3)}
+.ihx-axis{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:6px}
+.ihx-key{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.ihx-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+/* chart */
+.ihx-chart{position:relative}
+.ihx-chart svg{display:block;width:100%;overflow:visible}
+.ihx-chart .grid line{stroke:var(--line);stroke-width:1}
+.ihx-chart .ylab{fill:var(--muted);font:500 11px var(--font)}
+.ihx-chart .band{fill:var(--accent);opacity:.14}
+.ihx-chart .med{stroke:var(--accent);stroke-width:2;fill:none}
+.ihx-chart .gw{stroke:#8b5cf6;stroke-width:1.6;fill:none}
+[data-theme=dark] .ihx-chart .gw{stroke:#b69cff}
+.ihx-chart .norm{stroke:var(--text-soft);stroke-dasharray:4 4;stroke-width:1;opacity:.6}
+.ihx-chart .normlab{fill:var(--text-soft);font:600 11px var(--font)}
+.ihx-chart .out{fill:var(--bad);opacity:.16}
+.ihx-chart .loss{fill:var(--bad)}
+.ihx-chart .lane{fill:var(--surface-3)}
+.ihx-chart .cross{stroke:var(--text-soft);stroke-width:1}
+.ihx-chart .pt{fill:var(--surface);stroke:var(--accent);stroke-width:2.5}
+.ihx-tip{position:absolute;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-pop,0 8px 24px rgba(0,0,0,.18));padding:10px 12px;font-size:12.5px;min-width:180px;pointer-events:none}
+.ihx-tip b{display:block;margin-bottom:6px;font-size:12px;color:var(--muted);font-weight:600}
+.ihx-tip div{display:flex;justify-content:space-between;gap:16px;line-height:1.7}
+.ihx-tip div span:last-child{font-weight:700}
+/* two col */
+.ihx-two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;margin-top:20px}
+.ihx-box{border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
+.ihx-box h4{margin:0 0 10px;font-size:14px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ihx-ev{list-style:none;margin:0;padding:0}
+.ihx-ev li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;padding:9px 0;border-top:1px solid var(--line-soft)}
+.ihx-ev li:first-child{border-top:0;padding-top:0}
+.ihx-ev .ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--bad-soft);color:var(--bad-ink);font-weight:700;font-size:12px}
+.ihx-ev .ic.w{background:var(--warn-soft);color:var(--warn-ink)}
+.ihx-ev .ic.i{background:var(--info-soft);color:var(--info-ink)}
+.ihx-ev b{display:block;font-size:13px}
+.ihx-ev span{font-size:12px;color:var(--muted)}
+.ihx-ev .t{font-size:12px;color:var(--muted);white-space:nowrap;text-align:right}
+.ihx-speed{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.ihx-speed .lab{font-size:12px;color:var(--muted);font-weight:600}
+.ihx-speed .v{font-size:20px;font-weight:700}
+.ihx-speed .v small{font-size:12px;color:var(--muted);font-weight:600;margin-left:2px}
+.ihx-bars{display:flex;align-items:flex-end;gap:6px;height:54px;margin-top:12px;border-bottom:1px solid var(--line)}
+.ihx-bars span{flex:1;display:flex;gap:2px;align-items:flex-end;height:100%}
+.ihx-bars i{flex:1;border-radius:3px 3px 0 0;background:var(--accent)}
+.ihx-bars i+i{background:#8b5cf6}
+.ihx-link{display:inline-flex;align-items:center;gap:6px;color:var(--accent-strong);font-weight:600;font-size:13px;text-decoration:none;margin-top:10px}
+.ihx-facts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+.ihx-facts div{min-width:0}
+.ihx-facts span{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.ihx-facts b{font-size:13px;overflow-wrap:anywhere}
+.ihx-foot{display:flex;align-items:center;gap:10px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.ihx-cb{width:18px;height:18px;border-radius:5px;background:var(--accent);display:grid;place-items:center;flex:none}
+.ihx-cb::after{content:"";width:8px;height:4px;border:2px solid var(--accent-ink);border-top:0;border-right:0;transform:rotate(-45deg) translateY(-1px)}
+.ihx-foot b{color:var(--text)}
+.ihx-sel{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 6px 0 12px;border:1px solid var(--line);border-radius:var(--r-ctl);font-weight:600;font-size:13px;background:var(--surface)}
+.ihx-chev{width:20px;height:20px;border-radius:50%;background:var(--surface-3);display:grid;place-items:center}
+.ihx-chev::after{content:"";width:5px;height:5px;border:2px solid var(--muted);border-top:0;border-left:0;transform:rotate(45deg) translate(-1px,-1px)}
+.ihx-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+/* option B */
+.ihb-top{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center}
+.ihb-ring{position:relative;width:132px;height:132px}
+.ihb-ring svg{width:132px;height:132px;transform:rotate(-90deg)}
+.ihb-ring .c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ihb-ring .c b{font-size:34px;line-height:1}
+.ihb-ring .c span{font-size:12px;color:var(--muted);font-weight:600}
+.ihb-sum b{font-size:18px}
+.ihb-sum p{margin:4px 0 0;color:var(--text-soft)}
+.ihb-mini{display:flex;gap:22px;flex-wrap:wrap;margin-top:12px;font-size:13px}
+.ihb-mini span{color:var(--muted)} .ihb-mini b{margin-left:4px}
+@media (max-width:600px){
+ .page{padding:14px 12px}
+ .ui-card-head{flex-wrap:wrap}
+ .ihx-kpis{grid-template-columns:1fr 1fr;gap:8px}
+ .ihx-kpi .val{font-size:20px}
+ .ihx-two{grid-template-columns:1fr}
+ .ihx-facts{grid-template-columns:1fr 1fr}
+ .ihx-verdict{align-items:flex-start}
+ .ihx-verdict .when{display:none}
+ .ihx-acts{justify-content:flex-start;width:100%}
+ .ihb-top{grid-template-columns:1fr;justify-items:center;text-align:center}
+ .ihb-mini{justify-content:center}
+ .ihx-h{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<div class="page" id="root"></div>
+<script>
+const P = new URLSearchParams(location.search);
+const OPT = P.get("opt") || "A", MODE = P.get("mode") || "simple", THEME = P.get("theme") || "light";
+document.documentElement.dataset.theme = THEME;
+const simple = MODE === "simple";
+const narrow = innerWidth < 600;
+
+// Deterministic demo data: 24 h in 5 min buckets, PPPoE line, evening busy hour, one 1 min drop at 13:42.
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const N = 288, end = Date.UTC(2026,11,14,17,0)/1000, start = end - 86400;
+const pts = [];
+for (let i = 0; i < N; i++) {
+  const t = start + i * 300, h = new Date(t*1000 + 5.5*3600e3).getUTCHours();
+  const busy = h >= 19 && h <= 23 ? 9 : h >= 10 && h <= 18 ? 4 : 0;
+  const spike = rnd() < 0.06 ? 10 + rnd() * 18 : 0;
+  const med = 17 + busy + rnd() * 3 + spike * 0.5;
+  const lo = med - 1.5 - rnd() * 2, hi = med + 3 + rnd() * 6 + spike;
+  const gw = 3.2 + rnd() * 1.2 + (spike ? rnd() * 2 : 0);
+  let loss = rnd() < 0.05 ? (rnd() < 0.7 ? 8.3 : 16.7) : 0;
+  pts.push({ t, med, lo, hi, gw, loss, jit: 2 + rnd() * 3 + spike * 0.3 });
+}
+const outIdx = 177; // 13:42 local-ish
+pts[outIdx].loss = 100; pts[outIdx].med = null;
+const fmt = (t) => { const d = new Date(t*1000 + 5.5*3600e3); return `${String(d.getUTCHours()).padStart(2,"0")}:${String(d.getUTCMinutes()).padStart(2,"0")}`; };
+const day = (t) => { const d = new Date(t*1000 + 5.5*3600e3); return `Dec ${d.getUTCDate()}`; };
+
+const ICON = {
+  pulse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>',
+  video: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 13 5.2 3.1a.5.5 0 0 0 .8-.4V8.3a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>',
+  game: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/><rect x="2" y="6" width="20" height="12" rx="2"/></svg>',
+  tv: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"/><path d="m17 2-5 5-5-5"/></svg>',
+  web: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>',
+};
+
+function pill(tone, text){ return `<span class="ui-pill ui-pill-${tone}"><i></i>${text}</span>`; }
+
+function head(extra) {
+  const seg = `<div class="ui-segment" role="radiogroup" aria-label="Time range"><button>1 hour</button><button class="on">24 hours</button><button>7 days</button></div>`;
+  const line = !simple ? `<span class="ihx-sel">Line: Fiber (wan)<span class="ihx-chev"></span></span>` : "";
+  return `<header class="ui-card-head"><span class="ui-tile ui-tile-cyan">${ICON.pulse}</span>
+   <div class="ui-card-title"><h2>Internet health</h2><p>${simple ? "How well your Internet line works, checked every minute by Home router." : "Measured on Home router: 12 pings a minute to gateway, 1.1.1.1 and 9.9.9.9."}</p></div>
+   <div class="ui-card-action ihx-acts">${line}${seg}</div></header>`;
+}
+
+function verdict() {
+  return `<div class="ihx-verdict" role="status"><i class="dot"></i><div><b>${simple ? "Internet is working well" : "Healthy"}</b>
+  <span>${simple ? "1 short drop today (1 min at 13:42). Up 99.9% of the last 24 hours." : "1 outage in 24 h (1 min, 13:42). Availability 99.93%. Latency close to your normal."}</span></div>
+  <span class="when">Last check 40 s ago</span></div>`;
+}
+
+function kpis() {
+  const k = simple ? [
+    ["Up time","99.9","%","ok","Good","1 drop, 1 min in total"],
+    ["Delay","22","ms","ok","Good","Normal for you: 19 ms"],
+    ["Steadiness","4","ms","ok","Steady","How much delay jumps. Under 10 ms is good"],
+    ["Lost data","0.3","%","ok","Good","Under 1% is good"],
+  ] : [
+    ["Availability","99.93","%","ok","Good","1 outage · 1 min down"],
+    ["Latency (median)","22","ms","ok","Good","p95 41 ms · baseline 19 ms"],
+    ["Jitter","4.1","ms","ok","Good","Good &lt; 10 · Poor &gt; 30 ms"],
+    ["Packet loss","0.3","%","ok","Good","Good &lt; 1% · Poor &gt; 5%"],
+  ];
+  return `<div class="ihx-kpis">${k.map(([l,v,u,t,g,f]) => `<div class="ihx-kpi"><div class="top"><span class="lab">${l}</span>${pill(t,g)}</div>
+   <div class="val num">${v}<small>${u}</small></div><div class="foot">${f}</div></div>`).join("")}</div>`;
+}
+
+function uses() {
+  const u = [["video","Video calls","great","Great"],["game","Online games","good","Good"],["tv","4K streaming","great","Great"],["web","Browsing","great","Great"]];
+  return `<div class="ihx-uses"><span class="lab">${simple ? "Good for" : "Use-case rating"}</span>${u.map(([i,l,g,t]) =>
+   `<span class="ihx-use">${ICON[i].replace("<svg","<svg stroke='currentColor'")}${l}<em class="g-${g}">${t}</em></span>`).join("")}</div>`;
+}
+
+function strip() {
+  const n = narrow ? 48 : 96, per = N / n;
+  let cells = "";
+  for (let i = 0; i < n; i++) {
+    const s = pts.slice(i*per, (i+1)*per);
+    const maxLoss = Math.max(...s.map(p => p.loss));
+    const c = maxLoss >= 50 ? "b" : maxLoss > 10 ? "w" : (i === 3 ? "n" : "");
+    cells += `<i class="${c}" title=""></i>`;
+  }
+  return `<div class="ihx-h"><h4>${simple ? "Was the Internet up?" : "Availability"}</h4><span class="muted">Each bar ${narrow ? "30" : "15"} min</span></div>
+   <div class="ihx-strip" style="grid-template-columns:repeat(${n},1fr)">${cells}</div>
+   <div class="ihx-axis"><span>${day(start)}, ${fmt(start)}</span><span>${day(start+43200)}, ${fmt(start+43200)}</span><span>Now</span></div>
+   <div class="ihx-key"><span><i style="background:var(--ok)"></i>Up</span><span><i style="background:var(--warn)"></i>Some data lost</span><span><i style="background:var(--bad)"></i>Down</span><span><i style="background:var(--surface-3)"></i>No reading</span></div>`;
+}
+
+function chart() {
+  const W = narrow ? 360 : 1080, H = narrow ? 170 : 210, L = 34, R = 6, T = 8, LANE = 14, B = 22 + LANE;
+  const iw = W - L - R, ih = H - T - B, top = 50;
+  const x = (i) => L + (i / (N-1)) * iw, y = (v) => T + ih - (Math.min(v, top) / top) * ih;
+  let grid = "", band = "", med = "", gw = "", loss = "";
+  for (const v of [0,25,50]) grid += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ylab" x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  const up = [], dn = [];
+  pts.forEach((p,i) => { if (p.med != null) { up.push(`${x(i).toFixed(1)},${y(p.hi).toFixed(1)}`); dn.unshift(`${x(i).toFixed(1)},${y(p.lo).toFixed(1)}`); } });
+  band = `<polygon class="band" points="${up.join(" ")} ${dn.join(" ")}"/>`;
+  let d = "", pen = "M";
+  pts.forEach((p,i) => { if (p.med == null) { pen = "M"; return; } d += `${pen}${x(i).toFixed(1)} ${y(p.med).toFixed(1)}`; pen = "L"; });
+  med = `<path class="med" d="${d}"/>`;
+  if (!simple) gw = `<path class="gw" d="${pts.map((p,i)=>`${i?"L":"M"}${x(i).toFixed(1)} ${y(p.gw).toFixed(1)}`).join("")}"/>`;
+  const laneY = T + ih + 4;
+  pts.forEach((p,i) => { if (p.loss > 0) { const h = Math.max(3, Math.min(1, p.loss/25) * (LANE-2)); loss += `<rect class="loss" x="${x(i)-1.2}" width="2.4" y="${laneY + LANE - h}" height="${h}" rx="1"/>`; } });
+  const out = `<rect class="out" x="${x(outIdx)-3}" width="6" y="${T}" height="${ih}"/>`;
+  const norm = `<line class="norm" x1="${L}" x2="${W-R}" y1="${y(19)}" y2="${y(19)}"/><text class="normlab" x="${W-R}" y="${y(19)-5}" text-anchor="end">${simple ? "Your normal" : "Baseline 19 ms"}</text>`;
+  const hi = narrow ? 250 : 262, hp = pts[hi];
+  const cross = `<line class="cross" x1="${x(hi)}" x2="${x(hi)}" y1="${T}" y2="${T+ih+LANE+4}"/><circle class="pt" cx="${x(hi)}" cy="${y(hp.med)}" r="4.5"/>`;
+  const tipX = narrow ? 120 : (x(hi) / W) * 100;
+  const tip = `<div class="ihx-tip" style="${narrow ? "position:static;margin-top:8px;box-shadow:none" : `left:calc(${tipX}% - 210px);top:4px`}"><b>Dec 14, ${fmt(hp.t)}–${fmt(hp.t+300)}</b>
+    <div><span>${simple?"Delay":"Latency"}</span><span>${Math.round(hp.med)} ms</span></div>
+    ${simple ? "" : `<div><span>Range</span><span>${Math.round(hp.lo)}–${Math.round(hp.hi)} ms</span></div><div><span>Gateway</span><span>${hp.gw.toFixed(1)} ms</span></div>`}
+    <div><span>${simple?"Steadiness":"Jitter"}</span><span>${hp.jit.toFixed(1)} ms</span></div>
+    <div><span>${simple?"Lost":"Loss"}</span><span>${hp.loss}%</span></div></div>`;
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Delay over the last 24 hours">
+    <g class="grid">${grid}</g><text class="ylab" x="${L-6}" y="${T-0}" text-anchor="end" dy="-2"></text>
+    ${out}${band}${norm}${gw}${med}
+    <rect class="lane" x="${L}" y="${laneY}" width="${iw}" height="${LANE}" rx="3"/>${loss}
+    <text class="ylab" x="${L-6}" y="${laneY+LANE-3}" text-anchor="end">${simple?"lost":"loss"}</text>
+    ${cross}
+    <text class="ylab" x="${L}" y="${H-2}">${day(start)}, ${fmt(start)}</text>
+    <text class="ylab" x="${L+iw/2}" y="${H-2}" text-anchor="middle">${day(start+43200)}, ${fmt(start+43200)}</text>
+    <text class="ylab" x="${W-R}" y="${H-2}" text-anchor="end">Now</text></svg>`;
+  const key = simple
+    ? `<span><i style="background:var(--accent)"></i>Delay (ms)</span><span><i style="background:var(--accent);opacity:.3"></i>Usual range</span><span><i style="background:var(--bad)"></i>Lost data</span><span><i style="background:var(--bad);opacity:.3"></i>Internet down</span>`
+    : `<span><i style="background:var(--accent)"></i>Internet median (1.1.1.1 + 9.9.9.9)</span><span><i style="background:var(--accent);opacity:.3"></i>Min–max per 5 min</span><span><i style="background:#8b5cf6"></i>Gateway (ISP access)</span><span><i style="background:var(--bad)"></i>Loss</span><span><i style="background:var(--bad);opacity:.3"></i>Outage</span>`;
+  return `<div class="ihx-h"><h4>${simple ? "Delay" : "Latency"} <span class="muted" style="font-weight:500">ms</span></h4><span class="muted">${simple ? "Lower is better. Point at the chart for details." : "5 min buckets · hover for values"}</span></div>
+    <div class="ihx-chart">${svg}${narrow ? "" : tip}</div><div class="ihx-key">${key}</div>${narrow ? tip.replace("<b>","<b>Tapped: ") : ""}`;
+}
+
+function events() {
+  const ev = simple ? [
+    ["b","!","Internet down for 1 min","Your provider's line dropped. The router's own link to the provider failed too.","13:42"],
+    ["w","~","Slow and jumpy for 25 min","Busy time on your provider's network.","21:05"],
+    ["i","i","New Internet address","Your provider gave the router a new address (normal for many lines).","04:10"],
+  ] : [
+    ["b","!","Outage · 1 min","100% loss to 1.1.1.1 and 9.9.9.9; gateway also lost → ISP access link","13:42"],
+    ["w","~","Latency +60% for 25 min","Median 31 ms vs baseline 19 ms; gateway normal → beyond ISP access","21:05"],
+    ["i","i","PPPoE reconnect, new WAN IP","WAN up 12 h 50 min · 1 IP change in 7 days","04:10"],
+  ];
+  return `<div class="ihx-box"><h4>${simple ? "What happened" : "Events"}<span class="muted" style="font-weight:500;font-size:12px">Last 24 hours</span></h4>
+   <ul class="ihx-ev">${ev.map(([c,i,b,s,t]) => `<li><span class="ic ${c==="b"?"":c}">${i}</span><div><b>${b}</b><span>${s}</span></div><span class="t">${t}</span></li>`).join("")}</ul></div>`;
+}
+
+function speed() {
+  const hist = [[178,192],[181,196],[160,188],[182,196],[176,190]];
+  return `<div class="ihx-box"><h4>${simple ? "Last speed test" : "Speed tests"}<span class="muted" style="font-weight:500;font-size:12px">Dec 14, 10:12</span></h4>
+   <div class="ihx-speed"><div><span class="lab">Download</span><div class="v num">182<small>Mbit/s</small></div></div>
+   <div><span class="lab">Upload</span><div class="v num">196<small>Mbit/s</small></div></div>
+   <div><span class="lab">${simple ? "Lag when busy" : "Loaded latency"}</span><div class="v num">+8<small>ms</small></div>${pill("ok", simple ? "Good" : "Grade A")}</div></div>
+   <div class="ihx-bars" aria-label="Last 5 speed tests">${hist.map(([d,u]) => `<span><i style="height:${d/2}%"></i><i style="height:${u/2}%"></i></span>`).join("")}</div>
+   <div class="ihx-key"><span><i style="background:var(--accent)"></i>Download</span><span><i style="background:#8b5cf6"></i>Upload</span><span>Last 5 tests · same every time = good</span></div>
+   <a class="ihx-link" href="#">Run a speed test in Speed &amp; smart queue →</a></div>`;
+}
+
+function facts() {
+  if (simple) return "";
+  const f = [["Connection","PPPoE (wan)"],["Public IP","49.36.112.7"],["Up for","12 h 50 min"],["IP changes","1 in 7 days"],["Gateway","10.64.0.1 · 3.8 ms"],["DNS","Provider · 12 ms"]];
+  return `<div class="ihx-facts">${f.map(([a,b]) => `<div><span>${a}</span><b>${b}</b></div>`).join("")}</div>`;
+}
+
+function foot() {
+  return `<div class="ihx-foot"><span class="ihx-cb"></span><span><b>Measure every minute</b> · 12 tiny pings a minute (about 1 KB). No speed tests, no downloads. History kept 7 days.</span></div>`;
+}
+
+function optA() {
+  return `<p class="opt-tag">Option A · Status + timeline · ${simple ? "Simple" : "Expert"}</p>
+  <section class="ui-card">${head()}<div class="ui-card-body">${verdict()}${kpis()}${uses()}${facts()}${strip()}${chart()}
+  <div class="ihx-two">${events()}${speed()}</div>${foot()}</div></section>`;
+}
+
+function optB() {
+  const r = 58, c = 2 * Math.PI * r, score = 94;
+  const ring = `<div class="ihb-ring"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--surface-3)" stroke-width="12"/>
+   <circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--ok)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c*score/100} ${c}"/></svg>
+   <div class="c"><b class="num">${score}</b><span>${simple ? "Excellent" : "Score / 100"}</span></div></div>`;
+  const tabs = `<div class="ui-segment" role="tablist" style="margin-top:20px"><button class="on">${simple?"Delay":"Latency"}</button><button>${simple?"Up time":"Availability"}</button><button>Speed</button></div>`;
+  return `<p class="opt-tag">Option B · Score first, one chart with tabs · ${simple ? "Simple" : "Expert"}</p>
+  <section class="ui-card">${head()}<div class="ui-card-body">
+   <div class="ihb-top">${ring}<div class="ihb-sum"><b>${simple ? "Internet is working well" : "Healthy"}</b>
+    <p>${simple ? "1 short drop today (1 min at 13:42). Delay is close to your normal." : "1 outage in 24 h · availability 99.93% · latency 22 ms (baseline 19)"}</p>
+    <div class="ihb-mini"><span>${simple?"Up time":"Availability"}<b>99.9%</b></span><span>${simple?"Delay":"Latency"}<b>22 ms</b></span><span>${simple?"Steadiness":"Jitter"}<b>4 ms</b></span><span>${simple?"Lost":"Loss"}<b>0.3%</b></span></div>
+    ${uses()}</div></div>
+   ${tabs}${chart().replace(/<div class="ihx-h">.*?<\/div>/s, "")}
+   ${events()}${foot()}</div></section>`;
+}
+
+document.getElementById("root").innerHTML = OPT === "A" ? optA() : optB();
+</script>
+</body>
+</html>
