@@ -4077,6 +4077,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [200, { sent: true }];
   if (/^\/api\/devices\/[^/]+\/guest-pass-keys\/[^/]+$/.test(p) && method === "DELETE")
     return [200, {}];
+  if (/^\/api\/devices\/[^/]+\/guest-pass\/enable$/.test(p) && method === "POST")
+    return [200, { enabled: true, sections: ["guest5"] }];
   m = p.match(/^\/api\/devices\/([^/]+)\/guest-pass$/);
   if (m && method === "GET")
     return [

@@ -164,7 +164,7 @@ config wifi-iface 'guest2g'
 	}
 
 	// Flag off hides the whole surface.
-	t.Setenv("OPENMANAGE_GUEST_PASS_KEYS", "")
+	t.Setenv("OPENMANAGE_GUEST_PASS_KEYS", "0")
 	if rec := call(a.listGuestPassKeys, http.MethodGet, base, "", "id", router); rec.Code != http.StatusNotFound {
 		t.Fatalf("flag off: %d", rec.Code)
 	}

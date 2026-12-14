@@ -37,13 +37,13 @@ const (
 	guestPassBodyLimit   = 1024
 )
 
-// guestPassKeysEnabled is the feature flag. Off unless explicitly enabled.
+// guestPassKeysEnabled is enabled by default; set OPENMANAGE_GUEST_PASS_KEYS=0/false/no/off to disable.
 func guestPassKeysEnabled() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("OPENMANAGE_GUEST_PASS_KEYS"))) {
-	case "1", "true", "yes", "on":
-		return true
+	case "0", "false", "no", "off":
+		return false
 	}
-	return false
+	return true
 }
 
 // opGuestIfaceMap maps a UCI wifi-iface section to its running netdev name. Read-only and
