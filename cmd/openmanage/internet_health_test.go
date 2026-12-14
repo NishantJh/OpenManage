@@ -37,3 +37,44 @@ func TestInternetOutages(t *testing.T) {
 		t.Fatal("no readings means no outage")
 	}
 }
+
+func TestInternetOutageCauses(t *testing.T) {
+	outs := []internetOutage{{Start: 600, End: 660}, {Start: 2000, End: 2000}, {Start: 5000, End: 5060}}
+	gw := []internetLossAt{{540, 0}, {600, 0}, {660, 100}, {1990, 0}, {2000, 0}}
+	internetOutageCauses(outs, gw)
+	want := []string{"provider_link", "beyond_provider", "unknown"}
+	for i, o := range outs {
+		if o.Cause != want[i] {
+			t.Fatalf("outage %d: want %s, got %s", i, want[i], o.Cause)
+		}
+	}
+}
+
+func TestSummarizeInternet(t *testing.T) {
+	f := func(v float64) *float64 { return &v }
+	if s := summarizeInternet(nil, nil); s.UptimePct != nil || s.MeasuredS != 0 || s.LastAt != nil {
+		t.Fatalf("empty summary must be null: %+v", s)
+	}
+	min := []internetMinute{{60, 0, f(10), f(1)}, {120, 100, nil, nil}, {180, 0, f(20), f(3)}, {240, 0, f(30), nil}}
+	s := summarizeInternet(min, f(15))
+	if *s.UptimePct != 75 || s.MeasuredS != 240 || *s.LossPct != 25 || *s.MedianMs != 20 || *s.JitterMs != 2 || *s.LastAt != 240 || *s.BaselineMs != 15 {
+		t.Fatalf("bad summary: %+v", s)
+	}
+	if *s.P95Ms != 29 {
+		t.Fatalf("p95 want 29, got %v", *s.P95Ms)
+	}
+}
+
+func TestInternetWANFrom(t *testing.T) {
+	if internetWANFrom(nil) != nil || internetWANFrom(map[string]string{"result": "{}"}) != nil {
+		t.Fatal("no record must give nil")
+	}
+	f := map[string]string{
+		"result":          `{"checked_at":"2026-12-14T10:00:00Z","wan_proto":"pppoe","wan_addr":"100.64.1.2","wan_private":true,"wan_uptime_s":90,"ip_changes_7d":2,"gateway":"10.0.0.1","gateway_ping":{"sent":true,"loss_pct":0,"avg_ms":3.5},"dns":[{"server":"127.0.0.1","name":"x","ok":true,"ms":12}]}`,
+		"ip_change_times": "100,200",
+	}
+	w := internetWANFrom(f)
+	if w == nil || w.Proto != "pppoe" || !w.Private || w.IPChanges7d != 2 || *w.GatewayMs != 3.5 || *w.DNSMs != 12 || len(w.IPChangeAt) != 2 {
+		t.Fatalf("bad wan: %+v", w)
+	}
+}

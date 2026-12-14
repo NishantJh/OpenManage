@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 	"math"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -181,6 +183,8 @@ type internetPoint struct {
 	Loss   float64  `json:"loss"`
 	Ms     *float64 `json:"ms"`
 	Jitter *float64 `json:"jitter"`
+	Lo     *float64 `json:"lo"`
+	Hi     *float64 `json:"hi"`
 }
 
 type internetSeries struct {
@@ -211,6 +215,9 @@ type internetOutage struct {
 	End     int64 `json:"end"`
 	Seconds int64 `json:"seconds"`
 	Ongoing bool  `json:"ongoing"`
+	// Cause is "provider_link" (the gateway lost packets too), "beyond_provider" (the gateway
+	// answered) or "unknown" (no gateway readings).
+	Cause string `json:"cause"`
 }
 
 type internetLossAt struct {
@@ -251,12 +258,34 @@ func internetOutages(at []internetLossAt, now int64) []internetOutage {
 	return out
 }
 
-func (a *app) internetOutagesFor(ctx context.Context, deviceID string, span time.Duration) []internetOutage {
+// internetOutageCauses sets Cause on each outage from the gateway's per-minute loss.
+func internetOutageCauses(outs []internetOutage, gw []internetLossAt) {
+	for i := range outs {
+		o := &outs[i]
+		o.Cause = "unknown"
+		for _, g := range gw {
+			if g.T < o.Start-30 || g.T > o.End+30 {
+				continue
+			}
+			if g.Loss >= 50 {
+				o.Cause = "provider_link"
+				break
+			}
+			o.Cause = "beyond_provider"
+		}
+	}
+}
+
+func (a *app) lossRows(ctx context.Context, deviceID string, span time.Duration, gateway bool) []internetLossAt {
+	op := "<>"
+	if gateway {
+		op = "="
+	}
 	rows, err := a.db.Query(ctx, `SELECT extract(epoch FROM ts)::bigint, avg(loss_pct)::float8
-		FROM internet_health_samples WHERE device_id=$1 AND ts >= $2 AND target <> 'gateway'
+		FROM internet_health_samples WHERE device_id=$1 AND ts >= $2 AND target `+op+` 'gateway'
 		GROUP BY ts ORDER BY ts`, deviceID, time.Now().Add(-span))
 	if err != nil {
-		return []internetOutage{}
+		return nil
 	}
 	defer rows.Close()
 	var at []internetLossAt
@@ -266,7 +295,147 @@ func (a *app) internetOutagesFor(ctx context.Context, deviceID string, span time
 			at = append(at, p)
 		}
 	}
-	return internetOutages(at, time.Now().Unix())
+	return at
+}
+
+func (a *app) internetOutagesFor(ctx context.Context, deviceID string, span time.Duration) []internetOutage {
+	outs := internetOutages(a.lossRows(ctx, deviceID, span, false), time.Now().Unix())
+	internetOutageCauses(outs, a.lossRows(ctx, deviceID, span, true))
+	return outs
+}
+
+// internetMinute is one minute over the public hosts.
+type internetMinute struct {
+	T      int64
+	Loss   float64
+	Ms     *float64
+	Jitter *float64
+}
+
+type internetSummary struct {
+	UptimePct  *float64 `json:"uptime_pct"`
+	MeasuredS  int64    `json:"measured_s"`
+	LossPct    *float64 `json:"loss_pct"`
+	MedianMs   *float64 `json:"median_ms"`
+	P95Ms      *float64 `json:"p95_ms"`
+	JitterMs   *float64 `json:"jitter_ms"`
+	BaselineMs *float64 `json:"baseline_ms"`
+	LastAt     *int64   `json:"last_at"`
+}
+
+// percentile is percentile_cont: linear interpolation between the closest ranks. v is sorted in place.
+func percentile(v []float64, q float64) *float64 {
+	if len(v) == 0 {
+		return nil
+	}
+	sort.Float64s(v)
+	pos := q * float64(len(v)-1)
+	lo := int(math.Floor(pos))
+	hi := int(math.Ceil(pos))
+	r := v[lo] + (v[hi]-v[lo])*(pos-float64(lo))
+	return &r
+}
+
+// summarizeInternet reduces per-minute public readings. Uptime counts the minutes where the
+// public hosts lost less than half of their packets.
+func summarizeInternet(min []internetMinute, baseline *float64) internetSummary {
+	s := internetSummary{BaselineMs: baseline}
+	if len(min) == 0 {
+		return s
+	}
+	up, lossSum := 0, 0.0
+	var ms, jit []float64
+	var last int64
+	for _, m := range min {
+		if m.Loss < 50 {
+			up++
+		}
+		lossSum += m.Loss
+		if m.Ms != nil {
+			ms = append(ms, *m.Ms)
+		}
+		if m.Jitter != nil {
+			jit = append(jit, *m.Jitter)
+		}
+		if m.T > last {
+			last = m.T
+		}
+	}
+	n := float64(len(min))
+	u := float64(up) / n * 100
+	l := lossSum / n
+	s.UptimePct, s.LossPct, s.LastAt = &u, &l, &last
+	s.MeasuredS = int64(len(min)) * 60
+	s.MedianMs = percentile(ms, 0.5)
+	s.P95Ms = percentile(ms, 0.95)
+	s.JitterMs = percentile(jit, 0.5)
+	return s
+}
+
+func (a *app) internetSummaryFor(ctx context.Context, deviceID string, span time.Duration) internetSummary {
+	var baseline *float64
+	_ = a.db.QueryRow(ctx, `SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY avg_ms)::float8
+		FROM internet_health_samples WHERE device_id=$1 AND ts >= $2 AND target <> 'gateway' AND avg_ms IS NOT NULL`,
+		deviceID, time.Now().Add(-internetHealthKeep)).Scan(&baseline)
+	rows, err := a.db.Query(ctx, `SELECT extract(epoch FROM ts)::bigint, avg(loss_pct)::float8, avg(avg_ms)::float8, avg(jitter_ms)::float8
+		FROM internet_health_samples WHERE device_id=$1 AND ts >= $2 AND target <> 'gateway'
+		GROUP BY ts ORDER BY ts`, deviceID, time.Now().Add(-span))
+	if err != nil {
+		return internetSummary{BaselineMs: baseline}
+	}
+	defer rows.Close()
+	var min []internetMinute
+	for rows.Next() {
+		var m internetMinute
+		if rows.Scan(&m.T, &m.Loss, &m.Ms, &m.Jitter) == nil {
+			min = append(min, m)
+		}
+	}
+	return summarizeInternet(min, baseline)
+}
+
+// internetWAN is the stored network check (read only) for the facts row.
+type internetWAN struct {
+	Proto       string   `json:"proto,omitempty"`
+	Addr        string   `json:"addr,omitempty"`
+	Private     bool     `json:"private"`
+	UptimeS     int64    `json:"uptime_s,omitempty"`
+	IPChanges7d int      `json:"ip_changes_7d"`
+	IPChangeAt  []int64  `json:"ip_change_at"`
+	Gateway     string   `json:"gateway,omitempty"`
+	GatewayMs   *float64 `json:"gateway_ms"`
+	DNSMs       *int     `json:"dns_ms"`
+	CheckedAt   int64    `json:"checked_at"`
+}
+
+// internetWANFrom maps the stored fields. It returns nil when the record holds no usable check.
+func internetWANFrom(f map[string]string) *internetWAN {
+	var h healthNet
+	if f == nil || json.Unmarshal([]byte(f["result"]), &h) != nil || h.CheckedAt.IsZero() {
+		return nil
+	}
+	w := &internetWAN{Proto: h.WANProto, Addr: h.WANAddr, Private: h.WANPrivate, UptimeS: h.WANUptimeS,
+		IPChanges7d: h.IPChanges, IPChangeAt: []int64{}, Gateway: h.Gateway, CheckedAt: h.CheckedAt.Unix()}
+	if h.GatewayPng.Sent {
+		w.GatewayMs = h.GatewayPng.AvgMs
+	}
+	if len(h.DNS) > 0 && h.DNS[0].OK {
+		ms := h.DNS[0].Ms
+		w.DNSMs = &ms
+	}
+	w.IPChangeAt = append(w.IPChangeAt, parseTimes(f["ip_change_times"])...)
+	if w.Proto == "" && w.Addr == "" && w.Gateway == "" {
+		return nil
+	}
+	return w
+}
+
+func (a *app) internetWANFor(ctx context.Context, deviceID string) *internetWAN {
+	f, err := a.loadNetRecord(ctx, deviceID)
+	if err != nil {
+		return nil
+	}
+	return internetWANFrom(f)
 }
 
 func (a *app) getInternetHealth(w http.ResponseWriter, r *http.Request) {
@@ -296,7 +465,8 @@ func (a *app) getInternetHealth(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := a.db.Query(ctx, `SELECT target,
 		extract(epoch FROM date_bin(make_interval(secs => $3), ts, TIMESTAMPTZ '2000-01-01'))::bigint,
-		avg(loss_pct)::float8, avg(avg_ms)::float8, avg(jitter_ms)::float8
+		avg(loss_pct)::float8, avg(avg_ms)::float8, avg(jitter_ms)::float8,
+		min(avg_ms)::float8, max(avg_ms)::float8
 		FROM internet_health_samples WHERE device_id=$1 AND ts >= $2
 		GROUP BY 1,2 ORDER BY 1,2`, deviceID, time.Now().Add(-rng.Span), rng.Bucket)
 	if err != nil {
@@ -312,7 +482,7 @@ func (a *app) getInternetHealth(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var t string
 		var p internetPoint
-		if err := rows.Scan(&t, &p.T, &p.Loss, &p.Ms, &p.Jitter); err != nil {
+		if err := rows.Scan(&t, &p.T, &p.Loss, &p.Ms, &p.Jitter, &p.Lo, &p.Hi); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read internet health")
 			return
 		}
@@ -331,18 +501,26 @@ func (a *app) getInternetHealth(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	speed := []internetSpeedPoint{}
+	recent := []internetSpeedPoint{}
 	if hist, err := a.loadSpeedHistory(ctx, deviceID); err == nil {
 		cut := time.Now().Add(-rng.Span)
 		for _, h := range hist {
+			p := internetSpeedPoint{T: h.TestedAt.Unix(), Down: h.DownMbps, Up: h.UpMbps, IdleMs: h.IdleMs, LoadedMs: h.LoadedMs, Shaped: h.Shaped}
 			if h.TestedAt.After(cut) {
-				speed = append(speed, internetSpeedPoint{T: h.TestedAt.Unix(), Down: h.DownMbps, Up: h.UpMbps, IdleMs: h.IdleMs, LoadedMs: h.LoadedMs, Shaped: h.Shaped})
+				speed = append(speed, p)
 			}
+			recent = append(recent, p)
+		}
+		if len(recent) > 5 {
+			recent = recent[len(recent)-5:]
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"enabled": a.internetHealthEnabled(ctx), "device": map[string]string{"id": deviceID, "name": name},
-		"range": r.URL.Query().Get("range"), "bucket_s": rng.Bucket, "series": series, "speed": speed,
+		"range": r.URL.Query().Get("range"), "bucket_s": rng.Bucket, "series": series, "speed": speed, "speed_recent": recent,
 		"outages": a.internetOutagesFor(ctx, deviceID, rng.Span),
+		"summary": a.internetSummaryFor(ctx, deviceID, rng.Span),
+		"wan":     a.internetWANFor(ctx, deviceID),
 	})
 }
 

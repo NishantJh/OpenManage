@@ -23,12 +23,17 @@ See the traffic per interface, per device and per Wi-Fi client. OpenManage colle
 
 ## Internet health
 
-The **Internet health** card at the top of **Usage** shows delay, dropped packets and jitter for your Internet line, with the speed tests you already ran.
+The **Internet health** card at the top of **Usage** shows how your Internet line works, with the speed tests you already ran.
 
-- Your router sends 4 tiny pings a minute to its gateway, 1.1.1.1 and 9.9.9.9. That is about 1 KB a minute. It never runs a speed test or a download.
-- If the Internet was down, the card says for how long, and lists past outages with their start and end.
+- A banner says if the Internet works, with the number and length of drops in the range. If the line is down, it says "Internet is down now".
+- Four tiles grade up time, delay (against what is normal for you over 7 days), steadiness (jitter) and lost data.
+- "Good for" rates video calls, online games, 4K streaming and browsing.
+- A strip shows when the line was up, lost some data, or was down.
+- One chart shows delay with the usual range, your normal, outages and lost data. Point at it, tap it, or use the arrow keys to read a time.
+- "What happened" lists drops with a likely cause (your provider's line, or further out), slow periods and address changes. "Last speed test" shows the latest test and the last five, with a link to Speed & smart queue.
+- Expert also shows the gateway line and connection facts (type, public IP, up time, address changes, gateway, DNS). They come from the last network check.
+- Your router sends 4 tiny pings a minute to its gateway, 1.1.1.1 and 9.9.9.9. That is about 1 KB a minute. The card never runs a speed test or a download.
 - Pick 1 hour, 24 hours or 7 days. History is kept 7 days.
-- Speed dots appear only for tests that ran from Speed & smart queue.
 - Administrators can turn **Measure every minute** off.
 
 Design notes: ../dev/design/bandwidth.md

@@ -18,3 +18,6 @@ Benchmarks: UniFi ISP health (uptime %, latency/loss), PingPlotter (loss lane, h
 Load: unchanged per line (12 pings/min, ~1 KB). Everything else is computed from stored samples.
 
 Generalize: new kit `TimeChart` (gridlines, units, hover/tap readout, keyboard) used by this card and the Usage traffic chart.
+
+## Build (option A)
+`build-A-<width>-<theme>-<mode>.png`: the built card in demo mode (`VITE_DEMO=1`, `/usage`, with a chart readout open), 1440 and 390, light and dark, Simple and Expert. Not built yet: dual WAN "Line" picker.

@@ -13,13 +13,26 @@ Shows how the Internet line behaves over time: delay, dropped packets, jitter, o
 
 ## Outages
 
-An outage is a run of readings where the two public hosts lose 50% or more. Readings less than 150 s apart join; each reading counts for one minute. Missing readings (router offline) are not outages. The newest outage is "ongoing" when its last reading is at most 150 s old. The card says "Internet looks down for X".
+An outage is a run of readings where the two public hosts lose 50% or more. Readings less than 150 s apart join; each reading counts for one minute. Missing readings (router offline) are not outages. The newest outage is "ongoing" when its last reading is at most 150 s old. The card says "Internet is down now". Each outage has a `cause`: `provider_link` (the gateway also lost 50% or more in a minute of the outage), `beyond_provider` (gateway readings exist and were fine) or `unknown` (no gateway readings).
 
 ## API
 
-- `GET /api/internet-health?range=1h|24h|7d&device=<id>` (operate roles): `series`, `speed`, `outages`, `enabled`, `device`. Reads the store only.
+- `GET /api/internet-health?range=1h|24h|7d&device=<id>` (operate roles). Reads the store only; no device traffic. Fields: `enabled`, `device`, `series` (each point: `loss`, `ms`, `jitter`, `lo`, `hi` = min and max of the readings in the bucket), `speed` (tests in range), `speed_recent` (last 5 tests, any age), `outages` (with `cause`), `summary`, `wan`.
+- `summary` covers the range over the public hosts, one value per minute: `uptime_pct` (minutes with loss under 50%), `measured_s`, `loss_pct` (mean), `median_ms`, `p95_ms`, `jitter_ms` (median), `baseline_ms` (median over the last 7 days, whatever the range), `last_at`. Fields are null with no readings.
+- `wan` comes from the stored `device / network health` record (see [device-data.md](../device-data.md)): `proto`, `addr`, `private` (CGNAT), `uptime_s`, `ip_changes_7d`, `ip_change_at`, `gateway`, `gateway_ms`, `dns_ms` (first lookup), `checked_at`. Null when no check is stored.
 - `PUT /api/internet-health {enabled}` (admin).
+
+## Card
+
+Pure helpers: `web/src/components/internetHealth.ts`. Parts: `InternetHealthParts.tsx`, chart wiring: `InternetHealthChart.tsx`. A section is hidden when its data is missing (no facts without `wan`, a short empty text and a link without a speed test). The card never starts a test. The dual WAN "Line" picker is not built.
+
+- Verdict: an ongoing outage is "Internet is down now". The card never says steady or working well while an outage is in the range; it names the drops.
+- Grades: latency good at or under max(baseline x 1.3, baseline + 10 ms) and under 100 ms, fair under 150 ms, else poor. Jitter good under 10 ms, fair under 30. Loss good under 1%, fair under 5. Availability good at 99.9% or more, fair at 99% or more. Loaded delay (loaded minus idle, last speed test) good under 30 ms, fair under 100.
+- Good for: video calls, online games, 4K streaming and browsing, rated great, good, fair or poor from median delay, jitter and loss (Cloudflare AIM style). 4K streaming is poor when the last speed test is under 25 Mbit/s. All are poor while the line is down.
+- Strip: each bar is 5 min for 1 hour, 15 min for 24 hours (30 on a phone), 2 h for 7 days (4 h on a phone). A bar is down when an outage touches it, some loss at 5% or more, no reading when it has no sample.
+- Events, newest first: outages with cause in plain words, slow periods (median at least 1.5 x baseline and 10 ms above it for 15 min or more), WAN address changes from `wan.ip_change_at`.
+- Chart: [`TimeChart`](../ui.md): median line, min-max band, dashed baseline, outage shading, loss lane.
 
 ## Tests
 
-Parser, outage join and pure chart helpers have unit tests. Lab run: see plan.md section 13.
+Parser, outage join, outage causes, summary math and WAN mapping have Go unit tests (`internet_health_test.go`). Grades, good-for, strip, events, verdict and `TimeChart` helpers have Vitest tests. Lab run: see plan.md section 13.

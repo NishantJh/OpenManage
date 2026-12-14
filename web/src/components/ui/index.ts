@@ -30,3 +30,5 @@ export * from "./useCoachMark";
 export * from "./SecretOnceCard";
 export * from "./SecretReveal";
 export * from "./PortIcon";
+export { default as TimeChart } from "./TimeChart";
+export type { TimeChartLine, TimeChartReadout } from "./TimeChart";
