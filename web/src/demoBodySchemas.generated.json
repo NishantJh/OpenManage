@@ -324,6 +324,12 @@
       "include_passphrase_text": {}
     }
   },
+  "POST /api/devices/{id}/guest-pass/enable": {
+    "fields": {
+      "section": {},
+      "ssid": {}
+    }
+  },
   "POST /api/devices/{id}/guest-wifi/{section}/send": {
     "fields": {
       "confirm_passphrase_leaves_network": {},

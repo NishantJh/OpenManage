@@ -280,3 +280,10 @@ Decisions still in force (from the v3 plan):
 | 6 | Home keeps the usage chart next to the network picture | Yes |
 
 Code cites 1.3, 2.1, 2.2, 3.2, 3.4, 3.5, 3.6, 4.1 and 4.2; the tags above keep those ids. Old review ids (S0 to S15, F1 to F11) point at a file no longer in the tree.
+
+## Map touch readout, place notice, empty-poll warning
+- `PlanCanvas`: pointer-up without a drag (6 px) shows the reach readout; pointer-leave keeps it for touch.
+- `MapPage`: `.fp-unplaced` Callout with Place on map when `unplaced.length > 0` (not editing).
+- `ApPollStatus`: warn Callout when every polled AP reports 0 clients and usteer hears some.
+- Guard: `scripts/ui-map-place-test.mjs` (demo build).
+- Origin: ideas ported from the ccaiccie/OpenManage fork (Nishant/Claude-authored).

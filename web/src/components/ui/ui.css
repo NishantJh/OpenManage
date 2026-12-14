@@ -2706,6 +2706,30 @@ details.table-card > .ui-table-wrap {
   font-size: var(--fs-small);
   font-weight: 600;
 }
+.guest-pass-create-row {
+  align-items: flex-end;
+  margin-bottom: 12px;
+}
+.guest-pass-qr-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+.guest-pass-qr-img {
+  width: 220px;
+  height: 220px;
+  background: #fff;
+  padding: 8px;
+  border-radius: 8px;
+}
+.guest-pass-secret-row {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.guest-pass-secret-code {
+  font-size: 1.05em;
+  letter-spacing: 0.06em;
+}
 
 /* The chart sits in the "Internet traffic" card body, which owns the padding. */
 .usage-wan-card {

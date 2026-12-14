@@ -112,3 +112,63 @@ func TestGuestWizardRefusesExistingNetworkAndOffersName(t *testing.T) {
 		delete(cfg2, key)
 	}
 }
+
+func TestGuestPassBandAndDefaultEnabled(t *testing.T) {
+	t.Setenv("OPENMANAGE_GUEST_PASS_KEYS", "")
+	if !guestPassKeysEnabled() {
+		t.Fatal("guest pass keys should be enabled by default")
+	}
+	for _, off := range []string{"0", "false", "no", "off"} {
+		t.Setenv("OPENMANAGE_GUEST_PASS_KEYS", off)
+		if guestPassKeysEnabled() {
+			t.Fatalf("OPENMANAGE_GUEST_PASS_KEYS=%q should disable guest pass keys", off)
+		}
+	}
+
+	cfg := uciConfig{
+		"network.lan":                         "interface",
+		"wireless.radio0":                     "wifi-device",
+		"wireless.radio0.band":                "2g",
+		"wireless.radio1":                     "wifi-device",
+		"wireless.radio1.band":                "5g",
+		"wireless.om_guest_radio0":            "wifi-iface",
+		"wireless.om_guest_radio0.device":     "radio0",
+		"wireless.om_guest_radio0.mode":       "ap",
+		"wireless.om_guest_radio0.ssid":       "Guest-Wifi",
+		"wireless.om_guest_radio0.network":    "lan",
+		"wireless.om_guest_radio0.encryption": "psk2",
+		"wireless.om_guest_radio0.key":        "secretpass",
+		"wireless.om_guest_radio1":            "wifi-iface",
+		"wireless.om_guest_radio1.device":     "radio1",
+		"wireless.om_guest_radio1.mode":       "ap",
+		"wireless.om_guest_radio1.ssid":       "Guest-Wifi",
+		"wireless.om_guest_radio1.network":    "lan",
+		"wireless.om_guest_radio1.encryption": "psk2",
+		"wireless.om_guest_radio1.key":        "secretpass",
+	}
+	labelled := map[string]bool{
+		"dev-1|om_guest_radio0": true,
+		"dev-1|om_guest_radio1": true,
+	}
+	nets := guestPassNetworks(cfg, "dev-1", labelled)
+	if len(nets) != 2 {
+		t.Fatalf("expected 2 networks, got %d", len(nets))
+	}
+	if nets[0].Band != "2.4 GHz" || nets[1].Band != "5 GHz" {
+		t.Fatalf("unexpected bands: %q, %q", nets[0].Band, nets[1].Band)
+	}
+
+	f, ok := wirelessField("om_guest_radio0", "wpa_psk_file")
+	if !ok {
+		t.Fatal("wpa_psk_file field must be registered")
+	}
+	if !batchEditableField(f) {
+		t.Fatal("wpa_psk_file must be batch-editable (PlainOption=true)")
+	}
+	if msg := f.Validate("/etc/hostapd/om-lan.psk"); msg != "" {
+		t.Fatalf("valid wpa_psk_file rejected: %s", msg)
+	}
+	if msg := f.Validate("/root/evil.psk"); msg == "" {
+		t.Fatal("unsafe wpa_psk_file must be rejected")
+	}
+}

@@ -1538,6 +1538,7 @@ export interface GuestPassNetwork {
   section: string;
   ssid: string;
   network: string;
+  band?: string;
   available: boolean;
   unavailable_reason?: string;
   enabled: boolean;

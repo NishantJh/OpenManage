@@ -25,6 +25,7 @@ type guestPassNetwork struct {
 	Section   string            `json:"section"`
 	SSID      string            `json:"ssid"`
 	Network   string            `json:"network"`
+	Band      string            `json:"band,omitempty"`
 	Available bool              `json:"available"`
 	Reason    string            `json:"unavailable_reason,omitempty"`
 	Enabled   bool              `json:"enabled"`
@@ -63,7 +64,11 @@ func guestPassNetworks(cfg uciConfig, deviceID string, labelled map[string]bool)
 	out := []guestPassNetwork{}
 	for _, ap := range guestAccessPoints(cfg, deviceID, labelled) {
 		path := "wireless." + ap.Section
-		n := guestPassNetwork{Section: ap.Section, SSID: ap.SSID, Network: ap.Network, Changes: []guestPassChange{}}
+		band := ""
+		if b := radioBand(cfg, "wireless."+cfg[path+".device"]); b != "" {
+			band = bandLabel(b)
+		}
+		n := guestPassNetwork{Section: ap.Section, SSID: ap.SSID, Network: ap.Network, Band: band, Changes: []guestPassChange{}}
 		enc, pmf, file := cfg[path+".encryption"], cfg[path+".ieee80211w"], cfg[path+".wpa_psk_file"]
 		base := enc
 		if i := strings.IndexByte(base, '+'); i >= 0 {
@@ -197,4 +202,170 @@ func (a *app) installGuestHostapdUtils(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = a.recordToolRun(r.Context(), user.ID, deviceID, "guest_hostapd_utils_install", guestHostapdUtilsPackage, "success", "")
 	writeJSON(w, http.StatusOK, map[string]any{"installed": true, "package": guestHostapdUtilsPackage, "device_id": deviceID})
+}
+
+type guestPassEnableRequest struct {
+	SSID    string `json:"ssid"`
+	Section string `json:"section"`
+}
+
+// enableGuestPassHandler serves POST /api/devices/{id}/guest-pass/enable.
+// It ensures the empty key file exists (0644 in /etc/hostapd) and applies the previewed
+// WPA2-PSK + PMF-off + wpa_psk_file UCI switch through the standard safe change batch
+// pipeline (backup, 5-minute Wi-Fi rollback timer, read-back verification, snapshot refresh).
+func (a *app) enableGuestPassHandler(w http.ResponseWriter, r *http.Request) {
+	if !require(w, r, "enable_guest_pass") {
+		return
+	}
+	deviceID := strings.ToLower(r.PathValue("id"))
+	if !validUUID(deviceID) {
+		writeError(w, http.StatusBadRequest, "invalid device ID")
+		return
+	}
+	var in guestPassEnableRequest
+	if r.Body != nil && r.ContentLength != 0 {
+		if err := decodeJSONBody(w, r, guestPassBodyLimit, &in); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid request")
+			return
+		}
+	}
+	in.SSID = strings.TrimSpace(in.SSID)
+	in.Section = strings.ToLower(strings.TrimSpace(in.Section))
+
+	target, cfg, err := readDeviceUCIExport(r.Context(), a, deviceID)
+	if err != nil {
+		status, msg := settingsReadError(err)
+		writeError(w, status, msg)
+		return
+	}
+	all := guestPassNetworks(cfg, deviceID, a.guestLabelsFor(r.Context(), deviceID))
+	var matched []guestPassNetwork
+	for _, n := range all {
+		if in.Section != "" && strings.ToLower(n.Section) != in.Section {
+			continue
+		}
+		if in.SSID != "" && n.SSID != in.SSID {
+			continue
+		}
+		matched = append(matched, n)
+	}
+	if len(matched) == 0 {
+		writeError(w, http.StatusNotFound, "no matching guest network was found on this device")
+		return
+	}
+	var todo []guestPassNetwork
+	var sections []string
+	for _, n := range matched {
+		sections = append(sections, n.Section)
+		if !n.Available {
+			writeError(w, http.StatusConflict, n.Reason)
+			return
+		}
+		if !n.Enabled && len(n.Changes) > 0 {
+			todo = append(todo, n)
+		}
+	}
+	if len(todo) == 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": true, "already_enabled": true, "sections": sections})
+		return
+	}
+
+	// Verify hostapd-utils is present and ensure the key file exists with 0644 permissions
+	// under /etc/hostapd (0755) before hostapd reloads with wpa_psk_file set.
+	session, err := openDeviceSession(r.Context(), target, changeStepTimeout)
+	if err != nil {
+		status, msg := targetError(err)
+		writeError(w, status, msg)
+		return
+	}
+	if !guestHostapdCLIPresent(session) {
+		session.Close()
+		writeError(w, http.StatusConflict, guestInstallHostapdUtils)
+		return
+	}
+	seenFiles := map[string]bool{}
+	for _, n := range todo {
+		if n.File == "" || seenFiles[n.File] {
+			continue
+		}
+		seenFiles[n.File] = true
+		if !pskPathPattern.MatchString(n.File) {
+			session.Close()
+			writeError(w, http.StatusConflict, "guest key file path is not allowed")
+			return
+		}
+		if err := keepPSKFile(session, n.File); err != nil {
+			session.Close()
+			writeError(w, http.StatusBadGateway, "could not add the guest key file to the sysupgrade keep list")
+			return
+		}
+		existing, err := readPSKFile(session, n.File)
+		if err != nil {
+			session.Close()
+			writeError(w, http.StatusBadGateway, "could not read the guest key file")
+			return
+		}
+		if len(existing) == 0 {
+			if res := session.execute(opPSKWrite, []byte(n.File+"\n")); res.Status != "ok" {
+				session.Close()
+				writeError(w, http.StatusBadGateway, "could not initialize the guest key file")
+				return
+			}
+		}
+	}
+	session.Close()
+
+	var inputs []configBatchInput
+	for _, n := range todo {
+		for _, c := range n.Changes {
+			inputs = append(inputs, configBatchInput{
+				Setting:        "wireless." + n.Section + "." + c.Option,
+				Value:          c.New,
+				UnlockExisting: c.Option == "encryption" && c.Old != "",
+			})
+		}
+	}
+	items, status, msg := buildConfigBatchItems(cfg, inputs)
+	if status != 0 {
+		writeError(w, status, msg)
+		return
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "server encryption key is not configured")
+		return
+	}
+	versions := map[string]string{}
+	for pkg, group := range groupSettings(cfg, key) {
+		versions[pkg] = group.Version
+	}
+	user := currentUser(r)
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not record the guest pass change")
+		return
+	}
+	defer tx.Rollback(r.Context())
+	record, err := insertConfigBatchPreview(r.Context(), tx, user.ID, deviceID, items, versions, true)
+	if err == nil {
+		err = tx.Commit(r.Context())
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not record the guest pass change")
+		return
+	}
+	batch, execStatus, execMsg := a.executeConfigChangeBatch(r.Context(), deviceID, record.ID, user.ID)
+	if execStatus != 0 {
+		writeError(w, execStatus, execMsg)
+		return
+	}
+	if batch.Status != "applied" {
+		detail := batch.Detail
+		if detail == "" {
+			detail = "could not enable temporary guest passes (status: " + batch.Status + ")"
+		}
+		writeError(w, http.StatusBadGateway, detail)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"enabled": true, "change_id": batch.ID, "sections": sections})
 }

@@ -13,7 +13,7 @@ Share a guest network with a QR code, send the code to a chat, and create tempor
 1. Press **Create the guest network**. The devices that can broadcast it are already ticked; untick any you do not want.
 2. Press **Show QR** and let visitors scan the code. Visitors do not need the password text. The card counts devices, not radios, and lists the radios under each device.
 3. To send the code, press **Send to chat**, pick the destination, and press **Send**. Chat destinations are set up in [Notifications](notifications.md).
-4. For a visitor who stays a short time, create a temporary pass. It expires by itself.
+4. For a visitor who stays a short time, open **Temporary guest passes**, press **Enable temporary passes** once (installs the key file and enables WPA2-PSK key lookup without changing your main guest password), then pick a duration and press **Create temporary pass**. Use **Show QR** or **Remove** on any active pass.
 
 ## Safety and limits
 
