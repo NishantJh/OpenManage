@@ -525,7 +525,7 @@ func (a *app) startSQMNight(ctx context.Context, deviceID, userID, trigger strin
 		return 0, errors.New("could not read the SQM state")
 	}
 	if !state.Installed || state.CurrentDownKbps <= 0 || state.CurrentUpKbps <= 0 {
-		return 0, errors.New("smart queue is not on for this device: turn it on first")
+		return 0, errors.New("Smart queue is not on for this device. Turn it on first.")
 	}
 	if trigger == sqmNightTriggerSchedule {
 		if state.Speed != nil && state.Speed.Metered {
@@ -804,7 +804,7 @@ func (a *app) runSQMNightNow(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := a.startSQMNight(r.Context(), deviceID, currentUser(r).ID, sqmNightTriggerManual)
 	if err != nil {
-		writeError(w, http.StatusConflict, err.Error())
+		writeError(w, http.StatusConflict, upperFirst(err.Error()))
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"run_id": id, "running": true})
@@ -859,7 +859,7 @@ func (a *app) applySQMNightSuggestion(w http.ResponseWriter, r *http.Request) {
 	on := true
 	status, detail, err := a.setSQMQueue(r.Context(), deviceID, currentUser(r).ID, configBatchSetting, &on, run.ChosenDownKbps, run.ChosenUpKbps)
 	if err != nil {
-		writeError(w, http.StatusConflict, err.Error())
+		writeError(w, http.StatusConflict, upperFirst(err.Error()))
 		return
 	}
 	if status == "applied" {
