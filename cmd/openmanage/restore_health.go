@@ -72,20 +72,6 @@ func restoreHealthProblem(exp restoreExpect, h applyHealth, wanBefore, wanAfter 
 	return strings.Join(problems, "; ")
 }
 
-// restoreBaseline is the internet probe taken before the restore. Not known means no judgement.
-func (a *app) restoreBaseline(ctx context.Context, deviceID string) applyWANProbe {
-	target, err := a.loadDeviceTarget(ctx, deviceID)
-	if err != nil {
-		return applyWANProbe{}
-	}
-	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
-	if err != nil {
-		return applyWANProbe{}
-	}
-	defer session.Close()
-	return readApplyWANProbe(session)
-}
-
 // waitRestoreHealth polls until the restored device is healthy or restoreHealthWait is over,
 // and returns the last problem ("" when healthy or when nothing could be read).
 func (a *app) waitRestoreHealth(ctx context.Context, deviceID string, wanBefore applyWANProbe) string {
