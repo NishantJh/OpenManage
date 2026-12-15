@@ -561,7 +561,7 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		if oldAddr, _ := splitCIDR(firstAddressValue(oldVal)); oldAddr != "" {
 			if names := a.strandedByRouterMove(ctx, deviceID, oldAddr, oldNet, newNet); len(names) > 0 {
 				writeError(w, http.StatusBadRequest, "these devices have a fixed address, gateway or DNS in the old network and would lose their connection: "+
-					strings.Join(names, ", ")+". Change them first (point them at the new address or set them to DHCP), then move the router")
+					strings.Join(names, ", ")+". Change them first (set their gateway and DNS to the new router address), then move the router")
 				return
 			}
 		}
