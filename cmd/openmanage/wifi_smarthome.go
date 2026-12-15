@@ -14,6 +14,9 @@ import (
 // 2.4 GHz only, WPA2 (psk2), PMF optional (ieee80211w=1), fast roaming off (ieee80211r=0,
 // bss_transition=0), DTIM 3, automatically excluded from roaming profile runs.
 
+// smartHomeApplyBudget bounds one access point: baseline, stage, 60 s rollback window, read-back.
+const smartHomeApplyBudget = 3 * time.Minute
+
 var smartHomeNetPattern = regexp.MustCompile(`^[A-Za-z0-9_]{1,32}$`)
 
 type smartHomeDevicePlan struct {
@@ -23,6 +26,8 @@ type smartHomeDevicePlan struct {
 	Sections2G []string `json:"sections_2g,omitempty"`
 	Disable5G  []string `json:"disable_5g,omitempty"`
 	Summary    string   `json:"summary"`
+	// KeptSecurity lists the sections whose encryption stays as it is (never downgraded).
+	KeptSecurity []string `json:"kept_security,omitempty"`
 }
 
 type smartHomePreviewResponse struct {
@@ -52,7 +57,7 @@ type smartHomeApplyResponse struct {
 func smartHomePresetSettings() map[string]string {
 	return map[string]string{
 		"band":           "2.4 GHz only",
-		"encryption":     "psk2",
+		"encryption":     "psk2 for a new network; an existing network keeps its encryption",
 		"ieee80211w":     "1",
 		"ieee80211r":     "0",
 		"bss_transition": "0",
@@ -219,9 +224,9 @@ func planSmartHomePreset(devices []roamingDevice, mode, ssid, network string) (s
 				return smartHomePreviewResponse{}, fmt.Sprintf("%s (%s) uses %s without a WPA2 key; create a new smart-home SSID instead", d.Name, sec, baseEnc)
 			}
 		}
-		summary := fmt.Sprintf("Set WPA2, PMF optional, DTIM 3, and 802.11r/v off on %s.", strings.Join(secs2g, ", "))
+		summary := fmt.Sprintf("Keep the network's encryption. Set DTIM 3 and 802.11r/v off on %s.", strings.Join(secs2g, ", "))
 		if len(secsOther) > 0 {
-			summary += " Disable non-2.4 GHz sections: " + strings.Join(secsOther, ", ") + "."
+			summary += " Optional: stop the 5/6 GHz copy (" + strings.Join(secsOther, ", ") + "); devices on it reconnect on 2.4 GHz."
 		}
 		resp.Devices = append(resp.Devices, smartHomeDevicePlan{
 			DeviceID:   d.ID,
@@ -235,76 +240,70 @@ func planSmartHomePreset(devices []roamingDevice, mode, ssid, network string) (s
 		return smartHomePreviewResponse{}, fmt.Sprintf("no access point currently carries %q on a 2.4 GHz radio", ssid)
 	}
 	if has56Disable {
-		resp.Warnings = append(resp.Warnings, "Non-2.4 GHz interfaces for this SSID will be disabled so smart-home devices stay on 2.4 GHz.")
+		resp.Warnings = append(resp.Warnings, "This network is also offered on 5/6 GHz. Tick \"Stop the 5/6 GHz copy\" to keep smart-home devices on 2.4 GHz; devices on 5/6 GHz will reconnect. Without the tick the 5/6 GHz copy is left as it is.")
 	}
 	return resp, ""
 }
 
-// smartHomeCreateOperation creates a 2.4 GHz smart-home wifi-iface, reading SSID and passphrase
-// from two lines on stdin so neither value ever appears in the SSH command line.
-func smartHomeCreateOperation(radio, network string) operation {
+// smartHomeCreateOps builds the staged operations for a new 2.4 GHz smart-home network on
+// one device. The passphrase is a Secret placeholder filled in only while staging, so it never
+// appears in a stored plan or an SSH command line.
+func smartHomeCreateOps(cfg uciConfig, radio, network, ssid string) []vlanApplyOp {
 	if !uciSectionPattern.MatchString(radio) {
-		radio = "radio0"
+		return nil
 	}
 	if !smartHomeNetPattern.MatchString(network) {
 		network = "lan"
 	}
-	cmd := fmt.Sprintf("sh -c '\n"+
-		"IFS= read -r ssid || exit 1\n"+
-		"IFS= read -r key || exit 1\n"+
-		"[ -n \"$ssid\" ] && [ -n \"$key\" ] || exit 1\n"+
-		"sec=$(uci add wireless wifi-iface) || exit 1\n"+
-		"uci set \"wireless.${sec}.device=%s\" || exit 1\n"+
-		"uci set \"wireless.${sec}.disabled=0\" || exit 1\n"+
-		"uci set \"wireless.${sec}.mode=ap\" || exit 1\n"+
-		"uci set \"wireless.${sec}.network=%s\" || exit 1\n"+
-		"uci set \"wireless.${sec}.ssid=${ssid}\" || exit 1\n"+
-		"uci set \"wireless.${sec}.encryption=psk2\" || exit 1\n"+
-		"uci set \"wireless.${sec}.key=${key}\" || exit 1\n"+
-		"uci set \"wireless.${sec}.ieee80211w=1\" || exit 1\n"+
-		"uci set \"wireless.${sec}.ieee80211r=0\" || exit 1\n"+
-		"uci set \"wireless.${sec}.dtim_period=3\" || exit 1\n"+
-		"uci commit wireless || exit 1\n"+
-		"wifi reload >/dev/null 2>&1 || true\n"+
-		"echo \"ADDED_SECTION=${sec}\"\n"+
-		"'", radio, network)
-	return operation{
-		Name: "opSmartHomeCreate", Label: "Create 2.4 GHz smart-home Wi-Fi network",
-		Class: operationWrite, Roles: rolesAdmin,
-		Timeout: 45 * time.Second, OutputLimit: 16 * 1024, Audit: auditTransactional,
-		command: cmd,
+	sec := freeSectionName(cfg, "wireless", "omsh_"+radio)
+	ops := []vlanApplyOp{{Kind: "add_section", Config: "wireless", Section: sec, Type: "wifi-iface"}}
+	for _, o := range [][2]string{
+		{"device", radio}, {"mode", "ap"}, {"network", network}, {"ssid", ssid},
+		{"encryption", "psk2"}, {"ieee80211w", "1"}, {"ieee80211r", "0"}, {"dtim_period", "3"},
+	} {
+		ops = append(ops, vlanApplyOp{Kind: "set_option", Config: "wireless", Section: sec, Option: o[0], Value: o[1]})
 	}
+	return append(ops, vlanApplyOp{Kind: "set_option", Config: "wireless", Section: sec, Option: "key",
+		Value: vlanSSIDKeyPlaceholder, Secret: true})
 }
 
-// smartHomeUpdateOperation updates existing validated wireless sections to match the smart-home preset.
-func smartHomeUpdateOperation(secs2G, disableOther []string) operation {
-	var b strings.Builder
-	for _, s := range secs2G {
-		if !uciSectionPattern.MatchString(s) {
+// smartHomeUpdateOps builds the staged operations that bring existing sections to the
+// smart-home preset. It never changes the encryption of an existing network: WPA3/SAE keeps
+// its security, and the key is not rewritten. Only options that differ are written. Sections
+// on other bands are disabled only when the administrator opted in.
+func smartHomeUpdateOps(cfg uciConfig, secs2G, other []string, disableOther bool) []vlanApplyOp {
+	var ops []vlanApplyOp
+	set := func(sec, opt, want string) {
+		if cfg["wireless."+sec+"."+opt] != want {
+			ops = append(ops, vlanApplyOp{Kind: "set_option", Config: "wireless", Section: sec, Option: opt, Value: want})
+		}
+	}
+	for _, sec := range secs2G {
+		if !uciSectionPattern.MatchString(sec) {
 			continue
 		}
-		fmt.Fprintf(&b, "uci set \"wireless.%s.disabled=0\" || exit 1\n", s)
-		fmt.Fprintf(&b, "uci set \"wireless.%s.encryption=psk2\" || exit 1\n", s)
-		fmt.Fprintf(&b, "uci set \"wireless.%s.ieee80211w=1\" || exit 1\n", s)
-		fmt.Fprintf(&b, "uci set \"wireless.%s.ieee80211r=0\" || exit 1\n", s)
+		set(sec, "disabled", "0")
+		enc := strings.SplitN(cfg["wireless."+sec+".encryption"], "+", 2)[0]
+		// PMF optional only where it is safe: not on SAE (needs required PMF) and never lowered.
+		if (enc == "psk" || enc == "psk2" || enc == "psk-mixed") && (cfg["wireless."+sec+".ieee80211w"] == "" || cfg["wireless."+sec+".ieee80211w"] == "0") {
+			set(sec, "ieee80211w", "1")
+		}
+		set(sec, "ieee80211r", "0")
+		set(sec, "dtim_period", "3")
 		// 802.11v is off when the option is absent. Never write bss_transition=0: wpad-basic
 		// and -mini do not know the key and hostapd then fails to start the whole radio.
-		fmt.Fprintf(&b, "uci -q delete \"wireless.%s.bss_transition\"\n", s)
-		fmt.Fprintf(&b, "uci set \"wireless.%s.dtim_period=3\" || exit 1\n", s)
-	}
-	for _, s := range disableOther {
-		if !uciSectionPattern.MatchString(s) {
-			continue
+		if _, ok := cfg["wireless."+sec+".bss_transition"]; ok {
+			ops = append(ops, vlanApplyOp{Kind: "delete_option", Config: "wireless", Section: sec, Option: "bss_transition"})
 		}
-		fmt.Fprintf(&b, "uci set \"wireless.%s.disabled=1\" || exit 1\n", s)
 	}
-	cmd := "sh -c '\n" + b.String() + "uci commit wireless || exit 1\nwifi reload >/dev/null 2>&1 || true\necho UPDATED=1\n'"
-	return operation{
-		Name: "opSmartHomeUpdate", Label: "Apply smart-home preset to Wi-Fi network",
-		Class: operationWrite, Roles: rolesAdmin,
-		Timeout: 45 * time.Second, OutputLimit: 16 * 1024, Audit: auditTransactional,
-		command: cmd,
+	if disableOther {
+		for _, sec := range other {
+			if uciSectionPattern.MatchString(sec) {
+				set(sec, "disabled", "1")
+			}
+		}
 	}
+	return ops
 }
 
 func (a *app) loadSmartHomeDevices(w http.ResponseWriter, r *http.Request) ([]roamingDevice, bool) {
@@ -374,6 +373,8 @@ func (a *app) applyWifiSmartHome(w http.ResponseWriter, r *http.Request) {
 		SSID                 string `json:"ssid"`
 		Network              string `json:"network"`
 		AcknowledgeReconnect bool   `json:"acknowledge_reconnect"`
+		// DisableOtherBands is the explicit opt-in to stop the 5/6 GHz copy of an existing network.
+		DisableOtherBands bool `json:"disable_other_bands"`
 	}
 	if err := decodeJSONBody(w, r, 4*1024, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request")
@@ -409,48 +410,62 @@ func (a *app) applyWifiSmartHome(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := r.Context().Value(userContextKey).(authUser)
+	cfgByID := map[string]uciConfig{}
+	for _, d := range devs {
+		cfgByID[d.ID] = d.Cfg
+	}
+	// Same pipeline as the guest and roaming changes: one access point at a time, each through
+	// the staged apply (baseline snapshot, rpcd rollback, read-back over a fresh connection,
+	// confirm). The first access point that does not finish stops the run, so the Wi-Fi never
+	// goes down everywhere at once.
 	results := make([]smartHomeDeviceResult, 0, len(plan.Devices))
 	anyOK := false
+	stopped := ""
 	for _, dp := range plan.Devices {
 		res := smartHomeDeviceResult{DeviceID: dp.DeviceID, DeviceName: dp.DeviceName, Status: "failed"}
-		if busy := a.checkUsteerDeviceIdle(r.Context(), dp.DeviceID); busy != "" {
-			res.Detail = "Skipped: " + busy + "."
+		if stopped != "" {
+			res.Status, res.Detail = "not_attempted", "Not attempted because "+stopped+" did not finish."
 			results = append(results, res)
 			continue
 		}
-		dctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
-		target, terr := a.loadDeviceTarget(dctx, dp.DeviceID)
-		if terr != nil {
-			_, res.Detail = targetError(terr)
-		} else if sess, serr := openDeviceSession(dctx, target, 45*time.Second); serr != nil {
-			res.Detail = "Could not open a verified SSH session to the device."
-		} else {
-			var op operation
-			var stdin []byte
-			if plan.Mode == "create" {
-				op = smartHomeCreateOperation(dp.Radio, plan.Network)
-				stdin = []byte(plan.SSID + "\n" + genPass + "\n")
-			} else {
-				op = smartHomeUpdateOperation(dp.Sections2G, dp.Disable5G)
-			}
-			opRes := sess.runWriteRaw(op, stdin)
-			if opRes.Status != "ok" {
-				res.Detail = opRes.Error
-				if res.Detail == "" {
-					res.Detail = "Could not apply smart-home Wi-Fi settings."
-				}
-			} else {
-				res.Status = "ok"
-				res.Detail = dp.Summary
-				anyOK = true
-				exp := sess.run(withTimeout(10*time.Second, settingsExportOperation))
-				if exp.Status == "ok" {
-					a.ingestLiveExport(r.Context(), ingestSourceApply, dp.DeviceID, user.ID, true, exp.Output)
-				}
-			}
-			sess.Close()
+		if busy := a.checkUsteerDeviceIdle(r.Context(), dp.DeviceID); busy != "" {
+			res.Detail = "Skipped: " + busy + "."
+			stopped = dp.DeviceName
+			results = append(results, res)
+			continue
 		}
+		cfg := cfgByID[dp.DeviceID]
+		var ops []vlanApplyOp
+		secret := ""
+		if plan.Mode == "create" {
+			ops = smartHomeCreateOps(cfg, dp.Radio, plan.Network, plan.SSID)
+			secret = genPass
+		} else {
+			ops = smartHomeUpdateOps(cfg, dp.Sections2G, dp.Disable5G, in.DisableOtherBands)
+			if len(ops) == 0 {
+				res.Status, res.Detail = "ok", "Already matches the smart-home preset."
+				results = append(results, res)
+				continue
+			}
+		}
+		if len(ops) == 0 {
+			res.Detail = "Nothing could be planned for this device."
+			stopped = dp.DeviceName
+			results = append(results, res)
+			continue
+		}
+		dctx, cancel := context.WithTimeout(r.Context(), smartHomeApplyBudget)
+		unlock := a.vlanAPApplyLocks.lock(dp.DeviceID)
+		detail, guards := a.applyVLANOps(dctx, dp.DeviceID, ops, user.ID, secret)
+		unlock()
 		cancel()
+		if guards == nil {
+			res.Detail = detail
+			stopped = dp.DeviceName
+		} else {
+			res.Status, res.Detail = "ok", dp.Summary
+			anyOK = true
+		}
 		results = append(results, res)
 	}
 
