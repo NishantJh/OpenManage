@@ -350,7 +350,13 @@ func engineHealth(s *stagedApplySpec) (func(*deviceSession) string, func(*device
 	if refuse := dfsHealthRefusal(ok, s.DFS); refuse != "" {
 		return nil, nil, refuse
 	}
-	if !ok || (!dnsmasq && !wifi && len(s.DFS) == 0) {
+	wan := watchesWAN(s.Touched)
+	var wanBefore applyWANProbe
+	if wan && ok {
+		wanBefore = readApplyWANProbe(s.Session)
+		wan = wanBefore.Known && (wanBefore.GatewayOK || wanBefore.PublicOK)
+	}
+	if !ok || (!dnsmasq && !wifi && !wan && len(s.DFS) == 0) {
 		return nil, nil, ""
 	}
 	s.defaults()
@@ -374,12 +380,27 @@ func engineHealth(s *stagedApplySpec) (func(*deviceSession) string, func(*device
 		if !ok {
 			return "OpenManage could not read the service state after applying"
 		}
+		var reason string
 		if len(s.DFS) == 0 {
-			return before.compare(after, dnsmasq, wifi)
+			reason = before.compare(after, dnsmasq, wifi)
+		} else {
+			// The DFS radios are off on purpose during the radar check; every other radio and
+			// dnsmasq must be exactly as before. A drop there rolls back at once.
+			reason = dfsHealthCheck(before, after, s.DFS, dnsmasq, wifi)
 		}
-		// The DFS radios are off on purpose during the radar check; every other radio and
-		// dnsmasq must be exactly as before. A drop there rolls back at once.
-		return dfsHealthCheck(before, after, s.DFS, dnsmasq, wifi)
+		if reason == "" && wan {
+			// Polled until the confirm deadline, so a line that needs a few seconds to
+			// redial (PPPoE, DHCP) gets them; a probe that cannot run is not blamed.
+			after := readApplyWANProbe(verify)
+			if !after.Known && open != nil {
+				if fresh, err := open(); err == nil {
+					after = readApplyWANProbe(fresh)
+					fresh.Close()
+				}
+			}
+			reason = wanBefore.compareWAN(after)
+		}
+		return reason
 	}
 	if !dnsmasq || !before.DnsmasqKnown || !before.DnsmasqRunning {
 		return check, nil, ""

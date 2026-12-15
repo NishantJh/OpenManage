@@ -13,7 +13,7 @@ Back up each device, and change its settings safely. Every change gets a preview
 ## How to use it
 
 1. Open the setting you want. Read the preview of what will change.
-2. Press apply. OpenManage takes a backup first, then applies the change. If contact with the device is lost for 60 seconds, it rolls back by itself.
+2. Press apply. OpenManage takes a backup first, then applies the change. If contact with the device is lost for 60 seconds, it rolls back by itself. On a router, a change to the network, firewall or Smart Queue settings also checks the internet (gateway, a public address, a name lookup) before and after, and rolls back when it worked before and no longer does.
    Before applying, OpenManage checks whether the change could cut its own way to the device (the network, port or bridge it connects through, SSH, the firewall, a Wi-Fi link). If so, it refuses with a plain reason. A change that only touches that path shows why in the review and asks you to type the device name.
    In Advanced mode, **Settings > Interfaces** lists the device's networks and bridges. You can add or remove a network, and add a bridge or change its ports. OpenManage refuses to remove a network something else still uses, or the one it manages the device through.
    In Simple mode, **Settings > Interfaces** shows an **Internet** card (how the device connects, the login name, no password) and a **Local network** card (the device address and the addresses it hands out). Change them with the fields below the cards.

@@ -57,7 +57,7 @@ swconfig and DSA switch config; OpenVPN and Tailscale (decision 10); LuCI theme,
 4. Baseline snapshot always. Pinned encrypted backup for management-class or Expert changes.
 5. Stage, re-read, `uci apply` with a 60 s rollback timer (`Rollback` spec parameter).
 6. Hold-off 5 s. Fresh SSH verify at 12 s, for `network`, `wireless`, `firewall`, `dropbear`.
-7. Pre-confirm health (`apply_health.go`): fresh SSH dial; every hostapd BSS `ENABLED` in ubus. AP `dnsmasq` with `ignore=1` and an unloaded `fw4` are normal. Services running before the apply are restarted on rollback.
+7. Pre-confirm health (`apply_health.go`, `apply_wan_health.go`): fresh SSH dial; every hostapd BSS `ENABLED` in ubus. A change to `network`, `firewall`, `sqm` or `mwan3` also probes the gateway ping, a public ping and a name lookup before and after; what worked before and fails after rolls the change back (audit W1). A line that was down before is never blamed. AP `dnsmasq` with `ignore=1` and an unloaded `fw4` are normal. Services running before the apply are restarted on rollback.
 8. Confirm before the deadline (window minus 15 s), then snapshot, audit and Undo. Management moves and secrets stay replace-only.
 
 ### 5.2 Hard refusals
