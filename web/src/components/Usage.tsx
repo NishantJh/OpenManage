@@ -33,6 +33,7 @@ import {
   Segmented,
   StatusPill,
   Table,
+  TimeChart,
   TableSortButton,
   useConfirm,
   wifiLabel,
@@ -261,56 +262,35 @@ function Chart({
   data: { t: number; rx: number; tx: number }[];
   unit: "hour" | "day";
 }) {
-  const max = Math.max(1, ...data.map((d) => d.rx + d.tx)),
-    w = 720,
-    h = 140,
-    bw = w / data.length;
-  const at = (d?: { t: number }) => (d ? (unit === "day" ? shortDate(d.t) : shortTime(d.t)) : "");
+  const step = unit === "day" ? 86400 : 3600;
+  const at = (ms: number) => (unit === "day" ? shortDate(ms) : shortTime(ms));
+  if (data.length === 0) return null;
+  const from = data[0].t / 1000;
+  const to = data[data.length - 1].t / 1000 + step;
+  const byT = new Map(data.map((d) => [d.t / 1000, d]));
   return (
-    <div className="usage-chart-wrap">
-      <span className="usage-chart-max muted">
-        Peak {bytesText(max)} per {unit}
-      </span>
-      <svg
-        className="usage-chart"
-        viewBox={`0 0 ${w} ${h}`}
-        role="img"
-        aria-label={"Internet traffic per " + unit}
-        preserveAspectRatio="none"
-      >
-        {data.map((d, i) => {
-          const hd = (d.rx / max) * (h - 4),
-            hu = (d.tx / max) * (h - 4);
-          return (
-            <g key={d.t}>
-              <title>
-                {unit === "day" ? shortDate(d.t) : shortTime(d.t)}: down {bytesText(d.rx)}, up{" "}
-                {bytesText(d.tx)}
-              </title>
-              <rect
-                x={i * bw + 0.5}
-                y={h - hd}
-                width={Math.max(bw - 1, 1)}
-                height={hd}
-                fill="var(--primary)"
-              />
-              <rect
-                x={i * bw + 0.5}
-                y={h - hd - hu}
-                width={Math.max(bw - 1, 1)}
-                height={hu}
-                fill="var(--violet)"
-              />
-            </g>
-          );
-        })}
-      </svg>
-      <div className="usage-chart-axis muted">
-        <span>{at(data[0])}</span>
-        <span>{at(data[Math.floor(data.length / 2)])}</span>
-        <span>{at(data[data.length - 1])}</span>
-      </div>
-    </div>
+    <TimeChart
+      label={`Internet traffic per ${unit}`}
+      from={from}
+      to={to}
+      unit={unit === "day" ? "per day" : "per hour"}
+      stacks={data.map((d) => ({ t: d.t / 1000, parts: [d.rx, d.tx] }))}
+      stackSpanS={step}
+      formatY={bytesText}
+      xLabel={(t, edge) => at(edge === "end" ? (to - step) * 1000 : t * 1000)}
+      readout={(t) => {
+        const d = byT.get(t);
+        if (!d) return null;
+        return {
+          title: at(t * 1000),
+          rows: [
+            { label: "Download", value: bytesText(d.rx) },
+            { label: "Upload", value: bytesText(d.tx) },
+            { label: "Total", value: bytesText(d.rx + d.tx) },
+          ],
+        };
+      }}
+    />
   );
 }
 
