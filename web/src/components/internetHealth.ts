@@ -411,6 +411,20 @@ export type CardVerdict = { tone: Verdict["tone"]; title: string; detail: string
  * The banner text. It never says the line is steady or working well while an outage is in the
  * range without naming the outage, and an ongoing outage is always "Internet is down now".
  */
+/** Names what tripped the warning, using the same limits as internetVerdict. */
+export function warnCause(v: Verdict, simple: boolean): string {
+  const c: string[] = [];
+  if (v.loss != null && v.loss >= 5)
+    c.push(simple ? `lost data ${Math.round(v.loss)}%` : `packet loss ${Math.round(v.loss)}%`);
+  if (v.ms != null && v.ms >= 150)
+    c.push(simple ? `slow replies ${Math.round(v.ms)} ms` : `latency ${Math.round(v.ms)} ms`);
+  if (v.jitter != null && v.jitter >= 30)
+    c.push(
+      simple ? `unsteady delay ${Math.round(v.jitter)} ms` : `jitter ${Math.round(v.jitter)} ms`,
+    );
+  return c.length ? `Right now: ${c.join(", ")}.` : "";
+}
+
 export function cardVerdict(o: {
   state: Verdict;
   outages: Outage[];
@@ -444,7 +458,9 @@ export function cardVerdict(o: {
     return {
       tone: "warn",
       title: simple ? "Internet is slow or unstable" : "Degraded",
-      detail: [n ? `${what}.` : "", upText ? `${upText}.` : ""].filter(Boolean).join(" "),
+      detail: [warnCause(state, simple), n ? `${what}.` : "", upText ? `${upText}.` : ""]
+        .filter(Boolean)
+        .join(" "),
     };
   }
   if (n > 0) {

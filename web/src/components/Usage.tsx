@@ -559,6 +559,7 @@ export default function Usage({
       return t.rx + t.tx;
     }),
   );
+  const noRouterYet = devices.length > 0 && !devices.some((d) => d.role === "router");
   const openMap = (id: string) => navigate("/floor-plan?device=" + encodeURIComponent(id));
   const openWiring = (id: string) => navigate("/devices/" + encodeURIComponent(id));
   // No data at all: one empty state instead of a page of empty sections, so nothing repeats
@@ -569,6 +570,7 @@ export default function Usage({
       <div className="usage">
         {error && <div className="error">{error}</div>}
         {notice && <div className="notice">{notice}</div>}
+        <InternetHealthCard role={role} simple={simple} hasAccessPoints={noRouterYet} />
         <EmptyState
           picture="usage"
           tone="cyan"
@@ -587,7 +589,6 @@ export default function Usage({
             ) : undefined
           }
         />
-        <InternetHealthCard role={role} simple={simple} />
         <LiveConnectionsCard
           role={role}
           enabled={usage.live_connections_enabled}
@@ -648,7 +649,7 @@ export default function Usage({
         devices={devices}
         onAddRouter={onAddRouter}
       />
-      <InternetHealthCard role={role} simple={simple} />
+      <InternetHealthCard role={role} simple={simple} hasAccessPoints={noRouterYet} />
       <Card
         icon={<Globe size={16} />}
         tone="cyan"

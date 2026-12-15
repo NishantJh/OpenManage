@@ -77,6 +77,7 @@ describe("durationText", () => {
 import {
   buildEvents,
   cardVerdict,
+  warnCause,
   goodFor,
   gradeJitter,
   gradeLatency,
@@ -258,5 +259,22 @@ describe("lastSpeed", () => {
       { t: 2, down_mbps: 182, up_mbps: 196, idle_ms: 12, loaded_ms: 20, shaped: false },
     ]);
     expect(s).toMatchObject({ down: 182, extraMs: 8, grade: "good" });
+  });
+});
+
+describe("warnCause", () => {
+  it("names loss, delay and jitter", () => {
+    const v = { tone: "warn", title: "", ms: 200, loss: 8, jitter: 40 } as const;
+    expect(warnCause(v, false)).toBe("Right now: packet loss 8%, latency 200 ms, jitter 40 ms.");
+    expect(warnCause({ ...v, ms: 20, jitter: 2 }, true)).toBe("Right now: lost data 8%.");
+  });
+});
+
+describe("privateWanNote", () => {
+  it("only 100.64/10 is CGNAT", async () => {
+    const { privateWanNote } = await import("./InternetHealthParts");
+    expect(privateWanNote("100.72.1.5")).toContain("CGNAT");
+    expect(privateWanNote("192.168.1.50")).toContain("double NAT");
+    expect(privateWanNote("10.0.0.2")).toContain("double NAT");
   });
 });
