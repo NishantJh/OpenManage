@@ -45,6 +45,19 @@ func acScanOperationFor(iface string) (operation, bool) {
 	}, true
 }
 
+// acSurveyOperationFor reads only the survey counters of one interface: passive, no
+// off-channel scan, so connected devices see no lag.
+func acSurveyOperationFor(iface string) (operation, bool) {
+	if !acIfaceName.MatchString(iface) {
+		return operation{}, false
+	}
+	return operation{
+		Name: "wifi_channel_survey", Label: "Wi-Fi channel survey", Class: operationRead, Roles: rolesAdmin,
+		Timeout: 30 * time.Second, OutputLimit: 64 * 1024, Audit: auditBestEffort,
+		command: `echo "@@survey ` + iface + `"; iw dev ` + iface + ` survey dump 2>/dev/null | head -n 400`,
+	}, true
+}
+
 type acIface struct {
 	Name    string
 	Phy     string
