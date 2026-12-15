@@ -39,10 +39,11 @@ func TestInternetOutages(t *testing.T) {
 }
 
 func TestInternetOutageCauses(t *testing.T) {
-	outs := []internetOutage{{Start: 600, End: 660}, {Start: 2000, End: 2000}, {Start: 5000, End: 5060}}
-	gw := []internetLossAt{{540, 0}, {600, 0}, {660, 100}, {1990, 0}, {2000, 0}}
+	outs := []internetOutage{{Start: 600, End: 660}, {Start: 2000, End: 2000}, {Start: 5000, End: 5060}, {Start: 3000, End: 3240}}
+	gw := []internetLossAt{{540, 0}, {600, 0}, {660, 100}, {1990, 0}, {2000, 0},
+		{3000, 0}, {3060, 0}, {3120, 0}, {3180, 0}, {3240, 100}} // merged run: gateway lost only at the end
 	internetOutageCauses(outs, gw)
-	want := []string{"provider_link", "beyond_provider", "unknown"}
+	want := []string{"provider_link", "beyond_provider", "unknown", "beyond_provider"}
 	for i, o := range outs {
 		if o.Cause != want[i] {
 			t.Fatalf("outage %d: want %s, got %s", i, want[i], o.Cause)

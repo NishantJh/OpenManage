@@ -13,7 +13,7 @@ Shows how the Internet line behaves over time: delay, dropped packets, jitter, o
 
 ## Outages
 
-An outage is a run of readings where the two public hosts lose 50% or more. Readings less than 150 s apart join; each reading counts for one minute. Missing readings (router offline) are not outages. The newest outage is "ongoing" when its last reading is at most 150 s old. The card says "Internet is down now". Each outage has a `cause`: `provider_link` (the gateway also lost 50% or more in a minute of the outage), `beyond_provider` (gateway readings exist and were fine) or `unknown` (no gateway readings).
+An outage is a run of readings where the two public hosts lose 50% or more. Readings less than 150 s apart join; each reading counts for one minute. Missing readings (router offline) are not outages. The newest outage is "ongoing" when its last reading is at most 150 s old. The card says "Internet is down now". Each outage has a `cause`: `provider_link` (the gateway also lost 50% or more in at least half of its readings during the outage), `beyond_provider` (gateway readings exist and were mostly fine) or `unknown` (no gateway readings).
 
 ## API
 

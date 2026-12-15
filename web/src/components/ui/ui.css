@@ -3804,6 +3804,12 @@ details.table-card > .ui-table-wrap {
   padding: 0;
   list-style: none;
 }
+.ih-uses-list {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .ih-uses-lab {
   margin-right: 4px;
   font-weight: 600;

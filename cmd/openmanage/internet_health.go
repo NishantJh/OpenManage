@@ -263,14 +263,24 @@ func internetOutageCauses(outs []internetOutage, gw []internetLossAt) {
 	for i := range outs {
 		o := &outs[i]
 		o.Cause = "unknown"
+		lost, seen := 0, 0
 		for _, g := range gw {
 			if g.T < o.Start-30 || g.T > o.End+30 {
 				continue
 			}
+			seen++
 			if g.Loss >= 50 {
-				o.Cause = "provider_link"
-				break
+				lost++
 			}
+		}
+		// The main cause wins: an outage where the gateway was lost for at least half of its
+		// readings is the provider line, otherwise it is beyond the provider.
+		if seen == 0 {
+			continue
+		}
+		if lost*2 >= seen {
+			o.Cause = "provider_link"
+		} else {
 			o.Cause = "beyond_provider"
 		}
 	}

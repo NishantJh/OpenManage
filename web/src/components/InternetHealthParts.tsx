@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { ArrowRight, Gamepad2, Gauge, Globe, RefreshCw, Tv, Video, WifiOff } from "lucide-react";
 import { navigate } from "../nav";
 import { Button, KpiTile, StatusPill, shortTime } from "./ui";
@@ -160,22 +160,27 @@ export function GoodFor({
   isDown: boolean;
   simple: boolean;
 }) {
+  const labId = useId();
   if (s.median_ms == null) return null;
   const rows = goodFor(
     { ms: s.median_ms, jitter: s.jitter_ms ?? 0, loss: s.loss_pct ?? 0, downMbps: down },
     isDown,
   );
   return (
-    <ul className="ih-uses" aria-label="What the line is good for">
-      <li className="ih-uses-lab">{simple ? "Good for" : "Use-case rating"}</li>
-      {rows.map((r) => (
-        <li key={r.use} className="ih-use">
-          {USE[r.use].icon}
-          {USE[r.use].label}
-          <em className={`ih-g-${r.rating}`}>{RATING_WORD[r.rating]}</em>
-        </li>
-      ))}
-    </ul>
+    <div className="ih-uses">
+      <span className="ih-uses-lab" id={labId}>
+        {simple ? "Good for" : "Use-case rating"}
+      </span>
+      <ul className="ih-uses-list" aria-labelledby={labId}>
+        {rows.map((r) => (
+          <li key={r.use} className="ih-use">
+            {USE[r.use].icon}
+            {USE[r.use].label}
+            <em className={`ih-g-${r.rating}`}>{RATING_WORD[r.rating]}</em>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -185,7 +190,14 @@ export function Facts({ wan }: { wan: Wan }) {
   const f: [string, string][] = [];
   if (wan.proto) f.push(["Connection", PROTO[wan.proto] ?? wan.proto]);
   if (wan.addr) f.push(["Public IP", wan.private ? `${wan.addr} (shared, CGNAT)` : wan.addr]);
-  if (wan.uptime_s) f.push(["Up for", durationText(wan.uptime_s)]);
+  // The record is read every 15 min; add the time since it was read so "Up for" stays current.
+  if (wan.uptime_s)
+    f.push([
+      "Up for",
+      durationText(
+        wan.uptime_s + (wan.checked_at ? Math.max(0, Date.now() / 1000 - wan.checked_at) : 0),
+      ),
+    ]);
   f.push(["IP changes", `${wan.ip_changes_7d} in 7 days`]);
   if (wan.gateway)
     f.push([
@@ -238,7 +250,7 @@ export function Strip({
         className="ih-strip"
         ref={cssVar("--n", cells.length)}
         role="img"
-        aria-label={`Availability: ${count("up")} periods up, ${count("some")} with some data lost, ${count("down")} down, ${count("none")} with no reading`}
+        aria-label={`Availability, bars of ${per}: ${count("up")} up, ${count("some")} with some data lost, ${count("down")} down, ${count("none")} with no reading`}
       >
         {cells.map((c, i) => (
           <i
