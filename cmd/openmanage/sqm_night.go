@@ -340,8 +340,13 @@ var errSQMNightBusyLine = errors.New("the internet line is busy: other devices a
 
 // sqmBusyLimit is the received rate above which the line counts as busy: 2 Mbit/s (a few
 // cameras or IoT devices must not stop every run) or 3% of the best known line speed,
-// whichever is more. A fast line tolerates more background use than a slow one.
+// whichever is more. A fast line tolerates more background use than a slow one. An expert can
+// set the limit per device (busy_limit_kbps); 0 means automatic.
 func (a *app) sqmBusyLimit(ctx context.Context, deviceID string) float64 {
+	var custom int
+	if err := a.db.QueryRow(ctx, `SELECT busy_limit_kbps FROM sqm_tuner_settings WHERE device_id=$1`, deviceID).Scan(&custom); err == nil && custom > 0 {
+		return float64(custom) * 1000 / 8 // expert setting wins
+	}
 	limit := float64(sqmBusyFloorBytesPerSec)
 	if hist, err := a.loadSpeedHistory(ctx, deviceID); err == nil {
 		if k := bestMeasuredKbps(hist, nil); k > 0 {
@@ -609,7 +614,7 @@ func (a *app) runDueSQMNight(ctx context.Context) {
 		return
 	}
 	a.recoverOrphanNightRuns(ctx)
-	rows, err := a.db.Query(ctx, `SELECT s.device_id::text,s.night_hour,s.night_tz,s.night_by::text,
+	rows, err := a.db.Query(ctx, `SELECT s.device_id::text,s.night_hour,s.night_tz,s.night_by::text,s.night_hour_auto,
 		COALESCE((SELECT MAX(r.started_at) FROM sqm_night_runs r WHERE r.device_id=s.device_id AND r.trigger=$1),'epoch'::timestamptz)
 		FROM sqm_tuner_settings s WHERE s.night_tune AND s.mode='auto' AND s.night_by IS NOT NULL`, sqmNightTriggerSchedule)
 	if err != nil {
@@ -618,19 +623,27 @@ func (a *app) runDueSQMNight(ctx context.Context) {
 	type due struct {
 		id, tz, user string
 		hour         int
+		auto         bool
 		last         time.Time
 	}
 	var list []due
 	for rows.Next() {
 		var d due
-		if rows.Scan(&d.id, &d.hour, &d.tz, &d.user, &d.last) == nil {
+		if rows.Scan(&d.id, &d.hour, &d.tz, &d.user, &d.auto, &d.last) == nil {
 			list = append(list, d)
 		}
 	}
 	rows.Close()
 	now := time.Now()
 	for _, d := range list {
-		if !sqmNightWindowOpen(now, d.hour, d.tz) || now.Sub(d.last) < sqmNightMinGap {
+		if now.Sub(d.last) < sqmNightMinGap {
+			continue
+		}
+		hour := d.hour
+		if d.auto {
+			hour = effectiveNightHour(d.hour, true, a.learnQuiet(ctx, d.id, d.tz))
+		}
+		if !sqmNightWindowOpen(now, hour, d.tz) {
 			continue
 		}
 		if _, err := a.startSQMNight(ctx, d.id, d.user, sqmNightTriggerSchedule); err != nil {
@@ -642,16 +655,18 @@ func (a *app) runDueSQMNight(ctx context.Context) {
 // ---- HTTP ----
 
 type sqmNightSettings struct {
-	NightTune bool   `json:"night_tune"`
-	NightHour int    `json:"night_hour"`
-	NightTZ   string `json:"night_tz"`
+	NightTune     bool   `json:"night_tune"`
+	NightHour     int    `json:"night_hour"`
+	NightTZ       string `json:"night_tz"`
+	NightHourAuto bool   `json:"night_hour_auto"`
+	BusyLimitKbps int    `json:"busy_limit_kbps"` // 0 = automatic
 }
 
 func (a *app) loadSQMNightSettings(ctx context.Context, deviceID string) (sqmNightSettings, string, error) {
-	out := sqmNightSettings{NightHour: 3, NightTZ: "UTC"}
+	out := sqmNightSettings{NightHour: 3, NightTZ: "UTC", NightHourAuto: true}
 	mode := sqmTunerAsk
-	err := a.db.QueryRow(ctx, `SELECT night_tune,night_hour,night_tz,mode FROM sqm_tuner_settings WHERE device_id=$1`, deviceID).
-		Scan(&out.NightTune, &out.NightHour, &out.NightTZ, &mode)
+	err := a.db.QueryRow(ctx, `SELECT night_tune,night_hour,night_tz,night_hour_auto,busy_limit_kbps,mode FROM sqm_tuner_settings WHERE device_id=$1`, deviceID).
+		Scan(&out.NightTune, &out.NightHour, &out.NightTZ, &out.NightHourAuto, &out.BusyLimitKbps, &mode)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return out, mode, err
 	}
@@ -682,8 +697,12 @@ func (a *app) getSQMNight(w http.ResponseWriter, r *http.Request) {
 	if len(runs) > 0 && runs[0].Status == sqmNightSuggested && time.Since(runs[0].StartedAt) < sqmNightSuggestionAge {
 		suggestion = &runs[0]
 	}
+	learned := a.learnQuiet(r.Context(), deviceID, set.NightTZ)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"settings": set, "mode": mode, "running": running, "runs": runs, "suggestion": suggestion,
+		"quiet":           learned,
+		"effective_hour":  effectiveNightHour(set.NightHour, set.NightHourAuto, learned),
+		"busy_limit_kbps": int(a.sqmBusyLimit(r.Context(), deviceID) * 8 / 1000),
 	})
 }
 
@@ -700,6 +719,8 @@ func (a *app) putSQMNight(w http.ResponseWriter, r *http.Request) {
 		NightTune             bool   `json:"night_tune"`
 		NightHour             int    `json:"night_hour"`
 		NightTZ               string `json:"night_tz"`
+		NightHourAuto         *bool  `json:"night_hour_auto"`
+		BusyLimitKbps         *int   `json:"busy_limit_kbps"`
 		AcknowledgeDisconnect bool   `json:"acknowledge_disconnect"`
 	}
 	if err := decodeJSONBody(w, r, 4*1024, &in); err != nil {
@@ -713,6 +734,17 @@ func (a *app) putSQMNight(w http.ResponseWriter, r *http.Request) {
 	prev, mode, err := a.loadSQMNightSettings(r.Context(), deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the night tune settings")
+		return
+	}
+	auto, limit := prev.NightHourAuto, prev.BusyLimitKbps
+	if in.NightHourAuto != nil {
+		auto = *in.NightHourAuto
+	}
+	if in.BusyLimitKbps != nil {
+		limit = *in.BusyLimitKbps
+	}
+	if limit != 0 && (limit < 100 || limit > 1_000_000) {
+		writeError(w, http.StatusBadRequest, "the busy limit must be between 0.1 and 1000 Mbit/s, or automatic")
 		return
 	}
 	if in.NightTune && mode != sqmTunerAuto {
@@ -730,16 +762,18 @@ func (a *app) putSQMNight(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	if _, err = tx.Exec(r.Context(), `INSERT INTO sqm_tuner_settings(device_id,night_tune,night_hour,night_tz,night_by,updated_by,updated_at)
-		VALUES($1,$2,$3,$4,$5,$5,NOW()) ON CONFLICT (device_id) DO UPDATE SET night_tune=EXCLUDED.night_tune,
-		night_hour=EXCLUDED.night_hour, night_tz=EXCLUDED.night_tz, night_by=EXCLUDED.night_by,
+	if _, err = tx.Exec(r.Context(), `INSERT INTO sqm_tuner_settings(device_id,night_tune,night_hour,night_tz,night_hour_auto,busy_limit_kbps,night_by,updated_by,updated_at)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$7,NOW()) ON CONFLICT (device_id) DO UPDATE SET night_tune=EXCLUDED.night_tune,
+		night_hour=EXCLUDED.night_hour, night_tz=EXCLUDED.night_tz, night_hour_auto=EXCLUDED.night_hour_auto,
+		busy_limit_kbps=EXCLUDED.busy_limit_kbps, night_by=EXCLUDED.night_by,
 		updated_by=EXCLUDED.updated_by, updated_at=NOW()`,
-		deviceID, in.NightTune, in.NightHour, in.NightTZ, user.ID); err != nil {
+		deviceID, in.NightTune, in.NightHour, in.NightTZ, auto, limit, user.ID); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the night tune settings")
 		return
 	}
 	if err = insertAuditEvent(r.Context(), tx, user.ID, "device.sqm.night_settings", "device", deviceID,
-		map[string]any{"night_tune": in.NightTune, "night_hour": in.NightHour, "night_tz": in.NightTZ}); err != nil {
+		map[string]any{"night_tune": in.NightTune, "night_hour": in.NightHour, "night_tz": in.NightTZ,
+			"night_hour_auto": auto, "busy_limit_kbps": limit}); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the night tune settings")
 		return
 	}
@@ -747,7 +781,8 @@ func (a *app) putSQMNight(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not save the night tune settings")
 		return
 	}
-	writeJSON(w, http.StatusOK, sqmNightSettings{NightTune: in.NightTune, NightHour: in.NightHour, NightTZ: in.NightTZ})
+	writeJSON(w, http.StatusOK, sqmNightSettings{NightTune: in.NightTune, NightHour: in.NightHour, NightTZ: in.NightTZ,
+		NightHourAuto: auto, BusyLimitKbps: limit})
 }
 
 // runSQMNightNow is "Find best settings": the same run, any time, that only suggests.

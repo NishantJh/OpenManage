@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { SqmNightRun } from "../../types";
-import { NightResult, nightStatusLabel } from "./SqmNightPanel";
+import { NightResult, nightStatusLabel, parseBusyLimit, quietNote } from "./SqmNightPanel";
 
 const run: SqmNightRun = {
   id: 1,
@@ -52,5 +52,20 @@ describe("night tune result", () => {
     expect(nightStatusLabel("restore_failed")).toMatch(/not restored/);
     expect(nightStatusLabel("failed")).toMatch(/restored/);
     expect(nightStatusLabel("kept")).toBe("Best limits kept");
+  });
+});
+
+describe("quiet hours and busy limit", () => {
+  it("parses the busy limit", () => {
+    expect(parseBusyLimit("")).toBe(0);
+    expect(parseBusyLimit("0.5")).toBe(500);
+    expect(parseBusyLimit("12")).toBe(12000);
+    expect(parseBusyLimit("0.05")).toBeNull();
+    expect(parseBusyLimit("5000")).toBeNull();
+    expect(parseBusyLimit("abc")).toBeNull();
+  });
+  it("explains learned and unlearned quiet hours", () => {
+    expect(quietNote({ ok: true, hour: 23, days: 9 }, 3)).toContain("23:00 to 02:00");
+    expect(quietNote({ ok: false, hour: 0, days: 1 }, 3)).toContain("03:00");
   });
 });

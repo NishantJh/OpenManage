@@ -1481,8 +1481,9 @@ const settingFields = [
     option: "enabled",
   },
 ];
+const demoTunerAuto = typeof location !== "undefined" && location.search.includes("tuner-auto");
 let demoSqmTunerState = {
-  mode: "ask" as T.SqmTunerMode,
+  mode: (demoTunerAuto ? "auto" : "ask") as T.SqmTunerMode,
   scheduled_tests: false,
   currentDownKbps: 100000,
   currentUpKbps: 20000,
@@ -1491,9 +1492,11 @@ let demoSqmTunerState = {
 };
 
 let demoSqmNight = {
-  night_tune: false,
+  night_tune: demoTunerAuto,
   night_hour: 3,
   night_tz: "UTC",
+  night_hour_auto: true,
+  busy_limit_kbps: 0,
   running: false,
   pollsLeft: 0,
   nextId: 1,
@@ -1544,7 +1547,12 @@ function demoSqmNightState(): T.SqmNightState {
       night_tune: demoSqmNight.night_tune,
       night_hour: demoSqmNight.night_hour,
       night_tz: demoSqmNight.night_tz,
+      night_hour_auto: demoSqmNight.night_hour_auto,
+      busy_limit_kbps: demoSqmNight.busy_limit_kbps,
     },
+    quiet: { ok: true, hour: 2, days: 14 },
+    effective_hour: demoSqmNight.night_hour_auto ? 2 : demoSqmNight.night_hour,
+    busy_limit_kbps: demoSqmNight.busy_limit_kbps || 6000,
     mode: demoSqmTunerState.mode,
     running: demoSqmNight.running,
     runs: demoSqmNight.runs,
@@ -3623,6 +3631,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         night_tune: Boolean(body?.night_tune),
         night_hour: Number(body?.night_hour ?? 3),
         night_tz: String(body?.night_tz ?? "UTC"),
+        night_hour_auto: body?.night_hour_auto ?? demoSqmNight.night_hour_auto,
+        busy_limit_kbps: Number(body?.busy_limit_kbps ?? demoSqmNight.busy_limit_kbps),
       };
       return [
         200,
@@ -3630,6 +3640,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           night_tune: demoSqmNight.night_tune,
           night_hour: demoSqmNight.night_hour,
           night_tz: demoSqmNight.night_tz,
+          night_hour_auto: demoSqmNight.night_hour_auto,
+          busy_limit_kbps: demoSqmNight.busy_limit_kbps,
         },
       ];
     }
