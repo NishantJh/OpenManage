@@ -28,7 +28,7 @@ Turns on 802.11r/k/v for one SSID on every AP that offers it. Preview reads each
 
 ### Learned roaming (R8, advice only)
 
-`GET /api/wifi/roaming-learned`. Needs 3 days of signal history, 10 roams and 3 roaming devices. The before/after verdict needs 3 days after the change. Transmit power is not included.
+`GET /api/wifi/roaming-learned`. Needs 3 days of signal history, 10 roams and 3 roaming devices. The before/after verdict needs 3 days after the change. Transmit power is not included. Auto-tune needs 7 days of history; when roaming gets worse after an Auto-tune step it puts the old value back, then pauses.
 
 ### usteer and 802.11k (R11 steering)
 

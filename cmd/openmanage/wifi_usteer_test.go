@@ -57,10 +57,10 @@ func TestSuggestUsteerTuningAndAutoTuneStop(t *testing.T) {
 		t.Fatalf("expected nil while collecting data, got %+v", got)
 	}
 
-	// Build 4 days with 4 clients and frequent bounces -> lowers roam_trigger_snr by 2.
+	// Build 8 days (auto-tune needs a week) with 4 clients and frequent bounces -> lowers roam_trigger_snr by 2.
 	var hours []advisorHour
 	var roams []advisorRoam
-	for d := 0; d < 4; d++ {
+	for d := 0; d < 8; d++ {
 		hours = append(hours,
 			advisorHour{ClientID: "c1", DeviceID: "ap1", Hour: now.Add(-time.Duration(d*24+1) * time.Hour), Stats: statsOf(-60, 4, true).summary()},
 			advisorHour{ClientID: "c2", DeviceID: "ap1", Hour: now.Add(-time.Duration(d*24+2) * time.Hour), Stats: statsOf(-60, 4, true).summary()},
@@ -103,7 +103,7 @@ func TestSuggestUsteerTuningAndAutoTuneStop(t *testing.T) {
 	stickySet.Enabled = true
 	stickySet.RoamTriggerSNR = 18
 	var stickyHours []advisorHour
-	for d := 0; d < 4; d++ {
+	for d := 0; d < 8; d++ {
 		h := now.Add(-time.Duration(d*24+1) * time.Hour)
 		stickyHours = append(stickyHours,
 			advisorHour{ClientID: "c1", DeviceID: "ap1", Hour: h, Stats: statsOf(-82, 4, true).summary()},

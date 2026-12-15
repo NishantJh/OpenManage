@@ -727,6 +727,21 @@ type statusErr struct {
 
 func (e *statusErr) Error() string { return e.msg }
 
+// revertAutoTuneStep puts the old value back after a step made roaming worse, and marks the
+// step undone. Best effort: if it fails the pause still happens and the person can undo by hand.
+func (a *app) revertAutoTuneStep(ctx context.Context, step usteerTuningStep) {
+	old, err := strconv.Atoi(step.OldValue)
+	if err != nil {
+		return
+	}
+	if _, err := a.applyUsteerTuneStep(ctx, "", "undo", step.Setting, old, "Auto-tune put the previous value back because roaming trouble rose", true); err != nil {
+		log.Printf("usteer auto-tune revert failed: %v", err)
+		return
+	}
+	_, _ = a.db.Exec(ctx, `UPDATE wifi_usteer_tuning_history SET status='undone',
+		undone_by_id=(SELECT MAX(id) FROM wifi_usteer_tuning_history WHERE source='undo') WHERE id=$1 AND status='applied'`, step.ID)
+}
+
 func (a *app) applyUsteerTuneStep(ctx context.Context, userID, source, setting string, nextVal int, reason string, pushDevices bool) (string, error) {
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
@@ -987,7 +1002,8 @@ func (a *app) maybeRunUsteerAutoTune(ctx context.Context) {
 			return
 		}
 		pausedAt, _ := a.loadLastUsteerPause(rctx)
-		if stop, reason := shouldStopAutoTune(history, pausedAt, in, now); stop {
+		if worse, reason := worseAutoTuneStep(history, pausedAt, in, now); worse != nil {
+			a.revertAutoTuneStep(rctx, *worse)
 			if tx, terr := a.db.Begin(rctx); terr == nil {
 				_, err1 := tx.Exec(rctx, `UPDATE wifi_usteer_settings SET auto_tune=FALSE, updated_at=NOW() WHERE id=TRUE AND auto_tune`)
 				if err1 == nil {
