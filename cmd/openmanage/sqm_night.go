@@ -127,6 +127,16 @@ type sqmNightOps interface {
 	ReadBack(ctx context.Context) (enabled bool, downKbps, upKbps int, err error)
 }
 
+// sqmNightKnown is optional: the best line speed this device has measured with SQM off.
+// A paused baseline far below it is a bad sample, not a slower line.
+type sqmNightKnown interface {
+	KnownLineKbps(ctx context.Context) int
+}
+
+// sqmNightSuspectRatio is how far under the known line a baseline may read before a run
+// refuses to keep a lower rate.
+const sqmNightSuspectRatio = 0.70
+
 // errSQMNightUnverified means the path check could not run, so the run stops rather than
 // trusting numbers it cannot place.
 var errSQMNightUnverified = errors.New("could not confirm that the speed test passes through this device (its internet port counter could not be read)")
@@ -257,6 +267,21 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 			out.Note = "Only one baseline speed test succeeded, so the lower rate was not applied automatically. Your old settings are back until you confirm."
 			return out
 		}
+		known := priorDown
+		if k, ok := ops.(sqmNightKnown); ok {
+			if v := k.KnownLineKbps(ctx); v > known {
+				known = v
+			}
+		}
+		if base.DownMbps*1000 < float64(known)*sqmNightSuspectRatio {
+			if !restore() {
+				out.Status, out.Note = sqmNightRestoreFail, "The paused speed test read far below your known speed, so the lower rate was not kept automatically, and the old settings could not be restored: check smart queue on the device."
+				return out
+			}
+			out.Status = sqmNightSuggested
+			out.Note = "The paused speed test read far below your known speed (it may have been a bad sample), so the lower rate was not applied automatically. Your old settings are back; run Find best settings again to confirm."
+			return out
+		}
 		if sqmRateBelowHalfUnshaped(win.DownKbps, priorDown) {
 			if !restore() {
 				out.Status, out.Note = sqmNightRestoreFail, "The tested rate is below half of your current rate, so it was not kept automatically, and the old settings could not be restored: check smart queue on the device."
@@ -313,6 +338,15 @@ type deviceNightOps struct {
 	a        *app
 	deviceID string
 	userID   string
+}
+
+// KnownLineKbps is the best unshaped download in the stored history.
+func (o deviceNightOps) KnownLineKbps(ctx context.Context) int {
+	hist, err := o.a.loadSpeedHistory(ctx, o.deviceID)
+	if err != nil {
+		return 0
+	}
+	return bestMeasuredKbps(hist, nil)
 }
 
 func (o deviceNightOps) SetQueue(ctx context.Context, enabled bool, downKbps, upKbps int) error {
