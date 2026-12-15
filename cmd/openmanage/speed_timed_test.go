@@ -86,3 +86,25 @@ func TestHostsByLatencyNearestFirst(t *testing.T) {
 		t.Fatalf("order %v", got)
 	}
 }
+
+func TestTimedURLScalesWithSpeed(t *testing.T) {
+	cf := speedTestHost{Down: "https://x/__down?bytes=%d"}
+	if got := cf.timedURL(0, 6, 8*time.Second); got != "https://x/__down?bytes=8388608" {
+		t.Fatalf("unknown speed: %s", got)
+	}
+	// 100 Mbit/s: 100e6/8*8/6 = 16.7 MB per stream.
+	if got := cf.timedURL(100, 6, 8*time.Second); got != "https://x/__down?bytes=16666666" {
+		t.Fatalf("100 Mbit/s: %s", got)
+	}
+	// Gigabit asks for a lot, but never more than the cap.
+	if got := cf.timedURL(5000, 6, 8*time.Second); got != "https://x/__down?bytes=268435456" {
+		t.Fatalf("cap: %s", got)
+	}
+	fixed := speedTestHost{Down: "d", Files: []speedTestFile{{1 << 20, "s"}, {100 << 20, "m"}, {1 << 30, "l"}}}
+	if got := fixed.timedURL(20, 6, 8*time.Second); got != "m" { // 3.3 MB need -> min 8 MB -> 100 MB file
+		t.Fatalf("20 Mbit/s: %s", got)
+	}
+	if got := fixed.timedURL(2000, 6, 8*time.Second); got != "l" {
+		t.Fatalf("2 Gbit/s: %s", got)
+	}
+}

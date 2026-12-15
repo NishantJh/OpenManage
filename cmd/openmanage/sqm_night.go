@@ -198,7 +198,7 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 	}
 	if base.DownMbps <= 0 {
 		note := "The speed test did not finish while smart queue was paused."
-		if errors.Is(lastErr, errSQMNightPath) || errors.Is(lastErr, errSQMNightUnverified) {
+		if errors.Is(lastErr, errSQMNightPath) || errors.Is(lastErr, errSQMNightBusyLine) || errors.Is(lastErr, errSQMNightUnverified) {
 			note = upperFirst(lastErr.Error()) + "."
 		} else if lastErr != nil {
 			note = "The speed test did not finish while smart queue was paused (" + lastErr.Error() + ")."
@@ -336,9 +336,33 @@ func plainBatchDetail(status, detail string) string {
 	return detail
 }
 
+var errSQMNightBusyLine = errors.New("the internet line is busy: other devices are using it, so the speed test would read low and lag them")
+
+// sqmBusySample is how long the line is watched before a test.
+const sqmBusySample = 3 * time.Second
+
+// wanRate is the received bytes per second on the WAN port over sqmBusySample. ok is false
+// when the counter cannot be read, so the caller decides whether to go on.
+func (a *app) wanRate(ctx context.Context, deviceID string) (rate float64, ok bool) {
+	iface, before, err := a.nightWANCounter(ctx, deviceID)
+	if err != nil {
+		return 0, false
+	}
+	nightPause(ctx, sqmBusySample)
+	after, err := a.ifaceRxBytes(ctx, deviceID, iface)
+	if err != nil || after < before {
+		return 0, false
+	}
+	return float64(after-before) / sqmBusySample.Seconds(), true
+}
+
 func (o deviceNightOps) Measure(ctx context.Context, unshaped bool) (speedTestResult, error) {
 	mctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
+	// A test while other devices use the line reads low and lags them: stop the run.
+	if rate, ok := o.a.wanRate(ctx, o.deviceID); ok && rate > sqmNightIdleBytesPerSec {
+		return speedTestResult{}, errSQMNightBusyLine
+	}
 	// The test only means something when its traffic crosses this device's WAN port.
 	// Fail closed: a counter that cannot be read or an interface that does not exist is
 	// not proof, and a wrong path would set rates from another line's speed.
