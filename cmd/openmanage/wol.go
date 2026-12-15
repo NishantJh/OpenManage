@@ -40,8 +40,7 @@ var wolWakeOperation = operation{
 		`etherwake -i "$i" "$m" >/dev/null 2>&1 && echo sent`,
 }
 
-const wolInstallScript = `(opkg update >/dev/null 2>&1; opkg install etherwake 2>&1) || ` +
-	`(apk update >/dev/null 2>&1; apk add etherwake 2>&1)`
+var wolInstallScript = feedInstallScript("etherwake")
 
 var wolInstallOperation = packageOperation("wol_install_etherwake", "Install Wake on LAN (etherwake)", wolInstallScript, packageInstallTTL)
 

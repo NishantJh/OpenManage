@@ -48,7 +48,7 @@ const guestHostapdUtilsPackage = "hostapd-utils"
 const guestNeedsUtilsNote = "Guest passes need the small add-on hostapd-utils installed on each device broadcasting the guest Wi-Fi."
 
 var opGuestHostapdUtilsInstall = packageOperation("guest_hostapd_utils_install", "Install hostapd-utils",
-	`(opkg update >/dev/null 2>&1; opkg install `+guestHostapdUtilsPackage+` 2>&1) || (apk update >/dev/null 2>&1; apk add `+guestHostapdUtilsPackage+` 2>&1)`,
+	feedInstallScript(guestHostapdUtilsPackage),
 	packageInstallTTL)
 
 // guestUtilsNeeded reports whether the device's stored package list is known and lacks hostapd-utils.
