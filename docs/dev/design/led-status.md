@@ -1,6 +1,6 @@
 # Status light
 
-Status: built, lab AX23 run found and fixed 3 issues 2026-12-13 (jsonfilter `&&` chain, activity LED groups, automatic-checks dependency); retest pending. Gate `ledStatusUnlocked` closed until the lab UI run passes (router and AP).
+Status: built, lab AX23 run found and fixed 3 issues 2026-12-13 (jsonfilter `&&` chain, activity LED groups, automatic-checks dependency); retest pending. Gate `ledStatusUnlocked` open 2026-12-14 (lab UI run passed on router and AP).
 User page: [features/status-light.md](../../features/status-light.md).
 
 ## Goal

@@ -434,7 +434,7 @@ export default function WifiUsteerCard({
               ariaLabel="Per-device usteer and neighbour sync setup"
               rowKey={(d) => d.device_id}
               rows={state.devices}
-              empty="No Wi-Fi access points enrolled yet."
+              empty="No Wi-Fi radios found on enrolled devices."
               columns={[
                 {
                   key: "name",

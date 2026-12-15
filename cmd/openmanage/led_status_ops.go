@@ -44,7 +44,7 @@ var ledRestoreOperation = operation{
 	Timeout: 10 * time.Second, OutputLimit: 512, Audit: auditTransactional,
 	command: `read -r p; f() { printf '%s' "$p" | jsonfilter -e "@.$1" 2>/dev/null; }; l=$(f led); t=$(f trigger); b=$(f brightness); ` +
 		`[ -n "$l" ] && [ -n "$t" ] && case "$l$t$b" in *[!A-Za-z0-9_.:-]*) exit 2 ;; esac && d="/sys/class/leds/$l" && [ -d "$d" ] || exit 2; ` +
-		`echo "$t" > "$d/trigger" 2>/dev/null; [ "$t" = none ] && echo "${b:-0}" > "$d/brightness"; echo ok`,
+		`echo "$t" > "$d/trigger" || exit 1; if [ "$t" = none ]; then echo "${b:-0}" > "$d/brightness" || exit 1; fi; echo ok`,
 }
 
 // ledReloadOperation lets the stock led script re-apply the device's own system.led settings.

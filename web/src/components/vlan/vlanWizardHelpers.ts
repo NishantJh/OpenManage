@@ -24,6 +24,7 @@ export type VlanWizardForm = {
   extraPinholes?: string;
   accessPorts: string[];
   acknowledgeDisconnect: boolean;
+  routerOnly?: boolean;
 };
 
 export function hasBlockingFinding(plan: NetworkPlan | null): boolean {
@@ -69,6 +70,9 @@ export function buildPlanPayload(form: VlanWizardForm): Record<string, unknown> 
   if (form.accessPorts.length > 0) {
     body.access_ports = form.accessPorts;
     body.acknowledge_disconnect = form.acknowledgeDisconnect;
+  }
+  if (form.routerOnly) {
+    body.router_only = true;
   }
   return body;
 }
@@ -148,7 +152,11 @@ export function canAdvanceWizardStep(
     case 4:
       return ctx.routerApply?.status === "applied";
     case 5:
-      return ctx.apDevices.length === 0 || ctx.apApplies.some((a) => a.status === "applied");
+      return (
+        ctx.apDevices.length === 0 ||
+        (ctx.plan?.devices.filter((d) => d.role === "access_point").length ?? 0) === 0 ||
+        ctx.apApplies.some((a) => a.status === "applied")
+      );
     case 6:
       return true;
     default:

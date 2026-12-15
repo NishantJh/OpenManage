@@ -28,3 +28,6 @@ Draw your home's rooms, walls and doors, place your access points, and see an es
 - The map never changes SSIDs or passwords.
 
 Design notes: ../dev/design/map.md
+- On a touch screen, tap the plan to see the reach readout for that spot; it stays until you tap elsewhere.
+- Devices that are not on the map yet show a notice with a Place on map button (admins and operators).
+- If the access points answer but none lists a connected device while usteer hears some, a warning says to check that Wi-Fi and hostapd are running.

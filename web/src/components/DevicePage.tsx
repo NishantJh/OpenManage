@@ -179,6 +179,7 @@ export default function DevicePage({
   const [locateCaps, setLocateCaps] = useState<DeviceCapabilities | null>(null);
   const [locating, setLocating] = useState(false);
   const [locateMsg, setLocateMsg] = useState("");
+  const [backupTick, setBackupTick] = useState(0);
   const locateTimer = useRef<number | null>(null);
   const effectiveMeshView = meshViewProp !== undefined ? meshViewProp : fetchedMeshView;
   useEffect(() => {
@@ -281,7 +282,7 @@ export default function DevicePage({
     return () => {
       live = false;
     };
-  }, [device?.id, device?.role, meshViewProp, role]);
+  }, [device?.id, device?.role, meshViewProp, role, backupTick]);
   const back = (
     <a className="device-back" href="/devices" onClick={go("/devices")}>
       <ArrowLeft size={16} /> All devices
@@ -998,7 +999,10 @@ export default function DevicePage({
             devices={single}
             role={role}
             settings={savedSettings}
-            onChanged={onChanged}
+            onChanged={() => {
+              setBackupTick((t) => t + 1);
+              onChanged();
+            }}
           />
         </WidgetBoundary>
       )}

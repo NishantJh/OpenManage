@@ -8,7 +8,10 @@ export default function SettingsLink({ tab, children }: { tab: SettingsTab; chil
   const href = "/preferences?tab=" + tab;
   return (
     <p className="settings-moved">
-      {children}
+      <span>
+        {children}
+        {typeof children === "string" && !/[.!?]$/.test(children.trim()) ? "." : ""}
+      </span>
       <a
         href={href}
         onClick={(e) => {

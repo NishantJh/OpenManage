@@ -97,23 +97,29 @@ export default function DevicesPanel({
           <div className="fp-side-head">
             <small>Wi-Fi reach · {reach.view.band} GHz</small>
           </div>
-          <ul>
-            {reach.view.aps.map((ap) => (
-              <li key={ap.device_id}>
-                <b>{nameOf(ap.device_id)}</b>
-                <span>
-                  {lenText(reachRadius(ap.rays.strong), reach.unit)} strong ·{" "}
-                  {lenText(reachRadius(ap.rays.usable), reach.unit)} good ·{" "}
-                  {lenText(reachRadius(ap.rays.weak), reach.unit)} weak
-                </span>
-                {ap.adjusted_by > 0 && (
-                  <small>
-                    Adjusted by {ap.adjusted_by} {ap.adjusted_by === 1 ? "reading" : "readings"}
-                  </small>
-                )}
-              </li>
-            ))}
-          </ul>
+          {reach.view.aps.length === 0 ? (
+            <p className="muted">
+              No placed access points have an active {reach.view.band} GHz radio.
+            </p>
+          ) : (
+            <ul>
+              {reach.view.aps.map((ap) => (
+                <li key={ap.device_id}>
+                  <b>{nameOf(ap.device_id)}</b>
+                  <span>
+                    {lenText(reachRadius(ap.rays.strong), reach.unit)} strong ·{" "}
+                    {lenText(reachRadius(ap.rays.usable), reach.unit)} good ·{" "}
+                    {lenText(reachRadius(ap.rays.weak), reach.unit)} weak
+                  </span>
+                  {ap.adjusted_by > 0 && (
+                    <small>
+                      Adjusted by {ap.adjusted_by} {ap.adjusted_by === 1 ? "reading" : "readings"}
+                    </small>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       {panel === "devices" ? (

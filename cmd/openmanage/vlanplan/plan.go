@@ -66,6 +66,7 @@ type Request struct {
 	DHCPServers           []ServiceTarget    `json:"dhcp_servers,omitempty"`
 	AccessPorts           []string           `json:"access_ports,omitempty"`
 	AcknowledgeDisconnect bool               `json:"acknowledge_disconnect,omitempty"`
+	RouterOnly            bool               `json:"router_only,omitempty"`
 	ExtraSubnets          []string           `json:"-"` // stored IPAM/router subnets; filled server-side
 	ManualSwitches        []ManualSwitchInfo `json:"-"` // manual managed switches; filled server-side
 }
@@ -454,42 +455,44 @@ func Build(devices []Input, req Request, now time.Time, top Topology) (Plan, str
 	plannedDevices := []planned{{router, "router"}}
 	apUplinks := map[string]string{}
 	apRouterPorts := map[string]string{}
-	for _, ap := range aps {
-		if status[ap.ID].Status != "ready" {
-			continue
-		}
-		routerPort := ""
-		if apMAC := deviceMAC[ap.ID]; apMAC != "" {
-			if port, ok := router.Obs.FDB[apMAC]; ok {
-				routerPort = port
+	if !req.RouterOnly {
+		for _, ap := range aps {
+			if status[ap.ID].Status != "ready" {
+				continue
 			}
-		}
-		routerMAC := deviceMAC[router.ID]
-		uplink := ""
-		if routerMAC != "" {
-			if port, ok := ap.Obs.FDB[routerMAC]; ok {
-				uplink = port
+			routerPort := ""
+			if apMAC := deviceMAC[ap.ID]; apMAC != "" {
+				if port, ok := router.Obs.FDB[apMAC]; ok {
+					routerPort = port
+				}
 			}
+			routerMAC := deviceMAC[router.ID]
+			uplink := ""
+			if routerMAC != "" {
+				if port, ok := ap.Obs.FDB[routerMAC]; ok {
+					uplink = port
+				}
+			}
+			if routerPort == "" || uplink == "" {
+				add("blocker", "ap_path_unknown", ap.ID, ap.Name, "OpenManage could not match this access point to a port. Use the button here to reach it once, then plan again. Also check the router is listed by its LAN address.")
+				continue
+			}
+			linkKind := ap.Obs.Kinds[uplink]
+			if linkKind == "wifi" {
+				add("blocker", "wireless_backhaul", ap.ID, ap.Name, "This access point uses a wireless backhaul; tagged VLANs are not reliable over it (V10 covers guest-only later).")
+				continue
+			}
+			if router.Obs.Kinds[routerPort] == "wifi" {
+				add("blocker", "wireless_backhaul", ap.ID, ap.Name, "This access point is reached over Wi-Fi; tagged VLANs are not reliable over it.")
+				continue
+			}
+			apUplinks[ap.ID], apRouterPorts[ap.ID] = uplink, routerPort
+			plannedDevices = append(plannedDevices, planned{ap, "access_point"})
 		}
-		if routerPort == "" || uplink == "" {
-			add("blocker", "ap_path_unknown", ap.ID, ap.Name, "OpenManage could not match this access point to a port. Use the button here to reach it once, then plan again. Also check the router is listed by its LAN address.")
-			continue
+		if len(aps) > 0 && len(apUplinks) == 0 {
+			add("blocker", "no_wired_ap", router.ID, router.Name, "No wired access point can carry the new VLAN. Cable an access point or use the router-only plan.")
+			return plan, ""
 		}
-		linkKind := ap.Obs.Kinds[uplink]
-		if linkKind == "wifi" {
-			add("blocker", "wireless_backhaul", ap.ID, ap.Name, "This access point uses a wireless backhaul; tagged VLANs are not reliable over it (V10 covers guest-only later).")
-			continue
-		}
-		if router.Obs.Kinds[routerPort] == "wifi" {
-			add("blocker", "wireless_backhaul", ap.ID, ap.Name, "This access point is reached over Wi-Fi; tagged VLANs are not reliable over it.")
-			continue
-		}
-		apUplinks[ap.ID], apRouterPorts[ap.ID] = uplink, routerPort
-		plannedDevices = append(plannedDevices, planned{ap, "access_point"})
-	}
-	if len(aps) > 0 && len(apUplinks) == 0 {
-		add("blocker", "no_wired_ap", router.ID, router.Name, "No wired access point can carry the new VLAN. Cable an access point or use the router-only plan.")
-		return plan, ""
 	}
 
 	// Trunk ports: every port where another planned device's MAC is learned. This

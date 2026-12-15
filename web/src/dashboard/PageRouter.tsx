@@ -282,6 +282,7 @@ export default function PageRouter({
           <AppSettings
             username={username}
             role={role}
+            simple={simple}
             devices={devices}
             settings={savedSettings}
             onSaved={onSettingsSaved}

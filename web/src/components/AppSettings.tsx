@@ -134,6 +134,7 @@ function AdvancedPages() {
 export default function AppSettings({
   username,
   role,
+  simple = false,
   devices,
   settings,
   onSaved,
@@ -141,6 +142,7 @@ export default function AppSettings({
 }: {
   username: string;
   role: Role;
+  simple?: boolean;
   devices: Device[];
   settings: MonitoringSettings | null;
   onSaved: (s: MonitoringSettings) => void;
@@ -171,10 +173,12 @@ export default function AppSettings({
     <div className="settings-page">
       <div className="page-tabs">
         <Tabs
-          items={tabs.map((t) => ({
-            ...t,
-            href: t.key === "general" ? "/preferences" : "/preferences?tab=" + t.key,
-          }))}
+          items={tabs
+            .filter((t) => !simple || (t.key !== "schedules" && t.key !== "integrations"))
+            .map((t) => ({
+              ...t,
+              href: t.key === "general" ? "/preferences" : "/preferences?tab=" + t.key,
+            }))}
           value={tab}
           onChange={setTab}
           label="Settings sections"
@@ -182,7 +186,7 @@ export default function AppSettings({
       </div>
       {tab === "general" && (
         <>
-          <AdvancedPages />
+          {!simple && <AdvancedPages />}
           <section className="audit-section">
             <FleetSettings devices={devices} onChanged={onChanged} />
           </section>

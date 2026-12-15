@@ -38,8 +38,19 @@ export default function ApPollStatus({
   const withU = good.filter((s) => s.usteer && !s.usteer_truncated),
     withoutU = good.filter((s) => !s.usteer),
     cutU = good.filter((s) => s.usteer_truncated);
+  // Polls succeed but every access point reports 0 stations while usteer hears some: the device
+  // list is empty because hostapd gave no station list, not because nobody is connected.
+  const silent = good.length > 0 && good.every((s) => s.clients === 0);
+  const heard = good.reduce((n, s) => n + (s.usteer_clients ?? 0), 0);
   return (
     <>
+      {silent && heard > 0 && (
+        <Callout tone="warn">
+          The access points answered, but none listed a connected device, while usteer hears {heard}
+          . Check that Wi-Fi is on and hostapd is running on each access point (Wi-Fi page), then
+          wait for the next poll.
+        </Callout>
+      )}
       {error && <Callout tone="warn">{error}</Callout>}
       {bad.map((s) => (
         <Callout key={s.device_id} tone="error">

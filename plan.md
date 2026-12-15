@@ -141,7 +141,7 @@ Scope: usage tracking, live connections. User pages: [features/usage.md](docs/fe
 Scope: settings catalog, editor, device Settings tab, fleet settings and drift. User page: [features/backups-and-settings.md](docs/features/backups-and-settings.md).
 
 - Status: Built S1 and the device Settings tab (partial). L19 Storage, Lights and Status > Services (start, stop, restart, boot on or off) built 2026-12-08/09 (lab UI run 2026-12-08: edit and delete of anonymous sections, Lights edit and Find this device fixed in fix/section-refs; Storage Add mount point on a device with no fstab now creates the file; lab retest pending). Services fix (fix/service-status): instance-less services (firewall, sqm) show Active with Restart; Activity names service + action. L12 IPv6 + Simple Internet/Local cards, L17 zones, server-enforced reconnect tick built 2026-12-08 (lab UI run found 2 Blockers, fixed in fix/zone-guards: zone guards resolve anonymous cfg IDs, list read-back compares by entries; lab retest pending).
-- Status light (L19): built 2026-12-12 behind `ledStatusUnlocked` (closed); lab UI run on router + AP pending. [Design](docs/dev/design/led-status.md), [user page](docs/features/status-light.md).
+- Status light (L19): built 2026-12-12; gate `ledStatusUnlocked` open 2026-12-14 (lab UI run passed on router + AP). [Design](docs/dev/design/led-status.md), [user page](docs/features/status-light.md).
 - L20 scheduled tasks + startup script (rc.local) built 2026-12-09 (Settings > Scheduled tasks, Settings > Startup; lab UI run pending); `firewall.user` still skipped, see [settings design 5.11](docs/dev/design/settings.md). UPnP page built 2026-12-09 (lab pending). 12-09 fix: stock named section found by type, real 409 reason shown, UPnP/DDNS install card, service state re-read after settle, WireGuard check route, global options on Interfaces.
 - Dynamic DNS page built 2026-12-09 (lab pending); password uses the existing sealed Device secrets path.
 - Zone forwarding, NAT and IP sets built 2026-12-09 (L18; lab pending).
@@ -209,7 +209,7 @@ Scope: what is connected to what, ask cards, probe, path test. User page: [featu
 
 ## 23. Map
 
-Scope: rooms, walls, doors, floors, reach estimate, AP readings. User page: [features/map.md](docs/features/map.md). Design: [design/map.md](docs/dev/design/map.md).
+Scope: rooms, walls, doors, floors, reach estimate, AP readings. User page: [features/map.md](docs/features/map.md). Design: [design/map.md](docs/dev/design/map.md). Touch tap readout, Place on map notice and empty-poll warning built 2026-12-14 (lab UI pass 2026-12-14, router).
 
 - Status: Built M1-M6, WD1-WD6. Added 2D open-door/open-wall diffraction grid (bounded), AP `room_id` ownership in Inspector, and AP-room reach grading. Reach summary shows real band distances; Done stays put while saving. Reach fix (fix/signal-estimate): fit/nudge/links use the AP's RF origin, per-AP nearest portals, grid never dropped on big plans. Reach v2 (ext/reach-model-v2): oblique wall penalty, knife-edge diffraction loss, multi-hop dominant-path vertex graph, fit `n` capped at 2.8.
 - L17 AP-to-AP readings passed.

@@ -1026,7 +1026,7 @@ export default function NetworkTopologyGraph({
                 {selectedEdge && (
                   <Button
                     size="sm"
-                    variant="ghost"
+                    variant="secondary"
                     onClick={() => void notPluggedIn(selectedChild, selectedEdge.link)}
                   >
                     Not plugged in like this
