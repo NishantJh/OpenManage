@@ -578,6 +578,10 @@ let autoChannel: T.AutoChannelSettings = {
   quiet_enabled: false,
   quiet_start: "00:00",
   quiet_end: "06:00",
+  window_enabled: true,
+  window_start: "02:00",
+  window_end: "05:00",
+  window_tz: "",
 };
 let roamingApplied = false;
 let demoStatusSettings: T.StatusSettings = { logs_for_operators: false };
@@ -8860,6 +8864,10 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         quiet_enabled: !!body?.quiet_enabled,
         quiet_start: body?.quiet_start ?? autoChannel.quiet_start,
         quiet_end: body?.quiet_end ?? autoChannel.quiet_end,
+        window_enabled: body?.window_enabled !== false,
+        window_start: body?.window_start ?? autoChannel.window_start,
+        window_end: body?.window_end ?? autoChannel.window_end,
+        window_tz: body?.window_tz ?? autoChannel.window_tz,
       };
     }
     return [

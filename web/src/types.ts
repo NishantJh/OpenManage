@@ -1745,6 +1745,10 @@ export type AutoChannelSettings = {
   quiet_enabled: boolean;
   quiet_start: string;
   quiet_end: string;
+  window_enabled: boolean;
+  window_start: string;
+  window_end: string;
+  window_tz: string;
   acknowledged_at?: string;
   last_run_at?: string;
 };

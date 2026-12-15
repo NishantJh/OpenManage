@@ -122,7 +122,7 @@ Scope: address inventory, reservations, conflicts, stale cleanup. User page: [fe
 Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. User page: [features/wifi.md](docs/features/wifi.md).
 
 - Status: Built R1-R6, R8-R12, QS1-QS4 (QS2 lab row open). Auto-package swap PS0-PS5 is built. Clarified nrsyncd Extra packages guidance and direct route. Wi-Fi users tab holds RADIUS. Steering apply says why it is off.
-- Open: real-AP tests R1-R9, R1b, R9 rollback. Auto-package swap lab run (waits on L12). Quality QS2.
+- Open: real-AP tests R1-R9, R1b, R9 rollback. Auto-package swap lab run (waits on L12). Quality QS2. Auto fixes: guest keys reload only, auto channel change window (lab proof pending).
 - Planned: R7 Zigbee presence hints, usteer threshold changes (4c).
 - Fixed 2026-12-10: "Apply suggested value" sent extra fields, server rejected ("invalid tuning request"); UI now sends only setting, new_value, reason; demo mirrors strict check.
 - Built: device detail drawer on Wi-Fi Clients (Signal, Roams, Data tabs; Sites opt-in tab built, lab run open). Disconnect (kick) a connected client from Wi-Fi Clients and device page. Lab run pending (needs the AX23 temp password); ban not tested.
