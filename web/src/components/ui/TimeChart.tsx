@@ -104,6 +104,12 @@ export default function TimeChart({
   const R = 8;
   const iw = width - L - R;
   const span = Math.max(1, to - from);
+  // Axis labels: drop the middle one when the three would touch (long dates on a phone).
+  const xStart = xLabel(from, "start");
+  const xMid = xLabel(from + span / 2, "mid");
+  const xEnd = xLabel(to, "end");
+  const textW = (t: string) => t.length * 6.6;
+  const showMid = textW(xStart) + textW(xMid) + textW(xEnd) + 32 <= iw;
   const x = (t: number) => L + ((t - from) / span) * iw;
   const y = (v: number) => T + ih - (Math.min(v, top) / top) * ih;
 
@@ -291,13 +297,15 @@ export default function TimeChart({
           </g>
         )}
         <text className="tc-ylab" x={L} y={H - 4}>
-          {xLabel(from, "start")}
+          {xStart}
         </text>
-        <text className="tc-ylab" x={L + iw / 2} y={H - 4} textAnchor="middle">
-          {xLabel(from + span / 2, "mid")}
-        </text>
+        {showMid && (
+          <text className="tc-ylab" x={L + iw / 2} y={H - 4} textAnchor="middle">
+            {xMid}
+          </text>
+        )}
         <text className="tc-ylab" x={width - R} y={H - 4} textAnchor="end">
-          {xLabel(to, "end")}
+          {xEnd}
         </text>
       </svg>
       {info && (
