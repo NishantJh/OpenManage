@@ -1,0 +1,1 @@
+Smart-home drawer (existing-network mode) after W6: new "Stop the 5/6 GHz copy" tick and one-AP-at-a-time helper text. Build screenshots from demo data. No mockup exists; the only change from the previous drawer is the added tick and the changed helper wording. Dark screenshots do not switch theme in the capture script.

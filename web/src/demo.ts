@@ -7414,14 +7414,28 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           dtim_period: "3",
         },
         devices: [
-          {
-            device_id: "d2",
-            device_name: "Living room AP",
-            radio: "radio0",
-            summary: `Create 2.4 GHz AP interface on radio0 (${String(body?.network || "lan")}) with WPA2, PMF optional, DTIM 3, roaming off.`,
-          },
+          mode === "apply_existing"
+            ? {
+                device_id: "d2",
+                device_name: "Living room AP",
+                sections_2g: ["iot0"],
+                disable_5g: ["iot1"],
+                summary:
+                  "Keep the network's encryption. Set DTIM 3 and 802.11r/v off on iot0. Optional: stop the 5/6 GHz copy (iot1); devices on it reconnect on 2.4 GHz.",
+              }
+            : {
+                device_id: "d2",
+                device_name: "Living room AP",
+                radio: "radio0",
+                summary: `Create 2.4 GHz AP interface on radio0 (${String(body?.network || "lan")}) with WPA2, PMF optional, DTIM 3, roaming off.`,
+              },
         ],
-        warnings: [],
+        warnings:
+          mode === "apply_existing"
+            ? [
+                'This network is also offered on 5/6 GHz. Tick "Stop the 5/6 GHz copy" to keep smart-home devices on 2.4 GHz; devices on 5/6 GHz will reconnect. Without the tick the 5/6 GHz copy is left as it is.',
+              ]
+            : [],
       } satisfies T.SmartHomePreview,
     ];
   }
