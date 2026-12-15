@@ -1,5 +1,5 @@
 # PostgreSQL 17 Windows x64 binaries bundled in the zip (EDB build). One major version only (17).
-# SHA256 was taken from a release-windows.yml run on 2026-12-04 (download over HTTPS from EDB).
+# SHA256 was taken from a release-windows.yml run on 2026-12-15 (download over HTTPS from EDB).
 VERSION=17.12-1
 URL=https://get.enterprisedb.com/postgresql/postgresql-17.12-1-windows-x64-binaries.zip
-SHA256=UNPINNED
+SHA256=a2cd8a774389347b70be7748ac4a37ef43cb6ee539c5fc3e85ae264b15e4a04c
