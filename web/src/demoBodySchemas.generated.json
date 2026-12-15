@@ -1207,6 +1207,7 @@
   "POST /api/wifi/smart-home/apply": {
     "fields": {
       "acknowledge_reconnect": {},
+      "disable_other_bands": {},
       "mode": {},
       "network": {},
       "ssid": {}
