@@ -132,6 +132,9 @@ Opt-in, off by default. Uses the `watchcat` package.
 
 - Ping address (default: stored gateway); check every 1 min; wait 30 min (minimum 10 min).
 - Limit of 3 restarts in 24 h, then only an attention card. Blocked during flash, restore or rollout.
+- Pings the chosen address plus 1.1.1.1 and 9.9.9.9 (access points: the local router address only). A restart needs every host silent.
+- A second section (`om_watchcat_wan`, `restart_iface`) restarts the WAN interface after half the wait (minimum 5 min); the reboot is the last step.
+- The cap uses uptime resets stored by the network check (`reboot_times`, any cause): at 3 in 24 h the next check turns watchcat off through the normal apply and writes one change row (`source='watchcat'`) for the attention card. Code: `watchcat_breaker.go`.
 
 ### 5.11 Scheduled tasks and Startup (L20)
 
@@ -293,3 +296,9 @@ Review text (settings/settingsHelpers.ts): `sectionTitle` and `changedOptions` b
 | L24 | Device walk | After rows above; main router (25.12), AX23 (24.10, 25.12) |
 | S4, W1, F2 | Lab and AX23 proof | Lab first, router last; F2 after S4 |
 | Batch 1-4 | Section 9.4 | Owner decision for item 4 |
+
+## One writer per device
+
+Feed installs (`apk add` / `opkg install` from the live feed: SQM, WireGuard, UPnP, DDNS, mwan3, Wake on LAN, iperf3, hostapd-utils, avahi, usteer) all go through `feedInstallScript` (`feed_install_guard.go`): free flash and RAM first, then `apk add --simulate` / `opkg install --noaction`. It refuses (nothing installed, plain message "update the firmware first") when the feed is unreachable, the packages cannot be satisfied (a kmod built for another kernel) or the plan would upgrade or replace any installed package (no partial upgrades). `executeRaw` maps the `OM_GUARD:<reason>` stderr line to the sentence.
+
+Every handler or job that writes to a device holds the device first: a job row that `deviceBusyChecks` reads, or `claimDirectOp` (`claimOpsOrReply` for HTTP handlers, several devices at once for mesh). Reboot, factory reset, Wi-Fi restart, mesh, guest network, SSH keys, radar rules and package installs use it, so a reboot cannot land in the middle of a package swap or restore. Factory reset also needs a backup under 24 hours old and the "at the device, cable unplugged" confirmation, because a reset device serves DHCP on 192.168.1.1. `serviceContextRefusal` (`device_services.go`) blocks stopping `wpad` on a mesh or Wi-Fi-uplink device and `dnsmasq`/`odhcpd` on a DHCP host.

@@ -1485,8 +1485,9 @@ const settingFields = [
     option: "enabled",
   },
 ];
+const demoTunerAuto = typeof location !== "undefined" && location.search.includes("tuner-auto");
 let demoSqmTunerState = {
-  mode: "ask" as T.SqmTunerMode,
+  mode: (demoTunerAuto ? "auto" : "ask") as T.SqmTunerMode,
   scheduled_tests: false,
   currentDownKbps: 100000,
   currentUpKbps: 20000,
@@ -1495,9 +1496,11 @@ let demoSqmTunerState = {
 };
 
 let demoSqmNight = {
-  night_tune: false,
+  night_tune: demoTunerAuto,
   night_hour: 3,
   night_tz: "UTC",
+  night_hour_auto: true,
+  busy_limit_kbps: 0,
   running: false,
   pollsLeft: 0,
   nextId: 1,
@@ -1548,7 +1551,12 @@ function demoSqmNightState(): T.SqmNightState {
       night_tune: demoSqmNight.night_tune,
       night_hour: demoSqmNight.night_hour,
       night_tz: demoSqmNight.night_tz,
+      night_hour_auto: demoSqmNight.night_hour_auto,
+      busy_limit_kbps: demoSqmNight.busy_limit_kbps,
     },
+    quiet: { ok: true, hour: 2, days: 14 },
+    effective_hour: demoSqmNight.night_hour_auto ? 2 : demoSqmNight.night_hour,
+    busy_limit_kbps: demoSqmNight.busy_limit_kbps || 6000,
     mode: demoSqmTunerState.mode,
     running: demoSqmNight.running,
     runs: demoSqmNight.runs,
@@ -3627,6 +3635,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         night_tune: Boolean(body?.night_tune),
         night_hour: Number(body?.night_hour ?? 3),
         night_tz: String(body?.night_tz ?? "UTC"),
+        night_hour_auto: body?.night_hour_auto ?? demoSqmNight.night_hour_auto,
+        busy_limit_kbps: Number(body?.busy_limit_kbps ?? demoSqmNight.busy_limit_kbps),
       };
       return [
         200,
@@ -3634,6 +3644,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           night_tune: demoSqmNight.night_tune,
           night_hour: demoSqmNight.night_hour,
           night_tz: demoSqmNight.night_tz,
+          night_hour_auto: demoSqmNight.night_hour_auto,
+          busy_limit_kbps: demoSqmNight.busy_limit_kbps,
         },
       ];
     }
@@ -7418,14 +7430,28 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           dtim_period: "3",
         },
         devices: [
-          {
-            device_id: "d2",
-            device_name: "Living room AP",
-            radio: "radio0",
-            summary: `Create 2.4 GHz AP interface on radio0 (${String(body?.network || "lan")}) with WPA2, PMF optional, DTIM 3, roaming off.`,
-          },
+          mode === "apply_existing"
+            ? {
+                device_id: "d2",
+                device_name: "Living room AP",
+                sections_2g: ["iot0"],
+                disable_5g: ["iot1"],
+                summary:
+                  "Keep the network's encryption. Set DTIM 3 and 802.11r/v off on iot0. Optional: stop the 5/6 GHz copy (iot1); devices on it reconnect on 2.4 GHz.",
+              }
+            : {
+                device_id: "d2",
+                device_name: "Living room AP",
+                radio: "radio0",
+                summary: `Create 2.4 GHz AP interface on radio0 (${String(body?.network || "lan")}) with WPA2, PMF optional, DTIM 3, roaming off.`,
+              },
         ],
-        warnings: [],
+        warnings:
+          mode === "apply_existing"
+            ? [
+                'This network is also offered on 5/6 GHz. Tick "Stop the 5/6 GHz copy" to keep smart-home devices on 2.4 GHz; devices on 5/6 GHz will reconnect. Without the tick the 5/6 GHz copy is left as it is.',
+              ]
+            : [],
       } satisfies T.SmartHomePreview,
     ];
   }
@@ -10247,41 +10273,70 @@ function demoInternetHealth(path: string) {
   const bucket = range === "1h" ? 60 : range === "7d" ? 1800 : 300;
   const end = Math.floor(Date.now() / 1000 / bucket) * bucket;
   const n = Math.floor(span / bucket);
-  const mk = (base: number, lossAt: number) =>
+  const outStart = end - Math.floor(span * 0.38);
+  const outEnd = outStart + 240;
+  const mk = (base: number, pub: boolean) =>
     Array.from({ length: n }, (_, i) => {
       const t = end - (n - 1 - i) * bucket;
       const wobble = Math.sin(i / 7) * 2 + ((i * 7919) % 5) * 0.4;
-      const bad = i > n * 0.62 && i < n * 0.66;
+      const slow = pub && i > n * 0.62 && i < n * 0.66;
+      const down = pub && t + bucket > outStart && t <= outEnd;
+      const ms = base + wobble + (slow ? 22 : 0);
       return {
         t,
-        loss: bad && lossAt ? 8 : 0,
-        ms: base + wobble + (bad ? 60 : 0),
-        jitter: 1.5 + Math.abs(wobble) / 3 + (bad ? 12 : 0),
+        loss: down ? 100 : slow ? 8 : 0,
+        ms: down ? null : ms,
+        jitter: down ? null : 1.5 + Math.abs(wobble) / 3 + (slow ? 12 : 0),
+        lo: down ? null : ms - 1.5 - Math.abs(wobble) / 2,
+        hi: down ? null : ms + 3 + Math.abs(wobble) + (slow ? 20 : 0),
       };
     });
+  if (demoHas("ap_only"))
+    return { enabled: true, device: null, series: [], speed: [], outages: [] };
   const t0 = end - Math.floor(span / 2);
+  const speed = [
+    { t: end - 86400 * 4, down_mbps: 462, up_mbps: 91, idle_ms: 12, loaded_ms: 22, shaped: false },
+    { t: end - 86400 * 3, down_mbps: 468, up_mbps: 92, idle_ms: 12, loaded_ms: 19, shaped: false },
+    { t: end - 86400 * 2, down_mbps: 410, up_mbps: 88, idle_ms: 13, loaded_ms: 31, shaped: false },
+    { t: end - 86400, down_mbps: 455, up_mbps: 90, idle_ms: 13, loaded_ms: 21, shaped: false },
+    { t: end - 600, down_mbps: 471, up_mbps: 94, idle_ms: 12, loaded_ms: 20, shaped: false },
+  ];
   return {
     enabled: true,
     device: { id: "d1", name: "Main router" },
     range,
     bucket_s: bucket,
     series: [
-      { target: "gateway", points: mk(1, 0) },
-      { target: "1.1.1.1", points: mk(14, 1) },
-      { target: "9.9.9.9", points: mk(17, 1) },
+      { target: "gateway", points: mk(1, false) },
+      { target: "1.1.1.1", points: mk(14, true) },
+      { target: "9.9.9.9", points: mk(17, true) },
     ],
     outages: [
-      {
-        start: end - Math.floor(span * 0.38),
-        end: end - Math.floor(span * 0.38) + 240,
-        seconds: 300,
-        ongoing: false,
-      },
+      { start: outStart, end: outEnd, seconds: 300, ongoing: false, cause: "provider_link" },
     ],
-    speed: [
-      { t: t0 - span / 5, down_mbps: 468, up_mbps: 92, idle_ms: 12, loaded_ms: 19, shaped: false },
-      { t: t0, down_mbps: 455, up_mbps: 90, idle_ms: 13, loaded_ms: 21, shaped: false },
-      { t: end - 600, down_mbps: 471, up_mbps: 94, idle_ms: 12, loaded_ms: 18, shaped: false },
-    ],
+    summary: {
+      uptime_pct: 99.65,
+      measured_s: demoHas("ih-short") ? Math.floor(span * 0.3) : span,
+      loss_pct: 0.5,
+      median_ms: 16.4,
+      p95_ms: 27,
+      jitter_ms: 2.1,
+      baseline_ms: 15.5,
+      last_at: end - 20,
+    },
+    wan: {
+      proto: "pppoe",
+      addr: "49.37.1.2",
+      private: false,
+      uptime_s: 93600,
+      ip_changes_7d: 1,
+      ip_change_at: [t0],
+      gateway: "10.64.64.64",
+      gateway_ms: 6.2,
+      dns_ms: 20,
+      checked_at: end - 300,
+    },
+    speed: speed.filter((s) => s.t >= end - span),
+    speed_recent: speed,
   };
 }

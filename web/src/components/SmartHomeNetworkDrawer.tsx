@@ -28,6 +28,7 @@ export default function SmartHomeNetworkDrawer({
   const [network, setNetwork] = useState("lan");
   const [preview, setPreview] = useState<SmartHomePreview | null>(null);
   const [ack, setAck] = useState(false);
+  const [stopOtherBands, setStopOtherBands] = useState(false);
   const [result, setResult] = useState<SmartHomeApplyResult | null>(null);
   const [savedPass, setSavedPass] = useState(false);
   const [busy, setBusy] = useState("");
@@ -67,6 +68,7 @@ export default function SmartHomeNetworkDrawer({
           ssid: preview.ssid,
           network: preview.network,
           acknowledge_reconnect: ack,
+          disable_other_bands: stopOtherBands,
         },
         "Could not apply smart-home Wi-Fi preset",
       );
@@ -219,12 +221,21 @@ export default function SmartHomeNetworkDrawer({
                     <b>{d.device_name}:</b> {d.summary}
                   </small>
                 ))}
+                {preview.devices.some((d) => (d.disable_5g?.length ?? 0) > 0) && (
+                  <Checkbox
+                    checked={stopOtherBands}
+                    onChange={setStopOtherBands}
+                    disabled={busy !== ""}
+                    label="Stop the 5/6 GHz copy of this network."
+                    help="Devices on 5/6 GHz reconnect on 2.4 GHz. Left on, the 5/6 GHz copy is not touched."
+                  />
+                )}
                 <Checkbox
                   checked={ack}
                   onChange={setAck}
                   disabled={busy !== ""}
                   label="Access points restart Wi-Fi briefly and connected devices rejoin."
-                  help="Devices on unaffected bands reconnect within a few seconds."
+                  help="One access point at a time. If one does not confirm, it is put back and the rest are left untouched."
                 />
               </div>
             )}
@@ -260,7 +271,7 @@ export default function SmartHomeNetworkDrawer({
                 )}
                 {result.devices.map((d) => (
                   <small key={d.device_id} className="muted">
-                    <b>{d.device_name}:</b> {d.status} — {d.detail}
+                    <b>{d.device_name}:</b> {d.status.replace("_", " ")} — {d.detail}
                   </small>
                 ))}
               </div>

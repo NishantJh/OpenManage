@@ -41,7 +41,7 @@ func (a *app) nrsyncdStatusHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
-	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
+	session, err := openPooledDeviceSession(ctx, target, healthCheckTimeout)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "could not open a verified SSH session to the device")
 		return

@@ -400,6 +400,7 @@
       "confirm_disruptive": {},
       "confirm_erase": {},
       "confirm_name": {},
+      "confirm_physical": {},
       "op": {}
     }
   },
@@ -1206,6 +1207,7 @@
   "POST /api/wifi/smart-home/apply": {
     "fields": {
       "acknowledge_reconnect": {},
+      "disable_other_bands": {},
       "mode": {},
       "network": {},
       "ssid": {}
@@ -1300,7 +1302,9 @@
   "PUT /api/devices/{id}/sqm/night": {
     "fields": {
       "acknowledge_disconnect": {},
+      "busy_limit_kbps": {},
       "night_hour": {},
+      "night_hour_auto": {},
       "night_tune": {},
       "night_tz": {}
     }

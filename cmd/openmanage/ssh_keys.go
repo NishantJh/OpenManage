@@ -299,6 +299,11 @@ func (a *app) addDeviceSSHKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.Password = ""
+	releaseOp, claimed := a.claimOpsOrReply(w, r, "ssh_access", r.PathValue("id"))
+	if !claimed {
+		return
+	}
+	defer releaseOp()
 	target, session, ok := a.openAccessSession(w, r)
 	if !ok {
 		return
@@ -345,6 +350,11 @@ func (a *app) removeDeviceSSHKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, _ := r.Context().Value(userContextKey).(authUser)
+	releaseOp, claimed := a.claimOpsOrReply(w, r, "ssh_access", r.PathValue("id"))
+	if !claimed {
+		return
+	}
+	defer releaseOp()
 	target, session, ok := a.openAccessSession(w, r)
 	if !ok {
 		return
@@ -409,6 +419,11 @@ func (a *app) changeDevicePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, _ := r.Context().Value(userContextKey).(authUser)
+	releaseOp, claimed := a.claimOpsOrReply(w, r, "ssh_access", r.PathValue("id"))
+	if !claimed {
+		return
+	}
+	defer releaseOp()
 	target, session, ok := a.openAccessSession(w, r)
 	if !ok {
 		return

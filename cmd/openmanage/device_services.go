@@ -7,6 +7,7 @@ package main
 // carry the link OpenManage uses are refused, so a click cannot lock the device out.
 
 import (
+	"context"
 	"net/http"
 	"regexp"
 	"sort"
@@ -109,6 +110,51 @@ func serviceActionRefusal(name, action string) string {
 	return ""
 }
 
+// serviceContextRefusal blocks stopping or disabling a service this particular device cannot do
+// without: wpad/hostapd on a device whose own link or backhaul is wireless (mesh or Wi-Fi client
+// uplink), and dnsmasq/odhcpd on a device that gives out DHCP and DNS. Nothing would bring it
+// back from the browser, and the device or the whole house would drop off. Restart stays allowed.
+func serviceContextRefusal(name, action, role string, dhcpHost bool, cfg uciConfig) string {
+	if action != "stop" && action != "disable" {
+		return ""
+	}
+	switch name {
+	case "wpad", "hostapd", "wpa_supplicant":
+		for _, s := range sectionsOfType(cfg, "wireless", "wifi-iface") {
+			p := "wireless." + s
+			if dis, ok := uciBoolValue(cfg[p+".disabled"]); ok && dis {
+				continue
+			}
+			if m := cfg[p+".mode"]; m == "mesh" || m == "sta" {
+				return name + " carries this device's own wireless link (mesh or Wi-Fi uplink). Stopping or turning it off would cut the device off from OpenManage. Change the link from Settings, which has a rollback timer."
+			}
+		}
+	case "dnsmasq", "odhcpd":
+		if dhcpHost || role == "router" {
+			return name + " gives this network its addresses and DNS. Stopping it leaves every device without internet as leases expire. Change DHCP from Settings, which has a rollback timer."
+		}
+	}
+	return ""
+}
+
+// serviceDeviceRefusal loads the device's role and stored configuration and applies
+// serviceContextRefusal. Without a stored configuration only the DHCP rule can apply.
+func (a *app) serviceDeviceRefusal(ctx context.Context, deviceID, name, action string) string {
+	var role string
+	var dhcpHost bool
+	if err := a.db.QueryRow(ctx, `SELECT role,dhcp_host FROM devices WHERE id=$1`, deviceID).Scan(&role, &dhcpHost); err != nil {
+		return ""
+	}
+	var cfg uciConfig
+	if sc, ok, err := a.stateConfigOf(ctx, deviceID); err == nil && ok {
+		cfg = sc.Cfg
+	} else if (action == "stop" || action == "disable") && (name == "wpad" || name == "hostapd" || name == "wpa_supplicant") {
+		// Fail closed: without the stored wireless config we cannot tell a mesh or Wi-Fi uplink.
+		return name + " may carry this device's own wireless link, and its settings have not been read yet. Read the device settings first (Settings > Read now), then try again."
+	}
+	return serviceContextRefusal(name, action, role, dhcpHost, cfg)
+}
+
 type statusService struct {
 	Name    string `json:"name"`
 	Enabled bool   `json:"enabled"`
@@ -171,6 +217,10 @@ func (a *app) changeDeviceService(w http.ResponseWriter, r *http.Request) {
 	}
 	if msg := serviceActionRefusal(in.Name, in.Action); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if msg := a.serviceDeviceRefusal(r.Context(), deviceID, in.Name, in.Action); msg != "" {
+		writeError(w, http.StatusConflict, msg)
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)

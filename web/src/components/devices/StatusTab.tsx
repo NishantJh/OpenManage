@@ -72,7 +72,12 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
           action === "restart"
             ? "It stops for a moment and starts again. Devices that use it may drop briefly."
             : action === "stop"
-              ? "It stays off until it is started again or the device restarts."
+              ? "It stays off until it is started again or the device restarts." +
+                (["dnsmasq", "odhcpd"].includes(svc.name)
+                  ? " Devices that get addresses or DNS from this one lose them as leases expire."
+                  : ["wpad", "hostapd"].includes(svc.name)
+                    ? " Wi-Fi on this device goes down."
+                    : "")
               : "It will not start the next time the device restarts.",
         confirmLabel: action[0].toUpperCase() + action.slice(1),
         danger: action !== "restart",

@@ -1,23 +1,36 @@
 import { useState } from "react";
 import { Activity } from "lucide-react";
 import { apiJSON } from "../api";
+import { navigate } from "../nav";
 import type { Role } from "../types";
 import { useApi } from "../useApi";
-import { Callout, Card, Checkbox, Segmented, shortDate, shortTime } from "./ui";
 import {
-  type HealthPoint,
+  Button,
+  Callout,
+  Card,
+  Checkbox,
+  Segmented,
+  shortTime,
+  timeAgo,
+  useMediaQuery,
+} from "./ui";
+import {
   type InternetHealth,
+  buildEvents,
+  cardVerdict,
   durationText,
   internetVerdict,
-  linePath,
-  mergePublic,
-  niceMax,
-  targetLabel,
+  lastSpeed,
+  rangeWord,
+  stripCellS,
+  stripCells,
 } from "./internetHealth";
+import InternetHealthChart from "./InternetHealthChart";
+import { Events, Facts, GoodFor, Kpis, SpeedBox, Strip, Verdict } from "./InternetHealthParts";
 
-// Internet health history (docs/dev/design/internet-health.md): delay, lost packets and jitter
-// from the router's own minute pings, plus the speed tests that already exist. Read-only: the
-// numbers come from the store, and the card does not start any test.
+// Internet health (docs/dev/design/internet-health.md): delay, lost packets and jitter from the
+// router's own minute pings, plus the speed tests that already exist. Read-only: every number
+// comes from the store, and the card never starts a test.
 
 type Range = "1h" | "24h" | "7d";
 const RANGES: { value: Range; label: string }[] = [
@@ -26,36 +39,23 @@ const RANGES: { value: Range; label: string }[] = [
   { value: "7d", label: "7 days" },
 ];
 const SPAN_S: Record<Range, number> = { "1h": 3600, "24h": 86400, "7d": 604800 };
-const W = 720;
-const H = 140;
-const LINE_CLASS = ["ih-line-a", "ih-line-b", "ih-line-c"];
-
-function stamp(t: number, range: Range) {
-  return range === "7d" ? shortDate(t * 1000) : shortTime(t * 1000);
-}
-
-function Axis({ range, from, to }: { range: Range; from: number; to: number }) {
-  return (
-    <div className="usage-chart-axis muted">
-      <span>{stamp(from, range)}</span>
-      <span>{stamp((from + to) / 2, range)}</span>
-      <span>{stamp(to, range)}</span>
-    </div>
-  );
-}
 
 export default function InternetHealthCard({
   role,
   simple,
   deviceId,
+  hasAccessPoints,
 }: {
   role: Role;
   simple: boolean;
   deviceId?: string;
+  /** True when devices exist but none is marked as the router. */
+  hasAccessPoints?: boolean;
 }) {
   const [range, setRange] = useState<Range>("24h");
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
+  const phone = useMediaQuery("(max-width: 760px)");
   const q = `/api/internet-health?range=${range}${deviceId ? `&device=${encodeURIComponent(deviceId)}` : ""}`;
   const { data, loading, error, reload } = useApi<InternetHealth>(q, {
     pollMs: 60_000,
@@ -64,23 +64,41 @@ export default function InternetHealthCard({
 
   const to = Math.floor(Date.now() / 1000);
   const from = to - SPAN_S[range];
-  const bucket = data?.bucket_s ?? 300;
-  const x = (t: number) => ((t - from) / (to - from)) * W;
+  const bucketS = data?.bucket_s ?? 300;
   const series = data?.series ?? [];
-  const lines: { key: string; label: string; pts: HealthPoint[] }[] = simple
-    ? [{ key: "net", label: "Internet", pts: mergePublic(series) }]
-    : series.map((s) => ({ key: s.target, label: targetLabel(s.target, false), pts: s.points }));
-  const verdict = internetVerdict(series);
   const outages = data?.outages ?? [];
-  const ongoing = outages.find((o) => o.ongoing);
-  const maxMs = niceMax(Math.max(0, ...lines.flatMap((l) => l.pts.map((p) => p.ms ?? 0))));
-  const y = (v: number) => H - 4 - (v / maxMs) * (H - 8);
-  const loss = mergePublic(series);
-  const speed = (data?.speed ?? []).filter((s) => !s.shaped || !simple);
-  const maxMbps = niceMax(Math.max(0, ...speed.flatMap((s) => [s.down_mbps, s.up_mbps])));
-  const ys = (v: number) => H - 4 - (v / maxMbps) * (H - 8);
-  const num = (v: number | null, unit: string) =>
-    v == null ? "-" : `${v < 10 ? v.toFixed(1) : Math.round(v)} ${unit}`;
+  const summary = data?.summary;
+  const baseline = summary?.baseline_ms ?? null;
+  const at = (t: number) => shortTime(t * 1000);
+  const state = internetVerdict(series);
+  const verdict = cardVerdict({ state, outages, summary, range, simple, at });
+  const speedRecent = data?.speed_recent ?? [];
+  const speed = lastSpeed(speedRecent);
+  const cellS = stripCellS(SPAN_S[range], phone);
+  const cells = stripCells(series, outages, from, to, cellS);
+  const events = buildEvents({
+    series,
+    outages,
+    baseline,
+    bucketS,
+    wan: data?.wan,
+    from,
+    to,
+    simple,
+    at,
+  });
+  const shortBy =
+    summary != null && summary.measured_s > 0 && summary.measured_s < SPAN_S[range] * 0.9
+      ? durationText(summary.measured_s)
+      : "";
+  const lastAt = summary?.last_at
+    ? `Last check ${timeAgo(new Date(summary.last_at * 1000).toISOString())}`
+    : "";
+  const hasKpis =
+    summary != null &&
+    [summary.uptime_pct, summary.median_ms, summary.jitter_ms, summary.loss_pct].some(
+      (v) => v != null,
+    );
 
   async function toggle(on: boolean) {
     setSaving(true);
@@ -95,6 +113,7 @@ export default function InternetHealthCard({
     }
   }
 
+  const name = data?.device?.name;
   return (
     <Card
       icon={<Activity size={16} />}
@@ -102,16 +121,30 @@ export default function InternetHealthCard({
       title="Internet health"
       className="usage-section ih-card"
       subtitle={
-        data?.device
-          ? `Delay, lost packets and speed seen from ${data.device.name}. Updates every minute.`
-          : "Delay, lost packets and speed of your Internet line."
+        simple
+          ? `How well your Internet line works${name ? `, checked every minute by ${name}` : ""}.`
+          : name
+            ? `Measured on ${name}: 12 pings a minute to gateway, 1.1.1.1 and 9.9.9.9.`
+            : "Measured by the router: 12 pings a minute to gateway, 1.1.1.1 and 9.9.9.9."
       }
       action={<Segmented label="Time range" value={range} onChange={setRange} options={RANGES} />}
     >
       {error && <Callout tone="error">{error}</Callout>}
       {loading && !data && <div className="muted">Loading…</div>}
       {data && !data.device && (
-        <div className="muted">Add a router to see how your Internet line behaves over time.</div>
+        <div className="muted">
+          {hasAccessPoints ? (
+            <>
+              No router yet. If one of your devices is your router, mark it in Internet &gt; This is
+              my router.{" "}
+              <Button variant="ghost" onClick={() => navigate("/internet")}>
+                Open Internet
+              </Button>
+            </>
+          ) : (
+            "Add a router to see how your Internet line behaves over time."
+          )}
+        </div>
       )}
       {data?.device && (
         <>
@@ -125,144 +158,87 @@ export default function InternetHealthCard({
             </div>
           ) : (
             <>
-              <div className={`ih-verdict ih-${verdict.tone}`} role="status">
-                <i className="usage-dot" /> {verdict.title}
-                {ongoing && ` for ${durationText(ongoing.seconds)}`}
-              </div>
-              {outages.length > 0 && (
-                <ul className="ih-outages" aria-label="Times the Internet was down">
-                  {[...outages].reverse().map((o) => (
-                    <li key={o.start}>
-                      <b>{o.ongoing ? "Down now" : `Down for ${durationText(o.seconds)}`}</b>
-                      <span className="muted">
-                        {" "}
-                        {o.ongoing ? "since " : ""}
-                        {stamp(o.start, range)}
-                        {o.ongoing ? "" : ` to ${stamp(o.end + 60, range)}`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+              <Verdict v={verdict} lastAt={lastAt} />
+              {shortBy && (
+                <div className="muted ih-short">
+                  Measured so far ({shortBy}). The {rangeWord(range).replace("the last ", "")} view
+                  fills in as history grows.
+                </div>
               )}
-              <div className="ih-tiles">
-                <div>
-                  <span className="muted">{simple ? "Delay" : "Latency"}</span>
-                  <b>{num(verdict.ms, "ms")}</b>
-                </div>
-                <div>
-                  <span className="muted">{simple ? "Dropped" : "Packet loss"}</span>
-                  <b>{verdict.loss == null ? "-" : `${Math.round(verdict.loss)}%`}</b>
-                </div>
-                <div>
-                  <span className="muted">{simple ? "Steadiness" : "Jitter"}</span>
-                  <b>{num(verdict.jitter, "ms")}</b>
-                </div>
+              {hasKpis && summary && <Kpis s={summary} simple={simple} outages={outages} />}
+              {summary && (
+                <GoodFor
+                  s={summary}
+                  simple={simple}
+                  down={speed?.down ?? null}
+                  isDown={verdict.tone === "bad"}
+                />
+              )}
+              {!simple && data.wan && <Facts wan={data.wan} />}
+              <Strip
+                cells={cells}
+                from={from}
+                cellS={cellS}
+                simple={simple}
+                axis={[at(from), at(from + (to - from) / 2), "Now"]}
+              />
+              <div className="ih-h">
+                <h4>
+                  {simple ? "Delay" : "Latency"} <span className="muted">ms</span>
+                </h4>
+                <span className="muted">
+                  {simple
+                    ? "Lower is better. Point at the chart for details."
+                    : `${Math.round(bucketS / 60)} min buckets · point or tap for values`}
+                </span>
               </div>
-              <h4 className="ih-h">{simple ? "Delay" : "Latency (ms)"}</h4>
-              <div className="usage-chart-wrap">
-                <span className="usage-chart-max muted">Top {maxMs} ms</span>
-                <svg
-                  className="usage-chart"
-                  viewBox={`0 0 ${W} ${H}`}
-                  role="img"
-                  preserveAspectRatio="none"
-                  aria-label="Internet delay over time"
-                >
-                  {lines.map((l, i) => (
-                    <path
-                      key={l.key}
-                      className={LINE_CLASS[i % 3]}
-                      fill="none"
-                      strokeWidth="2"
-                      vectorEffect="non-scaling-stroke"
-                      d={linePath(
-                        l.pts.map((p) => ({ t: p.t, v: p.ms })),
-                        x,
-                        y,
-                        bucket,
-                      )}
-                    />
-                  ))}
-                </svg>
-                <Axis range={range} from={from} to={to} />
-              </div>
-              <div className="usage-legend muted">
-                {lines.map((l, i) => (
-                  <span key={l.key}>
-                    <i className={`usage-dot ih-dot-${i % 3}`} /> {l.label}
-                  </span>
-                ))}
-              </div>
-              <h4 className="ih-h">{simple ? "Dropped packets" : "Packet loss (%)"}</h4>
-              <div className="usage-chart-wrap">
-                <svg
-                  className="usage-chart ih-loss"
-                  viewBox={`0 0 ${W} 40`}
-                  role="img"
-                  preserveAspectRatio="none"
-                  aria-label="Dropped packets over time"
-                >
-                  {loss
-                    .filter((p) => p.loss > 0)
-                    .map((p) => (
-                      <rect
-                        key={p.t}
-                        className="ih-lossbar"
-                        x={x(p.t)}
-                        width={Math.max(2, (bucket / (to - from)) * W)}
-                        y={40 - Math.max(3, (p.loss / 100) * 38)}
-                        height={Math.max(3, (p.loss / 100) * 38)}
-                      >
-                        <title>
-                          {stamp(p.t, range)}: {Math.round(p.loss)}% lost
-                        </title>
-                      </rect>
-                    ))}
-                </svg>
-                {loss.every((p) => p.loss === 0) && (
-                  <div className="muted">No dropped packets in this time.</div>
+              <InternetHealthChart
+                series={series}
+                outages={outages}
+                baseline={baseline}
+                bucketS={bucketS}
+                from={from}
+                to={to}
+                range={range}
+                simple={simple}
+              />
+              <ul className="ih-key muted">
+                <li>
+                  <i className="ih-sw-line" />
+                  {simple ? "Delay (ms)" : "Internet median (1.1.1.1 + 9.9.9.9)"}
+                </li>
+                <li>
+                  <i className="ih-sw-band" />
+                  {simple ? "Usual range" : `Min–max per ${Math.round(bucketS / 60)} min`}
+                </li>
+                {!simple && series.some((s) => s.target === "gateway") && (
+                  <li>
+                    <i className="ih-sw-gw" />
+                    Gateway (ISP access)
+                  </li>
                 )}
-              </div>
+                <li>
+                  <i className="ih-sw-loss" />
+                  {simple ? "Lost data" : "Loss"}
+                </li>
+                <li>
+                  <i className="ih-sw-out" />
+                  {simple ? "Internet down" : "Outage"}
+                </li>
+              </ul>
             </>
           )}
-          <h4 className="ih-h">Speed tests</h4>
-          {speed.length === 0 ? (
-            <div className="muted">
-              No speed test in this time. Tests run only when you start one or turn on scheduled
-              tests under Speed &amp; smart queue. This card never starts one.
-            </div>
-          ) : (
-            <div className="usage-chart-wrap">
-              <span className="usage-chart-max muted">Top {maxMbps} Mbit/s</span>
-              <svg
-                className="usage-chart"
-                viewBox={`0 0 ${W} ${H}`}
-                role="img"
-                preserveAspectRatio="none"
-                aria-label="Speed test results over time"
-              >
-                {speed.map((s) => (
-                  <g key={s.t}>
-                    <title>
-                      {stamp(s.t, range)}: down {s.down_mbps.toFixed(0)}, up {s.up_mbps.toFixed(0)}{" "}
-                      Mbit/s{s.shaped ? " (smart queue on)" : ""}
-                    </title>
-                    <circle className="ih-line-a-fill" cx={x(s.t)} cy={ys(s.down_mbps)} r="4" />
-                    <circle className="ih-line-b-fill" cx={x(s.t)} cy={ys(s.up_mbps)} r="4" />
-                  </g>
-                ))}
-              </svg>
-              <Axis range={range} from={from} to={to} />
-              <div className="usage-legend muted">
-                <span>
-                  <i className="usage-dot ih-dot-0" /> Download
-                </span>
-                <span>
-                  <i className="usage-dot ih-dot-1" /> Upload
-                </span>
-              </div>
-            </div>
-          )}
+          <div className="ih-two">
+            {data.enabled && series.length > 0 && (
+              <Events
+                events={events}
+                simple={simple}
+                rangeLabel={`Last ${rangeWord(range).replace("the last ", "")}`}
+                at={at}
+              />
+            )}
+            <SpeedBox tests={speedRecent} simple={simple} at={at} />
+          </div>
           {role === "admin" && (
             <div className="ih-setting">
               <Checkbox

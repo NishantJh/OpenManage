@@ -49,7 +49,7 @@ R-numbers in this table are store review items, not Wi-Fi R slices.
 | Read during a change | Not stored while a change, restore or flash holds the device, unless it is OpenManage's own change (R5). |
 | Churn | ARP changes do not move `state_version`. Lease changes do (R16). |
 | Live reads | Keep the live read where safety needs it, then ingest. Triage and the batch preview check are exempt. |
-| Writes with no read-back | Read the export (and packages, for installs) after the write, then ingest. Factory reset (`maintenance_ops.go`) has no store fact: the device leaves management; its audit note says `backup_on_file` or `no_backup_on_file`. |
+| Writes with no read-back | Read the export (and packages, for installs) after the write, then ingest. Factory reset (`maintenance_ops.go`) has no store fact: the device leaves management; its audit note says `backup_on_file` (a backup under 24 hours old is required, plus the "I am at the device" tick). |
 | Applies, rollback, restore, flash | Ingest with the matching source. |
 
 ### 3.4 Refresh buttons
@@ -153,7 +153,7 @@ Every fact OpenManage learns goes into a bucket. Nothing is read and dropped. A 
 | Radio environment | Channel scans, neighbour APs, DFS state, radar events, Map readings | `wifi_channel_state`, `wifi / neighbour AP`, `wifi / radar event`, `wifi / own BSSID`. `regdb_releases` is **planned**. | Auto channel read, Map AP signal read |
 | Traffic | Byte counters per interface, device and client; opt-in daily top domains per device (`usage_site_daily`, eTLD+1 only, HMAC `client_key`, top 20/device/day, 14 days, 5,000-row hard cap, off by default, per-device exclude in `usage_site_excluded`) | `usage_*`, `usage_site_daily`, `usage_site_excluded` | Usage poll |
 | Probes and tests | Port, path, mesh, speed and SQM probes | `network_link_evidence`, `vlan_path_tests`, `probe / *` records | User-started or scheduled checks. Speed-test facts carry `shaped` (SQM was on, so the rate is capped). SQM night runs: `sqm_night_runs` |
-| Network health | WAN state and address, gateway and internet ping, DNS lookups, DNSSEC, clock offset, restart history (volatile `device / network health`, key `network`; 15 min background poll + Run check; `GET /api/devices/{id}/network-check` reads the store only) | `device_records` (`ingestNetHealth`) | background lane in `monitoring.go`, Run check dialog |
+| Network health | WAN state and address, gateway and internet ping, DNS lookups, DNSSEC, clock offset, restart history (volatile `device / network health`, key `network`; 15 min background poll + Run check; `GET /api/devices/{id}/network-check` reads the store only; `GET /api/internet-health` reads WAN facts from it for the Internet health card) | `device_records` (`ingestNetHealth`) | background lane in `monitoring.go`, Run check dialog |
 | Device access | SSH key type, comment and fingerprint (never key text) and whether root has a password (`system / ssh key`, `system / device access`; `GET /api/devices/{id}/access` reads the store only) | `device_records` | `POST /api/devices/{id}/access/refresh`, key and password writes |
 | Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas, anchors, Zigbee hints (read-only; never room samples) | `ha_areas`, `ha_anchors`, `ha_zigbee_hints`, name cache | rDNS, OUI, Home Assistant |
 | User layer | Everything in section 8.1 | As listed in 8.1 | Every page |

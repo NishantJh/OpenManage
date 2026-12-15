@@ -148,3 +148,27 @@ func TestAlertDeviceStatusSendsOnChange(t *testing.T) {
 		t.Fatalf("alerts = %v", hits)
 	}
 }
+
+func TestMonitorAlertDecision(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		hist []string // newest first
+		prev string
+		due  bool
+	}{
+		{"empty", nil, "", false},
+		{"one miss", []string{"offline", "online", "online"}, "", false},
+		{"two misses", []string{"offline", "offline", "online"}, "online", true},
+		{"still down", []string{"offline", "offline", "offline"}, "", false},
+		{"recovered after alert", []string{"online", "offline", "offline"}, "offline", true},
+		{"blip recovers quietly", []string{"online", "offline", "online"}, "", false},
+		{"steady", []string{"online", "online", "online"}, "", false},
+	}
+	for _, c := range cases {
+		prev, due := monitorAlertDecision(c.hist)
+		if due != c.due || prev != c.prev {
+			t.Errorf("%s: got (%q,%v), want (%q,%v)", c.name, prev, due, c.prev, c.due)
+		}
+	}
+}

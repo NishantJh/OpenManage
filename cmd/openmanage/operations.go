@@ -169,6 +169,11 @@ type deviceSession struct {
 	done      chan struct{}
 	closeOnce sync.Once
 	deviceID  string // set by openDeviceSession; names the device in the activity log
+	// Set only by openPooledDeviceSession (ssh_pool.go).
+	ctx     context.Context
+	pool    *pooledConn
+	target  deviceTarget
+	timeout time.Duration
 }
 
 // openDeviceSession dials the target with its pinned host key. The connection is
@@ -203,6 +208,10 @@ func watchDeviceSession(ctx context.Context, client *ssh.Client) *deviceSession 
 func (s *deviceSession) Close() {
 	s.closeOnce.Do(func() {
 		close(s.done)
+		if s.pool != nil {
+			s.pool.release() // the connection stays pooled for the next poll
+			return
+		}
 		if s.client != nil {
 			_ = s.client.Close()
 		}
@@ -294,10 +303,24 @@ func (s *deviceSession) executeRaw(op operation, stdin []byte) ([]byte, operatio
 		return raw, result
 	}
 	session, err := s.client.NewSession()
+	if err != nil && s.reconnect() {
+		session, err = s.client.NewSession() // pooled link was dropped: one fresh login
+	}
 	if err != nil {
 		return finish("error", "could not open SSH session")
 	}
 	defer session.Close()
+	if s.pool != nil && s.ctx != nil {
+		stop := make(chan struct{})
+		defer close(stop)
+		go func() { // a pooled link is not closed on cancel, so end just this command
+			select {
+			case <-s.ctx.Done():
+				_ = session.Close()
+			case <-stop:
+			}
+		}()
+	}
 
 	stdout := &boundedBuffer{limit: op.OutputLimit}
 	session.Stdout = stdout
@@ -325,6 +348,9 @@ func (s *deviceSession) executeRaw(op operation, stdin []byte) ([]byte, operatio
 		return finish("error", "device output exceeded the allowed limit")
 	default:
 		result.Stderr = strings.TrimSpace(stderr.buf.String())
+		if msg := feedGuardError(result.Stderr); msg != "" {
+			return finish("error", msg)
+		}
 		return finish("error", "command failed or is unsupported by this firmware")
 	}
 }

@@ -57,7 +57,7 @@ func (a *app) readDeviceNow(ctx context.Context, deviceID string) (refreshRead, 
 		_, msg := targetError(err)
 		return refreshRead{}, errors.New(msg)
 	}
-	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
+	session, err := openPooledDeviceSession(ctx, target, healthCheckTimeout)
 	if err != nil {
 		return refreshRead{}, errors.New("could not open a verified SSH session")
 	}

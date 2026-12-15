@@ -81,3 +81,31 @@ func TestParseStatusServicesStopOnly(t *testing.T) {
 		t.Fatalf("stop-only = %+v", got)
 	}
 }
+
+func TestServiceContextRefusal(t *testing.T) {
+	t.Parallel()
+	meshCfg := uciConfig{"wireless.m": "wifi-iface", "wireless.m.mode": "mesh"}
+	apCfg := uciConfig{"wireless.a": "wifi-iface", "wireless.a.mode": "ap"}
+	cases := []struct {
+		name, action, role string
+		dhcp               bool
+		cfg                uciConfig
+		refused            bool
+	}{
+		{"wpad", "stop", "ap", false, meshCfg, true},
+		{"wpad", "disable", "ap", false, meshCfg, true},
+		{"wpad", "restart", "ap", false, meshCfg, false},
+		{"wpad", "stop", "ap", false, apCfg, false},
+		{"dnsmasq", "stop", "router", true, nil, true},
+		{"dnsmasq", "disable", "ap", true, nil, true},
+		{"odhcpd", "stop", "router", false, nil, true},
+		{"dnsmasq", "stop", "ap", false, nil, false},
+		{"dnsmasq", "restart", "router", true, nil, false},
+		{"sqm", "stop", "router", true, meshCfg, false},
+	}
+	for _, c := range cases {
+		if got := serviceContextRefusal(c.name, c.action, c.role, c.dhcp, c.cfg) != ""; got != c.refused {
+			t.Errorf("%s %s role=%s dhcp=%v: refused=%v want %v", c.name, c.action, c.role, c.dhcp, got, c.refused)
+		}
+	}
+}

@@ -30,6 +30,12 @@ const (
 	watchcatDefaultPingPeriod = 1
 	watchcatDefaultForceDelay = 60
 	watchcatDefaultPublicHost = "1.1.1.1"
+	// A second, different public host. A reboot needs every host silent, so one ICMP-filtered
+	// or down host never causes it (watchcat resets its timer when any host answers).
+	watchcatSecondPublicHost = "9.9.9.9"
+	// watchcatIfaceSectionName restarts the WAN interface first (half the reboot wait): a
+	// stuck PPPoE or DHCP session heals without dropping the LAN. A reboot is the last step.
+	watchcatIfaceSectionName = "om_watchcat_wan"
 )
 
 type watchcatStatus struct {
@@ -154,6 +160,41 @@ func detectDeviceWANAndPing(cfg uciConfig, role string) (bool, string) {
 	return false, ""
 }
 
+// watchcatHostList is the host set watchcat pings: the chosen host plus two different public
+// hosts (deduplicated). Watchcat reboots only when all of them stay silent.
+func watchcatHostList(primary string) string {
+	out := []string{primary}
+	for _, h := range []string{watchcatDefaultPublicHost, watchcatSecondPublicHost} {
+		dup := false
+		for _, o := range out {
+			if o == h {
+				dup = true
+			}
+		}
+		if !dup {
+			out = append(out, h)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// detectWatchcatWANIface names the logical WAN interface to restart: "wan" when present, else
+// the first dhcp or pppoe interface.
+func detectWatchcatWANIface(cfg uciConfig) string {
+	if _, ok := findInterface(cfg, "wan"); ok {
+		return "wan"
+	}
+	for _, sec := range uciSections(cfg, "network", "interface") {
+		if sec == "loopback" || sec == "lan" {
+			continue
+		}
+		if p := strings.TrimSpace(cfg["network."+sec+".proto"]); p == "dhcp" || p == "pppoe" {
+			return sec
+		}
+	}
+	return ""
+}
+
 func currentWatchcatSection(cfg uciConfig) (section, host string, periodMin, pingMin, forceSec int, enabled bool) {
 	periodMin = watchcatDefaultPeriod
 	pingMin = watchcatDefaultPingPeriod
@@ -210,6 +251,16 @@ func planWatchcat(cfg uciConfig, role string, installed bool, restarts24h int, r
 		if oldHost != "" {
 			_ = fmt.Sprintf("%s %d %d %d", oldHost, oldPeriod, oldPing, oldForce)
 		}
+		if _, ok := cfg["watchcat."+watchcatIfaceSectionName]; ok && existingSec != watchcatIfaceSectionName {
+			ops = append(ops, vlanApplyOp{Kind: "delete_section", Config: "watchcat", Section: watchcatIfaceSectionName})
+			undo = append(undo, vlanApplyOp{Kind: "add_section", Config: "watchcat", Section: watchcatIfaceSectionName, Type: "watchcat"})
+			changes = append(changes, configChange{Path: "watchcat." + watchcatIfaceSectionName, Kind: "removed", Old: "watchcat"})
+			for _, k := range []string{"mode", "period", "pinghosts", "pingperiod", "interface"} {
+				if v := cfg["watchcat."+watchcatIfaceSectionName+"."+k]; v != "" {
+					undo = append(undo, vlanApplyOp{Kind: "set_option", Config: "watchcat", Section: watchcatIfaceSectionName, Option: k, Value: v})
+				}
+			}
+		}
 		return watchcatPlan{
 			Ops: ops, UndoOps: undo, Changes: changes,
 			Guards:  vlanApplyGuards(cfg, ops),
@@ -256,6 +307,7 @@ func planWatchcat(cfg uciConfig, role string, installed bool, restarts24h int, r
 	if pingHost == "" {
 		pingHost = defaultPing
 	}
+	hosts := pingHost
 	if !validWatchcatHost(pingHost) {
 		return watchcatPlan{}, "ping address must be a valid public/private IPv4 address or hostname"
 	}
@@ -266,6 +318,9 @@ func planWatchcat(cfg uciConfig, role string, installed bool, restarts24h int, r
 		}
 	}
 
+	if hasWAN {
+		hosts = watchcatHostList(pingHost)
+	}
 	sec := existingSec
 	if sec == "" {
 		sec = watchcatSectionName
@@ -277,7 +332,7 @@ func planWatchcat(cfg uciConfig, role string, installed bool, restarts24h int, r
 	desired := map[string]string{
 		"mode":       "ping_reboot",
 		"period":     fmt.Sprintf("%dm", period),
-		"pinghosts":  pingHost,
+		"pinghosts":  hosts,
 		"pingperiod": fmt.Sprintf("%dm", pingPeriod),
 		"forcedelay": strconv.Itoa(forceDelay),
 	}
@@ -298,6 +353,40 @@ func planWatchcat(cfg uciConfig, role string, installed bool, restarts24h int, r
 			}
 		}
 	}
+	if wanIf := detectWatchcatWANIface(cfg); hasWAN && wanIf != "" && sec == watchcatSectionName {
+		isec := watchcatIfaceSectionName
+		_, had := cfg["watchcat."+isec]
+		if !had {
+			after["watchcat."+isec] = "watchcat"
+			ops = append(ops, vlanApplyOp{Kind: "add_section", Config: "watchcat", Section: isec, Type: "watchcat"})
+			undo = append(undo, vlanApplyOp{Kind: "delete_section", Config: "watchcat", Section: isec})
+		}
+		ifacePeriod := period / 2
+		if ifacePeriod < 5 {
+			ifacePeriod = 5
+		}
+		idesired := map[string]string{
+			"mode":       "restart_iface",
+			"period":     fmt.Sprintf("%dm", ifacePeriod),
+			"pinghosts":  hosts,
+			"pingperiod": fmt.Sprintf("%dm", pingPeriod),
+			"interface":  wanIf,
+		}
+		for _, k := range []string{"mode", "period", "pinghosts", "pingperiod", "interface"} {
+			v := idesired[k]
+			after["watchcat."+isec+"."+k] = v
+			ops = append(ops, vlanApplyOp{Kind: "set_option", Config: "watchcat", Section: isec, Option: k, Value: v})
+			if had {
+				if prev := cfg["watchcat."+isec+"."+k]; prev != "" {
+					undo = append(undo, vlanApplyOp{Kind: "set_option", Config: "watchcat", Section: isec, Option: k, Value: prev})
+					continue
+				}
+			}
+			if had {
+				undo = append(undo, vlanApplyOp{Kind: "delete_option", Config: "watchcat", Section: isec, Option: k})
+			}
+		}
+	}
 	changes := diffUCI(cfg, after)
 	if len(changes) == 0 {
 		return watchcatPlan{}, "no watchcat settings changed"
@@ -305,7 +394,7 @@ func planWatchcat(cfg uciConfig, role string, installed bool, restarts24h int, r
 	return watchcatPlan{
 		Ops: ops, UndoOps: undo, Changes: changes,
 		Guards:  vlanApplyGuards(cfg, ops),
-		Summary: fmt.Sprintf("Restart if %s does not answer for %d minutes (check every %d min).", pingHost, period, pingPeriod),
+		Summary: fmt.Sprintf("Restart if none of %s answer for %d minutes (check every %d min).", strings.ReplaceAll(hosts, " ", ", "), period, pingPeriod),
 	}, ""
 }
 
@@ -322,7 +411,7 @@ func (a *app) loadWatchcatStatusFromStore(ctx context.Context, deviceID string) 
 
 	st.Installed = a.deviceHasPackage(ctx, deviceID, "watchcat")
 
-	_ = a.db.QueryRow(ctx, `SELECT COUNT(*) FROM device_changes WHERE device_id=$1 AND source='watchcat' AND created_at >= NOW() - INTERVAL '24 hours'`, deviceID).Scan(&st.Restarts24h)
+	st.Restarts24h = a.deviceRestarts24h(ctx, deviceID)
 	st.Tripped = st.Restarts24h >= watchcatRestartBreakerLimit
 
 	configs, err := a.stateConfigs(ctx, []string{deviceID})

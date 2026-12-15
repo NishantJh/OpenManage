@@ -5,7 +5,9 @@ export const PHONE_QUERY = "(max-width: 760px)";
 
 // Tracks a CSS media query in React. The map uses it to switch to the phone layout.
 export function useMediaQuery(query: string) {
-  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  const [matches, setMatches] = useState(
+    () => typeof window !== "undefined" && window.matchMedia(query).matches,
+  );
   useEffect(() => {
     const mql = window.matchMedia(query);
     const update = () => setMatches(mql.matches);

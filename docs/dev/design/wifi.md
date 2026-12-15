@@ -63,7 +63,7 @@ The DFS gate `dfsUnlocked` is open. Regulatory design and India detail are in [d
 ### Schedules and smart-home preset (R10, R11)
 
 - On-times per network (`/api/wifi/schedules/{ssid}`), opt-in. Apply writes one tagged block into `/etc/crontabs/root` with BusyBox tools, so it runs without OpenManage. A timed pause adds one self-removing resume line. Cron commands must not contain `#`.
-- Smart-home preset (`/api/wifi/smart-home/preview` and `.../apply`): 2.4 GHz, `psk2`, PMF optional, `ieee80211r=0`, DTIM 3. It never writes `bss_transition` on basic wpad, because that breaks the radio. The password goes over SSH stdin and is shown once. The primary home SSID is refused.
+- Smart-home preset (`/api/wifi/smart-home/preview` and `.../apply`): 2.4 GHz, `ieee80211r=0`, DTIM 3. A new network is `psk2` with optional PMF; an existing network keeps its encryption and key (never downgraded, SAE keeps its PMF) and only options that differ are written. It never writes `bss_transition` on basic wpad, because that breaks the radio. Apply runs through the staged apply (`applyVLANOps`: baseline snapshot, 60 s rollback, fresh read-back, confirm) under the per-device AP lock, one access point at a time; the first one that does not confirm stops the run and the rest are "not attempted". Stopping the 5/6 GHz copy of an existing network needs the `disable_other_bands` opt-in. The new password is a secret op value, shown once. The primary home SSID is refused.
 - The advisor flags risky smart-home settings (`sae`, `ieee80211w=2`, `ieee80211r=1`, `legacy_rates=0`).
 
 ### Roaming advisor (R5)

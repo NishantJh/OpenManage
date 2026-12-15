@@ -201,7 +201,7 @@ const wireGuardBringUp = ` ; ubus call network reload >/dev/null 2>&1; sleep 2; 
 // opWireGuardInstall installs only wireguard-tools from the device's own feeds. The name is a
 // constant, never from the browser.
 var opWireGuardInstall = packageOperation("wireguard_install", "Install wireguard-tools",
-	`(opkg update >/dev/null 2>&1; opkg install `+wireGuardPackage+` 2>&1) || (apk update >/dev/null 2>&1; apk add `+wireGuardPackage+` 2>&1)`+wireGuardBringUp,
+	feedInstallScript(wireGuardPackage)+" && {"+strings.TrimPrefix(wireGuardBringUp, " ;")+" }",
 	packageInstallTTL)
 
 // installWireGuard serves POST /api/devices/{id}/wireguard/install. Installing a package is an

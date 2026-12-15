@@ -36,6 +36,8 @@ Administrators and operators only. It never runs by itself. Each use is in the a
 - Automatic channel updates run only while OpenManage is running.
 - Schedules and WPA3 options are set per network.
 - When you add an access point, OpenManage installs the full Wi-Fi build if there is room. The old build is saved and put back if something goes wrong.
+- The smart-home network changes one access point at a time and stops at the first one that does not confirm; that one is put back. An existing network keeps its security. Stopping its 5/6 GHz copy is a tick you choose.
+- Installing a package from the internet (SQM, WireGuard, UPnP and others) first checks free space and refuses if it would upgrade other packages. Then you see "update the firmware first".
 - Mesh and DFS have their own pages: [Mesh](mesh.md) and [DFS channels](dfs-channels.md).
 
 Design notes: ../dev/design/wifi.md

@@ -36,7 +36,7 @@ var opAPSpeedCheck = readOperation("ap_speed_check", "Check iperf3",
 // opAPSpeedInstall installs only the iperf3 package from the device's own feeds. The name is
 // a constant, never from the browser.
 var opAPSpeedInstall = packageOperation("ap_speed_install", "Install iperf3",
-	`(opkg update >/dev/null 2>&1; opkg install `+apSpeedPackage+` 2>&1) || (apk update >/dev/null 2>&1; apk add `+apSpeedPackage+` 2>&1)`,
+	feedInstallScript(apSpeedPackage),
 	packageInstallTTL)
 
 // The daemonised server takes both directions (up then down) and a background sleep+kill, bound to its PID, ends it after apSpeedServerTTL
@@ -339,6 +339,11 @@ func (a *app) installAPSpeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer apSpeedRelease(deviceID)
+	releaseOp, claimed := a.claimOpsOrReply(w, r, "ap_speed_install", deviceID)
+	if !claimed {
+		return
+	}
+	defer releaseOp()
 	ctx, cancel := context.WithTimeout(r.Context(), packageJobTimeout)
 	defer cancel()
 	session, err := openDeviceSession(ctx, target, packageInstallTTL)

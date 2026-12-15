@@ -18,13 +18,11 @@ type settingsPackageInstall struct {
 // The firewall decides the miniupnpd flavour: fw4 devices (OpenWrt 22.03 and later) use nftables,
 // older ones iptables. Both opkg and apk are tried, like the WireGuard install.
 const upnpInstallScript = `if [ -x /sbin/fw4 ]; then P=miniupnpd-nftables; else P=miniupnpd-iptables; fi; ` +
-	`(opkg update >/dev/null 2>&1; opkg install $P 2>&1) || (apk update >/dev/null 2>&1; apk add $P 2>&1)`
+	feedGuardFn + `om_guard "$P" || exit 3; om_add "$P"`
 
-const ddnsInstallScript = `(opkg update >/dev/null 2>&1; opkg install ddns-scripts ddns-scripts-services 2>&1) || ` +
-	`(apk update >/dev/null 2>&1; apk add ddns-scripts ddns-scripts-services 2>&1)`
+var ddnsInstallScript = feedInstallScript("ddns-scripts ddns-scripts-services")
 
-const mwan3InstallScript = `(opkg update >/dev/null 2>&1; opkg install mwan3 2>&1) || ` +
-	`(apk update >/dev/null 2>&1; apk add mwan3 2>&1)`
+var mwan3InstallScript = feedInstallScript("mwan3")
 
 var settingsPackageInstalls = map[string]settingsPackageInstall{
 	"upnp": {Page: "upnp", Label: "UPnP service (miniupnpd)", Package: "upnpd",
@@ -74,6 +72,11 @@ func (a *app) installSettingsPackage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm the install")
 		return
 	}
+	releaseOp, claimed := a.claimOpsOrReply(w, r, "settings_package", deviceID)
+	if !claimed {
+		return
+	}
+	defer releaseOp()
 	ctx, cancel := context.WithTimeout(r.Context(), packageJobTimeout)
 	defer cancel()
 	session, err := openDeviceSession(ctx, target, packageInstallTTL)
