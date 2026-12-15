@@ -4260,3 +4260,11 @@ details.table-card > .ui-table-wrap {
   margin-top: 8px;
   box-shadow: none;
 }
+
+.ih-short {
+  margin: 8px 0 12px;
+  font-size: 0.85rem;
+}
+.ih-ap-hint {
+  margin-top: 10px;
+}

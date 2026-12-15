@@ -95,7 +95,7 @@ func TestPlanWatchcatGuardsAndUndo(t *testing.T) {
 	cfg := cloneUCI(rCfg)
 	before := cloneUCI(cfg)
 	applyOpsForTest(cfg, plan.Ops)
-	if cfg["watchcat.om_watchcat.pinghosts"] != "9.9.9.9" || cfg["watchcat.om_watchcat.period"] != "20m" || cfg["watchcat.om_watchcat.mode"] != "ping_reboot" {
+	if cfg["watchcat.om_watchcat.pinghosts"] != "9.9.9.9 1.1.1.1" || cfg["watchcat.om_watchcat_wan.mode"] != "restart_iface" || cfg["watchcat.om_watchcat_wan.interface"] != "wan" || cfg["watchcat.om_watchcat_wan.period"] != "10m" || cfg["watchcat.om_watchcat.period"] != "20m" || cfg["watchcat.om_watchcat.mode"] != "ping_reboot" {
 		t.Fatalf("unexpected applied watchcat config: %#v", cfg)
 	}
 	offPlan, msg := planWatchcat(cfg, "router", true, 0, watchcatRequest{Enabled: false})
@@ -170,5 +170,35 @@ func TestNetworkSectionValuesSkipWireGuardPrivateKey(t *testing.T) {
 	}
 	if _, has := got["private_key"]; has {
 		t.Fatal("private key must not enter read-back values")
+	}
+}
+
+func TestWatchcatHostListDiverseAndDeduped(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"192.168.1.1": "192.168.1.1 1.1.1.1 9.9.9.9",
+		"1.1.1.1":     "1.1.1.1 9.9.9.9",
+		"9.9.9.9":     "9.9.9.9 1.1.1.1",
+	} {
+		if got := watchcatHostList(in); got != want {
+			t.Errorf("watchcatHostList(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestWatchcatAPKeepsSingleLocalHostAndNoIfaceSection(t *testing.T) {
+	t.Parallel()
+	apCfg, _ := parseUCIExport(watchcatAPCfg)
+	plan, msg := planWatchcat(apCfg, "access_point", true, 0, watchcatRequest{Enabled: true, PingHost: "192.168.1.1", PeriodMinutes: 30})
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	cfg := cloneUCI(apCfg)
+	applyOpsForTest(cfg, plan.Ops)
+	if cfg["watchcat.om_watchcat.pinghosts"] != "192.168.1.1" {
+		t.Fatalf("AP pinghosts = %q", cfg["watchcat.om_watchcat.pinghosts"])
+	}
+	if _, ok := cfg["watchcat."+watchcatIfaceSectionName]; ok {
+		t.Fatal("AP must not get a restart_iface section")
 	}
 }

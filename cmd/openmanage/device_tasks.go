@@ -763,6 +763,12 @@ func (a *app) changeDeviceCron(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, msg)
 			return
 		}
+		if in.Kind == "service" {
+			if msg := a.serviceDeviceRefusal(r.Context(), deviceID, in.Name, in.Action); msg != "" {
+				writeError(w, http.StatusConflict, msg)
+				return
+			}
+		}
 		command = cmd
 		if in.Kind == "custom" {
 			risks = startupRisks(cmd, false)

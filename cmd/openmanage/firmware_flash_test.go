@@ -347,3 +347,32 @@ func TestPostFlashWiFiCheck(t *testing.T) {
 		t.Fatalf("a wired device without Wi-Fi must warn, not fail: %+v", c)
 	}
 }
+
+func TestJudgePostFlashInternet(t *testing.T) {
+	t.Parallel()
+	one := 10.0
+	good := healthNet{WANIface: "wan", WANUp: true, Internet: netPing{Sent: true, AvgMs: &one},
+		DNS: []netDNSProbe{{Server: "127.0.0.1", Name: "openwrt.org", OK: true}}}
+	cases := []struct {
+		name   string
+		mod    func(h *healthNet)
+		status string
+		final  bool
+	}{
+		{"good", func(h *healthNet) {}, "ok", true},
+		{"no wan configured", func(h *healthNet) { h.WANIface = "" }, "ok", true},
+		{"wan down", func(h *healthNet) { h.WANUp = false }, "failed", false},
+		{"no ping", func(h *healthNet) { h.Internet.LossPct = 100 }, "failed", false},
+		{"no ping sent", func(h *healthNet) { h.Internet.Sent = false }, "failed", false},
+		{"dns broken", func(h *healthNet) { h.DNS[0].OK = false }, "failed", false},
+	}
+	for _, c := range cases {
+		h := good
+		h.DNS = append([]netDNSProbe(nil), good.DNS...)
+		c.mod(&h)
+		got, final := judgePostFlashInternet(h)
+		if got.Status != c.status || final != c.final {
+			t.Errorf("%s: got (%s,%v), want (%s,%v)", c.name, got.Status, final, c.status, c.final)
+		}
+	}
+}

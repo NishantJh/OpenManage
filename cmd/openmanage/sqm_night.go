@@ -42,7 +42,7 @@ const (
 	// Loaded latency at most this far above idle counts as good (bufferbloat grade A/B).
 	sqmNightGoodBloatMs = 15
 	// A WAN that moves more than this many bytes per second is busy.
-	sqmNightIdleBytesPerSec = 50_000
+	sqmBusyFloorBytesPerSec = 250_000
 	sqmNightSuggestionAge   = 24 * time.Hour
 	// The speed test pulls 64 MiB; at least this much must arrive on the device's WAN port.
 	sqmNightMinPathBytes = 8 << 20
@@ -198,7 +198,7 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 	}
 	if base.DownMbps <= 0 {
 		note := "The speed test did not finish while smart queue was paused."
-		if errors.Is(lastErr, errSQMNightPath) || errors.Is(lastErr, errSQMNightUnverified) {
+		if errors.Is(lastErr, errSQMNightPath) || errors.Is(lastErr, errSQMNightBusyLine) || errors.Is(lastErr, errSQMNightUnverified) {
 			note = upperFirst(lastErr.Error()) + "."
 		} else if lastErr != nil {
 			note = "The speed test did not finish while smart queue was paused (" + lastErr.Error() + ")."
@@ -336,9 +336,48 @@ func plainBatchDetail(status, detail string) string {
 	return detail
 }
 
+var errSQMNightBusyLine = errors.New("the internet line is busy: other devices are using it, so the speed test would read low and lag them")
+
+// sqmBusyLimit is the received rate above which the line counts as busy: 2 Mbit/s (a few
+// cameras or IoT devices must not stop every run) or 3% of the best known line speed,
+// whichever is more. A fast line tolerates more background use than a slow one.
+func (a *app) sqmBusyLimit(ctx context.Context, deviceID string) float64 {
+	limit := float64(sqmBusyFloorBytesPerSec)
+	if hist, err := a.loadSpeedHistory(ctx, deviceID); err == nil {
+		if k := bestMeasuredKbps(hist, nil); k > 0 {
+			if v := float64(k) * 1000 / 8 * 0.03; v > limit {
+				limit = v
+			}
+		}
+	}
+	return limit
+}
+
+// sqmBusySample is how long the line is watched before a test.
+const sqmBusySample = 3 * time.Second
+
+// wanRate is the received bytes per second on the WAN port over sqmBusySample. ok is false
+// when the counter cannot be read, so the caller decides whether to go on.
+func (a *app) wanRate(ctx context.Context, deviceID string) (rate float64, ok bool) {
+	iface, before, err := a.nightWANCounter(ctx, deviceID)
+	if err != nil {
+		return 0, false
+	}
+	nightPause(ctx, sqmBusySample)
+	after, err := a.ifaceRxBytes(ctx, deviceID, iface)
+	if err != nil || after < before {
+		return 0, false
+	}
+	return float64(after-before) / sqmBusySample.Seconds(), true
+}
+
 func (o deviceNightOps) Measure(ctx context.Context, unshaped bool) (speedTestResult, error) {
 	mctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
+	// A test while other devices use the line reads low and lags them: stop the run.
+	if rate, ok := o.a.wanRate(ctx, o.deviceID); ok && rate > o.a.sqmBusyLimit(ctx, o.deviceID) {
+		return speedTestResult{}, errSQMNightBusyLine
+	}
 	// The test only means something when its traffic crosses this device's WAN port.
 	// Fail closed: a counter that cannot be read or an interface that does not exist is
 	// not proof, and a wrong path would set rates from another line's speed.
@@ -529,7 +568,7 @@ func (a *app) nightWANIdle(ctx context.Context, deviceID string) bool {
 		return false
 	}
 	perSec := float64(p2.Stats.SentBytes-p1.Stats.SentBytes) / sqmNightIdleWait.Seconds()
-	return perSec < sqmNightIdleBytesPerSec
+	return perSec < a.sqmBusyLimit(ctx, deviceID)
 }
 
 // recoverOrphanNightRuns puts the old values back for runs the app lost (restart mid-run).

@@ -339,6 +339,11 @@ func (a *app) installAPSpeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer apSpeedRelease(deviceID)
+	releaseOp, claimed := a.claimOpsOrReply(w, r, "ap_speed_install", deviceID)
+	if !claimed {
+		return
+	}
+	defer releaseOp()
 	ctx, cancel := context.WithTimeout(r.Context(), packageJobTimeout)
 	defer cancel()
 	session, err := openDeviceSession(ctx, target, packageInstallTTL)

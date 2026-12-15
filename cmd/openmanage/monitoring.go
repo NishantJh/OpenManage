@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -501,14 +502,20 @@ func monitoringWorkerCount(batchSize int) int {
 
 func (a *app) runPersistentCheck(parent context.Context, deviceID string) {
 	started := time.Now().UTC()
-	ctx, cancel := context.WithTimeout(parent, monitorCheckTimeout+3*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 2*monitorCheckTimeout+monitorRetryDelay+3*time.Second)
 	defer cancel()
 
-	var prevStatus, devName string
-	_ = a.db.QueryRow(ctx, `SELECT status, name FROM devices WHERE id=$1`, deviceID).Scan(&prevStatus, &devName)
+	var devName string
+	_ = a.db.QueryRow(ctx, `SELECT name FROM devices WHERE id=$1`, deviceID).Scan(&devName)
 	status, reason, inv, cfg := a.monitorDevice(ctx, deviceID)
 	finished := time.Now().UTC()
 	duration := finished.Sub(started).Milliseconds()
+	// A device that is busy with a flash, restore, package swap or watchcat change is expected
+	// to drop. Mark that check as held so alerts ignore it (audit M5).
+	held := monitorStatusBad(status) && a.scheduledJobBusy(ctx, deviceID)
+	if held {
+		reason = monitorHeldPrefix + reason
+	}
 
 	tx, err := a.db.Begin(ctx)
 	if err != nil {
@@ -547,8 +554,8 @@ func (a *app) runPersistentCheck(parent context.Context, deviceID string) {
 		stored := a.ingestOutsideChange(ctx, deviceID, cfg)
 		a.storeConfigCheckState(ctx, deviceID, cfg, stored)
 	}
-	if status != "error" {
-		a.alertDeviceStatus(ctx, deviceID, devName, prevStatus, status)
+	if status != "error" && !held {
+		a.alertMonitoredStatus(ctx, deviceID, devName, status)
 	}
 }
 
@@ -572,10 +579,22 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 		return "error", "could not load device credentials", deviceInventory{}, configCheck{}
 	}
 
-	session, err := openDeviceSession(ctx, target, monitorCheckTimeout)
+	session, err := openPooledDeviceSession(ctx, target, monitorCheckTimeout)
 	var dialErr *sshDialError
 	if errors.As(err, &dialErr) {
-		return "offline", "SSH port unreachable", deviceInventory{}, configCheck{}
+		// One dropped connection is not an outage: look again before saying so, and tell a
+		// dead device from a broken SSH service by trying the web interface ports.
+		select {
+		case <-ctx.Done():
+		case <-time.After(monitorRetryDelay):
+			session, err = openDeviceSession(ctx, target, monitorCheckTimeout)
+		}
+		if errors.As(err, &dialErr) {
+			if monitorWebAnswers(ctx, target.Address) {
+				return "degraded", "SSH unreachable but the web interface answers", deviceInventory{}, configCheck{}
+			}
+			return "offline", "SSH port unreachable", deviceInventory{}, configCheck{}
+		}
 	}
 	if err != nil {
 		// Do not label authentication or host-key verification failures as device outages.
@@ -618,4 +637,81 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 	}
 	a.ledStatusTick(ctx, session, deviceID, "online", inv.Layout)
 	return "online", "SSH and read-only health checks passed", inv, cfg
+}
+
+const (
+	monitorHeldPrefix = "held: "
+	monitorRetryDelay = 4 * time.Second
+	// monitorAlertMisses is how many checks in a row must be bad before an alert goes out.
+	monitorAlertMisses = 2
+)
+
+func monitorStatusBad(s string) bool { return s == "offline" || s == "degraded" }
+
+// monitorWebAnswers says whether the device still answers on the LuCI ports. It separates a
+// device that is down from one whose SSH service stopped.
+func monitorWebAnswers(ctx context.Context, address string) bool {
+	host := address
+	if h, _, err := net.SplitHostPort(address); err == nil {
+		host = h
+	}
+	for _, port := range []string{"80", "443"} {
+		dctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		c, err := (&net.Dialer{}).DialContext(dctx, "tcp", net.JoinHostPort(host, port))
+		cancel()
+		if err == nil {
+			_ = c.Close()
+			return true
+		}
+	}
+	return false
+}
+
+// alertMonitoredStatus alerts from the stored checks, not from one reading. Down: the latest
+// two counted checks are bad and the one before was not. Recovered: the latest check is good
+// and the two before were bad, so a recovery never follows a blip that sent no alert. Checks
+// taken during planned work are marked held and left out.
+func (a *app) alertMonitoredStatus(ctx context.Context, deviceID, name, status string) {
+	qctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	rows, err := a.db.Query(qctx, `SELECT status FROM monitoring_checks
+		WHERE device_id=$1 AND status <> 'error' AND reason NOT LIKE $2
+		ORDER BY finished_at DESC, id DESC LIMIT 3`, deviceID, monitorHeldPrefix+"%")
+	if err != nil {
+		cancel()
+		return
+	}
+	var hist []string
+	for rows.Next() {
+		var s string
+		if rows.Scan(&s) == nil {
+			hist = append(hist, s)
+		}
+	}
+	rows.Close()
+	cancel()
+	prev, ok := monitorAlertDecision(hist)
+	if !ok {
+		return
+	}
+	a.alertDeviceStatus(ctx, deviceID, name, prev, hist[0])
+}
+
+// monitorAlertDecision returns the status to report as "was" and whether an alert is due.
+// hist is newest first, at most 3 entries.
+func monitorAlertDecision(hist []string) (string, bool) {
+	if len(hist) == 0 {
+		return "", false
+	}
+	bad := func(i int) bool { return i < len(hist) && monitorStatusBad(hist[i]) }
+	switch {
+	case bad(0) && bad(1) && !bad(2) && len(hist) >= monitorAlertMisses:
+		prev := "online"
+		if len(hist) > 2 {
+			prev = hist[2]
+		}
+		return prev, true
+	case !bad(0) && bad(1) && bad(2):
+		return hist[1], true
+	}
+	return "", false
 }

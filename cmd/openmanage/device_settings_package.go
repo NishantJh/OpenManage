@@ -72,6 +72,11 @@ func (a *app) installSettingsPackage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm the install")
 		return
 	}
+	releaseOp, claimed := a.claimOpsOrReply(w, r, "settings_package", deviceID)
+	if !claimed {
+		return
+	}
+	defer releaseOp()
 	ctx, cancel := context.WithTimeout(r.Context(), packageJobTimeout)
 	defer cancel()
 	session, err := openDeviceSession(ctx, target, packageInstallTTL)

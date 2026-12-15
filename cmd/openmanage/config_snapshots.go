@@ -153,7 +153,7 @@ func (a *app) captureSnapshotAs(ctx context.Context, source, deviceID, userID st
 		status, msg := targetError(err)
 		return out, &captureFailure{status: status, msg: msg}
 	}
-	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
+	session, err := openPooledDeviceSession(ctx, target, healthCheckTimeout)
 	if err != nil {
 		return out, &captureFailure{http.StatusBadGateway, "could not open a verified SSH session to the device", "ssh_failed"}
 	}

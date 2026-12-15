@@ -1,0 +1,1 @@
+Before (main) | after (this PR): Maintenance card, factory reset open, demo build, 1440 + 390, light + dark. Card has no mockup. New: second warning, "I am at the device" tick. Simple and Expert show the same card.

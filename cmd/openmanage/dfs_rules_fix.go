@@ -372,6 +372,11 @@ func (a *app) deviceDFSRulesApply(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm")
 		return
 	}
+	releaseOp, claimed := a.claimOpsOrReply(w, r, "dfs_rules", deviceID)
+	if !claimed {
+		return
+	}
+	defer releaseOp()
 	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "could not connect to the device over SSH")

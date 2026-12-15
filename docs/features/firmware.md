@@ -23,7 +23,8 @@ Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its
 - Official builds come from an external build server. Turn it on in a device's **Firmware** tab first. In Expert mode, the same card has a **Build server address** field for a self-hosted server. Until then, the package lists come from the device's own image copy.
 - OpenManage cannot recover a device that has been bricked. Keep a recovery method for your hardware, such as a serial console or your router's recovery mode, before you upgrade.
 - If the device has too little free memory, the plan says how much is free and how much the flash needs, and suggests a reboot or stopping optional services.
-- A same-release reinstall can rename a library (`libgcc1` to `libgcc`, `jansson4` to `jansson`). The plan and the after-flash check treat that as a rename, not a lost package, and a version bump alone is not a change.
+- After a router flash, OpenManage tests the internet: the connection must be up, a public address must answer a ping and a name must resolve (it waits up to 3 minutes). A failed test marks the upgrade "needs attention" and stops a rollout. Access points skip it.
+- A same-release reinstall- A same-release reinstall can rename a library (`libgcc1` to `libgcc`, `jansson4` to `jansson`). The plan and the after-flash check treat that as a rename, not a lost package, and a version bump alone is not a change.
 
 Design notes: ../dev/design/firmware.md
 - The release list on **Updates** puts the installed release first, then final releases, release candidates and snapshots, each named. Choosing the same release, an older one or a non-final one shows a warning.

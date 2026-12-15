@@ -656,7 +656,7 @@ func (a *app) runNetworkCheck(ctx context.Context, source, deviceID string) (*he
 	if err != nil {
 		return nil, err
 	}
-	session, err := openDeviceSession(ctx, target, netCheckTimeout)
+	session, err := openPooledDeviceSession(ctx, target, netCheckTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -673,6 +673,13 @@ func (a *app) runNetworkCheck(ctx context.Context, source, deviceID string) (*he
 	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	a.ingestNetHealth(sctx, source, deviceID, h, next)
+	if h.Reboots24h >= watchcatRestartBreakerLimit {
+		go func(n int) {
+			bctx, bcancel := context.WithTimeout(context.Background(), 3*time.Minute)
+			defer bcancel()
+			a.watchcatBreaker(bctx, deviceID, n)
+		}(h.Reboots24h)
+	}
 	return &h, nil
 }
 

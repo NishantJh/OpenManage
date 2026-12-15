@@ -10257,6 +10257,8 @@ function demoInternetHealth(path: string) {
         hi: down ? null : ms + 3 + Math.abs(wobble) + (slow ? 20 : 0),
       };
     });
+  if (demoHas("ap_only"))
+    return { enabled: true, device: null, series: [], speed: [], outages: [] };
   const t0 = end - Math.floor(span / 2);
   const speed = [
     { t: end - 86400 * 4, down_mbps: 462, up_mbps: 91, idle_ms: 12, loaded_ms: 22, shaped: false },
@@ -10280,7 +10282,7 @@ function demoInternetHealth(path: string) {
     ],
     summary: {
       uptime_pct: 99.65,
-      measured_s: span,
+      measured_s: demoHas("ih-short") ? Math.floor(span * 0.3) : span,
       loss_pct: 0.5,
       median_ms: 16.4,
       p95_ms: 27,

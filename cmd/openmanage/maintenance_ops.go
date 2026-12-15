@@ -145,8 +145,9 @@ type maintenanceRequest struct {
 	Op                string `json:"op"`
 	ConfirmDisruptive bool   `json:"confirm_disruptive"`
 	ConfirmName       string `json:"confirm_name"`
-	ConfirmErase      bool   `json:"confirm_erase"`  // factory reset only: the user accepted that the device is wiped
-	AdminPassword     string `json:"admin_password"` // reboot and factory reset: re-check: re-check of the signed-in user's password
+	ConfirmPhysical   bool   `json:"confirm_physical"` // factory reset only: the user is at the device with its LAN cable unplugged
+	ConfirmErase      bool   `json:"confirm_erase"`    // factory reset only: the user accepted that the device is wiped
+	AdminPassword     string `json:"admin_password"`   // reboot and factory reset: re-check: re-check of the signed-in user's password
 }
 
 // checkMaintenanceRequest says why a request must be refused before touching the device.
@@ -159,6 +160,10 @@ func checkMaintenanceRequest(m maintenanceOp, role, deviceName string, in mainte
 	}
 	if m.Erases && !in.ConfirmErase {
 		return http.StatusBadRequest, "tick the box to confirm that the device is erased and leaves OpenManage"
+	}
+	if m.Erases && !in.ConfirmPhysical {
+		return http.StatusBadRequest, "a reset device starts as 192.168.1.1 with its own DHCP server, which breaks a home LAN; " +
+			"reset it only when you are at the device with its LAN cable unplugged, and tick the box to confirm"
 	}
 	if m.NeedsName && in.ConfirmName != deviceName {
 		return http.StatusBadRequest, "type the device name to confirm"
@@ -227,6 +232,11 @@ func (a *app) runMaintenanceOp(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
+	releaseOp, claimed := a.claimOpsOrReply(w, r, "maintenance", deviceID)
+	if !claimed {
+		return
+	}
+	defer releaseOp()
 	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
 	if err != nil {
 		var dialErr *sshDialError
@@ -261,9 +271,15 @@ func (a *app) runMaintenanceOp(w http.ResponseWriter, r *http.Request) {
 		// The audit log says whether a restorable backup existed when the device was wiped.
 		var backups int
 		startNote = "no_backup_on_file"
-		if err := a.db.QueryRow(ctx, `SELECT count(*) FROM device_backups WHERE device_id=$1`, deviceID).Scan(&backups); err == nil && backups > 0 {
-			startNote = "backup_on_file"
+		if err := a.db.QueryRow(ctx, `SELECT count(*) FROM device_backups WHERE device_id=$1 AND last_verified_at > NOW() - INTERVAL '24 hours'`, deviceID).Scan(&backups); err != nil {
+			writeError(w, http.StatusInternalServerError, "could not check for a recent backup; nothing was run")
+			return
 		}
+		if backups == 0 {
+			writeError(w, http.StatusConflict, "no backup from the last 24 hours; use Back up first, then reset")
+			return
+		}
+		startNote = "backup_on_file"
 	}
 	if !a.recordMaintenance(ctx, user.ID, deviceID, target.Name, m.Name, "started", startNote) {
 		writeError(w, http.StatusInternalServerError, "could not record the action in the audit log; nothing was run")
