@@ -329,6 +329,7 @@ func usteerSetupOperation(vals map[string]string) operation {
 		fmt.Fprintf(&uciCmds, "uci set usteer.@usteer[0].%s=%s\n", k, vals[k])
 	}
 	cmd := "sh -c '\n" +
+		feedGuardFnQuoted() + "\n" +
 		"if ! uci -q show wireless 2>/dev/null | grep -q \"=wifi-device\" && ! ls /sys/class/ieee80211/* >/dev/null 2>&1; then\n" +
 		"  echo no_wifi_radios=1\n" +
 		"  exit 0\n" +
@@ -340,7 +341,7 @@ func usteerSetupOperation(vals map[string]string) operation {
 		"  [ -f /etc/init.d/umdns ] || apk info -e umdns >/dev/null 2>&1 || need=\"$need umdns\"\n" +
 		"  if [ -n \"$need\" ]; then\n" +
 		"    apk update >/dev/null 2>&1 || echo \"INSTALL_ERR:update\"\n" +
-		"    for p in $need; do apk add \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; done\n" +
+		"    if om_guard $need 2>/dev/null; then for p in $need; do apk add \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; done; else echo \"INSTALL_ERR:guard\"; fi\n" +
 		"  fi\n" +
 		"elif command -v opkg >/dev/null 2>&1; then\n" +
 		"  [ -f /etc/init.d/usteer ] || opkg status usteer 2>/dev/null | grep -q \"Status: install\" || need=\"$need usteer\"\n" +
@@ -348,7 +349,7 @@ func usteerSetupOperation(vals map[string]string) operation {
 		"  [ -f /etc/init.d/umdns ] || opkg status umdns 2>/dev/null | grep -q \"Status: install\" || need=\"$need umdns\"\n" +
 		"  if [ -n \"$need\" ]; then\n" +
 		"    opkg update >/dev/null 2>&1 || echo \"INSTALL_ERR:update\"\n" +
-		"    for p in $need; do opkg install \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; done\n" +
+		"    if om_guard $need 2>/dev/null; then for p in $need; do opkg install \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; done; else echo \"INSTALL_ERR:guard\"; fi\n" +
 		"  fi\n" +
 		"fi\n" +
 		"cfg_ok=0\n" +
@@ -511,6 +512,8 @@ var opNrsyncdInstall = operation{
 		"got=$(sha256sum " + nrsyncdStageTarPath + " 2>/dev/null | awk '\\''{print $1}'\\'')\n" +
 		"[ \"$got\" = \"" + nrsyncdPinnedSHA256 + "\" ] || { echo \"sha256 mismatch\"; exit 1; }\n" +
 		"tar xzf " + nrsyncdStageTarPath + " -C " + nrsyncdStageDir + " || exit 1\n" +
+		feedGuardFnQuoted() + "\n" +
+		"om_guard umdns 2>/dev/null || { echo \"OM_GUARD: not enough space or an upgrade would be needed; nothing installed\"; exit 1; }\n" +
 		"sh " + nrsyncdStageDir + "/nrsyncd-" + nrsyncdVersion + "/scripts/install.sh --deps-auto-yes --no-start --add-sysupgrade </dev/null 2>&1\n" +
 		"'",
 }

@@ -14,7 +14,7 @@ import (
 const vlan2AvahiPackage = "avahi-nodbus-daemon"
 
 var opVLAN2AvahiInstall = packageOperation("vlan2_avahi_install", "Install avahi-nodbus-daemon",
-	`(opkg update >/dev/null 2>&1; opkg install `+vlan2AvahiPackage+` 2>&1) || (apk update >/dev/null 2>&1; apk add `+vlan2AvahiPackage+` 2>&1)`,
+	feedInstallScript(vlan2AvahiPackage),
 	packageInstallTTL)
 
 // installVLAN2Avahi serves POST /api/network/vlan2/mdns/install-avahi. The administrator

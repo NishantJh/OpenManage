@@ -1385,7 +1385,7 @@ func (a *app) applySQM(w http.ResponseWriter, r *http.Request) {
 // opInstallSQMPackages installs only the two official SQM packages. The package names are
 // constants, never from the browser.
 var opInstallSQMPackages = packageOperation("sqm_packages", "Install SQM packages",
-	`(opkg update >/dev/null 2>&1; opkg install sqm-scripts kmod-sched-cake 2>&1) || (apk update >/dev/null 2>&1; apk add sqm-scripts kmod-sched-cake 2>&1)`,
+	feedInstallScript("sqm-scripts kmod-sched-cake"),
 	packageInstallTTL)
 
 func (a *app) installSQMPackages(ctx context.Context, deviceID, userID string) (int, string) {

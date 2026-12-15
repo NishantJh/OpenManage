@@ -87,10 +87,53 @@ func TestPlanSmartHomePresetAndOperations(t *testing.T) {
 		t.Fatalf("apply_existing plan = (%+v, %q)", updPlan, msg)
 	}
 
-	// Passphrase and SSID must travel via stdin, never in op.command.
-	op := smartHomeCreateOperation("radio0", "lan")
-	if !strings.Contains(op.command, "IFS= read -r key") || !strings.Contains(op.command, "dtim_period=3") || !strings.Contains(op.command, "ieee80211w=1") {
-		t.Fatalf("unexpected smart-home create operation: %s", op.command)
+	// The passphrase is a secret placeholder, never a literal in the stored operations.
+	ops := smartHomeCreateOps(devs[0].Cfg, "radio0", "lan", "NewIoT")
+	var sawKey, sawAdd bool
+	for _, op := range ops {
+		if op.Kind == "add_section" {
+			sawAdd = true
+		}
+		if op.Option == "key" {
+			sawKey = op.Secret
+		}
+	}
+	if !sawAdd || !sawKey {
+		t.Fatalf("create ops must add a section and carry the key as a secret: %+v", ops)
+	}
+}
+
+// An existing network never loses security: encryption is untouched, SAE keeps its PMF, and
+// the other bands are only disabled with the explicit opt-in.
+func TestSmartHomeUpdateNeverDowngrades(t *testing.T) {
+	t.Parallel()
+	cfg := uciConfig{
+		"wireless.a": "wifi-iface", "wireless.a.encryption": "sae-mixed", "wireless.a.ieee80211w": "2", "wireless.a.key": "k",
+		"wireless.b": "wifi-iface", "wireless.b.encryption": "psk2", "wireless.b.bss_transition": "1",
+	}
+	ops := smartHomeUpdateOps(cfg, []string{"a", "b"}, []string{"c"}, false)
+	for _, op := range ops {
+		if op.Option == "encryption" || op.Option == "key" {
+			t.Fatalf("update must not write %s: %+v", op.Option, op)
+		}
+		if op.Section == "a" && op.Option == "ieee80211w" {
+			t.Fatalf("SAE section PMF must be untouched: %+v", op)
+		}
+		if op.Section == "c" {
+			t.Fatalf("other bands must stay without opt-in: %+v", op)
+		}
+		if op.Option == "bss_transition" && op.Kind != "delete_option" {
+			t.Fatalf("bss_transition must only be removed: %+v", op)
+		}
+	}
+	cfg["wireless.c"], cfg["wireless.c.disabled"] = "wifi-iface", "0"
+	withOpt := smartHomeUpdateOps(cfg, []string{"a"}, []string{"c"}, true)
+	found := false
+	for _, op := range withOpt {
+		found = found || (op.Section == "c" && op.Option == "disabled" && op.Value == "1")
+	}
+	if !found {
+		t.Fatalf("opt-in must disable the other band: %+v", withOpt)
 	}
 }
 
@@ -110,15 +153,25 @@ func TestSmartHomeRBACAndAck(t *testing.T) {
 }
 
 // wpad-basic and -mini reject the bss_transition key and then fail to start the whole radio
-// (lab item 5), so no smart-home command may write it.
-func TestSmartHomeCommandsNeverWriteBssTransition(t *testing.T) {
+// (lab item 5), so no smart-home operation may write it.
+func TestSmartHomeOpsNeverWriteBssTransition(t *testing.T) {
 	t.Parallel()
-	for name, cmd := range map[string]string{
-		"create": smartHomeCreateOperation("radio0", "lan").command,
-		"update": smartHomeUpdateOperation([]string{"om_test"}, nil).command,
-	} {
-		if strings.Contains(cmd, "bss_transition=") {
-			t.Errorf("%s writes bss_transition: %s", name, cmd)
+	cfg := uciConfig{"wireless.om_test": "wifi-iface", "wireless.om_test.bss_transition": "1"}
+	all := append(smartHomeCreateOps(cfg, "radio0", "lan", "X"), smartHomeUpdateOps(cfg, []string{"om_test"}, nil, false)...)
+	for _, op := range all {
+		if op.Option == "bss_transition" && op.Kind == "set_option" {
+			t.Errorf("writes bss_transition: %+v", op)
 		}
+	}
+}
+
+func TestSmartHomeDoneSummary(t *testing.T) {
+	t.Parallel()
+	dp := smartHomeDevicePlan{Summary: "Keep it. Optional: stop the 5/6 GHz copy (x).", Disable5G: []string{"x"}}
+	if got := smartHomeDoneSummary(dp, true); strings.Contains(got, "Optional") || !strings.Contains(got, "Stopped") {
+		t.Fatal(got)
+	}
+	if got := smartHomeDoneSummary(dp, false); strings.Contains(got, "Optional") || !strings.Contains(got, "left as it is") {
+		t.Fatal(got)
 	}
 }

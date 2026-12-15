@@ -348,6 +348,9 @@ func (s *deviceSession) executeRaw(op operation, stdin []byte) ([]byte, operatio
 		return finish("error", "device output exceeded the allowed limit")
 	default:
 		result.Stderr = strings.TrimSpace(stderr.buf.String())
+		if msg := feedGuardError(result.Stderr); msg != "" {
+			return finish("error", msg)
+		}
 		return finish("error", "command failed or is unsupported by this firmware")
 	}
 }
