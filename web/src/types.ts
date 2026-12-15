@@ -203,6 +203,7 @@ export type MonitoringSettings = {
   digest_enabled?: boolean;
   digest_weekday?: number;
   digest_hour?: number;
+  digest_tz?: string;
   site_history_enabled?: boolean;
   digest_last_sent_at?: string | null;
   server_time?: string;

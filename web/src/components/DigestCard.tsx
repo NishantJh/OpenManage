@@ -4,6 +4,7 @@ import { apiJSON } from "../api";
 import type { MonitoringSettings } from "../types";
 import { Callout, Card, Field, Select, StatusPill, Toggle } from "./ui";
 import SettingsLink from "./SettingsLink";
+import { browserZone } from "./sqm/SqmNightPanel";
 
 const weekdays = [
   { value: "1", label: "Monday" },
@@ -47,6 +48,7 @@ export default function DigestCard({
           digest_enabled: next.enabled ?? settings.digest_enabled ?? false,
           digest_weekday: next.weekday ?? settings.digest_weekday ?? 1,
           digest_hour: next.hour ?? settings.digest_hour ?? 9,
+          digest_tz: browserZone(),
         },
         "Could not save the weekly digest",
       );
@@ -80,7 +82,7 @@ export default function DigestCard({
               options={weekdays}
             />
           </Field>
-          <Field label="Hour (server time)">
+          <Field label="Hour (your time zone)">
             <Select
               ariaLabel="Digest hour"
               value={String(settings.digest_hour ?? 9)}
@@ -100,8 +102,8 @@ export default function DigestCard({
       )}
       {settings && (
         <small className="muted">
-          Server time now: {settings.server_time || "unknown"}. The digest uses this clock, not the
-          browser's.
+          Day and hour use your time zone ({settings.digest_tz || browserZone()}), saved with this
+          schedule. Server time now: {settings.server_time || "unknown"}.
         </small>
       )}
       {settings && !settings.alert_destination_id && (

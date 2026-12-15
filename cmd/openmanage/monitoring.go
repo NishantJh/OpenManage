@@ -57,7 +57,9 @@ type monitoringSettings struct {
 	DigestWeekday    int        `json:"digest_weekday"`
 	DigestHour       int        `json:"digest_hour"`
 	DigestLastSentAt *time.Time `json:"digest_last_sent_at,omitempty"`
-	ServerTime       string     `json:"server_time,omitempty"`
+	// DigestTZ is the IANA zone the digest day and hour use; empty = server clock.
+	DigestTZ   string `json:"digest_tz"`
+	ServerTime string `json:"server_time,omitempty"`
 }
 
 const monitoringSettingsColumns = `enabled, interval_seconds, snapshots_enabled, snapshot_interval_seconds,
@@ -90,6 +92,7 @@ func (a *app) getMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	settings.ServerTime = digestServerTime(time.Now())
+	_ = a.db.QueryRow(r.Context(), `SELECT digest_tz FROM monitoring_settings WHERE id=TRUE`).Scan(&settings.DigestTZ)
 	writeJSON(w, http.StatusOK, settings)
 }
 
@@ -99,21 +102,22 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	// The snapshot fields are optional so older clients keep the current values.
 	var in struct {
-		Enabled                   bool  `json:"enabled"`
-		IntervalSeconds           int   `json:"interval_seconds"`
-		SnapshotsEnabled          *bool `json:"snapshots_enabled"`
-		SnapshotIntervalSeconds   *int  `json:"snapshot_interval_seconds"`
-		ClientTrackingEnabled     *bool `json:"client_tracking_enabled"`
-		ClientPollIntervalSeconds *int  `json:"client_poll_interval_seconds"`
-		BackupsEnabled            *bool `json:"backups_enabled"`
-		BackupIntervalSeconds     *int  `json:"backup_interval_seconds"`
-		BackupRetention           *int  `json:"backup_retention"`
-		RoamHistoryDays           *int  `json:"roam_history_days"`
-		UsageTrackingEnabled      *bool `json:"usage_tracking_enabled"`
-		SiteHistoryEnabled        *bool `json:"site_history_enabled"`
-		DigestEnabled             *bool `json:"digest_enabled"`
-		DigestWeekday             *int  `json:"digest_weekday"`
-		DigestHour                *int  `json:"digest_hour"`
+		Enabled                   bool    `json:"enabled"`
+		IntervalSeconds           int     `json:"interval_seconds"`
+		SnapshotsEnabled          *bool   `json:"snapshots_enabled"`
+		SnapshotIntervalSeconds   *int    `json:"snapshot_interval_seconds"`
+		ClientTrackingEnabled     *bool   `json:"client_tracking_enabled"`
+		ClientPollIntervalSeconds *int    `json:"client_poll_interval_seconds"`
+		BackupsEnabled            *bool   `json:"backups_enabled"`
+		BackupIntervalSeconds     *int    `json:"backup_interval_seconds"`
+		BackupRetention           *int    `json:"backup_retention"`
+		RoamHistoryDays           *int    `json:"roam_history_days"`
+		UsageTrackingEnabled      *bool   `json:"usage_tracking_enabled"`
+		SiteHistoryEnabled        *bool   `json:"site_history_enabled"`
+		DigestEnabled             *bool   `json:"digest_enabled"`
+		DigestWeekday             *int    `json:"digest_weekday"`
+		DigestHour                *int    `json:"digest_hour"`
+		DigestTZ                  *string `json:"digest_tz"`
 		// AlertDestinationID: absent keeps the value, "" turns alerts off.
 		AlertDestinationID *string `json:"alert_destination_id"`
 	}
@@ -153,6 +157,10 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid alert destination")
 		return
 	}
+	if in.DigestTZ != nil && *in.DigestTZ != "" && !validNightZone(*in.DigestTZ) {
+		writeError(w, http.StatusBadRequest, "unknown time zone for the digest")
+		return
+	}
 	if in.DigestWeekday != nil && (*in.DigestWeekday < 1 || *in.DigestWeekday > 7) {
 		writeError(w, http.StatusBadRequest, "digest weekday must be between 1 (Monday) and 7 (Sunday)")
 		return
@@ -187,6 +195,12 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 		RETURNING `+monitoringSettingsColumns, in.Enabled, in.IntervalSeconds, in.SnapshotsEnabled, in.SnapshotIntervalSeconds,
 		in.ClientTrackingEnabled, in.ClientPollIntervalSeconds, in.BackupsEnabled, in.BackupIntervalSeconds, in.BackupRetention, in.RoamHistoryDays, in.AlertDestinationID, in.UsageTrackingEnabled,
 		in.DigestEnabled, in.DigestWeekday, in.DigestHour, in.SiteHistoryEnabled), &settings)
+	if err == nil && in.DigestTZ != nil {
+		_, err = tx.Exec(r.Context(), `UPDATE monitoring_settings SET digest_tz=$1 WHERE id=TRUE`, *in.DigestTZ)
+	}
+	if err == nil {
+		err = tx.QueryRow(r.Context(), `SELECT digest_tz FROM monitoring_settings WHERE id=TRUE`).Scan(&settings.DigestTZ)
+	}
 	if err == nil {
 		err = insertAuditEvent(r.Context(), tx, user.ID, "monitoring.settings.update", "monitoring", "settings",
 			map[string]any{"enabled": settings.Enabled, "interval_seconds": settings.IntervalSeconds,
@@ -195,7 +209,7 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 				"roam_history_days": settings.RoamHistoryDays, "backups_enabled": settings.BackupsEnabled, "backup_interval_seconds": settings.BackupIntervalSeconds,
 				"backup_retention": settings.BackupRetention, "alerts_enabled": settings.AlertDestinationID != nil,
 				"usage_tracking_enabled": settings.UsageTrackingEnabled,
-				"digest_enabled":         settings.DigestEnabled, "digest_weekday": settings.DigestWeekday, "digest_hour": settings.DigestHour})
+				"digest_enabled":         settings.DigestEnabled, "digest_weekday": settings.DigestWeekday, "digest_hour": settings.DigestHour, "digest_tz": settings.DigestTZ})
 	}
 	if err == nil {
 		err = tx.Commit(r.Context())
