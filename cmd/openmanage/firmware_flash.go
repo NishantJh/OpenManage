@@ -820,6 +820,9 @@ func (a *app) postFlashChecks(ctx context.Context, rec upgradeRecord) []upgradeC
 		checks = append(checks, upgradeCheck{"Same board", "failed", "reports board " + m.BoardName + ", was " + before.BoardName})
 	}
 	checks = append(checks, a.postFlashHealth(ctx, rec.DeviceID))
+	if c, ok := a.postFlashInternet(ctx, rec.DeviceID); ok {
+		checks = append(checks, c)
+	}
 	checks = append(checks, packagesCheck(expectedPackages(rec.Plan), m.Packages))
 	checks = append(checks, postFlashWiFiCheck(before, m))
 	checks = append(checks, afterFlashChecks(before, m, rec.Plan)...)
