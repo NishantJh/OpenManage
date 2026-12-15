@@ -160,6 +160,9 @@ type speedTestResult struct {
 	Metered  bool      `json:"metered"`
 	TestedAt time.Time `json:"tested_at"`
 	Varies   bool      `json:"varies"`
+	// Skipped names the hosts that failed before this one answered, so a fall-back to a far
+	// host is visible instead of silent.
+	Skipped string `json:"skipped,omitempty"`
 	// Shaped is true when SQM was on for the test, so the result reads the capped rate.
 	Shaped bool `json:"shaped"`
 }
@@ -175,9 +178,9 @@ type speedTestHost struct {
 // endpoint; the others are download-only test files. The first host that answers wins.
 var speedTestHosts = []speedTestHost{
 	{Name: "Cloudflare", Down: "https://speed.cloudflare.com/__down?bytes=%d", Up: "https://speed.cloudflare.com/__up", Ping: "https://speed.cloudflare.com/__down?bytes=0"},
-	{Name: "Hetzner", Down: "https://speed.hetzner.de/10MB.bin", Ping: "https://speed.hetzner.de/1MB.bin"},
-	{Name: "OVH", Down: "https://proof.ovh.net/files/10Mb.dat", Ping: "https://proof.ovh.net/files/1Mb.dat"},
-	{Name: "Tele2", Down: "https://speedtest.tele2.net/10MB.zip", Ping: "https://speedtest.tele2.net/1MB.zip"},
+	{Name: "Hetzner", Down: "https://speed.hetzner.de/1GB.bin", Ping: "https://speed.hetzner.de/1MB.bin"},
+	{Name: "OVH", Down: "https://proof.ovh.net/files/1Gb.dat", Ping: "https://proof.ovh.net/files/1Mb.dat"},
+	{Name: "Tele2", Down: "https://speedtest.tele2.net/1GB.zip", Ping: "https://speedtest.tele2.net/1MB.zip"},
 }
 
 // speedTestClient is the small surface the speed test needs, so tests use a fake.
@@ -200,6 +203,8 @@ func runSpeedTest(ctx context.Context, client speedTestClient, hosts []speedTest
 		downBytes, upBytes = 2<<20, 512<<10
 	}
 	var lastErr error
+	var skipped []string
+	hosts = hostsByLatency(ctx, client, hosts)
 	for _, h := range hosts {
 		downURL := h.Down
 		if strings.Contains(downURL, "%d") {
@@ -221,9 +226,10 @@ func runSpeedTest(ctx context.Context, client speedTestClient, hosts []speedTest
 		}
 		if err != nil || n <= 0 || d <= 0 {
 			lastErr = err
+			skipped = append(skipped, skipNote(h.Name, err))
 			continue
 		}
-		res := speedTestResult{Host: h.Name, Metered: metered, TestedAt: time.Now().UTC()}
+		res := speedTestResult{Host: h.Name, Metered: metered, TestedAt: time.Now().UTC(), Skipped: strings.Join(skipped, "; ")}
 		res.DownMbps = mbps(n, d)
 		if h.Up != "" {
 			var un int64
@@ -393,6 +399,62 @@ func (h httpSpeedClient) UploadCount(ctx context.Context, url string, count *ato
 	}
 	count.Add(size)
 	return nil
+}
+
+// skipNote is one short, secret-free line about a host that failed.
+func skipNote(name string, err error) string {
+	if err == nil {
+		return name + ": no data"
+	}
+	msg := err.Error()
+	if len(msg) > 80 {
+		msg = msg[:80]
+	}
+	return name + ": " + msg
+}
+
+// hostsByLatency puts the hosts in order of round-trip time, nearest first. A far host
+// (a 150 ms round trip) cannot fill a fast line with a few streams, so the nearest host
+// that answers is tried first. Hosts that did not answer a ping keep their list order after
+// the ones that did. With one host there is nothing to order.
+func hostsByLatency(ctx context.Context, client speedTestClient, hosts []speedTestHost) []speedTestHost {
+	if len(hosts) < 2 {
+		return hosts
+	}
+	rtt := make([]time.Duration, len(hosts))
+	var wg sync.WaitGroup
+	for i, h := range hosts {
+		if h.Ping == "" {
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			defer cancel()
+			_, _ = client.Latency(pctx, h.Ping) // warm-up: DNS, TCP, TLS
+			if d, err := client.Latency(pctx, h.Ping); err == nil && d > 0 {
+				rtt[i] = d
+			}
+		}()
+	}
+	wg.Wait()
+	idx := make([]int, len(hosts))
+	for i := range idx {
+		idx[i] = i
+	}
+	sort.SliceStable(idx, func(a, b int) bool {
+		ra, rb := rtt[idx[a]], rtt[idx[b]]
+		if (ra > 0) != (rb > 0) {
+			return ra > 0
+		}
+		return ra < rb
+	})
+	out := make([]speedTestHost, len(hosts))
+	for i, j := range idx {
+		out[i] = hosts[j]
+	}
+	return out
 }
 
 // speedTestStreams is how many transfers run at once on a non-metered line.
@@ -884,7 +946,7 @@ func (a *app) loadSQMState(ctx context.Context, deviceID string) (sqmOfferState,
 	if raw, err := a.recordFields(ctx, deviceID, "probe", sqmEntitySpeed, "latest"); err == nil {
 		s := speedTestResult{
 			DownMbps: parseFloat(raw["down_mbps"]), UpMbps: parseFloat(raw["up_mbps"]),
-			IdleMs: atoi(raw["idle_ms"]), LoadedMs: atoi(raw["loaded_ms"]), Host: raw["host"],
+			IdleMs: atoi(raw["idle_ms"]), LoadedMs: atoi(raw["loaded_ms"]), Host: raw["host"], Skipped: raw["skipped"],
 			Metered: raw["metered"] == "true", Varies: raw["varies"] == "true", Shaped: raw["shaped"] == "true",
 		}
 		// Records written before the shaped marker existed have no field. Treat a missing
@@ -1097,7 +1159,7 @@ func (a *app) storeSpeedLatest(ctx context.Context, deviceID string, res speedTe
 			"down_mbps": strconv.FormatFloat(res.DownMbps, 'f', 2, 64),
 			"up_mbps":   strconv.FormatFloat(res.UpMbps, 'f', 2, 64),
 			"idle_ms":   strconv.Itoa(res.IdleMs), "loaded_ms": strconv.Itoa(res.LoadedMs),
-			"host": res.Host, "metered": strconv.FormatBool(res.Metered), "varies": strconv.FormatBool(res.Varies), "shaped": strconv.FormatBool(res.Shaped),
+			"host": res.Host, "skipped": res.Skipped, "metered": strconv.FormatBool(res.Metered), "varies": strconv.FormatBool(res.Varies), "shaped": strconv.FormatBool(res.Shaped),
 			"tested_at": res.TestedAt.Format(time.RFC3339),
 		},
 	})

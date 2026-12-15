@@ -62,3 +62,27 @@ func TestTimedTransferNoData(t *testing.T) {
 		t.Fatal("want an error when no byte moved")
 	}
 }
+
+type rttClient struct {
+	speedTestClient
+	rtt map[string]time.Duration
+}
+
+func (r rttClient) Latency(_ context.Context, url string) (time.Duration, error) {
+	if d, ok := r.rtt[url]; ok {
+		return d, nil
+	}
+	return 0, context.DeadlineExceeded
+}
+
+// A far host (150 ms) must not be tried before a near one, and a dead host goes last.
+func TestHostsByLatencyNearestFirst(t *testing.T) {
+	hosts := []speedTestHost{
+		{Name: "dead", Ping: "d"}, {Name: "far", Ping: "f"}, {Name: "near", Ping: "n"},
+	}
+	c := rttClient{rtt: map[string]time.Duration{"f": 150 * time.Millisecond, "n": 12 * time.Millisecond}}
+	got := hostsByLatency(context.Background(), c, hosts)
+	if got[0].Name != "near" || got[1].Name != "far" || got[2].Name != "dead" {
+		t.Fatalf("order %v", got)
+	}
+}

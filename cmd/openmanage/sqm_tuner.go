@@ -200,7 +200,7 @@ func (a *app) loadSpeedHistory(ctx context.Context, deviceID string) ([]speedTes
 		}
 		res := speedTestResult{
 			DownMbps: parseFloat(f["down_mbps"]), UpMbps: parseFloat(f["up_mbps"]),
-			IdleMs: atoi(f["idle_ms"]), LoadedMs: atoi(f["loaded_ms"]), Host: f["host"],
+			IdleMs: atoi(f["idle_ms"]), LoadedMs: atoi(f["loaded_ms"]), Host: f["host"], Skipped: f["skipped"],
 			Metered: f["metered"] == "true", Shaped: f["shaped"] == "true",
 		}
 		// Records written before the shaped marker existed have no field. Treat a missing
@@ -228,7 +228,7 @@ func (a *app) storeSpeedHistory(ctx context.Context, deviceID string, res speedT
 			"down_mbps": strconv.FormatFloat(res.DownMbps, 'f', 2, 64),
 			"up_mbps":   strconv.FormatFloat(res.UpMbps, 'f', 2, 64),
 			"idle_ms":   strconv.Itoa(res.IdleMs), "loaded_ms": strconv.Itoa(res.LoadedMs),
-			"host": res.Host, "metered": strconv.FormatBool(res.Metered), "shaped": strconv.FormatBool(res.Shaped),
+			"host": res.Host, "skipped": res.Skipped, "metered": strconv.FormatBool(res.Metered), "shaped": strconv.FormatBool(res.Shaped),
 			"tested_at": res.TestedAt.Format(time.RFC3339),
 		},
 	}, true)

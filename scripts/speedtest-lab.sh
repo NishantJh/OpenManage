@@ -7,8 +7,9 @@ tmp=$(mktemp -d); trap 'kill $(jobs -p) 2>/dev/null; ip netns del omsrv 2>/dev/n
 cat >"$tmp/srv.go" <<'GO'
 package main
 import ("net/http";"io";"strconv";"log")
-func main(){buf:=make([]byte,1<<20)
+func main(){buf:=make([]byte,2<<20)
 http.HandleFunc("/down",func(w http.ResponseWriter,r *http.Request){n,_:=strconv.ParseInt(r.URL.Query().Get("bytes"),10,64);w.Header().Set("Content-Length",strconv.FormatInt(n,10));for n>0{c:=int64(len(buf));if n<c{c=n};w.Write(buf[:c]);n-=c}})
+http.HandleFunc("/small",func(w http.ResponseWriter,r *http.Request){w.Header().Set("Content-Length","1250000");w.Write(buf[:1250000])})
 http.HandleFunc("/up",func(w http.ResponseWriter,r *http.Request){io.Copy(io.Discard,r.Body)})
 log.Fatal(http.ListenAndServe("10.77.0.2:8080",nil))}
 GO
