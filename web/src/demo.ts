@@ -10251,41 +10251,68 @@ function demoInternetHealth(path: string) {
   const bucket = range === "1h" ? 60 : range === "7d" ? 1800 : 300;
   const end = Math.floor(Date.now() / 1000 / bucket) * bucket;
   const n = Math.floor(span / bucket);
-  const mk = (base: number, lossAt: number) =>
+  const outStart = end - Math.floor(span * 0.38);
+  const outEnd = outStart + 240;
+  const mk = (base: number, pub: boolean) =>
     Array.from({ length: n }, (_, i) => {
       const t = end - (n - 1 - i) * bucket;
       const wobble = Math.sin(i / 7) * 2 + ((i * 7919) % 5) * 0.4;
-      const bad = i > n * 0.62 && i < n * 0.66;
+      const slow = pub && i > n * 0.62 && i < n * 0.66;
+      const down = pub && t + bucket > outStart && t <= outEnd;
+      const ms = base + wobble + (slow ? 22 : 0);
       return {
         t,
-        loss: bad && lossAt ? 8 : 0,
-        ms: base + wobble + (bad ? 60 : 0),
-        jitter: 1.5 + Math.abs(wobble) / 3 + (bad ? 12 : 0),
+        loss: down ? 100 : slow ? 8 : 0,
+        ms: down ? null : ms,
+        jitter: down ? null : 1.5 + Math.abs(wobble) / 3 + (slow ? 12 : 0),
+        lo: down ? null : ms - 1.5 - Math.abs(wobble) / 2,
+        hi: down ? null : ms + 3 + Math.abs(wobble) + (slow ? 20 : 0),
       };
     });
   const t0 = end - Math.floor(span / 2);
+  const speed = [
+    { t: end - 86400 * 4, down_mbps: 462, up_mbps: 91, idle_ms: 12, loaded_ms: 22, shaped: false },
+    { t: end - 86400 * 3, down_mbps: 468, up_mbps: 92, idle_ms: 12, loaded_ms: 19, shaped: false },
+    { t: end - 86400 * 2, down_mbps: 410, up_mbps: 88, idle_ms: 13, loaded_ms: 31, shaped: false },
+    { t: end - 86400, down_mbps: 455, up_mbps: 90, idle_ms: 13, loaded_ms: 21, shaped: false },
+    { t: end - 600, down_mbps: 471, up_mbps: 94, idle_ms: 12, loaded_ms: 20, shaped: false },
+  ];
   return {
     enabled: true,
     device: { id: "d1", name: "Main router" },
     range,
     bucket_s: bucket,
     series: [
-      { target: "gateway", points: mk(1, 0) },
-      { target: "1.1.1.1", points: mk(14, 1) },
-      { target: "9.9.9.9", points: mk(17, 1) },
+      { target: "gateway", points: mk(1, false) },
+      { target: "1.1.1.1", points: mk(14, true) },
+      { target: "9.9.9.9", points: mk(17, true) },
     ],
     outages: [
-      {
-        start: end - Math.floor(span * 0.38),
-        end: end - Math.floor(span * 0.38) + 240,
-        seconds: 300,
-        ongoing: false,
-      },
+      { start: outStart, end: outEnd, seconds: 300, ongoing: false, cause: "provider_link" },
     ],
-    speed: [
-      { t: t0 - span / 5, down_mbps: 468, up_mbps: 92, idle_ms: 12, loaded_ms: 19, shaped: false },
-      { t: t0, down_mbps: 455, up_mbps: 90, idle_ms: 13, loaded_ms: 21, shaped: false },
-      { t: end - 600, down_mbps: 471, up_mbps: 94, idle_ms: 12, loaded_ms: 18, shaped: false },
-    ],
+    summary: {
+      uptime_pct: 99.65,
+      measured_s: span,
+      loss_pct: 0.5,
+      median_ms: 16.4,
+      p95_ms: 27,
+      jitter_ms: 2.1,
+      baseline_ms: 15.5,
+      last_at: end - 20,
+    },
+    wan: {
+      proto: "pppoe",
+      addr: "49.37.1.2",
+      private: false,
+      uptime_s: 93600,
+      ip_changes_7d: 1,
+      ip_change_at: [t0],
+      gateway: "10.64.64.64",
+      gateway_ms: 6.2,
+      dns_ms: 20,
+      checked_at: end - 300,
+    },
+    speed: speed.filter((s) => s.t >= end - span),
+    speed_recent: speed,
   };
 }
