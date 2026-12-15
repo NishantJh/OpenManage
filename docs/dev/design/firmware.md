@@ -10,6 +10,7 @@ Firmware upgrade, staged rollout, device config backup, package sources, package
 - Release path: same release family, or the next one the build server lists. Never snapshots. Large jumps are blocked.
 - Typed operations only: fixed command templates, validated parameters, no generic shell. Writes audit in the same transaction.
 - No automatic package install, removal or reinstall. The post-flash report lists missing packages. An admin starts each install.
+- Post-flash for a router also requires WAN up, a public ping and a DNS lookup (`firmware_flash_wan.go`, waits 3 min). Failure = needs_attention, rollout pauses.
 - Never reinstall, remove or change a package the firmware shipped with, except through the allowlisted Wi-Fi swap.
 - One package or firmware job per device. Restore, config change, firmware and package jobs are mutually exclusive.
 - Backups are root-equivalent. Encrypted at rest (AES-256-GCM, AAD bound to device and backup id). Never logged, never extracted on the server, never written to disk. Device output is untrusted.

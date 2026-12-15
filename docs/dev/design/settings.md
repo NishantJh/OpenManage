@@ -132,6 +132,9 @@ Opt-in, off by default. Uses the `watchcat` package.
 
 - Ping address (default: stored gateway); check every 1 min; wait 30 min (minimum 10 min).
 - Limit of 3 restarts in 24 h, then only an attention card. Blocked during flash, restore or rollout.
+- Pings the chosen address plus 1.1.1.1 and 9.9.9.9 (access points: the local router address only). A restart needs every host silent.
+- A second section (`om_watchcat_wan`, `restart_iface`) restarts the WAN interface after half the wait (minimum 5 min); the reboot is the last step.
+- The cap uses uptime resets stored by the network check (`reboot_times`, any cause): at 3 in 24 h the next check turns watchcat off through the normal apply and writes one change row (`source='watchcat'`) for the attention card. Code: `watchcat_breaker.go`.
 
 ### 5.11 Scheduled tasks and Startup (L20)
 
