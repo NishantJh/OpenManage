@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -159,6 +160,9 @@ type speedTestResult struct {
 	Metered  bool      `json:"metered"`
 	TestedAt time.Time `json:"tested_at"`
 	Varies   bool      `json:"varies"`
+	// Skipped names the hosts that failed before this one answered, so a fall-back to a far
+	// host is visible instead of silent.
+	Skipped string `json:"skipped,omitempty"`
 	// Shaped is true when SQM was on for the test, so the result reads the capped rate.
 	Shaped bool `json:"shaped"`
 }
@@ -168,15 +172,23 @@ type speedTestHost struct {
 	Down string // %d is the byte count
 	Up   string
 	Ping string
+	// Files is a ladder of fixed-size download files, smallest first, for hosts that cannot
+	// take a byte count. The test picks the smallest file that lasts the window.
+	Files []speedTestFile
+}
+
+type speedTestFile struct {
+	Bytes int64
+	URL   string
 }
 
 // speedTestHosts is the fallback list. Cloudflare is the only host with a public upload
 // endpoint; the others are download-only test files. The first host that answers wins.
 var speedTestHosts = []speedTestHost{
 	{Name: "Cloudflare", Down: "https://speed.cloudflare.com/__down?bytes=%d", Up: "https://speed.cloudflare.com/__up", Ping: "https://speed.cloudflare.com/__down?bytes=0"},
-	{Name: "Hetzner", Down: "https://speed.hetzner.de/10MB.bin", Ping: "https://speed.hetzner.de/1MB.bin"},
-	{Name: "OVH", Down: "https://proof.ovh.net/files/10Mb.dat", Ping: "https://proof.ovh.net/files/1Mb.dat"},
-	{Name: "Tele2", Down: "https://speedtest.tele2.net/10MB.zip", Ping: "https://speedtest.tele2.net/1MB.zip"},
+	{Name: "Hetzner", Down: "https://speed.hetzner.de/100MB.bin", Ping: "https://speed.hetzner.de/1MB.bin", Files: []speedTestFile{{10 << 20, "https://speed.hetzner.de/10MB.bin"}, {100 << 20, "https://speed.hetzner.de/100MB.bin"}, {1 << 30, "https://speed.hetzner.de/1GB.bin"}}},
+	{Name: "OVH", Down: "https://proof.ovh.net/files/100Mb.dat", Ping: "https://proof.ovh.net/files/1Mb.dat", Files: []speedTestFile{{1250000, "https://proof.ovh.net/files/10Mb.dat"}, {12500000, "https://proof.ovh.net/files/100Mb.dat"}, {125000000, "https://proof.ovh.net/files/1Gb.dat"}}},
+	{Name: "Tele2", Down: "https://speedtest.tele2.net/100MB.zip", Ping: "https://speedtest.tele2.net/1MB.zip", Files: []speedTestFile{{10 << 20, "https://speedtest.tele2.net/10MB.zip"}, {100 << 20, "https://speedtest.tele2.net/100MB.zip"}, {1 << 30, "https://speedtest.tele2.net/1GB.zip"}}},
 }
 
 // speedTestClient is the small surface the speed test needs, so tests use a fake.
@@ -199,24 +211,57 @@ func runSpeedTest(ctx context.Context, client speedTestClient, hosts []speedTest
 		downBytes, upBytes = 2<<20, 512<<10
 	}
 	var lastErr error
+	var skipped []string
+	hosts = hostsByLatency(ctx, client, hosts)
 	for _, h := range hosts {
 		downURL := h.Down
 		if strings.Contains(downURL, "%d") {
 			downURL = fmt.Sprintf(downURL, downBytes)
 		}
-		n, d, err := parallelTransfer(streams, func() (int64, time.Duration, error) {
-			return client.Download(ctx, downURL, downBytes)
-		})
+		var n int64
+		var d time.Duration
+		var err error
+		timed, canTime := client.(timedSpeedClient)
+		useTimed := canTime && !metered
+		if useTimed {
+			// A short probe estimates the speed; the file is then sized so one stream lasts
+			// about the window. A slow line never asks for a huge file, a fast one does not
+			// restart its streams every second.
+			probeURL := h.timedURL(0, speedTestDownStreams, speedTestDownWindow)
+			pn, pd, _ := timedTransfer(ctx, speedTestDownStreams, speedTestProbeWindow, func(c context.Context, count *atomic.Int64) error {
+				return timed.DownloadCount(c, probeURL, count)
+			})
+			est := mbps(pn, pd)
+			testURL := h.timedURL(est, speedTestDownStreams, speedTestDownWindow)
+			n, d, err = timedTransfer(ctx, speedTestDownStreams, speedTestDownWindow, func(c context.Context, count *atomic.Int64) error {
+				return timed.DownloadCount(c, testURL, count)
+			})
+		} else {
+			n, d, err = parallelTransfer(streams, func() (int64, time.Duration, error) {
+				return client.Download(ctx, downURL, downBytes)
+			})
+		}
 		if err != nil || n <= 0 || d <= 0 {
 			lastErr = err
+			skipped = append(skipped, skipNote(h.Name, err))
 			continue
 		}
-		res := speedTestResult{Host: h.Name, Metered: metered, TestedAt: time.Now().UTC()}
+		res := speedTestResult{Host: h.Name, Metered: metered, TestedAt: time.Now().UTC(), Skipped: strings.Join(skipped, "; ")}
 		res.DownMbps = mbps(n, d)
 		if h.Up != "" {
-			if un, ud, uerr := parallelTransfer(streams, func() (int64, time.Duration, error) {
-				return client.Upload(ctx, h.Up, upBytes)
-			}); uerr == nil && un > 0 && ud > 0 {
+			var un int64
+			var ud time.Duration
+			var uerr error
+			if useTimed {
+				un, ud, uerr = timedTransfer(ctx, speedTestUpStreams, speedTestUpWindow, func(c context.Context, count *atomic.Int64) error {
+					return timed.UploadCount(c, h.Up, count)
+				})
+			} else {
+				un, ud, uerr = parallelTransfer(streams, func() (int64, time.Duration, error) {
+					return client.Upload(ctx, h.Up, upBytes)
+				})
+			}
+			if uerr == nil && un > 0 && ud > 0 {
 				res.UpMbps = mbps(un, ud)
 			}
 		}
@@ -236,6 +281,217 @@ func runSpeedTest(ctx context.Context, client speedTestClient, hosts []speedTest
 		lastErr = errors.New("no speed test host answered")
 	}
 	return speedTestResult{}, lastErr
+}
+
+// Timed speed test. A fixed-size transfer ends before TCP has filled a fast line, so the
+// result reads the slow-start ramp instead of the line. The timed test keeps several
+// streams busy for a fixed window, drops the ramp-up, and reports the steady rate over the
+// rest of the window, the way browser speed tests do.
+const (
+	speedTestDownStreams = 6
+	speedTestUpStreams   = 4
+	minTimedBytes        = int64(8 << 20)
+	maxTimedBytes        = int64(256 << 20)
+)
+
+// speedTestRamp is the start of each window that is not counted.
+var (
+	speedTestDownWindow  = 8 * time.Second
+	speedTestUpWindow    = 6 * time.Second
+	speedTestRamp        = 2 * time.Second
+	speedTestProbeWindow = 1500 * time.Millisecond
+)
+
+// timedSpeedClient is the optional streaming side of a speed client. The counter gets
+// every byte as it moves, so the caller can read the rate over any part of the window.
+type timedSpeedClient interface {
+	DownloadCount(ctx context.Context, url string, count *atomic.Int64) error
+	UploadCount(ctx context.Context, url string, count *atomic.Int64) error
+}
+
+// timedURL picks the download file for a timed run. estMbps is the probe's reading (0 =
+// unknown, use the smallest file). Each stream should be able to run for the whole window,
+// so the file is the smallest one holding that many bytes, capped at maxTimedBytes.
+func (h speedTestHost) timedURL(estMbps float64, streams int, window time.Duration) string {
+	need := int64(estMbps * 1e6 / 8 * window.Seconds() / float64(streams))
+	if need < minTimedBytes {
+		need = minTimedBytes
+	}
+	if need > maxTimedBytes {
+		need = maxTimedBytes
+	}
+	if strings.Contains(h.Down, "%d") {
+		return fmt.Sprintf(h.Down, need)
+	}
+	for _, f := range h.Files {
+		if f.Bytes >= need {
+			return f.URL
+		}
+	}
+	if n := len(h.Files); n > 0 {
+		return h.Files[n-1].URL
+	}
+	return h.Down
+}
+
+// timedTransfer runs streams that loop run() until the window ends and returns the bytes
+// and time of the steady part (after speedTestRamp). A window shorter than the ramp is
+// measured whole. It fails when no byte moved.
+func timedTransfer(ctx context.Context, streams int, window time.Duration, run func(context.Context, *atomic.Int64) error) (int64, time.Duration, error) {
+	if streams < 1 {
+		streams = 1
+	}
+	wctx, stop := context.WithTimeout(ctx, window)
+	defer stop()
+	var count atomic.Int64
+	var failed atomic.Int64
+	var firstErr atomic.Value
+	var wg sync.WaitGroup
+	for i := 0; i < streams; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for wctx.Err() == nil {
+				if err := run(wctx, &count); err != nil && wctx.Err() == nil {
+					failed.Add(1)
+					firstErr.CompareAndSwap(nil, err)
+					return
+				}
+			}
+		}()
+	}
+	ramp := speedTestRamp
+	if ramp >= window {
+		ramp = 0
+	}
+	start := time.Now()
+	select {
+	case <-time.After(ramp):
+	case <-wctx.Done():
+	}
+	rampBytes, rampAt := count.Load(), time.Since(start)
+	<-wctx.Done()
+	endBytes, endAt := count.Load(), time.Since(start)
+	wg.Wait()
+	moved, span := endBytes-rampBytes, endAt-rampAt
+	if endBytes <= 0 || span <= 0 || moved <= 0 {
+		if e, ok := firstErr.Load().(error); ok {
+			return 0, 0, e
+		}
+		return 0, 0, errors.New("no data moved during the speed test")
+	}
+	return moved, span, nil
+}
+
+type countingReader struct {
+	r     io.Reader
+	count *atomic.Int64
+}
+
+func (c countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.count.Add(int64(n))
+	return n, err
+}
+
+type zeroReader struct{}
+
+func (zeroReader) Read(p []byte) (int, error) { clear(p); return len(p), nil }
+
+func (h httpSpeedClient) DownloadCount(ctx context.Context, url string, count *atomic.Int64) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := h.c.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("speed host answered %d", resp.StatusCode)
+	}
+	_, err = io.Copy(io.Discard, countingReader{r: resp.Body, count: count})
+	return err
+}
+
+// UploadCount counts a body only once the host has answered. Counting bytes as the
+// transport reads them would include what is still in the socket buffer and read high.
+func (h httpSpeedClient) UploadCount(ctx context.Context, url string, count *atomic.Int64) error {
+	const size = 2 << 20
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, io.LimitReader(zeroReader{}, size))
+	if err != nil {
+		return err
+	}
+	req.ContentLength = size
+	req.Header.Set("Content-Type", "application/octet-stream")
+	resp, err := h.c.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, resp.Body)
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("speed host answered %d", resp.StatusCode)
+	}
+	count.Add(size)
+	return nil
+}
+
+// skipNote is one short, secret-free line about a host that failed.
+func skipNote(name string, err error) string {
+	if err == nil {
+		return name + ": no data"
+	}
+	msg := err.Error()
+	if len(msg) > 80 {
+		msg = msg[:80]
+	}
+	return name + ": " + msg
+}
+
+// hostsByLatency puts the hosts in order of round-trip time, nearest first. A far host
+// (a 150 ms round trip) cannot fill a fast line with a few streams, so the nearest host
+// that answers is tried first. Hosts that did not answer a ping keep their list order after
+// the ones that did. With one host there is nothing to order.
+func hostsByLatency(ctx context.Context, client speedTestClient, hosts []speedTestHost) []speedTestHost {
+	if len(hosts) < 2 {
+		return hosts
+	}
+	rtt := make([]time.Duration, len(hosts))
+	var wg sync.WaitGroup
+	for i, h := range hosts {
+		if h.Ping == "" {
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			defer cancel()
+			_, _ = client.Latency(pctx, h.Ping) // warm-up: DNS, TCP, TLS
+			if d, err := client.Latency(pctx, h.Ping); err == nil && d > 0 {
+				rtt[i] = d
+			}
+		}()
+	}
+	wg.Wait()
+	idx := make([]int, len(hosts))
+	for i := range idx {
+		idx[i] = i
+	}
+	sort.SliceStable(idx, func(a, b int) bool {
+		ra, rb := rtt[idx[a]], rtt[idx[b]]
+		if (ra > 0) != (rb > 0) {
+			return ra > 0
+		}
+		return ra < rb
+	})
+	out := make([]speedTestHost, len(hosts))
+	for i, j := range idx {
+		out[i] = hosts[j]
+	}
+	return out
 }
 
 // speedTestStreams is how many transfers run at once on a non-metered line.
@@ -727,7 +983,7 @@ func (a *app) loadSQMState(ctx context.Context, deviceID string) (sqmOfferState,
 	if raw, err := a.recordFields(ctx, deviceID, "probe", sqmEntitySpeed, "latest"); err == nil {
 		s := speedTestResult{
 			DownMbps: parseFloat(raw["down_mbps"]), UpMbps: parseFloat(raw["up_mbps"]),
-			IdleMs: atoi(raw["idle_ms"]), LoadedMs: atoi(raw["loaded_ms"]), Host: raw["host"],
+			IdleMs: atoi(raw["idle_ms"]), LoadedMs: atoi(raw["loaded_ms"]), Host: raw["host"], Skipped: raw["skipped"],
 			Metered: raw["metered"] == "true", Varies: raw["varies"] == "true", Shaped: raw["shaped"] == "true",
 		}
 		// Records written before the shaped marker existed have no field. Treat a missing
@@ -909,6 +1165,12 @@ func (a *app) runSQMSpeedTest(w http.ResponseWriter, r *http.Request) {
 		Metered bool `json:"metered"`
 	}
 	_ = decodeJSONBody(w, r, 1024, &in)
+	// Other devices using the line make the test read low and lag them. Counter unreadable
+	// = cannot tell, go on.
+	if rate, ok := a.wanRate(r.Context(), deviceID); ok && rate > a.sqmBusyLimit(r.Context(), deviceID) {
+		writeError(w, http.StatusConflict, fmt.Sprintf("the internet line is busy (%.1f Mbit/s in use). Try again when it is quiet, so the test does not read low or lag other devices.", rate*8/1e6))
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
 	res, err := sqmSpeedTest(ctx, in.Metered)
@@ -940,7 +1202,7 @@ func (a *app) storeSpeedLatest(ctx context.Context, deviceID string, res speedTe
 			"down_mbps": strconv.FormatFloat(res.DownMbps, 'f', 2, 64),
 			"up_mbps":   strconv.FormatFloat(res.UpMbps, 'f', 2, 64),
 			"idle_ms":   strconv.Itoa(res.IdleMs), "loaded_ms": strconv.Itoa(res.LoadedMs),
-			"host": res.Host, "metered": strconv.FormatBool(res.Metered), "varies": strconv.FormatBool(res.Varies), "shaped": strconv.FormatBool(res.Shaped),
+			"host": res.Host, "skipped": res.Skipped, "metered": strconv.FormatBool(res.Metered), "varies": strconv.FormatBool(res.Varies), "shaped": strconv.FormatBool(res.Shaped),
 			"tested_at": res.TestedAt.Format(time.RFC3339),
 		},
 	})
