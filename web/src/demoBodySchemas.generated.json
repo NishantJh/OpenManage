@@ -1301,7 +1301,9 @@
   "PUT /api/devices/{id}/sqm/night": {
     "fields": {
       "acknowledge_disconnect": {},
+      "busy_limit_kbps": {},
       "night_hour": {},
+      "night_hour_auto": {},
       "night_tune": {},
       "night_tz": {}
     }

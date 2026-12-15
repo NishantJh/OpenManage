@@ -2901,10 +2901,27 @@ export type SqmNightSettings = {
   night_tune: boolean;
   night_hour: number;
   night_tz: string;
+  /** true: start in the quiet hours OpenManage learned; false: use night_hour. */
+  night_hour_auto: boolean;
+  /** Busy limit in kbit/s; 0 is automatic. */
+  busy_limit_kbps: number;
+};
+
+export type SqmQuietHours = {
+  ok: boolean;
+  /** Learned start hour (0-23) when ok. */
+  hour: number;
+  /** Days of usage history seen. */
+  days: number;
 };
 
 export type SqmNightState = {
   settings: SqmNightSettings;
+  quiet: SqmQuietHours;
+  /** The hour a night run starts now (learned or fixed). */
+  effective_hour: number;
+  /** The busy limit in effect, kbit/s. */
+  busy_limit_kbps: number;
   mode: SqmTunerMode;
   running: boolean;
   runs: SqmNightRun[];

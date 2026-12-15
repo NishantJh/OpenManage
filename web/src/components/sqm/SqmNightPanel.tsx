@@ -1,17 +1,39 @@
 import { useEffect, useState } from "react";
 import { MoonStar, Search } from "lucide-react";
 import type { Role, SqmNightRun, SqmNightRunStatus } from "../../types";
-import { Button, Callout, Checkbox, Disclosure, Select, shortTime } from "../ui";
-import { formatMbps } from "./sqmTunerHelpers";
+import { useOptionalUIPrefs } from "../../useUIPrefs";
+import { Button, Callout, Checkbox, Disclosure, Field, Select, TextInput, shortTime } from "../ui";
+import { formatMbps, formatMbpsNumber } from "./sqmTunerHelpers";
 import { useSqmNight } from "./useSqmNight";
 
 export const NIGHT_PAUSE_TEXT =
   "The test pauses smart queue and the internet drops for a few seconds, several times, over about 10 minutes. Wi-Fi stays connected. Your old limits come back if anything fails.";
 
-const HOURS = Array.from({ length: 24 }, (_, h) => ({
-  value: String(h),
-  label: `${String(h).padStart(2, "0")}:00`,
-}));
+const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
+const QUIET = "quiet";
+const HOURS = [
+  { value: QUIET, label: "Quiet hours (automatic)" },
+  ...Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: hh(h) })),
+];
+
+/** Mbit/s text to kbit/s; "" is automatic (0); null is invalid (0.1 to 1000 Mbit/s). */
+export function parseBusyLimit(text: string): number | null {
+  const t = text.trim();
+  if (t === "") return 0;
+  const n = Number(t);
+  if (!Number.isFinite(n) || n < 0.1 || n > 1000) return null;
+  return Math.round(n * 1000);
+}
+
+export function quietNote(
+  q: { ok: boolean; hour: number; days: number },
+  fixedHour: number,
+): string {
+  const end = (q.hour + 3) % 24;
+  return q.ok
+    ? `Quietest time on your line: ${hh(q.hour)} to ${hh(end)}, learned from ${q.days} days of usage.`
+    : `Still learning your quiet hours (needs about 3 days of usage). Until then tests start at ${hh(fixedHour)}.`;
+}
 
 export function nightStatusLabel(s: SqmNightRunStatus): string {
   switch (s) {
@@ -81,15 +103,23 @@ export default function SqmNightPanel({ deviceId, role, sqmUnlocked, onApplied }
   const [ackApply, setAckApply] = useState(false);
   const [ackNight, setAckNight] = useState(false);
   const [draftOn, setDraftOn] = useState(false);
-  const [draftHour, setDraftHour] = useState("3");
+  const [draftHour, setDraftHour] = useState(QUIET);
+  const [draftLimit, setDraftLimit] = useState("");
+  const expert = useOptionalUIPrefs()?.simple === false;
   const st = night.state;
 
   useEffect(() => {
     if (!st) return;
     setDraftOn(st.settings.night_tune);
-    setDraftHour(String(st.settings.night_hour));
+    setDraftHour(st.settings.night_hour_auto ? QUIET : String(st.settings.night_hour));
+    setDraftLimit(formatMbpsNumber(st.settings.busy_limit_kbps));
     setAckNight(false);
-  }, [st?.settings.night_tune, st?.settings.night_hour]);
+  }, [
+    st?.settings.night_tune,
+    st?.settings.night_hour,
+    st?.settings.night_hour_auto,
+    st?.settings.busy_limit_kbps,
+  ]);
 
   if (!sqmUnlocked || role !== "admin") return null;
   if (!st) return night.error ? <Callout tone="error">{night.error}</Callout> : null;
@@ -98,8 +128,13 @@ export default function SqmNightPanel({ deviceId, role, sqmUnlocked, onApplied }
   const zone = st.settings.night_tz !== "UTC" ? st.settings.night_tz : browserZone();
   const suggestion = st.suggestion;
   const lastRun = st.runs[0];
+  const draftAuto = draftHour === QUIET;
+  const limitKbps = parseBusyLimit(draftLimit);
   const changed =
-    draftOn !== st.settings.night_tune || Number(draftHour) !== st.settings.night_hour;
+    draftOn !== st.settings.night_tune ||
+    draftAuto !== st.settings.night_hour_auto ||
+    (!draftAuto && Number(draftHour) !== st.settings.night_hour) ||
+    (expert && limitKbps !== null && limitKbps !== st.settings.busy_limit_kbps);
   const needAck = draftOn && !st.settings.night_tune;
   const busy = night.busy !== "" || st.running;
 
@@ -200,9 +235,35 @@ export default function SqmNightPanel({ deviceId, role, sqmUnlocked, onApplied }
               disabled={busy || !draftOn}
             />
             <span className="muted sqm-tuner-mode-note">
-              Local time ({zone}). The test takes about 10 minutes.
+              {draftAuto
+                ? quietNote(st.quiet, st.settings.night_hour)
+                : `Local time (${zone}). The test takes about 10 minutes.`}
             </span>
           </div>
+          {expert && (
+            <Field
+              label="Busy limit (Mbit/s)"
+              help={`A test waits while other devices use more than this. Leave empty for automatic (now ${formatMbps(st.busy_limit_kbps)}). Low limits can stop tests from ever running; high ones can lag your household.`}
+              htmlFor="sqm-busy-limit"
+            >
+              <TextInput
+                id="sqm-busy-limit"
+                name="busy_limit_mbps"
+                inputMode="decimal"
+                value={draftLimit}
+                placeholder="Automatic"
+                disabled={busy}
+                invalid={limitKbps === null}
+                ariaDescribedBy={limitKbps === null ? "sqm-busy-limit-error" : undefined}
+                onChange={setDraftLimit}
+              />
+              {limitKbps === null && (
+                <p id="sqm-busy-limit-error" className="sqm-tuner-field-error">
+                  Enter a number from 0.1 to 1000 Mbit/s, or clear the field for automatic.
+                </p>
+              )}
+            </Field>
+          )}
           {needAck && (
             <Checkbox
               checked={ackNight}
@@ -216,10 +277,19 @@ export default function SqmNightPanel({ deviceId, role, sqmUnlocked, onApplied }
               size="sm"
               variant="secondary"
               busy={night.busy === "save"}
-              disabled={busy || !changed || (needAck && !ackNight)}
+              disabled={
+                busy || !changed || (needAck && !ackNight) || (expert && limitKbps === null)
+              }
               onClick={() =>
                 void night.saveSettings(
-                  { night_tune: draftOn, night_hour: Number(draftHour), night_tz: zone },
+                  {
+                    night_tune: draftOn,
+                    night_hour: draftAuto ? st.settings.night_hour : Number(draftHour),
+                    night_tz: zone,
+                    night_hour_auto: draftAuto,
+                    busy_limit_kbps:
+                      expert && limitKbps !== null ? limitKbps : st.settings.busy_limit_kbps,
+                  },
                   ackNight,
                 )
               }
