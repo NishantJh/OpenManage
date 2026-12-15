@@ -463,7 +463,7 @@ func (a *app) applyWifiSmartHome(w http.ResponseWriter, r *http.Request) {
 			res.Detail = detail
 			stopped = dp.DeviceName
 		} else {
-			res.Status, res.Detail = "ok", dp.Summary
+			res.Status, res.Detail = "ok", smartHomeDoneSummary(dp, in.DisableOtherBands)
 			anyOK = true
 		}
 		results = append(results, res)
@@ -495,4 +495,18 @@ func (a *app) applyWifiSmartHome(w http.ResponseWriter, r *http.Request) {
 		resp.GeneratedPassword = genPass
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// smartHomeDoneSummary is the result line: the preview text with its optional 5/6 GHz sentence
+// replaced by what actually happened.
+func smartHomeDoneSummary(dp smartHomeDevicePlan, disabled bool) string {
+	i := strings.Index(dp.Summary, " Optional:")
+	if i < 0 {
+		return dp.Summary
+	}
+	base := dp.Summary[:i]
+	if disabled {
+		return base + " Stopped the 5/6 GHz copy (" + strings.Join(dp.Disable5G, ", ") + ")."
+	}
+	return base + " The 5/6 GHz copy was left as it is."
 }

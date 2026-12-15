@@ -164,3 +164,14 @@ func TestSmartHomeOpsNeverWriteBssTransition(t *testing.T) {
 		}
 	}
 }
+
+func TestSmartHomeDoneSummary(t *testing.T) {
+	t.Parallel()
+	dp := smartHomeDevicePlan{Summary: "Keep it. Optional: stop the 5/6 GHz copy (x).", Disable5G: []string{"x"}}
+	if got := smartHomeDoneSummary(dp, true); strings.Contains(got, "Optional") || !strings.Contains(got, "Stopped") {
+		t.Fatal(got)
+	}
+	if got := smartHomeDoneSummary(dp, false); strings.Contains(got, "Optional") || !strings.Contains(got, "left as it is") {
+		t.Fatal(got)
+	}
+}
