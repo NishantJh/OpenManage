@@ -99,6 +99,8 @@ type app struct {
 	guestPassLocks keyedMutex
 	// guestKeyUndecryptable remembers keys already logged as unreadable (log once per key).
 	guestKeyUndecryptable sync.Map
+	// guestExpiryBackoff holds per-device failed-expiry state (one retry, then stop).
+	guestExpiryBackoff sync.Map
 	// vlanPathLocks serialises tagged-path tests per router (V3).
 	vlanPathLocks keyedMutex
 	// vlanApplyLocks serialises router applies and undos per router (V4).

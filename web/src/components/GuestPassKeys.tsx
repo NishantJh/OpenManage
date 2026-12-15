@@ -280,7 +280,7 @@ export default function GuestPassKeys({
           </h3>
           <div className="notice">
             Removing a pass stops new joins with it. Guests already connected stay on until they
-            reconnect. The guest Wi-Fi restarts, so guests may reconnect once.
+            reconnect.
           </div>
         </>
       )}
