@@ -525,7 +525,7 @@ func (a *app) startSQMNight(ctx context.Context, deviceID, userID, trigger strin
 		return 0, errors.New("could not read the SQM state")
 	}
 	if !state.Installed || state.CurrentDownKbps <= 0 || state.CurrentUpKbps <= 0 {
-		return 0, errors.New("Smart queue is not on for this device. Turn it on first.")
+		return 0, errors.New("smart queue is not on for this device, turn it on first")
 	}
 	if trigger == sqmNightTriggerSchedule {
 		if state.Speed != nil && state.Speed.Metered {
