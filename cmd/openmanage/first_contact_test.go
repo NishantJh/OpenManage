@@ -53,8 +53,11 @@ func TestFirstContactAPUsesFreeAddressAndKeepsOrder(t *testing.T) {
 		t.Error("home network overlaps 192.168.1.x: PC warning expected")
 	}
 	lines := strings.Split(p.Block, "\n")
-	if !strings.Contains(lines[0], "dhcp.lan.ignore") {
-		t.Errorf("DHCP server must go off first: %q", lines[0])
+	if !strings.Contains(lines[0], "not-a-fresh-device") {
+		t.Errorf("fresh-device guard must come first: %q", lines[0])
+	}
+	if !strings.Contains(lines[1], "dhcp.lan.ignore") {
+		t.Errorf("DHCP server must go off first: %q", lines[1])
 	}
 	ip, commit := -1, -1
 	for i, l := range lines {

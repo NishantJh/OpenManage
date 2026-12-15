@@ -86,7 +86,10 @@ func prefixNetmask(bits int) string {
 // firstContactLines returns the uci lines that give a fresh device its address. Order keeps the
 // device reachable on the PC cable to the end: DHCP server first, address last.
 func firstContactLines(role, address string, bits int, gateway string) []string {
-	var l []string
+	// Only a factory-fresh device still answers on the default address. A configured device
+	// would lose its settings, so stop before changing anything (audit n8). No quotes: the
+	// line is wrapped in single quotes for ssh.
+	l := []string{"[ $(uci -q get network.lan.ipaddr) = " + freshDeviceAddress + " ] || { echo not-a-fresh-device-nothing-changed; exit 1; }"}
 	if role == setupRoleAP {
 		l = append(l,
 			"uci set dhcp.lan.ignore='1'",
