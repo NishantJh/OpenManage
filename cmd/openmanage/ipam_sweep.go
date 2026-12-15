@@ -149,7 +149,7 @@ func (a *app) runIPAMSweep(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), ipamSweepTimeout+5*time.Second)
 	defer cancel()
-	session, err := openDeviceSession(ctx, target, ipamSweepTimeout)
+	session, err := openPooledDeviceSession(ctx, target, ipamSweepTimeout)
 	if err != nil {
 		writeError(w, http.StatusConflict, "could not open a verified SSH session to the device")
 		return
