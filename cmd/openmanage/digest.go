@@ -123,11 +123,16 @@ func digestText(items []attentionItem, unavailable []string, optimizeRuns, chann
 func (a *app) maybeSendDigest(ctx context.Context) {
 	var enabled bool
 	var weekday, hour int
-	if err := a.db.QueryRow(ctx, `SELECT digest_enabled, digest_weekday, digest_hour
-		FROM monitoring_settings WHERE id=TRUE`).Scan(&enabled, &weekday, &hour); err != nil || !enabled {
+	var tz string
+	if err := a.db.QueryRow(ctx, `SELECT digest_enabled, digest_weekday, digest_hour, digest_tz
+		FROM monitoring_settings WHERE id=TRUE`).Scan(&enabled, &weekday, &hour, &tz); err != nil || !enabled {
 		return
 	}
+	// Day and hour are the person's local ones; no zone saved = the server clock, as before.
 	now := time.Now()
+	if tz != "" {
+		now = now.In(zoneOrUTC(tz))
+	}
 	if !digestDue(now, weekday, hour) {
 		return
 	}

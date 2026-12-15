@@ -155,3 +155,17 @@ func TestDigestAttemptsLimitPerDay(t *testing.T) {
 		t.Fatal("next day refused")
 	}
 }
+
+func TestDigestDueUsesLocalZone(t *testing.T) {
+	loc, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		t.Skip("no zoneinfo")
+	}
+	utc := time.Date(2026, 12, 14, 3, 30, 0, 0, time.UTC) // Monday 09:00 in India
+	if digestDue(utc, 1, 9) {
+		t.Error("03:30 UTC is not 09:00")
+	}
+	if !digestDue(utc.In(loc), 1, 9) {
+		t.Error("Monday 09:00 India should be due")
+	}
+}

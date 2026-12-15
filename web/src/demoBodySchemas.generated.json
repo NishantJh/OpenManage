@@ -1511,6 +1511,7 @@
       "client_tracking_enabled": {},
       "digest_enabled": {},
       "digest_hour": {},
+      "digest_tz": {},
       "digest_weekday": {},
       "enabled": {},
       "interval_seconds": {},
