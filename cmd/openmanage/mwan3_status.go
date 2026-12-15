@@ -194,7 +194,7 @@ func (a *app) checkMwan3Status(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
-	session, err := openDeviceSession(ctx, target, changeStepTimeout)
+	session, err := openPooledDeviceSession(ctx, target, changeStepTimeout)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "could not reach the device")
 		return

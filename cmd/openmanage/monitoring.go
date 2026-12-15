@@ -579,7 +579,7 @@ func (a *app) monitorDevice(ctx context.Context, deviceID string) (string, strin
 		return "error", "could not load device credentials", deviceInventory{}, configCheck{}
 	}
 
-	session, err := openDeviceSession(ctx, target, monitorCheckTimeout)
+	session, err := openPooledDeviceSession(ctx, target, monitorCheckTimeout)
 	var dialErr *sshDialError
 	if errors.As(err, &dialErr) {
 		// One dropped connection is not an outage: look again before saying so, and tell a

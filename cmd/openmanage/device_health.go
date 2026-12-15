@@ -74,7 +74,7 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
+	session, err := openPooledDeviceSession(ctx, target, healthCheckTimeout)
 	var dialErr *sshDialError
 	if errors.As(err, &dialErr) {
 		a.recordHealthCheckOutcome(r, "device.health_check.failed", target.ID, "connection_failed")

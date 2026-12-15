@@ -656,7 +656,7 @@ func (a *app) runNetworkCheck(ctx context.Context, source, deviceID string) (*he
 	if err != nil {
 		return nil, err
 	}
-	session, err := openDeviceSession(ctx, target, netCheckTimeout)
+	session, err := openPooledDeviceSession(ctx, target, netCheckTimeout)
 	if err != nil {
 		return nil, err
 	}

@@ -302,7 +302,7 @@ func (a *app) readAPSignals(ctx context.Context, ids []string, active bool) []ap
 			if err != nil {
 				return
 			}
-			session, err := openDeviceSession(cctx, target, 20*time.Second)
+			session, err := openPooledDeviceSession(cctx, target, 20*time.Second)
 			if err != nil {
 				return
 			}

@@ -625,7 +625,7 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 	}
 	var dhcpHost bool
 	_ = a.db.QueryRow(ctx, `SELECT dhcp_host FROM devices WHERE id=$1`, deviceID).Scan(&dhcpHost)
-	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
+	session, err := openPooledDeviceSession(ctx, target, healthCheckTimeout)
 	if err != nil {
 		a.clientPolls.setStatus(deviceID, false, "could not connect over SSH", 0)
 		return
