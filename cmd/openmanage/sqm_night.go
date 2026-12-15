@@ -42,7 +42,7 @@ const (
 	// Loaded latency at most this far above idle counts as good (bufferbloat grade A/B).
 	sqmNightGoodBloatMs = 15
 	// A WAN that moves more than this many bytes per second is busy.
-	sqmNightIdleBytesPerSec = 50_000
+	sqmBusyFloorBytesPerSec = 250_000
 	sqmNightSuggestionAge   = 24 * time.Hour
 	// The speed test pulls 64 MiB; at least this much must arrive on the device's WAN port.
 	sqmNightMinPathBytes = 8 << 20
@@ -338,6 +338,21 @@ func plainBatchDetail(status, detail string) string {
 
 var errSQMNightBusyLine = errors.New("the internet line is busy: other devices are using it, so the speed test would read low and lag them")
 
+// sqmBusyLimit is the received rate above which the line counts as busy: 2 Mbit/s (a few
+// cameras or IoT devices must not stop every run) or 3% of the best known line speed,
+// whichever is more. A fast line tolerates more background use than a slow one.
+func (a *app) sqmBusyLimit(ctx context.Context, deviceID string) float64 {
+	limit := float64(sqmBusyFloorBytesPerSec)
+	if hist, err := a.loadSpeedHistory(ctx, deviceID); err == nil {
+		if k := bestMeasuredKbps(hist, nil); k > 0 {
+			if v := float64(k) * 1000 / 8 * 0.03; v > limit {
+				limit = v
+			}
+		}
+	}
+	return limit
+}
+
 // sqmBusySample is how long the line is watched before a test.
 const sqmBusySample = 3 * time.Second
 
@@ -360,7 +375,7 @@ func (o deviceNightOps) Measure(ctx context.Context, unshaped bool) (speedTestRe
 	mctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	// A test while other devices use the line reads low and lags them: stop the run.
-	if rate, ok := o.a.wanRate(ctx, o.deviceID); ok && rate > sqmNightIdleBytesPerSec {
+	if rate, ok := o.a.wanRate(ctx, o.deviceID); ok && rate > o.a.sqmBusyLimit(ctx, o.deviceID) {
 		return speedTestResult{}, errSQMNightBusyLine
 	}
 	// The test only means something when its traffic crosses this device's WAN port.
@@ -553,7 +568,7 @@ func (a *app) nightWANIdle(ctx context.Context, deviceID string) bool {
 		return false
 	}
 	perSec := float64(p2.Stats.SentBytes-p1.Stats.SentBytes) / sqmNightIdleWait.Seconds()
-	return perSec < sqmNightIdleBytesPerSec
+	return perSec < a.sqmBusyLimit(ctx, deviceID)
 }
 
 // recoverOrphanNightRuns puts the old values back for runs the app lost (restart mid-run).

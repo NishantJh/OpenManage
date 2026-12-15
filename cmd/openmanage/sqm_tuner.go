@@ -589,9 +589,13 @@ func (a *app) runDueSQMTests(ctx context.Context) {
 		if err != nil {
 			continue
 		}
-		// Idle means no new bytes since a sample at least five minutes old.
-		wanIdle := live.Stats.Known && stored.Known && live.Stats.SentBytes == stored.SentBytes &&
-			!storedAt.IsZero() && time.Since(storedAt) >= sqmTunerIdleFor
+		// Idle means a low average rate since a sample at least five minutes old. Strictly no
+		// bytes would never happen on a home network (IoT, cameras, phones).
+		wanIdle := false
+		if live.Stats.Known && stored.Known && !storedAt.IsZero() && time.Since(storedAt) >= sqmTunerIdleFor && live.Stats.SentBytes >= stored.SentBytes {
+			perSec := float64(live.Stats.SentBytes-stored.SentBytes) / time.Since(storedAt).Seconds()
+			wanIdle = perSec < a.sqmBusyLimit(ctx, id)
+		}
 		if !sqmTunerDue(state.Speed.TestedAt, time.Now(), wanIdle, state.Speed.Metered) {
 			continue
 		}

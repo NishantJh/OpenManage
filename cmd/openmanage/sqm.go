@@ -1147,9 +1147,6 @@ func (a *app) probeSQM(ctx context.Context, deviceID string) (sqmProbe, error) {
 	return p, nil
 }
 
-// sqmManualBusyBytesPerSec: above this received rate (about 2 Mbit/s) a manual test is refused.
-const sqmManualBusyBytesPerSec = 250_000
-
 // sqmSpeedTest is replaceable in tests.
 var sqmSpeedTest = func(ctx context.Context, metered bool) (speedTestResult, error) {
 	return runSpeedTest(ctx, httpSpeedClient{c: safeSpeedHTTPClient()}, speedTestHosts, metered)
@@ -1170,7 +1167,7 @@ func (a *app) runSQMSpeedTest(w http.ResponseWriter, r *http.Request) {
 	_ = decodeJSONBody(w, r, 1024, &in)
 	// Other devices using the line make the test read low and lag them. Counter unreadable
 	// = cannot tell, go on.
-	if rate, ok := a.wanRate(r.Context(), deviceID); ok && rate > sqmManualBusyBytesPerSec {
+	if rate, ok := a.wanRate(r.Context(), deviceID); ok && rate > a.sqmBusyLimit(r.Context(), deviceID) {
 		writeError(w, http.StatusConflict, fmt.Sprintf("the internet line is busy (%.1f Mbit/s in use). Try again when it is quiet, so the test does not read low or lag other devices.", rate*8/1e6))
 		return
 	}
