@@ -126,7 +126,7 @@ func serviceContextRefusal(name, action, role string, dhcpHost bool, cfg uciConf
 				continue
 			}
 			if m := cfg[p+".mode"]; m == "mesh" || m == "sta" {
-				return name + " carries this device's own wireless link (mesh or Wi-Fi uplink). Stopping it would cut the device off from OpenManage. Change the link from Settings, which has a rollback timer."
+				return name + " carries this device's own wireless link (mesh or Wi-Fi uplink). Stopping or turning it off would cut the device off from OpenManage. Change the link from Settings, which has a rollback timer."
 			}
 		}
 	case "dnsmasq", "odhcpd":
@@ -148,6 +148,9 @@ func (a *app) serviceDeviceRefusal(ctx context.Context, deviceID, name, action s
 	var cfg uciConfig
 	if sc, ok, err := a.stateConfigOf(ctx, deviceID); err == nil && ok {
 		cfg = sc.Cfg
+	} else if (action == "stop" || action == "disable") && (name == "wpad" || name == "hostapd" || name == "wpa_supplicant") {
+		// Fail closed: without the stored wireless config we cannot tell a mesh or Wi-Fi uplink.
+		return name + " may carry this device's own wireless link, and its settings have not been read yet. Read the device settings first (Settings > Read now), then try again."
 	}
 	return serviceContextRefusal(name, action, role, dhcpHost, cfg)
 }
