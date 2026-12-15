@@ -238,6 +238,48 @@ func (a *app) listPackageRemovals(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// packageInUseByConfig says what still uses a package the protected list does not cover,
+// read from the device's UCI. Empty means nothing in the config needs it. A senior admin does
+// not pull the PPPoE daemon from a router that dials PPPoE.
+func packageInUseByConfig(name string, cfg uciConfig) string {
+	protoUsers := func(protos ...string) string {
+		for path, v := range cfg {
+			if !strings.HasPrefix(path, "network.") || !strings.HasSuffix(path, ".proto") {
+				continue
+			}
+			for _, p := range protos {
+				if v == p {
+					return strings.TrimSuffix(strings.TrimPrefix(path, "network."), ".proto")
+				}
+			}
+		}
+		return ""
+	}
+	switch {
+	case name == "ppp" || strings.HasPrefix(name, "ppp-mod-"):
+		if iface := protoUsers("pppoe", "pppoa", "ppp", "3g", "qmi", "ncm", "wwan"); iface != "" {
+			return "the network interface " + iface + " uses a PPP connection"
+		}
+	case name == "wireguard-tools" || name == "kmod-wireguard":
+		if iface := protoUsers("wireguard"); iface != "" {
+			return "the WireGuard tunnel " + iface + " is configured"
+		}
+	case name == "mwan3":
+		for path := range cfg {
+			if strings.HasPrefix(path, "mwan3.") {
+				return "dual WAN (mwan3) is configured"
+			}
+		}
+	case name == "sqm-scripts":
+		for path, v := range cfg {
+			if strings.HasPrefix(path, "sqm.") && strings.HasSuffix(path, ".enabled") && v == "1" {
+				return "smart queue (SQM) is turned on"
+			}
+		}
+	}
+	return ""
+}
+
 func packageRemovePreflight(name string, m firmwareManifest) []upgradeCheck {
 	checks := []upgradeCheck{}
 	add := func(label, status, detail string) {
@@ -332,6 +374,13 @@ func (a *app) runPackageRemoval(id int64) {
 	if checksFailed(checks) {
 		fail("not removed: a package removal check failed", checks)
 		return
+	}
+	if _, cfg, cerr := readDeviceUCIExport(ctx, a, deviceID); cerr == nil {
+		if why := packageInUseByConfig(name, cfg); why != "" {
+			checks = append(checks, upgradeCheck{Name: "in use", Status: "failed", Detail: name + " is still needed: " + why + ". Turn that off first, or keep " + name + "."})
+			fail("not removed: the device configuration still uses it", checks)
+			return
+		}
 	}
 	op, ok := packageRemoveOperation(manifest.PackageManager, name)
 	if !ok {

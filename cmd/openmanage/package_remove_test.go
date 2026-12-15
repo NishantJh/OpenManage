@@ -185,3 +185,16 @@ func TestPackageDependents(t *testing.T) {
 		t.Fatalf("no dependents expected: %v", got)
 	}
 }
+
+func TestPackageInUseByConfig(t *testing.T) {
+	cfg := uciConfig{"network.wan.proto": "pppoe", "network.lan.proto": "static", "sqm.eth1.enabled": "0", "mwan3.wan.enabled": "1"}
+	cases := map[string]bool{"ppp": true, "ppp-mod-pppoe": true, "wireguard-tools": false, "sqm-scripts": false, "mwan3": true, "htop": false}
+	for name, want := range cases {
+		if got := packageInUseByConfig(name, cfg) != ""; got != want {
+			t.Errorf("%s in use = %v, want %v", name, got, want)
+		}
+	}
+	if packageInUseByConfig("sqm-scripts", uciConfig{"sqm.eth1.enabled": "1"}) == "" {
+		t.Error("sqm on should block removal")
+	}
+}
