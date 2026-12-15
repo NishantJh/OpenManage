@@ -237,6 +237,7 @@ export function KpiTile({
   icon,
   tone = "blue",
   footer,
+  badge,
   hero = false,
   compact = false,
 }: {
@@ -245,6 +246,8 @@ export function KpiTile({
   icon?: ReactNode;
   tone?: Tone;
   footer?: ReactNode;
+  /** A status pill beside the label (a grade). */
+  badge?: ReactNode;
   hero?: boolean;
   compact?: boolean;
 }) {
@@ -252,6 +255,7 @@ export function KpiTile({
     <div className={`ui-kpi${hero ? " ui-kpi-hero" : ""}${compact ? " ui-kpi-compact" : ""}`}>
       <div className="ui-kpi-top">
         <span className="ui-kpi-label">{label}</span>
+        {badge}
         {icon && <span className={`ui-tile ${toneClass("ui-tile", tone)}`}>{icon}</span>}
       </div>
       <div className="ui-kpi-value num">{value}</div>
