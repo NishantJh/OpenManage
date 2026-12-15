@@ -7,6 +7,8 @@ import (
 	"encoding/pem"
 	"net"
 	"net/netip"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -370,5 +372,17 @@ func TestFirstContactPlanReusesOpenRun(t *testing.T) {
 	}
 	if rOtherUser.ID == r1.ID {
 		t.Fatal("different user must create a new run")
+	}
+}
+
+func TestFirstContactGuardAcceptsBothAddressForms(t *testing.T) {
+	cases := map[string]bool{"192.168.1.1": true, "192.168.1.1/24": true, "192.168.77.1": false, "192.168.1.10": false, "": false}
+	for val, wantPass := range cases {
+		cmd := exec.Command("sh", "-c", "uci() { echo \"$VAL\"; }; "+firstContactGuardLine+"; echo passed")
+		cmd.Env = append(os.Environ(), "VAL="+val)
+		b, _ := cmd.CombinedOutput()
+		if got := strings.Contains(string(b), "passed"); got != wantPass {
+			t.Errorf("ipaddr %q: passed=%v want %v (%s)", val, got, wantPass, b)
+		}
 	}
 }
