@@ -21,7 +21,7 @@ Back up each device, and change its settings safely. Every change gets a preview
 3. OpenManage connects again and checks that the new values are there.
 4. To undo later, use **Undo** on the change in the recent changes list. Undo skips rows that did not change anything.
 
-To restore a backup, open the backup and press **Restore this backup**. The restore asks you to read what happens, then type the device name. The button stays off until the name matches. The restore also asks for your administrator password.
+To restore a backup, open the backup and press **Restore this backup**. The restore asks you to read what happens, then type the device name. The button stays off until the name matches. The restore also asks for your administrator password. Before it replaces anything, OpenManage saves the current configuration as a new backup, so you can undo the restore. After the restart it checks Wi-Fi, DHCP and the internet, and tells you if something is not working.
 
 ## Safety and limits
 

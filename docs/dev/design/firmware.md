@@ -48,7 +48,7 @@ Firmware upgrade, staged rollout, device config backup, package sources, package
 
 ### Restore
 
-Restore rewrites `rc.local`, hotplug scripts, `authorized_keys` and `/etc/shadow`, so it runs under the rules above and only for captured archives.
+Restore rewrites `rc.local`, hotplug scripts, `authorized_keys` and `/etc/shadow`, so it runs under the rules above and only for captured archives. A safety backup of the running config is taken (and pinned until the restore is verified) before upload; a device that cannot be backed up is not restored. After reboot `restore_health.go` polls up to 2 min: expected radios up, dnsmasq running, internet no worse than the probe taken before (audit W4).
 
 ### Package sources and installs
 

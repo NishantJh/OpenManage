@@ -192,12 +192,17 @@ func (a *app) createDeviceBackup(w http.ResponseWriter, r *http.Request) {
 // captureBackup takes a backup and stores it unless the device is unchanged. An empty
 // userID means the scheduler took it; unchanged scheduled runs are not audited.
 func (a *app) captureBackup(ctx context.Context, deviceID, userID string) (backupResult, *captureFailure) {
-	var out backupResult
 	if !deviceJobGuard.tryStart(deviceID) {
-		return out, &captureFailure{status: http.StatusConflict, msg: "a backup or restore is already running for this device"}
+		return backupResult{}, &captureFailure{status: http.StatusConflict, msg: "a backup or restore is already running for this device"}
 	}
 	defer deviceJobGuard.finish(deviceID)
+	return a.captureBackupHeld(ctx, deviceID, userID)
+}
 
+// captureBackupHeld is captureBackup for a caller that already holds the device job guard
+// (a restore takes its safety backup first).
+func (a *app) captureBackupHeld(ctx context.Context, deviceID, userID string) (backupResult, *captureFailure) {
+	var out backupResult
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	if err != nil {
 		status, msg := targetError(err)
