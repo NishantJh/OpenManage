@@ -20,6 +20,7 @@ export default function MaintenanceCard({ device }: { device: Device }) {
     [open, setOpen] = useState(""),
     [tick, setTick] = useState(false),
     [eraseTick, setEraseTick] = useState(false),
+    [physicalTick, setPhysicalTick] = useState(false),
     [backedUp, setBackedUp] = useState(false),
     [typed, setTyped] = useState(""),
     [busy, setBusy] = useState(false),
@@ -33,6 +34,7 @@ export default function MaintenanceCard({ device }: { device: Device }) {
     setOpen("");
     setTick(false);
     setEraseTick(false);
+    setPhysicalTick(false);
     setBackedUp(false);
     setTyped("");
     setMsg("");
@@ -71,6 +73,7 @@ export default function MaintenanceCard({ device }: { device: Device }) {
     setOpen(open === n ? "" : n);
     setTick(false);
     setEraseTick(false);
+    setPhysicalTick(false);
     setBackedUp(false);
     setTyped("");
     setMsg("");
@@ -117,6 +120,7 @@ export default function MaintenanceCard({ device }: { device: Device }) {
           op: o.name,
           confirm_disruptive: tick,
           confirm_erase: eraseTick,
+          confirm_physical: physicalTick,
           confirm_name: typed,
           admin_password: adminPassword,
         },
@@ -133,7 +137,7 @@ export default function MaintenanceCard({ device }: { device: Device }) {
   const ready =
     !!sel &&
     (!sel.disruptive || tick) &&
-    (!sel.erases || eraseTick) &&
+    (!sel.erases || (eraseTick && physicalTick && backedUp)) &&
     (!sel.needs_name || typed === device.name);
   return (
     <section className="home-card">
@@ -173,6 +177,16 @@ export default function MaintenanceCard({ device }: { device: Device }) {
               <Button disabled={busy || backedUp} onClick={() => void backUp()}>
                 {backedUp ? "Backed up" : "Back up first"}
               </Button>
+              <Callout tone="warn">
+                A reset device comes back as 192.168.1.1 and starts its own DHCP server. On a home
+                network that clashes with your main router. Reset only when you are at the device
+                with its LAN cable unplugged.
+              </Callout>
+              <Checkbox
+                checked={physicalTick}
+                onChange={setPhysicalTick}
+                label="I am at the device and its LAN cable is unplugged"
+              />
               <Checkbox
                 checked={eraseTick}
                 onChange={setEraseTick}

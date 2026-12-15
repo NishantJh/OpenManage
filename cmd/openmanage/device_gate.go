@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -134,4 +136,42 @@ func claimDirectOp(ctx context.Context, db *pgxpool.Pool, deviceID, kind string)
 		defer cancel()
 		_, _ = db.Exec(rctx, `DELETE FROM device_direct_ops WHERE id=$1`, opID)
 	}, "", nil
+}
+
+// claimOpsOrReply claims every listed device for one synchronous write handler (reboot,
+// mesh apply, SSH keys, package installs) so nothing else can start on them meanwhile. On a
+// busy or missing device it writes the error reply itself and returns ok=false. Call the
+// returned release func in defer. Devices are claimed in sorted order; a failed claim
+// releases the ones already taken.
+func (a *app) claimOpsOrReply(w http.ResponseWriter, r *http.Request, kind string, ids ...string) (func(), bool) {
+	sorted := append([]string(nil), ids...)
+	sort.Strings(sorted)
+	var releases []func()
+	releaseAll := func() {
+		for _, f := range releases {
+			f()
+		}
+	}
+	for i, id := range sorted {
+		if i > 0 && id == sorted[i-1] {
+			continue
+		}
+		rel, busy, err := claimDirectOp(r.Context(), a.db, id, kind)
+		if err != nil {
+			releaseAll()
+			if errors.Is(err, pgx.ErrNoRows) {
+				writeError(w, http.StatusNotFound, "device not found")
+			} else {
+				writeError(w, http.StatusInternalServerError, "could not lock the device")
+			}
+			return nil, false
+		}
+		if busy != "" {
+			releaseAll()
+			writeError(w, http.StatusConflict, "the device is busy ("+busy+"); try again when that finishes")
+			return nil, false
+		}
+		releases = append(releases, rel)
+	}
+	return releaseAll, true
 }

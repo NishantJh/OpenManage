@@ -681,6 +681,14 @@ func (a *app) claimGuestNetworkRun(ctx context.Context, runID int64, userID stri
 // staged sections, apply with rollback, fresh read-back, confirm, follow-up snapshot, then
 // the guest label facts and the device audit event.
 func (a *app) runGuestOnDevice(ctx context.Context, ssid, passphrase string, entry *guestDevicePlan, userID string) (string, string) {
+	release, busy, err := claimDirectOp(ctx, a.db, entry.DeviceID, "guest_network")
+	if err != nil {
+		return "failed", "could not lock the device"
+	}
+	if busy != "" {
+		return "failed", "the device is busy (" + busy + "); nothing was changed"
+	}
+	defer release()
 	deps, msg := a.guestNetworkDepsFor(ctx, entry.DeviceID, userID)
 	if msg != "" {
 		return "failed", msg
@@ -873,6 +881,14 @@ func (a *app) runGuestNetworkRemoval(ctx context.Context, run *guestNetworkRun, 
 		if entry.Status != "applied" {
 			continue
 		}
+		release, busy, lerr := claimDirectOp(ctx, a.db, entry.DeviceID, "guest_network")
+		if lerr != nil {
+			return entry.DeviceName + ": could not lock the device"
+		}
+		if busy != "" {
+			return entry.DeviceName + ": the device is busy (" + busy + "); try again when that finishes"
+		}
+		defer release()
 		deps, msg := a.guestNetworkDepsFor(ctx, entry.DeviceID, userID)
 		if msg != "" {
 			return entry.DeviceName + ": " + msg

@@ -120,7 +120,7 @@ func TestFactoryResetNeedsEveryConfirmation(t *testing.T) {
 	if !ok || !m.Erases || !m.Admin || !m.NeedsName {
 		t.Fatalf("factory_reset must be admin, typed-name and erasing: %+v", m)
 	}
-	full := maintenanceRequest{ConfirmErase: true, ConfirmName: "ap1"}
+	full := maintenanceRequest{ConfirmErase: true, ConfirmPhysical: true, ConfirmName: "ap1"}
 	cases := []struct {
 		name string
 		role string
@@ -129,7 +129,8 @@ func TestFactoryResetNeedsEveryConfirmation(t *testing.T) {
 	}{
 		{"operator refused", "operator", full, http.StatusForbidden},
 		{"no erase tick", "admin", maintenanceRequest{ConfirmName: "ap1"}, http.StatusBadRequest},
-		{"wrong name", "admin", maintenanceRequest{ConfirmErase: true, ConfirmName: "x"}, http.StatusBadRequest},
+		{"wrong name", "admin", maintenanceRequest{ConfirmErase: true, ConfirmPhysical: true, ConfirmName: "x"}, http.StatusBadRequest},
+		{"not at the device", "admin", maintenanceRequest{ConfirmErase: true, ConfirmName: "ap1"}, http.StatusBadRequest},
 		{"all confirmed", "admin", full, 0},
 	}
 	for _, c := range cases {

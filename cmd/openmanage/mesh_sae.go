@@ -682,6 +682,11 @@ func (a *app) applyNetworkMesh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	releaseOps, claimed := a.claimOpsOrReply(w, r, "mesh", req.DeviceIDs...)
+	if !claimed {
+		return
+	}
+	defer releaseOps()
 	user := r.Context().Value(userContextKey).(authUser)
 	if len(req.NoCableIDs) > 0 {
 		a.applyNetworkMeshNoCable(w, r, req, names, user.ID, band, ch, meshID, passphrase, generatedPassphrase)

@@ -1389,6 +1389,14 @@ var opInstallSQMPackages = packageOperation("sqm_packages", "Install SQM package
 	packageInstallTTL)
 
 func (a *app) installSQMPackages(ctx context.Context, deviceID, userID string) (int, string) {
+	release, busy, err := claimDirectOp(ctx, a.db, deviceID, "sqm_install")
+	if err != nil {
+		return http.StatusInternalServerError, "could not lock the device"
+	}
+	if busy != "" {
+		return http.StatusConflict, "the device is busy (" + busy + "); try again when that finishes"
+	}
+	defer release()
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	if err != nil {
 		status, msg := targetError(err)

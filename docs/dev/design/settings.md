@@ -296,3 +296,7 @@ Review text (settings/settingsHelpers.ts): `sectionTitle` and `changedOptions` b
 | L24 | Device walk | After rows above; main router (25.12), AX23 (24.10, 25.12) |
 | S4, W1, F2 | Lab and AX23 proof | Lab first, router last; F2 after S4 |
 | Batch 1-4 | Section 9.4 | Owner decision for item 4 |
+
+## One writer per device
+
+Every handler or job that writes to a device holds the device first: a job row that `deviceBusyChecks` reads, or `claimDirectOp` (`claimOpsOrReply` for HTTP handlers, several devices at once for mesh). Reboot, factory reset, Wi-Fi restart, mesh, guest network, SSH keys, radar rules and package installs use it, so a reboot cannot land in the middle of a package swap or restore. Factory reset also needs a backup under 24 hours old and the "at the device, cable unplugged" confirmation, because a reset device serves DHCP on 192.168.1.1. `serviceContextRefusal` (`device_services.go`) blocks stopping `wpad` on a mesh or Wi-Fi-uplink device and `dnsmasq`/`odhcpd` on a DHCP host.
