@@ -74,6 +74,7 @@ Audit records hold the initiator, device, operation type, lifecycle status and s
 
 - SQL migrations run at startup. Prefer additive changes, and make repeated startup safe.
 - Before you change the credential schema or the encryption format, define a migration and a recovery plan. Never replace the key silently or discard ciphertext.
+- Periodic read pollers (monitor, internet health, clients, snapshots, net checks) use `openPooledDeviceSession` (`ssh_pool.go`): one pinned connection per device, a channel per command, keepalive every 30 s, closed after 10 min idle, re-login hourly. This keeps dropbear login lines out of the device's 64 KiB syslog. Writes, enrolment and key checks use `openDeviceSession` (fresh login). Never pool a write.
 - SSH operations have time limits and respond to cancellation. Bound output and concurrency. Cancellation must release sessions.
 - Compose resource budgets are intentional. Any background polling or concurrency feature needs explicit limits.
 - Device poll cost counts as part of "lightweight". A new read added to a poll states its cost in the pull request (CPU time, peak memory, bytes per poll).

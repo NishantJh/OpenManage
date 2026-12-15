@@ -307,7 +307,7 @@ func (a *app) pollUsage(parent context.Context, deviceID string) {
 	if err != nil {
 		return
 	}
-	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
+	session, err := openPooledDeviceSession(ctx, target, healthCheckTimeout)
 	if err != nil {
 		return
 	}

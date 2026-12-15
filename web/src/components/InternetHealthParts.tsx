@@ -189,7 +189,8 @@ const PROTO: Record<string, string> = { pppoe: "PPPoE", dhcp: "DHCP", static: "S
 export function Facts({ wan }: { wan: Wan }) {
   const f: [string, string][] = [];
   if (wan.proto) f.push(["Connection", PROTO[wan.proto] ?? wan.proto]);
-  if (wan.addr) f.push(["Public IP", wan.private ? `${wan.addr} (shared, CGNAT)` : wan.addr]);
+  if (wan.addr)
+    f.push(["Public IP", wan.private ? `${wan.addr} (${privateWanNote(wan.addr)})` : wan.addr]);
   // The record is read every 15 min; add the time since it was read so "Up for" stays current.
   if (wan.uptime_s)
     f.push([
@@ -439,4 +440,10 @@ export function SpeedBox({
       {link}
     </div>
   );
+}
+
+/** 100.64.0.0/10 is carrier-grade NAT; any other private WAN address is another router in front (double NAT). */
+export function privateWanNote(addr: string): string {
+  const [a, b] = addr.split(".").map(Number);
+  return a === 100 && b >= 64 && b <= 127 ? "shared, CGNAT" : "double NAT, behind another router";
 }

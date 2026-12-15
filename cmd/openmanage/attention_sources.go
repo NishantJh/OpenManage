@@ -697,7 +697,7 @@ func (a *app) attentionIGMPItems(ctx context.Context, now time.Time) ([]attentio
 const watchcatRestartBreakerLimit = 3
 
 func (a *app) attentionWatchcatItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
-	rows, err := a.db.Query(ctx, `SELECT dc.device_id::text, d.name, COUNT(*), MAX(dc.created_at)
+	rows, err := a.db.Query(ctx, `SELECT dc.device_id::text, d.name, MAX(COALESCE(NULLIF(dc.new_value,'')::int, 1)), MAX(dc.created_at)
 		FROM device_changes dc
 		JOIN devices d ON d.id = dc.device_id
 		WHERE dc.source = 'watchcat' AND dc.created_at >= $1
