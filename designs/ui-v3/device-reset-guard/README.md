@@ -1,1 +1,1 @@
-Maintenance card, factory reset open (demo build). New: red-flag callout, "I am at the device" tick, Back up first required. Card has no mockup; build shots only (theme toggle not captured in dark: both files show light). Expert and Simple identical.
+Before (main) | after (this PR): Maintenance card, factory reset open, demo build, 1440 + 390, light + dark. Card has no mockup. New: second warning, "I am at the device" tick. Simple and Expert show the same card.
