@@ -1,13 +1,24 @@
 import { useState } from "react";
 import { Activity } from "lucide-react";
 import { apiJSON } from "../api";
+import { navigate } from "../nav";
 import type { Role } from "../types";
 import { useApi } from "../useApi";
-import { Callout, Card, Checkbox, Segmented, shortTime, timeAgo, useMediaQuery } from "./ui";
+import {
+  Button,
+  Callout,
+  Card,
+  Checkbox,
+  Segmented,
+  shortTime,
+  timeAgo,
+  useMediaQuery,
+} from "./ui";
 import {
   type InternetHealth,
   buildEvents,
   cardVerdict,
+  durationText,
   internetVerdict,
   lastSpeed,
   rangeWord,
@@ -33,10 +44,13 @@ export default function InternetHealthCard({
   role,
   simple,
   deviceId,
+  hasAccessPoints,
 }: {
   role: Role;
   simple: boolean;
   deviceId?: string;
+  /** True when devices exist but none is marked as the router. */
+  hasAccessPoints?: boolean;
 }) {
   const [range, setRange] = useState<Range>("24h");
   const [saving, setSaving] = useState(false);
@@ -73,6 +87,10 @@ export default function InternetHealthCard({
     simple,
     at,
   });
+  const shortBy =
+    summary != null && summary.measured_s > 0 && summary.measured_s < SPAN_S[range] * 0.9
+      ? durationText(summary.measured_s)
+      : "";
   const lastAt = summary?.last_at
     ? `Last check ${timeAgo(new Date(summary.last_at * 1000).toISOString())}`
     : "";
@@ -114,7 +132,19 @@ export default function InternetHealthCard({
       {error && <Callout tone="error">{error}</Callout>}
       {loading && !data && <div className="muted">Loading…</div>}
       {data && !data.device && (
-        <div className="muted">Add a router to see how your Internet line behaves over time.</div>
+        <div className="muted">
+          {hasAccessPoints ? (
+            <>
+              No router yet. If one of your devices is your router, mark it in Internet &gt; This is
+              my router.{" "}
+              <Button variant="ghost" onClick={() => navigate("/internet")}>
+                Open Internet
+              </Button>
+            </>
+          ) : (
+            "Add a router to see how your Internet line behaves over time."
+          )}
+        </div>
       )}
       {data?.device && (
         <>
@@ -129,6 +159,12 @@ export default function InternetHealthCard({
           ) : (
             <>
               <Verdict v={verdict} lastAt={lastAt} />
+              {shortBy && (
+                <div className="muted ih-short">
+                  Measured so far ({shortBy}). The {rangeWord(range).replace("the last ", "")} view
+                  fills in as history grows.
+                </div>
+              )}
               {hasKpis && summary && <Kpis s={summary} simple={simple} outages={outages} />}
               {summary && (
                 <GoodFor
