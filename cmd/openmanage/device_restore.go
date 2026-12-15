@@ -295,6 +295,15 @@ func (a *app) restoreDeviceBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A senior admin saves the running configuration before replacing it, so the restore can
+	// be undone (audit W4). The device job guard is already ours. A device that cannot be
+	// backed up is not restored: nothing has changed yet.
+	safety, fail := a.takeSafetyBackup(r.Context(), deviceID, backupID, user.ID)
+	if fail != nil {
+		writeJSON(w, fail.status, map[string]string{"error": "could not save the current configuration first, so nothing was changed: " + fail.msg, "code": "safety_backup_failed"})
+		return
+	}
+
 	// Claim the device and write the audit event in one transaction, before anything
 	// on the device changes.
 	var rec deviceRestore
@@ -336,13 +345,13 @@ func (a *app) restoreDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	started = true
-	go a.runRestore(rec, b, digest, archive, user.ID)
+	go a.runRestore(rec, b, digest, archive, user.ID, safety)
 	writeJSON(w, http.StatusAccepted, rec)
 }
 
 // runRestore performs the restore and records the outcome. It owns the device job
 // guard until it finishes.
-func (a *app) runRestore(rec deviceRestore, b deviceBackup, digest string, archive []byte, userID string) {
+func (a *app) runRestore(rec deviceRestore, b deviceBackup, digest string, archive []byte, userID string, safety safetyBackup) {
 	defer deviceJobGuard.finish(rec.DeviceID)
 	ctx, cancel := context.WithTimeout(context.Background(), restoreJobTimeout)
 	defer cancel()
@@ -354,6 +363,10 @@ func (a *app) runRestore(rec deviceRestore, b deviceBackup, digest string, archi
 	status, detail := "done", "restored and verified over a fresh SSH connection"
 	if msg := a.restoreOnDevice(ctx, rec.DeviceID, archive, step); msg != "" {
 		status, detail = "failed", msg
+	}
+	detail += safety.note(status == "done")
+	if status == "done" {
+		safety.release(a)
 	}
 	// Fresh context: ctx may be spent.
 	sctx, scancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -393,6 +406,7 @@ func (a *app) restoreOnDevice(ctx context.Context, deviceID string, archive []by
 	if err != nil {
 		return "could not open a verified SSH session to the device; nothing was changed"
 	}
+	wanBefore := readApplyWANProbe(session)
 	cleanup := func() { _ = session.runWriteRaw(opRestoreCleanup, nil) }
 	// Clear anything left by an earlier attempt, or by a local process squatting on the
 	// name; the upload then creates the directory itself or fails.
@@ -441,6 +455,10 @@ func (a *app) restoreOnDevice(ctx context.Context, deviceID string, archive []by
 		case msg != "":
 			return msg
 		case ok && (sawDown || (bootBefore != "" && bootNow != "" && bootNow != bootBefore)):
+			step("checking")
+			if problem := a.waitRestoreHealth(ctx, deviceID, wanBefore); problem != "" {
+				return "restored and restarted, but the device is not healthy: " + problem
+			}
 			return ""
 		case ok && time.Until(deadline) < restoreReturnTimeout-restoreDownWait:
 			return "the device answered but did not restart after the restore, so the restored configuration is not in effect yet. Reboot it, then check it"
@@ -481,4 +499,52 @@ func (a *app) verifyAfterRestore(ctx context.Context, deviceID string) (msg, boo
 		bootID = boot.Output
 	}
 	return "", bootID, true
+}
+
+// safetyBackup is the backup taken just before a restore.
+type safetyBackup struct {
+	ID         string
+	CapturedAt time.Time
+	PinnedByUs bool // it was not pinned before; unpin it once the restore is verified
+}
+
+// takeSafetyBackup captures the running configuration and pins it so retention cannot drop it
+// while the restore runs. The caller holds the device job guard.
+func (a *app) takeSafetyBackup(ctx context.Context, deviceID, restoringID, userID string) (safetyBackup, *captureFailure) {
+	cctx, cancel := context.WithTimeout(ctx, backupJobTimeout)
+	defer cancel()
+	out, fail := a.captureBackupHeld(cctx, deviceID, userID)
+	if fail != nil {
+		return safetyBackup{}, fail
+	}
+	sb := safetyBackup{ID: out.Backup.ID, CapturedAt: out.Backup.CapturedAt}
+	if !out.Backup.Pinned && out.Backup.ID != restoringID {
+		if _, err := a.db.Exec(ctx, `UPDATE device_backups SET pinned=TRUE WHERE id=$1 AND device_id=$2`, sb.ID, deviceID); err == nil {
+			sb.PinnedByUs = true
+		}
+	}
+	return sb, nil
+}
+
+// release unpins the safety backup after a verified restore; normal retention keeps it as the
+// newest backup. After a failure it stays pinned so the person can restore it.
+func (sb safetyBackup) release(a *app) {
+	if !sb.PinnedByUs {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, _ = a.db.Exec(ctx, `UPDATE device_backups SET pinned=FALSE WHERE id=$1`, sb.ID)
+}
+
+// note is the sentence added to the restore result that says where the old configuration is.
+func (sb safetyBackup) note(ok bool) string {
+	if sb.ID == "" {
+		return ""
+	}
+	when := sb.CapturedAt.UTC().Format("2006-01-02 15:04 UTC")
+	if ok {
+		return "; the configuration from before the restore is kept as the backup taken " + when
+	}
+	return ". The configuration from before the restore is saved as the backup taken " + when + " and stays pinned; restore it from Backups to undo"
 }

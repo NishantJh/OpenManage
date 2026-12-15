@@ -13,6 +13,8 @@ import (
 // ingestReaderNotStored lists functions that read a device (session.run) and do not end in
 // ingest or capture, with the reason (docs/device-data.md 9.2 rule 1).
 var ingestReaderNotStored = map[string]string{
+	"readApplyWANProbe":               "audit W1/W4: gateway, public ping and name lookup compared before and after one apply or restore; judged once, the outcome is the change's or restore's status",
+	"readRestoreHealth":               "audit W4: radios and dnsmasq the restored config expects, read once after a restore and judged at once; the outcome is the restore's status",
 	"sampleInternetHealth":            "time series in internet_health_samples (like usage_hourly), not device_records",
 	"readIfaceBytes":                  "night tune path check: counters compared once inside one run, never stored",
 	"ifaceRxBytes":                    "night tune path check: two counter reads compared once inside one run to prove the speed test crossed this device; a lone counter means nothing stored",
@@ -286,6 +288,8 @@ var readOperationBucket = map[string]string{
 	"usageOperation":              "usage_* tables (Traffic bucket)",
 	"nlbwOperation":               "usage_* tables (Traffic bucket)",
 	"applyHealthOperation":        "not stored: dnsmasq, radio running state, hostapd BSS state and live channel compared before and after one apply (safety re-check); outcome is the change's status and detail",
+	"applyWANProbeOperation":      "not stored: gateway ping, public ping and one name lookup compared before and after one apply or restore (safety re-check); outcome is the change's status and detail",
+	"restoreExpectOperation":      "not stored: which radios and dnsmasq the restored config expects up, read once after a restore (safety re-check); outcome is the restore's status and detail",
 	"acInfoOperation":             "wifi / radio state, neighbour AP, channel survey (ingestChannelScan) and wifi_channel_state",
 	"radarLogOperation":           "wifi / radar event, wifi / DFS channel (ingestRadar)",
 	"meshProbeOperation":          "wifi / mesh uplink (ingestMeshUplink)",

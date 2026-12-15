@@ -539,6 +539,33 @@ func (a *app) previewConfigChangeBatch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, routerMoveMessage)
 		return
 	}
+	if routerMoveNeedsAck(role, dhcpHost, anyAddressChange(items)) {
+		var oldVal, newVal, oldMask, newMask string
+		for _, item := range items {
+			f, ok := settingsField(item.Setting)
+			if !ok || !item.AddressChange {
+				continue
+			}
+			switch f.Option {
+			case "ipaddr":
+				oldVal, newVal = item.OldValue, item.NewValue
+				oldMask = cfg["network."+f.Section+".netmask"]
+			case "netmask":
+				newMask = item.NewValue
+			}
+		}
+		if newMask == "" {
+			newMask = oldMask
+		}
+		oldNet, newNet := routerMoveSubnets(oldVal, oldMask, newVal, newMask)
+		if oldAddr, _ := splitCIDR(firstAddressValue(oldVal)); oldAddr != "" {
+			if names := a.strandedByRouterMove(ctx, deviceID, oldAddr, oldNet, newNet); len(names) > 0 {
+				writeError(w, http.StatusBadRequest, "these devices have a fixed address, gateway or DNS in the old network and would lose their connection: "+
+					strings.Join(names, ", ")+". Change them first (set their gateway and DNS to the new router address), then move the router")
+				return
+			}
+		}
+	}
 	if needsName && in.ConfirmName != target.Name {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm this network change")
 		return
