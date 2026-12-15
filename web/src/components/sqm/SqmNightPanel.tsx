@@ -254,8 +254,14 @@ export default function SqmNightPanel({ deviceId, role, sqmUnlocked, onApplied }
                 placeholder="Automatic"
                 disabled={busy}
                 invalid={limitKbps === null}
+                ariaDescribedBy={limitKbps === null ? "sqm-busy-limit-error" : undefined}
                 onChange={setDraftLimit}
               />
+              {limitKbps === null && (
+                <p id="sqm-busy-limit-error" className="sqm-tuner-field-error">
+                  Enter a number from 0.1 to 1000 Mbit/s, or clear the field for automatic.
+                </p>
+              )}
             </Field>
           )}
           {needAck && (
