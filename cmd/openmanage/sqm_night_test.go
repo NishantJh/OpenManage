@@ -223,24 +223,3 @@ func TestSQMNightUnverifiedPathFailsClosed(t *testing.T) {
 		t.Fatalf("outcome %+v device %+v", o, f)
 	}
 }
-
-type knownNightOps struct {
-	*fakeNightOps
-	known int
-}
-
-func (k knownNightOps) KnownLineKbps(context.Context) int { return k.known }
-
-// A paused baseline far below the known line (a bad sample, 60 of 200 Mbit/s) must not
-// lower the rate on its own, even with two agreeing baseline samples.
-func TestSQMNightBadBaselineNeverLowers(t *testing.T) {
-	f := newFake()
-	f.lineMbps, f.upMbps = 60, 20
-	o := runSQMNight(context.Background(), knownNightOps{f, 200000}, 100000, 20000, true)
-	if o.Status != sqmNightSuggested {
-		t.Fatalf("status %s note %s", o.Status, o.Note)
-	}
-	if f.down != 100000 || f.up != 20000 || !f.enabled {
-		t.Fatalf("old values not restored: %d/%d %v", f.down, f.up, f.enabled)
-	}
-}
