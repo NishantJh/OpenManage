@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -184,22 +185,16 @@ func findGuestPassNetwork(nets []guestPassNetwork, section string) (guestPassNet
 	return guestPassNetwork{}, false
 }
 
-// opGuestWifiRestart reloads hostapd so it re-reads the psk file. On 25.x, neither
-// `wifi reload`, `ubus call hostapd.<iface> reload`, nor SIGHUP re-reads the file; a full
-// restart is the only reliable method (AX23 lab, 2026-11-08). It drops clients on the device
-// briefly, which is covered by the per-device opt-in.
-var opGuestWifiRestart = pskOperation("guest_wifi_restart", "Restart Wi-Fi to load guest keys",
-	`wifi down; sleep 1; wifi up`)
-
-// restartGuestWifi runs the restart and reports whether it finished. A failed restart leaves
-// the file changed; the caller keeps the rows so the next pass retries.
-func restartGuestWifi(deps pskDeps) bool {
+// reloadGuestKeys asks hostapd to re-read one guest key file. It uses hostapd_cli
+// reload_wpa_psk (hostapd-utils): only the guest key list changes, so the main SSID and
+// connected guests keep their link. A full Wi-Fi restart is never used for guest keys.
+func reloadGuestKeys(deps pskDeps, path, iface string) bool {
 	session, err := deps.open()
 	if err != nil {
 		return false
 	}
 	defer session.Close()
-	return session.execute(opGuestWifiRestart, nil).Status == "ok"
+	return session.execute(opPSKReload, pskInput(path, iface)).Status == "ok"
 }
 
 // guestPassTarget returns the key file path and hostapd interface for a guest network. The
@@ -404,11 +399,8 @@ func (a *app) createGuestPass(ctx context.Context, deviceID, section string, lif
 		cancel()
 		return guestPassCreated{}, http.StatusBadGateway, "the device did not keep the guest pass: " + res.Detail
 	}
+	// updatePSKFile already reloaded hostapd and read the file back; no Wi-Fi restart.
 	reloadStatus := "ok"
-	if !restartGuestWifi(deps) {
-		reloadStatus = "pending"
-		log.Printf("guest pass: key %s written but Wi-Fi did not restart; retrying on the next change", id)
-	}
 	details := map[string]any{
 		"section": n.Section, "ssid": n.SSID, "lifetime_seconds": int(lifetime.Seconds()), "source": source}
 	if chatID != "" {
@@ -619,17 +611,16 @@ func (a *app) dropGuestKeys(ctx context.Context, deviceID string, keys map[strin
 			}
 		}
 		if len(kept) == len(entries) {
-			continue // the key is already absent from this file
+			// Already absent from the file; hostapd may still hold it, so reload (no restart).
+			if !reloadGuestKeys(deps, f.path, f.iface) {
+				return pskUnverified, "the key file is clean but hostapd did not reload it; the key may still be accepted until the next reload"
+			}
+			continue
 		}
 		res := updatePSKFile(deps, pskUpdate{Path: f.path, Iface: f.iface, ExpectedHash: pskHash(current), Entries: kept})
 		if res.Status != pskApplied {
 			return res.Status, res.Detail
 		}
-	}
-	// Even when the key was already absent, hostapd may still hold it in memory; restart so
-	// the removal is real.
-	if !restartGuestWifi(deps) {
-		return pskUnverified, "the key file changed but Wi-Fi did not restart; the key may still be accepted until the next restart"
 	}
 	return pskApplied, ""
 }
@@ -736,6 +727,9 @@ func (a *app) expireDeviceGuestKeys(ctx context.Context, deviceID, where, reason
 	rows.Close()
 	removed := 0
 	for deviceID, byKey := range byDevice {
+		if reason == "" && !guestExpiryDue(&a.guestExpiryBackoff, deviceID, time.Now()) {
+			continue
+		}
 		unlock := a.guestPassLocks.lock(deviceID)
 		keys := map[string]bool{}
 		for k := range byKey {
@@ -744,9 +738,11 @@ func (a *app) expireDeviceGuestKeys(ctx context.Context, deviceID, where, reason
 		status, detail := a.dropGuestKeys(ctx, deviceID, keys)
 		if status != pskApplied {
 			log.Printf("guest pass expiry: device %s not updated (%s): %s", deviceID, status, detail)
+			guestExpiryFailed(&a.guestExpiryBackoff, deviceID, time.Now())
 			unlock()
 			continue
 		}
+		a.guestExpiryBackoff.Delete(deviceID)
 		for _, ids := range byKey {
 			for _, id := range ids {
 				tx, err := a.db.Begin(ctx)
@@ -842,4 +838,33 @@ func backfillGuestPassChatIDHashes(ctx context.Context, db *pgxpool.Pool) error 
 		}
 	}
 	return nil
+}
+
+// Failed expiry is not retried every minute (AGENTS: a failed automatic change is not
+// retried). One retry after guestExpiryRetryAfter, then the keys stay listed as past expiry
+// (attention feed) until the admin removes them or the app restarts.
+const guestExpiryRetryAfter = 30 * time.Minute
+
+type guestExpiryState struct {
+	fails int
+	next  time.Time
+}
+
+func guestExpiryDue(m *sync.Map, deviceID string, now time.Time) bool {
+	v, ok := m.Load(deviceID)
+	if !ok {
+		return true
+	}
+	st := v.(guestExpiryState)
+	return st.fails < 2 && !now.Before(st.next)
+}
+
+func guestExpiryFailed(m *sync.Map, deviceID string, now time.Time) {
+	st := guestExpiryState{}
+	if v, ok := m.Load(deviceID); ok {
+		st = v.(guestExpiryState)
+	}
+	st.fails++
+	st.next = now.Add(guestExpiryRetryAfter)
+	m.Store(deviceID, st)
 }

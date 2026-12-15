@@ -1,7 +1,9 @@
 package main
 
 import (
+	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -106,5 +108,34 @@ func TestGuestPassChatIDHash(t *testing.T) {
 	}
 	if string(h1) == string(clientKey(key, "-1001234567890")) {
 		t.Fatal("chat_id_hash must be domain-separated from wifi clientKey")
+	}
+}
+
+func TestGuestExpiryBackoffOneRetry(t *testing.T) {
+	var m sync.Map
+	now := time.Now()
+	if !guestExpiryDue(&m, "d", now) {
+		t.Fatal("first attempt must run")
+	}
+	guestExpiryFailed(&m, "d", now)
+	if guestExpiryDue(&m, "d", now.Add(time.Minute)) {
+		t.Fatal("must not retry every minute")
+	}
+	if !guestExpiryDue(&m, "d", now.Add(guestExpiryRetryAfter+time.Second)) {
+		t.Fatal("one later retry expected")
+	}
+	guestExpiryFailed(&m, "d", now.Add(guestExpiryRetryAfter))
+	if guestExpiryDue(&m, "d", now.Add(24*time.Hour)) {
+		t.Fatal("no retries after the second failure")
+	}
+}
+
+func TestGuestKeyOpsNeverRestartWifi(t *testing.T) {
+	src, err := os.ReadFile("guest_pass_keys.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(src), "wifi down") {
+		t.Fatal("guest keys must reload hostapd only, never restart Wi-Fi")
 	}
 }

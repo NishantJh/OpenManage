@@ -35,16 +35,20 @@ type acSettingsRow struct {
 	QuietEnabled   bool       `json:"quiet_enabled"`
 	QuietStart     string     `json:"quiet_start"`
 	QuietEnd       string     `json:"quiet_end"`
+	WindowEnabled  bool       `json:"window_enabled"`
+	WindowStart    string     `json:"window_start"`
+	WindowEnd      string     `json:"window_end"`
+	WindowTZ       string     `json:"window_tz"`
 	AcknowledgedBy *string    `json:"acknowledged_by,omitempty"`
 	AcknowledgedAt *time.Time `json:"acknowledged_at,omitempty"`
 	LastRunAt      *time.Time `json:"last_run_at,omitempty"`
 	UpdatedAt      time.Time  `json:"updated_at"`
 }
 
-const acSettingsColumns = `enabled, allow_dfs, quiet_enabled, quiet_start, quiet_end, acknowledged_by::text, acknowledged_at, last_run_at, updated_at`
+const acSettingsColumns = `enabled, allow_dfs, quiet_enabled, quiet_start, quiet_end, window_enabled, window_start, window_end, window_tz, acknowledged_by::text, acknowledged_at, last_run_at, updated_at`
 
 func scanACSettings(row pgx.Row, s *acSettingsRow) error {
-	return row.Scan(&s.Enabled, &s.AllowDFS, &s.QuietEnabled, &s.QuietStart, &s.QuietEnd, &s.AcknowledgedBy, &s.AcknowledgedAt, &s.LastRunAt, &s.UpdatedAt)
+	return row.Scan(&s.Enabled, &s.AllowDFS, &s.QuietEnabled, &s.QuietStart, &s.QuietEnd, &s.WindowEnabled, &s.WindowStart, &s.WindowEnd, &s.WindowTZ, &s.AcknowledgedBy, &s.AcknowledgedAt, &s.LastRunAt, &s.UpdatedAt)
 }
 
 type acRadioView struct {
@@ -77,10 +81,31 @@ func acPreflight(s acSettingsRow, now time.Time, ignoreQuiet bool) string {
 		return "Auto channel is off."
 	case s.AcknowledgedBy == nil || s.AcknowledgedAt == nil:
 		return "Auto channel has not been acknowledged."
-	case !ignoreQuiet && s.QuietEnabled && autochannel.InQuietHours(now, s.QuietStart, s.QuietEnd):
+	case !ignoreQuiet && s.QuietEnabled && autochannel.InQuietHours(now.In(acLocation(s.WindowTZ)), s.QuietStart, s.QuietEnd):
 		return "Quiet hours: no scans or channel changes now."
 	}
 	return ""
+}
+
+// acLocation is the zone the quiet and change windows are read in. An empty or unknown zone
+// falls back to the server zone.
+func acLocation(tz string) *time.Location {
+	if tz != "" {
+		if loc, err := time.LoadLocation(tz); err == nil {
+			return loc
+		}
+	}
+	return time.Local
+}
+
+// acInWindow reports whether the app may act (active scans on radios with devices, channel
+// changes) now. A senior admin changes channels in a low-traffic window and only observes at
+// other times. With the window off, any time is fine.
+func acInWindow(s acSettingsRow, now time.Time) bool {
+	if !s.WindowEnabled {
+		return true
+	}
+	return autochannel.InQuietHours(now.In(acLocation(s.WindowTZ)), s.WindowStart, s.WindowEnd)
 }
 
 // acValidate checks a settings update. Turning the feature on needs the drop warning ticked.
@@ -90,6 +115,15 @@ func acValidate(in acSettingsInput, was bool) string {
 	}
 	if _, ok := autochannel.ParseClock(in.QuietEnd); !ok {
 		return "quiet hours end must be HH:MM"
+	}
+	if _, ok := autochannel.ParseClock(in.WindowStart); !ok {
+		return "change window start must be HH:MM"
+	}
+	if _, ok := autochannel.ParseClock(in.WindowEnd); !ok {
+		return "change window end must be HH:MM"
+	}
+	if in.WindowTZ != "" && !validNightZone(in.WindowTZ) {
+		return "time zone is not known"
 	}
 	if in.Enabled && !was && !in.AcknowledgedDrop {
 		return "tick that devices will briefly disconnect on each channel change before turning auto channel on"
@@ -103,6 +137,10 @@ type acSettingsInput struct {
 	QuietEnabled     bool   `json:"quiet_enabled"`
 	QuietStart       string `json:"quiet_start"`
 	QuietEnd         string `json:"quiet_end"`
+	WindowEnabled    bool   `json:"window_enabled"`
+	WindowStart      string `json:"window_start"`
+	WindowEnd        string `json:"window_end"`
+	WindowTZ         string `json:"window_tz"`
 	AcknowledgedDrop bool   `json:"acknowledged_drop"`
 }
 
@@ -140,7 +178,7 @@ func (a *app) acHistory(ctx context.Context) (map[string]autochannel.History, er
 // readACDevices reads the live configuration and scan of every enrolled device. Access points
 // come first and the main router (which may also carry Wi-Fi) last, so a router change only
 // happens after the access points have been handled, and the cycle stops at the first failure.
-func (a *app) readACDevices(ctx context.Context, halt func() bool) ([]acDevice, error) {
+func (a *app) readACDevices(ctx context.Context, halt func() bool, maxActive int) ([]acDevice, error) {
 	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name FROM devices d JOIN device_credentials dc ON dc.device_id=d.id ORDER BY (d.role='router'), d.name, d.id`)
 	if err != nil {
 		return nil, err
@@ -171,14 +209,16 @@ func (a *app) readACDevices(ctx context.Context, halt func() bool) ([]acDevice, 
 				d.Err = "time limit reached"
 				return
 			}
-			a.readACDevice(ctx, d, halt)
+			a.readACDevice(ctx, d, halt, maxActive)
 		}(&devs[i])
 	}
 	wg.Wait()
 	return devs, nil
 }
 
-func (a *app) readACDevice(parent context.Context, d *acDevice, halt func() bool) {
+// maxActive is the most devices a radio may have for an active off-channel scan; a busier radio
+// is only read passively (survey counters, no off-channel scan, no lag for its users).
+func (a *app) readACDevice(parent context.Context, d *acDevice, halt func() bool, maxActive int) {
 	ctx, cancel := context.WithTimeout(parent, acReadTimeout)
 	defer cancel()
 	target, err := a.loadDeviceTarget(ctx, d.ID)
@@ -218,6 +258,9 @@ func (a *app) readACDevice(parent context.Context, d *acDevice, halt func() bool
 			continue
 		}
 		op, ok := acScanOperationFor(ifs[0])
+		if r.Clients > maxActive {
+			op, ok = acSurveyOperationFor(ifs[0])
+		}
 		if !ok || ctx.Err() != nil {
 			continue
 		}
@@ -267,7 +310,15 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 		}
 		return halted.Load()
 	}
-	devs, err := a.readACDevices(ctx, halt)
+	// Outside the change window an automatic cycle only observes: active scans only on radios
+	// with no devices, no writes while anyone is connected. A manual check is the admin's own
+	// request, so it keeps the normal scan limit (it never writes).
+	inWindow := acInWindow(set, time.Now())
+	maxActive := autochannel.ScanMaxClients
+	if !dry && !inWindow {
+		maxActive = 0
+	}
+	devs, err := a.readACDevices(ctx, halt, maxActive)
 	if err != nil {
 		return rep, errors.New("could not list devices")
 	}
@@ -321,7 +372,7 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 			rep.Note += "Auto channel was turned off or paused during the check; no further changes were made. "
 			break
 		}
-		ds, held := a.revalidateACDecisions(ctx, id, byDev[id], now.AllowDFS)
+		ds, held := a.revalidateACDecisions(ctx, id, byDev[id], now.AllowDFS, acInWindow(now, time.Now()))
 		if held != "" {
 			rep.Note += held + " "
 		}
@@ -385,7 +436,7 @@ func (a *app) saveACState(ctx context.Context, decisions []autochannel.Decision)
 // minutes: it re-applies the DFS permission as it is now and re-counts connected devices, so
 // a client that joined since the scan is not disconnected by a non-urgent move. Anything it
 // cannot confirm is held back until the next check.
-func (a *app) revalidateACDecisions(ctx context.Context, deviceID string, ds []autochannel.Decision, allowDFS bool) ([]autochannel.Decision, string) {
+func (a *app) revalidateACDecisions(ctx context.Context, deviceID string, ds []autochannel.Decision, allowDFS, inWindow bool) ([]autochannel.Decision, string) {
 	var keep []autochannel.Decision
 	for _, d := range ds {
 		if _, ok := autochannel.Usable(d.Radio, d.Target, autochannel.Settings{AllowDFS: allowDFS}); ok {
@@ -426,8 +477,8 @@ func (a *app) revalidateACDecisions(ctx context.Context, deviceID string, ds []a
 				}
 			}
 		}
-		if clients > 0 && d.CostNow < autochannel.UrgentCost {
-			continue
+		if clients > 0 && (d.CostNow < autochannel.UrgentCost || !inWindow) {
+			continue // devices connected: only a very congested radio, and only in the change window
 		}
 		out = append(out, d)
 	}
@@ -716,6 +767,12 @@ func (a *app) updateAutoChannel(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+	if in.WindowStart == "" {
+		in.WindowStart = "02:00" // older clients that do not send the change window
+	}
+	if in.WindowEnd == "" {
+		in.WindowEnd = "05:00"
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 	cur, err := a.loadACSettings(ctx)
@@ -736,10 +793,12 @@ func (a *app) updateAutoChannel(w http.ResponseWriter, r *http.Request) {
 	turningOn := in.Enabled && !cur.Enabled
 	var updated acSettingsRow
 	err = scanACSettings(tx.QueryRow(ctx, `UPDATE wifi_auto_channel_settings SET enabled=$1, allow_dfs=$2, quiet_enabled=$3, quiet_start=$4, quiet_end=$5,
+		window_enabled=$8, window_start=$9, window_end=$10, window_tz=$11,
 		acknowledged_by=CASE WHEN $6 THEN $7::uuid ELSE acknowledged_by END,
 		acknowledged_at=CASE WHEN $6 THEN NOW() ELSE acknowledged_at END,
 		last_run_at=CASE WHEN $6 THEN NOW() ELSE last_run_at END, updated_at=NOW()
-		WHERE id=TRUE RETURNING `+acSettingsColumns, in.Enabled, in.AllowDFS, in.QuietEnabled, in.QuietStart, in.QuietEnd, turningOn, user.ID), &updated)
+		WHERE id=TRUE RETURNING `+acSettingsColumns, in.Enabled, in.AllowDFS, in.QuietEnabled, in.QuietStart, in.QuietEnd, turningOn, user.ID,
+		in.WindowEnabled, in.WindowStart, in.WindowEnd, in.WindowTZ), &updated)
 	if err == nil {
 		err = setUserFact(ctx, tx, ufAutoChannel, "settings", user.ID, false)
 	}
@@ -747,7 +806,8 @@ func (a *app) updateAutoChannel(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = insertAuditEvent(ctx, tx, user.ID, "wifi.auto_channel.settings", "wifi", "auto-channel",
 			map[string]any{"enabled": in.Enabled, "allow_dfs": in.AllowDFS, "quiet_enabled": in.QuietEnabled, "quiet_start": in.QuietStart,
-				"quiet_end": in.QuietEnd, "acknowledged_drop": turningOn})
+				"quiet_end": in.QuietEnd, "window_enabled": in.WindowEnabled, "window_start": in.WindowStart,
+				"window_end": in.WindowEnd, "window_tz": in.WindowTZ, "acknowledged_drop": turningOn})
 	}
 	if err == nil {
 		err = tx.Commit(ctx)

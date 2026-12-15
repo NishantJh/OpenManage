@@ -43,10 +43,10 @@ A client sits in the room of the AP that hears it best. The data comes from uste
 Off by default. Re-picks the 5 GHz and 6 GHz channel of each enrolled radio hourly. 2.4 GHz is untouched.
 
 - Enable needs the switch, a confirm box and `acknowledged_drop: true`. The server rejects enable without it.
-- Reads: `iw phy info` (candidates), `iw dev survey dump` (busy time), and `iw dev scan` only on eligible radios (at most 3 clients, outside quiet hours). Scan results are not stored. Own BSSIDs are excluded.
+- Reads: `iw phy info` (candidates), `iw dev survey dump` (busy time), and `iw dev scan` only on eligible radios (at most 3 clients, and only inside the change window; outside it only radios with no clients, others get survey counters only). Scan results are not stored. Own BSSIDs are excluded.
 - Score: foreign networks that overlap the candidate, weighted by signal, plus busy percentage. The fleet step handles the worst radio first.
 - Hysteresis: current cost above a floor; best candidate at least 30 % cheaper and by a minimum gap; same winner in the last 2 cycles; 6 h cooldown, 24 h after a failure.
-- Clients: defer while clients are connected, unless the channel is badly congested. Optional quiet hours, server time, off by default.
+- Clients: defer while clients are connected, unless the channel is badly congested. Change window (default on, 02:00-05:00 in `window_tz`, the browser zone saved with the settings): outside it the cycle only observes and a radio with devices is never moved. Optional blackout hours (never scan or change), same zone.
 - DFS: excluded by radar flag and by the static list 52-144 (`autochannel.StaticDFS`) unless "Allow DFS channels" is on. Weather channels 120-128 are always out. A channel the device reports `unavailable` is never a candidate. Unreadable state means every DFS channel is unavailable.
 - Storage: `wifi_auto_channel_settings`, `wifi_channel_state`, `wifi_channel_changes`. Revert uses the same write path.
 - API: `GET/PUT /api/wifi/auto-channel` (PUT admin, audited), `POST .../preview` (writes nothing), `GET .../changes`, `POST .../changes/{id}/revert`.

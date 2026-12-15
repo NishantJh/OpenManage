@@ -1567,7 +1567,11 @@
       "enabled": {},
       "quiet_enabled": {},
       "quiet_end": {},
-      "quiet_start": {}
+      "quiet_start": {},
+      "window_enabled": {},
+      "window_end": {},
+      "window_start": {},
+      "window_tz": {}
     }
   },
   "PUT /api/wifi/roaming-excluded": {

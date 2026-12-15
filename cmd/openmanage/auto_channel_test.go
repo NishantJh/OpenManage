@@ -412,7 +412,7 @@ func TestQuietHours(t *testing.T) {
 
 func TestACValidateRequiresDropAck(t *testing.T) {
 	t.Parallel()
-	in := acSettingsInput{Enabled: true, QuietStart: "00:00", QuietEnd: "06:00"}
+	in := acSettingsInput{Enabled: true, QuietStart: "00:00", QuietEnd: "06:00", WindowStart: "02:00", WindowEnd: "05:00"}
 	if acValidate(in, false) == "" {
 		t.Fatal("enabling without the acknowledgement must be refused")
 	}
@@ -625,5 +625,48 @@ func TestPlanSkipsStaticDFSWhenDeviceFlagMissing(t *testing.T) {
 	}
 	if _, ok := autochannel.Usable(r, 52, autochannel.Settings{AllowDFS: true}); !ok {
 		t.Fatal("52 should be usable when DFS allowed")
+	}
+}
+
+func TestACInWindowUsesLocalZone(t *testing.T) {
+	t.Parallel()
+	s := acSettingsRow{WindowEnabled: true, WindowStart: "02:00", WindowEnd: "05:00", WindowTZ: "Asia/Kolkata"}
+	// 21:00 UTC = 02:30 in India: inside. 03:00 UTC = 08:30 in India: outside.
+	if !acInWindow(s, time.Date(2026, 12, 14, 21, 0, 0, 0, time.UTC)) {
+		t.Fatal("02:30 local must be inside the window")
+	}
+	if acInWindow(s, time.Date(2026, 12, 15, 3, 0, 0, 0, time.UTC)) {
+		t.Fatal("08:30 local must be outside the window")
+	}
+	s.WindowEnabled = false
+	if !acInWindow(s, time.Date(2026, 12, 15, 3, 0, 0, 0, time.UTC)) {
+		t.Fatal("window off means any time")
+	}
+}
+
+func TestACValidateWindow(t *testing.T) {
+	t.Parallel()
+	in := acSettingsInput{QuietStart: "00:00", QuietEnd: "06:00", WindowStart: "02:00", WindowEnd: "05:00", WindowTZ: "Europe/Paris"}
+	if msg := acValidate(in, true); msg != "" {
+		t.Fatal(msg)
+	}
+	in.WindowTZ = "Not/AZone"
+	if acValidate(in, true) == "" {
+		t.Fatal("bad zone")
+	}
+	in.WindowTZ, in.WindowStart = "", "9:00"
+	if acValidate(in, true) == "" {
+		t.Fatal("bad clock")
+	}
+}
+
+func TestACSurveyOperationIsPassive(t *testing.T) {
+	t.Parallel()
+	op, ok := acSurveyOperationFor("phy1-ap0")
+	if !ok || strings.Contains(op.command, " scan") {
+		t.Fatalf("survey op must not scan: %q", op.command)
+	}
+	if _, ok := acSurveyOperationFor("x;reboot"); ok {
+		t.Fatal("unsafe interface name accepted")
 	}
 }

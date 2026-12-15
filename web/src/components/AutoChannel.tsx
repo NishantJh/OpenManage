@@ -25,7 +25,7 @@ const actionTone: Record<string, "ok" | "warn" | "mute"> = {
   skip: "mute",
 };
 const DROP_WARNING =
-  "Devices connected to a radio lose Wi-Fi for a few seconds each time its channel changes, and for about a minute on a DFS channel (if you allow DFS). This can happen at any hour unless you set quiet hours. SSIDs and passwords never change.";
+  "Devices connected to a radio lose Wi-Fi for a few seconds each time its channel changes, and for about a minute on a DFS channel (if you allow DFS). Changes happen only inside the change window (default 02:00 to 05:00 local time) unless you turn the window off. SSIDs and passwords never change.";
 
 function RadioRow({ r, radar }: { r: AutoChannelRadio; radar?: AutoChannelRadar[] }) {
   return (
@@ -77,7 +77,11 @@ export default function AutoChannel({
     [dfs, setDfs] = useState(false),
     [quiet, setQuiet] = useState(false),
     [qs, setQs] = useState("00:00"),
-    [qe, setQe] = useState("06:00");
+    [qe, setQe] = useState("06:00"),
+    [win, setWin] = useState(true),
+    [ws, setWs] = useState("02:00"),
+    [we, setWe] = useState("05:00"),
+    [wtz, setWtz] = useState("");
   const { state: checkState, start: checkChannels, reset: resetCheck } = useAutoChannelPreview();
   const load = useCallback(async () => {
     try {
@@ -92,6 +96,11 @@ export default function AutoChannel({
       setQuiet(s.settings.quiet_enabled);
       setQs(s.settings.quiet_start);
       setQe(s.settings.quiet_end);
+      setWin(s.settings.window_enabled);
+      setWs(s.settings.window_start);
+      setWe(s.settings.window_end);
+      // No zone saved yet: offer this browser's zone, which is where the admin lives.
+      setWtz(s.settings.window_tz || Intl.DateTimeFormat().resolvedOptions().timeZone || "");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load auto channel");
     }
@@ -112,6 +121,10 @@ export default function AutoChannel({
           quiet_enabled: quiet,
           quiet_start: qs,
           quiet_end: qe,
+          window_enabled: win,
+          window_start: ws,
+          window_end: we,
+          window_tz: wtz,
           acknowledged_drop: acknowledged,
         },
         "Could not save auto channel",
@@ -255,10 +268,44 @@ export default function AutoChannel({
             </Callout>
           )}
           <Checkbox
+            checked={win}
+            onChange={setWin}
+            disabled={busy}
+            label="Only change channels in a quiet window (recommended)"
+          />
+          {win && (
+            <div className="ui-stack">
+              <div className="channel-quiet-grid">
+                <Field label="Window start">
+                  <TextInput
+                    type="time"
+                    ariaLabel="Change window start"
+                    value={ws}
+                    onChange={setWs}
+                    disabled={busy}
+                  />
+                </Field>
+                <Field label="Window end">
+                  <TextInput
+                    type="time"
+                    ariaLabel="Change window end"
+                    value={we}
+                    onChange={setWe}
+                    disabled={busy}
+                  />
+                </Field>
+              </div>
+              <small className="muted">
+                Time zone: {wtz || "server time"}. Outside the window it only watches, and never
+                scans a radio that has devices on it.
+              </small>
+            </div>
+          )}
+          <Checkbox
             checked={quiet}
             onChange={setQuiet}
             disabled={busy}
-            label="Do not scan or change channels during quiet hours"
+            label="Never scan or change channels during these hours"
           />
           {quiet && (
             <div className="ui-stack">
@@ -282,7 +329,7 @@ export default function AutoChannel({
                   />
                 </Field>
               </div>
-              <small className="muted">Uses server time.</small>
+              <small className="muted">Uses the same time zone as the change window.</small>
             </div>
           )}
         </div>
