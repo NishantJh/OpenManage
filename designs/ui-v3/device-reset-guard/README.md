@@ -1,0 +1,1 @@
+Maintenance card, factory reset open (demo build). New: red-flag callout, "I am at the device" tick, Back up first required. Card has no mockup; build shots only (theme toggle not captured in dark: both files show light). Expert and Simple identical.
