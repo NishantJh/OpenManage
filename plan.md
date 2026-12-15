@@ -122,6 +122,7 @@ Scope: address inventory, reservations, conflicts, stale cleanup. User page: [fe
 Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. User page: [features/wifi.md](docs/features/wifi.md).
 
 - Status: Built R1-R6, R8-R12, QS1-QS4 (QS2 lab row open). Auto-package swap PS0-PS5 is built. Clarified nrsyncd Extra packages guidance and direct route. Wi-Fi users tab holds RADIUS. Steering apply says why it is off.
+- Audit W5/W6 (PR 1241): smart-home preset runs through the staged apply, one AP at a time, never downgrades an existing network, 5/6 GHz stop is opt-in; all feed installs share one space and no-partial-upgrade guard. Lab pending.
 - Open: real-AP tests R1-R9, R1b, R9 rollback. Auto-package swap lab run (waits on L12). Quality QS2.
 - Planned: R7 Zigbee presence hints, usteer threshold changes (4c).
 - Fixed 2026-12-10: "Apply suggested value" sent extra fields, server rejected ("invalid tuning request"); UI now sends only setting, new_value, reason; demo mirrors strict check.
