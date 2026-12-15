@@ -231,7 +231,7 @@ func suggestUsteerTuning(in learnedInput, set usteerSettings, lastStepAt *time.T
 		}
 	}
 	all := learnedMeasure(in.Advisor, windowStart, now.Add(time.Nanosecond))
-	if all.Days < learnedMinDays || all.Roams < learnedMinRoams || all.Clients < learnedMinClients {
+	if all.Days < usteerAutoTuneMinDays || all.Roams < learnedMinRoams || all.Clients < learnedMinClients {
 		return nil
 	}
 	evidence := []advisorFigure{
@@ -273,24 +273,35 @@ func suggestUsteerTuning(in learnedInput, set usteerSettings, lastStepAt *time.T
 
 // shouldStopAutoTune checks whether the newest applied auto-tune step (since lastPausedAt,
 // if any) worsened roaming trouble after at least 3 days of follow-up history.
+// usteerAutoTuneMinDays: Auto-tune needs a full week of data (weekday and weekend patterns differ).
+// The advice report keeps learnedMinDays.
+const usteerAutoTuneMinDays = 7
+
 func shouldStopAutoTune(history []usteerTuningStep, lastPausedAt *time.Time, in learnedInput, now time.Time) (bool, string) {
+	step, reason := worseAutoTuneStep(history, lastPausedAt, in, now)
+	return step != nil, reason
+}
+
+// worseAutoTuneStep returns the newest auto-tune step after which roaming trouble rose, so the
+// caller can put the old value back before it pauses (a senior admin reverts, then stops).
+func worseAutoTuneStep(history []usteerTuningStep, lastPausedAt *time.Time, in learnedInput, now time.Time) (*usteerTuningStep, string) {
 	for _, step := range history {
 		if step.Source != "auto_tune" || step.Status != "applied" {
 			continue
 		}
 		if lastPausedAt != nil && !step.CreatedAt.After(*lastPausedAt) {
-			return false, ""
+			return nil, ""
 		}
 		before := learnedMeasure(in.Advisor, step.CreatedAt.Add(-learnedBeforeWindow), step.CreatedAt)
 		after := learnedMeasure(in.Advisor, step.CreatedAt, now.Add(time.Nanosecond))
 		status, _ := learnedVerdict(before, after)
 		if status == "worse" {
-			return true, fmt.Sprintf("Roaming trouble rose after changing %s from %s to %s, so Auto-tune paused itself.",
+			return &step, fmt.Sprintf("Roaming trouble rose after changing %s from %s to %s, so Auto-tune paused itself.",
 				step.Setting, step.OldValue, step.NewValue)
 		}
-		return false, ""
+		return nil, ""
 	}
-	return false, ""
+	return nil, ""
 }
 
 var usteerKeyPattern = func(k string) bool {
