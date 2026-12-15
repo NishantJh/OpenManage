@@ -227,6 +227,11 @@ func (a *app) runMaintenanceOp(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
+	releaseOp, claimed := a.claimOpsOrReply(w, r, "maintenance", deviceID)
+	if !claimed {
+		return
+	}
+	defer releaseOp()
 	session, err := openDeviceSession(ctx, target, healthCheckTimeout)
 	if err != nil {
 		var dialErr *sshDialError
