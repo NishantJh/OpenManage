@@ -2,7 +2,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { SqmNightRun } from "../../types";
-import { NightResult, nightStatusLabel, parseBusyLimit, quietNote } from "./SqmNightPanel";
+import {
+  NightResult,
+  nightStatusLabel,
+  parseBusyLimit,
+  parsePlanSpeed,
+  quietNote,
+} from "./SqmNightPanel";
 
 const run: SqmNightRun = {
   id: 1,
@@ -51,6 +57,7 @@ describe("night tune result", () => {
   it("names every status in plain words", () => {
     expect(nightStatusLabel("restore_failed")).toMatch(/not restored/);
     expect(nightStatusLabel("failed")).toMatch(/restored/);
+    expect(nightStatusLabel("skipped")).toBe("Skipped, nothing changed");
     expect(nightStatusLabel("kept")).toBe("Best limits kept");
   });
 });
@@ -63,6 +70,13 @@ describe("quiet hours and busy limit", () => {
     expect(parseBusyLimit("0.05")).toBeNull();
     expect(parseBusyLimit("5000")).toBeNull();
     expect(parseBusyLimit("abc")).toBeNull();
+  });
+  it("parses the ISP plan speed", () => {
+    expect(parsePlanSpeed("")).toBe(0);
+    expect(parsePlanSpeed("200")).toBe(200000);
+    expect(parsePlanSpeed("0.5")).toBeNull();
+    expect(parsePlanSpeed("200000")).toBeNull();
+    expect(parsePlanSpeed("x")).toBeNull();
   });
   it("explains learned and unlearned quiet hours", () => {
     expect(quietNote({ ok: true, hour: 23, days: 9 }, 3)).toContain("23:00 to 02:00");

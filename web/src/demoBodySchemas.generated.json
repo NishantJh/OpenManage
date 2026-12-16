@@ -1306,7 +1306,9 @@
       "night_hour": {},
       "night_hour_auto": {},
       "night_tune": {},
-      "night_tz": {}
+      "night_tz": {},
+      "plan_down_kbps": {},
+      "plan_up_kbps": {}
     }
   },
   "PUT /api/devices/{id}/sqm/tuner": {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,6 +33,7 @@ const (
 	sqmNightUnchanged   = "unchanged"
 	sqmNightSuggested   = "suggested"
 	sqmNightFailed      = "failed"
+	sqmNightSkipped     = "skipped" // stopped before any change: nothing to restore
 	sqmNightRestoreFail = "restore_failed"
 	sqmNightApplied     = "applied" // a suggestion the user accepted
 	sqmNightSuperseded  = "superseded"
@@ -125,6 +127,41 @@ type sqmNightOps interface {
 	Measure(ctx context.Context, unshaped bool) (speedTestResult, error)
 	// ReadBack reads the live queue rates after a change.
 	ReadBack(ctx context.Context) (enabled bool, downKbps, upKbps int, err error)
+	// CPU reads the device's live load and its shaping ceiling. A read error is not a veto.
+	CPU(ctx context.Context) (sqmCPUState, error)
+}
+
+// sqmCPUState is the device CPU as a night run needs it: the 1-minute load per core and the
+// shaping ceiling for this CPU family (0 when unknown).
+type sqmCPUState struct {
+	LoadPerCore float64
+	CeilingKbps int
+}
+
+const (
+	// A device already above this load per core has no room for cake: do not start a run.
+	sqmNightMaxStartLoad = 0.7
+	// After the new rate is on, a load per core above this means the CPU cannot keep up.
+	sqmNightMaxAppliedLoad = 0.9
+	// Baseline probes; the median is the line speed. One slow or lucky probe must not set rates.
+	sqmNightBaselineProbes = 3
+	// The recheck after applying reverts when the shaped download falls under this share of
+	// the tested rate's result, or the lag under load is this much worse than when it was tested.
+	sqmNightRecheckMinShare = 0.8
+	sqmNightRecheckBloatMs  = 25
+	// A host this far away (idle round trip) reads a single line low, so its numbers must
+	// not lower a rate on their own.
+	sqmNightFarHostMs = 120
+	// A baseline under this share of the plan speed from the ISP means the test, not the line,
+	// is probably the problem. Above the plan speed is capped at the plan (plus overhead slack).
+	sqmNightMinPlanShare = 0.7
+	sqmNightPlanSlack    = 1.05
+)
+
+// sqmNightOpts are per-device facts a run uses besides the device itself.
+type sqmNightOpts struct {
+	// PlanDownKbps / PlanUpKbps are the speeds the ISP sells (0 = not set).
+	PlanDownKbps, PlanUpKbps int
 }
 
 // errSQMNightUnverified means the path check could not run, so the run stops rather than
@@ -155,7 +192,7 @@ func nightPause(ctx context.Context, d time.Duration) {
 
 // runSQMNight is the whole run. keep=true applies the winner; keep=false puts the old
 // values back and only reports the winner. Every error path puts the old values back.
-func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, keep bool) sqmNightOutcome {
+func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, keep bool, opts sqmNightOpts) sqmNightOutcome {
 	out := sqmNightOutcome{}
 	restore := func() bool {
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
@@ -174,28 +211,41 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 		out.Status, out.Note = sqmNightFailed, "Smart queue has no rates set yet."
 		return out
 	}
+	// CPU check before anything changes: a device that is already busy, or whose CPU cannot
+	// shape this fast, gets no new queue rates. Cannot read it: carry on (the offer already
+	// checked the CPU family) but do not trust a ceiling we do not have.
+	cpuState, cpuErr := ops.CPU(ctx)
+	if cpuErr == nil && cpuState.LoadPerCore > sqmNightMaxStartLoad {
+		out.Status, out.Note = sqmNightSkipped, "The device CPU is busy right now, so no new rates were tried. Nothing was changed."
+		return out
+	}
 	if err := ops.SetQueue(ctx, false, priorDown, priorUp); err != nil {
 		return fail("Could not pause smart queue: " + err.Error() + ".")
 	}
 	nightPause(ctx, sqmNightSettle)
-	// Two probes: one slow probe must not set the ceiling, and a single surviving sample
-	// never auto-lowers the rate without explicit confirmation.
+	// Several probes; the median is the line speed. A single surviving sample never
+	// auto-lowers the rate without explicit confirmation.
 	var base speedTestResult
 	var lastErr error
-	goodBase := 0
-	for i := 0; i < 2; i++ {
+	var good []speedTestResult
+	for i := 0; i < sqmNightBaselineProbes; i++ {
+		if ctx.Err() != nil {
+			break
+		}
 		res, err := ops.Measure(ctx, true)
 		if err != nil {
 			lastErr = err
+			if errors.Is(err, errSQMNightPath) || errors.Is(err, errSQMNightBusyLine) || errors.Is(err, errSQMNightUnverified) {
+				break // a wrong path or a busy line will not fix itself in a minute
+			}
 			continue
 		}
 		if res.DownMbps > 0 {
-			goodBase++
-		}
-		if res.DownMbps > base.DownMbps {
-			base = res
+			good = append(good, res)
 		}
 	}
+	goodBase := len(good)
+	base = medianProbe(good)
 	if base.DownMbps <= 0 {
 		note := "The speed test did not finish while smart queue was paused."
 		if errors.Is(lastErr, errSQMNightPath) || errors.Is(lastErr, errSQMNightBusyLine) || errors.Is(lastErr, errSQMNightUnverified) {
@@ -204,6 +254,23 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 			note = "The speed test did not finish while smart queue was paused (" + lastErr.Error() + ")."
 		}
 		return fail(note)
+	}
+	// The ISP plan is a sanity check on the test: a reading above it is capped (no rate above
+	// what is sold), a reading far below it is not trusted to lower anything on its own.
+	unreliable := ""
+	if opts.PlanDownKbps > 0 {
+		plan := float64(opts.PlanDownKbps) / 1000
+		if base.DownMbps > plan*sqmNightPlanSlack {
+			base.DownMbps = plan * sqmNightPlanSlack
+		} else if base.DownMbps < plan*sqmNightMinPlanShare {
+			unreliable = "The speed test read far below the speed your ISP plan lists, so the test may be the problem."
+		}
+	}
+	if opts.PlanUpKbps > 0 && base.UpMbps > float64(opts.PlanUpKbps)/1000*sqmNightPlanSlack {
+		base.UpMbps = float64(opts.PlanUpKbps) / 1000 * sqmNightPlanSlack
+	}
+	if unreliable == "" && base.IdleMs > sqmNightFarHostMs {
+		unreliable = "The speed test host is far away (" + strconv.Itoa(base.IdleMs) + " ms), which reads a line low."
 	}
 	out.BaseDownMbps, out.BaseUpMbps = base.DownMbps, base.UpMbps
 	if base.LoadedMs > 0 && base.IdleMs > 0 {
@@ -221,6 +288,11 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 		}
 		if c.UpKbps < 64 {
 			c.UpKbps = 64
+		}
+		if cpuErr == nil && cpuState.CeilingKbps > 0 && c.DownKbps > cpuState.CeilingKbps {
+			c.Error = "above what this CPU can shape"
+			out.Candidates = append(out.Candidates, c)
+			continue
 		}
 		if err := ops.SetQueue(ctx, true, c.DownKbps, c.UpKbps); err != nil {
 			c.Error = err.Error()
@@ -257,6 +329,15 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 			out.Note = "Only one baseline speed test succeeded, so the lower rate was not applied automatically. Your old settings are back until you confirm."
 			return out
 		}
+		if unreliable != "" {
+			if !restore() {
+				out.Status, out.Note = sqmNightRestoreFail, unreliable+" The lower rate was not kept, and the old settings could not be restored: check smart queue on the device."
+				return out
+			}
+			out.Status = sqmNightSuggested
+			out.Note = unreliable + " The lower rate was not applied automatically. Your old settings are back until you confirm."
+			return out
+		}
 		if sqmRateBelowHalfUnshaped(win.DownKbps, priorDown) {
 			if !restore() {
 				out.Status, out.Note = sqmNightRestoreFail, "The tested rate is below half of your current rate, so it was not kept automatically, and the old settings could not be restored: check smart queue on the device."
@@ -285,13 +366,53 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 	if err != nil || !on || down != win.DownKbps || up != win.UpKbps {
 		return fail("The device did not keep the new rate.")
 	}
-	if within(priorDown, win.DownKbps, 0.02) {
+	same := within(priorDown, win.DownKbps, 0.02) && within(priorUp, win.UpKbps, 0.02)
+	if !same {
+		if note := recheckApplied(ctx, ops, win); note != "" {
+			return fail(note)
+		}
+	}
+	if same {
 		out.Status, out.Note = sqmNightUnchanged, "Your rate was already about the best. "+why
 		return out
 	}
 	out.Status, out.Note = sqmNightKept, why
 	return out
 }
+
+// medianProbe returns the middle probe by download speed (the lower middle for an even
+// count, so rates are never set from the faster half). It returns the zero value for none.
+func medianProbe(rs []speedTestResult) speedTestResult {
+	if len(rs) == 0 {
+		return speedTestResult{}
+	}
+	s := append([]speedTestResult(nil), rs...)
+	sort.Slice(s, func(i, j int) bool { return s[i].DownMbps < s[j].DownMbps })
+	return s[(len(s)-1)/2]
+}
+
+// recheckApplied is the admin's last look after a rate change: wait, test again with the new
+// rates on, read the CPU. It returns a reason to revert, or "" when the rate holds. A busy
+// line or an unreadable device is inconclusive, not a reason: the rate was already tested.
+func recheckApplied(ctx context.Context, ops sqmNightOps, win sqmNightCandidate) string {
+	nightPause(ctx, sqmNightSettle)
+	res, err := ops.Measure(ctx, false)
+	if err == nil && res.DownMbps > 0 {
+		if win.DownMbps > 0 && res.DownMbps < win.DownMbps*sqmNightRecheckMinShare {
+			return "After the change the line was slower than in the test, so the old rates were put back."
+		}
+		if res.LoadedMs > 0 && res.IdleMs > 0 && res.LoadedMs-res.IdleMs > win.BloatMs+sqmNightRecheckBloatMs {
+			return "After the change the connection lagged more under load than in the test, so the old rates were put back."
+		}
+	}
+	if c, cerr := ops.CPU(ctx); cerr == nil && c.LoadPerCore > sqmNightMaxAppliedLoad {
+		return "With the new rates the device CPU is overloaded, so the old rates were put back."
+	}
+	return ""
+}
+
+// validPlanKbps accepts 0 (not set) or 1 Mbit/s to 100 Gbit/s.
+func validPlanKbps(k int) bool { return k == 0 || (k >= 1000 && k <= 100_000_000) }
 
 func upperFirst(s string) string {
 	if s == "" {
@@ -407,6 +528,19 @@ func (o deviceNightOps) Measure(ctx context.Context, unshaped bool) (speedTestRe
 		o.a.storeSpeedLatest(ctx, o.deviceID, res)
 	}
 	return res, nil
+}
+
+func (o deviceNightOps) CPU(ctx context.Context) (sqmCPUState, error) {
+	p, err := o.a.probeSQM(ctx, o.deviceID)
+	if err != nil {
+		return sqmCPUState{}, err
+	}
+	if p.CPU.Cores <= 0 || p.Load1 < 0 {
+		return sqmCPUState{}, errors.New("load not readable")
+	}
+	st := sqmCPUState{LoadPerCore: p.Load1 / float64(p.CPU.Cores)}
+	st.CeilingKbps, _ = sqmCPUCeiling(p.CPU)
+	return st, nil
 }
 
 func (o deviceNightOps) ReadBack(ctx context.Context) (bool, int, int, error) {
@@ -547,12 +681,14 @@ func (a *app) startSQMNight(ctx context.Context, deviceID, userID, trigger strin
 		return 0, errors.New("could not record the run")
 	}
 	keep := trigger == sqmNightTriggerSchedule
+	set, _, _ := a.loadSQMNightSettings(ctx, deviceID)
+	opts := sqmNightOpts{PlanDownKbps: set.PlanDownKbps, PlanUpKbps: set.PlanUpKbps}
 	go func() {
 		defer sqmNightActive.Delete(deviceID)
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sqmNightRunLimit)
 		defer cancel()
 		ops := deviceNightOps{a: a, deviceID: deviceID, userID: userID}
-		o := runSQMNight(rctx, ops, state.CurrentDownKbps, state.CurrentUpKbps, keep)
+		o := runSQMNight(rctx, ops, state.CurrentDownKbps, state.CurrentUpKbps, keep, opts)
 		a.finishSQMNightRun(deviceID, id, o)
 		// Refresh the store so the card shows the live rates the run left.
 		_, _ = a.readSQMLive(context.WithoutCancel(ctx), deviceID)
@@ -660,13 +796,16 @@ type sqmNightSettings struct {
 	NightTZ       string `json:"night_tz"`
 	NightHourAuto bool   `json:"night_hour_auto"`
 	BusyLimitKbps int    `json:"busy_limit_kbps"` // 0 = automatic
+	// Speeds the ISP sells, kbit/s; 0 = not set. A sanity check for the speed test.
+	PlanDownKbps int `json:"plan_down_kbps"`
+	PlanUpKbps   int `json:"plan_up_kbps"`
 }
 
 func (a *app) loadSQMNightSettings(ctx context.Context, deviceID string) (sqmNightSettings, string, error) {
 	out := sqmNightSettings{NightHour: 3, NightTZ: "UTC", NightHourAuto: true}
 	mode := sqmTunerAsk
-	err := a.db.QueryRow(ctx, `SELECT night_tune,night_hour,night_tz,night_hour_auto,busy_limit_kbps,mode FROM sqm_tuner_settings WHERE device_id=$1`, deviceID).
-		Scan(&out.NightTune, &out.NightHour, &out.NightTZ, &out.NightHourAuto, &out.BusyLimitKbps, &mode)
+	err := a.db.QueryRow(ctx, `SELECT night_tune,night_hour,night_tz,night_hour_auto,busy_limit_kbps,plan_down_kbps,plan_up_kbps,mode FROM sqm_tuner_settings WHERE device_id=$1`, deviceID).
+		Scan(&out.NightTune, &out.NightHour, &out.NightTZ, &out.NightHourAuto, &out.BusyLimitKbps, &out.PlanDownKbps, &out.PlanUpKbps, &mode)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return out, mode, err
 	}
@@ -721,6 +860,8 @@ func (a *app) putSQMNight(w http.ResponseWriter, r *http.Request) {
 		NightTZ               string `json:"night_tz"`
 		NightHourAuto         *bool  `json:"night_hour_auto"`
 		BusyLimitKbps         *int   `json:"busy_limit_kbps"`
+		PlanDownKbps          *int   `json:"plan_down_kbps"`
+		PlanUpKbps            *int   `json:"plan_up_kbps"`
 		AcknowledgeDisconnect bool   `json:"acknowledge_disconnect"`
 	}
 	if err := decodeJSONBody(w, r, 4*1024, &in); err != nil {
@@ -743,6 +884,17 @@ func (a *app) putSQMNight(w http.ResponseWriter, r *http.Request) {
 	if in.BusyLimitKbps != nil {
 		limit = *in.BusyLimitKbps
 	}
+	planDown, planUp := prev.PlanDownKbps, prev.PlanUpKbps
+	if in.PlanDownKbps != nil {
+		planDown = *in.PlanDownKbps
+	}
+	if in.PlanUpKbps != nil {
+		planUp = *in.PlanUpKbps
+	}
+	if !validPlanKbps(planDown) || !validPlanKbps(planUp) {
+		writeError(w, http.StatusBadRequest, "the plan speed must be between 1 and 100000 Mbit/s, or empty")
+		return
+	}
 	if limit != 0 && (limit < 100 || limit > 1_000_000) {
 		writeError(w, http.StatusBadRequest, "the busy limit must be between 0.1 and 1000 Mbit/s, or automatic")
 		return
@@ -762,18 +914,19 @@ func (a *app) putSQMNight(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	if _, err = tx.Exec(r.Context(), `INSERT INTO sqm_tuner_settings(device_id,night_tune,night_hour,night_tz,night_hour_auto,busy_limit_kbps,night_by,updated_by,updated_at)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$7,NOW()) ON CONFLICT (device_id) DO UPDATE SET night_tune=EXCLUDED.night_tune,
+	if _, err = tx.Exec(r.Context(), `INSERT INTO sqm_tuner_settings(device_id,night_tune,night_hour,night_tz,night_hour_auto,busy_limit_kbps,plan_down_kbps,plan_up_kbps,night_by,updated_by,updated_at)
+		VALUES($1,$2,$3,$4,$5,$6,$8,$9,$7,$7,NOW()) ON CONFLICT (device_id) DO UPDATE SET night_tune=EXCLUDED.night_tune,
 		night_hour=EXCLUDED.night_hour, night_tz=EXCLUDED.night_tz, night_hour_auto=EXCLUDED.night_hour_auto,
-		busy_limit_kbps=EXCLUDED.busy_limit_kbps, night_by=EXCLUDED.night_by,
+		busy_limit_kbps=EXCLUDED.busy_limit_kbps, plan_down_kbps=EXCLUDED.plan_down_kbps,
+		plan_up_kbps=EXCLUDED.plan_up_kbps, night_by=EXCLUDED.night_by,
 		updated_by=EXCLUDED.updated_by, updated_at=NOW()`,
-		deviceID, in.NightTune, in.NightHour, in.NightTZ, auto, limit, user.ID); err != nil {
+		deviceID, in.NightTune, in.NightHour, in.NightTZ, auto, limit, user.ID, planDown, planUp); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the night tune settings")
 		return
 	}
 	if err = insertAuditEvent(r.Context(), tx, user.ID, "device.sqm.night_settings", "device", deviceID,
 		map[string]any{"night_tune": in.NightTune, "night_hour": in.NightHour, "night_tz": in.NightTZ,
-			"night_hour_auto": auto, "busy_limit_kbps": limit}); err != nil {
+			"night_hour_auto": auto, "busy_limit_kbps": limit, "plan_down_kbps": planDown, "plan_up_kbps": planUp}); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the night tune settings")
 		return
 	}
@@ -782,7 +935,7 @@ func (a *app) putSQMNight(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, sqmNightSettings{NightTune: in.NightTune, NightHour: in.NightHour, NightTZ: in.NightTZ,
-		NightHourAuto: auto, BusyLimitKbps: limit})
+		NightHourAuto: auto, BusyLimitKbps: limit, PlanDownKbps: planDown, PlanUpKbps: planUp})
 }
 
 // runSQMNightNow is "Find best settings": the same run, any time, that only suggests.

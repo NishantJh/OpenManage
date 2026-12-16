@@ -419,6 +419,7 @@ func TestSQMProbeCommandUsesOnlyStockTools(t *testing.T) {
 		"sqm": true, "uci": true, "q": true, "show": true, "service": true, "if": true, "x": true,
 		"etc": true, "init": true, "running": true, "then": true, "fi": true, "tc": true, "s": true,
 		"qdisc": true, "true": true, "n": true, "dev": true, "null": true,
+		"load": true, "f1": true, "loadavg": true,
 	}
 	for _, word := range regexp.MustCompile(`[A-Za-z][A-Za-z0-9_-]*`).FindAllString(sqmProbeOperation.command, -1) {
 		if !allowed[word] {

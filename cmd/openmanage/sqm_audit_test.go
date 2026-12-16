@@ -82,6 +82,10 @@ func (f *fakeNightAuditOps) Measure(_ context.Context, _ bool) (speedTestResult,
 	return speedTestResult{DownMbps: 100, UpMbps: 50, IdleMs: 10, LoadedMs: 15}, nil
 }
 
+func (f *fakeNightAuditOps) CPU(context.Context) (sqmCPUState, error) {
+	return sqmCPUState{}, nil
+}
+
 func (f *fakeNightAuditOps) ReadBack(_ context.Context) (bool, int, int, error) {
 	return true, f.lastDown, f.lastUp, nil
 }
@@ -92,16 +96,17 @@ func TestSQMNightNeverAutoLowersOnSingleBaselineSample(t *testing.T) {
 	defer func() { sqmNightSettle = origSettle }()
 
 	ops := &fakeNightAuditOps{
-		measureErrs: []error{errors.New("timeout"), nil},
+		measureErrs: []error{errors.New("timeout"), nil, errors.New("timeout")},
 		measures: []speedTestResult{
 			{},
 			{DownMbps: 120, UpMbps: 40, IdleMs: 10, LoadedMs: 14}, // single surviving baseline
+			{},
 			{DownMbps: 114, UpMbps: 38, IdleMs: 10, LoadedMs: 14},
 			{DownMbps: 108, UpMbps: 36, IdleMs: 10, LoadedMs: 14},
 			{DownMbps: 102, UpMbps: 34, IdleMs: 10, LoadedMs: 14},
 		},
 	}
-	out := runSQMNight(context.Background(), ops, 180000, 180000, true)
+	out := runSQMNight(context.Background(), ops, 180000, 180000, true, sqmNightOpts{})
 	if out.Status != sqmNightSuggested {
 		t.Fatalf("single surviving baseline sample must suggest, not auto-lower: got %s (%s)", out.Status, out.Note)
 	}
@@ -119,12 +124,13 @@ func TestSQMNightNeverAutoLowersBelowHalfPriorRate(t *testing.T) {
 		measures: []speedTestResult{
 			{DownMbps: 60, UpMbps: 30, IdleMs: 10, LoadedMs: 14},
 			{DownMbps: 60, UpMbps: 30, IdleMs: 10, LoadedMs: 14},
+			{DownMbps: 60, UpMbps: 30, IdleMs: 10, LoadedMs: 14},
 			{DownMbps: 57, UpMbps: 28, IdleMs: 10, LoadedMs: 14},
 			{DownMbps: 54, UpMbps: 27, IdleMs: 10, LoadedMs: 14},
 			{DownMbps: 51, UpMbps: 25, IdleMs: 10, LoadedMs: 14},
 		},
 	}
-	out := runSQMNight(context.Background(), ops, 180000, 180000, true)
+	out := runSQMNight(context.Background(), ops, 180000, 180000, true, sqmNightOpts{})
 	if out.Status != sqmNightSuggested {
 		t.Fatalf("auto-lower below 50%% of prior rate must suggest instead of keep: got %s (%s)", out.Status, out.Note)
 	}

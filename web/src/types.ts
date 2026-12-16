@@ -2883,6 +2883,7 @@ export type SqmNightRunStatus =
   | "applied"
   | "superseded"
   | "failed"
+  | "skipped"
   | "restore_failed";
 
 export type SqmNightRun = {
@@ -2910,6 +2911,9 @@ export type SqmNightSettings = {
   night_hour_auto: boolean;
   /** Busy limit in kbit/s; 0 is automatic. */
   busy_limit_kbps: number;
+  /** Speeds the ISP sells in kbit/s; 0 is not set. */
+  plan_down_kbps: number;
+  plan_up_kbps: number;
 };
 
 export type SqmQuietHours = {
