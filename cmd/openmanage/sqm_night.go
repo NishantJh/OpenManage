@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -125,7 +126,29 @@ type sqmNightOps interface {
 	Measure(ctx context.Context, unshaped bool) (speedTestResult, error)
 	// ReadBack reads the live queue rates after a change.
 	ReadBack(ctx context.Context) (enabled bool, downKbps, upKbps int, err error)
+	// CPU reads the device's live load and its shaping ceiling. A read error is not a veto.
+	CPU(ctx context.Context) (sqmCPUState, error)
 }
+
+// sqmCPUState is the device CPU as a night run needs it: the 1-minute load per core and the
+// shaping ceiling for this CPU family (0 when unknown).
+type sqmCPUState struct {
+	LoadPerCore float64
+	CeilingKbps int
+}
+
+const (
+	// A device already above this load per core has no room for cake: do not start a run.
+	sqmNightMaxStartLoad = 0.7
+	// After the new rate is on, a load per core above this means the CPU cannot keep up.
+	sqmNightMaxAppliedLoad = 0.9
+	// Baseline probes; the median is the line speed. One slow or lucky probe must not set rates.
+	sqmNightBaselineProbes = 3
+	// The recheck after applying reverts when the shaped download falls under this share of
+	// the tested rate's result, or the lag under load is this much worse than when it was tested.
+	sqmNightRecheckMinShare = 0.8
+	sqmNightRecheckBloatMs  = 25
+)
 
 // errSQMNightUnverified means the path check could not run, so the run stops rather than
 // trusting numbers it cannot place.
@@ -174,28 +197,41 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 		out.Status, out.Note = sqmNightFailed, "Smart queue has no rates set yet."
 		return out
 	}
+	// CPU check before anything changes: a device that is already busy, or whose CPU cannot
+	// shape this fast, gets no new queue rates. Cannot read it: carry on (the offer already
+	// checked the CPU family) but do not trust a ceiling we do not have.
+	cpuState, cpuErr := ops.CPU(ctx)
+	if cpuErr == nil && cpuState.LoadPerCore > sqmNightMaxStartLoad {
+		out.Status, out.Note = sqmNightFailed, "The device CPU is busy right now, so no new rates were tried. Nothing was changed."
+		return out
+	}
 	if err := ops.SetQueue(ctx, false, priorDown, priorUp); err != nil {
 		return fail("Could not pause smart queue: " + err.Error() + ".")
 	}
 	nightPause(ctx, sqmNightSettle)
-	// Two probes: one slow probe must not set the ceiling, and a single surviving sample
-	// never auto-lowers the rate without explicit confirmation.
+	// Several probes; the median is the line speed. A single surviving sample never
+	// auto-lowers the rate without explicit confirmation.
 	var base speedTestResult
 	var lastErr error
-	goodBase := 0
-	for i := 0; i < 2; i++ {
+	var good []speedTestResult
+	for i := 0; i < sqmNightBaselineProbes; i++ {
+		if ctx.Err() != nil {
+			break
+		}
 		res, err := ops.Measure(ctx, true)
 		if err != nil {
 			lastErr = err
+			if errors.Is(err, errSQMNightPath) || errors.Is(err, errSQMNightBusyLine) || errors.Is(err, errSQMNightUnverified) {
+				break // a wrong path or a busy line will not fix itself in a minute
+			}
 			continue
 		}
 		if res.DownMbps > 0 {
-			goodBase++
-		}
-		if res.DownMbps > base.DownMbps {
-			base = res
+			good = append(good, res)
 		}
 	}
+	goodBase := len(good)
+	base = medianProbe(good)
 	if base.DownMbps <= 0 {
 		note := "The speed test did not finish while smart queue was paused."
 		if errors.Is(lastErr, errSQMNightPath) || errors.Is(lastErr, errSQMNightBusyLine) || errors.Is(lastErr, errSQMNightUnverified) {
@@ -221,6 +257,11 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 		}
 		if c.UpKbps < 64 {
 			c.UpKbps = 64
+		}
+		if cpuErr == nil && cpuState.CeilingKbps > 0 && c.DownKbps > cpuState.CeilingKbps {
+			c.Error = "above what this CPU can shape"
+			out.Candidates = append(out.Candidates, c)
+			continue
 		}
 		if err := ops.SetQueue(ctx, true, c.DownKbps, c.UpKbps); err != nil {
 			c.Error = err.Error()
@@ -285,12 +326,48 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 	if err != nil || !on || down != win.DownKbps || up != win.UpKbps {
 		return fail("The device did not keep the new rate.")
 	}
+	if !within(priorDown, win.DownKbps, 0.02) {
+		if note := recheckApplied(ctx, ops, win); note != "" {
+			return fail(note)
+		}
+	}
 	if within(priorDown, win.DownKbps, 0.02) {
 		out.Status, out.Note = sqmNightUnchanged, "Your rate was already about the best. "+why
 		return out
 	}
 	out.Status, out.Note = sqmNightKept, why
 	return out
+}
+
+// medianProbe returns the middle probe by download speed (the lower middle for an even
+// count, so rates are never set from the faster half). It returns the zero value for none.
+func medianProbe(rs []speedTestResult) speedTestResult {
+	if len(rs) == 0 {
+		return speedTestResult{}
+	}
+	s := append([]speedTestResult(nil), rs...)
+	sort.Slice(s, func(i, j int) bool { return s[i].DownMbps < s[j].DownMbps })
+	return s[(len(s)-1)/2]
+}
+
+// recheckApplied is the admin's last look after a rate change: wait, test again with the new
+// rates on, read the CPU. It returns a reason to revert, or "" when the rate holds. A busy
+// line or an unreadable device is inconclusive, not a reason: the rate was already tested.
+func recheckApplied(ctx context.Context, ops sqmNightOps, win sqmNightCandidate) string {
+	nightPause(ctx, sqmNightSettle)
+	res, err := ops.Measure(ctx, false)
+	if err == nil && res.DownMbps > 0 {
+		if win.DownMbps > 0 && res.DownMbps < win.DownMbps*sqmNightRecheckMinShare {
+			return "After the change the line was slower than in the test, so the old rates were put back."
+		}
+		if res.LoadedMs > 0 && res.IdleMs > 0 && res.LoadedMs-res.IdleMs > win.BloatMs+sqmNightRecheckBloatMs {
+			return "After the change the connection lagged more under load than in the test, so the old rates were put back."
+		}
+	}
+	if c, cerr := ops.CPU(ctx); cerr == nil && c.LoadPerCore > sqmNightMaxAppliedLoad {
+		return "With the new rates the device CPU is overloaded, so the old rates were put back."
+	}
+	return ""
 }
 
 func upperFirst(s string) string {
@@ -407,6 +484,19 @@ func (o deviceNightOps) Measure(ctx context.Context, unshaped bool) (speedTestRe
 		o.a.storeSpeedLatest(ctx, o.deviceID, res)
 	}
 	return res, nil
+}
+
+func (o deviceNightOps) CPU(ctx context.Context) (sqmCPUState, error) {
+	p, err := o.a.probeSQM(ctx, o.deviceID)
+	if err != nil {
+		return sqmCPUState{}, err
+	}
+	if p.CPU.Cores <= 0 || p.Load1 < 0 {
+		return sqmCPUState{}, errors.New("load not readable")
+	}
+	st := sqmCPUState{LoadPerCore: p.Load1 / float64(p.CPU.Cores)}
+	st.CeilingKbps, _ = sqmCPUCeiling(p.CPU)
+	return st, nil
 }
 
 func (o deviceNightOps) ReadBack(ctx context.Context) (bool, int, int, error) {

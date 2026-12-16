@@ -46,6 +46,8 @@ echo @@sqm
 uci -q show sqm 2>/dev/null
 echo @@service
 if [ -x /etc/init.d/sqm ]; then /etc/init.d/sqm running && echo running=1 || echo running=0; fi
+echo @@load
+cut -d' ' -f1 /proc/loadavg 2>/dev/null
 echo @@tc
 tc -s qdisc show 2>/dev/null
 true`,
@@ -58,13 +60,19 @@ type sqmCPU struct {
 
 type sqmProbe struct {
 	CPU     sqmCPU
+	Load1   float64 // 1-minute load average; -1 when not readable
 	Running bool
 	Stats   tcStats
 }
 
 func parseSQMProbe(out string) sqmProbe {
 	sections := splitInventorySections(out)
-	var p sqmProbe
+	p := sqmProbe{Load1: -1}
+	if l := sections["load"]; len(l) > 0 {
+		if v, err := strconv.ParseFloat(strings.TrimSpace(l[0]), 64); err == nil && v >= 0 {
+			p.Load1 = v
+		}
+	}
 	cpu := sections["cpu"]
 	if len(cpu) > 0 {
 		if n, err := strconv.Atoi(strings.TrimSpace(cpu[0])); err == nil && n > 0 && n <= 256 {

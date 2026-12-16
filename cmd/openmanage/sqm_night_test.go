@@ -19,6 +19,13 @@ type fakeNightOps struct {
 	bloatFor         func(downKbps int) int
 	badReadBack      bool
 	measures         int
+	cpu              sqmCPUState
+	cpuErr           error
+	cpuAfterBusy     bool      // load jumps once a shaped rate is set
+	baseSeq          []float64 // unshaped probe results in order, then lineMbps
+	baseIdx          int
+	slowAfter        int // shaped measures after this many report half speed (0 never)
+	shapedMeasures   int
 }
 
 func (f *fakeNightOps) SetQueue(_ context.Context, enabled bool, down, up int) error {
@@ -42,12 +49,21 @@ func (f *fakeNightOps) Measure(_ context.Context, unshaped bool) (speedTestResul
 		if f.enabled {
 			return speedTestResult{}, errors.New("test ran with SQM on")
 		}
+		if f.baseIdx < len(f.baseSeq) {
+			v := f.baseSeq[f.baseIdx]
+			f.baseIdx++
+			return speedTestResult{DownMbps: v, UpMbps: f.upMbps, IdleMs: 10, LoadedMs: 150}, nil
+		}
 		return speedTestResult{DownMbps: f.lineMbps, UpMbps: f.upMbps, IdleMs: 10, LoadedMs: 150}, nil
 	}
 	if !f.enabled {
 		return speedTestResult{}, errors.New("candidate measured with SQM off")
 	}
 	bloat := f.bloatFor(f.down)
+	f.shapedMeasures++
+	if f.slowAfter > 0 && f.shapedMeasures > f.slowAfter {
+		return speedTestResult{DownMbps: float64(f.down) / 2000, IdleMs: 10, LoadedMs: 10 + bloat}, nil
+	}
 	return speedTestResult{DownMbps: float64(f.down) / 1000, IdleMs: 10, LoadedMs: 10 + bloat}, nil
 }
 
@@ -56,6 +72,17 @@ func (f *fakeNightOps) ReadBack(context.Context) (bool, int, int, error) {
 		return true, 1, 1, nil
 	}
 	return f.enabled, f.down, f.up, nil
+}
+
+func (f *fakeNightOps) CPU(context.Context) (sqmCPUState, error) {
+	if f.cpuErr != nil {
+		return sqmCPUState{}, f.cpuErr
+	}
+	c := f.cpu
+	if f.cpuAfterBusy && f.enabled && f.down != 50000 {
+		c.LoadPerCore = 0.95
+	}
+	return c, nil
 }
 
 func newFake() *fakeNightOps {
@@ -221,5 +248,88 @@ func TestSQMNightUnverifiedPathFailsClosed(t *testing.T) {
 	o := runSQMNight(context.Background(), f, 50000, 10000, true)
 	if o.Status != sqmNightFailed || !strings.Contains(o.Note, "Could not confirm") || f.down != 50000 || !f.enabled {
 		t.Fatalf("outcome %+v device %+v", o, f)
+	}
+}
+
+func TestMedianProbe(t *testing.T) {
+	mk := func(v ...float64) []speedTestResult {
+		var o []speedTestResult
+		for _, x := range v {
+			o = append(o, speedTestResult{DownMbps: x})
+		}
+		return o
+	}
+	if got := medianProbe(mk(200, 60, 190)).DownMbps; got != 190 {
+		t.Fatalf("median %v", got)
+	}
+	if got := medianProbe(mk(200, 100)).DownMbps; got != 100 {
+		t.Fatalf("even count must take the lower: %v", got)
+	}
+	if medianProbe(nil).DownMbps != 0 {
+		t.Fatal("empty")
+	}
+}
+
+func TestSQMNightBaselineIsMedianNotMax(t *testing.T) {
+	f := newFake()
+	f.baseSeq = []float64{200, 60, 190} // 60 is a slow probe, 200 a lucky one
+	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	if o.BaseDownMbps != 190 {
+		t.Fatalf("base %v", o.BaseDownMbps)
+	}
+}
+
+func TestSQMNightBusyCPUChangesNothing(t *testing.T) {
+	f := newFake()
+	f.cpu = sqmCPUState{LoadPerCore: 0.85}
+	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	if o.Status != sqmNightFailed || f.calls != 0 || f.measures != 0 || !strings.Contains(o.Note, "CPU is busy") {
+		t.Fatalf("outcome %+v calls %d measures %d", o, f.calls, f.measures)
+	}
+}
+
+func TestSQMNightSkipsRatesAboveCPUCeiling(t *testing.T) {
+	f := newFake()
+	f.cpu = sqmCPUState{CeilingKbps: 175000}
+	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	// 95% (190000) and 90% (180000) exceed the ceiling; 85% (170000) is the only candidate.
+	if o.Status != sqmNightKept || o.ChosenDown != 170000 || o.Candidates[0].Error == "" {
+		t.Fatalf("outcome %+v", o)
+	}
+}
+
+func TestSQMNightUnreadableCPUDoesNotVeto(t *testing.T) {
+	f := newFake()
+	f.cpuErr = errors.New("ssh down")
+	if o := runSQMNight(context.Background(), f, 50000, 10000, true); o.Status != sqmNightKept {
+		t.Fatalf("outcome %+v", o)
+	}
+}
+
+func TestSQMNightRecheckRevertsSlowLine(t *testing.T) {
+	f := newFake()
+	f.slowAfter = 3 // the three candidate tests are fine, the recheck reads half speed
+	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	if o.Status != sqmNightFailed || !strings.Contains(o.Note, "slower than in the test") || f.down != 50000 || !f.enabled {
+		t.Fatalf("outcome %+v device %+v", o, f)
+	}
+}
+
+func TestSQMNightRecheckRevertsOverloadedCPU(t *testing.T) {
+	f := newFake()
+	f.cpuAfterBusy = true
+	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	if o.Status != sqmNightFailed || !strings.Contains(o.Note, "CPU is overloaded") || f.down != 50000 {
+		t.Fatalf("outcome %+v device %+v", o, f)
+	}
+}
+
+func TestParseSQMProbeLoad(t *testing.T) {
+	p := parseSQMProbe("@@cpu\n4\nARMv8\n@@load\n1.20\n@@tc\n")
+	if p.Load1 != 1.2 || p.CPU.Cores != 4 {
+		t.Fatalf("%+v", p)
+	}
+	if parseSQMProbe("@@cpu\n4\n").Load1 != -1 {
+		t.Fatal("missing load must be -1")
 	}
 }
