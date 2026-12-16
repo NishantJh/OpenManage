@@ -68,7 +68,7 @@ The DFS gate `dfsUnlocked` is open. Regulatory design and India detail are in [d
 
 ### Roaming advisor (R5)
 
-`GET /api/wifi/advisor` computes read-only suggestions from hourly signal summaries (30 days), roaming history and config snapshots. Rules cover sticky clients, weak coverage, AP overlap, ping-pong and channel clashes. Device types (`wifi_client_types.go`) group roaming by type. "Apply all" (admin) previews one roaming run per SSID, a 3 dB power drop on the named AP (floor 6 dBm), and channel moves for clashes. It then runs one batch per device, APs first, and stops at the first failure.
+`GET /api/wifi/advisor` computes read-only suggestions from hourly signal summaries (30 days), roaming history and config snapshots. Rules cover sticky clients, weak coverage, AP overlap, ping-pong and channel clashes. Device types (`wifi_client_types.go`) group roaming by type. "Apply all" (admin) previews one roaming run per SSID, a 3 dB power drop on the named AP (floor 6 dBm), and channel moves for clashes. It then runs one batch per device, APs first, and stops at the first failure. When a run finishes as applied or undone, the panel calls its done callback once and the advisor reloads its report; the callback is read from a ref so parent re-renders do not trigger another refresh.
 
 ### Room calibration (R6)
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw, Sparkles } from "lucide-react";
 import type { OptimizeItem, Role } from "../../types";
 import { Button, Callout, Checkbox, Disclosure, Stepper, useConfirm } from "../ui";
@@ -96,6 +96,10 @@ export default function OptimizePanel({
   const run = state.run;
   const busy = state.phase === "loading";
   const isAdmin = role === "admin";
+  // Callers pass a new callback on every render. Keep the latest one in a ref so finishing a
+  // run calls it once instead of re-running the effect and refreshing in a loop.
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
 
   useEffect(() => {
     if (autoTrigger > 0 && isAdmin && !run && state.phase === "idle") {
@@ -106,9 +110,9 @@ export default function OptimizePanel({
 
   useEffect(() => {
     if (run?.status === "applied" || run?.status === "undone") {
-      onDone?.();
+      doneRef.current?.();
     }
-  }, [run?.id, run?.status, onDone]);
+  }, [run?.id, run?.status]);
 
   useEffect(() => {
     if (run?.status === "previewed") {
