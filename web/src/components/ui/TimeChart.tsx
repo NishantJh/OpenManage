@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
-import { bandPath, linePath, mergeTimes, nearestIndex, niceMax, yTicks } from "./timeChart";
+import { bandPath, linePath, mergeTimes, nearestIndex, niceMax, yTicks } from "./timeChartModel";
 
 // Time chart: one shared x axis (unix seconds), y gridlines with unit labels, lines, a min-max
 // band, a dashed baseline, shaded ranges, stacked bars and a lane of bars under the plot (for
