@@ -273,19 +273,35 @@ func TestValidateEditSectionRefusals(t *testing.T) {
 func TestEditSectionStaticToDHCPDropsStaticOptions(t *testing.T) {
 	t.Parallel()
 	live := map[string][]uciConfigSection{"network": {{ID: "lan", Type: "interface", Values: map[string]any{
-		"proto": "static", "ipaddr": "192.168.1.3", "netmask": "255.255.255.0", "gateway": "192.168.1.1", "dns": []any{"192.168.1.1"}, "device": "br-lan",
+		"proto": "static", "ipaddr": "192.168.1.3", "netmask": "255.255.255.0", "gateway": "192.168.1.1", "dns": []string{"192.168.1.1"}, "device": "br-lan",
 	}}}}
 	it, status, msg := buildSectionBatchItem(live, configBatchInput{Op: "edit_section", Config: "network", Section: "lan", SectionType: "interface",
 		Values: map[string]string{"proto": "dhcp"}})
 	if status != 0 || msg != "" {
 		t.Fatalf("edit refused: %d %s", status, msg)
 	}
-	for _, k := range []string{"gateway", "ipaddr"} {
+	for _, k := range []string{"gateway", "ipaddr", "netmask", "dns"} {
 		if v, ok := it.Values[k]; !ok || v != "" {
 			t.Errorf("%s should be removed, values=%v", k, it.Values)
 		}
 	}
 	if it.Values["proto"] != "dhcp" {
 		t.Errorf("proto not set: %v", it.Values)
+	}
+}
+
+func TestEmptyValueMeansRemoveForRemovableField(t *testing.T) {
+	t.Parallel()
+	changes := []configBatchInput{
+		{Setting: "network.lan.gateway", Value: ""},
+		{Setting: "network.lan.ipaddr", Value: ""},
+		{Setting: "network.lan.dns", Value: "9.9.9.9"},
+	}
+	emptyValueMeansRemove(changes)
+	if !changes[0].Remove {
+		t.Error("empty gateway should become a removal")
+	}
+	if changes[1].Remove || changes[2].Remove {
+		t.Error("only removable fields with an empty value become removals")
 	}
 }

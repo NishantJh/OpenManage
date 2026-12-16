@@ -604,6 +604,18 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 				}
 			}
 		}
+		// Static-only network options that the catalog does not list (netmask, dns, broadcast) go
+		// too, or a DHCP interface would keep a fixed DNS that overrides the one it is given.
+		if ch.Config == "network" && sec.Type == "interface" && oldVals["proto"] == "static" && merged["proto"] != "static" && ch.Values["proto"] != "" {
+			for _, k := range []string{"netmask", "dns", "broadcast"} {
+				if _, has := merged[k]; has {
+					if _, given := ch.Values[k]; !given {
+						delete(merged, k)
+						vals[k] = ""
+					}
+				}
+			}
+		}
 		// Validate what the section will look like, not just the submitted subset, so a
 		// partial edit cannot drop a required option or keep an invalid leftover.
 		if secDef, ok := settingscatalog.LookupSection(ch.Config, sec.Type); ok {
