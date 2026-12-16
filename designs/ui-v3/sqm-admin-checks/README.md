@@ -1,0 +1,1 @@
+Night tune panel before (main) vs build: Expert Plan speed down/up fields. 1440+390, light+dark, Simple+Expert. Demo: /settings/d1?ob5-tuner&tuner-auto[&expert], Smart queue section. Simple mode unchanged. Element shots at 390 include the fixed header/tab bar.
