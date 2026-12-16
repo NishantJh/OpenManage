@@ -474,6 +474,7 @@ export function Disclosure({
   open = false,
   onToggle,
   className = "",
+  plain = false,
 }: {
   title: ReactNode;
   icon?: ReactNode;
@@ -482,10 +483,13 @@ export function Disclosure({
   open?: boolean;
   onToggle?: (open: boolean) => void;
   className?: string;
+  plain?: boolean;
 }) {
   return (
     <details
-      className={"ui-disclosure" + (className ? " " + className : "")}
+      className={
+        "ui-disclosure" + (plain ? " ui-disclosure-plain" : "") + (className ? " " + className : "")
+      }
       open={open}
       onToggle={
         onToggle ? (e) => onToggle((e.currentTarget as HTMLDetailsElement).open) : undefined

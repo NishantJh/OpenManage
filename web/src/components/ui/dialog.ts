@@ -31,7 +31,9 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(
     const el = ref.current;
     if (!el) return;
     dialogStack.push(el);
-    const previous = document.activeElement as HTMLElement | null;
+    const active = document.activeElement as HTMLElement | null;
+    const previous =
+      active && active !== document.body && active !== document.documentElement ? active : null;
     const focusable = () =>
       Array.from(
         el.querySelectorAll<HTMLElement>(

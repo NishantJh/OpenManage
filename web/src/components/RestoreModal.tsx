@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { RotateCcw } from "lucide-react";
 import { apiFetch } from "../api";
-import { Button, Checkbox, Field, FlowShell, TextInput, shortTime } from "./ui";
+import { Button, Callout, Checkbox, Field, FlowShell, TextInput, shortTime } from "./ui";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 import type { Device, DeviceBackup, DeviceRestore } from "../types";
 
@@ -26,7 +26,8 @@ export default function RestoreModal({
     [needRelease, setNeedRelease] = useState(false),
     [releaseMsg, setReleaseMsg] = useState(""),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [blocked, setBlocked] = useState(Boolean(backup.cannot_restore));
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -44,6 +45,17 @@ export default function RestoreModal({
           setReleaseMsg(data.error || "");
           return;
         }
+        if (
+          [
+            "board_unknown",
+            "board_mismatch",
+            "hardware_mismatch",
+            "lockout_key",
+            "lockout_host_key",
+          ].includes(data.code)
+        ) {
+          setBlocked(true);
+        }
         throw Error(data.error || "Could not start the restore");
       }
       onStarted(data as DeviceRestore);
@@ -54,7 +66,8 @@ export default function RestoreModal({
       setBusy(false);
     }
   }
-  const ready = confirmName === device.name && password !== "" && (!needRelease || acceptRelease);
+  const ready =
+    !blocked && confirmName === device.name && password !== "" && (!needRelease || acceptRelease);
   return (
     <FlowShell
       eyebrow="RESTORE"
@@ -127,7 +140,8 @@ export default function RestoreModal({
           onChange={setPassword}
         />
       </Field>
-      {error && <div className="error">{error}</div>}
+      {backup.cannot_restore && !error && <Callout tone="error">{backup.cannot_restore}</Callout>}
+      {error && <Callout tone="error">{error}</Callout>}
       <div className="modal-actions">
         <Button variant="secondary" onClick={onClose}>
           Cancel

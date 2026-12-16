@@ -257,6 +257,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 - Open: NB4 leftovers (UX11, UX12, UX15). Lab row L9 (PWA on a real phone).
 - Task hubs (option B picked 2026-12-12): [design/task-hubs.md](docs/dev/design/task-hubs.md), H0-H6 built; lab UI run open.
 - Open findings from suite runs are listed in [testing](docs/dev/testing.md).
+- UI polish 2026-12-16: client type icons and maker labels, plain setup disclosures, backup row menu on phones, toast success messages, kit spacing tokens.
 - Mesh wpad check compares package + upstream release, not the `-rN` revision (snapshot r7 vs stable r9 now match); a different release says "update firmware first", no dead-end button.
 - wpad swap no longer dead-ends when the installed build left the feed: rollback uses the feed's build of the same package (apk exact fetch now fails its file check so the fallback runs).
 - Simple mode: Link by Wi-Fi card (auto wpad swap) now shown under the VLAN wizard.

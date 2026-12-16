@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { startPoll } from "../useApi";
-import { Download, HardDriveDownload, Pin, RotateCcw, Trash2 } from "lucide-react";
+import { Download, HardDriveDownload, MoreHorizontal, Pin, RotateCcw, Trash2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type {
   BackupResult,
@@ -16,13 +16,14 @@ import RestoreModal from "./RestoreModal";
 import {
   rememberDevice,
   rememberedDevice,
+  BottomSheet,
   Button,
   EmptyState,
   RefreshButton,
   Select,
-  useAutoClear,
   shortTime,
   useConfirm,
+  useToast,
 } from "./ui";
 
 const restoreLabel: Record<DeviceRestore["status"], string> = {
@@ -59,15 +60,16 @@ export default function DeviceBackups({
     [restores, setRestores] = useState<DeviceRestore[]>([]),
     [loading, setLoading] = useState(false),
     [busy, setBusy] = useState(false),
-    [message, setMessage] = useState<{ text: string; tone: "notice" | "error" } | null>(null);
+    [error, setError] = useState("");
   const [downloading, setDownloading] = useState<DeviceBackup | null>(null),
-    [restoring, setRestoring] = useState<DeviceBackup | null>(null);
+    [restoring, setRestoring] = useState<DeviceBackup | null>(null),
+    [actionsFor, setActionsFor] = useState<DeviceBackup | null>(null);
   const { confirm, dialog } = useConfirm();
+  const toast = useToast();
   const current = useRef(""),
     device = enrolled.find((d) => d.id === deviceId) ?? null,
     isAdmin = role === "admin",
     canBackUp = role === "admin" || role === "operator";
-  useAutoClear(message?.tone === "notice", () => setMessage(null));
   useEffect(() => {
     if (!device && enrolled.length) setDeviceId(rememberedDevice(enrolled));
   }, [enrolled.map((d) => d.id).join()]);
@@ -95,10 +97,7 @@ export default function DeviceBackups({
       setRestores(r);
     } catch (e) {
       if (current.current !== id) return;
-      setMessage({
-        tone: "error",
-        text: e instanceof Error ? e.message : "Could not load backups",
-      });
+      setError(e instanceof Error ? e.message : "Could not load backups");
     } finally {
       setLoading(false);
     }
@@ -107,8 +106,9 @@ export default function DeviceBackups({
     current.current = deviceId;
     setBackups([]);
     setRestores([]);
-    setMessage(null);
+    setError("");
     setBusy(false);
+    setActionsFor(null);
     void load();
   }, [deviceId]);
   const running = restores.some((r) => r.status === "running");
@@ -124,7 +124,7 @@ export default function DeviceBackups({
   async function backUp() {
     const id = deviceId;
     setBusy(true);
-    setMessage(null);
+    setError("");
     try {
       const data = await apiJSON<BackupResult>(
         "/api/devices/" + id + "/backups",
@@ -133,17 +133,16 @@ export default function DeviceBackups({
         "Backup failed",
       );
       if (current.current !== id) return;
-      setMessage({
-        tone: "notice",
-        text: data.unchanged
+      toast(
+        data.unchanged
           ? "The device has not changed since its newest backup, so no new copy was stored."
           : "Backup stored.",
-      });
+        "ok",
+      );
       await load(true);
       onChanged();
     } catch (e) {
-      if (current.current === id)
-        setMessage({ tone: "error", text: e instanceof Error ? e.message : "Backup failed" });
+      if (current.current === id) setError(e instanceof Error ? e.message : "Backup failed");
     } finally {
       if (current.current === id) setBusy(false);
     }
@@ -160,7 +159,7 @@ export default function DeviceBackups({
     )
       return;
     setBusy(true);
-    setMessage(null);
+    setError("");
     try {
       await apiJSON<void>(
         "/api/devices/" + id + "/backups/" + b.id,
@@ -169,15 +168,12 @@ export default function DeviceBackups({
         "Could not delete the backup",
       );
       if (current.current !== id) return;
-      setMessage({ tone: "notice", text: "Backup deleted." });
+      toast("Backup deleted.", "ok");
       await load(true);
       onChanged();
     } catch (e) {
       if (current.current === id)
-        setMessage({
-          tone: "error",
-          text: e instanceof Error ? e.message : "Could not delete the backup",
-        });
+        setError(e instanceof Error ? e.message : "Could not delete the backup");
     } finally {
       if (current.current === id) setBusy(false);
     }
@@ -211,7 +207,7 @@ export default function DeviceBackups({
           )}
           <RefreshButton
             onRefresh={() => {
-              setMessage(null);
+              setError("");
               return load();
             }}
             disabled={!deviceId}
@@ -233,7 +229,7 @@ export default function DeviceBackups({
           )}
         </div>
       </div>
-      {message && <div className={message.tone + " backup-message"}>{message.text}</div>}
+      {error && <div className="error backup-message">{error}</div>}
       {latest && latest.status === "running" && (
         <div className="notice">
           Restore in progress{latest.step ? " (" + latest.step + ")" : ""}. The device reboots; this
@@ -301,7 +297,11 @@ export default function DeviceBackups({
                     <tr key={b.id}>
                       <td className="last-seen">
                         {shortTime(b.captured_at)}
-                        <small>Last matched {shortTime(b.last_verified_at)}</small>
+                        <small>
+                          {Date.now() - Date.parse(b.last_verified_at) < 5 * 60 * 1000
+                            ? "Matches device now"
+                            : "Last matched " + shortTime(b.last_verified_at)}
+                        </small>
                       </td>
                       <td>
                         {b.release || "—"}
@@ -326,7 +326,7 @@ export default function DeviceBackups({
                         )}
                       </td>
                       <td>
-                        <div className="row-actions">
+                        <div className="row-actions row-actions-desktop">
                           {isAdmin && device && (
                             <button
                               className="row-action"
@@ -360,6 +360,19 @@ export default function DeviceBackups({
                             </button>
                           )}
                         </div>
+                        {isAdmin && (
+                          <div className="row-actions-mobile">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              icon={<MoreHorizontal size={14} />}
+                              ariaLabel={"Actions for backup from " + shortTime(b.captured_at)}
+                              onClick={() => setActionsFor(b)}
+                            >
+                              Actions
+                            </Button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -413,10 +426,59 @@ export default function DeviceBackups({
           onClose={() => setDownloading(null)}
           onDone={(text) => {
             setDownloading(null);
-            setMessage({ tone: "notice", text });
+            toast(text, "ok");
             onChanged();
           }}
         />
+      )}
+      {actionsFor && (
+        <BottomSheet
+          title={"Backup from " + shortTime(actionsFor.captured_at)}
+          onClose={() => setActionsFor(null)}
+        >
+          <div className="ui-stack">
+            {device && (
+              <Button
+                variant="secondary"
+                icon={<Download size={15} />}
+                onClick={() => {
+                  setDownloading(actionsFor);
+                  setActionsFor(null);
+                }}
+              >
+                Download backup
+              </Button>
+            )}
+            {device && (
+              <Button
+                variant="secondary"
+                icon={<RotateCcw size={15} />}
+                disabled={running || !!actionsFor.cannot_restore}
+                onClick={() => {
+                  setRestoring(actionsFor);
+                  setActionsFor(null);
+                }}
+              >
+                {actionsFor.cannot_restore ? "Restore blocked" : "Restore backup"}
+              </Button>
+            )}
+            {actionsFor.cannot_restore && (
+              <small className="muted">{actionsFor.cannot_restore}</small>
+            )}
+            <Button
+              variant="danger"
+              icon={<Trash2 size={15} />}
+              disabled={busy || actionsFor.pinned}
+              onClick={() => {
+                const b = actionsFor;
+                setActionsFor(null);
+                void remove(b);
+              }}
+            >
+              {actionsFor.pinned ? "Pinned for a firmware upgrade" : "Delete backup"}
+            </Button>
+          </div>
+        </BottomSheet>
       )}
       {restoring && device && (
         <RestoreModal
@@ -426,10 +488,10 @@ export default function DeviceBackups({
           onStarted={(r) => {
             setRestoring(null);
             setRestores((prev) => [r, ...prev]);
-            setMessage({
-              tone: "notice",
-              text: "Restore started. The device will reboot; this page follows its progress.",
-            });
+            toast(
+              "Restore started. The device will reboot; this page follows its progress.",
+              "info",
+            );
             onChanged();
           }}
         />

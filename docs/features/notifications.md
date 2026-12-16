@@ -4,14 +4,14 @@ Get device alerts and a weekly digest in a chat or on your phone. Alerts name th
 
 ## Where to find it
 
-- **Settings > Notifications**: **Add a chat destination**. The kinds are Telegram, Discord, ntfy (alerts) and Gotify.
+- **Settings > Notifications**: **Add destination**. The kinds are Telegram, Discord, ntfy (alerts) and Gotify.
 - **Send device alerts to**: pick one destination, or **Nowhere (alerts off)**.
 - **Settings > Schedules**: **Weekly digest** (day and hour in your time zone, saved with the schedule), and **Automatic checks**.
 - **Settings > Integrations**: the Home Assistant cards.
 
 ## How to use it
 
-1. Press **Add a chat destination**, pick the kind, and enter the token, webhook or topic.
+1. Press **Add destination**, pick the kind, and enter the token, webhook or topic. **How do I set this up?** opens the short setup steps.
 2. Save. The token or webhook is stored encrypted and is never shown again.
 3. Pick the destination in **Send device alerts to**.
 4. In **Settings > Schedules**, turn on **Weekly digest** and choose the day and hour.

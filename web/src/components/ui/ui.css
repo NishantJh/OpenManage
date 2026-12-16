@@ -5,9 +5,9 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: var(--ctl-h);
-  padding: 0 14px;
+  padding: 0 var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--r-ctl);
   background: var(--surface-2);
@@ -83,7 +83,7 @@
 }
 .ui-btn-sm {
   min-height: 32px;
-  padding: 0 11px;
+  padding: 0 var(--space-3);
   font-size: var(--fs-label);
   border-radius: 8px;
 }
@@ -180,7 +180,7 @@
 .ui-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 16px;
+  gap: var(--space-4);
   align-items: start;
 }
 @media (max-width: 760px) {
@@ -193,9 +193,9 @@
   --row-ctl-h: var(--ctl-h-md, 40px);
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: flex-start;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 .ui-controls-row > .ui-field {
   flex: 1 1 200px;
@@ -237,7 +237,7 @@
   /* Rows hug their content at the top: when a neighbour is taller (help or error text) a
      stretched field must not grow its label row and push the control down. */
   align-content: start;
-  gap: 5px;
+  gap: var(--space-1);
   min-width: 0;
   color: var(--text-2);
   font-size: var(--fs-label);
@@ -260,7 +260,7 @@
   background: var(--surface);
   color: var(--text);
   font: 400 var(--fs-small) var(--font);
-  padding: 0 11px;
+  padding: 0 var(--space-3);
 }
 .ui-input-sm,
 .ui-select-sm {
@@ -269,14 +269,14 @@
 .ui-textarea {
   height: auto;
   min-height: 72px;
-  padding: 9px 11px;
+  padding: var(--space-2) var(--space-3);
   resize: none;
 }
 .ui-file {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .ui-file input {
   position: absolute;
@@ -335,11 +335,11 @@ select.ui-select {
 .ui-search {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex: 1 1 220px;
   max-width: 320px;
   min-width: 0;
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--r-ctl);
   background: var(--surface);
@@ -362,7 +362,7 @@ select.ui-select {
 .ui-check {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--text-2);
   font-size: var(--fs-small);
   cursor: pointer;
@@ -382,21 +382,21 @@ select.ui-select {
   display: block;
   color: var(--muted);
   font-size: var(--fs-label);
-  margin-top: 2px;
+  margin-top: var(--space-1);
 }
 .ui-segment {
   display: inline-flex;
   width: fit-content;
   max-width: 100%;
   justify-self: start;
-  gap: 3px;
-  padding: 3px;
+  gap: var(--space-1);
+  padding: var(--space-1);
   border-radius: var(--r-ctl);
   background: var(--surface-3);
 }
 .ui-segment button {
   height: 32px;
-  padding: 0 11px;
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -422,8 +422,8 @@ select.ui-select {
   min-width: 200px;
   max-width: min(320px, calc(100vw - 24px));
   display: grid;
-  gap: 2px;
-  padding: 6px;
+  gap: var(--space-1);
+  padding: var(--space-2);
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
@@ -441,9 +441,9 @@ select.ui-select {
 .ui-menu-pop button {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
-  padding: 9px 8px;
+  padding: var(--space-2) var(--space-3);
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -611,6 +611,70 @@ select.ui-select {
   color: var(--slate);
 }
 
+/* Connected-device type tile: same size and radius everywhere a client is listed. */
+.ui-client-type {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--surface-3);
+  color: var(--muted);
+}
+.ui-client-type-phone {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.ui-client-type-tablet {
+  background: var(--violet-soft);
+  color: var(--violet);
+}
+.ui-client-type-laptop {
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+.ui-client-type-tv {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+.ui-client-type-smart-home {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+.ui-client-type-wired {
+  background: var(--slate-soft);
+  color: var(--slate);
+}
+.ui-client-type-other {
+  background: var(--surface-3);
+  color: var(--muted);
+}
+.client-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.client-cell > div {
+  min-width: 0;
+}
+.client-vendor {
+  color: var(--muted);
+}
+.client-drawer-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ui-client-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
 .ui-card {
   border: 1px solid var(--line);
   border-radius: var(--r-card);
@@ -621,8 +685,8 @@ select.ui-select {
 .ui-card-head {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 18px 20px 0;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--card-pad) 0;
 }
 .ui-card-title {
   flex: 1;
@@ -640,7 +704,7 @@ select.ui-select {
   overflow-wrap: break-word;
 }
 .ui-card-title p {
-  margin: 3px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--muted);
   font-size: var(--fs-small);
   overflow-wrap: break-word;
@@ -649,7 +713,7 @@ select.ui-select {
   flex: none;
 }
 .ui-card-body {
-  padding: 14px 20px 20px;
+  padding: var(--space-4) var(--card-pad) var(--card-pad);
 }
 /* Collapsible card: the whole header is the toggle; folded it is just the header row. */
 .ui-card-fold {
@@ -678,10 +742,10 @@ select.ui-select {
   border-radius: 8px;
 }
 .ui-card.is-folded > .ui-card-head {
-  padding-bottom: 18px;
+  padding-bottom: var(--space-4);
 }
 .ui-card-body > p {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   color: var(--muted);
   font-size: var(--fs-small);
   line-height: 1.55;
@@ -721,8 +785,8 @@ select.ui-select {
 .ui-page-head {
   display: flex;
   align-items: flex-end;
-  gap: 14px;
-  margin: 4px 0 24px;
+  gap: var(--space-4);
+  margin: var(--space-1) 0 var(--space-6);
 }
 .ui-page-title {
   flex: 1;
@@ -737,7 +801,7 @@ select.ui-select {
   color: var(--text);
 }
 .ui-page-title p {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--muted);
   font-size: var(--fs-small);
 }
@@ -808,8 +872,8 @@ select.ui-select {
   opacity: 0.85;
 }
 .ui-kpi-compact {
-  padding: 14px 16px;
-  gap: 8px;
+  padding: var(--space-4);
+  gap: var(--space-2);
 }
 .ui-kpi-compact .ui-kpi-value {
   font-size: 22px;
@@ -819,9 +883,9 @@ select.ui-select {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  gap: 6px;
+  gap: var(--space-2);
   height: 24px;
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border-radius: var(--r-pill);
   font-size: var(--fs-label);
   font-weight: 600;
@@ -857,7 +921,7 @@ select.ui-select {
 .ui-switch {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
 }
 .ui-switch > button {
   position: relative;
@@ -1132,8 +1196,8 @@ select.ui-select {
 .ui-disclosure > summary {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 12px 14px;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
   cursor: pointer;
   list-style: none;
   color: var(--text-2);
@@ -1147,7 +1211,7 @@ select.ui-select {
   background: var(--surface-3);
   color: var(--muted);
   border-radius: var(--r-pill);
-  padding: 0 7px;
+  padding: 0 var(--space-2);
   font-size: 10px;
 }
 .ui-disclosure-action {
@@ -1210,17 +1274,36 @@ details[open] > summary .ui-chev {
 }
 .ui-disclosure-body {
   min-width: 0;
-  padding: 0 14px 14px;
+  padding: 0 var(--space-4) var(--space-4);
   color: var(--text-2);
   font-size: var(--fs-small);
+}
+/* A lighter disclosure for setup help inside forms: a text link, not a field-like box. */
+.ui-disclosure-plain {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.ui-disclosure-plain > summary {
+  padding: 0;
+  gap: var(--space-2);
+  color: var(--primary-text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.ui-disclosure-plain > summary .ui-disclosure-action {
+  margin-left: 0;
+}
+.ui-disclosure-plain > .ui-disclosure-body {
+  padding: var(--space-2) 0 0;
 }
 
 .ui-callout {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line);
   border-radius: 10px;
   font-size: var(--fs-small);
@@ -1542,12 +1625,12 @@ details[open] > summary .ui-chev {
   font-size: 11px;
   font-weight: 600;
   text-align: left;
-  padding: 11px 14px;
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
 }
 .ui-table td {
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--line-soft);
   color: var(--text-2);
   font-size: var(--fs-small);
@@ -1602,7 +1685,7 @@ details[open] > summary .ui-chev {
   background: var(--surface-2);
 }
 .ui-table-empty {
-  padding: 22px 14px !important;
+  padding: var(--space-5) var(--space-4) !important;
   text-align: center;
   color: var(--muted);
 }
@@ -1620,7 +1703,7 @@ details[open] > summary .ui-chev {
 }
 .ui-table-foot {
   border-top: 1px solid var(--line);
-  padding: 10px 14px;
+  padding: var(--space-3) var(--space-4);
   color: var(--muted);
   font-size: var(--fs-label);
 }

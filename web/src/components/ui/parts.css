@@ -165,7 +165,7 @@
 .ui-guided-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--warn-ink);
   font-size: var(--fs-label);
   font-weight: 600;
@@ -192,7 +192,7 @@
   }
 }
 .ui-guided h3 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--space-2);
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -215,7 +215,7 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--muted);
   font-size: var(--fs-label);
 }
@@ -312,7 +312,7 @@
   height: 4px;
   border-radius: var(--r-pill);
   background: var(--line-strong);
-  margin: 8px auto 0;
+  margin: var(--space-2) auto 0;
 }
 .ui-sheet-head {
   display: flex;
@@ -335,6 +335,9 @@
   padding: var(--space-5);
   overflow: auto;
   flex: 1;
+}
+.ui-bottom-sheet .ui-stack > .ui-btn {
+  width: 100%;
 }
 .ui-sheet-foot {
   padding: var(--space-4) var(--space-5);
@@ -502,7 +505,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 6px;
+  gap: var(--space-1) var(--space-2);
   color: var(--muted);
   font-size: var(--fs-small);
 }
@@ -517,8 +520,8 @@
   font-size: var(--fs-small);
 }
 .ui-fieldrow-mark {
-  margin-left: 8px;
-  padding: 1px 8px;
+  margin-left: var(--space-2);
+  padding: 1px var(--space-2);
   border-radius: var(--r-pill);
   background: var(--surface-3);
   font-size: 11px;

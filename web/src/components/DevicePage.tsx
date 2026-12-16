@@ -70,6 +70,7 @@ import {
   Button,
   Callout,
   Card,
+  ClientTypeIcon,
   DataTable,
   EmptyState,
   Menu,
@@ -165,7 +166,12 @@ export default function DevicePage({
   const [usageClients, setUsageClients] = useState<ClientUsage[]>([]);
   const [checks, setChecks] = useState<MonitoringCheck[]>([]);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
-  const [detailClient, setDetailClient] = useState<{ id: string; label: string } | null>(null);
+  const [detailClient, setDetailClient] = useState<{
+    id: string;
+    label: string;
+    type?: string;
+    vendor?: string;
+  } | null>(null);
   const phone = useMediaQuery(PHONE_QUERY);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false),
@@ -364,6 +370,8 @@ export default function DevicePage({
     today: number | null;
     wired: boolean;
     clientId?: string;
+    type?: string;
+    vendor?: string;
   };
   const usageBytes = new Map<string, number>();
   for (const u of usageClients) {
@@ -385,6 +393,8 @@ export default function DevicePage({
     today: todayFor(c.mac_hint, c.label || c.name || ""),
     wired: false,
     clientId: c.id,
+    type: c.type,
+    vendor: c.vendor,
   }));
   const known = new Set(clients.map((c) => c.mac_hint));
   const wiredRows: ClientRow[] = [];
@@ -400,6 +410,7 @@ export default function DevicePage({
         signal: null,
         today: todayFor(c.mac_hint, c.name || ""),
         wired: true,
+        type: "wired",
       });
     }
   }
@@ -728,7 +739,10 @@ export default function DevicePage({
                     <div className="ui-client-list">
                       {connectedRows.map((r) => (
                         <div className="ui-client-row" key={r.key}>
-                          <b>{r.name}</b>
+                          <div className="ui-client-name">
+                            <ClientTypeIcon type={r.type} />
+                            <b>{r.name}</b>
+                          </div>
                           {r.clientId && (
                             <div className="ui-cluster">
                               <Button
@@ -738,6 +752,8 @@ export default function DevicePage({
                                   setDetailClient({
                                     id: r.clientId!,
                                     label: r.name === "Unnamed device" ? "Device" : r.name,
+                                    type: r.type,
+                                    vendor: r.vendor,
                                   })
                                 }
                               >
@@ -786,7 +802,15 @@ export default function DevicePage({
                           key: "client",
                           label: "Device",
                           className: "ui-table-name",
-                          render: (r) => <b>{r.name}</b>,
+                          render: (r) => (
+                            <div className="client-cell">
+                              <ClientTypeIcon type={r.type} />
+                              <div>
+                                <b>{r.name}</b>
+                                {r.vendor && <small className="muted">{r.vendor}</small>}
+                              </div>
+                            </div>
+                          ),
                         },
                         {
                           key: "how",
@@ -828,6 +852,8 @@ export default function DevicePage({
                                     setDetailClient({
                                       id: r.clientId!,
                                       label: r.name === "Unnamed device" ? "Device" : r.name,
+                                      type: r.type,
+                                      vendor: r.vendor,
                                     })
                                   }
                                 >
@@ -1070,6 +1096,8 @@ export default function DevicePage({
         <DeviceDetailDrawer
           clientId={detailClient.id}
           label={detailClient.label}
+          type={detailClient.type}
+          vendor={detailClient.vendor}
           simple={simple}
           initialTab="signal"
           onClose={() => setDetailClient(null)}

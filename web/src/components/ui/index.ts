@@ -8,6 +8,7 @@ export * from "./dialog";
 export * from "./media";
 export { WidgetBoundary } from "./WidgetBoundary";
 export * from "./DeviceArt";
+export * from "./ClientTypeIcon";
 export * from "./Illustration";
 export * from "./Sparkline";
 export * from "./GuidedCard";

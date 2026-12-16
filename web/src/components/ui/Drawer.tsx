@@ -12,7 +12,7 @@ export function Drawer({
   children,
   footer,
 }: {
-  title: string;
+  title: ReactNode;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;

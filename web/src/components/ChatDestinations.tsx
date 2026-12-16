@@ -19,6 +19,7 @@ import {
   Button,
   Callout,
   DataTable,
+  Disclosure,
   Field,
   Menu,
   Modal,
@@ -54,8 +55,7 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
 function SetupGuide({ kind }: { kind: Kind }) {
   if (kind === "ntfy" || kind === "gotify")
     return (
-      <details className="chat-guide">
-        <summary>How do I set this up?</summary>
+      <Disclosure title="How do I set this up?" plain>
         <ol>
           {kind === "ntfy" ? (
             <>
@@ -85,11 +85,10 @@ function SetupGuide({ kind }: { kind: Kind }) {
           )}
         </ol>
         <p className="field-help">Alerts name the device and its new status only.</p>
-      </details>
+      </Disclosure>
     );
   return (
-    <details className="chat-guide">
-      <summary>How do I set this up?</summary>
+    <Disclosure title="How do I set this up?" plain>
       {kind === "telegram" ? (
         <ol>
           <li>
@@ -144,7 +143,7 @@ function SetupGuide({ kind }: { kind: Kind }) {
         Last checked against the official docs: {LAST_CHECKED}. Menus change over time; if a step
         looks different, follow the official link.
       </p>
-    </details>
+    </Disclosure>
   );
 }
 
@@ -824,8 +823,8 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
       )}
       {showAdd && (
         <Modal
-          title="Add a chat destination"
-          subtitle="The token or webhook is stored encrypted and is never shown again."
+          title="Add a destination"
+          subtitle="The token, webhook or topic address is stored encrypted and is never shown again."
           onClose={() => {
             setAddError("");
             setShowAdd(false);

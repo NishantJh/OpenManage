@@ -57,6 +57,17 @@ describe("useDialog stacking and enabled flag", () => {
     expect(closeBottom).not.toHaveBeenCalled();
   });
 
+  it("returns focus to the app landmark when a keyboard shortcut opened the dialog from the page body", () => {
+    const main = document.createElement("section");
+    main.id = "main-content";
+    main.tabIndex = -1;
+    document.body.appendChild(main);
+    const { unmount } = render(createElement(TestDialog, { label: "Palette", onClose: vi.fn() }));
+    unmount();
+    expect(document.activeElement).toBe(main);
+    main.remove();
+  });
+
   it("traps Tab focus inside the topmost dialog", () => {
     function TwoButtonDialog({ onClose }: { onClose: () => void }) {
       const ref = useDialog<HTMLDivElement>(onClose, true);

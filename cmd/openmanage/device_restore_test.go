@@ -156,6 +156,9 @@ func TestRestorePreflightRejectsUnknownIdentity(t *testing.T) {
 			if err == nil || err.code != tc.wantCode {
 				t.Fatalf("got %v, want code %s", err, tc.wantCode)
 			}
+			if tc.wantCode == "board_unknown" && (!strings.Contains(err.msg, "board details") || !strings.Contains(err.msg, "Restore is blocked")) {
+				t.Fatalf("board_unknown message must be plain and say restore is blocked: %q", err.msg)
+			}
 		})
 	}
 }

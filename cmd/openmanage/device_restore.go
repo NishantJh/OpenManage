@@ -125,8 +125,11 @@ func archiveAuthorizesKey(authorizedKeys []byte, pub ssh.PublicKey) bool {
 // restorePreflight compares the live device with what the backup recorded and checks
 // that restoring cannot lock OpenManage out. It only reads from the device.
 func restorePreflight(b deviceBackup, info archiveInfo, target deviceTarget, liveBoard backupBoard, liveHardware string, acceptRelease bool) *restorePreflightError {
-	if b.BoardName == "" || liveBoard.Name == "" {
-		return refuse(http.StatusConflict, "board_unknown", "could not verify the board recorded in the backup against the live device; restoring is blocked")
+	if b.BoardName == "" {
+		return refuse(http.StatusConflict, "board_unknown", "This backup does not include the device's board details, so OpenManage cannot confirm it belongs to this device. Restore is blocked.")
+	}
+	if liveBoard.Name == "" {
+		return refuse(http.StatusConflict, "board_unknown", "OpenManage could not read this device's board details, so it cannot confirm the backup belongs to this device. Restore is blocked.")
 	}
 	if liveBoard.Name != b.BoardName {
 		return refuse(http.StatusConflict, "board_mismatch", "this backup was taken on a different board; a backup can only be restored to the device and board it came from")

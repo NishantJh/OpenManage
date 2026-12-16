@@ -341,3 +341,14 @@ func TestBackupWithoutEd25519HostKeyIsFlaggedCannotRestore(t *testing.T) {
 		t.Fatalf("flag must be omitted when restorable: %s", raw)
 	}
 }
+
+func TestBackupWithoutBoardDetailsIsFlaggedCannotRestore(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(cannotRestoreNoBoard, "board details") || !strings.Contains(cannotRestoreNoBoard, "Restore is blocked") {
+		t.Fatalf("reason must be plain and say restore is blocked: %q", cannotRestoreNoBoard)
+	}
+	raw, err := json.Marshal(deviceBackup{CannotRestore: cannotRestoreNoBoard})
+	if err != nil || !strings.Contains(string(raw), `"cannot_restore"`) {
+		t.Fatalf("flag missing from JSON: %s %v", raw, err)
+	}
+}

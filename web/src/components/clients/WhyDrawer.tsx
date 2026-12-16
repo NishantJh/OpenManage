@@ -6,11 +6,15 @@ import DeviceDetailDrawer from "./DeviceDetailDrawer";
 export default function WhyDrawer({
   clientId,
   label,
+  type,
+  vendor,
   simple = false,
   onClose,
 }: {
   clientId: string;
   label: string;
+  type?: string;
+  vendor?: string;
   simple?: boolean;
   onClose: () => void;
 }) {
@@ -18,6 +22,8 @@ export default function WhyDrawer({
     <DeviceDetailDrawer
       clientId={clientId}
       label={label}
+      type={type}
+      vendor={vendor}
       simple={simple}
       initialTab="diagnosis"
       onClose={onClose}
