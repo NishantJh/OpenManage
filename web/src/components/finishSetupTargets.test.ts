@@ -37,7 +37,8 @@ describe("finish setup targets", () => {
           .replace(/\.tsx$/, "")
           .split("/")
           .pop()!;
-        const block = settings.split(`tab === "${tab}"`)[1] ?? "";
+        const at = settings.lastIndexOf(`tab === "${tab}"`);
+        const block = at >= 0 ? settings.slice(at) : "";
         expect(block.slice(0, 600)).toContain("<" + comp);
       }
       if (u.searchParams.get("focus"))

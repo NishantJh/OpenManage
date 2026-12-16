@@ -169,7 +169,13 @@ export default function AttentionCard({
       title={
         <>Needs you {items.length > 0 && <StatusPill tone="bad">{items.length}</StatusPill>}</>
       }
-      subtitle={items.length > 0 ? "Fix these first" : "Nothing needs you"}
+      subtitle={
+        items.length > 0
+          ? "Fix these first"
+          : setupItems.length > 0
+            ? "No device problems right now"
+            : "Nothing needs you"
+      }
     >
       <div className="ui-stack">
         {view.unavailable && view.unavailable.length > 0 && (

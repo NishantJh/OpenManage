@@ -50,6 +50,7 @@ import {
   Chevron,
 } from "./ui";
 import { normalizeTimezone } from "../timezone";
+import { sourceWords } from "../stateRefresh";
 import {
   catalogGroupName,
   fieldHelp,
@@ -1098,7 +1099,9 @@ export default function DeviceSettings({
                   <div className="settings-read">
                     <small>
                       Last read from the device {shortTime(settings.read_at)}
-                      {settings.read_source ? ` (${settings.read_source})` : ""}
+                      {settings.read_source
+                        ? ` (${sourceWords(settings.read_source) || settings.read_source})`
+                        : ""}
                     </small>
                     <RefreshButton
                       onRefresh={() => {

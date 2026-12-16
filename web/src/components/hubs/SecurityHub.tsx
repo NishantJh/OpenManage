@@ -80,28 +80,25 @@ export default function SecurityHub({
   }
 
   const meta = SECURITY_TAB_META[tab];
+  const items = [
+    { key: "port-forwarding" as const, label: "Port forwarding", href: "/security" },
+    { key: "firewall" as const, label: "Firewall", href: "/security?tab=firewall" },
+    ...(!simple
+      ? [
+          { key: "upnp" as const, label: "UPnP", href: "/security?tab=upnp" },
+          { key: "vpn" as const, label: "VPN", href: "/security?tab=vpn" },
+        ]
+      : []),
+    { key: "blocked" as const, label: "Blocked clients", href: "/security?tab=blocked" },
+  ];
+  const tabVisible = items.some((i) => i.key === tab);
 
   return (
     <div className="ui-page-stack">
       <div className="page-tabs">
-        <Tabs
-          label="Security views"
-          value={tab}
-          onChange={setTab}
-          items={[
-            { key: "port-forwarding", label: "Port forwarding", href: "/security" },
-            { key: "firewall", label: "Firewall", href: "/security?tab=firewall" },
-            ...(!simple
-              ? [
-                  { key: "upnp" as const, label: "UPnP", href: "/security?tab=upnp" },
-                  { key: "vpn" as const, label: "VPN", href: "/security?tab=vpn" },
-                ]
-              : []),
-            { key: "blocked", label: "Blocked clients", href: "/security?tab=blocked" },
-          ]}
-        />
+        <Tabs label="Security views" value={tab} onChange={setTab} items={items} />
       </div>
-      <HubTabHeader hub="Security" title={meta.title} purpose={meta.purpose} />
+      <HubTabHeader title={meta.title} purpose={meta.purpose} showTitle={!tabVisible} />
       {tab === "port-forwarding" ? (
         <PortForwardingPage
           devices={devices}

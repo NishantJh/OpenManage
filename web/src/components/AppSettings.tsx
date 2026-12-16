@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { Bell, Clock, Palette, Plug, SlidersHorizontal, Users } from "lucide-react";
+import { Bell, Clock, Info, Palette, Plug, SlidersHorizontal, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Device, MonitoringSettings, Role } from "../types";
 import { advancedPages, navigate, pages, pathOf } from "../nav";
 import {
   APPEARANCE_EVENT,
+  Button,
+  Callout,
   Card,
   Disclosure,
   Field,
@@ -139,6 +141,7 @@ export default function AppSettings({
   settings,
   onSaved,
   onChanged,
+  onSimpleChange,
 }: {
   username: string;
   role: Role;
@@ -147,6 +150,7 @@ export default function AppSettings({
   settings: MonitoringSettings | null;
   onSaved: (s: MonitoringSettings) => void;
   onChanged: () => void;
+  onSimpleChange?: (simple: boolean) => void;
 }) {
   const [tab, setTabState] = useState<SettingsTab>(tabFromURL);
   const setTab = (next: SettingsTab) => {
@@ -184,6 +188,20 @@ export default function AppSettings({
           label="Settings sections"
         />
       </div>
+      {simple && (tab === "schedules" || tab === "integrations") && (
+        <Callout tone="info" icon={<Info size={15} />}>
+          <span>
+            {tab === "schedules"
+              ? "Schedules are for Expert mode."
+              : "Integrations are for Expert mode."}
+          </span>
+          {onSimpleChange && (
+            <Button variant="secondary" size="sm" onClick={() => onSimpleChange(false)}>
+              Switch to Expert
+            </Button>
+          )}
+        </Callout>
+      )}
       {tab === "general" && (
         <>
           {!simple && <AdvancedPages />}

@@ -280,7 +280,6 @@ export default function MeshExtendTab({
   return (
     <div className="ui-page-stack">
       <HubTabHeader
-        hub="Wi-Fi & mesh"
         title="Mesh & extend"
         purpose="Extend Wi-Fi to weak rooms, check backhaul links, and manage access point roles."
       />

@@ -1,20 +1,21 @@
 import { Compass } from "lucide-react";
 import { Card } from "../ui";
 
-// Compact per-tab header (eyebrow = hub name, title, one-line purpose) for task hubs (H6).
+// Compact per-tab header for task hubs (H6). The page header and tab row already name the
+// hub and tab, so this keeps only the one-line purpose. `showTitle` is for Expert-only tabs
+// reached by a direct link in Simple mode, where the tab row does not list them.
 export function HubTabHeader({
-  hub,
   title,
   purpose,
+  showTitle = false,
 }: {
-  hub: string;
   title: string;
   purpose: string;
+  showTitle?: boolean;
 }) {
   return (
     <div className="hub-tab-head">
-      <div className="hub-tab-eyebrow">{hub}</div>
-      <div className="hub-tab-title">{title}</div>
+      {showTitle && <div className="hub-tab-title">{title}</div>}
       <p className="muted hub-tab-purpose">{purpose}</p>
     </div>
   );
