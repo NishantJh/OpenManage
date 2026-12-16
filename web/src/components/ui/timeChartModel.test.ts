@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { bandPath, linePath, mergeTimes, nearestIndex, niceMax, yTicks } from "./timeChart";
+import { bandPath, linePath, mergeTimes, nearestIndex, niceMax, yTicks } from "./timeChartModel";
 
-describe("timeChart helpers", () => {
+describe("timeChartModel helpers", () => {
   it("rounds the axis top up", () => {
     expect(niceMax(0)).toBe(10);
     expect(niceMax(37)).toBe(50);

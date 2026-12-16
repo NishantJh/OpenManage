@@ -83,7 +83,7 @@ Audit records hold the initiator, device, operation type, lifecycle status and s
 
 Run these from the repository root before you open a pull request.
 
-- Frontend: `cd web && npm ci && npm run build`.
+- Frontend: `cd web && npm ci && npm run build`. Windows release builds run on a case-insensitive filesystem: do not add two modules in one folder whose names differ only by case (for example `TimeChart.tsx` and `timeChart.ts`); Linux CI will not catch it.
 - Backend: `go test ./...`, `go vet ./...`, `staticcheck ./...` (`go install honnef.co/go/tools/cmd/staticcheck@v0.8.2`). `deadcode ./...` must print nothing (`go install golang.org/x/tools/cmd/deadcode@v0.52.0`).
 - PostgreSQL tests run only when `OPENMANAGE_TEST_DATABASE_URL` is set. PR validation sets it.
 - Format: `gofmt -l cmd/openmanage/*.go` must print nothing.
