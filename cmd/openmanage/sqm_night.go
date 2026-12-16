@@ -192,11 +192,7 @@ func nightPause(ctx context.Context, d time.Duration) {
 
 // runSQMNight is the whole run. keep=true applies the winner; keep=false puts the old
 // values back and only reports the winner. Every error path puts the old values back.
-func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, keep bool) sqmNightOutcome {
-	return runSQMNightWith(ctx, ops, priorDown, priorUp, keep, sqmNightOpts{})
-}
-
-func runSQMNightWith(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, keep bool, opts sqmNightOpts) sqmNightOutcome {
+func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, keep bool, opts sqmNightOpts) sqmNightOutcome {
 	out := sqmNightOutcome{}
 	restore := func() bool {
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
@@ -692,7 +688,7 @@ func (a *app) startSQMNight(ctx context.Context, deviceID, userID, trigger strin
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sqmNightRunLimit)
 		defer cancel()
 		ops := deviceNightOps{a: a, deviceID: deviceID, userID: userID}
-		o := runSQMNightWith(rctx, ops, state.CurrentDownKbps, state.CurrentUpKbps, keep, opts)
+		o := runSQMNight(rctx, ops, state.CurrentDownKbps, state.CurrentUpKbps, keep, opts)
 		a.finishSQMNightRun(deviceID, id, o)
 		// Refresh the store so the card shows the live rates the run left.
 		_, _ = a.readSQMLive(context.WithoutCancel(ctx), deviceID)

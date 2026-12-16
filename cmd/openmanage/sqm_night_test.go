@@ -104,7 +104,7 @@ func init() { sqmNightSettle, sqmNightIdleWait = 0, 0 }
 
 func TestSQMNightKeepsBestAndMeasuresPaused(t *testing.T) {
 	f := newFake()
-	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	o := runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
 	if o.Status != sqmNightKept {
 		t.Fatalf("status %s note %s", o.Status, o.Note)
 	}
@@ -119,7 +119,7 @@ func TestSQMNightKeepsBestAndMeasuresPaused(t *testing.T) {
 
 func TestSQMNightManualRestoresAndSuggests(t *testing.T) {
 	f := newFake()
-	o := runSQMNight(context.Background(), f, 50000, 10000, false)
+	o := runSQMNight(context.Background(), f, 50000, 10000, false, sqmNightOpts{})
 	if o.Status != sqmNightSuggested || o.ChosenDown != 180000 {
 		t.Fatalf("outcome %+v", o)
 	}
@@ -137,7 +137,7 @@ func TestSQMNightRestoresOnFailures(t *testing.T) {
 	for name, mod := range cases {
 		f := newFake()
 		mod(f)
-		o := runSQMNight(context.Background(), f, 50000, 10000, true)
+		o := runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
 		if o.Status != sqmNightFailed {
 			t.Fatalf("%s: status %s note %s", name, o.Status, o.Note)
 		}
@@ -150,7 +150,7 @@ func TestSQMNightRestoresOnFailures(t *testing.T) {
 func TestSQMNightPathFailureRestoresAndSaysWhy(t *testing.T) {
 	f := newFake()
 	f.pathErr = errSQMNightPath
-	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	o := runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
 	if o.Status != sqmNightFailed || !strings.Contains(o.Note, "behind the device") || f.down != 50000 || !f.enabled {
 		t.Fatalf("outcome %+v device %+v", o, f)
 	}
@@ -169,7 +169,7 @@ func TestParseIfaceBytes(t *testing.T) {
 func TestSQMNightPauseFailureNeverLeavesPaused(t *testing.T) {
 	f := newFake()
 	f.failSetAt = 1
-	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	o := runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
 	if o.Status != sqmNightFailed || !f.enabled || f.down != 50000 {
 		t.Fatalf("outcome %+v device %+v", o, f)
 	}
@@ -179,7 +179,7 @@ func TestSQMNightRestoreFailureReported(t *testing.T) {
 	f := newFake()
 	f.failMeasure = true
 	f.failSetAt = 2 // the restore after the failed measurement
-	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	o := runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
 	if o.Status != sqmNightRestoreFail {
 		t.Fatalf("status %s", o.Status)
 	}
@@ -190,7 +190,7 @@ func TestSQMNightCancelRestores(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	f.lineMbps = 0 // paused baseline fails: nothing measurable
-	o := runSQMNight(ctx, f, 50000, 10000, true)
+	o := runSQMNight(ctx, f, 50000, 10000, true, sqmNightOpts{})
 	if o.Status == sqmNightKept || !f.enabled || f.down != 50000 {
 		t.Fatalf("outcome %+v device %+v", o, f)
 	}
@@ -199,7 +199,7 @@ func TestSQMNightCancelRestores(t *testing.T) {
 func TestSQMNightUnchangedWhenAlreadyBest(t *testing.T) {
 	f := newFake()
 	f.down, f.up = 180000, 36000
-	o := runSQMNight(context.Background(), f, 180000, 36000, true)
+	o := runSQMNight(context.Background(), f, 180000, 36000, true, sqmNightOpts{})
 	if o.Status != sqmNightUnchanged {
 		t.Fatalf("status %s", o.Status)
 	}
@@ -250,7 +250,7 @@ func TestBestMeasuredIgnoresShaped(t *testing.T) {
 func TestSQMNightUnverifiedPathFailsClosed(t *testing.T) {
 	f := newFake()
 	f.pathErr = errSQMNightUnverified
-	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	o := runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
 	if o.Status != sqmNightFailed || !strings.Contains(o.Note, "Could not confirm") || f.down != 50000 || !f.enabled {
 		t.Fatalf("outcome %+v device %+v", o, f)
 	}
@@ -278,7 +278,7 @@ func TestMedianProbe(t *testing.T) {
 func TestSQMNightBaselineIsMedianNotMax(t *testing.T) {
 	f := newFake()
 	f.baseSeq = []float64{200, 60, 190} // 60 is a slow probe, 200 a lucky one
-	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	o := runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
 	if o.BaseDownMbps != 190 {
 		t.Fatalf("base %v", o.BaseDownMbps)
 	}
@@ -287,7 +287,7 @@ func TestSQMNightBaselineIsMedianNotMax(t *testing.T) {
 func TestSQMNightBusyCPUChangesNothing(t *testing.T) {
 	f := newFake()
 	f.cpu = sqmCPUState{LoadPerCore: 0.85}
-	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	o := runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
 	if o.Status != sqmNightSkipped || f.calls != 0 || f.measures != 0 || !strings.Contains(o.Note, "CPU is busy") {
 		t.Fatalf("outcome %+v calls %d measures %d", o, f.calls, f.measures)
 	}
@@ -296,7 +296,7 @@ func TestSQMNightBusyCPUChangesNothing(t *testing.T) {
 func TestSQMNightSkipsRatesAboveCPUCeiling(t *testing.T) {
 	f := newFake()
 	f.cpu = sqmCPUState{CeilingKbps: 175000}
-	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	o := runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
 	// 95% (190000) and 90% (180000) exceed the ceiling; 85% (170000) is the only candidate.
 	if o.Status != sqmNightKept || o.ChosenDown != 170000 || o.Candidates[0].Error == "" {
 		t.Fatalf("outcome %+v", o)
@@ -306,7 +306,7 @@ func TestSQMNightSkipsRatesAboveCPUCeiling(t *testing.T) {
 func TestSQMNightUnreadableCPUDoesNotVeto(t *testing.T) {
 	f := newFake()
 	f.cpuErr = errors.New("ssh down")
-	if o := runSQMNight(context.Background(), f, 50000, 10000, true); o.Status != sqmNightKept {
+	if o := runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{}); o.Status != sqmNightKept {
 		t.Fatalf("outcome %+v", o)
 	}
 }
@@ -314,7 +314,7 @@ func TestSQMNightUnreadableCPUDoesNotVeto(t *testing.T) {
 func TestSQMNightRecheckRevertsSlowLine(t *testing.T) {
 	f := newFake()
 	f.slowAfter = 3 // the three candidate tests are fine, the recheck reads half speed
-	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	o := runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
 	if o.Status != sqmNightFailed || !strings.Contains(o.Note, "slower than in the test") || f.down != 50000 || !f.enabled {
 		t.Fatalf("outcome %+v device %+v", o, f)
 	}
@@ -323,7 +323,7 @@ func TestSQMNightRecheckRevertsSlowLine(t *testing.T) {
 func TestSQMNightRecheckRevertsOverloadedCPU(t *testing.T) {
 	f := newFake()
 	f.cpuAfterBusy = true
-	o := runSQMNight(context.Background(), f, 50000, 10000, true)
+	o := runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
 	if o.Status != sqmNightFailed || !strings.Contains(o.Note, "CPU is overloaded") || f.down != 50000 {
 		t.Fatalf("outcome %+v device %+v", o, f)
 	}
@@ -342,7 +342,7 @@ func TestParseSQMProbeLoad(t *testing.T) {
 func TestSQMNightFarHostNeverAutoLowers(t *testing.T) {
 	f := newFake()
 	f.baseIdle = 180
-	o := runSQMNightWith(context.Background(), f, 250000, 50000, true, sqmNightOpts{})
+	o := runSQMNight(context.Background(), f, 250000, 50000, true, sqmNightOpts{})
 	if o.Status != sqmNightSuggested || !strings.Contains(o.Note, "far away") || f.down != 250000 || !f.enabled {
 		t.Fatalf("outcome %+v device %+v", o, f)
 	}
@@ -351,7 +351,7 @@ func TestSQMNightFarHostNeverAutoLowers(t *testing.T) {
 func TestSQMNightFarHostStillRaises(t *testing.T) {
 	f := newFake() // prior 50 Mbit/s, line 200: raising is safe even from a far host
 	f.baseIdle = 180
-	o := runSQMNightWith(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
+	o := runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
 	if o.Status != sqmNightKept {
 		t.Fatalf("outcome %+v", o)
 	}
@@ -361,14 +361,14 @@ func TestSQMNightPlanSpeedSanity(t *testing.T) {
 	// A test far below the plan must not lower the rate.
 	f := newFake()
 	f.lineMbps = 100
-	o := runSQMNightWith(context.Background(), f, 180000, 36000, true, sqmNightOpts{PlanDownKbps: 200000})
+	o := runSQMNight(context.Background(), f, 180000, 36000, true, sqmNightOpts{PlanDownKbps: 200000})
 	if o.Status != sqmNightSuggested || !strings.Contains(o.Note, "ISP plan") || f.down != 180000 {
 		t.Fatalf("outcome %+v device %+v", o, f)
 	}
 	// A reading above the plan is capped at the plan (plus slack).
 	f = newFake()
 	f.lineMbps = 400
-	o = runSQMNightWith(context.Background(), f, 50000, 10000, true, sqmNightOpts{PlanDownKbps: 200000})
+	o = runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{PlanDownKbps: 200000})
 	if o.BaseDownMbps > 210.0001 {
 		t.Fatalf("base not capped: %v", o.BaseDownMbps)
 	}

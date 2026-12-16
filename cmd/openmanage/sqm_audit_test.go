@@ -106,7 +106,7 @@ func TestSQMNightNeverAutoLowersOnSingleBaselineSample(t *testing.T) {
 			{DownMbps: 102, UpMbps: 34, IdleMs: 10, LoadedMs: 14},
 		},
 	}
-	out := runSQMNight(context.Background(), ops, 180000, 180000, true)
+	out := runSQMNight(context.Background(), ops, 180000, 180000, true, sqmNightOpts{})
 	if out.Status != sqmNightSuggested {
 		t.Fatalf("single surviving baseline sample must suggest, not auto-lower: got %s (%s)", out.Status, out.Note)
 	}
@@ -130,7 +130,7 @@ func TestSQMNightNeverAutoLowersBelowHalfPriorRate(t *testing.T) {
 			{DownMbps: 51, UpMbps: 25, IdleMs: 10, LoadedMs: 14},
 		},
 	}
-	out := runSQMNight(context.Background(), ops, 180000, 180000, true)
+	out := runSQMNight(context.Background(), ops, 180000, 180000, true, sqmNightOpts{})
 	if out.Status != sqmNightSuggested {
 		t.Fatalf("auto-lower below 50%% of prior rate must suggest instead of keep: got %s (%s)", out.Status, out.Note)
 	}
