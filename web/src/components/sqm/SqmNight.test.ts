@@ -57,6 +57,7 @@ describe("night tune result", () => {
   it("names every status in plain words", () => {
     expect(nightStatusLabel("restore_failed")).toMatch(/not restored/);
     expect(nightStatusLabel("failed")).toMatch(/restored/);
+    expect(nightStatusLabel("skipped")).toBe("Skipped, nothing changed");
     expect(nightStatusLabel("kept")).toBe("Best limits kept");
   });
 });

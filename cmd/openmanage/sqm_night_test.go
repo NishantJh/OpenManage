@@ -288,7 +288,7 @@ func TestSQMNightBusyCPUChangesNothing(t *testing.T) {
 	f := newFake()
 	f.cpu = sqmCPUState{LoadPerCore: 0.85}
 	o := runSQMNight(context.Background(), f, 50000, 10000, true)
-	if o.Status != sqmNightFailed || f.calls != 0 || f.measures != 0 || !strings.Contains(o.Note, "CPU is busy") {
+	if o.Status != sqmNightSkipped || f.calls != 0 || f.measures != 0 || !strings.Contains(o.Note, "CPU is busy") {
 		t.Fatalf("outcome %+v calls %d measures %d", o, f.calls, f.measures)
 	}
 }

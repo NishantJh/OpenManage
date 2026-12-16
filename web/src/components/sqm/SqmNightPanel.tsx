@@ -58,6 +58,8 @@ export function nightStatusLabel(s: SqmNightRunStatus): string {
       return "Applied";
     case "superseded":
       return "Replaced by a newer test";
+    case "skipped":
+      return "Skipped, nothing changed";
     case "restore_failed":
       return "Needs a check: old limits not restored";
     default:

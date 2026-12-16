@@ -2883,6 +2883,7 @@ export type SqmNightRunStatus =
   | "applied"
   | "superseded"
   | "failed"
+  | "skipped"
   | "restore_failed";
 
 export type SqmNightRun = {

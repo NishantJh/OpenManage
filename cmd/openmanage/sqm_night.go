@@ -33,6 +33,7 @@ const (
 	sqmNightUnchanged   = "unchanged"
 	sqmNightSuggested   = "suggested"
 	sqmNightFailed      = "failed"
+	sqmNightSkipped     = "skipped" // stopped before any change: nothing to restore
 	sqmNightRestoreFail = "restore_failed"
 	sqmNightApplied     = "applied" // a suggestion the user accepted
 	sqmNightSuperseded  = "superseded"
@@ -219,7 +220,7 @@ func runSQMNightWith(ctx context.Context, ops sqmNightOps, priorDown, priorUp in
 	// checked the CPU family) but do not trust a ceiling we do not have.
 	cpuState, cpuErr := ops.CPU(ctx)
 	if cpuErr == nil && cpuState.LoadPerCore > sqmNightMaxStartLoad {
-		out.Status, out.Note = sqmNightFailed, "The device CPU is busy right now, so no new rates were tried. Nothing was changed."
+		out.Status, out.Note = sqmNightSkipped, "The device CPU is busy right now, so no new rates were tried. Nothing was changed."
 		return out
 	}
 	if err := ops.SetQueue(ctx, false, priorDown, priorUp); err != nil {
