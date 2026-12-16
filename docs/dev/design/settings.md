@@ -58,6 +58,7 @@ swconfig and DSA switch config; OpenVPN and Tailscale (decision 10); LuCI theme,
 5. Stage, re-read, `uci apply` with a 60 s rollback timer (`Rollback` spec parameter).
 6. Hold-off 5 s. Fresh SSH verify at 12 s, for `network`, `wireless`, `firewall`, `dropbear`.
 6b. Router address move (`router_move_static.go`): preview refuses while another device's stored config has a static gateway or DNS equal to the old router address, or a static address in the old subnet when the subnet changes (audit W8). Fix those devices first, then the router.
+6c. Network edit, static to DHCP: an edit that hides an option (address, gateway, DNS when `proto` leaves `static`) removes it on the device instead of being refused; the LAN address field also accepts `a.b.c.d/nn` (OpenWrt 25.12 stores it that way) and LAN gateway and DNS can be removed on the Interfaces page.
 7. Pre-confirm health (`apply_health.go`, `apply_wan_health.go`): fresh SSH dial; every hostapd BSS `ENABLED` in ubus. A change to `network`, `firewall`, `sqm` or `mwan3` also probes the gateway ping, a public ping and a name lookup before and after; what worked before and fails after rolls the change back (audit W1). A line that was down before is never blamed. AP `dnsmasq` with `ignore=1` and an unloaded `fw4` are normal. Services running before the apply are restarted on rollback.
 8. Confirm before the deadline (window minus 15 s), then snapshot, audit and Undo. Management moves and secrets stay replace-only.
 

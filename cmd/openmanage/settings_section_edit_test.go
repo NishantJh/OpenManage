@@ -267,3 +267,25 @@ func TestValidateEditSectionRefusals(t *testing.T) {
 		})
 	}
 }
+
+// Switching a network from static to DHCP drops the address, gateway and DNS instead of refusing
+// the edit (LuCI does the same), and the dropped options are removed on the device.
+func TestEditSectionStaticToDHCPDropsStaticOptions(t *testing.T) {
+	t.Parallel()
+	live := map[string][]uciConfigSection{"network": {{ID: "lan", Type: "interface", Values: map[string]any{
+		"proto": "static", "ipaddr": "192.168.1.3", "netmask": "255.255.255.0", "gateway": "192.168.1.1", "dns": []any{"192.168.1.1"}, "device": "br-lan",
+	}}}}
+	it, status, msg := buildSectionBatchItem(live, configBatchInput{Op: "edit_section", Config: "network", Section: "lan", SectionType: "interface",
+		Values: map[string]string{"proto": "dhcp"}})
+	if status != 0 || msg != "" {
+		t.Fatalf("edit refused: %d %s", status, msg)
+	}
+	for _, k := range []string{"gateway", "ipaddr"} {
+		if v, ok := it.Values[k]; !ok || v != "" {
+			t.Errorf("%s should be removed, values=%v", k, it.Values)
+		}
+	}
+	if it.Values["proto"] != "dhcp" {
+		t.Errorf("proto not set: %v", it.Values)
+	}
+}

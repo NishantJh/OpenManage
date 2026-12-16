@@ -591,6 +591,19 @@ func buildSectionBatchItem(live map[string][]uciConfigSection, ch configBatchInp
 		if !changed {
 			return configBatchItem{}, http.StatusConflict, "the section already has these values"
 		}
+		// An edit can switch an option off (a network from static to DHCP): drop what only made
+		// sense before (address, gateway, DNS) instead of refusing the edit, as LuCI does.
+		if secDef, ok := settingscatalog.LookupSection(ch.Config, sec.Type); ok {
+			for _, opt := range secDef.Options {
+				if _, given := ch.Values[opt.Name]; given || len(opt.Depends) == 0 {
+					continue
+				}
+				if _, has := merged[opt.Name]; has && settingscatalog.OptionVisible(opt, oldVals) && !settingscatalog.OptionVisible(opt, merged) {
+					delete(merged, opt.Name)
+					vals[opt.Name] = ""
+				}
+			}
+		}
 		// Validate what the section will look like, not just the submitted subset, so a
 		// partial edit cannot drop a required option or keep an invalid leftover.
 		if secDef, ok := settingscatalog.LookupSection(ch.Config, sec.Type); ok {
