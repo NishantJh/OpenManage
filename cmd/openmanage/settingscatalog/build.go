@@ -140,6 +140,21 @@ func IPv4Field(key, label, config, section, option string, risk Risk, help strin
 	})
 }
 
+// ValidIPv4OrCIDR accepts 192.168.1.1 or 192.168.1.1/24; OpenWrt 25.12 stores the second form.
+func ValidIPv4OrCIDR(v string) string {
+	addr, bits, hasPrefix := strings.Cut(v, "/")
+	ip := net.ParseIP(addr)
+	if ip == nil || ip.To4() == nil {
+		return "LAN IPv4 address must be an IPv4 address, for example 192.168.1.1 or 192.168.1.1/24"
+	}
+	if hasPrefix {
+		if n, err := strconv.Atoi(bits); err != nil || n < 1 || n > 30 {
+			return "LAN IPv4 address prefix must be between 1 and 30"
+		}
+	}
+	return ""
+}
+
 func ListField(key, label, config, section, option string, risk Risk, help string, item func(string) string) Field {
 	return NewField(key, label, config, section, option, KindList, risk, help, func(v string) string {
 		lines := strings.Split(v, "\n")
