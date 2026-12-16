@@ -7,6 +7,8 @@ import (
 	"encoding/pem"
 	"net"
 	"net/netip"
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -53,8 +55,11 @@ func TestFirstContactAPUsesFreeAddressAndKeepsOrder(t *testing.T) {
 		t.Error("home network overlaps 192.168.1.x: PC warning expected")
 	}
 	lines := strings.Split(p.Block, "\n")
-	if !strings.Contains(lines[0], "dhcp.lan.ignore") {
-		t.Errorf("DHCP server must go off first: %q", lines[0])
+	if !strings.Contains(lines[0], "not-a-fresh-device") {
+		t.Errorf("fresh-device guard must come first: %q", lines[0])
+	}
+	if !strings.Contains(lines[1], "dhcp.lan.ignore") {
+		t.Errorf("DHCP server must go off first: %q", lines[1])
 	}
 	ip, commit := -1, -1
 	for i, l := range lines {
@@ -367,5 +372,17 @@ func TestFirstContactPlanReusesOpenRun(t *testing.T) {
 	}
 	if rOtherUser.ID == r1.ID {
 		t.Fatal("different user must create a new run")
+	}
+}
+
+func TestFirstContactGuardAcceptsBothAddressForms(t *testing.T) {
+	cases := map[string]bool{"192.168.1.1": true, "192.168.1.1/24": true, "192.168.77.1": false, "192.168.1.10": false, "": false}
+	for val, wantPass := range cases {
+		cmd := exec.Command("sh", "-c", "uci() { echo \"$VAL\"; }; "+firstContactGuardLine+"; echo passed")
+		cmd.Env = append(os.Environ(), "VAL="+val)
+		b, _ := cmd.CombinedOutput()
+		if got := strings.Contains(string(b), "passed"); got != wantPass {
+			t.Errorf("ipaddr %q: passed=%v want %v (%s)", val, got, wantPass, b)
+		}
 	}
 }

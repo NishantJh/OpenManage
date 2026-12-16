@@ -85,8 +85,16 @@ func prefixNetmask(bits int) string {
 
 // firstContactLines returns the uci lines that give a fresh device its address. Order keeps the
 // device reachable on the PC cable to the end: DHCP server first, address last.
+// firstContactGuardLine passes only when lan still has the default address. OpenWrt 25.12 stores
+// it as 192.168.1.1/24, older releases as 192.168.1.1 plus a netmask, so both are accepted.
+var firstContactGuardLine = "case $(uci -q get network.lan.ipaddr) in " + freshDeviceAddress + "|" + freshDeviceAddress +
+	"/*) ;; *) echo not-a-fresh-device-nothing-changed; exit 1;; esac"
+
 func firstContactLines(role, address string, bits int, gateway string) []string {
-	var l []string
+	// Only a factory-fresh device still answers on the default address. A configured device
+	// would lose its settings, so stop before changing anything (audit n8). No quotes: the
+	// line is wrapped in single quotes for ssh.
+	l := []string{firstContactGuardLine}
 	if role == setupRoleAP {
 		l = append(l,
 			"uci set dhcp.lan.ignore='1'",
