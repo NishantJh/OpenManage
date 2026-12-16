@@ -18,16 +18,16 @@ var Pages = []Page{
 		Key: "interfaces", Label: "Interfaces", Group: "Network", Packages: []string{"network"},
 		Fields: []Field{
 			EnumField("network.lan.proto", "LAN protocol", "network", "lan", "proto", RiskManagement, "How the LAN interface gets its address.", "static", "dhcp", "pppoe"),
-			IPv4Field("network.lan.ipaddr", "LAN IPv4 address", "network", "lan", "ipaddr", RiskManagement, "Static IPv4 address of the LAN interface."),
+			NewField("network.lan.ipaddr", "LAN IPv4 address", "network", "lan", "ipaddr", KindIPv4, RiskManagement, "Static IPv4 address of the LAN interface, with or without a prefix (192.168.1.1 or 192.168.1.1/24).", ValidIPv4OrCIDR),
 			IPv4Field("network.lan.netmask", "LAN netmask", "network", "lan", "netmask", RiskManagement, "Netmask of the LAN interface."),
-			IPv4Field("network.lan.gateway", "LAN gateway", "network", "lan", "gateway", RiskManagement, "Default gateway for the LAN interface."),
-			ListField("network.lan.dns", "LAN DNS servers", "network", "lan", "dns", RiskDisruptive, "One IPv4 address per line.", func(v string) string {
+			Removable(IPv4Field("network.lan.gateway", "LAN gateway", "network", "lan", "gateway", RiskManagement, "Default gateway for the LAN interface. Remove it when the LAN gets its address by DHCP.")),
+			Removable(ListField("network.lan.dns", "LAN DNS servers", "network", "lan", "dns", RiskDisruptive, "One IPv4 address per line.", func(v string) string {
 				ip := net.ParseIP(v)
 				if ip == nil || ip.To4() == nil {
 					return "DNS servers must be IPv4 addresses"
 				}
 				return ""
-			}),
+			})),
 			EnumField("network.wan.proto", "WAN protocol", "network", "wan", "proto", RiskManagement, "How the WAN interface gets its address.", "static", "dhcp", "pppoe"),
 			BoolField("network.globals.packet_steering", "Packet steering", "network", "globals", "packet_steering", RiskSafe, "Spread network work over CPU cores on multi-core routers."),
 			// L13 global options. Removable so an undo can restore an option that was absent.

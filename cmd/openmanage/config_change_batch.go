@@ -125,7 +125,23 @@ func validateConfigBatch(in configBatchRequest) (bool, string) {
 	return validateConfigBatchLimits(in, configBatchMaxItems, configBatchMaxGroups)
 }
 
+// emptyValueMeansRemove turns "set to nothing" on an option that may be absent into a removal, so
+// clearing the LAN gateway in the editor removes it instead of failing the address check. It
+// edits the shared Changes slice in place, before validation and before the items are built.
+func emptyValueMeansRemove(changes []configBatchInput) {
+	for i := range changes {
+		ch := &changes[i]
+		if ch.Op != "" && ch.Op != "set" || ch.Remove || ch.Value != "" || isSectionOpInput(*ch) {
+			continue
+		}
+		if f, ok := settingsField(ch.Setting); ok && f.Removable {
+			ch.Remove = true
+		}
+	}
+}
+
 func validateConfigBatchLimits(in configBatchRequest, maxItems, maxGroups int) (bool, string) {
+	emptyValueMeansRemove(in.Changes)
 	if len(in.Changes) == 0 || len(in.Changes) > maxItems {
 		return false, "a batch must contain between 1 and " + strconv.Itoa(maxItems) + " settings"
 	}
