@@ -218,7 +218,7 @@ func recordID(category, entity, key string) string {
 
 // loadDeviceRecords reads a device's stored records that pass keep.
 func loadDeviceRecords(ctx context.Context, tx pgx.Tx, deviceID string, keep func(category, entity string) bool) ([]deviceRecord, error) {
-	rows, err := tx.Query(ctx, `SELECT category,entity,key,fields FROM device_records WHERE device_id=$1 ORDER BY category,entity,key`, deviceID)
+	rows, err := tx.Query(ctx, `SELECT category,entity,key,fields,read_at FROM device_records WHERE device_id=$1 ORDER BY category,entity,key`, deviceID)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +226,7 @@ func loadDeviceRecords(ctx context.Context, tx pgx.Tx, deviceID string, keep fun
 	var out []deviceRecord
 	for rows.Next() {
 		var r deviceRecord
-		if err := rows.Scan(&r.Category, &r.Entity, &r.Key, &r.Fields); err != nil {
+		if err := rows.Scan(&r.Category, &r.Entity, &r.Key, &r.Fields, &r.ReadAt); err != nil {
 			return nil, err
 		}
 		if keep(r.Category, r.Entity) {

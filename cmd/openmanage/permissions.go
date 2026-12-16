@@ -42,6 +42,7 @@ var permissions = map[string][]string{
 	"apply_wifi_optimize":                       rolesAdmin,
 	"apply_wifi_secret":                         rolesAdmin,
 	"auto_channel_status":                       rolesAll,
+	"channel_congestion":                        rolesAll,
 	"cancel_firmware_rollout":                   rolesAdmin,
 	"cancel_wifi_package_upgrade":               rolesAdmin,
 	"change_shared_setting":                     rolesAdmin,

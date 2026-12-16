@@ -19,6 +19,7 @@ import WifiAccessPoints from "./WifiAccessPoints";
 import WifiScore from "./WifiScore";
 import WifiUsteerCard from "./WifiUsteerCard";
 import MeshExtendTab from "./mesh/MeshExtendTab";
+import ChannelCongestion from "./ChannelCongestion";
 import { Callout, Disclosure, Tabs, WidgetBoundary } from "./ui";
 
 type Tab = "networks" | "mesh" | "clients" | "roaming" | "channels" | "users";
@@ -75,6 +76,7 @@ export default function WifiPage({
     }),
     [moreOpen, setMoreOpen] = useState(false);
   const [autoFixTick, setAutoFixTick] = useState(0);
+  const [channelScanTick, setChannelScanTick] = useState(0);
   const moreRef = useRef<HTMLDivElement>(null);
   const [report, setReport] = useState<RoamingReport | null>(null),
     [reportError, setReportError] = useState(""),
@@ -339,8 +341,15 @@ export default function WifiPage({
         )}
 
         {tab === "channels" && (
-          <section className="audit-section">
-            <AutoChannel onChanged={onChanged} simple={simple} />
+          <section className="audit-section ui-stack">
+            <WidgetBoundary name="Channel congestion">
+              <ChannelCongestion refreshTick={channelScanTick} />
+            </WidgetBoundary>
+            <AutoChannel
+              onChanged={onChanged}
+              onChecked={() => setChannelScanTick((n) => n + 1)}
+              simple={simple}
+            />
           </section>
         )}
 

@@ -234,6 +234,7 @@ Admin only. Every change is audited and uses the normal preview, per-device back
 ## Wi-Fi roaming profile and auto channel
 
 - `GET /api/wifi/auto-channel`: auto-channel settings, the latest verdict per radio (`keep`, `waiting`, `cooldown`, `deferred`, `change` or `skip`), the last 30 changes and `paused`. Any role.
+- `GET /api/wifi/channel-congestion`: each Wi-Fi device's stored channel scan, split by band, with one bar per channel (`channel`, `busy`, `measured`, `neighbours`, `current`). Bars use measured busy time where stored and an estimate from stored neighbour signals otherwise. Reads the store only. Any role.
 - `PUT /api/wifi/auto-channel`: body `{enabled, allow_dfs, quiet_enabled, quiet_start, quiet_end, acknowledged_drop}`. Turning it on needs `acknowledged_drop: true` (`400` `drop_warning_required` otherwise). Admin.
 - `POST /api/wifi/auto-channel/preview`: starts a background dry run and returns `202` with `{id, status, created_at}`. `409` while the feature is off, in quiet hours, during another Wi-Fi change, or while another check runs. Writes nothing. Admin.
 - `GET /api/wifi/auto-channel/preview/{id}`: the run's status (`running`, `done`, `failed`) and its result. A run is kept for a week. Admin.

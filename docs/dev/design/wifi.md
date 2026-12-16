@@ -51,6 +51,10 @@ Off by default. Re-picks the 5 GHz and 6 GHz channel of each enrolled radio hour
 - Storage: `wifi_auto_channel_settings`, `wifi_channel_state`, `wifi_channel_changes`. Revert uses the same write path.
 - API: `GET/PUT /api/wifi/auto-channel` (PUT admin, audited), `POST .../preview` (writes nothing), `GET .../changes`, `POST .../changes/{id}/revert`.
 
+### Channel congestion
+
+`GET /api/wifi/channel-congestion` reads the stored channel scans and radio settings only; it never contacts a device. Each device gets one section per band with one tile per channel: fill height and colour show busy percentage, the current channel is outlined, and estimated bars use a hatch. Measured busy time comes from the stored survey; channels without a survey use the same neighbour signal weight as the auto-channel planner. The Channels tab shows the large card with device pills, summary pills, channel lanes, a spectrum strip and busiest/clearest/current insight cards. The Networks tab's **Air around you** card shows a compact preview and links to Channels. Any role can read it.
+
 ### DFS (R12 and the DFS gate)
 
 The DFS gate `dfsUnlocked` is open. Regulatory design and India detail are in [dfs.md](dfs.md).

@@ -1816,6 +1816,26 @@ export type AutoChannelRun = {
   detail?: string;
   result?: AutoChannelPreview;
 };
+export type ChannelCongestionBar = {
+  channel: number;
+  busy: number;
+  measured: boolean;
+  neighbours?: number;
+  current?: boolean;
+};
+export type ChannelCongestionRadio = {
+  band: string;
+  channel?: number;
+  measured: boolean;
+  channels: ChannelCongestionBar[];
+};
+export type ChannelCongestionDevice = {
+  device_id: string;
+  device_name: string;
+  scanned_at?: string;
+  radios: ChannelCongestionRadio[];
+};
+export type ChannelCongestionReport = { devices: ChannelCongestionDevice[] };
 
 export type DeviceActivity = {
   seq: number;
