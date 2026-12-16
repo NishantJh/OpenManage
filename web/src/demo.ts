@@ -2777,6 +2777,7 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
     if (p === "/api/wifi/roaming-check") return [200, { ...d, networks: [] }];
     if (p === "/api/wifi/usteer")
       return [200, { ...d, devices: [], history: [], suggestion: undefined }];
+    if (p === "/api/wifi/channel-congestion") return [200, { devices: [] }];
     if (p === "/api/network/topology") return [200, { ...d, devices: [], links: [] }];
     if (p === "/api/ipam") return [200, { ...d, subnets: [], addresses: [] }];
     if (p === "/api/wifi-client-events") return [200, Array.isArray(d) ? [] : { ...d, events: [] }];
@@ -8889,6 +8890,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   if (/^\/api\/shared-wifi\/runs\/[0-9]+\/apply$/.test(p))
     return [202, { id: 1, status: "applying" }];
   if (p === "/api/shared-settings/adopt") return [200, { ok: true }];
+  if (p === "/api/wifi/channel-congestion" && method === "GET")
+    return [200, demoChannelCongestion()];
   if (p === "/api/wifi/auto-channel") {
     if (method === "PUT") {
       autoChannel = {
@@ -10232,6 +10235,154 @@ function demoQrSVG() {
         cells.push(`<rect x="${x + 1}" y="${y + 1}" width="1" height="1"/>`);
     }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 23 23" width="256" height="256" shape-rendering="crispEdges"><rect width="23" height="23" fill="#fff"/><g fill="#111">${cells.join("")}</g></svg>`;
+}
+
+function demoChannelCongestion(): T.ChannelCongestionReport {
+  const channels2g = Array.from({ length: 14 }, (_, i) => i + 1);
+  const channels5g = [
+    36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 149,
+    153, 157, 161, 165, 169, 173, 177,
+  ];
+  const radio = (
+    band: string,
+    current: number,
+    busy: Record<number, number>,
+    measured = true,
+  ): T.ChannelCongestionRadio => {
+    const list = band === "2g" ? channels2g : channels5g;
+    return {
+      band,
+      channel: current,
+      measured,
+      channels: list.map((channel) => ({
+        channel,
+        busy: busy[channel] ?? 0,
+        measured,
+        current: channel === current,
+      })),
+    };
+  };
+  const devices: T.ChannelCongestionDevice[] = [
+    {
+      device_id: "d2",
+      device_name: "Living room AP",
+      scanned_at: ago(14),
+      radios: [
+        radio("5g", 44, {
+          36: 18,
+          40: 35,
+          44: 82,
+          48: 40,
+          52: 12,
+          56: 7,
+          60: 4,
+          64: 3,
+          100: 8,
+          104: 5,
+          108: 2,
+          112: 1,
+          116: 6,
+          120: 2,
+          124: 1,
+          132: 1,
+          136: 1,
+          149: 3,
+          153: 4,
+          157: 2,
+          161: 1,
+        }),
+        radio("2g", 6, { 1: 35, 6: 48, 11: 20 }),
+      ],
+    },
+    {
+      device_id: "d3",
+      device_name: "Upstairs AP",
+      scanned_at: ago(16),
+      radios: [
+        radio(
+          "5g",
+          100,
+          {
+            36: 10,
+            40: 8,
+            44: 15,
+            48: 12,
+            52: 4,
+            56: 3,
+            60: 4,
+            64: 5,
+            100: 55,
+            104: 30,
+            108: 12,
+            112: 8,
+            116: 6,
+            120: 4,
+            124: 3,
+            128: 2,
+            132: 3,
+            136: 2,
+            140: 1,
+            144: 1,
+            149: 8,
+            153: 6,
+            157: 5,
+            161: 4,
+            165: 2,
+            169: 1,
+            173: 1,
+          },
+          false,
+        ),
+        radio("2g", 1, { 1: 22, 6: 30, 11: 15 }),
+      ],
+    },
+    { device_id: "d4", device_name: "Garage AP", radios: [] },
+    {
+      device_id: "d1",
+      device_name: "Main router",
+      scanned_at: ago(9),
+      radios: [
+        radio("5g", 36, {
+          36: 42,
+          40: 20,
+          44: 18,
+          48: 12,
+          52: 6,
+          56: 5,
+          60: 4,
+          64: 2,
+          100: 5,
+          104: 3,
+          108: 2,
+          112: 1,
+          116: 2,
+          120: 1,
+          149: 4,
+          153: 2,
+          157: 2,
+          161: 1,
+        }),
+        radio("2g", 6, { 1: 18, 6: 25, 11: 12 }),
+      ],
+    },
+  ];
+  if (demoStress) {
+    devices.push(
+      {
+        device_id: "d5",
+        device_name: stressNames[0],
+        scanned_at: ago(11),
+        radios: [radio("5g", 149, { 36: 14, 40: 12, 44: 18, 48: 22, 149: 64, 153: 38, 157: 20 })],
+      },
+      {
+        device_id: "d6",
+        device_name: stressNames[1],
+        scanned_at: ago(20),
+        radios: [radio("2g", 11, { 1: 48, 6: 60, 11: 33 })],
+      },
+    );
+  }
+  return { devices };
 }
 
 export function installDemo() {

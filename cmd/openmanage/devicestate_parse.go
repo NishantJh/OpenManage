@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/NishantJh/OpenManage/cmd/openmanage/ucicfg"
 )
@@ -22,6 +23,7 @@ type deviceRecord struct {
 	Entity   string
 	Key      string
 	Fields   map[string]string
+	ReadAt   time.Time // stored read time; zero for records not read from the store
 }
 
 func (r deviceRecord) id() string { return r.Category + "\x00" + r.Entity + "\x00" + r.Key }

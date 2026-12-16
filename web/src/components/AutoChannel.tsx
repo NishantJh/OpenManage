@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Info, Radio, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type { AutoChannelRadar, AutoChannelRadio, AutoChannelStatus } from "../types";
@@ -63,9 +63,11 @@ function RadioRow({ r, radar }: { r: AutoChannelRadio; radar?: AutoChannelRadar[
 // Admin-only. Optional, off by default: re-picks 5 GHz and 6 GHz channels every hour by congestion.
 export default function AutoChannel({
   onChanged,
+  onChecked,
   simple = false,
 }: {
   onChanged?: () => void;
+  onChecked?: () => void;
   simple?: boolean;
 }) {
   const [st, setSt] = useState<AutoChannelStatus | null>(null),
@@ -83,6 +85,11 @@ export default function AutoChannel({
     [we, setWe] = useState("05:00"),
     [wtz, setWtz] = useState("");
   const { state: checkState, start: checkChannels, reset: resetCheck } = useAutoChannelPreview();
+  const wasChecking = useRef(false);
+  useEffect(() => {
+    if (wasChecking.current && !checkState.checking) onChecked?.();
+    wasChecking.current = checkState.checking;
+  }, [checkState.checking, onChecked]);
   const load = useCallback(async () => {
     try {
       const s = await apiJSON<AutoChannelStatus>(

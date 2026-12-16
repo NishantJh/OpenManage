@@ -493,6 +493,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("GET /api/shared-settings/runs", a.listSharedRuns)
 	handle("POST /api/shared-settings/runs/{run}/apply", a.applySharedSettings)
 	handle("POST /api/shared-settings/runs/{run}/undo", a.undoSharedSettings)
+	handle("GET /api/wifi/channel-congestion", a.channelCongestion)
 	handle("GET /api/wifi/auto-channel", a.autoChannelStatus)
 	handle("PUT /api/wifi/auto-channel", a.updateAutoChannel)
 	handle("POST /api/wifi/auto-channel/preview", a.previewAutoChannel)

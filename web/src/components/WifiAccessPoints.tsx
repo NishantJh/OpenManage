@@ -1,9 +1,10 @@
-import { Antenna, AudioLines } from "lucide-react";
+import { Antenna } from "lucide-react";
 import { useNetworkState } from "../networkState";
 import { navigate } from "../nav";
 import type { Device, RoamingReport } from "../types";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 import WifiSnapshotNotice from "./WifiSnapshotNotice";
+import AirAroundYou from "./AirAroundYou";
 import { Button, Card, EmptyState } from "./ui";
 
 // Right column of the Networks tab (UX7): who carries the Wi-Fi and which channels are in use.
@@ -81,14 +82,7 @@ export default function WifiAccessPoints({
         )}
         <WifiSnapshotNotice report={report} devices={devices} onCaptured={onCaptured} />
       </Card>
-      <Card
-        icon={<AudioLines size={16} />}
-        tone="cyan"
-        title="Air around you"
-        subtitle="How crowded the channels are"
-      >
-        <Button onClick={() => navigate("/wifi?tab=channels")}>Open channels</Button>
-      </Card>
+      <AirAroundYou />
     </>
   );
 }

@@ -141,9 +141,10 @@ func Covered(band string, ch, w int) []int {
 	return nil
 }
 
-// weight turns a signal into interference weight: 10 for a very strong network, falling
-// quickly, near 0 for a faint one.
-func weight(signal float64) float64 {
+// SignalWeight turns a signal into interference weight: 10 for a very strong network, falling
+// quickly, near 0 for a faint one. The channel congestion chart estimates a bar for a channel
+// without a measured busy time with the same scale.
+func SignalWeight(signal float64) float64 {
 	x := (signal + 95) / 50
 	if x < 0 {
 		x = 0
@@ -199,7 +200,7 @@ func Cost(r Radio, ch int, covered []int, chosen map[string]int) float64 {
 			continue // handled below with the channel the fleet radio will actually use
 		}
 		if overlaps(n, n.Channel) {
-			cost += weight(n.Signal)
+			cost += SignalWeight(n.Signal)
 		}
 	}
 	for _, n := range r.Neighbours {
@@ -211,7 +212,7 @@ func Cost(r Radio, ch int, covered []int, chosen map[string]int) float64 {
 			c = v
 		}
 		if overlaps(n, c) {
-			cost += weight(n.Signal)
+			cost += SignalWeight(n.Signal)
 		}
 	}
 	var busy float64

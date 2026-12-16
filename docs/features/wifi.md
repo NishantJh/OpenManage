@@ -8,7 +8,7 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
   - **Networks**: each network card. The **Password** button shows its password. The **Mesh** card lists your mesh groups.
   - **Clients**: the Wi-Fi clients connected now. **Disconnect** kicks one off Wi-Fi. **Why?** opens the device details on **Why & health** (the advice), with tabs for **Signal** (24 hours or 7 days), **Roams** (recent moves between access points and time on each), **Data** (use per day for 7 or 30 days), and **Sites** (top websites for 24 hours or 7 days, only after you turn on **Settings > General > Sites visited**; turn it off per device or **Clear history**; administrators and operators only). You can also open device details from a client row in **Usage**, a client on **Map**, or a client listed on a device page.
   - **Roaming**: the **Roaming advisor**, the **Roaming check**, the **Roaming profile**, the **802.11k neighbour sharing and usteer steering** card, and the **Learned roaming settings** card. When `nrsyncd` is missing on offline servers, the card's **Open Extra packages** button opens **Updates > Extra packages** directly so you can upload and confirm an `.apk`/`.ipk` package before clicking **Retry**.
-  - **Channels**: the **Auto channel** card.
+  - **Channels**: the **Channel congestion** card and the **Auto channel** card.
   - **Wi-Fi users**: the advanced Wi-Fi sign-in (RADIUS), with **Add Wi-Fi user**. Administrators only.
 - **More checks** on the **Networks** tab (administrators): best-practice checks.
 - The floor plan is on the [Map](map.md) page.
@@ -17,7 +17,7 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
 
 1. Open **Roaming** and read the **Roaming check**. The advisor says when no device is struggling. After you apply or undo changes from the advisor, it refreshes its suggestions once.
 2. To use one set of roaming settings on every access point, press **Apply roaming profile** in the **Roaming profile** card. Keep the undo available.
-3. For channels, turn on **Auto channel** to re-pick 5 GHz and 6 GHz channels every hour by congestion. It is off by default. It changes channels only in a quiet window (default 02:00 to 05:00, your local time) and only watches the rest of the day. Or pick channels yourself.
+3. Open **Channels** to see **Channel congestion** for each Wi-Fi device: one tile per channel, coloured by how busy it is, with the current channel outlined and a spectrum strip below. It reads the last stored channel scan; **Refresh** reloads the stored view. For automatic changes, turn on **Auto channel** to re-pick 5 GHz and 6 GHz channels every hour by congestion. It is off by default. It changes channels only in a quiet window (default 02:00 to 05:00, your local time) and only watches the rest of the day. Or pick channels yourself.
 4. To see a password, open the network card, press **Password**, then the eye button. It hides after 30 seconds. The copy button copies it.
 5. In the **802.11k neighbour sharing and usteer steering** card, save a changed setting before pressing **Install & apply to APs**. The card says why the button is off.
 
