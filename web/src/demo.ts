@@ -1501,6 +1501,8 @@ let demoSqmNight = {
   night_tz: "UTC",
   night_hour_auto: true,
   busy_limit_kbps: 0,
+  plan_down_kbps: 0,
+  plan_up_kbps: 0,
   running: false,
   pollsLeft: 0,
   nextId: 1,
@@ -1553,6 +1555,8 @@ function demoSqmNightState(): T.SqmNightState {
       night_tz: demoSqmNight.night_tz,
       night_hour_auto: demoSqmNight.night_hour_auto,
       busy_limit_kbps: demoSqmNight.busy_limit_kbps,
+      plan_down_kbps: demoSqmNight.plan_down_kbps,
+      plan_up_kbps: demoSqmNight.plan_up_kbps,
     },
     quiet: { ok: true, hour: 2, days: 14 },
     effective_hour: demoSqmNight.night_hour_auto ? 2 : demoSqmNight.night_hour,
@@ -3637,6 +3641,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         night_tz: String(body?.night_tz ?? "UTC"),
         night_hour_auto: body?.night_hour_auto ?? demoSqmNight.night_hour_auto,
         busy_limit_kbps: Number(body?.busy_limit_kbps ?? demoSqmNight.busy_limit_kbps),
+        plan_down_kbps: Number(body?.plan_down_kbps ?? demoSqmNight.plan_down_kbps),
+        plan_up_kbps: Number(body?.plan_up_kbps ?? demoSqmNight.plan_up_kbps),
       };
       return [
         200,
@@ -3646,6 +3652,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           night_tz: demoSqmNight.night_tz,
           night_hour_auto: demoSqmNight.night_hour_auto,
           busy_limit_kbps: demoSqmNight.busy_limit_kbps,
+          plan_down_kbps: demoSqmNight.plan_down_kbps,
+          plan_up_kbps: demoSqmNight.plan_up_kbps,
         },
       ];
     }

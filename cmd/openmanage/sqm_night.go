@@ -148,7 +148,20 @@ const (
 	// the tested rate's result, or the lag under load is this much worse than when it was tested.
 	sqmNightRecheckMinShare = 0.8
 	sqmNightRecheckBloatMs  = 25
+	// A host this far away (idle round trip) reads a single line low, so its numbers must
+	// not lower a rate on their own.
+	sqmNightFarHostMs = 120
+	// A baseline under this share of the plan speed from the ISP means the test, not the line,
+	// is probably the problem. Above the plan speed is capped at the plan (plus overhead slack).
+	sqmNightMinPlanShare = 0.7
+	sqmNightPlanSlack    = 1.05
 )
+
+// sqmNightOpts are per-device facts a run uses besides the device itself.
+type sqmNightOpts struct {
+	// PlanDownKbps / PlanUpKbps are the speeds the ISP sells (0 = not set).
+	PlanDownKbps, PlanUpKbps int
+}
 
 // errSQMNightUnverified means the path check could not run, so the run stops rather than
 // trusting numbers it cannot place.
@@ -179,6 +192,10 @@ func nightPause(ctx context.Context, d time.Duration) {
 // runSQMNight is the whole run. keep=true applies the winner; keep=false puts the old
 // values back and only reports the winner. Every error path puts the old values back.
 func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, keep bool) sqmNightOutcome {
+	return runSQMNightWith(ctx, ops, priorDown, priorUp, keep, sqmNightOpts{})
+}
+
+func runSQMNightWith(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, keep bool, opts sqmNightOpts) sqmNightOutcome {
 	out := sqmNightOutcome{}
 	restore := func() bool {
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
@@ -241,6 +258,23 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 		}
 		return fail(note)
 	}
+	// The ISP plan is a sanity check on the test: a reading above it is capped (no rate above
+	// what is sold), a reading far below it is not trusted to lower anything on its own.
+	unreliable := ""
+	if opts.PlanDownKbps > 0 {
+		plan := float64(opts.PlanDownKbps) / 1000
+		if base.DownMbps > plan*sqmNightPlanSlack {
+			base.DownMbps = plan * sqmNightPlanSlack
+		} else if base.DownMbps < plan*sqmNightMinPlanShare {
+			unreliable = "The speed test read far below the speed your ISP plan lists, so the test may be the problem."
+		}
+	}
+	if opts.PlanUpKbps > 0 && base.UpMbps > float64(opts.PlanUpKbps)/1000*sqmNightPlanSlack {
+		base.UpMbps = float64(opts.PlanUpKbps) / 1000 * sqmNightPlanSlack
+	}
+	if unreliable == "" && base.IdleMs > sqmNightFarHostMs {
+		unreliable = "The speed test host is far away (" + strconv.Itoa(base.IdleMs) + " ms), which reads a line low."
+	}
 	out.BaseDownMbps, out.BaseUpMbps = base.DownMbps, base.UpMbps
 	if base.LoadedMs > 0 && base.IdleMs > 0 {
 		out.BaseBloatMs = base.LoadedMs - base.IdleMs
@@ -296,6 +330,15 @@ func runSQMNight(ctx context.Context, ops sqmNightOps, priorDown, priorUp int, k
 			}
 			out.Status = sqmNightSuggested
 			out.Note = "Only one baseline speed test succeeded, so the lower rate was not applied automatically. Your old settings are back until you confirm."
+			return out
+		}
+		if unreliable != "" {
+			if !restore() {
+				out.Status, out.Note = sqmNightRestoreFail, unreliable+" The lower rate was not kept, and the old settings could not be restored: check smart queue on the device."
+				return out
+			}
+			out.Status = sqmNightSuggested
+			out.Note = unreliable + " The lower rate was not applied automatically. Your old settings are back until you confirm."
 			return out
 		}
 		if sqmRateBelowHalfUnshaped(win.DownKbps, priorDown) {
@@ -369,6 +412,9 @@ func recheckApplied(ctx context.Context, ops sqmNightOps, win sqmNightCandidate)
 	}
 	return ""
 }
+
+// validPlanKbps accepts 0 (not set) or 1 Mbit/s to 100 Gbit/s.
+func validPlanKbps(k int) bool { return k == 0 || (k >= 1000 && k <= 100_000_000) }
 
 func upperFirst(s string) string {
 	if s == "" {
@@ -637,12 +683,14 @@ func (a *app) startSQMNight(ctx context.Context, deviceID, userID, trigger strin
 		return 0, errors.New("could not record the run")
 	}
 	keep := trigger == sqmNightTriggerSchedule
+	set, _, _ := a.loadSQMNightSettings(ctx, deviceID)
+	opts := sqmNightOpts{PlanDownKbps: set.PlanDownKbps, PlanUpKbps: set.PlanUpKbps}
 	go func() {
 		defer sqmNightActive.Delete(deviceID)
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sqmNightRunLimit)
 		defer cancel()
 		ops := deviceNightOps{a: a, deviceID: deviceID, userID: userID}
-		o := runSQMNight(rctx, ops, state.CurrentDownKbps, state.CurrentUpKbps, keep)
+		o := runSQMNightWith(rctx, ops, state.CurrentDownKbps, state.CurrentUpKbps, keep, opts)
 		a.finishSQMNightRun(deviceID, id, o)
 		// Refresh the store so the card shows the live rates the run left.
 		_, _ = a.readSQMLive(context.WithoutCancel(ctx), deviceID)
@@ -750,13 +798,16 @@ type sqmNightSettings struct {
 	NightTZ       string `json:"night_tz"`
 	NightHourAuto bool   `json:"night_hour_auto"`
 	BusyLimitKbps int    `json:"busy_limit_kbps"` // 0 = automatic
+	// Speeds the ISP sells, kbit/s; 0 = not set. A sanity check for the speed test.
+	PlanDownKbps int `json:"plan_down_kbps"`
+	PlanUpKbps   int `json:"plan_up_kbps"`
 }
 
 func (a *app) loadSQMNightSettings(ctx context.Context, deviceID string) (sqmNightSettings, string, error) {
 	out := sqmNightSettings{NightHour: 3, NightTZ: "UTC", NightHourAuto: true}
 	mode := sqmTunerAsk
-	err := a.db.QueryRow(ctx, `SELECT night_tune,night_hour,night_tz,night_hour_auto,busy_limit_kbps,mode FROM sqm_tuner_settings WHERE device_id=$1`, deviceID).
-		Scan(&out.NightTune, &out.NightHour, &out.NightTZ, &out.NightHourAuto, &out.BusyLimitKbps, &mode)
+	err := a.db.QueryRow(ctx, `SELECT night_tune,night_hour,night_tz,night_hour_auto,busy_limit_kbps,plan_down_kbps,plan_up_kbps,mode FROM sqm_tuner_settings WHERE device_id=$1`, deviceID).
+		Scan(&out.NightTune, &out.NightHour, &out.NightTZ, &out.NightHourAuto, &out.BusyLimitKbps, &out.PlanDownKbps, &out.PlanUpKbps, &mode)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return out, mode, err
 	}
@@ -811,6 +862,8 @@ func (a *app) putSQMNight(w http.ResponseWriter, r *http.Request) {
 		NightTZ               string `json:"night_tz"`
 		NightHourAuto         *bool  `json:"night_hour_auto"`
 		BusyLimitKbps         *int   `json:"busy_limit_kbps"`
+		PlanDownKbps          *int   `json:"plan_down_kbps"`
+		PlanUpKbps            *int   `json:"plan_up_kbps"`
 		AcknowledgeDisconnect bool   `json:"acknowledge_disconnect"`
 	}
 	if err := decodeJSONBody(w, r, 4*1024, &in); err != nil {
@@ -833,6 +886,17 @@ func (a *app) putSQMNight(w http.ResponseWriter, r *http.Request) {
 	if in.BusyLimitKbps != nil {
 		limit = *in.BusyLimitKbps
 	}
+	planDown, planUp := prev.PlanDownKbps, prev.PlanUpKbps
+	if in.PlanDownKbps != nil {
+		planDown = *in.PlanDownKbps
+	}
+	if in.PlanUpKbps != nil {
+		planUp = *in.PlanUpKbps
+	}
+	if !validPlanKbps(planDown) || !validPlanKbps(planUp) {
+		writeError(w, http.StatusBadRequest, "the plan speed must be between 1 and 100000 Mbit/s, or empty")
+		return
+	}
 	if limit != 0 && (limit < 100 || limit > 1_000_000) {
 		writeError(w, http.StatusBadRequest, "the busy limit must be between 0.1 and 1000 Mbit/s, or automatic")
 		return
@@ -852,18 +916,19 @@ func (a *app) putSQMNight(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	if _, err = tx.Exec(r.Context(), `INSERT INTO sqm_tuner_settings(device_id,night_tune,night_hour,night_tz,night_hour_auto,busy_limit_kbps,night_by,updated_by,updated_at)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$7,NOW()) ON CONFLICT (device_id) DO UPDATE SET night_tune=EXCLUDED.night_tune,
+	if _, err = tx.Exec(r.Context(), `INSERT INTO sqm_tuner_settings(device_id,night_tune,night_hour,night_tz,night_hour_auto,busy_limit_kbps,plan_down_kbps,plan_up_kbps,night_by,updated_by,updated_at)
+		VALUES($1,$2,$3,$4,$5,$6,$8,$9,$7,$7,NOW()) ON CONFLICT (device_id) DO UPDATE SET night_tune=EXCLUDED.night_tune,
 		night_hour=EXCLUDED.night_hour, night_tz=EXCLUDED.night_tz, night_hour_auto=EXCLUDED.night_hour_auto,
-		busy_limit_kbps=EXCLUDED.busy_limit_kbps, night_by=EXCLUDED.night_by,
+		busy_limit_kbps=EXCLUDED.busy_limit_kbps, plan_down_kbps=EXCLUDED.plan_down_kbps,
+		plan_up_kbps=EXCLUDED.plan_up_kbps, night_by=EXCLUDED.night_by,
 		updated_by=EXCLUDED.updated_by, updated_at=NOW()`,
-		deviceID, in.NightTune, in.NightHour, in.NightTZ, auto, limit, user.ID); err != nil {
+		deviceID, in.NightTune, in.NightHour, in.NightTZ, auto, limit, user.ID, planDown, planUp); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the night tune settings")
 		return
 	}
 	if err = insertAuditEvent(r.Context(), tx, user.ID, "device.sqm.night_settings", "device", deviceID,
 		map[string]any{"night_tune": in.NightTune, "night_hour": in.NightHour, "night_tz": in.NightTZ,
-			"night_hour_auto": auto, "busy_limit_kbps": limit}); err != nil {
+			"night_hour_auto": auto, "busy_limit_kbps": limit, "plan_down_kbps": planDown, "plan_up_kbps": planUp}); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save the night tune settings")
 		return
 	}
@@ -872,7 +937,7 @@ func (a *app) putSQMNight(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, sqmNightSettings{NightTune: in.NightTune, NightHour: in.NightHour, NightTZ: in.NightTZ,
-		NightHourAuto: auto, BusyLimitKbps: limit})
+		NightHourAuto: auto, BusyLimitKbps: limit, PlanDownKbps: planDown, PlanUpKbps: planUp})
 }
 
 // runSQMNightNow is "Find best settings": the same run, any time, that only suggests.

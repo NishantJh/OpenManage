@@ -25,6 +25,15 @@ export function parseBusyLimit(text: string): number | null {
   return Math.round(n * 1000);
 }
 
+/** Mbit/s text to kbit/s; "" is not set (0); null is invalid (1 to 100000 Mbit/s). */
+export function parsePlanSpeed(text: string): number | null {
+  const t = text.trim();
+  if (t === "") return 0;
+  const n = Number(t);
+  if (!Number.isFinite(n) || n < 1 || n > 100000) return null;
+  return Math.round(n * 1000);
+}
+
 export function quietNote(
   q: { ok: boolean; hour: number; days: number },
   fixedHour: number,
@@ -105,6 +114,8 @@ export default function SqmNightPanel({ deviceId, role, sqmUnlocked, onApplied }
   const [draftOn, setDraftOn] = useState(false);
   const [draftHour, setDraftHour] = useState(QUIET);
   const [draftLimit, setDraftLimit] = useState("");
+  const [draftPlanDown, setDraftPlanDown] = useState("");
+  const [draftPlanUp, setDraftPlanUp] = useState("");
   const expert = useOptionalUIPrefs()?.simple === false;
   const st = night.state;
 
@@ -113,12 +124,16 @@ export default function SqmNightPanel({ deviceId, role, sqmUnlocked, onApplied }
     setDraftOn(st.settings.night_tune);
     setDraftHour(st.settings.night_hour_auto ? QUIET : String(st.settings.night_hour));
     setDraftLimit(formatMbpsNumber(st.settings.busy_limit_kbps));
+    setDraftPlanDown(formatMbpsNumber(st.settings.plan_down_kbps));
+    setDraftPlanUp(formatMbpsNumber(st.settings.plan_up_kbps));
     setAckNight(false);
   }, [
     st?.settings.night_tune,
     st?.settings.night_hour,
     st?.settings.night_hour_auto,
     st?.settings.busy_limit_kbps,
+    st?.settings.plan_down_kbps,
+    st?.settings.plan_up_kbps,
   ]);
 
   if (!sqmUnlocked || role !== "admin") return null;
@@ -130,11 +145,16 @@ export default function SqmNightPanel({ deviceId, role, sqmUnlocked, onApplied }
   const lastRun = st.runs[0];
   const draftAuto = draftHour === QUIET;
   const limitKbps = parseBusyLimit(draftLimit);
+  const planDownKbps = parsePlanSpeed(draftPlanDown);
+  const planUpKbps = parsePlanSpeed(draftPlanUp);
+  const planInvalid = planDownKbps === null || planUpKbps === null;
   const changed =
     draftOn !== st.settings.night_tune ||
     draftAuto !== st.settings.night_hour_auto ||
     (!draftAuto && Number(draftHour) !== st.settings.night_hour) ||
-    (expert && limitKbps !== null && limitKbps !== st.settings.busy_limit_kbps);
+    (expert && limitKbps !== null && limitKbps !== st.settings.busy_limit_kbps) ||
+    (expert && planDownKbps !== null && planDownKbps !== st.settings.plan_down_kbps) ||
+    (expert && planUpKbps !== null && planUpKbps !== st.settings.plan_up_kbps);
   const needAck = draftOn && !st.settings.night_tune;
   const busy = night.busy !== "" || st.running;
 
@@ -264,6 +284,49 @@ export default function SqmNightPanel({ deviceId, role, sqmUnlocked, onApplied }
               )}
             </Field>
           )}
+          {expert && (
+            <>
+              <Field
+                label="Plan speed down (Mbit/s)"
+                help="The download speed your internet provider sells. Optional. A test far below it never lowers your limits on its own, and a test above it is capped. Leave empty if unsure."
+                htmlFor="sqm-plan-down"
+              >
+                <TextInput
+                  id="sqm-plan-down"
+                  name="plan_down_mbps"
+                  inputMode="decimal"
+                  value={draftPlanDown}
+                  placeholder="Not set"
+                  disabled={busy}
+                  invalid={planDownKbps === null}
+                  ariaDescribedBy={planDownKbps === null ? "sqm-plan-error" : undefined}
+                  onChange={setDraftPlanDown}
+                />
+              </Field>
+              <Field
+                label="Plan speed up (Mbit/s)"
+                help="The upload speed your internet provider sells. Optional."
+                htmlFor="sqm-plan-up"
+              >
+                <TextInput
+                  id="sqm-plan-up"
+                  name="plan_up_mbps"
+                  inputMode="decimal"
+                  value={draftPlanUp}
+                  placeholder="Not set"
+                  disabled={busy}
+                  invalid={planUpKbps === null}
+                  ariaDescribedBy={planUpKbps === null ? "sqm-plan-error" : undefined}
+                  onChange={setDraftPlanUp}
+                />
+              </Field>
+              {planInvalid && (
+                <p id="sqm-plan-error" className="sqm-tuner-field-error">
+                  Enter a number from 1 to 100000 Mbit/s, or clear the field.
+                </p>
+              )}
+            </>
+          )}
           {needAck && (
             <Checkbox
               checked={ackNight}
@@ -278,7 +341,10 @@ export default function SqmNightPanel({ deviceId, role, sqmUnlocked, onApplied }
               variant="secondary"
               busy={night.busy === "save"}
               disabled={
-                busy || !changed || (needAck && !ackNight) || (expert && limitKbps === null)
+                busy ||
+                !changed ||
+                (needAck && !ackNight) ||
+                (expert && (limitKbps === null || planInvalid))
               }
               onClick={() =>
                 void night.saveSettings(
@@ -289,6 +355,10 @@ export default function SqmNightPanel({ deviceId, role, sqmUnlocked, onApplied }
                     night_hour_auto: draftAuto,
                     busy_limit_kbps:
                       expert && limitKbps !== null ? limitKbps : st.settings.busy_limit_kbps,
+                    plan_down_kbps:
+                      expert && planDownKbps !== null ? planDownKbps : st.settings.plan_down_kbps,
+                    plan_up_kbps:
+                      expert && planUpKbps !== null ? planUpKbps : st.settings.plan_up_kbps,
                   },
                   ackNight,
                 )

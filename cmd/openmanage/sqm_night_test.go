@@ -26,6 +26,7 @@ type fakeNightOps struct {
 	baseIdx          int
 	slowAfter        int // shaped measures after this many report half speed (0 never)
 	shapedMeasures   int
+	baseIdle         int // idle ms the unshaped baseline reports (0: 10)
 }
 
 func (f *fakeNightOps) SetQueue(_ context.Context, enabled bool, down, up int) error {
@@ -54,7 +55,11 @@ func (f *fakeNightOps) Measure(_ context.Context, unshaped bool) (speedTestResul
 			f.baseIdx++
 			return speedTestResult{DownMbps: v, UpMbps: f.upMbps, IdleMs: 10, LoadedMs: 150}, nil
 		}
-		return speedTestResult{DownMbps: f.lineMbps, UpMbps: f.upMbps, IdleMs: 10, LoadedMs: 150}, nil
+		idle := 10
+		if f.baseIdle > 0 {
+			idle = f.baseIdle
+		}
+		return speedTestResult{DownMbps: f.lineMbps, UpMbps: f.upMbps, IdleMs: idle, LoadedMs: idle + 140}, nil
 	}
 	if !f.enabled {
 		return speedTestResult{}, errors.New("candidate measured with SQM off")
@@ -331,5 +336,43 @@ func TestParseSQMProbeLoad(t *testing.T) {
 	}
 	if parseSQMProbe("@@cpu\n4\n").Load1 != -1 {
 		t.Fatal("missing load must be -1")
+	}
+}
+
+func TestSQMNightFarHostNeverAutoLowers(t *testing.T) {
+	f := newFake()
+	f.baseIdle = 180
+	o := runSQMNightWith(context.Background(), f, 250000, 50000, true, sqmNightOpts{})
+	if o.Status != sqmNightSuggested || !strings.Contains(o.Note, "far away") || f.down != 250000 || !f.enabled {
+		t.Fatalf("outcome %+v device %+v", o, f)
+	}
+}
+
+func TestSQMNightFarHostStillRaises(t *testing.T) {
+	f := newFake() // prior 50 Mbit/s, line 200: raising is safe even from a far host
+	f.baseIdle = 180
+	o := runSQMNightWith(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
+	if o.Status != sqmNightKept {
+		t.Fatalf("outcome %+v", o)
+	}
+}
+
+func TestSQMNightPlanSpeedSanity(t *testing.T) {
+	// A test far below the plan must not lower the rate.
+	f := newFake()
+	f.lineMbps = 100
+	o := runSQMNightWith(context.Background(), f, 180000, 36000, true, sqmNightOpts{PlanDownKbps: 200000})
+	if o.Status != sqmNightSuggested || !strings.Contains(o.Note, "ISP plan") || f.down != 180000 {
+		t.Fatalf("outcome %+v device %+v", o, f)
+	}
+	// A reading above the plan is capped at the plan (plus slack).
+	f = newFake()
+	f.lineMbps = 400
+	o = runSQMNightWith(context.Background(), f, 50000, 10000, true, sqmNightOpts{PlanDownKbps: 200000})
+	if o.BaseDownMbps > 210.0001 {
+		t.Fatalf("base not capped: %v", o.BaseDownMbps)
+	}
+	if !validPlanKbps(0) || !validPlanKbps(200000) || validPlanKbps(500) || validPlanKbps(200_000_000) {
+		t.Fatal("plan validation")
 	}
 }
