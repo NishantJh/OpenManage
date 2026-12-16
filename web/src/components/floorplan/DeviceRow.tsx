@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MoreHorizontal } from "lucide-react";
-import { Button, Menu, Select, TextInput, timeAgo } from "../ui";
+import { Button, ClientTypeIcon, Menu, Select, TextInput, timeAgo } from "../ui";
 import type { FloorRoom, WifiClient } from "../../types";
 import PlacementDetail from "./PlacementDetail";
 import { bars, canonicalRoom, roomGroups } from "./geometry";
@@ -55,36 +55,39 @@ export default function DeviceRow({
         title={c.connected ? "Connected" : "Not connected"}
       />
       <div className="fp-device-main">
-        {mode === "name" ? (
-          <TextInput
-            size="sm"
-            autoFocus
-            ariaLabel={"Name for " + c.mac_hint}
-            maxLength={60}
-            value={draft}
-            placeholder={c.name || "Unknown device"}
-            onChange={setDraft}
-            onBlur={commitName}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") commitName();
-              if (e.key === "Escape") {
-                setDraft(c.label);
-                setMode("view");
-              }
-            }}
-          />
-        ) : onOpenClient ? (
-          <Button
-            variant="link"
-            linkTone="inherit"
-            className="ui-btn-link-nowrap"
-            onClick={() => onOpenClient(c)}
-          >
-            {shown}
-          </Button>
-        ) : (
-          <b>{shown}</b>
-        )}
+        <div className="fp-device-title">
+          <ClientTypeIcon type={c.type} size={13} />
+          {mode === "name" ? (
+            <TextInput
+              size="sm"
+              autoFocus
+              ariaLabel={"Name for " + c.mac_hint}
+              maxLength={60}
+              value={draft}
+              placeholder={c.name || "Unknown device"}
+              onChange={setDraft}
+              onBlur={commitName}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commitName();
+                if (e.key === "Escape") {
+                  setDraft(c.label);
+                  setMode("view");
+                }
+              }}
+            />
+          ) : onOpenClient ? (
+            <Button
+              variant="link"
+              linkTone="inherit"
+              className="ui-btn-link-nowrap"
+              onClick={() => onOpenClient(c)}
+            >
+              {shown}
+            </Button>
+          ) : (
+            <b>{shown}</b>
+          )}
+        </div>
         <small title={sub}>{sub}</small>
       </div>
       <div className="fp-device-meta">

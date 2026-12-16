@@ -128,7 +128,14 @@ function totp(secret) { // base32 -> RFC 6238
   const btns = (await page.locator("main button").allInnerTexts()).map(x => x.trim()).filter(Boolean);
   rec("C3.3", "buttons on the backup row", "NOTE", btns.join(" / "), await shot(page, "C3.3-buttons"));
   const restore = page.getByRole("button", { name: /restore/i }).first();
-  if (await restore.count()) {
+  if (await restore.count() && await restore.isDisabled()) {
+    const reason = await restore.getAttribute("title") || "";
+    await step("C3.4", "Restore is blocked in the list with a plain reason (virtual device has no board data)", page, async () => ({ ok: /board details|Restore is blocked/i.test(reason), detail: reason }));
+    rec("C3.4b", "Restore button stays off until the device name is typed", "NOTE", "restore is disabled in the list; dialog not opened");
+    rec("C3.5", "Restore with the wrong admin password", "NOTE", "restore is disabled in the list; dialog not opened");
+    rec("C3.6", "Restore with the right password", "NOTE", "restore is disabled in the list; dialog not opened");
+    rec("C3.6b", "restore on a virtual device (no board data): blocked in the list", "PASS", "reason: " + reason, await shot(page, "C3.6b"));
+  } else if (await restore.count()) {
     await restore.click(); await page.waitForTimeout(800);
     await step("C3.4", "Restore: confirmation in plain words (what changes, reboot?)", page, async () => { const t = await bodyText(page, "[role=dialog], .ui-modal, .ui-modal-overlay-confirm"); return { ok: /restore|replace|reboot|undo/i.test(t), detail: t.slice(0, 300) }; });
     const dlg = page.locator(".ui-modal, [role=dialog]").filter({ hasText: "Restore this backup" }).first(); const nameIn = dlg.locator("input[type=text]").first(); const pwf = dlg.locator("input[type=password]").first(); const go = dlg.getByRole("button", { name: "Restore and reboot" });
@@ -141,8 +148,10 @@ function totp(secret) { // base32 -> RFC 6238
     else rec("C3.5", "Restore asks for the admin password", "FAIL", "no password field in the restore confirmation", await shot(page, "C3.5"));
   } else rec("C3.4", "Restore button", "FAIL", "no Restore button on the backup list: " + btns.join(" / "), await shot(page, "C3.4"));
   { const dlg2 = page.locator(".ui-modal, [role=dialog]").filter({ hasText: "Restore this backup" }).first(); const al = await alertText(page); const open = await dlg2.isVisible().catch(() => false);
-    rec("C3.6b", "restore on a virtual device (no board data): refused with a plain reason, dialog stays usable", open && /blocked|could not|refus/i.test(al) ? "PASS" : "NOTE", `reason: "${al}"; dialog still open: ${open} (real-device restore is covered by suites D and E)`, await shot(page, "C3.6b"));
-    await page.getByRole("button", { name: /^cancel$/i }).click().catch(() => {}); await page.keyboard.press("Escape"); await page.waitForTimeout(800); }
+    if (open) {
+      rec("C3.6b", "restore on a virtual device (no board data): refused with a plain reason, dialog stays usable", /blocked|could not|refus/i.test(al) ? "PASS" : "NOTE", `reason: "${al}"; dialog still open: ${open} (real-device restore is covered by suites D and E)`, await shot(page, "C3.6b"));
+      await page.getByRole("button", { name: /^cancel$/i }).click().catch(() => {}); await page.keyboard.press("Escape"); await page.waitForTimeout(800);
+    } }
   const dl = page.getByRole("button", { name: /download/i }).first();
   if (await dl.count()) { await dl.click(); await page.waitForTimeout(800); await step("C3.7", "Download: asks for the admin password and says the file holds secrets", page, async () => { const t = await bodyText(page, "[role=dialog], .ui-modal, .ui-modal-overlay-confirm"); return { ok: /password/i.test(t) && /secret|key|sensitive|keep/i.test(t), detail: t.slice(0, 260) }; }); await page.keyboard.press("Escape"); }
   else rec("C3.7", "Download button", "NOT-RUN", "no Download button seen", "");
@@ -165,9 +174,10 @@ function totp(secret) { // base32 -> RFC 6238
   await step("C4.2", "Schedules: automatic checks on, interval kept after reload", page, async () => { await page.reload(); await page.waitForTimeout(1200); await tab("Schedules"); const t = await bodyText(page, "main"); const on = await page.getByRole("switch", { name: "Automatic checks" }).getAttribute("aria-pressed") ?? await page.getByRole("switch", { name: "Automatic checks" }).getAttribute("aria-checked"); return { ok: on === "true", detail: "toggle " + on }; });
   await tab("Notifications"); await page.getByRole("button", { name: "Add destination" }).first().click(); await page.waitForTimeout(700);
   const nt = await bodyText(page, "[role=dialog], .ui-modal, main"); rec("C4.3", "Add destination dialog", "NOTE", nt.slice(nt.indexOf("Add destination"), nt.indexOf("Add destination") + 300), await shot(page, "C4.3"));
-  const kind = page.locator("[role=dialog] select, .ui-modal select").first(); if (await kind.count()) await kind.selectOption({ label: /ntfy/i.test(await kind.innerText()) ? "ntfy" : undefined }).catch(() => {});
-  const url = page.locator("[role=dialog] input[type=text], [role=dialog] input[type=url], .ui-modal input[type=url], .ui-modal input[type=text]").first();
-  if (await url.count()) { await url.fill("http://not a url").catch(() => {}); await page.getByRole("button", { name: /send test|test|save|add/i }).last().click().catch(() => {}); await page.waitForTimeout(2500);
+  const kind = page.locator("[role=dialog] select, .ui-modal select").first(); if (await kind.count()) await kind.selectOption({ value: "ntfy" }).catch(() => {});
+  const name = page.getByLabel("Name"); if (await name.count()) await name.fill("Bad ntfy").catch(() => {});
+  const url = page.getByLabel("Topic address");
+  if (await url.count()) { await url.fill("http://not a url").catch(() => {}); await page.getByRole("button", { name: /Add destination/i }).last().click().catch(() => {}); await page.waitForTimeout(1500);
     await step("C4.4", "bad ntfy URL: plain error, nothing saved", page, async () => { const t = await bodyText(page, "[role=dialog], .ui-modal, main"); return { ok: /invalid|valid|could not|not a|address|url/i.test(t) && !/Traceback|undefined/.test(t), detail: (await alertText(page)) || t.slice(0, 200) }; }); }
   await page.keyboard.press("Escape");
   await tab("Integrations"); await page.locator("input[type=checkbox]").first().check().catch(() => {}); await page.locator("input[placeholder='192.168.1.20']").fill("not a host !!"); await page.waitForTimeout(800); const stDis = await page.getByRole("button", { name: "Send test" }).first().isDisabled();

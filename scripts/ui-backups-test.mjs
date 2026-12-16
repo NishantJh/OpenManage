@@ -36,8 +36,8 @@ try {
   const rows = () => page.locator(".device-backups tbody tr");
   const before = await rows().count();
   await page.getByRole("button", { name: /back up this device/i }).click();
-  await page.locator(".backup-message").waitFor();
-  const outcome = await page.locator(".backup-message").innerText();
+  await page.locator(".ui-toast").waitFor();
+  const outcome = await page.locator(".ui-toast").innerText();
   assert.match(outcome, /Backup stored|has not changed/, outcome);
   assert.ok(await rows().count() >= before, "backup list shrank");
   console.log("PASS: Back up this device reports what happened");

@@ -875,6 +875,10 @@ type wifiClientView struct {
 	Label   string `json:"label"`
 	Name    string `json:"name"` // hostname the router's DHCP server knows, if any
 	MACHint string `json:"mac_hint"`
+	// Type is a guess from the name (phone, tablet, laptop, tv, smart-home, other), never stored.
+	Type string `json:"type"`
+	// Vendor is the maker from the MAC prefix when the curated OUI table knows it.
+	Vendor string `json:"vendor,omitempty"`
 	// MAC is the full address. Administrators only: it is never stored in the shared snapshot and
 	// is filled per request by withClientMACs.
 	MAC            string     `json:"mac,omitempty"`
@@ -950,6 +954,14 @@ func (a *app) loadWifiClients(ctx context.Context) ([]wifiClientView, error) {
 			return nil, err
 		}
 		v.InterfaceLabel = a.wifiLabels.get(v.DeviceID, v.Interface)
+		name := v.Label
+		if name == "" {
+			name = v.Name
+		}
+		v.Type = classifyClientType(name)
+		if len(v.MACHint) >= 8 {
+			v.Vendor = planOUIMaker[strings.ToLower(v.MACHint[:8])]
+		}
 		// A Home Assistant area mapped to a room and the administrator's "Usually in" pin are both
 		// manual choices and win over an automatic match. The pin also applies while connected,
 		// so the dot, the room counts and the stays agree.

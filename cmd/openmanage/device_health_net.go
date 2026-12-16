@@ -652,11 +652,21 @@ func collectHealthNet(ctx context.Context, session triageDevice) netRaw {
 
 // runNetworkCheck opens a session, reads, judges and stores. Used by the poll and the endpoint.
 func (a *app) runNetworkCheck(ctx context.Context, source, deviceID string) (*healthNet, error) {
+	return a.runNetworkCheckWith(ctx, source, deviceID, false)
+}
+
+// runNetworkCheckWith uses a fresh login for a manual check so a changed host key is noticed.
+func (a *app) runNetworkCheckWith(ctx context.Context, source, deviceID string, fresh bool) (*healthNet, error) {
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	if err != nil {
 		return nil, err
 	}
-	session, err := openPooledDeviceSession(ctx, target, netCheckTimeout)
+	var session *deviceSession
+	if fresh {
+		session, err = openDeviceSession(ctx, target, netCheckTimeout)
+	} else {
+		session, err = openPooledDeviceSession(ctx, target, netCheckTimeout)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -690,7 +700,7 @@ func (a *app) runDeviceNetworkCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), netCheckTimeout)
 	defer cancel()
-	h, err := a.runNetworkCheck(ctx, ingestSourceManual, id)
+	h, err := a.runNetworkCheckWith(ctx, ingestSourceManual, id, true)
 	var dialErr *sshDialError
 	switch {
 	case err == nil:

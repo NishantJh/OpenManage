@@ -503,6 +503,10 @@ export type WifiClient = {
   label: string;
   name: string;
   mac_hint: string;
+  /** Guessed device type from the name: phone, tablet, laptop, tv, smart-home or other. */
+  type?: string;
+  /** Maker from the MAC prefix when the curated OUI table knows it. */
+  vendor?: string;
   /** Full MAC, admins only. Show with `mac ?? mac_hint`; keep mac_hint as the join key. */
   mac?: string;
   hidden: boolean;

@@ -1,4 +1,14 @@
-import { Button, Callout, Checkbox, Field, Select, StatusPill, TextInput, shortTime } from "./ui";
+import {
+  Button,
+  Callout,
+  Checkbox,
+  Disclosure,
+  Field,
+  Select,
+  StatusPill,
+  TextInput,
+  shortTime,
+} from "./ui";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { RefreshCw, SlidersHorizontal } from "lucide-react";
@@ -152,15 +162,15 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
           </StatusPill>
         </div>
       </header>
-      <details
+      <Disclosure
         key={s ? "loaded" : "loading"}
-        className="ha-guide"
+        title="How to connect Home Assistant (3 steps)"
+        plain
         open={s ? (guideOpen ?? false) : false}
-        onToggle={(e) => {
-          if (s) setGuideOpen(e.currentTarget.open);
+        onToggle={(open) => {
+          if (s) setGuideOpen(open);
         }}
       >
-        <summary>How to connect Home Assistant (3 steps)</summary>
         <ol>
           <li>
             In Home Assistant, click your profile picture, then <b>Security</b>, then{" "}
@@ -187,7 +197,7 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
           </a>
           .
         </small>
-      </details>
+      </Disclosure>
       <div className="table-meta">
         <span>
           Read-only: OpenManage reads your Home Assistant areas and devices and never writes to it.
@@ -247,8 +257,7 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
           network.
         </Callout>
       )}
-      <details>
-        <summary>Private CA certificate for room hints (optional)</summary>
+      <Disclosure title="Private CA certificate for room hints (optional)" plain>
         <Field label="Home Assistant CA certificate">
           <textarea
             className="ui-input ui-textarea"
@@ -264,7 +273,7 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
           For an https address whose certificate comes from your own authority. Certificates are
           always checked.
         </small>
-      </details>
+      </Disclosure>
       <div className="row-actions">
         <Button variant="secondary" type="submit" disabled={busy !== ""}>
           Save

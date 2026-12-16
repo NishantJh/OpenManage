@@ -5,7 +5,16 @@ import { Users } from "lucide-react";
 import type { Device, Role, WifiClient } from "../types";
 import KickClientButton from "./KickClientButton";
 import { useNetworkState } from "../networkState";
-import { Button, Callout, Card, DataTable, EmptyState, StatusPill, timeAgo } from "./ui";
+import {
+  Button,
+  Callout,
+  Card,
+  ClientTypeIcon,
+  DataTable,
+  EmptyState,
+  StatusPill,
+  timeAgo,
+} from "./ui";
 import WhyDrawer from "./clients/WhyDrawer";
 import { navigate } from "../nav";
 
@@ -72,10 +81,16 @@ export default function WifiClients({
             label: "Client",
             className: "ui-table-name",
             render: (c) => (
-              <div>
-                <b>{c.label || c.name || "Unnamed device"}</b>
-                <small className="muted mono">{c.mac ?? c.mac_hint}</small>
-                {c.label && <UserFactLine kind="client" id={c.id} />}
+              <div className="client-cell">
+                <ClientTypeIcon type={c.type} />
+                <div>
+                  <b>{c.label || c.name || "Unnamed device"}</b>
+                  <small className="muted mono">
+                    {c.mac ?? c.mac_hint}
+                    {c.vendor && <span className="client-vendor"> · {c.vendor}</span>}
+                  </small>
+                  {c.label && <UserFactLine kind="client" id={c.id} />}
+                </div>
               </div>
             ),
           },
@@ -129,6 +144,8 @@ export default function WifiClients({
         <WhyDrawer
           clientId={why.id}
           label={why.label || why.name || "Device"}
+          type={why.type}
+          vendor={why.vendor}
           simple={simple}
           onClose={() => setWhy(null)}
         />

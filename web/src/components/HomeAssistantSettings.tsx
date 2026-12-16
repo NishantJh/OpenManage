@@ -1,4 +1,13 @@
-import { Button, Callout, Checkbox, Field, StatusPill, TextInput, shortTime } from "./ui";
+import {
+  Button,
+  Callout,
+  Checkbox,
+  Disclosure,
+  Field,
+  StatusPill,
+  TextInput,
+  shortTime,
+} from "./ui";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Plug, Send } from "lucide-react";
@@ -145,15 +154,15 @@ export default function HomeAssistantSettings({ onChanged }: { onChanged: () => 
           </StatusPill>
         </div>
       </header>
-      <details
+      <Disclosure
         key={s ? "loaded" : "loading"}
-        className="ha-guide"
+        title="How to set up MQTT in Home Assistant (5 steps)"
+        plain
         open={s ? (guideOpen ?? false) : false}
-        onToggle={(e) => {
-          if (s) setGuideOpen(e.currentTarget.open);
+        onToggle={(open) => {
+          if (s) setGuideOpen(open);
         }}
       >
-        <summary>How to set up MQTT in Home Assistant (5 steps)</summary>
         <ol>
           <li>
             In Home Assistant, open <b>Settings → Apps</b> (Add-ons on older versions){" "}
@@ -189,7 +198,7 @@ export default function HomeAssistantSettings({ onChanged }: { onChanged: () => 
           <code>homeassistant.local</code> only if your network resolves it, as the app container
           cannot; an external broker needs that broker's own username and password.
         </small>
-      </details>
+      </Disclosure>
       <div className="table-meta">
         <span>
           Sends only a count per room. The one network target is the broker you enter here. Needs
@@ -274,8 +283,7 @@ export default function HomeAssistantSettings({ onChanged }: { onChanged: () => 
           trusted network.
         </Callout>
       )}
-      <details>
-        <summary>Private CA certificate (optional)</summary>
+      <Disclosure title="Private CA certificate (optional)" plain>
         <Field label="CA certificate">
           <textarea
             className="ui-input ui-textarea"
@@ -291,7 +299,7 @@ export default function HomeAssistantSettings({ onChanged }: { onChanged: () => 
           For a broker whose certificate comes from your own authority. Certificates are always
           checked; there is no option to skip that.
         </small>
-      </details>
+      </Disclosure>
       <div className="row-actions">
         <Button variant="secondary" type="submit" disabled={busy !== ""}>
           Save
@@ -304,6 +312,7 @@ export default function HomeAssistantSettings({ onChanged }: { onChanged: () => 
         >
           <Send size={14} /> Send test
         </Button>
+        {!s?.host && <small className="muted">Save a broker host before sending a test.</small>}
       </div>
       <p className="field-help">
         Turning this off, or changing the broker or topic prefix, clears the retained room topics it

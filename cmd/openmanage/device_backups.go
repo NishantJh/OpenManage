@@ -118,6 +118,8 @@ type deviceBackup struct {
 
 const cannotRestoreNoEd25519 = "This backup has no Ed25519 SSH host key (the device may use RSA or ECDSA only), so OpenManage cannot restore it. It can still be downloaded."
 
+const cannotRestoreNoBoard = "This backup does not include the device's board details, so OpenManage cannot confirm it belongs to this device. Restore is blocked. It can still be downloaded."
+
 const deviceBackupColumns = `id::text, device_id::text, captured_at, last_verified_at, scheduled, pinned, size_bytes, file_count,
 	board_name, target, release, hardware_id, hostkey_fingerprint`
 
@@ -128,6 +130,8 @@ func scanDeviceBackup(row pgx.Row, b *deviceBackup) error {
 	}
 	if b.HostKeyFingerprint == "" {
 		b.CannotRestore = cannotRestoreNoEd25519
+	} else if b.BoardName == "" {
+		b.CannotRestore = cannotRestoreNoBoard
 	}
 	return nil
 }

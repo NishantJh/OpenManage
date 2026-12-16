@@ -41,7 +41,7 @@ const section = async (page, name) => { await page.getByRole("tab", { name: "Set
   }
   await openDevice(page, "Büro");
   await page.getByRole("button", { name: "Back up now" }).first().click(); await page.waitForTimeout(8000);
-  await step("D8.1", "Back up now: a stored backup appears with a plain message", page, async () => ({ ok: /Backup stored/.test(await bodyText(page, "main")) }));
+  await step("D8.1", "Back up now: a stored backup appears with a plain message", page, async () => ({ ok: /Backup stored/.test(await bodyText(page, "body")) }));
   await page.getByRole("tab", { name: "Backups" }).click(); await page.waitForTimeout(2000);
   await page.getByRole("button", { name: /^Restore/ }).first().click(); await page.waitForTimeout(1500);
   await step("D8.2", "Restore needs the typed device name and the admin password, and says what happens (C1)", page, async () => { const t = await otext(page); return { ok: /Type .* to confirm/.test(t) && /Your password/.test(t), detail: t.slice(0, 200) }; });

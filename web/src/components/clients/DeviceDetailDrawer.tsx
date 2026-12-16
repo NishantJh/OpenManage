@@ -8,6 +8,7 @@ import {
   BottomSheet,
   Button,
   Callout,
+  ClientTypeIcon,
   Disclosure,
   Drawer,
   EmptyState,
@@ -75,13 +76,22 @@ function VerdictRow({ verdict }: { verdict: DiagVerdict }) {
   );
 }
 
-function DiagnosisPanel({ d, onClose }: { d: ClientDiagnosis; onClose: () => void }) {
+function DiagnosisPanel({
+  d,
+  vendor,
+  onClose,
+}: {
+  d: ClientDiagnosis;
+  vendor?: string;
+  onClose: () => void;
+}) {
   const next = d.next;
   // Key/value facts: two columns on desktop, stacked on phone (ui-dl), so no column wraps
   // into three lines and nothing scrolls sideways at 390 px.
   const facts: [string, string][] = [
     ["Access point", d.device_name || "Unknown"],
     ["Room", d.room_name || "Unknown"],
+    ...(vendor ? ([["Maker", vendor]] as [string, string][]) : []),
     ["Signal", d.signal_dbm === undefined ? "Unknown" : `${d.signal_dbm} dBm`],
     ["Connected since", d.connected_since ? fullTime(d.connected_since) : "Unknown"],
     ["Roams", `${d.roams_24h} in 24 h · ${d.roams_7d} in 7 d`],
@@ -253,6 +263,8 @@ function SignalTab({ clientId, simple }: { clientId: string; simple: boolean }) 
 export default function DeviceDetailDrawer({
   clientId,
   label,
+  type,
+  vendor,
   simple = false,
   isAdmin = false,
   initialTab = "signal",
@@ -260,6 +272,8 @@ export default function DeviceDetailDrawer({
 }: {
   clientId: string;
   label: string;
+  type?: string;
+  vendor?: string;
   simple?: boolean;
   isAdmin?: boolean;
   initialTab?: DetailTab;
@@ -311,21 +325,29 @@ export default function DeviceDetailDrawer({
                 </div>
               </Callout>
             ))}
-          {state.phase === "ready" && <DiagnosisPanel d={state.data} onClose={onClose} />}
+          {state.phase === "ready" && (
+            <DiagnosisPanel d={state.data} vendor={vendor} onClose={onClose} />
+          )}
         </>
       )}
     </div>
   );
 
+  const title = (
+    <span className="client-drawer-title">
+      <ClientTypeIcon type={type} />
+      <span>{label || "Device"}</span>
+    </span>
+  );
   if (phone) {
     return (
-      <BottomSheet title={label || "Device"} onClose={onClose}>
+      <BottomSheet title={title} onClose={onClose}>
         {body}
       </BottomSheet>
     );
   }
   return (
-    <Drawer title={label || "Device"} onClose={onClose}>
+    <Drawer title={title} onClose={onClose}>
       {body}
     </Drawer>
   );

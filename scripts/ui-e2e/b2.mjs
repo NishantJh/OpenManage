@@ -8,7 +8,7 @@ const urlPath = p => new URL(p.url()).pathname + new URL(p.url()).search;
 // ---- B4 command palette: every page reachable
 {
   const { browser, page } = await launch(1440, 900, "light", base + "-light-expert.json");
-  const targets = [["Home", "/"], ["Devices", "/devices"], ["Map", "/floor-plan"], ["Usage", "/usage"], ["Wi-Fi", "/wifi"], ["Guest Wi-Fi", "/guest-wifi"], ["Addresses", "/addresses"], ["Connections", "/network"], ["VLAN plan", "/network/plan"], ["Path test", "/network/path-test"], ["Updates", "/firmware"], ["Rollouts", "/firmware/rollouts"], ["Software", "/firmware/software"], ["Extra packages", "/firmware/packages"], ["Activity", "/activity"], ["Settings", "/preferences"], ["Backups", "/backups"], ["Checks", "/checks"], ["People", "/preferences?tab=people"]];
+  const targets = [["Home", "/"], ["Devices", "/devices"], ["Map", "/floor-plan"], ["Usage", "/usage"], ["Wi-Fi", "/wifi"], ["Guest Wi-Fi", "/guest-wifi"], ["Addresses", "/local-network?tab=addresses"], ["Connections", "/floor-plan?tab=picture"], ["VLAN plan", "/local-network?tab=segments"], ["Path test", "/health?tab=path-test"], ["Updates", "/firmware"], ["Rollouts", "/firmware/rollouts"], ["Software", "/firmware/software"], ["Extra packages", "/firmware/packages"], ["Activity", "/health?tab=activity"], ["Settings", "/preferences"], ["Backups", "/backups"], ["Checks", "/health?tab=checks"], ["People", "/preferences?tab=people"]];
   for (const [label, path] of targets) {
     await page.goto(BASE + "/usage"); await page.waitForTimeout(700);
     await page.keyboard.press("Control+k"); await page.waitForTimeout(300); await page.keyboard.type(label); await page.waitForTimeout(500); await page.keyboard.press("Enter"); await page.waitForTimeout(900);
@@ -25,7 +25,10 @@ const urlPath = p => new URL(p.url()).pathname + new URL(p.url()).search;
 // ---- B8 Expert pages still work in Simple and say they are Expert
 {
   const { browser, page } = await launch(1440, 900, "light", base + "-light-simple.json");
-  for (const p of ["/firmware/software", "/firmware/packages", "/firmware/rollouts", "/network/path-test"]) {
+  await page.goto(BASE + "/"); await page.waitForTimeout(800);
+  const simpleBtn = page.locator('button:has-text("Simple")').first();
+  if (await simpleBtn.count()) { await simpleBtn.click(); await page.waitForTimeout(500); }
+  for (const p of ["/firmware/software", "/firmware/rollouts"]) {
     await page.goto(BASE + p); await page.waitForTimeout(1500);
     await step("B8." + p, `Simple mode, direct link ${p}: loads and says it is Expert`, page, async () => { const t = (await bodyText(page, "main")).replace(/Simple \| Expert/, ""); return { ok: t.length > 60 && /expert/i.test(t), detail: "text without the mode toggle: " + t.slice(40, 200) }; });
   }

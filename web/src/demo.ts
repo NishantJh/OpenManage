@@ -552,6 +552,26 @@ const clients = [
   name: label,
   mac_hint: "…:" + String(id).padStart(2, "0") + ":ab",
   mac: "a4:83:e7:12:" + String(id).padStart(2, "0") + ":ab",
+  type:
+    id === "c1"
+      ? "phone"
+      : id === "c2"
+        ? "laptop"
+        : id === "c3"
+          ? "tv"
+          : id === "c4"
+            ? "tablet"
+            : "smart-home",
+  vendor:
+    id === "c1"
+      ? "Google"
+      : id === "c2"
+        ? "Apple"
+        : id === "c3"
+          ? "Samsung"
+          : id === "c4"
+            ? "Apple"
+            : "Google",
   hidden: false,
   device_id: dev,
   interface: "phy0-ap0",

@@ -23,6 +23,8 @@ Back up each device, and change its settings safely. Every change gets a preview
 
 To restore a backup, open the backup and press **Restore this backup**. The restore asks you to read what happens, then type the device name. The button stays off until the name matches. The restore also asks for your administrator password. Before it replaces anything, OpenManage saves the current configuration as a new backup, so you can undo the restore. After the restart it checks Wi-Fi, DHCP and the internet, and tells you if something is not working.
 
+A backup that OpenManage can never restore (for example, one without the device's board details or without an Ed25519 SSH host key) is marked **CANNOT RESTORE** in the list. Its restore action is off and names the reason. If a restore is refused after the dialog opens, the reason appears next to the disabled **Restore and reboot** button. Success messages for backup, delete and restore appear as a short toast, so the list does not jump. On a phone, the row actions sit in an **Actions** menu. A backup that matches the device right now says **Matches device now**; older ones say when they last matched.
+
 ## Safety and limits
 
 - Backups are encrypted and stored in the database. A download asks for your password and warns that the file holds secrets.

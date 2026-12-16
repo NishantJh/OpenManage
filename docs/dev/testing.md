@@ -1,6 +1,6 @@
 # Testing
 
-How OpenManage is tested by hand, through the browser, on virtual and lab devices. Status below is as of 2026-12-08. Go and frontend test commands are in [development](development.md).
+How OpenManage is tested by hand, through the browser, on virtual and lab devices. Status below is as of 2026-12-16. Go and frontend test commands are in [development](development.md).
 
 ## 1 Rules
 
@@ -31,7 +31,7 @@ How OpenManage is tested by hand, through the browser, on virtual and lab device
 
 ## 2 Fresh-install checklist
 
-Last run: suite A rerun, 2026-12-06.
+Last run: suite A rerun, 2026-12-16.
 
 | # | Step | Status |
 |---|---|---|
@@ -91,15 +91,15 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 | A-F6 | Add device, Wi-Fi step | No-internet message lacks "no internet" and a Retry | Minor |
 | A-N1 | Add device, recovery key | Reload loses the key | Polish |
 | A-R1 | Sidebar, Devices | Badge says 8 need you; Devices page says 0 | Minor |
-| B-F1 | Device settings | Raw UCI path under each label | Minor |
+| B-F1 | Device settings | Raw UCI path under each label | Minor (Expert only by design; Simple hides it; harness fixed) |
 | B-F2 | Updates > Rollouts | Each visit gets 409; lowercase text, no link | Minor |
-| B-F4 | Command palette | Focus lost on Esc | Polish |
+| B-F4 | Command palette | Focus lost on Esc | Fixed 2026-12-16 (focus returns to the app landmark) |
 | B-F5 | Map | Canvas stays white in dark mode | Polish |
 | C-F1 | People | Disable acts with no confirmation | Minor |
 | C-F2 | People | Username rules shown only in a browser tooltip | Minor |
 | C-F3 | Appearance | Radio names repeat the group label | Minor |
-| C-F4 | Integrations | Send test disabled with no reason | Minor |
-| C-F5 | Backups, restore | Blocked on a device with no board data; technical wording | Polish |
+| C-F4 | Integrations | Send test disabled with no reason | Fixed 2026-12-16 (hint names the missing broker host) |
+| C-F5 | Backups, restore | Blocked on a device with no board data; technical wording | Fixed 2026-12-16 (list marks CANNOT RESTORE; plain reason; button disabled) |
 | C-F6 | Sign-in | Reused two-step code message | Polish |
 | D-1 | Addresses | "This device runs DHCP" unticked for a router; no page control to fix it (label still in code) | Major |
 | D-2 | Device settings, SQM | Fields show "Not on this device" after apply. Named-section fix in code; not re-run | Major |
@@ -120,6 +120,8 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 | F-1 | Connections | "Unreadable" until Refresh after add. Fixed (`putNetworkLink` runs bounded live port read for unread enrolled devices; `readDeviceNow` also reads ports); lab UI re-run passed 2026-12-13 | Minor (fixed) |
 | LB5 | Device refresh | Installed packages read during Refresh (`refreshPackagesOperation` with `apk info -v` / `opkg list-installed` fallback into `device / package`). Lab UI re-run passed 2026-12-13 (310 router + 175 AP packages) | Fixed |
 | LB6, LB7 | Speed test kept; nft counters | Not verified in code | Unverified |
+
+Virtual lab run 2026-12-16 (merged main `03276879`): suite A 1 harness failure fixed (A6.3), suite B 0 fail of 177, suite B2 0 fail of 78, suite C 0 fail of 46. Product fixes: manual health and network checks use a fresh SSH login; command palette focus fallback; Home Assistant Send test hint; restore blocked wording and list flag; plain setup disclosures; backup row menu on phones; client type icons and maker labels.
 
 ## 6 Open handoff items
 

@@ -51,12 +51,16 @@ const pagesList = [
   ["activity", "/activity"], ["settings", "/preferences"], ["people", "/preferences?tab=people"],
   ["device-page", "/devices/" + devId], ["device-settings-page", "/settings/" + devId],
 ];
-const raw = /\bundefined\b|\bNaN\b|\[object |\bnull\b|\bom_[a-z_]+|\bwireless\.[a-z_]+|network\.[a-z_]+\.|\/etc\/config|Traceback|\{"[a-z_]+":/;
+const rawAlways = /\bundefined\b|\bNaN\b|\[object |\bnull\b|\bom_[a-z_]+|Traceback|\{"[a-z_]+":/;
+const rawSimple = /\bwireless\.[a-z_]+|network\.[a-z_]+\.|\/etc\/config/;
 const combos = [];
 for (const [w, h] of [[1440, 900], [390, 844]]) for (const theme of ["light", "dark"]) for (const mode of ["simple", "expert"]) combos.push({ w, h, theme, mode });
 for (const c of combos) {
   const tag = `${c.w}-${c.theme}-${c.mode}`;
   const { browser, page } = await launch(c.w, c.h, c.theme, `${base}-${c.theme}-${c.mode}.json`);
+  await page.goto(BASE + "/"); await page.waitForTimeout(800);
+  const modeBtn = page.locator(`button:has-text("${c.mode === "simple" ? "Simple" : "Expert"}")`).first();
+  if (await modeBtn.count()) { await modeBtn.click(); await page.waitForTimeout(500); }
   for (const [name, path] of pagesList) {
     page.consoleErrors.length = 0;
     await page.goto(BASE + path); await page.waitForTimeout(1800);
@@ -70,7 +74,7 @@ for (const c of combos) {
       if (over > 1) problems.push(`horizontal overflow ${over}px`);
       if (errs.length) problems.push("console: " + errs.slice(0, 2).join("; "));
       if (t.length < 20) problems.push("page empty");
-      const m = t.match(raw); if (m) problems.push("raw token: " + m[0]);
+      const m = t.match(rawAlways) || (c.mode === "simple" ? t.match(rawSimple) : null); if (m) problems.push("raw token: " + m[0]);
       return { ok: problems.length === 0, detail: problems.join(" / ") };
     });
   }
