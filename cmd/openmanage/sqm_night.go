@@ -369,12 +369,13 @@ func runSQMNightWith(ctx context.Context, ops sqmNightOps, priorDown, priorUp in
 	if err != nil || !on || down != win.DownKbps || up != win.UpKbps {
 		return fail("The device did not keep the new rate.")
 	}
-	if !within(priorDown, win.DownKbps, 0.02) {
+	same := within(priorDown, win.DownKbps, 0.02) && within(priorUp, win.UpKbps, 0.02)
+	if !same {
 		if note := recheckApplied(ctx, ops, win); note != "" {
 			return fail(note)
 		}
 	}
-	if within(priorDown, win.DownKbps, 0.02) {
+	if same {
 		out.Status, out.Note = sqmNightUnchanged, "Your rate was already about the best. "+why
 		return out
 	}
