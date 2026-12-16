@@ -20,18 +20,22 @@ export async function readDevicesNow(deviceId?: string): Promise<boolean> {
   }
 }
 
-// The newest stored read, in plain words: "Updated 2 min ago, from a Refresh."
+// The newest stored read, in plain words: "Updated 2 min ago, from a refresh."
 const SOURCE_WORDS: Record<string, string> = {
   poll: "the regular check",
   scheduled: "a scheduled snapshot",
   manual: "a snapshot you took",
   backup: "a backup",
-  refresh: "a Refresh",
+  refresh: "a refresh",
   apply: "a change you made",
   restore: "a restore",
   flash: "a firmware update",
   outside_change: "a change made outside OpenManage",
 };
+
+export function sourceWords(source: string | undefined): string {
+  return SOURCE_WORDS[source ?? ""] ?? "";
+}
 
 export function freshnessText(
   readAt: string | null | undefined,

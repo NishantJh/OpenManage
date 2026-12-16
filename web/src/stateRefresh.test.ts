@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { coalescedRunner, freshnessText, userFactText, versionMoved } from "./stateRefresh";
+import {
+  coalescedRunner,
+  freshnessText,
+  sourceWords,
+  userFactText,
+  versionMoved,
+} from "./stateRefresh";
 
 const now = Date.parse("2026-11-15T12:00:00Z");
 
@@ -10,7 +16,7 @@ describe("freshnessText", () => {
   });
   it("names the age and the source in plain words", () => {
     expect(freshnessText("2026-11-15T11:58:00Z", "refresh", now)).toBe(
-      "Updated 2 min ago, from a Refresh.",
+      "Updated 2 min ago, from a refresh.",
     );
     expect(freshnessText("2026-11-15T11:59:50Z", "scheduled", now)).toBe(
       "Updated just now, from a scheduled snapshot.",
@@ -24,6 +30,11 @@ describe("freshnessText", () => {
   });
   it("drops an unknown source instead of showing a code", () => {
     expect(freshnessText("2026-11-15T11:58:00Z", "mystery", now)).toBe("Updated 2 min ago.");
+  });
+  it("maps a read source to plain words for settings", () => {
+    expect(sourceWords("poll")).toBe("the regular check");
+    expect(sourceWords("refresh")).toBe("a refresh");
+    expect(sourceWords("mystery")).toBe("");
   });
 });
 

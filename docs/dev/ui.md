@@ -194,6 +194,7 @@ In `web/src/components/ui/`, styles in `parts.css`. Typed props, tokens only, fo
 ## Page rhythm (launch polish, 2026-12-02)
 
 - One page gap: `--page-gap` 20 px (16 px on phones), applied by the page container (`.ui-page-stack`). Children add no margins.
+- Task hub tabs: the page header and tab row already name the hub and tab, so the tab header keeps only the one-line purpose. An Expert-only tab reached by a direct link in Simple shows its title.
 - Cards, not bare sections. One card style. No card nested more than two deep.
 - One chevron chip on dropdowns and disclosures; it turns when open. New code uses `Disclosure`, not raw `details`.
 - Phone: card header action top right; tab rows scroll sideways; link actions are primary-coloured.

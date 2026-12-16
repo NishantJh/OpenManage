@@ -110,13 +110,14 @@ export default function HealthHub({
   ];
 
   const meta = HEALTH_TAB_META[tab];
+  const tabVisible = items.some((i) => i.key === tab);
 
   return (
     <div className="ui-page-stack">
       <div className="page-tabs">
         <Tabs label="Health and logs views" value={tab} onChange={setTab} items={items} />
       </div>
-      <HubTabHeader hub="Health & logs" title={meta.title} purpose={meta.purpose} />
+      <HubTabHeader title={meta.title} purpose={meta.purpose} showTitle={!tabVisible} />
       {tab === "checks" && monitorError && (
         <Callout tone="error" icon={<AlertTriangle size={15} />}>
           <span>{monitorError}</span>
@@ -202,13 +203,13 @@ export default function HealthHub({
       {tab === "diagnostics" &&
         (diagDevice ? (
           <div className="ui-page-stack">
-            <Card
-              icon={<Wrench size={16} />}
-              tone="slate"
-              title="Diagnostics"
-              subtitle="Run ping, traceroute, name lookup or blink the device LED."
-            >
-              {enrolled.length > 1 && (
+            {enrolled.length > 1 && (
+              <Card
+                icon={<Wrench size={16} />}
+                tone="slate"
+                title="Device"
+                subtitle="Pick the device to run diagnostics on."
+              >
                 <Select
                   label="Device"
                   value={diagDevice.id}
@@ -218,8 +219,8 @@ export default function HealthHub({
                     label: `${d.name} · ${d.address}`,
                   }))}
                 />
-              )}
-            </Card>
+              </Card>
+            )}
             <ToolsTab key={diagDevice.id} deviceId={diagDevice.id} />
           </div>
         ) : (

@@ -11,7 +11,7 @@ import { HubTabHeader, LuciFold } from "./HubTabChrome";
 const INTERNET_TAB_META: Record<InternetTab, { title: string; purpose: string; luci: string }> = {
   connection: {
     title: "Connection",
-    purpose: "How your router connects to your internet provider.",
+    purpose: "Your WAN interface, login and address.",
     luci: "Network → Interfaces → WAN / WAN6",
   },
   "dual-wan": {
@@ -94,13 +94,14 @@ export default function InternetHub({
   ];
 
   const meta = INTERNET_TAB_META[tab];
+  const tabVisible = items.some((i) => i.key === tab);
 
   return (
     <div className="ui-page-stack">
       <div className="page-tabs">
         <Tabs label="Internet views" value={tab} onChange={setTab} items={items} />
       </div>
-      <HubTabHeader hub="Internet" title={meta.title} purpose={meta.purpose} />
+      <HubTabHeader title={meta.title} purpose={meta.purpose} showTitle={!tabVisible} />
       <RouterHubShell
         hubName="Internet"
         apOnlyNote="Your main router is not managed by OpenManage. Internet settings stay read-only in access-point-only mode."

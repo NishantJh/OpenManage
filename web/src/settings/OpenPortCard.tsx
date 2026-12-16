@@ -116,7 +116,7 @@ export default function OpenPortCard({
   return (
     <Card
       title="Open a port"
-      subtitle="Let something on the internet reach a device on your network."
+      subtitle="Choose the device, port and protocol. OpenManage previews the change before applying it."
     >
       <FieldRow
         label="What is it for?"

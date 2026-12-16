@@ -776,6 +776,11 @@ select.ui-select {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: var(--grid-gap);
 }
+.ui-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--grid-gap);
+}
 .ui-card-body > .ui-stack,
 .ui-card-body > .ui-grid,
 .ui-card-body > .ui-cluster {
@@ -1402,7 +1407,7 @@ details[open] > summary .ui-chev {
 .settings-grid {
   display: grid;
   gap: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
 }
 .settings-stack {
   display: grid;
@@ -4193,17 +4198,10 @@ details.table-card > .ui-table-wrap {
 
 .hub-tab-head {
   display: grid;
-  gap: 2px;
-}
-.hub-tab-eyebrow {
-  font-size: var(--fs-label);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
+  gap: var(--space-1);
 }
 .hub-tab-title {
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text);
 }

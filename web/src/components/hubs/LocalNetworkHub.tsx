@@ -89,7 +89,7 @@ export default function LocalNetworkHub({
           ]}
         />
       </div>
-      <HubTabHeader hub="Local network" title={meta.title} purpose={meta.purpose} />
+      <HubTabHeader title={meta.title} purpose={meta.purpose} />
       <Suspense fallback={fallback}>
         {tab === "addresses" && (
           <Ipam role={role} simple={simple} onAddRouter={onAddRouter} embedded />

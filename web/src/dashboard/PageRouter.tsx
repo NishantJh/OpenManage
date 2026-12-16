@@ -200,13 +200,30 @@ export default function PageRouter({
       </Button>
     </Callout>
   ) : null;
+  const heading =
+    page === "appSettings" && simple
+      ? ["Settings", "Notifications, appearance and people for the whole app."]
+      : page === "wifi" && simple
+        ? ["Wi-Fi & mesh", "Your Wi-Fi networks, who is connected and roaming."]
+        : page === "internet" && simple
+          ? ["Internet", "Your WAN connection and smart queue."]
+          : page === "security" && simple
+            ? [
+                "Security",
+                "Port forwarding, firewall and blocked clients. Changes go through review and Undo.",
+              ]
+            : headings[page];
+  const coachText =
+    page === "appSettings" && simple
+      ? "Notifications, appearance and people live here."
+      : coach[page];
   return (
     <section className="content" id="main-content" tabIndex={-1}>
       {!deviceRoute && page !== "home" && (
         <PageHeader
           icon={sectionIcons[sectionOf(page).key]}
-          title={headings[page][0]}
-          subtitle={headings[page][1]}
+          title={heading[0]}
+          subtitle={heading[1]}
           tone={sectionTones[sectionOf(page).key]}
           actions={
             page === "devices" ? (
@@ -287,6 +304,7 @@ export default function PageRouter({
             settings={savedSettings}
             onSaved={onSettingsSaved}
             onChanged={onChanged}
+            onSimpleChange={onSimpleChange}
           />
         )}
         {page === "wifi" && (
@@ -400,8 +418,8 @@ export default function PageRouter({
           <SettingsLink tab="schedules">The backup and snapshot schedules</SettingsLink>
         )}
       </Suspense>
-      {coach[page] && (
-        <CoachMark page={page} text={coach[page]} enabled={simple && devices.length > 0} />
+      {coachText && (
+        <CoachMark page={page} text={coachText} enabled={simple && devices.length > 0} />
       )}
       <footer>
         OpenManage{" "}
