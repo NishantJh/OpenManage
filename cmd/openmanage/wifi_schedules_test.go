@@ -47,6 +47,9 @@ func TestWifiScheduleValidationAndCrontab(t *testing.T) {
 	if strings.Contains(block, "rm -rf") || !strings.Contains(block, "/sbin/uci set wireless.wifinet1.disabled=0") || !strings.Contains(block, "/sbin/uci set wireless.wifinet1.disabled=1") {
 		t.Fatalf("unexpected crontab block: %s", block)
 	}
+	if !strings.Contains(block, "/var/run/rpcd/snapshot-files") || strings.Contains(block, "%") {
+		t.Fatalf("cron toggle must wait on pending rpcd rollback and hold no percent sign: %s", block)
+	}
 	if !strings.Contains(block, ": ompause_"+slug) || !strings.Contains(block, "grep -v 'ompause_"+slug+"'") {
 		t.Fatalf("expected self-removing pause line in crontab block: %s", block)
 	}
