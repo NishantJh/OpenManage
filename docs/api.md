@@ -321,6 +321,7 @@ Backups are `sysupgrade -b` archives. They are encrypted and bound to the device
 - `GET /api/devices/{id}/backups`: lists backups.
 - `DELETE /api/devices/{id}/backups/{backup}`: deletes one backup.
 - `POST /api/devices/{id}/backups/{backup}/download`: returns the decrypted archive. Requires the admin's password, sent in the body so it never appears in a URL. Admin.
+- `GET /api/devices/{id}/backups/{backup}/restore-preview`: read-only; returns the archived LAN address and proto, the managed address and `address_differs`, so the restore dialog can warn first. Same roles as restore.
 - `POST /api/devices/{id}/backups/{backup}/restore`: restores an archive to the same device and board. Requires the password and the typed device name. The device reboots in the background. Admin.
 - `GET /api/devices/{id}/restores`: restore history.
 

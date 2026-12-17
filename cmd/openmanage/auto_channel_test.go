@@ -670,3 +670,16 @@ func TestACSurveyOperationIsPassive(t *testing.T) {
 		t.Fatal("unsafe interface name accepted")
 	}
 }
+
+func TestApplyRadarRepeat(t *testing.T) {
+	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	radios := []autochannel.Radio{{DeviceID: "d1"}, {DeviceID: "d2"}}
+	applyRadarRepeat(radios, []acRadarEvent{
+		{DeviceID: "d1", Channel: 100, Count: 3, LastSeen: now.Add(-48 * time.Hour).Format(time.RFC3339)},
+		{DeviceID: "d1", Channel: 104, Count: 1, LastSeen: now.Format(time.RFC3339)},
+		{DeviceID: "d1", Channel: 108, Count: 5, LastSeen: now.Add(-30 * 24 * time.Hour).Format(time.RFC3339)},
+	}, now)
+	if !radios[0].RadarRepeat[100] || radios[0].RadarRepeat[104] || radios[0].RadarRepeat[108] || radios[1].RadarRepeat != nil {
+		t.Fatalf("got %v %v", radios[0].RadarRepeat, radios[1].RadarRepeat)
+	}
+}

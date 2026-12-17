@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { RotateCcw } from "lucide-react";
 import { apiFetch } from "../api";
@@ -29,6 +29,22 @@ export default function RestoreModal({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [blocked, setBlocked] = useState(Boolean(backup.cannot_restore));
+  const [lanNew, setLanNew] = useState("");
+  useEffect(() => {
+    const ac = new AbortController();
+    apiFetch(
+      "/api/devices/" + device.id + "/backups/" + backup.id + "/restore-preview",
+      "GET",
+      undefined,
+      { signal: ac.signal },
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.address_differs) setLanNew(String(d.lan_address));
+      })
+      .catch(() => {});
+    return () => ac.abort();
+  }, [device.id, backup.id]);
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -116,6 +132,12 @@ export default function RestoreModal({
           <li>OpenManage refuses a backup that would lock it out of the device.</li>
         </ul>
       </div>
+      {lanNew && (
+        <Callout tone="warn" title="The address changes">
+          This backup sets the device to {lanNew}, not {device.address}. After the restore the
+          device comes back at {lanNew}, and OpenManage may lose it until you update the address.
+        </Callout>
+      )}
       {needRelease && (
         <div className="warning backup-warning">
           {releaseMsg ||
