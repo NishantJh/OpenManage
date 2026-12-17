@@ -91,14 +91,45 @@ trap 'stop; rm -rf "$D"' EXIT HUP INT TERM
 now() { read u _ < /proc/uptime; echo "${u%.*}${u#*.}"; }
 cpu() { read _ a b c d e f g h _ < /proc/stat; echo "$((a+b+c+d+e+f+g+h)) $((d+e))"; }
 avg() { sed -n 's|.*= [0-9.]*/\([0-9.]*\)/.*|\1|p'; }
-streams() { # count url [postfile]
+streams() { # count url
   k=0; touch "$D/run"
   while [ $k -lt $1 ]; do
     n=$k
     ( while [ -e "$D/run" ]; do
-        if [ -n "$3" ]; then $F -q $CERT -O /dev/null --post-file="$3" "$2" & else $F -q $CERT -O /dev/null "$2" & fi
+        $F -q $CERT -O /dev/null "$2" &
         echo $! > "$D/p$n"; wait $! || break
       done ) &
+    k=$((k+1))
+  done
+}
+# Upload. uclient-fetch posts chunked and buffers the whole body; on some builds
+# (OpenWrt 25.12, libustream-openssl) an HTTPS body over ~64 KB fails. So several ways are
+# tried and the first that really moves 1 MB out of the WAN port (tx_bytes) is used.
+CK=""
+cat > "$D/ssl.sh" <<'EOS'
+u=${1#https://}; h=${u%%/*}; p=/${u#*/}
+{ printf 'POST %s HTTP/1.1\r\nHost: %s\r\nContent-Type: application/octet-stream\r\nContent-Length: %s\r\nConnection: close\r\n\r\n' "$p" "$h" "$(wc -c < "$2")"; cat "$2"; } | openssl s_client -quiet -connect "$h:443" -servername "$h" >/dev/null 2>&1
+EOS
+upone() { # url; runs in the background, exec so the pid is the real process
+  case "$UM" in
+    curl) exec curl -s -m 20 $CK -o /dev/null --data-binary @"$D/up" "$1";;
+    uf) exec $F -q -T 8 $CERT -O /dev/null --post-file="$D/up" "$1";;
+    http) exec $F -q -T 8 -O /dev/null --post-file="$D/up" "http:${1#https:}";;
+    ssl) exec sh "$D/ssl.sh" "$1" "$D/up";;
+  esac
+}
+pre() { # method: one 1 MB post must exit 0 within 15 s and move the WAN tx counter
+  UM=$1; [ -n "$CERT" ] && CK=-k
+  q0=$(cat "$S/tx_bytes"); upone "$UURL" & pp=$!
+  ( sleep 15; kill $pp 2>/dev/null ) & ww=$!
+  wait $pp; rr=$?; kill $ww 2>/dev/null
+  [ $rr = 0 ] && [ $(( $(cat "$S/tx_bytes") - q0 )) -gt 900000 ]
+}
+upstreams() { # count
+  k=0; touch "$D/run"
+  while [ $k -lt $1 ]; do
+    n=$k
+    ( while [ -e "$D/run" ]; do upone "$UURL" & echo $! > "$D/p$n"; wait $! || break; done ) &
     k=$((k+1))
   done
 }
@@ -125,8 +156,17 @@ for i in $ORDER; do
   echo idle_ms=${idle:-0}; echo loaded_ms=$(cat "$D/loaded" 2>/dev/null)
   if [ "$M" != 1 ] && [ -n "$UURL" ] && [ -r "$S/tx_bytes" ]; then
     dd if=/dev/zero of="$D/up" bs=1024 count=1024 2>/dev/null
-    if $F -q -T 8 $CERT -O /dev/null --post-file="$D/up" "$UURL" 2>/dev/null; then
-      streams 3 "$UURL" "$D/up"
+    UM=""; for m in curl uf http ssl; do
+      case "$m" in
+        curl) command -v curl >/dev/null || continue;;
+        http) case "$UURL" in https://*) ;; *) continue;; esac;;
+        ssl) command -v openssl >/dev/null || continue;;
+      esac
+      pre $m && { UM=$m; break; }
+    done
+    if [ -n "$UM" ]; then
+      echo up_via=$UM
+      upstreams 3
       sleep 2
       x0=$(cat "$S/tx_bytes"); u0=$(now)
       sleep 6
@@ -151,7 +191,7 @@ var routerSpeedOperation = operation{
 
 // routerSpeedOutput is the parsed script answer.
 type routerSpeedOutput struct {
-	Err, UpErr                   string
+	Err, UpErr, UpVia            string
 	Host                         string
 	DownBytes, DownCS            int64
 	UpBytes, UpCS                int64
@@ -169,6 +209,8 @@ func parseRouterSpeed(out string) routerSpeedOutput {
 		switch k {
 		case "err":
 			o.Err = v
+		case "up_via":
+			o.UpVia = cleanInventoryField(v)
 		case "up_err":
 			o.UpErr = v
 		case "host":
