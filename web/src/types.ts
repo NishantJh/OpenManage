@@ -1959,6 +1959,8 @@ export type ClientUsage = {
   id: string;
   name: string;
   mac_hint: string;
+  type?: string;
+  vendor?: string;
   mac?: string;
   ip?: string;
   up_bytes: number;
@@ -1969,6 +1971,8 @@ export type DeviceUsage = {
   id: string;
   name: string;
   mac_hint: string;
+  type?: string;
+  vendor?: string;
   mac?: string;
   ip?: string;
   wifi: boolean;

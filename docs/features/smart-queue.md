@@ -31,3 +31,7 @@ Keep calls and games smooth when the line is busy. The router shapes traffic so 
 - Known issue: on some routers, the SQM fields can show "Not on this device" right after an apply. Check the result on the router's page.
 
 Design notes: ../dev/design/one-button-setup.md
+
+## Check your speed from Home
+
+Admins see an **Internet speed** card on **Home** when a router is online. It shows the last test (download, upload, delay, when and which test server). Press **Test speed** to run a fresh test now, about 20 seconds. The test runs from the OpenManage server, so it reads the server's path to the Internet, not your phone's Wi-Fi. If the line is busy the card says so and waits; if smooth internet is on, the result reads its limit.

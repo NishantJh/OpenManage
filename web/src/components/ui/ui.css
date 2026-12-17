@@ -674,6 +674,76 @@ select.ui-select {
   gap: var(--space-2);
   min-width: 0;
 }
+.ui-brand-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+  overflow: hidden;
+}
+.ui-brand-badge svg {
+  width: 72%;
+  height: 72%;
+}
+.ui-brand-apple {
+  background: #111827;
+}
+.ui-brand-google {
+  background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0);
+}
+.ui-brand-samsung {
+  background: #1428a0;
+}
+.ui-brand-amazon {
+  background: #232f3e;
+  color: #ff9900;
+}
+.ui-brand-sonos {
+  background: #111827;
+}
+.ui-brand-roku {
+  background: #662d91;
+}
+.ui-brand-tplink {
+  background: #4acbd6;
+  color: #063b40;
+}
+.ui-brand-ubiquiti {
+  background: #0559c9;
+}
+.ui-brand-intel {
+  background: #0068b5;
+}
+.ui-brand-raspberry {
+  background: #c51a4a;
+}
+.ui-brand-philips {
+  background: #0b5ed7;
+}
+.ui-brand-xiaomi {
+  background: #ff6900;
+}
+.ui-brand-epson {
+  background: #1b4f9c;
+}
+.ui-brand-hp {
+  background: #0096d6;
+}
+.ui-brand-hikvision {
+  background: #c8102e;
+}
+.ui-brand-espressif {
+  background: #1f2937;
+}
+.ui-brand-generic {
+  background: var(--surface-3);
+  color: var(--text-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
 
 .ui-card {
   border: 1px solid var(--line);

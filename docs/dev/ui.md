@@ -95,11 +95,11 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Wi-Fi & mesh | `/wifi` | Networks, Mesh & extend (`?tab=mesh`), Clients (**Why?** opens the device detail drawer: Signal, Roams, Data, Why & health), Roaming, Channels, Wi-Fi users (RADIUS, administrators) |
 | Guest Wi-Fi | `/guest-wifi` | One page |
 | Internet | `/internet` | Connection (default), Dual WAN (`?tab=dual-wan`: Simple card, Expert lists; asks before installing mwan3), Speed & smart queue (`?tab=sqm`), Dynamic DNS (`?tab=ddns`), IPv6 (`?tab=ipv6`, Expert) |
-| Local network | `/local-network` | Addresses (default, inner segmented control), DHCP and DNS (`?tab=dhcp`), Segments (`?tab=segments`, VLAN plan) |
+| Local network | `/local-network` | Addresses (default, inner segmented control), DHCP and DNS (`?tab=dhcp`), VLAN (`?tab=segments`, VLAN plan), Path test (`?tab=path-test`, Expert) |
 | Security | `/security` | Port forwarding (default), Firewall (`?tab=firewall`), UPnP (`?tab=upnp`), VPN (`?tab=vpn`), Blocked clients (`?tab=blocked`) |
 | Updates | `/firmware` | Firmware |
 | Updates | `/firmware/rollouts`, `/firmware/software`, `/firmware/packages` | Rollouts, Software, Extra packages. Rollouts and Software are Expert only. Extra packages shows as a tab in Simple and Expert (user-started custom installs) |
-| Health & logs | `/health` | Checks (`?tab=checks`), Activity (`?tab=activity`), Path test (`?tab=path-test`, Expert), Diagnostics (`?tab=diagnostics`, device Tools) |
+| Health & logs | `/health` | Checks (`?tab=checks`), Activity (`?tab=activity`), Diagnostics (`?tab=diagnostics`, device Tools) |
 | Settings | `/preferences` | Tabs: `people`, `schedules`, `notifications`, `integrations` |
 
 Routes that are not in the sidebar:
@@ -107,7 +107,7 @@ Routes that are not in the sidebar:
 - `/settings`: device picker for Device settings. `/settings/:id`: device Settings tab.
 - `/backups`: device picker for backups.
 - `/people`: redirects to `/preferences?tab=people`.
-- Legacy redirects in `nav.ts`: `/configuration` to `/wifi`, `/map` to `/floor-plan`, `/addresses` to `/local-network`, `/port-forwarding` to `/security?tab=port-forwarding`, `/checks` and `/monitoring` to `/health?tab=checks`, `/activity` and `/access` to `/health?tab=activity`, `/network` to `/floor-plan?tab=picture`, `/network/plan` to `/local-network?tab=segments`, `/network/path-test` to `/health?tab=path-test`, `/firmware/advanced` to `/firmware/software`.
+- Legacy redirects in `nav.ts`: `/configuration` to `/wifi`, `/map` to `/floor-plan`, `/addresses` to `/local-network`, `/port-forwarding` to `/security?tab=port-forwarding`, `/checks` and `/monitoring` to `/health?tab=checks`, `/activity` and `/access` to `/health?tab=activity`, `/network` to `/floor-plan?tab=picture`, `/network/plan` to `/local-network?tab=segments`, `/network/path-test` to `/local-network?tab=path-test`, `/firmware/advanced` to `/firmware/software`. Old `/health?tab=path-test` links redirect to `/local-network?tab=path-test`.
 
 Labels "Updates" and "Connections" are label changes only; URLs are unchanged.
 
@@ -187,7 +187,7 @@ In `web/src/components/ui/`, styles in `parts.css`. Typed props, tokens only, fo
 
 ## Home and guided flows (was 4.1, 4.2)
 
-**Home.** Greeting and a count of items that need the user. One warm "Needs you" `GuidedCard` at a time in Simple. The network picture, device list, tiles (online count, Wi-Fi clients by band with a quality word, data today, updates ready), actions, and recent activity. The usage chart stays on Home (decision 6). Wi-Fi quality poor adds one Needs you item that links to Wi-Fi. The "Needs you" Retry calls `GET /api/attention?refresh=1` and reports what happened. The next item comes from `components/attention/nextItem.ts`.
+**Home.** Greeting and a count of items that need the user. One warm "Needs you" `GuidedCard` at a time in Simple. The hero keeps the network picture. Below it: **Needs you**, **Connected devices** (client type icon and maker badge), **Your devices**, **At a glance** tiles (online count, Wi-Fi clients by band with a quality word, data today, updates ready), **Internet health** (compact vertical bars, uptime, median delay, outages), **Internet speed**, **Do something**, and **Recent activity**. The usage chart stays on Home (decision 6). Wi-Fi quality poor adds one Needs you item that links to Wi-Fi. The "Needs you" Retry calls `GET /api/attention?refresh=1` and reports what happened. The next item comes from `components/attention/nextItem.ts`.
 
 **Guided flows.** `FlowShell` gives full-screen steps with device art and a step checklist. It can also be embedded in a page. `CopyBlock`, `SubSteps` and `CheckButton` are presentation only. The flow logic lives with each flow (for example `web/src/components/setup/`). A flow's state is a union. Each flow's design lives in its feature design doc.
 
@@ -288,3 +288,7 @@ Code cites 1.3, 2.1, 2.2, 3.2, 3.4, 3.5, 3.6, 4.1 and 4.2; the tags above keep t
 - `ApPollStatus`: warn Callout when every polled AP reports 0 clients and usteer hears some.
 - Guard: `scripts/ui-map-place-test.mjs` (demo build).
 - Origin: ideas ported from the ccaiccie/OpenManage fork (Nishant/Claude-authored).
+
+## Home speed card
+
+`HomeSpeedCard` (admin, router online, not AP-only) sits in the Home side column under **Internet health**. Shows last speed test from the store; **Test speed** posts `/api/devices/{id}/sqm/speedtest` (live, never a snapshot). Server refuses with 409 when the line is busy; the card shows that text. `HomeInternetHealthCard` is the compact Home view of the same history shown on **Health & logs > Checks**; it reads the store only.

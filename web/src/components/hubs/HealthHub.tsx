@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Clock, Info, RefreshCw, Terminal, Wrench } from "lucide-react";
+import { AlertTriangle, Clock, RefreshCw, Terminal, Wrench } from "lucide-react";
 import type { AuditEvent, Device, MonitoringCheck, Role } from "../../types";
 import { SECTION_HOME_EVENT, navigate } from "../../nav";
 import { can } from "../../permissions";
 import ActivityWindow from "../ActivityWindow";
 import AuditLog from "../AuditLog";
+import InternetHealthCard from "../InternetHealthCard";
 import MonitoringHistory from "../MonitoringHistory";
-import NetworkPathTest from "../NetworkPathTest";
 import SettingsLink from "../SettingsLink";
 import ToolsTab from "../devices/ToolsTab";
 import { Button, Callout, Card, EmptyState, Select, Tabs } from "../ui";
@@ -23,11 +23,6 @@ const HEALTH_TAB_META: Record<HealthTab, { title: string; purpose: string; luci:
     purpose: "Who changed what in OpenManage and live device commands.",
     luci: "Status → System Log",
   },
-  "path-test": {
-    title: "Path test",
-    purpose: "Verify that a VLAN crosses cables and unmanaged switches cleanly.",
-    luci: "Network → Diagnostics / Interfaces",
-  },
   diagnostics: {
     title: "Diagnostics",
     purpose: "Run ping, traceroute, DNS lookup or blink a device LED.",
@@ -35,7 +30,7 @@ const HEALTH_TAB_META: Record<HealthTab, { title: string; purpose: string; luci:
   },
 };
 
-const HEALTH_TABS = ["checks", "activity", "path-test", "diagnostics"] as const;
+const HEALTH_TABS = ["checks", "activity", "diagnostics"] as const;
 type HealthTab = (typeof HEALTH_TABS)[number];
 
 function readHealthTab(): HealthTab {
@@ -47,7 +42,6 @@ export default function HealthHub({
   devices,
   role,
   simple,
-  onSimpleChange,
   monitorError,
   monitorHistory,
   onReloadMonitoring,
@@ -55,12 +49,10 @@ export default function HealthHub({
   auditLoading,
   auditError,
   onChanged,
-  onAddRouter,
 }: {
   devices: Device[];
   role: Role;
   simple: boolean;
-  onSimpleChange: (simple: boolean) => void;
   monitorError: string;
   monitorHistory: MonitoringCheck[];
   onReloadMonitoring: () => void;
@@ -68,7 +60,6 @@ export default function HealthHub({
   auditLoading: boolean;
   auditError: string;
   onChanged: () => void;
-  onAddRouter: (address?: string) => void;
 }) {
   const [tab, setTabState] = useState<HealthTab>(readHealthTab);
   const enrolled = devices.filter((d) => d.has_key);
@@ -77,6 +68,10 @@ export default function HealthHub({
   const [activityOpen, setActivityOpen] = useState(false);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "path-test") {
+      navigate("/local-network?tab=path-test");
+      return;
+    }
     const onPop = () => setTabState(readHealthTab());
     const onHome = (e: Event) => {
       if ((e as CustomEvent).detail === "health") setTabState("checks");
@@ -99,13 +94,11 @@ export default function HealthHub({
 
   const diagDevice = enrolled.find((d) => d.id === diagPicked) ?? enrolled[0] ?? null;
   const liveDevice = enrolled.find((d) => d.id === activityDeviceId) ?? enrolled[0] ?? null;
+  const noRouterYet = devices.length > 0 && !devices.some((d) => d.role === "router");
 
   const items: { key: HealthTab; label: string; href: string }[] = [
     { key: "checks", label: "Checks", href: "/health?tab=checks" },
     { key: "activity", label: "Activity", href: "/health?tab=activity" },
-    ...(!simple
-      ? [{ key: "path-test" as const, label: "Path test", href: "/health?tab=path-test" }]
-      : []),
     { key: "diagnostics", label: "Diagnostics", href: "/health?tab=diagnostics" },
   ];
 
@@ -142,6 +135,7 @@ export default function HealthHub({
               </p>
             )}
           </Card>
+          <InternetHealthCard role={role} simple={simple} hasAccessPoints={noRouterYet} />
           <MonitoringHistory monitorHistory={monitorHistory} onRefresh={onReloadMonitoring} />
         </>
       )}
@@ -185,19 +179,6 @@ export default function HealthHub({
             auditError={auditError}
             onRefresh={onChanged}
           />
-        </>
-      )}
-      {tab === "path-test" && (
-        <>
-          {simple && (
-            <Callout tone="info" icon={<Info size={15} />}>
-              <span>Path test is for Expert mode.</span>
-              <Button variant="secondary" size="sm" onClick={() => onSimpleChange(false)}>
-                Switch to Expert
-              </Button>
-            </Callout>
-          )}
-          <NetworkPathTest role={role} simple={simple} onAddRouter={onAddRouter} />
         </>
       )}
       {tab === "diagnostics" &&

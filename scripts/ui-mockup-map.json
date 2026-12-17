@@ -33,7 +33,8 @@
     "/local-network?tab=plan": { "name": "Local network", "mockup": null, "reason": "task hubs H0 placeholder hosting Addresses" },
     "/local-network?tab=auto": { "name": "Local network", "mockup": null, "reason": "task hubs H3 Addresses sub-view" },
     "/local-network?tab=dhcp": { "name": "Local network", "mockup": null, "reason": "task hubs H3 DHCP and DNS" },
-    "/local-network?tab=segments": { "name": "Local network", "mockup": null, "reason": "task hubs H3 Segments (VLAN plan)" },
+    "/local-network?tab=segments": { "name": "Local network", "mockup": null, "reason": "task hubs H3 VLAN (VLAN plan)" },
+    "/local-network?tab=path-test": { "name": "Local network", "mockup": null, "reason": "task hubs H3 Path test (Expert)" },
     "/security": { "name": "Security", "mockup": null, "reason": "task hubs H4 Security hub (Port forwarding)" },
     "/security?tab=firewall": { "name": "Security", "mockup": null, "reason": "task hubs H4 Firewall" },
     "/security?tab=upnp": { "name": "Security", "mockup": null, "reason": "task hubs H4 UPnP" },
@@ -42,7 +43,6 @@
     "/health": { "name": "Health & logs", "mockup": null, "reason": "task hubs H0 placeholder hosting Checks and Activity" },
     "/health?tab=checks": { "name": "Health & logs", "mockup": null, "reason": "task hubs H0 placeholder hosting Checks" },
     "/health?tab=activity": { "name": "Health & logs", "mockup": null, "reason": "task hubs H0 placeholder hosting Activity" },
-    "/health?tab=path-test": { "name": "Health & logs", "mockup": null, "reason": "task hubs H5 Path test" },
     "/health?tab=diagnostics": { "name": "Health & logs", "mockup": null, "reason": "task hubs H5 Diagnostics (ToolsTab)" },
     "/firmware": { "name": "Updates", "mockup": null, "reason": "no Updates mockup yet (audit P13 rebuild pending)" },
     "/firmware/rollouts": { "name": "Rollouts", "mockup": null, "reason": "no Rollouts mockup yet" },
@@ -66,7 +66,7 @@
     "/settings": { "name": "Device settings", "mockup": null, "reason": "device picker page, covered by the Device mockup only in spirit" },
     "/network": { "name": "Map", "mockup": null, "reason": "redirects to /floor-plan?tab=picture (task hubs H0)" },
     "/network/plan": { "name": "Local network", "mockup": null, "reason": "redirects to /local-network?tab=segments (task hubs H0)" },
-    "/network/path-test": { "name": "Health & logs", "mockup": null, "reason": "redirects to /health?tab=path-test (task hubs H0)" },
+    "/network/path-test": { "name": "Local network", "mockup": null, "reason": "redirects to /local-network?tab=path-test (task hubs H0)" },
     "/people": { "name": "Settings", "mockup": "docs/mockups/ui-v3/settings-dark-1440.png" }
   }
 }

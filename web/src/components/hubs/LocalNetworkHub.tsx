@@ -1,9 +1,10 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { Info } from "lucide-react";
 import type { Device, Role } from "../../types";
 import { SECTION_HOME_EVENT, navigate } from "../../nav";
 import DeviceSettings from "../DeviceSettings";
-import { Tabs } from "../ui";
+import { Button, Callout, Tabs } from "../ui";
 import RouterHubShell from "./RouterHubShell";
 import { HubTabHeader, LuciFold } from "./HubTabChrome";
 
@@ -19,20 +20,26 @@ const LOCAL_TAB_META: Record<LocalNetworkTab, { title: string; purpose: string; 
     luci: "Network → DHCP and DNS",
   },
   segments: {
-    title: "Segments",
+    title: "VLAN",
     purpose: "Plan VLANs across your router and access points before applying.",
     luci: "Network → Interfaces → Devices (Bridge VLAN filtering)",
+  },
+  "path-test": {
+    title: "Path test",
+    purpose: "Verify that a VLAN crosses cables and unmanaged switches cleanly.",
+    luci: "Network > Diagnostics / Interfaces",
   },
 };
 
 const Ipam = lazy(() => import("../Ipam"));
 const NetworkPlan = lazy(() => import("../NetworkPlan"));
+const NetworkPathTest = lazy(() => import("../NetworkPathTest"));
 
-type LocalNetworkTab = "addresses" | "dhcp" | "segments";
+type LocalNetworkTab = "addresses" | "dhcp" | "segments" | "path-test";
 
 function readLocalTab(): LocalNetworkTab {
   const t = new URLSearchParams(window.location.search).get("tab") ?? "";
-  if (t === "dhcp" || t === "segments") return t;
+  if (t === "dhcp" || t === "segments" || t === "path-test") return t;
   return "addresses";
 }
 
@@ -40,6 +47,7 @@ export default function LocalNetworkHub({
   devices,
   role,
   simple,
+  onSimpleChange,
   onAddRouter,
   onRefreshDevices,
   fallback,
@@ -47,6 +55,7 @@ export default function LocalNetworkHub({
   devices: Device[];
   role: Role;
   simple: boolean;
+  onSimpleChange: (simple: boolean) => void;
   onAddRouter: (address?: string) => void;
   onRefreshDevices?: () => Promise<void>;
   fallback: ReactNode;
@@ -74,22 +83,22 @@ export default function LocalNetworkHub({
   }
 
   const meta = LOCAL_TAB_META[tab];
+  const items = [
+    { key: "addresses" as const, label: "Addresses", href: "/local-network" },
+    { key: "dhcp" as const, label: "DHCP and DNS", href: "/local-network?tab=dhcp" },
+    { key: "segments" as const, label: "VLAN", href: "/local-network?tab=segments" },
+    ...(!simple
+      ? [{ key: "path-test" as const, label: "Path test", href: "/local-network?tab=path-test" }]
+      : []),
+  ];
+  const tabVisible = items.some((i) => i.key === tab);
 
   return (
     <div className="ui-page-stack">
       <div className="page-tabs">
-        <Tabs
-          label="Local network views"
-          value={tab}
-          onChange={setTab}
-          items={[
-            { key: "addresses", label: "Addresses", href: "/local-network" },
-            { key: "dhcp", label: "DHCP and DNS", href: "/local-network?tab=dhcp" },
-            { key: "segments", label: "Segments", href: "/local-network?tab=segments" },
-          ]}
-        />
+        <Tabs label="Local network views" value={tab} onChange={setTab} items={items} />
       </div>
-      <HubTabHeader title={meta.title} purpose={meta.purpose} />
+      <HubTabHeader title={meta.title} purpose={meta.purpose} showTitle={!tabVisible} />
       <Suspense fallback={fallback}>
         {tab === "addresses" && (
           <Ipam role={role} simple={simple} onAddRouter={onAddRouter} embedded />
@@ -117,6 +126,19 @@ export default function LocalNetworkHub({
           </RouterHubShell>
         )}
         {tab === "segments" && <NetworkPlan role={role} onAddRouter={onAddRouter} />}
+        {tab === "path-test" && (
+          <>
+            {simple && (
+              <Callout tone="info" icon={<Info size={15} />}>
+                <span>Path test is for Expert mode.</span>
+                <Button variant="secondary" size="sm" onClick={() => onSimpleChange(false)}>
+                  Switch to Expert
+                </Button>
+              </Callout>
+            )}
+            <NetworkPathTest role={role} simple={simple} onAddRouter={onAddRouter} />
+          </>
+        )}
       </Suspense>
       <LuciFold simple={simple} luciPath={meta.luci} />
     </div>

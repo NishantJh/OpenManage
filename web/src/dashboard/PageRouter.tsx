@@ -334,6 +334,7 @@ export default function PageRouter({
             devices={devices}
             role={role}
             simple={simple}
+            onSimpleChange={onSimpleChange}
             onAddRouter={onAddRouter}
             onRefreshDevices={onRefreshDevices}
             fallback={<p className="muted">Loading…</p>}
@@ -365,7 +366,6 @@ export default function PageRouter({
             devices={devices}
             role={role}
             simple={simple}
-            onSimpleChange={onSimpleChange}
             monitorError={monitorError}
             monitorHistory={monitorHistory}
             onReloadMonitoring={onReloadMonitoring}
@@ -373,7 +373,6 @@ export default function PageRouter({
             auditLoading={auditLoading}
             auditError={auditError}
             onChanged={onChanged}
-            onAddRouter={onAddRouter}
           />
         )}
         {page === "home" && (
