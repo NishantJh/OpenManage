@@ -61,6 +61,7 @@ import {
 import ClaimCheckCard from "./ClaimCheckCard";
 import FinishSetupCard from "./FinishSetupCard";
 import HomeApOnlyCard from "./HomeApOnlyCard";
+import HomeSpeedCard from "./HomeSpeedCard";
 import SqmOfferCard from "./sqm/SqmOfferCard";
 import { eligibleSqmRouter } from "./sqm/sqmHelpers";
 import { canRunApSpeed } from "./apspeed/apSpeedHelpers";
@@ -558,6 +559,16 @@ export default function Home({
             </div>
           </div>
 
+          {role === "admin" && !apOnly && (
+            <WidgetBoundary name="Internet speed">
+              <HomeSpeedCard
+                role={role}
+                devices={devices}
+                networkState={networkState}
+                simple={Boolean(simple)}
+              />
+            </WidgetBoundary>
+          )}
           <WidgetBoundary name="Your devices">
             <Card
               className={cardClass("home-o-devices", "devices")}

@@ -288,3 +288,7 @@ Code cites 1.3, 2.1, 2.2, 3.2, 3.4, 3.5, 3.6, 4.1 and 4.2; the tags above keep t
 - `ApPollStatus`: warn Callout when every polled AP reports 0 clients and usteer hears some.
 - Guard: `scripts/ui-map-place-test.mjs` (demo build).
 - Origin: ideas ported from the ccaiccie/OpenManage fork (Nishant/Claude-authored).
+
+## Home speed card
+
+`HomeSpeedCard` (admin, router online, not AP-only) sits above "Your devices" on Home. Shows last speed test from the store; **Test speed** posts `/api/devices/{id}/sqm/speedtest` (live, never a snapshot). Server refuses with 409 when the line is busy; the card shows that text.

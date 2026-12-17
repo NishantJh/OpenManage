@@ -8331,3 +8331,15 @@ progress.easy-spinner:indeterminate {
   background: transparent;
   border: 1px solid var(--line);
 }
+
+.home-speed-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3, 12px) var(--space-6, 24px);
+  margin-bottom: var(--space-2, 8px);
+}
+.home-speed-num {
+  font-size: 1.4rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
