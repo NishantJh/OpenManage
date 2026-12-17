@@ -26,6 +26,12 @@ import {
   useToast,
 } from "./ui";
 
+/** Restore-point label: why this backup exists, in plain words. */
+export function backupLabel(b: DeviceBackup): string {
+  if (b.source === "change") return b.reason || "Before a change";
+  return b.scheduled ? "Scheduled" : "Manual";
+}
+
 const restoreLabel: Record<DeviceRestore["status"], string> = {
   running: "RESTORING",
   done: "RESTORED",
@@ -310,11 +316,7 @@ export default function DeviceBackups({
                       <td>{size(b.size_bytes)}</td>
                       <td>{b.file_count}</td>
                       <td>
-                        {b.source === "change"
-                          ? "Before a change"
-                          : b.scheduled
-                            ? "Scheduled"
-                            : "Manual"}
+                        {backupLabel(b)}
                         {b.cannot_restore && (
                           <span className="drift-tag" title={b.cannot_restore}>
                             CANNOT RESTORE

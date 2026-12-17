@@ -4,6 +4,7 @@ import { RotateCcw } from "lucide-react";
 import { apiFetch } from "../api";
 import { Button, Callout, Checkbox, Field, FlowShell, TextInput, shortTime } from "./ui";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
+import { backupLabel } from "./DeviceBackups";
 import type { Device, DeviceBackup, DeviceRestore } from "../types";
 
 // Restoring replaces the device's configuration and reboots it. The server enforces the
@@ -87,6 +88,17 @@ export default function RestoreModal({
       onSubmit={submit}
       className="restore-modal"
     >
+      <div className="restore-summary">
+        <b>Restore point: {backupLabel(backup)}</b>
+        <div>
+          Taken {shortTime(backup.captured_at)}
+          {backup.release ? " on OpenWrt " + backup.release : ""}
+          {backup.release && device.firmware && !device.firmware.includes(backup.release)
+            ? " (the device runs " + device.firmware + " now)"
+            : ""}
+          . The device goes back to its configuration from that time. Changes made since are lost.
+        </div>
+      </div>
       <div className="warning backup-warning">
         <ul>
           <li>

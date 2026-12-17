@@ -596,6 +596,8 @@ export type DeviceBackup = {
   last_verified_at: string;
   scheduled: boolean;
   source: "scheduled" | "manual" | "change";
+  /** Restore-point label for a before-a-change backup, e.g. "Before firmware 25.12.6". */
+  reason?: string;
   pinned: boolean;
   size_bytes: number;
   file_count: number;

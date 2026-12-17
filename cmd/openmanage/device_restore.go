@@ -516,7 +516,7 @@ type safetyBackup struct {
 func (a *app) takeSafetyBackup(ctx context.Context, deviceID, restoringID, userID string) (safetyBackup, *captureFailure) {
 	cctx, cancel := context.WithTimeout(ctx, backupJobTimeout)
 	defer cancel()
-	out, fail := a.captureBackupHeld(cctx, deviceID, userID, backupSourceChange)
+	out, fail := a.captureBackupHeld(cctx, deviceID, userID, backupSourceChange, "Before restore")
 	if fail != nil {
 		return safetyBackup{}, fail
 	}
