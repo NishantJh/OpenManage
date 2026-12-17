@@ -288,3 +288,4 @@ Ordered. Do the first open item first.
 Zigbee presence from Home Assistant. Schedules for guest keys. Wake-on-LAN from the Addresses page. Wi-Fi 6 downgrade warnings. Per-device DHCP options.
 - Wi-Fi schedule cron waits on a pending rpcd rollback snapshot (fix/wifi-schedule-guard, audit n7); schedule switch restarts the radio, noted in the user page (m9). Lab pending.
 - Restore dialog warns when the backup's LAN address differs (fix/restore-lan-preview, audit n3; GET .../restore-preview reads only the archived lan ipaddr/proto). UI e2e + mockup compare pending.
+- Auto channel skips DFS channels with repeated recent radar (fix/auto-channel-history, audit m6 part). m6 2.4 GHz plan and m7 peak-hour weighting not built.
