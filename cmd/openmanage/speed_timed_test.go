@@ -96,8 +96,8 @@ func TestTimedURLScalesWithSpeed(t *testing.T) {
 	if got := cf.timedURL(100, 6, 8*time.Second); got != "https://x/__down?bytes=16666666" {
 		t.Fatalf("100 Mbit/s: %s", got)
 	}
-	// Gigabit asks for a lot, but never more than the cap.
-	if got := cf.timedURL(5000, 6, 8*time.Second); got != "https://x/__down?bytes=268435456" {
+	// Gigabit asks for a lot, but never more than Cloudflare answers (25 MB; 100 MB is a 403).
+	if got := cf.timedURL(5000, 6, 8*time.Second); got != "https://x/__down?bytes=25000000" {
 		t.Fatalf("cap: %s", got)
 	}
 	fixed := speedTestHost{Down: "d", Files: []speedTestFile{{1 << 20, "s"}, {100 << 20, "m"}, {1 << 30, "l"}}}

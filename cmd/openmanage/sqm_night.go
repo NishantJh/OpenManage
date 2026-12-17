@@ -504,23 +504,26 @@ func (o deviceNightOps) Measure(ctx context.Context, unshaped bool) (speedTestRe
 	if rate, ok := o.a.wanRate(ctx, o.deviceID); ok && rate > o.a.sqmBusyLimit(ctx, o.deviceID) {
 		return speedTestResult{}, errSQMNightBusyLine
 	}
-	// The test only means something when its traffic crosses this device's WAN port.
-	// Fail closed: a counter that cannot be read or an interface that does not exist is
-	// not proof, and a wrong path would set rates from another line's speed.
+	// The test runs on the device itself, so its traffic crosses the device's WAN port by
+	// construction. Only the app-host fallback (device without uclient-fetch) needs the
+	// path check. Fail closed: a counter that cannot be read or an interface that does not
+	// exist is not proof, and a wrong path would set rates from another line's speed.
 	iface, before, err := o.a.nightWANCounter(ctx, o.deviceID)
 	if err != nil {
 		return speedTestResult{}, errSQMNightUnverified
 	}
-	res, err := sqmSpeedTest(mctx, false)
+	res, viaRouter, err := sqmSpeedTest(mctx, o.a, o.deviceID, false)
 	if err != nil {
 		return res, err
 	}
-	after, aerr := o.a.ifaceRxBytes(ctx, o.deviceID, iface)
-	if aerr != nil {
-		return speedTestResult{}, errSQMNightUnverified
-	}
-	if after-before < sqmNightMinPathBytes {
-		return speedTestResult{}, errSQMNightPath
+	if !viaRouter {
+		after, aerr := o.a.ifaceRxBytes(ctx, o.deviceID, iface)
+		if aerr != nil {
+			return speedTestResult{}, errSQMNightUnverified
+		}
+		if after-before < sqmNightMinPathBytes {
+			return speedTestResult{}, errSQMNightPath
+		}
 	}
 	if unshaped {
 		// Only the paused baseline is the line speed; shaped probes stay in the run record.

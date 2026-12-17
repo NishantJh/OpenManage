@@ -599,7 +599,7 @@ func (a *app) runDueSQMTests(ctx context.Context) {
 		if !sqmTunerDue(state.Speed.TestedAt, time.Now(), wanIdle, state.Speed.Metered) {
 			continue
 		}
-		res, err := sqmSpeedTest(ctx, state.Speed.Metered)
+		res, _, err := sqmSpeedTest(ctx, a, id, state.Speed.Metered)
 		if err != nil {
 			continue
 		}

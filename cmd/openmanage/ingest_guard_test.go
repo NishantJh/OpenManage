@@ -330,6 +330,7 @@ var readOperationBucket = map[string]string{
 	"opRootPasswordState":         "not stored: OB3 check that the device password is set, shown once",
 	"ledProbeOperation":           "device / light state (ingestLightState)",
 	"sqmIfaceBytesOperation":      "not stored: rx counters read twice inside one night-tune probe and compared once (path check)",
+	"routerSpeedOperation":        "probe / sqm speedtest: latest + history records (storeSpeedLatest, storeSpeedHistory) written by the callers",
 	"sqmProbeOperation":           "OB4 dark: CPU to system/cpu and tc counters to probe/stats",
 	"opAPSpeedCheck":              "probe / ap_speed_tool: installed flag and version (storeAPSpeedTool)",
 	"connectionTableOperation":    "not stored: live connections shown once from a 10 s memory cache (B3a, allowed kind)",

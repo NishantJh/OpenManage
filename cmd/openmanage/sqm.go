@@ -329,6 +329,10 @@ func (h speedTestHost) timedURL(estMbps float64, streams int, window time.Durati
 		need = maxTimedBytes
 	}
 	if strings.Contains(h.Down, "%d") {
+		// Cloudflare answers 403 above 25 MB; the streams loop over the file instead.
+		if need > cloudflareMaxBytes {
+			need = cloudflareMaxBytes
+		}
 		return fmt.Sprintf(h.Down, need)
 	}
 	for _, f := range h.Files {
@@ -1155,11 +1159,6 @@ func (a *app) probeSQM(ctx context.Context, deviceID string) (sqmProbe, error) {
 	return p, nil
 }
 
-// sqmSpeedTest is replaceable in tests.
-var sqmSpeedTest = func(ctx context.Context, metered bool) (speedTestResult, error) {
-	return runSpeedTest(ctx, httpSpeedClient{c: safeSpeedHTTPClient()}, speedTestHosts, metered)
-}
-
 func (a *app) runSQMSpeedTest(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "run_sqm_speedtest") {
 		return
@@ -1181,7 +1180,7 @@ func (a *app) runSQMSpeedTest(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
-	res, err := sqmSpeedTest(ctx, in.Metered)
+	res, _, err := sqmSpeedTest(ctx, a, deviceID, in.Metered)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "the speed test did not finish: "+err.Error())
 		return
