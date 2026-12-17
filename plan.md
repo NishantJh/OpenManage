@@ -259,6 +259,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 - Open findings from suite runs are listed in [testing](docs/dev/testing.md).
 - UI polish 2026-12-16: client type icons and maker labels, plain setup disclosures, backup row menu on phones, toast success messages, kit spacing tokens.
 - Page polish 2026-12-16: task hub headers no longer repeat the page and tab name; Mesh & extend KPI tiles use a grid; Settings schedules use a balanced 2x2 grid; Simple subtitles match visible tabs; read-source wording is plain.
+- UI followups 2026-12-17: Home redesign (network picture hero, compact Internet health bars, connected devices with type icons and maker badges, speed card in the side column); status light rows aligned; Internet health moved to Health & logs > Checks; Segments renamed VLAN and Path test moved to Local network; Time and NTP card redesigned; maker badges on client lists.
 - Mesh wpad check compares package + upstream release, not the `-rN` revision (snapshot r7 vs stable r9 now match); a different release says "update firmware first", no dead-end button.
 - wpad swap no longer dead-ends when the installed build left the feed: rollback uses the feed's build of the same package (apk exact fetch now fails its file check so the fallback runs).
 - Simple mode: Link by Wi-Fi card (auto wpad swap) now shown under the VLAN wizard.
@@ -269,6 +270,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 Scope: second internet connection, failover (default) and load balance, via `mwan3`. Design: [design/dual-wan.md](docs/dev/design/dual-wan.md).
 
 - Status: D1, D2 live status (`ubus call mwan3 status`), D3, D4 built; minor fixes and generic guards added. Open D5 (lab UI run). Gate `dualWanUnlocked` closed until the lab UI run passes.
+- Home speed card (feat/home-speed-card): last test + live **Test speed** on Home; built, lab UI run open.
 
 ## Next
 

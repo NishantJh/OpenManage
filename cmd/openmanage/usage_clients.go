@@ -76,6 +76,8 @@ type clientUsage struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	MACHint string `json:"mac_hint"`
+	Type    string `json:"type"`
+	Vendor  string `json:"vendor,omitempty"`
 	MAC     string `json:"mac,omitempty"` // administrators only
 	IP      string `json:"ip,omitempty"`  // from the routers' latest leases/neighbours; empty if unknown
 	Up      int64  `json:"up_bytes"`
@@ -131,6 +133,7 @@ func (a *app) getClientUsage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		c.IP = ipByKey[c.ID]
+		c.Type, c.Vendor = clientTypeAndVendor(c.Name, c.MACHint)
 		out.Clients = append(out.Clients, c)
 	}
 	if rows.Err() != nil {

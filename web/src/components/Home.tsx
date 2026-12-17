@@ -61,6 +61,7 @@ import {
 import ClaimCheckCard from "./ClaimCheckCard";
 import FinishSetupCard from "./FinishSetupCard";
 import HomeApOnlyCard from "./HomeApOnlyCard";
+import HomeSpeedCard from "./HomeSpeedCard";
 import SqmOfferCard from "./sqm/SqmOfferCard";
 import { eligibleSqmRouter } from "./sqm/sqmHelpers";
 import { canRunApSpeed } from "./apspeed/apSpeedHelpers";
@@ -71,6 +72,8 @@ import AttentionCard from "./attention/AttentionCard";
 import type { useAttention } from "./attention/useAttention";
 import RunbooksCard from "./runbooks/RunbooksCard";
 import HomeHero from "./HomeHero";
+import HomeConnectedDevices from "./HomeConnectedDevices";
+import HomeInternetHealthCard from "./HomeInternetHealthCard";
 import RouterSetupHomeCard from "./setup/RouterSetupHomeCard";
 import MeshPendingHomeCard from "./mesh/MeshPendingHomeCard";
 import { useUIPrefsContext } from "../useUIPrefs";
@@ -558,6 +561,9 @@ export default function Home({
             </div>
           </div>
 
+          <WidgetBoundary name="Connected devices">
+            <HomeConnectedDevices clients={clients} devices={devices} loading={loading} />
+          </WidgetBoundary>
           <WidgetBoundary name="Your devices">
             <Card
               className={cardClass("home-o-devices", "devices")}
@@ -741,6 +747,21 @@ export default function Home({
               />
             </div>
           </WidgetBoundary>
+
+          <WidgetBoundary name="Internet health">
+            <HomeInternetHealthCard simple={Boolean(simple)} />
+          </WidgetBoundary>
+
+          {role === "admin" && !apOnly && (
+            <WidgetBoundary name="Internet speed">
+              <HomeSpeedCard
+                role={role}
+                devices={devices}
+                networkState={networkState}
+                simple={Boolean(simple)}
+              />
+            </WidgetBoundary>
+          )}
 
           <Card
             className={cardClass("home-o-do", "do")}

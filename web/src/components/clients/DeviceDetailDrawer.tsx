@@ -6,6 +6,7 @@ import { resolvePath } from "../../attentionTarget";
 import type { ClientDiagnosis, DiagVerdict } from "../../types";
 import {
   BottomSheet,
+  BrandBadge,
   Button,
   Callout,
   ClientTypeIcon,
@@ -337,6 +338,7 @@ export default function DeviceDetailDrawer({
     <span className="client-drawer-title">
       <ClientTypeIcon type={type} />
       <span>{label || "Device"}</span>
+      <BrandBadge vendor={vendor} />
     </span>
   );
   if (phone) {

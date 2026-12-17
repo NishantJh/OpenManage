@@ -4,8 +4,8 @@ Put a group of devices on its own network, with its own firewall zone. The VLAN 
 
 ## Where to find it
 
-- **Connections > VLAN plan**: the wizard. Start with **Network purpose**.
-- **Connections > Path test** (Expert mode): the tagged path test on its own.
+- **Local network > VLAN**: the wizard. Start with **Network purpose**.
+- **Local network > Path test** (Expert mode): the tagged path test on its own.
 
 ## How to use it
 

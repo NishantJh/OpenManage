@@ -67,6 +67,7 @@ import { DeviceArt, artKind } from "./ui/DeviceArt";
 import { PHONE_QUERY, useMediaQuery } from "./ui/media";
 import {
   SignalBars,
+  BrandBadge,
   Button,
   Callout,
   Card,
@@ -742,6 +743,7 @@ export default function DevicePage({
                           <div className="ui-client-name">
                             <ClientTypeIcon type={r.type} />
                             <b>{r.name}</b>
+                            <BrandBadge vendor={r.vendor} />
                           </div>
                           {r.clientId && (
                             <div className="ui-cluster">
@@ -806,7 +808,9 @@ export default function DevicePage({
                             <div className="client-cell">
                               <ClientTypeIcon type={r.type} />
                               <div>
-                                <b>{r.name}</b>
+                                <b>
+                                  {r.name} <BrandBadge vendor={r.vendor} />
+                                </b>
                                 {r.vendor && <small className="muted">{r.vendor}</small>}
                               </div>
                             </div>

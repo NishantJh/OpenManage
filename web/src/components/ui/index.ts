@@ -9,6 +9,7 @@ export * from "./media";
 export { WidgetBoundary } from "./WidgetBoundary";
 export * from "./DeviceArt";
 export * from "./ClientTypeIcon";
+export * from "./BrandBadge";
 export * from "./Illustration";
 export * from "./Sparkline";
 export * from "./GuidedCard";

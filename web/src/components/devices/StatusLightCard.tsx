@@ -183,9 +183,9 @@ function StatusLightBody({ deviceId, simple }: { deviceId: string; simple: boole
             </Button>
           )}
         </span>
-        {s.approx && !draft && (
-          <small className="status-light-approx">Closest look this light can show.</small>
-        )}
+        <small className="status-light-approx">
+          {s.approx && !draft ? "Closest look this light can show." : ""}
+        </small>
       </li>
     );
   });
