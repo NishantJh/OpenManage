@@ -376,3 +376,21 @@ func TestSQMNightPlanSpeedSanity(t *testing.T) {
 		t.Fatal("plan validation")
 	}
 }
+
+// An upload reading above the plan is capped at the plan (plus slack), like the download one.
+func TestSQMNightPlanUpCap(t *testing.T) {
+	f := newFake()
+	f.lineMbps = 200
+	f.upMbps = 120
+	o := runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{PlanDownKbps: 200000, PlanUpKbps: 40000})
+	if o.BaseUpMbps > 42.0001 || o.BaseUpMbps < 41.9999 {
+		t.Fatalf("up base not capped at plan x1.05: %v", o.BaseUpMbps)
+	}
+	// Without a plan the reading stands.
+	f = newFake()
+	f.upMbps = 120
+	o = runSQMNight(context.Background(), f, 50000, 10000, true, sqmNightOpts{})
+	if o.BaseUpMbps != 120 {
+		t.Fatalf("up base without plan: %v", o.BaseUpMbps)
+	}
+}
