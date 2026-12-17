@@ -482,7 +482,9 @@ func (a *app) tunerLiveSpeedTest(ctx context.Context, deviceID string) string {
 	}
 	tctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
-	res, _, err := sqmSpeedTest(tctx, a, deviceID, state.Speed.Metered)
+	// No stored test yet is the usual first Check now: treat the line as not metered.
+	metered := state.Speed != nil && state.Speed.Metered
+	res, _, err := sqmSpeedTest(tctx, a, deviceID, metered)
 	if err != nil {
 		return "failed: " + err.Error()
 	}
