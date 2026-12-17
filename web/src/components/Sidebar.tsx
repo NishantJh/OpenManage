@@ -66,7 +66,7 @@ const groupLabel = { overview: "Overview", network: "Network", system: "System" 
 export default function Sidebar({
   devices,
   deviceCount,
-  needsYou,
+  devicesNeedYou,
   updatesReady,
   simple = false,
   rail = false,
@@ -74,7 +74,7 @@ export default function Sidebar({
 }: {
   devices: Device[];
   deviceCount: number;
-  needsYou: number;
+  devicesNeedYou: number;
   updatesReady: number;
   simple?: boolean;
   rail?: boolean;
@@ -180,13 +180,13 @@ export default function Sidebar({
                     <span className="side-icon">{sectionIcons[s.key]}</span>
                     <span className="side-label">{s.label}</span>
                     {s.key === "devices" &&
-                      (needsYou > 0 ? (
+                      (devicesNeedYou > 0 ? (
                         <span
                           className="count count-attention"
-                          title={needsYou + " need you"}
-                          aria-label={needsYou + " need you"}
+                          title={devicesNeedYou + " need you"}
+                          aria-label={devicesNeedYou + " need you"}
                         >
-                          {needsYou}
+                          {devicesNeedYou}
                         </span>
                       ) : (
                         <span className="count">{deviceCount}</span>
