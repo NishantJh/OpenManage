@@ -198,6 +198,8 @@ export type MonitoringSettings = {
   backup_interval_seconds: number;
   backup_retention: number;
   snapshot_retention: number;
+  backup_retention_manual: number;
+  backup_retention_change: number;
   roam_history_days: number;
   alert_destination_id?: string | null;
   usage_tracking_enabled?: boolean;
@@ -593,6 +595,7 @@ export type DeviceBackup = {
   captured_at: string;
   last_verified_at: string;
   scheduled: boolean;
+  source: "scheduled" | "manual" | "change";
   pinned: boolean;
   size_bytes: number;
   file_count: number;

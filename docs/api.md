@@ -130,7 +130,7 @@ The network state is one short-lived snapshot that pages share. It is read-only 
 - `GET /api/monitoring/settings`: the persisted monitoring settings.
 - `PUT /api/monitoring/settings`: sets `enabled` and `interval_seconds` (60 to 3600). Optional fields, each keeping its value when omitted:
   - `snapshots_enabled` and `snapshot_interval_seconds` (900 to 86400): scheduled configuration snapshots.
-  - `backups_enabled`, `backup_interval_seconds` (one to 30 days) and `backup_retention`: scheduled device backups.
+  - `backups_enabled`, `backup_interval_seconds` (one to 30 days), `backup_retention` (scheduled), `backup_retention_manual` and `backup_retention_change` (each 1 to 20): device backups, one limit per source. `snapshot_retention` (5 to 500): configuration snapshots.
   - `client_tracking_enabled` and `client_poll_interval_seconds` (60 to 600): Wi-Fi client tracking.
   - `roam_history_days` (1 to 365, default 30): how long roam events are kept.
   - `digest_enabled`, `digest_weekday` (1 = Monday to 7 = Sunday) and `digest_hour` (0 to 23, server clock): the weekly digest. `GET` also returns `server_time`.

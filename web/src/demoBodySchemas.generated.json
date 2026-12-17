@@ -1508,6 +1508,8 @@
       "alert_destination_id": {},
       "backup_interval_seconds": {},
       "backup_retention": {},
+      "backup_retention_change": {},
+      "backup_retention_manual": {},
       "backups_enabled": {},
       "client_poll_interval_seconds": {},
       "client_tracking_enabled": {},

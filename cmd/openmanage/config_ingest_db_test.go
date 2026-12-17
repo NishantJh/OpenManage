@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -115,5 +116,42 @@ func TestSnapshotRetentionIsSeparateFromBackups(t *testing.T) {
 	}
 	if snaps != 5 || backups != 3 {
 		t.Fatalf("snapshots=%d backups=%d, want 5 and 3", snaps, backups)
+	}
+}
+
+// Each backup source keeps its own count; pinned backups are never pruned.
+func TestBackupRetentionIsPerSource(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	deviceID, _ := seedDeviceAndUser(t, db)
+	ctx := context.Background()
+	if _, err := db.Exec(ctx, `UPDATE monitoring_settings SET backup_retention=2, backup_retention_manual=3, backup_retention_change=1`); err != nil {
+		t.Fatal(err)
+	}
+	// The same prune statement captureBackupHeld runs, for each source.
+	for _, src := range []string{"scheduled", "manual", "change"} {
+		var keep int
+		if err := db.QueryRow(ctx, `SELECT CASE $1::text WHEN 'scheduled' THEN backup_retention WHEN 'manual' THEN backup_retention_manual ELSE backup_retention_change END FROM monitoring_settings WHERE id=TRUE`, src).Scan(&keep); err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < 6; i++ {
+			if _, err := db.Exec(ctx, `INSERT INTO device_backups(id,device_id,digest,size_bytes,file_count,ciphertext,source,pinned,captured_at)
+				VALUES(gen_random_uuid(),$1,$2,1,1,'\x00',$3,$4,NOW()+$5::interval)`, deviceID, src+string(rune('a'+i)), src, src == "change" && i == 0, fmt.Sprintf("%d seconds", i)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec(ctx, `DELETE FROM device_backups WHERE device_id=$1 AND source=$3 AND NOT pinned AND id NOT IN (
+				SELECT id FROM device_backups WHERE device_id=$1 AND source=$3 AND NOT pinned ORDER BY captured_at DESC, id DESC LIMIT $2)`, deviceID, keep, src); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	want := map[string]int{"scheduled": 2, "manual": 3, "change": 2} // change: 1 kept + 1 pinned
+	for src, n := range want {
+		var got int
+		if err := db.QueryRow(ctx, `SELECT count(*) FROM device_backups WHERE device_id=$1 AND source=$2`, deviceID, src).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != n {
+			t.Errorf("%s: %d backups, want %d", src, got, n)
+		}
 	}
 }

@@ -70,7 +70,7 @@ Scope: alerts, roles, audit log, backups, HTTPS, find-this-device, board facts. 
 ## 3. Safe change workflow
 
 Scope: preview diff, backup, apply, rollback, read-back, confirm, undo, audit. User page: [features/backups-and-settings.md](docs/features/backups-and-settings.md).
-- Snapshots keep their own per-device limit (5-500, default 100, Settings > Schedules), separate from backup retention (1-20).
+- Snapshots keep their own per-device limit (5-500, default 100, Settings > Schedules). Backups keep a separate 1-20 limit per source (scheduled, manual, before a change). Open: restore-point labels ("Before firmware X").
 
 - Status: Built. Rollback is 60 s for normal writes.
 - Next: none.

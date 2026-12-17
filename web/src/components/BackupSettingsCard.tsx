@@ -25,6 +25,8 @@ export default function BackupSettingsCard({
 }) {
   const [interval, setInterval] = useState(86400),
     [retention, setRetention] = useState("5"),
+    [retentionManual, setRetentionManual] = useState("5"),
+    [retentionChange, setRetentionChange] = useState("5"),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [messageTone, setMessageTone] = useState<"info" | "warn">("info");
@@ -32,10 +34,20 @@ export default function BackupSettingsCard({
     if (settings) {
       setInterval(settings.backup_interval_seconds);
       setRetention(String(settings.backup_retention));
+      setRetentionManual(String(settings.backup_retention_manual));
+      setRetentionChange(String(settings.backup_retention_change));
     }
-  }, [settings?.backup_interval_seconds, settings?.backup_retention]);
+  }, [
+    settings?.backup_interval_seconds,
+    settings?.backup_retention,
+    settings?.backup_retention_manual,
+    settings?.backup_retention_change,
+  ]);
   const enabled = Boolean(settings?.backups_enabled);
-  const keep = Math.min(20, Math.max(1, Math.round(Number(retention)) || 1));
+  const clamp = (v: string) => Math.min(20, Math.max(1, Math.round(Number(v)) || 1));
+  const keep = clamp(retention),
+    keepManual = clamp(retentionManual),
+    keepChange = clamp(retentionChange);
   async function save(nextEnabled: boolean) {
     if (!settings) return;
     setBusy(true);
@@ -51,6 +63,8 @@ export default function BackupSettingsCard({
           backups_enabled: nextEnabled,
           backup_interval_seconds: interval,
           backup_retention: keep,
+          backup_retention_manual: keepManual,
+          backup_retention_change: keepChange,
         },
         "Could not save backup settings",
       );
@@ -68,7 +82,10 @@ export default function BackupSettingsCard({
     "on a custom interval";
   const changed =
     Boolean(settings) &&
-    (interval !== settings?.backup_interval_seconds || keep !== settings?.backup_retention);
+    (interval !== settings?.backup_interval_seconds ||
+      keep !== settings?.backup_retention ||
+      keepManual !== settings?.backup_retention_manual ||
+      keepChange !== settings?.backup_retention_change);
   return (
     <Card
       icon={<HardDriveDownload size={20} />}
@@ -83,9 +100,12 @@ export default function BackupSettingsCard({
             label +
             ". An unchanged device does not add a copy."
           : "Scheduled backups are off. You can still back up any device by hand below."}{" "}
-        Each device keeps its newest <b>{settings?.backup_retention ?? 5}</b> backups; a backup
-        pinned for a firmware upgrade is kept on top of that. Configuration snapshots have their own
-        limit. A lower limit trims older backups when the device next stores a new one.
+        Each device keeps its newest <b>{settings?.backup_retention ?? 5}</b> scheduled,{" "}
+        <b>{settings?.backup_retention_manual ?? 5}</b> manual and{" "}
+        <b>{settings?.backup_retention_change ?? 5}</b> before-a-change backups. Each kind has its
+        own limit, so one never pushes out another; a backup pinned for a firmware upgrade is kept
+        on top of that. Configuration snapshots have their own limit too. A lower limit trims older
+        backups when the device next stores a new one.
       </p>
       {isAdmin && settings && (
         <div className="snapshot-controls">
@@ -96,7 +116,7 @@ export default function BackupSettingsCard({
             disabled={busy}
             options={intervals.map(([v, l]) => ({ value: String(v), label: l }))}
           />
-          <Field label="Keep per device">
+          <Field label="Keep scheduled">
             <TextInput
               type="number"
               min={1}
@@ -104,6 +124,28 @@ export default function BackupSettingsCard({
               value={retention}
               onChange={setRetention}
               onBlur={() => setRetention(String(keep))}
+              disabled={busy}
+            />
+          </Field>
+          <Field label="Keep manual">
+            <TextInput
+              type="number"
+              min={1}
+              max={20}
+              value={retentionManual}
+              onChange={setRetentionManual}
+              onBlur={() => setRetentionManual(String(keepManual))}
+              disabled={busy}
+            />
+          </Field>
+          <Field label="Keep before changes">
+            <TextInput
+              type="number"
+              min={1}
+              max={20}
+              value={retentionChange}
+              onChange={setRetentionChange}
+              onBlur={() => setRetentionChange(String(keepChange))}
               disabled={busy}
             />
           </Field>
