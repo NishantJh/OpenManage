@@ -6,7 +6,7 @@ OpenManage protects your devices and your data from the start. You turn on only 
 
 - **Two-step login**: the account menu (your name at the top right) > **Two-step login**.
 - **API tokens**: the account menu > **API tokens**. Administrators only.
-- **Settings > People**: users and their roles.
+- **Settings > People**: users and their roles. Disabling a person asks first; they are signed out and cannot sign in until you enable them again.
 - **Health & logs > Activity**: the audit trail.
 
 ## How to use it
