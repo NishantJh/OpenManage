@@ -133,6 +133,8 @@ for i in $ORDER; do
       x1=$(cat "$S/tx_bytes"); u1=$(now)
       stop
       echo up_bytes=$((x1-x0)); echo up_cs=$((u1-u0))
+    else
+      echo up_err=post
     fi
   fi
   echo ok=1
@@ -149,7 +151,7 @@ var routerSpeedOperation = operation{
 
 // routerSpeedOutput is the parsed script answer.
 type routerSpeedOutput struct {
-	Err                          string
+	Err, UpErr                   string
 	Host                         string
 	DownBytes, DownCS            int64
 	UpBytes, UpCS                int64
@@ -167,6 +169,8 @@ func parseRouterSpeed(out string) routerSpeedOutput {
 		switch k {
 		case "err":
 			o.Err = v
+		case "up_err":
+			o.UpErr = v
 		case "host":
 			o.Host = cleanInventoryField(v)
 		case "down_bytes":
@@ -213,6 +217,9 @@ func routerSpeedResult(o routerSpeedOutput, metered bool) (speedTestResult, erro
 	res.DownMbps = float64(o.DownBytes) * 8 / (float64(o.DownCS) / 100) / 1e6
 	if o.UpBytes > 0 && o.UpCS > 0 {
 		res.UpMbps = float64(o.UpBytes) * 8 / (float64(o.UpCS) / 100) / 1e6
+	} else if o.UpErr != "" {
+		// Said in plain words in the result; the plan keeps the owner's upload rate.
+		res.Skipped = "upload not measured: the device could not send test data to the speed host"
 	}
 	return res, nil
 }
