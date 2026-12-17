@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/net/publicsuffix"
 )
 
 const (
@@ -48,6 +50,9 @@ func registrableDomain(raw string) string {
 	}
 	if ip := net.ParseIP(s); ip != nil {
 		return ip.String()
+	}
+	if d, err := publicsuffix.EffectiveTLDPlusOne(s); err == nil && d != "" {
+		return d
 	}
 	parts := strings.Split(s, ".")
 	clean := make([]string, 0, len(parts))
@@ -134,32 +139,59 @@ func (a *app) recordSiteDaily(ctx context.Context, day time.Time, rows []siteDai
 	if err := a.db.QueryRow(ctx, `SELECT site_history_enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&enabled); err != nil || !enabled {
 		return err
 	}
+	// One transaction: the exclusion check and the upsert are the same statement, so a client
+	// excluded mid-fold never gets rows. A failed exclusion read fails closed (nothing written).
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
 	excluded := map[string]bool{}
-	erows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex') FROM usage_site_excluded`)
-	if err == nil {
-		for erows.Next() {
-			var k string
-			if erows.Scan(&k) == nil {
-				excluded[k] = true
-			}
+	erows, err := tx.Query(ctx, `SELECT encode(client_key,'hex') FROM usage_site_excluded`)
+	if err != nil {
+		return err
+	}
+	for erows.Next() {
+		var k string
+		if erows.Scan(&k) == nil {
+			excluded[k] = true
 		}
-		erows.Close()
+	}
+	erows.Close()
+	if err := erows.Err(); err != nil {
+		return err
 	}
 	folded := foldSiteRollups(rows, excluded)
 	dayStr := day.UTC().Format("2006-01-02")
+	touched := map[string][]byte{}
 	for _, r := range folded {
 		ck, err := hex.DecodeString(r.ClientKeyHex)
 		if err != nil {
 			continue
 		}
-		if _, err := a.db.Exec(ctx, `INSERT INTO usage_site_daily (client_key, day, site, up_bytes, down_bytes)
-			VALUES ($1, $2::date, $3, $4, $5)
+		if _, err := tx.Exec(ctx, `INSERT INTO usage_site_daily (client_key, day, site, up_bytes, down_bytes)
+			SELECT $1::bytea, $2::date, $3, $4, $5
+			WHERE NOT EXISTS (SELECT 1 FROM usage_site_excluded WHERE client_key=$1::bytea)
 			ON CONFLICT (client_key, day, site) DO UPDATE SET
 				up_bytes = GREATEST(usage_site_daily.up_bytes, EXCLUDED.up_bytes),
 				down_bytes = GREATEST(usage_site_daily.down_bytes, EXCLUDED.down_bytes)`,
 			ck, dayStr, r.Site, r.UpBytes, r.DownBytes); err != nil {
 			return err
 		}
+		touched[r.ClientKeyHex] = ck
+	}
+	// Per-device-day cap: a fold only caps its own batch, so earlier folds plus this one can
+	// exceed it. Keep the top siteHistoryMaxPerDevDay sites by bytes.
+	for _, ck := range touched {
+		if _, err := tx.Exec(ctx, `DELETE FROM usage_site_daily WHERE client_key=$1 AND day=$2::date AND site NOT IN (
+			SELECT site FROM usage_site_daily WHERE client_key=$1 AND day=$2::date
+			ORDER BY (up_bytes + down_bytes) DESC, site ASC LIMIT $3)`,
+			ck, dayStr, siteHistoryMaxPerDevDay); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
 	}
 	// Retention: 14 days + hard cap 5,000 rows total (trim lowest-bytes rows).
 	_, _ = a.db.Exec(ctx, `DELETE FROM usage_site_daily WHERE day < CURRENT_DATE - $1::int`, siteHistoryKeepDays)
