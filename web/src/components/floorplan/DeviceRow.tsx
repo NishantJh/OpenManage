@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MoreHorizontal } from "lucide-react";
-import { Button, ClientTypeIcon, Menu, Select, TextInput, timeAgo } from "../ui";
+import { BrandBadge, Button, ClientTypeIcon, Menu, Select, TextInput, timeAgo } from "../ui";
 import type { FloorRoom, WifiClient } from "../../types";
 import PlacementDetail from "./PlacementDetail";
 import { bars, canonicalRoom, roomGroups } from "./geometry";
@@ -87,6 +87,7 @@ export default function DeviceRow({
           ) : (
             <b>{shown}</b>
           )}
+          <BrandBadge vendor={c.vendor} size={16} />
         </div>
         <small title={sub}>{sub}</small>
       </div>

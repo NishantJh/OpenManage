@@ -4,6 +4,7 @@ import {
   Checkbox,
   DataTable,
   Select,
+  StatusPill,
   TextArea,
   TextInput,
   shortTime,
@@ -45,16 +46,30 @@ const statusText: Record<string, string> = {
 };
 const val = (v: string | null) =>
   v === null ? "(not set)" : v === "" ? "(empty)" : v.replace(/\n/g, ", ");
+const driftLabel: Record<string, string> = {
+  in_sync: "In sync",
+  drifted: "Differs",
+  no_profile: "No profile",
+  unreadable: "Could not read",
+  no_snapshot: "No snapshot",
+};
+const driftTone = (status: string): "ok" | "warn" | "bad" | "mute" =>
+  status === "in_sync"
+    ? "ok"
+    : status === "drifted"
+      ? "warn"
+      : status === "unreadable"
+        ? "bad"
+        : "mute";
 
 function EntryCard({ e }: { e: SharedRunEntry }) {
   return (
-    <div className="roaming-network">
-      <div className="roaming-head">
+    <div className="fleet-device-row">
+      <div className="fleet-device-head">
         <b>{e.device_name}</b>
-        <span className="status">
-          <i />
+        <StatusPill tone={e.status === "applied" ? "ok" : e.status === "failed" ? "bad" : "mute"}>
           {statusText[e.status] ?? e.status}
-        </span>
+        </StatusPill>
       </div>
       {e.reason && (
         <Callout tone="info" icon={<Info size={14} />}>
@@ -336,81 +351,86 @@ export default function FleetSettings({
         {error && <Callout tone="error">{error}</Callout>}
         {note && !error && <Callout tone="info">{note}</Callout>}
         {drift.length > 0 && (
-          <div className="roaming-network">
-            <b>Different from the shared value</b>
-            <small>
-              Compared with each device's latest saved snapshot. Adopt keeps this device's value as
-              its own profile entry; Revert applies the profile again.
-            </small>
-            {drift.map((d) => (
-              <div className="roaming-network" key={d.device_id}>
-                <div className="roaming-head">
-                  <b>{d.device_name}</b>
-                  <span
-                    className={
-                      "status " +
-                      (d.status === "in_sync"
-                        ? "online"
-                        : d.status === "drifted"
-                          ? "degraded"
-                          : "unknown")
-                    }
-                  >
-                    <i />
-                    {d.status === "in_sync"
-                      ? "In sync"
-                      : d.status === "drifted"
-                        ? "Differs"
-                        : d.status === "no_profile"
-                          ? "No profile"
-                          : d.status === "unreadable"
-                            ? "Could not read"
-                            : "No snapshot"}
-                  </span>
-                </div>
-                {d.reason && (
-                  <Callout tone="info" icon={<Info size={14} />}>
-                    {d.reason}
-                  </Callout>
-                )}
-                {d.items.filter((i) => i.current !== i.profile).length > 0 && (
-                  <ul className="drift-items">
-                    {d.items
-                      .filter((i) => i.current !== i.profile)
-                      .map((i) => (
-                        <li key={i.key} className="drift-item">
-                          <span>
-                            {i.label}: profile{" "}
-                            <span className="config-value">{val(i.profile)}</span>, device{" "}
-                            <span className="config-value">{val(i.current)}</span>
-                          </span>
-                          <Button
-                            variant="secondary"
-                            disabled={busy || i.current === null}
-                            onClick={() => void doAdopt(d.device_id, i.key)}
-                          >
-                            Adopt device value
-                          </Button>
-                        </li>
-                      ))}
-                  </ul>
-                )}
-                {d.status === "drifted" && (
-                  <div className="drift-actions">
-                    <Button
-                      variant="secondary"
-                      disabled={busy || !!running || previewId !== null}
-                      onClick={() => doPreview(d.device_id)}
-                    >
-                      Revert to profile
-                    </Button>
-                  </div>
-                )}
+          <section className="fleet-section">
+            <div className="fleet-section-head">
+              <div>
+                <h3>Devices that differ</h3>
+                <p>
+                  Compared with each device's latest saved snapshot. Adopt keeps this device's value
+                  as its own profile entry; Revert applies the profile again.
+                </p>
               </div>
-            ))}
-          </div>
+              <StatusPill tone={drift.some((d) => d.status === "drifted") ? "warn" : "mute"}>
+                {drift.length} {drift.length === 1 ? "device" : "devices"}
+              </StatusPill>
+            </div>
+            <ul className="fleet-device-list">
+              {drift.map((d) => (
+                <li className="fleet-device-row" key={d.device_id}>
+                  <div className="fleet-device-main">
+                    <div className="fleet-device-head">
+                      <b>{d.device_name}</b>
+                      <StatusPill tone={driftTone(d.status)}>
+                        {driftLabel[d.status] ?? d.status}
+                      </StatusPill>
+                    </div>
+                    {d.reason &&
+                      (d.status === "unreadable" ? (
+                        <Callout tone="warn" icon={<Info size={14} />}>
+                          {d.reason}
+                        </Callout>
+                      ) : (
+                        <p className="fleet-device-note">{d.reason}</p>
+                      ))}
+                    {d.items.filter((i) => i.current !== i.profile).length > 0 && (
+                      <ul className="drift-items">
+                        {d.items
+                          .filter((i) => i.current !== i.profile)
+                          .map((i) => (
+                            <li key={i.key} className="drift-item">
+                              <span>
+                                {i.label}: profile{" "}
+                                <span className="config-value">{val(i.profile)}</span>, device{" "}
+                                <span className="config-value">{val(i.current)}</span>
+                              </span>
+                              <Button
+                                variant="secondary"
+                                disabled={busy || i.current === null}
+                                onClick={() => void doAdopt(d.device_id, i.key)}
+                              >
+                                Adopt device value
+                              </Button>
+                            </li>
+                          ))}
+                      </ul>
+                    )}
+                  </div>
+                  {d.status === "drifted" && (
+                    <div className="fleet-device-actions">
+                      <Button
+                        variant="secondary"
+                        disabled={busy || !!running || previewId !== null}
+                        onClick={() => doPreview(d.device_id)}
+                      >
+                        Revert to profile
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
-        <div className="roaming-network">
+        <section className="fleet-section">
+          <div className="fleet-section-head">
+            <div>
+              <h3>Set a shared value</h3>
+              <p>
+                Choose a setting and the devices it applies to. OpenManage previews the change
+                before applying it.
+              </p>
+            </div>
+          </div>
           <div className="ui-controls-row">
             <Select
               label="Setting"
@@ -431,7 +451,7 @@ export default function FleetSettings({
                 ...devices.map((d) => ({ value: d.id, label: d.name + " only" })),
               ]}
             />
-            {valueInput}
+            <div className="fleet-form-value">{valueInput}</div>
             <Button
               variant="primary"
               onClick={() => void save()}
@@ -441,16 +461,24 @@ export default function FleetSettings({
             </Button>
           </div>
           {info && (
-            <small>
+            <small className="fleet-form-help">
               {isTimezone
                 ? "A city such as Asia/Kolkata, or a UTC offset such as UTC+5:30."
                 : info.help}
             </small>
           )}
-        </div>
+        </section>
         {entries.length > 0 && (
-          <div className="roaming-network">
-            <b>Shared settings</b>
+          <section className="fleet-section">
+            <div className="fleet-section-head">
+              <div>
+                <h3>Shared settings</h3>
+                <p>
+                  Values that apply across devices. Remove one to stop syncing it; devices keep
+                  their current value.
+                </p>
+              </div>
+            </div>
             <ul>
               {entries.map((e) => (
                 <li key={e.key + e.scope_kind + e.scope_ref}>
@@ -547,12 +575,15 @@ export default function FleetSettings({
               Preview reads each device and changes nothing. Devices are changed one at a time,
               access points first and the router last, each with an automatic 60 second rollback.
             </small>
-          </div>
+          </section>
         )}
         {preview && (
-          <div className="roaming-network">
-            <div className="roaming-head">
-              <b>{preview.summary}</b>
+          <section className="fleet-section">
+            <div className="fleet-section-head">
+              <div>
+                <h3>Preview</h3>
+                <p>{preview.summary}</p>
+              </div>
             </div>
             {preview.warnings.map((w) => (
               <Callout tone="info" key={w} icon={<AlertTriangle size={14} />}>
@@ -582,34 +613,33 @@ export default function FleetSettings({
                   : "Nothing to apply."}
               </Callout>
             )}
-          </div>
+          </section>
         )}
         {runs.some(
           (r) => !["previewed", "expired", "previewing", "nothing_to_do"].includes(r.status),
         ) && (
-          <div className="roaming-network">
-            <b>History</b>
+          <section className="fleet-section">
+            <div className="fleet-section-head">
+              <div>
+                <h3>History</h3>
+                <p>Recent shared-setting previews, applies and undos.</p>
+              </div>
+            </div>
             {runs
               .filter(
                 (r) => !["previewed", "expired", "previewing", "nothing_to_do"].includes(r.status),
               )
               .map((r) => (
-                <div className="roaming-network" key={r.id}>
-                  <div className="roaming-head">
+                <div className="fleet-device-row" key={r.id}>
+                  <div className="fleet-device-head">
                     <b>{r.kind === "undo" ? "Undo" : "Apply"}</b>
-                    <span
-                      className={
-                        "status " +
-                        (r.status === "applied"
-                          ? "online"
-                          : r.status === "applying"
-                            ? "degraded"
-                            : "offline")
+                    <StatusPill
+                      tone={
+                        r.status === "applied" ? "ok" : r.status === "applying" ? "warn" : "bad"
                       }
                     >
-                      <i />
                       {statusText[r.status] ?? r.status}
-                    </span>
+                    </StatusPill>
                     <small>{shortTime(r.finished_at ?? r.started_at ?? r.created_at)}</small>
                   </div>
                   {r.detail && <small>{r.detail}</small>}
@@ -640,7 +670,7 @@ export default function FleetSettings({
                   )}
                 </div>
               ))}
-          </div>
+          </section>
         )}
         {dialog}
       </div>

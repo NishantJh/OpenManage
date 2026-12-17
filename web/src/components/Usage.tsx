@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import InternetHealthCard from "./InternetHealthCard";
 import { Activity, ChartColumn, Globe, Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
@@ -26,8 +25,10 @@ import LiveConnectionsCard from "./LiveConnectionsCard";
 import DeviceDetailDrawer from "./clients/DeviceDetailDrawer";
 import { bytesText } from "./ui/format";
 import {
+  BrandBadge,
   Button,
   Card,
+  ClientTypeIcon,
   EmptyState,
   RefreshButton,
   Segmented,
@@ -559,7 +560,6 @@ export default function Usage({
       return t.rx + t.tx;
     }),
   );
-  const noRouterYet = devices.length > 0 && !devices.some((d) => d.role === "router");
   const openMap = (id: string) => navigate("/floor-plan?device=" + encodeURIComponent(id));
   const openWiring = (id: string) => navigate("/devices/" + encodeURIComponent(id));
   // No data at all: one empty state instead of a page of empty sections, so nothing repeats
@@ -570,7 +570,6 @@ export default function Usage({
       <div className="usage">
         {error && <div className="error">{error}</div>}
         {notice && <div className="notice">{notice}</div>}
-        <InternetHealthCard role={role} simple={simple} hasAccessPoints={noRouterYet} />
         <EmptyState
           picture="usage"
           tone="cyan"
@@ -649,7 +648,6 @@ export default function Usage({
         devices={devices}
         onAddRouter={onAddRouter}
       />
-      <InternetHealthCard role={role} simple={simple} hasAccessPoints={noRouterYet} />
       <Card
         icon={<Globe size={16} />}
         tone="cyan"
@@ -830,17 +828,23 @@ export default function Usage({
                 {devRows.map((c) => (
                   <tr key={c.id}>
                     <td>
-                      <Button
-                        variant="link"
-                        linkTone="inherit"
-                        className="ui-btn-link-nowrap"
-                        onClick={() =>
-                          setDetailClient({ id: c.id, label: c.name || "Unnamed device" })
-                        }
-                        title={"Open details for " + (c.name || "Unnamed device")}
-                      >
-                        {c.name || "Unnamed device"}
-                      </Button>
+                      <span className="client-cell">
+                        <ClientTypeIcon type={c.type} />
+                        <span className="ui-client-name">
+                          <Button
+                            variant="link"
+                            linkTone="inherit"
+                            className="ui-btn-link-nowrap"
+                            onClick={() =>
+                              setDetailClient({ id: c.id, label: c.name || "Unnamed device" })
+                            }
+                            title={"Open details for " + (c.name || "Unnamed device")}
+                          >
+                            {c.name || "Unnamed device"}
+                          </Button>
+                          <BrandBadge vendor={c.vendor} />
+                        </span>
+                      </span>
                     </td>
                     <td>{c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}</td>
                     <td>{c.wifi ? "Wi-Fi" : "Wired"}</td>
@@ -896,15 +900,21 @@ export default function Usage({
               {clientRows.map((c) => (
                 <tr key={c.id}>
                   <td>
-                    <Button
-                      variant="link"
-                      linkTone="inherit"
-                      className="ui-btn-link-nowrap"
-                      onClick={() => openMap(c.id)}
-                      title={"Show " + (c.name || "Unnamed device") + " on the map"}
-                    >
-                      {c.name || "Unnamed device"}
-                    </Button>
+                    <span className="client-cell">
+                      <ClientTypeIcon type={c.type} />
+                      <span className="ui-client-name">
+                        <Button
+                          variant="link"
+                          linkTone="inherit"
+                          className="ui-btn-link-nowrap"
+                          onClick={() => openMap(c.id)}
+                          title={"Show " + (c.name || "Unnamed device") + " on the map"}
+                        >
+                          {c.name || "Unnamed device"}
+                        </Button>
+                        <BrandBadge vendor={c.vendor} />
+                      </span>
+                    </span>
                   </td>
                   <td>{c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}</td>
                   <td>

@@ -36,7 +36,7 @@ Words: **Built** = shipped and on. **Open** = built and on, but a lab or real-de
 | 5 | Firmware | Built. Open: build-server opt-in test, self-hosted ASU (planned) |
 | 7 | RADIUS | Built, lab stage. Planned: MAC auth, AP push, dynamic VLAN |
 | 10 | VLANs | Built V1-V7. Open V9, V10 (gate open). Closed V8. Planned: V6, V11, firewall editor |. Fixed 2026-12-09: DHCP-client AP keeps lease on br-lan.1 (MAC + client id pinned; retest in lab). Fixed: AP path test pins DHCP lease (MAC + client id); a DUID client is refused (IAID changes on move; lab 2026-12-10), retest, Undo of an older run says which newer run to undo first. Fixed 2026-12-10: a MAC reservation clears the DUID blocker (path test + plan; retest). Built: one-click Reserve this address for a DHCP AP (path-test/plan blocker + Addresses row), retest in lab. Open: preview wording when br-lan.1 has no bridge-vlan; plan page device_unreadable after refresh; (router listed by WAN address now plans via its stored LAN MAC) fixed (stored LAN MAC used)
-| 11 | Addresses (IPAM) | Built I1-I5, I2b, I3b. Open P9. Planned: new-device alerts, rogue DHCP, DHCP options, wake-on-LAN |
+| 11 | Addresses (IPAM) | Built I1-I5, I2b, I3b. Built: finding cards show which device is behind the address (holders). Open P9. Planned: new-device alerts, rogue DHCP, DHCP options, wake-on-LAN |
 | 12 | Wi-Fi | Built R1-R6, R8-R12, QS1-QS4. Open: real-AP proof of R1-R9 and R1b, QS2 lab run, Wi-Fi package swap lab run. Planned: R7 Zigbee presence, usteer threshold changes |
 | 13 | Bandwidth | Built B0 code, B1, B2. Open B0 on 24.10, B2a, B3a, B3b (gate open) |
 | 14 | Central settings | Built S1 and device Settings tab (partial). Open W1, W3, W4, S4, F2-F4, T. Planned raw UCI writes, package install in Software |
@@ -260,6 +260,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 - Open findings from suite runs are listed in [testing](docs/dev/testing.md).
 - UI polish 2026-12-16: client type icons and maker labels, plain setup disclosures, backup row menu on phones, toast success messages, kit spacing tokens.
 - Page polish 2026-12-16: task hub headers no longer repeat the page and tab name; Mesh & extend KPI tiles use a grid; Settings schedules use a balanced 2x2 grid; Simple subtitles match visible tabs; read-source wording is plain.
+- UI followups 2026-12-17: Home redesign (network picture hero, compact Internet health bars, connected devices with type icons and maker badges, speed card in the side column); status light rows aligned; Internet health moved to Health & logs > Checks; Segments renamed VLAN and Path test moved to Local network; Time and NTP card redesigned; maker badges on client lists.
 - Mesh wpad check compares package + upstream release, not the `-rN` revision (snapshot r7 vs stable r9 now match); a different release says "update firmware first", no dead-end button.
 - wpad swap no longer dead-ends when the installed build left the feed: rollback uses the feed's build of the same package (apk exact fetch now fails its file check so the fallback runs).
 - Simple mode: Link by Wi-Fi card (auto wpad swap) now shown under the VLAN wizard.
@@ -270,6 +271,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 Scope: second internet connection, failover (default) and load balance, via `mwan3`. Design: [design/dual-wan.md](docs/dev/design/dual-wan.md).
 
 - Status: D1, D2 live status (`ubus call mwan3 status`), D3, D4 built; minor fixes and generic guards added. Open D5 (lab UI run). Gate `dualWanUnlocked` closed until the lab UI run passes.
+- Home speed card (feat/home-speed-card): last test + live **Test speed** on Home; built, lab UI run open.
 
 ## Next
 

@@ -989,6 +989,8 @@ export type IpamAddress = {
   hostname: string;
   mac_hint: string;
   mac_hints?: string[];
+  /** Each MAC's own name in mac_hints order, only while two devices claim the address. */
+  mac_names?: string[];
   sources: string[];
   seen_on: string[];
   last_seen: string | null;
@@ -1025,6 +1027,19 @@ export type IpamFixOption = {
   lease?: boolean;
 };
 export type IpamFix = { cause: string; options: IpamFixOption[]; recommended: string };
+/** One device behind an address finding: what it is and where it connects (store data only). */
+export type IpamHolder = {
+  ip: string;
+  name?: string;
+  guess?: string;
+  mac_hint?: string;
+  kind: "wifi" | "wired" | "managed" | "unknown";
+  where?: string;
+  connected?: boolean;
+  last_seen?: string;
+  client_id?: string;
+  device_id?: string;
+};
 export type IpamConflict = {
   kind: string;
   ip?: string;
@@ -1035,6 +1050,7 @@ export type IpamConflict = {
   /** Full MACs behind mac_hints, admins only. */
   macs?: string[];
   ips?: string[];
+  holders?: IpamHolder[];
   fix?: IpamFix;
 };
 export type DhcpHostView = { name: string; ip: string; mac_hints: string[]; macs?: string[] };
@@ -1947,6 +1963,8 @@ export type ClientUsage = {
   id: string;
   name: string;
   mac_hint: string;
+  type?: string;
+  vendor?: string;
   mac?: string;
   ip?: string;
   up_bytes: number;
@@ -1957,6 +1975,8 @@ export type DeviceUsage = {
   id: string;
   name: string;
   mac_hint: string;
+  type?: string;
+  vendor?: string;
   mac?: string;
   ip?: string;
   wifi: boolean;
