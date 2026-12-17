@@ -34,7 +34,7 @@ Administrators and operators only. It never runs by itself. Each use is in the a
 - Wi-Fi names and passwords are never changed on their own. Clients never rejoin without your say-so.
 - Only administrators see passwords and the advanced checks.
 - Automatic channel updates run only while OpenManage is running.
-- Schedules and WPA3 options are set per network.
+- Schedules and WPA3 options are set per network. A schedule switch restarts that radio for a moment, so other networks on the same radio drop briefly. The device waits (up to about 6 minutes) while OpenManage has a change waiting for confirmation, then switches.
 - When you add an access point, OpenManage installs the full Wi-Fi build if there is room. The old build is saved and put back if something goes wrong.
 - The smart-home network changes one access point at a time and stops at the first one that does not confirm; that one is put back. An existing network keeps its security. Stopping its 5/6 GHz copy is a tick you choose.
 - Installing a package from the internet (SQM, WireGuard, UPnP and others) first checks free space and refuses if it would upgrade other packages. Then you see "update the firmware first".
