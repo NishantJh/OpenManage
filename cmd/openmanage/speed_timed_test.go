@@ -100,6 +100,14 @@ func TestTimedURLScalesWithSpeed(t *testing.T) {
 	if got := cf.timedURL(5000, 6, 8*time.Second); got != "https://x/__down?bytes=25000000" {
 		t.Fatalf("cap: %s", got)
 	}
+	// A host that refuses big byte counts (Cloudflare 403 above ~25 MB) is capped.
+	capped := speedTestHost{Down: "https://x/__down?bytes=%d", MaxBytes: 25_000_000}
+	if got := capped.timedURL(5000, 6, 8*time.Second); got != "https://x/__down?bytes=25000000" {
+		t.Fatalf("host cap: %s", got)
+	}
+	if speedTestHosts[0].Name != "Cloudflare" || speedTestHosts[0].MaxBytes != 25_000_000 {
+		t.Fatalf("cloudflare must stay capped: %+v", speedTestHosts[0])
+	}
 	fixed := speedTestHost{Down: "d", Files: []speedTestFile{{1 << 20, "s"}, {100 << 20, "m"}, {1 << 30, "l"}}}
 	if got := fixed.timedURL(20, 6, 8*time.Second); got != "m" { // 3.3 MB need -> min 8 MB -> 100 MB file
 		t.Fatalf("20 Mbit/s: %s", got)

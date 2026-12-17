@@ -187,6 +187,8 @@ type deviceUsage struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	MACHint string `json:"mac_hint"`
+	Type    string `json:"type"`
+	Vendor  string `json:"vendor,omitempty"`
 	MAC     string `json:"mac,omitempty"` // administrators only
 	IP      string `json:"ip,omitempty"`
 	WiFi    bool   `json:"wifi"`
@@ -278,6 +280,7 @@ func (a *app) getDeviceUsage(w http.ResponseWriter, r *http.Request) {
 		if d.Name == "" {
 			d.Name = names[d.ID]
 		}
+		d.Type, d.Vendor = clientTypeAndVendor(d.Name, d.MACHint)
 		d.IP = ips[d.ID]
 		out.Devices = append(out.Devices, d)
 	}

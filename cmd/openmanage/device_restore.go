@@ -251,7 +251,7 @@ func (a *app) restoreDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	var ciphertext []byte
 	err = a.db.QueryRow(r.Context(), `SELECT `+deviceBackupColumns+`, digest, ciphertext FROM device_backups
 		WHERE id=$1 AND device_id=$2`, backupID, deviceID).Scan(&b.ID, &b.DeviceID, &b.CapturedAt, &b.LastVerifiedAt, &b.Scheduled,
-		&b.Pinned, &b.SizeBytes, &b.FileCount, &b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &digest, &ciphertext)
+		&b.Pinned, &b.SizeBytes, &b.FileCount, &b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &b.Source, &digest, &ciphertext)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "backup not found")
 		return
@@ -516,7 +516,7 @@ type safetyBackup struct {
 func (a *app) takeSafetyBackup(ctx context.Context, deviceID, restoringID, userID string) (safetyBackup, *captureFailure) {
 	cctx, cancel := context.WithTimeout(ctx, backupJobTimeout)
 	defer cancel()
-	out, fail := a.captureBackupHeld(cctx, deviceID, userID)
+	out, fail := a.captureBackupHeld(cctx, deviceID, userID, backupSourceChange)
 	if fail != nil {
 		return safetyBackup{}, fail
 	}

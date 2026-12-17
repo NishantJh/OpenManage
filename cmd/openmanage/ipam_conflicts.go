@@ -48,6 +48,10 @@ type ipamConflict struct {
 	// guided fix and the queue item id.
 	IPs []string `json:"ips,omitempty"`
 
+	// Holders say which devices sit behind the address and where they connect (ipam_holders.go).
+	// Visible to roles that see names.
+	Holders []ipamHolder `json:"holders,omitempty"`
+
 	// Fix is the guided fix (ipam_fix.go). Administrators only.
 	Fix *ipamFix `json:"fix,omitempty"`
 

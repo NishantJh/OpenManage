@@ -6,6 +6,7 @@ import type { Device, Role, WifiClient } from "../types";
 import KickClientButton from "./KickClientButton";
 import { useNetworkState } from "../networkState";
 import {
+  BrandBadge,
   Button,
   Callout,
   Card,
@@ -84,7 +85,9 @@ export default function WifiClients({
               <div className="client-cell">
                 <ClientTypeIcon type={c.type} />
                 <div>
-                  <b>{c.label || c.name || "Unnamed device"}</b>
+                  <b>
+                    {c.label || c.name || "Unnamed device"} <BrandBadge vendor={c.vendor} />
+                  </b>
                   <small className="muted mono">
                     {c.mac ?? c.mac_hint}
                     {c.vendor && <span className="client-vendor"> · {c.vendor}</span>}

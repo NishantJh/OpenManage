@@ -39,7 +39,7 @@ func (a *app) runScheduledBackup(parent context.Context, deviceID string) {
 	}
 	ctx, cancel := context.WithTimeout(parent, backupJobTimeout)
 	defer cancel()
-	if _, fail := a.captureBackup(ctx, deviceID, ""); fail != nil {
+	if _, fail := a.captureBackup(ctx, deviceID, "", backupSourceScheduled); fail != nil {
 		a.backupRetry.fail(deviceID, time.Now())
 		// The message is one of captureBackup's fixed, secret-free strings.
 		log.Printf("scheduled configuration backup failed for device %s: %s", deviceID, fail.msg)

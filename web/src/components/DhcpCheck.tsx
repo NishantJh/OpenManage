@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Checkbox, Field, TextInput } from "./ui";
-import type { DhcpReservationRecord } from "../types";
+import type { DhcpReservationRecord, IpamHolder } from "../types";
 import { useReservationChange } from "../useReservationChange";
 
 export type Fix = {
@@ -14,7 +14,14 @@ export type Fix = {
   name?: string;
   needs_name?: boolean;
 };
-export type DhcpCard = { kind: string; title: string; message: string; ip: string; fixes: Fix[] };
+export type DhcpCard = {
+  kind: string;
+  title: string;
+  message: string;
+  ip: string;
+  holders?: IpamHolder[];
+  fixes: Fix[];
+};
 
 const ackText = "I understand this can move a connected device to a new address when it renews";
 

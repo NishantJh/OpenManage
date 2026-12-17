@@ -183,6 +183,9 @@ type speedTestHost struct {
 	// Files is a ladder of fixed-size download files, smallest first, for hosts that cannot
 	// take a byte count. The test picks the smallest file that lasts the window.
 	Files []speedTestFile
+	// MaxBytes caps one request for hosts that refuse big byte counts (0 = no cap). The
+	// timed test loops requests, so a cap only means more requests, not a lower reading.
+	MaxBytes int64
 }
 
 type speedTestFile struct {
@@ -193,7 +196,7 @@ type speedTestFile struct {
 // speedTestHosts is the fallback list. Cloudflare is the only host with a public upload
 // endpoint; the others are download-only test files. The first host that answers wins.
 var speedTestHosts = []speedTestHost{
-	{Name: "Cloudflare", Down: "https://speed.cloudflare.com/__down?bytes=%d", Up: "https://speed.cloudflare.com/__up", Ping: "https://speed.cloudflare.com/__down?bytes=0"},
+	{Name: "Cloudflare", Down: "https://speed.cloudflare.com/__down?bytes=%d", Up: "https://speed.cloudflare.com/__up", Ping: "https://speed.cloudflare.com/__down?bytes=0", MaxBytes: 25_000_000},
 	{Name: "Hetzner", Down: "https://speed.hetzner.de/100MB.bin", Ping: "https://speed.hetzner.de/1MB.bin", Files: []speedTestFile{{10 << 20, "https://speed.hetzner.de/10MB.bin"}, {100 << 20, "https://speed.hetzner.de/100MB.bin"}, {1 << 30, "https://speed.hetzner.de/1GB.bin"}}},
 	{Name: "OVH", Down: "https://proof.ovh.net/files/100Mb.dat", Ping: "https://proof.ovh.net/files/1Mb.dat", Files: []speedTestFile{{1250000, "https://proof.ovh.net/files/10Mb.dat"}, {12500000, "https://proof.ovh.net/files/100Mb.dat"}, {125000000, "https://proof.ovh.net/files/1Gb.dat"}}},
 	{Name: "Tele2", Down: "https://speedtest.tele2.net/100MB.zip", Ping: "https://speedtest.tele2.net/1MB.zip", Files: []speedTestFile{{10 << 20, "https://speedtest.tele2.net/10MB.zip"}, {100 << 20, "https://speedtest.tele2.net/100MB.zip"}, {1 << 30, "https://speedtest.tele2.net/1GB.zip"}}},
@@ -327,6 +330,10 @@ func (h speedTestHost) timedURL(estMbps float64, streams int, window time.Durati
 	}
 	if need > maxTimedBytes {
 		need = maxTimedBytes
+	}
+	// Cloudflare answers 403 above about 25 MB (checked 2026-12-17: 25 MB ok, 100 MB 403).
+	if h.MaxBytes > 0 && need > h.MaxBytes {
+		need = h.MaxBytes
 	}
 	if strings.Contains(h.Down, "%d") {
 		// Cloudflare answers 403 above 25 MB; the streams loop over the file instead.

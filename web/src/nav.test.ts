@@ -125,7 +125,7 @@ describe("task hubs shell (H0)", () => {
     expect(resolveLegacyPath("/activity")).toBe("/health?tab=activity");
     expect(resolveLegacyPath("/network")).toBe("/floor-plan?tab=picture");
     expect(resolveLegacyPath("/network/plan")).toBe("/local-network?tab=segments");
-    expect(resolveLegacyPath("/network/path-test")).toBe("/health?tab=path-test");
+    expect(resolveLegacyPath("/network/path-test")).toBe("/local-network?tab=path-test");
     expect(resolveLegacyPath("/monitoring")).toBe("/health?tab=checks");
     expect(resolveLegacyPath("/access")).toBe("/health?tab=activity");
     expect(resolveLegacyPath("/checks", "?stress&expert", "#top")).toBe(
@@ -147,8 +147,9 @@ describe("task hubs shell (H0)", () => {
       "tab-security-port-forwarding",
     );
     expect(filterItems(items, "segments").map((i) => i.id)).toContain("tab-local-segments");
+    expect(filterItems(items, "vlan").map((i) => i.id)).toContain("tab-local-segments");
     expect(filterItems(items, "checks").map((i) => i.id)).toContain("tab-health-checks");
     expect(filterItems(items, "activity").map((i) => i.id)).toContain("tab-health-activity");
-    expect(filterItems(items, "path test").map((i) => i.id)).toContain("tab-health-path-test");
+    expect(filterItems(items, "path test").map((i) => i.id)).toContain("tab-local-path-test");
   });
 });

@@ -193,10 +193,17 @@ export const hubTabLinks: {
   },
   {
     id: "tab-local-segments",
-    label: "Segments",
+    label: "VLAN",
     hint: "Local network",
     path: "/local-network?tab=segments",
-    keywords: "vlan plan network",
+    keywords: "vlan plan network segments",
+  },
+  {
+    id: "tab-local-path-test",
+    label: "Path test",
+    hint: "Local network",
+    path: "/local-network?tab=path-test",
+    keywords: "vlan cable test",
   },
   {
     id: "tab-security-port-forwarding",
@@ -253,13 +260,6 @@ export const hubTabLinks: {
     keywords: "audit log access history",
   },
   {
-    id: "tab-health-path-test",
-    label: "Path test",
-    hint: "Health & logs",
-    path: "/health?tab=path-test",
-    keywords: "vlan cable test",
-  },
-  {
     id: "tab-health-diagnostics",
     label: "Diagnostics",
     hint: "Health & logs",
@@ -281,7 +281,7 @@ export const legacyPaths: Record<string, string> = {
   "/activity": "/health?tab=activity",
   "/network": "/floor-plan?tab=picture",
   "/network/plan": "/local-network?tab=segments",
-  "/network/path-test": "/health?tab=path-test",
+  "/network/path-test": "/local-network?tab=path-test",
   // Older redirect chains kept working.
   "/monitoring": "/health?tab=checks",
   "/access": "/health?tab=activity",

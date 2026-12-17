@@ -1,0 +1,1 @@
+Build screenshots of Settings > Schedules from a real local server (1440+390, light+dark, Simple+Expert): snapshot card Keep per device, backup card Keep scheduled/manual/before changes. No mockup side: fields reuse the existing card layout.

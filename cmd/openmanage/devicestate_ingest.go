@@ -171,8 +171,9 @@ func (a *app) ingestConfigRead(ctx context.Context, read configRead) (captureRes
 		}
 		if err == nil {
 			_, err = tx.Exec(ctx, `DELETE FROM config_snapshots WHERE device_id=$1 AND id NOT IN (
-				SELECT id FROM config_snapshots WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT $2)`,
-				deviceID, configSnapshotsPerDevice)
+				SELECT id FROM config_snapshots WHERE device_id=$1 ORDER BY captured_at DESC, id DESC
+				LIMIT (SELECT snapshot_retention FROM monitoring_settings WHERE id=TRUE))`,
+				deviceID)
 		}
 	}
 	if err == nil {

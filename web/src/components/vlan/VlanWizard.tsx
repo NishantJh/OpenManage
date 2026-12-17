@@ -636,7 +636,7 @@ export default function VlanWizard({
               subtitle="No managed switch steps are needed for this plan."
             >
               <p className="muted">
-                OpenManage does not write to managed switches. Run the Path test now (Connections,
+                OpenManage does not write to managed switches. Run the Path test now (Local network,
                 Path test, same VLAN id), before the router step: it cannot run once the VLAN
                 exists.{expertNote} Then continue to the router step.
               </p>

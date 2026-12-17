@@ -32,10 +32,10 @@ Task-first sidebars group by what the user wants to do: Internet, Local network,
 | Guest Wi-Fi | Unchanged (own item, owner decision 2026-11-16) |
 | Device Settings > Interfaces (WAN part), SQM cards, Dynamic DNS, IPv6 options | Internet: Connection, Dual WAN, Speed & smart queue, Dynamic DNS, IPv6 (Expert) |
 | Dual WAN page "Network > Internet backup" ([dual-wan](dual-wan.md)) | Internet > Dual WAN tab (same D1-D5 slices, new path) |
-| Addresses (all tabs), Device Settings > DHCP and DNS, Connections > VLAN plan | Local network: Addresses tabs, DHCP and DNS, Segments (VLAN plan) |
+| Addresses (all tabs), Device Settings > DHCP and DNS, Connections > VLAN plan, Connections > Path test | Local network: Addresses tabs, DHCP and DNS, VLAN (VLAN plan), Path test (Expert) |
 | Port forwarding, Device Settings > Firewall, UPnP, WireGuard | Security: Port forwarding, Firewall, UPnP, VPN (WireGuard), Blocked clients |
 | Connections picture (Topology, Infrastructure) | Map > Network picture tab |
-| Checks, Activity, Connections > Path test, device Tools | Health & logs: Checks, Activity, Path test, Diagnostics |
+| Checks, Activity, device Tools | Health & logs: Checks, Activity, Diagnostics |
 | Care group | System group (label only) |
 
 Kick a client off Wi-Fi (PR 1182) stays a row action on Wi-Fi & mesh > Clients and on the client drawer.
@@ -47,7 +47,7 @@ Kick a client off Wi-Fi (PR 1182) stays a row action on Wi-Fi & mesh > Clients a
 | H0 | Shell: `nav.ts` groups and labels, redirects for moved routes, palette entries, `g` shortcuts, phone More sheet | go |
 | H1 | Wi-Fi & mesh > Mesh & extend tab, mode card, extend card | H0 |
 | H2 | Internet hub: router picker, Connection, Speed & smart queue, Dynamic DNS, IPv6; Dual WAN tab hosts D4 | H0 |
-| H3 | Local network hub: Addresses, DHCP and DNS, Segments | H0 |
+| H3 | Local network hub: Addresses, DHCP and DNS, VLAN, Path test | H0 |
 | H4 | Security hub: Port forwarding, Firewall, UPnP, VPN, Blocked clients | H0 |
 | H5 | Health & logs hub, Map > Network picture tab | H0 |
 | H6 | Hub header (eyebrow, purpose), Expert LuCI fold, docs/features pages | H1-H5 |

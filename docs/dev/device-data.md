@@ -12,7 +12,7 @@ Each fact has one owner. Pages and features read through the `devicestate` acces
 
 | Domain | Owner table | Notes |
 | --- | --- | --- |
-| Config (UCI) | `config_snapshots` | Newest row is the current config |
+| Config (UCI) | `config_snapshots` | Newest row is the current config. Per-device cap = `monitoring_settings.snapshot_retention` (5-500, default 100), separate from the backup limits (`device_backups.source` = scheduled, manual or change; limits `backup_retention`, `backup_retention_manual`, `backup_retention_change`, each 1-20, pruned per source; pinned never pruned) |
 | Facts (model, release, board, radios, packages, ports) | `device_records`, `device_port_counts` | Typed rows (section 10) |
 | Device MAC | `device_facts` | Readers take the MAC here, not from ARP |
 | Status | `devices.status`, `last_seen_at` | |
@@ -152,8 +152,7 @@ Every fact OpenManage learns goes into a bucket. Nothing is read and dropped. A 
 | Clients | Wi-Fi clients, signal, roams, rooms, link rates and retries (`GET /api/wifi-clients/{id}/signal` reads `wifi_signal_hourly`, 60 s cache, <= 168 hourly points). MAC is sealed. | `wifi_clients`, `wifi_client_state`, `wifi_client_events`, `wifi_signal_hourly`, `wifi_room_stays` | Client poll, room calibration |
 | Radio environment | Channel scans, neighbour APs, DFS state, radar events, Map readings | `wifi_channel_state`, `wifi / neighbour AP`, `wifi / radar event`, `wifi / own BSSID`. `regdb_releases` is **planned**. | Auto channel read, Map AP signal read |
 | Traffic | Byte counters per interface, device and client; opt-in daily top domains per device (`usage_site_daily`, eTLD+1 only, HMAC `client_key`, top 20/device/day, 14 days, 5,000-row hard cap, off by default, per-device exclude in `usage_site_excluded`) | `usage_*`, `usage_site_daily`, `usage_site_excluded` | Usage poll |
-| Probes and tests | Port, path, mesh, speed and SQM probes | `network_link_evidence`, `vlan_path_tests`, `probe / *` records | User-started or scheduled checks. Speed tests run on the device; speed-test facts carry `shaped` (SQM was on, so the rate is capped). SQM night runs: `sqm_night_runs` |
-| Network health | WAN state and address, gateway and internet ping, DNS lookups, DNSSEC, clock offset, restart history (volatile `device / network health`, key `network`; 15 min background poll + Run check; `GET /api/devices/{id}/network-check` reads the store only; `GET /api/internet-health` reads WAN facts from it for the Internet health card) | `device_records` (`ingestNetHealth`) | background lane in `monitoring.go`, Run check dialog |
+>>>>>>> origin/main
 | Device access | SSH key type, comment and fingerprint (never key text) and whether root has a password (`system / ssh key`, `system / device access`; `GET /api/devices/{id}/access` reads the store only) | `device_records` | `POST /api/devices/{id}/access/refresh`, key and password writes |
 | Outside sources | rDNS names, vendor guess (OUI), Home Assistant areas, anchors, Zigbee hints (read-only; never room samples) | `ha_areas`, `ha_anchors`, `ha_zigbee_hints`, name cache | rDNS, OUI, Home Assistant |
 | User layer | Everything in section 8.1 | As listed in 8.1 | Every page |

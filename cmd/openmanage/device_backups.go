@@ -96,20 +96,33 @@ func backupDigest(key []byte, contentDigest string) string {
 
 const backupKeyVersion = 1
 
+// Where a backup came from. Each source keeps its own number of unpinned backups per
+// device (monitoring_settings: backup_retention for scheduled, backup_retention_manual,
+// backup_retention_change), so one source never pushes another's backups out.
+const (
+	backupSourceScheduled = "scheduled"
+	backupSourceManual    = "manual"
+	// backupSourceChange is a backup taken automatically before a change (certificate,
+	// template copy, firmware flash, restore).
+	backupSourceChange = "change"
+)
+
 type deviceBackup struct {
-	ID                 string    `json:"id"`
-	DeviceID           string    `json:"device_id"`
-	CapturedAt         time.Time `json:"captured_at"`
-	LastVerifiedAt     time.Time `json:"last_verified_at"`
-	Scheduled          bool      `json:"scheduled"`
-	Pinned             bool      `json:"pinned"`
-	SizeBytes          int       `json:"size_bytes"`
-	FileCount          int       `json:"file_count"`
-	BoardName          string    `json:"board_name"`
-	Target             string    `json:"target"`
-	Release            string    `json:"release"`
-	HardwareID         string    `json:"hardware_id"`
-	HostKeyFingerprint string    `json:"host_key_fingerprint"`
+	ID             string    `json:"id"`
+	DeviceID       string    `json:"device_id"`
+	CapturedAt     time.Time `json:"captured_at"`
+	LastVerifiedAt time.Time `json:"last_verified_at"`
+	Scheduled      bool      `json:"scheduled"`
+	// Source is "scheduled", "manual" or "change" (taken before a certificate, template, firmware or restore change).
+	Source             string `json:"source"`
+	Pinned             bool   `json:"pinned"`
+	SizeBytes          int    `json:"size_bytes"`
+	FileCount          int    `json:"file_count"`
+	BoardName          string `json:"board_name"`
+	Target             string `json:"target"`
+	Release            string `json:"release"`
+	HardwareID         string `json:"hardware_id"`
+	HostKeyFingerprint string `json:"host_key_fingerprint"`
 	// CannotRestore is a plain reason when this backup can never be restored by OpenManage,
 	// else empty. Restore pins the device's Ed25519 host key; a backup without that key
 	// (a device with only RSA or ECDSA host keys) is refused at restore time (S11).
@@ -121,11 +134,11 @@ const cannotRestoreNoEd25519 = "This backup has no Ed25519 SSH host key (the dev
 const cannotRestoreNoBoard = "This backup does not include the device's board details, so OpenManage cannot confirm it belongs to this device. Restore is blocked. It can still be downloaded."
 
 const deviceBackupColumns = `id::text, device_id::text, captured_at, last_verified_at, scheduled, pinned, size_bytes, file_count,
-	board_name, target, release, hardware_id, hostkey_fingerprint`
+	board_name, target, release, hardware_id, hostkey_fingerprint, source`
 
 func scanDeviceBackup(row pgx.Row, b *deviceBackup) error {
 	if err := row.Scan(&b.ID, &b.DeviceID, &b.CapturedAt, &b.LastVerifiedAt, &b.Scheduled, &b.Pinned, &b.SizeBytes, &b.FileCount,
-		&b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint); err != nil {
+		&b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &b.Source); err != nil {
 		return err
 	}
 	if b.HostKeyFingerprint == "" {
@@ -182,7 +195,7 @@ func (a *app) createDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	user := r.Context().Value(userContextKey).(authUser)
 	ctx, cancel := context.WithTimeout(r.Context(), backupJobTimeout)
 	defer cancel()
-	out, fail := a.captureBackup(ctx, deviceID, user.ID)
+	out, fail := a.captureBackup(ctx, deviceID, user.ID, backupSourceManual)
 	if fail != nil {
 		if fail.reason != "" {
 			a.recordHealthCheckOutcome(r, "device.backup_create.failed", deviceID, fail.reason)
@@ -195,17 +208,17 @@ func (a *app) createDeviceBackup(w http.ResponseWriter, r *http.Request) {
 
 // captureBackup takes a backup and stores it unless the device is unchanged. An empty
 // userID means the scheduler took it; unchanged scheduled runs are not audited.
-func (a *app) captureBackup(ctx context.Context, deviceID, userID string) (backupResult, *captureFailure) {
+func (a *app) captureBackup(ctx context.Context, deviceID, userID, source string) (backupResult, *captureFailure) {
 	if !deviceJobGuard.tryStart(deviceID) {
 		return backupResult{}, &captureFailure{status: http.StatusConflict, msg: "a backup or restore is already running for this device"}
 	}
 	defer deviceJobGuard.finish(deviceID)
-	return a.captureBackupHeld(ctx, deviceID, userID)
+	return a.captureBackupHeld(ctx, deviceID, userID, source)
 }
 
 // captureBackupHeld is captureBackup for a caller that already holds the device job guard
 // (a restore takes its safety backup first).
-func (a *app) captureBackupHeld(ctx context.Context, deviceID, userID string) (backupResult, *captureFailure) {
+func (a *app) captureBackupHeld(ctx context.Context, deviceID, userID, source string) (backupResult, *captureFailure) {
 	var out backupResult
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	if err != nil {
@@ -259,7 +272,8 @@ func (a *app) captureBackupHeld(ctx context.Context, deviceID, userID string) (b
 	}
 	retention := 5
 	if err == nil || errors.Is(err, pgx.ErrNoRows) {
-		if rerr := tx.QueryRow(ctx, `SELECT backup_retention FROM monitoring_settings WHERE id=TRUE`).Scan(&retention); rerr != nil {
+		if rerr := tx.QueryRow(ctx, `SELECT CASE $1::text WHEN 'scheduled' THEN backup_retention WHEN 'manual' THEN backup_retention_manual ELSE backup_retention_change END
+			FROM monitoring_settings WHERE id=TRUE`, source).Scan(&retention); rerr != nil {
 			return out, storeFailed
 		}
 	}
@@ -275,16 +289,16 @@ func (a *app) captureBackupHeld(ctx context.Context, deviceID, userID string) (b
 		}
 		if err == nil {
 			err = scanDeviceBackup(tx.QueryRow(ctx, `INSERT INTO device_backups(id,device_id,captured_by,scheduled,digest,size_bytes,file_count,
-					board_name,target,release,hardware_id,hostkey_fingerprint,key_version,ciphertext)
-				VALUES($1,$2,NULLIF($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+					board_name,target,release,hardware_id,hostkey_fingerprint,key_version,ciphertext,source)
+				VALUES($1,$2,NULLIF($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
 				RETURNING `+deviceBackupColumns,
-				backupID, deviceID, userID, userID == "", digest, len(archive), info.Files,
-				board.Name, board.Target, board.Release, hardwareID, info.HostKeyFingerprint, backupKeyVersion, ciphertext), &out.Backup)
+				backupID, deviceID, userID, source == backupSourceScheduled, digest, len(archive), info.Files,
+				board.Name, board.Target, board.Release, hardwareID, info.HostKeyFingerprint, backupKeyVersion, ciphertext, source), &out.Backup)
 		}
 		if err == nil {
-			_, err = tx.Exec(ctx, `DELETE FROM device_backups WHERE device_id=$1 AND NOT pinned AND id NOT IN (
-				SELECT id FROM device_backups WHERE device_id=$1 AND NOT pinned ORDER BY captured_at DESC, id DESC LIMIT $2)`,
-				deviceID, retention)
+			_, err = tx.Exec(ctx, `DELETE FROM device_backups WHERE device_id=$1 AND source=$3 AND NOT pinned AND id NOT IN (
+				SELECT id FROM device_backups WHERE device_id=$1 AND source=$3 AND NOT pinned ORDER BY captured_at DESC, id DESC LIMIT $2)`,
+				deviceID, retention, source)
 		}
 	}
 	if err == nil && (userID != "" || !out.Unchanged) {
@@ -376,7 +390,7 @@ func (a *app) downloadDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	var ciphertext []byte
 	err = a.db.QueryRow(r.Context(), `SELECT `+deviceBackupColumns+`, digest, ciphertext FROM device_backups
 		WHERE id=$1 AND device_id=$2`, backupID, deviceID).Scan(&b.ID, &b.DeviceID, &b.CapturedAt, &b.LastVerifiedAt, &b.Scheduled,
-		&b.Pinned, &b.SizeBytes, &b.FileCount, &b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &digest, &ciphertext)
+		&b.Pinned, &b.SizeBytes, &b.FileCount, &b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &b.Source, &digest, &ciphertext)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "backup not found")
 		return
@@ -437,7 +451,7 @@ func (a *app) deleteDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	var digest string
 	err = tx.QueryRow(r.Context(), `SELECT `+deviceBackupColumns+`, digest FROM device_backups WHERE id=$1 AND device_id=$2 FOR UPDATE`,
 		backupID, deviceID).Scan(&b.ID, &b.DeviceID, &b.CapturedAt, &b.LastVerifiedAt, &b.Scheduled,
-		&b.Pinned, &b.SizeBytes, &b.FileCount, &b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &digest)
+		&b.Pinned, &b.SizeBytes, &b.FileCount, &b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &b.Source, &digest)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "backup not found")
 		return

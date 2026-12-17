@@ -600,7 +600,7 @@ func (a *app) runDeviceTemplate(runID int64, userID string, plan templatePlan) {
 		results = append(results, templateResult{Key: item.Key, Status: "pending"})
 	}
 
-	backup, failure := a.captureBackup(ctx, plan.TargetID, userID)
+	backup, failure := a.captureBackup(ctx, plan.TargetID, userID, backupSourceChange)
 	if failure != nil {
 		finish("failed", "could not back up the target before copying: "+failure.msg)
 		return

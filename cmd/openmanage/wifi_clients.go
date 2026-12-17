@@ -374,6 +374,16 @@ func normalizeMAC(raw string) (string, bool) {
 // showing a full hardware address.
 func maskMAC(mac string) string { return mac[:8] + ":••:••:••" }
 
+// clientTypeAndVendor guesses the device type from its name and the maker from the masked
+// MAC prefix. Both are display hints only and are never stored.
+func clientTypeAndVendor(name, macHint string) (string, string) {
+	vendor := ""
+	if len(macHint) >= 8 {
+		vendor = planOUIMaker[strings.ToLower(macHint[:8])]
+	}
+	return classifyClientType(name), vendor
+}
+
 func clientKey(key []byte, mac string) []byte {
 	sub := hmac.New(sha256.New, key)
 	sub.Write([]byte("openmanage:wifi-client-key:v1"))
@@ -958,10 +968,7 @@ func (a *app) loadWifiClients(ctx context.Context) ([]wifiClientView, error) {
 		if name == "" {
 			name = v.Name
 		}
-		v.Type = classifyClientType(name)
-		if len(v.MACHint) >= 8 {
-			v.Vendor = planOUIMaker[strings.ToLower(v.MACHint[:8])]
-		}
+		v.Type, v.Vendor = clientTypeAndVendor(name, v.MACHint)
 		// A Home Assistant area mapped to a room and the administrator's "Usually in" pin are both
 		// manual choices and win over an automatic match. The pin also applies while connected,
 		// so the dot, the room counts and the stays agree.

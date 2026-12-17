@@ -611,7 +611,7 @@ func (j *upgradeJob) run(ctx context.Context) {
 	}
 
 	j.setStep(ctx, "backing up")
-	backup, bfail := a.captureBackup(ctx, j.deviceID, j.userID)
+	backup, bfail := a.captureBackup(ctx, j.deviceID, j.userID, backupSourceChange)
 	if bfail != nil {
 		fail("could not take the pre-flash backup: " + bfail.msg)
 		return
