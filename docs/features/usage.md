@@ -32,7 +32,7 @@ The **Internet health** card at the top of **Usage** shows how your Internet lin
 - A strip shows when the line was up, lost some data, or was down.
 - One chart shows delay with the usual range, your normal, outages and lost data. Point at it, tap it, or use the arrow keys to read a time.
 - "What happened" lists drops with a likely cause (your provider's line, or further out), slow periods and address changes. "Last speed test" shows the latest test and the last five, with a link to Speed & smart queue.
-- Expert also shows the gateway line and connection facts (type, public IP with "CGNAT" for 100.64.x.x or "double NAT" for other private addresses, up time, address changes, gateway, DNS). They come from the last network check.
+- Expert also shows the gateway line and connection facts (type, public IP with "CGNAT" for 100.64.x.x or "double NAT" for other private addresses, up time, address changes, gateway, DNS). They come from the last network check. The gateway counts as a problem only when the internet is down too (many modems ignore pings), and one lost ping is a finding only when the last half hour of samples shows loss. "Slow" means three times this router's usual delay, at least 100 ms (150 ms until a week of samples exists).
 - Your router sends 4 tiny pings a minute to its gateway, 1.1.1.1 and 9.9.9.9. That is about 1 KB a minute. The card never runs a speed test or a download.
 - Pick 1 hour, 24 hours or 7 days. History is kept 7 days.
 - Administrators can turn **Measure every minute** off.

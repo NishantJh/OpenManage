@@ -468,7 +468,7 @@ func (a *app) applyDeviceHTTPSCert(w http.ResponseWriter, r *http.Request) {
 	}
 	defer releaseOp()
 
-	if _, fail := a.captureBackup(r.Context(), id, user.ID, backupSourceChange); fail != nil {
+	if _, fail := a.captureBackup(r.Context(), id, user.ID, backupSourceChange, "Before HTTPS certificate"); fail != nil {
 		writeError(w, fail.status, "pinned backup failed before certificate change: "+fail.msg)
 		return
 	}

@@ -26,9 +26,17 @@ const (
 	internetHealthPings   = 4
 )
 
+// netGatewayShell sets $gw to the first default gateway. A PPPoE or other point-to-point WAN has
+// no "via" address (route -n shows 0.0.0.0), so the peer address of the default route's device
+// is used instead. It stays empty when the device has no default route.
+const netGatewayShell = `gw=$(route -n 2>/dev/null | awk '$1=="0.0.0.0" && $2!="0.0.0.0"{print $2; exit}'); ` +
+	`[ -n "$gw" ] || gw=$(ip -4 route show default 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="via"){print $(i+1); exit}}'); ` +
+	`[ -n "$gw" ] || { d=$(route -n 2>/dev/null | awk '$1=="0.0.0.0"{print $8; exit}'); ` +
+	`[ -n "$d" ] && gw=$(ip -4 addr show dev "$d" 2>/dev/null | awk '/ peer /{sub("/.*","",$4); print $4; exit}'); }; `
+
 // A fixed read: the gateway comes from the routing table, the public hosts are constants.
 var internetHealthOperation = netOperation("health_internet_sample", "Sample internet health", internetHealthTimeout,
-	`gw=$(route -n 2>/dev/null | awk '$1=="0.0.0.0"{print $2; exit}'); `+
+	netGatewayShell+
 		`for t in gateway 1.1.1.1 9.9.9.9; do a=$t; [ "$t" = gateway ] && a=$gw; `+
 		`[ -n "$a" ] && [ "$a" != 0.0.0.0 ] || continue; echo "@@t $t"; `+
 		`ping -c 4 -W 2 "$a" 2>&1 | grep -E 'time=|packet loss'; done; true`)

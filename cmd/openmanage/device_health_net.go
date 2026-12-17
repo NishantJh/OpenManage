@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"regexp"
@@ -43,8 +44,8 @@ func netOperation(name, label string, timeout time.Duration, command string) ope
 
 // Reads only local state: interfaces, default gateway, uptime, clock, NTP and resolver settings.
 var netStateOperation = netOperation("health_net_state", "Network state", netStateTimeout,
-	`echo "@@dump"; ubus call network.interface dump 2>/dev/null; `+
-		`echo "@@gw"; route -n 2>/dev/null | awk '$1=="0.0.0.0"{print $2; exit}'; `+
+	netGatewayShell+`echo "@@dump"; ubus call network.interface dump 2>/dev/null; `+
+		`echo "@@gw"; echo "$gw"; `+
 		`echo "@@uptime"; cut -d. -f1 /proc/uptime; `+
 		`echo "@@date"; date +%s; `+
 		`echo "@@ntp"; echo "enabled=$(uci -q get system.ntp.enabled)"; `+
@@ -54,7 +55,7 @@ var netStateOperation = netOperation("health_net_state", "Network state", netSta
 		`awk '/^nameserver/{print "isp " $2}' /tmp/resolv.conf.d/resolv.conf.auto 2>/dev/null | head -n 4; true`)
 
 var netPingOperation = netOperation("health_net_ping", "Reach the gateway and internet", netPingTimeout,
-	`gw=$(route -n 2>/dev/null | awk '$1=="0.0.0.0"{print $2; exit}'); `+
+	netGatewayShell+
 		`echo "@@gw"; [ -n "$gw" ] && ping -c 4 -W 2 "$gw" 2>&1 | tail -n 2; `+
 		`echo "@@a"; ping -c 3 -W 2 1.1.1.1 2>&1 | tail -n 2; `+
 		`echo "@@b"; ping -c 3 -W 2 9.9.9.9 2>&1 | tail -n 2; `+
@@ -382,6 +383,14 @@ func countSince(ts []int64, now time.Time, hours int) int {
 type netRaw struct {
 	State, Ping, DNS    operationResult
 	AskedAt, AnsweredAt time.Time
+	Hist                netHist
+}
+
+// netHist is what the stored internet health samples say about this device, so one check is
+// judged against a window and not alone. A nil field means there is not enough history yet.
+type netHist struct {
+	LossPct30m *float64 // mean loss to the public hosts over the last 30 minutes
+	BaselineMs *float64 // 7-day median delay to the public hosts
 }
 
 // buildHealthNet turns the three reads and the previous stored check into numbers and findings.
@@ -467,7 +476,7 @@ func buildHealthNet(raw netRaw, prev netPrev, now time.Time) (healthNet, netPrev
 	h.Reboots24h, h.Reboots7d = countSince(next.Reboots, now, 24), len(next.Reboots)
 	h.IPChanges = len(next.IPChanges)
 
-	netJudgeWAN(&h)
+	netJudgeWAN(&h, raw.Hist)
 	netJudgeDNS(&h, dnsmasq, noresolv, customServers, ispServers)
 	netJudgeRestarts(&h)
 	return h, next
@@ -498,7 +507,7 @@ func netJudgeClock(h *healthNet, ntpOff bool) {
 	}
 }
 
-func netJudgeWAN(h *healthNet) {
+func netJudgeWAN(h *healthNet, hist netHist) {
 	if h.WANIface == "" {
 		return // an access point: no WAN to check
 	}
@@ -522,21 +531,31 @@ func netJudgeWAN(h *healthNet) {
 	if h.IPChanges >= netFlapWarn {
 		h.add("ip", "warn", "Internet address changed "+strconv.Itoa(h.IPChanges)+" times this week", "The connection keeps dropping and reconnecting. Check the cable and modem, and ask the provider about line quality.")
 	}
+	internetOK := h.Internet.Sent && h.Internet.LossPct < 50
+	// One lost packet in a single short check is noise. It counts only when the last half hour
+	// of samples (or the same check's other target) shows loss too.
+	windowLoss := hist.LossPct30m != nil && *hist.LossPct30m >= 2
 	if g := h.GatewayPng; g.Sent {
 		switch {
+		case g.LossPct >= 50 && internetOK:
+			h.add("gateway", "info", "The modem or provider does not answer pings", "Many modems ignore pings. The internet works, so nothing to fix.")
 		case g.LossPct >= 50:
 			h.add("gateway", "bad", "The next device up the line is not answering", "Check the cable to the modem and restart it. Some modems do not answer pings; if internet works, ignore this.")
-		case g.LossPct > 0:
+		case g.LossPct > 0 && (windowLoss || h.Internet.LossPct > 0):
 			h.add("gateway", "warn", "Lost "+strconv.Itoa(g.LossPct)+"% of pings to the modem or provider", "Try another cable and check the connectors.")
 		}
+	}
+	slowMs := 150.0
+	if hist.BaselineMs != nil {
+		slowMs = math.Max(100, 3**hist.BaselineMs)
 	}
 	if in := h.Internet; in.Sent {
 		switch {
 		case in.LossPct >= 100:
 			h.add("internet", "bad", "Cannot reach the internet", "The line is up but nothing gets through. Restart the modem, wait two minutes, then check again; if it stays down, call the provider.")
-		case in.LossPct > 0:
+		case in.LossPct > 34 || (in.LossPct > 0 && windowLoss):
 			h.add("internet", "warn", "Lost "+strconv.Itoa(in.LossPct)+"% of packets to the internet", "The line is unstable. Try another cable and ask the provider to test it.")
-		case in.AvgMs != nil && *in.AvgMs > 150:
+		case in.AvgMs != nil && *in.AvgMs > slowMs:
 			h.add("internet", "warn", "Internet is slow to answer ("+strconv.Itoa(int(*in.AvgMs))+" ms)", "Pause big downloads and check again. If it stays high, the provider line may be busy.")
 		default:
 			h.add("internet", "ok", "Internet reachable", "")
@@ -679,6 +698,7 @@ func (a *app) runNetworkCheckWith(ctx context.Context, source, deviceID string, 
 	if f, err := a.loadNetRecord(ctx, deviceID); err == nil && f != nil {
 		prev = parseNetPrev(f)
 	}
+	raw.Hist = a.netHistFor(ctx, deviceID)
 	h, next := buildHealthNet(raw, prev, time.Now().UTC())
 	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
@@ -782,4 +802,26 @@ func (a *app) markNetworkChecked(ctx context.Context, id string) {
 	}
 	f["checked_at"] = time.Now().UTC().Format(time.RFC3339)
 	a.ingestFactRecord(ctx, ingestSourcePoll, id, deviceRecord{Category: "device", Entity: entityNetHealth, Key: "network", Fields: f}, false)
+}
+
+// netHistFor reads the stored internet health samples. Too few samples gives nil fields, and the
+// judge then falls back to its plain thresholds.
+func (a *app) netHistFor(ctx context.Context, deviceID string) netHist {
+	var hist netHist
+	if a.db == nil {
+		return hist
+	}
+	var loss *float64
+	var n int
+	if err := a.db.QueryRow(ctx, `SELECT avg(loss_pct)::float8, count(*) FROM internet_health_samples
+		WHERE device_id=$1 AND ts >= $2 AND target <> 'gateway'`, deviceID, time.Now().Add(-30*time.Minute)).Scan(&loss, &n); err == nil && n >= 20 {
+		hist.LossPct30m = loss
+	}
+	var base *float64
+	if err := a.db.QueryRow(ctx, `SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY avg_ms)::float8, count(*)
+		FROM internet_health_samples WHERE device_id=$1 AND ts >= $2 AND target <> 'gateway' AND avg_ms IS NOT NULL`,
+		deviceID, time.Now().Add(-internetHealthKeep)).Scan(&base, &n); err == nil && n >= 200 {
+		hist.BaselineMs = base
+	}
+	return hist
 }

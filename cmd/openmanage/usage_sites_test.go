@@ -63,3 +63,18 @@ func TestFoldSiteRollupsCapsAndExclude(t *testing.T) {
 		t.Fatalf("expected subdomains to fold into example.com, got %+v", merged)
 	}
 }
+
+func TestRegistrableDomainPublicSuffix(t *testing.T) {
+	cases := map[string]string{
+		"a.b.example.co.uk":   "example.co.uk",
+		"shop.example.com.au": "example.com.au",
+		"www.example.com":     "example.com",
+		"foo.github.io":       "foo.github.io",
+		"co.uk":               "co.uk",
+	}
+	for in, want := range cases {
+		if got := registrableDomain(in); got != want {
+			t.Errorf("registrableDomain(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

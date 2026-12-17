@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -492,8 +493,23 @@ func (a *app) attentionIPAMItems(ctx context.Context, now time.Time) ([]attentio
 	return out, nil
 }
 
+// backupOverdueAfter is how long a scheduled backup may go unverified: three intervals, never
+// less than three days, so one missed night or a short outage does not raise it.
+func backupOverdueAfter(intervalSeconds int) time.Duration {
+	d := 3 * time.Duration(intervalSeconds) * time.Second
+	if d < 72*time.Hour {
+		d = 72 * time.Hour
+	}
+	return d
+}
+
 func (a *app) attentionBackupItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
-	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.created_at, MIN(dc.created_at), MAX(b.captured_at)
+	var scheduled bool
+	var interval int
+	if err := a.db.QueryRow(ctx, `SELECT backups_enabled, backup_interval_seconds FROM monitoring_settings WHERE id=TRUE`).Scan(&scheduled, &interval); err != nil {
+		scheduled = false
+	}
+	rows, err := a.db.Query(ctx, `SELECT d.id::text, d.name, d.created_at, MIN(dc.created_at), MAX(b.captured_at), MAX(b.last_verified_at)
 		FROM devices d
 		JOIN device_credentials dc ON dc.device_id=d.id
 		LEFT JOIN device_backups b ON b.device_id=d.id
@@ -507,8 +523,8 @@ func (a *app) attentionBackupItems(ctx context.Context, now time.Time) ([]attent
 	for rows.Next() {
 		var id, name string
 		var created, enrolled time.Time
-		var last *time.Time
-		if err := rows.Scan(&id, &name, &created, &enrolled, &last); err != nil {
+		var last, verified *time.Time
+		if err := rows.Scan(&id, &name, &created, &enrolled, &last, &verified); err != nil {
 			return nil, err
 		}
 		graceFrom := created
@@ -531,6 +547,25 @@ func (a *app) attentionBackupItems(ctx context.Context, now time.Time) ([]attent
 			continue
 		}
 		age := now.Sub(*last)
+		// The schedule re-verifies each backup every interval, so a verification this far past
+		// due means the scheduled backup keeps failing (the failure itself is only in the log).
+		if scheduled && verified != nil {
+			overdue := backupOverdueAfter(interval)
+			if vAge := now.Sub(*verified); vAge > overdue && age <= attentionStaleBackupAfter {
+				days := int(vAge.Hours() / 24)
+				out = append(out, attentionItem{
+					Key: "backup_overdue:" + id, Severity: "warning", Source: "backups",
+					Title:   "Scheduled backup of " + name + " is not working",
+					Detail:  "The last good check was " + strconv.Itoa(days) + " days ago. Check that the device is reachable, then take a backup by hand.",
+					Devices: []attentionDevice{{ID: id, Name: name}},
+					Evidence: attentionEvidence{From: attentionTime(*verified), To: attentionTime(now),
+						Figures: []attentionFigure{{Label: "Days since the last good check", Value: float64(days)}}},
+					Action: attentionAction{Kind: "navigate", Path: "/devices/" + id + "/backups", Label: "Open backups"},
+					Since:  *verified, Dismissible: false,
+				})
+				continue
+			}
+		}
 		if age <= attentionStaleBackupAfter {
 			continue
 		}
