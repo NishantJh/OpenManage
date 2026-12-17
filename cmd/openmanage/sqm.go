@@ -336,6 +336,10 @@ func (h speedTestHost) timedURL(estMbps float64, streams int, window time.Durati
 		need = h.MaxBytes
 	}
 	if strings.Contains(h.Down, "%d") {
+		// Cloudflare answers 403 above 25 MB; the streams loop over the file instead.
+		if need > cloudflareMaxBytes {
+			need = cloudflareMaxBytes
+		}
 		return fmt.Sprintf(h.Down, need)
 	}
 	for _, f := range h.Files {
@@ -784,8 +788,14 @@ func buildSQMPlan(cfg uciConfig, speed speedTestResult, cpu sqmCPU, packages map
 		p.CPUCapped = true
 	}
 	if up <= 0 {
-		p.Warnings = append(p.Warnings, "The upload speed was not measured; the upload rate is left at the download rate's share.")
-		up = down / 4
+		// Not measured: keep what the owner already set rather than guess from the download.
+		if _, priorUp := currentSQMRates(cfg); priorUp > 0 {
+			p.Warnings = append(p.Warnings, "The upload speed was not measured; the upload rate you already set is kept.")
+			up = priorUp
+		} else {
+			p.Warnings = append(p.Warnings, "The upload speed was not measured; the upload rate is left at the download rate's share.")
+			up = down / 4
+		}
 	}
 	p.DownloadKbps, p.UploadKbps = down, up
 	for _, name := range []string{sqmPackageScripts, sqmPackageCake} {
@@ -1162,11 +1172,6 @@ func (a *app) probeSQM(ctx context.Context, deviceID string) (sqmProbe, error) {
 	return p, nil
 }
 
-// sqmSpeedTest is replaceable in tests.
-var sqmSpeedTest = func(ctx context.Context, metered bool) (speedTestResult, error) {
-	return runSpeedTest(ctx, httpSpeedClient{c: safeSpeedHTTPClient()}, speedTestHosts, metered)
-}
-
 func (a *app) runSQMSpeedTest(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "run_sqm_speedtest") {
 		return
@@ -1188,7 +1193,7 @@ func (a *app) runSQMSpeedTest(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
-	res, err := sqmSpeedTest(ctx, in.Metered)
+	res, _, err := sqmSpeedTest(ctx, a, deviceID, in.Metered)
 	if err != nil {
 		writeError(w, http.StatusBadGateway, "the speed test did not finish: "+err.Error())
 		return
