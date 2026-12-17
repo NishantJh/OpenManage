@@ -378,7 +378,9 @@ type ipamInputs struct {
 	// Attachments is the stored wired place by full MAC (C8): "Plugged into <device>, port <p>"
 	// or "Behind <switch>, port unknown".
 	Attachments map[string]string
-	Now         time.Time // zero means time.Now(); set by tests
+	// Places is where each device (full MAC) connects over Wi-Fi, from the stored client record.
+	Places map[string]ipamPlace
+	Now    time.Time // zero means time.Now(); set by tests
 }
 
 type ipamAddress struct {
@@ -408,6 +410,9 @@ type ipamAddress struct {
 	// It offers the one-click reservation, which reads the MAC from the store, so it works with
 	// client tracking off. Administrators only.
 	ManagedDeviceID string `json:"managed_device_id,omitempty"`
+	// MACNames holds each MAC's own name in MACHints order, set only while two devices claim the
+	// address, because the row Hostname is one name for the whole row. Empty string: unnamed.
+	MACNames []string `json:"mac_names,omitempty"`
 	// Attachment is where a wired client is plugged in, from the connections store (C8). Empty
 	// for Wi-Fi and unseen clients.
 	Attachment string `json:"attachment,omitempty"`
@@ -445,6 +450,7 @@ type ipamRow struct {
 	seenOn       map[string]bool
 	resName      string
 	leaseName    string
+	macNames     map[string]string // per MAC: the lease name, or a one-MAC reservation's name
 	importedName string
 	managedName  string
 
@@ -454,6 +460,19 @@ type ipamRow struct {
 	res       []ipamRowRes    // every reservation for this address
 	leased    bool
 	resDev    string // DHCP host holding the first reservation for this address
+}
+
+func (r *ipamRow) setMACName(mac, name string) {
+	name = strings.TrimSpace(name)
+	if mac == "" || name == "" || name == "*" {
+		return
+	}
+	if r.macNames == nil {
+		r.macNames = map[string]string{}
+	}
+	if r.macNames[mac] == "" {
+		r.macNames[mac] = name
+	}
 }
 
 // ipamRowRes is one DHCP host entry that reserves a row's address.
@@ -538,6 +557,9 @@ func buildIPAMView(in ipamInputs) ipamView {
 			}
 			for _, mac := range res.MACs {
 				r.macs[mac] = true
+				if len(res.MACs) == 1 && res.Name != "" {
+					r.setMACName(mac, res.Name)
+				}
 			}
 		}
 	}
@@ -561,6 +583,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 				if r.leaseName == "" {
 					r.leaseName = l.Hostname
 				}
+				r.setMACName(l.MAC, l.Hostname)
 				touch(r, o.Obs.ObservedAt)
 			}
 		}
@@ -648,6 +671,13 @@ func buildIPAMView(in ipamInputs) ipamView {
 		}
 		if len(a.MACHints) < 2 {
 			a.MACHints = nil
+		} else if rowMACConflict(r) {
+			// Two devices share this address: the single row name belongs to one of them. Give
+			// each MAC its own name (empty when nothing names it), in MACHints order.
+			a.MACNames = make([]string, len(macs))
+			for i, m := range macs {
+				a.MACNames[i] = r.macNames[m]
+			}
 		}
 		a.Sources = []string{}
 		for _, s := range ipamSourceOrder {
@@ -678,6 +708,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 	suggestIPAMNames(v.Addresses)
 	v.Conflicts = detectIPAMConflicts(order, subnetOf, allRes, leaseMACs, polledRouters, v.Subnets)
 	planIPAMFixes(v.Conflicts, order, subnetOf, allRes)
+	attachIPAMHolders(v.Conflicts, v.Addresses, in.Places, in.Attachments)
 	for i, r := range order {
 		v.Addresses[i].FixedIP = r.FixedIP
 	}
@@ -738,11 +769,24 @@ func suggestIPAMNames(rows []ipamAddress) {
 func ipamForRole(v ipamView, role string) ipamView {
 	out := v
 	out.Addresses = make([]ipamAddress, len(v.Addresses))
-	if !canDo(role, "ipam_see_macs") {
+	seeMACs, seeNames := canDo(role, "ipam_see_macs"), canDo(role, "ipam_see_names")
+	if !seeMACs || !seeNames {
 		out.Conflicts = make([]ipamConflict, len(v.Conflicts))
 		for i, c := range v.Conflicts {
-			c.Fix = nil // the guided fix is a reservation change: administrators only
-			c.MACs = nil
+			if !seeMACs {
+				c.Fix = nil // the guided fix is a reservation change: administrators only
+				c.MACs = nil
+			}
+			switch {
+			case !seeNames:
+				c.Holders = nil // names come from clients: hidden from read-only users
+			case !seeMACs:
+				hs := append([]ipamHolder(nil), c.Holders...)
+				for j := range hs {
+					hs[j].DeviceID = "" // the enrolled-device link is for administrators
+				}
+				c.Holders = hs
+			}
 			out.Conflicts[i] = c
 		}
 	}
@@ -753,7 +797,7 @@ func ipamForRole(v ipamView, role string) ipamView {
 			a.MACs = nil
 		}
 		if !canDo(role, "ipam_see_names") {
-			a.Hostname = ""
+			a.Hostname, a.MACNames = "", nil
 			a.DeviceGuess, a.NameSuggestion = "", "" // naming hints are for people who can see names
 		}
 		out.Addresses[i] = a
@@ -899,9 +943,25 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 		atts = map[string]clientAttachment{}
 	}
 	in.Attachments = map[string]string{}
+	// A Wi-Fi client's place: the stored client record, no new poll. A failure only drops the
+	// place from the finding cards.
+	in.Places = map[string]ipamPlace{}
+	wifiByID := map[string]wifiClientView{}
+	if wcs, werr := a.loadWifiClients(ctx); werr == nil {
+		for _, c := range wcs {
+			wifiByID[c.ID] = c
+		}
+	}
+	apName := map[string]string{}
+	for _, d := range devs {
+		apName[d.id] = d.name
+	}
 	addMAC := func(mac string) {
 		if mac == "" {
 			return
+		}
+		if c, ok := wifiByID[hex.EncodeToString(clientKey(key, mac))]; ok {
+			in.Places[mac] = wifiPlace(c, apName[c.DeviceID])
 		}
 		if t := atts[hex.EncodeToString(clientKey(key, mac))]; t.Text != "" {
 			in.Attachments[mac] = t.Text

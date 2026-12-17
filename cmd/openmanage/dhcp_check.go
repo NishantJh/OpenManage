@@ -52,11 +52,13 @@ type dhcpCheckFix struct {
 }
 
 type dhcpCheckCard struct {
-	Kind    string         `json:"kind"`
-	Key     string         `json:"key"` // UCI section id (or target address) this card is about
-	Title   string         `json:"title"`
-	Message string         `json:"message"`
-	IP      string         `json:"ip"`
+	Kind    string `json:"kind"`
+	Key     string `json:"key"` // UCI section id (or target address) this card is about
+	Title   string `json:"title"`
+	Message string `json:"message"`
+	IP      string `json:"ip"`
+	// Holders say which device sits at IP and where it connects (ipam_holders.go).
+	Holders []ipamHolder   `json:"holders,omitempty"`
 	Fixes   []dhcpCheckFix `json:"fixes"` // first is the recommended one; empty means advice only
 }
 
@@ -502,7 +504,13 @@ func (a *app) dhcpCheckFor(ctx context.Context, in ipamInputs, rt ipamRouterInpu
 			live[n.MAC] = true
 		}
 	}
-	cards := buildDHCPCheck(dhcpCheckInput{Router: rt, View: buildIPAMView(in), Roles: roles, Tags: tags, Key: key,
+	view := buildIPAMView(in)
+	cards := buildDHCPCheck(dhcpCheckInput{Router: rt, View: view, Roles: roles, Tags: tags, Key: key,
 		Seen: seen, TrackedAt: tracked, Live: live, Hostnames: hostnames, StaleDays: days, Now: time.Now()})
+	for i := range cards {
+		if cards[i].IP != "" {
+			cards[i].Holders = holdersAt([]string{cards[i].IP}, view.Addresses, in.Places, in.Attachments)
+		}
+	}
 	return cards, tracked, 0, ""
 }
