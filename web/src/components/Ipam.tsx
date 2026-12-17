@@ -47,6 +47,7 @@ import IpamAutoRules from "./IpamAuto";
 import IpamTidy from "./IpamTidy";
 import IpamReservationHistory from "./IpamReservationHistory";
 import IpamPlanPanel, { PlanAutoRules } from "./IpamPlan";
+import IpamHolders from "./IpamHolders";
 import IpamCheckQueue from "./IpamCheckQueue";
 import IpamApOnlyTools from "./IpamApOnlyTools";
 import IpamConflictFix from "./IpamConflictFix";
@@ -399,6 +400,7 @@ export default function Ipam({
         ) : undefined
       }
     >
+      <IpamHolders holders={c.holders} isAdmin={isAdmin} simple={simple} />
       {dhcpCapable && fixKey === fixId(c) && c.fix && (
         <IpamConflictFix
           conflict={c}
@@ -674,6 +676,7 @@ export default function Ipam({
           <IpamCheckQueue
             isAdmin={isAdmin}
             apOnly={apOnly}
+            simple={simple}
             reloadKey={view}
             onDone={() => void load()}
             onReserve={reserve}

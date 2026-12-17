@@ -378,7 +378,9 @@ type ipamInputs struct {
 	// Attachments is the stored wired place by full MAC (C8): "Plugged into <device>, port <p>"
 	// or "Behind <switch>, port unknown".
 	Attachments map[string]string
-	Now         time.Time // zero means time.Now(); set by tests
+	// Places is where each device (full MAC) connects over Wi-Fi, from the stored client record.
+	Places map[string]ipamPlace
+	Now    time.Time // zero means time.Now(); set by tests
 }
 
 type ipamAddress struct {
@@ -678,6 +680,7 @@ func buildIPAMView(in ipamInputs) ipamView {
 	suggestIPAMNames(v.Addresses)
 	v.Conflicts = detectIPAMConflicts(order, subnetOf, allRes, leaseMACs, polledRouters, v.Subnets)
 	planIPAMFixes(v.Conflicts, order, subnetOf, allRes)
+	attachIPAMHolders(v.Conflicts, v.Addresses, in.Places, in.Attachments)
 	for i, r := range order {
 		v.Addresses[i].FixedIP = r.FixedIP
 	}
@@ -738,11 +741,24 @@ func suggestIPAMNames(rows []ipamAddress) {
 func ipamForRole(v ipamView, role string) ipamView {
 	out := v
 	out.Addresses = make([]ipamAddress, len(v.Addresses))
-	if !canDo(role, "ipam_see_macs") {
+	seeMACs, seeNames := canDo(role, "ipam_see_macs"), canDo(role, "ipam_see_names")
+	if !seeMACs || !seeNames {
 		out.Conflicts = make([]ipamConflict, len(v.Conflicts))
 		for i, c := range v.Conflicts {
-			c.Fix = nil // the guided fix is a reservation change: administrators only
-			c.MACs = nil
+			if !seeMACs {
+				c.Fix = nil // the guided fix is a reservation change: administrators only
+				c.MACs = nil
+			}
+			switch {
+			case !seeNames:
+				c.Holders = nil // names come from clients: hidden from read-only users
+			case !seeMACs:
+				hs := append([]ipamHolder(nil), c.Holders...)
+				for j := range hs {
+					hs[j].DeviceID = "" // the enrolled-device link is for administrators
+				}
+				c.Holders = hs
+			}
 			out.Conflicts[i] = c
 		}
 	}
@@ -899,9 +915,25 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 		atts = map[string]clientAttachment{}
 	}
 	in.Attachments = map[string]string{}
+	// A Wi-Fi client's place: the stored client record, no new poll. A failure only drops the
+	// place from the finding cards.
+	in.Places = map[string]ipamPlace{}
+	wifiByID := map[string]wifiClientView{}
+	if wcs, werr := a.loadWifiClients(ctx); werr == nil {
+		for _, c := range wcs {
+			wifiByID[c.ID] = c
+		}
+	}
+	apName := map[string]string{}
+	for _, d := range devs {
+		apName[d.id] = d.name
+	}
 	addMAC := func(mac string) {
 		if mac == "" {
 			return
+		}
+		if c, ok := wifiByID[hex.EncodeToString(clientKey(key, mac))]; ok {
+			in.Places[mac] = wifiPlace(c, apName[c.DeviceID])
 		}
 		if t := atts[hex.EncodeToString(clientKey(key, mac))]; t.Text != "" {
 			in.Attachments[mac] = t.Text

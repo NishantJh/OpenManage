@@ -63,6 +63,7 @@ Admin-set per router under "Let OpenManage tidy addresses", with three tickboxes
 - Device guess and name suggestion: plain-word hints. Read-only users get neither.
 - Guided fix (`ipam_fix.go`): for each multi-MAC, duplicate-reservation or duplicate-name conflict, the server plans options that can succeed. Each option is a normal reservation preview. Nothing is applied in bulk.
 - Check my addresses (P1): `GET /api/ipam/queue` merges conflicts, DHCP cards and pool advice into one ordered list, worst first. Skip (forever) and Later (7 days) are saved per user for admins and operators in `ipam_queue_dismissals`.
+- Who is that (`ipam_holders.go`, `IpamHolders.tsx`): every finding card (conflict, DHCP check) lists the devices at its address with name, maker guess, masked MAC, place and last seen. Wi-Fi place comes from `loadWifiClients` (AP, `InterfaceLabel`, signal), wired place from `loadClientAttachments` (C8). Store only, no poll. `Details` opens the client drawer, `Open` the device page (admin). Holders drop for roles without `ipam_see_names`; `device_id` drops without `ipam_see_macs`. New finding kinds get it by filling `Holders`.
 - Check my DHCP: `GET /api/devices/{id}/dhcp-check?stale_days=N`. Read-only cards.
 - Pool suggestion: `GET /api/ipam/pool-suggestions`. One contiguous pool per network: size is leases plus headroom (the larger of 16 and the lease count), rounded to 10, minimum 16. Applied through the normal pool operation.
 

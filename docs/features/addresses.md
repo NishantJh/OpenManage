@@ -5,7 +5,7 @@ See every subnet and address across your devices in one list. Each conflict come
 ## Where to find it
 
 - **Addresses** in the sidebar. Tabs: **Overview**, **Addresses**, **Reservations**, **Address plan**, **Automatic**.
-- **Overview > Check my addresses**: one queue of conflicts, DHCP checks and pool advice. It shows one card at a time.
+- **Overview > Check my addresses**: one queue of conflicts, DHCP checks and pool advice. It shows one card at a time. Each card says which device is behind the address: name, kind of device, where it connects (access point, network, band, signal, or the cable port) and when it was last seen. **Details** opens the device panel.
 - **Overview > Find devices (ping sweep)**: lists the devices that answer on your network. Administrators only.
 - **Reservations > Find a free address for me**: a folded card that suggests an address outside the DHCP pool.
 

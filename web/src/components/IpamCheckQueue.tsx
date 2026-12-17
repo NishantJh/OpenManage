@@ -7,6 +7,7 @@ import { ListChecks } from "lucide-react";
 import { Button, Callout, Card } from "./ui";
 import DhcpCheckCard, { type DhcpCard } from "./DhcpCheck";
 import { PoolCard } from "./IpamPoolSuggest";
+import IpamHolders from "./IpamHolders";
 import IpamConflictFix from "./IpamConflictFix";
 import type { ReservationDraft } from "./IpamReservations";
 
@@ -33,12 +34,14 @@ const label = { problem: "Problem", warning: "Check", advice: "Advice" } as cons
 export default function IpamCheckQueue({
   isAdmin,
   apOnly = false,
+  simple = false,
   reloadKey,
   onDone,
   onReserve,
 }: {
   isAdmin: boolean;
   apOnly?: boolean;
+  simple?: boolean;
   reloadKey: unknown;
   onDone: () => void;
   onReserve: (d: ReservationDraft) => void;
@@ -181,6 +184,7 @@ export default function IpamCheckQueue({
                     ? " (" + macText(cur.conflict.macs, cur.conflict.mac_hints) + ")"
                     : "")}
               </Callout>
+              <IpamHolders holders={cur.conflict.holders} isAdmin={isAdmin} simple={simple} />
               {isAdmin && !apOnly && cur.conflict.fix && (
                 <IpamConflictFix
                   key={cur.id}
@@ -203,15 +207,18 @@ export default function IpamCheckQueue({
             </>
           )}
           {cur.source === "dhcp" && cur.card && cur.device_id && (
-            <DhcpCheckCard
-              key={cur.id}
-              card={cur.card}
-              deviceId={cur.device_id}
-              canLater={true}
-              onNext={(f, reason) => advance(f, reason)}
-              onLater={() => advance(false, "later")}
-              onApplied={() => undefined}
-            />
+            <>
+              <IpamHolders holders={cur.card.holders} isAdmin={isAdmin} simple={simple} />
+              <DhcpCheckCard
+                key={cur.id}
+                card={cur.card}
+                deviceId={cur.device_id}
+                canLater={true}
+                onNext={(f, reason) => advance(f, reason)}
+                onLater={() => advance(false, "later")}
+                onApplied={() => undefined}
+              />
+            </>
           )}
           {cur.source === "pool" && cur.pool && (
             <PoolCard
