@@ -781,8 +781,14 @@ func buildSQMPlan(cfg uciConfig, speed speedTestResult, cpu sqmCPU, packages map
 		p.CPUCapped = true
 	}
 	if up <= 0 {
-		p.Warnings = append(p.Warnings, "The upload speed was not measured; the upload rate is left at the download rate's share.")
-		up = down / 4
+		// Not measured: keep what the owner already set rather than guess from the download.
+		if _, priorUp := currentSQMRates(cfg); priorUp > 0 {
+			p.Warnings = append(p.Warnings, "The upload speed was not measured; the upload rate you already set is kept.")
+			up = priorUp
+		} else {
+			p.Warnings = append(p.Warnings, "The upload speed was not measured; the upload rate is left at the download rate's share.")
+			up = down / 4
+		}
 	}
 	p.DownloadKbps, p.UploadKbps = down, up
 	for _, name := range []string{sqmPackageScripts, sqmPackageCake} {
