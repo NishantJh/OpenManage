@@ -345,6 +345,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/devices/{id}/backups/{backup}/download", a.downloadDeviceBackup)
 	handle("DELETE /api/devices/{id}/backups/{backup}", a.deleteDeviceBackup)
 	handle("POST /api/devices/{id}/backups/{backup}/restore", a.restoreDeviceBackup)
+	handle("GET /api/devices/{id}/backups/{backup}/restore-preview", a.restorePreview)
 	handle("GET /api/devices/{id}/restores", a.listDeviceRestores)
 	handle("POST /api/devices/{id}/firmware-inventory", a.captureFirmwareInventory)
 	handle("GET /api/devices/{id}/firmware-inventory", a.getFirmwareInventory)

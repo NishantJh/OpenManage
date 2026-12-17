@@ -27,6 +27,7 @@ const (
 	archiveMaxEntrySize    = 4 << 20
 	archiveMaxKeyFile      = 64 * 1024
 
+	networkConfigPath      = "etc/config/network"
 	dropbearEd25519HostKey = "etc/dropbear/dropbear_ed25519_host_key"
 	authorizedKeysPath     = "etc/dropbear/authorized_keys"
 )
@@ -43,6 +44,42 @@ type archiveInfo struct {
 	HostKeyFingerprint string
 	// AuthorizedKeys is the archived authorized_keys file, nil when absent or oversized.
 	AuthorizedKeys []byte
+	// LANAddress is the archived network.lan IPv4 address (no mask) and LANProto its proto,
+	// "" when absent. Only these two facts leave the archive; nothing else of etc/config/network.
+	LANAddress string
+	LANProto   string
+}
+
+// archivedLAN reads the lan interface's ipaddr and proto from a UCI network file. ipaddr may be
+// "a.b.c.d", "a.b.c.d/24" or a list; the first entry counts.
+func archivedLAN(content []byte) (addr, proto string) {
+	inLan := false
+	for _, line := range strings.Split(string(content), "\n") {
+		f := strings.Fields(strings.TrimSpace(line))
+		if len(f) < 2 {
+			continue
+		}
+		unq := func(v string) string { return strings.Trim(v, "'\"") }
+		switch f[0] {
+		case "config":
+			inLan = len(f) >= 3 && f[1] == "interface" && unq(f[2]) == "lan"
+		case "option", "list":
+			if !inLan || len(f) < 3 {
+				continue
+			}
+			v := unq(f[2])
+			switch {
+			case f[1] == "proto":
+				proto = v
+			case f[1] == "ipaddr" && addr == "":
+				if i := strings.IndexByte(v, '/'); i >= 0 {
+					v = v[:i]
+				}
+				addr = v
+			}
+		}
+	}
+	return addr, proto
 }
 
 func inspectBackupArchive(data []byte) (archiveInfo, error) {
@@ -127,6 +164,8 @@ func inspectBackupArchive(data []byte) (archiveInfo, error) {
 		switch {
 		case name == dropbearEd25519HostKey:
 			info.HostKeyFingerprint = dropbearEd25519Fingerprint(content)
+		case name == networkConfigPath && len(content) <= archiveMaxKeyFile:
+			info.LANAddress, info.LANProto = archivedLAN(content)
 		case name == authorizedKeysPath && len(content) <= archiveMaxKeyFile:
 			info.AuthorizedKeys = content
 		}
