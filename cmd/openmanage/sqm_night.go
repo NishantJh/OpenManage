@@ -1030,7 +1030,7 @@ func (a *app) applySQMNightSuggestion(w http.ResponseWriter, r *http.Request) {
 var sqmIfaceBytesOperation = operation{
 	Name: "sqm_iface_bytes", Label: "Interface counters", Class: operationRead, Roles: rolesAdmin,
 	Timeout: healthCheckTimeout, OutputLimit: 8 * 1024, Audit: auditBestEffort,
-	command: `for d in /sys/class/net/*; do [ -r "$d/statistics/rx_bytes" ] && echo "$(basename "$d") $(cat "$d/statistics/rx_bytes")"; done; true`,
+	command: `w=$(ubus call network.interface.wan status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null); [ -n "$w" ] && echo "livewan $w"; for d in /sys/class/net/*; do [ -r "$d/statistics/rx_bytes" ] && echo "$(basename "$d") $(cat "$d/statistics/rx_bytes")"; done; true`,
 }
 
 // parseIfaceBytes returns the received bytes of one interface from the operation output.
@@ -1045,27 +1045,48 @@ func parseIfaceBytes(out, iface string) (int64, bool) {
 	return 0, false
 }
 
+// parseLiveWAN returns the device the logical wan interface runs on right now ("livewan NAME").
+func parseLiveWAN(out string) string {
+	for _, line := range strings.Split(out, "\n") {
+		if f := strings.Fields(line); len(f) == 2 && f[0] == "livewan" {
+			return f[1]
+		}
+	}
+	return ""
+}
+
+// storeLiveWAN keeps the live WAN device in the store, so pages know it without a new read.
+func (a *app) storeLiveWAN(ctx context.Context, deviceID, dev string) {
+	a.ingestFactRecord(ctx, "wan_live", deviceID, deviceRecord{Category: "network", Entity: "wan live", Key: "wan",
+		Fields: map[string]string{"device": dev, "read_at": time.Now().UTC().Format(time.RFC3339)}}, false)
+}
+
 // nightWANCounter picks the interface the test must cross and reads its received bytes.
 // Candidates: the queue's interface, then the WAN device. The first one that exists on the
 // device wins; a queue left on a name the device does not have (stock sqm.eth1 on a box
 // without eth1) must not switch the check off.
 func (a *app) nightWANCounter(ctx context.Context, deviceID string) (string, int64, error) {
-	sc, found, err := a.stateConfigOf(ctx, deviceID)
-	if err != nil || !found {
-		return "", 0, errors.New("no stored configuration")
-	}
-	var candidates []string
-	if section, ok := sqmQueueSection(sc.Cfg); ok {
-		if v := sc.Cfg["sqm."+section+".interface"]; v != "" {
-			candidates = append(candidates, v)
-		}
-	}
-	if w := sqmWANInterface(sc.Cfg); w != "" {
-		candidates = append(candidates, w)
-	}
 	out, err := a.readIfaceBytes(ctx, deviceID)
 	if err != nil {
 		return "", 0, err
+	}
+	// The device is the truth: the live WAN device first (PPPoE, DHCP, VLAN or a second
+	// WAN all show up here). The stored configuration is only a fallback, so a fresh enrol
+	// works before any config read.
+	var candidates []string
+	if live := parseLiveWAN(out); live != "" {
+		candidates = append(candidates, live)
+		a.storeLiveWAN(ctx, deviceID, live)
+	}
+	if sc, found, cerr := a.stateConfigOf(ctx, deviceID); cerr == nil && found {
+		if section, ok := sqmQueueSection(sc.Cfg); ok {
+			if v := sc.Cfg["sqm."+section+".interface"]; v != "" {
+				candidates = append(candidates, v)
+			}
+		}
+		if w := sqmWANInterface(sc.Cfg); w != "" {
+			candidates = append(candidates, w)
+		}
 	}
 	for _, c := range candidates {
 		if n, ok := parseIfaceBytes(out, c); ok {

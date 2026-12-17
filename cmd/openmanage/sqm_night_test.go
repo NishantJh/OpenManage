@@ -394,3 +394,16 @@ func TestSQMNightPlanUpCap(t *testing.T) {
 		t.Fatalf("up base without plan: %v", o.BaseUpMbps)
 	}
 }
+
+func TestParseLiveWAN(t *testing.T) {
+	out := "livewan pppoe-wan\neth0 100\npppoe-wan 5\nwan 7\n"
+	if got := parseLiveWAN(out); got != "pppoe-wan" {
+		t.Fatalf("got %q", got)
+	}
+	if got := parseLiveWAN("eth0 100\n"); got != "" {
+		t.Fatalf("got %q", got)
+	}
+	if _, ok := parseIfaceBytes(out, "wan"); ok != true {
+		t.Fatal("wan counter line must still parse")
+	}
+}

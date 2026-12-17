@@ -10,7 +10,7 @@ Keep calls and games smooth when the line is busy. The router shapes traffic so 
 
 ## How to use it
 
-1. Press **Turn on** on the offer. It runs a short speed test on the device itself against a public speed server, about 30 seconds. The result shows the measured download and upload in Mbit/s.
+1. Press **Turn on** on the offer. It finds the device's internet port on its own, then runs a short speed test on the device itself against a public speed server, about 30 seconds. The result shows the measured download and upload in Mbit/s.
 2. Read the package line. The offer installs `sqm-scripts` and `kmod-sched-cake` after you confirm.
 3. Apply. The shaped rate is set to about 90% of the measured speed.
 4. If the router already has a queue section on the wrong interface, the button says **Fix** and the card names the old and new interface. **Check again** reads the router now and reloads the card.
