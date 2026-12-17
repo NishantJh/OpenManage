@@ -34,7 +34,7 @@ func watchesWAN(touched []string) bool {
 var applyWANProbeOperation = operation{
 	Name: "apply_wan_probe", Label: "Internet reach", Class: operationRead, Roles: rolesAdmin,
 	Timeout: 25 * time.Second, OutputLimit: 4 * 1024, Audit: auditBestEffort,
-	command: `gw=$(route -n 2>/dev/null | awk '$1=="0.0.0.0"{print $2; exit}'); ` +
+	command: netGatewayShell +
 		`echo "gw=$gw"; ` +
 		`if [ -n "$gw" ] && ping -c 2 -W 2 "$gw" >/dev/null 2>&1; then echo gwok=1; else echo gwok=0; fi; ` +
 		`if ping -c 2 -W 2 1.1.1.1 >/dev/null 2>&1 || ping -c 2 -W 2 9.9.9.9 >/dev/null 2>&1; then echo netok=1; else echo netok=0; fi; ` +

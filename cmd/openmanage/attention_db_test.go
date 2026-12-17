@@ -382,3 +382,44 @@ func attentionHasUnavailable(sources []string, source string) bool {
 	}
 	return false
 }
+
+// A scheduled backup that has not verified for three intervals raises a warning, a recent one
+// does not, and nothing is raised while scheduled backups are off.
+func TestAttentionOverdueScheduledBackup(t *testing.T) {
+	a, ids := newWifiTestApp(t)
+	ctx := context.Background()
+	if _, err := a.db.Exec(ctx, `INSERT INTO device_backups(id,device_id,captured_at,last_verified_at,digest,size_bytes,file_count,ciphertext)
+		VALUES(gen_random_uuid(),$1,NOW()-INTERVAL '10 days',NOW()-INTERVAL '10 days','d',1,0,'\x00')`, ids["AP2"]); err != nil {
+		t.Fatal(err)
+	}
+	has := func() bool {
+		items, err := a.attentionBackupItems(ctx, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range items {
+			if it.Key == "backup_overdue:"+ids["AP2"] {
+				return it.Severity == "warning" && !it.Dismissible
+			}
+		}
+		return false
+	}
+	if _, err := a.db.Exec(ctx, `UPDATE monitoring_settings SET backups_enabled=FALSE WHERE id=TRUE`); err != nil {
+		t.Fatal(err)
+	}
+	if has() {
+		t.Fatal("overdue raised while scheduled backups are off")
+	}
+	if _, err := a.db.Exec(ctx, `UPDATE monitoring_settings SET backups_enabled=TRUE, backup_interval_seconds=86400 WHERE id=TRUE`); err != nil {
+		t.Fatal(err)
+	}
+	if !has() {
+		t.Fatal("overdue not raised for a 10 day old verification on a daily schedule")
+	}
+	if _, err := a.db.Exec(ctx, `UPDATE device_backups SET last_verified_at=NOW() WHERE device_id=$1`, ids["AP2"]); err != nil {
+		t.Fatal(err)
+	}
+	if has() {
+		t.Fatal("overdue raised for a fresh verification")
+	}
+}
