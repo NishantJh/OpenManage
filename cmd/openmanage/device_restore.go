@@ -551,3 +551,51 @@ func (sb safetyBackup) note(ok bool) string {
 	}
 	return ". The configuration from before the restore is saved as the backup taken " + when + " and stays pinned; restore it from Backups to undo"
 }
+
+// restorePreview answers GET .../backups/{backup}/restore-preview: whether the backup's LAN address
+// differs from the address OpenManage manages the device at, so the dialog can warn before restore.
+// Read only; it reads the stored archive in memory and returns just the address and proto.
+func (a *app) restorePreview(w http.ResponseWriter, r *http.Request) {
+	deviceID, backupID := strings.ToLower(r.PathValue("id")), strings.ToLower(r.PathValue("backup"))
+	if !validUUID(deviceID) || !validUUID(backupID) {
+		writeError(w, http.StatusBadRequest, "invalid device or backup ID")
+		return
+	}
+	if !requireOperationRoles(w, r, restoreOperations) {
+		return
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "server encryption key is not configured")
+		return
+	}
+	var address string
+	var ciphertext []byte
+	err = a.db.QueryRow(r.Context(), `SELECT COALESCE(d.address,''), b.ciphertext FROM device_backups b
+		JOIN devices d ON d.id=b.device_id WHERE b.id=$1 AND b.device_id=$2`, backupID, deviceID).Scan(&address, &ciphertext)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "backup not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not load the configuration backup")
+		return
+	}
+	archive, err := openSecret(key, ciphertext, backupAAD(deviceID, backupID))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "stored backup could not be decrypted; verify the configured encryption key")
+		return
+	}
+	info, err := inspectBackupArchive(archive)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "stored backup failed its integrity check")
+		return
+	}
+	writeJSON(w, http.StatusOK, restorePreviewResult(info.LANAddress, info.LANProto, address))
+}
+
+func restorePreviewResult(lan, proto, current string) map[string]any {
+	// A DHCP or unknown lan proto has no fixed address to compare; stay silent then.
+	differs := lan != "" && current != "" && lan != current && (proto == "" || proto == "static")
+	return map[string]any{"lan_address": lan, "lan_proto": proto, "current_address": current, "address_differs": differs}
+}
