@@ -168,7 +168,8 @@ func TestNetCommandsUseOnlyStockTools(t *testing.T) {
 	allowed := map[string]bool{}
 	for _, w := range strings.Fields(`echo ubus call network interface dump route n awk gw cut d f1 proto uptime date uci q get system ntp enabled
 		sysntpd init etc running x if then fi for in do done d dhcp dnsmasq noresolv servers dnssec dns nameserver print isp tmp resolv conf auto head
-		ping tail c W A inet6 now read u nslookup s true e a b v6 gw1 dump em sleep sh rm bin sbin var run exit`) {
+		ping tail c W A inet6 now read u nslookup s true e a b v6 gw1 dump em sleep sh rm bin sbin var run exit
+		i NF via ip addr show peer sub default`) {
 		allowed[w] = true
 	}
 	// words that are labels in echo strings or names of the fixed lookups
@@ -215,5 +216,60 @@ func TestLoadWarning(t *testing.T) {
 	}
 	if d := parseHealthDetail("cpus 2\nload 0.5 1.0 1.0\n"); len(d.Warnings) != 0 {
 		t.Fatalf("%v", d.Warnings)
+	}
+}
+
+func netJudgeFor(gw, in netPing, hist netHist) healthNet {
+	h := healthNet{WANIface: "wan", WANUp: true, GatewayPng: gw, Internet: in}
+	netJudgeWAN(&h, hist)
+	return h
+}
+
+func netFindingLevel(h healthNet, id string) string {
+	for _, f := range h.Findings {
+		if f.ID == id {
+			return f.Severity
+		}
+	}
+	return ""
+}
+
+func TestNetJudgeGatewayInfoWhenInternetWorks(t *testing.T) {
+	ms := 20.0
+	h := netJudgeFor(netPing{Sent: true, LossPct: 100}, netPing{Sent: true, LossPct: 0, AvgMs: &ms}, netHist{})
+	if got := netFindingLevel(h, "gateway"); got != "info" {
+		t.Fatalf("gateway level %q, want info when internet has no loss", got)
+	}
+	h = netJudgeFor(netPing{Sent: true, LossPct: 100}, netPing{Sent: true, LossPct: 100}, netHist{})
+	if got := netFindingLevel(h, "gateway"); got != "bad" {
+		t.Fatalf("gateway level %q, want bad when internet is down too", got)
+	}
+}
+
+func TestNetJudgeOneLostPingNeedsWindow(t *testing.T) {
+	ms := 20.0
+	one := netPing{Sent: true, LossPct: 33, AvgMs: &ms}
+	if got := netFindingLevel(netJudgeFor(netPing{}, one, netHist{}), "internet"); got != "ok" {
+		t.Fatalf("one lost ping alone: %q, want ok", got)
+	}
+	quiet, noisy := 0.2, 4.0
+	if got := netFindingLevel(netJudgeFor(netPing{}, one, netHist{LossPct30m: &quiet}), "internet"); got != "ok" {
+		t.Fatalf("quiet window: %q, want ok", got)
+	}
+	if got := netFindingLevel(netJudgeFor(netPing{}, one, netHist{LossPct30m: &noisy}), "internet"); got != "warn" {
+		t.Fatalf("lossy window: %q, want warn", got)
+	}
+	if got := netFindingLevel(netJudgeFor(netPing{}, netPing{Sent: true, LossPct: 66, AvgMs: &ms}, netHist{}), "internet"); got != "warn" {
+		t.Fatalf("heavy loss: %q, want warn", got)
+	}
+}
+
+func TestNetJudgeSlowFollowsBaseline(t *testing.T) {
+	ms, base := 400.0, 550.0
+	if got := netFindingLevel(netJudgeFor(netPing{}, netPing{Sent: true, AvgMs: &ms}, netHist{}), "internet"); got != "warn" {
+		t.Fatalf("no baseline: %q, want warn", got)
+	}
+	if got := netFindingLevel(netJudgeFor(netPing{}, netPing{Sent: true, AvgMs: &ms}, netHist{BaselineMs: &base}), "internet"); got != "ok" {
+		t.Fatalf("satellite baseline: %q, want ok", got)
 	}
 }

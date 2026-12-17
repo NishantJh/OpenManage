@@ -4,7 +4,7 @@ Shows how the Internet line behaves over time: delay, dropped packets, jitter, o
 
 ## Rules
 
-- Light by design: per router, once a minute, `ping -c 4` to the gateway, 1.1.1.1 and 9.9.9.9 (12 packets, about 1 KB). Fixed read operation `health_internet_sample`; no input from the browser.
+- Light by design: per router, once a minute, `ping -c 4` to the gateway (default route; on a PPPoE or other point-to-point WAN with no gateway address, the peer address of the WAN device), 1.1.1.1 and 9.9.9.9 (12 packets, about 1 KB). Fixed read operation `health_internet_sample`; no input from the browser.
 - No speed tests and no downloads. Speed points come from `probe / speedtest / history:*` records (SQM scheduled or manual tests).
 - The sampler skips a router while a night tune run uses the line, and routers that are not online. Only `role=router` is sampled.
 - Storage: `internet_health_samples` (migration 122), pruned after 7 days (about 30k rows per router). The API groups readings into 1, 5 or 30 minute buckets for 1 hour, 24 hours, 7 days.
