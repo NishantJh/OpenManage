@@ -231,6 +231,12 @@ func scheduleActiveAt(windows []wifiScheduleWindow, t time.Time) bool {
 	return false
 }
 
+// wifiScheduleCronGuard waits (up to ~6 min, longer than the 5 min Wi-Fi rollback window) while rpcd holds
+// a pending apply-with-rollback snapshot (/var/run/rpcd/snapshot-files, rpcd uci.c RPC_SNAPSHOT_FILES), then
+// runs the toggle only when it is clear, so the cron never commits into an armed OM rollback or another
+// apply. No "#" and no "%" in a cron command (BusyBox).
+const wifiScheduleCronGuard = "n=0; while [ -n \"$(ls /var/run/rpcd/snapshot-files 2>/dev/null)\" ] && [ $n -lt 72 ]; do sleep 5; n=$((n+1)); done; [ -z \"$(ls /var/run/rpcd/snapshot-files 2>/dev/null)\" ] && "
+
 // renderWifiScheduleCrontabBlock builds a tagged crontab block toggling each validated wireless
 // section via stock uci/wifi commands. Empty windows + no active pause returns "".
 func renderWifiScheduleCrontabBlock(slug string, sections []string, enabled bool, windows []wifiScheduleWindow, pausedUntil *time.Time, devLoc *time.Location, now time.Time) string {
@@ -259,7 +265,7 @@ func renderWifiScheduleCrontabBlock(slug string, sections []string, enabled bool
 			fmt.Fprintf(&b, "/sbin/uci set wireless.%s.disabled=%s; ", s, val)
 		}
 		b.WriteString("/sbin/uci commit wireless; /sbin/wifi reload >/dev/null 2>&1")
-		return b.String()
+		return wifiScheduleCronGuard + "{ " + b.String() + "; }"
 	}
 
 	var out strings.Builder
