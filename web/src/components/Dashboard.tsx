@@ -119,8 +119,12 @@ export default function Dashboard({
       : [];
   const needsYou = attentionItems.length;
   // The Devices badge counts devices, not items: one device can raise several items.
+  // Some items name a device without its id (advisor items), so a name resolves to a known id first.
+  const idByName = new Map(devices.map((d) => [d.name, d.id]));
   const devicesNeedYou = new Set(
-    attentionItems.flatMap((i) => (i.devices ?? []).map((d) => d.id ?? d.name)),
+    attentionItems.flatMap((i) =>
+      (i.devices ?? []).map((d) => d.id ?? idByName.get(d.name) ?? "name:" + d.name),
+    ),
   ).size;
   const updatesReady = attentionItems.filter((i) => i.source === "firmware").length;
   const openWizard = (
