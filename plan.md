@@ -286,3 +286,4 @@ Ordered. Do the first open item first.
 ## Idea pool
 
 Zigbee presence from Home Assistant. Schedules for guest keys. Wake-on-LAN from the Addresses page. Wi-Fi 6 downgrade warnings. Per-device DHCP options.
+- Sidebar Devices badge counts devices with attention items, not items (fix/sidebar-devices-badge, 12-15 finding 3).
