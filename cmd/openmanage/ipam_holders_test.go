@@ -22,6 +22,22 @@ func TestHoldersWifiWiredAndRoles(t *testing.T) {
 	if h[0].MACHint == "46:1e:88:3f:39:a5" {
 		t.Fatal("MAC must be masked")
 	}
+	// A row with two MACs names a device only where a lease or reservation names that MAC.
+	two := []ipamAddress{{IP: "10.0.0.5", Hostname: "ghost", MACs: []string{"aa:aa:aa:00:00:01", "bb:bb:bb:00:00:02"}}}
+	tc := []ipamConflict{{Kind: conflictIPMultipleMACs, IP: "10.0.0.5"}}
+	attachIPAMHolders(tc, two, map[string]ipamPlace{"aa:aa:aa:00:00:01": {Name: "ghost"}}, nil)
+	if len(tc[0].Holders) != 2 {
+		t.Fatalf("two MACs, two holders: %+v", tc[0].Holders)
+	}
+	named := 0
+	for _, x := range tc[0].Holders {
+		if x.Name != "" {
+			named++
+		}
+	}
+	if named != 1 {
+		t.Fatalf("name only on the matching MAC: %+v", tc[0].Holders)
+	}
 	v := ipamView{Conflicts: cs}
 	if got := ipamForRole(v, "viewer").Conflicts[0].Holders; len(got) != 0 {
 		t.Fatalf("read-only role must not see holders: %+v", got)

@@ -21,6 +21,20 @@ type ipamPlace struct {
 	Connected bool
 	LastSeen  *time.Time
 	ClientID  string // keyed id, opens the client detail drawer (Wi-Fi only)
+	// Name is what a lease or a single-MAC reservation calls this exact MAC. A row with several
+	// MACs shows only this name, never the row's one name on every device.
+	Name string
+}
+
+func setPlaceName(places map[string]ipamPlace, mac, name string) {
+	if mac == "" || name == "" || name == "*" {
+		return
+	}
+	p := places[mac]
+	if p.Name == "" {
+		p.Name = name
+		places[mac] = p
+	}
 }
 
 // ipamHolder is one device behind an address finding.
@@ -86,6 +100,9 @@ func holderFor(a *ipamAddress, mac string, p ipamPlace, wired string) ipamHolder
 	h := ipamHolder{IP: a.IP, Name: a.Hostname, Guess: a.DeviceGuess, Kind: "unknown", LastSeen: a.LastSeen, DeviceID: a.ManagedDeviceID}
 	if mac != "" {
 		h.MACHint = maskMAC(mac)
+	}
+	if len(a.MACs) > 1 {
+		h.Name = p.Name
 	}
 	switch {
 	case p.Kind == "wifi":

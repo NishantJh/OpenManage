@@ -933,7 +933,9 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 			return
 		}
 		if c, ok := wifiByID[hex.EncodeToString(clientKey(key, mac))]; ok {
-			in.Places[mac] = wifiPlace(c, apName[c.DeviceID])
+			pl := wifiPlace(c, apName[c.DeviceID])
+			pl.Name = in.Places[mac].Name
+			in.Places[mac] = pl
 		}
 		if t := atts[hex.EncodeToString(clientKey(key, mac))]; t.Text != "" {
 			in.Attachments[mac] = t.Text
@@ -942,6 +944,7 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 	for _, o := range in.Observations {
 		for _, l := range o.Obs.Leases {
 			addMAC(l.MAC)
+			setPlaceName(in.Places, l.MAC, l.Hostname)
 		}
 		for _, n := range o.Obs.Neigh {
 			addMAC(n.MAC)
@@ -951,6 +954,9 @@ func (a *app) loadIPAMInputs(ctx context.Context) (ipamInputs, int, string) {
 		for _, r := range ipamReservations(sc.Cfg) {
 			for _, mac := range r.MACs {
 				addMAC(mac)
+				if len(r.MACs) == 1 {
+					setPlaceName(in.Places, mac, r.Name) // a reservation of several MACs names the machine, not each MAC
+				}
 			}
 		}
 	}
