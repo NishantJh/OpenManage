@@ -112,12 +112,9 @@ export default function HomeInternetHealthCard({ simple }: { simple: boolean }) 
               const some = !down && p.loss > 0;
               const height =
                 p.ms == null ? 18 : Math.max(18, Math.min(100, 100 - (p.ms / maxMs) * 70));
+              const level = Math.max(1, Math.min(10, Math.round(height / 10)));
               return (
-                <i
-                  key={p.t}
-                  className={down ? "down" : some ? "some" : "up"}
-                  style={{ height: height + "%" }}
-                />
+                <i key={p.t} className={`${down ? "down" : some ? "some" : "up"} h${level}`} />
               );
             })}
           </div>

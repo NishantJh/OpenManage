@@ -8470,6 +8470,36 @@ progress.easy-spinner:indeterminate {
 .home-health-bars i.none {
   background: var(--line);
 }
+.home-health-bars i.h1 {
+  height: 10%;
+}
+.home-health-bars i.h2 {
+  height: 20%;
+}
+.home-health-bars i.h3 {
+  height: 30%;
+}
+.home-health-bars i.h4 {
+  height: 40%;
+}
+.home-health-bars i.h5 {
+  height: 50%;
+}
+.home-health-bars i.h6 {
+  height: 60%;
+}
+.home-health-bars i.h7 {
+  height: 70%;
+}
+.home-health-bars i.h8 {
+  height: 80%;
+}
+.home-health-bars i.h9 {
+  height: 90%;
+}
+.home-health-bars i.h10 {
+  height: 100%;
+}
 .home-health-legend {
   display: flex;
   flex-wrap: wrap;
