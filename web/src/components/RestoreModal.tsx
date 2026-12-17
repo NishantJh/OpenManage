@@ -132,6 +132,12 @@ export default function RestoreModal({
           <li>OpenManage refuses a backup that would lock it out of the device.</li>
         </ul>
       </div>
+      {lanNew && (
+        <Callout tone="warn" title="The address changes">
+          This backup sets the device to {lanNew}, not {device.address}. After the restore the
+          device comes back at {lanNew}, and OpenManage may lose it until you update the address.
+        </Callout>
+      )}
       {needRelease && (
         <div className="warning backup-warning">
           {releaseMsg ||
@@ -168,12 +174,6 @@ export default function RestoreModal({
           onChange={setPassword}
         />
       </Field>
-      {lanNew && (
-        <Callout tone="warn" title="The address changes">
-          This backup sets the device to {lanNew}, not {device.address}. After the restore the
-          device comes back at {lanNew}, and OpenManage may lose it until you update the address.
-        </Callout>
-      )}
       {backup.cannot_restore && !error && <Callout tone="error">{backup.cannot_restore}</Callout>}
       {error && <Callout tone="error">{error}</Callout>}
       <div className="modal-actions">
