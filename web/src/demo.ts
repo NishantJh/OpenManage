@@ -2707,10 +2707,12 @@ function buildDemoMeshView(): T.MeshView {
               state: "ok",
               detail: "wpad-mesh-mbedtls 2024",
               package: "wpad-mesh-mbedtls",
+              clients: 3,
             },
             {
               device_id: "d3",
               name: "Upstairs AP",
+              clients: 4,
               state: "basic_or_mini",
               detail: "wpad-basic-mbedtls 2024",
               package: "wpad-basic-mbedtls",

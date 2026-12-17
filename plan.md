@@ -290,3 +290,4 @@ Zigbee presence from Home Assistant. Schedules for guest keys. Wake-on-LAN from 
 - Restore dialog warns when the backup's LAN address differs (fix/restore-lan-preview, audit n3; GET .../restore-preview reads only the archived lan ipaddr/proto). UI e2e + mockup compare pending.
 - Auto channel skips DFS channels with repeated recent radar (fix/auto-channel-history, audit m6 part). m6 2.4 GHz plan and m7 peak-hour weighting not built.
 - Sidebar Devices badge counts devices with attention items, not items (fix/sidebar-devices-badge, 12-15 finding 3).
+- Wi-Fi software swap callout shows connected devices per access point (fix/wifi-swap-clients, audit m8 part; `meshWpadNode.clients` from `wifi_client_state`). A scheduled "tonight" run is not built (needs a scheduler for device jobs).
