@@ -118,6 +118,9 @@ const demoOffloadStates: Record<string, T.DeviceOffloadState> = {
 };
 
 // Demo copy of the server's L4 reasons: SSH or network changes touch the management path.
+const demoSiteExcluded = new Set<string>();
+let demoSitesCleared = false;
+
 function demoImpact(changes: { setting?: string; config?: string }[]): {
   impact?: string[];
   clients_reconnect?: boolean;
@@ -4324,6 +4327,52 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       },
     ];
   }
+  m = p.match(/^\/api\/devices\/([^/]+)\/backups$/);
+  if (m && method === "GET") {
+    const base = {
+      device_id: m[1],
+      pinned: false,
+      size_bytes: 24576,
+      file_count: 18,
+      board_name: "glinet,gl-mt6000",
+      target: "mediatek/filogic",
+      release: "OpenWrt 24.10.4",
+      hardware_id: "hw-demo",
+      host_key_fingerprint: "SHA256:DemoHostKeyFingerprint",
+    };
+    return [
+      200,
+      [
+        {
+          ...base,
+          id: "bkp-demo-fw",
+          captured_at: ago(60),
+          last_verified_at: ago(60),
+          scheduled: false,
+          source: "change",
+          reason: "Before firmware 25.12.6",
+          pinned: true,
+        },
+        {
+          ...base,
+          id: "bkp-demo-cert",
+          captured_at: ago(60 * 24),
+          last_verified_at: ago(60 * 24),
+          scheduled: false,
+          source: "change",
+          reason: "Before HTTPS certificate",
+        },
+        {
+          ...base,
+          id: "bkp-demo-sched",
+          captured_at: ago(60 * 48),
+          last_verified_at: ago(60 * 48),
+          scheduled: true,
+          source: "scheduled",
+        },
+      ] satisfies T.DeviceBackup[],
+    ];
+  }
   if (
     /^\/api\/devices\/[^/]+\/(backups|restores|config-change-batches|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(
       p,
@@ -6996,6 +7045,44 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     (p === "/api/network-state/refresh" || /^\/api\/devices\/[^/]+\/refresh$/.test(p))
   )
     return [200, { state_version: 1, devices: [] }];
+  if (method === "GET" && /^\/api\/wifi-clients\/[^/]+\/sites$/.test(p)) {
+    const id = p.split("/")[3] ?? "";
+    const excluded = demoSiteExcluded.has(id);
+    const sites = [
+      ["youtube.com", 3.1, 0.05],
+      ["netflix.com", 2.4, 0.03],
+      ["google.com", 0.6, 0.12],
+      ["icloud.com", 0.4, 0.2],
+      ["spotify.com", 0.3, 0.01],
+    ];
+    return [
+      200,
+      {
+        client_id: id,
+        days: 1,
+        enabled: true,
+        excluded,
+        sites:
+          excluded || demoSitesCleared
+            ? []
+            : sites.map(([site, down, up]) => ({
+                site,
+                down_bytes: Math.round(Number(down) * 1024 ** 3),
+                up_bytes: Math.round(Number(up) * 1024 ** 3),
+              })),
+      },
+    ];
+  }
+  if (method === "PUT" && /^\/api\/wifi-clients\/[^/]+\/sites\/exclude$/.test(p)) {
+    const id = p.split("/")[3] ?? "";
+    if (body?.excluded) demoSiteExcluded.add(id);
+    else demoSiteExcluded.delete(id);
+    return [200, { client_id: id, excluded: Boolean(body?.excluded) }];
+  }
+  if (method === "DELETE" && p === "/api/usage/sites") {
+    demoSitesCleared = true;
+    return [200, { cleared: true }];
+  }
   if (method === "POST" && /^\/api\/wifi-clients\/[^/]+\/kick$/.test(p)) {
     const ban = Number(body?.ban_seconds ?? 0);
     if (!Number.isInteger(ban) || ban < 0 || ban > 3600)

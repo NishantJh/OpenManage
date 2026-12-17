@@ -1456,6 +1456,12 @@ tr.selected td {
 .device-backups td small {
   white-space: nowrap;
 }
+.restore-summary {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 8px);
+}
 .backup-warning {
   margin-bottom: 14px;
 }

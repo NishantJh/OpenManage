@@ -26,6 +26,12 @@ import {
   useToast,
 } from "./ui";
 
+/** Restore-point label: why this backup exists, in plain words. */
+export function backupLabel(b: DeviceBackup): string {
+  if (b.source === "change") return b.reason || "Before a change";
+  return b.scheduled ? "Scheduled" : "Manual";
+}
+
 const restoreLabel: Record<DeviceRestore["status"], string> = {
   running: "RESTORING",
   done: "RESTORED",
@@ -310,11 +316,7 @@ export default function DeviceBackups({
                       <td>{size(b.size_bytes)}</td>
                       <td>{b.file_count}</td>
                       <td>
-                        {b.source === "change"
-                          ? "Before a change"
-                          : b.scheduled
-                            ? "Scheduled"
-                            : "Manual"}
+                        {backupLabel(b)}
                         {b.cannot_restore && (
                           <span className="drift-tag" title={b.cannot_restore}>
                             CANNOT RESTORE
@@ -332,36 +334,36 @@ export default function DeviceBackups({
                       <td>
                         <div className="row-actions row-actions-desktop">
                           {isAdmin && device && (
-                            <button
-                              className="row-action"
+                            <Button
+                              variant="icon"
+                              size="sm"
+                              icon={<Download size={15} />}
                               title="Download backup"
-                              aria-label={"Download backup from " + shortTime(b.captured_at)}
+                              ariaLabel={"Download backup from " + shortTime(b.captured_at)}
                               onClick={() => setDownloading(b)}
-                            >
-                              <Download size={15} />
-                            </button>
+                            />
                           )}
                           {isAdmin && device && (
-                            <button
-                              className="row-action"
+                            <Button
+                              variant="icon"
+                              size="sm"
+                              icon={<RotateCcw size={15} />}
                               title={b.cannot_restore ?? "Restore this backup"}
-                              aria-label={"Restore backup from " + shortTime(b.captured_at)}
+                              ariaLabel={"Restore backup from " + shortTime(b.captured_at)}
                               onClick={() => setRestoring(b)}
                               disabled={running || !!b.cannot_restore}
-                            >
-                              <RotateCcw size={15} />
-                            </button>
+                            />
                           )}
                           {isAdmin && (
-                            <button
-                              className="row-action"
+                            <Button
+                              variant="icon"
+                              size="sm"
+                              icon={<Trash2 size={15} />}
                               title={b.pinned ? "Pinned for a firmware upgrade" : "Delete backup"}
-                              aria-label={"Delete backup from " + shortTime(b.captured_at)}
+                              ariaLabel={"Delete backup from " + shortTime(b.captured_at)}
                               onClick={() => void remove(b)}
                               disabled={busy || b.pinned}
-                            >
-                              <Trash2 size={15} />
-                            </button>
+                            />
                           )}
                         </div>
                         {isAdmin && (

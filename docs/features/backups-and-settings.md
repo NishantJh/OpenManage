@@ -21,6 +21,8 @@ Back up each device, and change its settings safely. Every change gets a preview
 3. OpenManage connects again and checks that the new values are there.
 4. To undo later, use **Undo** on the change in the recent changes list. Undo skips rows that did not change anything.
 
+Each backup has a label that says why it exists: **Scheduled**, **Manual**, or for a backup taken before a change the change itself, such as **Before firmware 25.12.6**, **Before HTTPS certificate**, **Before template copy** or **Before restore**. The restore dialog opens with a restore-point summary: the label, when it was taken, its OpenWrt release, and a note when the device runs a different release now.
+
 To restore a backup, open the backup and press **Restore this backup**. The restore asks you to read what happens, then type the device name. The button stays off until the name matches. The restore also asks for your administrator password. Before it replaces anything, OpenManage saves the current configuration as a new backup, so you can undo the restore. After the restart it checks Wi-Fi, DHCP and the internet, and tells you if something is not working.
 
 A backup that OpenManage can never restore (for example, one without the device's board details or without an Ed25519 SSH host key) is marked **CANNOT RESTORE** in the list. Its restore action is off and names the reason. If a restore is refused after the dialog opens, the reason appears next to the disabled **Restore and reboot** button. Success messages for backup, delete and restore appear as a short toast, so the list does not jump. On a phone, the row actions sit in an **Actions** menu. A backup that matches the device right now says **Matches device now**; older ones say when they last matched.
