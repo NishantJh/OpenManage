@@ -4321,6 +4321,14 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     }
     return [200, existing];
   }
+  m = p.match(/^\/api\/devices\/([^/]+)\/backups\/([^/]+)\/restore-preview$/);
+  if (m && method === "GET") {
+    const lan = demoHas("restore-lan") ? "192.168.7.1" : "";
+    return [
+      200,
+      { lan_address: lan, lan_proto: "static", current_address: "", address_differs: lan !== "" },
+    ];
+  }
   m = p.match(/^\/api\/devices\/([^/]+)\/backups\/([^/]+)\/restore$/);
   if (m && method === "POST" && demoHas("ob3-router")) {
     return [

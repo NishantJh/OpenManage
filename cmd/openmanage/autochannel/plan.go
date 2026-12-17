@@ -51,11 +51,12 @@ type Radio struct {
 	Neighbours                  []Neighbour
 	Busy                        map[int]float64 // channel -> percent of airtime busy with others
 	Clients                     int
-	Skip                        string // non-empty: radio is not eligible, with the reason
-	NeedsScan                   bool   // eligible, but no scan data yet (phase one of a read)
-	DFSRegion                   string // ETSI, FCC, JP, UNSET or unknown from `iw reg get`
-	Country                     string // regulatory country code, "" when unreadable
-	DFSNote                     string // plain line when the country has no radar rules
+	Skip                        string       // non-empty: radio is not eligible, with the reason
+	NeedsScan                   bool         // eligible, but no scan data yet (phase one of a read)
+	DFSRegion                   string       // ETSI, FCC, JP, UNSET or unknown from `iw reg get`
+	Country                     string       // regulatory country code, "" when unreadable
+	DFSNote                     string       // plain line when the country has no radar rules
+	RadarRepeat                 map[int]bool // DFS channels with repeated recent radar on this device: not a candidate
 }
 
 func (r Radio) Key() string { return r.DeviceID + "/" + r.Radio }
@@ -168,6 +169,9 @@ func Usable(r Radio, ch int, set Settings) ([]int, bool) {
 			return nil, false
 		}
 		if (info.DFS || StaticDFS(r.Band, c)) && !set.AllowDFS {
+			return nil, false
+		}
+		if r.RadarRepeat[c] {
 			return nil, false
 		}
 	}
