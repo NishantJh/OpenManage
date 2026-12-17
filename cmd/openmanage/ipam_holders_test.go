@@ -23,9 +23,9 @@ func TestHoldersWifiWiredAndRoles(t *testing.T) {
 		t.Fatal("MAC must be masked")
 	}
 	// A row with two MACs names a device only where a lease or reservation names that MAC.
-	two := []ipamAddress{{IP: "10.0.0.5", Hostname: "ghost", MACs: []string{"aa:aa:aa:00:00:01", "bb:bb:bb:00:00:02"}}}
+	two := []ipamAddress{{IP: "10.0.0.5", Hostname: "ghost", MACs: []string{"aa:aa:aa:00:00:01", "bb:bb:bb:00:00:02"}, MACNames: []string{"ghost", ""}}}
 	tc := []ipamConflict{{Kind: conflictIPMultipleMACs, IP: "10.0.0.5"}}
-	attachIPAMHolders(tc, two, map[string]ipamPlace{"aa:aa:aa:00:00:01": {Name: "ghost"}}, nil)
+	attachIPAMHolders(tc, two, nil, nil)
 	if len(tc[0].Holders) != 2 {
 		t.Fatalf("two MACs, two holders: %+v", tc[0].Holders)
 	}
@@ -44,5 +44,17 @@ func TestHoldersWifiWiredAndRoles(t *testing.T) {
 	}
 	if len(cs[0].Holders) != 2 {
 		t.Fatal("role filter must not change the shared view")
+	}
+}
+
+func TestRowMACNamesOnlyForSharedAddress(t *testing.T) {
+	in := ipamInputs{Now: time.Now()}
+	_ = in
+	r := &ipamRow{}
+	r.setMACName("aa:aa:aa:00:00:01", "ghost")
+	r.setMACName("aa:aa:aa:00:00:01", "other")
+	r.setMACName("bb:bb:bb:00:00:02", "*")
+	if r.macNames["aa:aa:aa:00:00:01"] != "ghost" || len(r.macNames) != 1 {
+		t.Fatalf("names: %+v", r.macNames)
 	}
 }

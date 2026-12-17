@@ -985,6 +985,8 @@ export type IpamAddress = {
   hostname: string;
   mac_hint: string;
   mac_hints?: string[];
+  /** Each MAC's own name in mac_hints order, only while two devices claim the address. */
+  mac_names?: string[];
   sources: string[];
   seen_on: string[];
   last_seen: string | null;

@@ -771,7 +771,17 @@ export default function Ipam({
                 label: "Name",
                 render: (a) => (
                   <>
-                    {a.hostname ||
+                    {a.mac_names && a.mac_hints?.length === a.mac_names.length ? (
+                      <ul className="ipam-mac-names">
+                        {a.mac_names.map((n, i) => (
+                          <li key={a.mac_hints?.[i] ?? i}>
+                            {n || <span className="muted">Unnamed device</span>}
+                            <span className="muted"> · {a.mac_hints?.[i]}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      a.hostname ||
                       (isAdmin && dhcpCapable && a.reservation_device_id ? (
                         <Button
                           variant="link"
@@ -783,8 +793,11 @@ export default function Ipam({
                         </Button>
                       ) : (
                         <span className="muted">–</span>
-                      ))}
-                    {!a.hostname && a.device_guess && <div className="muted">{a.device_guess}</div>}
+                      ))
+                    )}
+                    {!a.hostname && !a.mac_names && a.device_guess && (
+                      <div className="muted">{a.device_guess}</div>
+                    )}
                     {a.label && (
                       <div>
                         <strong>{a.label}</strong>
