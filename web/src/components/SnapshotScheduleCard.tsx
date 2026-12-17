@@ -92,7 +92,7 @@ export default function SnapshotScheduleCard({
       {isAdmin && settings && (
         <div className="snapshot-controls">
           <Select
-            ariaLabel="Snapshot interval"
+            label="Snapshot every"
             value={String(snapInterval)}
             onChange={(v) => setSnapInterval(Number(v))}
             disabled={busy}
