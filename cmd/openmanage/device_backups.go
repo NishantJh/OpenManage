@@ -114,7 +114,10 @@ type deviceBackup struct {
 	LastVerifiedAt time.Time `json:"last_verified_at"`
 	Scheduled      bool      `json:"scheduled"`
 	// Source is "scheduled", "manual" or "change" (taken before a certificate, template, firmware or restore change).
-	Source             string `json:"source"`
+	Source string `json:"source"`
+	// Reason is the restore-point label for a before-a-change backup (for example
+	// "Before firmware 25.12.6"). Empty for scheduled and manual backups.
+	Reason             string `json:"reason"`
 	Pinned             bool   `json:"pinned"`
 	SizeBytes          int    `json:"size_bytes"`
 	FileCount          int    `json:"file_count"`
@@ -134,11 +137,11 @@ const cannotRestoreNoEd25519 = "This backup has no Ed25519 SSH host key (the dev
 const cannotRestoreNoBoard = "This backup does not include the device's board details, so OpenManage cannot confirm it belongs to this device. Restore is blocked. It can still be downloaded."
 
 const deviceBackupColumns = `id::text, device_id::text, captured_at, last_verified_at, scheduled, pinned, size_bytes, file_count,
-	board_name, target, release, hardware_id, hostkey_fingerprint, source`
+	board_name, target, release, hardware_id, hostkey_fingerprint, source, reason`
 
 func scanDeviceBackup(row pgx.Row, b *deviceBackup) error {
 	if err := row.Scan(&b.ID, &b.DeviceID, &b.CapturedAt, &b.LastVerifiedAt, &b.Scheduled, &b.Pinned, &b.SizeBytes, &b.FileCount,
-		&b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &b.Source); err != nil {
+		&b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &b.Source, &b.Reason); err != nil {
 		return err
 	}
 	if b.HostKeyFingerprint == "" {
@@ -195,7 +198,7 @@ func (a *app) createDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	user := r.Context().Value(userContextKey).(authUser)
 	ctx, cancel := context.WithTimeout(r.Context(), backupJobTimeout)
 	defer cancel()
-	out, fail := a.captureBackup(ctx, deviceID, user.ID, backupSourceManual)
+	out, fail := a.captureBackup(ctx, deviceID, user.ID, backupSourceManual, "")
 	if fail != nil {
 		if fail.reason != "" {
 			a.recordHealthCheckOutcome(r, "device.backup_create.failed", deviceID, fail.reason)
@@ -208,17 +211,17 @@ func (a *app) createDeviceBackup(w http.ResponseWriter, r *http.Request) {
 
 // captureBackup takes a backup and stores it unless the device is unchanged. An empty
 // userID means the scheduler took it; unchanged scheduled runs are not audited.
-func (a *app) captureBackup(ctx context.Context, deviceID, userID, source string) (backupResult, *captureFailure) {
+func (a *app) captureBackup(ctx context.Context, deviceID, userID, source, reason string) (backupResult, *captureFailure) {
 	if !deviceJobGuard.tryStart(deviceID) {
 		return backupResult{}, &captureFailure{status: http.StatusConflict, msg: "a backup or restore is already running for this device"}
 	}
 	defer deviceJobGuard.finish(deviceID)
-	return a.captureBackupHeld(ctx, deviceID, userID, source)
+	return a.captureBackupHeld(ctx, deviceID, userID, source, reason)
 }
 
 // captureBackupHeld is captureBackup for a caller that already holds the device job guard
 // (a restore takes its safety backup first).
-func (a *app) captureBackupHeld(ctx context.Context, deviceID, userID, source string) (backupResult, *captureFailure) {
+func (a *app) captureBackupHeld(ctx context.Context, deviceID, userID, source, reason string) (backupResult, *captureFailure) {
 	var out backupResult
 	target, err := a.loadDeviceTarget(ctx, deviceID)
 	if err != nil {
@@ -289,11 +292,11 @@ func (a *app) captureBackupHeld(ctx context.Context, deviceID, userID, source st
 		}
 		if err == nil {
 			err = scanDeviceBackup(tx.QueryRow(ctx, `INSERT INTO device_backups(id,device_id,captured_by,scheduled,digest,size_bytes,file_count,
-					board_name,target,release,hardware_id,hostkey_fingerprint,key_version,ciphertext,source)
-				VALUES($1,$2,NULLIF($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+					board_name,target,release,hardware_id,hostkey_fingerprint,key_version,ciphertext,source,reason)
+				VALUES($1,$2,NULLIF($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
 				RETURNING `+deviceBackupColumns,
 				backupID, deviceID, userID, source == backupSourceScheduled, digest, len(archive), info.Files,
-				board.Name, board.Target, board.Release, hardwareID, info.HostKeyFingerprint, backupKeyVersion, ciphertext, source), &out.Backup)
+				board.Name, board.Target, board.Release, hardwareID, info.HostKeyFingerprint, backupKeyVersion, ciphertext, source, reason), &out.Backup)
 		}
 		if err == nil {
 			_, err = tx.Exec(ctx, `DELETE FROM device_backups WHERE device_id=$1 AND source=$3 AND NOT pinned AND id NOT IN (
@@ -390,7 +393,7 @@ func (a *app) downloadDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	var ciphertext []byte
 	err = a.db.QueryRow(r.Context(), `SELECT `+deviceBackupColumns+`, digest, ciphertext FROM device_backups
 		WHERE id=$1 AND device_id=$2`, backupID, deviceID).Scan(&b.ID, &b.DeviceID, &b.CapturedAt, &b.LastVerifiedAt, &b.Scheduled,
-		&b.Pinned, &b.SizeBytes, &b.FileCount, &b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &b.Source, &digest, &ciphertext)
+		&b.Pinned, &b.SizeBytes, &b.FileCount, &b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &b.Source, &b.Reason, &digest, &ciphertext)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "backup not found")
 		return
@@ -451,7 +454,7 @@ func (a *app) deleteDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	var digest string
 	err = tx.QueryRow(r.Context(), `SELECT `+deviceBackupColumns+`, digest FROM device_backups WHERE id=$1 AND device_id=$2 FOR UPDATE`,
 		backupID, deviceID).Scan(&b.ID, &b.DeviceID, &b.CapturedAt, &b.LastVerifiedAt, &b.Scheduled,
-		&b.Pinned, &b.SizeBytes, &b.FileCount, &b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &b.Source, &digest)
+		&b.Pinned, &b.SizeBytes, &b.FileCount, &b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &b.Source, &b.Reason, &digest)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "backup not found")
 		return

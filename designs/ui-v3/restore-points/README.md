@@ -1,0 +1,1 @@
+Restore-point labels. Build screenshots (demo mode): backups list and restore dialog, light/dark, 1440 and 390 (phone list only: row actions sit in a menu). No separate mockup; the change is one text label and one summary box in an existing dialog.
