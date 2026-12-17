@@ -196,3 +196,40 @@ func TestBuildSQMTunerSuggestionFarBelowLine(t *testing.T) {
 		t.Fatalf("suggestion = %+v", got)
 	}
 }
+
+// Check now takes a fresh test on the device through sqmSpeedTest and stores it; a failed
+// test leaves the stored history alone and says so.
+func TestTunerLiveSpeedTest(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	deviceID, _ := seedDeviceAndUser(t, db)
+	a := &app{db: db}
+	old := sqmSpeedTest
+	defer func() { sqmSpeedTest = old }()
+	calls := 0
+	sqmSpeedTest = func(_ context.Context, _ *app, id string, _ bool) (speedTestResult, bool, error) {
+		calls++
+		if id != deviceID {
+			t.Fatalf("tested the wrong device %s", id)
+		}
+		return speedTestResult{DownMbps: 180, UpMbps: 40, Host: "Cloudflare", TestedAt: time.Now().UTC()}, true, nil
+	}
+	if got := a.tunerLiveSpeedTest(context.Background(), deviceID); got != "ran" || calls != 1 {
+		t.Fatalf("want ran, got %q (%d calls)", got, calls)
+	}
+	hist, err := a.loadSpeedHistory(context.Background(), deviceID)
+	if err != nil || len(hist) != 1 || int(hist[0].DownMbps) != 180 {
+		t.Fatalf("history not stored: %v %+v", err, hist)
+	}
+	sqmNightActive.Store(deviceID, true)
+	defer sqmNightActive.Delete(deviceID)
+	if got := a.tunerLiveSpeedTest(context.Background(), deviceID); got != "night_run" || calls != 1 {
+		t.Fatalf("night run must block the test, got %q", got)
+	}
+	sqmNightActive.Delete(deviceID)
+	sqmSpeedTest = func(context.Context, *app, string, bool) (speedTestResult, bool, error) {
+		return speedTestResult{}, true, errRouterCPU
+	}
+	if got := a.tunerLiveSpeedTest(context.Background(), deviceID); !strings.HasPrefix(got, "failed") {
+		t.Fatalf("want failed, got %q", got)
+	}
+}

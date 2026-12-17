@@ -236,9 +236,9 @@ export default function SqmOfferFlow({
         <div className="sqm-step-body">
           <h3>Is your internet limited by data?</h3>
           <p className="muted">
-            Make sure this app host connects to {router.name} by cable, not Wi-Fi. Test traffic runs
-            from this app host to a public speed server, so it measures the path from the app host
-            to the internet.
+            The speed test runs on {router.name} itself, against a public speed server, so it
+            measures the line {router.name} uses. If {router.name} cannot run it, the app host does,
+            and then it must connect to {router.name} by cable, not Wi-Fi.
           </p>
 
           <Segmented
@@ -282,7 +282,7 @@ export default function SqmOfferFlow({
           <p className="muted">
             {isMetered
               ? "Using one capped run with no schedule. Stay on this screen until it finishes."
-              : "Measuring speed and lag under load from the OpenManage host. Nothing is installed on your phone or PC."}
+              : "Measuring speed and lag under load on your router. Nothing is installed on your phone or PC."}
           </p>
 
           {!speedError && (

@@ -432,6 +432,7 @@ func (a *app) runSQMTuner(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
+	speedNote := a.tunerLiveSpeedTest(r.Context(), deviceID)
 	state, err := a.loadSQMState(r.Context(), deviceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not read the SQM state")
@@ -446,7 +447,7 @@ func (a *app) runSQMTuner(w http.ResponseWriter, r *http.Request) {
 	currentDown, currentUp := state.CurrentDownKbps, state.CurrentUpKbps
 	suggestion := buildSQMTunerSuggestion(history, state.Stats, currentDown, best)
 	if settings.Mode != sqmTunerAuto || suggestion.Action == "" {
-		writeJSON(w, http.StatusOK, map[string]any{"mode": settings.Mode, "suggestion": suggestion, "applied": false})
+		writeJSON(w, http.StatusOK, map[string]any{"mode": settings.Mode, "suggestion": suggestion, "applied": false, "speed_test": speedNote})
 		return
 	}
 	up := currentUp
@@ -461,7 +462,37 @@ func (a *app) runSQMTuner(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"mode": settings.Mode, "suggestion": suggestion, "applied": status == "applied", "status": status, "detail": detail})
+	writeJSON(w, http.StatusOK, map[string]any{"mode": settings.Mode, "suggestion": suggestion, "applied": status == "applied", "status": status, "detail": detail, "speed_test": speedNote})
+}
+
+// tunerLiveSpeedTest is the fresh reading behind Check now: one test on the device, stored
+// like the scheduled one. It never runs while a night run owns the device or the line is
+// busy (a test then reads low and lags other devices), and a failure only leaves the
+// stored history in place. The result says which: "ran", "busy", "night_run" or an error.
+func (a *app) tunerLiveSpeedTest(ctx context.Context, deviceID string) string {
+	if _, running := sqmNightActive.Load(deviceID); running {
+		return "night_run"
+	}
+	state, err := a.loadSQMState(ctx, deviceID)
+	if err != nil {
+		return "no_state"
+	}
+	if rate, ok := a.wanRate(ctx, deviceID); ok && rate > a.sqmBusyLimit(ctx, deviceID) {
+		return "busy"
+	}
+	tctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	// No stored test yet is the usual first Check now: treat the line as not metered.
+	metered := state.Speed != nil && state.Speed.Metered
+	res, _, err := sqmSpeedTest(tctx, a, deviceID, metered)
+	if err != nil {
+		return "failed: " + err.Error()
+	}
+	// SQM on means the test read the capped rate; mark it, as the scheduled test does.
+	res.Shaped = state.CurrentDownKbps > 0
+	a.storeSpeedHistory(ctx, deviceID, res)
+	a.storeSpeedLatest(ctx, deviceID, res)
+	return "ran"
 }
 
 func (a *app) applySQMTuner(w http.ResponseWriter, r *http.Request) {
@@ -599,7 +630,7 @@ func (a *app) runDueSQMTests(ctx context.Context) {
 		if !sqmTunerDue(state.Speed.TestedAt, time.Now(), wanIdle, state.Speed.Metered) {
 			continue
 		}
-		res, err := sqmSpeedTest(ctx, state.Speed.Metered)
+		res, _, err := sqmSpeedTest(ctx, a, id, state.Speed.Metered)
 		if err != nil {
 			continue
 		}
