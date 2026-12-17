@@ -1230,19 +1230,24 @@ api DELETE "/api/devices/$device_id/backups/$first_backup"; [[ "$status" == 409 
 echo "PASS: retention keeps the newest five and a pinned backup survives pruning and deletion"
 
 # The retention count is the administrator's choice, within 1 to 20.
-for bad in 0 21; do
-  api PUT /api/monitoring/settings "{\"enabled\":false,\"interval_seconds\":300,\"backup_retention\":$bad}"
-  [[ "$status" == 400 ]] || fail "backup retention $bad was accepted (HTTP $status)"
+# Each source (scheduled, manual, before a change) has its own limit; backups taken by hand
+# here count against backup_retention_manual.
+for field in backup_retention backup_retention_manual backup_retention_change; do
+  for bad in 0 21; do
+    api PUT /api/monitoring/settings "{\"enabled\":false,\"interval_seconds\":300,\"$field\":$bad}"
+    [[ "$status" == 400 ]] || fail "$field $bad was accepted (HTTP $status)"
+  done
 done
-api GET /api/monitoring/settings; json 'assert d["backup_retention"]==5, d' < "$body"
-api PUT /api/monitoring/settings '{"enabled":false,"interval_seconds":300,"backup_retention":2}'
-json 'assert d["backup_retention"]==2, d' < "$body"
+api GET /api/monitoring/settings; json 'assert d["backup_retention"]==5 and d["backup_retention_manual"]==5 and d["backup_retention_change"]==5, d' < "$body"
+[[ "$(psql_om "SELECT count(*) FROM device_backups WHERE device_id='$device_id' AND source<>'manual'")" == 0 ]] || fail "a backup taken by hand was not stored as manual"
+api PUT /api/monitoring/settings '{"enabled":false,"interval_seconds":300,"backup_retention_manual":2}'
+json 'assert d["backup_retention_manual"]==2 and d["backup_retention"]==5, d' < "$body"
 docker exec "$router" sh -c "uci set system.@system[0].hostname=lab-backup-keep2 && uci commit system"
 api POST "/api/devices/$device_id/backups"; json 'assert not d["unchanged"], d' < "$body"
 [[ "$(psql_om "SELECT count(*) FROM device_backups WHERE device_id='$device_id' AND NOT pinned")" == 2 ]] || fail "a retention of 2 did not prune to two unpinned backups"
 [[ "$(psql_om "SELECT count(*) FROM device_backups WHERE id='$first_backup'")" == 1 ]] || fail "lowering retention pruned a pinned backup"
-api PUT /api/monitoring/settings '{"enabled":false,"interval_seconds":300,"backup_retention":5}'
-echo "PASS: backup retention is set by the administrator within bounds, and the pinned backup is never counted or pruned"
+api PUT /api/monitoring/settings '{"enabled":false,"interval_seconds":300,"backup_retention_manual":5}'
+echo "PASS: backup retention is set per source by the administrator within bounds, and the pinned backup is never counted or pruned"
 
 # A ciphertext moved to another backup row must not decrypt (AAD binds device and backup).
 api GET "/api/devices/$device_id/backups"
@@ -1276,6 +1281,8 @@ for attempt in $(seq 1 30); do
   sleep 2
 done
 [[ "$(psql_om "SELECT count(*) FROM audit_events WHERE action='device.backup_create' AND user_id IS NULL AND details->>'scheduled'='true'")" == 1 ]] || fail "scheduled backup was not audited as a system action"
+[[ "$(psql_om "SELECT count(*) FROM device_backups WHERE device_id='$device_id' AND source='scheduled' AND scheduled")" == 1 ]] || fail "the scheduled backup was not stored with source scheduled"
+[[ "$(psql_om "SELECT count(*) FROM device_backups WHERE device_id='$device_id' AND source='manual' AND NOT pinned")" -ge 2 ]] || fail "a scheduled backup pushed out manual backups"
 api PUT /api/monitoring/settings '{"enabled":false,"interval_seconds":300,"backups_enabled":false}'
 echo "PASS: scheduled backups are opt-in and at most daily, store only changes, and audit them as the system"
 

@@ -310,7 +310,11 @@ export default function DeviceBackups({
                       <td>{size(b.size_bytes)}</td>
                       <td>{b.file_count}</td>
                       <td>
-                        {b.scheduled ? "Scheduled" : "Manual"}
+                        {b.source === "change"
+                          ? "Before a change"
+                          : b.scheduled
+                            ? "Scheduled"
+                            : "Manual"}
                         {b.cannot_restore && (
                           <span className="drift-tag" title={b.cannot_restore}>
                             CANNOT RESTORE

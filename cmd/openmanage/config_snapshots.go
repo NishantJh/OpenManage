@@ -18,8 +18,10 @@ import (
 )
 
 const (
-	configExportLimit        = 512 * 1024
-	configSnapshotsPerDevice = 100
+	configExportLimit = 512 * 1024
+	// Bounds for the administrator's snapshot retention setting (default 100 in the migration).
+	minSnapshotRetention = 5
+	maxSnapshotRetention = 500
 )
 
 // configExportOperation reads the full UCI configuration. Its output can contain
@@ -214,7 +216,7 @@ func (a *app) listConfigSnapshots(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT `+configSnapshotColumns+`
-		FROM config_snapshots WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT $2`, deviceID, configSnapshotsPerDevice)
+		FROM config_snapshots WHERE device_id=$1 ORDER BY captured_at DESC, id DESC LIMIT $2`, deviceID, maxSnapshotRetention)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not load configuration snapshots")
 		return
