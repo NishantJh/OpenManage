@@ -469,6 +469,14 @@ const users: T.UserRecord[] = [
     disabled: false,
     disabled_at: null,
   },
+  {
+    id: "u2",
+    username: "alex",
+    role: "operator",
+    created_at: ago(3000),
+    disabled: false,
+    disabled_at: null,
+  },
 ];
 const settings: T.MonitoringSettings = {
   enabled: true,

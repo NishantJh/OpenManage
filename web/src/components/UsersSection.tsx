@@ -290,14 +290,27 @@ export default function UsersSection({
                           ariaLabel={(u.disabled ? "Enable " : "Disable ") + u.username}
                           disabled={busyId === u.id}
                           icon={u.disabled ? <UserCheck size={15} /> : <UserX size={15} />}
-                          onClick={() =>
-                            void update(
-                              u,
-                              { disabled: !u.disabled },
-                              u.username +
-                                (u.disabled ? " re-enabled." : " disabled and signed out."),
-                            )
-                          }
+                          onClick={() => {
+                            void (async () => {
+                              if (
+                                !u.disabled &&
+                                !(await confirm({
+                                  title: "Disable " + u.username + "?",
+                                  body:
+                                    u.username +
+                                    " is signed out and cannot sign in until you enable them again.",
+                                  confirmLabel: "Disable",
+                                }))
+                              )
+                                return;
+                              void update(
+                                u,
+                                { disabled: !u.disabled },
+                                u.username +
+                                  (u.disabled ? " re-enabled." : " disabled and signed out."),
+                              );
+                            })();
+                          }}
                         />
                       )}
                     </div>
