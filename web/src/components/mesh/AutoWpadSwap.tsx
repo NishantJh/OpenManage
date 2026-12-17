@@ -42,10 +42,17 @@ export default function AutoWpadSwap({
     }
   }
 
+  const label = (n: (typeof todo)[number]) =>
+    n.clients !== undefined && n.clients >= 0
+      ? n.name + " (" + n.clients + (n.clients === 1 ? " device" : " devices") + " connected)"
+      : n.name;
+  const connected = todo.reduce((t, n) => t + Math.max(0, n.clients ?? 0), 0);
   return (
     <Callout tone="warn" title="Wi-Fi software update needed">
-      {wpad.message} Wi-Fi restarts for a short time on {todo.map((n) => n.name).join(", ")} and
-      devices reconnect. A copy of the old software is kept in case anything goes wrong.
+      {wpad.message} Wi-Fi restarts for a short time on {todo.map(label).join(", ")} and devices
+      reconnect.
+      {connected > 0 ? " Better when fewer people are online, such as late at night." : ""} A copy
+      of the old software is kept in case anything goes wrong.
       {error && <div>{error}</div>}
       <div className="mesh-retry-row">
         <Button size="sm" onClick={run} disabled={busy}>
