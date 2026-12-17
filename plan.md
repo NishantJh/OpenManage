@@ -286,3 +286,4 @@ Ordered. Do the first open item first.
 ## Idea pool
 
 Zigbee presence from Home Assistant. Schedules for guest keys. Wake-on-LAN from the Addresses page. Wi-Fi 6 downgrade warnings. Per-device DHCP options.
+- Auto channel skips DFS channels with repeated recent radar (fix/auto-channel-history, audit m6 part). m6 2.4 GHz plan and m7 peak-hour weighting not built.

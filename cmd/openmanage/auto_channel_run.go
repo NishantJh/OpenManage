@@ -327,7 +327,9 @@ func (a *app) runAutoChannelCycle(ctx context.Context, set acSettingsRow, userID
 		return rep, errors.New("could not read channel history")
 	}
 	now := time.Now()
-	decisions := autochannel.Plan(buildACRadios(devs), hist, now, autochannel.Settings{AllowDFS: set.AllowDFS})
+	radios := buildACRadios(devs)
+	applyRadarRepeat(radios, a.loadACRadar(ctx), now)
+	decisions := autochannel.Plan(radios, hist, now, autochannel.Settings{AllowDFS: set.AllowDFS})
 	for _, d := range decisions {
 		rep.Radios = append(rep.Radios, acRadioView{DeviceID: d.Radio.DeviceID, DeviceName: d.Radio.DeviceName, Radio: d.Radio.Radio,
 			Band: d.Radio.Band, Channel: d.Radio.Channel, Action: d.Action, Target: d.Target, CostNow: d.CostNow, CostBest: d.CostBest,
@@ -879,4 +881,29 @@ func (a *app) revertAutoChannel(w http.ResponseWriter, r *http.Request) {
 		last_changed_at=NOW(), pending_target=0, pending_count=0, checked_at=NOW() WHERE device_id=$1 AND radio=$2`,
 		deviceID, radio, restoredCh, "Put back to "+from+" by an administrator.")
 	writeJSON(w, http.StatusOK, map[string]string{"status": "reverted"})
+}
+
+// Radar seen this many times on a channel, the last within acRadarRepeatDays, keeps a DFS channel
+// out of the candidates for that device. A senior admin does not return to a channel that keeps
+// triggering radar; the stored count is "at least" (ring-buffer log) so it only grows.
+const (
+	acRadarRepeatCount = 2
+	acRadarRepeatDays  = 14
+)
+
+func applyRadarRepeat(radios []autochannel.Radio, events []acRadarEvent, now time.Time) {
+	byDev := map[string]map[int]bool{}
+	for _, e := range events {
+		t, err := time.Parse(time.RFC3339, e.LastSeen)
+		if err != nil || e.Count < acRadarRepeatCount || now.Sub(t) > acRadarRepeatDays*24*time.Hour {
+			continue
+		}
+		if byDev[e.DeviceID] == nil {
+			byDev[e.DeviceID] = map[int]bool{}
+		}
+		byDev[e.DeviceID][e.Channel] = true
+	}
+	for i := range radios {
+		radios[i].RadarRepeat = byDev[radios[i].DeviceID]
+	}
 }
