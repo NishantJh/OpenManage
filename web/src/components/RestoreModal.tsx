@@ -92,7 +92,7 @@ export default function RestoreModal({
         <b>Restore point: {backupLabel(backup)}</b>
         <div>
           Taken {shortTime(backup.captured_at)}
-          {backup.release ? " on OpenWrt " + backup.release : ""}
+          {backup.release ? " on " + backup.release : ""}
           {backup.release && device.firmware && !device.firmware.includes(backup.release)
             ? " (the device runs " + device.firmware + " now)"
             : ""}

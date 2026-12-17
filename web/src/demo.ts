@@ -4324,6 +4324,52 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
       },
     ];
   }
+  m = p.match(/^\/api\/devices\/([^/]+)\/backups$/);
+  if (m && method === "GET") {
+    const base = {
+      device_id: m[1],
+      pinned: false,
+      size_bytes: 24576,
+      file_count: 18,
+      board_name: "glinet,gl-mt6000",
+      target: "mediatek/filogic",
+      release: "OpenWrt 24.10.4",
+      hardware_id: "hw-demo",
+      host_key_fingerprint: "SHA256:DemoHostKeyFingerprint",
+    };
+    return [
+      200,
+      [
+        {
+          ...base,
+          id: "bkp-demo-fw",
+          captured_at: ago(60),
+          last_verified_at: ago(60),
+          scheduled: false,
+          source: "change",
+          reason: "Before firmware 25.12.6",
+          pinned: true,
+        },
+        {
+          ...base,
+          id: "bkp-demo-cert",
+          captured_at: ago(60 * 24),
+          last_verified_at: ago(60 * 24),
+          scheduled: false,
+          source: "change",
+          reason: "Before HTTPS certificate",
+        },
+        {
+          ...base,
+          id: "bkp-demo-sched",
+          captured_at: ago(60 * 48),
+          last_verified_at: ago(60 * 48),
+          scheduled: true,
+          source: "scheduled",
+        },
+      ] satisfies T.DeviceBackup[],
+    ];
+  }
   if (
     /^\/api\/devices\/[^/]+\/(backups|restores|config-change-batches|config-snapshots|firmware-upgrades|package-installs|package-reinstall-batches|package-reinstalls|wifi-package-upgrades|dhcp-reservations|dhcp-reservation-changes)$/.test(
       p,
