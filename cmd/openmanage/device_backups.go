@@ -390,7 +390,7 @@ func (a *app) downloadDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	var ciphertext []byte
 	err = a.db.QueryRow(r.Context(), `SELECT `+deviceBackupColumns+`, digest, ciphertext FROM device_backups
 		WHERE id=$1 AND device_id=$2`, backupID, deviceID).Scan(&b.ID, &b.DeviceID, &b.CapturedAt, &b.LastVerifiedAt, &b.Scheduled,
-		&b.Pinned, &b.SizeBytes, &b.FileCount, &b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &digest, &ciphertext)
+		&b.Pinned, &b.SizeBytes, &b.FileCount, &b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &b.Source, &digest, &ciphertext)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "backup not found")
 		return
@@ -451,7 +451,7 @@ func (a *app) deleteDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	var digest string
 	err = tx.QueryRow(r.Context(), `SELECT `+deviceBackupColumns+`, digest FROM device_backups WHERE id=$1 AND device_id=$2 FOR UPDATE`,
 		backupID, deviceID).Scan(&b.ID, &b.DeviceID, &b.CapturedAt, &b.LastVerifiedAt, &b.Scheduled,
-		&b.Pinned, &b.SizeBytes, &b.FileCount, &b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &digest)
+		&b.Pinned, &b.SizeBytes, &b.FileCount, &b.BoardName, &b.Target, &b.Release, &b.HardwareID, &b.HostKeyFingerprint, &b.Source, &digest)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "backup not found")
 		return
