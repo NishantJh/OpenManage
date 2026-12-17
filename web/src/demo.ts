@@ -480,6 +480,7 @@ const settings: T.MonitoringSettings = {
   backups_enabled: true,
   backup_interval_seconds: 86400,
   backup_retention: 5,
+  snapshot_retention: 100,
   roam_history_days: 30,
   usage_tracking_enabled: true,
   digest_enabled: false,

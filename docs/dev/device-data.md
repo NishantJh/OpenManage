@@ -12,7 +12,7 @@ Each fact has one owner. Pages and features read through the `devicestate` acces
 
 | Domain | Owner table | Notes |
 | --- | --- | --- |
-| Config (UCI) | `config_snapshots` | Newest row is the current config |
+| Config (UCI) | `config_snapshots` | Newest row is the current config. Per-device cap = `monitoring_settings.snapshot_retention` (5-500, default 100), separate from `backup_retention` (`device_backups`) |
 | Facts (model, release, board, radios, packages, ports) | `device_records`, `device_port_counts` | Typed rows (section 10) |
 | Device MAC | `device_facts` | Readers take the MAC here, not from ARP |
 | Status | `devices.status`, `last_seen_at` | |

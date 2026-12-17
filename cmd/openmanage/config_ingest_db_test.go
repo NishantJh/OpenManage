@@ -83,3 +83,37 @@ func TestIngestConfigExportRejectsNonUCI(t *testing.T) {
 		t.Fatal("garbage was stored")
 	}
 }
+
+// Snapshot retention trims config_snapshots only; backups keep their own limit.
+func TestSnapshotRetentionIsSeparateFromBackups(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", dbTestKey)
+	deviceID, _ := seedDeviceAndUser(t, db)
+	ctx := context.Background()
+	a := &app{db: db}
+	if _, err := db.Exec(ctx, `UPDATE monitoring_settings SET snapshot_retention=5, backup_retention=3`); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := db.Exec(ctx, `INSERT INTO device_backups(id,device_id,digest,size_bytes,file_count,ciphertext)
+			VALUES(gen_random_uuid(),$1,$2,1,1,'\x00')`, deviceID, "d"+string(rune('a'+i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 8; i++ {
+		text := uciCoreFixture + "package wireless\n\nconfig wifi-iface 'main'\n\toption ssid 'S" + string(rune('a'+i)) + "'\n"
+		if _, fail := a.ingestConfigExportAs(ctx, ingestSourceRefresh, deviceID, "", false, text); fail != nil {
+			t.Fatalf("ingest %d: %+v", i, fail)
+		}
+	}
+	var snaps, backups int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM config_snapshots WHERE device_id=$1`, deviceID).Scan(&snaps); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM device_backups WHERE device_id=$1`, deviceID).Scan(&backups); err != nil {
+		t.Fatal(err)
+	}
+	if snaps != 5 || backups != 3 {
+		t.Fatalf("snapshots=%d backups=%d, want 5 and 3", snaps, backups)
+	}
+}

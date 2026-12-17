@@ -84,8 +84,8 @@ export default function BackupSettingsCard({
             ". An unchanged device does not add a copy."
           : "Scheduled backups are off. You can still back up any device by hand below."}{" "}
         Each device keeps its newest <b>{settings?.backup_retention ?? 5}</b> backups; a backup
-        pinned for a firmware upgrade is kept on top of that. A lower limit trims older backups when
-        the device next stores a new one.
+        pinned for a firmware upgrade is kept on top of that. Configuration snapshots have their own
+        limit. A lower limit trims older backups when the device next stores a new one.
       </p>
       {isAdmin && settings && (
         <div className="snapshot-controls">

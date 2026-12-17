@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { FileClock } from "lucide-react";
 import { apiJSON } from "../api";
 import type { MonitoringSettings } from "../types";
-import { Button, Callout, Card, StatusPill, Toggle, Select } from "./ui";
+import { Button, Callout, Card, Field, StatusPill, TextInput, Toggle, Select } from "./ui";
 
 const intervals: [number, string][] = [
   [900, "Every 15 minutes"],
@@ -24,12 +24,20 @@ export default function SnapshotScheduleCard({
   onSaved: (s: MonitoringSettings) => void;
 }) {
   const [snapInterval, setSnapInterval] = useState(3600),
+    [retention, setRetention] = useState("100"),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [messageTone, setMessageTone] = useState<"info" | "warn">("info");
   useEffect(() => {
-    if (settings) setSnapInterval(settings.snapshot_interval_seconds);
-  }, [settings?.snapshot_interval_seconds]);
+    if (settings) {
+      setSnapInterval(settings.snapshot_interval_seconds);
+      setRetention(String(settings.snapshot_retention));
+    }
+  }, [settings?.snapshot_interval_seconds, settings?.snapshot_retention]);
+  const keep = Math.min(500, Math.max(5, Math.round(Number(retention)) || 5));
+  const changed =
+    Boolean(settings) &&
+    (snapInterval !== settings?.snapshot_interval_seconds || keep !== settings?.snapshot_retention);
   const enabled = Boolean(settings?.snapshots_enabled);
   async function save(nextEnabled: boolean) {
     if (!settings) return;
@@ -45,6 +53,7 @@ export default function SnapshotScheduleCard({
           interval_seconds: settings.interval_seconds,
           snapshots_enabled: nextEnabled,
           snapshot_interval_seconds: snapInterval,
+          snapshot_retention: keep,
         },
         "Could not save snapshot schedule",
       );
@@ -75,7 +84,10 @@ export default function SnapshotScheduleCard({
           ? "Each enrolled device's configuration is exported " +
             label +
             " and compared with the last snapshot. Changes count as drift until an administrator reviews them."
-          : "Scheduled snapshots are off. Turn them on to notice configuration drift without capturing by hand."}
+          : "Scheduled snapshots are off. Turn them on to notice configuration drift without capturing by hand."}{" "}
+        Each device keeps its newest <b>{settings?.snapshot_retention ?? 100}</b> snapshots. This is
+        separate from the device backup limit. A lower limit trims older snapshots when the device
+        next stores a new one.
       </p>
       {isAdmin && settings && (
         <div className="snapshot-controls">
@@ -86,12 +98,25 @@ export default function SnapshotScheduleCard({
             disabled={busy}
             options={intervals.map(([v, l]) => ({ value: String(v), label: l }))}
           />
+          <Field label="Keep per device">
+            <TextInput
+              type="number"
+              min={5}
+              max={500}
+              value={retention}
+              onChange={setRetention}
+              onBlur={() => setRetention(String(keep))}
+              disabled={busy}
+            />
+          </Field>
           {enabled && (
-            <Button
-              onClick={() => void save(true)}
-              disabled={busy || snapInterval === settings.snapshot_interval_seconds}
-            >
-              Save interval
+            <Button onClick={() => void save(true)} disabled={busy || !changed}>
+              Save settings
+            </Button>
+          )}
+          {!enabled && changed && (
+            <Button onClick={() => void save(false)} disabled={busy}>
+              Save settings
             </Button>
           )}
           <Toggle

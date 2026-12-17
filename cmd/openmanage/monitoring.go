@@ -32,6 +32,9 @@ type monitoringSettings struct {
 	// health monitoring; SnapshotIntervalSeconds is how often each device is exported.
 	SnapshotsEnabled        bool `json:"snapshots_enabled"`
 	SnapshotIntervalSeconds int  `json:"snapshot_interval_seconds"`
+	// SnapshotRetention is how many configuration snapshots are kept per device (5 to 500).
+	// It is independent of BackupRetention: snapshots and backups are separate stores.
+	SnapshotRetention int `json:"snapshot_retention"`
 	// BackupsEnabled turns on scheduled device configuration backups (archives);
 	// BackupIntervalSeconds is at least one day.
 	BackupsEnabled        bool `json:"backups_enabled"`
@@ -64,12 +67,12 @@ type monitoringSettings struct {
 
 const monitoringSettingsColumns = `enabled, interval_seconds, snapshots_enabled, snapshot_interval_seconds,
 	client_tracking_enabled, client_poll_interval_seconds, updated_at, backups_enabled, backup_interval_seconds, backup_retention, roam_history_days, alert_destination_id::text, usage_tracking_enabled,
-	digest_enabled, digest_weekday, digest_hour, digest_last_sent_at, site_history_enabled`
+	digest_enabled, digest_weekday, digest_hour, digest_last_sent_at, site_history_enabled, snapshot_retention`
 
 func scanMonitoringSettings(row pgx.Row, s *monitoringSettings) error {
 	return row.Scan(&s.Enabled, &s.IntervalSeconds, &s.SnapshotsEnabled, &s.SnapshotIntervalSeconds,
 		&s.ClientTrackingEnabled, &s.ClientPollIntervalSeconds, &s.UpdatedAt, &s.BackupsEnabled, &s.BackupIntervalSeconds, &s.BackupRetention, &s.RoamHistoryDays, &s.AlertDestinationID, &s.UsageTrackingEnabled,
-		&s.DigestEnabled, &s.DigestWeekday, &s.DigestHour, &s.DigestLastSentAt, &s.SiteHistoryEnabled)
+		&s.DigestEnabled, &s.DigestWeekday, &s.DigestHour, &s.DigestLastSentAt, &s.SiteHistoryEnabled, &s.SnapshotRetention)
 }
 
 type monitoringCheck struct {
@@ -111,6 +114,7 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 		BackupsEnabled            *bool   `json:"backups_enabled"`
 		BackupIntervalSeconds     *int    `json:"backup_interval_seconds"`
 		BackupRetention           *int    `json:"backup_retention"`
+		SnapshotRetention         *int    `json:"snapshot_retention"`
 		RoamHistoryDays           *int    `json:"roam_history_days"`
 		UsageTrackingEnabled      *bool   `json:"usage_tracking_enabled"`
 		SiteHistoryEnabled        *bool   `json:"site_history_enabled"`
@@ -147,6 +151,10 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.BackupRetention != nil && (*in.BackupRetention < minBackupRetention || *in.BackupRetention > maxBackupRetention) {
 		writeError(w, http.StatusBadRequest, "backup retention must be between 1 and 20")
+		return
+	}
+	if in.SnapshotRetention != nil && (*in.SnapshotRetention < minSnapshotRetention || *in.SnapshotRetention > maxSnapshotRetention) {
+		writeError(w, http.StatusBadRequest, "snapshot retention must be between 5 and 500")
 		return
 	}
 	if in.RoamHistoryDays != nil && (*in.RoamHistoryDays < minRoamHistoryDays || *in.RoamHistoryDays > maxRoamHistoryDays) {
@@ -190,11 +198,12 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 			digest_enabled=COALESCE($13, digest_enabled),
 			digest_weekday=COALESCE($14, digest_weekday),
 			digest_hour=COALESCE($15, digest_hour),
-			site_history_enabled=COALESCE($16, site_history_enabled), updated_at=NOW()
+			site_history_enabled=COALESCE($16, site_history_enabled),
+			snapshot_retention=COALESCE($17, snapshot_retention), updated_at=NOW()
 		WHERE id=TRUE
 		RETURNING `+monitoringSettingsColumns, in.Enabled, in.IntervalSeconds, in.SnapshotsEnabled, in.SnapshotIntervalSeconds,
 		in.ClientTrackingEnabled, in.ClientPollIntervalSeconds, in.BackupsEnabled, in.BackupIntervalSeconds, in.BackupRetention, in.RoamHistoryDays, in.AlertDestinationID, in.UsageTrackingEnabled,
-		in.DigestEnabled, in.DigestWeekday, in.DigestHour, in.SiteHistoryEnabled), &settings)
+		in.DigestEnabled, in.DigestWeekday, in.DigestHour, in.SiteHistoryEnabled, in.SnapshotRetention), &settings)
 	if err == nil && in.DigestTZ != nil {
 		_, err = tx.Exec(r.Context(), `UPDATE monitoring_settings SET digest_tz=$1 WHERE id=TRUE`, *in.DigestTZ)
 	}
@@ -207,7 +216,7 @@ func (a *app) updateMonitoringSettings(w http.ResponseWriter, r *http.Request) {
 				"snapshots_enabled": settings.SnapshotsEnabled, "snapshot_interval_seconds": settings.SnapshotIntervalSeconds,
 				"client_tracking_enabled": settings.ClientTrackingEnabled, "client_poll_interval_seconds": settings.ClientPollIntervalSeconds,
 				"roam_history_days": settings.RoamHistoryDays, "backups_enabled": settings.BackupsEnabled, "backup_interval_seconds": settings.BackupIntervalSeconds,
-				"backup_retention": settings.BackupRetention, "alerts_enabled": settings.AlertDestinationID != nil,
+				"backup_retention": settings.BackupRetention, "snapshot_retention": settings.SnapshotRetention, "alerts_enabled": settings.AlertDestinationID != nil,
 				"usage_tracking_enabled": settings.UsageTrackingEnabled,
 				"digest_enabled":         settings.DigestEnabled, "digest_weekday": settings.DigestWeekday, "digest_hour": settings.DigestHour, "digest_tz": settings.DigestTZ})
 	}

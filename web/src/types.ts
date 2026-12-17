@@ -197,6 +197,7 @@ export type MonitoringSettings = {
   backups_enabled: boolean;
   backup_interval_seconds: number;
   backup_retention: number;
+  snapshot_retention: number;
   roam_history_days: number;
   alert_destination_id?: string | null;
   usage_tracking_enabled?: boolean;
