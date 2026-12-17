@@ -286,3 +286,4 @@ Ordered. Do the first open item first.
 ## Idea pool
 
 Zigbee presence from Home Assistant. Schedules for guest keys. Wake-on-LAN from the Addresses page. Wi-Fi 6 downgrade warnings. Per-device DHCP options.
+- Wi-Fi schedule cron waits on a pending rpcd rollback snapshot (fix/wifi-schedule-guard, audit n7); schedule switch restarts the radio, noted in the user page (m9). Lab pending.
