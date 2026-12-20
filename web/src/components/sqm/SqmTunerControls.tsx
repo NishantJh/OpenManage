@@ -11,6 +11,7 @@ type ModeControlsProps = {
   onSave: (mode: SqmTunerMode, scheduled: boolean, ackAuto: boolean) => Promise<boolean>;
   onCheckNow: () => Promise<void>;
   onClearNotice: () => void;
+  showCheckNow?: boolean;
 };
 
 export function SqmTunerModeControls({
@@ -19,6 +20,7 @@ export function SqmTunerModeControls({
   onSave,
   onCheckNow,
   onClearNotice,
+  showCheckNow = true,
 }: ModeControlsProps) {
   const [draftMode, setDraftMode] = useState<SqmTunerMode>(settings.mode);
   const [draftScheduled, setDraftScheduled] = useState(settings.scheduled_tests);
@@ -94,16 +96,18 @@ export function SqmTunerModeControls({
         >
           Save settings
         </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={<RefreshCw size={14} aria-hidden="true" />}
-          busy={busyKind === "run"}
-          disabled={busy}
-          onClick={() => void onCheckNow()}
-        >
-          Check now
-        </Button>
+        {showCheckNow && (
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<RefreshCw size={14} aria-hidden="true" />}
+            busy={busyKind === "run"}
+            disabled={busy}
+            onClick={() => void onCheckNow()}
+          >
+            Check now
+          </Button>
+        )}
       </div>
     </div>
   );

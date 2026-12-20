@@ -1066,3 +1066,389 @@
 .port-router-row {
   justify-content: space-between;
 }
+
+/* Internet focus views (Connection, IPv6, Dynamic DNS). */
+.settings-focus-read {
+  margin: 0 0 var(--space-3);
+}
+.settings-focus-fields {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--card-pad, var(--space-5));
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.settings-focus-fields-head h3 {
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  color: var(--text);
+}
+.settings-focus-fields-head p {
+  margin: var(--space-1) 0 0;
+  max-width: 72ch;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+.wan-focus-grid,
+.ipv6-prefix-grid,
+.ddns-focus-grid {
+  align-items: stretch;
+}
+.ui-card.wan-status-card {
+  background: linear-gradient(135deg, var(--accent), var(--violet));
+  border-color: transparent;
+  color: #fff;
+}
+.wan-status-card .ui-card-title h2,
+.wan-status-card .ui-card-title p {
+  color: #fff;
+}
+.wan-status-card .ui-card-title p {
+  color: rgba(255, 255, 255, 0.78);
+}
+.wan-status-card .ui-tile {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.wan-status-card .ui-btn {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
+.wan-status-card .ui-pill {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.wan-status-card .ui-pill i {
+  background: #34d399;
+}
+.wan-status-pill {
+  margin-bottom: var(--space-4);
+}
+.wan-status-address {
+  display: grid;
+  gap: 4px;
+}
+.wan-status-label {
+  font-size: var(--fs-label);
+  color: rgba(255, 255, 255, 0.78);
+}
+.wan-status-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.wan-status-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--space-4);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: var(--fs-label);
+}
+.wan-info-tile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.wan-info-tile b {
+  display: block;
+  font-size: var(--fs-body);
+}
+.wan-info-tile small {
+  color: var(--muted);
+  font-size: var(--fs-label);
+}
+.ui-card.ipv6-prefix-card {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 10%, var(--surface)),
+    color-mix(in srgb, var(--violet) 10%, var(--surface))
+  );
+}
+.ipv6-prefix-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.settings-focus-table {
+  width: 100%;
+}
+.settings-focus-table th {
+  text-align: left;
+  font-size: var(--fs-label);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.settings-focus-table td {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line-soft);
+}
+.ddns-focus-grid {
+  align-items: start;
+}
+.ddns-install-card,
+.ddns-info-card,
+.ddns-entries-card {
+  height: 100%;
+}
+.ddns-entries-card .ui-empty {
+  padding: var(--space-6) var(--space-4);
+}
+@media (max-width: 760px) {
+  .wan-focus-grid,
+  .ipv6-prefix-grid,
+  .ddns-focus-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Dual WAN focus view (Internet > Dual WAN, Option C). */
+.ui-card.dual-wan-hero {
+  padding: var(--space-5);
+  background: linear-gradient(135deg, var(--accent), var(--violet));
+  border-color: transparent;
+  color: #fff;
+}
+.dual-wan-hero-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+.dual-wan-hero-label {
+  font-size: var(--fs-label);
+  color: rgba(255, 255, 255, 0.78);
+}
+.dual-wan-hero-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.dual-wan-hero .ui-pill {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.dual-wan-hero .ui-pill i {
+  background: #34d399;
+}
+.dual-wan-hero .ui-btn {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
+.dual-wan-hero-health {
+  margin-top: var(--space-5);
+}
+.dual-wan-hero-health-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--fs-label);
+  color: rgba(255, 255, 255, 0.78);
+}
+.dual-wan-health-bars {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.dual-wan-health-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+.dual-wan-health-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #34d399;
+}
+.dual-wan-health-bar.warn i {
+  background: #fbbf24;
+}
+.dual-wan-health-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  font-size: var(--fs-label);
+  color: rgba(255, 255, 255, 0.78);
+}
+.dual-wan-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.dual-wan-order-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line-soft);
+}
+.dual-wan-order-row:first-child {
+  border-top: 0;
+}
+.dual-wan-order-rank {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--violet));
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  flex: none;
+}
+.dual-wan-order-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.dual-wan-order-main b {
+  font-size: var(--fs-small);
+}
+.dual-wan-order-main small {
+  color: var(--muted);
+  font-size: var(--fs-label);
+  overflow-wrap: anywhere;
+}
+
+/* Speed & smart queue focus view (Internet > Speed & smart queue, Option C). */
+.ui-card.sqm-tuner-hero {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 10%, var(--surface)),
+    color-mix(in srgb, var(--violet) 10%, var(--surface))
+  );
+}
+.sqm-tuner-hero-body {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.sqm-tuner-ring {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  flex: none;
+}
+.sqm-tuner-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.sqm-tuner-ring-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 8;
+}
+.sqm-tuner-ring-value {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+.sqm-tuner-ring-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+.sqm-tuner-ring-label b {
+  font-size: 0.85rem;
+  line-height: 1.1;
+}
+.sqm-tuner-ring-label small {
+  color: var(--muted);
+  font-size: 0.65rem;
+}
+.sqm-tuner-hero-copy {
+  flex: 1;
+  min-width: 180px;
+  display: grid;
+  gap: var(--space-2);
+}
+.sqm-tuner-hero-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.sqm-tuner-hero-limits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: var(--fs-small);
+}
+.sqm-tuner-hero-limits b {
+  font-weight: 700;
+}
+.sqm-tuner-steps {
+  padding: var(--space-5);
+}
+.sqm-tuner-step {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--line-soft);
+}
+.sqm-tuner-step:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.sqm-tuner-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--violet));
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  flex: none;
+}
+.sqm-tuner-step-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.sqm-tuner-step-body h3 {
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: 700;
+}
+.sqm-night-card .sqm-night {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Focus stacks own their gap; do not add a second card margin inside them. */
+.dual-wan-focus > .ui-card + .ui-card,
+.sqm-tuner-focus > .ui-card + .ui-card,
+.wan-focus > .ui-card + .ui-card,
+.ipv6-focus > .ui-card + .ui-card,
+.ddns-focus > .ui-card + .ui-card {
+  margin-top: 0;
+}

@@ -57,6 +57,30 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
+export type WanSummary = {
+  section: string;
+  proto: string;
+  protoLabel: string;
+  username: string;
+  ipaddr: string;
+  dns: string;
+};
+
+// wanSummary reads the internet-facing network's stored values for the Connection focus view.
+export function wanSummary(settings: DeviceSettings): WanSummary | null {
+  const wan = findWanSection(settings);
+  if (!wan) return null;
+  const proto = opt(settings, "network", wan, "proto");
+  return {
+    section: wan,
+    proto,
+    protoLabel: protoWords[proto] ?? "Unknown",
+    username: opt(settings, "network", wan, "username"),
+    ipaddr: opt(settings, "network", wan, "ipaddr"),
+    dns: opt(settings, "network", wan, "dns"),
+  };
+}
+
 // Simple-mode summary of the two networks people ask about first (L12). The values come
 // from the stored configuration. Changes use the fields below, so they go through the same
 // basket, preview, rollback and Undo as every other change.

@@ -4,11 +4,11 @@ Manage how your OpenWrt router connects to your internet provider from one place
 
 ## Tabs
 
-- **Connection:** View and edit WAN / WAN6 settings (PPPoE, DHCP, static address, provider DNS).
-- **Dual WAN:** Configure failover or load balancing across a second internet line via `mwan3`.
-- **Speed & smart queue:** Set up and tune SQM (CAKE) to keep calls and games smooth when your line is busy.
-- **Dynamic DNS:** Keep a hostname pointed at your home IP address.
-- **IPv6 (Expert):** Manage WAN6 delegation and local IPv6 ULA prefix settings.
+- **Connection:** A status summary beside the connection details, then the WAN settings (PPPoE, DHCP, static address, provider DNS).
+- **Dual WAN:** Active line and line health, the line order, then the form to add a second internet line via `mwan3`.
+- **Speed & smart queue:** A status summary, then three steps: choose how limits change, run a speed test, and review the suggestion. **Find best settings** sits below.
+- **Dynamic DNS:** The install card beside the entries list. Once installed, the entries list holds the domains and the left card explains the page.
+- **IPv6 (Expert):** Delegated prefix and local ULA prefix cards, then the IPv6 settings table and editable fields.
 
 ## Safety
 

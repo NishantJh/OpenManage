@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { navigate } from "../nav";
 import type { CatalogSection, DeviceSettings, PendingSectionOp } from "../types";
@@ -31,6 +32,11 @@ export default function SectionList({
   sectionOps,
   onQueueOp,
   onRemoveQueuedOp,
+  titleOverride,
+  subtitleOverride,
+  addLabel,
+  emptyState,
+  className,
 }: {
   section: CatalogSection;
   settings: DeviceSettings;
@@ -40,6 +46,11 @@ export default function SectionList({
   sectionOps: PendingSectionOp[];
   onQueueOp: (op: PendingSectionOp) => void;
   onRemoveQueuedOp: (id: string) => void;
+  titleOverride?: string;
+  subtitleOverride?: string;
+  addLabel?: string;
+  emptyState?: ReactNode;
+  className?: string;
 }) {
   const [addOpen, setAddOpen] = useState(false);
   const [editRow, setEditRow] = useState<{
@@ -179,8 +190,9 @@ export default function SectionList({
 
   return (
     <Card
-      title={section.label}
-      subtitle={section.help}
+      className={className}
+      title={titleOverride ?? section.label}
+      subtitle={subtitleOverride ?? section.help}
       action={
         canEdit && section.can_add ? (
           <Button
@@ -191,13 +203,15 @@ export default function SectionList({
             title={addConflict || `Add ${section.singular}`}
             onClick={() => setAddOpen(true)}
           >
-            Add {section.singular}
+            {addLabel ?? `Add ${section.singular}`}
           </Button>
         ) : undefined
       }
     >
       {visibleRows.length === 0 && pendingAdds.length === 0 ? (
-        <p className="empty-line">No {section.label.toLowerCase()} configured yet.</p>
+        (emptyState ?? (
+          <p className="empty-line">No {section.label.toLowerCase()} configured yet.</p>
+        ))
       ) : (
         <div className="settings-fields">
           {visibleRows.map((row, idx) => {

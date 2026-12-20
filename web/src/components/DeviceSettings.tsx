@@ -64,6 +64,9 @@ import {
 import SettingInput from "../settings/SettingInput";
 import SectionList from "../settings/SectionList";
 import SimpleNetworkCards from "../settings/SimpleNetworkCards";
+import WanConnectionView from "../settings/WanConnectionView";
+import Ipv6FocusView from "../settings/Ipv6FocusView";
+import DdnsFocusView from "../settings/DdnsFocusView";
 import OpenPortCard from "../settings/OpenPortCard";
 import DualWanCard from "../settings/DualWanCard";
 import DeviceSecretsCard from "./DeviceSecretsCard";
@@ -112,6 +115,36 @@ const pageIcons: Record<string, typeof Router> = {
   software: Package,
   advanced: Wrench,
 };
+
+function focusFieldsTitle(focus: DeviceSettingsFocus): string {
+  switch (focus) {
+    case "wan":
+      return "WAN settings";
+    case "ipv6":
+      return "Edit IPv6 settings";
+    case "ddns":
+      return "Dynamic DNS settings";
+    case "sqm":
+      return "Smart queue settings";
+    default:
+      return "Settings";
+  }
+}
+
+function focusFieldsHelp(focus: DeviceSettingsFocus): string {
+  switch (focus) {
+    case "wan":
+      return "Change the connection type, login and address. Changes go through preview, backup and rollback.";
+    case "ipv6":
+      return "Change WAN6 delegation and the local ULA prefix. Changes go through preview, backup and rollback.";
+    case "ddns":
+      return "Change the stored Dynamic DNS values. Changes go through preview, backup and rollback.";
+    case "sqm":
+      return "Change the queue interface and limits. Changes go through preview, backup and rollback.";
+    default:
+      return "Changes go through preview, backup and rollback.";
+  }
+}
 
 export default function DeviceSettings({
   devices,
@@ -434,6 +467,8 @@ export default function DeviceSettings({
 
   const rawPages = schema?.pages ?? [];
   const allCatalogSections = schema?.sections ?? [];
+  const ddnsSection =
+    allCatalogSections.find((s) => s.package === "ddns" && s.type === "service") ?? null;
   const allPages = orderCatalog(rawPages);
   // Simple mode hides the Raw UCI menu entry and the routes page (L16 is Advanced only);
   // a direct ?page=advanced link still opens it.
@@ -1071,60 +1106,62 @@ export default function DeviceSettings({
             </nav>
           )}
           <section className="settings-content" aria-label={current?.label ?? "Settings"}>
-            <div className="settings-content-head">
-              <div className="settings-content-heading">
-                <h2>{current?.label}</h2>
-                <p>
-                  {current?.key === "dhcp"
-                    ? "How this device hands out addresses and looks up names."
-                    : current?.key === "interfaces"
-                      ? "The networks this device serves, and how each one gets its address."
-                      : current?.key === "wireless"
-                        ? "The radios and Wi-Fi networks on this device."
-                        : current?.key === "system"
-                          ? "The device's name, clock and login access."
-                          : current?.key === "firewall"
-                            ? "What each firewall zone lets in and out."
-                            : current?.key === "sqm"
-                              ? "Keep calls and games smooth when your internet is busy."
-                              : current?.key === "software"
-                                ? "Software and package management are available on the Firmware page."
-                                : current?.key === "advanced"
-                                  ? "The full device configuration, for experts. This is view-only; nothing here can be changed."
-                                  : current?.key === "wireless"
-                                    ? "Shown as they are on the device right now. Passwords stay hidden; change Wi-Fi passwords on the Wi-Fi page."
-                                    : "Shown as they are on the device right now. Saved passwords stay hidden."}
-                </p>
-                {settings && (
-                  <div className="settings-read">
-                    <small>
-                      Last read from the device {shortTime(settings.read_at)}
-                      {settings.read_source
-                        ? ` (${sourceWords(settings.read_source) || settings.read_source})`
-                        : ""}
-                    </small>
-                    <RefreshButton
-                      onRefresh={() => {
-                        setMessage(null);
-                        return refreshSettings(true);
-                      }}
-                      label="Reload"
-                      disabled={!deviceId || loadingSettings || busy}
+            {!focus && (
+              <div className="settings-content-head">
+                <div className="settings-content-heading">
+                  <h2>{current?.label}</h2>
+                  <p>
+                    {current?.key === "dhcp"
+                      ? "How this device hands out addresses and looks up names."
+                      : current?.key === "interfaces"
+                        ? "The networks this device serves, and how each one gets its address."
+                        : current?.key === "wireless"
+                          ? "The radios and Wi-Fi networks on this device."
+                          : current?.key === "system"
+                            ? "The device's name, clock and login access."
+                            : current?.key === "firewall"
+                              ? "What each firewall zone lets in and out."
+                              : current?.key === "sqm"
+                                ? "Keep calls and games smooth when your internet is busy."
+                                : current?.key === "software"
+                                  ? "Software and package management are available on the Firmware page."
+                                  : current?.key === "advanced"
+                                    ? "The full device configuration, for experts. This is view-only; nothing here can be changed."
+                                    : current?.key === "wireless"
+                                      ? "Shown as they are on the device right now. Passwords stay hidden; change Wi-Fi passwords on the Wi-Fi page."
+                                      : "Shown as they are on the device right now. Saved passwords stay hidden."}
+                  </p>
+                  {settings && (
+                    <div className="settings-read">
+                      <small>
+                        Last read from the device {shortTime(settings.read_at)}
+                        {settings.read_source
+                          ? ` (${sourceWords(settings.read_source) || settings.read_source})`
+                          : ""}
+                      </small>
+                      <RefreshButton
+                        onRefresh={() => {
+                          setMessage(null);
+                          return refreshSettings(true);
+                        }}
+                        label="Reload"
+                        disabled={!deviceId || loadingSettings || busy}
+                      />
+                    </div>
+                  )}
+                </div>
+                {sections.length > 1 && (
+                  <div className="settings-content-tabs">
+                    <Segmented
+                      label={(current?.label ?? "Settings") + " views"}
+                      value={activeSection}
+                      onChange={setSectionKey}
+                      options={sections.map((s) => ({ value: s.key, label: s.label }))}
                     />
                   </div>
                 )}
               </div>
-              {sections.length > 1 && (
-                <div className="settings-content-tabs">
-                  <Segmented
-                    label={(current?.label ?? "Settings") + " views"}
-                    value={activeSection}
-                    onChange={setSectionKey}
-                    options={sections.map((s) => ({ value: s.key, label: s.label }))}
-                  />
-                </div>
-              )}
-            </div>
+            )}
             {!deviceId ? (
               <div className="settings-empty">
                 <Router size={24} />
@@ -1169,6 +1206,7 @@ export default function DeviceSettings({
                   )}
                 {current &&
                   selectedDevice &&
+                  focus !== "ddns" &&
                   SETTINGS_PACKAGE_PAGES[current.key] &&
                   looksLikeRouter(selectedDevice.role, settings) &&
                   !settings.packages[SETTINGS_PACKAGE_PAGES[current.key].config] && (
@@ -1221,14 +1259,50 @@ export default function DeviceSettings({
                     {!simple && <TrustedCertCard deviceId={deviceId} />}
                   </>
                 )}
-                {((simple && !focus) || focus === "wan") &&
-                  current?.key === "interfaces" &&
-                  settings && (
-                    <SimpleNetworkCards
-                      settings={settings}
-                      only={focus === "wan" ? "internet" : undefined}
-                    />
-                  )}
+                {focus === "wan" && settings && selectedDevice && (
+                  <WanConnectionView
+                    settings={settings}
+                    device={selectedDevice}
+                    onReload={() => {
+                      setMessage(null);
+                      return refreshSettings(true);
+                    }}
+                    reloading={loadingSettings}
+                    busy={busy}
+                  />
+                )}
+                {focus === "ipv6" && settings && (
+                  <Ipv6FocusView
+                    settings={settings}
+                    onReload={() => {
+                      setMessage(null);
+                      return refreshSettings(true);
+                    }}
+                    reloading={loadingSettings}
+                    busy={busy}
+                  />
+                )}
+                {focus === "ddns" && settings && (
+                  <DdnsFocusView
+                    settings={settings}
+                    deviceName={selectedDevice?.name ?? ""}
+                    role={role}
+                    simple={simple}
+                    busy={busy}
+                    onReload={() => {
+                      setMessage(null);
+                      return refreshSettings(true);
+                    }}
+                    reloading={loadingSettings}
+                    section={ddnsSection}
+                    sectionOps={sectionOps}
+                    onQueueOp={queueSectionOp}
+                    onRemoveQueuedOp={removeQueuedSectionOp}
+                  />
+                )}
+                {simple && !focus && current?.key === "interfaces" && settings && (
+                  <SimpleNetworkCards settings={settings} />
+                )}
                 {!simple && !focus && role === "admin" && current?.key === "interfaces" && (
                   <IGMPSnoopingCard deviceId={deviceId} />
                 )}
@@ -1287,119 +1361,129 @@ export default function DeviceSettings({
                     ) : null;
                   })()}
                 {pageFields.length > 0 && (
-                  <div className="settings-fields">
-                    {visiblePageFields.map((f, i) => {
-                      const currentValue = rawFieldValue(settings, f),
-                        editable = role === "admin" && f.editable && currentValue !== null;
-                      const locked =
-                        f.unlock_required && currentValue !== "" && !unlockedFields[f.key];
-                      const edited =
-                        currentValue !== null &&
-                        drafts[f.key] !== undefined &&
-                        drafts[f.key] !== currentValue;
-                      return (
-                        <Fragment key={f.key}>
-                          {!sections.length &&
-                            f.group &&
-                            f.group !== visiblePageFields[i - 1]?.group && (
-                              <div className="settings-field-group">
-                                <b>{sectionLabel(current?.key ?? "", f.group)}</b>
-                              </div>
-                            )}
-                          <FieldRow
-                            label={niceLabel(fieldLabel(current?.key ?? "", f, simple))}
-                            help={
-                              edited
-                                ? "Was " + fieldValue(settings, f) + ". " + fieldHelp(f, simple)
-                                : fieldHelp(f, simple)
-                            }
-                            technical={f.key}
-                            showTechnical={!simple}
-                            state={edited ? "edited" : locked ? "locked" : undefined}
-                            render={({ labelId, describedBy }) =>
-                              editable ? (
-                                <div
-                                  className={
-                                    "settings-editor-control" + (edited ? " is-edited" : "")
-                                  }
-                                >
-                                  {f.unlock_required && currentValue !== "" && (
-                                    <Checkbox
-                                      checked={Boolean(unlockedFields[f.key])}
-                                      onChange={(checked) => {
-                                        setUnlockedFields((s) => ({ ...s, [f.key]: checked }));
+                  <div className={focus ? "settings-focus-fields" : undefined}>
+                    {focus && (
+                      <div className="settings-focus-fields-head">
+                        <h3>{focusFieldsTitle(focus)}</h3>
+                        <p>{focusFieldsHelp(focus)}</p>
+                      </div>
+                    )}
+                    <div className="settings-fields">
+                      {visiblePageFields.map((f, i) => {
+                        const currentValue = rawFieldValue(settings, f),
+                          editable = role === "admin" && f.editable && currentValue !== null;
+                        const locked =
+                          f.unlock_required && currentValue !== "" && !unlockedFields[f.key];
+                        const edited =
+                          currentValue !== null &&
+                          drafts[f.key] !== undefined &&
+                          drafts[f.key] !== currentValue;
+                        return (
+                          <Fragment key={f.key}>
+                            {!sections.length &&
+                              f.group &&
+                              f.group !== visiblePageFields[i - 1]?.group && (
+                                <div className="settings-field-group">
+                                  <b>{sectionLabel(current?.key ?? "", f.group)}</b>
+                                </div>
+                              )}
+                            <FieldRow
+                              label={niceLabel(fieldLabel(current?.key ?? "", f, simple))}
+                              help={
+                                edited
+                                  ? "Was " + fieldValue(settings, f) + ". " + fieldHelp(f, simple)
+                                  : fieldHelp(f, simple)
+                              }
+                              technical={f.key}
+                              showTechnical={!simple}
+                              state={edited ? "edited" : locked ? "locked" : undefined}
+                              render={({ labelId, describedBy }) =>
+                                editable ? (
+                                  <div
+                                    className={
+                                      "settings-editor-control" + (edited ? " is-edited" : "")
+                                    }
+                                  >
+                                    {f.unlock_required && currentValue !== "" && (
+                                      <Checkbox
+                                        checked={Boolean(unlockedFields[f.key])}
+                                        onChange={(checked) => {
+                                          setUnlockedFields((s) => ({ ...s, [f.key]: checked }));
+                                          setPreview(null);
+                                          setMessage(null);
+                                          setAckDisruption(false);
+                                          setAckRouterMove(false);
+                                        }}
+                                        label={
+                                          "Unlock this existing " +
+                                          niceLabel(f.label) +
+                                          " to edit it"
+                                        }
+                                      />
+                                    )}
+                                    <SettingInput
+                                      field={f}
+                                      value={drafts[f.key] ?? currentValue}
+                                      disabled={busy || locked}
+                                      inputId={labelId}
+                                      describedBy={describedBy}
+                                      band={sectionBand(settings, f.section)}
+                                      simple={simple}
+                                      dfsUnlocked={dfs.unlocked}
+                                      dfsAllowed={dfs.allowed}
+                                      dfsRegion={
+                                        dfsInfo(f.section)?.region ??
+                                        (dfs.unlocked ? "unknown" : undefined)
+                                      }
+                                      dfsNote={dfsInfo(f.section)?.note}
+                                      onAllowDfs={() => void allowDfsChannels()}
+                                      allowDfsBusy={dfsSwitchBusy}
+                                      onRecheckDfs={() => setDfsReload((n) => n + 1)}
+                                      rulesSlot={
+                                        dfsInfo(f.section)?.fix ? (
+                                          <DfsRulesCard
+                                            deviceId={deviceId}
+                                            deviceName={
+                                              devices.find((d) => d.id === deviceId)?.name ?? ""
+                                            }
+                                            country={dfsInfo(f.section)?.country ?? ""}
+                                            fix={dfsInfo(f.section)?.fix ?? ""}
+                                            issueUrl={dfsInfo(f.section)?.issueUrl}
+                                            simple={simple}
+                                            onChanged={() => setDfsReload((n) => n + 1)}
+                                          />
+                                        ) : undefined
+                                      }
+                                      onChange={(value) => {
+                                        setDrafts((d) => ({ ...d, [f.key]: value }));
                                         setPreview(null);
                                         setMessage(null);
+                                        setStaleError(false);
                                         setAckDisruption(false);
                                         setAckRouterMove(false);
                                       }}
-                                      label={
-                                        "Unlock this existing " + niceLabel(f.label) + " to edit it"
-                                      }
                                     />
-                                  )}
-                                  <SettingInput
-                                    field={f}
-                                    value={drafts[f.key] ?? currentValue}
-                                    disabled={busy || locked}
-                                    inputId={labelId}
-                                    describedBy={describedBy}
-                                    band={sectionBand(settings, f.section)}
-                                    simple={simple}
-                                    dfsUnlocked={dfs.unlocked}
-                                    dfsAllowed={dfs.allowed}
-                                    dfsRegion={
-                                      dfsInfo(f.section)?.region ??
-                                      (dfs.unlocked ? "unknown" : undefined)
+                                  </div>
+                                ) : (
+                                  <output
+                                    className={
+                                      "settings-row-value" +
+                                      (f.secret
+                                        ? " secret-value"
+                                        : fieldValue(settings, f) === "Not on this device"
+                                          ? " na-value"
+                                          : "")
                                     }
-                                    dfsNote={dfsInfo(f.section)?.note}
-                                    onAllowDfs={() => void allowDfsChannels()}
-                                    allowDfsBusy={dfsSwitchBusy}
-                                    onRecheckDfs={() => setDfsReload((n) => n + 1)}
-                                    rulesSlot={
-                                      dfsInfo(f.section)?.fix ? (
-                                        <DfsRulesCard
-                                          deviceId={deviceId}
-                                          deviceName={
-                                            devices.find((d) => d.id === deviceId)?.name ?? ""
-                                          }
-                                          country={dfsInfo(f.section)?.country ?? ""}
-                                          fix={dfsInfo(f.section)?.fix ?? ""}
-                                          issueUrl={dfsInfo(f.section)?.issueUrl}
-                                          simple={simple}
-                                          onChanged={() => setDfsReload((n) => n + 1)}
-                                        />
-                                      ) : undefined
-                                    }
-                                    onChange={(value) => {
-                                      setDrafts((d) => ({ ...d, [f.key]: value }));
-                                      setPreview(null);
-                                      setMessage(null);
-                                      setStaleError(false);
-                                      setAckDisruption(false);
-                                      setAckRouterMove(false);
-                                    }}
-                                  />
-                                </div>
-                              ) : (
-                                <output
-                                  className={
-                                    "settings-row-value" +
-                                    (f.secret
-                                      ? " secret-value"
-                                      : fieldValue(settings, f) === "Not on this device"
-                                        ? " na-value"
-                                        : "")
-                                  }
-                                >
-                                  {fieldValue(settings, f)}
-                                </output>
-                              )
-                            }
-                          />
-                        </Fragment>
-                      );
-                    })}
+                                  >
+                                    {fieldValue(settings, f)}
+                                  </output>
+                                )
+                              }
+                            />
+                          </Fragment>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
                 {current?.key === "wireguard" && settings && pageSections.length === 0 && (
@@ -1408,19 +1492,20 @@ export default function DeviceSettings({
                     under Interfaces, then add peers here.
                   </Callout>
                 )}
-                {pageSections.map((sec) => (
-                  <SectionList
-                    key={`${sec.package}.${sec.type}`}
-                    section={sec}
-                    settings={settings}
-                    simple={simple}
-                    role={role}
-                    busy={busy}
-                    sectionOps={sectionOps}
-                    onQueueOp={queueSectionOp}
-                    onRemoveQueuedOp={removeQueuedSectionOp}
-                  />
-                ))}
+                {focus !== "ddns" &&
+                  pageSections.map((sec) => (
+                    <SectionList
+                      key={`${sec.package}.${sec.type}`}
+                      section={sec}
+                      settings={settings}
+                      simple={simple}
+                      role={role}
+                      busy={busy}
+                      sectionOps={sectionOps}
+                      onQueueOp={queueSectionOp}
+                      onRemoveQueuedOp={removeQueuedSectionOp}
+                    />
+                  ))}
                 {packageNames.length > 0 && (!simple || current?.key === "advanced") && (
                   <details className="settings-more settings-tech">
                     <summary>

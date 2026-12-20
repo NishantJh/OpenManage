@@ -21,12 +21,16 @@ export default function SettingsPackageCard({
   deviceName,
   isAdmin,
   onInstalled,
+  title,
+  className,
 }: {
   page: string;
   deviceId: string;
   deviceName: string;
   isAdmin: boolean;
   onInstalled: () => void;
+  title?: string;
+  className?: string;
 }) {
   const info = SETTINGS_PACKAGE_PAGES[page];
   const [typed, setTyped] = useState("");
@@ -55,9 +59,10 @@ export default function SettingsPackageCard({
 
   return (
     <Card
+      className={className}
       icon={<PackagePlus size={16} aria-hidden="true" />}
       tone="violet"
-      title="Not installed on this device"
+      title={title ?? "Not installed on this device"}
       subtitle={`These settings need ${info.what}, which this device does not have yet.`}
     >
       {error && <Callout tone="error">{error}</Callout>}

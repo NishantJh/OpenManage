@@ -105,10 +105,17 @@ type Props = {
   role: Role | string;
   sqmUnlocked: boolean;
   onApplied?: () => void;
+  hideHeading?: boolean;
 };
 
 /** Find best settings (any time, suggest only) and night tune (Auto mode only). */
-export default function SqmNightPanel({ deviceId, role, sqmUnlocked, onApplied }: Props) {
+export default function SqmNightPanel({
+  deviceId,
+  role,
+  sqmUnlocked,
+  onApplied,
+  hideHeading = false,
+}: Props) {
   const night = useSqmNight({ deviceId, role, sqmUnlocked, onApplied });
   const [ackRun, setAckRun] = useState(false);
   const [ackApply, setAckApply] = useState(false);
@@ -162,13 +169,17 @@ export default function SqmNightPanel({ deviceId, role, sqmUnlocked, onApplied }
 
   return (
     <div className="sqm-tuner-section sqm-night">
-      <h4 className="sqm-tuner-heading">
-        <Search size={15} aria-hidden="true" /> Find best settings
-      </h4>
-      <p className="muted sqm-tuner-reason">
-        Measures your real line speed with smart queue paused, tries a few limits, and shows the
-        best one. Nothing changes until you apply it.
-      </p>
+      {!hideHeading && (
+        <>
+          <h4 className="sqm-tuner-heading">
+            <Search size={15} aria-hidden="true" /> Find best settings
+          </h4>
+          <p className="muted sqm-tuner-reason">
+            Measures your real line speed with smart queue paused, tries a few limits, and shows the
+            best one. Nothing changes until you apply it.
+          </p>
+        </>
+      )}
       {night.error && <Callout tone="error">{night.error}</Callout>}
       {night.notice && <Callout tone="ok">{night.notice}</Callout>}
       {st.running && (
