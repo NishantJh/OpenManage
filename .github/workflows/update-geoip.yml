@@ -1,0 +1,97 @@
+name: Update GeoIP database
+
+# DB-IP Lite Country is published monthly. This workflow downloads the latest file,
+# rebuilds the embedded database, and opens a PR when the data changed. It never
+# commits to main directly.
+on:
+  schedule:
+    - cron: "23 5 2 * *" # 05:23 UTC on the 2nd of each month
+  workflow_dispatch:
+    inputs:
+      month:
+        description: "DB-IP month as YYYY-MM (blank for the latest)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-geoip
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Rebuild the embedded GeoIP database
+        env:
+          INPUT_MONTH: ${{ inputs.month }}
+        run: |
+          set -euo pipefail
+          args=(-out cmd/openmanage/geoip_data.bin.gz)
+          if [ -n "$INPUT_MONTH" ]; then
+            if ! [[ "$INPUT_MONTH" =~ ^[0-9]{4}-[0-9]{2}$ ]]; then
+              echo "::error::month must be YYYY-MM"
+              exit 1
+            fi
+            args+=(-month "$INPUT_MONTH")
+          fi
+          go run ./cmd/geoipgen "${args[@]}"
+      - name: Check for changes
+        id: diff
+        run: |
+          if git diff --quiet -- cmd/openmanage/geoip_data.bin.gz; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "GeoIP database is already current."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify the new database
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          test -z "$(gofmt -l cmd/geoipgen cmd/openmanage/geoip.go)"
+          go test ./cmd/openmanage -run 'TestGeo|TestRangeToCIDRs'
+      - name: Open or update the pull request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          month="$(date -u +%Y-%m)"
+          branch="chore/update-geoip-${month}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add cmd/openmanage/geoip_data.bin.gz
+          git commit -m "chore(geoip): update DB-IP Lite database for ${month}"
+          git push --force origin "$branch"
+          if gh pr list --head "$branch" --state open --json number --jq '.[0].number' | grep -q .; then
+            echo "PR already open for $branch"
+            exit 0
+          fi
+          gh label create ci-go --color "0e8a16" --description "Run heavy Go PR checks" 2>/dev/null || true
+          gh pr create \
+            --base main \
+            --head "$branch" \
+            --title "chore(geoip): update DB-IP Lite database for ${month}" \
+            --label ci-go \
+            --body-file - <<'EOF'
+          Rebuilds the embedded DB-IP IP to Country Lite database from the latest monthly file.
+
+          - Source: https://db-ip.com/db/download/ip-to-country-lite
+          - License: CC BY 4.0. Attribution: "IP Geolocation by DB-IP" with a link to https://db-ip.com.
+          - Generator: `go run ./cmd/geoipgen -out cmd/openmanage/geoip_data.bin.gz`
+          - Verified with `go test ./cmd/openmanage -run 'TestGeo|TestRangeToCIDRs'`.
+
+          This PR was opened by the scheduled GeoIP update workflow. Review the file size and the source month before merging.
+          EOF

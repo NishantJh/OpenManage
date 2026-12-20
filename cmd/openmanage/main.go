@@ -62,6 +62,8 @@ type app struct {
 	flowsCache usageFlowsCache
 	// usageFlowsRead replaces the router read in tests; nil means a real SSH session.
 	usageFlowsRead func(ctx context.Context, deviceID string) (string, string)
+	// geoBlockOpenSession replaces the router session opener in tests; nil means a real SSH session.
+	geoBlockOpenSession func(ctx context.Context, deviceID string) (*deviceSession, error)
 	// routerProbe replaces the read-only router fingerprint in tests; nil means the real one.
 	routerProbe func(ctx context.Context, address string) routerProbeResult
 	// leaseNames holds DHCP hostnames per device so any router's leases can name a client.
@@ -625,6 +627,13 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("POST /api/network/vlan-ssid-applies/{id}/undo", a.undoVLANSSID)
 	handle("GET /api/network/vlan-ssid-applies", a.listVLANSSID)
 	handle("GET /api/feature-gates", a.getFeatureGates)
+	if geoBlockUnlocked {
+		handle("GET /api/geo/countries", a.getGeoCountries)
+		handle("GET /api/geo/blocks", a.getGeoBlocks)
+		handle("POST /api/geo/blocks/preview", a.previewGeoBlock)
+		handleLong("POST /api/geo/blocks/apply", geoBlockRouteTimeout, a.applyGeoBlock)
+		handleLong("POST /api/geo/blocks/reapply", geoBlockRouteTimeout, a.reapplyGeoBlocks)
+	}
 	if vlan2Unlocked {
 		handle("POST /api/network/vlan2/mdns/preview", a.previewVLAN2MDNS)
 		handle("POST /api/network/vlan2/ap-guest/preview", a.previewVLAN2APGuest)

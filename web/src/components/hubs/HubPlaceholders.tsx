@@ -2,17 +2,24 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { Device, Role } from "../../types";
 import { SECTION_HOME_EVENT, navigate } from "../../nav";
+import { useSharedUsage } from "../../networkState";
+import CountryBlockPanel from "../CountryBlockPanel";
+import LiveConnectionsCard from "../LiveConnectionsCard";
 import RoomPresence from "../RoomPresence";
-import { Tabs } from "../ui";
+import { Card, EmptyState, Tabs } from "../ui";
 
 const NetworkTopology = lazy(() => import("../NetworkTopology"));
 const FloorPlan = lazy(() => import("../floorplan/MapPage"));
 
-const MAP_TABS = ["floor-plan", "picture"] as const;
+export const MAP_TABS = ["floor-plan", "picture", "live"] as const;
 
-function readMapTab(): (typeof MAP_TABS)[number] {
-  const t = new URLSearchParams(window.location.search).get("tab") ?? "";
-  return t === "picture" ? "picture" : "floor-plan";
+export function readMapTab(
+  search = typeof window !== "undefined" ? window.location.search : "",
+): (typeof MAP_TABS)[number] {
+  const t = new URLSearchParams(search).get("tab") ?? "";
+  if (t === "picture") return "picture";
+  if (t === "live") return "live";
+  return "floor-plan";
 }
 
 export function MapHub({
@@ -20,15 +27,18 @@ export function MapHub({
   role,
   simple,
   onChanged,
+  onAddRouter,
   fallback,
 }: {
   devices: Device[];
   role: Role;
   simple: boolean;
   onChanged: () => void;
+  onAddRouter?: () => void;
   fallback: ReactNode;
 }) {
   const [tab, setTabState] = useState(readMapTab);
+  const usage = useSharedUsage();
   useEffect(() => {
     const onPop = () => setTabState(readMapTab());
     const onHome = (e: Event) => {
@@ -60,22 +70,52 @@ export function MapHub({
           items={[
             { key: "floor-plan", label: "Floor plan", href: "/floor-plan" },
             { key: "picture", label: "Network picture", href: "/floor-plan?tab=picture" },
+            { key: "live", label: "Live connections", href: "/floor-plan?tab=live" },
           ]}
         />
       </div>
-      <Suspense fallback={fallback}>
-        {tab === "picture" ? (
-          <NetworkTopology role={role} simple={simple} />
-        ) : (
-          <FloorPlan
-            devices={devices}
-            role={role}
-            onChanged={onChanged}
-            simple={simple}
-            presence={<RoomPresence />}
-          />
-        )}
-      </Suspense>
+      {tab === "live" ? (
+        <>
+          {usage === null ? (
+            <p className="muted">Loading.</p>
+          ) : role === "admin" && usage.live_connections_enabled ? (
+            <LiveConnectionsCard
+              role={role}
+              enabled={usage.live_connections_enabled}
+              devices={devices}
+              onAddRouter={onAddRouter}
+            />
+          ) : (
+            <Card
+              title="Live connections"
+              subtitle="Open connections on the main router right now. Nothing is stored."
+            >
+              <EmptyState
+                title={
+                  role === "admin"
+                    ? "Live connections are not available yet."
+                    : "Live connections are for administrators."
+                }
+              />
+            </Card>
+          )}
+          {role === "admin" && <CountryBlockPanel />}
+        </>
+      ) : (
+        <Suspense fallback={fallback}>
+          {tab === "picture" ? (
+            <NetworkTopology role={role} simple={simple} />
+          ) : (
+            <FloorPlan
+              devices={devices}
+              role={role}
+              onChanged={onChanged}
+              simple={simple}
+              presence={<RoomPresence />}
+            />
+          )}
+        </Suspense>
+      )}
     </div>
   );
 }

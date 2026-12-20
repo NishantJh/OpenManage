@@ -10,6 +10,63 @@ import {
 } from "./components/mesh/meshGroupTypes";
 const now = () => new Date().toISOString();
 const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString();
+const demoGeoCountries: T.GeoCountry[] = [
+  { code: "US", name: "United States", lat: 39.8, lon: -98.6 },
+  { code: "AU", name: "Australia", lat: -25.3, lon: 133.8 },
+  { code: "JP", name: "Japan", lat: 36.2, lon: 138.3 },
+  { code: "IE", name: "Ireland", lat: 53.4, lon: -8.2 },
+  { code: "NL", name: "Netherlands", lat: 52.1, lon: 5.3 },
+  { code: "DE", name: "Germany", lat: 51.2, lon: 10.5 },
+  { code: "GB", name: "United Kingdom", lat: 54.0, lon: -2.0 },
+  { code: "CN", name: "China", lat: 35.9, lon: 104.2 },
+  { code: "RU", name: "Russia", lat: 61.5, lon: 105.3 },
+  { code: "KP", name: "North Korea", lat: 40.3, lon: 127.5 },
+];
+const demoGeoByCode = new Map(demoGeoCountries.map((c) => [c.code, c]));
+let demoGeoBlocks: T.GeoBlockEntry[] = [];
+const demoGeoAttribution = "IP Geolocation by DB-IP";
+const demoGeoAttributionURL = "https://db-ip.com";
+const demoGeoSource = "2026-12";
+function demoFlowCountry(code: string) {
+  const c = demoGeoByCode.get(code);
+  return c
+    ? {
+        country_code: c.code,
+        country_name: c.name,
+        country_lat: c.lat,
+        country_lon: c.lon,
+      }
+    : {};
+}
+function demoCountriesFor(devices: T.UsageFlowDevice[]): T.UsageFlowCountry[] {
+  const byCode = new Map<string, T.UsageFlowCountry>();
+  for (const dev of devices) {
+    for (const t of dev.top) {
+      if (!t.country_code) continue;
+      const cur = byCode.get(t.country_code) ?? {
+        code: t.country_code,
+        name: t.country_name ?? t.country_code,
+        lat: t.country_lat ?? 0,
+        lon: t.country_lon ?? 0,
+        connections: 0,
+        up_bytes: 0,
+        down_bytes: 0,
+        devices: [],
+      };
+      cur.connections += Math.max(1, t.count ?? 1);
+      cur.up_bytes += t.up_bytes;
+      cur.down_bytes += t.down_bytes;
+      if (!cur.devices?.includes(dev.name)) cur.devices = [...(cur.devices ?? []), dev.name];
+      byCode.set(t.country_code, cur);
+    }
+  }
+  return [...byCode.values()].sort(
+    (a, b) =>
+      b.connections - a.connections ||
+      b.down_bytes + b.up_bytes - (a.down_bytes + a.up_bytes) ||
+      a.name.localeCompare(b.name),
+  );
+}
 const demoOffloadStates: Record<string, T.DeviceOffloadState> = {
   d1: {
     device_id: "d1",
@@ -6232,8 +6289,154 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   if (p === "/api/feature-gates" && method === "GET")
     return [
       200,
-      { vlan2: false, ap_only: demoHas("sweep"), guest_bot_create: true, led_status: true },
+      {
+        vlan2: false,
+        ap_only: demoHas("sweep"),
+        guest_bot_create: true,
+        led_status: true,
+        geo_block: demoHas("geo-block"),
+      },
     ];
+  if (p === "/api/geo/countries" && method === "GET")
+    return [
+      200,
+      {
+        countries: demoGeoCountries,
+        attribution: demoGeoAttribution,
+        attribution_url: demoGeoAttributionURL,
+        source: demoGeoSource,
+      } satisfies T.GeoCountriesView,
+    ];
+  if (p === "/api/geo/blocks" && method === "GET")
+    return [
+      200,
+      {
+        available: true,
+        router_id: "d1",
+        router_name: "Main router",
+        blocks: demoGeoBlocks,
+        attribution: demoGeoAttribution,
+        attribution_url: demoGeoAttributionURL,
+        source: demoGeoSource,
+      } satisfies T.GeoBlocksView,
+    ];
+  if (p === "/api/geo/blocks/preview" && method === "POST") {
+    const code = String(body?.country_code ?? "").toUpperCase();
+    const country = demoGeoByCode.get(code);
+    if (!country) return [400, { error: "unknown country code" }];
+    const block = Boolean(body?.block);
+    const already = demoGeoBlocks.some((b) => b.country_code === code);
+    if (block && already) return [409, { error: `${country.name} is already blocked` }];
+    if (!block && !already) return [409, { error: `${country.name} is not blocked` }];
+    const activeAfter = demoGeoBlocks.map((b) => b.country_code).filter((c) => block || c !== code);
+    if (block) activeAfter.push(code);
+    activeAfter.sort();
+    const cidrCount = code === "US" ? 156442 : code === "CN" ? 8010 : code === "KP" ? 11 : 1200;
+    const rulesetBytes = cidrCount * 23;
+    const warnings = block
+      ? [
+          `Blocking ${country.name} can break apps and websites whose CDN, VPN or shared-hosting IP addresses are in that country, even when the app itself is not from there.`,
+          `Existing connections to addresses in ${country.name} stop working immediately.`,
+          "The router itself is not blocked; only traffic forwarded from your devices is filtered.",
+          "IPv4 only: IPv6 destinations are not blocked in this version.",
+          "Runtime only: the rules live in the router's memory and are lost on reboot. Use Re-apply after a reboot.",
+          "If flow offloading is on, established connections may bypass the block until they close.",
+          ...(cidrCount > 10000
+            ? [
+                `This country has ${cidrCount.toLocaleString()} IPv4 ranges (about ${Math.ceil(rulesetBytes / 1024)} KB of rules). Small routers may take longer to apply it or run low on memory.`,
+              ]
+            : []),
+        ]
+      : [
+          `Traffic to ${country.name} will be allowed again. Existing connections were not kept and must reconnect.`,
+          "Runtime only: the rules live in the router's memory and are lost on reboot. Use Re-apply after a reboot.",
+        ];
+    return [
+      200,
+      {
+        country_code: code,
+        country_name: country.name,
+        block,
+        cidr_count: cidrCount,
+        ruleset_bytes: rulesetBytes,
+        active_after: activeAfter,
+        warnings,
+        requires_ack: block,
+        attribution: demoGeoAttribution,
+        attribution_url: demoGeoAttributionURL,
+        source: demoGeoSource,
+      } satisfies T.GeoBlockPreview,
+    ];
+  }
+  if (p === "/api/geo/blocks/apply" && method === "POST") {
+    const code = String(body?.country_code ?? "").toUpperCase();
+    const country = demoGeoByCode.get(code);
+    if (!country) return [400, { error: "unknown country code" }];
+    const block = Boolean(body?.block);
+    if (block && !body?.acknowledge)
+      return [
+        400,
+        {
+          error:
+            "acknowledge that blocking a country can break apps whose CDN IPs are in that country",
+        },
+      ];
+    if (block) {
+      if (!demoGeoBlocks.some((b) => b.country_code === code)) {
+        demoGeoBlocks = [
+          ...demoGeoBlocks,
+          {
+            country_code: code,
+            country_name: country.name,
+            created_at: now(),
+            created_by_name: "demo",
+            applied_at: now(),
+          },
+        ];
+      }
+    } else {
+      demoGeoBlocks = demoGeoBlocks.filter((b) => b.country_code !== code);
+    }
+    const detail = block
+      ? `applied 1 country to the router`
+      : "country block rules removed from the router";
+    return [
+      200,
+      {
+        detail,
+        blocks: {
+          available: true,
+          router_id: "d1",
+          router_name: "Main router",
+          blocks: demoGeoBlocks,
+          attribution: demoGeoAttribution,
+          attribution_url: demoGeoAttributionURL,
+          source: demoGeoSource,
+        },
+      } satisfies T.GeoBlockResult,
+    ];
+  }
+  if (p === "/api/geo/blocks/reapply" && method === "POST") {
+    const detail =
+      demoGeoBlocks.length === 0
+        ? "country block rules removed from the router"
+        : `applied ${demoGeoBlocks.length} ${demoGeoBlocks.length === 1 ? "country" : "countries"} to the router`;
+    return [
+      200,
+      {
+        detail,
+        blocks: {
+          available: true,
+          router_id: "d1",
+          router_name: "Main router",
+          blocks: demoGeoBlocks,
+          attribution: demoGeoAttribution,
+          attribution_url: demoGeoAttributionURL,
+          source: demoGeoSource,
+        },
+      } satisfies T.GeoBlockResult,
+    ];
+  }
   // ?sweep previews the AP-only ping sweep table (full MAC, maker, known name).
   if (p === "/api/ipam/sweep" && method === "POST")
     return [
@@ -8249,6 +8452,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             up_bytes: noAcct ? 0 : 32_000_000,
             down_bytes: noAcct ? 0 : 780_000_000,
             offloaded: true,
+            ...demoFlowCountry("US"),
           },
           {
             dst: "140.82.121.4",
@@ -8259,6 +8463,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             up_bytes: noAcct ? 0 : 14_000_000,
             down_bytes: noAcct ? 0 : 92_000_000,
             offloaded: false,
+            ...demoFlowCountry("US"),
           },
           {
             dst: "1.1.1.1",
@@ -8268,6 +8473,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             up_bytes: noAcct ? 0 : 420_000,
             down_bytes: noAcct ? 0 : 1_200_000,
             offloaded: false,
+            ...demoFlowCountry("AU"),
           },
           {
             dst: "172.64.155.12",
@@ -8277,6 +8483,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             up_bytes: noAcct ? 0 : 8_100_000,
             down_bytes: noAcct ? 0 : 64_000_000,
             offloaded: false,
+            ...demoFlowCountry("US"),
           },
           {
             dst: "198.51.100.24",
@@ -8348,6 +8555,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             up_bytes: noAcct ? 0 : 21_000_000,
             down_bytes: noAcct ? 0 : 310_000_000,
             offloaded: false,
+            ...demoFlowCountry("US"),
           },
           {
             dst: "8.8.8.8",
@@ -8357,6 +8565,60 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             up_bytes: noAcct ? 0 : 180_000,
             down_bytes: noAcct ? 0 : 420_000,
             offloaded: false,
+            ...demoFlowCountry("US"),
+          },
+        ],
+      },
+      {
+        name: "Tablet",
+        ip: "192.168.1.52",
+        connections: 7,
+        up_bytes: noAcct ? 0 : 12_000_000,
+        down_bytes: noAcct ? 0 : 180_000_000,
+        top: [
+          {
+            dst: "210.140.92.183",
+            dst_name: "www.ntt.co.jp",
+            port: 443,
+            proto: "tcp",
+            service: "HTTPS",
+            up_bytes: noAcct ? 0 : 4_200_000,
+            down_bytes: noAcct ? 0 : 72_000_000,
+            offloaded: false,
+            ...demoFlowCountry("JP"),
+          },
+          {
+            dst: "185.60.216.35",
+            dst_name: "www.facebook.com",
+            port: 443,
+            proto: "tcp",
+            service: "HTTPS",
+            up_bytes: noAcct ? 0 : 3_100_000,
+            down_bytes: noAcct ? 0 : 48_000_000,
+            offloaded: false,
+            ...demoFlowCountry("IE"),
+          },
+          {
+            dst: "91.198.174.192",
+            dst_name: "www.wikimedia.org",
+            port: 443,
+            proto: "tcp",
+            service: "HTTPS",
+            up_bytes: noAcct ? 0 : 2_400_000,
+            down_bytes: noAcct ? 0 : 36_000_000,
+            offloaded: false,
+            ...demoFlowCountry("NL"),
+          },
+          {
+            dst: "142.250.72.14",
+            dst_name: "www.google.com",
+            port: 443,
+            proto: "tcp",
+            service: "HTTPS",
+            up_bytes: noAcct ? 0 : 2_300_000,
+            down_bytes: noAcct ? 0 : 24_000_000,
+            offloaded: false,
+            ...demoFlowCountry("US"),
           },
         ],
       },
@@ -8378,14 +8640,17 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ],
       },
     ];
+    for (const d of baseDevices) d.countries = demoCountriesFor([d]);
     return [
       200,
       {
         available: true,
         accounting: !noAcct,
-        total_connections: 65,
+        total_connections: 72,
         read_at: ago(1),
         devices: baseDevices,
+        countries: demoCountriesFor(baseDevices),
+        geo_source: demoGeoSource,
         router_id: "d1",
         dns_log: demoHas("dns-log"),
       } satisfies T.UsageFlowsView,

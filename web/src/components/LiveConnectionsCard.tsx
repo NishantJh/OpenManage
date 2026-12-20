@@ -4,6 +4,7 @@ import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import { readDevicesNow } from "../stateRefresh";
 import type { Device, Role, UsageFlowsView } from "../types";
+import ConnectionMap from "./ConnectionMap";
 import { bytesText } from "./ui/format";
 import {
   Button,
@@ -19,6 +20,7 @@ import {
 import {
   anyOffloadedFlows,
   fetchLiveFlows,
+  flowCountries,
   formatConnectionCount,
   formatFlowReadTime,
   formatFlowService,
@@ -44,9 +46,12 @@ const MAX_TOP_ROWS = 10;
 
 // Admin-only, click-only live view of the main router's connection table (phase B3b).
 // Hidden completely until the backend reports live_connections_enabled: true. Never polls.
-export default function LiveConnectionsCard({
-  role,
-  enabled,
+export default function LiveConnectionsCard(props: LiveConnectionsCardProps) {
+  if (!liveConnectionsVisible(props.role, props.enabled)) return null;
+  return <LiveConnectionsCardInner {...props} />;
+}
+
+function LiveConnectionsCardInner({
   className = "",
   initialState,
   initialExpanded = [],
@@ -55,6 +60,7 @@ export default function LiveConnectionsCard({
 }: LiveConnectionsCardProps) {
   const [state, setState] = useState<LiveConnectionsState>(initialState ?? { phase: "idle" });
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(initialExpanded));
+  const [selectedCountry, setSelectedCountry] = useState<string | undefined>(undefined);
   const mountedRef = useRef(true);
   const requestRef = useRef(0);
 
@@ -64,8 +70,6 @@ export default function LiveConnectionsCard({
       mountedRef.current = false;
     };
   }, []);
-
-  if (!liveConnectionsVisible(role, enabled)) return null;
 
   const currentData =
     state.phase === "ready"
@@ -161,6 +165,8 @@ export default function LiveConnectionsCard({
           onRead={() => void readRouter()}
           hasRouter={hasRouter}
           onAddRouter={onAddRouter}
+          selectedCountry={selectedCountry}
+          onSelectCountry={setSelectedCountry}
         />
       )}
     </Card>
@@ -174,6 +180,8 @@ function LiveConnectionsBody({
   onRead,
   hasRouter,
   onAddRouter,
+  selectedCountry,
+  onSelectCountry,
 }: {
   data: UsageFlowsView;
   expanded: ReadonlySet<string>;
@@ -181,6 +189,8 @@ function LiveConnectionsBody({
   onRead: () => void;
   hasRouter: boolean;
   onAddRouter?: () => void;
+  selectedCountry?: string;
+  onSelectCountry: (code: string) => void;
 }) {
   const kind = liveConnectionsViewKind(data);
   if (kind === "unavailable") {
@@ -292,6 +302,14 @@ function LiveConnectionsBody({
           Offloaded connections skip router byte counters after setup, so their sizes may read low.
         </p>
       )}
+
+      <ConnectionMap
+        countries={flowCountries(data)}
+        accounting={data.accounting}
+        source={data.geo_source}
+        selected={selectedCountry}
+        onSelect={onSelectCountry}
+      />
 
       <div className="live-flows-list">
         {devices.map((dev, idx) => {

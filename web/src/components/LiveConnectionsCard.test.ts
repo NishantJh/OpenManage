@@ -6,6 +6,7 @@ import LiveConnectionsCard from "./LiveConnectionsCard";
 import {
   anyOffloadedFlows,
   fetchLiveFlows,
+  flowCountries,
   formatConnectionCount,
   formatFlowReadTime,
   formatFlowService,
@@ -101,6 +102,58 @@ describe("LiveConnectionsCard", () => {
     expect(html).toContain("Live connections");
     expect(html).toContain("Show now");
     expect(html).toContain("Nothing is stored.");
+  });
+
+  it("renders the destination map and DB-IP attribution", () => {
+    const html = renderCard("admin", true, { phase: "ready", data: sampleNormalView });
+    expect(html).toContain("Where connections go");
+    expect(html).toContain("IP Geolocation by");
+    expect(html).toContain("https://db-ip.com");
+    expect(html).not.toContain("Country blocking");
+  });
+
+  it("groups top rows by country when the server does not send a country summary", () => {
+    const view: UsageFlowsView = {
+      ...sampleNormalView,
+      devices: [
+        {
+          name: "Laptop",
+          ip: "192.168.1.41",
+          connections: 2,
+          up_bytes: 10,
+          down_bytes: 20,
+          top: [
+            {
+              dst: "8.8.8.8",
+              port: 443,
+              proto: "tcp",
+              up_bytes: 10,
+              down_bytes: 20,
+              offloaded: false,
+              country_code: "US",
+              country_name: "United States",
+              country_lat: 39.8,
+              country_lon: -98.6,
+            },
+            {
+              dst: "1.1.1.1",
+              port: 443,
+              proto: "tcp",
+              up_bytes: 5,
+              down_bytes: 6,
+              offloaded: false,
+              country_code: "AU",
+              country_name: "Australia",
+              country_lat: -25.3,
+              country_lon: 133.8,
+            },
+          ],
+        },
+      ],
+    };
+    const countries = flowCountries(view);
+    expect(countries.map((c) => c.code)).toEqual(["US", "AU"]);
+    expect(countries[0].devices).toEqual(["Laptop"]);
   });
 
   it("renders the unavailable state when available is false", () => {

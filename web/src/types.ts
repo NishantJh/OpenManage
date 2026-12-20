@@ -1943,6 +1943,20 @@ export type UsageFlowTop = {
   down_bytes: number;
   offloaded: boolean;
   count?: number;
+  country_code?: string;
+  country_name?: string;
+  country_lat?: number;
+  country_lon?: number;
+};
+export type UsageFlowCountry = {
+  code: string;
+  name: string;
+  lat: number;
+  lon: number;
+  connections: number;
+  up_bytes: number;
+  down_bytes: number;
+  devices?: string[];
 };
 export type UsageFlowDevice = {
   name: string;
@@ -1954,6 +1968,7 @@ export type UsageFlowDevice = {
   total_up_bytes?: number;
   total_hours?: number;
   top: UsageFlowTop[];
+  countries?: UsageFlowCountry[];
 };
 export type UsageFlowsView = {
   available: boolean;
@@ -1961,9 +1976,57 @@ export type UsageFlowsView = {
   total_connections: number;
   read_at: string;
   devices: UsageFlowDevice[];
+  countries?: UsageFlowCountry[];
+  geo_source?: string;
   router_id?: string;
   dns_log?: boolean;
   client_tracking_on?: boolean;
+};
+export type GeoCountry = {
+  code: string;
+  name: string;
+  lat: number;
+  lon: number;
+};
+export type GeoCountriesView = {
+  countries: GeoCountry[];
+  attribution: string;
+  attribution_url: string;
+  source?: string;
+};
+export type GeoBlockEntry = {
+  country_code: string;
+  country_name: string;
+  created_at: string;
+  created_by_name?: string;
+  applied_at?: string;
+  last_error?: string;
+};
+export type GeoBlocksView = {
+  available: boolean;
+  router_id?: string;
+  router_name?: string;
+  blocks: GeoBlockEntry[];
+  attribution: string;
+  attribution_url: string;
+  source?: string;
+};
+export type GeoBlockPreview = {
+  country_code: string;
+  country_name: string;
+  block: boolean;
+  cidr_count: number;
+  ruleset_bytes: number;
+  active_after: string[];
+  warnings: string[];
+  requires_ack: boolean;
+  attribution: string;
+  attribution_url: string;
+  source?: string;
+};
+export type GeoBlockResult = {
+  detail: string;
+  blocks: GeoBlocksView;
 };
 export type ClientUsage = {
   id: string;
