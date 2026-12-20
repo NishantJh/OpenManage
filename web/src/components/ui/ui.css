@@ -686,8 +686,8 @@ select.ui-select {
   overflow: hidden;
 }
 .ui-brand-badge svg {
-  width: 72%;
-  height: 72%;
+  width: 80%;
+  height: 80%;
 }
 .ui-brand-apple {
   background: #111827;
@@ -738,6 +738,24 @@ select.ui-select {
 }
 .ui-brand-espressif {
   background: #1f2937;
+}
+.ui-brand-dark {
+  background: #111827;
+}
+.ui-brand-blue {
+  background: #0b5ed7;
+}
+.ui-brand-red {
+  background: #c8102e;
+}
+.ui-brand-green {
+  background: #1f7a3f;
+}
+.ui-brand-orange {
+  background: #ff6900;
+}
+.ui-brand-teal {
+  background: #0f766e;
 }
 .ui-brand-generic {
   background: var(--surface-3);

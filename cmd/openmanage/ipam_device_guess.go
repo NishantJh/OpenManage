@@ -61,8 +61,18 @@ func deviceGuess(mac string) (guess, name string) {
 	if isPrivateMAC(m) {
 		return privateMACGuess, ""
 	}
-	maker, hints := planOUIMaker[m[:8]], planOUIHints[m[:8]]
-	if maker == "" || len(hints) == 0 {
+	maker := ouiVendor(m)
+	if maker == "" {
+		maker = planOUIMaker[m[:8]]
+	}
+	if maker == "" {
+		return "", ""
+	}
+	hints := planOUIHints[m[:8]]
+	if len(hints) == 0 {
+		hints = vendorRoleHints[maker]
+	}
+	if len(hints) == 0 {
 		return "", ""
 	}
 	kind := deviceKindWords[hints[0]]

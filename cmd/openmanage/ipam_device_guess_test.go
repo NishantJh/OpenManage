@@ -9,9 +9,11 @@ func TestDeviceGuess(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ mac, guess, name string }{
 		{"00:03:93:11:22:33", "Apple, most likely a phone", "apple-phone"},
-		{"00:1F:29:11:22:33", "HP or Brother, most likely a printer", "hp-brother-printer"},
+		{"00:0d:93:11:22:33", "Apple, most likely a phone", "apple-phone"}, // full OUI, not the curated table
+		{"00:1F:29:11:22:33", "HP, most likely a printer", "hp-printer"},
+		{"00:11:32:aa:bb:cc", "Synology, most likely a small computer", "synology-computer"},
 		{"46:11:22:33:44:55", privateMACGuess, ""},
-		{"00:11:32:aa:bb:cc", "", ""}, // not in the table
+		{"04:00:00:00:00:01", "", ""}, // unknown prefix
 		{"nonsense", "", ""},
 	} {
 		if g, n := deviceGuess(tc.mac); g != tc.guess || n != tc.name {

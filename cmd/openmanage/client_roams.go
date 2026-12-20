@@ -54,8 +54,9 @@ type rawRoamEvent struct {
 
 // buildClientRoamsSummary computes bounce flags, roams/day, ping-pong count (reusing
 // learnedBounces), drop count (reusing countDrops), and per-AP dwell time from chronologically
-// sorted wifi_client_events. Returns at most 50 newest roams.
-func buildClientRoamsSummary(clientID string, events []rawRoamEvent, windowDays int, now time.Time) clientRoamsResponse {
+// sorted wifi_client_events. Returns at most 50 newest roams. Mobile devices (phones, tablets
+// and laptops) roam naturally, so they get no bounce flags or ping-pong count.
+func buildClientRoamsSummary(clientID string, events []rawRoamEvent, windowDays int, now time.Time, clientType string) clientRoamsResponse {
 	if windowDays <= 0 {
 		windowDays = 7
 	}
@@ -89,11 +90,14 @@ func buildClientRoamsSummary(clientID string, events []rawRoamEvent, windowDays 
 	}
 
 	// Mark individual bounce roams using the same A->B->A within advisorPingPongWindow rule.
+	// Mobile devices are left alone: moving between access points is normal for them.
 	bounceAt := map[int]bool{}
-	for i := 1; i < len(advisorRoams); i++ {
-		p, c := advisorRoams[i-1], advisorRoams[i]
-		if p.To == c.From && p.From == c.To && c.At.Sub(p.At) <= advisorPingPongWindow {
-			bounceAt[roamIdxs[i]] = true
+	if !isMobileClientType(clientType) {
+		for i := 1; i < len(advisorRoams); i++ {
+			p, c := advisorRoams[i-1], advisorRoams[i]
+			if p.To == c.From && p.From == c.To && c.At.Sub(p.At) <= advisorPingPongWindow {
+				bounceAt[roamIdxs[i]] = true
+			}
 		}
 	}
 
@@ -158,7 +162,7 @@ func buildClientRoamsSummary(clientID string, events []rawRoamEvent, windowDays 
 		WindowDays:    windowDays,
 		RoamCount:     len(advisorRoams),
 		RoamsPerDay:   roamsPerDay,
-		PingPongCount: learnedBounces(advisorRoams),
+		PingPongCount: learnedBounces(advisorRoams, map[string]string{clientID: clientType}),
 		Drops:         countDrops(diagEvents, since),
 		TimeOnAP:      timeOnAP,
 		Roams:         roams,
@@ -176,6 +180,8 @@ func (a *app) loadClientRoams(ctx context.Context, id string, now time.Time) (cl
 	}
 	var excluded bool
 	_ = a.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM wifi_roaming_excluded WHERE client_key=decode($1,'hex'))`, id).Scan(&excluded)
+	var label string
+	_ = a.db.QueryRow(ctx, `SELECT COALESCE(NULLIF(label,''), dhcp_name) FROM wifi_clients WHERE client_key=decode($1,'hex')`, id).Scan(&label)
 
 	from := now.UTC().Add(-time.Duration(days) * 24 * time.Hour)
 	rows, err := a.db.Query(ctx, `SELECT e.kind,
@@ -203,7 +209,7 @@ func (a *app) loadClientRoams(ctx context.Context, id string, now time.Time) (cl
 	if err := rows.Err(); err != nil {
 		return clientRoamsResponse{}, err
 	}
-	res := buildClientRoamsSummary(id, events, days, now)
+	res := buildClientRoamsSummary(id, events, days, now, classifyClientType(label))
 	res.Excluded = excluded
 	return res, nil
 }

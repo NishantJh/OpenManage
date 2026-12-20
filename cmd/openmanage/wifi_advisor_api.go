@@ -201,17 +201,20 @@ func (a *app) attachAdvisorClients(ctx context.Context, rep *advisorReport) erro
 	refs := map[string]advisorClientRef{}
 	if len(want) > 0 {
 		list := advisorKeys(want)
-		rows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), COALESCE(NULLIF(label,''),dhcp_name), mac_hint
+		rows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), COALESCE(NULLIF(label,''),dhcp_name), mac_hint, mac_ciphertext
 			FROM wifi_clients WHERE encode(client_key,'hex') = ANY($1::text[])`, list)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
+		key, _ := encryptionKey()
 		for rows.Next() {
 			var c advisorClientRef
-			if err := rows.Scan(&c.ID, &c.Label, &c.MACHint); err != nil {
+			var macCiphertext []byte
+			if err := rows.Scan(&c.ID, &c.Label, &c.MACHint, &macCiphertext); err != nil {
 				return err
 			}
+			c.Vendor = vendorForClientRow(key, c.ID, c.Label, c.MACHint, macCiphertext)
 			refs[c.ID] = c
 		}
 		if err := rows.Err(); err != nil {

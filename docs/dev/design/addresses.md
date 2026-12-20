@@ -59,7 +59,7 @@ Admin-set per router under "Let OpenManage tidy addresses", with three tickboxes
 ### Labels, notes and the address plan (I4, I5)
 
 - Notes (I4): label up to 60 characters, note up to 500, keyed by address. Visible to every role that can see addresses, so no secrets. Ignored by conflicts and the free-address hint.
-- Address plan (I5): admin defines role ranges per DHCP host (same subnet, outside the pool, no overlap, at most 12 roles). A live client is tagged with a role by keyed digest of its MAC (at most 500). Proposals: the current address if inside the range, else the first free one. Role suggestion comes from the hostname, then a curated vendor table (about 130 prefixes, no network call). Tags save only on click.
+- Address plan (I5): admin defines role ranges per DHCP host (same subnet, outside the pool, no overlap, at most 12 roles). A live client is tagged with a role by keyed digest of its MAC (at most 500). Proposals: the current address if inside the range, else the first free one. Role suggestion comes from the hostname, then the curated prefix hints, then the full OUI maker name (no network call). Tags save only on click.
 - Device guess and name suggestion: plain-word hints. Read-only users get neither.
 - Guided fix (`ipam_fix.go`): for each multi-MAC, duplicate-reservation or duplicate-name conflict, the server plans options that can succeed. Each option is a normal reservation preview. Nothing is applied in bulk.
 - Check my addresses (P1): `GET /api/ipam/queue` merges conflicts, DHCP cards and pool advice into one ordered list, worst first. Skip (forever) and Later (7 days) are saved per user for admins and operators in `ipam_queue_dismissals`.
@@ -97,7 +97,7 @@ Addresses v2 (design, 2026-11-14; owner rule: "must not scare casual users"). Dn
 | B2 | Second DHCP server warning | Spike on the lab. BusyBox `udhcpc` cannot discover without taking a lease |
 | B3 | Per-device settings (lease time, DNS, hide from local DNS) | Reuse settings-editor validation |
 | B4 | Wake on LAN (typed `etherwake`) | Built behind default-closed `wolUnlocked` gate until lab UI pass. Package check first; extra package install asks admin |
-| B5 | Full OUI list bundled offline | Build |
+| B5 | Full OUI list bundled offline | Built |
 | C1 | Export and import (import is a review queue, no bulk apply) | Later, on request |
 | C2 | Known devices only (dynamic DHCP off on IoT VLANs; never main LAN in Simple) | Later, on request |
 | C3 | IPv6 read-only | Later, on request |

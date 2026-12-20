@@ -246,7 +246,7 @@ func (a *app) getDeviceUsage(w http.ResponseWriter, r *http.Request) {
 		out.MatchedPercent = &p
 	}
 	rows, err := a.db.Query(ctx, `SELECT u.client_key, MAX(u.mac_hint), SUM(u.down_bytes)::bigint, SUM(u.up_bytes)::bigint,
-			COALESCE(NULLIF(c.label,''), c.dhcp_name, ''), c.client_key IS NOT NULL, COALESCE(c.hidden, FALSE)
+			COALESCE(NULLIF(c.label,''), c.dhcp_name, ''), c.client_key IS NOT NULL, COALESCE(c.hidden, FALSE), c.mac_ciphertext
 		FROM usage_device_hourly u LEFT JOIN wifi_clients c ON c.client_key=u.client_key
 		WHERE `+window+` GROUP BY u.client_key, c.client_key, c.label, c.dhcp_name, c.hidden
 		ORDER BY SUM(u.down_bytes+u.up_bytes) DESC LIMIT $2`, hours, usageDeviceTop+50)
@@ -256,8 +256,9 @@ func (a *app) getDeviceUsage(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	// Lease names and IPs are in memory by MAC; hash them to match the stored keys.
+	key, _ := encryptionKey()
 	names, ips := map[string]string{}, map[string]string{}
-	if key, err := encryptionKey(); err == nil {
+	if key != nil {
 		for mac, n := range a.leaseNames.all() {
 			names[hex.EncodeToString(clientKey(key, mac))] = n
 		}
@@ -269,7 +270,8 @@ func (a *app) getDeviceUsage(w http.ResponseWriter, r *http.Request) {
 		var k []byte
 		var d deviceUsage
 		var hidden bool
-		if err := rows.Scan(&k, &d.MACHint, &d.Down, &d.Up, &d.Name, &d.WiFi, &hidden); err != nil {
+		var macCiphertext []byte
+		if err := rows.Scan(&k, &d.MACHint, &d.Down, &d.Up, &d.Name, &d.WiFi, &hidden, &macCiphertext); err != nil {
 			fail()
 			return
 		}
@@ -280,7 +282,7 @@ func (a *app) getDeviceUsage(w http.ResponseWriter, r *http.Request) {
 		if d.Name == "" {
 			d.Name = names[d.ID]
 		}
-		d.Type, d.Vendor = clientTypeAndVendor(d.Name, d.MACHint)
+		d.Type, d.Vendor = classifyClientType(d.Name), vendorForClientRow(key, d.ID, d.Name, d.MACHint, macCiphertext)
 		d.IP = ips[d.ID]
 		out.Devices = append(out.Devices, d)
 	}

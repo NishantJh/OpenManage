@@ -32,6 +32,17 @@ var clientTypeWords = []struct {
 	{clientTypeSmart, []string{"echo", "alexa", "homepod", "sonos", "nest", "esp32", "esp8266", "espressif", "shelly", "tasmota", "camera", "cam-", "printer", "plug", "bulb", "sensor", "thermostat", "doorbell", "ring-", "vacuum", "roomba"}},
 }
 
+// isMobileClientType reports whether a guessed device type is a mobile device that naturally
+// roams between access points. Phones, tablets and laptops are mobile; TVs, smart-home devices
+// and other fixed equipment are static.
+func isMobileClientType(t string) bool {
+	switch t {
+	case clientTypePhone, clientTypeTablet, clientTypeLaptop:
+		return true
+	}
+	return false
+}
+
 // classifyClientType guesses a device's type from a name. Empty names are "other".
 func classifyClientType(name string) string {
 	n := strings.NewReplacer(" ", "-", "_", "-").Replace(strings.ToLower(strings.TrimSpace(name)))

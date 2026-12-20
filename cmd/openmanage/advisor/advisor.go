@@ -121,7 +121,8 @@ type Input struct {
 type ClientRef struct {
 	ID      string `json:"id"`
 	Label   string `json:"label"`
-	MACHint string `json:"mac_hint"`      // masked
+	MACHint string `json:"mac_hint"` // masked
+	Vendor  string `json:"vendor,omitempty"`
 	MAC     string `json:"mac,omitempty"` // full address, administrators only; filled per request
 }
 
@@ -756,6 +757,9 @@ func pingPong(in Input) []Suggestion {
 		return a
 	}
 	for _, client := range Keys(byClient) {
+		if IsMobileType(in.typeOf(client)) {
+			continue
+		}
 		rs := byClient[client]
 		sortRoams(rs)
 		for i, r := range rs {

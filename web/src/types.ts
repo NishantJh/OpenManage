@@ -508,7 +508,7 @@ export type WifiClient = {
   mac_hint: string;
   /** Guessed device type from the name: phone, tablet, laptop, tv, smart-home or other. */
   type?: string;
-  /** Maker from the MAC prefix when the curated OUI table knows it. */
+  /** Maker from the MAC prefix when the bundled IEEE OUI database knows it. */
   vendor?: string;
   /** Full MAC, admins only. Show with `mac ?? mac_hint`; keep mac_hint as the join key. */
   mac?: string;
@@ -583,6 +583,7 @@ export type WifiClientEvent = {
   client_id: string;
   label: string;
   mac_hint: string;
+  vendor?: string;
   kind: "connect" | "roam" | "disconnect";
   from_device_id: string | null;
   to_device_id: string | null;
@@ -1034,6 +1035,7 @@ export type IpamHolder = {
   ip: string;
   name?: string;
   guess?: string;
+  vendor?: string;
   mac_hint?: string;
   kind: "wifi" | "wired" | "managed" | "unknown";
   where?: string;
@@ -1284,7 +1286,7 @@ export type AdvisorSuggestion = {
     from: string;
     to: string;
     client_count: number;
-    clients: { id: string; label: string; mac_hint: string; mac?: string }[];
+    clients: { id: string; label: string; mac_hint: string; vendor?: string; mac?: string }[];
     figures: AdvisorFigure[];
   };
 };
@@ -1518,6 +1520,7 @@ export type RoomStayClient = {
   id: string;
   label: string;
   mac_hint: string;
+  vendor?: string;
   mac?: string;
   entries: number;
   seconds: number;
@@ -1915,6 +1918,7 @@ export type UsageInterface = {
     id?: string;
     name: string;
     mac_hint: string;
+    vendor?: string;
     mac?: string;
     ip?: string;
     attachment?: string;

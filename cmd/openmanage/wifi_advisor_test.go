@@ -237,6 +237,33 @@ func TestAdvisorPingPong(t *testing.T) {
 	}
 }
 
+func TestAdvisorPingPongIgnoresMobileDevices(t *testing.T) {
+	t.Parallel()
+	in := advInput(nil)
+	in.ClientTypes = map[string]string{
+		"phone": clientTypePhone, "laptop": clientTypeLaptop, "tv": clientTypeTV,
+	}
+	// A phone and a laptop bounce between the same pair: normal for mobile devices.
+	in.Roams = []advisorRoam{
+		roam("phone", "ap1", "ap2", 0), roam("phone", "ap2", "ap1", 5),
+		roam("phone", "ap1", "ap2", 10), roam("phone", "ap2", "ap1", 15),
+		roam("laptop", "ap1", "ap2", 0), roam("laptop", "ap2", "ap1", 5),
+		roam("laptop", "ap1", "ap2", 10), roam("laptop", "ap2", "ap1", 15),
+	}
+	if got := findCode(analyzeAdvisor(in, advBase), "ping_pong"); len(got) != 0 {
+		t.Fatalf("mobile devices must not trigger ping-pong: %+v", got)
+	}
+	// A static TV bouncing between the same pair still triggers the warning.
+	in.Roams = append(in.Roams,
+		roam("tv", "ap1", "ap2", 0), roam("tv", "ap2", "ap1", 5),
+		roam("tv", "ap1", "ap2", 10), roam("tv", "ap2", "ap1", 15),
+	)
+	got := findCode(analyzeAdvisor(in, advBase), "ping_pong")
+	if len(got) != 1 || len(got[0].ClientIDs) != 1 || got[0].ClientIDs[0] != "tv" {
+		t.Fatalf("static device should trigger ping-pong: %+v", got)
+	}
+}
+
 func TestAdvisorPingPongUsesTheRoamingChecklist(t *testing.T) {
 	t.Parallel()
 	in := advInput(nil)

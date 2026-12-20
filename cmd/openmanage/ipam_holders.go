@@ -28,6 +28,7 @@ type ipamHolder struct {
 	IP        string     `json:"ip"`
 	Name      string     `json:"name,omitempty"`
 	Guess     string     `json:"guess,omitempty"` // what the maker says it probably is
+	Vendor    string     `json:"vendor,omitempty"`
 	MACHint   string     `json:"mac_hint,omitempty"`
 	Kind      string     `json:"kind"` // wifi, wired, managed or unknown
 	Where     string     `json:"where,omitempty"`
@@ -95,6 +96,7 @@ func holderFor(a *ipamAddress, mac string, p ipamPlace, wired string) ipamHolder
 			}
 		}
 	}
+	h.Vendor = vendorForClient(h.Name, mac)
 	switch {
 	case p.Kind == "wifi":
 		h.Kind, h.Where, h.Connected, h.ClientID = "wifi", p.Where, p.Connected, p.ClientID

@@ -54,6 +54,7 @@ type diagInput struct {
 	Hours          []diagHour
 	Disconnects24h int
 	PingPong24h    int
+	ClientType     string
 	Connected      bool
 	LeaseChecked   bool
 	LeaseKnown     bool
@@ -133,7 +134,7 @@ func diagnoseClient(in diagInput, now time.Time) []diagVerdict {
 		})
 	}
 
-	if in.PingPong24h >= diagMinPingPongs {
+	if in.PingPong24h >= diagMinPingPongs && !isMobileClientType(in.ClientType) {
 		out = append(out, diagVerdict{
 			Code: "ping_pong", Severity: "note",
 			Text: fmt.Sprintf("It moved back and forth between access points %d times in the last day. Both access points are probably about equally strong where it sits.", in.PingPong24h),
@@ -288,7 +289,8 @@ func (a *app) loadClientDiagnosis(ctx context.Context, id string, now time.Time)
 	d.LeaseKnown = leaseKnown
 	input := diagInput{
 		Hours: hours, Disconnects24h: d.Disconnects24h, PingPong24h: d.PingPong24h,
-		Connected: connected, LeaseChecked: leaseChecked, LeaseKnown: leaseKnown,
+		ClientType: classifyClientType(d.Label),
+		Connected:  connected, LeaseChecked: leaseChecked, LeaseKnown: leaseKnown,
 	}
 	d.Verdicts = diagnoseClient(input, now)
 	for i := range d.Verdicts {

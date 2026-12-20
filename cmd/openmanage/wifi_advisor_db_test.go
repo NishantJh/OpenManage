@@ -102,7 +102,7 @@ func TestWifiAdvisorEndpoint(t *testing.T) {
 	if err := a.applyClientPoll(ctx, ids["AP1"], []polledClient{p}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.db.Exec(ctx, `UPDATE wifi_clients SET label='Alex phone'`); err != nil {
+	if _, err := a.db.Exec(ctx, `UPDATE wifi_clients SET label='Alex TV'`); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()
@@ -141,7 +141,7 @@ func TestWifiAdvisorEndpoint(t *testing.T) {
 		t.Fatalf("suggestions: %s", rec.Body)
 	}
 	c := sticky[0].Evidence.Clients
-	if len(c) != 1 || c[0].Label != "Alex phone" || c[0].MACHint != maskMAC(p.MAC) || len(c[0].ID) != 64 {
+	if len(c) != 1 || c[0].Label != "Alex TV" || c[0].MACHint != maskMAC(p.MAC) || len(c[0].ID) != 64 {
 		t.Fatalf("client refs: %+v", c)
 	}
 	if strings.Join(sticky[0].Devices, ",") != "AP1,AP2" {

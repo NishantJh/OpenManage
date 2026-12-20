@@ -4,6 +4,7 @@ import { apiJSON } from "../api";
 import { notAvailableReason, useFeatureGates } from "../featureGates";
 import type { Device } from "../types";
 import {
+  BrandBadge,
   Button,
   Callout,
   Card,
@@ -185,7 +186,16 @@ export default function IpamApOnlyTools() {
                       render: (a) => <code>{a.mac ?? a.mac_hint ?? "—"}</code>,
                     },
                     { key: "name", label: "Name", render: (a) => a.name || "—" },
-                    { key: "vendor", label: "Maker", render: (a) => sweepMaker(a) },
+                    {
+                      key: "vendor",
+                      label: "Maker",
+                      render: (a) => (
+                        <span className="ui-client-name">
+                          <BrandBadge vendor={a.vendor} size={16} />
+                          {sweepMaker(a)}
+                        </span>
+                      ),
+                    },
                   ]}
                 />
               </div>

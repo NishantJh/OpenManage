@@ -429,6 +429,7 @@ type roomStayClient struct {
 	ID      string               `json:"id"`
 	Label   string               `json:"label"`
 	MACHint string               `json:"mac_hint"`
+	Vendor  string               `json:"vendor,omitempty"`
 	MAC     string               `json:"mac,omitempty"` // administrators only
 	Entries int                  `json:"entries"`
 	Seconds float64              `json:"seconds"`
@@ -532,25 +533,27 @@ func (a *app) roomStays(ctx context.Context, from, to, now time.Time, client str
 	}
 	crow, err := a.db.Query(ctx, `SELECT encode(st.client_key,'hex'), COALESCE(NULLIF(c.label,''),c.dhcp_name), c.mac_hint,
 			st.room_id, (array_agg(st.room_name ORDER BY st.started_at DESC))[1],
-			(count(*) FILTER (WHERE st.started_at >= $1))::int, COALESCE(sum(`+stayOverlap+`),0)::float8
+			(count(*) FILTER (WHERE st.started_at >= $1))::int, COALESCE(sum(`+stayOverlap+`),0)::float8, (array_agg(c.mac_ciphertext))[1]
 		FROM wifi_room_stays st JOIN wifi_clients c ON c.client_key=st.client_key
 		WHERE `+stayFilter+` AND ($4 = '' OR st.client_key = decode($4,'hex'))
 		GROUP BY st.client_key, c.label, c.dhcp_name, c.mac_hint, st.room_id`, from, to, now, client)
 	if err != nil {
 		return resp, err
 	}
+	key, _ := encryptionKey()
 	byClient := map[string]*roomStayClient{}
 	for crow.Next() {
 		var id, label, hint string
 		var cr roomStayClientRoom
-		if err := crow.Scan(&id, &label, &hint, &cr.RoomID, &cr.RoomName, &cr.Entries, &cr.Seconds); err != nil {
+		var macCiphertext []byte
+		if err := crow.Scan(&id, &label, &hint, &cr.RoomID, &cr.RoomName, &cr.Entries, &cr.Seconds, &macCiphertext); err != nil {
 			crow.Close()
 			return resp, err
 		}
 		cr.Seconds = math.Round(cr.Seconds)
 		c := byClient[id]
 		if c == nil {
-			c = &roomStayClient{ID: id, Label: label, MACHint: hint, Rooms: []roomStayClientRoom{}}
+			c = &roomStayClient{ID: id, Label: label, MACHint: hint, Vendor: vendorForClientRow(key, id, label, hint, macCiphertext), Rooms: []roomStayClientRoom{}}
 			byClient[id] = c
 		}
 		c.Entries += cr.Entries

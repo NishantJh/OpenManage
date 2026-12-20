@@ -374,16 +374,6 @@ func normalizeMAC(raw string) (string, bool) {
 // showing a full hardware address.
 func maskMAC(mac string) string { return mac[:8] + ":••:••:••" }
 
-// clientTypeAndVendor guesses the device type from its name and the maker from the masked
-// MAC prefix. Both are display hints only and are never stored.
-func clientTypeAndVendor(name, macHint string) (string, string) {
-	vendor := ""
-	if len(macHint) >= 8 {
-		vendor = planOUIMaker[strings.ToLower(macHint[:8])]
-	}
-	return classifyClientType(name), vendor
-}
-
 func clientKey(key []byte, mac string) []byte {
 	sub := hmac.New(sha256.New, key)
 	sub.Write([]byte("openmanage:wifi-client-key:v1"))
@@ -887,7 +877,7 @@ type wifiClientView struct {
 	MACHint string `json:"mac_hint"`
 	// Type is a guess from the name (phone, tablet, laptop, tv, smart-home, other), never stored.
 	Type string `json:"type"`
-	// Vendor is the maker from the MAC prefix when the curated OUI table knows it.
+	// Vendor is the maker from the MAC prefix when the bundled IEEE OUI database knows it.
 	Vendor string `json:"vendor,omitempty"`
 	// MAC is the full address. Administrators only: it is never stored in the shared snapshot and
 	// is filled per request by withClientMACs.
@@ -940,7 +930,7 @@ func (a *app) loadWifiClients(ctx context.Context) ([]wifiClientView, error) {
 			s.connected AND s.last_seen > NOW() - (2 * m.client_poll_interval_seconds * INTERVAL '1 second'),
 			s.connected_since, s.last_seen,
 			COALESCE(s.est_device_id, s.device_id)::text, COALESCE(s.est_confidence, 'associated-only'),
-			COALESCE(s.est_room_id,''), COALESCE(c.pinned_room_id,''), COALESCE(ha.room_id,'')
+			COALESCE(s.est_room_id,''), COALESCE(c.pinned_room_id,''), COALESCE(ha.room_id,''), c.mac_ciphertext
 		FROM wifi_client_state s
 		JOIN wifi_clients c ON c.client_key=s.client_key
 		CROSS JOIN monitoring_settings m
@@ -955,12 +945,14 @@ func (a *app) loadWifiClients(ctx context.Context) ([]wifiClientView, error) {
 		return nil, err
 	}
 	defer rows.Close()
+	key, _ := encryptionKey()
 	out := []wifiClientView{}
 	for rows.Next() {
 		var v wifiClientView
 		var haRoom string
+		var macCiphertext []byte
 		if err := rows.Scan(&v.ID, &v.Label, &v.Name, &v.MACHint, &v.Hidden, &v.DeviceID, &v.Interface, &v.SignalDBM,
-			&v.Connected, &v.ConnectedSince, &v.LastSeen, &v.EstimatedDeviceID, &v.PlacementConfidence, &v.RoomID, &v.PinnedRoomID, &haRoom); err != nil {
+			&v.Connected, &v.ConnectedSince, &v.LastSeen, &v.EstimatedDeviceID, &v.PlacementConfidence, &v.RoomID, &v.PinnedRoomID, &haRoom, &macCiphertext); err != nil {
 			return nil, err
 		}
 		v.InterfaceLabel = a.wifiLabels.get(v.DeviceID, v.Interface)
@@ -968,7 +960,7 @@ func (a *app) loadWifiClients(ctx context.Context) ([]wifiClientView, error) {
 		if name == "" {
 			name = v.Name
 		}
-		v.Type, v.Vendor = clientTypeAndVendor(name, v.MACHint)
+		v.Type, v.Vendor = classifyClientType(name), vendorForClientRow(key, v.ID, name, v.MACHint, macCiphertext)
 		// A Home Assistant area mapped to a room and the administrator's "Usually in" pin are both
 		// manual choices and win over an automatic match. The pin also applies while connected,
 		// so the dot, the room counts and the stays agree.
@@ -1218,6 +1210,7 @@ type wifiClientEvent struct {
 	ClientID   string    `json:"client_id"`
 	Label      string    `json:"label"`
 	MACHint    string    `json:"mac_hint"`
+	Vendor     string    `json:"vendor,omitempty"`
 	Kind       string    `json:"kind"`
 	FromDevice *string   `json:"from_device_id"`
 	ToDevice   *string   `json:"to_device_id"`
@@ -1242,7 +1235,7 @@ func (a *app) listWifiClientEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT e.id, encode(e.client_key,'hex'), COALESCE(NULLIF(c.label,''),c.dhcp_name), c.mac_hint, e.kind,
-			e.from_device_id::text, e.to_device_id::text, e.signal_dbm, e.at
+			e.from_device_id::text, e.to_device_id::text, e.signal_dbm, e.at, c.mac_ciphertext
 		FROM wifi_client_events e JOIN wifi_clients c ON c.client_key=e.client_key
 		WHERE ($1 = '' OR e.client_key = decode($1,'hex'))
 		ORDER BY e.at DESC, e.id DESC LIMIT $2`, client, limit)
@@ -1251,13 +1244,16 @@ func (a *app) listWifiClientEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rows.Close()
+	key, _ := encryptionKey()
 	out := []wifiClientEvent{}
 	for rows.Next() {
 		var e wifiClientEvent
-		if err := rows.Scan(&e.ID, &e.ClientID, &e.Label, &e.MACHint, &e.Kind, &e.FromDevice, &e.ToDevice, &e.SignalDBM, &e.At); err != nil {
+		var macCiphertext []byte
+		if err := rows.Scan(&e.ID, &e.ClientID, &e.Label, &e.MACHint, &e.Kind, &e.FromDevice, &e.ToDevice, &e.SignalDBM, &e.At, &macCiphertext); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not load Wi-Fi client history")
 			return
 		}
+		e.Vendor = vendorForClientRow(key, e.ClientID, e.Label, e.MACHint, macCiphertext)
 		out = append(out, e)
 	}
 	if rows.Err() != nil {

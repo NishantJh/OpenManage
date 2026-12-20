@@ -113,7 +113,7 @@ Scope: VLAN plans, purposes, tagged path tests, mDNS reflector, AP guest zone. U
 
 Scope: address inventory, reservations, conflicts, stale cleanup. User page: [features/addresses.md](docs/features/addresses.md).
 
-- Status: Built I1-I5, I2b, I3b, B4 Wake on LAN (behind default-closed `wolUnlocked` gate until lab UI pass). Automatic rules I3b, I5 and stale removal are opt-in per router, off by default. Part 0 and P1-P10 are in the design doc.
+- Status: Built I1-I5, I2b, I3b, B4 Wake on LAN (behind default-closed `wolUnlocked` gate until lab UI pass), B5 full IEEE OUI list bundled offline. Automatic rules I3b, I5 and stale removal are opt-in per router, off by default. Part 0 and P1-P10 are in the design doc.
 - Open: P9 real-device test.
 - Planned: IPAM v2 (Part 0, A1-A4, B2-B4, C1-C3), new-device alerts, rogue DHCP, DHCP options, wake-on-LAN.
 - Design: [design/addresses.md](docs/dev/design/addresses.md).
@@ -122,7 +122,7 @@ Scope: address inventory, reservations, conflicts, stale cleanup. User page: [fe
 
 Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. User page: [features/wifi.md](docs/features/wifi.md).
 
-- Status: Built R1-R6, R8-R12, QS1-QS4 (QS2 lab row open). Auto-package swap PS0-PS5 is built. Clarified nrsyncd Extra packages guidance and direct route. Wi-Fi users tab holds RADIUS. Steering apply says why it is off. Advisor reloads once after apply or undo. Channel congestion card reads stored scans.
+- Status: Built R1-R6, R8-R12, QS1-QS4 (QS2 lab row open). Auto-package swap PS0-PS5 is built. Clarified nrsyncd Extra packages guidance and direct route. Wi-Fi users tab holds RADIUS. Steering apply says why it is off. Advisor reloads once after apply or undo. Channel congestion card reads stored scans. Ping-pong warnings and bounce flags ignore mobile devices (phones, tablets, laptops) and only check static devices.
 - Audit W5/W6 (PR 1241): smart-home preset runs through the staged apply, one AP at a time, never downgrades an existing network, 5/6 GHz stop is opt-in; all feed installs share one space and no-partial-upgrade guard. Lab pending.
 - Open: real-AP tests R1-R9, R1b, R9 rollback. Auto-package swap lab run (waits on L12). Quality QS2. Auto fixes: guest keys reload only, auto channel change window (lab proof pending).
 - Planned: R7 Zigbee presence hints, usteer threshold changes (4c).
@@ -264,6 +264,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 - UI polish 2026-12-16: client type icons and maker labels, plain setup disclosures, backup row menu on phones, toast success messages, kit spacing tokens.
 - Page polish 2026-12-16: task hub headers no longer repeat the page and tab name; Mesh & extend KPI tiles use a grid; Settings schedules use a balanced 2x2 grid; Simple subtitles match visible tabs; read-source wording is plain.
 - UI followups 2026-12-17: Home redesign (network picture hero, compact Internet health bars, connected devices with type icons and maker badges, speed card in the side column); status light rows aligned; Internet health moved to Health & logs > Checks; Segments renamed VLAN and Path test moved to Local network; Time and NTP card redesigned; maker badges on client lists.
+- Client brand logos 2026-12-20: full IEEE OUI database bundled offline (MA-L, MA-M, MA-S); brand logos replace letter badges for common makers; maker and badge shown on Wi-Fi clients, Home, device pages, Usage, Map, topology, IPAM holders and ping sweep.
 - Mesh wpad check compares package + upstream release, not the `-rN` revision (snapshot r7 vs stable r9 now match); a different release says "update firmware first", no dead-end button.
 - wpad swap no longer dead-ends when the installed build left the feed: rollback uses the feed's build of the same package (apk exact fetch now fails its file check so the fallback runs).
 - Simple mode: Link by Wi-Fi card (auto wpad swap) now shown under the VLAN wizard.

@@ -111,7 +111,7 @@ func (a *app) getClientUsage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT encode(c.client_key,'hex'), COALESCE(NULLIF(c.label,''), c.dhcp_name), c.mac_hint,
-			SUM(u.up_bytes)::bigint, SUM(u.down_bytes)::bigint
+			SUM(u.up_bytes)::bigint, SUM(u.down_bytes)::bigint, c.mac_ciphertext
 		FROM usage_client_hourly u JOIN wifi_clients c ON c.client_key=u.client_key
 		WHERE NOT c.hidden AND u.hour >= date_trunc('hour', NOW()) - ($1::int - 1) * INTERVAL '1 hour'
 		GROUP BY c.client_key ORDER BY SUM(u.up_bytes+u.down_bytes) DESC LIMIT $2`, hours, usageClientTop)
@@ -120,20 +120,22 @@ func (a *app) getClientUsage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rows.Close()
+	key, _ := encryptionKey()
 	ipByKey := map[string]string{}
-	if key, err := encryptionKey(); err == nil {
+	if key != nil {
 		for mac, ip := range a.clientIPs.all() {
 			ipByKey[hex.EncodeToString(clientKey(key, mac))] = ip
 		}
 	}
 	for rows.Next() {
 		var c clientUsage
-		if err := rows.Scan(&c.ID, &c.Name, &c.MACHint, &c.Up, &c.Down); err != nil {
+		var macCiphertext []byte
+		if err := rows.Scan(&c.ID, &c.Name, &c.MACHint, &c.Up, &c.Down, &macCiphertext); err != nil {
 			writeError(w, http.StatusInternalServerError, "could not read client usage")
 			return
 		}
 		c.IP = ipByKey[c.ID]
-		c.Type, c.Vendor = clientTypeAndVendor(c.Name, c.MACHint)
+		c.Type, c.Vendor = classifyClientType(c.Name), vendorForClientRow(key, c.ID, c.Name, c.MACHint, macCiphertext)
 		out.Clients = append(out.Clients, c)
 	}
 	if rows.Err() != nil {

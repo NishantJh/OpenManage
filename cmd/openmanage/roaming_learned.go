@@ -113,7 +113,7 @@ func inRange(t, from, to time.Time) bool { return !t.Before(from) && t.Before(to
 
 // learnedMeasure computes the metrics for [from, to).
 func learnedMeasure(in advisorInput, from, to time.Time) learnedMetrics {
-	sub := advisorInput{DeviceNames: in.DeviceNames, Rooms: in.Rooms}
+	sub := advisorInput{DeviceNames: in.DeviceNames, Rooms: in.Rooms, ClientTypes: in.ClientTypes}
 	days := map[string]bool{}
 	for _, h := range in.Hours {
 		if inRange(h.Hour, from, to) {
@@ -131,7 +131,7 @@ func learnedMeasure(in advisorInput, from, to time.Time) learnedMetrics {
 		}
 	}
 	m := learnedMetrics{Days: len(days), Roams: len(sub.Roams), Clients: len(roamers)}
-	m.Bounces = learnedBounces(sub.Roams)
+	m.Bounces = learnedBounces(sub.Roams, sub.ClientTypes)
 	idx := indexHours(sub.Hours)
 	for _, byHour := range idx {
 		for _, byDev := range byHour {
@@ -160,10 +160,14 @@ func learnedMeasure(in advisorInput, from, to time.Time) learnedMetrics {
 	return m
 }
 
-// learnedBounces counts A to B to A roams by one client within the ping-pong window.
-func learnedBounces(roams []advisorRoam) int {
+// learnedBounces counts A to B to A roams by one static client within the ping-pong window.
+// Mobile devices (phones, tablets and laptops) are ignored because roaming is normal for them.
+func learnedBounces(roams []advisorRoam, types map[string]string) int {
 	byClient := map[string][]advisorRoam{}
 	for _, r := range roams {
+		if isMobileClientType(types[r.ClientID]) {
+			continue
+		}
 		byClient[r.ClientID] = append(byClient[r.ClientID], r)
 	}
 	n := 0
