@@ -477,7 +477,6 @@ func (m *firstContactScanManager) addFound(runID string, f firstContactFound) {
 func (m *firstContactScanManager) finish(runID string, now time.Time) (scanned, foundCount int, canceled bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	defer m.wg.Done()
 	st, ok := m.byID[runID]
 	if !ok {
 		return 0, 0, true
@@ -495,6 +494,10 @@ func (m *firstContactScanManager) finish(runID string, now time.Time) (scanned, 
 		st.fallback = ""
 	}
 	return st.scanned, len(st.found), false
+}
+
+func (m *firstContactScanManager) done() {
+	m.wg.Done()
 }
 
 // firstContactScanHosts lists the usable host addresses of a private IPv4 subnet, capped at
@@ -868,6 +871,8 @@ func (a *app) firstContactFindHandler(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) runFirstContactScan(ctx context.Context, runID, userID string, hosts []string, skipIPs map[string]bool, privatePEM []byte) {
 	defer zeroBytes(privatePEM)
+	// The scan is finished only after the audit row is written, so wait() callers see it.
+	defer a.firstContactScans.done()
 	deadline := a.fcNow().Add(firstContactScanWindow)
 	for _, host := range hosts {
 		if ctx.Err() != nil || !a.fcNow().Before(deadline) {
