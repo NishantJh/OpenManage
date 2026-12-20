@@ -9,7 +9,7 @@ Live destination map and network-wide country blocking. User page: [../../featur
 - OpenManage keeps the country list in `geo_blocks`. The router gets runtime nftables rules only; no country sets are stored in UCI or on flash.
 - Preview, then apply, then read-back. The current chain is read before the write and restored when the write or read-back fails.
 - The preview warns about CDN, VPN and shared-hosting breakage, existing connections stopping, the router itself not being blocked, IPv4-only coverage, runtime-only persistence, flow offloading, and large sets.
-- The feature gate `geoBlockUnlocked` stays closed until the lab row passes. The map is not gated.
+- The feature gate `geoBlockUnlocked` is open after the lab row L18 passed. The map is not gated.
 - GeoIP data: DB-IP IP to Country Lite, CC BY 4.0. Every page that shows results carries "IP Geolocation by DB-IP" with a link to https://db-ip.com.
 
 ## How it works
@@ -75,14 +75,19 @@ The DB-IP Lite database has many IPv4 ranges for some countries. Measured from t
 | CN | 8,010 | about 181 KB |
 | KP | 11 | about 554 bytes |
 
-The preview warns when a country has more than 10,000 CIDRs or the ruleset is over 1 MiB. The lab spike must measure router memory and apply time for a large set before the gate opens.
+The preview warns when a country has more than 10,000 CIDRs or the ruleset is over 1 MiB.
+
+Lab spike on 2026-12-20 (OpenWrt 25.12-SNAPSHOT, nftables 1.1.6, 495 MB RAM):
+
+- US: 156,442 CIDRs, 3,565,532 bytes of rules. Apply took 4.5 s. Router used memory rose from about 103 MB to 120 MB (about 17 MB); available memory fell from about 342 MB to 325 MB. Unblock took 2.3 s.
+- KP: 11 CIDRs. Apply took 227 ms; unblock took 219 ms.
+- Rollback on a simulated `nft -f -` failure restored the previous chain and left no block row.
+- After a router reboot the runtime table was gone; **Re-apply to router** restored the stored block.
 
 ## Open work
 
 | Item | Needs |
 | --- | --- |
-| Lab proof: apply, read-back, unblock, rollback on failure, reboot then re-apply | Lab router |
-| Large-set spike: memory and apply time for a large country (for example US) | Lab router |
 | IPv6 country blocking | IPv6 GeoIP data and IPv6 sets |
 | Automatic re-apply after router reboot | Boot detection or a scheduled reconcile |
 | Per-device country blocking | Not planned for now |

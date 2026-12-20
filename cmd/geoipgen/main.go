@@ -56,10 +56,11 @@ type featureCollection struct {
 }
 
 type countryMeta struct {
-	Code string
-	Name string
-	Lat  float64
-	Lon  float64
+	Code  string
+	Name  string
+	Lat   float64
+	Lon   float64
+	score int
 }
 
 type v4range struct {
@@ -244,11 +245,14 @@ func parseCountries(raw []byte) ([]countryMeta, error) {
 	}
 	byCode := map[string]countryMeta{}
 	for _, f := range fc.Features {
-		code := str(f.Properties["ISO_A2_EH"])
-		if code == "" || code == "-99" {
-			code = str(f.Properties["ISO_A2"])
+		// Prefer ISO_A2. ISO_A2_EH also carries the sovereign code on dependencies
+		// (for example Ashmore and Cartier Is. has ISO_A2_EH=AU), which would
+		// otherwise overwrite the country itself.
+		code := str(f.Properties["ISO_A2"])
+		if !validCountryCode(code) {
+			code = str(f.Properties["ISO_A2_EH"])
 		}
-		if code == "" || code == "-99" {
+		if !validCountryCode(code) {
 			continue
 		}
 		name := str(f.Properties["NAME"])
@@ -257,23 +261,27 @@ func parseCountries(raw []byte) ([]countryMeta, error) {
 		}
 		lat, lon := centroid(f.Geometry.Type, f.Geometry.Coordinates)
 		code = strings.ToUpper(code)
-		byCode[code] = countryMeta{Code: code, Name: name, Lat: lat, Lon: lon}
+		score := countryScore(f.Properties)
+		if existing, ok := byCode[code]; ok && existing.score >= score {
+			continue
+		}
+		byCode[code] = countryMeta{Code: code, Name: name, Lat: lat, Lon: lon, score: score}
 	}
 	for k, v := range map[string]countryMeta{
-		"BQ": {"BQ", "Caribbean Netherlands", 12.2, -68.3},
-		"BV": {"BV", "Bouvet Island", -54.4, 3.4},
-		"CC": {"CC", "Cocos (Keeling) Islands", -12.2, 96.9},
-		"GF": {"GF", "French Guiana", 4.0, -53.0},
-		"GI": {"GI", "Gibraltar", 36.1, -5.35},
-		"GP": {"GP", "Guadeloupe", 16.25, -61.55},
-		"MQ": {"MQ", "Martinique", 14.65, -61.0},
-		"RE": {"RE", "Réunion", -21.1, 55.5},
-		"SJ": {"SJ", "Svalbard and Jan Mayen", 78.0, 20.0},
-		"TK": {"TK", "Tokelau", -9.2, -171.8},
-		"UM": {"UM", "United States Minor Outlying Islands", 19.3, 166.6},
-		"XK": {"XK", "Kosovo", 42.6, 20.9},
-		"YT": {"YT", "Mayotte", -12.8, 45.2},
-		"ZZ": {"ZZ", "Unknown", 0, 0},
+		"BQ": {Code: "BQ", Name: "Caribbean Netherlands", Lat: 12.2, Lon: -68.3},
+		"BV": {Code: "BV", Name: "Bouvet Island", Lat: -54.4, Lon: 3.4},
+		"CC": {Code: "CC", Name: "Cocos (Keeling) Islands", Lat: -12.2, Lon: 96.9},
+		"GF": {Code: "GF", Name: "French Guiana", Lat: 4.0, Lon: -53.0},
+		"GI": {Code: "GI", Name: "Gibraltar", Lat: 36.1, Lon: -5.35},
+		"GP": {Code: "GP", Name: "Guadeloupe", Lat: 16.25, Lon: -61.55},
+		"MQ": {Code: "MQ", Name: "Martinique", Lat: 14.65, Lon: -61.0},
+		"RE": {Code: "RE", Name: "Réunion", Lat: -21.1, Lon: 55.5},
+		"SJ": {Code: "SJ", Name: "Svalbard and Jan Mayen", Lat: 78.0, Lon: 20.0},
+		"TK": {Code: "TK", Name: "Tokelau", Lat: -9.2, Lon: -171.8},
+		"UM": {Code: "UM", Name: "United States Minor Outlying Islands", Lat: 19.3, Lon: 166.6},
+		"XK": {Code: "XK", Name: "Kosovo", Lat: 42.6, Lon: 20.9},
+		"YT": {Code: "YT", Name: "Mayotte", Lat: -12.8, Lon: 45.2},
+		"ZZ": {Code: "ZZ", Name: "Unknown", Lat: 0, Lon: 0},
 	} {
 		if _, ok := byCode[k]; !ok {
 			byCode[k] = v
@@ -285,6 +293,29 @@ func parseCountries(raw []byte) ([]countryMeta, error) {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Code < out[j].Code })
 	return out, nil
+}
+
+func validCountryCode(code string) bool {
+	if len(code) != 2 {
+		return false
+	}
+	for i := 0; i < 2; i++ {
+		if code[i] < 'A' || code[i] > 'Z' {
+			return false
+		}
+	}
+	return true
+}
+
+func countryScore(props map[string]any) int {
+	switch str(props["TYPE"]) {
+	case "Country", "Sovereign country":
+		return 3
+	case "Dependency", "Lease", "Geo unit":
+		return 1
+	default:
+		return 2
+	}
 }
 
 func parseRanges(raw []byte) ([]v4range, error) {
@@ -461,24 +492,29 @@ func centroid(typ string, raw json.RawMessage) (float64, float64) {
 		if !ok || len(arr) == 0 {
 			return
 		}
-		if _, ok := arr[0].([]any); ok {
-			ring := make([][2]float64, 0, len(arr))
-			for _, p := range arr {
-				pair, ok := p.([]any)
-				if !ok || len(pair) < 2 {
-					continue
+		// A ring is an array of points: [[lon, lat], ...]. A polygon is an array of
+		// rings and a multipolygon is an array of polygons, so only treat the array
+		// as a ring when its first element is a point with numeric coordinates.
+		if first, ok := arr[0].([]any); ok && len(first) >= 2 {
+			if _, isNum := first[0].(float64); isNum {
+				ring := make([][2]float64, 0, len(arr))
+				for _, p := range arr {
+					pair, ok := p.([]any)
+					if !ok || len(pair) < 2 {
+						continue
+					}
+					lon, _ := pair[0].(float64)
+					lat, _ := pair[1].(float64)
+					ring = append(ring, [2]float64{lon, lat})
 				}
-				lon, _ := pair[0].(float64)
-				lat, _ := pair[1].(float64)
-				ring = append(ring, [2]float64{lon, lat})
-			}
-			if len(ring) >= 3 {
-				area, lat, lon := ringCentroid(ring)
-				if math.Abs(area) > math.Abs(bestArea) {
-					bestArea, bestLat, bestLon = area, lat, lon
+				if len(ring) >= 3 {
+					area, lat, lon := ringCentroid(ring)
+					if math.Abs(area) > math.Abs(bestArea) {
+						bestArea, bestLat, bestLon = area, lat, lon
+					}
 				}
+				return
 			}
-			return
 		}
 		for _, child := range arr {
 			walk(child)

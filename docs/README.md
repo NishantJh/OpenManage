@@ -47,7 +47,6 @@ These are finished in code and stay off until they pass a lab test through the w
 - Fresh router setup (`routerSetupUnlocked`).
 - VLAN switch planner (`swconfigUnlocked`).
 - Wake on LAN (`wolUnlocked`).
-- Country blocking (`geoBlockUnlocked`).
 
 ## For developers
 

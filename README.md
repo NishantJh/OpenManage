@@ -22,7 +22,7 @@ It is one Go program and one PostgreSQL database. Nothing is installed on your d
 
 OpenManage is young software. It has been tested on one home network and a lab. Back up your devices before you change anything.
 
-Most features are built and on. Some features are built but stay off until they pass a lab test on real hardware: fresh router setup, the VLAN switch planner, Wake on LAN, and country blocking. See [plan.md](plan.md) for the full status and [docs/README.md](docs/README.md#built-but-switched-off) for the switched-off list.
+Most features are built and on. Some features are built but stay off until they pass a lab test on real hardware: fresh router setup, the VLAN switch planner, and Wake on LAN. See [plan.md](plan.md) for the full status and [docs/README.md](docs/README.md#built-but-switched-off) for the switched-off list.
 
 ## Key features
 

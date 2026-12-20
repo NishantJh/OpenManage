@@ -444,6 +444,16 @@ VLAN discovery and planning are read-only until an administrator applies a plan.
 - `DELETE /api/usage`: deletes all stored usage data. Admin.
 - `GET /api/home-assistant`, `PUT /api/home-assistant`, `POST /api/home-assistant/test`: opt-in Home Assistant MQTT room counts. Credentials are write-only. Admin only. Design: [Wi-Fi](dev/design/wifi.md).
 
+## Country blocking
+
+Network-wide country blocking on the main router. OpenManage keeps the country list in `geo_blocks`; the router gets runtime nftables rules only. Admin only. Design: [geo-block](dev/design/geo-block.md).
+
+- `GET /api/geo/countries`: the embedded DB-IP Lite IPv4 country list with names and centroids, plus `attribution`, `attribution_url` and `source` (database month). Store-free.
+- `GET /api/geo/blocks`: the stored block list for the main router, with `available`, `router_id`, `router_name`, `blocks`, `attribution`, `attribution_url` and `source`. Store only.
+- `POST /api/geo/blocks/preview`: body `{country_code, block}`. Returns `country_code`, `country_name`, `block`, `cidr_count`, `ruleset_bytes`, `active_after`, `warnings`, `requires_ack`, `attribution`, `attribution_url` and `source`. Reads the store and the embedded database only; never touches the router.
+- `POST /api/geo/blocks/apply`: body `{country_code, block, acknowledge}`. `acknowledge: true` is required to block. Applies the runtime rules to the main router, reads them back, then saves the list and audits. Restores the previous chain when the write or read-back fails. Returns `{detail, blocks}`.
+- `POST /api/geo/blocks/reapply`: sends the stored list to the main router again, for example after a reboot cleared the runtime rules. Returns `{detail, blocks}`.
+
 ## Wi-Fi users and RADIUS
 
 Wi-Fi (network) users are separate from OpenManage logins. Setup is in [radius](radius.md).

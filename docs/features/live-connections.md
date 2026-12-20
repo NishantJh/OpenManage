@@ -38,7 +38,7 @@ The **Where connections go** map shows the countries of the top destinations in 
 
 ## Country blocking
 
-Country blocking is network-wide on the main router. OpenManage keeps the country list; the router gets runtime nftables rules and stores no country sets on flash. The feature is behind a compile-time gate until the lab proof passes, so the section says it is still being tested.
+Country blocking is network-wide on the main router. OpenManage keeps the country list; the router gets runtime nftables rules and stores no country sets on flash.
 
 1. Open **Map**, choose the **Live connections** tab, and find the **Country blocking** section below the map. Choose a country and press **Preview block**.
 2. Read the warnings. Blocking a country can break apps and websites whose CDN, VPN or shared-hosting IP addresses are in that country, even when the app itself is not from there. Existing connections stop, the router itself is not blocked, IPv6 is not blocked, and the rules are lost on reboot.

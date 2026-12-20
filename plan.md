@@ -18,10 +18,9 @@ Feature gates are constants in `cmd/openmanage/*_gate.go`. A gate that is open m
 
 | Gate | State | Feature |
 |---|---|---|
-| `dfsUnlocked`, `apOnlyUnlocked`, `apSpeedUnlocked`, `sqmUnlocked`, `liveFlowsUnlocked`, `guestBotCreateUnlocked`, `wifiLinkUnlocked`, `meshJoinUnlocked`, `vlan2Unlocked` | Open | DFS, AP-only, AP speed test, SQM offer, live connections, bot guest network, Link by Wi-Fi, mesh join, VLAN phase 2 |
+| `dfsUnlocked`, `apOnlyUnlocked`, `apSpeedUnlocked`, `sqmUnlocked`, `liveFlowsUnlocked`, `guestBotCreateUnlocked`, `wifiLinkUnlocked`, `meshJoinUnlocked`, `vlan2Unlocked`, `geoBlockUnlocked` | Open | DFS, AP-only, AP speed test, SQM offer, live connections, bot guest network, Link by Wi-Fi, mesh join, VLAN phase 2, country blocking |
 | `routerSetupUnlocked` | Closed | Fresh router setup (OB3) |
 | `swconfigUnlocked` | Closed | VLAN switch planner (V8) |
-| `geoBlockUnlocked` | Closed | Network-wide country blocking |
 
 Gate opens follow a passed lab row (see [docs/dev/testing.md](docs/dev/testing.md)).
 
@@ -39,7 +38,7 @@ Words: **Built** = shipped and on. **Open** = built and on, but a lab or real-de
 | 10 | VLANs | Built V1-V7. Open V9, V10 (gate open). Closed V8. Planned: V6, V11, firewall editor |. Fixed 2026-12-09: DHCP-client AP keeps lease on br-lan.1 (MAC + client id pinned; retest in lab). Fixed: AP path test pins DHCP lease (MAC + client id); a DUID client is refused (IAID changes on move; lab 2026-12-10), retest, Undo of an older run says which newer run to undo first. Fixed 2026-12-10: a MAC reservation clears the DUID blocker (path test + plan; retest). Built: one-click Reserve this address for a DHCP AP (path-test/plan blocker + Addresses row), retest in lab. Open: preview wording when br-lan.1 has no bridge-vlan; plan page device_unreadable after refresh; (router listed by WAN address now plans via its stored LAN MAC) fixed (stored LAN MAC used)
 | 11 | Addresses (IPAM) | Built I1-I5, I2b, I3b. Built: finding cards show which device is behind the address (holders). Open P9. Planned: new-device alerts, rogue DHCP, DHCP options, wake-on-LAN |
 | 12 | Wi-Fi | Built R1-R6, R8-R12, QS1-QS4. Open: real-AP proof of R1-R9 and R1b, QS2 lab run, Wi-Fi package swap lab run. Planned: R7 Zigbee presence, usteer threshold changes |
-| 13 | Bandwidth | Built B0 code, B1, B2, B3a, B3b, B3c map. Closed: country blocking (`geoBlockUnlocked`). Open B0 on 24.10, B2a, B3a, B3b (gate open), country blocking lab proof and large-set spike |
+| 13 | Bandwidth | Built B0 code, B1, B2, B3a, B3b, B3c map, country blocking (L18 passed, gate open). Open B0 on 24.10, B2a, B3a, B3b (gate open) |
 | 14 | Central settings | Built S1 and device Settings tab (partial). Open W1, W3, W4, S4, F2-F4, T. Planned raw UCI writes, package install in Software |
 | 15 | Guest Wi-Fi | Built E1-E5 (E4 lab passed with a real bot token) |
 | 17 | Guided care | Built G1, G2, G5, G7, G8, S3a, S4a, S6a. Planned G3 trials, G4 autopilot, G6 wizard apply (S6b), G9, i18n |
@@ -135,7 +134,7 @@ Scope: roaming, usteer, channel calibration, advisor, schedules, Wi-Fi quality. 
 
 Scope: usage tracking, live connections, destination map, country blocking. User pages: [features/usage.md](docs/features/usage.md), [features/live-connections.md](docs/features/live-connections.md).
 
-- Status: Built usage tracking (B0 code). Non-WAN port down/up swapped to client view. Live connections show destination names (DNS log, PTR fallback). B3a and B3b live connections built (L5 passed) under **Map > Live connections**. B3c destination map built with the embedded DB-IP Lite IPv4 database; the monthly `update-geoip` workflow opens a PR when the DB-IP file changes. Country blocking built behind `geoBlockUnlocked` (closed) in the same **Map > Live connections** tab: OpenManage keeps the country list, the router gets runtime nftables rules, preview warns about CDN breakage. Open: B0 on OpenWrt 24.10, B2a, country blocking lab proof and large-set memory/apply-time spike.
+- Status: Built usage tracking (B0 code). Non-WAN port down/up swapped to client view. Live connections show destination names (DNS log, PTR fallback). B3a and B3b live connections built (L5 passed) under **Map > Live connections**. B3c destination map built with the embedded DB-IP Lite IPv4 database; the monthly `update-geoip` workflow opens a PR when the DB-IP file changes. Country blocking built and gate open after L18 passed (2026-12-20) in the same **Map > Live connections** tab: OpenManage keeps the country list, the router gets runtime nftables rules, preview warns about CDN breakage. Large-set spike: US 156,442 CIDRs, 4.5 s apply, about 17 MB router memory. Open: B0 on OpenWrt 24.10, B2a.
 - Design: [design/bandwidth.md](docs/dev/design/bandwidth.md), [design/geo-block.md](docs/dev/design/geo-block.md).
 - Internet health history (feat/internet-health): built on Usage; minute pings, outage durations, 7 days. Design: [design/internet-health.md](docs/dev/design/internet-health.md). Internet health v2 (verdict, graded tiles, good-for, strip, events, `TimeChart`) done. Minors fixed (placement, short history, no-router hint, CGNAT wording, degraded cause). Open: dual WAN "Line" picker; move the card into the Internet hub (H2) when it merges.
 
