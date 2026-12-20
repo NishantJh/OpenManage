@@ -204,8 +204,21 @@
 .ui-controls-row:has(> .ui-field) > :not(.ui-field) {
   margin-top: calc(var(--row-label-h) + (var(--row-ctl-h) - var(--ctl-h)) / 2);
 }
-.ui-controls-row:has(> .ui-field) > .ui-btn-sm {
+.ui-controls-row:has(> .ui-field) > .ui-btn-sm,
+.ui-controls-row:has(> .ui-field) > .ui-inline-actions {
   margin-top: calc(var(--row-label-h) + (var(--row-ctl-h) - 32px) / 2);
+}
+/* A wrapper around fields inside a controls row must not break the row's label offset. */
+.ui-controls-row > :not(.ui-field):not(.tz-input):has(.ui-field) {
+  display: contents;
+}
+/* Rows of fields with actions: line buttons and toggles up with the controls, not the labels.
+   Bottom alignment also keeps wrapped actions on their own line without a label-sized gap. */
+.snapshot-controls:not(.ui-controls-row):has(> .ui-field) {
+  align-items: flex-end;
+}
+.snapshot-controls:not(.ui-controls-row):has(> .ui-field) > .ui-field {
+  align-self: flex-start;
 }
 /* A plain tools row with a labelled field: line the button up with the control, not the label. */
 .tools:has(> .ui-field) {
@@ -227,7 +240,8 @@
   .ui-controls-row {
     --row-ctl-h: 44px;
   }
-  .ui-controls-row:has(> .ui-field) > .ui-btn-sm {
+  .ui-controls-row:has(> .ui-field) > :not(.ui-field),
+  .tools:has(> .ui-field) > :not(.ui-field) {
     margin-top: var(--row-label-h);
   }
 }
@@ -1889,6 +1903,9 @@ details[open] > summary .ui-chev {
   gap: 12px;
   align-items: start;
   padding: 10px 16px 4px;
+}
+.form-grid > .field-help {
+  margin-top: 0;
 }
 .form-grid label:not(.ui-field) {
   display: flex;

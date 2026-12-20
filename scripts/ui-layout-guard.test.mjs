@@ -32,7 +32,7 @@ const CLEAN = `
 
 let browser;
 test.before(async () => {
-  browser = await chromium.launch();
+  browser = await chromium.launch({ executablePath: process.env.OPENMANAGE_UI_CHROMIUM || undefined });
 });
 test.after(async () => {
   await browser.close();
@@ -193,6 +193,38 @@ test("(o) side-by-side controls with different tops fire; aligned fields stay qu
   const fixed = css + `<style>.f{align-content:start}</style>`;
   const clean = await findingsOf(browser, fixed + `<div class="row">${field("")}${field("Help text under it")}</div>`);
   assert.ok(!clean.some((f) => f.startsWith("controls misaligned")), clean.join("; "));
+});
+
+test("(s) field labels and actions in a row line up; a wrapped field or label-line button fires", async () => {
+  const css = `<style>
+    .ui-controls-row{display:flex;gap:12px;align-items:flex-start}
+    .ui-field{display:grid;gap:5px}
+    .ui-field-label{line-height:20px}
+    .ui-input{height:40px;width:160px;box-sizing:border-box;border:1px solid #ccc;padding:0}
+    .ui-btn{height:38px;box-sizing:border-box;border:0;padding:0}
+  </style>`;
+  const field = (label) =>
+    `<label class="ui-field"><span class="ui-field-label">${label}</span><input class="ui-input"></label>`;
+  const clean = await findingsOf(
+    browser,
+    css +
+      `<div class="ui-controls-row">${field("One")}${field("Two")}<button class="ui-btn" style="margin-top:25px">Save</button></div>`,
+  );
+  assert.ok(
+    !clean.some((f) => f.startsWith("field labels misaligned") || f.startsWith("action misaligned")),
+    clean.join("; "),
+  );
+  const bad = await findingsOf(
+    browser,
+    css +
+      `<div class="ui-controls-row">${field("One")}<div style="margin-top:25px">${field("Two")}</div><button class="ui-btn" style="margin-top:25px">Save</button></div>`,
+  );
+  assert.ok(bad.some((f) => f.startsWith("field labels misaligned")), bad.join("; "));
+  const badAction = await findingsOf(
+    browser,
+    css + `<div class="ui-controls-row">${field("One")}<button class="ui-btn">Save</button></div>`,
+  );
+  assert.ok(badAction.some((f) => f.startsWith("action misaligned")), badAction.join("; "));
 });
 
 test("(p) sibling blocks must stack with the page gap; tile grids use it too", async () => {

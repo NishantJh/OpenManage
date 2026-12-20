@@ -39,6 +39,7 @@ No raw `select`, `input`, `textarea`, checkbox or `details` menu in pages. If th
 - `Field` (class `ui-field`, `ui.css`): a label over one control, help under it. Used inside `.ui-controls-row`, where fields wrap (min 200 px) and never squeeze.
 - `FieldRow` (class `ui-fieldrow`, `parts.css`): a settings row, label and help left, control right.
 - Keep the two class names different. A grid or flex parent that holds a form uses `minmax(0, 1fr)` columns, so a long select cannot widen the page.
+- Fields in a row are direct children of `.ui-controls-row` (or `.tz-input` for the timezone pair). Do not wrap a field in another div. The row's label offset and wrapping rules only reach direct children. Buttons and toggles beside fields line up with the control, not the label. The layout guard checks both.
 
 ### Rules 1-6
 
@@ -213,7 +214,7 @@ In `web/src/components/ui/`, styles in `parts.css`. Typed props, tokens only, fo
 CI runs the layout guard, retry guard and control gate on every PR (`.github/workflows/pr-validation.yml`). Run the others before a CSS or kit change.
 
 - **Z-layers** (tokens in `theme.css`): coach 22, search and popover 40, modal 50, sheet 60, confirm 65 (above any open dialog), toast 70. Test: `confirmLayer.test.ts`.
-- **Layout guard** (`scripts/ui-layout-guard.mjs`, rules in `ui-layout-rules.mjs`, self test `node --test scripts/ui-layout-guard.test.mjs`). Walks every route and tab at 390 and 1440, both themes, stress and empty data. Every route needs an entry in `scripts/ui-mockup-map.json`. Baseline: `scripts/ui-layout-baseline.txt`, updated only with a reason.
+- **Layout guard** (`scripts/ui-layout-guard.mjs`, rules in `ui-layout-rules.mjs`, self test `node --test scripts/ui-layout-guard.test.mjs`). Walks every route and tab at 390 and 1440, both themes, stress and empty data. Every route needs an entry in `scripts/ui-mockup-map.json`. Baseline: `scripts/ui-layout-baseline.txt`, updated only with a reason. Rule (o) checks side-by-side controls share a top and height; rule (s) checks field labels in one row share a top and buttons or switches beside a field line up with its control.
 - **Control gate** (`scripts/ui-control-gate.sh`) counts raw controls against `scripts/ui-control-baseline.txt`. **Retry guard** (`scripts/ui-retry-guard.mjs`) fails when a Retry or Refresh changes nothing in its card.
 - **Accessibility:** axe (WCAG 2.2 AA) on layout-guard routes, both themes, 390 and 1440, Simple and Expert. Fix serious and critical findings; never silence them.
 - **Dead CSS** (`node scripts/ui-dead-css.mjs`; documented helpers in `scripts/ui-dead-css.allow`). **Duplicate CSS** (`node scripts/ui-css-dupes.mjs`): do not merge a kept duplicate without a pixel and computed-style check.

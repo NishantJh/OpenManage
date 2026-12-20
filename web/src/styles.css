@@ -4015,9 +4015,6 @@ td:nth-child(4) {
     justify-content: flex-start;
   }
 }
-.fleet-form-value {
-  min-width: 0;
-}
 .fleet-form-help {
   display: block;
   margin-top: var(--space-2);

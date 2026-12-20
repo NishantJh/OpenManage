@@ -300,10 +300,58 @@ export function inspect(expectedTitle) {
       const b = ctls[j].getBoundingClientRect();
       if (a.right > b.left + 1 && b.right > a.left + 1) continue; // stacked, not side by side
       const overlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-      if (overlap < Math.min(a.height, b.height) * 0.5) continue; // different rows
+      if (overlap < Math.min(a.height, b.height) * 0.1) continue; // different rows
       if (Math.abs(a.top - b.top) > 1 || Math.abs(a.height - b.height) > 1)
         out.push(`controls misaligned in a row: ${label(ctls[i])} and ${label(ctls[j])}`);
     }
+  // (s) field rows: labels in one visual row share a top, and buttons or switches beside a
+  // field line up with its control, not its label. Catches a field wrapped in an extra div
+  // (which loses the row's label offset) and an action left on the label line.
+  const rowSel = ".ui-controls-row, .snapshot-controls, .form-grid, .tools";
+  const sideBySide = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1;
+  const verticalOverlap = (a, b) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  for (const row of document.querySelectorAll(rowSel)) {
+    if (!vis(row)) continue;
+    const fields = [...row.querySelectorAll(".ui-field")]
+      .filter(vis)
+      .map((field) => {
+        const labelEl = field.querySelector(".ui-field-label");
+        const ctl = field.querySelector(".ui-input, .ui-select, textarea, .ui-switch > button, .ui-btn");
+        return {
+          field,
+          label: labelEl ? labelEl.getBoundingClientRect() : null,
+          ctl: ctl ? ctl.getBoundingClientRect() : null,
+        };
+      })
+      .filter((f) => f.ctl);
+    for (let i = 0; i < fields.length; i++)
+      for (let j = i + 1; j < fields.length; j++) {
+        const a = fields[i],
+          b = fields[j];
+        if (!sideBySide(a.ctl, b.ctl)) continue;
+        if (verticalOverlap(a.ctl, b.ctl) < Math.min(a.ctl.height, b.ctl.height) * 0.1) continue;
+        if (a.label && b.label && Math.abs(a.label.top - b.label.top) > 2)
+          out.push(`field labels misaligned in a row: ${label(a.field)} and ${label(b.field)}`);
+      }
+    const actions = [...row.querySelectorAll(".ui-btn, .ui-switch")].filter((el) => {
+      if (!vis(el) || floats(el)) return false;
+      if (el.closest(".ui-field")) return false;
+      return el.closest(rowSel) === row;
+    });
+    for (const action of actions) {
+      const act = action.matches(".ui-switch") ? action.querySelector("button") : action;
+      if (!act || !vis(act)) continue;
+      const ar = act.getBoundingClientRect();
+      for (const f of fields) {
+        if (!sideBySide(ar, f.ctl)) continue;
+        if (verticalOverlap(ar, f.ctl) < Math.min(ar.height, f.ctl.height) * 0.1) continue;
+        const ac = ar.top + ar.height / 2;
+        const fc = f.ctl.top + f.ctl.height / 2;
+        if (Math.abs(ac - fc) > 2)
+          out.push(`action misaligned with field control: ${label(action)} and ${label(f.field)}`);
+      }
+    }
+  }
   // (p) one page-stack gap: sibling blocks (cards, tables, stat-tile grids, callouts) and every
   // in-flow child of the page container stack with exactly --page-gap between them. A gap that
   // differs (0 = blocks touching, or a stray margin) is a finding. Side-by-side blocks are skipped.
