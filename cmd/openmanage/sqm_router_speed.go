@@ -19,7 +19,7 @@ const (
 	// cloudflareMaxBytes is the largest __down request Cloudflare answers; 100 MB gets a 403.
 	cloudflareMaxBytes = 25_000_000
 	routerSpeedStreams = 6
-	routerUpStreams    = 3
+	routerUpStreams    = 6
 	// routerCPULimitPct: above this the router's own CPU, not the line, set the result.
 	routerCPULimitPct = 90
 )
@@ -112,24 +112,28 @@ u=${1#https://}; h=${u%%/*}; p=/${u#*/}
 EOS
 upone() { # url; runs in the background, exec so the pid is the real process
   case "$UM" in
-    curl) exec curl -s -m 20 $CK -o /dev/null --data-binary @"$D/up" "$1";;
+    curl) exec curl -s -f -m 20 $CK -H "Expect:" -o /dev/null --data-binary @"$D/up" "$1";;
     uf) exec $F -q -T 8 $CERT -O /dev/null --post-file="$D/up" "$1";;
     http) exec $F -q -T 8 -O /dev/null --post-file="$D/up" "http:${1#https:}";;
     ssl) exec sh "$D/ssl.sh" "$1" "$D/up";;
   esac
 }
 pre() { # method: one 1 MB post must exit 0 within 15 s and move the WAN tx counter
-  UM=$1; [ -n "$CERT" ] && CK=-k
+  UM=$1; CK=""; [ -n "$CERT" ] && CK=-k
   q0=$(cat "$S/tx_bytes"); upone "$UURL" & pp=$!
   ( sleep 15; kill $pp 2>/dev/null ) & ww=$!
   wait $pp; rr=$?; kill $ww 2>/dev/null
-  [ $rr = 0 ] && [ $(( $(cat "$S/tx_bytes") - q0 )) -gt 900000 ]
+  if [ $rr = 0 ] && [ $(( $(cat "$S/tx_bytes") - q0 )) -gt 900000 ]; then
+    return 0
+  fi
+  UM=""
+  return 1
 }
 upstreams() { # count
   k=0; touch "$D/run"
   while [ $k -lt $1 ]; do
     n=$k
-    ( while [ -e "$D/run" ]; do upone "$UURL" & echo $! > "$D/p$n"; wait $! || break; done ) &
+    ( while [ -e "$D/run" ]; do upone "$UURL" & echo $! > "$D/p$n"; wait $! || sleep 1; done ) &
     k=$((k+1))
   done
 }
@@ -166,7 +170,7 @@ for i in $ORDER; do
     done
     if [ -n "$UM" ]; then
       echo up_via=$UM
-      upstreams 3
+      upstreams 6
       sleep 2
       x0=$(cat "$S/tx_bytes"); u0=$(now)
       sleep 6
