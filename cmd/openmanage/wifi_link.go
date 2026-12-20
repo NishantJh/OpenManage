@@ -152,6 +152,7 @@ func (a *app) previewNetworkMesh(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	wpad := meshWpadCheck(nodeSet)
+	a.fillWpadClients(r.Context(), &wpad)
 	cfgs := map[string]uciConfig{}
 	var minSignal *int
 	for _, n := range nodeSet {

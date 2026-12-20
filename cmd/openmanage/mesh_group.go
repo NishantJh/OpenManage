@@ -751,7 +751,7 @@ func (a *app) meshGroupPlanFor(ctx context.Context, req meshGroupPlanRequest) (m
 	in := meshGroupPlanInput{
 		DeviceID: deviceID, Mode: mode, GroupID: groupID, GroupName: groupName,
 		Backhaul: backhaul, PartnerDeviceID: partnerID, Members: members, APs: aps,
-		Wpad: meshWpadCheck(nodeSet), Signal5G: a.meshGroupSignal(ctx, deviceID, "5g"),
+		Wpad: a.wpadWithClients(ctx, nodeSet), Signal5G: a.meshGroupSignal(ctx, deviceID, "5g"),
 		Signal2G: a.meshGroupSignal(ctx, deviceID, "2g"), HasOtherAP: len(nodes) >= 2,
 		PartnerKnown: aps[partnerID].DeviceID != "", DeviceConfigKnown: deviceConfigKnown,
 		WifiLinkUnlocked: wifiLinkUnlocked,

@@ -49,6 +49,7 @@ Off by default. Re-picks the 5 GHz and 6 GHz channel of each enrolled radio hour
 - Clients: defer while clients are connected, unless the channel is badly congested. Change window (default on, 02:00-05:00 in `window_tz`, the browser zone saved with the settings): outside it the cycle only observes and a radio with devices is never moved. Optional blackout hours (never scan or change), same zone.
 - DFS: excluded by radar flag and by the static list 52-144 (`autochannel.StaticDFS`) unless "Allow DFS channels" is on. Weather channels 120-128 are always out. A channel the device reports `unavailable` is never a candidate. Unreadable state means every DFS channel is unavailable.
 - Storage: `wifi_auto_channel_settings`, `wifi_channel_state`, `wifi_channel_changes`. Revert uses the same write path.
+- Radar history (audit m6): `applyRadarRepeat` marks a DFS channel `Radio.RadarRepeat` when the stored radar record (`wifi/radar_event`) has count >= 2 and `last_seen` within 14 days; `Usable` then refuses any block holding it. 2.4 GHz planning and peak-hour busy weighting (m7) are not built.
 - API: `GET/PUT /api/wifi/auto-channel` (PUT admin, audited), `POST .../preview` (writes nothing), `GET .../changes`, `POST .../changes/{id}/revert`.
 
 ### Channel congestion

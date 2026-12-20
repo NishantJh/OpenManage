@@ -35,6 +35,9 @@ type meshWpadNode struct {
 	Package  string `json:"package,omitempty"` // installed wpad package, for the automatic switch
 	State    string `json:"state"`             // ok, basic_or_mini, mixed_build, unknown
 	Detail   string `json:"detail"`
+	// Clients is the number of Wi-Fi devices connected to this access point at the last stored poll
+	// (-1 unknown). The switch restarts Wi-Fi, so the page shows it before the user starts.
+	Clients int `json:"clients"`
 }
 
 type meshWpadResult struct {
@@ -154,7 +157,7 @@ func meshWpadCheck(nodes []nodePackages) meshWpadResult {
 	for _, n := range nodes {
 		pkg := strings.TrimSpace(n.Wpad)
 		ver := strings.TrimSpace(n.Version)
-		node := meshWpadNode{DeviceID: n.DeviceID, Name: n.Name, Package: pkg}
+		node := meshWpadNode{DeviceID: n.DeviceID, Name: n.Name, Package: pkg, Clients: -1}
 		switch {
 		case !n.Known || pkg == "":
 			node.State = "unknown"
@@ -329,4 +332,21 @@ func swapNames(classified []meshWpadNode, nodes []nodePackages, target string) [
 		}
 	}
 	return names
+}
+
+// fillWpadClients adds the stored connected-client count to each node. Read only; a failed read
+// leaves -1 (unknown).
+func (a *app) fillWpadClients(ctx context.Context, w *meshWpadResult) {
+	for i := range w.Nodes {
+		var n int
+		if err := a.db.QueryRow(ctx, `SELECT COUNT(*) FROM wifi_client_state WHERE device_id=$1 AND connected`, w.Nodes[i].DeviceID).Scan(&n); err == nil {
+			w.Nodes[i].Clients = n
+		}
+	}
+}
+
+func (a *app) wpadWithClients(ctx context.Context, nodes []nodePackages) meshWpadResult {
+	w := meshWpadCheck(nodes)
+	a.fillWpadClients(ctx, &w)
+	return w
 }

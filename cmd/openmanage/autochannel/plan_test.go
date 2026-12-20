@@ -227,3 +227,14 @@ func TestQuietHoursAndClock(t *testing.T) {
 		}
 	}
 }
+
+func TestUsableSkipsRepeatRadar(t *testing.T) {
+	r := Radio{Band: "5g", WidthMHz: 80, Allowed: map[int]Channel{52: {DFS: true}, 56: {DFS: true}, 60: {DFS: true}, 64: {DFS: true}}}
+	if _, ok := Usable(r, 52, Settings{AllowDFS: true}); !ok {
+		t.Fatal("DFS allowed, no radar history: usable")
+	}
+	r.RadarRepeat = map[int]bool{60: true}
+	if _, ok := Usable(r, 52, Settings{AllowDFS: true}); ok {
+		t.Fatal("an 80 MHz block holding a repeat-radar channel must not be usable")
+	}
+}

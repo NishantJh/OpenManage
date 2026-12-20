@@ -2426,6 +2426,8 @@ export type MeshWpadNode = {
   package?: string;
   state: "ok" | "basic_or_mini" | "mixed_build" | "unknown";
   detail: string;
+  /** Wi-Fi devices connected at the last stored poll; -1 or missing when unknown. */
+  clients?: number;
 };
 export type MeshWpad = {
   ready: boolean;
