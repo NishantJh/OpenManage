@@ -98,7 +98,7 @@ func run(out, month, csvPath, geoPath, baseURL, geoURL string, timeout time.Dura
 	var csvBytes []byte
 	source := month
 	if csvPath != "" {
-		csvBytes, err = os.ReadFile(csvPath)
+		csvBytes, err = os.ReadFile(csvPath) // #nosec G304 -- local generator input path chosen by the operator.
 		if err != nil {
 			return fmt.Errorf("read CSV: %w", err)
 		}
@@ -142,7 +142,7 @@ func run(out, month, csvPath, geoPath, baseURL, geoURL string, timeout time.Dura
 
 func readSource(client *http.Client, local, url string) ([]byte, error) {
 	if local != "" {
-		return os.ReadFile(local)
+		return os.ReadFile(local) // #nosec G304 -- local generator input path chosen by the operator.
 	}
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
@@ -423,7 +423,7 @@ func encode(countries []countryMeta, ranges []v4range, source string) ([]byte, e
 
 func writeAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
 	tmp, err := os.CreateTemp(dir, ".geoip-*.tmp")
