@@ -1,4 +1,10 @@
-import type { Role, UsageFlowDevice, UsageFlowTop, UsageFlowsView } from "../types";
+import type {
+  Role,
+  UsageFlowCountry,
+  UsageFlowDevice,
+  UsageFlowTop,
+  UsageFlowsView,
+} from "../types";
 import { timeAgo } from "./ui/time";
 
 export type LiveConnectionsState =
@@ -56,6 +62,41 @@ export function toggleExpandedDevice(expanded: ReadonlySet<string>, key: string)
   if (next.has(key)) next.delete(key);
   else next.add(key);
   return next;
+}
+
+// flowCountries returns the country summary for the map. The server sends it; older
+// servers without the field fall back to grouping the top rows here.
+export function flowCountries(data: UsageFlowsView): UsageFlowCountry[] {
+  if (data.countries && data.countries.length > 0) return data.countries;
+  const byCode = new Map<string, UsageFlowCountry>();
+  for (const dev of data.devices ?? []) {
+    for (const t of dev.top ?? []) {
+      if (!t.country_code) continue;
+      const cur = byCode.get(t.country_code) ?? {
+        code: t.country_code,
+        name: t.country_name ?? t.country_code,
+        lat: t.country_lat ?? 0,
+        lon: t.country_lon ?? 0,
+        connections: 0,
+        up_bytes: 0,
+        down_bytes: 0,
+        devices: [],
+      };
+      cur.connections += Math.max(1, t.count ?? 1);
+      cur.up_bytes += Math.max(0, t.up_bytes);
+      cur.down_bytes += Math.max(0, t.down_bytes);
+      if (dev.name && !cur.devices?.includes(dev.name)) {
+        cur.devices = [...(cur.devices ?? []), dev.name];
+      }
+      byCode.set(t.country_code, cur);
+    }
+  }
+  return [...byCode.values()].sort(
+    (a, b) =>
+      b.connections - a.connections ||
+      b.down_bytes + b.up_bytes - (a.down_bytes + a.up_bytes) ||
+      a.name.localeCompare(b.name),
+  );
 }
 
 export async function fetchLiveFlows(

@@ -17,6 +17,11 @@ var (
 	// Dark-gated routes are omitted from registerRoutes until their gate flips to true.
 	darkGatedRoutes = map[string]bool{
 		"/api/usage/flows":                               !liveFlowsUnlocked,
+		"/api/geo/countries":                             !geoBlockUnlocked,
+		"/api/geo/blocks":                                !geoBlockUnlocked,
+		"/api/geo/blocks/preview":                        !geoBlockUnlocked,
+		"/api/geo/blocks/apply":                          !geoBlockUnlocked,
+		"/api/geo/blocks/reapply":                        !geoBlockUnlocked,
 		"/api/router/check":                              !apOnlyUnlocked,
 		"/api/network/vlan2/mdns/preview":                !vlan2Unlocked,
 		"/api/network/vlan2/ap-guest/preview":            !vlan2Unlocked,

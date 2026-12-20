@@ -30,3 +30,21 @@ Each destination shows a name above its address when one is known. The name come
 ## Device totals
 
 Open a device to see its traffic for the last 24 hours, all connections together. It needs per-device usage (nlbwmon on the router, see [Usage](usage.md)); without it only the open connections are shown. The number next to the device name counts open connections only.
+
+## Destination map
+
+The **Where connections go** map shows the countries of the top destinations in the current live view. It is built from the same live read as the device list, so nothing is stored and the map does not poll. IPv4 destinations are placed with the offline DB-IP Lite Country database; IPv6, private and unknown addresses are left off. The map and the country list show the required attribution: **IP Geolocation by DB-IP**, linked to [db-ip.com](https://db-ip.com).
+
+## Country blocking
+
+Country blocking is network-wide on the main router. OpenManage keeps the country list; the router gets runtime nftables rules and stores no country sets on flash. The feature is behind a compile-time gate until the lab proof passes, so the card says it is still being tested.
+
+1. In the **Country blocking** section of the Live connections card, choose a country and press **Preview block**.
+2. Read the warnings. Blocking a country can break apps and websites whose CDN, VPN or shared-hosting IP addresses are in that country, even when the app itself is not from there. Existing connections stop, the router itself is not blocked, IPv6 is not blocked, and the rules are lost on reboot.
+3. Tick the acknowledgement and press **Block**. OpenManage applies the rules, reads them back, and saves the country in its own list.
+4. To allow the country again, press **Unblock** on its row.
+5. After a router reboot, press **Re-apply to router** to send the saved list again.
+
+Large countries can have many IPv4 ranges. The preview shows the range count and rule size, and warns when a set is large enough that a small router may take longer or run low on memory. If flow offloading is on, established connections may bypass the block until they close.
+
+Design notes: ../dev/design/geo-block.md

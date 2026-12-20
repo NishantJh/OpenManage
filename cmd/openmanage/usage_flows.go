@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -200,6 +201,25 @@ type usageFlowTop struct {
 	Down      int64  `json:"down_bytes"`
 	Offloaded bool   `json:"offloaded"`
 	Count     int    `json:"count,omitempty"`
+	// Country fields come from the embedded DB-IP IPv4 database. Empty for IPv6,
+	// private and unknown addresses.
+	CountryCode string  `json:"country_code,omitempty"`
+	CountryName string  `json:"country_name,omitempty"`
+	CountryLat  float64 `json:"country_lat,omitempty"`
+	CountryLon  float64 `json:"country_lon,omitempty"`
+}
+
+// usageFlowCountry is the live view grouped by destination country. It is computed from
+// the top rows shown, never stored.
+type usageFlowCountry struct {
+	Code        string   `json:"code"`
+	Name        string   `json:"name"`
+	Lat         float64  `json:"lat"`
+	Lon         float64  `json:"lon"`
+	Connections int      `json:"connections"`
+	Up          int64    `json:"up_bytes"`
+	Down        int64    `json:"down_bytes"`
+	Devices     []string `json:"devices,omitempty"`
 }
 
 type usageFlowDevice struct {
@@ -211,18 +231,20 @@ type usageFlowDevice struct {
 	// TotalUp and TotalDown are the device's full usage over the last TotalHours, from the
 	// stored per-device totals (nlbwmon). Nil when none are stored for it, so the page never
 	// shows a zero for "unknown".
-	TotalUp    *int64         `json:"total_up_bytes,omitempty"`
-	TotalDown  *int64         `json:"total_down_bytes,omitempty"`
-	TotalHours int            `json:"total_hours,omitempty"`
-	Top        []usageFlowTop `json:"top"`
+	TotalUp    *int64             `json:"total_up_bytes,omitempty"`
+	TotalDown  *int64             `json:"total_down_bytes,omitempty"`
+	TotalHours int                `json:"total_hours,omitempty"`
+	Top        []usageFlowTop     `json:"top"`
+	Countries  []usageFlowCountry `json:"countries,omitempty"`
 }
 
 type usageFlowsView struct {
-	Available        bool              `json:"available"`
-	Accounting       bool              `json:"accounting"`
-	TotalConnections int               `json:"total_connections"`
-	ReadAt           time.Time         `json:"read_at"`
-	Devices          []usageFlowDevice `json:"devices"`
+	Available        bool               `json:"available"`
+	Accounting       bool               `json:"accounting"`
+	TotalConnections int                `json:"total_connections"`
+	ReadAt           time.Time          `json:"read_at"`
+	Devices          []usageFlowDevice  `json:"devices"`
+	Countries        []usageFlowCountry `json:"countries"`
 	// RouterID is the device that was read; DNSLog says whether its DNS query logging is on, which
 	// website names need. The page links to the setting when it is off.
 	RouterID         string `json:"router_id,omitempty"`
@@ -296,11 +318,15 @@ func (a *app) buildUsageFlows(ctx context.Context, rows []usageFlowRow, total in
 		} else {
 			entry := &usageFlowTop{Dst: row.Dst, Port: row.DPort, Proto: row.Proto,
 				DstName: ipName[row.Dst], Service: usageFlowServiceName(row.DPort), Up: row.Up, Down: row.Down, Offloaded: row.Offloaded, Count: 1}
+			if info, ok := geoLookup(row.Dst); ok {
+				entry.CountryCode, entry.CountryName = info.Code, info.Name
+				entry.CountryLat, entry.CountryLon = info.Lat, info.Lon
+			}
 			topByIP[row.Src][tk] = entry
 		}
 	}
 	out := usageFlowsView{Available: true, Accounting: accounting, TotalConnections: total,
-		ReadAt: readAt, Devices: make([]usageFlowDevice, 0, len(byIP))}
+		ReadAt: readAt, Devices: make([]usageFlowDevice, 0, len(byIP)), Countries: []usageFlowCountry{}}
 	if a.db != nil {
 		var trackingOn bool
 		if err := a.db.QueryRow(ctx, `SELECT client_tracking_enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&trackingOn); err == nil {
@@ -327,6 +353,7 @@ func (a *app) buildUsageFlows(ctx context.Context, rows []usageFlowRow, total in
 		if len(d.Top) > usageFlowsTopRows {
 			d.Top = d.Top[:usageFlowsTopRows]
 		}
+		d.Countries = aggregateFlowCountries(d.Top, d.Name)
 		out.Devices = append(out.Devices, *d)
 	}
 	a.nameDestinations(ctx, out.Devices, dns)
@@ -341,7 +368,80 @@ func (a *app) buildUsageFlows(ctx context.Context, rows []usageFlowRow, total in
 	if len(out.Devices) > usageFlowsMaxDevice {
 		out.Devices = out.Devices[:usageFlowsMaxDevice]
 	}
+	out.Countries = aggregateViewCountries(out.Devices)
 	return out
+}
+
+// aggregateFlowCountries groups one device's top rows by destination country.
+func aggregateFlowCountries(rows []usageFlowTop, deviceName string) []usageFlowCountry {
+	byCode := map[string]*usageFlowCountry{}
+	for _, t := range rows {
+		if t.CountryCode == "" {
+			continue
+		}
+		c := byCode[t.CountryCode]
+		if c == nil {
+			c = &usageFlowCountry{Code: t.CountryCode, Name: t.CountryName, Lat: t.CountryLat, Lon: t.CountryLon}
+			byCode[t.CountryCode] = c
+		}
+		count := t.Count
+		if count < 1 {
+			count = 1
+		}
+		c.Connections += count
+		c.Up += t.Up
+		c.Down += t.Down
+		if deviceName != "" && !slices.Contains(c.Devices, deviceName) {
+			c.Devices = append(c.Devices, deviceName)
+		}
+	}
+	out := make([]usageFlowCountry, 0, len(byCode))
+	for _, c := range byCode {
+		out = append(out, *c)
+	}
+	sortFlowCountries(out)
+	return out
+}
+
+// aggregateViewCountries merges the per-device country lists for the map.
+func aggregateViewCountries(devices []usageFlowDevice) []usageFlowCountry {
+	byCode := map[string]*usageFlowCountry{}
+	for _, d := range devices {
+		for _, c := range d.Countries {
+			cur := byCode[c.Code]
+			if cur == nil {
+				cur = &usageFlowCountry{Code: c.Code, Name: c.Name, Lat: c.Lat, Lon: c.Lon}
+				byCode[c.Code] = cur
+			}
+			cur.Connections += c.Connections
+			cur.Up += c.Up
+			cur.Down += c.Down
+			for _, name := range c.Devices {
+				if name != "" && !slices.Contains(cur.Devices, name) {
+					cur.Devices = append(cur.Devices, name)
+				}
+			}
+		}
+	}
+	out := make([]usageFlowCountry, 0, len(byCode))
+	for _, c := range byCode {
+		out = append(out, *c)
+	}
+	sortFlowCountries(out)
+	return out
+}
+
+func sortFlowCountries(out []usageFlowCountry) {
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Connections != out[j].Connections {
+			return out[i].Connections > out[j].Connections
+		}
+		ti, tj := out[i].Up+out[i].Down, out[j].Up+out[j].Down
+		if ti != tj {
+			return ti > tj
+		}
+		return out[i].Name < out[j].Name
+	})
 }
 
 // readUsageFlows reads the WAN router once. Tests replace it through app.usageFlowsRead.
@@ -374,7 +474,7 @@ func (a *app) getUsageFlows(w http.ResponseWriter, r *http.Request) {
 	err := a.db.QueryRow(r.Context(), `SELECT device_id::text FROM usage_counters WHERE is_wan ORDER BY read_at DESC LIMIT 1`).Scan(&deviceID)
 	if err != nil {
 		// No router with an Internet port has been read yet.
-		writeJSON(w, http.StatusOK, usageFlowsView{Available: false, Devices: []usageFlowDevice{}})
+		writeJSON(w, http.StatusOK, usageFlowsView{Available: false, Devices: []usageFlowDevice{}, Countries: []usageFlowCountry{}})
 		return
 	}
 	now := time.Now().UTC()
@@ -389,7 +489,7 @@ func (a *app) getUsageFlows(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	available, accounting, total, rows := parseConnectionTable(output)
-	view := usageFlowsView{Available: available, Accounting: accounting, Devices: []usageFlowDevice{}}
+	view := usageFlowsView{Available: available, Accounting: accounting, Devices: []usageFlowDevice{}, Countries: []usageFlowCountry{}}
 	if available {
 		view = a.buildUsageFlows(r.Context(), rows, total, accounting, now, parseDNSNames(output))
 		view.RouterID, view.DNSLog = deviceID, parseDNSLogOn(output)

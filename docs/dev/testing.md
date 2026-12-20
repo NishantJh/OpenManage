@@ -73,6 +73,7 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 | L15 | 24.10 leftovers, chat delivery | Not run |
 | L16 | AP-to-AP speed test (iperf3, wired and Wi-Fi) | Pass (2026-12-03). Cabled-pair link word retest open |
 | L17 | Map AP-to-AP readings | Pass (2026-12-02) |
+| L18 | Country blocking: preview warnings, apply, read-back, unblock, rollback on failure, reboot then re-apply; large-set memory and apply time | Not run: needs lab router |
 
 ## 4 Not-run list
 

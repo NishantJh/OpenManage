@@ -751,6 +751,20 @@
       "scan": {}
     }
   },
+  "POST /api/geo/blocks/apply": {
+    "fields": {
+      "acknowledge": {},
+      "block": {},
+      "country_code": {}
+    }
+  },
+  "POST /api/geo/blocks/preview": {
+    "fields": {
+      "acknowledge": {},
+      "block": {},
+      "country_code": {}
+    }
+  },
   "POST /api/guest-network/preview": {
     "fields": {
       "include_aps": {

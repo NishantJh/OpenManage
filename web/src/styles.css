@@ -7118,6 +7118,286 @@ td:nth-child(4) {
   }
 }
 
+/* Live connections map and country blocking. */
+.conn-map {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.conn-map-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.conn-map-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text);
+}
+.conn-map-note {
+  margin: 4px 0 0;
+  font-size: var(--fs-label);
+}
+.conn-map-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(220px, 1fr);
+  gap: 12px;
+  align-items: start;
+  min-width: 0;
+}
+.conn-map-canvas {
+  min-width: 0;
+}
+.conn-map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  border-radius: 8px;
+}
+.conn-map-bg {
+  fill: var(--surface-3);
+}
+.conn-map-dots circle {
+  fill: color-mix(in srgb, var(--muted) 42%, transparent);
+}
+.conn-map-marker-ring {
+  fill: color-mix(in srgb, var(--cyan) 18%, transparent);
+  stroke: color-mix(in srgb, var(--cyan) 55%, transparent);
+  stroke-width: 0.6;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: conn-map-pulse 2.8s ease-out infinite;
+}
+.conn-map-marker-dot {
+  fill: var(--cyan);
+  stroke: var(--surface-2);
+  stroke-width: 0.6;
+}
+.conn-map-marker.is-selected .conn-map-marker-dot {
+  fill: var(--accent, var(--indigo));
+}
+.conn-map-marker.is-blocked .conn-map-marker-dot {
+  fill: var(--warn);
+}
+.conn-map-marker.is-blocked .conn-map-marker-ring {
+  fill: color-mix(in srgb, var(--warn) 18%, transparent);
+  stroke: color-mix(in srgb, var(--warn) 55%, transparent);
+}
+@keyframes conn-map-pulse {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.85);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .conn-map-marker-ring {
+    animation: none;
+  }
+}
+.conn-map-list {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  max-height: 260px;
+  overflow: auto;
+}
+.conn-map-row,
+.ui-btn.conn-map-row {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  min-height: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  white-space: normal;
+}
+.ui-btn.conn-map-row:hover {
+  background: var(--surface-3);
+}
+.conn-map-row.is-selected {
+  border-color: var(--accent, var(--indigo));
+  background: color-mix(in srgb, var(--accent, var(--indigo)) 8%, var(--surface));
+}
+.conn-map-row-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.conn-map-row-name b {
+  overflow-wrap: anywhere;
+}
+.conn-map-row-name code {
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
+.conn-map-row-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: var(--fs-label);
+  color: var(--text-2);
+}
+.conn-map-row-devices {
+  font-size: var(--fs-label);
+  overflow-wrap: anywhere;
+}
+.conn-map-empty {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+.conn-map-attribution,
+.geo-block-attribution {
+  margin: 0;
+  font-size: var(--fs-label);
+}
+.conn-map-attribution a,
+.geo-block-attribution a {
+  color: inherit;
+  text-decoration: underline;
+}
+.geo-block-panel {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.geo-block-panel.is-locked {
+  background: var(--surface);
+}
+.geo-block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.geo-block-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text);
+}
+.geo-block-note {
+  margin: 4px 0 0;
+  font-size: var(--fs-label);
+}
+.geo-block-empty {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+.geo-block-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.geo-block-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+}
+.geo-block-row-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.geo-block-row-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.geo-block-row-name code {
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
+.geo-block-row-meta {
+  font-size: var(--fs-label);
+}
+.geo-block-row-error {
+  font-size: var(--fs-label);
+  color: var(--warn-ink);
+  overflow-wrap: anywhere;
+}
+.geo-block-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.geo-block-add .ui-field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.geo-block-dialog {
+  max-width: 560px;
+}
+.geo-block-preview {
+  gap: 10px;
+}
+.geo-block-summary {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+.geo-block-warnings {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: var(--fs-small);
+}
+.geo-block-ack .ui-check b {
+  font-weight: 500;
+}
+@media (max-width: 760px) {
+  .conn-map-body {
+    grid-template-columns: 1fr;
+  }
+  .conn-map-list {
+    max-height: none;
+  }
+}
+
 /* MJ3: Mesh groups card (Wi-Fi > Networks) and Home pending setup list. */
 .mesh-groups-list {
   display: grid;

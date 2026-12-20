@@ -704,5 +704,6 @@ func (a *app) getFeatureGates(w http.ResponseWriter, r *http.Request) {
 		"ap_only":          apOnlyUnlocked,
 		"guest_bot_create": guestBotCreateUnlocked,
 		"led_status":       ledStatusUnlocked,
+		"geo_block":        geoBlockUnlocked,
 	})
 }
