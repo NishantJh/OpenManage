@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Lock, RefreshCw, ShieldBan } from "lucide-react";
 import { apiJSON } from "../api";
+import { useFeatureGates } from "../featureGates";
 import type {
   GeoBlockEntry,
   GeoBlockResult,
@@ -13,17 +14,14 @@ import { timeAgo } from "./ui/time";
 import CountryBlockDialog from "./CountryBlockDialog";
 import { blockedCountryCodes } from "./geoBlock";
 
-export type CountryBlockPanelProps = {
-  unlocked: boolean;
-  onBlocksChange?: (codes: string[]) => void;
-};
-
 type BlockDialogState = { code: string; name: string; block: boolean };
 
 // Network-wide country blocking controls. The country list and the active blocks live in
 // OpenManage; the router only gets runtime nftables rules. The panel is hidden behind the
 // geo_block feature gate until the lab proof passes.
-export default function CountryBlockPanel({ unlocked, onBlocksChange }: CountryBlockPanelProps) {
+export default function CountryBlockPanel() {
+  const gates = useFeatureGates();
+  const unlocked = gates?.geo_block === true;
   const [blocksView, setBlocksView] = useState<GeoBlocksView | null>(null);
   const [countries, setCountries] = useState<GeoCountry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -36,7 +34,6 @@ export default function CountryBlockPanel({ unlocked, onBlocksChange }: CountryB
   function applyView(view: GeoBlocksView) {
     setBlocksView(view);
     const codes = blockedCountryCodes(view.blocks);
-    onBlocksChange?.(codes);
     setSelectedCode((cur) => (codes.includes(cur) ? "" : cur));
   }
 

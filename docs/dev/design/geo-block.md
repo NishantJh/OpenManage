@@ -4,8 +4,8 @@ Live destination map and network-wide country blocking. User page: [../../featur
 
 ## Rules
 
-- The map is live only, admin only, and stores nothing. It uses the same `/api/usage/flows` read as the live connections list.
-- Country blocking is network-wide on the main router. There is no per-device UI in this version.
+- The map is live only, admin only, and stores nothing. It uses the same `/api/usage/flows` read as the live connections list. It is the **Live connections** tab under **Map**.
+- Country blocking is network-wide on the main router. It is the **Country blocking** section below the map on the same **Map > Live connections** tab. There is no per-device UI in this version.
 - OpenManage keeps the country list in `geo_blocks`. The router gets runtime nftables rules only; no country sets are stored in UCI or on flash.
 - Preview, then apply, then read-back. The current chain is read before the write and restored when the write or read-back fails.
 - The preview warns about CDN, VPN and shared-hosting breakage, existing connections stopping, the router itself not being blocked, IPv4-only coverage, runtime-only persistence, flow offloading, and large sets.

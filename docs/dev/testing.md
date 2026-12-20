@@ -60,7 +60,7 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 | L2c | DFS, country IN | Pass (2026-12-05) with the G4-lite regulatory fix |
 | L3 | Round-12 apply, undo and reads | Pass (2026-11-29), with bugs. Leftovers open |
 | L4 | Restore after key rotation; connection probe | Fail (2026-11-29). Repeat pending |
-| L5 | Live connections: operator refused, flat CPU | Pass (2026-12-03) |
+| L5 | Live connections (Map tab): operator refused, flat CPU | Pass (2026-12-03) |
 | L6 | VLAN phase 2: mDNS reflector and guest zone | Pass on a cabled AP (2026-12-06). Not run: guest zone on a Wi-Fi-linked AP; V8 switch planner (no device) |
 | L7 | Guest bot with a real chat token (E4) | Pass |
 | L8 | AP-only mode with a fresh unenrolled device | UI retest on the lab AP and router passed (gate opened). Fresh-device run not done: no spare device |
@@ -73,7 +73,7 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 | L15 | 24.10 leftovers, chat delivery | Not run |
 | L16 | AP-to-AP speed test (iperf3, wired and Wi-Fi) | Pass (2026-12-03). Cabled-pair link word retest open |
 | L17 | Map AP-to-AP readings | Pass (2026-12-02) |
-| L18 | Country blocking: preview warnings, apply, read-back, unblock, rollback on failure, reboot then re-apply; large-set memory and apply time | Not run: needs lab router |
+| L18 | Country blocking (Map > Live connections tab): preview warnings, apply, read-back, unblock, rollback on failure, reboot then re-apply; large-set memory and apply time | Not run: needs lab router |
 
 ## 4 Not-run list
 

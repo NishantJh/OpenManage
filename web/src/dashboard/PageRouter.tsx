@@ -358,6 +358,7 @@ export default function PageRouter({
             role={role}
             simple={simple}
             onChanged={onChanged}
+            onAddRouter={onAddRouter}
             fallback={<p className="muted">Loading…</p>}
           />
         )}

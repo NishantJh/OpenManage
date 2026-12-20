@@ -104,13 +104,12 @@ describe("LiveConnectionsCard", () => {
     expect(html).toContain("Nothing is stored.");
   });
 
-  it("renders the destination map and the locked country blocking note", () => {
+  it("renders the destination map and DB-IP attribution", () => {
     const html = renderCard("admin", true, { phase: "ready", data: sampleNormalView });
     expect(html).toContain("Where connections go");
     expect(html).toContain("IP Geolocation by");
     expect(html).toContain("https://db-ip.com");
-    expect(html).toContain("Country blocking");
-    expect(html).toContain("still being tested on real hardware");
+    expect(html).not.toContain("Country blocking");
   });
 
   it("groups top rows by country when the server does not send a country summary", () => {

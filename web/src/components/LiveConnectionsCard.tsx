@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Activity, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
-import { useFeatureGates } from "../featureGates";
 import { navigate } from "../nav";
 import { readDevicesNow } from "../stateRefresh";
 import type { Device, Role, UsageFlowsView } from "../types";
 import ConnectionMap from "./ConnectionMap";
-import CountryBlockPanel from "./CountryBlockPanel";
 import { bytesText } from "./ui/format";
 import {
   Button,
@@ -62,9 +60,7 @@ function LiveConnectionsCardInner({
 }: LiveConnectionsCardProps) {
   const [state, setState] = useState<LiveConnectionsState>(initialState ?? { phase: "idle" });
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(initialExpanded));
-  const [blockedCodes, setBlockedCodes] = useState<string[]>([]);
   const [selectedCountry, setSelectedCountry] = useState<string | undefined>(undefined);
-  const gates = useFeatureGates();
   const mountedRef = useRef(true);
   const requestRef = useRef(0);
 
@@ -169,9 +165,6 @@ function LiveConnectionsCardInner({
           onRead={() => void readRouter()}
           hasRouter={hasRouter}
           onAddRouter={onAddRouter}
-          geoBlockUnlocked={gates?.geo_block === true}
-          blockedCodes={blockedCodes}
-          onBlocksChange={setBlockedCodes}
           selectedCountry={selectedCountry}
           onSelectCountry={setSelectedCountry}
         />
@@ -187,9 +180,6 @@ function LiveConnectionsBody({
   onRead,
   hasRouter,
   onAddRouter,
-  geoBlockUnlocked,
-  blockedCodes,
-  onBlocksChange,
   selectedCountry,
   onSelectCountry,
 }: {
@@ -199,9 +189,6 @@ function LiveConnectionsBody({
   onRead: () => void;
   hasRouter: boolean;
   onAddRouter?: () => void;
-  geoBlockUnlocked: boolean;
-  blockedCodes: string[];
-  onBlocksChange: (codes: string[]) => void;
   selectedCountry?: string;
   onSelectCountry: (code: string) => void;
 }) {
@@ -239,7 +226,6 @@ function LiveConnectionsBody({
           tone="cyan"
           title="No active device connections right now."
         />
-        <CountryBlockPanel unlocked={geoBlockUnlocked} onBlocksChange={onBlocksChange} />
       </div>
     );
   }
@@ -320,12 +306,9 @@ function LiveConnectionsBody({
       <ConnectionMap
         countries={flowCountries(data)}
         accounting={data.accounting}
-        blocked={blockedCodes}
         selected={selectedCountry}
         onSelect={onSelectCountry}
       />
-
-      <CountryBlockPanel unlocked={geoBlockUnlocked} onBlocksChange={onBlocksChange} />
 
       <div className="live-flows-list">
         {devices.map((dev, idx) => {

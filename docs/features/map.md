@@ -4,10 +4,12 @@ Draw your home's rooms, walls and doors, place your access points, and see an es
 
 ## Where to find it
 
-- **Map** in the sidebar. The toolbar has **Select**, **Draw room**, **L-shaped room**, **Door**, **Wall**, **Add access point**, the plan picture, **Undo**, **Redo** and **Units**. Changes save by themselves; **Done** stays in place while the save status changes.
+- **Map** in the sidebar. The page has three tabs: **Floor plan**, **Network picture**, and **Live connections**.
+- **Floor plan** is the home map. The toolbar has **Select**, **Draw room**, **L-shaped room**, **Door**, **Wall**, **Add access point**, the plan picture, **Undo**, **Redo** and **Units**. Changes save by themselves; **Done** stays in place while the save status changes.
 - The side panel has two tabs: **Room** and **Walls**.
 - In Expert mode, the **Walls** tab adds the fit to your building, the floor type, and **Read AP signals**.
 - **Show reach from other floors** is a map option for multi-floor homes.
+- **Live connections** shows the live destination map, the open connections per device, and the **Country blocking** section below the map. See [Live connections](live-connections.md).
 
 ## How to use it
 

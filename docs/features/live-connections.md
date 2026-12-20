@@ -4,11 +4,12 @@ See the connections open on the main router right now, grouped by home device. N
 
 ## Where to find it
 
-- **Usage** in the sidebar, then the **Live connections** card. Press **Show now**.
+- **Map** in the sidebar, then the **Live connections** tab. Press **Show now**.
+- Country blocking is the **Country blocking** section below the map on the same tab.
 
 ## How to use it
 
-1. Open **Usage** and find the **Live connections** card.
+1. Open **Map** and choose the **Live connections** tab.
 2. Press **Show now**. The router is read once, on demand.
 3. For connection sizes in bytes, install `nlbwmon` on the main router. Without it, only connection counts show.
 
@@ -37,9 +38,9 @@ The **Where connections go** map shows the countries of the top destinations in 
 
 ## Country blocking
 
-Country blocking is network-wide on the main router. OpenManage keeps the country list; the router gets runtime nftables rules and stores no country sets on flash. The feature is behind a compile-time gate until the lab proof passes, so the card says it is still being tested.
+Country blocking is network-wide on the main router. OpenManage keeps the country list; the router gets runtime nftables rules and stores no country sets on flash. The feature is behind a compile-time gate until the lab proof passes, so the section says it is still being tested.
 
-1. In the **Country blocking** section of the Live connections card, choose a country and press **Preview block**.
+1. Open **Map**, choose the **Live connections** tab, and find the **Country blocking** section below the map. Choose a country and press **Preview block**.
 2. Read the warnings. Blocking a country can break apps and websites whose CDN, VPN or shared-hosting IP addresses are in that country, even when the app itself is not from there. Existing connections stop, the router itself is not blocked, IPv6 is not blocked, and the rules are lost on reboot.
 3. Tick the acknowledgement and press **Block**. OpenManage applies the rules, reads them back, and saves the country in its own list.
 4. To allow the country again, press **Unblock** on its row.

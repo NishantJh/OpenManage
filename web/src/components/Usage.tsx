@@ -21,7 +21,6 @@ import { physicalPorts } from "./PortTiles";
 import PortGrid from "./ports/PortGrid";
 import { usageOffloadNote } from "./fasterRoutingHelpers";
 import { usageEmptyTitle } from "./usageEmpty";
-import LiveConnectionsCard from "./LiveConnectionsCard";
 import DeviceDetailDrawer from "./clients/DeviceDetailDrawer";
 import { bytesText } from "./ui/format";
 import {
@@ -593,13 +592,6 @@ export default function Usage({
             ) : undefined
           }
         />
-        <LiveConnectionsCard
-          role={role}
-          enabled={usage.live_connections_enabled}
-          className="usage-section"
-          devices={devices}
-          onAddRouter={onAddRouter}
-        />
       </div>
     );
   }
@@ -646,13 +638,6 @@ export default function Usage({
           </div>
         )}
       </Card>
-      <LiveConnectionsCard
-        role={role}
-        enabled={usage?.live_connections_enabled}
-        className="usage-section"
-        devices={devices}
-        onAddRouter={onAddRouter}
-      />
       <Card
         icon={<Globe size={16} />}
         tone="cyan"

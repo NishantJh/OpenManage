@@ -15,7 +15,7 @@ Start with the [README](../README.md).
 | [Addresses](features/addresses.md) | Conflicts, reservations, DHCP cleanup |
 | [Firmware](features/firmware.md) | Upgrade plans, staged rollouts |
 | [Wi-Fi](features/wifi.md) | Roaming, channels, Wi-Fi quality |
-| [Map](features/map.md) | Floor plan, walls, doors, reach |
+| [Map](features/map.md) | Floor plan, network picture, live connections map, country blocking |
 | [Connections](features/connections.md) | What is connected to what, path test |
 | [Mesh](features/mesh.md) | Link by Wi-Fi, no-cable mesh |
 | [Smart queue](features/smart-queue.md) | Queue settings |
@@ -26,7 +26,7 @@ Start with the [README](../README.md).
 | [VLANs](features/vlans.md) | VLAN plans and path tests |
 | [IoT VLAN and Home Assistant](features/iot-vlan-home-assistant.md) | IoT network preset |
 | [Usage](features/usage.md) | Usage tracking |
-| [Live connections](features/live-connections.md) | Live traffic per device |
+| [Live connections](features/live-connections.md) | Live traffic per device, destination map, country blocking |
 | [Notifications](features/notifications.md) | Alert destinations and weekly digest |
 | [Account security](features/account-security.md) | Sign-in, two-step login, tokens, roles, audit |
 | [Security (network)](features/security.md) | Port forwarding, firewall, UPnP, VPN, blocked clients |
@@ -47,6 +47,7 @@ These are finished in code and stay off until they pass a lab test through the w
 - Fresh router setup (`routerSetupUnlocked`).
 - VLAN switch planner (`swconfigUnlocked`).
 - Wake on LAN (`wolUnlocked`).
+- Country blocking (`geoBlockUnlocked`).
 
 ## For developers
 

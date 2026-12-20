@@ -43,8 +43,8 @@ Usage collection, per-device totals, WAN totals, live connections and the rules 
 - B2c: "Top devices (Internet)" on Usage. One note when `nlbwmon` is missing.
 - B2d: install `nlbwmon` from OpenManage. Optional, not built. It would be a typed admin operation with a fixed package name, a confirm dialog, audit and owner approval.
 - B3a: `connection_table` read-only operation (8 s, 256 KiB, at most 400 lines, biggest first). Private or link-local sources only, grouped by device, 10 s cache, admin only, audited as `usage.flows.view`, nothing stored. With accounting off it shows counts only.
-- B3b: live connections card (admin only). One "Show now" button, no polling. Caption: "Bytes since each connection opened, not speed." Behind `liveFlowsUnlocked` (open).
-- B3c: destination map in the live connections card. Countries come from the embedded DB-IP Lite IPv4 database; IPv6 and private addresses are left off. Live only, nothing stored. Country blocking is a separate feature: [geo-block.md](geo-block.md).
+- B3b: live connections card under **Map > Live connections** (admin only). One "Show now" button, no polling. Caption: "Bytes since each connection opened, not speed." Behind `liveFlowsUnlocked` (open).
+- B3c: destination map in the live connections card. Countries come from the embedded DB-IP Lite IPv4 database; IPv6 and private addresses are left off. Live only, nothing stored. Country blocking is in the same **Map > Live connections** tab, below the map: [geo-block.md](geo-block.md).
 
 ### Findings
 
