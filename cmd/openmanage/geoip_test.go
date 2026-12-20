@@ -24,6 +24,12 @@ func TestGeoLookup(t *testing.T) {
 			t.Errorf("geoLookup(%q) = %+v, %v; want %q, %v", tc.ip, info, ok, tc.code, tc.ok)
 		}
 	}
+	if info, ok := geoLookup("1.1.1.1"); !ok || info.Name != "Australia" || info.Lat == 0 || info.Lon == 0 {
+		t.Errorf("1.1.1.1 = %+v, want Australia with a centroid", info)
+	}
+	if info, ok := geoLookup("8.8.8.8"); !ok || info.Name != "United States of America" || info.Lat == 0 || info.Lon == 0 {
+		t.Errorf("8.8.8.8 = %+v, want United States of America with a centroid", info)
+	}
 }
 
 func TestGeoDataSourceAndCountries(t *testing.T) {
