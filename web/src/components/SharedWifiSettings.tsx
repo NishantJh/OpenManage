@@ -274,6 +274,8 @@ export default function SharedWifiSettings({
             ...devices.map((d) => ({ value: d.id, label: d.name + " only" })),
           ]}
         />
+      </div>
+      <div className="tools">
         <Button
           variant="primary"
           onClick={() => void save()}

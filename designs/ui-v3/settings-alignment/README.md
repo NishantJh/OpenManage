@@ -1,0 +1,1 @@
+Left = main (before), right = build. Settings > General, Set a shared value card, and Settings > Schedules cards. No mockup exists for these app settings cards, so before | after. Simple and Expert render the same cards; the images use Expert.

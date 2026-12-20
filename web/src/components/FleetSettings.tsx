@@ -451,7 +451,7 @@ export default function FleetSettings({
                 ...devices.map((d) => ({ value: d.id, label: d.name + " only" })),
               ]}
             />
-            <div className="fleet-form-value">{valueInput}</div>
+            {valueInput}
             <Button
               variant="primary"
               onClick={() => void save()}
