@@ -36,6 +36,51 @@ export function wanLines(settings: DeviceSettings | null | undefined): string[] 
   return out;
 }
 
+export type LineOrderEntry = {
+  name: string;
+  rank: number;
+  share: number;
+  role: "Primary" | "Standby" | "Shared";
+};
+
+// lineOrder reads the mwan3 policy members in rank order. A failover policy gives the first
+// line 100% and the rest 0%; a balanced policy splits the share by member weight.
+export function lineOrder(settings: DeviceSettings | null | undefined): LineOrderEntry[] {
+  const members = sections(settings, "mwan3", "member");
+  const policies = sections(settings, "mwan3", "policy");
+  const rules = sections(settings, "mwan3", "rule");
+  const rule =
+    rules.find((r) => r.name === "default_rule_v4") ?? rules.find((r) => opt(r, "use_policy"));
+  const policyName = rule ? opt(rule, "use_policy") : "";
+  const policy =
+    policies.find((p) => p.name === policyName) ??
+    policies.find((p) => p.name.startsWith("om_")) ??
+    policies[0];
+  const memberNames = policy ? words(opt(policy, "use_member")) : [];
+  const ordered = memberNames
+    .map((name, i) => {
+      const m = members.find((x) => x.name === name);
+      const iface = m ? opt(m, "interface") : name;
+      const metric = Number(m ? opt(m, "metric") : "") || i + 1;
+      const weight = Number(m ? opt(m, "weight") : "") || 1;
+      return { name: iface, metric, weight, order: i };
+    })
+    .filter((x) => x.name);
+  const list =
+    ordered.length > 0
+      ? ordered
+      : wanLines(settings).map((name, i) => ({ name, metric: i + 1, weight: 1, order: i }));
+  list.sort((a, b) => a.metric - b.metric || a.order - b.order);
+  const totalWeight = list.reduce((sum, x) => sum + x.weight, 0) || 1;
+  const balanced = list.length > 1 && list.every((x) => x.metric === list[0].metric);
+  return list.map((x, i) => ({
+    name: x.name,
+    rank: i + 1,
+    share: balanced ? Math.round((x.weight / totalWeight) * 100) : i === 0 ? 100 : 0,
+    role: balanced ? "Shared" : i === 0 ? "Primary" : "Standby",
+  }));
+}
+
 export type FreePort = { port: string; bridgeId: string; bridgeName: string; ports: string[] };
 
 // freePorts lists ports of the LAN bridge that could be turned into an internet port. Whether a

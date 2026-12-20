@@ -94,7 +94,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Usage | `/usage` | One page |
 | Wi-Fi & mesh | `/wifi` | Networks, Mesh & extend (`?tab=mesh`), Clients (**Why?** opens the device detail drawer: Signal, Roams, Data, Why & health), Roaming, Channels, Wi-Fi users (RADIUS, administrators) |
 | Guest Wi-Fi | `/guest-wifi` | One page |
-| Internet | `/internet` | Connection (default), Dual WAN (`?tab=dual-wan`: Simple card, Expert lists; asks before installing mwan3), Speed & smart queue (`?tab=sqm`), Dynamic DNS (`?tab=ddns`), IPv6 (`?tab=ipv6`, Expert) |
+| Internet | `/internet` | Connection (default: status summary + details + WAN settings), Dual WAN (`?tab=dual-wan`: active line/health, line order, add form, Expert lists; asks before installing mwan3), Speed & smart queue (`?tab=sqm`: status hero, three steps, Find best settings), Dynamic DNS (`?tab=ddns`: install beside entries), IPv6 (`?tab=ipv6`, Expert: prefix cards + settings table) |
 | Local network | `/local-network` | Addresses (default, inner segmented control), DHCP and DNS (`?tab=dhcp`), VLAN (`?tab=segments`, VLAN plan), Path test (`?tab=path-test`, Expert) |
 | Security | `/security` | Port forwarding (default), Firewall (`?tab=firewall`), UPnP (`?tab=upnp`), VPN (`?tab=vpn`), Blocked clients (`?tab=blocked`) |
 | Updates | `/firmware` | Firmware |
