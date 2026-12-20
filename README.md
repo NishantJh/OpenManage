@@ -18,21 +18,46 @@ OpenManage is a self-hosted control plane for OpenWrt routers and access points.
 
 It is one Go program and one PostgreSQL database. Nothing is installed on your devices. OpenManage talks to them over SSH.
 
-> OpenManage is young software. It has been tested on one home network and a lab. Back up your devices before you change anything.
+## Status
+
+OpenManage is young software. It has been tested on one home network and a lab. Back up your devices before you change anything.
+
+Most features are built and on. Some features are built but stay off until they pass a lab test on real hardware: fresh router setup, the VLAN switch planner, and Wake on LAN. See [plan.md](plan.md) for the full status and [docs/README.md](docs/README.md#built-but-switched-off) for the switched-off list.
 
 ## Key features
 
 Each feature has its own page in [docs/features](docs/features/).
 
+- **Home:** network picture, connected devices, Internet health and speed, and what needs attention.
 - **Devices:** health, maintenance actions, alerts, and an audit log. See [devices](docs/features/devices.md).
-- **Settings:** change one device or many, with preview, backup, and rollback. See [backups and settings](docs/features/backups-and-settings.md).
-- **Firmware:** staged upgrades that test one canary device first. See [firmware](docs/features/firmware.md).
-- **Addresses:** find conflicts, make reservations, and tidy DHCP. See [addresses](docs/features/addresses.md).
-- **Wi-Fi and map:** roaming checks, channel advice from your data, and a floor plan. See [Wi-Fi](docs/features/wifi.md) and [map](docs/features/map.md).
-- **Connections:** what is connected to what. See [connections](docs/features/connections.md).
-- **Guest Wi-Fi and VLANs:** shared guest networks, temporary keys, and VLAN plans. See [guest Wi-Fi](docs/features/guest-wifi.md) and [VLANs](docs/features/vlans.md).
-- **Security:** typed operations, encrypted secrets, roles, and two-step sign-in. See [account security](docs/features/account-security.md).
+- **Wi-Fi & mesh:** roaming checks, channel advice, clients, mesh, and a floor-plan map. See [Wi-Fi](docs/features/wifi.md) and [map](docs/features/map.md).
+- **Local network:** addresses, DHCP and DNS, VLAN plans, and path tests. See [addresses](docs/features/addresses.md), [local network](docs/features/local-network.md), and [VLANs](docs/features/vlans.md).
+- **Internet:** dual WAN, smart queue (SQM), DDNS, and IPv6. See [Internet](docs/features/internet.md), [dual WAN](docs/features/dual-wan.md), and [smart queue](docs/features/smart-queue.md).
+- **Guest Wi-Fi:** shared guest networks, QR codes, and temporary keys. See [guest Wi-Fi](docs/features/guest-wifi.md).
+- **Updates:** staged firmware upgrades that test one canary device first. See [firmware](docs/features/firmware.md).
+- **Backups and settings:** change one device or many, with preview, backup, and rollback. See [backups and settings](docs/features/backups-and-settings.md).
+- **Health & logs:** scheduled checks, Internet health, activity, and diagnostics. See [health](docs/features/health.md).
+- **Usage:** traffic per interface, device, and client. See [usage](docs/features/usage.md).
+- **Security:** typed operations, encrypted secrets, roles, two-step sign-in, firewall, UPnP, VPN, and blocked clients. See [account security](docs/features/account-security.md) and [security](docs/features/security.md).
 - **RADIUS (optional):** WPA2-Enterprise sign-in. Off by default. See [RADIUS](docs/features/radius.md).
+
+## Screenshots
+
+Current UI with demo data. Light and dark, Simple and Expert, phone-friendly.
+
+| Home (dark) | Devices |
+|---|---|
+| ![Home in dark mode](docs/images/home-dark.webp) | ![Devices](docs/images/devices-light.webp) |
+| **Wi-Fi & mesh** | **Map** |
+| ![Wi-Fi & mesh](docs/images/wifi-light.webp) | ![Map](docs/images/map-light.webp) |
+| **Local network (VLAN)** | **Updates** |
+| ![Local network VLAN](docs/images/local-network-light.webp) | ![Updates](docs/images/firmware-light.webp) |
+| **Backups** | **Guest Wi-Fi** |
+| ![Backups](docs/images/backups-light.webp) | ![Guest Wi-Fi](docs/images/guest-wifi-light.webp) |
+| **Health & logs** | **Usage** |
+| ![Health & logs](docs/images/health-light.webp) | ![Usage](docs/images/usage-light.webp) |
+| **Settings** | **Network picture** |
+| ![Settings](docs/images/settings-light.webp) | ![Network picture](docs/images/connections-light.webp) |
 
 ## Safety model
 
