@@ -111,7 +111,7 @@ func (a *app) getClientUsage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := a.db.Query(r.Context(), `SELECT encode(c.client_key,'hex'), COALESCE(NULLIF(c.label,''), c.dhcp_name), c.mac_hint,
-			SUM(u.up_bytes)::bigint, SUM(u.down_bytes)::bigint, MAX(c.mac_ciphertext)
+			SUM(u.up_bytes)::bigint, SUM(u.down_bytes)::bigint, c.mac_ciphertext
 		FROM usage_client_hourly u JOIN wifi_clients c ON c.client_key=u.client_key
 		WHERE NOT c.hidden AND u.hour >= date_trunc('hour', NOW()) - ($1::int - 1) * INTERVAL '1 hour'
 		GROUP BY c.client_key ORDER BY SUM(u.up_bytes+u.down_bytes) DESC LIMIT $2`, hours, usageClientTop)

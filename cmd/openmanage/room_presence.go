@@ -533,7 +533,7 @@ func (a *app) roomStays(ctx context.Context, from, to, now time.Time, client str
 	}
 	crow, err := a.db.Query(ctx, `SELECT encode(st.client_key,'hex'), COALESCE(NULLIF(c.label,''),c.dhcp_name), c.mac_hint,
 			st.room_id, (array_agg(st.room_name ORDER BY st.started_at DESC))[1],
-			(count(*) FILTER (WHERE st.started_at >= $1))::int, COALESCE(sum(`+stayOverlap+`),0)::float8, MAX(c.mac_ciphertext)
+			(count(*) FILTER (WHERE st.started_at >= $1))::int, COALESCE(sum(`+stayOverlap+`),0)::float8, (array_agg(c.mac_ciphertext))[1]
 		FROM wifi_room_stays st JOIN wifi_clients c ON c.client_key=st.client_key
 		WHERE `+stayFilter+` AND ($4 = '' OR st.client_key = decode($4,'hex'))
 		GROUP BY st.client_key, c.label, c.dhcp_name, c.mac_hint, st.room_id`, from, to, now, client)

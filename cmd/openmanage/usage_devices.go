@@ -246,7 +246,7 @@ func (a *app) getDeviceUsage(w http.ResponseWriter, r *http.Request) {
 		out.MatchedPercent = &p
 	}
 	rows, err := a.db.Query(ctx, `SELECT u.client_key, MAX(u.mac_hint), SUM(u.down_bytes)::bigint, SUM(u.up_bytes)::bigint,
-			COALESCE(NULLIF(c.label,''), c.dhcp_name, ''), c.client_key IS NOT NULL, COALESCE(c.hidden, FALSE), MAX(c.mac_ciphertext)
+			COALESCE(NULLIF(c.label,''), c.dhcp_name, ''), c.client_key IS NOT NULL, COALESCE(c.hidden, FALSE), c.mac_ciphertext
 		FROM usage_device_hourly u LEFT JOIN wifi_clients c ON c.client_key=u.client_key
 		WHERE `+window+` GROUP BY u.client_key, c.client_key, c.label, c.dhcp_name, c.hidden
 		ORDER BY SUM(u.down_bytes+u.up_bytes) DESC LIMIT $2`, hours, usageDeviceTop+50)
