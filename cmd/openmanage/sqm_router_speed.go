@@ -104,7 +104,9 @@ streams() { # count url
 }
 # Upload. uclient-fetch posts chunked and buffers the whole body; on some builds
 # (OpenWrt 25.12, libustream-openssl) an HTTPS body over ~64 KB fails. So several ways are
-# tried and the first that really moves 1 MB out of the WAN port (tx_bytes) is used.
+# tried and the first that really moves 1 MB out of the WAN port (tx_bytes) is used. The
+# measurement then uses 4 MB per request for uclient-fetch (it buffers the body) and 8 MB
+# for curl/openssl (they stream the file), so 1 Gbps lines are not limited by request setup.
 CK=""
 cat > "$D/ssl.sh" <<'EOS'
 u=${1#https://}; h=${u%%/*}; p=/${u#*/}
@@ -133,7 +135,7 @@ upstreams() { # count
   k=0; touch "$D/run"
   while [ $k -lt $1 ]; do
     n=$k
-    ( while [ -e "$D/run" ]; do upone "$UURL" "$D/upbig" & echo $! > "$D/p$n"; wait $! || sleep 1; done ) &
+    ( while [ -e "$D/run" ]; do upone "$UURL" "$UPFILE" & echo $! > "$D/p$n"; wait $! || sleep 1; done ) &
     k=$((k+1))
   done
 }
@@ -161,6 +163,7 @@ for i in $ORDER; do
   if [ "$M" != 1 ] && [ -n "$UURL" ] && [ -r "$S/tx_bytes" ]; then
     dd if=/dev/zero of="$D/up" bs=1024 count=1024 2>/dev/null
     dd if=/dev/zero of="$D/upbig" bs=1024 count=4096 2>/dev/null
+    dd if=/dev/zero of="$D/uphuge" bs=1024 count=8192 2>/dev/null
     UM=""; for m in curl uf http ssl; do
       case "$m" in
         curl) command -v curl >/dev/null || continue;;
@@ -171,6 +174,7 @@ for i in $ORDER; do
     done
     if [ -n "$UM" ]; then
       echo up_via=$UM
+      case "$UM" in curl|ssl) UPFILE="$D/uphuge";; *) UPFILE="$D/upbig";; esac
       upstreams 6
       sleep 2
       x0=$(cat "$S/tx_bytes"); u0=$(now)
