@@ -67,7 +67,7 @@ func TestTypeQualityNoFlagWhenAllTypesCling(t *testing.T) {
 func TestTypeQualityCountsRoamsAndBounces(t *testing.T) {
 	t.Parallel()
 	in := advInput(nil)
-	in.ClientTypes = map[string]string{"c1": clientTypePhone}
+	in.ClientTypes = map[string]string{"c1": clientTypeTV}
 	in.Roams = []advisorRoam{
 		{ClientID: "c1", From: "ap1", To: "ap2", At: advBase},
 		{ClientID: "c1", From: "ap2", To: "ap1", At: advBase.Add(5 * 60e9)},
@@ -75,6 +75,12 @@ func TestTypeQualityCountsRoamsAndBounces(t *testing.T) {
 	rep := analyzeAdvisor(in, advBase)
 	if len(rep.Types) != 1 || rep.Types[0].Roams != 2 || rep.Types[0].BackAndForth != 1 || rep.Types[0].Clients != 1 {
 		t.Fatalf("types: %+v", rep.Types)
+	}
+	// Mobile devices still count roams, but not back-and-forth bounces.
+	in.ClientTypes = map[string]string{"c1": clientTypePhone}
+	rep = analyzeAdvisor(in, advBase)
+	if len(rep.Types) != 1 || rep.Types[0].Roams != 2 || rep.Types[0].BackAndForth != 0 {
+		t.Fatalf("phone types: %+v", rep.Types)
 	}
 }
 

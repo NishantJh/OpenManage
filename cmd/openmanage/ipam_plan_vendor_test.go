@@ -12,6 +12,9 @@ func TestSuggestPlanRoleForVendor(t *testing.T) {
 	if got := suggestPlanRoleFor("f0:18:98:11:22:33", "", phoneOrLaptop); got != "phones" {
 		t.Errorf("apple should prefer phones first: %q", got)
 	}
+	if got := suggestPlanRoleFor("00:0d:93:11:22:33", "", phoneOrLaptop); got != "phones" {
+		t.Errorf("apple full OUI should prefer phones first: %q", got)
+	}
 	servers := []planRole{{Name: "servers"}}
 	if got := suggestPlanRoleFor("b8:27:eb:11:22:33", "", servers); got != "servers" {
 		t.Errorf("raspberry pi = %q", got)

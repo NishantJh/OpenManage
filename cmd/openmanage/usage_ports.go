@@ -176,14 +176,16 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 	type known struct {
 		name, hint string
 		hidden     bool
+		ciphertext []byte
 	}
+	key, keyErr := encryptionKey()
 	byKey := map[string]known{}
-	if rows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), COALESCE(NULLIF(label,''), dhcp_name, ''), mac_hint, hidden
+	if rows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), COALESCE(NULLIF(label,''), dhcp_name, ''), mac_hint, hidden, mac_ciphertext
 		FROM wifi_clients WHERE encode(client_key,'hex') = ANY($1::text[])`, ids); err == nil {
 		for rows.Next() {
 			var id string
 			var kn known
-			if rows.Scan(&id, &kn.name, &kn.hint, &kn.hidden) == nil {
+			if rows.Scan(&id, &kn.name, &kn.hint, &kn.hidden, &kn.ciphertext) == nil {
 				byKey[id] = kn
 			}
 		}
@@ -192,7 +194,6 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 		}
 		rows.Close()
 	}
-	key, keyErr := encryptionKey()
 	ips := map[string]string{}
 	if keyErr == nil {
 		for mac, ip := range a.clientIPs.all() {
@@ -254,7 +255,7 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 				}
 			}
 			list[i].Clients = append(list[i].Clients, portClientView{
-				ID: at.ClientID, Name: kn.name, MACHint: kn.hint, Vendor: vendorForClient(kn.name, kn.hint), IP: ips[at.ClientID], Attachment: at.Text,
+				ID: at.ClientID, Name: kn.name, MACHint: kn.hint, Vendor: vendorForClientRow(key, at.ClientID, kn.name, kn.hint, kn.ciphertext), IP: ips[at.ClientID], Attachment: at.Text,
 			})
 		}
 	}
@@ -270,6 +271,8 @@ type wifiUsageClient struct {
 	ID, Name, MACHint   string
 	DeviceID, Interface string
 	Hidden              bool
+	Ciphertext          []byte
+	Vendor              string
 }
 
 // attachWifiClients adds the connected Wi-Fi clients to the radio rows of list. It matches on
@@ -301,7 +304,11 @@ func attachWifiClients(list []usageInterface, clients []wifiUsageClient, labelOf
 			}
 		}
 		for _, i := range target {
-			list[i].Clients = append(list[i].Clients, portClientView{ID: c.ID, Name: c.Name, MACHint: c.MACHint, Vendor: vendorForClient(c.Name, c.MACHint)})
+			vendor := c.Vendor
+			if vendor == "" {
+				vendor = vendorForClient(c.Name, c.MACHint)
+			}
+			list[i].Clients = append(list[i].Clients, portClientView{ID: c.ID, Name: c.Name, MACHint: c.MACHint, Vendor: vendor})
 		}
 	}
 	for i := range list {
@@ -313,7 +320,7 @@ func attachWifiClients(list []usageInterface, clients []wifiUsageClient, labelOf
 // fillWifiClients reads the same canonical client store the Map and device page use, so a radio
 // tile shows the clients actually connected to it instead of always 0.
 func (a *app) fillWifiClients(ctx context.Context, list []usageInterface) {
-	rows, err := a.db.Query(ctx, `SELECT encode(c.client_key,'hex'), COALESCE(NULLIF(c.label,''), c.dhcp_name, ''), c.mac_hint, c.hidden, s.device_id::text, s.interface
+	rows, err := a.db.Query(ctx, `SELECT encode(c.client_key,'hex'), COALESCE(NULLIF(c.label,''), c.dhcp_name, ''), c.mac_hint, c.hidden, s.device_id::text, s.interface, c.mac_ciphertext
 		FROM wifi_client_state s JOIN wifi_clients c ON c.client_key=s.client_key
 		CROSS JOIN monitoring_settings m
 		WHERE s.connected AND s.last_seen > NOW() - (2 * m.client_poll_interval_seconds * INTERVAL '1 second')`)
@@ -321,10 +328,12 @@ func (a *app) fillWifiClients(ctx context.Context, list []usageInterface) {
 		return
 	}
 	defer rows.Close()
+	key, _ := encryptionKey()
 	var clients []wifiUsageClient
 	for rows.Next() {
 		var c wifiUsageClient
-		if rows.Scan(&c.ID, &c.Name, &c.MACHint, &c.Hidden, &c.DeviceID, &c.Interface) == nil {
+		if rows.Scan(&c.ID, &c.Name, &c.MACHint, &c.Hidden, &c.DeviceID, &c.Interface, &c.Ciphertext) == nil {
+			c.Vendor = vendorForClientRow(key, c.ID, c.Name, c.MACHint, c.Ciphertext)
 			clients = append(clients, c)
 		}
 	}

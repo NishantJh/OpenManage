@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"encoding/hex"
+	"testing"
+)
 
 func TestOUIVendor(t *testing.T) {
 	t.Parallel()
@@ -40,11 +43,33 @@ func TestNormalizeVendor(t *testing.T) {
 	}
 }
 
-func TestClientTypeAndVendorUsesFullOUI(t *testing.T) {
+func TestVendorForClientUsesFullOUI(t *testing.T) {
 	t.Parallel()
-	typ, vendor := clientTypeAndVendor("iPhone", "00:0d:93:••:••:••")
-	if typ != clientTypePhone || vendor != "Apple" {
-		t.Fatalf("clientTypeAndVendor = %q, %q; want phone, Apple", typ, vendor)
+	if typ := classifyClientType("iPhone"); typ != clientTypePhone {
+		t.Fatalf("classifyClientType = %q; want phone", typ)
+	}
+	if vendor := vendorForClient("iPhone", "00:0d:93:••:••:••"); vendor != "Apple" {
+		t.Fatalf("vendorForClient = %q; want Apple", vendor)
+	}
+}
+
+func TestVendorForClientRowUsesSealedFullMAC(t *testing.T) {
+	t.Parallel()
+	key := make([]byte, 32)
+	for i := range key {
+		key[i] = byte(i + 1)
+	}
+	k := []byte("client-key-bytes-0000000000000000")
+	id := hex.EncodeToString(k)
+	ct, err := sealSecret(key, []byte("8c:1f:64:af:a0:00"), clientAAD(k))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := vendorForClientRow(key, id, "Unknown", "8c:1f:64:••:••:••", ct); got != "DATA ELECTRONIC DEVICES" {
+		t.Fatalf("vendorForClientRow = %q", got)
+	}
+	if got := vendorForClientRow(nil, id, "Unknown", "8c:1f:64:••:••:••", ct); got != "" {
+		t.Fatalf("fallback = %q", got)
 	}
 }
 

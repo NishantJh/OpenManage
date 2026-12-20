@@ -81,6 +81,20 @@ func vendorForClient(name, macHint string) string {
 	return vendorFromName(name)
 }
 
+// vendorForClientRow resolves the maker from the sealed full MAC when the key is available, so
+// MA-M and MA-S prefixes work too. It falls back to the masked hint. The MAC is only used for
+// the lookup and is never returned or logged.
+func vendorForClientRow(key []byte, id, name, macHint string, ciphertext []byte) string {
+	if len(key) > 0 && len(ciphertext) > 0 {
+		if k, err := hex.DecodeString(id); err == nil && len(k) > 0 {
+			if mac, err := openSecret(key, ciphertext, clientAAD(k)); err == nil {
+				return vendorForClient(name, string(mac))
+			}
+		}
+	}
+	return vendorForClient(name, macHint)
+}
+
 // vendorFromName is a conservative fallback for devices with a private or unknown MAC. It
 // matches whole words or word prefixes, so "iPhone" and "shellyplug-1" match but "engineering"
 // does not match "ring".

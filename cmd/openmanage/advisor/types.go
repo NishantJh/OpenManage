@@ -121,7 +121,9 @@ func TypeQuality(in Input, idx Index) ([]TypeStat, []Suggestion) {
 		rs := byClient[client]
 		sortRoams(rs)
 		st.Roams += len(rs)
-		st.BackAndForth += CountBounces(rs)
+		if !IsMobileType(t) {
+			st.BackAndForth += CountBounces(rs)
+		}
 	}
 	out := []TypeStat{}
 	var sugg []Suggestion

@@ -59,7 +59,7 @@ Admin-set per router under "Let OpenManage tidy addresses", with three tickboxes
 ### Labels, notes and the address plan (I4, I5)
 
 - Notes (I4): label up to 60 characters, note up to 500, keyed by address. Visible to every role that can see addresses, so no secrets. Ignored by conflicts and the free-address hint.
-- Address plan (I5): admin defines role ranges per DHCP host (same subnet, outside the pool, no overlap, at most 12 roles). A live client is tagged with a role by keyed digest of its MAC (at most 500). Proposals: the current address if inside the range, else the first free one. Role suggestion comes from the hostname, then a curated vendor table (about 130 prefixes, no network call). Tags save only on click.
+- Address plan (I5): admin defines role ranges per DHCP host (same subnet, outside the pool, no overlap, at most 12 roles). A live client is tagged with a role by keyed digest of its MAC (at most 500). Proposals: the current address if inside the range, else the first free one. Role suggestion comes from the hostname, then the curated prefix hints, then the full OUI maker name (no network call). Tags save only on click.
 - Device guess and name suggestion: plain-word hints. Read-only users get neither.
 - Guided fix (`ipam_fix.go`): for each multi-MAC, duplicate-reservation or duplicate-name conflict, the server plans options that can succeed. Each option is a normal reservation preview. Nothing is applied in bulk.
 - Check my addresses (P1): `GET /api/ipam/queue` merges conflicts, DHCP cards and pool advice into one ordered list, worst first. Skip (forever) and Later (7 days) are saved per user for admins and operators in `ipam_queue_dismissals`.

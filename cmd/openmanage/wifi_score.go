@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -457,12 +458,18 @@ func (a *app) wifiScore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	types := map[string]string{}
-	if trows, err := a.db.Query(r.Context(), `SELECT encode(client_key,'hex'), COALESCE(NULLIF(label,''),dhcp_name) FROM wifi_clients`); err == nil {
+	trows, err := a.db.Query(r.Context(), `SELECT encode(client_key,'hex'), COALESCE(NULLIF(label,''),dhcp_name) FROM wifi_clients`)
+	if err != nil {
+		log.Printf("wifi score: could not read client types")
+	} else {
 		for trows.Next() {
 			var id, label string
 			if trows.Scan(&id, &label) == nil {
 				types[id] = classifyClientType(label)
 			}
+		}
+		if err := trows.Err(); err != nil {
+			log.Printf("wifi score: could not read client types")
 		}
 		trows.Close()
 	}
