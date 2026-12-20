@@ -125,3 +125,49 @@ func TestRouterSpeedScriptRuns(t *testing.T) {
 		t.Fatalf("bad interface must be refused, got %q", bad)
 	}
 }
+
+// TestRouterSpeedScriptUploadFailure checks that a failed upload probe is reported as not
+// measured, not as a near-zero upload speed. Before the fix, pre() left UM set to the last
+// method it tried, so the script ran the measurement with a method that did not work.
+func TestRouterSpeedScriptUploadFailure(t *testing.T) {
+	if testing.Short() {
+		t.Skip("takes ~20 s")
+	}
+	for _, tool := range []string{"sh", "curl"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skip(tool + " not installed")
+		}
+	}
+	if _, err := os.Stat("/sys/class/net/lo/statistics/rx_bytes"); err != nil {
+		t.Skip("no sysfs counters")
+	}
+	chunk := make([]byte, 1<<20)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for i := 0; i < 20; i++ {
+			if _, err := w.Write(chunk); err != nil {
+				return
+			}
+		}
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	stub := "#!/bin/sh\nu=; p=\nfor a in \"$@\"; do case \"$a\" in --post-file=*) p=${a#--post-file=};; -*|/dev/null) ;; *) u=$a;; esac; done\nif [ -n \"$p\" ]; then exec curl -s -o /dev/null --data-binary @\"$p\" \"$u\"; fi\nexec curl -s -o /dev/null \"$u\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "uclient-fetch"), []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	hosts := []speedTestHost{{Name: "Local", Down: srv.URL + "/down", Ping: srv.URL + "/ping", Up: "https://127.0.0.1:1/up"}}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "sh", "-c", routerSpeedScript(hosts))
+	cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"))
+	cmd.Stdin = bytes.NewBufferString(`{"iface":"lo","metered":false}` + "\n")
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("script failed: %v\n%s", err, out)
+	}
+	o := parseRouterSpeed(string(out))
+	t.Logf("script output:\n%s", out)
+	if o.OK != 1 || o.UpErr != "post" || o.UpVia != "" || o.UpBytes != 0 {
+		t.Fatalf("failed upload must be reported as not measured, got %+v", o)
+	}
+}
