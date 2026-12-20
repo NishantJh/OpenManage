@@ -423,7 +423,7 @@ func encode(countries []countryMeta, ranges []v4range, source string) ([]byte, e
 
 func writeAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil { // nosemgrep: rules.go.lang.correctness.permissions.incorrect-default-permission -- output directory needs owner execute to write the file
 		return err
 	}
 	tmp, err := os.CreateTemp(dir, ".geoip-*.tmp")
