@@ -56,7 +56,8 @@ type ipamSweepAddress struct {
 	MACHint string `json:"mac_hint"`
 	// MAC is the full address. The sweep is admin only, so the admin sees what LuCI shows.
 	MAC string `json:"mac"`
-	// Vendor is the maker from the address prefix; empty for a private (random) address.
+	// Vendor is the maker from the address prefix, or a hint from the known name when the
+	// prefix is private or unknown.
 	Vendor  string `json:"vendor,omitempty"`
 	Private bool   `json:"private,omitempty"`
 	// Name is what OpenManage already knows for this address (reservation, lease, device).
@@ -87,9 +88,7 @@ func filterSweepNeighbours(neigh map[string]string, subnet string, names map[str
 			continue
 		}
 		row := ipamSweepAddress{IP: ip, MACHint: maskMAC(nm), MAC: nm, Private: isPrivateMAC(nm), Name: names[ip]}
-		if !row.Private {
-			row.Vendor = planOUIMaker[nm[:8]]
-		}
+		row.Vendor = vendorForClient(row.Name, nm)
 		out = append(out, row)
 		if len(out) >= ipamSweepMax {
 			break

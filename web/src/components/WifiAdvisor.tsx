@@ -1,5 +1,5 @@
 import { focusAttr } from "../focus";
-import { DataTable, Button, Callout, Disclosure, StatusPill, shortTime } from "./ui";
+import { BrandBadge, DataTable, Button, Callout, Disclosure, StatusPill, shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import { Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
@@ -309,13 +309,21 @@ function Evidence({ s, showSpan }: { s: AdvisorSuggestion; showSpan: boolean }) 
         {(ev?.client_count ?? 0) > 0 ? (
           <>
             Phones and other devices affected: {ev?.client_count}
-            {clients.length > 0 &&
-              " (" +
-                clients
-                  .map((c) => (c.label ? c.label + " " : "") + (c.mac ?? c.mac_hint))
-                  .join(", ") +
-                ((ev?.client_count ?? 0) > clients.length ? ", …" : "") +
-                ")"}
+            {clients.length > 0 && (
+              <>
+                {" ("}
+                {clients.map((c, i) => (
+                  <span key={c.id}>
+                    {i > 0 && ", "}
+                    {c.label ? c.label + " " : ""}
+                    <BrandBadge vendor={c.vendor} size={14} />
+                    {c.mac ?? c.mac_hint}
+                  </span>
+                ))}
+                {(ev?.client_count ?? 0) > clients.length ? ", …" : ""}
+                {")"}
+              </>
+            )}
             . Access points: {(s.devices ?? []).join(", ")}.
           </>
         ) : (

@@ -413,7 +413,12 @@ export default function Usage({
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false);
   const [portSort, setPortSort] = useState<SortState<PortKey>>({ key: "total", dir: "desc" });
-  const [detailClient, setDetailClient] = useState<{ id: string; label: string } | null>(null);
+  const [detailClient, setDetailClient] = useState<{
+    id: string;
+    label: string;
+    type?: string;
+    vendor?: string;
+  } | null>(null);
   const [clientSort, setClientSort] = useState<SortState<ClientKey>>({ key: "total", dir: "desc" });
   const [devSort, setDevSort] = useState<SortState<ClientKey | "kind">>({
     key: "total",
@@ -836,7 +841,12 @@ export default function Usage({
                             linkTone="inherit"
                             className="ui-btn-link-nowrap"
                             onClick={() =>
-                              setDetailClient({ id: c.id, label: c.name || "Unnamed device" })
+                              setDetailClient({
+                                id: c.id,
+                                label: c.name || "Unnamed device",
+                                type: c.type,
+                                vendor: c.vendor,
+                              })
                             }
                             title={"Open details for " + (c.name || "Unnamed device")}
                           >
@@ -940,6 +950,8 @@ export default function Usage({
         <DeviceDetailDrawer
           clientId={detailClient.id}
           label={detailClient.label}
+          type={detailClient.type}
+          vendor={detailClient.vendor}
           simple={simple}
           initialTab="data"
           onClose={() => setDetailClient(null)}

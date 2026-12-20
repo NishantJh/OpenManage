@@ -70,6 +70,12 @@ func (in Input) typeOf(client string) string {
 	return TypeOther
 }
 
+// IsMobileType reports whether a device type is a mobile device that naturally roams between
+// access points. Ping-pong warnings only look at static devices.
+func IsMobileType(t string) bool {
+	return t == TypePhone || t == TypeTablet || t == TypeLaptop
+}
+
 // TypeQuality returns one row per device type that has data, in display order, and a note for
 // a type that clings far more than the rest.
 func TypeQuality(in Input, idx Index) ([]TypeStat, []Suggestion) {

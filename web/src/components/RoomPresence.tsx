@@ -1,4 +1,4 @@
-import { Button, Callout, Card, DataTable, Select, shortTime } from "./ui";
+import { BrandBadge, Button, Callout, Card, DataTable, Select, shortTime } from "./ui";
 import { useEffect, useState } from "react";
 import { Clock, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
@@ -112,7 +112,8 @@ export default function RoomPresence() {
               label: "Device",
               render: (c) => (
                 <>
-                  {c.label || "Unknown device"} <small>{c.mac ?? c.mac_hint}</small>
+                  {c.label || "Unknown device"} <BrandBadge vendor={c.vendor} size={16} />{" "}
+                  <small>{c.mac ?? c.mac_hint}</small>
                 </>
               ),
             },

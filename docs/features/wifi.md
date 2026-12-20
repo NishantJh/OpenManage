@@ -6,7 +6,7 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
 
 - **Wi-Fi** in the sidebar. Tabs:
   - **Networks**: each network card. The **Password** button shows its password. The **Mesh** card lists your mesh groups.
-  - **Clients**: the Wi-Fi clients connected now. Each row shows a device-type icon guessed from the name (phone, tablet, laptop, TV, smart-home or other) and the maker from the MAC prefix when the small built-in vendor table knows it. **Disconnect** kicks one off Wi-Fi. **Why?** opens the device details on **Why & health** (the advice), with tabs for **Signal** (24 hours or 7 days), **Roams** (recent moves between access points and time on each), **Data** (use per day for 7 or 30 days), and **Sites** (top websites for 24 hours or 7 days, only after you turn on **Settings > General > Sites visited**; turn it off per device or **Clear history**; administrators and operators only). You can also open device details from a client row in **Usage**, a client on **Map**, or a client listed on a device page.
+  - **Clients**: the Wi-Fi clients connected now. Each row shows a device-type icon guessed from the name (phone, tablet, laptop, TV, smart-home or other) and the maker and brand logo from the bundled IEEE OUI database when the MAC prefix is known. **Disconnect** kicks one off Wi-Fi. **Why?** opens the device details on **Why & health** (the advice), with tabs for **Signal** (24 hours or 7 days), **Roams** (recent moves between access points and time on each), **Data** (use per day for 7 or 30 days), and **Sites** (top websites for 24 hours or 7 days, only after you turn on **Settings > General > Sites visited**; turn it off per device or **Clear history**; administrators and operators only). You can also open device details from a client row in **Usage**, a client on **Map**, or a client listed on a device page.
   - **Roaming**: the **Roaming advisor**, the **Roaming check**, the **Roaming profile**, the **802.11k neighbour sharing and usteer steering** card, and the **Learned roaming settings** card. When `nrsyncd` is missing on offline servers, the card's **Open Extra packages** button opens **Updates > Extra packages** directly so you can upload and confirm an `.apk`/`.ipk` package before clicking **Retry**.
   - **Channels**: the **Channel congestion** card and the **Auto channel** card.
   - **Wi-Fi users**: the advanced Wi-Fi sign-in (RADIUS), with **Add Wi-Fi user**. Administrators only.
@@ -33,6 +33,7 @@ Administrators and operators only. It never runs by itself. Each use is in the a
 
 - Wi-Fi names and passwords are never changed on their own. Clients never rejoin without your say-so.
 - Only administrators see passwords and the advanced checks.
+- Bounce warnings (ping-pong) only look at static devices. Phones, tablets and laptops move between access points normally, so they are ignored.
 - Automatic channel updates run only while OpenManage is running.
 - Schedules and WPA3 options are set per network. A schedule switch restarts that radio for a moment, so other networks on the same radio drop briefly. The device waits (up to about 6 minutes) while OpenManage has a change waiting for confirmation, then switches.
 - When you add an access point, OpenManage installs the full Wi-Fi build if there is room. The old build is saved and put back if something goes wrong.

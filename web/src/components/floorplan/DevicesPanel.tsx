@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Trash2, Wifi } from "lucide-react";
-import { Button, Chevron, Segmented, timeAgo } from "../ui";
+import { BrandBadge, Button, Chevron, Segmented, timeAgo } from "../ui";
 import ApPollStatus from "../ApPollStatus";
 import type {
   Device,
@@ -189,7 +189,10 @@ export default function DevicesPanel({
               <i />
               <div>
                 <span>
-                  <b>{e.label || "Unknown device"}</b> {eventText(e)}
+                  <b>
+                    {e.label || "Unknown device"} <BrandBadge vendor={e.vendor} size={14} />
+                  </b>{" "}
+                  {eventText(e)}
                 </span>
                 <small>
                   {timeAgo(e.at)}

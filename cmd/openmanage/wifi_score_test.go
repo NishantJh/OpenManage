@@ -49,7 +49,7 @@ func TestBuildDailyScoresCountsAndDedupes(t *testing.T) {
 		{ClientID: "c", Kind: "disconnect", At: from.Add(13 * time.Hour)},
 		{ClientID: "c", Kind: "connect", At: from.Add(13*time.Hour + 10*time.Minute)},
 	}
-	got := buildDailyScores(hours, events, from, to)
+	got := buildDailyScores(hours, events, from, to, nil)
 	if len(got) != 2 {
 		t.Fatalf("rows = %d: %+v", len(got), got)
 	}
@@ -81,10 +81,29 @@ func TestBuildDailyScoresCountsAndDedupes(t *testing.T) {
 	}
 }
 
+func TestBuildDailyScoresIgnoresMobilePingPong(t *testing.T) {
+	from := scoreTestDay(2026, 11, 10)
+	to := from.AddDate(0, 0, 1)
+	var hours []scoreHour
+	for h := 0; h < 60; h++ {
+		hours = append(hours, scoreHour{ClientID: "phone", Hour: from.Add(time.Duration(h) * time.Hour), Connected: 1, Median: -60})
+	}
+	events := []scoreEvent{
+		{ClientID: "phone", Kind: "roam", From: "ap1", To: "ap2", At: from.Add(10 * time.Hour)},
+		{ClientID: "phone", Kind: "roam", From: "ap2", To: "ap1", At: from.Add(10*time.Hour + 5*time.Minute)},
+	}
+	if got := buildDailyScores(hours, events, from, to, map[string]string{"phone": clientTypePhone}); got[0].PingPongPer100 != 0 {
+		t.Fatalf("phone ping-pong counted: %+v", got[0])
+	}
+	if got := buildDailyScores(hours, events, from, to, map[string]string{"phone": clientTypeTV}); got[0].PingPongPer100 == 0 {
+		t.Fatalf("static ping-pong not counted: %+v", got[0])
+	}
+}
+
 func TestBuildDailyScoresEmptyDays(t *testing.T) {
 	from := scoreTestDay(2026, 11, 10)
 	to := from.AddDate(0, 0, 2)
-	got := buildDailyScores(nil, nil, from, to)
+	got := buildDailyScores(nil, nil, from, to, nil)
 	if len(got) != 3 {
 		t.Fatalf("rows = %d", len(got))
 	}
@@ -120,7 +139,7 @@ func TestBuildDailyScoresStationParts(t *testing.T) {
 		{ClientID: "b", Hour: from.Add(2 * time.Hour), Connected: 1, Median: -60,
 			LinkRateMbps: &rate, TxPackets: &packets, TxRetries: &retries, TxFailed: &failed},
 	}
-	d := buildDailyScores(hours, nil, from, from)[0]
+	d := buildDailyScores(hours, nil, from, from, nil)[0]
 	if d.Speed == nil || d.Retries == nil {
 		t.Fatalf("station parts missing: %+v", d)
 	}
@@ -142,7 +161,7 @@ func TestBuildDailyScoresStationParts(t *testing.T) {
 		scoreHour{ClientID: "a", Hour: from.Add(4 * time.Hour), Connected: 1, Median: -60,
 			LinkRateMbps: &low, TxPackets: &packets, TxRetries: &retries, TxFailed: &failed},
 	)
-	d = buildDailyScores(hours, nil, from, from)[0]
+	d = buildDailyScores(hours, nil, from, from, nil)[0]
 	// Client a's latest hour is 100 Mbps, client b's is 300: the mean is 200 Mbps -> 48.72.
 	if d.Speed == nil || *d.Speed != 48.72 {
 		t.Fatalf("latest-hour speed = %v", d.Speed)
@@ -206,7 +225,7 @@ func TestBuildDailyScoresIgnoresOutsideRange(t *testing.T) {
 	got := buildDailyScores([]scoreHour{
 		{ClientID: "a", Hour: from.Add(-time.Hour), Connected: 1, Median: -80},
 		{ClientID: "b", Hour: from.Add(24 * time.Hour), Connected: 1, Median: -80},
-	}, nil, from, to)
+	}, nil, from, to, nil)
 	if len(got) != 1 || got[0].ClientHours != 0 || got[0].BadHoursPct != 0 {
 		t.Fatalf("outside rows leaked: %+v", got)
 	}

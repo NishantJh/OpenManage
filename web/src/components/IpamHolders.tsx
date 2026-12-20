@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Cable, HelpCircle, Server, Wifi } from "lucide-react";
 import { navigate } from "../nav";
 import type { IpamHolder } from "../types";
-import { Button, timeAgo } from "./ui";
+import { BrandBadge, Button, timeAgo } from "./ui";
 import DeviceDetailDrawer from "./clients/DeviceDetailDrawer";
 
 const kindIcon = { wifi: Wifi, wired: Cable, managed: Server, unknown: HelpCircle } as const;
@@ -38,7 +38,9 @@ export default function IpamHolders({
             <li key={h.ip + (h.mac_hint ?? "") + i} className="ipam-holder">
               <Icon size={16} aria-hidden="true" />
               <span className="ipam-holder-body">
-                <b>{title}</b>
+                <b>
+                  {title} <BrandBadge vendor={h.vendor} size={16} />
+                </b>
                 {h.name && h.guess && <span className="muted"> · {h.guess}</span>}
                 <span className="muted">
                   {" · "}
@@ -76,6 +78,7 @@ export default function IpamHolders({
         <DeviceDetailDrawer
           clientId={open.client_id}
           label={open.name || open.guess || open.ip}
+          vendor={open.vendor}
           simple={simple}
           isAdmin={isAdmin}
           onClose={() => setOpen(null)}

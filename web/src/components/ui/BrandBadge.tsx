@@ -1,43 +1,346 @@
-import type { ReactNode } from "react";
+import { BRAND_LOGOS, type BrandLogo } from "./brandLogos";
 
-// Small maker badge for a connected client. The maker comes from the curated OUI table on the
-// server (the masked MAC prefix), so it is a hint, not a fingerprint. Unknown makers get a
-// neutral initial badge instead of an empty space.
-const BRANDS: Record<string, { className: string; glyph: ReactNode }> = {
-  Apple: {
-    className: "ui-brand-apple",
-    glyph: (
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          fill="currentColor"
-          d="M16.4 12.7c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.3 2.9 2.3 1.2 0 1.6-.8 3.1-.8 1.4 0 1.8.8 3 .8 1.2 0 2-1.1 2.8-2.2.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.8-1.1-2.8-4.2ZM14.2 5.9c.6-.8 1.1-1.9 1-3-1 0-2.2.7-2.9 1.5-.6.7-1.1 1.8-1 2.9 1.1.1 2.2-.6 2.9-1.4Z"
-        />
-      </svg>
-    ),
-  },
-  Google: { className: "ui-brand-google", glyph: <span>G</span> },
-  Samsung: { className: "ui-brand-samsung", glyph: <span>S</span> },
-  Amazon: { className: "ui-brand-amazon", glyph: <span>a</span> },
-  Sonos: { className: "ui-brand-sonos", glyph: <span>S</span> },
-  Roku: { className: "ui-brand-roku", glyph: <span>R</span> },
-  "TP-Link": { className: "ui-brand-tplink", glyph: <span>TP</span> },
-  Ubiquiti: { className: "ui-brand-ubiquiti", glyph: <span>U</span> },
-  Intel: { className: "ui-brand-intel", glyph: <span>i</span> },
-  "Raspberry Pi": { className: "ui-brand-raspberry", glyph: <span>R</span> },
-  "Philips Hue": { className: "ui-brand-philips", glyph: <span>H</span> },
-  Xiaomi: { className: "ui-brand-xiaomi", glyph: <span>mi</span> },
-  Epson: { className: "ui-brand-epson", glyph: <span>E</span> },
-  "HP or Brother": { className: "ui-brand-hp", glyph: <span>HP</span> },
-  Hikvision: { className: "ui-brand-hikvision", glyph: <span>H</span> },
-  Espressif: { className: "ui-brand-espressif", glyph: <span>ESP</span> },
+// Small maker badge for a connected client. The maker comes from the bundled IEEE OUI
+// database on the server (the masked MAC prefix), so it is a hint, not a fingerprint.
+// Known brands show their logo; unknown makers get a neutral initial badge instead of an
+// empty space.
+
+type BrandStyle = { className: string; glyph?: string };
+
+const BRAND_STYLES: Record<string, BrandStyle> = {
+  Apple: { className: "ui-brand-apple" },
+  "Raspberry Pi": { className: "ui-brand-raspberry" },
+  Google: { className: "ui-brand-google" },
+  Samsung: { className: "ui-brand-samsung" },
+  Amazon: { className: "ui-brand-amazon" },
+  Sonos: { className: "ui-brand-sonos" },
+  Roku: { className: "ui-brand-roku" },
+  "TP-Link": { className: "ui-brand-tplink" },
+  Ubiquiti: { className: "ui-brand-ubiquiti" },
+  Intel: { className: "ui-brand-intel" },
+  "Philips Hue": { className: "ui-brand-philips" },
+  Philips: { className: "ui-brand-philips", glyph: "P" },
+  Xiaomi: { className: "ui-brand-xiaomi" },
+  Epson: { className: "ui-brand-epson" },
+  HP: { className: "ui-brand-hp" },
+  Brother: { className: "ui-brand-blue", glyph: "B" },
+  Hikvision: { className: "ui-brand-hikvision", glyph: "H" },
+  Espressif: { className: "ui-brand-espressif" },
+  NVIDIA: { className: "ui-brand-green" },
+  Proxmox: { className: "ui-brand-orange" },
+  Netgear: { className: "ui-brand-dark" },
+  ASUS: { className: "ui-brand-dark" },
+  "D-Link": { className: "ui-brand-blue", glyph: "D" },
+  Cisco: { className: "ui-brand-blue" },
+  Dell: { className: "ui-brand-blue" },
+  Lenovo: { className: "ui-brand-red" },
+  Microsoft: { className: "ui-brand-blue" },
+  Sony: { className: "ui-brand-dark" },
+  LG: { className: "ui-brand-red" },
+  Huawei: { className: "ui-brand-red" },
+  OnePlus: { className: "ui-brand-red" },
+  Motorola: { className: "ui-brand-blue" },
+  Nintendo: { className: "ui-brand-red", glyph: "N" },
+  PlayStation: { className: "ui-brand-blue" },
+  Xbox: { className: "ui-brand-green" },
+  Ring: { className: "ui-brand-blue" },
+  Shelly: { className: "ui-brand-blue" },
+  Broadcom: { className: "ui-brand-red" },
+  Qualcomm: { className: "ui-brand-blue" },
+  MediaTek: { className: "ui-brand-orange" },
+  Synology: { className: "ui-brand-blue" },
+  QNAP: { className: "ui-brand-blue" },
+  Seagate: { className: "ui-brand-green" },
+  Toshiba: { className: "ui-brand-red" },
+  Kyocera: { className: "ui-brand-red" },
+  iRobot: { className: "ui-brand-green" },
+  LIFX: { className: "ui-brand-dark" },
+  Wemo: { className: "ui-brand-blue" },
+  Belkin: { className: "ui-brand-blue", glyph: "B" },
+  IKEA: { className: "ui-brand-blue" },
+  Tuya: { className: "ui-brand-orange", glyph: "T" },
+  Realtek: { className: "ui-brand-blue", glyph: "R" },
+  "Texas Instruments": { className: "ui-brand-red", glyph: "TI" },
+  "Nordic Semiconductor": { className: "ui-brand-blue" },
+  Microchip: { className: "ui-brand-blue", glyph: "M" },
+  STMicroelectronics: { className: "ui-brand-blue" },
+  NXP: { className: "ui-brand-blue" },
+  Infineon: { className: "ui-brand-blue", glyph: "I" },
+  Renesas: { className: "ui-brand-blue", glyph: "R" },
+  Arduino: { className: "ui-brand-teal" },
+  Valve: { className: "ui-brand-dark" },
+  Meta: { className: "ui-brand-blue" },
+  HTC: { className: "ui-brand-green" },
+  Fitbit: { className: "ui-brand-teal" },
+  Garmin: { className: "ui-brand-blue" },
+  Withings: { className: "ui-brand-dark", glyph: "W" },
+  Arlo: { className: "ui-brand-blue" },
+  Wyze: { className: "ui-brand-blue" },
+  Anker: { className: "ui-brand-blue", glyph: "A" },
+  Reolink: { className: "ui-brand-blue", glyph: "R" },
+  Dahua: { className: "ui-brand-red", glyph: "D" },
+  Axis: { className: "ui-brand-orange", glyph: "A" },
+  Bosch: { className: "ui-brand-red" },
+  Honeywell: { className: "ui-brand-red", glyph: "H" },
+  Ecobee: { className: "ui-brand-blue", glyph: "e" },
+  Netatmo: { className: "ui-brand-blue", glyph: "N" },
+  tado: { className: "ui-brand-blue" },
+  Ruckus: { className: "ui-brand-blue", glyph: "R" },
+  Juniper: { className: "ui-brand-green", glyph: "J" },
+  Fortinet: { className: "ui-brand-red" },
+  Peplink: { className: "ui-brand-blue", glyph: "P" },
+  Teltonika: { className: "ui-brand-blue", glyph: "T" },
+  "GL.iNet": { className: "ui-brand-blue", glyph: "GL" },
+  Zyxel: { className: "ui-brand-blue", glyph: "Z" },
+  Tenda: { className: "ui-brand-blue", glyph: "T" },
+  Mercusys: { className: "ui-brand-blue", glyph: "M" },
+  Acer: { className: "ui-brand-green" },
+  MSI: { className: "ui-brand-red" },
+  ASRock: { className: "ui-brand-red", glyph: "A" },
+  Supermicro: { className: "ui-brand-green" },
+  "Western Digital": { className: "ui-brand-dark", glyph: "WD" },
+  SanDisk: { className: "ui-brand-red", glyph: "S" },
+  Kingston: { className: "ui-brand-red", glyph: "K" },
+  Crucial: { className: "ui-brand-blue", glyph: "C" },
+  IBM: { className: "ui-brand-blue", glyph: "IBM" },
+  Fujitsu: { className: "ui-brand-red" },
+  Panasonic: { className: "ui-brand-blue" },
+  Sharp: { className: "ui-brand-red" },
+  Hitachi: { className: "ui-brand-red" },
+  Pioneer: { className: "ui-brand-dark", glyph: "P" },
+  Denon: { className: "ui-brand-dark" },
+  Yamaha: { className: "ui-brand-dark", glyph: "Y" },
+  Onkyo: { className: "ui-brand-dark", glyph: "O" },
+  Marantz: { className: "ui-brand-dark", glyph: "M" },
+  Bose: { className: "ui-brand-dark" },
+  JBL: { className: "ui-brand-orange" },
+  Harman: { className: "ui-brand-dark", glyph: "H" },
+  "Bang & Olufsen": { className: "ui-brand-dark", glyph: "B&O" },
+  Bluesound: { className: "ui-brand-blue" },
+  Vizio: { className: "ui-brand-dark", glyph: "V" },
+  TCL: { className: "ui-brand-red", glyph: "TCL" },
+  Hisense: { className: "ui-brand-blue", glyph: "H" },
+  Insignia: { className: "ui-brand-blue", glyph: "I" },
+  TrueNAS: { className: "ui-brand-blue" },
+  Unraid: { className: "ui-brand-orange" },
+  Asustor: { className: "ui-brand-blue", glyph: "A" },
+  TerraMaster: { className: "ui-brand-blue", glyph: "T" },
+  AMD: { className: "ui-brand-dark" },
+  ARM: { className: "ui-brand-blue" },
+  Marvell: { className: "ui-brand-dark", glyph: "M" },
+  Synaptics: { className: "ui-brand-blue", glyph: "S" },
+  Goodix: { className: "ui-brand-blue", glyph: "G" },
+  Alps: { className: "ui-brand-blue", glyph: "A" },
+  Omron: { className: "ui-brand-blue", glyph: "O" },
+  AUO: { className: "ui-brand-blue", glyph: "AUO" },
+  Innolux: { className: "ui-brand-blue", glyph: "I" },
+  BOE: { className: "ui-brand-blue", glyph: "BOE" },
+  Foxconn: { className: "ui-brand-blue", glyph: "F" },
+  Pegatron: { className: "ui-brand-blue", glyph: "P" },
+  Quanta: { className: "ui-brand-blue", glyph: "Q" },
+  Compal: { className: "ui-brand-blue", glyph: "C" },
+  Wistron: { className: "ui-brand-blue", glyph: "W" },
+  Inventec: { className: "ui-brand-blue", glyph: "I" },
+  "Lite-On": { className: "ui-brand-blue", glyph: "L" },
+  Chicony: { className: "ui-brand-blue", glyph: "C" },
+  Primax: { className: "ui-brand-blue", glyph: "P" },
+  Sunrex: { className: "ui-brand-blue", glyph: "S" },
+  Darfon: { className: "ui-brand-blue", glyph: "D" },
+  Novatek: { className: "ui-brand-blue", glyph: "N" },
+  Himax: { className: "ui-brand-blue", glyph: "H" },
+  Ilitek: { className: "ui-brand-blue", glyph: "I" },
+  FocalTech: { className: "ui-brand-blue", glyph: "F" },
+  Sitronix: { className: "ui-brand-blue", glyph: "S" },
+  Raydium: { className: "ui-brand-blue", glyph: "R" },
+  HannStar: { className: "ui-brand-blue", glyph: "H" },
+  Truly: { className: "ui-brand-blue", glyph: "T" },
+  Chunghwa: { className: "ui-brand-blue", glyph: "C" },
 };
 
-export function BrandBadge({ vendor, size = 18 }: { vendor?: string; size?: number }) {
+// Raw IEEE organization names (and older API values) map to the same brand keys.
+const BRAND_ALIASES: [RegExp, string][] = [
+  [/^apple\b/i, "Apple"],
+  [/^raspberry pi\b/i, "Raspberry Pi"],
+  [/^google\b/i, "Google"],
+  [/^nest labs\b/i, "Google"],
+  [/^samsung\b/i, "Samsung"],
+  [/^(amazon|blink by amazon)\b/i, "Amazon"],
+  [/^sonos\b/i, "Sonos"],
+  [/^roku\b/i, "Roku"],
+  [/^tp-link\b/i, "TP-Link"],
+  [/^ubiquiti\b/i, "Ubiquiti"],
+  [/^intel\b/i, "Intel"],
+  [/^(philips lighting|signify)\b/i, "Philips Hue"],
+  [/^philips\b/i, "Philips"],
+  [/^(xiaomi|beijing xiaomi)\b/i, "Xiaomi"],
+  [/^seiko epson\b/i, "Epson"],
+  [/^(hp inc|hewlett packard)\b/i, "HP"],
+  [/^brother industries\b/i, "Brother"],
+  [/hikvision/i, "Hikvision"],
+  [/^espressif\b/i, "Espressif"],
+  [/^nvidia\b/i, "NVIDIA"],
+  [/^proxmox\b/i, "Proxmox"],
+  [/^netgear\b/i, "Netgear"],
+  [/^asustor\b/i, "Asustor"],
+  [/^(asustek|asus)\b/i, "ASUS"],
+  [/^d-link\b/i, "D-Link"],
+  [/^cisco\b/i, "Cisco"],
+  [/^dell\b/i, "Dell"],
+  [/^motorola\b/i, "Motorola"],
+  [/^lenovo\b/i, "Lenovo"],
+  [/^microsoft\b/i, "Microsoft"],
+  [/^sony interactive entertainment\b/i, "PlayStation"],
+  [/^sony computer entertainment\b/i, "PlayStation"],
+  [/^sony\b/i, "Sony"],
+  [/^lg electronics\b/i, "LG"],
+  [/^huawei\b/i, "Huawei"],
+  [/^oneplus\b/i, "OnePlus"],
+  [/^nintendo\b/i, "Nintendo"],
+  [/^ring llc\b/i, "Ring"],
+  [/^shelly\b/i, "Shelly"],
+  [/^broadcom\b/i, "Broadcom"],
+  [/^qualcomm\b/i, "Qualcomm"],
+  [/^mediatek\b/i, "MediaTek"],
+  [/^synology\b/i, "Synology"],
+  [/^qnap\b/i, "QNAP"],
+  [/^seagate\b/i, "Seagate"],
+  [/^toshiba\b/i, "Toshiba"],
+  [/^kyocera\b/i, "Kyocera"],
+  [/^irobot\b/i, "iRobot"],
+  [/^belkin\b/i, "Belkin"],
+  [/^ikea\b/i, "IKEA"],
+  [/^tuya\b/i, "Tuya"],
+  [/^realtek\b/i, "Realtek"],
+  [/^texas instruments\b/i, "Texas Instruments"],
+  [/^nordic semiconductor\b/i, "Nordic Semiconductor"],
+  [/^microchip\b/i, "Microchip"],
+  [/^stmicroelectronics\b/i, "STMicroelectronics"],
+  [/^nxp\b/i, "NXP"],
+  [/^infineon\b/i, "Infineon"],
+  [/^renesas\b/i, "Renesas"],
+  [/^arduino\b/i, "Arduino"],
+  [/^valve corporation\b/i, "Valve"],
+  [/^meta platforms\b/i, "Meta"],
+  [/^htc corporation\b/i, "HTC"],
+  [/^fitbit\b/i, "Fitbit"],
+  [/^garmin\b/i, "Garmin"],
+  [/^withings\b/i, "Withings"],
+  [/^arlo technology\b/i, "Arlo"],
+  [/^wyze\b/i, "Wyze"],
+  [/^anker\b/i, "Anker"],
+  [/^reolink\b/i, "Reolink"],
+  [/dahua/i, "Dahua"],
+  [/^axis communications\b/i, "Axis"],
+  [/^(robert bosch|bosch)\b/i, "Bosch"],
+  [/^honeywell\b/i, "Honeywell"],
+  [/^ecobee\b/i, "Ecobee"],
+  [/^netatmo\b/i, "Netatmo"],
+  [/^tado\b/i, "tado"],
+  [/^ruckus\b/i, "Ruckus"],
+  [/^juniper networks\b/i, "Juniper"],
+  [/^fortinet\b/i, "Fortinet"],
+  [/^peplink\b/i, "Peplink"],
+  [/teltonika/i, "Teltonika"],
+  [/^gl technologies\b/i, "GL.iNet"],
+  [/^zyxel\b/i, "Zyxel"],
+  [/^tenda\b/i, "Tenda"],
+  [/^mercusys\b/i, "Mercusys"],
+  [/^acer\b/i, "Acer"],
+  [/^micro-star\b/i, "MSI"],
+  [/^asrock\b/i, "ASRock"],
+  [/^supermicro\b/i, "Supermicro"],
+  [/^(western digital|hgst)\b/i, "Western Digital"],
+  [/^sandisk\b/i, "SanDisk"],
+  [/^kingston\b/i, "Kingston"],
+  [/^crucial\b/i, "Crucial"],
+  [/^ibm\b/i, "IBM"],
+  [/^fujitsu\b/i, "Fujitsu"],
+  [/^panasonic\b/i, "Panasonic"],
+  [/^sharp\b/i, "Sharp"],
+  [/^hitachi\b/i, "Hitachi"],
+  [/^pioneer\b/i, "Pioneer"],
+  [/denon/i, "Denon"],
+  [/^yamaha\b/i, "Yamaha"],
+  [/^onkyo\b/i, "Onkyo"],
+  [/^marantz\b/i, "Marantz"],
+  [/^bose\b/i, "Bose"],
+  [/^jbl\b/i, "JBL"],
+  [/^harman\b/i, "Harman"],
+  [/^bang & olufsen\b/i, "Bang & Olufsen"],
+  [/^bluesound\b/i, "Bluesound"],
+  [/^vizio\b/i, "Vizio"],
+  [/^tcl\b/i, "TCL"],
+  [/^hisense\b/i, "Hisense"],
+  [/^insignia\b/i, "Insignia"],
+  [/^ixsystems\b/i, "TrueNAS"],
+  [/^lime technology\b/i, "Unraid"],
+  [/^terramaster\b/i, "TerraMaster"],
+  [/^amd\b/i, "AMD"],
+  [/^arm\b/i, "ARM"],
+  [/^marvell\b/i, "Marvell"],
+  [/^synaptics\b/i, "Synaptics"],
+  [/goodix/i, "Goodix"],
+  [/^alps\b/i, "Alps"],
+  [/^omron\b/i, "Omron"],
+  [/^auo\b/i, "AUO"],
+  [/^innolux\b/i, "Innolux"],
+  [/^boe technology\b/i, "BOE"],
+  [/^(foxconn|hon hai)\b/i, "Foxconn"],
+  [/^pegatron\b/i, "Pegatron"],
+  [/^quanta\b/i, "Quanta"],
+  [/^compal\b/i, "Compal"],
+  [/^wistron\b/i, "Wistron"],
+  [/^inventec\b/i, "Inventec"],
+  [/^lite-on\b/i, "Lite-On"],
+  [/^chicony\b/i, "Chicony"],
+  [/^primax\b/i, "Primax"],
+  [/^sunrex\b/i, "Sunrex"],
+  [/^darfon\b/i, "Darfon"],
+  [/^novatek\b/i, "Novatek"],
+  [/^himax\b/i, "Himax"],
+  [/^ilitek\b/i, "Ilitek"],
+  [/^focaltech\b/i, "FocalTech"],
+  [/^sitronix\b/i, "Sitronix"],
+  [/^raydium\b/i, "Raydium"],
+  [/^hannstar\b/i, "HannStar"],
+  [/^truly\b/i, "Truly"],
+  [/^chunghwa\b/i, "Chunghwa"],
+];
+
+function brandKey(vendor: string): string {
+  const v = vendor.trim();
+  if (!v) return "";
+  if (BRAND_LOGOS[v] || BRAND_STYLES[v]) return v;
+  for (const [re, key] of BRAND_ALIASES) {
+    if (re.test(v)) return key;
+  }
+  return v;
+}
+
+export type BrandInfo = {
+  key: string;
+  logo?: BrandLogo;
+  className: string;
+  glyph: string;
+};
+
+export function brandInfo(vendor?: string): BrandInfo | null {
   if (!vendor) return null;
-  const brand = BRANDS[vendor] ?? {
-    className: "ui-brand-generic",
-    glyph: <span>{vendor.slice(0, 1).toUpperCase()}</span>,
+  const key = brandKey(vendor);
+  if (!key) return null;
+  const logo = BRAND_LOGOS[key];
+  const style = BRAND_STYLES[key];
+  return {
+    key,
+    logo,
+    className: style?.className ?? (logo ? "ui-brand-dark" : "ui-brand-generic"),
+    glyph: style?.glyph ?? key.slice(0, 1).toUpperCase(),
   };
+}
+
+export function BrandBadge({ vendor, size = 18 }: { vendor?: string; size?: number }) {
+  const brand = brandInfo(vendor);
+  if (!brand) return null;
   return (
     <span
       className={`ui-brand-badge ${brand.className}`}
@@ -45,7 +348,13 @@ export function BrandBadge({ vendor, size = 18 }: { vendor?: string; size?: numb
       aria-label={vendor}
       style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.48)) }}
     >
-      {brand.glyph}
+      {brand.logo ? (
+        <svg viewBox={brand.logo.viewBox} aria-hidden="true">
+          <path d={brand.logo.path} fill="currentColor" />
+        </svg>
+      ) : (
+        <span>{brand.glyph}</span>
+      )}
     </span>
   );
 }

@@ -23,7 +23,7 @@ import {
 } from "../topologyGraph";
 import { describeLink } from "../linkLabel";
 import { AddSwitchForm, ConnectionFixForm, type FixChild } from "./ConnectionFix";
-import { Button, StatusPill, useToast } from "./ui";
+import { BrandBadge, brandInfo, Button, StatusPill, useToast } from "./ui";
 
 // Tiered network map: Internet -> router -> switches/access points, with the clients that sit
 // directly on each device. The uplinks come from the connections store when it is available
@@ -32,7 +32,14 @@ import { Button, StatusPill, useToast } from "./ui";
 // Nothing here changes a device.
 
 type ClientKind = "wired" | "wifi";
-type GraphClient = { key: string; label: string; sub: string; detail: string; kind: ClientKind };
+type GraphClient = {
+  key: string;
+  label: string;
+  sub: string;
+  detail: string;
+  kind: ClientKind;
+  vendor?: string;
+};
 type Node = {
   id: string;
   kind: "internet" | "router" | "switch" | "ap";
@@ -138,6 +145,7 @@ export default function NetworkTopologyGraph({
       sub: clip(where, 25),
       detail: where + (c.signal_dbm !== null ? " · " + c.signal_dbm + " dBm" : ""),
       kind: "wifi",
+      vendor: c.vendor,
     });
   }
   for (const row of usage) {
@@ -155,6 +163,7 @@ export default function NetworkTopologyGraph({
         sub: clip("Wired · " + port, 25),
         detail: "Wired · " + port + (c.ip ? " · " + c.ip : ""),
         kind: "wired",
+        vendor: c.vendor,
       });
     }
   }
@@ -548,6 +557,7 @@ export default function NetworkTopologyGraph({
 
   const clientChip = (c: GraphClient | null, x: number, y: number, more = 0) => {
     const tone = c ? (c.kind === "wired" ? "var(--cyan)" : "var(--violet)") : "var(--muted)";
+    const brand = c ? brandInfo(c.vendor) : null;
     return (
       <g key={c?.key ?? "more-" + x + "-" + y} className="topo-client">
         <title>
@@ -569,7 +579,20 @@ export default function NetworkTopologyGraph({
           strokeWidth={c ? 1.2 : 1}
         />
         {c ? (
-          <circle cx={x + 11} cy={y + CH / 2} r={3} fill={tone} />
+          brand?.logo ? (
+            <svg
+              x={x + 5}
+              y={y + CH / 2 - 5}
+              width={10}
+              height={10}
+              viewBox={brand.logo.viewBox}
+              aria-hidden="true"
+            >
+              <path d={brand.logo.path} fill="var(--text)" />
+            </svg>
+          ) : (
+            <circle cx={x + 11} cy={y + CH / 2} r={3} fill={tone} />
+          )
         ) : (
           <text x={x + 11} y={y + CH / 2 + 3} fill={tone} fontSize="10" textAnchor="middle">
             +
@@ -1053,7 +1076,9 @@ export default function NetworkTopologyGraph({
             <ul className="topo-clients">
               {selectedClients.slice(0, 20).map((c) => (
                 <li key={c.key}>
-                  <span>{c.label}</span>
+                  <span>
+                    {c.label} <BrandBadge vendor={c.vendor} size={14} />
+                  </span>
                   <small>{c.detail}</small>
                 </li>
               ))}

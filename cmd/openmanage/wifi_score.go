@@ -208,8 +208,9 @@ func scoreDropDays(events []scoreEvent) map[time.Time]int {
 }
 
 // buildDailyScores is pure so the thresholds, de-duplication and event day assignment can be
-// table-tested. Days from `from` to `to` (UTC) are always present, even when empty.
-func buildDailyScores(hours []scoreHour, events []scoreEvent, from, to time.Time) []dayScore {
+// table-tested. Days from `from` to `to` (UTC) are always present, even when empty. types maps
+// a client ID to its guessed device type; mobile devices are left out of the ping-pong count.
+func buildDailyScores(hours []scoreHour, events []scoreEvent, from, to time.Time, types map[string]string) []dayScore {
 	start, end := scoreDay(from), scoreDay(to)
 	type clientHour struct {
 		client string
@@ -286,22 +287,24 @@ func buildDailyScores(hours []scoreHour, events []scoreEvent, from, to time.Time
 		}
 		byClient[e.ClientID] = append(byClient[e.ClientID], e)
 	}
-	for _, list := range byClient {
+	for client, list := range byClient {
 		sort.SliceStable(list, func(i, j int) bool { return list[i].At.Before(list[j].At) })
-		var roams []advisorRoam
-		for _, e := range list {
-			if e.Kind == "roam" && e.From != "" && e.To != "" {
-				roams = append(roams, advisorRoam{From: e.From, To: e.To, At: e.At})
+		if !isMobileClientType(types[client]) {
+			var roams []advisorRoam
+			for _, e := range list {
+				if e.Kind == "roam" && e.From != "" && e.To != "" {
+					roams = append(roams, advisorRoam{From: e.From, To: e.To, At: e.At})
+				}
 			}
-		}
-		for i := 1; i < len(roams); i++ {
-			prev, r := roams[i-1], roams[i]
-			if prev.To == r.From && prev.From == r.To && r.At.Sub(prev.At) <= advisorPingPongWindow {
-				day := scoreDay(r.At)
-				if _, ok := byDay[day]; ok {
-					c := counts[day]
-					c.pingPong++
-					counts[day] = c
+			for i := 1; i < len(roams); i++ {
+				prev, r := roams[i-1], roams[i]
+				if prev.To == r.From && prev.From == r.To && r.At.Sub(prev.At) <= advisorPingPongWindow {
+					day := scoreDay(r.At)
+					if _, ok := byDay[day]; ok {
+						c := counts[day]
+						c.pingPong++
+						counts[day] = c
+					}
 				}
 			}
 		}
@@ -453,5 +456,15 @@ func (a *app) wifiScore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, buildDailyScores(hours, events, from, scoreDay(now)))
+	types := map[string]string{}
+	if trows, err := a.db.Query(r.Context(), `SELECT encode(client_key,'hex'), COALESCE(NULLIF(label,''),dhcp_name) FROM wifi_clients`); err == nil {
+		for trows.Next() {
+			var id, label string
+			if trows.Scan(&id, &label) == nil {
+				types[id] = classifyClientType(label)
+			}
+		}
+		trows.Close()
+	}
+	writeJSON(w, http.StatusOK, buildDailyScores(hours, events, from, scoreDay(now), types))
 }

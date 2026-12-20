@@ -564,6 +564,7 @@ func (a *app) loadHomeWifiTrouble(ctx context.Context, now time.Time) ([]homeWif
 		clientEvents := events[id]
 		input := diagInput{
 			Hours: hours[id], Connected: true,
+			ClientType:     classifyClientType(labels[id]),
 			Disconnects24h: countDrops(clientEvents, from),
 			PingPong24h:    countBounces(diagRoams(clientEvents, from)),
 		}

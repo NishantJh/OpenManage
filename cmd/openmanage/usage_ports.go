@@ -123,6 +123,7 @@ type portClientView struct {
 	ID         string `json:"id,omitempty"`
 	Name       string `json:"name"`
 	MACHint    string `json:"mac_hint"`
+	Vendor     string `json:"vendor,omitempty"`
 	MAC        string `json:"mac,omitempty"` // administrators only; filled per request
 	IP         string `json:"ip,omitempty"`
 	Attachment string `json:"attachment,omitempty"`
@@ -253,7 +254,7 @@ func (a *app) fillPortClients(ctx context.Context, list []usageInterface) {
 				}
 			}
 			list[i].Clients = append(list[i].Clients, portClientView{
-				ID: at.ClientID, Name: kn.name, MACHint: kn.hint, IP: ips[at.ClientID], Attachment: at.Text,
+				ID: at.ClientID, Name: kn.name, MACHint: kn.hint, Vendor: vendorForClient(kn.name, kn.hint), IP: ips[at.ClientID], Attachment: at.Text,
 			})
 		}
 	}
@@ -300,7 +301,7 @@ func attachWifiClients(list []usageInterface, clients []wifiUsageClient, labelOf
 			}
 		}
 		for _, i := range target {
-			list[i].Clients = append(list[i].Clients, portClientView{ID: c.ID, Name: c.Name, MACHint: c.MACHint})
+			list[i].Clients = append(list[i].Clients, portClientView{ID: c.ID, Name: c.Name, MACHint: c.MACHint, Vendor: vendorForClient(c.Name, c.MACHint)})
 		}
 	}
 	for i := range list {

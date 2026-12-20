@@ -429,6 +429,7 @@ type roomStayClient struct {
 	ID      string               `json:"id"`
 	Label   string               `json:"label"`
 	MACHint string               `json:"mac_hint"`
+	Vendor  string               `json:"vendor,omitempty"`
 	MAC     string               `json:"mac,omitempty"` // administrators only
 	Entries int                  `json:"entries"`
 	Seconds float64              `json:"seconds"`
@@ -550,7 +551,7 @@ func (a *app) roomStays(ctx context.Context, from, to, now time.Time, client str
 		cr.Seconds = math.Round(cr.Seconds)
 		c := byClient[id]
 		if c == nil {
-			c = &roomStayClient{ID: id, Label: label, MACHint: hint, Rooms: []roomStayClientRoom{}}
+			c = &roomStayClient{ID: id, Label: label, MACHint: hint, Vendor: vendorForClient(label, hint), Rooms: []roomStayClientRoom{}}
 			byClient[id] = c
 		}
 		c.Entries += cr.Entries

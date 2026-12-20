@@ -37,6 +37,13 @@ func TestDiagnoseClientRules(t *testing.T) {
 	if v := diagnoseClient(diagInput{PingPong24h: 4}, now); len(v) != 1 || v[0].Code != "ping_pong" || v[0].Severity != "note" {
 		t.Fatalf("ping_pong = %+v", v)
 	}
+	// Phones and laptops roam naturally; only static devices get the ping-pong note.
+	if v := diagnoseClient(diagInput{PingPong24h: 4, ClientType: clientTypePhone}, now); len(v) != 1 || v[0].Code != "ok" {
+		t.Fatalf("phone ping_pong = %+v", v)
+	}
+	if v := diagnoseClient(diagInput{PingPong24h: 4, ClientType: clientTypeTV}, now); len(v) != 1 || v[0].Code != "ping_pong" {
+		t.Fatalf("tv ping_pong = %+v", v)
+	}
 	if v := diagnoseClient(diagInput{Connected: true, LeaseChecked: true}, now); len(v) != 1 || v[0].Code != "no_lease" {
 		t.Fatalf("no_lease = %+v", v)
 	}

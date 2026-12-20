@@ -212,6 +212,7 @@ func (a *app) attachAdvisorClients(ctx context.Context, rep *advisorReport) erro
 			if err := rows.Scan(&c.ID, &c.Label, &c.MACHint); err != nil {
 				return err
 			}
+			c.Vendor = vendorForClient(c.Label, c.MACHint)
 			refs[c.ID] = c
 		}
 		if err := rows.Err(); err != nil {

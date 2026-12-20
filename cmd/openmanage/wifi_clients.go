@@ -375,13 +375,10 @@ func normalizeMAC(raw string) (string, bool) {
 func maskMAC(mac string) string { return mac[:8] + ":••:••:••" }
 
 // clientTypeAndVendor guesses the device type from its name and the maker from the masked
-// MAC prefix. Both are display hints only and are never stored.
+// MAC prefix using the bundled IEEE OUI database. Both are display hints only and are never
+// stored.
 func clientTypeAndVendor(name, macHint string) (string, string) {
-	vendor := ""
-	if len(macHint) >= 8 {
-		vendor = planOUIMaker[strings.ToLower(macHint[:8])]
-	}
-	return classifyClientType(name), vendor
+	return classifyClientType(name), vendorForClient(name, macHint)
 }
 
 func clientKey(key []byte, mac string) []byte {
@@ -887,7 +884,7 @@ type wifiClientView struct {
 	MACHint string `json:"mac_hint"`
 	// Type is a guess from the name (phone, tablet, laptop, tv, smart-home, other), never stored.
 	Type string `json:"type"`
-	// Vendor is the maker from the MAC prefix when the curated OUI table knows it.
+	// Vendor is the maker from the MAC prefix when the bundled IEEE OUI database knows it.
 	Vendor string `json:"vendor,omitempty"`
 	// MAC is the full address. Administrators only: it is never stored in the shared snapshot and
 	// is filled per request by withClientMACs.
@@ -1218,6 +1215,7 @@ type wifiClientEvent struct {
 	ClientID   string    `json:"client_id"`
 	Label      string    `json:"label"`
 	MACHint    string    `json:"mac_hint"`
+	Vendor     string    `json:"vendor,omitempty"`
 	Kind       string    `json:"kind"`
 	FromDevice *string   `json:"from_device_id"`
 	ToDevice   *string   `json:"to_device_id"`
@@ -1258,6 +1256,7 @@ func (a *app) listWifiClientEvents(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "could not load Wi-Fi client history")
 			return
 		}
+		e.Vendor = vendorForClient(e.Label, e.MACHint)
 		out = append(out, e)
 	}
 	if rows.Err() != nil {

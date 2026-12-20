@@ -13,7 +13,7 @@ func TestBuildClientRoamsSummary(t *testing.T) {
 		{Kind: "roam", FromID: "ap1", FromName: "Living room", ToID: "ap2", ToName: "Hall", SignalDBM: &sig, At: now.Add(-60 * time.Minute)},
 		{Kind: "roam", FromID: "ap2", FromName: "Hall", ToID: "ap1", ToName: "Living room", SignalDBM: &sig, At: now.Add(-58 * time.Minute)},
 	}
-	res := buildClientRoamsSummary("c1", events, 7, now)
+	res := buildClientRoamsSummary("c1", events, 7, now, clientTypeTV)
 	if res.RoamCount != 2 || res.PingPongCount != 1 {
 		t.Fatalf("expected 2 roams and 1 bounce, got %+v", res)
 	}
@@ -22,6 +22,16 @@ func TestBuildClientRoamsSummary(t *testing.T) {
 	}
 	if len(res.TimeOnAP) != 2 || res.TimeOnAP[0].DeviceID != "ap1" {
 		t.Fatalf("expected ap1 to have most dwell time: %+v", res.TimeOnAP)
+	}
+	// A phone moving between access points is normal, so it gets no bounce flags.
+	phone := buildClientRoamsSummary("c1", events, 7, now, clientTypePhone)
+	if phone.RoamCount != 2 || phone.PingPongCount != 0 {
+		t.Fatalf("phone should not count bounces: %+v", phone)
+	}
+	for _, r := range phone.Roams {
+		if r.Bounce {
+			t.Fatalf("phone roam flagged as bounce: %+v", r)
+		}
 	}
 }
 
@@ -38,7 +48,7 @@ func TestBuildClientRoamsCap50(t *testing.T) {
 			At: now.Add(-time.Duration(70-i) * time.Hour),
 		})
 	}
-	res := buildClientRoamsSummary("c1", events, 30, now)
+	res := buildClientRoamsSummary("c1", events, 30, now, clientTypeTV)
 	if res.WindowDays != clientRoamsMaxDays {
 		t.Fatalf("expected window capped at 14d, got %d", res.WindowDays)
 	}
