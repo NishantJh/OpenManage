@@ -157,6 +157,7 @@ export default function CountryBlockDialog({
               <a href={preview.attribution_url} target="_blank" rel="noreferrer">
                 DB-IP
               </a>
+              {preview.source ? ` · ${preview.source}` : ""}
             </p>
           </div>
         )}

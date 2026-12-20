@@ -17,10 +17,21 @@ Live destination map and network-wide country blocking. User page: [../../featur
 ### GeoIP data
 
 - `cmd/openmanage/geoip_data.bin.gz` is generated from the DB-IP Lite Country CSV and Natural Earth country metadata. It is embedded in the binary.
-- Format `OMGEO2`: country metadata (ISO code, name, centroid) and delta-varint IPv4 ranges. Only IPv4 ranges are included in this version.
+- Format `OMGEO3`: source month, country metadata (ISO code, name, centroid) and delta-varint IPv4 ranges. Older `OMGEO2` files without the source month still load. Only IPv4 ranges are included in this version.
 - `geoLookup` returns a country for public IPv4 addresses. Private, loopback, link-local, multicast, unspecified, IPv6 and unknown addresses return no country.
 - `geoCountryCIDRs` converts a country's ranges to the smallest CIDR list and caches it in memory.
 - The map dots in `web/src/components/ui/worldMap.ts` are generated from Natural Earth 1:110m land (public domain).
+- The UI shows the DB-IP source month next to the attribution, for example `IP Geolocation by DB-IP · 2026-12`.
+
+### Updating the database
+
+DB-IP Lite Country is published monthly. The embedded file is updated by a scheduled workflow, not by a runtime download:
+
+- `.github/workflows/update-geoip.yml` runs on the 2nd of each month and can be started by hand. It runs `go run ./cmd/geoipgen -out cmd/openmanage/geoip_data.bin.gz`, verifies the new file with `go test ./cmd/openmanage -run 'TestGeo|TestRangeToCIDRs'`, and opens a PR on a `chore/update-geoip-YYYY-MM` branch when the file changed. It never commits to `main`.
+- `cmd/geoipgen` downloads the current DB-IP month (falling back to the previous month when the new file is not published yet) and the pinned Natural Earth 50m countries file. It merges adjacent ranges with the same country, adds a fallback entry for any country code missing from Natural Earth, and writes the file atomically.
+- Local rebuild: `go generate ./cmd/openmanage` or `go run ./cmd/geoipgen -out cmd/openmanage/geoip_data.bin.gz`. Use `-month YYYY-MM` to pin a month, or `-csv` and `-countries` to use local files.
+- Source: https://db-ip.com/db/download/ip-to-country-lite. License: CC BY 4.0. Attribution: "IP Geolocation by DB-IP" with a link to https://db-ip.com.
+- The workflow PR carries the `ci-go` label so the normal Go checks run. Review the source month and file size before merging.
 
 ### Router rules
 

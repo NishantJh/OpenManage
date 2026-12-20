@@ -26,6 +26,23 @@ func TestGeoLookup(t *testing.T) {
 	}
 }
 
+func TestGeoDataSourceAndCountries(t *testing.T) {
+	t.Parallel()
+	if len(geoDataSource) != 7 || geoDataSource[4] != '-' {
+		t.Fatalf("geoDataSource = %q, want YYYY-MM", geoDataSource)
+	}
+	found := false
+	for _, c := range geoCountryList() {
+		if c.Code == "SG" && c.Name == "Singapore" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatal("Singapore (SG) is missing from the country list")
+	}
+}
+
 func TestGeoCountryCIDRs(t *testing.T) {
 	t.Parallel()
 	cidrs, err := geoCountryCIDRs("US")

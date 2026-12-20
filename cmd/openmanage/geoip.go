@@ -24,15 +24,18 @@ import (
 //
 // The embedded file is a compact binary table generated from the DB-IP CSV:
 //
-//	magic "OMGEO2"
+//	magic "OMGEO3"
+//	uint16 source length, source bytes (the DB-IP month, for example "2026-12")
 //	uint16 country count
 //	per country: 2-byte ISO code, uint16 name length, name, float32 lat, float32 lon
 //	uint32 range count
 //	per range: uvarint gap from the previous end+1, uvarint length, uint8 country index
 //
-// Only IPv4 ranges are included in this first version. IPv6 destinations are left
-// without a country and are not blocked by the country block feature.
+// Older OMGEO2 files without the source label still load. Only IPv4 ranges are included
+// in this first version. IPv6 destinations are left without a country and are not
+// blocked by the country block feature.
 //
+//go:generate go run ../geoipgen -out geoip_data.bin.gz
 //go:embed geoip_data.bin.gz
 var geoData []byte
 
@@ -56,6 +59,8 @@ var (
 	geoRangesByCC    = map[string][]geoRange{}
 	geoCIDRCache     = map[string][]string{}
 	geoCIDRCacheLock sync.Mutex
+	// geoDataSource is the DB-IP month the embedded data came from, for example "2026-12".
+	geoDataSource string
 )
 
 func init() {
@@ -75,7 +80,20 @@ func loadGeoData() error {
 	if _, err := io.ReadFull(r, magic); err != nil {
 		return fmt.Errorf("could not read header: %w", err)
 	}
-	if string(magic) != "OMGEO2" {
+	switch string(magic) {
+	case "OMGEO2":
+		// Older files have no source label.
+	case "OMGEO3":
+		var sourceLen uint16
+		if err := binary.Read(r, binary.BigEndian, &sourceLen); err != nil {
+			return fmt.Errorf("could not read source length: %w", err)
+		}
+		source := make([]byte, sourceLen)
+		if _, err := io.ReadFull(r, source); err != nil {
+			return fmt.Errorf("could not read source: %w", err)
+		}
+		geoDataSource = string(source)
+	default:
 		return errors.New("embedded database has an unknown format")
 	}
 	var countryCount uint16

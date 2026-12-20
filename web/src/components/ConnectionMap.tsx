@@ -19,6 +19,7 @@ function markerRadius(connections: number, maxConnections: number): number {
 export type ConnectionMapProps = {
   countries: UsageFlowCountry[];
   accounting: boolean;
+  source?: string;
   blocked?: string[];
   selected?: string;
   onSelect?: (code: string) => void;
@@ -29,6 +30,7 @@ export type ConnectionMapProps = {
 export default function ConnectionMap({
   countries,
   accounting,
+  source,
   blocked = [],
   selected,
   onSelect,
@@ -156,6 +158,7 @@ export default function ConnectionMap({
         <a href="https://db-ip.com" target="_blank" rel="noreferrer">
           DB-IP
         </a>
+        {source ? ` · ${source}` : ""}
       </p>
     </section>
   );

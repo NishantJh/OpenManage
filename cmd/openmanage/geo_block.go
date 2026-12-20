@@ -67,12 +67,14 @@ type geoBlocksView struct {
 	Blocks         []geoBlockEntry `json:"blocks"`
 	Attribution    string          `json:"attribution"`
 	AttributionURL string          `json:"attribution_url"`
+	Source         string          `json:"source,omitempty"`
 }
 
 type geoCountriesView struct {
 	Countries      []geoCountryInfo `json:"countries"`
 	Attribution    string           `json:"attribution"`
 	AttributionURL string           `json:"attribution_url"`
+	Source         string           `json:"source,omitempty"`
 }
 
 type geoBlockPreview struct {
@@ -86,6 +88,7 @@ type geoBlockPreview struct {
 	RequiresAck    bool     `json:"requires_ack"`
 	Attribution    string   `json:"attribution"`
 	AttributionURL string   `json:"attribution_url"`
+	Source         string   `json:"source,omitempty"`
 }
 
 type geoBlockResult struct {
@@ -302,6 +305,7 @@ func buildGeoBlockPreview(cc string, block bool, active []string) (geoBlockPrevi
 		RequiresAck:    block,
 		Attribution:    geoBlockAttribution,
 		AttributionURL: geoBlockAttributionURL,
+		Source:         geoDataSource,
 	}, 0, ""
 }
 
@@ -338,7 +342,7 @@ func (a *app) loadGeoBlocks(ctx context.Context, deviceID string) ([]geoBlockEnt
 
 func (a *app) geoBlocksView(ctx context.Context, deviceID string) (geoBlocksView, error) {
 	view := geoBlocksView{Available: true, RouterID: deviceID, Blocks: []geoBlockEntry{},
-		Attribution: geoBlockAttribution, AttributionURL: geoBlockAttributionURL}
+		Attribution: geoBlockAttribution, AttributionURL: geoBlockAttributionURL, Source: geoDataSource}
 	if err := a.db.QueryRow(ctx, `SELECT name FROM devices WHERE id=$1`, deviceID).Scan(&view.RouterName); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return view, err
 	}
@@ -548,6 +552,7 @@ func (a *app) getGeoCountries(w http.ResponseWriter, r *http.Request) {
 		Countries:      geoCountryList(),
 		Attribution:    geoBlockAttribution,
 		AttributionURL: geoBlockAttributionURL,
+		Source:         geoDataSource,
 	})
 }
 
@@ -556,7 +561,7 @@ func (a *app) getGeoBlocks(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "get_geo_blocks") {
 		return
 	}
-	view := geoBlocksView{Blocks: []geoBlockEntry{}, Attribution: geoBlockAttribution, AttributionURL: geoBlockAttributionURL}
+	view := geoBlocksView{Blocks: []geoBlockEntry{}, Attribution: geoBlockAttribution, AttributionURL: geoBlockAttributionURL, Source: geoDataSource}
 	deviceID, name, ok := a.mainRouterDevice(r.Context())
 	if !ok {
 		writeJSON(w, http.StatusOK, view)

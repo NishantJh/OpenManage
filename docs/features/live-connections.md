@@ -34,7 +34,7 @@ Open a device to see its traffic for the last 24 hours, all connections together
 
 ## Destination map
 
-The **Where connections go** map shows the countries of the top destinations in the current live view. It is built from the same live read as the device list, so nothing is stored and the map does not poll. IPv4 destinations are placed with the offline DB-IP Lite Country database; IPv6, private and unknown addresses are left off. The map and the country list show the required attribution: **IP Geolocation by DB-IP**, linked to [db-ip.com](https://db-ip.com).
+The **Where connections go** map shows the countries of the top destinations in the current live view. It is built from the same live read as the device list, so nothing is stored and the map does not poll. IPv4 destinations are placed with the offline DB-IP Lite Country database; IPv6, private and unknown addresses are left off. The map and the country list show the required attribution: **IP Geolocation by DB-IP**, linked to [db-ip.com](https://db-ip.com), with the DB-IP month the data came from. The database is refreshed monthly by the project's update workflow.
 
 ## Country blocking
 

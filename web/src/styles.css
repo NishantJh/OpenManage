@@ -7281,38 +7281,6 @@ td:nth-child(4) {
   color: inherit;
   text-decoration: underline;
 }
-.geo-block-panel {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-ctl);
-  background: var(--surface-2);
-  min-width: 0;
-}
-.geo-block-panel.is-locked {
-  background: var(--surface);
-}
-.geo-block-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-.geo-block-title {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0;
-  font-size: var(--fs-body);
-  font-weight: 600;
-  color: var(--text);
-}
-.geo-block-note {
-  margin: 4px 0 0;
-  font-size: var(--fs-label);
-}
 .geo-block-empty {
   margin: 0;
   font-size: var(--fs-small);
@@ -7364,9 +7332,20 @@ td:nth-child(4) {
   align-items: flex-end;
   gap: 10px;
 }
+/* ui.css top-aligns rows that hold a .ui-field; here the button lines up with the select. */
+.geo-block-add:has(> .ui-field) {
+  align-items: flex-end;
+}
 .geo-block-add .ui-field {
   flex: 1 1 220px;
   min-width: 0;
+}
+.geo-block-add .ui-btn {
+  min-height: 40px;
+}
+.geo-block-help {
+  margin: -4px 0 0;
+  font-size: var(--fs-label);
 }
 .geo-block-dialog {
   max-width: 560px;

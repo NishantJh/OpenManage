@@ -30,7 +30,12 @@ const countries: UsageFlowCountry[] = [
 describe("ConnectionMap", () => {
   it("renders the map, country rows, blocked pill and DB-IP attribution", () => {
     const html = renderToStaticMarkup(
-      createElement(ConnectionMap, { countries, accounting: true, blocked: ["AU"] }),
+      createElement(ConnectionMap, {
+        countries,
+        accounting: true,
+        source: "2026-12",
+        blocked: ["AU"],
+      }),
     );
     expect(html).toContain("Where connections go");
     expect(html).toContain("United States");
@@ -38,6 +43,7 @@ describe("ConnectionMap", () => {
     expect(html).toContain("Blocked");
     expect(html).toContain("IP Geolocation by");
     expect(html).toContain("https://db-ip.com");
+    expect(html).toContain("2026-12");
     expect(html).toContain("conn-map-marker");
     expect(html).toContain("conn-map-dots");
   });

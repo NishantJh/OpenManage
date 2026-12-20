@@ -245,6 +245,8 @@ type usageFlowsView struct {
 	ReadAt           time.Time          `json:"read_at"`
 	Devices          []usageFlowDevice  `json:"devices"`
 	Countries        []usageFlowCountry `json:"countries"`
+	// GeoSource is the DB-IP month the embedded country data came from.
+	GeoSource string `json:"geo_source,omitempty"`
 	// RouterID is the device that was read; DNSLog says whether its DNS query logging is on, which
 	// website names need. The page links to the setting when it is off.
 	RouterID         string `json:"router_id,omitempty"`
@@ -326,7 +328,7 @@ func (a *app) buildUsageFlows(ctx context.Context, rows []usageFlowRow, total in
 		}
 	}
 	out := usageFlowsView{Available: true, Accounting: accounting, TotalConnections: total,
-		ReadAt: readAt, Devices: make([]usageFlowDevice, 0, len(byIP)), Countries: []usageFlowCountry{}}
+		ReadAt: readAt, Devices: make([]usageFlowDevice, 0, len(byIP)), Countries: []usageFlowCountry{}, GeoSource: geoDataSource}
 	if a.db != nil {
 		var trackingOn bool
 		if err := a.db.QueryRow(ctx, `SELECT client_tracking_enabled FROM monitoring_settings WHERE id=TRUE`).Scan(&trackingOn); err == nil {
@@ -474,7 +476,7 @@ func (a *app) getUsageFlows(w http.ResponseWriter, r *http.Request) {
 	err := a.db.QueryRow(r.Context(), `SELECT device_id::text FROM usage_counters WHERE is_wan ORDER BY read_at DESC LIMIT 1`).Scan(&deviceID)
 	if err != nil {
 		// No router with an Internet port has been read yet.
-		writeJSON(w, http.StatusOK, usageFlowsView{Available: false, Devices: []usageFlowDevice{}, Countries: []usageFlowCountry{}})
+		writeJSON(w, http.StatusOK, usageFlowsView{Available: false, Devices: []usageFlowDevice{}, Countries: []usageFlowCountry{}, GeoSource: geoDataSource})
 		return
 	}
 	now := time.Now().UTC()
@@ -489,7 +491,7 @@ func (a *app) getUsageFlows(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	available, accounting, total, rows := parseConnectionTable(output)
-	view := usageFlowsView{Available: available, Accounting: accounting, Devices: []usageFlowDevice{}, Countries: []usageFlowCountry{}}
+	view := usageFlowsView{Available: available, Accounting: accounting, Devices: []usageFlowDevice{}, Countries: []usageFlowCountry{}, GeoSource: geoDataSource}
 	if available {
 		view = a.buildUsageFlows(r.Context(), rows, total, accounting, now, parseDNSNames(output))
 		view.RouterID, view.DNSLog = deviceID, parseDNSLogOn(output)

@@ -306,6 +306,7 @@ function LiveConnectionsBody({
       <ConnectionMap
         countries={flowCountries(data)}
         accounting={data.accounting}
+        source={data.geo_source}
         selected={selectedCountry}
         onSelect={onSelectCountry}
       />

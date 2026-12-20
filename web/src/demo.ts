@@ -26,6 +26,7 @@ const demoGeoByCode = new Map(demoGeoCountries.map((c) => [c.code, c]));
 let demoGeoBlocks: T.GeoBlockEntry[] = [];
 const demoGeoAttribution = "IP Geolocation by DB-IP";
 const demoGeoAttributionURL = "https://db-ip.com";
+const demoGeoSource = "2026-12";
 function demoFlowCountry(code: string) {
   const c = demoGeoByCode.get(code);
   return c
@@ -6303,6 +6304,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         countries: demoGeoCountries,
         attribution: demoGeoAttribution,
         attribution_url: demoGeoAttributionURL,
+        source: demoGeoSource,
       } satisfies T.GeoCountriesView,
     ];
   if (p === "/api/geo/blocks" && method === "GET")
@@ -6315,6 +6317,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         blocks: demoGeoBlocks,
         attribution: demoGeoAttribution,
         attribution_url: demoGeoAttributionURL,
+        source: demoGeoSource,
       } satisfies T.GeoBlocksView,
     ];
   if (p === "/api/geo/blocks/preview" && method === "POST") {
@@ -6361,6 +6364,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         requires_ack: block,
         attribution: demoGeoAttribution,
         attribution_url: demoGeoAttributionURL,
+        source: demoGeoSource,
       } satisfies T.GeoBlockPreview,
     ];
   }
@@ -6407,6 +6411,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           blocks: demoGeoBlocks,
           attribution: demoGeoAttribution,
           attribution_url: demoGeoAttributionURL,
+          source: demoGeoSource,
         },
       } satisfies T.GeoBlockResult,
     ];
@@ -6427,6 +6432,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
           blocks: demoGeoBlocks,
           attribution: demoGeoAttribution,
           attribution_url: demoGeoAttributionURL,
+          source: demoGeoSource,
         },
       } satisfies T.GeoBlockResult,
     ];
@@ -8644,6 +8650,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         read_at: ago(1),
         devices: baseDevices,
         countries: demoCountriesFor(baseDevices),
+        geo_source: demoGeoSource,
         router_id: "d1",
         dns_log: demoHas("dns-log"),
       } satisfies T.UsageFlowsView,

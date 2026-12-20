@@ -1977,6 +1977,7 @@ export type UsageFlowsView = {
   read_at: string;
   devices: UsageFlowDevice[];
   countries?: UsageFlowCountry[];
+  geo_source?: string;
   router_id?: string;
   dns_log?: boolean;
   client_tracking_on?: boolean;
@@ -1991,6 +1992,7 @@ export type GeoCountriesView = {
   countries: GeoCountry[];
   attribution: string;
   attribution_url: string;
+  source?: string;
 };
 export type GeoBlockEntry = {
   country_code: string;
@@ -2007,6 +2009,7 @@ export type GeoBlocksView = {
   blocks: GeoBlockEntry[];
   attribution: string;
   attribution_url: string;
+  source?: string;
 };
 export type GeoBlockPreview = {
   country_code: string;
@@ -2019,6 +2022,7 @@ export type GeoBlockPreview = {
   requires_ack: boolean;
   attribution: string;
   attribution_url: string;
+  source?: string;
 };
 export type GeoBlockResult = {
   detail: string;

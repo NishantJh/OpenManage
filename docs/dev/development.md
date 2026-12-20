@@ -87,6 +87,7 @@ Run these from the repository root before you open a pull request.
 - Backend: `go test ./...`, `go vet ./...`, `staticcheck ./...` (`go install honnef.co/go/tools/cmd/staticcheck@v0.8.2`). `deadcode ./...` must print nothing (`go install golang.org/x/tools/cmd/deadcode@v0.52.0`).
 - PostgreSQL tests run only when `OPENMANAGE_TEST_DATABASE_URL` is set. PR validation sets it.
 - Format: `gofmt -l cmd/openmanage/*.go` must print nothing.
+- GeoIP database: `go generate ./cmd/openmanage` rebuilds `cmd/openmanage/geoip_data.bin.gz` from DB-IP Lite and Natural Earth. The scheduled `update-geoip` workflow opens a PR when the monthly file changes. See [design/geo-block.md](design/geo-block.md#updating-the-database).
 - API reference: `go test ./cmd/openmanage -run TestAPIDocListsEveryRoute` fails if a registered route is missing from [api.md](../api.md).
 - Container: `docker build -t openmanage:local .`. CI prepares the embedded frontend assets before the Go tests and the Docker build. A local build fails without those assets, and that is not an app defect.
 - UI: the layout guard (`scripts/ui-layout-guard.mjs <base-url>`) runs against a `VITE_DEMO=1` build. Known findings are in `scripts/ui-layout-baseline.txt`. New findings fail. The browser navigation test is `scripts/ui-nav-test.mjs`, run by `scripts/smoke-test.sh`. The click audit is `node scripts/ui-click-audit.mjs <base-url> [username] [password]`. All need Node and Chromium.
