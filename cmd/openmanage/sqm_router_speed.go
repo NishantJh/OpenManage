@@ -110,17 +110,17 @@ cat > "$D/ssl.sh" <<'EOS'
 u=${1#https://}; h=${u%%/*}; p=/${u#*/}
 { printf 'POST %s HTTP/1.1\r\nHost: %s\r\nContent-Type: application/octet-stream\r\nContent-Length: %s\r\nConnection: close\r\n\r\n' "$p" "$h" "$(wc -c < "$2")"; cat "$2"; } | openssl s_client -quiet -connect "$h:443" -servername "$h" >/dev/null 2>&1
 EOS
-upone() { # url; runs in the background, exec so the pid is the real process
+upone() { # url file; runs in the background, exec so the pid is the real process
   case "$UM" in
-    curl) exec curl -s -f -m 20 $CK -H "Expect:" -o /dev/null --data-binary @"$D/up" "$1";;
-    uf) exec $F -q -T 8 $CERT -O /dev/null --post-file="$D/up" "$1";;
-    http) exec $F -q -T 8 -O /dev/null --post-file="$D/up" "http:${1#https:}";;
-    ssl) exec sh "$D/ssl.sh" "$1" "$D/up";;
+    curl) exec curl -s -f -m 20 $CK -H "Expect:" -o /dev/null --data-binary @"$2" "$1";;
+    uf) exec $F -q -T 8 $CERT -O /dev/null --post-file="$2" "$1";;
+    http) exec $F -q -T 8 -O /dev/null --post-file="$2" "http:${1#https:}";;
+    ssl) exec sh "$D/ssl.sh" "$1" "$2";;
   esac
 }
 pre() { # method: one 1 MB post must exit 0 within 15 s and move the WAN tx counter
   UM=$1; CK=""; [ -n "$CERT" ] && CK=-k
-  q0=$(cat "$S/tx_bytes"); upone "$UURL" & pp=$!
+  q0=$(cat "$S/tx_bytes"); upone "$UURL" "$D/up" & pp=$!
   ( sleep 15; kill $pp 2>/dev/null ) & ww=$!
   wait $pp; rr=$?; kill $ww 2>/dev/null
   if [ $rr = 0 ] && [ $(( $(cat "$S/tx_bytes") - q0 )) -gt 900000 ]; then
@@ -133,7 +133,7 @@ upstreams() { # count
   k=0; touch "$D/run"
   while [ $k -lt $1 ]; do
     n=$k
-    ( while [ -e "$D/run" ]; do upone "$UURL" & echo $! > "$D/p$n"; wait $! || sleep 1; done ) &
+    ( while [ -e "$D/run" ]; do upone "$UURL" "$D/upbig" & echo $! > "$D/p$n"; wait $! || sleep 1; done ) &
     k=$((k+1))
   done
 }
@@ -160,6 +160,7 @@ for i in $ORDER; do
   echo idle_ms=${idle:-0}; echo loaded_ms=$(cat "$D/loaded" 2>/dev/null)
   if [ "$M" != 1 ] && [ -n "$UURL" ] && [ -r "$S/tx_bytes" ]; then
     dd if=/dev/zero of="$D/up" bs=1024 count=1024 2>/dev/null
+    dd if=/dev/zero of="$D/upbig" bs=1024 count=4096 2>/dev/null
     UM=""; for m in curl uf http ssl; do
       case "$m" in
         curl) command -v curl >/dev/null || continue;;
