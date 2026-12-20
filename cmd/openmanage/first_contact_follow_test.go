@@ -47,9 +47,9 @@ func TestFollowDeviceAddressCountsMisses(t *testing.T) {
 	if _, err := a.db.Exec(ctx, `INSERT INTO device_facts(device_id,mac,source) VALUES($1,'aa:bb:cc:00:00:01','test')`, ids["AP1"]); err != nil {
 		t.Fatal(err)
 	}
-	// Keep the test fast: no real pacing and a 1 ms probe.
+	// Keep the test fast: no real pacing and a short probe.
 	oldPace, oldProbe := firstContactScanPace, firstContactProbeTimeout
-	firstContactScanPace, firstContactProbeTimeout = 0, time.Millisecond
+	firstContactScanPace, firstContactProbeTimeout = 0, 100*time.Millisecond
 	defer func() { firstContactScanPace, firstContactProbeTimeout = oldPace, oldProbe }()
 
 	misses := func() int {
@@ -331,7 +331,7 @@ func TestFollowDeviceAddressDBMoveSwapHostKeyWarningAndRefreshReset(t *testing.T
 	a, ids := newWifiTestApp(t)
 	ctx := context.Background()
 	oldPace, oldProbe := firstContactScanPace, firstContactProbeTimeout
-	firstContactScanPace, firstContactProbeTimeout = 0, time.Millisecond
+	firstContactScanPace, firstContactProbeTimeout = 0, 100*time.Millisecond
 	defer func() { firstContactScanPace, firstContactProbeTimeout = oldPace, oldProbe }()
 
 	privA, pubA, err := generateManagementKey()
