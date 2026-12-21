@@ -39,3 +39,17 @@ func TestKeyFileFallbackAndNoOverwrite(t *testing.T) {
 		t.Fatalf("bad key file: %v", err)
 	}
 }
+
+func TestKeyFileReadError(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("OPENMANAGE_DATA_DIR", dir)
+	if err := keyFileReadError(); err != nil {
+		t.Fatalf("missing key file must not be a read error: %v", err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, keyFileName), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := keyFileReadError(); err == nil {
+		t.Fatal("unreadable key path must report a read error")
+	}
+}

@@ -106,6 +106,7 @@ OpenManage serves plain HTTP on its own port. For routine use, put a TLS reverse
 - Store the exact value in an encrypted password manager or vault, plus a separate recovery copy.
 - Do not commit `.env`, print the key into logs, attach it to issues, or store it beside an unencrypted database dump.
 - On first-run setup, OpenManage writes the key to `/data/encryption.key` in the `openmanage_data` volume, and shows it once as the recovery key. To restore on a new host, set that value as `OPENMANAGE_ENCRYPTION_KEY`.
+- The container runs as UID 100 and GID 101. Keep the `openmanage_data` volume owned by that user. If the startup log says the key file cannot be read, fix ownership with `docker run --rm -v <project>_openmanage_data:/data alpine chown -R 100:101 /data`.
 - Do not replace the key casually. Existing encrypted data needs the original key. Use only the rotation procedure below.
 - At startup, OpenManage opens one sealed row and logs which key source it used (`OPENMANAGE_ENCRYPTION_KEY` or the key file). A wrong key is logged and `/api/healthz` reports degraded, so the app does not look healthy until the first read fails. If no key is configured yet, the log says to set `OPENMANAGE_ENCRYPTION_KEY`, or that first-run setup, if pending, will create the key file.
 
