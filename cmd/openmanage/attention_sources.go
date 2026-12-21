@@ -301,7 +301,10 @@ func (a *app) attentionFirmwareItems(ctx context.Context, now time.Time) ([]atte
 		if err := rows.Scan(&id, &name, &firmware); err != nil {
 			return nil, err
 		}
-		if !releaseVersionPattern.MatchString(firmware) {
+		// devices.firmware holds the release description ("OpenWrt 25.12.5 r..."); compare
+		// the bare version. Snapshot builds track upstream and never get a stable "update".
+		firmware = installedReleaseVersion(firmware)
+		if firmware == "" || strings.HasSuffix(firmware, "SNAPSHOT") {
 			continue
 		}
 		latest := latestByBranch[releaseBranch(firmware)]

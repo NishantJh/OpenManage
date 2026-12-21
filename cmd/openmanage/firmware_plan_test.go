@@ -406,3 +406,18 @@ func TestPlanPackagesKeepsAccessCriticalRemovedDefaults(t *testing.T) {
 		t.Fatalf("want one warning for each retained access-critical default, got %v", plan.Warnings)
 	}
 }
+
+func TestInstalledReleaseVersion(t *testing.T) {
+	for in, want := range map[string]string{
+		"OpenWrt 25.12.5 r32100-abc":  "25.12.5",
+		"OpenWrt 24.10.0-rc2 r1-x":    "24.10.0-rc2",
+		"OpenWrt SNAPSHOT r1-x":       "SNAPSHOT",
+		"OpenWrt 24.10-SNAPSHOT r1-x": "24.10-SNAPSHOT",
+		"OpenWrt":                     "",
+		"OpenWrt 25.12.5":             "25.12.5",
+	} {
+		if got := installedReleaseVersion(in); got != want {
+			t.Errorf("%q: got %q want %q", in, got, want)
+		}
+	}
+}

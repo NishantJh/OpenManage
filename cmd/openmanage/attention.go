@@ -335,6 +335,9 @@ func (a *app) cachedAttention(ctx context.Context, force bool) ([]attentionItem,
 	}
 	buildCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), attentionBuildTimeout)
 	defer cancel()
+	if force {
+		buildCtx = withFreshBuildServer(buildCtx)
+	}
 	items, unavailable, reasons, err := a.buildAttentionDetailed(buildCtx)
 	if err != nil {
 		return nil, nil, time.Time{}, err

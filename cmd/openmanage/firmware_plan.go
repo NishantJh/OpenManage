@@ -219,7 +219,7 @@ func (c *buildServerClient) getJSON(ctx context.Context, rawURL string, out any)
 	c.mu.Lock()
 	hit, ok := c.cache[rawURL]
 	c.mu.Unlock()
-	if ok && time.Since(hit.at) < buildServerCacheTTL {
+	if ok && time.Since(hit.at) < buildServerCacheTTL && !wantsFreshBuildServer(ctx) {
 		return json.Unmarshal(hit.body, out)
 	}
 	// rawURL is built from the configured build-server base URL, not request input.
@@ -357,6 +357,29 @@ func compareReleases(a, b string) int {
 		return 0
 	}
 	return rank(ra) - rank(rb)
+}
+
+type freshBuildServerKey struct{}
+
+// withFreshBuildServer makes build-server reads skip the one-hour cache (Check now).
+func withFreshBuildServer(ctx context.Context) context.Context {
+	return context.WithValue(ctx, freshBuildServerKey{}, true)
+}
+
+func wantsFreshBuildServer(ctx context.Context) bool {
+	v, _ := ctx.Value(freshBuildServerKey{}).(bool)
+	return v
+}
+
+// installedReleaseVersion extracts the bare release from what a device reports, such as
+// "OpenWrt 25.12.5 r32100-abc" or "OpenWrt SNAPSHOT r1-x". Empty when none is found.
+func installedReleaseVersion(desc string) string {
+	for _, f := range strings.Fields(desc) {
+		if releaseVersionPattern.MatchString(f) {
+			return f
+		}
+	}
+	return ""
 }
 
 func releaseBranch(v string) string {
