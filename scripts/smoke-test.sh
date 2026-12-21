@@ -59,6 +59,12 @@ health="$(curl --silent --show-error --fail "$base_url/api/healthz")"
 python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("status")=="ok" and d.get("database")=="ok", d' <<< "$health"
 echo "PASS: startup, database migrations, and health endpoint"
 
+# Existing /data volumes (and encryption.key) are owned by UID 100 / GID 101. Keep the app
+# user pinned so an image upgrade never loses access to the stored key.
+docker compose --project-name "$project" --env-file "$env_file" exec -T app sh -c 'test "$(id -u)" = 100 && test "$(id -g)" = 101' \
+  || { echo "ERROR: app user is not UID 100 / GID 101; existing data volumes would be unreadable" >&2; exit 1; }
+echo "PASS: app user stays UID 100 / GID 101"
+
 status="$(curl --silent --show-error -o /dev/null -w '%{http_code}' "$base_url/api/devices")"
 [[ "$status" == "401" ]] || { echo "ERROR: unauthenticated device list returned HTTP $status (expected 401)" >&2; exit 1; }
 echo "PASS: unauthenticated API access is rejected"

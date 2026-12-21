@@ -56,6 +56,16 @@ func readKeyFile() string {
 	return strings.TrimSpace(string(raw))
 }
 
+// keyFileReadError returns the error for a key file that exists but cannot be read, such as
+// one owned by another user after a container UID change. A missing file returns nil.
+func keyFileReadError() error {
+	_, err := os.ReadFile(keyFilePath())
+	if err == nil || errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
 // createKeyFile writes a new random key with O_EXCL and mode 0600, so an existing key is
 // never replaced. It returns the key in the base64 form the environment variable uses.
 func createKeyFile() (string, error) {

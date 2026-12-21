@@ -16,7 +16,12 @@ ARG VERSION=dev
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/openmanage ./cmd/openmanage
 
 FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
-RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata && addgroup -S openmanage && adduser -S -G openmanage openmanage && install -d -o openmanage -g openmanage -m 700 /data
+# Pin the app user to UID 100 / GID 101 before upgrading packages. An upgraded package can add
+# a system user and shift the next free UID, which makes an existing /data volume (and its
+# encryption.key) unreadable to the new image.
+RUN addgroup -S -g 101 openmanage && adduser -S -u 100 -G openmanage openmanage \
+ && apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata \
+ && install -d -o openmanage -g openmanage -m 700 /data
 WORKDIR /app
 COPY --from=backend /out/openmanage /app/openmanage
 USER openmanage
