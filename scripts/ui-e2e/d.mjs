@@ -53,7 +53,7 @@ const section = async (page, name) => { await page.getByRole("tab", { name: "Set
   const { browser, page } = await launch(1440, 900, "light", state);
   await expert(page); await page.goto(BASE + "/addresses"); await page.waitForTimeout(2500);
   await step("D3.1", "Addresses is filled for a router that runs DHCP (or offers a button to mark it)", page, async () => { const t = await bodyText(page, "main"); return { ok: !/No device is marked as the DHCP host/.test(t), detail: t.match(/No device is marked[^|]*/)?.[0] || "" }; });
-  await page.goto(BASE + "/usage"); await page.waitForTimeout(1500);
+  await page.goto(BASE + "/floor-plan?tab=live"); await page.waitForTimeout(1500);
   await page.getByRole("button", { name: "Show now" }).click(); await page.waitForTimeout(6000);
   await step("D7.1", "Live connections reads the router (or says what to do next)", page, async () => { const t = await bodyText(page, "main"); return { ok: !/No router with an Internet port has been read/.test(t), detail: t.match(/are not available yet[^|]*/)?.[0] || "" }; });
   await browser.close();

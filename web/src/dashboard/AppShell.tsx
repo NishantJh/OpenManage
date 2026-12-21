@@ -237,14 +237,6 @@ export default function AppShell({
       run: () => navigate("/wifi?tab=channels"),
     },
     {
-      id: "feat-live",
-      group: "Actions" as const,
-      label: "Live connections",
-      hint: "Usage",
-      keywords: "flows conntrack sessions active connections",
-      run: () => navigate("/usage"),
-    },
-    {
       id: "act-keys",
       group: "Actions" as const,
       label: "Keyboard shortcuts",

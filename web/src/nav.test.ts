@@ -4,6 +4,7 @@ import {
   deviceTabPath,
   hubTabLinks,
   isExpertOnlyPage,
+  LIVE_CONNECTIONS_PATH,
   mergeLegacyPath,
   pages,
   pathOf,
@@ -151,5 +152,11 @@ describe("task hubs shell (H0)", () => {
     expect(filterItems(items, "checks").map((i) => i.id)).toContain("tab-health-checks");
     expect(filterItems(items, "activity").map((i) => i.id)).toContain("tab-health-activity");
     expect(filterItems(items, "path test").map((i) => i.id)).toContain("tab-local-path-test");
+    expect(filterItems(items, "live connections").map((i) => i.id)).toContain("tab-map-live");
+    expect(hubTabLinks.find((t) => t.id === "tab-map-live")?.path).toBe(LIVE_CONNECTIONS_PATH);
+  });
+
+  it("points live connections entry points at the Map tab", () => {
+    expect(LIVE_CONNECTIONS_PATH).toBe("/floor-plan?tab=live");
   });
 });

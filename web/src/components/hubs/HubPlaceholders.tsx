@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { Device, Role } from "../../types";
-import { SECTION_HOME_EVENT, navigate } from "../../nav";
+import { LIVE_CONNECTIONS_PATH, SECTION_HOME_EVENT, navigate } from "../../nav";
 import { useSharedUsage } from "../../networkState";
 import CountryBlockPanel from "../CountryBlockPanel";
 import LiveConnectionsCard from "../LiveConnectionsCard";
@@ -70,7 +70,7 @@ export function MapHub({
           items={[
             { key: "floor-plan", label: "Floor plan", href: "/floor-plan" },
             { key: "picture", label: "Network picture", href: "/floor-plan?tab=picture" },
-            { key: "live", label: "Live connections", href: "/floor-plan?tab=live" },
+            { key: "live", label: "Live connections", href: LIVE_CONNECTIONS_PATH },
           ]}
         />
       </div>
