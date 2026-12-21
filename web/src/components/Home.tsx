@@ -27,7 +27,7 @@ import {
 import { activityKind, activityParts, isFeedNoise } from "../activity";
 import { apiJSON } from "../api";
 import { activityKindIcon } from "./AuditLog";
-import { navigate } from "../nav";
+import { LIVE_CONNECTIONS_PATH, navigate } from "../nav";
 import { isApOnlyMode, routerKindOf } from "../networkMode";
 import { useNetworkState, useSharedUsage } from "../networkState";
 import type {
@@ -936,7 +936,7 @@ export default function Home({
                   tone: "ok",
                   icon: <Activity size={18} />,
                   text: "See what is talking to the Internet right now.",
-                  go: () => navigate("/usage"),
+                  go: () => navigate(LIVE_CONNECTIONS_PATH),
                 },
               ].map((f) => (
                 <Button

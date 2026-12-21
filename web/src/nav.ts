@@ -23,6 +23,9 @@ export const pages = [
 ] as const;
 export type PageKey = (typeof pages)[number]["key"];
 
+// Live connections is a tab of Map, not a page of its own. Entry points share this path.
+export const LIVE_CONNECTIONS_PATH = "/floor-plan?tab=live";
+
 // Pages for experts: hidden from tabs in simple mode, still reachable by direct URL.
 export const advancedPages: PageKey[] = ["firmwareSoftware", "firmwareRollouts"];
 
@@ -109,6 +112,14 @@ export const hubTabLinks: {
     hint: "Map",
     path: "/floor-plan?tab=picture",
     keywords: "connections topology infrastructure ports cables",
+  },
+  {
+    id: "tab-map-live",
+    label: "Live connections",
+    hint: "Map",
+    path: LIVE_CONNECTIONS_PATH,
+    keywords: "flows conntrack sessions active connections",
+    adminOnly: true,
   },
   { id: "tab-wifi-networks", label: "Networks", hint: "Wi-Fi & mesh", path: "/wifi?tab=networks" },
   {
