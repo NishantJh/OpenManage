@@ -616,21 +616,33 @@ func (a *app) attentionGuestKeyItems(ctx context.Context, now time.Time) ([]atte
 	return out, rows.Err()
 }
 
+// encryptionKeyAttention explains a key problem. An unreadable key file is a warning that
+// cannot be dismissed: every stored credential is unavailable until it is fixed.
+func encryptionKeyAttention(err error, now time.Time) attentionItem {
+	item := attentionItem{
+		Key: "setup:encryption_key", Severity: "note", Source: "setup",
+		Title:       "The server encryption key is not configured",
+		Detail:      "OpenManage cannot read stored snapshots, backups or saved settings until OPENMANAGE_ENCRYPTION_KEY is set.",
+		Evidence:    attentionEvidence{To: attentionTime(now)},
+		Action:      attentionAction{Kind: "navigate", Path: "/preferences", Label: "Open settings"},
+		Since:       now,
+		Dismissible: true,
+	}
+	switch {
+	case errors.Is(err, errEncryptionKeyUnreadable):
+		item.Severity, item.Dismissible = "warning", false
+		item.Title = "The encryption key file cannot be read"
+		item.Detail = "The key file exists, but OpenManage cannot open it, so stored device credentials, snapshots and backups are unavailable. This usually means the file owner changed, for example after a container update. Give the data folder back to the user OpenManage runs as, then restart."
+	case !errors.Is(err, errEncryptionKeyMissing):
+		item.Detail = "OPENMANAGE_ENCRYPTION_KEY is not valid. It must be base64 encoding of exactly 32 random bytes."
+	}
+	return item
+}
+
 func (a *app) attentionSetupItems(ctx context.Context, now time.Time) ([]attentionItem, error) {
 	out := []attentionItem{}
 	if _, err := encryptionKey(); err != nil {
-		detail := "OpenManage cannot read stored snapshots, backups or saved settings until OPENMANAGE_ENCRYPTION_KEY is set."
-		if !errors.Is(err, errEncryptionKeyMissing) {
-			detail = "OPENMANAGE_ENCRYPTION_KEY is not valid. It must be base64 encoding of exactly 32 random bytes."
-		}
-		out = append(out, attentionItem{
-			Key: "setup:encryption_key", Severity: "note", Source: "setup",
-			Title: "The server encryption key is not configured", Detail: detail,
-			Evidence:    attentionEvidence{To: attentionTime(now)},
-			Action:      attentionAction{Kind: "navigate", Path: "/preferences", Label: "Open settings"},
-			Since:       now,
-			Dismissible: true,
-		})
+		out = append(out, encryptionKeyAttention(err, now))
 	}
 	var routers int
 	if err := a.db.QueryRow(ctx, `SELECT count(*) FROM devices WHERE role='router'`).Scan(&routers); err != nil {

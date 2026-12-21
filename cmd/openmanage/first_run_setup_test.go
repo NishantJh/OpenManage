@@ -2,9 +2,12 @@ package main
 
 import (
 	"encoding/base64"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 // The key file is read only when the environment variable is empty, and never replaced.
@@ -51,5 +54,17 @@ func TestKeyFileReadError(t *testing.T) {
 	}
 	if err := keyFileReadError(); err == nil {
 		t.Fatal("unreadable key path must report a read error")
+	}
+	t.Setenv("OPENMANAGE_ENCRYPTION_KEY", "")
+	_, err := encryptionKey()
+	if !errors.Is(err, errEncryptionKeyUnreadable) || !errors.Is(err, errEncryptionKeyMissing) {
+		t.Fatalf("unreadable key file must be reported as unreadable and still count as missing: %v", err)
+	}
+	item := encryptionKeyAttention(err, time.Now())
+	if item.Severity != "warning" || item.Dismissible || !strings.Contains(item.Title, "cannot be read") {
+		t.Fatalf("unreadable key file needs a warning that cannot be dismissed: %+v", item)
+	}
+	if item := encryptionKeyAttention(errEncryptionKeyMissing, time.Now()); item.Severity != "note" || !item.Dismissible {
+		t.Fatalf("missing key stays a dismissible note: %+v", item)
 	}
 }
