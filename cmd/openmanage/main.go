@@ -897,6 +897,8 @@ func runApp(ctx context.Context) {
 			// First-run setup only creates the key file when no user exists yet. Say which
 			// case this is, so an operator does not wait for a setup flow that cannot run.
 			if readErr := keyFileReadError(); readErr != nil {
+				// Every sealed secret is unavailable, so report degraded instead of healthy.
+				a.keyErr = keyErr
 				log.Printf("encryption key: cannot read %s: %v; check the file owner and permissions", keyFilePath(), readErr)
 			} else if users, err := hasUsers(ctx, pool); err == nil && !users {
 				log.Printf("encryption key: not configured yet; first-run setup will create %s, or set OPENMANAGE_ENCRYPTION_KEY", keyFilePath())

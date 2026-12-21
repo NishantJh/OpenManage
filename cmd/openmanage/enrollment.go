@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -47,6 +48,9 @@ func encryptionKey() ([]byte, error) {
 		raw = readKeyFile()
 	}
 	if raw == "" {
+		if keyFileReadError() != nil {
+			return nil, errEncryptionKeyUnreadable
+		}
 		return nil, errEncryptionKeyMissing
 	}
 	key, err := base64.StdEncoding.DecodeString(raw)
@@ -70,8 +74,12 @@ func encryptionKeySource() string {
 
 var (
 	errEncryptionKeyMissing = errors.New("OPENMANAGE_ENCRYPTION_KEY is not configured")
-	errEncryptionKeyInvalid = errors.New("OPENMANAGE_ENCRYPTION_KEY must be base64 encoding of exactly 32 random bytes")
-	errHostKeyMismatch      = errors.New("host key fingerprint mismatch")
+	// errEncryptionKeyUnreadable wraps errEncryptionKeyMissing, so callers that handle a
+	// missing key keep working, but the message names the real cause: the key file exists
+	// and cannot be opened, for example after a container update changed its owner.
+	errEncryptionKeyUnreadable = fmt.Errorf("%w: the key file exists but cannot be read; check its owner and permissions", errEncryptionKeyMissing)
+	errEncryptionKeyInvalid    = errors.New("OPENMANAGE_ENCRYPTION_KEY must be base64 encoding of exactly 32 random bytes")
+	errHostKeyMismatch         = errors.New("host key fingerprint mismatch")
 )
 
 // Stable enrollment error codes returned to the UI alongside the human-readable message.
