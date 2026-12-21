@@ -8,6 +8,7 @@ Firmware upgrade, staged rollout, device config backup, package sources, package
 - Settings are always kept. Flash never carries `-n` or `-F`.
 - Downgrades: a single device may downgrade after a warning the admin ticks. Staged rollouts refuse downgrades.
 - Release path: same release family, or the next one the build server lists. Never snapshots. Large jumps are blocked.
+- Home attention (`attentionFirmwareItems`): compares the bare version parsed from `devices.firmware` (`installedReleaseVersion`, the stored description is "OpenWrt 25.12.5 r…") with the newest final release of the same branch. Snapshot devices are skipped. `GET /api/attention?refresh=1` bypasses the one-hour build-server cache (`withFreshBuildServer`).
 - Typed operations only: fixed command templates, validated parameters, no generic shell. Writes audit in the same transaction.
 - No automatic package install, removal or reinstall. The post-flash report lists missing packages. An admin starts each install.
 - Post-flash for a router also requires WAN up, a public ping and a DNS lookup (`firmware_flash_wan.go`, waits 3 min). Failure = needs_attention, rollout pauses.
