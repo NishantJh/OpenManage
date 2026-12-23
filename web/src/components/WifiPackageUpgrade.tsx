@@ -4,7 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { normalizeWifiPreview } from "./wifiPreviewShape";
-import type { Device, WifiPackagePreview, WifiPackageUpgrade as Upgrade } from "../types";
+import type {
+  Device,
+  FirmwareInventory,
+  WifiPackagePreview,
+  WifiPackageUpgrade as Upgrade,
+} from "../types";
 
 const kib = (kb: number) =>
   kb < 1024 ? kb + " KiB" : (kb / 1024).toFixed(kb < 10240 ? 1 : 0) + " MiB";
@@ -35,7 +40,8 @@ export default function WifiPackageUpgrade({
     [jobs, setJobs] = useState<Upgrade[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [hiddenJob, setHiddenJob] = useState<number | null>(null);
+    [hiddenJob, setHiddenJob] = useState<number | null>(null),
+    [noRadio, setNoRadio] = useState(false);
   const [typed, setTyped] = useState(""),
     [applyNow, setApplyNow] = useState(false),
     [ack, setAck] = useState(false),
@@ -69,6 +75,21 @@ export default function WifiPackageUpgrade({
     setExtraAck(false);
     void loadJobs();
   }, [device.id]);
+  // The stored inventory says whether there is any radio; without one there is no card.
+  useEffect(() => {
+    let live = true;
+    apiJSON<{ inventory: FirmwareInventory | null }>(
+      "/api/devices/" + device.id + "/firmware-inventory",
+      "GET",
+      undefined,
+      "",
+    )
+      .then((d) => live && setNoRadio(Boolean(d.inventory?.manifest.no_radios)))
+      .catch(() => live && setNoRadio(false));
+    return () => {
+      live = false;
+    };
+  }, [device]);
   useEffect(() => {
     if (!running) return;
     return startPoll(() => void loadJobs(), 3000);
@@ -155,6 +176,7 @@ export default function WifiPackageUpgrade({
     ack &&
     !busy &&
     !running;
+  if (noRadio && !job) return null;
   return (
     <div className="upgrade-job wifi-package">
       <div className="section-head">

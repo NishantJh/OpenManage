@@ -37,7 +37,7 @@ Administrators and operators only. It never runs by itself. Each use is in the a
 - Automatic channel updates run only while OpenManage is running.
 - Schedules and WPA3 options are set per network. A schedule switch restarts that radio for a moment, so other networks on the same radio drop briefly. The device waits (up to about 6 minutes) while OpenManage has a change waiting for confirmation, then switches.
 - When you add an access point, OpenManage installs the full Wi-Fi build if there is room. The old build is saved and put back if something goes wrong.
-- A device with no Wi-Fi radio gets no offer.
+- A device with no Wi-Fi radio gets no offer, no card and no Wi-Fi warnings around a firmware update. A radio whose driver failed still counts as a radio.
 - The smart-home network changes one access point at a time and stops at the first one that does not confirm; that one is put back. An existing network keeps its security. Stopping its 5/6 GHz copy is a tick you choose.
 - Installing a package from the internet (SQM, WireGuard, UPnP and others) first checks free space and refuses if it would upgrade other packages. Then you see "update the firmware first".
 - Mesh and DFS have their own pages: [Mesh](mesh.md) and [DFS channels](dfs-channels.md).

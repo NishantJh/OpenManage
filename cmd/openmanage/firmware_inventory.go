@@ -57,6 +57,7 @@ if [ -d /rom/etc ]; then echo @@rom; echo @@rom_installed; pkgs /rom; echo @@rom
 echo @@feeds; grep -hv '^[[:space:]]*#' /etc/opkg/customfeeds.conf /etc/apk/repositories.d/customfeeds.list
 echo @@keep; grep -v '^[[:space:]]*#' /etc/sysupgrade.conf
 echo @@wireless; ubus call network.wireless status
+echo @@radios; ls /sys/class/ieee80211 | wc -l; uci -q show wireless | grep -c '=wifi-device$'
 echo @@fstab; uci -q show fstab
 echo @@df; df -k /overlay || df -k /
 echo @@mem; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo
@@ -122,8 +123,8 @@ type firmwareManifest struct {
 	Truncated bool `json:"truncated,omitempty"`
 	// Wireless is the radios and SSIDs the device broadcast when this inventory was taken.
 	Wireless []firmwareRadio `json:"wireless,omitempty"`
-	// NoRadios means the device answered that it has no Wi-Fi radio. It is not set when
-	// the Wi-Fi status could not be read.
+	// NoRadios means the device has no Wi-Fi radio: the kernel registers none and none is
+	// configured. A radio whose driver failed stays configured, so it does not count.
 	NoRadios        bool     `json:"no_radios,omitempty"`
 	RemovedDefaults []string `json:"removed_defaults"`
 	CustomFeeds     []string `json:"custom_feeds"`
@@ -278,10 +279,11 @@ func parseInstalledPackages(output string) []firmwarePackage {
 
 // parseWirelessStatus reads `ubus call network.wireless status`. A missing or malformed
 // answer leaves the list empty; the post-flash check then warns instead of guessing.
-// wirelessStatusEmpty reports whether netifd answered with no radios at all.
-func wirelessStatusEmpty(lines []string) bool {
-	var raw map[string]json.RawMessage
-	return json.Unmarshal([]byte(strings.Join(lines, "\n")), &raw) == nil && raw != nil && len(raw) == 0
+// noRadios reads the two counts of the "radios" section: radios the kernel registers and
+// radios in the wireless config. Both must be read and be zero.
+func noRadios(lines []string) bool {
+	counts := cleanInventoryLines(lines)
+	return len(counts) == 2 && counts[0] == "0" && counts[1] == "0"
 }
 
 func parseWirelessStatus(lines []string) []firmwareRadio {
@@ -594,7 +596,7 @@ func parseFirmwareInventory(output string) (firmwareManifest, error) {
 	}
 	m.KeepList = cleanInventoryLines(s["keep"])
 	m.Wireless = parseWirelessStatus(s["wireless"])
-	m.NoRadios = wirelessStatusEmpty(s["wireless"])
+	m.NoRadios = noRadios(s["radios"])
 	m.Extroot = fstabHasExtroot(s["fstab"])
 	m.OverlayTotalKB, m.OverlayFreeKB = parseDF(s["df"])
 	m.MemTotalKB, m.MemAvailableKB = parseMeminfo(s["mem"])

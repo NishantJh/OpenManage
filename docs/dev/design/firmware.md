@@ -44,6 +44,7 @@ Firmware upgrade, staged rollout, device config backup, package sources, package
 - Rollout resume (`POST /api/firmware/rollouts/{id}/resume`, admin): refused while a device is mid-job, needs attention, or was stopped after a flash may have been sent.
 - Restart test: `scripts/openwrt-vm-flash-test.sh` (manual workflow, QEMU x86-64). Not a hardware test.
 - Choosing the image: x86, armsr and loongarch take `combined-efi` or `combined` by `/sys/firmware/efi`; other targets take `sysupgrade`, else the one non-factory type (`sdcard`). The file system must match the device's `rootfs_type`. Unknown or ambiguous is a plan blocker, and the job picks again from the build answer. `sysupgrade -T` still runs.
+- No radio: `/sys/class/ieee80211` is empty and the wireless config has no `wifi-device`. `ubus call network.wireless status` is not used for this (it can fail with "Not found").
 - Build image check: the ASU manifest is compared with the device inventory. Blocks on a missing package manager, dropbear, core packages, uhttpd or LuCI, wpad or hostapd, or any kmod. Other losses are warnings. An ABI-version rename counts as present when the base name is in the image.
 
 ### Device config backup (Phase 0)

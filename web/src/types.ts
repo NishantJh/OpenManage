@@ -628,6 +628,7 @@ export type FirmwarePackage = {
   hold?: boolean;
 };
 export type FirmwareManifest = {
+  no_radios?: boolean;
   release: string;
   revision: string;
   target: string;
