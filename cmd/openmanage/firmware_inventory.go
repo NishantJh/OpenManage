@@ -46,6 +46,7 @@ const packageDBReadScript = `pkgs() { if [ -f "$1/lib/apk/db/installed" ]; then 
 // device was not flashed from a squashfs image and ROM comparisons are unknown.
 const firmwareInventoryCommand = `exec 2>/dev/null
 echo @@board; ubus call system board
+echo @@boot; if [ -d /sys/firmware/efi ]; then echo efi; else echo bios; fi
 echo @@arch; sed -n "s/^DISTRIB_ARCH='\(.*\)'$/\1/p" /etc/openwrt_release
 echo @@manager; if command -v apk >/dev/null; then echo apk; elif command -v opkg >/dev/null; then echo opkg; fi
 ` + packageDBReadScript + `
@@ -94,11 +95,15 @@ type firmwareManifest struct {
 	Revision string `json:"revision"`
 	// Description is the release line the device reports. It is not stored with the
 	// inventory, so it never changes the inventory digest.
-	Description    string            `json:"-"`
-	Target         string            `json:"target"`
-	Arch           string            `json:"arch"`
-	BoardName      string            `json:"board_name"`
-	Model          string            `json:"model"`
+	Description string `json:"-"`
+	Target      string `json:"target"`
+	Arch        string `json:"arch"`
+	BoardName   string `json:"board_name"`
+	Model       string `json:"model"`
+	// BootMode ("efi" or "bios") and RootfsType (squashfs, ext4) decide which image a
+	// build's several are flashable. Empty when the device did not say.
+	BootMode       string            `json:"boot_mode,omitempty"`
+	RootfsType     string            `json:"rootfs_type,omitempty"`
 	PackageManager string            `json:"package_manager"`
 	Packages       []firmwarePackage `json:"packages"`
 	// ROMKnown is false when the device has no /rom (no squashfs image), so packages
@@ -116,10 +121,13 @@ type firmwareManifest struct {
 	// Truncated means a cap dropped part of the inventory, so it must not be used to plan.
 	Truncated bool `json:"truncated,omitempty"`
 	// Wireless is the radios and SSIDs the device broadcast when this inventory was taken.
-	Wireless        []firmwareRadio `json:"wireless,omitempty"`
-	RemovedDefaults []string        `json:"removed_defaults"`
-	CustomFeeds     []string        `json:"custom_feeds"`
-	KeepList        []string        `json:"keep_list"`
+	Wireless []firmwareRadio `json:"wireless,omitempty"`
+	// NoRadios means the device answered that it has no Wi-Fi radio. It is not set when
+	// the Wi-Fi status could not be read.
+	NoRadios        bool     `json:"no_radios,omitempty"`
+	RemovedDefaults []string `json:"removed_defaults"`
+	CustomFeeds     []string `json:"custom_feeds"`
+	KeepList        []string `json:"keep_list"`
 	// Extroot means an enabled fstab mount targets /overlay. Upgrades refuse such devices.
 	Extroot        bool  `json:"extroot"`
 	OverlayTotalKB int64 `json:"overlay_total_kb"`
@@ -270,6 +278,12 @@ func parseInstalledPackages(output string) []firmwarePackage {
 
 // parseWirelessStatus reads `ubus call network.wireless status`. A missing or malformed
 // answer leaves the list empty; the post-flash check then warns instead of guessing.
+// wirelessStatusEmpty reports whether netifd answered with no radios at all.
+func wirelessStatusEmpty(lines []string) bool {
+	var raw map[string]json.RawMessage
+	return json.Unmarshal([]byte(strings.Join(lines, "\n")), &raw) == nil && raw != nil && len(raw) == 0
+}
+
 func parseWirelessStatus(lines []string) []firmwareRadio {
 	if len(lines) == 0 {
 		return nil
@@ -476,6 +490,7 @@ func parseFirmwareInventory(output string) (firmwareManifest, error) {
 	var board struct {
 		BoardName string `json:"board_name"`
 		Model     string `json:"model"`
+		Rootfs    string `json:"rootfs_type"`
 		Release   struct {
 			Version     string `json:"version"`
 			Revision    string `json:"revision"`
@@ -489,6 +504,10 @@ func parseFirmwareInventory(output string) (firmwareManifest, error) {
 	m.Description = cleanInventoryField(board.Release.Description)
 	m.BoardName, m.Model = cleanInventoryField(board.BoardName), cleanInventoryField(board.Model)
 	m.Release, m.Revision, m.Target = cleanInventoryField(board.Release.Version), cleanInventoryField(board.Release.Revision), cleanInventoryField(board.Release.Target)
+	m.RootfsType = cleanInventoryField(board.Rootfs)
+	if boot := cleanInventoryLines(s["boot"]); len(boot) > 0 && (boot[0] == "efi" || boot[0] == "bios") {
+		m.BootMode = boot[0]
+	}
 	if arch := cleanInventoryLines(s["arch"]); len(arch) > 0 && packageNamePattern.MatchString(arch[0]) {
 		m.Arch = arch[0]
 	}
@@ -575,6 +594,7 @@ func parseFirmwareInventory(output string) (firmwareManifest, error) {
 	}
 	m.KeepList = cleanInventoryLines(s["keep"])
 	m.Wireless = parseWirelessStatus(s["wireless"])
+	m.NoRadios = wirelessStatusEmpty(s["wireless"])
 	m.Extroot = fstabHasExtroot(s["fstab"])
 	m.OverlayTotalKB, m.OverlayFreeKB = parseDF(s["df"])
 	m.MemTotalKB, m.MemAvailableKB = parseMeminfo(s["mem"])

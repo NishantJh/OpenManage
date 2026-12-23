@@ -510,8 +510,9 @@ type asuProfiles struct {
 }
 
 type asuProfile struct {
-	DevicePackages   []string `json:"device_packages"`
-	SupportedDevices []string `json:"supported_devices"`
+	DevicePackages   []string   `json:"device_packages"`
+	Images           []asuImage `json:"images"`
+	SupportedDevices []string   `json:"supported_devices"`
 	Titles           []struct {
 		Vendor  string `json:"vendor"`
 		Model   string `json:"model"`
@@ -582,6 +583,7 @@ type firmwarePlan struct {
 	Profile        string          `json:"profile"`
 	ProfileTitle   string          `json:"profile_title"`
 	PackageManager string          `json:"package_manager"`
+	NoRadios       bool            `json:"no_radios,omitempty"`
 	Packages       []string        `json:"packages"`
 	Kept           []string        `json:"kept"`
 	Renamed        []packageRename `json:"renamed"`
@@ -778,7 +780,7 @@ func revisionNumber(versionCode string) int {
 
 // firmwarePlanFor builds the plan for one device's newest inventory and one release.
 func firmwarePlanFor(ctx context.Context, serverURL string, m firmwareManifest, version string) (firmwarePlan, error) {
-	plan := firmwarePlan{Version: version, Target: m.Target, Packages: []string{}, Kept: []string{}, Renamed: []packageRename{},
+	plan := firmwarePlan{Version: version, Target: m.Target, NoRadios: m.NoRadios, Packages: []string{}, Kept: []string{}, Renamed: []packageRename{},
 		Dropped: []string{}, Unavailable: []string{}, NotIncluded: []string{}, RemovedDefaults: []string{}, Blockers: []string{}, Warnings: []string{}}
 	ov, err := fetchOverview(ctx, serverURL)
 	if err != nil {
@@ -834,6 +836,14 @@ func firmwarePlanFor(ctx context.Context, serverURL string, m firmwareManifest, 
 		return plan, nil
 	}
 	plan.Profile = profile
+	// Say now, before a build is queued, when no image of this profile could be flashed.
+	if images := profiles.Profiles[profile].Images; len(images) > 0 || efiCapableTarget(m.Target) {
+		_, err := pickSysupgradeImage(images, m.Target, m.BootMode, m.RootfsType)
+		unknownBoot := efiCapableTarget(m.Target) && (m.BootMode == "" || m.RootfsType == "")
+		if err != nil && (len(images) > 0 || unknownBoot) {
+			plan.Blockers = append(plan.Blockers, upperFirst(err.Error())+".")
+		}
+	}
 	if t := profiles.Profiles[profile].Titles; len(t) > 0 {
 		plan.ProfileTitle = cleanInventoryField(strings.TrimSpace(t[0].Vendor + " " + t[0].Model + " " + t[0].Variant))
 	}

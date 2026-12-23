@@ -302,6 +302,9 @@ func recoveryNames(plan firmwarePlan, before, after firmwareManifest) []string {
 // postFlashWiFiCheck compares the radios and SSIDs a device broadcast before the flash
 // with those after it. A radio that is down or a missing SSID fails the check.
 func postFlashWiFiCheck(before, after firmwareManifest) upgradeCheck {
+	if before.NoRadios {
+		return upgradeCheck{"Wi-Fi", "ok", "this device has no Wi-Fi radio"}
+	}
 	if len(before.Wireless) == 0 {
 		return upgradeCheck{"Wi-Fi", "warning", "no pre-flash Wi-Fi status; the radio and SSID checks were skipped"}
 	}

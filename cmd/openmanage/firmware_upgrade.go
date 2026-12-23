@@ -14,6 +14,7 @@ import (
 	"math/big"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -235,26 +236,83 @@ type asuBuildResult struct {
 	retryAfter time.Duration
 }
 
-// pickSysupgradeImage chooses the image to flash: the sysupgrade image, preferring
-// squashfs when the build offers several filesystems. It refuses to guess otherwise.
-func pickSysupgradeImage(images []asuImage) (asuImage, error) {
-	var all, squash []asuImage
-	for _, img := range images {
-		if img.Type != "sysupgrade" || !asuImagePattern.MatchString(img.Name) || !imageHashPattern.MatchString(strings.ToLower(img.SHA256)) {
-			continue
-		}
-		all = append(all, img)
-		if img.Filesystem == "squashfs" {
-			squash = append(squash, img)
+// efiCapableTarget reports whether the target ships separate BIOS and EFI disk images
+// instead of one sysupgrade image, as LuCI's attended sysupgrade treats it.
+func efiCapableTarget(target string) bool {
+	for _, p := range []string{"x86/", "armsr/", "loongarch"} {
+		if strings.HasPrefix(target, p) {
+			return true
 		}
 	}
-	switch {
-	case len(all) == 1:
-		return all[0], nil
-	case len(squash) == 1:
-		return squash[0], nil
-	case len(all) == 0:
-		return asuImage{}, errors.New("the build has no sysupgrade image with a hash")
+	return false
+}
+
+// virtualDiskSuffixes are copies of a disk image for hypervisors. sysupgrade cannot
+// flash them, and they carry the same type as the raw image.
+var virtualDiskSuffixes = []string{".vmdk", ".vdi", ".vhdx", ".qcow2", ".iso"}
+
+// pickSysupgradeImage chooses the image to flash. It follows LuCI's attended sysupgrade:
+// x86, armsr and loongarch take combined-efi or combined by how the device booted, other
+// targets take the sysupgrade image, or else the one type that is not a factory image
+// (sdcard on sunxi). The root filesystem must match the device's. It refuses to guess.
+func pickSysupgradeImage(images []asuImage, target, bootMode, rootfs string) (asuImage, error) {
+	var usable []asuImage
+	for _, img := range images {
+		virtual := slices.ContainsFunc(virtualDiskSuffixes, func(s string) bool { return strings.HasSuffix(img.Name, s) })
+		if !virtual && asuImagePattern.MatchString(img.Name) && imageHashPattern.MatchString(strings.ToLower(img.SHA256)) {
+			usable = append(usable, img)
+		}
+	}
+	ofType := func(match func(string) bool) []asuImage {
+		var out []asuImage
+		for _, img := range usable {
+			if match(img.Type) {
+				out = append(out, img)
+			}
+		}
+		return out
+	}
+	var found []asuImage
+	if efiCapableTarget(target) {
+		if bootMode == "" || rootfs == "" {
+			return asuImage{}, errors.New("the device has not reported how it boots, so no image can be chosen safely; select Read from device and check again")
+		}
+		want := "combined"
+		if bootMode == "efi" {
+			want = "combined-efi"
+		}
+		found = ofType(func(t string) bool { return t == want })
+	} else {
+		found = ofType(func(t string) bool { return t == "sysupgrade" })
+		if len(found) == 0 {
+			found = ofType(func(t string) bool {
+				return !strings.Contains(t, "factory") && !strings.Contains(t, "rootfs") &&
+					!strings.Contains(t, "kernel") && !strings.Contains(t, "initramfs")
+			})
+			for _, img := range found {
+				if img.Type != found[0].Type {
+					return asuImage{}, errors.New("the build offers several kinds of image and none can be chosen safely")
+				}
+			}
+		}
+	}
+	if len(found) == 0 {
+		return asuImage{}, errors.New("the build has no sysupgrade image with a hash for this device")
+	}
+	var same []asuImage
+	for _, img := range found {
+		switch {
+		case rootfs != "" && img.Filesystem == rootfs:
+			same = append(same, img)
+		case rootfs == "" && (len(found) == 1 || img.Filesystem == "squashfs"):
+			same = append(same, img)
+		}
+	}
+	switch len(same) {
+	case 1:
+		return same[0], nil
+	case 0:
+		return asuImage{}, errors.New("the build has no image with the device's root filesystem (" + rootfs + ")")
 	}
 	return asuImage{}, errors.New("the build offers several sysupgrade images and none can be chosen safely")
 }
@@ -676,7 +734,7 @@ func (j *upgradeJob) run(ctx context.Context) {
 		}
 		manifest = again.Inventory.Manifest
 	}
-	img, err := pickSysupgradeImage(built.Images)
+	img, err := pickSysupgradeImage(built.Images, manifest.Target, manifest.BootMode, manifest.RootfsType)
 	if err != nil {
 		fail(err.Error())
 		return

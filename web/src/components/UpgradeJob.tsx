@@ -224,10 +224,11 @@ export default function UpgradeJob({
                     <code>{job.image_sha256.slice(0, 16)}…</code>
                   </p>
                   <Callout tone="warn" icon={<AlertTriangle size={16} />}>
-                    All Wi-Fi clients lose their connection and the network is down for several
-                    minutes while the device restarts.
+                    {(job.plan as FirmwarePlan | null)?.no_radios
+                      ? "Everything connected through this device is cut off for several minutes while it restarts."
+                      : "All Wi-Fi clients lose their connection and the network is down for several minutes while the device restarts."}
                     {deviceRole === "router"
-                      ? " This is the main router, so internet and Wi-Fi for the whole home stop until it comes back."
+                      ? " This is the main router, so the internet for the whole home stops until it comes back."
                       : ""}
                   </Callout>
                   <p>

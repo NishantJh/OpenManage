@@ -683,6 +683,8 @@ export type FirmwareRelease = {
 };
 export type FirmwarePlan = {
   version: string;
+  // The device has no Wi-Fi radio, so nothing should warn about Wi-Fi.
+  no_radios?: boolean;
   version_code: string;
   kernel: string;
   target: string;
