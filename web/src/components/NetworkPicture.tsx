@@ -69,7 +69,7 @@ export function pictureLayout(
       x: NODE_X.router,
       y: mid,
       down: !!routerDown,
-      unchecked: router.status === "unknown",
+      ...(router.status === "unknown" && { unchecked: true }),
       sub: routerDown
         ? "Not answering"
         : router.status === "unknown"
@@ -101,7 +101,7 @@ export function pictureLayout(
       x: NODE_X.ap,
       y: TOP + i * STEP,
       down,
-      unchecked: d.status === "unknown",
+      ...(d.status === "unknown" && { unchecked: true }),
       clients,
       sub: down ? "Not answering" : d.status === "unknown" ? "Not checked" : clients + " connected",
     });
@@ -109,7 +109,7 @@ export function pictureLayout(
       from: hasRouterNode ? routerId : "internet",
       to: d.id,
       down,
-      unchecked: d.status === "unknown",
+      ...(d.status === "unknown" && { unchecked: true }),
     });
   });
   return { nodes, links, more: aps.length - shown.length, height };
