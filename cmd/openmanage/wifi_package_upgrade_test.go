@@ -706,3 +706,13 @@ func TestParseStagedListingInstalledSizes(t *testing.T) {
 		t.Errorf("unreadable size must stay 0: %d / %d", l.NewInstKB, l.OldInstKB)
 	}
 }
+
+func TestWifiHasNoRadio(t *testing.T) {
+	t.Parallel()
+	if !wifiHasNoRadio(nil) {
+		t.Error("an empty wireless config has no radio")
+	}
+	if wifiHasNoRadio([]string{"wireless.radio0=wifi-device", "wireless.radio0.disabled='1'"}) {
+		t.Error("a switched-off radio is still a radio")
+	}
+}

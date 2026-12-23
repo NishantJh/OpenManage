@@ -1253,6 +1253,8 @@ export type WifiPackagePreview = {
   // Packages the apk dependency set would add or upgrade besides the Wi-Fi package.
   also_upgraded: { name: string; from: string; to: string }[];
   checks: FirmwareUpgradeCheck[];
+  // The device has no Wi-Fi radio, so there is nothing to offer.
+  no_radios?: boolean;
 };
 export type WifiPackageUpgrade = {
   id: number;

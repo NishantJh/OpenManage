@@ -177,7 +177,12 @@ export default function WifiPackageUpgrade({
           {error}
         </Callout>
       )}
-      {preview && (
+      {preview?.no_radios && !preview.full && (
+        <Callout tone="info" className="backup-message">
+          This device has no Wi-Fi radio, so there is no Wi-Fi software to change.
+        </Callout>
+      )}
+      {preview && (!preview.no_radios || preview.full) && (
         <div className="table-card">
           <div className="table-meta">
             <span>

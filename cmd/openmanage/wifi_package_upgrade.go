@@ -292,6 +292,18 @@ func wifiReadbackGood(now, baseline wifiReadback, needTransition bool) bool {
 	return !needTransition || now.BSSTrans >= now.Hostapd
 }
 
+// wifiHasNoRadio reports whether the wireless config names no radio, as on a device
+// without Wi-Fi hardware.
+func wifiHasNoRadio(wirelessLines []string) bool {
+	for _, line := range wirelessLines {
+		key, value, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if ok && strings.HasPrefix(key, "wireless.") && strings.Trim(value, "'\"") == "wifi-device" {
+			return false
+		}
+	}
+	return true
+}
+
 // wifiOffByConfig reports whether the wireless config leaves no network switched on: every
 // wifi-iface is disabled, or sits on a disabled radio. An empty config counts as off. A fresh
 // OpenWrt ships this way, and a swap there cannot cut anything off.
