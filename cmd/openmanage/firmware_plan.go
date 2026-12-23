@@ -48,6 +48,7 @@ var (
 	releaseArchPattern     = regexp.MustCompile(`^[a-z0-9_-]+$`)
 	releaseDirPattern      = regexp.MustCompile(`^[a-z]+(/[A-Za-z0-9._-]+)?$`)
 	releaseProfilePattern  = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
+	dashedABIPattern       = regexp.MustCompile(`^(lib.*?)-[0-9]+(?:\.[0-9]+)*$`)
 	revisionNumberPattern  = regexp.MustCompile(`^r([0-9]+)`)
 	abiSuffixPattern       = regexp.MustCompile(`^(lib.*?[a-z-])[0-9]{8}$`)
 )

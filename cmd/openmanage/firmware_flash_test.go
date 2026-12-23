@@ -286,6 +286,13 @@ func TestABIVersionFree(t *testing.T) {
 		"libfoo2":  "libfoo",
 		"openssl3": "openssl",
 		"123":      "123",
+		// Real installed names against what the 25.12 feeds list.
+		"libiptext6-0": "libiptext6",
+		"libiptext0":   "libiptext",
+		"libusb-1.0-0": "libusb-1.0",
+		"libbz2-1.0":   "libbz2",
+		"libpcre2":     "libpcre",
+		"kmod-nf-nat6": "kmod-nf-nat",
 	}
 	for in, want := range cases {
 		if got := abiVersionFree(in); got != want {
