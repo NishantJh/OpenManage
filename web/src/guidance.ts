@@ -1,6 +1,6 @@
 export const enrollGuidance: Record<string, string> = {
   encryption_key_missing:
-    "The server has no OPENMANAGE_ENCRYPTION_KEY. Generate one with `openssl rand -base64 32`, add it to .env, back it up, and restart OpenManage.",
+    "The server has no OPENMANAGE_ENCRYPTION_KEY. If OpenManage managed devices before, use your saved key. On a new install, generate one with `openssl rand -base64 32`. Add it to .env, back it up, and restart OpenManage.",
   encryption_key_invalid:
     "OPENMANAGE_ENCRYPTION_KEY must be the base64 encoding of exactly 32 random bytes. Regenerate it with `openssl rand -base64 32` before enrolling devices.",
   address_not_private:

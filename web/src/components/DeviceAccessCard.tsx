@@ -134,7 +134,16 @@ export default function DeviceAccessCard({
       setShown(res);
       setSaved(false);
       setConfirmName("");
-      setAccess((a) => (a ? { ...a, password_set: true } : a));
+      // A warning means the read-back failed, so keep the damaged notice until a refresh.
+      setAccess((a) =>
+        a
+          ? {
+              ...a,
+              password_set: true,
+              password_file_damaged: !!res.warning && a.password_file_damaged,
+            }
+          : a,
+      );
     });
 
   return (
@@ -171,8 +180,15 @@ export default function DeviceAccessCard({
       <p className="muted">
         {access?.password_set === undefined
           ? W.passwordHelp
-          : `${access.password_set ? W.passwordSet : W.passwordNone} ${W.passwordHelp}`}
+          : access.password_file_damaged
+            ? W.passwordHelp
+            : `${access.password_set ? W.passwordSet : W.passwordNone} ${W.passwordHelp}`}
       </p>
+      {access?.password_file_damaged && (
+        <Callout tone="warn" title={W.damagedTitle} className="access-damaged">
+          {W.damagedText}
+        </Callout>
+      )}
       {shown ? (
         <>
           <SecretOnceCard

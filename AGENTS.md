@@ -45,6 +45,12 @@ Read [plan.md](plan.md) before you plan work. It holds the status of every featu
 - Firmware: follow [docs/dev/design/firmware.md](docs/dev/design/firmware.md). One canary, at most two flashes at once, pause on any warning. Never claim automatic rollback on single-partition hardware.
 - A failed automatic change is not retried.
 
+## Lab runs
+
+- Never set, change or delete the root password on a lab device. A test that needs one: ask Nishant.
+- Never remove `om_lab_key` or rewrite `authorized_keys`. Remove test keys by key blob, never by comment.
+- End every lab run by proving that `om_lab_key` login still works.
+
 ## Feature rules
 
 - A feature is done when a user can find its UI path and the lab run passes end to end through the UI. Gates in `cmd/openmanage/*_gate.go` stay closed until that row passes.

@@ -208,12 +208,30 @@ func generateDevicePassword() (string, error) {
 
 // opSetRootPassword sets the root password from raw stdin. The value never travels in
 // argv: the fixed command reads it from the SSH channel and pipes it to passwd twice.
+// The password arrives without a newline, so read reports end of input: test the value,
+// not the exit code. BusyBox passwd writes the hash to /etc/passwd when /etc/shadow has no root line, and the
+// device web page (rpcd) then rejects it. So the line is added first, keeping any old hash
+// so a failed passwd changes nothing for the user.
 var opSetRootPassword = ubusWriteOperation("set_root_password", "Set device password",
-	`read -r pw && printf '%s\n%s\n' "$pw" "$pw" | passwd root`)
+	`IFS= read -r pw; [ -n "$pw" ] && { grep -q '^root:' /etc/shadow 2>/dev/null || { `+
+		`h=$(awk -F: '$1=="root"{print $2}' /etc/passwd); case "$h" in ''|x) h='!';; esac; `+
+		`[ ! -s /etc/shadow ] || [ -z "$(tail -c1 /etc/shadow)" ] || echo >>/etc/shadow; `+
+		`(umask 077; printf 'root:%s:0:0:99999:7:::\n' "$h" >>/etc/shadow); }; } && `+
+		`printf '%s\n%s\n' "$pw" "$pw" | passwd root`)
 
 // opRootPasswordState reports whether root has a password, without printing the hash.
+// root_password_file=damaged means the hash is in /etc/passwd and /etc/shadow has no root
+// line: SSH may accept the password, the device web page does not.
 var opRootPasswordState = readOperation("root_password_state", "Root password state",
-	`awk -F: '$1=="root"{print ($2=="" || $2=="!" || $2=="*") ? "root_password_set=no" : "root_password_set=yes"}' /etc/shadow 2>/dev/null; true`)
+	`s=$(grep '^root:' /etc/shadow 2>/dev/null | head -n1); if [ -n "$s" ]; then `+
+		`case "$(printf '%s' "$s" | cut -d: -f2)" in ''|'!'|'*') echo root_password_set=no;; *) echo root_password_set=yes;; esac; `+
+		`else echo root_password_set=no; `+
+		`case "$(awk -F: '$1=="root"{print $2}' /etc/passwd 2>/dev/null)" in ''|x|'!'*|'*'*) ;; *) echo root_password_file=damaged;; esac; fi; true`)
+
+// passwordFileDamaged reads the opRootPasswordState output.
+func passwordFileDamaged(output string) bool {
+	return strings.Contains(output, "root_password_file=damaged")
+}
 
 // setRouterDevicePassword writes the generated password and reads back that root now has
 // one. The password stays in memory for this call only.

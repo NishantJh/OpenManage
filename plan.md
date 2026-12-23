@@ -62,6 +62,7 @@ Retired numbers: 2, 6, 16. Code does not cite them. Section 8 is in section 12, 
 Scope: alerts, roles, audit log, backups, HTTPS, find-this-device, board facts. User page: [features/devices.md](docs/features/devices.md).
 
 - Status: Built. Alerts to ntfy and Gotify, roles, audit, encrypted backups, optional device HTTPS certificate, find this device (blink), board facts (S14). Audit 2026-12-09 fixes (also: build-server upstream host check, masked chat IDs in audit, token /me, graceful shutdown wait; web: Wi-Fi add submit, 4xx no-poll, dialog stack, route splitting; web minors: useDialog on custom modals, remove-device error retention, useUIPrefs save ordering, NetworkPlan/SetupPreview unmount timer guards, ApiTokens revoke lock, parallel DevicePage loads; backend minors: hashed guest_pass_keys.chat_id, locate claimDirectOp, VLAN AP finish status guard, dedicated monitor advisory-lock conn, session rotation on password change, HA/MQTT link-local dial block, placeholder DB password refusal, rows.Err sweep; CI: trust-gated self-hosted runner policy, PR validate split into parallel go + web jobs (perf/ci-split-validate), SHA-pinned actions, Node 26 alignment): one live device-write lock for direct handlers, crash recovery for VLAN/guest runs, key rotation covers every sealed column. Lab minors 2026-12-10: add-device duplicate text once, Escape dismisses the leave prompt, link-local alert wording. Find this device is in More actions in Simple mode. Audit M7: pollers share one pooled SSH login per device (no per-poll dropbear log lines).
+- Device password (2026-12-23): making a password works on OpenWrt 25.12 (it failed before), and a damaged `/etc/shadow` is detected and repaired. Virtual-device run passed; lab hardware run open.
 - CI runner watchdog (2026-12-12): PC Scheduled Task restarts Docker Desktop/WSL/runner services; built, untested on the PC. See docs/dev/development.md.
 - Open: none.
 - Planned: SSH key rotation (1c), device reset (1d).
@@ -87,6 +88,7 @@ Scope: rotate the encryption key and re-seal stored secrets. Protect the key. Pr
 Scope: upgrade plans, checked images, desired package sets (5a-5d), staged rollout with one canary. User page: [features/firmware.md](docs/features/firmware.md).
 
 - Status: Built. Package sets 5a-5d, plans, flash, rollout. A busy build server is waited out (retry, queue position, resume after restart). Qualification needs physical hardware within 365 days. Build-server text points to the device Firmware tab. Expert build-server address field on the device Firmware tab. Flash minors 2026-12-10: RAM shortfall names free and needed memory, ABI-version renames (`libgcc1` to `libgcc`) are not losses, the package diff compares installed names, and the plan points to the release list. Extra packages tab is visible in Simple mode (fix/package-install-entry).
+- Lab AX23: single-device update 25.12.6 to 25.12.7 through the UI passed (2026-12-23); settings and packages kept.
 - Open: build-server opt-in and staged plan run on real hardware (suite F). Physical qualification record.
 - Planned: self-hosted ASU mode (2a).
 - Design: [design/firmware.md](docs/dev/design/firmware.md).

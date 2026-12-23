@@ -8,6 +8,10 @@ export function setPlainErrors(on: boolean) {
 const unreachable = "OpenManage could not reach this device. Check it is on and try again.";
 const rules: [RegExp, string][] = [
   [
+    /(encryption key|ENCRYPTION_KEY) (is not configured|to be configured)/i,
+    "OpenManage has no encryption key it can use, so it cannot manage devices. On the server, set OPENMANAGE_ENCRYPTION_KEY to your saved key and restart. On a new install, make one with: openssl rand -base64 32",
+  ],
+  [
     /encryption key|SSH (operations|enrollment) (are|is) disabled/i,
     "OpenManage is not fully set up to manage devices. Ask whoever runs OpenManage to check its setup.",
   ],

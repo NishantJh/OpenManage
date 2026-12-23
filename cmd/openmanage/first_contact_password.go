@@ -44,7 +44,7 @@ func (a *app) firstContactRootPasswordHandler(w http.ResponseWriter, r *http.Req
 	}
 	isSet := strings.Contains(res.Output, "root_password_set=yes")
 	if !in.Set || isSet {
-		writeJSON(w, http.StatusOK, map[string]any{"password_set": isSet})
+		writeJSON(w, http.StatusOK, map[string]any{"password_set": isSet, "password_file_damaged": passwordFileDamaged(res.Output)})
 		return
 	}
 	password, err := generateDevicePassword()

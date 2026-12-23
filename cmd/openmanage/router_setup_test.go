@@ -148,6 +148,11 @@ func TestDevicePasswordCommandsUseOnlyStockTools(t *testing.T) {
 		"read": true, "r": true, "pw": true, "printf": true, "s": true, "passwd": true, "root": true,
 		"awk": true, "F": true, "print": true, "true": true, "etc": true, "shadow": true,
 		"n": true, "root_password_set": true, "no": true, "yes": true, "dev": true, "null": true,
+		// BusyBox applets and shell words, enabled in stock OpenWrt, and plain data.
+		"grep": true, "head": true, "cut": true, "tail": true, "echo": true, "umask": true,
+		"q": true, "n1": true, "c1": true, "d": true, "f2": true, "c": true, "h": true, "x": true,
+		"z": true, "if": true, "then": true, "else": true, "fi": true, "case": true, "in": true,
+		"esac": true, "IFS": true, "root_password_file": true, "damaged": true,
 	}
 	for _, cmd := range []string{opSetRootPassword.command, opRootPasswordState.command} {
 		for _, word := range regexp.MustCompile(`[A-Za-z][A-Za-z0-9_-]*`).FindAllString(cmd, -1) {

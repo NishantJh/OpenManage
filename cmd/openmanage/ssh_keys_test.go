@@ -34,7 +34,7 @@ func TestParseAuthorizedKeys(t *testing.T) {
 	if !hasFingerprint(keys, otherFP) || hasFingerprint(keys, "SHA256:nope") {
 		t.Fatal("hasFingerprint wrong")
 	}
-	v := accessViewOf(keys, bad, nil)
+	v := accessViewOf(keys, bad, rootPassword{})
 	if len(v.Keys) != 2 || v.Unreadable != 1 {
 		t.Fatal("view wrong")
 	}
@@ -81,7 +81,7 @@ func TestAccessRecordsRoundTrip(t *testing.T) {
 	other, _ := testPubLine(t, "laptop")
 	keys, bad := parseAuthorizedKeys(own+"\n"+other+"\n", ownFP)
 	yes := true
-	recs := accessRecords(keys, bad, &yes)
+	recs := accessRecords(keys, bad, rootPassword{Set: &yes, Damaged: true})
 	if len(recs) != 3 {
 		t.Fatalf("records=%d", len(recs))
 	}

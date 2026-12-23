@@ -14,6 +14,7 @@ import {
   foundDeviceName,
 } from "./firstContactHelpers";
 import { Button, Callout, CopyBlock, Field, TextInput } from "./ui";
+import { ACCESS_WORDS } from "./deviceAccessWords";
 import { SecretOnceCard } from "./ui/SecretOnceCard";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 
@@ -30,15 +31,20 @@ function RootPasswordPrompt({ deviceId }: { deviceId: string }) {
   const [err, setErr] = useState("");
 
   const [tries, setTries] = useState(0);
+  const [damaged, setDamaged] = useState(false);
   useEffect(() => {
     let live = true;
-    apiJSON<{ password_set: boolean }>(
+    apiJSON<{ password_set: boolean; password_file_damaged?: boolean }>(
       "/api/first-contact/root-password",
       "POST",
       { device_id: deviceId },
       "Could not check the device password.",
     )
-      .then((r) => live && setState(r.password_set ? "none" : "needed"))
+      .then((r) => {
+        if (!live) return;
+        setDamaged(!!r.password_file_damaged);
+        setState(r.password_set ? "none" : "needed");
+      })
       .catch(() => live && setState("failed"));
     return () => {
       live = false;
@@ -80,6 +86,17 @@ function RootPasswordPrompt({ deviceId }: { deviceId: string }) {
           }}
         >
           Check again
+        </Button>
+      </Callout>
+    );
+  }
+  if (state === "needed" && damaged) {
+    return (
+      <Callout tone="warn" title={ACCESS_WORDS.damagedTitle}>
+        <p>{ACCESS_WORDS.damagedText} OpenManage shows it once and never stores it.</p>
+        {err && <p>{err}</p>}
+        <Button variant="primary" busy={busy} onClick={() => void setIt()}>
+          Make a new password
         </Button>
       </Callout>
     );
