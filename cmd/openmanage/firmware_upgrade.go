@@ -275,7 +275,7 @@ func pickSysupgradeImage(images []asuImage, target, bootMode, rootfs string) (as
 	var found []asuImage
 	if efiCapableTarget(target) {
 		if bootMode == "" || rootfs == "" {
-			return asuImage{}, errors.New("how the device boots is not known, so no image can be chosen safely; use Read from device on its Firmware tab")
+			return asuImage{}, errors.New("the device has not reported how it boots, so no image can be chosen safely; select Read from device and check again")
 		}
 		want := "combined"
 		if bootMode == "efi" {
