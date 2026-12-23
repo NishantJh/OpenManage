@@ -313,7 +313,7 @@ func buildServerBusy(code int) bool {
 
 // jitter spreads d by a quarter either way, so many clients do not retry together.
 func jitter(d time.Duration) time.Duration {
-	return d - d/4 + rand.N(d/2+1)
+	return d - d/4 + rand.N(d/2+1) // #nosec G404 -- spreads retries, not a secret
 }
 
 // buildFirmwareImage asks the build server for the planned image and waits for it: up to
