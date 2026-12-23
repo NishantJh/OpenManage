@@ -25,7 +25,9 @@ describe("plainError", () => {
 
   it("explains a setup problem", () => {
     setPlainErrors(true);
-    expect(plainError("the server encryption key is not configured")).toBe(notSetUp);
+    expect(plainError("the server encryption key is not configured")).toContain(
+      "set OPENMANAGE_ENCRYPTION_KEY",
+    );
     expect(plainError("SSH operations are disabled")).toBe(notSetUp);
   });
 

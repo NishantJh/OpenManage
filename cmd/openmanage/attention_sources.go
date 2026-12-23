@@ -625,7 +625,7 @@ func encryptionKeyAttention(err error, now time.Time) attentionItem {
 	item := attentionItem{
 		Key: "setup:encryption_key", Severity: "note", Source: "setup",
 		Title:       "The server encryption key is not configured",
-		Detail:      "OpenManage cannot read stored snapshots, backups or saved settings until OPENMANAGE_ENCRYPTION_KEY is set.",
+		Detail:      "OpenManage cannot manage devices or read stored data until OPENMANAGE_ENCRYPTION_KEY is set on the server. Use your saved key. On a new install, make one with: openssl rand -base64 32. Then restart.",
 		Evidence:    attentionEvidence{To: attentionTime(now)},
 		Action:      attentionAction{Kind: "navigate", Path: "/preferences", Label: "Open settings"},
 		Since:       now,

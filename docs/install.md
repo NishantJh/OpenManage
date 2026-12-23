@@ -45,6 +45,8 @@ You need a machine that is on all the time, with Docker and Docker Compose insta
 
 5. **Open the app** at the address from step 3. Enter the setup code, then create an administrator name and a password of at least 12 characters.
 
+   If you set `OPENMANAGE_ADMIN_USERNAME` and `OPENMANAGE_ADMIN_PASSWORD`, browser setup is skipped and no key is made. Set `OPENMANAGE_ENCRYPTION_KEY` in `.env` before the first start (`openssl rand -base64 32`).
+
 6. **Save the recovery key.** The setup screen shows it once. It protects the device credentials that OpenManage stores. Keep a copy somewhere safe. See [Protect the encryption key](operations.md#protect-the-encryption-key).
 
 To serve OpenManage over HTTPS, see [HTTPS deployment](operations.md#https-deployment-recommended-default).
