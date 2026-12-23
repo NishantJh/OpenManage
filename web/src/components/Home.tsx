@@ -744,7 +744,9 @@ export default function Home({
                   <span>
                     {updatesReady[0]?.devices?.[0]?.name
                       ? updatesReady[0].devices[0].name
-                      : "Everything is up to date"}
+                      : devices.some((d) => !d.firmware)
+                        ? "Not every device has been checked"
+                        : "Everything is up to date"}
                   </span>
                 }
               />
