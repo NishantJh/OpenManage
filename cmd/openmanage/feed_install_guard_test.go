@@ -59,6 +59,18 @@ func TestFeedInstallGuard(t *testing.T) {
 			}
 		}
 	})
+	// apk 3 numbers each line of the plan.
+	for name, line := range map[string]string{
+		"numbered upgrade": "(1/2) Upgrading libc (1.0 -> 1.1)",
+		"numbered purge":   "(1/2) Purging other (1.0)",
+	} {
+		t.Run(name, func(t *testing.T) {
+			code, errOut, _ := runGuard(t, `case "$*" in *--simulate*) echo "`+line+`";; esac; exit 0`, script)
+			if code != feedGuardExit || !strings.Contains(errOut, "OM_GUARD:upgrade") {
+				t.Fatalf("code %d err %q", code, errOut)
+			}
+		})
+	}
 	t.Run("kernel mismatch refused", func(t *testing.T) {
 		code, errOut, _ := runGuard(t, `case "$*" in *--simulate*) echo "ERROR: unable to select packages"; exit 1;; esac; exit 0`, script)
 		if code != feedGuardExit || !strings.Contains(errOut, "OM_GUARD:simulate") {

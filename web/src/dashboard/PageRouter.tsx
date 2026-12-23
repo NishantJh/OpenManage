@@ -69,7 +69,7 @@ const headings: Record<PageKey, [string, string]> = {
   ],
   firmwarePackages: [
     "Extra packages",
-    "Third-party .ipk and .apk sources, confirmed before anything is installed.",
+    "Install packages on a device, from its software feed or your own file.",
   ],
   deviceSettings: ["Device settings", "See and change a device's settings."],
   appSettings: ["Settings", "Schedules, notifications, time and integrations for the whole app."],

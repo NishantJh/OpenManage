@@ -195,10 +195,11 @@ func (a *app) ingestRecords(ctx context.Context, source, deviceID string, w reco
 			return err
 		}
 	}
-	if err := syncDeviceFacts(ctx, tx, deviceID); err != nil {
+	listChanged, err := syncDeviceFacts(ctx, tx, deviceID)
+	if err != nil {
 		return err
 	}
-	if dirty || len(changes) > 0 {
+	if dirty || len(changes) > 0 || listChanged {
 		if err := bumpStateVersion(ctx, tx); err != nil {
 			return err
 		}
@@ -208,6 +209,10 @@ func (a *app) ingestRecords(ctx context.Context, source, deviceID string, w reco
 	}
 	if dirty || len(changes) > 0 {
 		a.invalidateNetworkState()
+	}
+	if listChanged {
+		// The "update available" notice is cached; drop it so it follows the new release.
+		a.attention.invalidate()
 	}
 	return nil
 }
@@ -238,26 +243,27 @@ func loadDeviceRecords(ctx context.Context, tx pgx.Tx, deviceID string, keep fun
 
 // syncDeviceFacts keeps devices.model and devices.firmware (what the device list shows) equal to
 // the stored facts, so the device list and the Firmware page can never disagree (M7).
-func syncDeviceFacts(ctx context.Context, tx pgx.Tx, deviceID string) error {
+func syncDeviceFacts(ctx context.Context, tx pgx.Tx, deviceID string) (bool, error) {
 	var f map[string]string
 	err := tx.QueryRow(ctx, `SELECT fields FROM device_records WHERE device_id=$1 AND category='device' AND entity='device' AND key='device'`, deviceID).Scan(&f)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
+		return false, nil
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	model, firmware := f["model"], f["release_description"]
-	if firmware == "" && f["release"] != "" {
+	// A description that does not name the stored release is from before an upgrade.
+	if f["release"] != "" && !strings.Contains(firmware, f["release"]) {
 		firmware = cleanInventoryField("OpenWrt " + f["release"])
 	}
 	if model == "" && firmware == "" {
-		return nil
+		return false, nil
 	}
-	_, err = tx.Exec(ctx, `UPDATE devices SET model=COALESCE(NULLIF($2,''),model), firmware=COALESCE(NULLIF($3,''),firmware)
+	tag, err := tx.Exec(ctx, `UPDATE devices SET model=COALESCE(NULLIF($2,''),model), firmware=COALESCE(NULLIF($3,''),firmware)
 		WHERE id=$1 AND (model IS DISTINCT FROM COALESCE(NULLIF($2,''),model) OR firmware IS DISTINCT FROM COALESCE(NULLIF($3,''),firmware))`,
 		deviceID, model, firmware)
-	return err
+	return tag.RowsAffected() > 0, err
 }
 
 // ingestFactsAs stores what the status poll or health check learned about a device. Upsert and
@@ -356,6 +362,9 @@ func factsFromManifest(m firmwareManifest) []deviceRecord {
 	put(d, "board", m.BoardName)
 	put(d, "release", m.Release)
 	put(d, "revision", m.Revision)
+	// Without this, the description from before an upgrade stays and keeps naming the old
+	// version on the device list and in update notices.
+	put(d, "release_description", m.Description)
 	put(d, "target", m.Target)
 	put(d, "arch", m.Arch)
 	put(d, "package_manager", m.PackageManager)

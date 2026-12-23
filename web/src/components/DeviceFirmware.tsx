@@ -12,6 +12,7 @@ import type {
 } from "../types";
 import UpgradePlan from "./UpgradePlan";
 import DesiredPackageSet from "./DesiredPackageSet";
+import FeedInstallCard from "./FeedInstallCard";
 import PackageRemovalCard from "./PackageRemovalCard";
 import {
   rememberDevice,
@@ -378,6 +379,14 @@ export default function DeviceFirmware({
             )}
           </div>
         </Card>
+        {device && role === "admin" && (
+          <FeedInstallCard
+            key={device.id}
+            devices={enrolled}
+            deviceId={device.id}
+            onInstalled={() => void load()}
+          />
+        )}
         {device && (
           <DesiredPackageSet
             deviceId={device.id}

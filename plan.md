@@ -39,7 +39,7 @@ Words: **Built** = shipped and on. **Open** = built and on, but a lab or real-de
 | 11 | Addresses (IPAM) | Built I1-I5, I2b, I3b. Built: finding cards show which device is behind the address (holders). Open P9. Planned: new-device alerts, rogue DHCP, DHCP options, wake-on-LAN |
 | 12 | Wi-Fi | Built R1-R6, R8-R12, QS1-QS4. Open: real-AP proof of R1-R9 and R1b, QS2 lab run, Wi-Fi package swap lab run. Planned: R7 Zigbee presence, usteer threshold changes |
 | 13 | Bandwidth | Built B0 code, B1, B2, B3a, B3b, B3c map, country blocking (L18 passed, gate open). Open B0 on 24.10, B2a, B3a, B3b (gate open) |
-| 14 | Central settings | Built S1 and device Settings tab (partial). Open W1, W3, W4, S4, F2-F4, T. Planned raw UCI writes, package install in Software |
+| 14 | Central settings | Built S1 and device Settings tab (partial). Open W1, W3, W4, S4, F2-F4, T. Planned raw UCI writes |
 | 15 | Guest Wi-Fi | Built E1-E5 (E4 lab passed with a real bot token) |
 | 17 | Guided care | Built G1, G2, G5, G7, G8, S3a, S4a, S6a. Planned G3 trials, G4 autopilot, G6 wizard apply (S6b), G9, i18n |
 | 18 | Unified network state | Built S0-S14, N1-N3. Planned N4, observation and file-change buckets |
@@ -87,7 +87,7 @@ Scope: rotate the encryption key and re-seal stored secrets. Protect the key. Pr
 
 Scope: upgrade plans, checked images, desired package sets (5a-5d), staged rollout with one canary. User page: [features/firmware.md](docs/features/firmware.md).
 
-- Status: Built. Package sets 5a-5d, plans, flash, rollout. A busy build server is waited out (retry, queue position, resume after restart). Qualification needs physical hardware within 365 days. Build-server text points to the device Firmware tab. Expert build-server address field on the device Firmware tab. Flash minors 2026-12-10: RAM shortfall names free and needed memory, ABI-version renames (`libgcc1` to `libgcc`) are not losses, the package diff compares installed names, and the plan points to the release list. Extra packages tab is visible in Simple mode (fix/package-install-entry).
+- Status: Built. Package sets 5a-5d, plans, flash, rollout. Fixed: old version and "Update ready" stayed after an upgrade (lab run pending). A busy build server is waited out (retry, queue position, resume after restart). Qualification needs physical hardware within 365 days. Build-server text points to the device Firmware tab. Expert build-server address field on the device Firmware tab. Flash minors 2026-12-10: RAM shortfall names free and needed memory, ABI-version renames (`libgcc1` to `libgcc`) are not losses, the package diff compares installed names, and the plan points to the release list. Extra packages tab is visible in Simple mode (fix/package-install-entry). Install by name from the device feed on Extra packages and Software; the upgrade guard now reads apk 3 numbered plans (lab run pending).
 - Lab AX23: single-device update 25.12.6 to 25.12.7 through the UI passed (2026-12-23); settings and packages kept.
 - Open: build-server opt-in and staged plan run on real hardware (suite F). Physical qualification record.
 - Planned: self-hosted ASU mode (2a).
@@ -154,7 +154,7 @@ Scope: settings catalog, editor, device Settings tab, fleet settings and drift. 
 - L13 global options (ULA prefix, steering flows) built 2026-12-09 (lab pending).
 - WireGuard interface, peers and guards built 2026-12-09 (L21; lab pending). Key generation (sealed), peer status and the wg check built the same day. wireguard-tools install built (typed device name). Open: lab test. 12-09 lab fixes: peer key accepts = and +, key card for a fresh tunnel, install brings the tunnel up, firewall Start no longer waits on the SSH pipe, rule edit keeps an unset zone, Port forwarding asks which device is the router, 390 px stack gap guard (lab retest pending). Minors done: Off/On in review values, DDNS enable label, WG hint, unreachable device text. Follow-up (fix/wg-minors): WG add-network fields hidden, reconnect note in Review changes, install cards only on router-like devices, peer public key kept after apply. Dropped: rule-edit history verb (source not found); Simple keeps the Expert hint.
 - Open: W1, W3, W4, S4, F2-F4, T (template). Fleet settings and drift run on two devices. Find chat ID returns 200 with an empty list when no chats.
-- Planned: raw UCI writes, installing packages from the Software page, editor rework (safety PRs A-D), batch split.
+- Planned: raw UCI writes, editor rework (safety PRs A-D), batch split.
 - Design: [design/settings.md](docs/dev/design/settings.md). LuCI parity table is in that file.
 
 ## 15. Guest Wi-Fi

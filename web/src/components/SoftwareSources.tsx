@@ -11,6 +11,7 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
+import FeedInstallCard from "./FeedInstallCard";
 import ReloadOnStateChange from "./ReloadOnStateChange";
 import { apiFetch, apiJSON } from "../api";
 import type {
@@ -290,6 +291,14 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
   return (
     <div className="package-sources">
       <ReloadOnStateChange onChange={() => void loadDevice()} />
+      {admin && (
+        <FeedInstallCard
+          devices={enrolled}
+          deviceId={deviceId}
+          onDevice={setDeviceId}
+          onInstalled={() => void loadDevice()}
+        />
+      )}
       <p className="muted">
         Packages that are not in the official feeds, such as LuCI themes. Nothing is installed until
         an administrator confirms the file and types the device name.

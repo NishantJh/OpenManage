@@ -90,8 +90,11 @@ type firmwarePackage struct {
 }
 
 type firmwareManifest struct {
-	Release        string            `json:"release"`
-	Revision       string            `json:"revision"`
+	Release  string `json:"release"`
+	Revision string `json:"revision"`
+	// Description is the release line the device reports. It is not stored with the
+	// inventory, so it never changes the inventory digest.
+	Description    string            `json:"-"`
 	Target         string            `json:"target"`
 	Arch           string            `json:"arch"`
 	BoardName      string            `json:"board_name"`
@@ -474,14 +477,16 @@ func parseFirmwareInventory(output string) (firmwareManifest, error) {
 		BoardName string `json:"board_name"`
 		Model     string `json:"model"`
 		Release   struct {
-			Version  string `json:"version"`
-			Revision string `json:"revision"`
-			Target   string `json:"target"`
+			Version     string `json:"version"`
+			Revision    string `json:"revision"`
+			Target      string `json:"target"`
+			Description string `json:"description"`
 		} `json:"release"`
 	}
 	if json.Unmarshal([]byte(strings.Join(s["board"], "\n")), &board) != nil || board.Release.Version == "" {
 		return m, errFirmwareInventoryBoard
 	}
+	m.Description = cleanInventoryField(board.Release.Description)
 	m.BoardName, m.Model = cleanInventoryField(board.BoardName), cleanInventoryField(board.Model)
 	m.Release, m.Revision, m.Target = cleanInventoryField(board.Release.Version), cleanInventoryField(board.Release.Revision), cleanInventoryField(board.Release.Target)
 	if arch := cleanInventoryLines(s["arch"]); len(arch) > 0 && packageNamePattern.MatchString(arch[0]) {

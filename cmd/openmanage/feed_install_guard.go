@@ -27,8 +27,8 @@ const feedGuardFn = `om_guard() { ` +
 	`elif command -v apk >/dev/null 2>&1; then ` +
 	`apk update >/dev/null 2>&1 || { echo "OM_GUARD:feed" >&2; return 3; }; ` +
 	`S=$(apk add --simulate "$@" 2>&1 </dev/null) || { echo "OM_GUARD:simulate" >&2; return 3; }; ` +
-	`echo "$S" | grep -Eqi '^[[:space:]]*(upgrading|downgrading|replacing)' && { echo "OM_GUARD:upgrade" >&2; return 3; }; ` +
-	`N=$(echo "$S" | grep -ciE '^[[:space:]]*installing'); ` +
+	`echo "$S" | grep -Eqi '^[[:space:]]*(\([0-9]+/[0-9]+\)[[:space:]]+)?(upgrading|downgrading|replacing|purging)' && { echo "OM_GUARD:upgrade" >&2; return 3; }; ` +
+	`N=$(echo "$S" | grep -ciE '^[[:space:]]*(\([0-9]+/[0-9]+\)[[:space:]]+)?installing'); ` +
 	`else echo "OM_GUARD:nomanager" >&2; return 3; fi; ` +
 	`[ "${F:-0}" -ge $((2048 + 512 * ${N:-0})) ] || { echo "OM_GUARD:space" >&2; return 3; }; return 0; }; ` +
 	`om_add() { if command -v opkg >/dev/null 2>&1; then opkg install "$@" 2>&1; else apk add "$@" 2>&1; fi; }; `
