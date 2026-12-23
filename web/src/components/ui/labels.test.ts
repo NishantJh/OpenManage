@@ -60,6 +60,7 @@ describe("updates and rollout labels", () => {
       tone: "warn",
     });
     expect(firmwareCardStatus("", false)).toEqual({ label: "Not checked", tone: "mute" });
+    expect(firmwareCardStatus("OpenWrt 25.12-SNAPSHOT r32295", false).label).toBe("Snapshot");
     expect(firmwareCardStatus("OpenWrt 23.05.4", false)).toEqual({ label: "Old", tone: "warn" });
     expect(firmwareCardStatus("OpenWrt 24.10.0", false)).toEqual({ label: "Latest", tone: "ok" });
   });

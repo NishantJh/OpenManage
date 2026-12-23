@@ -746,7 +746,9 @@ export default function Home({
                       ? updatesReady[0].devices[0].name
                       : devices.some((d) => !d.firmware)
                         ? "Not every device has been checked"
-                        : "Everything is up to date"}
+                        : devices.some((d) => /\bSNAPSHOT\b/.test(d.firmware))
+                          ? "Snapshot builds are not checked"
+                          : "Everything is up to date"}
                   </span>
                 }
               />

@@ -121,6 +121,8 @@ export function firmwareCardStatus(
   if (hasUpdate) return { label: "Update ready", tone: "warn" };
   const clean = firmware.trim();
   if (!clean) return { label: "Not checked", tone: "mute" };
+  // A snapshot build has no release to compare with, so it is never "latest".
+  if (/\bSNAPSHOT\b/.test(clean)) return { label: "Snapshot", tone: "mute" };
   const match = /\b(\d{2})\.(\d{2})\b/.exec(clean);
   if (match && Number(match[1]) < 24) return { label: "Old", tone: "warn" };
   return { label: "Latest", tone: "ok" };
