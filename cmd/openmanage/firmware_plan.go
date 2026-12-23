@@ -583,6 +583,7 @@ type firmwarePlan struct {
 	Profile        string          `json:"profile"`
 	ProfileTitle   string          `json:"profile_title"`
 	PackageManager string          `json:"package_manager"`
+	NoRadios       bool            `json:"no_radios,omitempty"`
 	Packages       []string        `json:"packages"`
 	Kept           []string        `json:"kept"`
 	Renamed        []packageRename `json:"renamed"`
@@ -779,7 +780,7 @@ func revisionNumber(versionCode string) int {
 
 // firmwarePlanFor builds the plan for one device's newest inventory and one release.
 func firmwarePlanFor(ctx context.Context, serverURL string, m firmwareManifest, version string) (firmwarePlan, error) {
-	plan := firmwarePlan{Version: version, Target: m.Target, Packages: []string{}, Kept: []string{}, Renamed: []packageRename{},
+	plan := firmwarePlan{Version: version, Target: m.Target, NoRadios: m.NoRadios, Packages: []string{}, Kept: []string{}, Renamed: []packageRename{},
 		Dropped: []string{}, Unavailable: []string{}, NotIncluded: []string{}, RemovedDefaults: []string{}, Blockers: []string{}, Warnings: []string{}}
 	ov, err := fetchOverview(ctx, serverURL)
 	if err != nil {

@@ -383,3 +383,18 @@ func TestJudgePostFlashInternet(t *testing.T) {
 		}
 	}
 }
+
+// A device without a radio has nothing to check, which is not a warning. A status that
+// could not be read still is.
+func TestPostFlashWiFiCheckNoRadio(t *testing.T) {
+	t.Parallel()
+	if !wirelessStatusEmpty([]string{"{", "}"}) || wirelessStatusEmpty(nil) {
+		t.Fatal("only an empty answer means no radio")
+	}
+	if got := postFlashWiFiCheck(firmwareManifest{NoRadios: true}, firmwareManifest{}); got.Status != "ok" {
+		t.Errorf("no radio: %+v", got)
+	}
+	if got := postFlashWiFiCheck(firmwareManifest{}, firmwareManifest{}); got.Status != "warning" {
+		t.Errorf("unknown: %+v", got)
+	}
+}

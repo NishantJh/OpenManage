@@ -121,10 +121,13 @@ type firmwareManifest struct {
 	// Truncated means a cap dropped part of the inventory, so it must not be used to plan.
 	Truncated bool `json:"truncated,omitempty"`
 	// Wireless is the radios and SSIDs the device broadcast when this inventory was taken.
-	Wireless        []firmwareRadio `json:"wireless,omitempty"`
-	RemovedDefaults []string        `json:"removed_defaults"`
-	CustomFeeds     []string        `json:"custom_feeds"`
-	KeepList        []string        `json:"keep_list"`
+	Wireless []firmwareRadio `json:"wireless,omitempty"`
+	// NoRadios means the device answered that it has no Wi-Fi radio. It is not set when
+	// the Wi-Fi status could not be read.
+	NoRadios        bool     `json:"no_radios,omitempty"`
+	RemovedDefaults []string `json:"removed_defaults"`
+	CustomFeeds     []string `json:"custom_feeds"`
+	KeepList        []string `json:"keep_list"`
 	// Extroot means an enabled fstab mount targets /overlay. Upgrades refuse such devices.
 	Extroot        bool  `json:"extroot"`
 	OverlayTotalKB int64 `json:"overlay_total_kb"`
@@ -275,6 +278,12 @@ func parseInstalledPackages(output string) []firmwarePackage {
 
 // parseWirelessStatus reads `ubus call network.wireless status`. A missing or malformed
 // answer leaves the list empty; the post-flash check then warns instead of guessing.
+// wirelessStatusEmpty reports whether netifd answered with no radios at all.
+func wirelessStatusEmpty(lines []string) bool {
+	var raw map[string]json.RawMessage
+	return json.Unmarshal([]byte(strings.Join(lines, "\n")), &raw) == nil && raw != nil && len(raw) == 0
+}
+
 func parseWirelessStatus(lines []string) []firmwareRadio {
 	if len(lines) == 0 {
 		return nil
@@ -585,6 +594,7 @@ func parseFirmwareInventory(output string) (firmwareManifest, error) {
 	}
 	m.KeepList = cleanInventoryLines(s["keep"])
 	m.Wireless = parseWirelessStatus(s["wireless"])
+	m.NoRadios = wirelessStatusEmpty(s["wireless"])
 	m.Extroot = fstabHasExtroot(s["fstab"])
 	m.OverlayTotalKB, m.OverlayFreeKB = parseDF(s["df"])
 	m.MemTotalKB, m.MemAvailableKB = parseMeminfo(s["mem"])
