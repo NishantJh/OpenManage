@@ -9,7 +9,7 @@ import type {
   FirmwareSettings,
   Role,
 } from "../types";
-import { Button, Callout, Card, Chevron, Field, Select, TextInput } from "./ui";
+import { Button, Callout, Card, Chevron, Disclosure, Field, Select, TextInput } from "./ui";
 import { releaseChoices, releaseWarning } from "./releaseChoices";
 
 function Names({
@@ -102,11 +102,16 @@ export default function UpgradePlan({
           v && d.releases.some((r) => r.version === v) ? v : defaultRelease(d.releases, current),
         );
       })
-      .catch((e) => setError(e instanceof Error ? e.message : "Could not list releases"));
-  }, [enabled, canPlan, deviceId]);
+      .catch((e) => {
+        setReleases([]);
+        setVersion("");
+        setPlan(null);
+        setError(e instanceof Error ? e.message : "Could not list releases");
+      });
+  }, [enabled, canPlan, deviceId, settings?.build_server_url]);
   useEffect(() => {
     if (!version || !enabled || !canPlan) return;
-    const k = deviceId + "|" + version + "|" + inventory.id;
+    const k = deviceId + "|" + version + "|" + inventory.id + "|" + settings?.build_server_url;
     key.current = k;
     setBusy(true);
     setError("");
@@ -127,7 +132,7 @@ export default function UpgradePlan({
       .finally(() => {
         if (key.current === k) setBusy(false);
       });
-  }, [version, deviceId, inventory.id, enabled]);
+  }, [version, deviceId, inventory.id, enabled, settings?.build_server_url]);
   async function turnOn() {
     setBusy(true);
     setError("");
@@ -142,6 +147,27 @@ export default function UpgradePlan({
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not turn on the build server");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function turnOff() {
+    setBusy(true);
+    setError("");
+    try {
+      onSettings(
+        await apiJSON<FirmwareSettings>(
+          "/api/firmware/settings",
+          "PUT",
+          { build_server_enabled: false, build_server_url: settings?.build_server_url },
+          "Could not turn off the build server",
+        ),
+      );
+      setPlan(null);
+      setReleases([]);
+      setVersion("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not turn off the build server");
     } finally {
       setBusy(false);
     }
@@ -171,6 +197,19 @@ export default function UpgradePlan({
       return "the build server";
     }
   })();
+  const addressForm = (
+    <div className="ui-stack">
+      <Field
+        label="Build server address"
+        help="https, or http to a private address. Leave empty for the official server."
+      >
+        <TextInput value={url} onChange={setUrl} ariaLabel="Build server address" />
+      </Field>
+      <Button variant="secondary" onClick={() => void saveURL()} disabled={busy}>
+        Save address
+      </Button>
+    </div>
+  );
   return (
     <div className="upgrade-plan">
       <Card
@@ -211,19 +250,7 @@ export default function UpgradePlan({
               ) : (
                 <p>Ask an administrator to turn it on.</p>
               )}
-              {!simple && role === "admin" && (
-                <div className="ui-stack">
-                  <Field
-                    label="Build server address"
-                    help="https, or http to a private address. Leave empty for the official server."
-                  >
-                    <TextInput value={url} onChange={setUrl} ariaLabel="Build server address" />
-                  </Field>
-                  <Button variant="secondary" onClick={() => void saveURL()} disabled={busy}>
-                    Save address
-                  </Button>
-                </div>
-              )}
+              {!simple && role === "admin" && addressForm}
               {error && <p>{error}</p>}
               <span>OPT-IN</span>
             </div>
@@ -342,6 +369,17 @@ export default function UpgradePlan({
               </>
             )}
           </div>
+        )}
+        {enabled && role === "admin" && (
+          <Disclosure title={"Build server: " + host} className="build-server-settings">
+            <div className="ui-stack">
+              {!simple && addressForm}
+              <p>Turning it off stops release lists and new images. Nothing on a device changes.</p>
+              <Button variant="secondary" onClick={() => void turnOff()} disabled={busy}>
+                Turn off the build server
+              </Button>
+            </div>
+          </Disclosure>
         )}
       </Card>
       {enabled && canPlan && plan && plan.blockers.length === 0 && (

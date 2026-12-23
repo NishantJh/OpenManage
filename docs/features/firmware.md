@@ -21,7 +21,7 @@ Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its
 ## Safety and limits
 
 - The pre-flash backup holds your configuration. OpenManage can restore it over SSH while the device is reachable. It does not restore firmware.
-- Official builds come from an external build server. Turn it on in a device's **Firmware** tab first. In Expert mode, the same card has a **Build server address** field for a self-hosted server. Until then, the package lists come from the device's own image copy.
+- Official builds come from an external build server. Turn it on in a device's **Firmware** tab first. Once on, **Build server** at the bottom of the same card turns it off. In Expert mode, the same card has a **Build server address** field for a self-hosted server. Until then, the package lists come from the device's own image copy.
 - OpenManage cannot recover a device that has been bricked. Keep a recovery method for your hardware, such as a serial console or your router's recovery mode, before you upgrade.
 - If the device has too little free memory, the plan says how much is free and how much the flash needs, and suggests a reboot or stopping optional services.
 - After a router flash, OpenManage tests the internet: the connection must be up, a public address must answer a ping and a name must resolve (it waits up to 3 minutes). A failed test marks the upgrade "needs attention" and stops a rollout. Access points skip it.
