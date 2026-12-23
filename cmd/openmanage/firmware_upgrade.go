@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math/rand/v2"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -45,7 +46,11 @@ const (
 	upgradeImageLimit      = 64 << 20
 	upgradeRAMMargin       = 16 << 20
 	upgradeBuildLimit      = 15 * time.Minute
-	upgradeJobTimeout      = 40 * time.Minute
+	upgradeQueueLimit      = 12 * time.Hour
+	upgradeJobTimeout      = upgradeQueueLimit + 40*time.Minute
+	upgradeRecheckAfter    = 5 * time.Minute
+	upgradeNetworkRetries  = 10
+	upgradeRetryAfterLimit = 30 * time.Minute
 	upgradeReadyTTL        = 30 * time.Minute
 	upgradeUploadTimeout   = 5 * time.Minute
 	upgradeCheckTimeout    = 60 * time.Second
@@ -74,6 +79,18 @@ var upgradeImageSlots = make(chan struct{}, 2)
 
 // upgradeBuildPoll is how often a pending build is polled; tests shorten it.
 var upgradeBuildPoll = 5 * time.Second
+
+// upgradeBusyWait is the first pause after the build server says it is busy. It doubles up
+// to upgradeBusyWaitMax; the public server is shared, so retries stay slow. Tests shorten
+// both.
+var (
+	upgradeBusyWait    = 30 * time.Second
+	upgradeBusyWaitMax = 2 * time.Minute
+)
+
+// Every step of the wait for an image starts with upgradeBuildStep, so a restart knows the
+// job had not touched the device yet and can go on waiting.
+const upgradeBuildStep = "build"
 
 var (
 	asuHashPattern   = regexp.MustCompile(`^[A-Za-z0-9]{8,64}$`)
@@ -204,6 +221,8 @@ type asuBuildResult struct {
 	Images        []asuImage `json:"images"`
 	// Manifest maps each package in the finished image to its version.
 	Manifest map[string]string `json:"manifest"`
+	// retryAfter is the answer's Retry-After header, zero when it sent none.
+	retryAfter time.Duration
 }
 
 // pickSysupgradeImage chooses the image to flash: the sysupgrade image, preferring
@@ -267,30 +286,99 @@ func asuDo(ctx context.Context, method, rawURL string, body []byte) (int, asuBui
 	// Error answers need not be JSON; the status code is what counts.
 	_ = json.Unmarshal(raw, &out)
 	out.Detail = cleanInventoryField(out.Detail)
+	out.retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
 	return resp.StatusCode, out, nil
 }
 
-// buildFirmwareImage asks the build server for the planned image and waits for it,
-// up to upgradeBuildLimit.
+// parseRetryAfter reads a Retry-After header, in seconds or as a date.
+func parseRetryAfter(v string, now time.Time) time.Duration {
+	var d time.Duration
+	if secs, err := strconv.Atoi(v); err == nil {
+		d = time.Duration(min(max(secs, 0), int(upgradeRetryAfterLimit/time.Second))) * time.Second
+	} else if at, err := http.ParseTime(v); err == nil {
+		d = at.Sub(now)
+	}
+	return min(max(d, 0), upgradeRetryAfterLimit)
+}
+
+// buildServerBusy says whether an answer means "not now" rather than "no".
+func buildServerBusy(code int) bool {
+	switch code {
+	case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable,
+		http.StatusGatewayTimeout, 529: // 529: ASU's queue is full
+		return true
+	}
+	return false
+}
+
+// jitter spreads d by a quarter either way, so many clients do not retry together.
+func jitter(d time.Duration) time.Duration {
+	return d - d/4 + rand.N(d/2+1)
+}
+
+// buildFirmwareImage asks the build server for the planned image and waits for it: up to
+// upgradeQueueLimit for a busy server or a long queue, and upgradeBuildLimit once the build
+// has started.
 func buildFirmwareImage(ctx context.Context, serverURL string, plan firmwarePlan, progress func(string)) (asuBuildResult, error) {
-	ctx, cancel := context.WithTimeout(ctx, upgradeBuildLimit)
+	ctx, cancel := context.WithTimeout(ctx, upgradeQueueLimit)
 	defer cancel()
 	body, err := asuBuildRequestBody(plan)
 	if err != nil {
 		return asuBuildResult{}, err
 	}
-	code, res, err := asuDo(ctx, http.MethodPost, serverURL+"/api/v1/build", body)
+	var (
+		hash     string
+		started  time.Time
+		accepted bool // the server has answered "queued" or "busy" at least once
+		lost     int  // consecutive requests that got no answer
+		busyWait = upgradeBusyWait
+	)
 	for {
-		if err != nil {
-			if errors.Is(err, context.DeadlineExceeded) {
+		method, url, send := http.MethodPost, serverURL+"/api/v1/build", body
+		if hash != "" {
+			method, url, send = http.MethodGet, url+"/"+hash, nil
+		}
+		code, res, err := asuDo(ctx, method, url, send)
+		pause := upgradeBuildPoll
+		switch {
+		case ctx.Err() != nil:
+			return res, buildWaitError(ctx.Err())
+		case err != nil:
+			// A first request that fails is reported at once: the address may be wrong.
+			if lost++; !accepted || lost > upgradeNetworkRetries {
+				return res, err
+			}
+			pause = jitter(upgradeBusyWait)
+			progress("build server not answering, trying again")
+		case code == http.StatusOK:
+			return res, nil
+		case code == http.StatusAccepted:
+			if !asuHashPattern.MatchString(res.RequestHash) {
+				return res, errors.New("the build server did not return a usable build id")
+			}
+			hash, accepted, lost, busyWait = res.RequestHash, true, 0, upgradeBusyWait
+			if res.QueuePosition > 0 {
+				started = time.Time{}
+				progress(fmt.Sprintf("build queued (position %d)", res.QueuePosition))
+				if res.QueuePosition > 20 {
+					pause = 6 * upgradeBuildPoll
+				}
+				break
+			}
+			if started.IsZero() {
+				started = time.Now()
+			} else if time.Since(started) > upgradeBuildLimit {
 				return res, errors.New("the build did not finish within " + upgradeBuildLimit.String())
 			}
-			return res, err
-		}
-		switch code {
-		case http.StatusOK:
-			return res, nil
-		case http.StatusAccepted:
+			progress("building")
+		case buildServerBusy(code):
+			accepted, lost = true, 0
+			pause = max(jitter(busyWait), res.retryAfter)
+			busyWait = min(2*busyWait, upgradeBusyWaitMax)
+			progress(fmt.Sprintf("build server busy, waiting (next try in %s)", roundedWait(pause)))
+		case code == http.StatusNotFound && hash != "":
+			// The server forgot the job, for example after its own restart: ask again.
+			hash, lost = "", 0
 		default:
 			msg := fmt.Sprintf("the build server refused the build (HTTP %d)", code)
 			if res.Detail != "" {
@@ -298,22 +386,28 @@ func buildFirmwareImage(ctx context.Context, serverURL string, plan firmwarePlan
 			}
 			return res, errors.New(msg)
 		}
-		if !asuHashPattern.MatchString(res.RequestHash) {
-			return res, errors.New("the build server did not return a usable build id")
-		}
-		if res.QueuePosition > 0 {
-			progress(fmt.Sprintf("building (queue position %d)", res.QueuePosition))
-		} else {
-			progress("building")
-		}
-		hash := res.RequestHash
 		select {
-		case <-time.After(upgradeBuildPoll):
+		case <-time.After(pause):
 		case <-ctx.Done():
-			return res, ctx.Err()
+			return res, buildWaitError(ctx.Err())
 		}
-		code, res, err = asuDo(ctx, http.MethodGet, serverURL+"/api/v1/build/"+hash, nil)
 	}
+}
+
+// buildWaitError explains a wait that ran out of time; a cancel stays a cancel.
+func buildWaitError(err error) error {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errors.New("the build server did not deliver the image within " +
+			strconv.Itoa(int(upgradeQueueLimit/time.Hour)) + " hours; try again later")
+	}
+	return err
+}
+
+func roundedWait(d time.Duration) string {
+	if d < 90*time.Second {
+		return fmt.Sprintf("%d s", max(1, int(d.Round(time.Second)/time.Second)))
+	}
+	return fmt.Sprintf("%d min", int(d.Round(time.Minute)/time.Minute))
 }
 
 var imageClient = &http.Client{
@@ -547,11 +641,26 @@ func (j *upgradeJob) run(ctx context.Context) {
 		}
 	}
 
-	j.setStep(ctx, "building")
+	j.setStep(ctx, upgradeBuildStep+"ing")
+	asked := time.Now()
 	built, err := buildFirmwareImage(ctx, serverURL, plan, func(s string) { j.setStep(ctx, s) })
 	if err != nil {
 		fail(err.Error())
 		return
+	}
+	if time.Since(asked) > upgradeRecheckAfter {
+		// The wait may have been hours: plan, memory and packages must still hold.
+		j.setStep(ctx, "reading the device again")
+		again, failure := a.takeFirmwareInventory(ctx, j.deviceID, j.userID)
+		if failure != nil {
+			fail("could not read the device: " + failure.msg)
+			return
+		}
+		if now, digestErr := firmwareManifestDigest(again.Inventory.Manifest); digestErr != nil || now != digest {
+			fail("the device's software changed while waiting for the build; get it ready again")
+			return
+		}
+		manifest = again.Inventory.Manifest
 	}
 	img, err := pickSysupgradeImage(built.Images)
 	if err != nil {
@@ -939,6 +1048,20 @@ func (a *app) cancelFirmwareUpgrade(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, up)
 }
 
+// resumeUpgradeWait restarts a job that was still waiting for its image when the server
+// stopped. Nothing on the device had changed. The same request gets the same build id, so
+// the job keeps its place in the queue.
+func (a *app) resumeUpgradeWait(id int64, deviceID, version, userID string, createdAt time.Time) {
+	ctx, cancel := context.WithDeadline(context.Background(), createdAt.Add(upgradeJobTimeout))
+	registerUpgradeRun(id, cancel)
+	job := &upgradeJob{a: a, id: id, deviceID: deviceID, version: version, userID: userID}
+	go func() {
+		defer cancel()
+		defer releaseUpgradeRun(job.id)
+		job.run(ctx)
+	}()
+}
+
 // recoverFirmwareUpgrades runs once at startup, for jobs created before startedAt (a job
 // started through this process is not touched). A job that was preparing or ready when
 // the server stopped has no image in memory and no timer, so it is ended and the staged
@@ -946,8 +1069,13 @@ func (a *app) cancelFirmwareUpgrade(w http.ResponseWriter, r *http.Request) {
 // verifying resumes watching the device if the flash command may have been sent, and is
 // stopped otherwise.
 func (a *app) recoverFirmwareUpgrades(ctx context.Context, startedAt time.Time) error {
-	rows, err := a.db.Query(ctx, `SELECT id, status, flash_sent_at IS NOT NULL FROM firmware_upgrades
-		WHERE status IN ('preparing','ready','flashing','verifying') AND created_at < $1`, startedAt)
+	// Rollout jobs are not resumed: a restart pauses the rollout for the admin to look.
+	rows, err := a.db.Query(ctx, `SELECT u.id, u.status, u.flash_sent_at IS NOT NULL, u.device_id::text, u.version,
+		COALESCE(u.created_by::text,''), u.created_at,
+		u.status='preparing' AND u.step LIKE $2 || '%' AND u.created_by IS NOT NULL
+			AND NOT EXISTS(SELECT 1 FROM firmware_rollout_devices r WHERE r.upgrade_id=u.id)
+		FROM firmware_upgrades u
+		WHERE u.status IN ('preparing','ready','flashing','verifying') AND u.created_at < $1`, startedAt, upgradeBuildStep)
 	if err != nil {
 		return err
 	}
@@ -955,11 +1083,15 @@ func (a *app) recoverFirmwareUpgrades(ctx context.Context, startedAt time.Time) 
 		id     int64
 		status string
 		sent   bool
+
+		deviceID, version, userID string
+		createdAt                 time.Time
+		waiting                   bool
 	}
 	var jobs []open
 	for rows.Next() {
 		var o open
-		if rows.Scan(&o.id, &o.status, &o.sent) == nil {
+		if rows.Scan(&o.id, &o.status, &o.sent, &o.deviceID, &o.version, &o.userID, &o.createdAt, &o.waiting) == nil {
 			jobs = append(jobs, o)
 		}
 	}
@@ -970,6 +1102,10 @@ func (a *app) recoverFirmwareUpgrades(ctx context.Context, startedAt time.Time) 
 	for _, o := range jobs {
 		if o.sent {
 			go a.runVerify(o.id)
+			continue
+		}
+		if o.waiting {
+			a.resumeUpgradeWait(o.id, o.deviceID, o.version, o.userID, o.createdAt)
 			continue
 		}
 		reason := "the server restarted before this upgrade was flashed; prepare it again"

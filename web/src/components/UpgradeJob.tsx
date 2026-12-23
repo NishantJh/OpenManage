@@ -204,6 +204,12 @@ export default function UpgradeJob({
                   {job.detail && " · " + job.detail}
                 </p>
               )}
+              {job.status === "preparing" && job.step.startsWith("build") && (
+                <p className="empty-line">
+                  OpenManage keeps waiting, even if you close this page. A busy build server can
+                  take hours. Nothing is installed until you confirm.
+                </p>
+              )}
               {(job.status === "flashing" || job.status === "verifying") && (
                 <p className="empty-line">
                   The device restarts and is unreachable for a few minutes. This page updates by
