@@ -15,7 +15,7 @@ COPY --from=frontend /src/web/dist/ ./cmd/openmanage/web/dist/
 ARG VERSION=dev
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/openmanage ./cmd/openmanage
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 # Pin the app user to UID 100 / GID 101 before upgrading packages. An upgraded package can add
 # a system user and shift the next free UID, which makes an existing /data volume (and its
 # encryption.key) unreadable to the new image.
