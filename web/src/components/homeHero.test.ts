@@ -4,7 +4,11 @@ import { pictureLayout } from "./NetworkPicture";
 import stylesCss from "../styles.css?raw";
 import uiCss from "./ui/ui.css?raw";
 
-const d = (id: string, role: "router" | "access_point", status: "online" | "offline") => ({
+const d = (
+  id: string,
+  role: "router" | "access_point",
+  status: "online" | "offline" | "unknown",
+) => ({
   id,
   name: id,
   role,
@@ -12,6 +16,12 @@ const d = (id: string, role: "router" | "access_point", status: "online" | "offl
 });
 
 describe("heroVerdict", () => {
+  it("does not say all is well for a device that was never reached", () => {
+    expect(heroVerdict([d("a", "access_point", "unknown")], 0)).toEqual({
+      text: "1 device has not been checked.",
+      calm: false,
+    });
+  });
   it("is calm with nothing wrong", () => {
     expect(heroVerdict([d("r", "router", "online")], 0)).toEqual({
       text: "Everything is working.",

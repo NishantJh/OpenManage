@@ -94,6 +94,7 @@ export default function DevicesTable({
   );
   const online = devices.filter((d) => d.status === "online").length,
     offline = devices.filter((d) => d.status === "offline").length,
+    unchecked = devices.filter((d) => d.status === "unknown").length,
     changed = devices.filter((d) => d.config_drift).length,
     needsCount = devices.filter(needsYou).length;
   return (
@@ -112,7 +113,15 @@ export default function DevicesTable({
           value={online}
           icon={<CircleCheck size={16} />}
           tone="green"
-          footer={<span>{offline ? offline + " offline" : "All reachable"}</span>}
+          footer={
+            <span>
+              {offline
+                ? offline + " offline"
+                : unchecked
+                  ? unchecked + " not checked"
+                  : "All reachable"}
+            </span>
+          }
         />
         <KpiTile
           compact

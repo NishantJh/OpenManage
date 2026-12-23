@@ -26,6 +26,15 @@ export function heroVerdict(
         (offline.length === 1 ? " device is not answering." : " devices are not answering."),
       calm: false,
     };
+  // A device that was never reached says nothing about the network, so it is not "working".
+  const unchecked = devices.filter((d) => d.status === "unknown").length;
+  if (unchecked > 0)
+    return {
+      text:
+        unchecked +
+        (unchecked === 1 ? " device has not been checked." : " devices have not been checked."),
+      calm: false,
+    };
   return { text: "Everything is working.", calm: true };
 }
 
