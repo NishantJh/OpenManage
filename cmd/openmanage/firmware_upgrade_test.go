@@ -136,7 +136,7 @@ func TestBuildAndDownloadAgainstFakeBuildServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if polls.Load() != 3 || len(steps) != 3 || !strings.Contains(steps[0], "queue position 2") {
+	if polls.Load() != 3 || len(steps) != 3 || !strings.Contains(steps[0], "position 2") {
 		t.Fatalf("polls=%d steps=%v", polls.Load(), steps)
 	}
 	if res.Manifest["luci"] != "1" || len(res.Manifest) != 2 {
@@ -177,6 +177,95 @@ func TestBuildFirmwareImageSurfacesRefusalAndTimeout(t *testing.T) {
 	cancel()
 	if _, err := buildFirmwareImage(ctx, srv.URL, firmwarePlan{}, func(string) {}); err == nil {
 		t.Fatal("a cancelled context must stop the build wait")
+	}
+}
+
+// A full queue (529), a lost job (404) and a dropped connection are all waited out.
+func TestBuildFirmwareImageWaitsForABusyServer(t *testing.T) {
+	var posts, gets atomic.Int32
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			if posts.Add(1) <= 2 {
+				w.WriteHeader(529)
+				_, _ = w.Write([]byte(`{"detail":"server overload, queue contains too many build requests: 201"}`))
+				return
+			}
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"request_hash":"abcdef0123456789","queue_position":199}`))
+			return
+		}
+		switch gets.Add(1) {
+		case 1:
+			panic(http.ErrAbortHandler)
+		case 2:
+			w.WriteHeader(http.StatusNotFound)
+		default:
+			_, _ = w.Write([]byte(`{"bin_dir":"abcdef0123456789"}`))
+		}
+	}))
+	defer srv.Close()
+	old, oldPoll, oldWait, oldMax := buildServer, upgradeBuildPoll, upgradeBusyWait, upgradeBusyWaitMax
+	buildServer = newBuildServerClient()
+	buildServer.http.Transport = srv.Client().Transport
+	upgradeBuildPoll, upgradeBusyWait, upgradeBusyWaitMax = time.Millisecond, time.Millisecond, 2*time.Millisecond
+	defer func() {
+		buildServer, upgradeBuildPoll, upgradeBusyWait, upgradeBusyWaitMax = old, oldPoll, oldWait, oldMax
+	}()
+
+	var steps []string
+	res, err := buildFirmwareImage(context.Background(), srv.URL, firmwarePlan{}, func(s string) { steps = append(steps, s) })
+	if err != nil || res.BinDir != "abcdef0123456789" {
+		t.Fatalf("res = %+v, err = %v, steps = %v", res, err, steps)
+	}
+	all := strings.Join(steps, "\n")
+	if !strings.Contains(all, "build server busy") || !strings.Contains(all, "position 199") {
+		t.Fatalf("steps = %v", steps)
+	}
+	for _, s := range steps {
+		if !strings.HasPrefix(s, upgradeBuildStep) {
+			t.Fatalf("a restart would not resume from step %q", s)
+		}
+	}
+}
+
+func TestParseRetryAfter(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for in, want := range map[string]time.Duration{
+		"": 0, "90": 90 * time.Second, "-5": 0, "9999999999999": upgradeRetryAfterLimit,
+		now.Add(time.Minute).Format(http.TimeFormat): time.Minute, "junk": 0,
+	} {
+		if got := parseRetryAfter(in, now); got != want {
+			t.Errorf("parseRetryAfter(%q) = %s, want %s", in, got, want)
+		}
+	}
+}
+
+// A job still waiting for its image is taken up again after a restart.
+func TestRecoverResumesAJobWaitingForTheBuild(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	a := &app{db: db}
+	ctx := context.Background()
+	deviceID, userID := seedDeviceAndUser(t, db)
+	var id int64
+	if err := db.QueryRow(ctx, `INSERT INTO firmware_upgrades(device_id,version,status,step,created_by)
+		VALUES($1,'25.12.2','preparing','build queued (position 9)',$2) RETURNING id`, deviceID, userID).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.recoverFirmwareUpgrades(ctx, time.Now().Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	// The resumed job runs on; with no reachable device it stops with its own reason,
+	// never with the "server restarted" one.
+	var detail string
+	for range 200 {
+		_ = db.QueryRow(ctx, `SELECT detail FROM firmware_upgrades WHERE id=$1`, id).Scan(&detail)
+		if detail != "" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.HasPrefix(detail, "could not read the device") {
+		t.Fatalf("detail = %q", detail)
 	}
 }
 
