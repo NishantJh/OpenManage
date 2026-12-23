@@ -29,5 +29,5 @@ Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its
 
 Design notes: ../dev/design/firmware.md
 - The release list on **Updates** puts the installed release first, then final releases, release candidates and snapshots, each named. Choosing the same release, an older one or a non-final one shows a warning.
-- Home flags a device when a newer final release exists on its own release branch. The release list is cached for one hour; the **Retry** button on the Home attention card reads it fresh. Devices on a snapshot build are not offered a stable release there; switch from **Updates**.
+- Home flags a device when a newer final release exists on its own release branch. The release list is cached for one hour; the **Retry** button on the Home attention card reads it fresh. Devices on a snapshot build are not offered a stable release there. OpenManage does not upgrade snapshot builds: the plan says so and **Get ready** is not offered. Move the device to a release with its own web interface or `sysupgrade`.
 - **Create plan** refuses a device that runs a snapshot build, or has no firmware details yet, and says what to do; no draft is saved.

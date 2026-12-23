@@ -161,21 +161,30 @@ func scanFirmwareUpgrade(row pgx.Row, u *firmwareUpgrade) error {
 		&u.ImageSize, &u.BackupID, &u.CreatedAt, &u.ReadyAt, &u.ExpiresAt, &u.FinishedAt, &u.FlashSentAt, &u.Result, &u.AcknowledgedAt)
 }
 
+// snapshotProblem says why a snapshot on either side stops the upgrade, or "". The plan
+// shows it as a blocker so nobody starts preparing a job that must be refused.
+func snapshotProblem(from, to string) string {
+	if rv, ok := parseReleaseVersion(to); ok && (rv.snapshot || rv.branchSn) {
+		return "snapshots are not flashed by OpenManage yet"
+	}
+	if rv, ok := parseReleaseVersion(from); ok && (rv.snapshot || rv.branchSn) {
+		return "this device runs a snapshot, which OpenManage does not upgrade yet"
+	}
+	return ""
+}
+
 // upgradePathProblem says why an upgrade from one release to another is not allowed in
 // this step, or "" when it is: the same release family or the next one only, never a
 // snapshot. Downgrades are allowed for single-device jobs only (allowDowngrade; the plan warns). branches lists the release branches the build server
 // offers, so "next" means the next one it knows.
 func upgradePathProblem(from, to string, branches []string, allowDowngrade bool) string {
-	rvFrom, okFrom := parseReleaseVersion(from)
-	rvTo, okTo := parseReleaseVersion(to)
+	_, okFrom := parseReleaseVersion(from)
+	_, okTo := parseReleaseVersion(to)
 	if !okFrom || !okTo {
 		return "the release numbers are not recognised"
 	}
-	if rvTo.snapshot || rvTo.branchSn {
-		return "snapshots are not flashed by OpenManage yet"
-	}
-	if rvFrom.snapshot || rvFrom.branchSn {
-		return "this device runs a snapshot, which OpenManage does not upgrade yet"
+	if problem := snapshotProblem(from, to); problem != "" {
+		return problem
 	}
 	if compareReleases(to, from) < 0 {
 		// Single-device jobs only: the plan warns and the flash needs that warning

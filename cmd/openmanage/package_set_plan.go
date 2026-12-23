@@ -12,6 +12,9 @@ import (
 
 func (a *app) firmwarePlanForDevice(ctx context.Context, serverURL, deviceID string, manifest firmwareManifest, version string) (firmwarePlan, error) {
 	plan, err := firmwarePlanFor(ctx, serverURL, manifest, version)
+	if problem := snapshotProblem(manifest.Release, version); err == nil && problem != "" {
+		plan.Blockers = append(plan.Blockers, upperFirst(problem)+".")
+	}
 	if err != nil {
 		return plan, err
 	}
