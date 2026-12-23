@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -10,7 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"math/rand/v2"
+	"math/big"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -313,7 +314,11 @@ func buildServerBusy(code int) bool {
 
 // jitter spreads d by a quarter either way, so many clients do not retry together.
 func jitter(d time.Duration) time.Duration {
-	return d - d/4 + rand.N(d/2+1) // #nosec G404 -- spreads retries, not a secret
+	n, err := rand.Int(rand.Reader, big.NewInt(int64(d/2)+1))
+	if err != nil {
+		return d
+	}
+	return d - d/4 + time.Duration(n.Int64())
 }
 
 // buildFirmwareImage asks the build server for the planned image and waits for it: up to
