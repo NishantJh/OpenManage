@@ -421,3 +421,18 @@ func TestInstalledReleaseVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestOlderThanInstalledSnapshot(t *testing.T) {
+	t.Parallel()
+	m := firmwareManifest{Release: "25.12-SNAPSHOT", Revision: "r32295-abc"}
+	order := compareReleases("25.12.7", m.Release)
+	if olderThanInstalled(order, "25.12.7", "r33553-def", m) {
+		t.Error("a later revision is not a downgrade")
+	}
+	if !olderThanInstalled(order, "25.12.0", "r32000-def", m) {
+		t.Error("an earlier revision is a downgrade")
+	}
+	if !olderThanInstalled(order, "25.12.7", "", m) {
+		t.Error("without revisions the release order decides")
+	}
+}
