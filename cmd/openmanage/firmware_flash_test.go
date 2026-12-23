@@ -388,8 +388,23 @@ func TestJudgePostFlashInternet(t *testing.T) {
 // could not be read still is.
 func TestPostFlashWiFiCheckNoRadio(t *testing.T) {
 	t.Parallel()
-	if !wirelessStatusEmpty([]string{"{", "}"}) || wirelessStatusEmpty(nil) {
-		t.Fatal("only an empty answer means no radio")
+	// A radio-less x86 device answers "Not found" to ubus, so that section is empty.
+	for name, tc := range map[string]struct {
+		radios []string
+		want   bool
+	}{
+		"no radio":                 {[]string{"0", "0"}, true},
+		"driver failed":            {[]string{"0", "1"}, false},
+		"radio not yet configured": {[]string{"1", "0"}, false},
+		"not read":                 {nil, false},
+	} {
+		if got := noRadios(tc.radios); got != tc.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	m, err := parseFirmwareInventory("@@board\n{\"release\":{\"version\":\"25.12.7\"}}\n@@manager\napk\n@@wireless\n@@radios\n0\n0\n")
+	if err != nil || !m.NoRadios {
+		t.Fatalf("empty wireless status with no radio: %v %v", m.NoRadios, err)
 	}
 	if got := postFlashWiFiCheck(firmwareManifest{NoRadios: true}, firmwareManifest{}); got.Status != "ok" {
 		t.Errorf("no radio: %+v", got)
