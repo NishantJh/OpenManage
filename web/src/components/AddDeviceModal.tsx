@@ -120,7 +120,7 @@ export default function AddDeviceModal({
       )}
       <div className="warning">
         <AlertTriangle size={15} /> This records the device only. It does not connect to or change
-        it. To manage it over SSH afterwards, use the key icon on its row.
+        it. To manage it over SSH afterwards, open it and select <b>Connect device</b>.
       </div>
       <div className="modal-actions">
         <button type="button" className="secondary" onClick={() => onClose()}>
