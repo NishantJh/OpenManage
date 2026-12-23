@@ -3472,6 +3472,8 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     if (demoHas("ap_only")) return [200, devices.filter((d) => d.role !== "router")];
     return [200, devices];
   }
+  if (/^\/api\/devices\/[^/]+\/feed-packages\/install$/.test(p) && method === "POST")
+    return [200, { installed: ["htop"] }];
   if (p === "/api/router/check" && method === "POST") {
     const address = String(body?.address ?? "").trim() || "192.168.1.1";
     const openwrt = address.endsWith(".10");

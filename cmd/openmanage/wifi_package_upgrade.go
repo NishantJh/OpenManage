@@ -51,7 +51,7 @@ func wifiApkDriftOperation(pkg, old string) (operation, bool) {
 		"apk add --simulate "+pkg+" '!"+old+"' </dev/null 2>/dev/null"), true
 }
 
-var wifiApkSimLine = regexp.MustCompile(`(?i)^\s*(?:installing|upgrading)\s+([A-Za-z0-9+._~:-]{1,80})(?:\s+\(([^)]{1,40})\))?`)
+var wifiApkSimLine = regexp.MustCompile(`(?i)^\s*(?:\(\d+/\d+\)\s+)?(?:installing|upgrading|downgrading)\s+([A-Za-z0-9+._~:-]{1,80})(?:\s+\(([^)]{1,40})\))?`)
 
 // wifiApkDrift reads the simulated apk plan and keeps every package that is added or whose
 // version differs from the installed inventory. The Wi-Fi package itself is not a drift.

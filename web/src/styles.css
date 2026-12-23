@@ -1993,6 +1993,9 @@ tr.selected td {
 .device-firmware {
   margin-bottom: 24px;
 }
+.device-firmware > .feed-install {
+  margin-top: var(--page-gap, var(--stack-gap));
+}
 .mesh-wpad-choice {
   margin-bottom: var(--space-3);
 }

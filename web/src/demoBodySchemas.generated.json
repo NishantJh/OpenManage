@@ -299,6 +299,12 @@
       "username": {}
     }
   },
+  "POST /api/devices/{id}/feed-packages/install": {
+    "fields": {
+      "confirm_name": {},
+      "packages": {}
+    }
+  },
   "POST /api/devices/{id}/firmware-upgrades": {
     "fields": {
       "version": {}
