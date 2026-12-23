@@ -24,6 +24,8 @@ Add OpenWrt devices, see their health, and run named maintenance actions. Each d
 
 If a check cannot run, the card **Needs you** on Home says which check and why. Press **Retry**.
 
+**Damaged password file:** if a device has no root line in `/etc/shadow`, the password lands in `/etc/passwd`, and the device web page cannot sign in. OpenManage says so in **Settings**, **Access**, **Sign-in keys and password**. Press **Make a new password** to repair it.
+
 **Reset a device to factory settings** (administrators): on the device page, Maintenance, **Reset device to factory settings**. A reset device comes back as 192.168.1.1 with its own DHCP server, which clashes with a home router, so reset only at the device with its LAN cable unplugged. The page needs an encrypted backup (taken with **Back up first**, at most 24 hours old), then asks you to tick that you are at the device with the cable unplugged, tick the erase box, type the device name and re-enter your password. To manage it again, add it with the add-device wizard; it offers to reconnect the old record so the name and backups stay. The audit log notes whether a backup was on file.
 
 **Run check** also tests the internet connection (WAN state, gateway and internet ping), name lookups (own and upstream servers, made-up answers, DNS leaks, DNSSEC when on), the clock and unexpected restarts. Simple mode says what is wrong and how to fix it; Expert shows the numbers. Online devices are re-checked every 15 minutes in the background. Only built-in device tools are used. Targets: the gateway, 1.1.1.1, 9.9.9.9 and the device's own DNS servers.

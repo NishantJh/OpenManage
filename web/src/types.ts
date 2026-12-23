@@ -3174,6 +3174,7 @@ export type DeviceAccess = {
   keys: DeviceSSHKey[];
   unreadable: number;
   password_set?: boolean;
+  password_file_damaged?: boolean;
   known: boolean;
 };
 

@@ -10,6 +10,9 @@ export const ACCESS_WORDS = {
   passwordTitle: "Device password",
   passwordSet: "A password is set.",
   passwordNone: "No password is set yet.",
+  damagedTitle: "The device password file is damaged",
+  damagedText:
+    "The device web page cannot accept the password. Make a new password to repair it. The new one replaces the old one.",
   passwordHelp:
     "OpenManage makes a new password and shows it once. It is not saved anywhere. OpenManage keeps signing in with its own key.",
   yourPassword: "Your OpenManage password",
