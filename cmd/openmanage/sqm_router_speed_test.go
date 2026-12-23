@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -113,8 +114,9 @@ func TestRouterSpeedScriptRuns(t *testing.T) {
 	if o.OK != 1 || o.Host != "Local" || o.DownBytes <= 0 || o.DownCS < 700 || o.UpBytes <= 0 {
 		t.Fatalf("bad output %+v", o)
 	}
-	if left, _ := filepath.Glob("/tmp/om-speed.*"); len(left) > 0 {
-		t.Fatalf("temp dir left behind: %v", left)
+	// Only this run's directory: a cancelled earlier run can leave one on a shared /tmp.
+	if _, err := os.Stat(fmt.Sprintf("/tmp/om-speed.%d", cmd.Process.Pid)); !os.IsNotExist(err) {
+		t.Fatalf("temp dir left behind (%v)", err)
 	}
 	// Bad interface and metered runs.
 	cmd = exec.Command("sh", "-c", routerSpeedScript(hosts))
