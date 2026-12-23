@@ -48,6 +48,7 @@ var (
 	releaseArchPattern     = regexp.MustCompile(`^[a-z0-9_-]+$`)
 	releaseDirPattern      = regexp.MustCompile(`^[a-z]+(/[A-Za-z0-9._-]+)?$`)
 	releaseProfilePattern  = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
+	dashedABIPattern       = regexp.MustCompile(`^(lib.*?)-[0-9]+(?:\.[0-9]+)*$`)
 	revisionNumberPattern  = regexp.MustCompile(`^r([0-9]+)`)
 	abiSuffixPattern       = regexp.MustCompile(`^(lib.*?[a-z-])[0-9]{8}$`)
 )
@@ -357,6 +358,21 @@ func compareReleases(a, b string) int {
 		return 0
 	}
 	return rank(ra) - rank(rb)
+}
+
+// olderThanInstalled reports whether the chosen release is older than the installed one.
+// order is compareReleases of the two. A branch snapshot moves along its branch, so its
+// name says nothing against a point release of that branch: the revision numbers decide
+// when both are known.
+func olderThanInstalled(order int, version, versionCode string, m firmwareManifest) bool {
+	snap := strings.HasSuffix(version, "-SNAPSHOT") || strings.HasSuffix(m.Release, "-SNAPSHOT")
+	if snap && releaseBranch(version) == releaseBranch(m.Release) {
+		to, from := revisionNumber(versionCode), revisionNumber(m.Revision)
+		if to > 0 && from > 0 {
+			return to < from
+		}
+	}
+	return order < 0
 }
 
 type freshBuildServerKey struct{}
@@ -856,7 +872,7 @@ func firmwarePlanFor(ctx context.Context, serverURL string, m firmwareManifest, 
 	switch c := compareReleases(version, m.Release); {
 	case version == m.Release:
 		plan.Warnings = append(plan.Warnings, "This is the release the device already runs; the upgrade would reinstall it.")
-	case c < 0:
+	case olderThanInstalled(c, version, plan.VersionCode, m):
 		plan.Warnings = append(plan.Warnings, "This release is older than the one the device runs. Downgrading can lose or break settings and may not boot with newer config; keep a backup.")
 	}
 	if rv.snapshot || rv.branchSn {

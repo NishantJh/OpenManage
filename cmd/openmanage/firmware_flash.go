@@ -96,9 +96,14 @@ func abiFree(name string) string {
 }
 
 // abiVersionFree drops a trailing ABI version suffix (libgcc1 -> libgcc, jansson4 ->
-// jansson). It is only used as a fallback when the exact name is absent, so a real package
-// that ends in a digit is never renamed away.
+// jansson). OpenWrt puts a "-" before the ABI when the package name itself ends in a digit
+// (libiptext6-0 -> libiptext6, libusb-1.0-0 -> libusb-1.0, libbz2-1.0 -> libbz2). It is
+// only used as a fallback when the exact name is absent, so a real package that ends in a
+// digit is never renamed away.
 func abiVersionFree(name string) string {
+	if m := dashedABIPattern.FindStringSubmatch(name); m != nil {
+		return m[1]
+	}
 	i := len(name)
 	for i > 0 && name[i-1] >= '0' && name[i-1] <= '9' {
 		i--

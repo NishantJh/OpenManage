@@ -75,6 +75,9 @@ type wifiPackagePreview struct {
 	// AlsoUpgraded lists packages the apk dependency set changes besides the Wi-Fi package.
 	AlsoUpgraded []wifiPackageChange `json:"also_upgraded"`
 	Checks       []upgradeCheck      `json:"checks"`
+	// NoRadios is set when the device has no Wi-Fi radio at all, so no Wi-Fi software
+	// offer or warning makes sense for it.
+	NoRadios bool `json:"no_radios,omitempty"`
 }
 
 type wifiPackageChange struct {
@@ -111,6 +114,11 @@ func wifiPackagePreflight(session *deviceSession, want string, mayRefreshLists b
 	pf.Preview.TargetPackage, pf.Preview.Full = variant.Target, variant.Full
 	pf.Preview.Checks = append(pf.Preview.Checks, checks...)
 	if checksFailed(checks) || variant.Full {
+		if !variant.Full {
+			if probe := session.run(wifiProbeOperation); probe.Status == "ok" {
+				pf.Preview.NoRadios = wifiHasNoRadio(splitInventorySections(probe.Output)["wireless"])
+			}
+		}
 		return pf, ""
 	}
 	if manifest.PackageManager == "apk" {
@@ -148,6 +156,7 @@ func wifiPackagePreflight(session *deviceSession, want string, mayRefreshLists b
 		return pf, ""
 	}
 	sec := splitInventorySections(probe.Output)
+	pf.Preview.NoRadios = wifiHasNoRadio(sec["wireless"])
 	pf.Preview.Checks = append(pf.Preview.Checks, wifiUplinkCheck(parseWifiUplink(sec["uplink"], sec["wireless"])))
 
 	_, pf.Preview.TmpFreeKB = parseDF(sec["tmp"])

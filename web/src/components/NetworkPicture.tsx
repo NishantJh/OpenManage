@@ -16,11 +16,18 @@ export type PictureNode = {
   x: number; // tile centre
   y: number; // tile centre
   down: boolean;
+  unchecked?: boolean;
   unmanaged?: boolean;
   clients?: number;
   sub: string;
 };
-export type PictureLink = { from: string; to: string; down: boolean; unmanaged?: boolean };
+export type PictureLink = {
+  from: string;
+  to: string;
+  down: boolean;
+  unmanaged?: boolean;
+  unchecked?: boolean;
+};
 
 const MAX_APS = 5;
 const STEP = 76;
@@ -62,7 +69,12 @@ export function pictureLayout(
       x: NODE_X.router,
       y: mid,
       down: !!routerDown,
-      sub: routerDown ? "Not answering" : wired + (wired === 1 ? " device" : " devices"),
+      ...(router.status === "unknown" && { unchecked: true }),
+      sub: routerDown
+        ? "Not answering"
+        : router.status === "unknown"
+          ? "Not checked"
+          : wired + (wired === 1 ? " device" : " devices"),
     });
     links.push({ from: "internet", to: routerId, down: !!routerDown });
   } else if (showForeign) {
@@ -89,10 +101,16 @@ export function pictureLayout(
       x: NODE_X.ap,
       y: TOP + i * STEP,
       down,
+      ...(d.status === "unknown" && { unchecked: true }),
       clients,
-      sub: down ? "Not answering" : clients + " connected",
+      sub: down ? "Not answering" : d.status === "unknown" ? "Not checked" : clients + " connected",
     });
-    links.push({ from: hasRouterNode ? routerId : "internet", to: d.id, down });
+    links.push({
+      from: hasRouterNode ? routerId : "internet",
+      to: d.id,
+      down,
+      ...(d.status === "unknown" && { unchecked: true }),
+    });
   });
   return { nodes, links, more: aps.length - shown.length, height };
 }
@@ -136,7 +154,7 @@ export function NetworkPicture({
               className={"net-link" + (l.down ? " down" : "") + (l.unmanaged ? " unmanaged" : "")}
               d={d}
             />
-            {!l.down && !l.unmanaged && (
+            {!l.down && !l.unmanaged && !l.unchecked && (
               <circle className="net-dot" r="3">
                 <animateMotion dur="2.8s" repeatCount="indefinite" path={d} />
               </circle>
@@ -167,7 +185,7 @@ export function NetworkPicture({
             <Icon x={n.x - 12} y={n.y - 12} width={24} height={24} className="net-icon" />
             {labelRight && (
               <circle
-                className={"net-status" + (n.down ? " down" : "")}
+                className={"net-status" + (n.down ? " down" : n.unchecked ? " unchecked" : "")}
                 cx={n.x + half - 4}
                 cy={n.y - half + 4}
                 r="5"

@@ -54,6 +54,10 @@ export function releaseWarning(
   const r = releases.find((x) => x.version === version);
   if (r && releaseKind(r) !== "stable")
     return "This is not a final release. Use it only if you know you need it.";
+  // A branch snapshot moves along its branch, so only the plan (which has revision numbers)
+  // can say whether a release of that branch is older.
+  if (current.endsWith("-SNAPSHOT") && version.startsWith(current.slice(0, -"SNAPSHOT".length)))
+    return "";
   if (compareReleases(version, current) < 0)
     return "This is older than the installed release. Going back can lose settings or features.";
   return "";

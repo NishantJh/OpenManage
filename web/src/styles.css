@@ -6488,6 +6488,9 @@ td:nth-child(4) {
   stroke: #fff;
   stroke-width: 1.5;
 }
+.net-status.unchecked {
+  fill: #cbd5e1;
+}
 .net-status.down {
   fill: #ff8a7a;
 }

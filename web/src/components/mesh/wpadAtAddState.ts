@@ -14,7 +14,7 @@ export function wpadOfferFor(p: WifiPackagePreview): {
   blocker: string;
   noInternet?: boolean;
 } {
-  if (p.full || isFullWpad(p.current_package)) return { state: "none", blocker: "" };
+  if (p.no_radios || p.full || isFullWpad(p.current_package)) return { state: "none", blocker: "" };
   if (p.eligible) return { state: "offer", blocker: "" };
   const failed = (p.checks ?? []).filter((c) => c.status === "failed");
   if (failed.some((c) => /space/.test(c.name))) return { state: "nospace", blocker: "" };

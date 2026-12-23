@@ -13,6 +13,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, Download, Rocket, ListChecks } from "lucide-react";
 import { apiJSON } from "../api";
+import { sentence } from "./mesh/wifiSwapJob";
 import type { FirmwarePlan, FirmwareUpgrade, Role } from "../types";
 
 const open = (s: string) =>
@@ -309,7 +310,9 @@ export default function UpgradeJob({
                   )}
                 </>
               )}
-              {job.status === "stopped" && <p>{job.detail || "Stopped."} Nothing was installed.</p>}
+              {job.status === "stopped" && (
+                <p>{sentence(job.detail || "Stopped")} Nothing was installed.</p>
+              )}
               {(job.status === "done" ||
                 job.status === "done_with_warnings" ||
                 job.status === "needs_attention") && (

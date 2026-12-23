@@ -25,9 +25,11 @@ Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its
 - OpenManage cannot recover a device that has been bricked. Keep a recovery method for your hardware, such as a serial console or your router's recovery mode, before you upgrade.
 - If the device has too little free memory, the plan says how much is free and how much the flash needs, and suggests a reboot or stopping optional services.
 - After a router flash, OpenManage tests the internet: the connection must be up, a public address must answer a ping and a name must resolve (it waits up to 3 minutes). A failed test marks the upgrade "needs attention" and stops a rollout. Access points skip it.
-- A same-release reinstall- A same-release reinstall can rename a library (`libgcc1` to `libgcc`, `jansson4` to `jansson`). The plan and the after-flash check treat that as a rename, not a lost package, and a version bump alone is not a change.
+- A library keeps its place when its installed name carries a version suffix (`libiptext6-0` is `libiptext6` in the feeds).
+- A same-release reinstall can rename a library (`libgcc1` to `libgcc`, `jansson4` to `jansson`). The plan and the after-flash check treat that as a rename, not a lost package, and a version bump alone is not a change.
 
 Design notes: ../dev/design/firmware.md
 - The release list on **Updates** puts the installed release first, then final releases, release candidates and snapshots, each named. Choosing the same release, an older one or a non-final one shows a warning.
-- Home flags a device when a newer final release exists on its own release branch. The release list is cached for one hour; the **Retry** button on the Home attention card reads it fresh. Devices on a snapshot build are not offered a stable release there; switch from **Updates**.
+- Home flags a device when a newer final release exists on its own release branch. The release list is cached for one hour; the **Retry** button on the Home attention card reads it fresh. Devices on a snapshot build are not offered a stable release there. OpenManage does not upgrade snapshot builds: the plan says so and **Get ready** is not offered. Move the device to a release with its own web interface or `sysupgrade`.
+- A snapshot-build device is labelled **Snapshot**, never **Latest**. A device that was never reached says so on Home.
 - **Create plan** refuses a device that runs a snapshot build, or has no firmware details yet, and says what to do; no draft is saved.

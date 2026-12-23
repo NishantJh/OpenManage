@@ -281,6 +281,7 @@ export default function Home({
 
   const online = devices.filter((d) => d.status === "online").length;
   const offline = devices.filter((d) => d.status === "offline").length;
+  const unchecked = devices.filter((d) => d.status === "unknown").length;
   const connectedClients = (clients ?? []).filter((c) => c.connected);
   const clientsNow = clients ? connectedClients.length : null;
   // The AP reports its band in the interface label ("HomeWiFi · 5 GHz"); split the live count on it.
@@ -666,6 +667,8 @@ export default function Home({
                     <StatusPill tone="bad">
                       {devices.find((d) => d.status === "offline")?.name ?? offline + " offline"}
                     </StatusPill>
+                  ) : unchecked ? (
+                    <StatusPill tone="mute">{unchecked + " not checked"}</StatusPill>
                   ) : (
                     <StatusPill tone="ok">All reachable</StatusPill>
                   )
@@ -741,7 +744,11 @@ export default function Home({
                   <span>
                     {updatesReady[0]?.devices?.[0]?.name
                       ? updatesReady[0].devices[0].name
-                      : "Everything is up to date"}
+                      : devices.some((d) => !d.firmware)
+                        ? "Not every device has been checked"
+                        : devices.some((d) => /\bSNAPSHOT\b/.test(d.firmware))
+                          ? "Snapshot builds are not checked"
+                          : "Everything is up to date"}
                   </span>
                 }
               />

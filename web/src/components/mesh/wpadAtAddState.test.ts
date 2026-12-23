@@ -11,6 +11,9 @@ const base = {
 const chk = (name: string, status: string, detail = "d") => ({ name, status, detail });
 
 describe("wpadOfferFor", () => {
+  it("says nothing on a device without a Wi-Fi radio", () => {
+    expect(wpadOfferFor({ ...base, no_radios: true, eligible: true }).state).toBe("none");
+  });
   it("offers when eligible", () => {
     expect(wpadOfferFor({ ...base, eligible: true }).state).toBe("offer");
   });

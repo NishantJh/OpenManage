@@ -49,7 +49,7 @@ Never forward UDP 1812 from the internet.
 ## 2. Create a Wi-Fi user and the AP secret
 
 1. Choose **Add Wi-Fi user**, for example `alex-phone`, with a password of 12 or more characters.
-2. Get the AP's secret. Tick **Also let this device check Wi-Fi sign-ins (RADIUS)** when you add the AP, in the Add device wizard, the **Advanced / manual** form, or the key icon. For an AP already set up, choose **+** (Create secret) on its row on the Configuration page. The secret is shown once. If you lose it, rotate it.
+2. Get the AP's secret. Tick **Also let this device check Wi-Fi sign-ins (RADIUS)** when you add the AP, in the Add device wizard, the **Advanced / manual** form, or **Connect device** on the device page. For an AP already set up, choose **+** (Create secret) on its row on the Configuration page. The secret is shown once. If you lose it, rotate it.
 
 The secret screen also shows every command in step 3, with the secret, port and OpenManage address filled in. Type the OpenManage LAN address the first time. It is saved for later devices. Leave **Wi-Fi networks to change** empty to change every network on the AP, or list network names (comma separated) to change only those.
 

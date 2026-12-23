@@ -421,3 +421,32 @@ func TestInstalledReleaseVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestOlderThanInstalledSnapshot(t *testing.T) {
+	t.Parallel()
+	m := firmwareManifest{Release: "25.12-SNAPSHOT", Revision: "r32295-abc"}
+	order := compareReleases("25.12.7", m.Release)
+	if olderThanInstalled(order, "25.12.7", "r33553-def", m) {
+		t.Error("a later revision is not a downgrade")
+	}
+	if !olderThanInstalled(order, "25.12.0", "r32000-def", m) {
+		t.Error("an earlier revision is a downgrade")
+	}
+	if !olderThanInstalled(order, "25.12.7", "", m) {
+		t.Error("without revisions the release order decides")
+	}
+}
+
+// The feeds list libiptext6 and libusb-1.0; the device reports them with the ABI attached.
+// Both must be requested, and names that really end in a digit stay as they are.
+func TestPlanPackagesDashedABI(t *testing.T) {
+	t.Parallel()
+	available := map[string]bool{"libiptext6": true, "libusb-1.0": true, "libpcre2": true, "ip6tables-nft": true}
+	m := firmwareManifest{UserInstalled: []string{"libiptext6-0", "libusb-1.0-0", "libpcre2", "ip6tables-nft"}}
+	var plan firmwarePlan
+	planPackages(m, map[string]bool{}, available, nil, 0, 0, &plan)
+	want := []string{"ip6tables-nft", "libiptext6", "libpcre2", "libusb-1.0"}
+	if !slices.Equal(plan.Packages, want) || len(plan.Unavailable) != 0 {
+		t.Errorf("packages = %v, unavailable = %v", plan.Packages, plan.Unavailable)
+	}
+}
