@@ -46,6 +46,7 @@ const packageDBReadScript = `pkgs() { if [ -f "$1/lib/apk/db/installed" ]; then 
 // device was not flashed from a squashfs image and ROM comparisons are unknown.
 const firmwareInventoryCommand = `exec 2>/dev/null
 echo @@board; ubus call system board
+echo @@boot; if [ -d /sys/firmware/efi ]; then echo efi; else echo bios; fi
 echo @@arch; sed -n "s/^DISTRIB_ARCH='\(.*\)'$/\1/p" /etc/openwrt_release
 echo @@manager; if command -v apk >/dev/null; then echo apk; elif command -v opkg >/dev/null; then echo opkg; fi
 ` + packageDBReadScript + `
@@ -94,11 +95,15 @@ type firmwareManifest struct {
 	Revision string `json:"revision"`
 	// Description is the release line the device reports. It is not stored with the
 	// inventory, so it never changes the inventory digest.
-	Description    string            `json:"-"`
-	Target         string            `json:"target"`
-	Arch           string            `json:"arch"`
-	BoardName      string            `json:"board_name"`
-	Model          string            `json:"model"`
+	Description string `json:"-"`
+	Target      string `json:"target"`
+	Arch        string `json:"arch"`
+	BoardName   string `json:"board_name"`
+	Model       string `json:"model"`
+	// BootMode ("efi" or "bios") and RootfsType (squashfs, ext4) decide which image a
+	// build's several are flashable. Empty when the device did not say.
+	BootMode       string            `json:"boot_mode,omitempty"`
+	RootfsType     string            `json:"rootfs_type,omitempty"`
 	PackageManager string            `json:"package_manager"`
 	Packages       []firmwarePackage `json:"packages"`
 	// ROMKnown is false when the device has no /rom (no squashfs image), so packages
@@ -476,6 +481,7 @@ func parseFirmwareInventory(output string) (firmwareManifest, error) {
 	var board struct {
 		BoardName string `json:"board_name"`
 		Model     string `json:"model"`
+		Rootfs    string `json:"rootfs_type"`
 		Release   struct {
 			Version     string `json:"version"`
 			Revision    string `json:"revision"`
@@ -489,6 +495,10 @@ func parseFirmwareInventory(output string) (firmwareManifest, error) {
 	m.Description = cleanInventoryField(board.Release.Description)
 	m.BoardName, m.Model = cleanInventoryField(board.BoardName), cleanInventoryField(board.Model)
 	m.Release, m.Revision, m.Target = cleanInventoryField(board.Release.Version), cleanInventoryField(board.Release.Revision), cleanInventoryField(board.Release.Target)
+	m.RootfsType = cleanInventoryField(board.Rootfs)
+	if boot := cleanInventoryLines(s["boot"]); len(boot) > 0 && (boot[0] == "efi" || boot[0] == "bios") {
+		m.BootMode = boot[0]
+	}
 	if arch := cleanInventoryLines(s["arch"]); len(arch) > 0 && packageNamePattern.MatchString(arch[0]) {
 		m.Arch = arch[0]
 	}

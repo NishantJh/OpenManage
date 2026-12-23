@@ -13,7 +13,7 @@ Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its
 ## How to use it
 
 1. Open the upgrade plan. Choose the release in the list at the top of the card. It shows the package differences, so you see what will change.
-2. OpenManage prepares the image, checks its hash, and takes a backup. The backup is pinned.
+2. OpenManage picks the image that fits how the device starts (BIOS or EFI on PCs) and prepares the image, checks its hash, and takes a backup. The backup is pinned.
    The public build server is often busy. OpenManage then keeps trying, shows your place in the queue, and waits up to 12 hours. You can close the page, restart OpenManage (rollouts pause instead), or select **Cancel**. Other changes to the device wait until the job ends or you cancel it. A ready image expires after 30 minutes; getting it ready again is usually quick within a day.
 3. To flash, type the device name in the confirm step. Nothing is flashed until you do.
 4. For a rollout, the first device is a canary. It upgrades alone, and you check it. After that, at most two devices upgrade at once.

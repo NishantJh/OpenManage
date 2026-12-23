@@ -272,6 +272,12 @@ api GET /api/firmware/releases
 api PUT /api/firmware/settings '{"build_server_enabled":true,"build_server_url":"http://8.8.8.8"}'
 [[ "$status" == 400 ]] || fail "a public plain-http build server must be refused (HTTP $status)"
 docker exec -i "$router" sh -c 'mkdir -p /tmp/sysinfo "/www/json/v1/releases/$1/targets/x86/64" "/www/json/v1/releases/$1/packages" "/www/releases/$1/targets/x86/64" &&
+  { [ -e /bin/ubus.real ] || { mv /bin/ubus /bin/ubus.real && cat > /bin/ubus <<"UB" && chmod 755 /bin/ubus
+#!/bin/sh
+# A container has no root filesystem of its own; report one, as a flashed device does.
+if [ "$*" = "call system board" ]; then /bin/ubus.real "$@" | sed "s/\"release\": {/\"rootfs_type\": \"squashfs\", \"release\": {/"; else exec /bin/ubus.real "$@"; fi
+UB
+  }; } &&
   echo lab,router > /tmp/sysinfo/board_name && echo "Lab Router" > /tmp/sysinfo/model &&
   cat > /www/json/v1/overview.json && /etc/init.d/uhttpd start' sh "$upgrade_to" <<EOF
 {"latest":["$upgrade_to"],"upstream_url":"http://$router_ip","branches":{
@@ -305,7 +311,7 @@ echo "PASS: the upgrade plan lists releases from the build server, maps the imag
 # rejected; with a stub that approves -T (and passes -b through to the real tool, which
 # the backup needs), the job becomes ready and can be cancelled.
 docker exec -i "$router" sh -c 'mkdir -p /www/api/v1 /www/store/abcdef0123456789 && cat > /www/api/v1/build && chmod 755 /www/api/v1/build &&
-  head -c 300000 /dev/urandom > /www/store/abcdef0123456789/img-sysupgrade.bin &&
+  head -c 300000 /dev/urandom > /www/store/abcdef0123456789/img-sysupgrade.bin && cp /www/store/abcdef0123456789/img-sysupgrade.bin /www/store/abcdef0123456789/img-efi.bin &&
   uci set uhttpd.main.cgi_prefix=/api && uci commit uhttpd && /etc/init.d/uhttpd restart' <<'EOS'
 #!/bin/sh
 img=/www/store/abcdef0123456789/img-sysupgrade.bin
@@ -322,7 +328,7 @@ else
   sum=$(sha256sum $img | cut -d' ' -f1)
   # The image's package list: what this device has, as ASU's manifest would say.
   pk=$( (opkg list-installed 2>/dev/null | cut -d' ' -f1; apk info 2>/dev/null) | sort -u | awk 'NF{printf "%s\"%s\":\"1\"", (n++?",":""), $1}')
-  printf 'Content-Type: application/json\r\n\r\n{"status":200,"detail":"done","bin_dir":"abcdef0123456789","images":[{"name":"img-sysupgrade.bin","type":"sysupgrade","filesystem":"squashfs","sha256":"%s"}],"manifest":{%s}}' "$sum" "$pk"
+  printf 'Content-Type: application/json\r\n\r\n{"status":200,"detail":"done","bin_dir":"abcdef0123456789","images":[{"name":"img-sysupgrade.bin","type":"combined","filesystem":"squashfs","sha256":"%s"},{"name":"img-efi.bin","type":"combined-efi","filesystem":"squashfs","sha256":"%s"}],"manifest":{%s}}' "$sum" "$sum" "$pk"
 fi
 EOS
 image_sum="$(docker exec "$router" sh -c 'sha256sum /www/store/abcdef0123456789/img-sysupgrade.bin | cut -d" " -f1')"

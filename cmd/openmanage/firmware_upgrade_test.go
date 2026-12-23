@@ -71,7 +71,7 @@ func TestPickSysupgradeImage(t *testing.T) {
 		"bad name":      {[]asuImage{{Name: "../a.bin", Type: "sysupgrade", Filesystem: "squashfs", SHA256: h}}, "", true},
 		"no sysupgrade": {[]asuImage{{Name: "a.bin", Type: "factory", SHA256: h}}, "", true},
 	} {
-		got, err := pickSysupgradeImage(tc.in)
+		got, err := pickSysupgradeImage(tc.in, "ramips/mt7621", "bios", "")
 		if (err != nil) != tc.fail || got.Name != tc.want {
 			t.Errorf("%s: got %q, %v", name, got.Name, err)
 		}
@@ -142,7 +142,7 @@ func TestBuildAndDownloadAgainstFakeBuildServer(t *testing.T) {
 	if res.Manifest["luci"] != "1" || len(res.Manifest) != 2 {
 		t.Fatalf("manifest = %v", res.Manifest)
 	}
-	img, err := pickSysupgradeImage(res.Images)
+	img, err := pickSysupgradeImage(res.Images, "ramips/mt7621", "bios", "squashfs")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,5 +422,39 @@ func TestRecoverFirmwareUpgradesOnlyEndsJobsFromBeforeStartup(t *testing.T) {
 	_ = db.QueryRow(ctx, `SELECT status FROM firmware_upgrades WHERE id=$1`, id).Scan(&status)
 	if status != "stopped" {
 		t.Fatalf("a job from before startup must be ended, status = %q", status)
+	}
+}
+
+func TestPickSysupgradeImageByBootAndFilesystem(t *testing.T) {
+	t.Parallel()
+	h := strings.Repeat("a", 64)
+	img := func(name, typ, fs string) asuImage { return asuImage{Name: name, Type: typ, Filesystem: fs, SHA256: h} }
+	x86 := []asuImage{
+		img("x-squashfs-combined.img.gz", "combined", "squashfs"),
+		img("x-squashfs-combined-efi.img.gz", "combined-efi", "squashfs"),
+		img("x-squashfs-combined-efi.vmdk", "combined-efi", "squashfs"),
+		img("x-ext4-combined-efi.img.gz", "combined-efi", "ext4"),
+		img("x-squashfs-rootfs.img.gz", "rootfs", "squashfs"),
+	}
+	sunxi := []asuImage{img("s-squashfs-sdcard.img.gz", "sdcard", "squashfs"), img("s-ext4-sdcard.img.gz", "sdcard", "ext4")}
+	for name, tc := range map[string]struct {
+		images               []asuImage
+		target, boot, rootfs string
+		want                 string
+	}{
+		"x86 bios":           {x86, "x86/64", "bios", "squashfs", "x-squashfs-combined.img.gz"},
+		"x86 efi":            {x86, "x86/64", "efi", "squashfs", "x-squashfs-combined-efi.img.gz"},
+		"x86 efi ext4":       {x86, "x86/64", "efi", "ext4", "x-ext4-combined-efi.img.gz"},
+		"x86 boot unknown":   {x86, "x86/64", "", "squashfs", ""},
+		"x86 rootfs unknown": {x86, "x86/64", "efi", "", ""},
+		"armsr bios":         {x86[1:2], "armsr/armv8", "bios", "squashfs", ""},
+		"sdcard":             {sunxi, "sunxi/cortexa7", "bios", "squashfs", "s-squashfs-sdcard.img.gz"},
+		"two kinds":          {[]asuImage{img("a.bin", "sdcard", "squashfs"), img("b.bin", "trx", "squashfs")}, "kirkwood/generic", "bios", "squashfs", ""},
+		"wrong filesystem":   {sunxi[1:], "sunxi/cortexa7", "bios", "squashfs", ""},
+	} {
+		got, err := pickSysupgradeImage(tc.images, tc.target, tc.boot, tc.rootfs)
+		if got.Name != tc.want || (err == nil) != (tc.want != "") {
+			t.Errorf("%s: got %q, %v", name, got.Name, err)
+		}
 	}
 }

@@ -60,7 +60,9 @@ class Handler(BaseHTTPRequestHandler):
             if polls[bin_dir] < 2:
                 return self.send_json(202, {"status": 202, "detail": "started", "request_hash": bin_dir})
             return self.send_json(200, {"status": 200, "detail": "done", "bin_dir": bin_dir,
-                                        "images": [{"name": image_name, "type": "sysupgrade", "filesystem": "squashfs", "sha256": sha}],
+                                        # x86 builds have no "sysupgrade" type: the image is a BIOS or EFI disk image.
+                                        "images": [{"name": image_name, "type": "combined-efi" if "combined-efi" in image_name else "combined",
+                                                    "filesystem": "squashfs", "sha256": sha}],
                                         "manifest": manifest})
         if path == f"/store/{bin_dir}/{image_name}":
             self.send_response(200)
