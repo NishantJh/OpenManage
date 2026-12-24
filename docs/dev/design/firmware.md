@@ -59,9 +59,9 @@ Restore rewrites `rc.local`, hotplug scripts, `authorized_keys` and `/etc/shadow
 
 - Package sources (`/api/package-sources`): `.ipk` and `.apk` metadata read without extraction. Download only from GitHub release links (public address, size and time capped). A source is pending for one hour and is confirmed by repeating the SHA-256. Scripts run as root and are shown to the admin in full.
 - After a flash, the inventory replaces the stored release line, so the device list and the update notice (cache dropped on change) show the new release. Migration 134 repairs lines left stale.
-- Feed install by name (`POST /api/devices/{id}/feed-packages/install`, `package_feed_install.go`): admin, typed device name, 1-10 names matching a strict pattern, `om_guard` (space, memory, fresh feed, simulation; refuses any upgrade, replace or removal) then `opkg install`/`apk add`. Audited; the UI then re-reads the inventory.
+- Feed install by name (`POST /api/devices/{id}/feed-packages/install`, `package_feed_install.go`): admin, typed device name, 1-10 names matching a strict pattern, `om_guard` (space, memory, fresh feed, simulation; refuses any upgrade, replace or removal) then `opkg install`/`apk add`. Audited. The device's package list is read again and stored as the newest firmware inventory row, so the Firmware page lists the new packages at once.
 - Installing a package source (`POST /api/devices/{id}/package-installs`): preflight (format, arch, flash, RAM, dependencies, no downgrade of shipped packages). The file is uploaded to `/tmp/.om-pkg`, hash checked, then one fixed `opkg install` or `apk add --no-network --allow-untrusted`. Verified from the device package list.
-- Removal (`POST /api/devices/{id}/package-removals`): only user-installed packages. Refuses kernel, management, network and security packages. apk checks dependencies first.
+- Removal (`POST /api/devices/{id}/package-removals`): only user-installed packages. Refuses kernel, management, network and security packages. apk checks dependencies first. Installs and removals store the verifying read as the newest firmware inventory row (`ingestManifestAndInventory`), so the page never lists a removed package.
 
 ### Package updates
 

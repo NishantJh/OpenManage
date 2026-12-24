@@ -334,7 +334,7 @@ func (a *app) runWifiPackageUpgradeJob(id int64, acknowledgedExtra bool, want st
 			if own {
 				src = ingestSourceApply
 			}
-			a.ingestManifest(ctx, src, deviceID, m)
+			a.ingestManifestAndInventory(ctx, src, deviceID, m)
 		},
 		BeginSwap: func() (context.Context, bool) {
 			tag, err := a.db.Exec(ctx, `UPDATE wifi_package_upgrades SET swap_started_at=NOW()

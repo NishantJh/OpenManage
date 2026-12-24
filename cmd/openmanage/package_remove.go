@@ -411,7 +411,7 @@ func (a *app) runPackageRemoval(id int64) {
 	m2, err := parseFirmwareInventory(after.Output)
 	present := false
 	if after.Status == "ok" && err == nil {
-		a.ingestManifest(ctx, ingestSourceApply, deviceID, m2)
+		a.ingestManifestAndInventory(ctx, ingestSourceApply, deviceID, m2)
 		for _, p := range m2.Packages {
 			if p.Name == name {
 				present = true

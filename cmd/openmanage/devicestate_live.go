@@ -60,6 +60,18 @@ func (a *app) ingestManifest(ctx context.Context, source, deviceID string, m fir
 	a.ingestInventoryFacts(ictx, source, deviceID, m)
 }
 
+// ingestManifestAndInventory stores a manifest read right after OpenManage changed a device's
+// packages: the device-state facts and the firmware inventory row the Firmware page lists
+// from. A store failure is logged; the change itself already happened.
+func (a *app) ingestManifestAndInventory(ctx context.Context, source, deviceID string, m firmwareManifest) {
+	a.ingestManifest(ctx, source, deviceID, m)
+	sctx, cancel := liveIngestCtx(ctx)
+	defer cancel()
+	if _, fail := a.storeFirmwareInventory(sctx, deviceID, "", m); fail != nil {
+		log.Printf("the firmware inventory could not be stored after a package change on device %s", deviceID)
+	}
+}
+
 // ingestMeshUplink stores what the mesh probe saw: where the uplink leaves the device and how
 // many mesh or WDS peers hang off it.
 func (a *app) ingestMeshUplink(ctx context.Context, source, deviceID string, u meshUplink) {

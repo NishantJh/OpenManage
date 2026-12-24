@@ -106,5 +106,12 @@ func (a *app) installFeedPackages(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "not installed: "+res.Error)
 		return
 	}
+	// Keep what the device now says, so the Firmware page and Extra packages list the new
+	// packages without a manual "Read from device".
+	if inv := session.run(firmwareInventoryOperation); inv.Status == "ok" {
+		if m, perr := parseFirmwareInventory(inv.Output); perr == nil {
+			a.ingestManifestAndInventory(ctx, ingestSourceApply, deviceID, m)
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"installed": names})
 }
