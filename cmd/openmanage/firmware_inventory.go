@@ -680,6 +680,15 @@ func (a *app) takeFirmwareInventory(ctx context.Context, deviceID, userID string
 	if err != nil {
 		return out, &captureFailure{http.StatusBadGateway, err.Error(), "not_openwrt"}
 	}
+	return a.storeFirmwareInventory(ctx, deviceID, userID, manifest)
+}
+
+// storeFirmwareInventory stores an already-parsed inventory as the device's newest
+// firmware_inventories row (what GET /firmware-inventory serves), or refreshes the newest one
+// when nothing changed. A read right after OpenManage changed the packages must use it too, so
+// the page does not show the old list.
+func (a *app) storeFirmwareInventory(ctx context.Context, deviceID, userID string, manifest firmwareManifest) (firmwareInventoryResult, *captureFailure) {
+	var out firmwareInventoryResult
 	encoded, err := json.Marshal(manifest)
 	if err != nil {
 		return out, &captureFailure{status: http.StatusInternalServerError, msg: "could not store the firmware inventory"}
