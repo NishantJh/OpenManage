@@ -129,7 +129,7 @@ type Props = {
   onEnroll: (d: Device) => void;
   onRemove: (d: Device) => void;
   onReviewChanges: (d: Device) => void;
-  onSetWifiAbsent: (d: Device, absent: boolean) => void;
+  onSetWifiAbsent: (d: Device, absent: boolean) => unknown;
   onAddRouter?: () => void;
   routerSetupUnlocked?: boolean;
   onSetupRouter?: (d: Device) => void;
@@ -560,7 +560,7 @@ export default function DevicePage({
                         {
                           label: backupBusy ? "Backing up…" : "Back up now",
                           disabled: backupBusy || !canWrite,
-                          onSelect: () => void backUpNow(device),
+                          onSelect: () => backUpNow(device),
                         },
                       ]
                     : []),
@@ -586,7 +586,7 @@ export default function DevicePage({
                     ? [
                         {
                           label: locating ? "Stop blinking the light" : "Find this device",
-                          onSelect: () => void locate(),
+                          onSelect: () => locate(),
                         },
                       ]
                     : []),

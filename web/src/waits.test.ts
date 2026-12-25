@@ -43,6 +43,11 @@ export function findSilentWaits(file: string, source: string): string[] {
       if (click?.body?.type === "UnaryExpression" && click.body.operator === "void")
         found.push(`${at(n)} Button onClick drops the promise: remove "void"`);
     }
+    if (n.type === "Property" && n.key.name === "onSelect") {
+      const body = n.value.body;
+      if (body?.type === "UnaryExpression" && body.operator === "void")
+        found.push(`${at(n)} menu onSelect drops the promise: remove "void"`);
+    }
     const text =
       n.type === "JSXText" || (n.type === "Literal" && typeof n.value === "string")
         ? String(n.value)

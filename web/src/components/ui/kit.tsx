@@ -88,7 +88,7 @@ function toneClass(prefix: string, tone: Tone | StatusTone) {
 
 // Follows the promise a click returns: one run at a time, and `pending` once it is slow
 // enough to show (fast work shows nothing, so the control does not flicker).
-function usePending() {
+export function usePending() {
   const running = useRef(false);
   const [pending, setPending] = useState(false);
   function track(e: { preventDefault: () => void }, start: () => unknown) {

@@ -434,7 +434,7 @@ export default function Dashboard({
           onRemove={(d) => void remove(d)}
           attention={attention}
           onReviewChanges={reviewChanges}
-          onSetWifiAbsent={(d, a) => void setWifiAbsent(d, a)}
+          onSetWifiAbsent={(d, a) => setWifiAbsent(d, a)}
           healthBusy={healthBusy}
           healthDetails={healthDetails}
           savedSettings={savedSettings}

@@ -58,7 +58,8 @@ Every check, refresh, read, scan, test, save, apply, install and page or tab loa
 - **Anything else:** `<Loading label="Reading ports…" />`, or `Skeleton` for a data view.
 - Long jobs name the step or progress when it is known.
 - The spinner takes the icon's place and a button never shrinks while busy. Under reduced motion it turns slowly instead of stopping.
-- `apiFetch` gives up after 2 minutes (reads) or 10 minutes (changes); uploads have no limit.
+- `apiFetch` gives up after 2 minutes (reads), 16 minutes (changes) or 45 minutes (mesh); uploads have no limit. A limit must be longer than the server's route budget (`route_limits_test.go`), since giving up cancels the server's work. The message says the work may still be running.
+- An overflow `Menu` item returns its promise from `onSelect`; the menu button spins until it ends.
 - `web/src/waits.test.ts` fails on wait words without `Loading` or `busy`, and on a `Button` that drops its promise.
 - Try it with the demo: `?slow=3000` delays every answer.
 

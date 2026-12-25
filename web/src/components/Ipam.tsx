@@ -947,7 +947,7 @@ export default function Ipam({
                                 ? [
                                     {
                                       label: "Use " + suggestionByIP[a.ip],
-                                      onSelect: () => void setRole(a, suggestionByIP[a.ip]),
+                                      onSelect: () => setRole(a, suggestionByIP[a.ip]),
                                     },
                                   ]
                                 : []),

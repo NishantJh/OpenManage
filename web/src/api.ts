@@ -26,10 +26,13 @@ function noteUnauthorized(r: Response, path: string) {
 
 // No wait is endless: every request gives up, so every spinner ends in an answer.
 // Uploads are left alone, since a slow link can take very long.
-export const requestLimitMs = { read: 2 * 60_000, write: 10 * 60_000 };
-function withTimeout(method: Method, signal?: AbortSignal) {
+// Each limit is longer than the server's own for those routes (route_limits_test.go): giving
+// up first would cancel work the server, and the device, are still doing.
+export const requestLimitMs = { read: 2 * 60_000, write: 16 * 60_000, mesh: 45 * 60_000 };
+function withTimeout(path: string, method: Method, signal?: AbortSignal) {
   if (!AbortSignal.timeout || !AbortSignal.any) return signal;
-  const limit = AbortSignal.timeout(method === "GET" ? requestLimitMs.read : requestLimitMs.write);
+  const kind = method === "GET" ? "read" : path.startsWith("/api/network/mesh/") ? "mesh" : "write";
+  const limit = AbortSignal.timeout(requestLimitMs[kind]);
   return signal ? AbortSignal.any([signal, limit]) : limit;
 }
 
@@ -49,10 +52,12 @@ export function apiFetch(
     method,
     headers,
     body: body === undefined ? undefined : isRaw ? body : JSON.stringify(body),
-    signal: isRaw ? signal : withTimeout(method, signal),
+    signal: isRaw ? signal : withTimeout(path, method, signal),
   }).catch((e) => {
     if (e?.name === "TimeoutError")
-      throw Error("No answer in time. Check the connection and try again.");
+      throw Error(
+        "No answer in time. The work may still be running: check the result before trying again.",
+      );
     throw e;
   });
   request.then((r) => noteUnauthorized(r, path)).catch(() => {});

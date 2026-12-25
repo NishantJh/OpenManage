@@ -784,12 +784,12 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
                       : []),
                     {
                       label: d.disabled ? "Turn on" : "Turn off",
-                      onSelect: () => void toggle(d),
+                      onSelect: () => toggle(d),
                       disabled: busy === d.id,
                     },
                     {
                       label: "Delete",
-                      onSelect: () => void remove(d),
+                      onSelect: () => remove(d),
                       danger: true,
                       disabled: busy === d.id,
                     },
