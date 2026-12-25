@@ -53,6 +53,8 @@ import IpamApOnlyTools from "./IpamApOnlyTools";
 import IpamConflictFix from "./IpamConflictFix";
 import ReserveAddress from "./ReserveAddress";
 import "./ipam.css";
+import { hostSlug } from "./ipamMac";
+import IpamReservedList, { isReserved } from "./IpamReservedList";
 import IpamReservations, { type ReservationDraft } from "./IpamReservations";
 
 const sourceLabel: Record<string, string> = {
@@ -269,13 +271,6 @@ export default function Ipam({
     routers.find((r) => a.seen_on.includes(r.name))?.device_id ??
     routers[0]?.device_id ??
     "";
-  // A reservation name must be a plain hostname; a display name like "Main router" is not.
-  const hostSlug = (n: string) =>
-    n
-      .trim()
-      .replace(/[^A-Za-z0-9._-]+/g, "-")
-      .replace(/^[^A-Za-z0-9]+|-+$/g, "")
-      .slice(0, 60);
   const [freeSubnet, setFreeSubnet] = useState(""),
     [freeFrom, setFreeFrom] = useState(""),
     [freeTo, setFreeTo] = useState(""),
@@ -537,7 +532,7 @@ export default function Ipam({
     "Seen only": "warn",
   };
   const status = (a: IpamAddress) =>
-    a.reservation_device_id || a.sources.includes("reservation")
+    isReserved(a)
       ? "Reserved"
       : a.sources.includes("lease")
         ? "DHCP"
@@ -803,13 +798,6 @@ export default function Ipam({
                         <strong>{a.label}</strong>
                       </div>
                     )}
-                    {(a.macs?.length || a.mac_hint) && (
-                      <div className="muted ipam-mac-inline">
-                        <code className="ipam-mac">
-                          {macText(a.macs, a.mac_hints ?? (a.mac_hint ? [a.mac_hint] : []))}
-                        </code>
-                      </div>
-                    )}
                     {a.attachment && <div className="muted">{a.attachment}</div>}
                     {a.note && <div className="muted ipam-note">{a.note}</div>}
                     {(a.label || a.note) && <UserFactLine kind="ipam_note" id={a.ip} />}
@@ -819,7 +807,6 @@ export default function Ipam({
               {
                 key: "mac",
                 label: "MAC",
-                className: "ipam-mac-col",
                 render: (a) =>
                   a.macs?.length || a.mac_hints?.length || a.mac_hint ? (
                     <code className="ipam-mac">
@@ -1029,7 +1016,7 @@ export default function Ipam({
                 )}
                 {reserveAP && reserveAP.ip === a.ip && (
                   <tr>
-                    <td colSpan={showRowActions ? 5 : 4}>
+                    <td colSpan={showRowActions ? 6 : 5}>
                       <ReserveAddress
                         deviceId={reserveAP.deviceId}
                         deviceName={reserveAP.name}
@@ -1041,7 +1028,7 @@ export default function Ipam({
                 )}
                 {noteEdit && !noteEdit.isNew && noteEdit.ip === a.ip && (
                   <tr>
-                    <td colSpan={showRowActions ? 5 : 4}>{noteEditor}</td>
+                    <td colSpan={showRowActions ? 6 : 5}>{noteEditor}</td>
                   </tr>
                 )}
               </>
@@ -1159,6 +1146,12 @@ export default function Ipam({
                     </Button>
                   )}
                 </div>
+              )}
+              {view && (routers.length > 0 || view.addresses.some(isReserved)) && (
+                <IpamReservedList
+                  addresses={view.addresses}
+                  onReserve={isAdmin && dhcpCapable ? reserve : undefined}
+                />
               )}
             </>
           )}

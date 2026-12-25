@@ -11,3 +11,11 @@ export function fullMacAt(addresses: IpamAddress[] | undefined, ip: string, hint
     ?.macs?.find((m) => m.slice(0, 8) === hint.slice(0, 8));
   return full ?? hint;
 }
+
+// A reservation name must be a plain hostname; a display name like "Main router" is not.
+export const hostSlug = (n: string) =>
+  n
+    .trim()
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^[^A-Za-z0-9]+|-+$/g, "")
+    .slice(0, 60);
