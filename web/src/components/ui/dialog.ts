@@ -13,6 +13,16 @@ export function focusAfterClose(
 
 const dialogStack: HTMLElement[] = [];
 
+// An autoFocus field takes focus before the dialog's effect runs, so by then the trigger is no
+// longer the active element. Remember what focus left when it moved into a dialog.
+let focusBeforeDialog: HTMLElement | null = null;
+if (typeof document !== "undefined")
+  document.addEventListener("focusin", (e) => {
+    const from = e.relatedTarget as HTMLElement | null;
+    const into = (e.target as HTMLElement | null)?.closest?.('[role="dialog"]');
+    if (into && from && !into.contains(from)) focusBeforeDialog = from;
+  });
+
 // Dialog behaviour for the `.modal` markup: Escape closes, focus moves into the dialog on open
 // and returns to the trigger on close, and Tab is trapped inside. Attach the returned ref to the
 // modal element (give it role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}).
@@ -31,7 +41,8 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(
     const el = ref.current;
     if (!el) return;
     dialogStack.push(el);
-    const active = document.activeElement as HTMLElement | null;
+    const focused = document.activeElement as HTMLElement | null;
+    const active = focused && el.contains(focused) ? focusBeforeDialog : focused;
     const previous =
       active && active !== document.body && active !== document.documentElement ? active : null;
     const focusable = () =>
@@ -67,7 +78,9 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(
       document.removeEventListener("keydown", onKey);
       const idx = dialogStack.lastIndexOf(el);
       if (idx !== -1) dialogStack.splice(idx, 1);
-      const fallback = document.querySelector<HTMLElement>("#main-content, .global-search-btn");
+      const fallback =
+        document.querySelector<HTMLElement>("#main-content") ??
+        document.querySelector<HTMLElement>(".global-search-btn");
       focusAfterClose(previous, fallback)?.focus();
     };
   }, [enabled]);

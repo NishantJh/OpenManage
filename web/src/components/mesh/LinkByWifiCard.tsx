@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Radar, RefreshCw, Wifi } from "lucide-react";
+import { Radar, Wifi } from "lucide-react";
 import { apiJSON } from "../../api";
 import type { MeshApplyResponse, MeshUndoResponse, MeshView, Role } from "../../types";
 import {
@@ -13,6 +13,7 @@ import {
   Select,
   StatusPill,
   TextInput,
+  RefreshButton,
 } from "../ui";
 import AutoWpadSwap from "./AutoWpadSwap";
 import MeshWpadCard from "./MeshWpadCard";
@@ -194,16 +195,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
       icon={<Wifi size={16} aria-hidden="true" />}
       title="Link by Wi-Fi (WPA3 SAE mesh)"
       subtitle="Connect access points wirelessly using encrypted 802.11s SAE backhaul with a 5-minute safety rollback."
-      action={
-        <Button
-          size="sm"
-          icon={<RefreshCw size={14} className={loading ? "spin" : ""} />}
-          onClick={() => void load()}
-          disabled={loading || busy}
-        >
-          Refresh
-        </Button>
-      }
+      action={<RefreshButton onRefresh={load} disabled={loading || busy} />}
     >
       {error && <Callout tone="error">{error}</Callout>}
       {!view ? (

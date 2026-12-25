@@ -364,6 +364,7 @@ export default function WifiSection({
               <span>Disabled users are kept for the audit trail</span>
             </div>
             <DataTable<NetworkUser>
+              ariaLabel="Wi-Fi users"
               rowKey={(u) => u.id}
               rows={users}
               empty={loading ? "Loading Wi-Fi users…" : "No Wi-Fi users yet."}
@@ -428,6 +429,7 @@ export default function WifiSection({
               <span>Requests are accepted only from the device's address</span>
             </div>
             <DataTable<(typeof withSecret)[number]>
+              ariaLabel="Devices with a RADIUS secret"
               rowKey={(r) => r.d.id}
               rows={withSecret}
               empty="No device has a RADIUS secret yet."
@@ -485,6 +487,7 @@ export default function WifiSection({
                 <span>Only needed for devices that check Wi-Fi users here</span>
               </summary>
               <DataTable<(typeof withoutSecret)[number]>
+                ariaLabel="Devices without a RADIUS secret"
                 rowKey={(d) => d.id}
                 rows={withoutSecret}
                 columns={[

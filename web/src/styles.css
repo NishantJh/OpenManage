@@ -558,17 +558,17 @@ footer a {
   padding: 12px 14px;
   border-radius: 8px;
   margin-bottom: 14px;
-  font-size: 11px;
+  font-size: var(--fs-small);
 }
 .health-summary.healthy {
-  background: var(--gray-35);
-  border: 1px solid var(--green-00);
-  color: var(--green-10);
+  background: var(--ok-soft);
+  border: 1px solid var(--ok-soft);
+  color: var(--ok-ink);
 }
 .health-summary.degraded {
-  background: var(--gray-34);
-  border: 1px solid var(--orange-00);
-  color: var(--orange-05);
+  background: var(--warn-soft);
+  border: 1px solid var(--warn-soft);
+  color: var(--warn-ink);
 }
 .health-dot {
   width: 7px;
@@ -578,8 +578,8 @@ footer a {
 }
 .health-summary small {
   margin-left: auto;
-  color: var(--gray-106);
-  font-size: 10px;
+  color: inherit;
+  font-size: var(--fs-label);
 }
 .health-results {
   display: grid;
@@ -630,16 +630,16 @@ footer a {
 .health-pill {
   white-space: nowrap;
   border-radius: 20px;
-  padding: 4px 7px;
-  font-size: 9px;
+  padding: 4px 8px;
+  font-size: var(--fs-label);
 }
 .health-pill.ok {
-  color: var(--green-06);
-  background: var(--gray-57);
+  color: var(--ok-ink);
+  background: var(--ok-soft);
 }
 .health-pill.error {
-  color: var(--orange-08);
-  background: var(--gray-59);
+  color: var(--warn-ink);
+  background: var(--warn-soft);
 }
 .health-result pre {
   white-space: pre-wrap;
@@ -3366,7 +3366,6 @@ td:nth-child(4) {
 }
 .cc-device-pill.active small {
   color: inherit;
-  opacity: 0.75;
 }
 .cc-summary {
   display: flex;
@@ -3620,7 +3619,7 @@ td:nth-child(4) {
   background: var(--surface);
 }
 .cc-insight-label {
-  color: var(--muted);
+  color: var(--faint);
   font-size: var(--fs-micro);
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -4877,12 +4876,10 @@ td:nth-child(4) {
 /* Child bubbles stay inset from the card edge on every page; page-level banners stay flush.
    The tint is stronger than a plain info panel, in both themes, while errors and warnings keep
    their own colours. */
-/* Page-level banners size to their message rather than stretching across the page. */
 .content > .ui-callout {
   margin-block: 0 16px;
   margin-inline: 0;
 }
-/* Inline actions read as quiet buttons and sit at the end of the banner. */
 
 /* Layout contract: a container owns its content inset via --gutter (see theme.css tokens), so
    banners and disclosures derive their inset from the parent instead of setting their own. */
@@ -7624,6 +7621,7 @@ progress.sqm-progress::-moz-progress-bar {
   background: var(--surface-2);
 }
 .wifi-link-parent.is-selected {
+  --muted: var(--faint);
   border-color: var(--primary);
   background: var(--primary-soft);
 }

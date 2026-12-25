@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Cable, Network, Pencil, Plus, RefreshCw, Trash2, Wifi } from "lucide-react";
+import { AlertTriangle, Cable, Network, Pencil, Plus, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
 import { fetchConnectionLinks, runConnectionProbe } from "../connectionsApi";
 import { isApOnlyMode, routerKindOf } from "../networkMode";
@@ -33,6 +33,7 @@ import {
   TextInput,
   timeAgo,
   useConfirm,
+  RefreshButton,
 } from "./ui";
 import NetworkTopologyGraph from "./NetworkTopologyGraph";
 import InfraBoard from "./infra/InfraBoard";
@@ -572,25 +573,10 @@ export default function NetworkTopologyPage({
                   disabled={loading}
                   onClick={() => void runProbe()}
                 />
-                <Button
-                  variant="secondary"
-                  icon={<RefreshCw size={14} />}
-                  busy={loading}
-                  disabled={probing}
-                  onClick={() => void load(true)}
-                >
-                  Refresh
-                </Button>
+                <RefreshButton onRefresh={() => load(true)} disabled={loading || probing} />
               </div>
             ) : (
-              <Button
-                variant="secondary"
-                icon={<RefreshCw size={14} />}
-                busy={loading}
-                onClick={() => void load(true)}
-              >
-                Refresh
-              </Button>
+              <RefreshButton onRefresh={() => load(true)} disabled={loading} />
             )
           }
         >

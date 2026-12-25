@@ -3,7 +3,6 @@ import {
   Download,
   GitCompareArrows,
   History,
-  RefreshCw,
   Router,
   ShieldCheck,
   Users,
@@ -26,6 +25,7 @@ import {
   StatusPill,
   timeAgo,
   dayLabel,
+  RefreshButton,
 } from "./ui";
 
 const kinds: ActivityKind[] = [
@@ -247,16 +247,7 @@ export default function AuditLog({
         tone="slate"
         title="All activity"
         subtitle="Every recorded action and outside change, newest first."
-        action={
-          <Button
-            size="sm"
-            icon={<RefreshCw size={14} />}
-            busy={auditLoading}
-            onClick={handleRefresh}
-          >
-            Refresh
-          </Button>
-        }
+        action={<RefreshButton onRefresh={handleRefresh} disabled={auditLoading} />}
       >
         <div className="ui-device-filters">
           <Chips

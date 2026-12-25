@@ -1668,6 +1668,13 @@ details[open] > summary .ui-chev {
   background: var(--rgba-4-8-13-a0720);
   backdrop-filter: blur(6px);
 }
+/* A dialog can open from inside a table cell or a menu, so it starts from its own text rules. */
+.ui-modal-overlay,
+.ui-sheet-overlay,
+.overlay {
+  white-space: normal;
+  text-align: start;
+}
 .ui-modal-overlay-confirm {
   z-index: var(--z-confirm);
 }
@@ -4443,10 +4450,11 @@ details.table-card > .ui-table-wrap {
 .ui-disclosure-body > .ui-field + small {
   margin-top: var(--space-3);
 }
-/* A field and its button in a card header stay on one line. */
+
+/* A field in a card header has a fixed width, so its button fits beside it instead of wrapping. */
 @media (min-width: 761px) {
-  .ui-card-action > .ui-controls-row {
-    flex-wrap: nowrap;
-    align-items: flex-end;
+  .ui-card-action > .ui-controls-row > .ui-field {
+    flex: none;
+    width: 220px;
   }
 }

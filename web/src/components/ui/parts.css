@@ -286,6 +286,8 @@
 }
 .ui-drawer,
 .ui-bottom-sheet {
+  /* Glass tints the panel, so small grey text uses the AA-floor token. */
+  --muted: var(--faint);
   background: var(--glass);
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--shadow-2);

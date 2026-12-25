@@ -345,6 +345,7 @@ export function BrandBadge({ vendor, size = 18 }: { vendor?: string; size?: numb
     <span
       className={`ui-brand-badge ${brand.className}`}
       title={vendor}
+      role="img"
       aria-label={vendor}
       style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.48)) }}
     >
