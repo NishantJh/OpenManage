@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Clock, Pencil, Plus, Trash2 } from "lucide-react";
 import { apiJSON } from "../api";
+import { readDevice, useReadOnOpen } from "../liveRead";
 import type {
   CronChange,
   CronKind,
@@ -106,6 +107,7 @@ export default function ScheduledTasksCard({
   const [tasks, setTasks] = useState<DeviceTasks | null>(null);
   const [services, setServices] = useState<DeviceService[]>([]);
   const [busy, setBusy] = useState(false);
+  const [storedFor, setStoredFor] = useState("");
   const [error, setError] = useState("");
   const [form, setForm] = useState<FormState | null>(null);
   const [rawText, setRawText] = useState<{ text: string; hash: string } | null>(null);
@@ -115,7 +117,8 @@ export default function ScheduledTasksCard({
     let live = true;
     apiJSON<DeviceTasks>(base + "/tasks", "GET", undefined, "Could not load scheduled tasks")
       .then((d) => live && setTasks(d))
-      .catch(() => live && setTasks(null));
+      .catch(() => live && setTasks(null))
+      .finally(() => live && setStoredFor(base));
     apiJSON<DeviceStatusSnapshot>(base + "/status", "GET", undefined, "Could not load services")
       .then((d) => live && setServices(d.services ?? []))
       .catch(() => live && setServices([]));
@@ -131,13 +134,10 @@ export default function ScheduledTasksCard({
       // The Add-task form offers services, so read them in the same press; a failure here
       // only leaves the service list as it was.
       const [t, st] = await Promise.all([
-        apiJSON<DeviceTasks>(base + "/tasks/read", "POST", {}, "Could not read the device"),
-        apiJSON<DeviceStatusSnapshot>(
-          base + "/status/read",
-          "POST",
-          {},
-          "Could not read services",
-        ).catch(() => null),
+        readDevice<DeviceTasks>(base + "/tasks/read", "Could not read the device"),
+        readDevice<DeviceStatusSnapshot>(base + "/status/read", "Could not read services").catch(
+          () => null,
+        ),
       ]);
       setTasks(t);
       if (st) setServices(st.services ?? []);
@@ -149,6 +149,8 @@ export default function ScheduledTasksCard({
       setBusy(false);
     }
   }
+
+  useReadOnOpen(base, storedFor === base, tasks?.read_at, role, readLive);
 
   async function edit(t: CronTask) {
     // The stored list masks secrets, so an edit starts from a fresh read of the device.
@@ -219,7 +221,9 @@ export default function ScheduledTasksCard({
         {error && <Callout tone="warn">{error}</Callout>}
         {notRead(tasks) ? (
           <p className="empty-line">
-            Nothing read yet. Press Read now to see what this device runs on a schedule.
+            {busy
+              ? "Reading what this device runs on a schedule…"
+              : "Nothing read yet. Read now shows what this device runs on a schedule."}
           </p>
         ) : (
           <>
@@ -481,7 +485,7 @@ function TaskModal({
                   value: "",
                   label: services.length
                     ? "Choose a service"
-                    : "No services read yet (open Status and press Read now)",
+                    : "No services read yet. Press Read now.",
                 },
                 ...serviceOptions.map((s) => ({ value: s.name, label: s.name })),
               ]}

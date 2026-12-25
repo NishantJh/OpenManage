@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { apiJSON } from "../api";
+import { readDevice, useReadOnOpen } from "../liveRead";
 import type { DeviceService, DeviceStatusSnapshot, DeviceTasks } from "../types";
 import {
   Button,
@@ -37,43 +38,43 @@ export default function StartupCard({
   const [editor, setEditor] = useState<{ text: string; hash: string } | null>(null);
   const { confirm, dialog } = useConfirm();
 
-  const autoRead = useRef("");
+  // Both stored copies must load before the age check decides on a live read.
+  const [storedFor, setStoredFor] = useState("");
   useEffect(() => {
     let live = true;
-    apiJSON<DeviceStatusSnapshot>(base + "/status", "GET", undefined, "Could not load services")
+    const services = apiJSON<DeviceStatusSnapshot>(
+      base + "/status",
+      "GET",
+      undefined,
+      "Could not load services",
+    )
       .then((d) => {
         if (!live) return;
         setServices(d.services ?? []);
         setReadAt(d.read_at);
-        // Nothing stored yet: read the device once, so the list is not empty until someone
-        // finds Status. Reading changes nothing on the device.
-        if ((d.services ?? []).length === 0 && role !== "readonly" && autoRead.current !== base) {
-          autoRead.current = base;
-          void readAllRef.current();
-        }
       })
       .catch(() => live && setServices([]));
-    apiJSON<DeviceTasks>(base + "/tasks", "GET", undefined, "Could not load the startup script")
+    const script = apiJSON<DeviceTasks>(
+      base + "/tasks",
+      "GET",
+      undefined,
+      "Could not load the startup script",
+    )
       .then((d) => live && setTasks(d))
       .catch(() => live && setTasks(null));
+    void Promise.all([services, script]).then(() => live && setStoredFor(base));
     return () => {
       live = false;
     };
   }, [base]);
 
-  const readAllRef = useRef<() => Promise<void>>(async () => {});
   async function readAll() {
     setBusy("read");
     setError("");
     try {
       const [st, tk] = await Promise.all([
-        apiJSON<DeviceStatusSnapshot>(
-          base + "/status/read",
-          "POST",
-          {},
-          "Could not read the device",
-        ),
-        apiJSON<DeviceTasks>(base + "/tasks/read", "POST", {}, "Could not read the startup script"),
+        readDevice<DeviceStatusSnapshot>(base + "/status/read", "Could not read the device"),
+        readDevice<DeviceTasks>(base + "/tasks/read", "Could not read the startup script"),
       ]);
       setServices(st.services ?? []);
       setReadAt(st.read_at);
@@ -85,7 +86,9 @@ export default function StartupCard({
     }
   }
 
-  readAllRef.current = readAll;
+  // The older of the two stored copies decides.
+  const oldest = readAt && tasks && readAt < tasks.read_at ? readAt : tasks?.read_at;
+  useReadOnOpen(base, storedFor === base, readAt ? oldest : undefined, role, readAll);
 
   async function toggle(s: DeviceService) {
     const action = s.enabled ? "disable" : "enable";
@@ -154,7 +157,9 @@ export default function StartupCard({
       >
         {error && <Callout tone="warn">{error}</Callout>}
         {services.length === 0 ? (
-          <p className="empty-line">No services read yet. Press Read now.</p>
+          <p className="empty-line">
+            {busy === "read" ? "Reading the services…" : "No services read yet. Press Read now."}
+          </p>
         ) : (
           <>
             {readAt && !readAt.startsWith("0001") && (
@@ -229,7 +234,9 @@ export default function StartupCard({
           <p className="empty-line">
             {tasks && !tasks.read_at.startsWith("0001")
               ? "This device has no startup script yet. Edit script creates one."
-              : "Not read yet. Press Read now."}
+              : busy === "read"
+                ? "Reading the script…"
+                : "Not read yet. Press Read now."}
           </p>
         ) : (
           <p className="field-help">

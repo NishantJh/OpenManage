@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiJSON } from "../../api";
+import { readDevice, useReadOnOpen } from "../../liveRead";
 import { LIVE_CONNECTIONS_PATH, navigate } from "../../nav";
 import type {
   DeviceLogs,
@@ -17,6 +18,7 @@ import {
   Chips,
   DataTable,
   Select,
+  Skeleton,
   StatusPill,
   TextInput,
   timeAgo,
@@ -58,7 +60,7 @@ function ConnectionsView({
     return (
       <p className="empty-line">
         This device did not report a connection table, so there is nothing to count. That is usual
-        when no firewall software is installed. Press Read now to try again.
+        when no firewall software is installed. Read now tries again.
       </p>
     );
   }
@@ -88,6 +90,8 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
   const [settings, setSettings] = useState<StatusSettings | null>(null);
   const [view, setView] = useState<View>("routes");
   const [loading, setLoading] = useState(false);
+  // The device whose stored snapshot has loaded; nothing is read live before that.
+  const [storedFor, setStoredFor] = useState("");
   const [error, setError] = useState("");
   const [kind, setKind] = useState("system");
   const [level, setLevel] = useState("");
@@ -150,11 +154,20 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
   const logsVisible = role === "admin" || Boolean(settings?.logs_for_operators);
   const base = "/api/devices/" + encodeURIComponent(deviceId);
 
+  // A read that ends after the page moved to another device is dropped.
+  const shown = useRef(base);
+  shown.current = base;
+
   useEffect(() => {
     let live = true;
+    setSnapshot(null);
+    setLogs(null);
+    setError("");
+    setLoading(false);
     apiJSON<DeviceStatusSnapshot>(base + "/status", "GET", undefined, "Could not load status")
       .then((data) => live && setSnapshot(data))
-      .catch(() => live && setSnapshot(null));
+      .catch(() => live && setSnapshot(null))
+      .finally(() => live && setStoredFor(base));
     apiJSON<StatusSettings>("/api/status/settings", "GET", undefined, "Could not load settings")
       .then((data) => live && setSettings(data))
       .catch(() => live && setSettings(null));
@@ -167,44 +180,52 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
     setLoading(true);
     setError("");
     try {
-      setSnapshot(
-        await apiJSON<DeviceStatusSnapshot>(
-          base + "/status/read",
-          "POST",
-          {},
-          "Could not read the device status",
-        ),
+      const next = await readDevice<DeviceStatusSnapshot>(
+        base + "/status/read",
+        "Could not read the device status",
       );
+      if (shown.current === base) setSnapshot(next);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not read the device status");
+      if (shown.current === base)
+        setError(e instanceof Error ? e.message : "Could not read the device status");
     } finally {
-      setLoading(false);
+      if (shown.current === base) setLoading(false);
     }
   }
+
+  useReadOnOpen(base, storedFor === base, snapshot?.read_at, role, readNow);
 
   async function readLogs() {
     setLogsBusy(true);
     setError("");
     try {
-      setLogs(
-        await apiJSON<DeviceLogs>(
-          base + "/status/logs",
-          "POST",
-          {
-            kind,
-            level,
-            search,
-            lines: 200,
-          },
-          "Could not read the logs",
-        ),
+      const next = await apiJSON<DeviceLogs>(
+        base + "/status/logs",
+        "POST",
+        {
+          kind,
+          level,
+          search,
+          lines: 200,
+        },
+        "Could not read the logs",
       );
+      if (shown.current === base) setLogs(next);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not read the logs");
+      if (shown.current === base)
+        setError(e instanceof Error ? e.message : "Could not read the logs");
     } finally {
       setLogsBusy(false);
     }
   }
+
+  // Logs are never stored, so opening the Logs view reads them once.
+  const logsRead = useRef("");
+  useEffect(() => {
+    if (view !== "logs" || !logsVisible || logsRead.current === base) return;
+    logsRead.current = base;
+    void readLogs();
+  });
 
   const chips: { key: View; label: string }[] = [
     { key: "routes", label: "Routes" },
@@ -223,22 +244,35 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
       {dialog}
       <Card
         title="Device status"
-        subtitle="Read from the device when you ask, then kept as a snapshot."
+        subtitle="Read from the device when you open it. The last read is kept."
         action={
           <Button size="sm" variant="secondary" disabled={loading} onClick={readNow}>
             {loading ? "Reading…" : "Read now"}
           </Button>
         }
       >
-        {error && <Callout tone="warn">{error}</Callout>}
+        {error && (
+          <Callout tone="warn">
+            {error.charAt(0).toUpperCase() + error.slice(1)}
+            {!nothingStored(snapshot) && ". Showing the last read."}
+          </Callout>
+        )}
         {nothingStored(snapshot) ? (
-          <p className="empty-line">
-            No status snapshot yet. Read the device to fetch its routes, connections, counters and
-            busiest processes once.
-          </p>
+          loading || storedFor !== base ? (
+            <div aria-busy="true">
+              <p className="field-help" role="status">
+                Reading the device…
+              </p>
+              <Skeleton rows={4} />
+            </div>
+          ) : (
+            <p className="empty-line">No status read yet. Read now asks the device.</p>
+          )
         ) : (
           <>
-            <p className="field-help">Last read {timeAgo(snapshot!.read_at)}.</p>
+            <p className="field-help" role="status">
+              Last read {timeAgo(snapshot!.read_at)}.{loading && " Reading the device again…"}
+            </p>
             <Chips items={chips} value={view} onChange={setView} />
             {view === "routes" && (
               <DataTable
@@ -316,7 +350,7 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
                                       <Button
                                         size="sm"
                                         variant="secondary"
-                                        disabled={serviceBusy !== ""}
+                                        disabled={loading || serviceBusy !== ""}
                                         onClick={() => changeService(r, "restart")}
                                       >
                                         Restart
@@ -326,7 +360,7 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
                                       <Button
                                         size="sm"
                                         variant="secondary"
-                                        disabled={serviceBusy !== ""}
+                                        disabled={loading || serviceBusy !== ""}
                                         onClick={() => changeService(r, "stop")}
                                       >
                                         Stop
@@ -337,7 +371,7 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
                                   <Button
                                     size="sm"
                                     variant="secondary"
-                                    disabled={serviceBusy !== ""}
+                                    disabled={loading || serviceBusy !== ""}
                                     onClick={() => changeService(r, "start")}
                                   >
                                     Start
@@ -349,7 +383,7 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
                                     <Button
                                       size="sm"
                                       variant="secondary"
-                                      disabled={serviceBusy !== ""}
+                                      disabled={loading || serviceBusy !== ""}
                                       onClick={() => changeService(r, "disable")}
                                     >
                                       Turn off at boot
@@ -359,7 +393,7 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
                                   <Button
                                     size="sm"
                                     variant="secondary"
-                                    disabled={serviceBusy !== ""}
+                                    disabled={loading || serviceBusy !== ""}
                                     onClick={() => changeService(r, "enable")}
                                   >
                                     Start at boot
