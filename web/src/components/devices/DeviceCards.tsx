@@ -17,6 +17,7 @@ export default function DeviceCards({
   devices,
   visible,
   ready,
+  firmwareChecked = true,
   clients,
   loading,
   filterActive,
@@ -33,6 +34,7 @@ export default function DeviceCards({
   devices: Device[];
   visible: Device[];
   ready: Set<string>;
+  firmwareChecked?: boolean;
   clients: WifiClient[];
   loading: boolean;
   filterActive: boolean;
@@ -52,7 +54,7 @@ export default function DeviceCards({
   const showUnmanagedRouter = apOnly && !hasManagedRouter(devices) && !filterActive;
   const deviceCards = visible.map((device) => {
     const status = deviceStatus(device);
-    const pill = firmwarePill(device, ready, newest);
+    const pill = firmwarePill(device, ready, newest, firmwareChecked);
     return {
       id: device.id,
       name: device.name,

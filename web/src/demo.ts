@@ -8034,6 +8034,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
               ],
             }
           : {}),
+        firmware_check: failing ? "failed" : "on",
         generated_at: now(),
       } satisfies T.AttentionView,
     ];

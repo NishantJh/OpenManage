@@ -2,6 +2,7 @@ import { LifeBuoy, Sun } from "lucide-react";
 import type { AttentionItem, Device, RouterKind, WifiQualityWord } from "../types";
 import { Button } from "./ui";
 import { NetworkPicture } from "./NetworkPicture";
+import type { InternetState } from "./internetHealth";
 
 // The top card of Home: one sentence on how the network is, the one fact line, the next thing to
 // do, and a picture. All numbers come from lists Home already holds.
@@ -9,16 +10,21 @@ import { NetworkPicture } from "./NetworkPicture";
 export function heroVerdict(
   devices: Pick<Device, "role" | "status">[],
   needs: number,
+  internet: InternetState = "unknown",
 ): { text: string; calm: boolean } {
   const offline = devices.filter((d) => d.status === "offline");
   if (devices.some((d) => d.role === "router" && d.status === "offline"))
     return { text: "Your main router is not answering.", calm: false };
+  const down = internet === "down";
   if (needs > 0)
     return {
       text:
-        "Your network is up. " + needs + (needs === 1 ? " thing needs you." : " things need you."),
+        (down ? "Your internet is down. " : "Your network is up. ") +
+        needs +
+        (needs === 1 ? " thing needs you." : " things need you."),
       calm: false,
     };
+  if (down) return { text: "Your internet is down.", calm: false };
   if (offline.length > 0)
     return {
       text:
@@ -48,6 +54,7 @@ export default function HomeHero({
   apOnly = false,
   routerKind = "unknown",
   wifiQualityWord = null,
+  internet = "unknown",
   onFix,
   onChecks,
   onTroubleshoot,
@@ -61,11 +68,12 @@ export default function HomeHero({
   apOnly?: boolean;
   routerKind?: RouterKind;
   wifiQualityWord?: WifiQualityWord | null;
+  internet?: InternetState;
   onFix: (first: AttentionItem) => void;
   onChecks: () => void;
   onTroubleshoot?: () => void;
 }) {
-  const v = heroVerdict(devices, items.length);
+  const v = heroVerdict(devices, items.length, internet);
   const online = devices.filter((d) => d.status === "online").length;
   return (
     <section
@@ -86,7 +94,10 @@ export default function HomeHero({
         </h2>
         <p>
           {online} of {devices.length} devices online
-          {clientsNow !== null && ", " + clientsNow + " phones and laptops connected"}
+          {clientsNow !== null &&
+            ", " +
+              (clientsNow === 1 ? "1 phone or laptop" : clientsNow + " phones and laptops") +
+              " connected"}
           {wifiQualityWord && ` · Wi-Fi: ${wifiQualityWord}`}
         </p>
         <div className="home-hero-actions">
@@ -111,6 +122,7 @@ export default function HomeHero({
         clientsBy={clientsBy}
         apOnly={apOnly}
         routerKind={routerKind}
+        internet={internet}
       />
     </section>
   );

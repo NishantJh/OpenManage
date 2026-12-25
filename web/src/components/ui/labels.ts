@@ -117,14 +117,17 @@ export function saveAppearancePrefs(patch: Partial<AppearancePrefs>): Appearance
 export function firmwareCardStatus(
   firmware: string,
   hasUpdate: boolean,
-): { label: string; tone: "ok" | "warn" | "mute" } {
-  if (hasUpdate) return { label: "Update ready", tone: "warn" };
+  // False when no release list was read, so "Latest" would be a guess.
+  checked = true,
+): { label: string; tone: "ok" | "warn" | "mute" | "info" } {
+  if (hasUpdate) return { label: "Update ready", tone: "info" };
   const clean = firmware.trim();
   if (!clean) return { label: "Not checked", tone: "mute" };
   // A snapshot build has no release to compare with, so it is never "latest".
   if (/\bSNAPSHOT\b/.test(clean)) return { label: "Snapshot", tone: "mute" };
   const match = /\b(\d{2})\.(\d{2})\b/.exec(clean);
   if (match && Number(match[1]) < 24) return { label: "Old", tone: "warn" };
+  if (!checked) return { label: "Not checked", tone: "mute" };
   return { label: "Latest", tone: "ok" };
 }
 

@@ -2399,6 +2399,8 @@ export type AttentionView = {
   dismissed: (AttentionItem & { dismissed_until: string })[];
   unavailable?: string[];
   unavailable_reasons?: { source: string; label: string; reason: string }[];
+  /** "on" is the only value where a missing firmware item means "up to date". */
+  firmware_check?: "on" | "off" | "failed";
   generated_at: string;
 };
 export type DiagVerdict = {

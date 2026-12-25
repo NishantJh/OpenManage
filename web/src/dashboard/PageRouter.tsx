@@ -18,7 +18,7 @@ import SectionTabs from "../components/SectionTabs";
 const DevicePage = lazy(() => import("../components/DevicePage"));
 import { can } from "../permissions";
 import DeviceTable from "../components/DeviceTable";
-import { updateReadyIds } from "../components/devices/deviceFilters";
+import { needsYouIds, updateReadyIds } from "../components/devices/deviceFilters";
 import DevicePickerPage from "../components/DevicePickerPage";
 import SettingsLink from "../components/SettingsLink";
 import DeviceFirmware from "../components/DeviceFirmware";
@@ -168,6 +168,10 @@ export default function PageRouter({
   const page = usePage();
   const deviceRoute = useDeviceRoute();
   useFocusTarget();
+  const attentionItems = attention.state.phase === "ready" ? attention.state.data.items : [];
+  // Without a release comparison the pages must not say a device is on the latest version.
+  const firmwareChecked =
+    attention.state.phase === "ready" && (attention.state.data.firmware_check ?? "on") === "on";
   const firmwareReady = new Set(
     attention.state.phase === "ready"
       ? attention.state.data.items
@@ -248,7 +252,7 @@ export default function PageRouter({
             savedSettings={savedSettings}
             healthBusy={healthBusy}
             healthDetail={healthDetails[deviceRoute.id]}
-            attentionItems={attention.state.phase === "ready" ? attention.state.data.items : []}
+            attentionItems={attentionItems}
             simple={simple}
             onSimpleChange={onSimpleChange}
             onHealthCheck={onHealthCheck}
@@ -277,6 +281,8 @@ export default function PageRouter({
                 ? updateReadyIds(attention.state.data.items)
                 : new Set<string>()
             }
+            needs={needsYouIds(devices, attentionItems)}
+            firmwareChecked={firmwareChecked}
             error={error}
             onRefresh={onRefreshDevices}
             onAdd={onAdd}
@@ -402,6 +408,7 @@ export default function PageRouter({
             devices={devices}
             role={role}
             ready={firmwareReady}
+            checked={firmwareChecked}
             onChanged={onChanged}
             simple={simple}
           />

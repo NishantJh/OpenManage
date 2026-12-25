@@ -74,6 +74,8 @@ import RunbooksCard from "./runbooks/RunbooksCard";
 import HomeHero from "./HomeHero";
 import HomeConnectedDevices from "./HomeConnectedDevices";
 import HomeInternetHealthCard from "./HomeInternetHealthCard";
+import { type InternetHealth, internetState } from "./internetHealth";
+import { useApi } from "../useApi";
 import RouterSetupHomeCard from "./setup/RouterSetupHomeCard";
 import MeshPendingHomeCard from "./mesh/MeshPendingHomeCard";
 import { useUIPrefsContext } from "../useUIPrefs";
@@ -168,6 +170,10 @@ export default function Home({
   const apOnly = isApOnlyMode(networkState);
   const routerKind = routerKindOf(networkState);
   const routerDevice = devices.find((d) => d.role === "router" && d.has_key);
+  const health = useApi<InternetHealth>("/api/internet-health?range=24h", {
+    pollMs: 60_000,
+    fallback: "Could not load Internet health",
+  });
   const [tunerGateOpen, setTunerGateOpen] = useState(sqmTunerPreview?.gateOpen ?? false);
   const [tunerState, setTunerState] = useState<SqmTunerState | null>(
     sqmTunerPreview?.state ?? null,
@@ -332,6 +338,8 @@ export default function Home({
   const hasUsage = Boolean(usage?.enabled && wan.some((d) => d.rx > 0 || d.tx > 0));
   const last = history[0];
   const updatesReady = heroItems.filter((i) => i.source === "firmware");
+  const firmwareCheck =
+    attention.state.phase === "ready" ? (attention.state.data.firmware_check ?? "on") : "on";
   // Device ids the attention feed says have a firmware update ready, for the row pill.
   const updateReadyIds = new Set(
     updatesReady.flatMap((i) =>
@@ -426,6 +434,7 @@ export default function Home({
         apOnly={apOnly}
         routerKind={routerKind}
         wifiQualityWord={qualitySummary?.word ?? null}
+        internet={internetState(health.data)}
         onFix={fixItem}
         onChecks={() => navigate("/checks")}
         onTroubleshoot={role === "admin" ? () => setHelpOpen(true) : undefined}
@@ -607,7 +616,8 @@ export default function Home({
                           {d.status === "offline"
                             ? "Last seen " + timeAgo(d.last_seen_at)
                             : clients
-                              ? (clientsBy[d.id] ?? 0) + " clients"
+                              ? (clientsBy[d.id] ?? 0) +
+                                (clientsBy[d.id] === 1 ? " client" : " clients")
                               : ""}
                         </span>
                         {d.status === "offline" ? (
@@ -736,7 +746,9 @@ export default function Home({
                     ? "-"
                     : updatesReady.length
                       ? updatesReady.length + " ready"
-                      : "None"
+                      : firmwareCheck === "on"
+                        ? "None"
+                        : "Not checked"
                 }
                 icon={<Download size={18} />}
                 tone="orange"
@@ -744,11 +756,15 @@ export default function Home({
                   <span>
                     {updatesReady[0]?.devices?.[0]?.name
                       ? updatesReady[0].devices[0].name
-                      : devices.some((d) => !d.firmware)
-                        ? "Not every device has been checked"
-                        : devices.some((d) => /\bSNAPSHOT\b/.test(d.firmware))
-                          ? "Snapshot builds are not checked"
-                          : "Everything is up to date"}
+                      : firmwareCheck === "off"
+                        ? "Update checks are off"
+                        : firmwareCheck === "failed"
+                          ? "Could not check for updates"
+                          : devices.some((d) => !d.firmware)
+                            ? "Not every device has been checked"
+                            : devices.some((d) => /\bSNAPSHOT\b/.test(d.firmware))
+                              ? "Snapshot builds are not checked"
+                              : "Everything is up to date"}
                   </span>
                 }
               />
@@ -756,7 +772,12 @@ export default function Home({
           </WidgetBoundary>
 
           <WidgetBoundary name="Internet health">
-            <HomeInternetHealthCard simple={Boolean(simple)} />
+            <HomeInternetHealthCard
+              simple={Boolean(simple)}
+              data={health.data}
+              loading={health.loading}
+              error={health.error}
+            />
           </WidgetBoundary>
 
           {role === "admin" && !apOnly && (

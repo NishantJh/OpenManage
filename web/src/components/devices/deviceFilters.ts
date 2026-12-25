@@ -33,8 +33,25 @@ export function deviceStatus(device: Device): {
   return { label: statusText[device.status], tone: statusTone[device.status] };
 }
 
-export function needsYou(device: Device): boolean {
-  return device.status === "offline" || device.status === "degraded" || device.config_drift;
+// Devices that need the user: the ones the attention feed names (every source but setup hints)
+// plus any that are offline, degraded or changed. The sidebar badge, the chip and the tile all
+// use this one set, so they always show the same number.
+export function needsYouIds(devices: Device[], items: AttentionItem[]): Set<string> {
+  const ids = new Set(
+    devices
+      .filter((d) => d.status === "offline" || d.status === "degraded" || d.config_drift)
+      .map((d) => d.id),
+  );
+  // Some items name a device without its id (advisor items), so a name resolves to an id.
+  const idByName = new Map(devices.map((d) => [d.name, d.id]));
+  for (const item of items) {
+    if (item.source === "setup") continue;
+    for (const d of item.devices ?? []) {
+      const id = d.id || idByName.get(d.name);
+      if (id && devices.some((x) => x.id === id)) ids.add(id);
+    }
+  }
+  return ids;
 }
 
 // The attention items already know which devices have a newer release (source "firmware").
@@ -46,19 +63,28 @@ export function updateReadyIds(items: AttentionItem[]): Set<string> {
   return ids;
 }
 
-export function chipCounts(devices: Device[], ready: Set<string>): Record<DeviceChip, number> {
+export function chipCounts(
+  devices: Device[],
+  ready: Set<string>,
+  needs: Set<string>,
+): Record<DeviceChip, number> {
   return {
     all: devices.length,
     online: devices.filter((d) => d.status === "online").length,
-    needs: devices.filter(needsYou).length,
+    needs: devices.filter((d) => needs.has(d.id)).length,
     update: devices.filter((d) => ready.has(d.id)).length,
   };
 }
 
-export function filterByChip(devices: Device[], chip: DeviceChip, ready: Set<string>): Device[] {
+export function filterByChip(
+  devices: Device[],
+  chip: DeviceChip,
+  ready: Set<string>,
+  needs: Set<string>,
+): Device[] {
   if (chip === "all") return devices;
   if (chip === "online") return devices.filter((d) => d.status === "online");
-  if (chip === "needs") return devices.filter(needsYou);
+  if (chip === "needs") return devices.filter((d) => needs.has(d.id));
   return devices.filter((d) => ready.has(d.id));
 }
 
@@ -96,11 +122,15 @@ export function firmwarePill(
   device: Device,
   ready: Set<string>,
   newest: [number, number] | null,
+  checked = true,
 ): { label: string; tone: "ok" | "warn" | "info" | "mute" } {
   if (ready.has(device.id)) return { label: "Update ready", tone: "info" };
   const branch = firmwareBranch(device.firmware);
   if (!branch) return { label: "Not checked", tone: "mute" };
+  if (/\bSNAPSHOT\b/.test(device.firmware)) return { label: "Snapshot", tone: "mute" };
   if (newest && (branch[0] < newest[0] || (branch[0] === newest[0] && branch[1] < newest[1])))
     return { label: "Old", tone: "warn" };
+  // "Latest" is only true after a comparison with the release list.
+  if (!checked) return { label: "Not checked", tone: "mute" };
   return { label: "Latest", tone: "ok" };
 }
