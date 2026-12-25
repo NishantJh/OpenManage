@@ -20,7 +20,7 @@ if (typeof document !== "undefined")
   document.addEventListener("focusin", (e) => {
     const from = e.relatedTarget as HTMLElement | null;
     const into = (e.target as HTMLElement | null)?.closest?.('[role="dialog"]');
-    if (into && from && !into.contains(from)) focusBeforeDialog = from;
+    if (into && !(from && into.contains(from))) focusBeforeDialog = from;
   });
 
 // Dialog behaviour for the `.modal` markup: Escape closes, focus moves into the dialog on open

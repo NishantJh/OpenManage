@@ -104,7 +104,7 @@ export default function DhcpCheckCard({
   const canApply =
     rc.record !== null && (rc.impact.length === 0 || rc.record.client_impact_acknowledged);
   return (
-    <div>
+    <div className="dhcp-check">
       <h3>{card.title}</h3>
       <p>{card.message}</p>
       {rc.error && !fix && <Callout tone="error">{rc.error}</Callout>}

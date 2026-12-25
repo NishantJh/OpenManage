@@ -117,12 +117,10 @@
   margin-top: var(--space-2);
 }
 
-.reserve-address-block {
-  display: block;
-  margin: 12px 0;
-}
-.reserve-address-warn {
-  margin: 8px 0;
+.reserve-address > .ui-callout,
+.dhcp-check > .ui-callout,
+.dhcp-check > div > .ui-callout {
+  margin: var(--space-3) 0;
 }
 .reserve-address-tools {
   margin-top: 12px;
