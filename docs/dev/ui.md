@@ -210,6 +210,7 @@ In `web/src/components/ui/`, styles in `parts.css`. Typed props, tokens only, fo
 ## Live data and deep links
 
 - Pages reload when `state_version` changes (`ReloadOnStateChange`). Only a running job polls (2 to 4 s). Map, access-point poll status and ports keep a timer for values the version does not carry.
+- Device reads that change nothing start when their tab opens (`web/src/liveRead.ts`): stored copy first, one read at a time, none if the copy is under 15 s old, none for read-only users. No timer.
 - A re-fetch button shows it is working, then says what happened (`RefreshButton`).
 - Shareable state goes in the URL: `?tab=` (Addresses, Settings, Wi-Fi), `?range=`, `?kind=`.
 - Deep links: `/page?tab=<tab>&focus=<id>`. Mark the target with `focusAttr` (or `focusId`); `web/src/focus.ts` scrolls to it and flashes it once. `attentionPath()` in `web/src/attentionTarget.ts` maps each attention key to its spot. A new attention source must add a case there.
