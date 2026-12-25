@@ -897,19 +897,40 @@
     gap: 2px;
     flex-shrink: 0;
   }
-  .topbar .icon-btn {
-    width: 30px;
-    height: 30px;
+  /* Every top bar control is 44 px to the touch; the narrowest phones give up width only. */
+  .topbar .icon-btn,
+  .topbar .ui-btn-icon,
+  .topbar .account-btn,
+  .topbar .ui-mode button {
+    justify-content: center;
+    width: var(--topbar-hit, 44px);
+    min-width: 0;
+    height: 44px;
+    padding: 0;
   }
-  .topbar .avatar {
-    width: 28px;
-    height: 28px;
+  .topbar .icon-btn,
+  .topbar .ui-btn-icon,
+  .topbar .account-btn {
+    border-color: transparent;
+    background: none;
   }
-  .ui-mode button {
-    padding: 5px 7px;
+  .topbar .account-btn .ui-chev {
+    display: none;
+  }
+  .topbar .ui-mode {
+    padding: 0;
+  }
+  .topbar .badge {
+    top: 4px;
+    right: 4px;
   }
   .ui-mode .ui-mode-label {
     display: none;
+  }
+}
+@media (max-width: 374px) {
+  .topbar {
+    --topbar-hit: 34px;
   }
 }
 

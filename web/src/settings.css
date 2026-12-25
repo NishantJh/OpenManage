@@ -69,7 +69,7 @@
   margin: 3px 0;
   font-family: var(--font-head);
   font-size: var(--fs-h3);
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-bold);
 }
 .settings-content-head p {
   margin: 4px 0;
@@ -446,7 +446,7 @@
   margin: 0 0 4px;
   font-family: var(--font-head);
   font-size: var(--fs-h3);
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-bold);
   color: var(--text);
 }
 .settings-content-head p {
@@ -1164,20 +1164,6 @@
   font-weight: 700;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
-}
-.settings-focus-table {
-  width: 100%;
-}
-.settings-focus-table th {
-  text-align: left;
-  font-size: var(--fs-label);
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.settings-focus-table td {
-  padding: var(--space-3) 0;
-  border-top: 1px solid var(--line-soft);
 }
 .ddns-focus-grid {
   align-items: start;

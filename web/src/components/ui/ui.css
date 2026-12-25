@@ -164,6 +164,12 @@
   background: var(--surface);
   color: var(--text-2);
 }
+@media (min-width: 761px) {
+  .ui-btn-icon.ui-btn-sm {
+    width: 32px;
+    height: 32px;
+  }
+}
 .ui-btn-icon:hover {
   background: var(--surface-2);
   color: var(--text);
@@ -225,6 +231,7 @@
 }
 /* A plain tools row with a labelled field: line the button up with the control, not the label. */
 .tools:has(> .ui-field) {
+  align-items: flex-start;
   --row-label-h: calc(var(--fs-label) * 1.45 + 5px);
   --row-ctl-h: var(--ctl-h-md, 40px);
 }
@@ -233,6 +240,8 @@
 }
 .ui-field-label {
   min-width: 0;
+  font-size: var(--fs-label);
+  font-weight: 600;
   line-height: 1.45;
 }
 /* Any row, grid or flex, whose children are fields: tops line up, never stretched. */
@@ -1459,6 +1468,15 @@ details[open] > summary .ui-chev {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* A button after the sentence keeps clear of it; on a phone it goes below the text. */
+.ui-callout > div > .ui-btn:not(.ui-btn-link) {
+  margin: 0 8px;
+}
+@media (max-width: 760px) {
+  .ui-callout > div > .ui-btn:not(.ui-btn-link) {
+    margin: 8px 8px 0 0;
+  }
+}
 .ui-callout-info {
   border-color: var(--info-soft);
   background: var(--info-soft);
@@ -1814,7 +1832,7 @@ details[open] > summary .ui-chev {
   height: var(--row-h);
 }
 :root[data-density="compact"] .ui-table td {
-  padding: 8px 14px;
+  padding: 8px 16px;
 }
 .ui-table tr:last-child td {
   border-bottom: 0;
@@ -2232,8 +2250,6 @@ details[open] > summary .ui-chev {
 .device-setup-text h2 {
   margin: 0;
   color: var(--text);
-  font-size: var(--fs-h2);
-  font-weight: var(--fw-semibold);
 }
 .device-setup-text p {
   margin: var(--space-1) 0 0;
@@ -2313,6 +2329,7 @@ details[open] > summary .ui-chev {
 }
 .ui-card-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
@@ -2507,8 +2524,8 @@ details[open] > summary .ui-chev {
   padding: 0 8px;
 }
 .ui-chip {
-  height: 30px;
-  padding: 0 10px;
+  height: 32px;
+  padding: 0 12px;
 }
 .status {
   padding: 4px 9px;
@@ -2604,9 +2621,6 @@ details[open] > summary .ui-chev {
   }
   .ui-home-legend > span:last-child {
     margin-left: 0;
-  }
-  .ui-device-name h1 {
-    font-size: var(--fs-num);
   }
   .ui-device-title {
     flex-basis: calc(100% - 60px);
@@ -2898,17 +2912,11 @@ details.table-card > .ui-table-wrap {
   .ui-device-header-compact .ui-device-title {
     flex: 1 1 calc(100% - 58px);
   }
-  .ui-device-header-compact .ui-device-name h1 {
-    font-size: var(--fs-num);
-  }
   .settings-assure {
     white-space: normal;
   }
   .ui-device-title {
     flex: 1 1 calc(100% - 64px);
-  }
-  .ui-device-name h1 {
-    font-size: var(--fs-num);
   }
   .ui-device-header .ui-page-actions {
     width: 100%;
@@ -3336,8 +3344,6 @@ details.table-card > .ui-table-wrap {
 }
 .wifi-suggest h2 {
   margin: 0 0 8px;
-  font-size: var(--fs-h2);
-  letter-spacing: -0.01em;
 }
 .wifi-suggest-body {
   font-size: var(--fs-small);
@@ -3828,8 +3834,8 @@ details.table-card > .ui-table-wrap {
    block below it and takes the page gap above it. */
 .ui-subhead {
   margin: 0;
-  font: 600 var(--fs-small) var(--font);
-  color: var(--text-2);
+  font: 600 var(--fs-h4) var(--font);
+  color: var(--text);
 }
 :is(.ui-card-body, .table-card, .fp-card)
   > :is(.ui-table-wrap, .table-card, .ui-home-kpis, .ui-card, .ui-callout)
@@ -4117,8 +4123,6 @@ details.table-card > .ui-table-wrap {
 }
 .ih-h h3 {
   margin: 0;
-  font-size: var(--fs-body);
-  font-weight: 700;
 }
 .ih-h .muted {
   font-size: var(--fs-label);
@@ -4314,9 +4318,21 @@ details.table-card > .ui-table-wrap {
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
+/* A note after buttons takes its own line instead of a thin column beside them. */
+@media (max-width: 760px) {
+  .tools > small {
+    flex: 1 1 100%;
+  }
+}
+@media (max-width: 374px) {
+  .ih-ev-t {
+    grid-column: 2;
+    text-align: left;
+  }
+}
 @media (max-width: 760px) {
   .ih-kpis {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 8px;
   }
   .ih-two {

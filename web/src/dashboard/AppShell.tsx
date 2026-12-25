@@ -298,7 +298,9 @@ export default function AppShell({
       />
       <main className="main">
         <header className="topbar">
-          <span className="topbar-section">{sectionOf(page).label}</span>
+          <span className="topbar-section" title={sectionOf(page).label}>
+            {sectionOf(page).label}
+          </span>
           <button
             type="button"
             className="global-search global-search-btn"

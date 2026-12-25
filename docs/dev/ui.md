@@ -76,7 +76,7 @@ Regroup by task (Internet, Local network, Security, Health & logs): [design/task
 
 **Sizes.** Sidebar 248 px. Icon rail 68 px (`--sidebar-w` in `parts.css`). Expert can fold the sidebar to the rail, saved in `om_rail`. Every user gets the rail from 761 to 1100 px. The code value is 68 px; older text that says 64 px is wrong.
 
-**Phone (760 px and under).** Bottom bar: Home, Devices, Wi-Fi, Map, More. More opens a `BottomSheet` with the other sections. Tables become cards. Targets are 44 px (24 px or more with a mouse).
+**Phone (760 px and under).** Bottom bar: Home, Devices, Wi-Fi, Map, More. More opens a `BottomSheet` with the other sections. Tables become cards. Targets are 44 px (24 px or more with a mouse); under 375 px wide the top bar buttons are 34 px wide.
 
 **Top bar.** Search (opens the palette), `ModeSwitch` (Simple | Expert), theme toggle, bell (red when Needs you is above 0), account menu.
 
@@ -165,7 +165,7 @@ Token blocks are in `web/src/theme.css`, one for light and one for dark. Do not 
 | Motion | `--dur-1` 120 ms, `--dur-2` 200 ms, `--dur-3` 320 ms, `--dur-4` 600 ms, `--ease-out`, `--ease-spring` |
 | Z-layers | See Guards |
 
-Type: Plus Jakarta Sans (`@fontsource/plus-jakarta-sans`). Every size is a token: `--fs-display` 30 px (Home headline, big tile number), `--fs-h1` 26 px (page title), `--fs-num` 22 px (small tile number), `--fs-h2` 18 px (section and dialog title), `--fs-h3` 16 px (card title), `--fs-body` 14 px (row title, form field name), `--fs-small` 13 px (text in cards, tables, lists, buttons and fields), `--fs-label` 12 px (notes, fact names, addresses, MACs and versions in mono), `--fs-micro` 11 px (tags, badges, captions; never a sentence). Nothing is smaller than 11 px, except text inside SVG drawings. Use tabular numbers in tables and tiles.
+Type: Plus Jakarta Sans (`@fontsource/plus-jakarta-sans`). Every size is a token: `--fs-display` 30 px (Home headline, big tile number), `--fs-h1` 26 px (page title), `--fs-num` 22 px (small tile number), `--fs-h2` 18 px (dialog title), `--fs-h3` 16 px bold (card and section title), `--fs-body` 14 px (title inside a card, row title), `--fs-small` 13 px (text in cards, tables, lists, buttons and fields), `--fs-label` 12 px (form field name, notes, fact names, addresses, MACs and versions in mono), `--fs-micro` 11 px (tags, badges, captions; never a sentence). Nothing is smaller than 11 px, except text inside SVG drawings. Use tabular numbers in tables and tiles.
 
 Maker badge (`BrandBadge`): 24 px high everywhere, no size prop. Word logos such as Samsung sit in a 56 px pill.
 
