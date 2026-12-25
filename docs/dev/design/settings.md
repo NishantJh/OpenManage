@@ -166,7 +166,7 @@ Per-bridge opt-in (`igmp_snooping`), off by default. A card appears only when IP
 - Settings, Status and Tools read `devicestate` accessors, not SSH. `GET /api/devices/{id}/settings` is built on `stateConfigOf` with `read_at` and `read_source`. Zero SSH on open (`TestGetDeviceSettingsOpensNoSSH`).
 - Only preview and apply read live, and both ingest.
 - Typed records: `system / ssh access`, `system / web access`, `system / time`, `system / led`, `system / mount`, `system / device certificate` (never the key), `addresses / dns service`, `network / device`, `network / globals`, `firewall / defaults`, `firewall / ipset`, `services / upnp`, `services / upnp rule`, `services / ddns`, `services / <package>`. Never `other / uci section`.
-- Status records: `network / route`, `network / connection count`, `device / process summary`, `device / service` (one per rc.common init script: `enabled`, `running`; volatile fact, no change row). `device / log tail` is never stored.
+- Status records: `network / route`, `network / connection count` (`used`, `max`, `nat`), `network / firewall counter` (one per counting rule), `device / process summary`, `device / service` (one per rc.common init script: `enabled`, `running`; volatile fact, no change row). `device / log tail` is never stored.
 - Non-UCI facts: `system / ssh key` (never the key), `system / scheduled task` and `system / startup script` (digest and line count).
 
 ### 6.2 Catalog

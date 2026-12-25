@@ -769,7 +769,7 @@ let demoStatus: T.DeviceStatusSnapshot = {
       line: "2001:db8::/64 dev br-lan proto static metric 256",
     },
   ],
-  connections: { used: 412, max: 65536 },
+  connections: { used: 412, max: 65536, nat: true },
   counters: [
     "chain input { packets 8210 bytes 1.2m }",
     "chain forward { packets 44120 bytes 12.8m }",

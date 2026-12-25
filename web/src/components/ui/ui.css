@@ -4506,6 +4506,9 @@ details.table-card > .ui-table-wrap {
   + :where(.ui-callout, .ui-table-wrap, .ui-field, .ui-btn, .ui-disclosure, .tools) {
   margin-top: var(--space-3);
 }
+.ui-chips + :where(p, .status-pre) {
+  margin-top: var(--space-3);
+}
 .internet-backup-page,
 .device-firmware {
   display: flow-root;
