@@ -22,7 +22,7 @@ Draw your home's rooms, walls and doors, place your access points, and see an es
 
 ## Safety and limits
 
-- The range is an estimate. A signal varies by 5 to 8 dB from moment to moment. Furniture is not counted.
+- The range is an estimate. It counts signal that goes through walls, bends round doorways, and bounces off walls (up to two bounces). A signal varies by 5 to 8 dB from moment to moment. Furniture is not counted.
 - The line under the map says "Checked against N readings" or "Using typical values". After you calibrate rooms, expect the good edge to be within about 2 to 3 metres.
 - The per-access-point readout shows the real Strong, Good and Weak distances, capped at 40 m, not at the room size.
 - Reading access points is passive. Nothing is disconnected. An active scan skips any radio that has devices connected.
