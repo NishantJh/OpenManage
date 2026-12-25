@@ -39,6 +39,8 @@ var loginFailureSleep = 300 * time.Millisecond
 var webFS embed.FS
 
 type app struct {
+	// longRoute, when set, hears the time limit of every slow route (tests only).
+	longRoute    func(pattern string, timeout time.Duration)
 	db           *pgxpool.Pool
 	secureCookie bool
 	// keyErr is set at startup when the configured encryption key cannot open a sealed row.
@@ -296,6 +298,9 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	// handleLong is the only way a route may outlast apiRequestTimeout. It sets the request
 	// context deadline and the response write deadline together, so neither half can be forgotten.
 	handleLong := func(pattern string, timeout time.Duration, h func(http.ResponseWriter, *http.Request)) {
+		if a.longRoute != nil {
+			a.longRoute(pattern, timeout)
+		}
 		register(pattern, withDeadline(timeout, h))
 	}
 	handle("GET /api/healthz", a.health)

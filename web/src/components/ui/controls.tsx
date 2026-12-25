@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { ChevronDown, Eye, EyeOff, Search } from "lucide-react";
-import { Button, Chevron } from "./kit";
+import { Button, Chevron, usePending } from "./kit";
 import { chooseMenuPlacement, intersectBounds } from "./menuPosition";
 import type { MenuAlign, MenuPlacement } from "./menuPosition";
 
@@ -421,9 +421,11 @@ export function Menu({
   ariaLabel?: string;
   footer?: ReactNode;
   align?: MenuAlign;
-  items: { label: string; onSelect: () => void; danger?: boolean; disabled?: boolean }[];
+  /** Return the promise of the work: the menu button spins until it ends. */
+  items: { label: string; onSelect: () => unknown; danger?: boolean; disabled?: boolean }[];
 }) {
   const [open, setOpen] = useState(false);
+  const [pending, track] = usePending();
   const [placement, setPlacement] = useState<MenuPlacement>({ align, side: "bottom", shiftX: 0 });
   const wrap = useRef<HTMLSpanElement>(null),
     trigger = useRef<HTMLButtonElement>(null),
@@ -524,7 +526,8 @@ export function Menu({
         buttonRef={trigger}
         variant="secondary"
         size="sm"
-        icon={icon}
+        icon={pending ? undefined : icon}
+        busy={pending && !open}
         ariaLabel={ariaLabel}
         ariaExpanded={open}
         ariaHasPopup={items.length > 0 ? "menu" : undefined}
@@ -551,11 +554,11 @@ export function Menu({
                   type="button"
                   role="menuitem"
                   tabIndex={-1}
-                  disabled={item.disabled}
+                  disabled={item.disabled || pending}
                   className={item.danger ? "danger" : ""}
-                  onClick={() => {
+                  onClick={(e) => {
                     setOpen(false);
-                    item.onSelect();
+                    track(e, item.onSelect);
                   }}
                   onKeyDown={(e) => move(e, i)}
                 >

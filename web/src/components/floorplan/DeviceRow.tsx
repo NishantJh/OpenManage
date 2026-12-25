@@ -128,7 +128,7 @@ export default function DeviceRow({
             },
             {
               label: c.hidden ? "Show on map" : "Hide from map",
-              onSelect: () => void patchClient(c, { hidden: !c.hidden }),
+              onSelect: () => patchClient(c, { hidden: !c.hidden }),
             },
           ]}
         />

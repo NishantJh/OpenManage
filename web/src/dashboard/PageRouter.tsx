@@ -149,7 +149,7 @@ export default function PageRouter({
   onRemove: (d: Device) => void;
   attention: ReturnType<typeof useAttention>;
   onReviewChanges: (d: Device) => void;
-  onSetWifiAbsent: (d: Device, absent: boolean) => void;
+  onSetWifiAbsent: (d: Device, absent: boolean) => unknown;
   healthBusy: boolean;
   healthDetails: Record<string, HealthDetail>;
   savedSettings: MonitoringSettings | null;
