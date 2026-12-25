@@ -150,19 +150,19 @@ export default function BackupSettingsCard({
             />
           </Field>
           {enabled && (
-            <Button onClick={() => void save(true)} disabled={busy || !changed}>
+            <Button onClick={() => save(true)} disabled={busy || !changed}>
               Save settings
             </Button>
           )}
           {!enabled && changed && (
-            <Button onClick={() => void save(false)} disabled={busy}>
+            <Button onClick={() => save(false)} disabled={busy}>
               Save retention
             </Button>
           )}
           <Toggle
             label="Scheduled backups"
             checked={enabled}
-            onChange={(next) => void save(next)}
+            onChange={(next) => save(next)}
             disabled={busy}
             stateText={enabled ? "On" : "Off"}
           />

@@ -55,7 +55,7 @@ export default function AutoWpadSwap({
       of the old software is kept in case anything goes wrong.
       {error && <div>{error}</div>}
       <div className="mesh-retry-row">
-        <Button size="sm" onClick={run} disabled={busy}>
+        <Button busy={busy} size="sm" onClick={run} disabled={busy}>
           {busy ? `Updating ${Math.min(done + 1, todo.length)} of ${todo.length}…` : "Update now"}
         </Button>
       </div>

@@ -158,7 +158,7 @@ export default function IpamApOnlyTools() {
               variant="secondary"
               disabled={!ap || !subnet.trim()}
               busy={busy === "sweep"}
-              onClick={() => void run()}
+              onClick={() => run()}
             >
               Run sweep
             </Button>
@@ -237,7 +237,7 @@ export default function IpamApOnlyTools() {
               variant="secondary"
               disabled={!text.trim()}
               busy={busy === "import"}
-              onClick={() => void doImport()}
+              onClick={() => doImport()}
             >
               Import leases
             </Button>

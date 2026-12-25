@@ -2,7 +2,7 @@ import { Plus, AlertTriangle } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiFetch } from "../api";
-import { Callout, Checkbox, Field, FlowShell, Segmented, TextInput } from "./ui";
+import { Loading, Callout, Checkbox, Field, FlowShell, Segmented, TextInput } from "./ui";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 export type DeviceForm = {
   name: string;
@@ -130,7 +130,7 @@ export default function AddDeviceModal({
         </button>
         <button className="primary" disabled={saving}>
           {saving ? (
-            "Saving…"
+            <Loading label="Saving…" />
           ) : (
             <>
               <Plus size={16} /> Add device

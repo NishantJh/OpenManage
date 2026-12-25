@@ -79,12 +79,7 @@ export default function RouterSetupStep5Preview({
             name confirmation.
           </p>
           <div className="ui-inline-actions">
-            <Button
-              size="sm"
-              variant="secondary"
-              busy={backupBusy}
-              onClick={() => void onBackupNow()}
-            >
+            <Button size="sm" variant="secondary" busy={backupBusy} onClick={() => onBackupNow()}>
               Back up now
             </Button>
           </div>

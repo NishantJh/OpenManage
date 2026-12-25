@@ -65,7 +65,7 @@ export default function WifiRoaming({
             </>
           )}
         </span>
-        <Button variant="secondary" onClick={onRefresh} disabled={loading}>
+        <Button busy={loading} variant="secondary" onClick={onRefresh} disabled={loading}>
           <RefreshCw size={14} /> {loading ? "Checking…" : "Check again"}
         </Button>
       </div>

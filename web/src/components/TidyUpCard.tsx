@@ -71,15 +71,11 @@ export default function TidyUpCard({ role }: { role: Role }) {
           variant="primary"
           busy={busy === "keep"}
           disabled={busy !== ""}
-          onClick={() => void answer("keep")}
+          onClick={() => answer("keep")}
         >
           Keep it
         </Button>
-        <Button
-          busy={busy === "remove"}
-          disabled={busy !== ""}
-          onClick={() => void answer("remove")}
-        >
+        <Button busy={busy === "remove"} disabled={busy !== ""} onClick={() => answer("remove")}>
           {next.remove_label}
         </Button>
       </div>

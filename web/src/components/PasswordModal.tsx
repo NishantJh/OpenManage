@@ -135,7 +135,7 @@ export default function PasswordModal({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" type="submit" disabled={busy}>
+          <Button busy={busy} variant="primary" type="submit" disabled={busy}>
             {busy ? (
               "Saving…"
             ) : (

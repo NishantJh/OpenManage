@@ -177,12 +177,17 @@ export default function WifiScheduleDrawer({
               variant="danger"
               disabled={busy !== ""}
               icon={<Trash2 size={14} />}
-              onClick={() => void removeSchedule()}
+              onClick={() => removeSchedule()}
             >
               Remove
             </Button>
           )}
-          <Button variant="primary" disabled={busy !== ""} onClick={() => void saveAndApply()}>
+          <Button
+            busy={busy === "save"}
+            variant="primary"
+            disabled={busy !== ""}
+            onClick={() => saveAndApply()}
+          >
             {busy === "save" ? "Saving & applying…" : "Save & apply to APs"}
           </Button>
         </div>
@@ -289,10 +294,11 @@ export default function WifiScheduleDrawer({
                 resumed.
               </Callout>
               <Button
+                busy={busy === "resume"}
                 variant="secondary"
                 icon={<Play size={14} />}
                 disabled={busy !== ""}
-                onClick={() => void resumeNow()}
+                onClick={() => resumeNow()}
               >
                 {busy === "resume" ? "Resuming…" : "Resume now"}
               </Button>
@@ -315,10 +321,11 @@ export default function WifiScheduleDrawer({
                 />
               </Field>
               <Button
+                busy={busy === "pause"}
                 variant="secondary"
                 icon={<Pause size={14} />}
                 disabled={busy !== ""}
-                onClick={() => void pauseNow()}
+                onClick={() => pauseNow()}
               >
                 {busy === "pause" ? "Pausing…" : "Pause now"}
               </Button>

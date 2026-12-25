@@ -18,6 +18,7 @@ import {
   Select,
   StatusPill,
   shortTime,
+  Loading,
 } from "./ui";
 import { navigate } from "../nav";
 
@@ -292,18 +293,15 @@ export default function GuestWifiQR({
               ) : (
                 <div className="tools">
                   <Button
+                    busy={busy === g.key}
                     variant="primary"
                     icon={<QrCode size={14} />}
                     disabled={busy !== ""}
-                    onClick={() => void show(g)}
+                    onClick={() => show(g)}
                   >
                     {busy === g.key ? "Making…" : "Show QR"}
                   </Button>
-                  <Button
-                    variant="secondary"
-                    icon={<Send size={14} />}
-                    onClick={() => void openSend(g)}
-                  >
+                  <Button variant="secondary" icon={<Send size={14} />} onClick={() => openSend(g)}>
                     Send to chat
                   </Button>
                 </div>
@@ -375,7 +373,9 @@ export default function GuestWifiQR({
         >
           <form onSubmit={doSend}>
             {dests === null ? (
-              <small>Loading…</small>
+              <small>
+                <Loading />
+              </small>
             ) : dests.length === 0 ? (
               <Callout tone="info">
                 {role === "admin"
@@ -419,6 +419,7 @@ export default function GuestWifiQR({
                 {sendDone ? "Close" : "Cancel"}
               </Button>
               <Button
+                busy={sending}
                 variant="primary"
                 type="submit"
                 disabled={sending || !destID || !confirmLeaves}

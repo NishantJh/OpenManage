@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Cable, Check, RefreshCw } from "lucide-react";
+import { Cable, Check } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, NetworkSwitch } from "../types";
 import { useSharedUsage } from "../networkState";
-import { Button, Callout, Card, Field, Select, TextInput, useAutoClear } from "./ui";
+import { Loading, Button, Callout, Card, Field, Select, TextInput, useAutoClear } from "./ui";
 
 type Wiring = {
   port_count: number;
@@ -165,7 +165,7 @@ export default function DeviceWiringCard({
       )}
       {loading ? (
         <p className="muted">
-          <RefreshCw size={14} /> Reading wiring…
+          <Loading label="Reading wiring…" />
         </p>
       ) : (
         <>
@@ -258,7 +258,7 @@ export default function DeviceWiringCard({
             )}
           </div>
           <div className="tools">
-            <Button size="sm" onClick={() => void save()} disabled={busy}>
+            <Button busy={busy} size="sm" onClick={() => save()} disabled={busy}>
               {busy ? "Saving…" : "Save wiring"}
             </Button>
           </div>

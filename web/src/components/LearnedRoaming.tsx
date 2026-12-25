@@ -111,7 +111,13 @@ export default function LearnedRoaming() {
         </span>
         <span className="advisor-meta-tools">
           {updated && <small className="muted">Updated {updated}</small>}
-          <Button variant="secondary" size="sm" onClick={() => void load()} disabled={loading}>
+          <Button
+            busy={loading}
+            variant="secondary"
+            size="sm"
+            onClick={() => load()}
+            disabled={loading}
+          >
             <RefreshCw size={14} className={loading ? "spin" : ""} />{" "}
             {loading ? "Refreshing…" : "Refresh"}
           </Button>
@@ -162,9 +168,10 @@ export default function LearnedRoaming() {
                 )}
                 <div className="roaming-card-foot">
                   <Button
+                    busy={busy === s.ssid || pending?.ssid === s.ssid}
                     variant="primary"
                     size="sm"
-                    onClick={() => void previewSuggestion(s.ssid)}
+                    onClick={() => previewSuggestion(s.ssid)}
                     disabled={!!busy || !!pending}
                   >
                     {busy === s.ssid || pending?.ssid === s.ssid
@@ -208,8 +215,9 @@ export default function LearnedRoaming() {
                       />
                       <div className="tools">
                         <Button
+                          busy={busy === "apply"}
                           variant="primary"
-                          onClick={() => void applyRun()}
+                          onClick={() => applyRun()}
                           disabled={!ack || busy === "apply"}
                         >
                           {busy === "apply" ? "Applying…" : "Apply roaming profile"}

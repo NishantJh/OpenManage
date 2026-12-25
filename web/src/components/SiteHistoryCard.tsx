@@ -58,7 +58,7 @@ export default function SiteHistoryCard({
         <Toggle
           label="Keep a 14-day list of top sites per device"
           checked={enabled}
-          onChange={(next) => void save(next)}
+          onChange={(next) => save(next)}
           disabled={busy}
           stateText={enabled ? "On" : "Off"}
         />

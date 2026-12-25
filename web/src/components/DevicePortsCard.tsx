@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { startPoll } from "../useApi";
-import { Cable, Pencil, RefreshCw } from "lucide-react";
+import { Cable, Pencil } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import { fetchConnectionLinks } from "../connectionsApi";
@@ -19,7 +19,7 @@ import PortGrid from "./ports/PortGrid";
 import { buildPortInfo, portInfoFor, withIdlePorts, type PortInfoMap } from "./ports/portLinks";
 import PortNoteDialog from "./ports/PortNoteDialog";
 import type { PortEdit } from "./ports/portState";
-import { Callout, Button, Card, EmptyState, StatusPill, useAutoClear } from "./ui";
+import { Loading, Callout, Button, Card, EmptyState, StatusPill, useAutoClear } from "./ui";
 
 // The Usage port bay on the device page. The note on an Ethernet port is the same
 // device_port_labels value shown under Network -> Devices and ports and used by Usage, so an
@@ -190,7 +190,7 @@ export default function DevicePortsCard({
       {notice && <Callout tone="info">{notice}</Callout>}
       {!loaded ? (
         <p className="muted">
-          <RefreshCw size={14} /> Reading ports…
+          <Loading label="Reading ports…" />
         </p>
       ) : rows.length === 0 ? (
         <EmptyState

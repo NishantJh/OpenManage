@@ -50,7 +50,7 @@ export default function GuestVlanCheck() {
       subtitle="Check if your router and access points can keep guests apart from your home devices. Read-only: nothing is changed."
     >
       <div className="ui-stack">
-        <Button variant="secondary" busy={busy} onClick={() => void check()}>
+        <Button variant="secondary" busy={busy} onClick={() => check()}>
           Check my network
         </Button>
         {error && <Callout tone="error">{error}</Callout>}

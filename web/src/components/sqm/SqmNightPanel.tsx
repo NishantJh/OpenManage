@@ -204,7 +204,7 @@ export default function SqmNightPanel({
               icon={<Search size={14} aria-hidden="true" />}
               busy={night.busy === "run"}
               disabled={busy || !ackRun}
-              onClick={() => void night.runNow()}
+              onClick={() => night.runNow()}
             >
               Find best settings
             </Button>
@@ -233,7 +233,7 @@ export default function SqmNightPanel({
               variant="primary"
               busy={night.busy === "apply"}
               disabled={busy || !ackApply}
-              onClick={() => void night.applySuggestion(suggestion.id)}
+              onClick={() => night.applySuggestion(suggestion.id)}
             >
               Apply these limits
             </Button>
@@ -360,7 +360,7 @@ export default function SqmNightPanel({
                 (expert && (limitKbps === null || planInvalid))
               }
               onClick={() =>
-                void night.saveSettings(
+                night.saveSettings(
                   {
                     night_tune: draftOn,
                     night_hour: draftAuto ? st.settings.night_hour : Number(draftHour),

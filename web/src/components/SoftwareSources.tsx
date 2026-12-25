@@ -191,7 +191,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
     if (!f) return;
     const form = new FormData();
     form.append("file", f);
-    void run(
+    return run(
       "add",
       "upload",
       async () => {
@@ -208,7 +208,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
     );
   };
   const addLink = (url: string, place: Place = "add") =>
-    void run(
+    run(
       place,
       place === "add" ? "link" : "download:" + place,
       async () => {
@@ -260,7 +260,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
     )
       return;
     const place = review?.id === s.id ? "review" : s.id;
-    void run(
+    return run(
       place,
       "delete:" + s.id,
       async () => {
@@ -277,7 +277,7 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
     );
   };
   const check = (s: PackageSource) =>
-    void run(
+    run(
       s.id,
       "check:" + s.id,
       async () => {

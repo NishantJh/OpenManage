@@ -550,7 +550,8 @@ select.ui-select {
     min-width: min(180px, 100%);
   }
 }
-.ui-btn:disabled {
+.ui-btn:disabled,
+.ui-btn[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -559,6 +560,8 @@ select.ui-select {
   transform: none;
 }
 .ui-spinner {
+  display: inline-block;
+  flex: none;
   width: 12px;
   height: 12px;
   border: 2px solid currentColor;
@@ -570,6 +573,24 @@ select.ui-select {
   to {
     transform: rotate(360deg);
   }
+}
+/* Reduced motion slows the spinner; a frozen ring would look stuck. */
+@media (prefers-reduced-motion: reduce) {
+  .ui-spinner {
+    animation: ui-spin 6s linear infinite !important;
+  }
+}
+:root[data-motion="reduce"] .ui-spinner {
+  animation: ui-spin 6s linear infinite !important;
+}
+/* The spinner takes the icon's place, so the button keeps its width. */
+.ui-btn[aria-busy="true"] > svg {
+  display: none;
+}
+.ui-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .ui-tile {

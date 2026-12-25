@@ -29,6 +29,7 @@ import {
   FlowShell,
   firmwareCardStatus,
   shortTime,
+  Loading,
 } from "./ui";
 
 const space = (kb: number) =>
@@ -251,7 +252,7 @@ export default function DeviceFirmware({
         />
       )}
       {canRead && (
-        <Button variant="primary" onClick={() => void read()} disabled={busy || !deviceId}>
+        <Button busy={busy} variant="primary" onClick={() => read()} disabled={busy || !deviceId}>
           {busy ? (
             "Reading…"
           ) : (
@@ -319,7 +320,9 @@ export default function DeviceFirmware({
             {!enrolled.length ? (
               <p className="empty-line">Enroll a device to see its firmware.</p>
             ) : loading ? (
-              <p className="empty-line">Loading…</p>
+              <p className="empty-line">
+                <Loading />
+              </p>
             ) : !m ? null : (
               <>
                 <dl className="firmware-facts-dl">
@@ -517,7 +520,9 @@ export default function DeviceFirmware({
         </div>
       ) : loading ? (
         <div className="table-card">
-          <p className="empty-line">Loading…</p>
+          <p className="empty-line">
+            <Loading />
+          </p>
         </div>
       ) : !m ? null : (
         <>

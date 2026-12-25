@@ -28,6 +28,7 @@ import {
   rolloutStatusLabel,
   shortDate,
   useAutoClear,
+  Loading,
 } from "./ui";
 
 const requiredChecks = [
@@ -529,9 +530,10 @@ export default function FirmwareRollouts({
             </div>
             <div className="snapshot-controls">
               <Button
+                busy={busy}
                 variant="primary"
                 disabled={busy || !version || !canaryID || !enrolled.length}
-                onClick={() => void createDraft()}
+                onClick={() => createDraft()}
               >
                 {busy ? "Creating…" : "Create plan"}
               </Button>
@@ -559,7 +561,9 @@ export default function FirmwareRollouts({
             </span>
           </div>
           {loading ? (
-            <p className="empty-line">Loading update plans…</p>
+            <p className="empty-line">
+              <Loading label="Loading update plans…" />
+            </p>
           ) : rollouts.length === 0 ? (
             <p className="empty-line">No update plans yet.</p>
           ) : (
@@ -638,7 +642,7 @@ export default function FirmwareRollouts({
                     <Button
                       variant="primary"
                       disabled={busy}
-                      onClick={() => void action("/preview", undefined, "Plan checked.")}
+                      onClick={() => action("/preview", undefined, "Plan checked.")}
                     >
                       Check plan
                     </Button>
@@ -648,11 +652,7 @@ export default function FirmwareRollouts({
                       variant="danger"
                       disabled={busy}
                       onClick={() =>
-                        void action(
-                          "/start",
-                          undefined,
-                          "Plan started. Get the first device ready.",
-                        )
+                        action("/start", undefined, "Plan started. Get the first device ready.")
                       }
                     >
                       Start plan
@@ -662,7 +662,7 @@ export default function FirmwareRollouts({
                     <Button
                       variant="primary"
                       disabled={busy}
-                      onClick={() => void action("/advance", undefined, "Next group is ready.")}
+                      onClick={() => action("/advance", undefined, "Next group is ready.")}
                     >
                       Continue with next group
                     </Button>
@@ -671,7 +671,7 @@ export default function FirmwareRollouts({
                     <Button
                       variant="secondary"
                       disabled={busy}
-                      onClick={() => void action("/pause", { reason: pauseReason })}
+                      onClick={() => action("/pause", { reason: pauseReason })}
                     >
                       Pause plan
                     </Button>
@@ -680,7 +680,7 @@ export default function FirmwareRollouts({
                     <Button
                       variant="primary"
                       disabled={busy}
-                      onClick={() => void action("/resume", undefined, "Plan resumed.")}
+                      onClick={() => action("/resume", undefined, "Plan resumed.")}
                     >
                       Resume plan
                     </Button>
@@ -690,7 +690,7 @@ export default function FirmwareRollouts({
                       variant="secondary"
                       disabled={busy}
                       onClick={() =>
-                        void action("/cancel", undefined, "Plan cancelled. No device was changed.")
+                        action("/cancel", undefined, "Plan cancelled. No device was changed.")
                       }
                     >
                       Cancel plan
@@ -880,7 +880,7 @@ export default function FirmwareRollouts({
                         <Button
                           variant="primary"
                           disabled={busy || !qualificationDraft.evidence_reference.trim()}
-                          onClick={() => void recordQualification()}
+                          onClick={() => recordQualification()}
                         >
                           Save test record
                         </Button>
@@ -961,7 +961,7 @@ export default function FirmwareRollouts({
                           <Button
                             variant="secondary"
                             disabled={busy}
-                            onClick={() => void prepareDevice(member.device_id)}
+                            onClick={() => prepareDevice(member.device_id)}
                           >
                             Get {member.device_name} ready
                           </Button>

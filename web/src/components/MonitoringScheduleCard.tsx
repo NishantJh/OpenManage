@@ -73,14 +73,14 @@ export default function MonitoringScheduleCard({
             options={intervals.map(([v, l]) => ({ value: String(v), label: l }))}
           />
           {interval !== settings.interval_seconds && (
-            <Button onClick={() => void save(enabled)} disabled={busy}>
+            <Button onClick={() => save(enabled)} disabled={busy}>
               Save interval
             </Button>
           )}
           <Toggle
             label="Automatic checks"
             checked={enabled}
-            onChange={(next) => void save(next)}
+            onChange={(next) => save(next)}
             disabled={busy}
             stateText={enabled ? "On" : "Off"}
           />

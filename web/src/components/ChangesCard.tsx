@@ -105,7 +105,7 @@ export default function ChangesCard({
       {error && (
         <Callout tone="warn" title={error}>
           <div className="ui-inline-actions">
-            <Button size="sm" onClick={() => void load()}>
+            <Button size="sm" onClick={() => load()}>
               Retry
             </Button>
           </div>
@@ -146,7 +146,7 @@ export default function ChangesCard({
                     size="sm"
                     variant="primary"
                     busy={busyId === c.device_id}
-                    onClick={() => void keep(c.device_id)}
+                    onClick={() => keep(c.device_id)}
                   >
                     Keep it
                   </Button>

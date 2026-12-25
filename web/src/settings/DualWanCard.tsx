@@ -181,7 +181,7 @@ export default function DualWanCard({
           icon={<RefreshCw size={14} />}
           busy={checking}
           disabled={checking || busy}
-          onClick={() => void checkNow()}
+          onClick={() => checkNow()}
         >
           Check now
         </Button>

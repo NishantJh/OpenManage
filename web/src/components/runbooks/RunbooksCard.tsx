@@ -45,7 +45,7 @@ export default function RunbooksCard() {
               variant="secondary"
               size="sm"
               icon={<RefreshCw size={14} />}
-              onClick={() => void load()}
+              onClick={() => load()}
             >
               Retry
             </Button>
@@ -79,10 +79,11 @@ export default function RunbooksCard() {
           {flow.phase === "error" && <Callout tone="error">{flow.message}</Callout>}
           <div className="tools">
             <Button
+              busy={flow.phase === "starting"}
               variant="primary"
               icon={<Play size={14} />}
               disabled={flow.phase === "starting" || (needsDevice && !deviceID)}
-              onClick={() => void start(symptom, needsDevice ? deviceID : undefined)}
+              onClick={() => start(symptom, needsDevice ? deviceID : undefined)}
             >
               {flow.phase === "starting"
                 ? "Starting…"

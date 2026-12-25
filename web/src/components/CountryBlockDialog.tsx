@@ -170,7 +170,7 @@ export default function CountryBlockDialog({
             variant={block ? "danger" : "primary"}
             busy={busy}
             disabled={!canApply}
-            onClick={() => void apply()}
+            onClick={() => apply()}
             icon={
               busy ? undefined : block ? (
                 <ShieldBan size={15} aria-hidden="true" />

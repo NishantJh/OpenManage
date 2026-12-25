@@ -14,6 +14,7 @@ import {
   StatusPill,
   TextInput,
   RefreshButton,
+  Loading,
 } from "../ui";
 import AutoWpadSwap from "./AutoWpadSwap";
 import MeshWpadCard from "./MeshWpadCard";
@@ -200,9 +201,11 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
       {error && <Callout tone="error">{error}</Callout>}
       {!view ? (
         <p className="muted">
-          {loading
-            ? "Checking access points for mesh readiness…"
-            : "Use Refresh to check readiness."}
+          {loading ? (
+            <Loading label="Checking access points for mesh readiness…" />
+          ) : (
+            "Use Refresh to check readiness."
+          )}
         </p>
       ) : (
         <div className="ui-stack">
@@ -351,7 +354,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
                       icon={<Radar size={14} className={scanning ? "spin" : ""} />}
                       busy={scanning}
                       disabled={scanning || busy || selectedIDs.length < 2}
-                      onClick={() => void checkSignal()}
+                      onClick={() => checkSignal()}
                     >
                       Check signal
                     </Button>
@@ -397,7 +400,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
                   variant="primary"
                   busy={busyAction === "apply"}
                   disabled={!check.ok || busy || loading}
-                  onClick={() => void applyMesh()}
+                  onClick={() => applyMesh()}
                 >
                   {busyAction === "apply" ? "Applying SAE mesh…" : "Link access points"}
                 </Button>
@@ -416,7 +419,7 @@ export default function LinkByWifiCard({ role, simple = false }: { role: Role; s
                 <Button
                   busy={busyAction === "undo"}
                   disabled={busy || loading || !cableConnected || !ackDisconnect}
-                  onClick={() => void undoMesh()}
+                  onClick={() => undoMesh()}
                 >
                   {busyAction === "undo" ? "Undoing Wi-Fi link…" : "Undo Wi-Fi link"}
                 </Button>

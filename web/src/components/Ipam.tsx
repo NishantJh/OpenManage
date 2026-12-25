@@ -23,6 +23,7 @@ import {
   timeAgo,
   shortTime,
   useConfirm,
+  Loading,
 } from "./ui";
 import StateFreshness from "./StateFreshness";
 import UserFactLine from "./UserFactLine";
@@ -478,10 +479,7 @@ export default function Ipam({
       </div>
       {noteError && <Callout tone="error">{noteError}</Callout>}
       <div>
-        <Button
-          onClick={() => void saveNote()}
-          disabled={noteBusy || (noteEdit.isNew && !noteEdit.ip)}
-        >
+        <Button onClick={() => saveNote()} disabled={noteBusy || (noteEdit.isNew && !noteEdit.ip)}>
           Save note
         </Button>{" "}
         <Button variant="secondary" onClick={() => setNoteEdit(null)} disabled={noteBusy}>
@@ -643,7 +641,7 @@ export default function Ipam({
                       ? "No subnets seen on your access points yet."
                       : "No networks found yet. Read a device with its DHCP snapshot."
                   }
-                  action={<Button onClick={() => void load()}>Check again</Button>}
+                  action={<Button onClick={() => load()}>Check again</Button>}
                 />
               )}
             </div>
@@ -734,11 +732,13 @@ export default function Ipam({
             rowKey={(a) => a.ip}
             rows={filtered}
             empty={
-              loading
-                ? "Loading…"
-                : view?.addresses.length
-                  ? "No addresses match the filter."
-                  : "No addresses known yet."
+              loading ? (
+                <Loading />
+              ) : view?.addresses.length ? (
+                "No addresses match the filter."
+              ) : (
+                "No addresses known yet."
+              )
             }
             columns={[
               {
@@ -856,10 +856,11 @@ export default function Ipam({
                         <div className="tools">
                           {canWake && isOfflineWakeable(a) && (
                             <Button
+                              busy={wakeBusyIP === a.ip}
                               size="sm"
                               variant="secondary"
                               disabled={wakeBusyIP !== ""}
-                              onClick={() => void wakeDevice(a)}
+                              onClick={() => wakeDevice(a)}
                             >
                               {wakeBusyIP === a.ip ? "Waking…" : "Wake"}
                             </Button>
@@ -1170,7 +1171,7 @@ export default function Ipam({
               </Field>
               <Button
                 variant="secondary"
-                onClick={() => void suggest()}
+                onClick={() => suggest()}
                 disabled={freeBusy || subnetCIDRs.length === 0}
               >
                 Suggest
@@ -1253,7 +1254,7 @@ export default function Ipam({
                     render: (s) => {
                       const a = view?.addresses.find((x) => x.ip === s.ip);
                       return a ? (
-                        <Button variant="secondary" onClick={() => void setRole(a, s.role)}>
+                        <Button variant="secondary" onClick={() => setRole(a, s.role)}>
                           Use {s.role}
                         </Button>
                       ) : null;
@@ -1330,11 +1331,12 @@ export default function Ipam({
             {wolInstall.error && <Callout tone="error">{wolInstall.error}</Callout>}
             <div className="tools">
               <Button
+                busy={wolInstall.busy}
                 variant="primary"
                 disabled={
                   wolInstall.busy || wolInstall.confirmName.trim() !== wolInstall.routerName
                 }
-                onClick={() => void confirmInstallWol()}
+                onClick={() => confirmInstallWol()}
               >
                 {wolInstall.busy ? "Installing…" : "Install etherwake"}
               </Button>

@@ -95,7 +95,7 @@ function RootPasswordPrompt({ deviceId }: { deviceId: string }) {
       <Callout tone="warn" title={ACCESS_WORDS.damagedTitle}>
         <p>{ACCESS_WORDS.damagedText} OpenManage shows it once and never stores it.</p>
         {err && <p>{err}</p>}
-        <Button variant="primary" busy={busy} onClick={() => void setIt()}>
+        <Button variant="primary" busy={busy} onClick={() => setIt()}>
           Make a new password
         </Button>
       </Callout>
@@ -110,7 +110,7 @@ function RootPasswordPrompt({ deviceId }: { deviceId: string }) {
           using its key.
         </p>
         {err && <p>{err}</p>}
-        <Button variant="primary" busy={busy} onClick={() => void setIt()}>
+        <Button variant="primary" busy={busy} onClick={() => setIt()}>
           Set a password for me
         </Button>
       </Callout>

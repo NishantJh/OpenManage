@@ -50,6 +50,18 @@ No raw `select`, `input`, `textarea`, checkbox or `details` menu in pages. If th
 5. **Accessibility.** No click handlers on `div` or `span`. 4.5:1 text, 3:1 large text and interactive borders. Visible `:focus-visible` on every interactive element. Modals trap and restore focus. Icon-only buttons have `aria-label`.
 6. **Workflow.** Outline the component tree, state and edge cases before coding a new view. Before a PR: `cd web && npx tsc -b && npm run build`. Grep for `console.log` and `TODO` in touched lines. If there is no test runner for the change, say so in the PR body and list the manual checks.
 
+## Waits
+
+Every check, refresh, read, scan, test, save, apply, install and page or tab load shows that it is working, and ends in a result, an error or a timeout.
+
+- **Button:** return the promise from `onClick` (`onClick={() => save()}`, never `() => void save()`). `Button` then spins, blocks a second click and announces the wait by itself. Spinner and lock appear after 150 ms, so fast work does not flicker. Pass `busy` when the work outlives the click (a job, a form submit, shared state), and change the label to plain words with an ellipsis (`Checking…`). `Toggle` and `RefreshButton` do the same.
+- **Anything else:** `<Loading label="Reading ports…" />`, or `Skeleton` for a data view.
+- Long jobs name the step or progress when it is known.
+- The spinner takes the icon's place and a button never shrinks while busy. Under reduced motion it turns slowly instead of stopping.
+- `apiFetch` gives up after 2 minutes (reads) or 10 minutes (changes); uploads have no limit.
+- `web/src/waits.test.ts` fails on wait words without `Loading` or `busy`, and on a `Button` that drops its promise.
+- Try it with the demo: `?slow=3000` delays every answer.
+
 ## Element checklist
 
 Every element (button, link, field, toggle, tab, chip, card, table, pill, menu, dialog, chart, tile, message) must pass all of these before merge. The PR body carries the list with each item ticked or excepted.

@@ -13,6 +13,7 @@ import {
   shortTime,
   timeAgo,
   useMediaQuery,
+  Loading,
 } from "./ui";
 import {
   type InternetHealth,
@@ -130,7 +131,11 @@ export default function InternetHealthCard({
       action={<Segmented label="Time range" value={range} onChange={setRange} options={RANGES} />}
     >
       {error && <Callout tone="error">{error}</Callout>}
-      {loading && !data && <div className="muted">Loading…</div>}
+      {loading && !data && (
+        <div className="muted">
+          <Loading />
+        </div>
+      )}
       {data && !data.device && (
         <div className="muted">
           {hasAccessPoints ? (

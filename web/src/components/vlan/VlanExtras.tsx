@@ -13,6 +13,7 @@ import {
   SecretOnceCard,
   Skeleton,
   TextInput,
+  Loading,
 } from "../ui";
 import ConfigDiff from "../ConfigDiff";
 
@@ -179,7 +180,7 @@ function RunActions({
               icon={<Play size={15} />}
               disabled={!ack}
               busy={flow.busy}
-              onClick={() => void flow.apply(body)}
+              onClick={() => flow.apply(body)}
             >
               Apply with 60 s rollback
             </Button>
@@ -190,7 +191,9 @@ function RunActions({
         </>
       )}
       {working && (
-        <Callout tone="info">{run.status === "applying" ? "Applying…" : "Undoing…"}</Callout>
+        <Callout tone="info">
+          {run.status === "applying" ? <Loading label="Applying…" /> : <Loading label="Undoing…" />}
+        </Callout>
       )}
       {run.status === "applied" && (
         <div className="ui-controls-row">
@@ -204,7 +207,7 @@ function RunActions({
             icon={<Undo2 size={15} />}
             disabled={!confirmUndo}
             busy={flow.busy}
-            onClick={() => void flow.undo(body)}
+            onClick={() => flow.undo(body)}
           >
             Undo
           </Button>
@@ -301,7 +304,7 @@ function MDNSCard({ unlocked, routerRuns }: { unlocked: boolean; routerRuns: Rou
                 disabled={!source}
                 busy={flow.busy}
                 onClick={() =>
-                  void flow.preview("/api/network/vlan2/mdns/preview", {
+                  flow.preview("/api/network/vlan2/mdns/preview", {
                     router_run_id: Number(source),
                   })
                 }
@@ -321,7 +324,7 @@ function MDNSCard({ unlocked, routerRuns }: { unlocked: boolean; routerRuns: Rou
                     variant="secondary"
                     disabled={!installName.trim()}
                     busy={installing}
-                    onClick={() => void installAvahi()}
+                    onClick={() => installAvahi()}
                   >
                     Install avahi
                   </Button>
@@ -398,7 +401,7 @@ function APGuestCard({ unlocked, apDevices }: { unlocked: boolean; apDevices: De
                 disabled={!ap || !ssid.trim() || !reconnect}
                 busy={flow.busy}
                 onClick={() =>
-                  void flow.preview("/api/network/vlan2/ap-guest/preview", {
+                  flow.preview("/api/network/vlan2/ap-guest/preview", {
                     ap_device_id: ap,
                     name: name.trim(),
                     ssid: ssid.trim(),

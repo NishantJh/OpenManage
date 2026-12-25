@@ -138,7 +138,7 @@ export default function DevicesPanel({
                 size="sm"
                 ariaLabel="Clear tracked devices"
                 title="Clear device data"
-                onClick={() => void clearClients()}
+                onClick={() => clearClients()}
               >
                 <Trash2 size={14} /> Clear tracked devices
               </Button>

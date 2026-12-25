@@ -160,7 +160,7 @@ export default function CountryBlockPanel() {
             size="sm"
             icon={<RefreshCw size={14} aria-hidden="true" />}
             busy={busyReapply}
-            onClick={() => void reapply()}
+            onClick={() => reapply()}
           >
             {busyReapply ? "Re-applying…" : "Re-apply to router"}
           </Button>
@@ -174,7 +174,7 @@ export default function CountryBlockPanel() {
           <Callout tone="error" title="Could not read the country block list">
             <p>{error}</p>
             <div className="ui-inline-actions">
-              <Button size="sm" onClick={() => void refresh()}>
+              <Button size="sm" onClick={() => refresh()}>
                 Try again
               </Button>
             </div>

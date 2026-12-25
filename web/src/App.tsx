@@ -3,7 +3,7 @@ import { Router } from "lucide-react";
 import { apiFetch, onUnauthorized } from "./api";
 import { AppBoundary } from "./components/AppBoundary";
 import Dashboard from "./components/Dashboard";
-import { ToastProvider } from "./components/ui";
+import { ToastProvider, Loading } from "./components/ui";
 import { NetworkStateProvider } from "./networkState";
 import Login from "./components/Login";
 import Setup from "./components/Setup";
@@ -81,7 +81,9 @@ function AppRoot() {
             <Router size={21} />
           </div>
           <h1>OpenManage</h1>
-          <p>Checking your session…</p>
+          <p>
+            <Loading label="Checking your session…" />
+          </p>
         </div>
       </div>
     );

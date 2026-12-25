@@ -204,7 +204,7 @@ export default function IGMPSnoopingCard({ deviceId }: { deviceId: string }) {
       )}
 
       <div className="ui-controls-row">
-        <Button variant="secondary" disabled={busy} onClick={() => void onPreview()}>
+        <Button variant="secondary" disabled={busy} onClick={() => onPreview()}>
           Preview bridge change
         </Button>
         {selectedBridge.igmp_snooping && (
@@ -212,7 +212,7 @@ export default function IGMPSnoopingCard({ deviceId }: { deviceId: string }) {
             variant="secondary"
             icon={<Undo2 size={15} />}
             disabled={busy || !!status.busy_reason}
-            onClick={() => void onApply(true)}
+            onClick={() => onApply(true)}
           >
             Turn off &amp; undo
           </Button>
@@ -228,7 +228,7 @@ export default function IGMPSnoopingCard({ deviceId }: { deviceId: string }) {
             icon={<ShieldCheck size={15} />}
             disabled={busy || !!status.busy_reason}
             busy={busy}
-            onClick={() => void onApply(false)}
+            onClick={() => onApply(false)}
           >
             Apply with 60 s rollback
           </Button>

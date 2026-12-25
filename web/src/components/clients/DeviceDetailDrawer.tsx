@@ -320,7 +320,7 @@ export default function DeviceDetailDrawer({
               <Callout tone="warn" icon={<AlertTriangle size={15} />}>
                 <span>{state.message}</span>
                 <div className="ui-inline-actions">
-                  <Button size="sm" onClick={() => void reload()}>
+                  <Button size="sm" onClick={() => reload()}>
                     Retry
                   </Button>
                 </div>

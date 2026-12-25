@@ -136,7 +136,12 @@ export default function WpadAtAdd({ device }: { device: Device }) {
           </div>
         )}
         <div className="mesh-retry-row">
-          <Button size="sm" onClick={() => void install()} disabled={state === "busy"}>
+          <Button
+            busy={state === "busy"}
+            size="sm"
+            onClick={() => install()}
+            disabled={state === "busy"}
+          >
             {state === "busy" ? "Installing…" : error ? "Try again" : "Install now"}
           </Button>
         </div>

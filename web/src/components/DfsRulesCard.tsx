@@ -140,7 +140,7 @@ export function DfsRulesCard({
               ? `${deviceName}: DFS channels are off for ${country} because this device has no radar rules for it. OpenManage can add them from the published rule.`
               : `${deviceName}, ${country}: no radar region in the device's regulatory database. A reviewed rule exists, so OpenManage can set it.`}
           </small>
-          <Button variant="primary" size="sm" busy={busy} onClick={() => void load()}>
+          <Button variant="primary" size="sm" busy={busy} onClick={() => load()}>
             Turn on radar rules…
           </Button>
         </>
@@ -172,7 +172,7 @@ export function DfsRulesCard({
               size="sm"
               busy={busy}
               disabled={typed !== deviceName}
-              onClick={() => void act("apply")}
+              onClick={() => act("apply")}
             >
               Turn on radar rules
             </Button>
@@ -183,7 +183,7 @@ export function DfsRulesCard({
               size="sm"
               busy={busy}
               disabled={typed !== deviceName}
-              onClick={() => void act("undo")}
+              onClick={() => act("undo")}
             >
               Undo: restore the original
             </Button>

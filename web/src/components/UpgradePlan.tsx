@@ -9,7 +9,17 @@ import type {
   FirmwareSettings,
   Role,
 } from "../types";
-import { Button, Callout, Card, Chevron, Disclosure, Field, Select, TextInput } from "./ui";
+import {
+  Button,
+  Callout,
+  Card,
+  Chevron,
+  Disclosure,
+  Field,
+  Select,
+  TextInput,
+  Loading,
+} from "./ui";
 import { releaseChoices, releaseWarning } from "./releaseChoices";
 
 function Names({
@@ -205,7 +215,7 @@ export default function UpgradePlan({
       >
         <TextInput value={url} onChange={setUrl} ariaLabel="Build server address" />
       </Field>
-      <Button variant="secondary" onClick={() => void saveURL()} disabled={busy}>
+      <Button variant="secondary" onClick={() => saveURL()} disabled={busy}>
         Save address
       </Button>
     </div>
@@ -242,7 +252,7 @@ export default function UpgradePlan({
               </p>
               {role === "admin" ? (
                 <div className="snapshot-controls">
-                  <Button variant="primary" onClick={() => void turnOn()} disabled={busy}>
+                  <Button busy={busy} variant="primary" onClick={() => turnOn()} disabled={busy}>
                     {busy ? "Turning on…" : "Turn on the build server"}
                   </Button>
                 </div>
@@ -278,7 +288,11 @@ export default function UpgradePlan({
                 Choose a release above to see what the update keeps, renames or leaves out.
               </p>
             )}
-            {busy && !plan && <p className="empty-line">Asking the build server…</p>}
+            {busy && !plan && (
+              <p className="empty-line">
+                <Loading label="Asking the build server…" />
+              </p>
+            )}
             {plan && (
               <>
                 <div className="firmware-facts table-card">
@@ -374,7 +388,7 @@ export default function UpgradePlan({
             <div className="ui-stack">
               {!simple && addressForm}
               <p>Turning it off stops release lists and new images. Nothing on a device changes.</p>
-              <Button variant="secondary" onClick={() => void turnOff()} disabled={busy}>
+              <Button variant="secondary" onClick={() => turnOff()} disabled={busy}>
                 Turn off the build server
               </Button>
             </div>

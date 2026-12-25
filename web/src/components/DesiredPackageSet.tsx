@@ -9,6 +9,7 @@ import {
   actorLabel,
   shortTime,
   useConfirm,
+  Loading,
 } from "./ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiJSON } from "../api";
@@ -246,7 +247,9 @@ export default function DesiredPackageSet({
             ". Changes affect future firmware plans, not the running device."
           }
         >
-          <p className="empty-line">Loading desired package set…</p>
+          <p className="empty-line">
+            <Loading label="Loading desired package set…" />
+          </p>
         </Card>
       ) : (
         <>
@@ -378,7 +381,12 @@ export default function DesiredPackageSet({
               {admin && (
                 <div className="modal-actions desired-actions">
                   <span>{dirty ? "Unsaved changes" : "No unsaved changes"}</span>
-                  <Button variant="primary" disabled={saving || !dirty} onClick={() => void save()}>
+                  <Button
+                    busy={saving}
+                    variant="primary"
+                    disabled={saving || !dirty}
+                    onClick={() => save()}
+                  >
                     {saving ? "Saving…" : "Save new revision"}
                   </Button>
                 </div>
@@ -449,10 +457,11 @@ export default function DesiredPackageSet({
                           label: "",
                           render: (r: NonNullable<typeof data>["revisions"][number]) => (
                             <Button
+                              busy={restoring === r.revision}
                               size="sm"
                               variant="secondary"
                               disabled={restoring !== null || r.revision === data.current_revision}
-                              onClick={() => void restore(r)}
+                              onClick={() => restore(r)}
                             >
                               {restoring === r.revision ? "Restoring…" : "Restore"}
                             </Button>

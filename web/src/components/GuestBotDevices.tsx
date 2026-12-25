@@ -99,7 +99,7 @@ export default function GuestBotDevices() {
             <Toggle
               key={r.device_id}
               checked={r.allow_create}
-              onChange={(v) => void toggle(r, v)}
+              onChange={(v) => toggle(r, v)}
               label={`${r.device_name} (${r.role.replace("_", " ")})`}
               stateText={r.allow_create ? "Bot may create" : "Off"}
             />
@@ -113,11 +113,7 @@ export default function GuestBotDevices() {
                 <span>
                   {n.ssid} on {n.device_name} · {leftText(n.expires_at)}
                 </span>
-                <Button
-                  variant="danger"
-                  disabled={busyId === n.id}
-                  onClick={() => void removeNet(n)}
-                >
+                <Button variant="danger" disabled={busyId === n.id} onClick={() => removeNet(n)}>
                   Remove now
                 </Button>
               </div>

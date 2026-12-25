@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, RefreshCw, ShieldBan } from "lucide-react";
 import type { Device, DeviceSettings } from "../../types";
 import { apiJSON } from "../../api";
-import { Button, Callout, Card, DataTable, EmptyState, StatusPill } from "../ui";
+import { Button, Callout, Card, DataTable, EmptyState, StatusPill, Loading } from "../ui";
 
 type BlockedRow = {
   id: string;
@@ -124,12 +124,16 @@ export default function BlockedClientsTab({
       {error && (
         <Callout tone="error" icon={<AlertTriangle size={15} />}>
           <span>{error}</span>
-          <Button variant="secondary" size="sm" onClick={() => void load()}>
+          <Button variant="secondary" size="sm" onClick={() => load()}>
             <RefreshCw size={15} /> Retry
           </Button>
         </Callout>
       )}
-      {loading && !error && <p className="muted">Reading firewall rules…</p>}
+      {loading && !error && (
+        <p className="muted">
+          <Loading label="Reading firewall rules…" />
+        </p>
+      )}
       {!loading && !error && rows.length === 0 && (
         <EmptyState
           tone="teal"

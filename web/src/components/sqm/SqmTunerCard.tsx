@@ -86,7 +86,7 @@ export default function SqmTunerCard({
         <Callout tone="error" title="Could not load tuner settings">
           <p>{tuner.error}</p>
           <div className="ui-inline-actions">
-            <Button size="sm" variant="secondary" onClick={() => void tuner.load()}>
+            <Button size="sm" variant="secondary" onClick={() => tuner.load()}>
               Try again
             </Button>
           </div>
@@ -165,7 +165,7 @@ export default function SqmTunerCard({
               icon={<RefreshCw size={14} aria-hidden="true" />}
               busy={tuner.busyKind === "run"}
               disabled={tuner.busyKind !== ""}
-              onClick={() => void tuner.runCheckNow()}
+              onClick={() => tuner.runCheckNow()}
             >
               Check now
             </Button>
@@ -199,7 +199,7 @@ export default function SqmTunerCard({
                     icon={<RefreshCw size={14} aria-hidden="true" />}
                     busy={tuner.busyKind === "run"}
                     disabled={tuner.busyKind !== ""}
-                    onClick={() => void tuner.runCheckNow()}
+                    onClick={() => tuner.runCheckNow()}
                   >
                     Check now
                   </Button>

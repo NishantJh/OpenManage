@@ -18,6 +18,7 @@ import {
   StatusPill,
   timeAgo,
   useMediaQuery,
+  Loading,
 } from "../ui";
 import { useLinkEvents } from "./useLinkEvents";
 
@@ -181,7 +182,11 @@ export default function LinkDetailDrawer({
             </Button>
           </Callout>
         )}
-        {loading && !error && <p className="muted">Reading recent link changes…</p>}
+        {loading && !error && (
+          <p className="muted">
+            <Loading label="Reading recent link changes…" />
+          </p>
+        )}
         {!loading && !error && matched.length === 0 && (
           <p className="muted">No link changes recorded for this connection yet.</p>
         )}

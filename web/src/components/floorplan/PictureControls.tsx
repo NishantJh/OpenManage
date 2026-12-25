@@ -106,7 +106,7 @@ export default function PictureControls({
             ariaLabel="Remove plan image"
             title="Remove the picture only; rooms and access points stay"
             disabled={imgBusy}
-            onClick={() => void removeImage()}
+            onClick={() => removeImage()}
           >
             <Trash2 size={14} /> Remove image
           </Button>

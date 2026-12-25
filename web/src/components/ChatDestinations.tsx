@@ -26,6 +26,7 @@ import {
   Select,
   TextInput,
   useConfirm,
+  Loading,
 } from "./ui";
 
 type Kind = "telegram" | "discord" | "ntfy" | "gotify";
@@ -266,7 +267,9 @@ function BotChats({ dest, onChanged }: { dest: ChatDestination; onChanged: () =>
       </div>
       {error && <Callout tone="error">{error}</Callout>}
       {loading ? (
-        <small>Loading…</small>
+        <small>
+          <Loading />
+        </small>
       ) : items.length === 0 ? (
         <Callout tone="info">
           No chats are allowed yet. Add the private chat or small family group that may ask for a
@@ -292,7 +295,7 @@ function BotChats({ dest, onChanged }: { dest: ChatDestination; onChanged: () =>
                   size="sm"
                   variant="secondary"
                   disabled={busy === r.id}
-                  onClick={() => void remove(r)}
+                  onClick={() => remove(r)}
                   ariaLabel={"Remove " + r.label}
                   icon={<Trash2 size={14} />}
                 >
@@ -339,10 +342,15 @@ function BotChats({ dest, onChanged }: { dest: ChatDestination; onChanged: () =>
           />
         </Field>
         <div className="tools">
-          <Button variant="secondary" disabled={busy === "find"} onClick={() => void find()}>
+          <Button
+            busy={busy === "find"}
+            variant="secondary"
+            disabled={busy === "find"}
+            onClick={() => find()}
+          >
             {busy === "find" ? "Looking…" : "Find chat ID"}
           </Button>
-          <Button variant="primary" type="submit" disabled={busy === "add"}>
+          <Button busy={busy === "add"} variant="primary" type="submit" disabled={busy === "add"}>
             {busy === "add" ? (
               "Saving…"
             ) : (
@@ -687,7 +695,7 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
             {bot.enabled_destinations === 1 ? " is" : "s are"} polling; {bot.allowed_chats} chat
             {bot.allowed_chats === 1 ? " is" : "s are"} allowed.
           </span>
-          <Button variant="secondary" disabled={busy === "kill"} onClick={() => void toggleKill()}>
+          <Button variant="secondary" disabled={busy === "kill"} onClick={() => toggleKill()}>
             {bot.killed ? "Resume bot commands" : "Stop all bot commands"}
           </Button>
         </Callout>
@@ -702,7 +710,9 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
           </Callout>
         ))}
       {loading ? (
-        <small>Loading...</small>
+        <small>
+          <Loading />
+        </small>
       ) : items.length === 0 ? (
         <div className="chat-empty">
           <Bell size={20} />
@@ -746,7 +756,7 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
                   <Button
                     variant="secondary"
                     disabled={busy === d.id}
-                    onClick={() => void toggleCommands(d)}
+                    onClick={() => toggleCommands(d)}
                   >
                     {d.accept_commands ? "Accepting" : "Off"}
                   </Button>
@@ -806,7 +816,7 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
             <Button
               variant="secondary"
               disabled={busy === botDest.id}
-              onClick={() => void toggleKeyText(botDest)}
+              onClick={() => toggleKeyText(botDest)}
             >
               {botDest.bot_key_text
                 ? "Stop sending keys as text"
@@ -903,9 +913,10 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
                       placeholder="-1001234567890 or @channelname"
                     />
                     <Button
+                      busy={busy === "find"}
                       variant="secondary"
                       disabled={!form.bot_token.trim() || busy === "find"}
-                      onClick={() => void findChats()}
+                      onClick={() => findChats()}
                     >
                       {busy === "find" ? "Looking…" : "Find chat ID"}
                     </Button>
@@ -981,7 +992,12 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
               <Button variant="secondary" onClick={() => setShowAdd(false)}>
                 Cancel
               </Button>
-              <Button variant="primary" type="submit" disabled={busy === "add"}>
+              <Button
+                busy={busy === "add"}
+                variant="primary"
+                type="submit"
+                disabled={busy === "add"}
+              >
                 {busy === "add" ? (
                   "Saving…"
                 ) : (

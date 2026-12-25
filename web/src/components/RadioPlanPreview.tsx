@@ -62,7 +62,7 @@ export default function RadioPlanPreview({ onOpenOptimize }: { onOpenOptimize: (
         {error && (
           <Callout tone="error">
             {error}{" "}
-            <Button size="sm" onClick={() => void load()}>
+            <Button size="sm" onClick={() => load()}>
               Try again
             </Button>
           </Callout>

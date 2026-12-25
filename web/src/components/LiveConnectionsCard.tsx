@@ -110,7 +110,7 @@ function LiveConnectionsCardInner({
         size="sm"
         icon={isLoading ? undefined : <RefreshCw size={14} aria-hidden="true" />}
         busy={isLoading}
-        onClick={() => void showNow()}
+        onClick={() => showNow()}
       >
         {isLoading ? "Reading…" : "Show now"}
       </Button>
@@ -134,7 +134,7 @@ function LiveConnectionsCardInner({
             <Button
               variant="primary"
               icon={<Activity size={16} aria-hidden="true" />}
-              onClick={() => void showNow()}
+              onClick={() => showNow()}
             >
               Show now
             </Button>
@@ -150,7 +150,7 @@ function LiveConnectionsCardInner({
         <Callout tone="error" title="Could not read live connections">
           <p>{state.message}</p>
           <div className="ui-inline-actions">
-            <Button size="sm" onClick={() => void showNow()}>
+            <Button size="sm" onClick={() => showNow()}>
               Try again
             </Button>
           </div>

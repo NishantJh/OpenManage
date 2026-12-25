@@ -78,7 +78,7 @@ export default function SettingsPackageCard({
           <div className="tools">
             <Button
               variant="primary"
-              onClick={() => void install()}
+              onClick={() => install()}
               busy={busy}
               disabled={typed !== deviceName}
             >

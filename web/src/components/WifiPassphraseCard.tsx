@@ -211,7 +211,7 @@ export default function WifiPassphraseCard({
                 size="sm"
                 variant="secondary"
                 busy={capturing}
-                onClick={() => void captureSnapshots()}
+                onClick={() => captureSnapshots()}
               >
                 Capture snapshot
               </Button>
@@ -245,7 +245,7 @@ export default function WifiPassphraseCard({
                 disabled={busy}
               />
             </Field>
-            <Button onClick={() => void doPreview()} busy={busy} disabled={!option}>
+            <Button onClick={() => doPreview()} busy={busy} disabled={!option}>
               Preview change
             </Button>
           </div>
@@ -259,7 +259,7 @@ export default function WifiPassphraseCard({
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => void navigator.clipboard?.writeText(generated)}
+                onClick={() => navigator.clipboard?.writeText(generated)}
               >
                 Copy
               </Button>
@@ -278,7 +278,7 @@ export default function WifiPassphraseCard({
               <div className="tools">
                 <Button
                   variant="primary"
-                  onClick={() => void doApply()}
+                  onClick={() => doApply()}
                   busy={busy}
                   disabled={!ack || preview.status !== "previewed"}
                 >

@@ -246,7 +246,7 @@ export default function BestPractice({ onChanged }: { onChanged?: () => void }) 
                   )}
                   <Button
                     variant="primary"
-                    onClick={() => void doPreview()}
+                    onClick={() => doPreview()}
                     disabled={busy || (x.fix.disruptive && !ack)}
                   >
                     Preview
@@ -272,7 +272,7 @@ export default function BestPractice({ onChanged }: { onChanged?: () => void }) 
                     then confirmed. A backup snapshot is taken first.
                   </small>
                   <div>
-                    <Button variant="primary" onClick={() => void doApply()} disabled={busy}>
+                    <Button variant="primary" onClick={() => doApply()} disabled={busy}>
                       Apply
                     </Button>{" "}
                     <Button
@@ -292,7 +292,7 @@ export default function BestPractice({ onChanged }: { onChanged?: () => void }) 
           )}
           <Button
             variant="secondary"
-            onClick={() => void setDismissed(x, true)}
+            onClick={() => setDismissed(x, true)}
             title="Hide this on this device only. Nothing is changed on the device."
           >
             Dismiss
@@ -335,7 +335,7 @@ export default function BestPractice({ onChanged }: { onChanged?: () => void }) 
                         onChange={setUndoAck}
                         label="I understand Wi-Fi clients may briefly reconnect, if this fix touched Wi-Fi."
                       />
-                      <Button variant="primary" onClick={() => void undoPreview(x)} disabled={busy}>
+                      <Button variant="primary" onClick={() => undoPreview(x)} disabled={busy}>
                         Preview undo
                       </Button>{" "}
                       <Button variant="secondary" onClick={() => setUndoing(null)} disabled={busy}>
@@ -359,7 +359,7 @@ export default function BestPractice({ onChanged }: { onChanged?: () => void }) 
                         connection, then confirmed. A backup snapshot is taken first.
                       </small>
                       <div>
-                        <Button variant="primary" onClick={() => void undoApply()} disabled={busy}>
+                        <Button variant="primary" onClick={() => undoApply()} disabled={busy}>
                           Undo now
                         </Button>{" "}
                         <Button
@@ -387,7 +387,7 @@ export default function BestPractice({ onChanged }: { onChanged?: () => void }) 
           {d.map((x) => (
             <Callout key={x.device_id + x.code} tone="info">
               <b>{x.device_name}</b>: {x.title}{" "}
-              <Button variant="secondary" size="sm" onClick={() => void setDismissed(x, false)}>
+              <Button variant="secondary" size="sm" onClick={() => setDismissed(x, false)}>
                 Show again
               </Button>
             </Callout>

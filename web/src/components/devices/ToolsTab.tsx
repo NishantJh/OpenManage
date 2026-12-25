@@ -113,7 +113,12 @@ export default function ToolsTab({ deviceId }: { deviceId: string }) {
             onChange={setTarget}
             placeholder={current.placeholder}
           />
-          <Button variant="primary" disabled={busy || target.trim() === ""} onClick={run}>
+          <Button
+            busy={busy}
+            variant="primary"
+            disabled={busy || target.trim() === ""}
+            onClick={run}
+          >
             {busy ? "Running…" : "Run"}
           </Button>
         </div>

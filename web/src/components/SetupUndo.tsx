@@ -180,7 +180,7 @@ export default function SetupUndo({
                 <Button
                   variant="primary"
                   disabled={needsName && typed !== deviceName}
-                  onClick={() => void start()}
+                  onClick={() => start()}
                 >
                   Undo setup
                 </Button>

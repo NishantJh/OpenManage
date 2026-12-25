@@ -301,14 +301,14 @@ export default function HomeAssistantSettings({ onChanged }: { onChanged: () => 
         </small>
       </Disclosure>
       <div className="row-actions">
-        <Button variant="secondary" type="submit" disabled={busy !== ""}>
+        <Button variant="secondary" type="submit" busy={busy === "save"} disabled={busy !== ""}>
           Save
         </Button>
         <Button
           variant="secondary"
           type="button"
           disabled={busy !== "" || !s?.host}
-          onClick={() => void sendTest()}
+          onClick={() => sendTest()}
         >
           <Send size={14} /> Send test
         </Button>

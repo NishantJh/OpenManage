@@ -78,7 +78,7 @@ export default function WireGuardToolCard({
       {!wg?.checked ? (
         <>
           <p>Check whether this device already has the tools.</p>
-          <Button variant="secondary" onClick={() => void check()} busy={busy}>
+          <Button variant="secondary" onClick={() => check()} busy={busy}>
             Check this device
           </Button>
         </>
@@ -94,7 +94,7 @@ export default function WireGuardToolCard({
           <div className="tools">
             <Button
               variant="primary"
-              onClick={() => void install()}
+              onClick={() => install()}
               busy={busy}
               disabled={typed !== deviceName}
             >

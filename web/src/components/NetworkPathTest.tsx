@@ -236,7 +236,7 @@ export default function NetworkPathTest({
             variant="primary"
             icon={<Play size={15} />}
             busy={loading && !running}
-            onClick={() => void buildPreview()}
+            onClick={() => buildPreview()}
           >
             Preview test
           </Button>
@@ -295,7 +295,7 @@ export default function NetworkPathTest({
                 icon={<Play size={15} />}
                 disabled={!ack || running}
                 busy={loading}
-                onClick={() => void start()}
+                onClick={() => start()}
               >
                 Run test
               </Button>

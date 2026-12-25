@@ -3,7 +3,7 @@ import { Antenna, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { DeviceSettings, Role, WifiClient } from "../types";
 import { clientsOnBand, deviceRadios } from "./deviceRadios";
-import { Button, Callout, Card, StatusPill } from "./ui";
+import { Button, Callout, Card, StatusPill, Loading } from "./ui";
 
 // Wi-Fi radios on the device Overview, from the stored wireless configuration (the same read the
 // Settings tab uses). No device is contacted, so an offline device still shows its last radios.
@@ -96,14 +96,18 @@ export default function DeviceRadiosCard({
           variant="ghost"
           icon={<RefreshCw size={14} />}
           disabled={loading}
-          onClick={() => void readFromDevice()}
+          onClick={() => readFromDevice()}
         >
           {error ? "Retry" : "Refresh"}
         </Button>
       }
     >
       {error && <Callout tone="warn" title={error} />}
-      {!error && loading && <p className="muted">Reading the stored radios…</p>}
+      {!error && loading && (
+        <p className="muted">
+          <Loading label="Reading the stored radios…" />
+        </p>
+      )}
       {!error && !loading && radios.length === 0 && (
         <p className="muted">No Wi-Fi radios are stored for this device.</p>
       )}

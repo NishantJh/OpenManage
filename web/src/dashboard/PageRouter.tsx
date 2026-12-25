@@ -34,7 +34,7 @@ import HealthHub from "../components/hubs/HealthHub";
 import InternetHub from "../components/hubs/InternetHub";
 import LocalNetworkHub from "../components/hubs/LocalNetworkHub";
 import SecurityHub from "../components/hubs/SecurityHub";
-import { Button, Callout, Card, CoachMark, PageHeader } from "../components/ui";
+import { Button, Callout, Card, CoachMark, PageHeader, Loading } from "../components/ui";
 
 const headings: Record<PageKey, [string, string]> = {
   home: ["Home", "What is running, and what needs you."],
@@ -240,7 +240,13 @@ export default function PageRouter({
       )}
       <SectionTabs role={role} simple={simple} />
       {topBanner}
-      <Suspense fallback={<p className="muted">Loading…</p>}>
+      <Suspense
+        fallback={
+          <p className="muted">
+            <Loading />
+          </p>
+        }
+      >
         {deviceRoute && (
           <DevicePage
             key={deviceRoute.id}
@@ -343,7 +349,11 @@ export default function PageRouter({
             onSimpleChange={onSimpleChange}
             onAddRouter={onAddRouter}
             onRefreshDevices={onRefreshDevices}
-            fallback={<p className="muted">Loading…</p>}
+            fallback={
+              <p className="muted">
+                <Loading />
+              </p>
+            }
           />
         )}
         {page === "security" && (
@@ -365,7 +375,11 @@ export default function PageRouter({
             simple={simple}
             onChanged={onChanged}
             onAddRouter={onAddRouter}
-            fallback={<p className="muted">Loading…</p>}
+            fallback={
+              <p className="muted">
+                <Loading />
+              </p>
+            }
           />
         )}
         {page === "health" && (

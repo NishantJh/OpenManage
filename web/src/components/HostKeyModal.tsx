@@ -97,7 +97,7 @@ export default function HostKeyModal({
       )}
       <div className="modal-actions">
         {status?.changed && !lostKey && (
-          <Button variant="primary" disabled={busy} onClick={() => void accept()}>
+          <Button variant="primary" disabled={busy} onClick={() => accept()}>
             Accept new key
           </Button>
         )}
@@ -112,7 +112,7 @@ export default function HostKeyModal({
           </Button>
         )}
         {!status && !busy && (
-          <Button disabled={busy} onClick={() => void read()}>
+          <Button disabled={busy} onClick={() => read()}>
             Try again
           </Button>
         )}

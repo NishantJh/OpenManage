@@ -311,6 +311,7 @@ export default function SettingsReviewDrawer({
               )}
             </div>
             <Button
+              busy={busy}
               variant="primary"
               type="button"
               icon={<ShieldCheck size={15} />}

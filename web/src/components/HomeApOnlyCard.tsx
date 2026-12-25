@@ -149,7 +149,7 @@ export default function HomeApOnlyCard({
                 disabled={checking}
               />
             </Field>
-            <Button variant="secondary" busy={checking} onClick={() => void runCheck()}>
+            <Button variant="secondary" busy={checking} onClick={() => runCheck()}>
               Check now
             </Button>
           </div>

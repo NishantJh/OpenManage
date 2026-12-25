@@ -287,9 +287,10 @@ export function ApiTokensModal({ onClose }: { onClose: () => void }) {
               </small>
             </span>
             <Button
+              busy={revokingId === t.id}
               variant="ghost"
               disabled={revokingId === t.id}
-              onClick={() => void revoke(t.id)}
+              onClick={() => revoke(t.id)}
             >
               {revokingId === t.id ? "Revoking…" : "Revoke"}
             </Button>

@@ -10808,7 +10808,10 @@ function demoChannelCongestion(): T.ChannelCongestionReport {
 
 export function installDemo() {
   const real = window.fetch.bind(window);
+  // ?slow=2000 delays every demo answer, to see the waits (docs/dev/ui.md, "Waits").
+  const slow = Number(new URLSearchParams(location.search).get("slow")) || 0;
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (slow) await new Promise((r) => setTimeout(r, slow));
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (!url.startsWith("/api/")) return real(input, init);
     const method = (init?.method || "GET").toUpperCase();

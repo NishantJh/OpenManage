@@ -40,6 +40,7 @@ import {
   wifiLabel,
   shortDate,
   shortTime,
+  Loading,
 } from "./ui";
 
 export { bytesText } from "./ui/format";
@@ -587,7 +588,7 @@ export default function Usage({
                 label="Read the devices now"
               />
             ) : isAdmin ? (
-              <Button variant="primary" busy={busy} onClick={() => void setTracking(true)}>
+              <Button variant="primary" busy={busy} onClick={() => setTracking(true)}>
                 Turn on
               </Button>
             ) : undefined
@@ -616,13 +617,13 @@ export default function Usage({
               <Button
                 variant={enabled ? "secondary" : "primary"}
                 disabled={busy || !usage}
-                onClick={() => void setTracking(!enabled)}
+                onClick={() => setTracking(!enabled)}
               >
                 {enabled ? "Turn off" : "Turn on"}
               </Button>
             )}
             {isAdmin && (
-              <Button variant="danger" disabled={busy || !usage} onClick={() => void clearAll()}>
+              <Button variant="danger" disabled={busy || !usage} onClick={() => clearAll()}>
                 Delete data
               </Button>
             )}
@@ -699,7 +700,7 @@ export default function Usage({
           <EmptyState
             picture="usage"
             title={
-              enabled ? (loading ? "Loading…" : "No Internet port seen yet.") : "Nothing to show."
+              enabled ? loading ? <Loading /> : "No Internet port seen yet." : "Nothing to show."
             }
           />
         )}
@@ -732,7 +733,7 @@ export default function Usage({
               onWiring={() => openWiring(c.id)}
             />
           ))}
-          {cards.length === 0 && <EmptyState title={loading ? "Loading…" : "No data yet."} />}
+          {cards.length === 0 && <EmptyState title={loading ? <Loading /> : "No data yet."} />}
         </div>
       ) : (
         <div className="table-card table-scroll ui-table-stack">
@@ -777,7 +778,7 @@ export default function Usage({
               {portRows.length === 0 && (
                 <tr>
                   <td colSpan={7} className="muted">
-                    {loading ? "Loading..." : "No data."}
+                    {loading ? <Loading /> : "No data."}
                   </td>
                 </tr>
               )}
@@ -856,7 +857,7 @@ export default function Usage({
                 {devRows.length === 0 && (
                   <tr>
                     <td colSpan={6} className="muted">
-                      {loading ? "Loading..." : "No data."}
+                      {loading ? <Loading /> : "No data."}
                     </td>
                   </tr>
                 )}
@@ -930,7 +931,7 @@ export default function Usage({
               {clientRows.length === 0 && (
                 <tr>
                   <td colSpan={6} className="muted">
-                    {loading ? "Loading..." : "No data."}
+                    {loading ? <Loading /> : "No data."}
                   </td>
                 </tr>
               )}

@@ -77,7 +77,7 @@ export default function DigestCard({
             <Select
               ariaLabel="Digest day"
               value={String(settings.digest_weekday ?? 1)}
-              onChange={(v) => void save({ weekday: Number(v) })}
+              onChange={(v) => save({ weekday: Number(v) })}
               disabled={busy}
               options={weekdays}
             />
@@ -86,7 +86,7 @@ export default function DigestCard({
             <Select
               ariaLabel="Digest hour"
               value={String(settings.digest_hour ?? 9)}
-              onChange={(v) => void save({ hour: Number(v) })}
+              onChange={(v) => save({ hour: Number(v) })}
               disabled={busy}
               options={hours}
             />
@@ -94,7 +94,7 @@ export default function DigestCard({
           <Toggle
             label="Weekly digest"
             checked={enabled}
-            onChange={(next) => void save({ enabled: next })}
+            onChange={(next) => save({ enabled: next })}
             disabled={busy}
             stateText={enabled ? "On" : "Off"}
           />

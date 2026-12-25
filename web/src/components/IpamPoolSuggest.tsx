@@ -140,14 +140,20 @@ export function PoolCard({
       {!rc.result && (
         <div className="tools">
           {isAdmin && !rc.record && !needsAck && (
-            <Button variant="primary" onClick={() => void preview(false)} disabled={rc.busy}>
+            <Button
+              busy={rc.busy}
+              variant="primary"
+              onClick={() => preview(false)}
+              disabled={rc.busy}
+            >
               {rc.busy ? "Checking…" : "Yes, use it"}
             </Button>
           )}
           {isAdmin && rc.record && (
             <Button
+              busy={rc.busy}
               variant="primary"
-              onClick={() => void rc.apply()}
+              onClick={() => rc.apply()}
               disabled={rc.busy || (needsAck && !rc.record.client_impact_acknowledged)}
             >
               {rc.busy ? "Applying…" : "Apply"}

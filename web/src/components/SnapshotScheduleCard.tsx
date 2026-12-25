@@ -110,19 +110,19 @@ export default function SnapshotScheduleCard({
             />
           </Field>
           {enabled && (
-            <Button onClick={() => void save(true)} disabled={busy || !changed}>
+            <Button onClick={() => save(true)} disabled={busy || !changed}>
               Save settings
             </Button>
           )}
           {!enabled && changed && (
-            <Button onClick={() => void save(false)} disabled={busy}>
+            <Button onClick={() => save(false)} disabled={busy}>
               Save settings
             </Button>
           )}
           <Toggle
             label="Scheduled snapshots"
             checked={enabled}
-            onChange={(next) => void save(next)}
+            onChange={(next) => save(next)}
             disabled={busy}
             stateText={enabled ? "On" : "Off"}
           />

@@ -142,7 +142,7 @@ function RuleCard({
                   })),
               ]}
             />
-            <Button variant="primary" onClick={() => void save()} disabled={busy}>
+            <Button busy={busy} variant="primary" onClick={() => save()} disabled={busy}>
               {busy ? "Saving…" : "Save rule"}
             </Button>
           </div>
@@ -261,7 +261,7 @@ function StaleCard({
                   })),
               ]}
             />
-            <Button variant="primary" onClick={() => void save()} disabled={busy}>
+            <Button busy={busy} variant="primary" onClick={() => save()} disabled={busy}>
               {busy ? "Saving…" : "Save"}
             </Button>
           </div>
@@ -324,7 +324,7 @@ function ChangeActions({ c, onDone }: { c: IpamAutoChange; onDone: () => void })
   return (
     <>
       {c.can_undo && can("undo_auto_change") && (
-        <Button size="sm" variant="secondary" disabled={busy} onClick={() => void undo(false)}>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => undo(false)}>
           Undo
         </Button>
       )}
@@ -333,7 +333,7 @@ function ChangeActions({ c, onDone }: { c: IpamAutoChange; onDone: () => void })
           size="sm"
           variant="secondary"
           disabled={busy}
-          onClick={() => void rearm()}
+          onClick={() => rearm()}
           title="Let the rule act on this address again"
         >
           Re-enable for this address
@@ -348,7 +348,7 @@ function ChangeActions({ c, onDone }: { c: IpamAutoChange; onDone: () => void })
           </ul>
           <Checkbox checked={ack} onChange={setAck} disabled={busy} label={ackText + "."} />
           <div className="tools ipam-gap-2">
-            <Button variant="primary" disabled={busy || !ack} onClick={() => void undo(true)}>
+            <Button variant="primary" disabled={busy || !ack} onClick={() => undo(true)}>
               Undo anyway
             </Button>
           </div>

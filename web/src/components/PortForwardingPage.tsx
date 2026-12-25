@@ -62,9 +62,10 @@ export default function PortForwardingPage({
                 {d.name} <span className="muted">· {d.address}</span>
               </span>
               <Button
+                busy={saving === d.id}
                 variant="primary"
                 disabled={saving !== ""}
-                onClick={() => void markRouter(d.id)}
+                onClick={() => markRouter(d.id)}
               >
                 {saving === d.id ? "Saving..." : "This is my router"}
               </Button>
