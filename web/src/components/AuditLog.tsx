@@ -237,7 +237,7 @@ export default function AuditLog({
   const canKeep = role === "admin";
   const handleRefresh = () => {
     onRefresh();
-    void loadChanges();
+    return loadChanges();
   };
 
   return (
@@ -263,7 +263,7 @@ export default function AuditLog({
         {changesError && (
           <Callout tone="warn" title={changesError}>
             <div className="ui-inline-actions">
-              <Button size="sm" onClick={() => void loadChanges()}>
+              <Button size="sm" onClick={() => loadChanges()}>
                 Retry
               </Button>
             </div>
@@ -324,7 +324,7 @@ export default function AuditLog({
                                 size="sm"
                                 variant="secondary"
                                 busy={busyKeepId === entry.change.device_id}
-                                onClick={() => void keep(entry.change.device_id)}
+                                onClick={() => keep(entry.change.device_id)}
                               >
                                 Keep it
                               </Button>

@@ -26,7 +26,7 @@ describe("CheckButton", () => {
   it("shows a running check", () => {
     const html = view({ phase: "running" });
     expect(html).toContain('aria-busy="true"');
-    expect(html).toContain("Checking");
+    expect(html).toContain("Checking…");
     expect(html).not.toContain("Check again");
   });
 

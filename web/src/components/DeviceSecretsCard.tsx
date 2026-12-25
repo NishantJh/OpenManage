@@ -228,11 +228,11 @@ export default function DeviceSecretsCard({
                 disabled={busy || change?.status === "applying"}
               />
             </Field>
-            <Button onClick={() => void doPreview()} busy={busy} disabled={!valid}>
+            <Button onClick={() => doPreview()} busy={busy} disabled={!valid}>
               Preview change
             </Button>
             {target?.config === "network" && target.option === "private_key" && (
-              <Button variant="secondary" onClick={() => void makeKey()} busy={busy}>
+              <Button variant="secondary" onClick={() => makeKey()} busy={busy}>
                 Make a key
               </Button>
             )}
@@ -273,7 +273,7 @@ export default function DeviceSecretsCard({
                   <div className="tools">
                     <Button
                       variant="primary"
-                      onClick={() => void doApply()}
+                      onClick={() => doApply()}
                       busy={busy}
                       disabled={!canApply}
                     >

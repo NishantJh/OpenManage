@@ -5,7 +5,7 @@ import { apiFetch, apiJSON } from "../api";
 import type { GuestPassKey } from "../types";
 import type { GuestPassReadyTarget } from "./GuestPassPreview";
 import { can } from "../permissions";
-import { Button, Callout, Field, Modal, Select, StatusPill, shortTime } from "./ui";
+import { Button, Callout, Field, Modal, Select, StatusPill, shortTime, Loading } from "./ui";
 
 type TaggedKey = GuestPassKey & { deviceID: string; deviceName: string };
 
@@ -258,7 +258,7 @@ export default function GuestPassKeys({
             icon={<Plus size={15} />}
             busy={creating}
             disabled={creating || busy !== ""}
-            onClick={() => void createPass()}
+            onClick={() => createPass()}
           >
             {creating ? "Creating…" : "Create temporary pass"}
           </Button>
@@ -266,7 +266,11 @@ export default function GuestPassKeys({
       )}
 
       {error && <Callout tone="error">{error}</Callout>}
-      {keys === null && !error && <small>Loading…</small>}
+      {keys === null && !error && (
+        <small>
+          <Loading />
+        </small>
+      )}
       {keys !== null && keys.length === 0 && readyTargets.length > 0 && (
         <Callout tone="info">
           No temporary passes yet. Create one above to give a visitor time-limited access without
@@ -307,10 +311,11 @@ export default function GuestPassKeys({
               (confirm === rowKey ? (
                 <span className="tools">
                   <Button
+                    busy={busy === rowKey}
                     variant="danger"
                     size="sm"
                     disabled={busy !== ""}
-                    onClick={() => void remove(k)}
+                    onClick={() => remove(k)}
                   >
                     {busy === rowKey ? "Removing…" : "Yes, remove"}
                   </Button>
@@ -330,7 +335,7 @@ export default function GuestPassKeys({
                     size="sm"
                     icon={<QrCode size={14} />}
                     disabled={busy !== ""}
-                    onClick={() => void openQR(k)}
+                    onClick={() => openQR(k)}
                   >
                     Show QR
                   </Button>
@@ -375,7 +380,7 @@ export default function GuestPassKeys({
                 variant="secondary"
                 size="sm"
                 icon={copied ? <Check size={14} /> : <Copy size={14} />}
-                onClick={() => void copyKey(shownQR.key!)}
+                onClick={() => copyKey(shownQR.key!)}
               >
                 {copied ? "Copied" : "Copy"}
               </Button>

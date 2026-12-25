@@ -180,7 +180,7 @@ export default function RestoreModal({
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="danger" type="submit" disabled={busy || !ready}>
+        <Button busy={busy} variant="danger" type="submit" disabled={busy || !ready}>
           {busy ? (
             "Starting…"
           ) : (

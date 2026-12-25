@@ -15,6 +15,7 @@ import {
   TextInput,
   timeAgo,
   useConfirm,
+  Loading,
 } from "./ui";
 
 // StartupCard is Settings > Startup (LuCI System > Startup): which services start at boot, and
@@ -146,10 +147,11 @@ export default function StartupCard({
         subtitle="Programs the device starts every time it powers on."
         action={
           <Button
+            busy={busy === "read"}
             size="sm"
             variant="secondary"
             disabled={busy !== ""}
-            onClick={() => void readAll()}
+            onClick={() => readAll()}
           >
             {busy === "read" ? "Reading…" : "Read now"}
           </Button>
@@ -158,7 +160,11 @@ export default function StartupCard({
         {error && <Callout tone="warn">{error}</Callout>}
         {services.length === 0 ? (
           <p className="empty-line">
-            {busy === "read" ? "Reading the services…" : "No services read yet. Press Read now."}
+            {busy === "read" ? (
+              <Loading label="Reading the services…" />
+            ) : (
+              "No services read yet. Press Read now."
+            )}
           </p>
         ) : (
           <>
@@ -190,10 +196,11 @@ export default function StartupCard({
                             <small>Kept on so the device stays reachable</small>
                           ) : (
                             <Button
+                              busy={r.enabled}
                               size="sm"
                               variant="secondary"
                               disabled={busy !== ""}
-                              onClick={() => void toggle(r)}
+                              onClick={() => toggle(r)}
                             >
                               {busy === r.name
                                 ? r.enabled
@@ -220,10 +227,11 @@ export default function StartupCard({
         action={
           admin ? (
             <Button
+              busy={busy === "edit"}
               size="sm"
               variant="primary"
               disabled={busy !== ""}
-              onClick={() => void openEditor()}
+              onClick={() => openEditor()}
             >
               {busy === "edit" ? "Reading…" : "Edit script"}
             </Button>
@@ -232,11 +240,13 @@ export default function StartupCard({
       >
         {!startup || startup.hash === "" ? (
           <p className="empty-line">
-            {tasks && !tasks.read_at.startsWith("0001")
-              ? "This device has no startup script yet. Edit script creates one."
-              : busy === "read"
-                ? "Reading the script…"
-                : "Not read yet. Press Read now."}
+            {tasks && !tasks.read_at.startsWith("0001") ? (
+              "This device has no startup script yet. Edit script creates one."
+            ) : busy === "read" ? (
+              <Loading label="Reading the script…" />
+            ) : (
+              "Not read yet. Press Read now."
+            )}
           </p>
         ) : (
           <p className="field-help">
@@ -351,6 +361,7 @@ function StartupEditor({
             Cancel
           </Button>
           <Button
+            busy={busy}
             variant="primary"
             type="submit"
             disabled={busy || !changed || typed !== deviceName || (needAck && !ack)}

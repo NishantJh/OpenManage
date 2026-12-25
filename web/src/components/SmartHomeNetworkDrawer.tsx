@@ -97,17 +97,19 @@ export default function SmartHomeNetworkDrawer({
           </Button>
         ) : preview ? (
           <Button
+            busy={busy === "apply"}
             variant="primary"
             disabled={!ack || busy !== ""}
-            onClick={() => void applyPreset()}
+            onClick={() => applyPreset()}
           >
             {busy === "apply" ? "Applying to APs…" : "Apply smart-home network"}
           </Button>
         ) : (
           <Button
+            busy={busy === "preview"}
             variant="primary"
             disabled={!ssid.trim() || busy !== ""}
-            onClick={() => void runPreview()}
+            onClick={() => runPreview()}
           >
             {busy === "preview" ? "Checking APs…" : "Preview changes"}
           </Button>

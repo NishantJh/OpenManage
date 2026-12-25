@@ -16,6 +16,7 @@ import {
   TextInput,
   shortTime,
   useAutoClear,
+  Loading,
 } from "./ui";
 
 const statusTone: Record<string, "ok" | "warn" | "bad" | "mute"> = {
@@ -207,9 +208,11 @@ export default function WifiUsteerCard({
 
         {!state ? (
           <p className="muted">
-            {loading
-              ? "Loading usteer steering settings…"
-              : "Could not load settings. Use Refresh to retry."}
+            {loading ? (
+              <Loading label="Loading usteer steering settings…" />
+            ) : (
+              "Could not load settings. Use Refresh to retry."
+            )}
           </p>
         ) : (
           <>
@@ -344,19 +347,21 @@ export default function WifiUsteerCard({
                   )}
                   <div className="tools">
                     <Button
+                      busy={busy === "save"}
                       variant="secondary"
                       disabled={busy !== "" || hardKickNeedsAck || triggerInvalid || scanInvalid}
-                      onClick={() => void saveSettings()}
+                      onClick={() => saveSettings()}
                     >
                       {busy === "save" ? "Saving…" : "Save steering settings"}
                     </Button>
                     <Button
+                      busy={busy === "all"}
                       variant="primary"
                       disabled={
                         busy !== "" || !state.settings.enabled || dirty || (apply11k && !ack11k)
                       }
                       onClick={() =>
-                        void callPost(
+                        callPost(
                           "all",
                           "/api/wifi/usteer/setup",
                           {
@@ -384,13 +389,14 @@ export default function WifiUsteerCard({
                 <p>{state.suggestion.reason}</p>
                 {isAdmin && (
                   <Button
+                    busy={busy === "tune"}
                     size="sm"
                     variant="secondary"
                     disabled={busy !== "" || dirty}
                     onClick={() => {
                       const suggestion = state.suggestion;
                       if (!suggestion) return;
-                      void callPost(
+                      return callPost(
                         "tune",
                         "/api/wifi/usteer/tune/apply",
                         usteerTuneApplyBody(suggestion),
@@ -484,12 +490,13 @@ export default function WifiUsteerCard({
                         {detailText && <small className="muted">{detailText}</small>}
                         {showRetry && (
                           <Button
+                            busy={busy === d.device_id}
                             size="sm"
                             variant="secondary"
                             icon={<RotateCcw size={13} />}
                             disabled={busy !== ""}
                             onClick={() =>
-                              void callPost(
+                              callPost(
                                 d.device_id,
                                 "/api/wifi/usteer/setup",
                                 { device_id: d.device_id },
@@ -544,7 +551,7 @@ export default function WifiUsteerCard({
                             icon={<Undo2 size={13} />}
                             disabled={busy !== "" || !state.settings.enabled || dirty}
                             onClick={() =>
-                              void callPost(
+                              callPost(
                                 "undo-" + h.id,
                                 `/api/wifi/usteer/tune/${h.id}/undo`,
                                 {},

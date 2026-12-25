@@ -51,7 +51,7 @@ export default function RouterSetupStep2Probe({
           <p>{error}</p>
           {needsRead && (
             <div className="ui-inline-actions">
-              <Button size="sm" variant="primary" busy={busy} onClick={() => void onReadDevice()}>
+              <Button size="sm" variant="primary" busy={busy} onClick={() => onReadDevice()}>
                 Read device
               </Button>
             </div>
@@ -84,12 +84,7 @@ export default function RouterSetupStep2Probe({
         <Callout tone="warn" title="Verified backup needed before replace">
           <p>Take a backup now so you can put the old settings back if needed.</p>
           <div className="ui-inline-actions">
-            <Button
-              size="sm"
-              variant="secondary"
-              busy={backupBusy}
-              onClick={() => void onBackupNow()}
-            >
+            <Button size="sm" variant="secondary" busy={backupBusy} onClick={() => onBackupNow()}>
               Back up now
             </Button>
           </div>

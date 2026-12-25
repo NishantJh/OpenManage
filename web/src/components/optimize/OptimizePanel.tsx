@@ -184,8 +184,9 @@ export default function OptimizePanel({
         </p>
         {!run && (
           <Button
+            busy={state.phase === "loading"}
             variant="primary"
-            onClick={() => void preview()}
+            onClick={() => preview()}
             disabled={!isAdmin || state.phase === "loading"}
             icon={<Sparkles size={14} />}
           >
@@ -202,7 +203,7 @@ export default function OptimizePanel({
         <Callout tone="error">
           {state.message}
           {run && (
-            <Button variant="secondary" size="sm" onClick={() => void reload(run.id)}>
+            <Button variant="secondary" size="sm" onClick={() => reload(run.id)}>
               Retry
             </Button>
           )}
@@ -298,8 +299,9 @@ export default function OptimizePanel({
               />
               <div className="tools">
                 <Button
+                  busy={busy}
                   variant="primary"
-                  onClick={() => void applySelected()}
+                  onClick={() => applySelected()}
                   disabled={!isAdmin || busy || selected.size === 0 || !ack}
                 >
                   {busy ? "Starting…" : applyLabel}

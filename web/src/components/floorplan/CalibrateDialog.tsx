@@ -104,7 +104,7 @@ export default function CalibrateDialog({
             busy={busy}
             disabled={!ok}
             title={saving ? "Wait for the plan to save" : !picked ? "Pick a phone first" : ""}
-            onClick={() => void capture()}
+            onClick={() => capture()}
           >
             Capture
           </Button>

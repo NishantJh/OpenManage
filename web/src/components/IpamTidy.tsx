@@ -342,7 +342,7 @@ export default function IpamTidy({
                   size="sm"
                   variant="secondary"
                   disabled={busy !== "" || !validDays(d)}
-                  onClick={() => void saveDays(rt, s)}
+                  onClick={() => saveDays(rt, s)}
                 >
                   Save
                 </Button>
@@ -403,7 +403,7 @@ export default function IpamTidy({
                           size="sm"
                           variant="secondary"
                           disabled={busy !== ""}
-                          onClick={() => void undo(c, false)}
+                          onClick={() => undo(c, false)}
                         >
                           Undo
                         </Button>
@@ -413,7 +413,7 @@ export default function IpamTidy({
                           size="sm"
                           variant="secondary"
                           disabled={busy !== ""}
-                          onClick={() => void rearm(c)}
+                          onClick={() => rearm(c)}
                           title="Let the rule act on this address again"
                         >
                           Re-enable
@@ -455,7 +455,7 @@ export default function IpamTidy({
                                   confirmLabel: "Clear & retry",
                                 })
                               )
-                                void forget(c);
+                                return forget(c);
                             }}
                           >
                             Clear &amp; retry
@@ -482,7 +482,7 @@ export default function IpamTidy({
                             <Button
                               variant="primary"
                               disabled={busy !== "" || !ack[c.id]}
-                              onClick={() => void undo(c, true)}
+                              onClick={() => undo(c, true)}
                             >
                               Undo anyway
                             </Button>

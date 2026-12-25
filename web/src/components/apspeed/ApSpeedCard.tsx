@@ -144,7 +144,7 @@ export default function ApSpeedCard({
               variant="primary"
               busy={busy}
               disabled={busy || (!simple && typed.trim() !== installTarget.name)}
-              onClick={() => void install()}
+              onClick={() => install()}
             >
               Install and continue
             </Button>
@@ -174,7 +174,7 @@ export default function ApSpeedCard({
               variant="primary"
               busy={busy}
               disabled={busy || !chosen || !ack}
-              onClick={() => void run()}
+              onClick={() => run()}
             >
               {busy ? "Testing…" : "Run speed test"}
             </Button>

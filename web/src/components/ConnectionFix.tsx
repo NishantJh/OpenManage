@@ -173,7 +173,7 @@ export function ConnectionFixForm({
       </p>
       {error && <small className="error-text">{error}</small>}
       <div className="row-actions">
-        <Button size="sm" variant="primary" busy={busy} onClick={() => void save()}>
+        <Button size="sm" variant="primary" busy={busy} onClick={() => save()}>
           Save
         </Button>
         <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
@@ -245,7 +245,7 @@ export function AddSwitchForm({
           variant="primary"
           busy={busy}
           disabled={!name.trim()}
-          onClick={() => void add()}
+          onClick={() => add()}
         >
           Save switch
         </Button>

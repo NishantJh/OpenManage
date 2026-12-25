@@ -92,7 +92,7 @@ export function SqmTunerModeControls({
           variant="secondary"
           busy={busyKind === "mode"}
           disabled={busy || !saveCheck.allowed}
-          onClick={() => void handleSave()}
+          onClick={() => handleSave()}
         >
           Save settings
         </Button>
@@ -103,7 +103,7 @@ export function SqmTunerModeControls({
             icon={<RefreshCw size={14} aria-hidden="true" />}
             busy={busyKind === "run"}
             disabled={busy}
-            onClick={() => void onCheckNow()}
+            onClick={() => onCheckNow()}
           >
             Check now
           </Button>
@@ -145,7 +145,7 @@ export function SqmTunerUndoBanner({ lastApplied, busyKind, onUndo }: UndoBanner
           icon={<Undo2 size={14} aria-hidden="true" />}
           busy={busyKind === "undo"}
           disabled={busyKind !== "" || !ackUndo}
-          onClick={() => void onUndo()}
+          onClick={() => onUndo()}
         >
           Undo
         </Button>

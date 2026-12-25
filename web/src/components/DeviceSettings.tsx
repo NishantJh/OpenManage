@@ -5,7 +5,6 @@ import {
   Flame,
   Network,
   Package,
-  RefreshCw,
   Router,
   SlidersHorizontal,
   Wifi,
@@ -34,6 +33,7 @@ import SqmOfferCard from "./sqm/SqmOfferCard";
 import SqmTunerCard from "./sqm/SqmTunerCard";
 import { currentUploadFromSettings, isSqmGateOpen } from "./sqm/sqmTunerHelpers";
 import {
+  Loading,
   BasketBar,
   Button,
   Callout,
@@ -982,6 +982,7 @@ export default function DeviceSettings({
         <Callout tone="error">
           {error}
           <Button
+            busy={loadingSettings}
             size="sm"
             variant="secondary"
             disabled={loadingSettings}
@@ -993,7 +994,7 @@ export default function DeviceSettings({
       )}
       {deviceId && !error && loadingSettings && (
         <div className="health-loading">
-          <RefreshCw size={16} /> Reading device settings…
+          <Loading label="Reading device settings…" />
         </div>
       )}
       {!loadingSchema && !schema && (

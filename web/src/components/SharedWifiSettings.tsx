@@ -278,7 +278,7 @@ export default function SharedWifiSettings({
       <div className="tools">
         <Button
           variant="primary"
-          onClick={() => void save()}
+          onClick={() => save()}
           disabled={busy || ssid === "" || (needsPassphrase && passphrase.length < 8)}
         >
           Save network
@@ -300,7 +300,7 @@ export default function SharedWifiSettings({
           {profiles.map((p) => (
             <li key={p.key + p.scope_kind + p.scope_ref}>
               {p.ssid} ({bandLabel[p.band]}) · {p.encryption} · {scopeName(p)}{" "}
-              <Button variant="secondary" disabled={busy} onClick={() => void doPreview(p.key)}>
+              <Button variant="secondary" disabled={busy} onClick={() => doPreview(p.key)}>
                 Preview
               </Button>{" "}
               <Button
@@ -322,7 +322,7 @@ export default function SharedWifiSettings({
                       danger: true,
                     })
                   )
-                    void remove(p);
+                    return remove(p);
                 }}
               >
                 Remove
@@ -361,7 +361,7 @@ export default function SharedWifiSettings({
           <div className="tools">
             <Button
               variant="primary"
-              onClick={() => void doApply()}
+              onClick={() => doApply()}
               disabled={busy || !ack || !preview.entries.some((e) => e.status === "ready")}
             >
               Apply to devices
@@ -409,7 +409,7 @@ export default function SharedWifiSettings({
                     <Button
                       variant="secondary"
                       title="This preview covers every device carrying the network"
-                      onClick={() => void doPreview(d.key)}
+                      onClick={() => doPreview(d.key)}
                     >
                       Preview correction
                     </Button>

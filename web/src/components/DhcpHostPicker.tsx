@@ -54,7 +54,7 @@ export default function DhcpHostPicker({ onChanged }: { onChanged: () => void })
           label={d.name + (d.role === "router" ? " (router)" : "")}
           checked={d.dhcp_host}
           disabled={busy === d.id}
-          onChange={() => void mark(d)}
+          onChange={() => mark(d)}
         />
       ))}
       {error && <p className="health-error">{error}</p>}

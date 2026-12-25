@@ -37,6 +37,7 @@ import {
   TextInput,
   WidgetBoundary,
   timeAgo,
+  Loading,
 } from "./ui";
 import ConfigDiff from "./ConfigDiff";
 import HoracoSwitchRecipe from "./vlan/HoracoSwitchRecipe";
@@ -814,7 +815,7 @@ export default function NetworkPlan({
               variant="primary"
               icon={<ListChecks size={15} />}
               busy={loading}
-              onClick={() => void build()}
+              onClick={() => build()}
             >
               Build plan
             </Button>
@@ -931,7 +932,7 @@ export default function NetworkPlan({
                   variant="secondary"
                   icon={<Play size={15} />}
                   busy={loading}
-                  onClick={() => void prepareApply()}
+                  onClick={() => prepareApply()}
                 >
                   Preview router apply
                 </Button>
@@ -957,7 +958,7 @@ export default function NetworkPlan({
                     icon={<Play size={15} />}
                     disabled={!applyAck || applying}
                     busy={loading}
-                    onClick={() => void startApply()}
+                    onClick={() => startApply()}
                   >
                     Apply on router
                   </Button>
@@ -966,9 +967,11 @@ export default function NetworkPlan({
               {applyPreview &&
                 (applyPreview.status === "applying" || applyPreview.status === "undoing") && (
                   <div className="muted">
-                    {applyPreview.status === "undoing"
-                      ? "Undoing the applied changes…"
-                      : "Applying on the router…"}
+                    {applyPreview.status === "undoing" ? (
+                      <Loading label="Undoing the applied changes…" />
+                    ) : (
+                      <Loading label="Applying on the router…" />
+                    )}
                   </div>
                 )}
               {applyPreview && applyPreview.status === "applied" && (
@@ -986,7 +989,7 @@ export default function NetworkPlan({
                     icon={<Undo2 size={15} />}
                     disabled={!undoAck || applying}
                     busy={loading}
-                    onClick={() => void undoApply()}
+                    onClick={() => undoApply()}
                   >
                     Undo on router
                   </Button>
@@ -1093,7 +1096,7 @@ export default function NetworkPlan({
                     icon={<Play size={15} />}
                     disabled={!apTarget || !routerRunID}
                     busy={loading}
-                    onClick={() => void prepareAPApply()}
+                    onClick={() => prepareAPApply()}
                   >
                     Preview AP apply
                   </Button>
@@ -1132,7 +1135,7 @@ export default function NetworkPlan({
                     icon={<Play size={15} />}
                     disabled={!apAck || apApplying}
                     busy={loading}
-                    onClick={() => void startAPApply()}
+                    onClick={() => startAPApply()}
                   >
                     Apply on this AP
                   </Button>
@@ -1140,9 +1143,11 @@ export default function NetworkPlan({
               )}
               {apApply && (apApply.status === "applying" || apApply.status === "undoing") && (
                 <div className="muted">
-                  {apApply.status === "undoing"
-                    ? "Undoing the AP change…"
-                    : "Applying on the access point…"}
+                  {apApply.status === "undoing" ? (
+                    <Loading label="Undoing the AP change…" />
+                  ) : (
+                    <Loading label="Applying on the access point…" />
+                  )}
                 </div>
               )}
               {apApply && apApply.status === "applied" && (
@@ -1160,7 +1165,7 @@ export default function NetworkPlan({
                     icon={<Undo2 size={15} />}
                     disabled={!apUndoAck || apApplying}
                     busy={loading}
-                    onClick={() => void undoAPApply()}
+                    onClick={() => undoAPApply()}
                   >
                     Undo on this AP
                   </Button>
@@ -1299,7 +1304,7 @@ export default function NetworkPlan({
                       (ssidMode === "new" ? !ssid.trim() : !existingSection.trim() || !ssidAck)
                     }
                     busy={loading}
-                    onClick={() => void prepareSSID()}
+                    onClick={() => prepareSSID()}
                   >
                     Preview SSID
                   </Button>
@@ -1332,7 +1337,7 @@ export default function NetworkPlan({
                     icon={<Play size={15} />}
                     disabled={!ssidAck || ssidApplying}
                     busy={loading}
-                    onClick={() => void startSSID()}
+                    onClick={() => startSSID()}
                   >
                     Apply SSID
                   </Button>
@@ -1349,7 +1354,11 @@ export default function NetworkPlan({
               )}
               {ssidApply && (ssidApply.status === "applying" || ssidApply.status === "undoing") && (
                 <div className="muted">
-                  {ssidApply.status === "undoing" ? "Removing the SSID…" : "Applying the SSID…"}
+                  {ssidApply.status === "undoing" ? (
+                    <Loading label="Removing the SSID…" />
+                  ) : (
+                    <Loading label="Applying the SSID…" />
+                  )}
                 </div>
               )}
               {ssidApply && ssidApply.status === "applied" && (
@@ -1367,7 +1376,7 @@ export default function NetworkPlan({
                     icon={<Undo2 size={15} />}
                     disabled={!ssidUndoAck || ssidApplying}
                     busy={loading}
-                    onClick={() => void undoSSID()}
+                    onClick={() => undoSSID()}
                   >
                     Remove SSID
                   </Button>
@@ -1394,7 +1403,7 @@ export default function NetworkPlan({
                     icon={<Undo2 size={15} />}
                     disabled={!ssidUndoAck || ssidApplying}
                     busy={loading}
-                    onClick={() => void undoSSID()}
+                    onClick={() => undoSSID()}
                   >
                     Remove SSID
                   </Button>

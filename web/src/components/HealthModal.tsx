@@ -3,7 +3,7 @@ import { RefreshCw, X } from "lucide-react";
 import type { Device, HealthDetail, HealthNet, HealthResponse, HealthStorage } from "../types";
 import { netRows } from "./healthNet";
 import { plainError } from "../plainError";
-import { Button, useDialog, shortTime } from "./ui";
+import { Loading, Button, useDialog, shortTime } from "./ui";
 
 const mb = (kb: number) => (kb / 1024).toFixed(kb >= 10240 ? 0 : 1) + " MB";
 const store = (s: HealthStorage) => s.used_percent + "% of " + mb(s.size_kb);
@@ -72,7 +72,7 @@ function NetworkPanel({
       </div>
       {busy && (
         <p className="health-net-wait">
-          <RefreshCw size={14} /> Checking the internet, name lookups and clock…
+          <Loading label="Checking the internet, name lookups and clock…" />
         </p>
       )}
       {failed && !busy && (
@@ -160,7 +160,7 @@ export default function HealthModal({
         </div>
         {healthBusy ? (
           <div className="health-loading">
-            <RefreshCw size={18} /> Connecting to the enrolled device and collecting diagnostics…
+            <Loading label="Connecting to the enrolled device and collecting diagnostics…" />
           </div>
         ) : healthResult ? (
           <>

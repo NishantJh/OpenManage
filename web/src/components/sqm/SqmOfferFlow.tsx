@@ -265,7 +265,7 @@ export default function SqmOfferFlow({
 
           <div className="modal-actions">
             <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" onClick={() => void startSpeedTest()}>
+            <Button variant="primary" onClick={() => startSpeedTest()}>
               Start speed test
             </Button>
           </div>
@@ -306,7 +306,7 @@ export default function SqmOfferFlow({
           <div className="modal-actions">
             <Button onClick={cancelSpeedTest}>Back</Button>
             {speedError && (
-              <Button variant="primary" onClick={() => void startSpeedTest()}>
+              <Button variant="primary" onClick={() => startSpeedTest()}>
                 Try again
               </Button>
             )}
@@ -361,7 +361,7 @@ export default function SqmOfferFlow({
                 variant="primary"
                 busy={applyBusy}
                 disabled={applyBusy || !disconnectAck}
-                onClick={() => void handleApply(true)}
+                onClick={() => handleApply(true)}
               >
                 Confirm lower rate and apply
               </Button>

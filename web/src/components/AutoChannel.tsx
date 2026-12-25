@@ -4,7 +4,7 @@ import { apiJSON } from "../api";
 import type { AutoChannelRadar, AutoChannelRadio, AutoChannelStatus } from "../types";
 import { radarLine } from "./radarLine";
 import { DfsRulesCard } from "./DfsRulesCard";
-import { Button, Callout, Checkbox, Field, StatusPill, TextInput, shortTime } from "./ui";
+import { Button, Callout, Checkbox, Field, StatusPill, TextInput, shortTime, Loading } from "./ui";
 import { useAutoChannelPreview } from "./useAutoChannelPreview";
 
 const bandLabel: Record<string, string> = { "5g": "5 GHz", "6g": "6 GHz" };
@@ -171,7 +171,9 @@ export default function AutoChannel({
           <Callout tone="error">{error}</Callout>
         ) : (
           <div className="table-meta">
-            <span>Loading…</span>
+            <span>
+              <Loading />
+            </span>
           </div>
         )}
       </div>
@@ -356,16 +358,17 @@ export default function AutoChannel({
           {on && (
             <>
               <Button
+                busy={checkState.checking}
                 variant="primary"
-                onClick={() => void check()}
+                onClick={() => check()}
                 disabled={busy || checkState.checking}
               >
                 {checkState.checking ? "Checking…" : "Check now (changes nothing)"}
               </Button>
-              <Button variant="secondary" onClick={() => void save(true, false)} disabled={busy}>
+              <Button variant="secondary" onClick={() => save(true, false)} disabled={busy}>
                 Save options
               </Button>
-              <Button variant="secondary" onClick={() => void save(false, false)} disabled={busy}>
+              <Button variant="secondary" onClick={() => save(false, false)} disabled={busy}>
                 Turn off
               </Button>
             </>
@@ -397,7 +400,7 @@ export default function AutoChannel({
             label="I understand devices will briefly disconnect."
           />
           <div className="tools">
-            <Button variant="primary" onClick={() => void save(true, ack)} disabled={!ack || busy}>
+            <Button variant="primary" onClick={() => save(true, ack)} disabled={!ack || busy}>
               Turn on auto channel
             </Button>
             <Button variant="secondary" onClick={() => setConfirming(false)} disabled={busy}>
@@ -489,7 +492,7 @@ export default function AutoChannel({
                       variant="secondary"
                       size="sm"
                       icon={<Undo2 size={14} />}
-                      onClick={() => void revert(c.id)}
+                      onClick={() => revert(c.id)}
                       disabled={busy}
                     >
                       Put back channel {c.from}

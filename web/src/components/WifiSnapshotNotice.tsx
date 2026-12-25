@@ -65,7 +65,7 @@ export default function WifiSnapshotNotice({
             size="sm"
             variant="link"
             busy={busy === name}
-            onClick={() => void capture(name)}
+            onClick={() => capture(name)}
           >
             Take snapshot
           </Button>

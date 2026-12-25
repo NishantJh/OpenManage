@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Callout, Checkbox, Field, TextInput } from "./ui";
+import { Loading, Button, Callout, Checkbox, Field, TextInput } from "./ui";
 import { Wrench } from "lucide-react";
 import { apiJSON } from "../api";
 import { askAdminPassword } from "./AdminPasswordPrompt";
@@ -174,7 +174,7 @@ export default function MaintenanceCard({ device }: { device: Device }) {
                 longer manage it until you add it again. Take an encrypted backup first so you can
                 restore it.
               </Callout>
-              <Button disabled={busy || backedUp} onClick={() => void backUp()}>
+              <Button disabled={busy || backedUp} onClick={() => backUp()}>
                 {backedUp ? "Backed up" : "Back up first"}
               </Button>
               <Callout tone="warn">
@@ -211,7 +211,7 @@ export default function MaintenanceCard({ device }: { device: Device }) {
             disabled={busy || !ready}
             onClick={() => void run(sel)}
           >
-            {busy ? "Working…" : sel.label}
+            {busy ? <Loading label="Working…" /> : sel.label}
           </button>
         </div>
       )}

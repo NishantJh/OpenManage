@@ -190,7 +190,7 @@ export default function WifiPackageUpgrade({
             package first and puts it back if anything goes wrong.
           </p>
         </div>
-        <Button variant="secondary" disabled={busy || running} onClick={() => void check()}>
+        <Button variant="secondary" disabled={busy || running} onClick={() => check()}>
           {preview ? "Check again" : "Check this device"}
         </Button>
       </div>
@@ -307,7 +307,7 @@ export default function WifiPackageUpgrade({
                       }
                     />
                     <div className="snapshot-controls">
-                      <Button variant="primary" disabled={!canStart} onClick={() => void start()}>
+                      <Button variant="primary" disabled={!canStart} onClick={() => start()}>
                         Upgrade to full Wi-Fi package
                       </Button>
                     </div>
@@ -364,9 +364,10 @@ export default function WifiPackageUpgrade({
             {running && !job.swap_started_at && (
               <div className="snapshot-controls">
                 <Button
+                  busy={job.cancel_requested}
                   variant="secondary"
                   disabled={busy || job.cancel_requested}
-                  onClick={() => void cancel()}
+                  onClick={() => cancel()}
                 >
                   {job.cancel_requested ? "Cancelling…" : "Cancel (nothing changed yet)"}
                 </Button>

@@ -189,7 +189,7 @@ export default function SqmOfferCard({
               variant="secondary"
               busy={notNowBusy}
               disabled={notNowBusy}
-              onClick={() => void handleNotNow()}
+              onClick={() => handleNotNow()}
             >
               {SQM_OFFER_COPY.notNowLabel}
             </Button>

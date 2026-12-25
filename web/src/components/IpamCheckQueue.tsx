@@ -248,7 +248,7 @@ export default function IpamCheckQueue({
                   <span className="muted"> · {skipKind(item)}</span>
                 </span>{" "}
                 {canDismiss && (
-                  <Button size="sm" variant="secondary" onClick={() => void restore(item)}>
+                  <Button size="sm" variant="secondary" onClick={() => restore(item)}>
                     Show again
                   </Button>
                 )}

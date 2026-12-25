@@ -162,7 +162,7 @@ export default function IpamReservationHistory({
                   variant="secondary"
                   icon={<Undo2 size={14} />}
                   disabled={rc.busy || target !== null}
-                  onClick={() => void preview(c, false)}
+                  onClick={() => preview(c, false)}
                   title="Put the old values back. Preview first."
                 >
                   Undo
@@ -219,7 +219,7 @@ export default function IpamReservationHistory({
             </Callout>
           )}
           <div className="tools ipam-gap-3">
-            <Button variant="primary" onClick={() => void rc.apply()} disabled={rc.busy}>
+            <Button busy={rc.busy} variant="primary" onClick={() => rc.apply()} disabled={rc.busy}>
               {rc.busy ? "Applying…" : "Confirm undo"}
             </Button>
             <Button variant="secondary" onClick={cancel} disabled={rc.busy}>

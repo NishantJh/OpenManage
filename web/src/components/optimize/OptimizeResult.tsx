@@ -79,6 +79,7 @@ export default function OptimizeResult({
       <div className="tools">
         {onUndo && run.items.some((i) => i.status === "applied") && (
           <Button
+            busy={undoBusy}
             variant="secondary"
             icon={<Undo2 size={14} />}
             onClick={onUndo}

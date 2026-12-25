@@ -270,7 +270,7 @@ export default function UpgradeJob({
                         variant="danger"
                         disabled={busy || !nameOk || !allSeen}
                         onClick={() =>
-                          void askAdminPassword("Updating " + deviceName + " restarts it.").then(
+                          askAdminPassword("Updating " + deviceName + " restarts it.").then(
                             (pw) => {
                               if (pw)
                                 return call(
@@ -302,7 +302,7 @@ export default function UpgradeJob({
                         variant="secondary"
                         disabled={busy}
                         onClick={() =>
-                          void call("/" + job.id + "/cancel", undefined, "Could not cancel")
+                          call("/" + job.id + "/cancel", undefined, "Could not cancel")
                         }
                       >
                         Cancel update
@@ -337,11 +337,7 @@ export default function UpgradeJob({
                         variant="secondary"
                         disabled={busy}
                         onClick={() =>
-                          void call(
-                            "/" + job.id + "/acknowledge",
-                            undefined,
-                            "Could not acknowledge",
-                          )
+                          call("/" + job.id + "/acknowledge", undefined, "Could not acknowledge")
                         }
                       >
                         Got it
@@ -355,9 +351,7 @@ export default function UpgradeJob({
                   <Button
                     variant="secondary"
                     disabled={busy}
-                    onClick={() =>
-                      void call("/" + job.id + "/cancel", undefined, "Could not cancel")
-                    }
+                    onClick={() => call("/" + job.id + "/cancel", undefined, "Could not cancel")}
                   >
                     Cancel
                   </Button>
@@ -372,9 +366,10 @@ export default function UpgradeJob({
           (canPrepare ? (
             <div className="snapshot-controls">
               <Button
+                busy={busy}
                 variant="primary"
                 disabled={busy || plan.blockers.length > 0}
-                onClick={() => void call("", { version }, "Could not start preparing")}
+                onClick={() => call("", { version }, "Could not start preparing")}
               >
                 {busy ? "Starting…" : "Get ready to update to " + version}
               </Button>

@@ -438,7 +438,7 @@ export default function SetupPreview({
           {needsRead ? (
             <Callout tone="info" title="Read this device first">
               <p>OpenManage plans from what it has stored, and it has not read this device yet.</p>
-              <Button size="sm" variant="primary" busy={busy} onClick={() => void readDevice()}>
+              <Button size="sm" variant="primary" busy={busy} onClick={() => readDevice()}>
                 Read this device now
               </Button>
             </Callout>
@@ -454,7 +454,7 @@ export default function SetupPreview({
             >
               Cancel
             </Button>
-            <Button variant="primary" busy={busy} onClick={() => void preview()}>
+            <Button variant="primary" busy={busy} onClick={() => preview()}>
               See the plan
             </Button>
           </div>
@@ -563,7 +563,7 @@ export default function SetupPreview({
                 view.plan.blocked.length > 0 ||
                 view.plan.needs.length > 0
               }
-              onClick={() => void apply()}
+              onClick={() => apply()}
             >
               Apply {kept} changes
             </Button>
@@ -706,7 +706,7 @@ export default function SetupPreview({
             : "See the best settings for it, with a reason for each, then apply them."
         }
         action={
-          <Button size="sm" onClick={() => void openCard()}>
+          <Button size="sm" onClick={() => openCard()}>
             See the plan
           </Button>
         }

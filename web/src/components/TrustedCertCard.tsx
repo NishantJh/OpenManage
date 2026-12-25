@@ -261,7 +261,7 @@ export default function TrustedCertCard({ deviceId }: { deviceId: string }) {
               rows={4}
             />
           </Field>
-          <Button variant="secondary" disabled={busy} onClick={() => void onPreviewCustom()}>
+          <Button variant="secondary" disabled={busy} onClick={() => onPreviewCustom()}>
             Check certificate &amp; key
           </Button>
           {preview && (
@@ -326,7 +326,7 @@ export default function TrustedCertCard({ deviceId }: { deviceId: string }) {
             icon={<ShieldCheck size={15} />}
             disabled={busy || !!status.busy_reason}
             busy={busy}
-            onClick={() => void onApplyCustom()}
+            onClick={() => onApplyCustom()}
           >
             Install certificate with 60 s rollback
           </Button>
@@ -336,7 +336,7 @@ export default function TrustedCertCard({ deviceId }: { deviceId: string }) {
             icon={<ShieldCheck size={15} />}
             disabled={busy || !status.acme_installed || !!status.busy_reason}
             busy={busy}
-            onClick={() => void onApplyACME(!status.acme_enabled)}
+            onClick={() => onApplyACME(!status.acme_enabled)}
           >
             {status.acme_enabled ? "Disable ACME" : "Save ACME settings with 60 s rollback"}
           </Button>
@@ -351,7 +351,7 @@ export default function TrustedCertCard({ deviceId }: { deviceId: string }) {
               !status.https_verified &&
               !status.source.match(/custom|acme/))
           }
-          onClick={() => void onToggleRedirect(!status.redirect_https)}
+          onClick={() => onToggleRedirect(!status.redirect_https)}
         >
           {status.redirect_https ? "Allow HTTP + HTTPS" : "Require HTTPS only"}
         </Button>

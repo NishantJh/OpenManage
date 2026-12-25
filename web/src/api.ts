@@ -24,6 +24,15 @@ function noteUnauthorized(r: Response, path: string) {
     window.dispatchEvent(new Event(unauthorizedEvent));
 }
 
+// No wait is endless: every request gives up, so every spinner ends in an answer.
+// Uploads are left alone, since a slow link can take very long.
+export const requestLimitMs = { read: 2 * 60_000, write: 10 * 60_000 };
+function withTimeout(method: Method, signal?: AbortSignal) {
+  if (!AbortSignal.timeout || !AbortSignal.any) return signal;
+  const limit = AbortSignal.timeout(method === "GET" ? requestLimitMs.read : requestLimitMs.write);
+  return signal ? AbortSignal.any([signal, limit]) : limit;
+}
+
 // apiFetch sends a request with the CSRF header on every non-GET call and a JSON body when given one.
 // FormData and Blob bodies are passed through directly without overriding Content-Type.
 export function apiFetch(
@@ -40,7 +49,11 @@ export function apiFetch(
     method,
     headers,
     body: body === undefined ? undefined : isRaw ? body : JSON.stringify(body),
-    signal,
+    signal: isRaw ? signal : withTimeout(method, signal),
+  }).catch((e) => {
+    if (e?.name === "TimeoutError")
+      throw Error("No answer in time. Check the connection and try again.");
+    throw e;
   });
   request.then((r) => noteUnauthorized(r, path)).catch(() => {});
   return request.then(plainFailure);

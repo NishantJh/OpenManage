@@ -79,7 +79,13 @@ export default function WifiAdvisor({
         </span>
         <span className="advisor-meta-tools">
           {updated && <span className="muted">Updated {updated}</span>}
-          <Button variant="secondary" size="sm" onClick={() => void load()} disabled={loading}>
+          <Button
+            busy={loading}
+            variant="secondary"
+            size="sm"
+            onClick={() => load()}
+            disabled={loading}
+          >
             <RefreshCw size={14} className={loading ? "spin" : ""} />{" "}
             {loading ? "Refreshing…" : "Refresh"}
           </Button>

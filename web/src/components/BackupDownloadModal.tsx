@@ -120,7 +120,7 @@ export default function BackupDownloadModal({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" type="submit" disabled={busy || !password}>
+          <Button busy={busy} variant="primary" type="submit" disabled={busy || !password}>
             {busy ? (
               "Preparing…"
             ) : (

@@ -69,7 +69,7 @@ export default function RoomPresence() {
             onChange={setRange}
             options={RANGES.map((r) => ({ value: r[0], label: r[1] }))}
           />
-          <Button variant="secondary" onClick={() => void load()} disabled={loading}>
+          <Button variant="secondary" onClick={() => load()} disabled={loading}>
             <RefreshCw size={14} /> Refresh
           </Button>
         </div>

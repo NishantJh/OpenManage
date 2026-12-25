@@ -430,7 +430,7 @@ export default function PrepareDevice({
             <Callout tone="warn">{error}</Callout>
             <div className="modal-actions">
               <Button onClick={onClose}>Cancel</Button>
-              <Button variant="primary" busy={busy} onClick={() => void build()}>
+              <Button variant="primary" busy={busy} onClick={() => build()}>
                 Try again
               </Button>
             </div>
@@ -805,7 +805,7 @@ export default function PrepareDevice({
                 busy={busy}
                 onClick={() => {
                   setAsked(true);
-                  void runCheck();
+                  return runCheck();
                 }}
               >
                 {asked ? "Check again" : "Check"}

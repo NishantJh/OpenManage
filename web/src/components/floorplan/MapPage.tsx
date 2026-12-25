@@ -9,6 +9,7 @@ import {
   useMediaQuery,
   useToast,
   PHONE_QUERY,
+  Loading,
 } from "../ui";
 import { startPoll } from "../../useApi";
 import { useEffect, useRef, useState } from "react";
@@ -1617,23 +1618,27 @@ export default function MapPage({
             <CoverageLegend view={coverage.state.data} />
           )}
           {reachOn && !editing && reach.state.phase === "loading" && (
-            <div className="fp-reach-legend">Estimating Wi-Fi reach…</div>
+            <div className="fp-reach-legend">
+              <Loading label="Estimating Wi-Fi reach…" />
+            </div>
           )}
           {reachOn && !editing && reach.state.phase === "error" && (
             <div className="fp-reach-legend">
               {reach.state.message}{" "}
-              <Button variant="secondary" size="sm" onClick={() => void reach.reload()}>
+              <Button variant="secondary" size="sm" onClick={() => reach.reload()}>
                 Retry
               </Button>
             </div>
           )}
           {coverageShown && coverage.state.phase === "loading" && (
-            <div className="fp-coverage-legend">Estimating coverage…</div>
+            <div className="fp-coverage-legend">
+              <Loading label="Estimating coverage…" />
+            </div>
           )}
           {coverageShown && coverage.state.phase === "error" && (
             <Callout tone="error">
               {coverage.state.message}
-              <Button variant="secondary" size="sm" onClick={() => void coverage.reload()}>
+              <Button variant="secondary" size="sm" onClick={() => coverage.reload()}>
                 Retry
               </Button>
             </Callout>

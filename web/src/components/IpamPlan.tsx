@@ -151,7 +151,7 @@ export default function IpamPlanPanel({
                             danger: true,
                           })
                         )
-                          void remove(r.device_id, r.name);
+                          return remove(r.device_id, r.name);
                       }}
                     >
                       Remove role
@@ -189,7 +189,7 @@ export default function IpamPlanPanel({
           <Button
             variant="secondary"
             disabled={busy || !name.trim() || !start.trim() || !end.trim()}
-            onClick={() => void save()}
+            onClick={() => save()}
           >
             Save role
           </Button>
@@ -359,7 +359,7 @@ function AutoRuleCard({
               })),
           ]}
         />
-        <Button variant="primary" onClick={() => void save()} disabled={busy}>
+        <Button busy={busy} variant="primary" onClick={() => save()} disabled={busy}>
           {busy ? "Saving…" : "Save setting"}
         </Button>
       </div>
@@ -531,7 +531,7 @@ export function PlanAutoRules({
                               confirmLabel: "Clear & retry",
                             })
                           )
-                            void forget(c.id);
+                            return forget(c.id);
                         }}
                       >
                         Clear &amp; retry

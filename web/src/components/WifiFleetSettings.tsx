@@ -224,7 +224,7 @@ export default function WifiFleetSettings({
                 options={widths.map((w) => ({ value: w, label: w }))}
               />
             )}
-            <Button variant="primary" onClick={() => void save()} disabled={busy || !network}>
+            <Button variant="primary" onClick={() => save()} disabled={busy || !network}>
               Save Wi-Fi setting
             </Button>
           </div>
@@ -240,7 +240,7 @@ export default function WifiFleetSettings({
                   <span className="config-value">
                     {option === "ieee80211w" ? (pmfLabel[e.value] ?? e.value) : e.value}
                   </span>{" "}
-                  <Button variant="secondary" onClick={() => void remove(e)} disabled={busy}>
+                  <Button variant="secondary" onClick={() => remove(e)} disabled={busy}>
                     Remove
                   </Button>
                 </li>

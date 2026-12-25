@@ -58,7 +58,7 @@ export default function KickClientButton({
         variant="ghost"
         busy={busy}
         ariaLabel={"Disconnect " + label + " from Wi-Fi"}
-        onClick={() => void kick()}
+        onClick={() => kick()}
       >
         Disconnect
       </Button>

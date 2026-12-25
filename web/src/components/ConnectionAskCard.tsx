@@ -70,7 +70,7 @@ export function ConnectionAskActions({
               size="sm"
               variant="primary"
               busy={busy === "port"}
-              onClick={() => void answer("port")}
+              onClick={() => answer("port")}
             >
               {portOption.label}
             </Button>
@@ -91,7 +91,7 @@ export function ConnectionAskActions({
               size="sm"
               variant="primary"
               busy={busy === choice}
-              onClick={() => void answer(choice)}
+              onClick={() => answer(choice)}
             >
               Save
             </Button>
@@ -105,7 +105,7 @@ export function ConnectionAskActions({
               size="sm"
               variant={o.id === ask.recommended ? "primary" : "secondary"}
               busy={busy === o.id}
-              onClick={() => void answer(o.id)}
+              onClick={() => answer(o.id)}
             >
               {o.label}
             </Button>
@@ -117,7 +117,7 @@ export function ConnectionAskActions({
           size="sm"
           variant="ghost"
           busy={busy === "dont_know"}
-          onClick={() => void answer("dont_know")}
+          onClick={() => answer("dont_know")}
         >
           I don't know
         </Button>

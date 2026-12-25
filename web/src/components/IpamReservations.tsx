@@ -214,8 +214,9 @@ export default function IpamReservations({
       )}
       <div className="tools">
         <Button
+          busy={rc.busy && !rc.record}
           variant="secondary"
-          onClick={() => void preview(false)}
+          onClick={() => preview(false)}
           disabled={
             rc.busy ||
             (draft.op !== "remove" && (!draft.ip.trim() || (draft.needName && !draft.name.trim())))
@@ -270,8 +271,9 @@ export default function IpamReservations({
           ))}
           <div className="tools ipam-gap-3">
             <Button
+              busy={rc.busy}
               variant="primary"
-              onClick={() => void rc.apply()}
+              onClick={() => rc.apply()}
               disabled={rc.busy || !canApply}
             >
               {rc.busy ? "Applying…" : "Apply"}

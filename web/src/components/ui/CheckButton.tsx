@@ -36,7 +36,7 @@ export function CheckButtonView({
   return (
     <div className="ui-check-button">
       <Button variant={variant} busy={state.phase === "running"} onClick={onCheck}>
-        {state.phase === "idle" ? label : state.phase === "running" ? "Checking" : "Check again"}
+        {state.phase === "idle" ? label : state.phase === "running" ? "Checking…" : "Check again"}
       </Button>
       {state.phase === "ok" && (
         <p className="ui-check-ok" role="status">

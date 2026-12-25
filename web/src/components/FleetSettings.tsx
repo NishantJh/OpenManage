@@ -396,7 +396,7 @@ export default function FleetSettings({
                               <Button
                                 variant="secondary"
                                 disabled={busy || i.current === null}
-                                onClick={() => void doAdopt(d.device_id, i.key)}
+                                onClick={() => doAdopt(d.device_id, i.key)}
                               >
                                 Adopt device value
                               </Button>
@@ -454,7 +454,7 @@ export default function FleetSettings({
             {valueInput}
             <Button
               variant="primary"
-              onClick={() => void save()}
+              onClick={() => save()}
               disabled={busy || !key || value === ""}
             >
               Save setting
@@ -500,7 +500,7 @@ export default function FleetSettings({
                           danger: true,
                         })
                       )
-                        void remove(e);
+                        return remove(e);
                     }}
                     disabled={busy}
                   >
@@ -557,8 +557,9 @@ export default function FleetSettings({
             </details>
             <div className="tools">
               <Button
+                busy={previewId !== null}
                 variant="secondary"
-                onClick={() => void doPreview()}
+                onClick={() => doPreview()}
                 disabled={busy || !!running || previewId !== null || selected.length === 0}
               >
                 {previewId !== null
@@ -602,7 +603,7 @@ export default function FleetSettings({
             )}
             {canApply ? (
               <div className="tools">
-                <Button variant="primary" onClick={() => void doApply()} disabled={busy}>
+                <Button variant="primary" onClick={() => doApply()} disabled={busy}>
                   Apply to devices
                 </Button>
               </div>
@@ -658,7 +659,7 @@ export default function FleetSettings({
                     <div className="tools">
                       <Button
                         variant="secondary"
-                        onClick={() => void doUndo(r.id)}
+                        onClick={() => doUndo(r.id)}
                         disabled={busy || !!running}
                       >
                         <Undo2 size={14} /> Undo

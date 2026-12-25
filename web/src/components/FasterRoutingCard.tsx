@@ -6,7 +6,7 @@ import { useOptionalNetworkState } from "../networkState";
 import { toRole } from "../permissions";
 import type { ApplyOffloadResponse, Device, DeviceOffloadState, NetworkState } from "../types";
 import RouterRequiredCard from "./RouterRequiredCard";
-import { Button, Callout, Card, Checkbox, StatusPill, Toggle, shortTime } from "./ui";
+import { Button, Callout, Card, Checkbox, StatusPill, Toggle, shortTime, Loading } from "./ui";
 import {
   buildOffloadPreviewLines,
   initialOffloadDrafts,
@@ -104,7 +104,9 @@ export default function FasterRoutingCard({
   if (loading && !state) {
     return (
       <Card icon={<Zap size={18} />} title="Faster routing" tone="blue">
-        <p className="offload-muted">Checking offload hardware support…</p>
+        <p className="offload-muted">
+          <Loading label="Checking offload hardware support…" />
+        </p>
       </Card>
     );
   }
@@ -114,7 +116,7 @@ export default function FasterRoutingCard({
       <Card icon={<Zap size={18} />} title="Faster routing" tone="blue">
         <Callout tone="error">{loadError}</Callout>
         <div className="offload-actions">
-          <Button size="sm" variant="secondary" onClick={() => void load()}>
+          <Button size="sm" variant="secondary" onClick={() => load()}>
             Retry
           </Button>
         </div>
@@ -306,7 +308,7 @@ export default function FasterRoutingCard({
               busy={busy}
               disabled={busy || (requireDisconnectAck && !ackDisconnect)}
               icon={<ShieldCheck size={15} />}
-              onClick={() => void applyChanges()}
+              onClick={() => applyChanges()}
             >
               {busy ? "Applying…" : "Apply with rollback"}
             </Button>

@@ -28,6 +28,7 @@ import {
   useAutoClear,
   useConfirm,
   useDialog,
+  Loading,
 } from "./ui";
 
 // Administrator-only. Wi-Fi users are checked by the built-in RADIUS listener and
@@ -367,7 +368,7 @@ export default function WifiSection({
               ariaLabel="Wi-Fi users"
               rowKey={(u) => u.id}
               rows={users}
-              empty={loading ? "Loading Wi-Fi users…" : "No Wi-Fi users yet."}
+              empty={loading ? <Loading label="Loading Wi-Fi users…" /> : "No Wi-Fi users yet."}
               columns={[
                 { key: "user", label: "Wi-Fi user", render: (u) => <b>{u.username}</b> },
                 {
@@ -411,7 +412,7 @@ export default function WifiSection({
                           (u.disabled ? "Enable Wi-Fi user " : "Disable Wi-Fi user ") + u.username
                         }
                         disabled={busyId === u.id}
-                        onClick={() => void toggle(u)}
+                        onClick={() => toggle(u)}
                       >
                         {u.disabled ? <UserCheck size={15} /> : <UserX size={15} />}
                       </Button>
@@ -458,7 +459,7 @@ export default function WifiSection({
                         title="Rotate secret"
                         ariaLabel={"Rotate RADIUS secret for " + d.name}
                         disabled={busyId === d.id}
-                        onClick={() => void rotate(d, true)}
+                        onClick={() => rotate(d, true)}
                       >
                         <RotateCw size={15} />
                       </Button>
@@ -468,7 +469,7 @@ export default function WifiSection({
                         title="Remove secret"
                         ariaLabel={"Remove RADIUS secret for " + d.name}
                         disabled={busyId === d.id}
-                        onClick={() => void remove(d)}
+                        onClick={() => remove(d)}
                       >
                         <Trash2 size={15} />
                       </Button>
@@ -510,7 +511,7 @@ export default function WifiSection({
                             title="Create secret"
                             ariaLabel={"Create RADIUS secret for " + d.name}
                             disabled={busyId === d.id}
-                            onClick={() => void rotate(d, false)}
+                            onClick={() => rotate(d, false)}
                           >
                             <Plus size={15} />
                           </Button>
@@ -584,7 +585,7 @@ export default function WifiSection({
               <Button variant="secondary" onClick={() => setShowAdd(false)}>
                 Cancel
               </Button>
-              <Button variant="primary" type="submit" disabled={saving}>
+              <Button busy={saving} variant="primary" type="submit" disabled={saving}>
                 {saving ? (
                   "Saving…"
                 ) : (
@@ -641,7 +642,7 @@ export default function WifiSection({
               secret={shownSecret.secret}
             />
             <div className="modal-actions">
-              <Button variant="secondary" onClick={() => void copy()} icon={<Copy size={15} />}>
+              <Button variant="secondary" onClick={() => copy()} icon={<Copy size={15} />}>
                 {copied ? "Copied" : "Copy secret"}
               </Button>
               <Button

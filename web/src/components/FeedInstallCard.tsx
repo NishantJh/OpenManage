@@ -105,7 +105,7 @@ export default function FeedInstallCard({
                 variant="primary"
                 busy={busy}
                 disabled={!names.trim() || typed !== device.name}
-                onClick={() => void install()}
+                onClick={() => install()}
               >
                 Install
               </Button>

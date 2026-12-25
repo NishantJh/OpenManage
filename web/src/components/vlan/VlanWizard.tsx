@@ -547,7 +547,7 @@ export default function VlanWizard({
             </>
           )}
           <div className="ui-controls-row">
-            <Button variant="primary" busy={busy} onClick={() => void buildAndAdvance(false)}>
+            <Button variant="primary" busy={busy} onClick={() => buildAndAdvance(false)}>
               Check network plan
             </Button>
           </div>
@@ -611,7 +611,7 @@ export default function VlanWizard({
               Back
             </Button>
             {blockers.some((f) => f.code === "no_wired_ap" || f.code === "ap_path_unknown") && (
-              <Button variant="secondary" busy={busy} onClick={() => void buildAndAdvance(true)}>
+              <Button variant="secondary" busy={busy} onClick={() => buildAndAdvance(true)}>
                 Use router-only plan
               </Button>
             )}
@@ -685,7 +685,7 @@ export default function VlanWizard({
               variant="secondary"
               busy={busy}
               disabled={accessPorts.length > 0 && !ackDisconnect}
-              onClick={() => void previewRouter()}
+              onClick={() => previewRouter()}
             >
               Preview router changes
             </Button>
@@ -703,7 +703,7 @@ export default function VlanWizard({
                 variant="primary"
                 disabled={!routerAck || busy}
                 busy={busy}
-                onClick={() => void startRouter(false)}
+                onClick={() => startRouter(false)}
               >
                 Apply on router
               </Button>
@@ -724,7 +724,7 @@ export default function VlanWizard({
                 variant="secondary"
                 icon={<Undo2 size={15} />}
                 disabled={!routerUndoAck || busy}
-                onClick={() => void startRouter(true)}
+                onClick={() => startRouter(true)}
               >
                 Undo router changes
               </Button>
@@ -768,7 +768,7 @@ export default function VlanWizard({
               <Button
                 variant="secondary"
                 disabled={!routerApply || !apTarget || busy}
-                onClick={() => void previewAP()}
+                onClick={() => previewAP()}
               >
                 Preview access point
               </Button>
@@ -780,11 +780,7 @@ export default function VlanWizard({
                     onChange={setAPAck}
                     label="Apply to this access point now (60 second automatic rollback)."
                   />
-                  <Button
-                    variant="primary"
-                    disabled={!apAck || busy}
-                    onClick={() => void startAP()}
-                  >
+                  <Button variant="primary" disabled={!apAck || busy} onClick={() => startAP()}>
                     Apply to access point
                   </Button>
                 </>
@@ -922,7 +918,7 @@ export default function VlanWizard({
             onChange={setSSIDAck}
             label="I understand Wi-Fi clients on this device may briefly reconnect (60 second rollback armed)."
           />
-          <Button variant="secondary" busy={busy} onClick={() => void previewSSID()}>
+          <Button variant="secondary" busy={busy} onClick={() => previewSSID()}>
             Preview Wi-Fi change
           </Button>
           {ssidApply?.status === "previewed" && (
@@ -933,11 +929,7 @@ export default function VlanWizard({
                 </Callout>
               )}
               <ConfigDiff changes={ssidApply.changes} />
-              <Button
-                variant="primary"
-                disabled={!ssidAck || busy}
-                onClick={() => void applySSID()}
-              >
+              <Button variant="primary" disabled={!ssidAck || busy} onClick={() => applySSID()}>
                 Apply Wi-Fi change
               </Button>
             </>

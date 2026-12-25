@@ -1,5 +1,15 @@
 import { AlertTriangle, Copy, ShieldCheck, Wifi } from "lucide-react";
-import { Button, Callout, Checkbox, Field, FlowShell, Segmented, Select, TextInput } from "./ui";
+import {
+  Loading,
+  Button,
+  Callout,
+  Checkbox,
+  Field,
+  FlowShell,
+  Segmented,
+  Select,
+  TextInput,
+} from "./ui";
 import { DeviceArt } from "./ui/DeviceArt";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -689,7 +699,7 @@ export default function AddApWizard({
                     setStep(meshStep);
                     return;
                   }
-                  if (wantsRadius) void createSecret(added);
+                  if (wantsRadius) return createSecret(added);
                   else onAdded(added);
                 }}
               >
@@ -699,11 +709,11 @@ export default function AddApWizard({
             <button className="primary" disabled={busy || (step === 2 && !trusted)}>
               {busy ? (
                 step === 1 ? (
-                  "Looking up…"
+                  <Loading label="Looking up…" />
                 ) : step === 2 ? (
-                  "Adding…"
+                  <Loading label="Adding…" />
                 ) : (
-                  "Saving…"
+                  <Loading label="Saving…" />
                 )
               ) : step === 1 ? (
                 "Find device"

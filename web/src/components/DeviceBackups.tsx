@@ -220,8 +220,9 @@ export default function DeviceBackups({
           />
           {canBackUp && (
             <Button
+              busy={busy}
               variant="primary"
-              onClick={() => void backUp()}
+              onClick={() => backUp()}
               disabled={busy || !deviceId || running}
             >
               {busy ? (
@@ -263,7 +264,7 @@ export default function DeviceBackups({
           }
           action={
             enrolled.length ? (
-              <Button onClick={() => void backUp()}>Back up now</Button>
+              <Button onClick={() => backUp()}>Back up now</Button>
             ) : (
               <Button onClick={() => navigate("/devices")}>Open Devices</Button>
             )
@@ -370,7 +371,7 @@ export default function DeviceBackups({
                               icon={<Trash2 size={15} />}
                               title={b.pinned ? "Pinned for a firmware upgrade" : "Delete backup"}
                               ariaLabel={"Delete backup from " + shortTime(b.captured_at)}
-                              onClick={() => void remove(b)}
+                              onClick={() => remove(b)}
                               disabled={busy || b.pinned}
                             />
                           )}

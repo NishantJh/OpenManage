@@ -1,4 +1,4 @@
-import { Button, Callout, Disclosure, StatusPill } from "../ui";
+import { Button, Callout, Disclosure, StatusPill, Loading } from "../ui";
 import type { SqmApplyResponse, SqmOfferState, SqmSpeedTest } from "../../types";
 import {
   formatKbps,
@@ -63,7 +63,7 @@ export default function SqmOfferResult({
           aria-label="Follow-up speed test progress"
         />
         <p className="sqm-progress-status muted" role="status">
-          Testing busy-link lag with smooth internet active…
+          <Loading label="Testing busy-link lag with smooth internet active…" />
         </p>
         <div className="modal-actions">
           <Button onClick={onSkipAfter}>Skip check and show summary</Button>
@@ -218,7 +218,12 @@ export default function SqmOfferResult({
 
       <div className="modal-actions">
         {(worse || unverified) && onUndo && applyResult?.change_id ? (
-          <Button variant={worse ? "primary" : "secondary"} onClick={onUndo} disabled={undoBusy}>
+          <Button
+            busy={undoBusy}
+            variant={worse ? "primary" : "secondary"}
+            onClick={onUndo}
+            disabled={undoBusy}
+          >
             {undoBusy ? "Turning off…" : "Turn smooth internet off"}
           </Button>
         ) : null}

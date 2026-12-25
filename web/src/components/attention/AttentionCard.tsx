@@ -95,7 +95,7 @@ export default function AttentionCard({
         >
           <span>{state.message}</span>
           <div className="ui-inline-actions">
-            <Button size="sm" busy={retrying} onClick={() => void retry()}>
+            <Button size="sm" busy={retrying} onClick={() => retry()}>
               Retry
             </Button>
           </div>
@@ -189,7 +189,7 @@ export default function AttentionCard({
               ))}
             </div>
             <div className="ui-inline-actions">
-              <Button size="sm" busy={retrying} onClick={() => void retry()}>
+              <Button size="sm" busy={retrying} onClick={() => retry()}>
                 {retrying ? "Checking" : "Retry"}
               </Button>
               {retryNote && <span role="status">{retryNote}</span>}
@@ -221,7 +221,7 @@ export default function AttentionCard({
                 <Button
                   size="sm"
                   busy={busyKey === justHidden.key}
-                  onClick={() => void handleRestore(justHidden.key)}
+                  onClick={() => handleRestore(justHidden.key)}
                 >
                   Restore
                 </Button>
@@ -314,7 +314,7 @@ export default function AttentionCard({
                           size="sm"
                           variant="ghost"
                           busy={busyKey === item.key}
-                          onClick={() => void handleDismiss(item)}
+                          onClick={() => handleDismiss(item)}
                         >
                           Hide for 7 days
                         </Button>
@@ -323,7 +323,7 @@ export default function AttentionCard({
                         <Button
                           size="sm"
                           busy={busyKey === item.key}
-                          onClick={() => void handleKeep(item)}
+                          onClick={() => handleKeep(item)}
                         >
                           Keep it
                         </Button>
@@ -355,7 +355,7 @@ export default function AttentionCard({
                     <Button
                       size="sm"
                       busy={busyKey === item.key}
-                      onClick={() => void handleRestore(item.key)}
+                      onClick={() => handleRestore(item.key)}
                     >
                       Restore
                     </Button>

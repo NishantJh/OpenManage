@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useId, useRef, useState } from "react";
-import type { ReactNode, Ref } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { MouseEvent, ReactNode, Ref } from "react";
 import { ChevronDown, RefreshCw } from "lucide-react";
 import { useDialog } from "./dialog";
 import { readDevicesNow } from "../../stateRefresh";
@@ -12,6 +12,38 @@ import type { IllustrationName } from "./Illustration";
 let lastClick = 0;
 if (typeof document !== "undefined")
   document.addEventListener("click", () => (lastClick = Date.now()), true);
+
+const isThenable = (v: unknown): v is PromiseLike<unknown> =>
+  typeof (v as PromiseLike<unknown> | null | undefined)?.then === "function";
+
+// One polite live region tells screen readers what a busy control is doing.
+let live: HTMLElement | null = null;
+function announce(text: string) {
+  if (!live?.isConnected) {
+    live = document.createElement("div");
+    live.className = "sr-only";
+    live.setAttribute("aria-live", "polite");
+    document.body.append(live);
+  }
+  live.textContent = text.trim();
+}
+
+/** The one "still working" line: spinner plus plain words. Use it for every wait that is
+ *  not a button (Button shows its own). The words end with "…". */
+export function Loading({
+  label = "Loading…",
+  className = "",
+}: {
+  label?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span className={`ui-loading${className ? " " + className : ""}`} role="status">
+      <span className="ui-spinner" aria-hidden="true" />
+      <span>{label}</span>
+    </span>
+  );
+}
 
 export type Tone =
   | "blue"
@@ -54,6 +86,30 @@ function toneClass(prefix: string, tone: Tone | StatusTone) {
   return `${prefix}-${tone}`;
 }
 
+// Follows the promise a click returns: one run at a time, and `pending` once it is slow
+// enough to show (fast work shows nothing, so the control does not flicker).
+function usePending() {
+  const running = useRef(false);
+  const [pending, setPending] = useState(false);
+  function track(e: { preventDefault: () => void }, start: () => unknown) {
+    if (running.current) return e.preventDefault();
+    const work = start();
+    if (!isThenable(work)) return;
+    running.current = true;
+    const show = setTimeout(() => setPending(true), 150);
+    const done = () => {
+      clearTimeout(show);
+      running.current = false;
+      setPending(false);
+    };
+    void work.then(done, (err) => {
+      done();
+      throw err;
+    });
+  }
+  return [pending, track] as const;
+}
+
 export function Button({
   children,
   variant = "secondary",
@@ -83,7 +139,8 @@ export function Button({
   busy?: boolean;
   disabled?: boolean;
   title?: string;
-  onClick?: () => void;
+  /** Return the promise of the work to get a spinner and a double-send block for free. */
+  onClick?: () => unknown;
   className?: string;
   type?: "button" | "submit";
   ariaExpanded?: boolean;
@@ -97,16 +154,44 @@ export function Button({
   linkTone?: "inherit" | "primary";
   buttonRef?: Ref<HTMLButtonElement>;
 }) {
+  const [pending, track] = usePending();
+  const waiting = busy || pending;
+  const own = useRef<HTMLButtonElement | null>(null);
+  const width = useRef(0);
+  const setRef = useCallback(
+    (el: HTMLButtonElement | null) => {
+      own.current = el;
+      if (typeof buttonRef === "function") buttonRef(el);
+      else if (buttonRef) buttonRef.current = el;
+    },
+    [buttonRef],
+  );
+  // A button never shrinks when its label changes to the waiting words.
+  useLayoutEffect(() => {
+    const el = own.current;
+    if (!el) return;
+    if (!waiting) {
+      el.style.minWidth = "";
+      width.current = el.offsetWidth;
+      return;
+    }
+    if (width.current) el.style.minWidth = width.current + "px";
+    announce(el.textContent || el.getAttribute("aria-label") || "");
+  }, [waiting, children]);
+  const click = (e: MouseEvent) =>
+    track(e, () => (onClick as ((e: MouseEvent) => unknown) | undefined)?.(e));
   return (
     <button
-      ref={buttonRef}
+      ref={setRef}
       id={id}
       type={type}
       className={`ui-btn ui-btn-${variant}${variant === "link" && linkTone === "primary" ? " ui-btn-link-primary" : ""}${size === "sm" ? " ui-btn-sm" : ""}${active ? " active" : ""}${mobileOnly ? " ui-btn-mobile-only" : ""}${className ? " " + className : ""}`}
       title={title}
-      onClick={onClick}
+      onClick={click}
       disabled={disabled || busy}
-      aria-busy={busy || undefined}
+      // Not `disabled`: a dialog opened by this click hands focus back here.
+      aria-disabled={pending || undefined}
+      aria-busy={waiting || undefined}
       aria-expanded={ariaExpanded}
       aria-haspopup={ariaHasPopup}
       aria-label={ariaLabel}
@@ -114,7 +199,7 @@ export function Button({
       aria-current={ariaCurrent}
     >
       {icon}
-      {busy && <span className="ui-spinner" aria-hidden="true" />}
+      {waiting && <span className="ui-spinner" aria-hidden="true" />}
       {children}
     </button>
   );
@@ -294,10 +379,11 @@ export function Toggle({
 }: {
   label: ReactNode;
   checked: boolean;
-  onChange: (next: boolean) => void;
+  onChange: (next: boolean) => unknown;
   disabled?: boolean;
   stateText?: ReactNode;
 }) {
+  const [pending, track] = usePending();
   return (
     <div className={`ui-switch${checked ? " on" : ""}${disabled ? " disabled" : ""}`}>
       <button
@@ -306,10 +392,12 @@ export function Toggle({
         aria-checked={checked}
         aria-label={typeof label === "string" ? label : undefined}
         disabled={disabled}
-        onClick={() => onChange(!checked)}
+        onClick={(e) => track(e, () => onChange(!checked))}
+        aria-busy={pending || undefined}
       >
         <span />
       </button>
+      {pending && <span className="ui-spinner" aria-hidden="true" />}
       <span className="ui-switch-text">
         <b>{label}</b>
         {stateText && <small>{stateText}</small>}

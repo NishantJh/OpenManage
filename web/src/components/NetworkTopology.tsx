@@ -168,7 +168,7 @@ function PortNote({
           }
         }}
       />
-      <Button size="sm" onClick={() => void save()} disabled={busy}>
+      <Button busy={busy} size="sm" onClick={() => save()} disabled={busy}>
         {busy ? "Saving…" : "Save"}
       </Button>
       <Button
@@ -749,7 +749,7 @@ export default function NetworkTopologyPage({
                     icon={<Trash2 size={13} />}
                     title={"Remove " + s.name}
                     ariaLabel={"Remove " + s.name}
-                    onClick={() => void removeSwitch(s)}
+                    onClick={() => removeSwitch(s)}
                   />
                 </div>
               )}

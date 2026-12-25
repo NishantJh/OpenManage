@@ -166,7 +166,7 @@ export default function SitesTab({
                 variant="ghost"
                 disabled={busy}
                 icon={<Trash2 size={14} />}
-                onClick={() => void clearAll()}
+                onClick={() => clearAll()}
               >
                 Clear history
               </Button>
@@ -177,7 +177,7 @@ export default function SitesTab({
               label="Don't record sites for this device"
               checked={data.excluded}
               disabled={busy}
-              onChange={(v) => void toggleExclude(v)}
+              onChange={(v) => toggleExclude(v)}
             />
           )}
           {data.excluded ? (

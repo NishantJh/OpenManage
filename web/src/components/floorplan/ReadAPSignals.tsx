@@ -60,7 +60,12 @@ export default function ReadAPSignals({
         label="Also scan for a fresh list"
         help="Skips any radio that has devices connected. Nobody is disconnected."
       />
-      <Button variant="secondary" onClick={() => void run()} disabled={!canEdit || few || busy}>
+      <Button
+        busy={busy}
+        variant="secondary"
+        onClick={() => run()}
+        disabled={!canEdit || few || busy}
+      >
         {busy ? "Reading…" : "Read AP signals"}
       </Button>
       {busy && (

@@ -24,6 +24,7 @@ import {
   TextInput,
   timeAgo,
   useConfirm,
+  Loading,
 } from "./ui";
 import {
   buildCron,
@@ -201,7 +202,13 @@ export default function ScheduledTasksCard({
         subtitle="Things the device does by itself at a set time. Times are the device's clock."
         action={
           <span className="row-actions">
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void readLive()}>
+            <Button
+              busy={busy}
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => readLive()}
+            >
               {busy ? "Reading…" : "Read now"}
             </Button>
             {admin && (
@@ -221,9 +228,11 @@ export default function ScheduledTasksCard({
         {error && <Callout tone="warn">{error}</Callout>}
         {notRead(tasks) ? (
           <p className="empty-line">
-            {busy
-              ? "Reading what this device runs on a schedule…"
-              : "Nothing read yet. Read now shows what this device runs on a schedule."}
+            {busy ? (
+              <Loading label="Reading what this device runs on a schedule…" />
+            ) : (
+              "Nothing read yet. Read now shows what this device runs on a schedule."
+            )}
           </p>
         ) : (
           <>
@@ -286,7 +295,7 @@ export default function ScheduledTasksCard({
                                 variant="secondary"
                                 icon={<Pencil size={14} />}
                                 disabled={busy}
-                                onClick={() => void edit(r)}
+                                onClick={() => edit(r)}
                               >
                                 Edit
                               </Button>
@@ -295,7 +304,7 @@ export default function ScheduledTasksCard({
                                 variant="secondary"
                                 icon={<Trash2 size={14} />}
                                 disabled={busy}
-                                onClick={() => void remove(r)}
+                                onClick={() => remove(r)}
                               >
                                 Remove
                               </Button>
@@ -311,12 +320,7 @@ export default function ScheduledTasksCard({
             />
             {!simple && admin && (
               <p>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => void openRaw()}
-                >
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => openRaw()}>
                   Edit the whole list as text
                 </Button>
               </p>
@@ -631,7 +635,7 @@ function TaskModal({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" type="submit" disabled={busy || !ready}>
+          <Button busy={busy} variant="primary" type="submit" disabled={busy || !ready}>
             {busy ? "Saving…" : isNew ? "Add task" : "Save task"}
           </Button>
         </div>
@@ -732,6 +736,7 @@ function RawModal({
             Cancel
           </Button>
           <Button
+            busy={busy}
             variant="primary"
             type="submit"
             disabled={busy || typed !== deviceName || (needAck && !ack)}

@@ -80,15 +80,11 @@ export default function ClaimCheckCard({ role }: { role: Role }) {
           variant="primary"
           busy={busy === "mine"}
           disabled={busy !== ""}
-          onClick={() => void answer("mine")}
+          onClick={() => answer("mine")}
         >
           Keep what I said
         </Button>
-        <Button
-          busy={busy === "devices"}
-          disabled={busy !== ""}
-          onClick={() => void answer("devices")}
-        >
+        <Button busy={busy === "devices"} disabled={busy !== ""} onClick={() => answer("devices")}>
           {next.use_label}
         </Button>
       </div>

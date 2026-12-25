@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { KeyRound, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
-import { Button, Callout, StatusPill, useConfirm } from "./ui";
+import { Button, Callout, StatusPill, useConfirm, Loading } from "./ui";
 import { can } from "../permissions";
 import type { GuestPassChange, GuestPassNetwork, GuestPassPreview as Preview } from "../types";
 
@@ -267,7 +267,12 @@ export default function GuestPassPreview({
     setTick((t) => t + 1);
   }
 
-  if (!rows) return <small>Loading…</small>;
+  if (!rows)
+    return (
+      <small>
+        <Loading />
+      </small>
+    );
 
   const primary = rows.find((r) => r.preview && r.preview.networks.length > 0) ?? rows[0];
   const groups = groupPassNetworks(primary?.preview?.networks ?? []);
@@ -284,7 +289,13 @@ export default function GuestPassPreview({
           <KeyRound size={14} /> {allReady ? "Guest pass keys" : "Guest pass setup"}
           {allReady && <StatusPill tone="ok">Ready</StatusPill>}
         </h3>
-        <Button variant="secondary" size="sm" disabled={busy} onClick={() => void checkLive()}>
+        <Button
+          busy={refreshing}
+          variant="secondary"
+          size="sm"
+          disabled={busy}
+          onClick={() => checkLive()}
+        >
           <RefreshCw size={13} className={refreshing ? "spin" : ""} />{" "}
           {refreshing ? "Checking…" : "Check live"}
         </Button>
@@ -316,7 +327,7 @@ export default function GuestPassPreview({
                 size="sm"
                 busy={installing}
                 disabled={busy}
-                onClick={() => void installMissing(missingUtils)}
+                onClick={() => installMissing(missingUtils)}
               >
                 {missingUtils.length === 1
                   ? `Install on ${missingUtils[0].name}`
@@ -363,7 +374,7 @@ export default function GuestPassPreview({
                         size="sm"
                         busy={enabling === g.key}
                         disabled={busy}
-                        onClick={() => void enableForGroup(g)}
+                        onClick={() => enableForGroup(g)}
                       >
                         Enable temporary passes
                       </Button>

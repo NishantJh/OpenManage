@@ -23,6 +23,7 @@ import {
   TextInput,
   timeAgo,
   useConfirm,
+  Loading,
 } from "../ui";
 
 type View = "routes" | "connections" | "counters" | "processes" | "services" | "wireguard" | "logs";
@@ -246,7 +247,7 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
         title="Device status"
         subtitle="Read from the device when you open it. The last read is kept."
         action={
-          <Button size="sm" variant="secondary" disabled={loading} onClick={readNow}>
+          <Button busy={loading} size="sm" variant="secondary" disabled={loading} onClick={readNow}>
             {loading ? "Reading…" : "Read now"}
           </Button>
         }
@@ -261,7 +262,7 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
           loading || storedFor !== base ? (
             <div aria-busy="true">
               <p className="field-help" role="status">
-                Reading the device…
+                <Loading label="Reading the device…" />
               </p>
               <Skeleton rows={4} />
             </div>
@@ -271,7 +272,8 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
         ) : (
           <>
             <p className="field-help" role="status">
-              Last read {timeAgo(snapshot!.read_at)}.{loading && " Reading the device again…"}
+              Last read {timeAgo(snapshot!.read_at)}.
+              {loading && <Loading label="Reading the device again…" />}
             </p>
             <Chips items={chips} value={view} onChange={setView} />
             {view === "routes" && (
@@ -491,7 +493,7 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
               onChange={setSearch}
               placeholder="Search text"
             />
-            <Button variant="primary" disabled={logsBusy} onClick={readLogs}>
+            <Button busy={logsBusy} variant="primary" disabled={logsBusy} onClick={readLogs}>
               {logsBusy ? "Reading…" : "Read logs"}
             </Button>
           </div>

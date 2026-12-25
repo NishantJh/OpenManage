@@ -111,7 +111,7 @@ export default function DeviceAccessCard({
       }))
     )
       return;
-    void run(async () => {
+    return run(async () => {
       const next = await apiJSON<DeviceAccess>(
         `/api/devices/${deviceId}/ssh-keys/remove`,
         "POST",
@@ -213,7 +213,7 @@ export default function DeviceAccessCard({
           <Button
             variant="secondary"
             disabled={busy || confirmName !== deviceName}
-            onClick={() => void changePassword()}
+            onClick={() => changePassword()}
           >
             Make a new password
           </Button>
@@ -258,11 +258,7 @@ export default function DeviceAccessCard({
             onChange={setNewKey}
             rows={3}
           />
-          <Button
-            variant="secondary"
-            disabled={busy || !newKey.trim()}
-            onClick={() => void addKey()}
-          >
+          <Button variant="secondary" disabled={busy || !newKey.trim()} onClick={() => addKey()}>
             Add key
           </Button>
         </>

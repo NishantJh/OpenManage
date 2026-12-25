@@ -148,7 +148,7 @@ export default function InfraBoard({
   function fullscreen() {
     const el = boxRef.current;
     if (!el) return;
-    if (document.fullscreenElement) void document.exitFullscreen();
+    if (document.fullscreenElement) return document.exitFullscreen();
     else void el.requestFullscreen?.();
   }
   function exportText() {
@@ -405,7 +405,7 @@ export default function InfraBoard({
                 variant="primary"
                 busy={swBusy}
                 disabled={!swName.trim() || !swWhere}
-                onClick={() => void addSwitch()}
+                onClick={() => addSwitch()}
               >
                 Add switch
               </Button>
@@ -433,7 +433,7 @@ export default function InfraBoard({
                 onClick={() => {
                   const id = moving;
                   setMoving(null);
-                  void move(id, pick);
+                  return move(id, pick);
                 }}
               >
                 Save

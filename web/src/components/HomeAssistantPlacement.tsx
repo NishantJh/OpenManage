@@ -98,7 +98,7 @@ export default function HomeAssistantPlacement({ onChanged }: { onChanged: () =>
     );
   }
   const sync = () =>
-    void run(
+    run(
       "sync",
       () => apiJSON<HAPlacement>(path + "/sync", "POST", {}, "Could not read Home Assistant"),
       "",

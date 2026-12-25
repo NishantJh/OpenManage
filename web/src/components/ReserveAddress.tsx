@@ -47,7 +47,7 @@ export default function ReserveAddress({
             variant="primary"
             icon={<Lock size={15} />}
             busy={rc.busy}
-            onClick={() => void run(false, false)}
+            onClick={() => run(false, false)}
           >
             Reserve this address
           </Button>
@@ -114,8 +114,9 @@ export default function ReserveAddress({
           ))}
           <div className="tools reserve-address-tools">
             <Button
+              busy={rc.busy}
               variant="primary"
-              onClick={() => void rc.apply()}
+              onClick={() => rc.apply()}
               disabled={rc.busy || !canApply}
             >
               {rc.busy ? "Applying…" : "Apply"}

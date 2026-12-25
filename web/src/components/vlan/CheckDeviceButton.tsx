@@ -39,7 +39,7 @@ export default function CheckDeviceButton({
   }
   return (
     <span className="check-device">
-      <Button size="sm" variant="secondary" busy={busy} onClick={() => void run()}>
+      <Button size="sm" variant="secondary" busy={busy} onClick={() => run()}>
         {deviceName ? "Reach " + deviceName + " and plan again" : "Reach it and plan again"}
       </Button>
       {error && <small className="field-help"> {error}</small>}

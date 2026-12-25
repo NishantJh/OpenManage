@@ -80,6 +80,7 @@ import {
   WidgetBoundary,
   timeAgo,
   Chevron,
+  Loading,
 } from "./ui";
 import { bytesText } from "./ui/format";
 import { firmwareReadyFromAttention } from "./deviceFirmwareReady";
@@ -521,9 +522,10 @@ export default function DevicePage({
               <>
                 {!phone && (
                   <Button
+                    busy={backupBusy}
                     icon={<DatabaseBackup size={16} />}
                     disabled={backupBusy || !canWrite}
-                    onClick={() => void backUpNow(device)}
+                    onClick={() => backUpNow(device)}
                   >
                     {backupBusy ? "Backing up…" : "Back up now"}
                   </Button>
@@ -604,6 +606,7 @@ export default function DevicePage({
         )}
       </section>
 
+      {phone && backupBusy && <Loading label="Backing up…" />}
       {backupMsg && (
         <Callout tone={backupMsg.tone} className="ui-gap-bottom">
           {backupMsg.text}

@@ -234,7 +234,7 @@ export default function Dashboard({
                 <p>{backupAsk.msg}.</p>
                 {backupAsk.error && <Callout tone="error">{backupAsk.error}</Callout>}
                 <div className="tools">
-                  <Button variant="danger" onClick={() => void remove(backupAsk.d, true)}>
+                  <Button variant="danger" onClick={() => remove(backupAsk.d, true)}>
                     Delete device and backups
                   </Button>
                   <Button variant="ghost" onClick={() => setBackupAsk(null)}>

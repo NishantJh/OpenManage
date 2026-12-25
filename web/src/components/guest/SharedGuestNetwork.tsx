@@ -3,7 +3,17 @@ import { Home, Trash2, Wifi } from "lucide-react";
 import { apiJSON } from "../../api";
 import { radioRestartOutcome } from "../../outcomes";
 import type { Device, GuestNetworkRun, Role } from "../../types";
-import { Button, Callout, Card, Checkbox, EmptyState, Field, TextInput, useConfirm } from "../ui";
+import {
+  Button,
+  Callout,
+  Card,
+  Checkbox,
+  EmptyState,
+  Field,
+  TextInput,
+  useConfirm,
+  Loading,
+} from "../ui";
 
 // Shared guest network (E5, docs/guest-wi-fi.md). A guest SSID on the home LAN with client
 // isolation on. No VLAN, no zone, no new subnet; guests share the home network, and the card
@@ -197,7 +207,7 @@ export default function SharedGuestNetwork({
               size="sm"
               disabled={busy || !inEffect.can_undo}
               title={inEffect.undo_blocked_reason}
-              onClick={() => void doUndo(inEffect)}
+              onClick={() => doUndo(inEffect)}
               icon={<Trash2 size={14} />}
             >
               Remove
@@ -270,7 +280,7 @@ export default function SharedGuestNetwork({
           <Button
             variant={preview ? "secondary" : "primary"}
             disabled={busy || !ssid || passphrase.length < 8 || selected.size === 0}
-            onClick={() => void doPreview()}
+            onClick={() => doPreview()}
           >
             {preview ? "Update plan" : "Plan the network"}
           </Button>
@@ -303,7 +313,7 @@ export default function SharedGuestNetwork({
                   />
                 </div>
               )}
-              <Button variant="primary" disabled={busy || !ack} onClick={() => void doApply()}>
+              <Button variant="primary" disabled={busy || !ack} onClick={() => doApply()}>
                 Create the guest network
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setPreview(null)}>
@@ -319,7 +329,9 @@ export default function SharedGuestNetwork({
           title="Shared guest network"
           subtitle="Guests share your home network and can reach your devices and the router's page. For a separate guest network, use VLANs."
         >
-          <p className="muted">Loading the shared guest network…</p>
+          <p className="muted">
+            <Loading label="Loading the shared guest network…" />
+          </p>
         </Card>
       ) : (
         <Card

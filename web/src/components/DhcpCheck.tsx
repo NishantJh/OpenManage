@@ -99,7 +99,7 @@ export default function DhcpCheckCard({
       result: null,
       error: "",
     });
-    if (!f.needs_name) void preview(f, "", false, false);
+    if (!f.needs_name) return preview(f, "", false, false);
   };
   const canApply =
     rc.record !== null && (rc.impact.length === 0 || rc.record.client_impact_acknowledged);
@@ -137,7 +137,7 @@ export default function DhcpCheckCard({
           <Button
             variant="primary"
             disabled={rc.busy || !name.trim()}
-            onClick={() => void preview(fix, name, false, false)}
+            onClick={() => preview(fix, name, false, false)}
           >
             Preview
           </Button>
@@ -190,8 +190,9 @@ export default function DhcpCheckCard({
           ))}
           <div className="tools" style={{ marginTop: 12 }}>
             <Button
+              busy={rc.busy}
               variant="primary"
-              onClick={() => void rc.apply()}
+              onClick={() => rc.apply()}
               disabled={rc.busy || !canApply}
             >
               {rc.busy ? "Applying…" : "Apply"}

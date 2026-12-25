@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
-import { RefreshCw, FileClock, Check, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { FileClock, Check, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import type { CaptureResult, ConfigSnapshot, Device, SnapshotChanges } from "../types";
-import { Button, Callout, DataTable, Modal, StatusPill, useAutoClear, shortTime } from "./ui";
+import {
+  Loading,
+  Button,
+  Callout,
+  DataTable,
+  Modal,
+  StatusPill,
+  useAutoClear,
+  shortTime,
+} from "./ui";
 import DeviceRoleCard from "./DeviceRoleCard";
 
 // Read-only configuration snapshots and drift review for one device. Values the server treats as
@@ -180,7 +189,7 @@ export default function ConfigDriftModal({
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={() => void showChanges(s.id)}
+                  onClick={() => showChanges(s.id)}
                   ariaLabel={"Show changes in snapshot " + s.id}
                 >
                   {s.id === selected ? "Shown below" : "Changes"}
@@ -196,7 +205,7 @@ export default function ConfigDriftModal({
             <p className="health-error">{changesError}</p>
           ) : !changes ? (
             <div className="health-loading">
-              <RefreshCw size={18} /> Loading changes…
+              <Loading label="Loading changes…" />
             </div>
           ) : changes.first ? (
             <p>This is the first snapshot, so there is nothing to compare it with.</p>
@@ -256,7 +265,7 @@ export default function ConfigDriftModal({
             <Button
               variant="secondary"
               icon={<Check size={15} />}
-              onClick={() => void acknowledge(unreviewed.id)}
+              onClick={() => acknowledge(unreviewed.id)}
               disabled={busy}
             >
               Accept changes
@@ -293,7 +302,7 @@ export default function ConfigDriftModal({
           <Button
             variant="secondary"
             icon={<Check size={14} />}
-            onClick={() => void acknowledge(unreviewed.id)}
+            onClick={() => acknowledge(unreviewed.id)}
             disabled={busy}
             title="Accept the current configuration and mark these changes reviewed"
           >
@@ -301,9 +310,10 @@ export default function ConfigDriftModal({
           </Button>
         )}
         <Button
+          busy={busy}
           variant="primary"
           icon={<FileClock size={15} />}
-          onClick={() => void capture()}
+          onClick={() => capture()}
           disabled={busy}
         >
           {busy ? "Capturing…" : "Capture now"}

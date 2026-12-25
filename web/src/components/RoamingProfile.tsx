@@ -307,8 +307,9 @@ export default function RoamingProfile({ onChanged }: { onChanged?: () => void }
             />
           </div>
           <Button
+            busy={previewId !== null}
             variant={preview ? "secondary" : "primary"}
-            onClick={() => void doPreview()}
+            onClick={() => doPreview()}
             disabled={busy || !ssid || !!running || previewId !== null}
           >
             {previewId !== null ? "Reading access points…" : "Preview roaming profile"}
@@ -343,7 +344,7 @@ export default function RoamingProfile({ onChanged }: { onChanged?: () => void }
               <Checkbox checked={ack} onChange={setAck} label={outcome.notice} />
               <Disclosure title="Technical details">{outcome.technical}</Disclosure>
               <div className="tools">
-                <Button variant="primary" onClick={() => void doApply()} disabled={!ack || busy}>
+                <Button variant="primary" onClick={() => doApply()} disabled={!ack || busy}>
                   Apply roaming profile
                 </Button>
               </div>
@@ -439,7 +440,7 @@ export default function RoamingProfile({ onChanged }: { onChanged?: () => void }
                         <div className="tools">
                           <Button
                             variant="primary"
-                            onClick={() => void doUndo(r.id)}
+                            onClick={() => doUndo(r.id)}
                             disabled={!undoAck || busy}
                           >
                             Undo now

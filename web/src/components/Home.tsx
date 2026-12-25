@@ -58,6 +58,7 @@ import {
   StatusPill,
   WidgetBoundary,
   timeAgo,
+  Loading,
 } from "./ui";
 import ClaimCheckCard from "./ClaimCheckCard";
 import FinishSetupCard from "./FinishSetupCard";
@@ -276,7 +277,7 @@ export default function Home({
     if (i < 0 || j < 0 || j >= cardOrder.length) return;
     const next = [...cardOrder];
     [next[i], next[j]] = [next[j], next[i]];
-    void ui.setHomeOrder(next);
+    return ui.setHomeOrder(next);
   };
   // The welcome flow opens once on a fresh database, for an administrator, after the first read.
   useEffect(() => {
@@ -591,7 +592,7 @@ export default function Home({
               }
             >
               {devices.length === 0 ? (
-                <p className="muted">{loading ? "Loading..." : "No devices yet."}</p>
+                <p className="muted">{loading ? <Loading /> : "No devices yet."}</p>
               ) : (
                 <ul className="home-devlist">
                   {devices.map((d) => (

@@ -18,6 +18,7 @@ import {
   StatusPill,
   TextInput,
   timeAgo,
+  Loading,
 } from "./ui";
 
 const stepIndex = (step: string) =>
@@ -98,7 +99,9 @@ export default function PackageRemovalCard({
               subtitle={p.version ? <code>{p.version}</code> : undefined}
               action={
                 runningName === p.name ? (
-                  <StatusPill tone="info">Removing…</StatusPill>
+                  <StatusPill tone="info">
+                    <Loading label="Removing…" />
+                  </StatusPill>
                 ) : isAdmin ? (
                   <Button size="sm" disabled={running} onClick={() => setTarget(p.name)}>
                     Remove
@@ -318,7 +321,7 @@ function RemoveDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="danger" busy={busy} disabled={!ready} onClick={() => void start()}>
+          <Button variant="danger" busy={busy} disabled={!ready} onClick={() => start()}>
             Remove package
           </Button>
         </div>

@@ -2,7 +2,7 @@ import { AlertTriangle, KeyRound } from "lucide-react";
 import type { FormEvent } from "react";
 import type { Device } from "../types";
 import { enrollGuidance } from "../guidance";
-import { Callout, FlowShell } from "./ui";
+import { Loading, Callout, FlowShell } from "./ui";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 export type EnrollForm = { username: string; private_key: string; expected_fingerprint: string };
 
@@ -112,7 +112,7 @@ export default function EnrollModal({
         </button>
         <button className="primary" disabled={enrollSaving}>
           {enrollSaving ? (
-            "Verifying SSH…"
+            <Loading label="Verifying SSH…" />
           ) : (
             <>
               <KeyRound size={15} /> Verify and enroll

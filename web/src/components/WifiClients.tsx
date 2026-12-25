@@ -51,7 +51,7 @@ export default function WifiClients({
       {error && (
         <Callout tone="error">
           {error}{" "}
-          <Button variant="secondary" size="sm" onClick={() => void refresh()}>
+          <Button variant="secondary" size="sm" onClick={() => refresh()}>
             Retry
           </Button>
         </Callout>

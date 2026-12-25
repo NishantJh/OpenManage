@@ -285,7 +285,7 @@ export default function UsersSection({
                           disabled={busyId === u.id}
                           icon={u.disabled ? <UserCheck size={15} /> : <UserX size={15} />}
                           onClick={() => {
-                            void (async () => {
+                            return (async () => {
                               if (
                                 !u.disabled &&
                                 !(await confirm({
