@@ -803,7 +803,14 @@ export function DataTable<T>({
   ariaLabel?: string;
 }) {
   return (
-    <div className="ui-table-wrap" tabIndex={0} role="region" aria-label={ariaLabel || "Table"}>
+    // On a phone each row becomes a card (ui.css, .ui-table-stack): the first column is the
+    // title and every other cell shows its column label, so nothing hides behind a sideways scroll.
+    <div
+      className="ui-table-wrap ui-table-stack"
+      tabIndex={0}
+      role="region"
+      aria-label={ariaLabel || "Table"}
+    >
       <table className="ui-table" aria-label={ariaLabel}>
         <thead>
           <tr>
@@ -841,7 +848,7 @@ export function DataTable<T>({
                   }
                 >
                   {columns.map((c) => (
-                    <td key={c.key} className={c.className}>
+                    <td key={c.key} className={c.className} data-label={c.label}>
                       {c.render
                         ? c.render(row)
                         : String((row as Record<string, unknown>)[c.key] ?? "")}
