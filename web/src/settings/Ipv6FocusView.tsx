@@ -1,6 +1,6 @@
 import { Globe, Route } from "lucide-react";
 import type { DeviceSettings } from "../types";
-import { Card, StatusPill, Table } from "../components/ui";
+import { Card, DataTable, StatusPill } from "../components/ui";
 import FocusReadRow from "./FocusReadRow";
 import { ipv6Summary } from "./ipv6Summary";
 
@@ -53,38 +53,20 @@ export default function Ipv6FocusView({
         subtitle="Expert view of WAN6 and global options."
         action={<StatusPill tone="info">Expert only</StatusPill>}
       >
-        <Table className="settings-focus-table">
-          <thead>
-            <tr>
-              <th>Setting</th>
-              <th>Value</th>
-              <th>Where</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>
-                <b>Request address</b>
-              </td>
-              <td>{v6.reqaddress || "Automatic"}</td>
-              <td className="muted">{wan6Name}</td>
-            </tr>
-            <tr>
-              <td>
-                <b>Request prefix</b>
-              </td>
-              <td>{v6.reqprefix || "Provider decides"}</td>
-              <td className="muted">{wan6Name}</td>
-            </tr>
-            <tr>
-              <td>
-                <b>IPv6 private prefix (ULA)</b>
-              </td>
-              <td className="mono">{v6.ula || "Not set"}</td>
-              <td className="muted">Globals</td>
-            </tr>
-          </tbody>
-        </Table>
+        <DataTable
+          ariaLabel="IPv6 settings"
+          rows={[
+            { name: "Request address", value: v6.reqaddress || "Automatic", where: wan6Name },
+            { name: "Request prefix", value: v6.reqprefix || "Provider decides", where: wan6Name },
+            { name: "IPv6 private prefix (ULA)", value: v6.ula || "Not set", where: "Globals" },
+          ]}
+          rowKey={(r) => r.name}
+          columns={[
+            { key: "name", label: "Setting", render: (r) => <b>{r.name}</b> },
+            { key: "value", label: "Value", render: (r) => r.value },
+            { key: "where", label: "Where", render: (r) => r.where },
+          ]}
+        />
       </Card>
     </div>
   );
