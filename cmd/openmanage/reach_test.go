@@ -734,7 +734,8 @@ func TestReachGridNoOpeningsMatchesDirect(t *testing.T) {
 		},
 	}
 	ap := reachAPInput{ID: "ap", X: 2, Y: 2, RoomID: "a"}
-	res := estimateReachLinks(l, []reachAPInput{ap}, 5, nil, nil)
+	// No bounces: reflections are covered in reach_reflect_test.go.
+	res := estimateReachBounces(l, []reachAPInput{ap}, 5, nil, nil, 0)
 	walls := reachRoomWalls(l)
 	lt := lossTable{band: 5}
 	if verts := reachVertices(l, walls, lt); len(verts) != 0 {
