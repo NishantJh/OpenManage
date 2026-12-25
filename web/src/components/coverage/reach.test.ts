@@ -264,6 +264,9 @@ describe("ReachLayer and ReachLegend markup", () => {
     expect(html).toContain("fp-reach-zone-weak");
     expect(html).toContain("fp-reach-arc-usable");
     expect(html).not.toContain("NaN");
+    // Zones are clipped by a mask: a clipPath XORs the overlapping rooms and blanks them.
+    expect(html).toContain('<mask id="fp-reach-mask"');
+    expect(html).toContain('mask="url(#fp-reach-mask)"');
   });
 
   it("renders plain band meanings and keeps dBm in tooltips only", () => {
