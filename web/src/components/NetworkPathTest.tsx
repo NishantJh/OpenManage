@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { isApOnlyMode } from "../networkMode";
 import { useNetworkState } from "../networkState";
 import { startPoll } from "../useApi";
-import { AlertTriangle, Cable, CheckCircle2, Play, RefreshCw } from "lucide-react";
+import { AlertTriangle, Cable, Play, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, NetworkPathTest as PathTest, Role } from "../types";
 import RouterRequiredCard from "./RouterRequiredCard";
@@ -193,7 +193,7 @@ export default function NetworkPathTest({
     );
   }
   if (!isAdmin)
-    return <div className="notice">Only administrators can run a tagged-path test.</div>;
+    return <Callout tone="info">Only administrators can run a tagged-path test.</Callout>;
 
   const findings = preview?.findings ?? [];
   const warned = findings.some((f) => f.code === "lan_drop");
@@ -242,12 +242,11 @@ export default function NetworkPathTest({
           </Button>
         </div>
         {error && (
-          <div className="error">
-            <AlertTriangle size={16} />
+          <Callout tone="error" icon={<AlertTriangle size={16} />}>
             {error}
-          </div>
+          </Callout>
         )}
-        {notice && <div className="notice">{notice}</div>}
+        {notice && <Callout tone="info">{notice}</Callout>}
       </Card>
 
       {preview && (
@@ -260,23 +259,16 @@ export default function NetworkPathTest({
           <div className="network-plan-findings">
             {[...blockers, ...notes].map((f, i) => (
               <div key={f.code + i}>
-                <div className={f.severity === "blocker" ? "error" : "notice"}>
-                  {f.severity === "blocker" ? (
-                    <AlertTriangle size={15} />
-                  ) : (
-                    <CheckCircle2 size={15} />
-                  )}
-                  {f.text}
-                </div>
+                <Callout tone={f.severity === "blocker" ? "error" : "info"}>{f.text}</Callout>
                 {f.code === "dhcp_duid" && f.device_id && (
                   <ReserveAddress deviceId={f.device_id} deviceName={f.device_name} />
                 )}
               </div>
             ))}
             {preview.status !== "previewed" && preview.detail && (
-              <div className={preview.status === "passed" ? "notice" : "error"}>
+              <Callout tone={preview.status === "passed" ? "ok" : "error"}>
                 {preview.detail}
-              </div>
+              </Callout>
             )}
           </div>
           {preview.status === "previewed" && preview.id > 0 && blockers.length === 0 && (

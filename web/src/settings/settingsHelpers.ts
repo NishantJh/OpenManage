@@ -228,22 +228,25 @@ export function rawFieldValue(settings: DeviceSettings, field: SettingField): st
   return option?.value ?? "";
 }
 
-export const batchStatusTone: Record<ConfigChangeBatchRecord["status"], string> = {
-  previewed: "unknown",
-  applying: "degraded",
-  applied: "online",
-  rolled_back: "degraded",
-  failed: "offline",
-  expired: "unknown",
+export const batchStatusTone: Record<
+  ConfigChangeBatchRecord["status"],
+  "ok" | "warn" | "bad" | "mute"
+> = {
+  previewed: "mute",
+  applying: "warn",
+  applied: "ok",
+  rolled_back: "warn",
+  failed: "bad",
+  expired: "mute",
 };
 
 export const batchStatusText: Record<ConfigChangeBatchRecord["status"], string> = {
-  previewed: "PREVIEWED",
-  applying: "APPLYING",
-  applied: "APPLIED",
-  rolled_back: "ROLLED BACK",
-  failed: "FAILED",
-  expired: "EXPIRED",
+  previewed: "Previewed",
+  applying: "Applying",
+  applied: "Applied",
+  rolled_back: "Rolled back",
+  failed: "Failed",
+  expired: "Expired",
 };
 
 export function isStaleConfigError(err: unknown): boolean {

@@ -268,20 +268,20 @@ export default function GuestPassKeys({
       {error && <Callout tone="error">{error}</Callout>}
       {keys === null && !error && <small>Loading…</small>}
       {keys !== null && keys.length === 0 && readyTargets.length > 0 && (
-        <div className="notice">
+        <Callout tone="info">
           No temporary passes yet. Create one above to give a visitor time-limited access without
           sharing your main guest Wi-Fi password.
-        </div>
+        </Callout>
       )}
       {live.length > 0 && (
         <>
           <h3>
             <KeyRound size={14} aria-hidden="true" /> Active & recent passes
           </h3>
-          <div className="notice">
+          <Callout tone="info">
             Removing a pass stops new joins with it. Guests already connected stay on until they
             reconnect.
-          </div>
+          </Callout>
         </>
       )}
       {[...live, ...past].map((k) => {

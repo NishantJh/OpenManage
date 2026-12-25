@@ -158,12 +158,12 @@ export default function UsersSection({
       >
         <div className="ui-stack">
           {message && (
-            <div className={message.tone}>
+            <Callout tone={message.tone === "error" ? "error" : "ok"}>
               {message.text}
               <Button variant="link" size="sm" onClick={() => setMessage(null)}>
                 Dismiss
               </Button>
-            </div>
+            </Callout>
           )}
           <DataTable
             rows={users}

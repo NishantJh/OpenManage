@@ -6,7 +6,13 @@ import type { CatalogSection, DeviceSettings, PendingSectionOp } from "../types"
 import { Button, Callout, Card, Drawer } from "../components/ui";
 import SectionForm from "./SectionForm";
 import { isUnusedMwan3StockSection } from "./dualWanModel";
-import { isSectionRef, reorderIds, sectionOpConflictReason, sectionRowTitle } from "./sectionUtils";
+import {
+  isSectionRef,
+  lowerFirst,
+  reorderIds,
+  sectionOpConflictReason,
+  sectionRowTitle,
+} from "./sectionUtils";
 
 function describeSectionOptions(
   section: CatalogSection,
@@ -209,9 +215,7 @@ export default function SectionList({
       }
     >
       {visibleRows.length === 0 && pendingAdds.length === 0 ? (
-        (emptyState ?? (
-          <p className="empty-line">No {section.label.toLowerCase()} configured yet.</p>
-        ))
+        (emptyState ?? <p className="empty-line">No {lowerFirst(section.label)} yet.</p>)
       ) : (
         <div className="settings-fields">
           {visibleRows.map((row, idx) => {

@@ -8,7 +8,6 @@ import { startPoll } from "../useApi";
 import {
   AlertTriangle,
   CheckCircle2,
-  Info,
   ListChecks,
   Network,
   Play,
@@ -19,7 +18,6 @@ import { apiJSON } from "../api";
 import type {
   Device,
   NetworkPlan as Plan,
-  NetworkPlanFinding,
   NetworkState,
   Role,
   VlanAPApplyRun,
@@ -72,12 +70,6 @@ const presets = [
     description: "Choose Internet and LAN access yourself. Advanced.",
   },
 ] as const;
-
-function findingIcon(f: NetworkPlanFinding) {
-  if (f.severity === "blocker") return <AlertTriangle size={15} />;
-  if (f.severity === "warning") return <AlertTriangle size={15} />;
-  return <Info size={15} />;
-}
 
 // The first bridge-vlan on a bridge moves the device's own address from the bare bridge
 // to <bridge>.1, so the apply preview must say the address is briefly silent.
@@ -551,7 +543,7 @@ export default function NetworkPlan({
       </div>
     );
   }
-  if (!isAdmin) return <div className="notice">Only administrators can build a VLAN plan.</div>;
+  if (!isAdmin) return <Callout tone="info">Only administrators can build a VLAN plan.</Callout>;
 
   const apDevices = devices.filter((d) => d.role === "access_point");
   const appliedRouterRuns = applies.filter((a) => a.status === "applied");
@@ -831,10 +823,9 @@ export default function NetworkPlan({
       </Card>
 
       {error && (
-        <div className="error">
-          <AlertTriangle size={17} />
+        <Callout tone="error" icon={<AlertTriangle size={16} />}>
           {error}
-        </div>
+        </Callout>
       )}
 
       {plan && (
@@ -848,8 +839,8 @@ export default function NetworkPlan({
             {blockers.length > 0 || warnings.length > 0 ? (
               <div className="network-plan-findings">
                 {[...blockers, ...warnings].map((f, i) => (
-                  <div key={f.code + i} className={f.severity === "blocker" ? "error" : "warning"}>
-                    {findingIcon(f)} {f.device_name && <b>{f.device_name}: </b>}
+                  <Callout key={f.code + i} tone={f.severity === "blocker" ? "error" : "warn"}>
+                    {f.device_name && <b>{f.device_name}: </b>}
                     {f.text}
                     {needsReach(f.code, f.device_id) && (
                       <>
@@ -861,7 +852,7 @@ export default function NetworkPlan({
                         />
                       </>
                     )}
-                  </div>
+                  </Callout>
                 ))}
               </div>
             ) : (
@@ -908,10 +899,9 @@ export default function NetworkPlan({
                 count={d.changes.length}
               >
                 {d.reason && (
-                  <div className="error">
-                    <AlertTriangle size={15} />
+                  <Callout tone="error" icon={<AlertTriangle size={16} />}>
                     {d.reason}
-                  </div>
+                  </Callout>
                 )}
                 {d.reason_code === "dhcp_duid" && (
                   <ReserveAddress deviceId={d.device_id} deviceName={d.device_name} />
@@ -935,7 +925,7 @@ export default function NetworkPlan({
               tone="green"
               subtitle="V4 applies the router changes only. Access points wait for V5; undo restores the exact previous router configuration."
             >
-              {applyNotice && <div className="notice">{applyNotice}</div>}
+              {applyNotice && <Callout tone="info">{applyNotice}</Callout>}
               {!applyPreview && (
                 <Button
                   variant="secondary"
@@ -983,10 +973,9 @@ export default function NetworkPlan({
                 )}
               {applyPreview && applyPreview.status === "applied" && (
                 <>
-                  <div className="notice">
-                    <CheckCircle2 size={15} />
+                  <Callout tone="ok" icon={<CheckCircle2 size={16} />}>
                     {applyPreview.detail || "Applied."}
-                  </div>
+                  </Callout>
                   <Checkbox
                     checked={undoAck}
                     onChange={setUndoAck}
@@ -1001,19 +990,14 @@ export default function NetworkPlan({
                   >
                     Undo on router
                   </Button>
-                  {error && <div className="error">{error}</div>}
+                  {error && <Callout tone="error">{error}</Callout>}
                 </>
               )}
               {applyPreview &&
                 ["failed", "rolled_back", "undone"].includes(applyPreview.status) && (
-                  <div className={applyPreview.status === "undone" ? "notice" : "error"}>
-                    {applyPreview.status === "undone" ? (
-                      <CheckCircle2 size={15} />
-                    ) : (
-                      <AlertTriangle size={15} />
-                    )}
+                  <Callout tone={applyPreview.status === "undone" ? "ok" : "error"}>
                     {applyPreview.detail || applyPreview.status}
-                  </div>
+                  </Callout>
                 )}
               {applies.length > 0 && (
                 <details className="network-plan-notes">
@@ -1070,11 +1054,11 @@ export default function NetworkPlan({
               tone="green"
               subtitle="Extends a router VLAN that is already applied. This tags one AP's trunk/uplink and adds the address-less interface; attach an SSID in the Wi-Fi card below."
             >
-              {apNotice && <div className="notice">{apNotice}</div>}
+              {apNotice && <Callout tone="info">{apNotice}</Callout>}
               {appliedRouterRuns.length === 0 && (
-                <div className="notice">
+                <Callout tone="info">
                   Apply the router first; the access-point step extends an applied router VLAN.
-                </div>
+                </Callout>
               )}
               {!apApply && appliedRouterRuns.length > 0 && (
                 <>
@@ -1163,10 +1147,9 @@ export default function NetworkPlan({
               )}
               {apApply && apApply.status === "applied" && (
                 <>
-                  <div className="notice">
-                    <CheckCircle2 size={15} />
+                  <Callout tone="ok" icon={<CheckCircle2 size={16} />}>
                     {apApply.detail || "Applied."}
-                  </div>
+                  </Callout>
                   <Checkbox
                     checked={apUndoAck}
                     onChange={setAPUndoAck}
@@ -1181,18 +1164,13 @@ export default function NetworkPlan({
                   >
                     Undo on this AP
                   </Button>
-                  {error && <div className="error">{error}</div>}
+                  {error && <Callout tone="error">{error}</Callout>}
                 </>
               )}
               {apApply && ["failed", "rolled_back", "undone"].includes(apApply.status) && (
-                <div className={apApply.status === "undone" ? "notice" : "error"}>
-                  {apApply.status === "undone" ? (
-                    <CheckCircle2 size={15} />
-                  ) : (
-                    <AlertTriangle size={15} />
-                  )}
+                <Callout tone={apApply.status === "undone" ? "ok" : "error"}>
                   {apApply.detail || apApply.status}
-                </div>
+                </Callout>
               )}
               {apApplies.length > 0 && (
                 <details className="network-plan-notes">
@@ -1250,7 +1228,7 @@ export default function NetworkPlan({
               tone="green"
               subtitle="Add a new SSID (V5b) or move an existing one without changing its password (V7). Apply one device at a time."
             >
-              {ssidNotice && <div className="notice">{ssidNotice}</div>}
+              {ssidNotice && <Callout tone="info">{ssidNotice}</Callout>}
               {!ssidApply && (
                 <>
                   <div className="ui-controls-row">
@@ -1335,13 +1313,13 @@ export default function NetworkPlan({
                     {ssidApply.changes.length === 1 ? "" : "s"}.
                   </p>
                   {ssidApply.passphrase && (
-                    <div className="notice">
+                    <Callout tone="info">
                       <b>New passphrase (shown once):</b> <code>{ssidApply.passphrase}</code>
                       <br />
                       <small>
                         Write it down or send it before applying. It is not shown again.
                       </small>
-                    </div>
+                    </Callout>
                   )}
                   <ConfigDiff changes={ssidApply.changes} />
                   <Checkbox
@@ -1376,10 +1354,9 @@ export default function NetworkPlan({
               )}
               {ssidApply && ssidApply.status === "applied" && (
                 <>
-                  <div className="notice">
-                    <CheckCircle2 size={15} />
+                  <Callout tone="ok" icon={<CheckCircle2 size={16} />}>
                     {ssidApply.detail || "Applied."}
-                  </div>
+                  </Callout>
                   <Checkbox
                     checked={ssidUndoAck}
                     onChange={setSSIDUndoAck}
@@ -1397,14 +1374,9 @@ export default function NetworkPlan({
                 </>
               )}
               {ssidApply && ["failed", "undone", "expired"].includes(ssidApply.status) && (
-                <div className={ssidApply.status === "undone" ? "notice" : "error"}>
-                  {ssidApply.status === "undone" ? (
-                    <CheckCircle2 size={15} />
-                  ) : (
-                    <AlertTriangle size={15} />
-                  )}
+                <Callout tone={ssidApply.status === "undone" ? "ok" : "error"}>
                   {ssidApply.detail || ssidApply.status}
-                </div>
+                </Callout>
               )}
               {ssidApply && ssidApply.status === "failed" && (
                 <>

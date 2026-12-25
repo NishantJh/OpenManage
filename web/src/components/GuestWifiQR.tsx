@@ -205,9 +205,8 @@ export default function GuestWifiQR({
         title="Guest Wi-Fi QR"
         subtitle="Show a code visitors can scan to join your guest Wi-Fi, or send it to a chat."
       >
-        <Callout tone="info">
-          <AlertTriangle size={14} aria-hidden="true" /> Anyone who scans this code gets the Wi-Fi
-          password.
+        <Callout tone="info" icon={<AlertTriangle size={16} aria-hidden="true" />}>
+          Anyone who scans this code gets the Wi-Fi password.
         </Callout>
         {groups.length > 1 && (
           <Select
@@ -217,16 +216,16 @@ export default function GuestWifiQR({
             options={groups.map((g) => ({ value: g.key, label: g.ssid || "(no name)" }))}
           />
         )}
-        {data?.note && <div className="notice">{data.note}</div>}
-        {error && <div className="error">{error}</div>}
+        {data?.note && <Callout tone="info">{data.note}</Callout>}
+        {error && <Callout tone="error">{error}</Callout>}
         {loading && <p className="guest-wifi-empty">Reading guest networks from your devices.</p>}
         {!loading && groups.length === 0 && (
           <EmptyState
             picture="guest"
             title={
               <>
-                No guest network found. A guest network is an SSID named <code>guest...</code> in
-                the device's saved snapshot.
+                No guest network found. A guest network is a Wi-Fi name that starts with{" "}
+                <code>guest...</code> in the device's saved snapshot.
               </>
             }
             action={<Button onClick={() => navigate("/wifi")}>Open Wi-Fi</Button>}
@@ -264,16 +263,16 @@ export default function GuestWifiQR({
                   .
                 </p>
               )}
-              {g.note && <div className="notice">{g.note}</div>}
+              {g.note && <Callout tone="info">{g.note}</Callout>}
               {!g.uniform ? (
-                <div className="notice">
+                <Callout tone="info">
                   A single QR code cannot be made until this guest network is the same on every
                   device.
-                </div>
+                </Callout>
               ) : !member?.qr_supported ? (
-                <div className="notice">
+                <Callout tone="info">
                   {member?.qr_unsupported_reason || "A QR code is not available for this network."}
-                </div>
+                </Callout>
               ) : shownHere ? (
                 <div className="guest-qr-result">
                   <img
@@ -378,11 +377,11 @@ export default function GuestWifiQR({
             {dests === null ? (
               <small>Loading…</small>
             ) : dests.length === 0 ? (
-              <div className="notice">
+              <Callout tone="info">
                 {role === "admin"
                   ? "Add a chat destination in Settings (Notifications)."
                   : "No chat destination is set up. Ask an administrator."}
-              </div>
+              </Callout>
             ) : (
               <Field label="Send to">
                 <Select
@@ -399,10 +398,10 @@ export default function GuestWifiQR({
                 />
               </Field>
             )}
-            <div className="notice">
-              <AlertTriangle size={14} aria-hidden="true" /> The chat service (Telegram/Discord)
-              will store this Wi-Fi password. Anyone in that chat can join your guest network.
-            </div>
+            <Callout tone="info" icon={<AlertTriangle size={16} />}>
+              The chat service (Telegram/Discord) will store this Wi-Fi password. Anyone in that
+              chat can join your guest network.
+            </Callout>
             <Checkbox
               checked={confirmLeaves}
               onChange={setConfirmLeaves}
@@ -413,8 +412,8 @@ export default function GuestWifiQR({
               onChange={setWithText}
               label="Also send the password as text"
             />
-            {sendError && <div className="error">{sendError}</div>}
-            {sendDone && <div className="notice">{sendDone}</div>}
+            {sendError && <Callout tone="error">{sendError}</Callout>}
+            {sendDone && <Callout tone="info">{sendDone}</Callout>}
             <div className="modal-actions">
               <Button variant="secondary" onClick={closeSend}>
                 {sendDone ? "Close" : "Cancel"}

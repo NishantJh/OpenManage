@@ -202,3 +202,8 @@ export function sectionOpConflictReason(
   }
   return "";
 }
+
+// "Networks" reads "networks" inside a sentence; acronyms such as "IP sets" and "NAT" stay.
+export function lowerFirst(label: string): string {
+  return /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;
+}

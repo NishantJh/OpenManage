@@ -542,16 +542,15 @@ export default function NetworkTopologyPage({
     <div className="network-topology">
       <ConnectionAskCard role={role} />
       {!isAdmin && (
-        <div className="notice">
+        <Callout tone="info">
           Live ports and VLANs are administrator-only. The switch inventory below is visible to any
           signed-in user.
-        </div>
+        </Callout>
       )}
       {error && (
-        <div className="error">
-          <AlertTriangle size={17} />
+        <Callout tone="error" icon={<AlertTriangle size={16} />}>
           {error}
-        </div>
+        </Callout>
       )}
       {isAdmin && (
         <Card
@@ -702,10 +701,9 @@ export default function NetworkTopologyPage({
         }
       >
         {switchError && (
-          <div className="error">
-            <AlertTriangle size={17} />
+          <Callout tone="error" icon={<AlertTriangle size={16} />}>
             {switchError}
-          </div>
+          </Callout>
         )}
         {!switchError && switches.length === 0 && declaredOnly.length === 0 && (
           <p className="muted">

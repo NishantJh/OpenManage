@@ -4,7 +4,7 @@ import { apiJSON } from "../api";
 import { can } from "../permissions";
 import type { IpamConflict, PoolSuggestion } from "../types";
 import { ListChecks } from "lucide-react";
-import { Button, Callout, Card } from "./ui";
+import { Button, Callout, Card, shortDate } from "./ui";
 import DhcpCheckCard, { type DhcpCard } from "./DhcpCheck";
 import { PoolCard } from "./IpamPoolSuggest";
 import IpamHolders from "./IpamHolders";
@@ -126,10 +126,7 @@ export default function IpamCheckQueue({
     onDone();
   };
   const skipKind = (item: QueueItem) =>
-    item.dismissed_until
-      ? "Later until " +
-        new Date(item.dismissed_until).toLocaleDateString([], { month: "short", day: "numeric" })
-      : "Skipped";
+    item.dismissed_until ? "Later until " + shortDate(item.dismissed_until) : "Skipped";
   return (
     <Card
       className="ipam-check-queue"

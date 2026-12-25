@@ -1,4 +1,4 @@
-import { TimeChart, shortDate, shortTime } from "./ui";
+import { TimeChart, clockTime, shortDate, shortTime } from "./ui";
 import type { TimeChartLine } from "./ui";
 import {
   type HealthPoint,
@@ -8,12 +8,7 @@ import {
   niceMax,
 } from "./internetHealth";
 
-const hhmm = (t: number) =>
-  new Date(t * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
+const hhmm = (t: number) => clockTime(t * 1000);
 const num = (v: number | null | undefined, d = 0) => (v == null ? "-" : `${v.toFixed(d)} ms`);
 
 /** The delay chart: median line, min-max band, your normal, outage shading, loss lane. */

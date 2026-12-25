@@ -1,6 +1,6 @@
 import { Activity } from "lucide-react";
 import { navigate } from "../nav";
-import { Button, Card, StatusPill } from "./ui";
+import { Button, Card, StatusPill, clockTime } from "./ui";
 import {
   type InternetHealth,
   cardVerdict,
@@ -36,7 +36,7 @@ export default function HomeInternetHealthCard({
     summary,
     range,
     simple,
-    at: (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    at: (t) => clockTime(t * 1000),
   });
   const rawPoints = mergePublic(series).filter((p) => p.t >= from && p.t <= to);
   const maxBars = 48;
@@ -155,13 +155,7 @@ export default function HomeInternetHealthCard({
           <div className="home-health-foot">
             <span className="muted">
               {data?.device?.name ?? ""}
-              {summary?.last_at
-                ? " · last check " +
-                  new Date(summary.last_at * 1000).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })
-                : ""}
+              {summary?.last_at ? " · last check " + clockTime(summary.last_at * 1000) : ""}
             </span>
             <Button variant="link" onClick={() => navigate("/health?tab=checks")}>
               Open Health &amp; logs

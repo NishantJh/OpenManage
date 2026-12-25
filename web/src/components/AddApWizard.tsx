@@ -404,7 +404,7 @@ export default function AddApWizard({
           : step === 2
             ? "Confirm the identity, then give the root password once."
             : step === 3 && isAp
-              ? "Optional. Pick the router or a switch you recorded, so the Connections picture is right."
+              ? "Optional. Pick the router or a switch you recorded, so the network picture is right."
               : step === meshStep && showMeshStep
                 ? (added?.name || name || "Access point") +
                   (added?.address ? " · " + added.address : "")
@@ -450,23 +450,14 @@ export default function AddApWizard({
       className="enroll-modal"
     >
       {step !== radiusStep && !(step === meshStep && showMeshStep) && (
-        <div
-          className="warning"
-          style={{
-            marginBottom: 15,
-            borderColor: "var(--green-00)",
-            background: "var(--gray-30)",
-            color: "var(--green-10)",
-          }}
-        >
-          <ShieldCheck size={15} />
+        <Callout tone="warn" icon={<ShieldCheck size={16} />}>
           <span>
             <b>Your root password is used once and never stored.</b> OpenManage signs in one time to
             install its own key, then forgets the password. It is not saved, logged or written to
             the audit trail. The password stays valid on the router, so you can turn off SSH
             password login there afterwards.
           </span>
-        </div>
+        </Callout>
       )}
       {step === 1 && (
         <>
@@ -562,10 +553,10 @@ export default function AddApWizard({
             />
           )}
           {insecurePage && (
-            <div className="warning" style={{ marginBottom: 15 }}>
-              <AlertTriangle size={15} /> This page uses plain HTTP, so the password would cross the
-              network unencrypted. Use HTTPS before entering it.
-            </div>
+            <Callout tone="warn" icon={<AlertTriangle size={16} />}>
+              This page uses plain HTTP, so the password would cross the network unencrypted. Use
+              HTTPS before entering it.
+            </Callout>
           )}
           <Field
             label="Device root password"
@@ -590,8 +581,8 @@ export default function AddApWizard({
           </p>
           <WpadAtAdd device={added} />
           <p className="muted">
-            Optional. Pick the router or a switch you recorded, so the Connections picture and the
-            usage cards are right. You can skip this and answer it later.
+            Optional. Pick the router or a switch you recorded, so the network picture and the usage
+            cards are right. You can skip this and answer it later.
           </p>
           <Field
             label="Plugged into"
@@ -641,13 +632,12 @@ export default function AddApWizard({
         <p className="muted">The device is added. The RADIUS secret could not be created.</p>
       )}
       {error && (
-        <div className="error enroll-error" role="alert">
-          <AlertTriangle size={17} />
+        <Callout tone="error" icon={<AlertTriangle size={16} />} className="enroll-error">
           <div>
             <b>{error.message}</b>
             {error.code && wizardGuidance[error.code] && <p>{wizardGuidance[error.code]}</p>}
           </div>
-        </div>
+        </Callout>
       )}
       {step === radiusStep && wantsRadius ? (
         <div className="modal-actions">

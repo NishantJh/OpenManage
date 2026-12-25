@@ -143,6 +143,6 @@ func init() {
 
 // Mwan3Page is Network > Internet backup (dual WAN). Shown only when the device has mwan3.
 var Mwan3Page = Page{
-	Key: "mwan3", Label: "Internet backup", Group: "Network", Packages: []string{"mwan3"},
+	Key: "mwan3", Label: "Dual WAN", Group: "Network", Packages: []string{"mwan3"},
 	Fields: []Field{},
 }

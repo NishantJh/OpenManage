@@ -794,6 +794,10 @@ select.ui-select {
   flex: 1;
   min-width: 0;
 }
+/* Without a subtitle the title lines up with the middle of the icon and the chevron. */
+.ui-card-title:not(:has(> p)) {
+  align-self: center;
+}
 .ui-card-title h2 {
   display: flex;
   flex-wrap: wrap;
@@ -1937,8 +1941,6 @@ details[open] > summary .ui-chev {
 .settings-form > label > small {
   display: block;
 }
-.settings-form > .notice,
-.settings-form > .error,
 .settings-form > .ui-callout {
   margin: 12px 16px;
 }
@@ -1954,8 +1956,6 @@ details[open] > summary .ui-chev {
 .chat-destinations > .ui-field {
   margin: 12px 16px 0;
 }
-.chat-destinations > .notice,
-.chat-destinations > .error,
 .chat-destinations > .ui-callout {
   margin: 12px 16px;
 }
@@ -2304,9 +2304,7 @@ details[open] > summary .ui-chev {
   gap: 8px;
   margin: 14px 18px 0;
 }
-.guest-wifi-qr > small,
-.guest-wifi-qr > .notice,
-.guest-wifi-qr > .error {
+.guest-wifi-qr > small {
   margin: 12px 18px 0;
 }
 .guest-wifi-qr .roaming-network {
@@ -2327,10 +2325,6 @@ details[open] > summary .ui-chev {
 .guest-wifi-qr .roaming-head small {
   color: var(--muted);
   font-size: var(--fs-label);
-}
-.guest-wifi-qr .roaming-network .notice,
-.guest-wifi-qr .roaming-network .error {
-  margin: 8px 14px;
 }
 .guest-wifi-qr img {
   max-width: 100%;
@@ -2377,9 +2371,6 @@ details[open] > summary .ui-chev {
 .guest-pass-preview .roaming-head small {
   color: var(--muted);
   font-size: var(--fs-label);
-}
-.guest-pass-preview .roaming-network .notice {
-  margin: 0;
 }
 .guest-pass-preview ul {
   margin: 6px 0 0;
@@ -2610,9 +2601,7 @@ details[open] > summary .ui-chev {
     padding: 14px;
   }
   .guest-wifi-qr > label,
-  .guest-wifi-qr > small,
-  .guest-wifi-qr > .notice,
-  .guest-wifi-qr > .error {
+  .guest-wifi-qr > small {
     margin-left: 12px;
     margin-right: 12px;
   }
@@ -4427,4 +4416,37 @@ details.table-card > .ui-table-wrap {
 }
 .ih-ap-hint {
   margin-top: 10px;
+}
+
+/* Blocks that follow each other straight inside a card never touch. */
+.ui-card-body
+  > :where(.ui-callout, .ui-table-wrap, .ui-chips, .ui-field, .ui-stack, .devices-columns, small)
+  + :where(.ui-callout, .ui-table-wrap, .ui-field, .ui-btn, .ui-disclosure, .tools) {
+  margin-top: var(--space-3);
+}
+.internet-backup-page,
+.device-firmware {
+  display: flow-root;
+}
+.internet-backup-page > * + * {
+  margin-top: var(--stack-gap);
+}
+.firmware-grid + .ui-card,
+.ui-card + .firmware-grid {
+  margin-top: var(--stack-gap);
+}
+.settings-more > summary + *,
+.fp-card > * + .ui-callout,
+.fp-card > * + .ui-disclosure,
+.internet-backup > .ui-page-stack + .ui-card,
+.guest-pass-preview small + .ui-callout,
+.ui-disclosure-body > .ui-field + small {
+  margin-top: var(--space-3);
+}
+/* A field and its button in a card header stay on one line. */
+@media (min-width: 761px) {
+  .ui-card-action > .ui-controls-row {
+    flex-wrap: nowrap;
+    align-items: flex-end;
+  }
 }

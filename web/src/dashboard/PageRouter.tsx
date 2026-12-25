@@ -43,7 +43,7 @@ const headings: Record<PageKey, [string, string]> = {
   wifi: ["Wi-Fi & mesh", "Your Wi-Fi networks, who is connected, roaming and channels."],
   guestWifi: [
     "Guest Wi-Fi",
-    "Show the QR code for an existing guest network and send it to a chat.",
+    "Give visitors their own Wi-Fi, show its QR code or send it to a chat.",
   ],
   internet: ["Internet", "Your WAN connection, smart queue, Dynamic DNS and IPv6."],
   localNetwork: [

@@ -40,9 +40,9 @@ function DfsApplyCountdown() {
     return () => window.clearInterval(id);
   }, []);
   return (
-    <div className="notice" role="status">
-      <Info size={14} /> {dfsApplyText(left)}
-    </div>
+    <Callout tone="info" icon={<Info size={16} />}>
+      {dfsApplyText(left)}
+    </Callout>
   );
 }
 
@@ -162,8 +162,10 @@ export default function SettingsReviewDrawer({
           </Callout>
         )}
 
-        {errorMessage && !staleError && <div className="error">{errorMessage}</div>}
-        {noticeMessage && applyPhase !== "applied" && <div className="notice">{noticeMessage}</div>}
+        {errorMessage && !staleError && <Callout tone="error">{errorMessage}</Callout>}
+        {noticeMessage && applyPhase !== "applied" && (
+          <Callout tone="info">{noticeMessage}</Callout>
+        )}
 
         {applyPhase !== "idle" && <SubSteps steps={applyProgressSteps(applyPhase)} />}
         {applyPhase === "applying" && hasDfsChange && <DfsApplyCountdown />}
@@ -264,14 +266,14 @@ export default function SettingsReviewDrawer({
                 {hasDfsChange && " The radio is checked for radar before the change is kept."}
               </small>
               {managementChange && (
-                <div className="notice">
+                <Callout tone="info">
                   This moves the device. OpenManage reconnects at the new address before confirming;
                   if it cannot, the rollback timer restores the old address. This batch cannot be
                   undone from history.
-                </div>
+                </Callout>
               )}
               {preview?.impact && preview.impact.length > 0 && (
-                <div className="notice" data-testid="impact-notice">
+                <Callout tone="info" data-testid="impact-notice">
                   <b>
                     {preview.impact.every((line) => /reconnect/i.test(line))
                       ? "This change makes devices reconnect:"
@@ -288,13 +290,13 @@ export default function SettingsReviewDrawer({
                       ? " It cannot be undone from history. Type the device name to confirm."
                       : " Type the device name to confirm."
                     : ""}
-                </div>
+                </Callout>
               )}
               {(defaultRouteChange || preview?.changes.some((c) => c.default_route)) && (
-                <div className="notice">
+                <Callout tone="info">
                   This replaces the default route, which can cut internet access for every device.
                   Type the device name to confirm.
-                </div>
+                </Callout>
               )}
               {(typedNameRequired || addressChange) && (
                 <TextInput

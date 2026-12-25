@@ -9,7 +9,7 @@ import GuestWifiQR from "./GuestWifiQR";
 import RouterRequiredCard from "./RouterRequiredCard";
 import SharedGuestNetwork from "./guest/SharedGuestNetwork";
 import SettingsLink from "./SettingsLink";
-import { Button, Card } from "./ui";
+import { Callout, Button, Card } from "./ui";
 import VlanWizard from "./vlan/VlanWizard";
 
 export default function GuestWifiPage({
@@ -111,7 +111,9 @@ export default function GuestWifiPage({
           <GuestWifiQR devices={devices} role={role} refreshKey={guestVersion} />
         </section>
       ) : (
-        <div className="notice">Only administrators and operators can show the guest Wi-Fi QR.</div>
+        <Callout tone="info">
+          Only administrators and operators can show the guest Wi-Fi QR.
+        </Callout>
       )}
 
       {isAdmin && !apOnly && activeLanGuest && (

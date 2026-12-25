@@ -1498,66 +1498,6 @@ textarea:focus-visible {
   border-radius: 6px;
 }
 
-.notice,
-.error,
-.warning {
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 8px 10px;
-  border-radius: 10px;
-  padding: 10px 14px;
-  font-size: var(--fs-small);
-  line-height: 1.5;
-  margin: 12px var(--gutter, 14px);
-  width: fit-content;
-  max-width: min(100%, 72ch);
-  overflow-wrap: anywhere;
-}
-.notice > svg,
-.error > svg,
-.warning > svg {
-  flex: none;
-  margin-top: 1px;
-}
-.notice > button,
-.error > button,
-.warning > button {
-  flex: none;
-  margin-left: auto;
-  align-self: center;
-}
-.notice > ul,
-.error > ul,
-.warning > ul,
-.notice > .field-help,
-.error > .field-help,
-.warning > .field-help {
-  flex: 1 1 100%;
-  min-width: 0;
-}
-.notice > ul,
-.error > ul,
-.warning > ul {
-  margin: 0;
-  padding-left: 18px;
-}
-.notice {
-  background: var(--primary-a0080);
-  border: 1px solid var(--primary-a0220);
-  color: var(--teal-05);
-}
-.warning {
-  background: var(--warn-a0080);
-  border: 1px solid var(--warn-a0240);
-  color: var(--orange-14);
-}
-.error {
-  background: var(--bad-a0080);
-  border: 1px solid var(--bad-a0240);
-  color: var(--red-15);
-}
-
 /* ---------- Tabs ---------- */
 
 /* ---------- Home ---------- */
@@ -1703,8 +1643,6 @@ a {
 }
 
 /* Roaming findings: the action line sits under the message, same tone. */
-.wifi-roaming .error .field-help,
-.wifi-roaming .notice .field-help,
 .wifi-roaming .ui-callout .field-help {
   display: block;
   margin-top: 6px;
@@ -1747,11 +1685,6 @@ a {
 }
 
 /* A notice directly under a card header must not ride up over the header or its button. */
-.table-card > .table-meta + .notice,
-.table-card > .table-meta + .error,
-.table-card > .table-meta + .warning {
-  margin-top: 12px !important;
-}
 
 /* Review fixes: one type scale, custom selects, inset panels ---------- */
 
@@ -1824,6 +1757,23 @@ h4 {
   color: var(--text);
 }
 
+.fp-cal-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.fp-cal-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.fp-cal-list small {
+  flex: 1;
+  color: var(--muted);
+}
 /* Inset the inner panels so their borders never sit on the card border. */
 .table-card > .roaming-network,
 .table-card > .fp-cal-list {

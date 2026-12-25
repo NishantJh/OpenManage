@@ -40,8 +40,8 @@ export default function InternetBackupPage({
 
   if (role !== "admin") {
     return (
-      <Card title="Internet backup">
-        <p className="muted">Internet backup is available to administrators.</p>
+      <Card title="Dual WAN">
+        <p className="muted">Dual WAN is available to administrators.</p>
       </Card>
     );
   }
@@ -78,7 +78,7 @@ export default function InternetBackupPage({
   if (routers.length === 0) {
     return (
       <Card
-        title="Internet backup needs an OpenWrt router"
+        title="Dual WAN needs an OpenWrt router"
         subtitle="It lives on the device that connects you to the internet."
       >
         <p className="muted">Add your OpenWrt router to set up a second internet connection.</p>

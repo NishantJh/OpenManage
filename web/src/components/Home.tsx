@@ -43,6 +43,7 @@ import type {
 } from "../types";
 import { bytesText, wanHours } from "./Usage";
 import {
+  Callout,
   ActivityFeed,
   Button,
   Card,
@@ -418,10 +419,9 @@ export default function Home({
   return (
     <div className="home-page">
       {loadError && (
-        <div className="error">
-          <TriangleAlert size={16} />
+        <Callout tone="error" icon={<TriangleAlert size={16} />}>
           {loadError}
-        </div>
+        </Callout>
       )}
 
       <HomeHero

@@ -290,7 +290,7 @@ export default function AuditLog({
         {auditLoading ? (
           <p className="muted">Loading activity.</p>
         ) : auditError ? (
-          <div className="error">{auditError}</div>
+          <Callout tone="error">{auditError}</Callout>
         ) : visible.length === 0 ? (
           <EmptyState
             picture="activity"

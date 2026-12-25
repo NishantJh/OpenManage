@@ -231,8 +231,7 @@ export default function UpgradePlan({
         }
       >
         {!enabled ? (
-          <div className="info-card blue">
-            <CloudDownload size={20} />
+          <Callout tone="info" icon={<CloudDownload size={16} />}>
             <div>
               <b>Build server is off</b>
               <p>
@@ -254,7 +253,7 @@ export default function UpgradePlan({
               {error && <p>{error}</p>}
               <span>OPT-IN</span>
             </div>
-          </div>
+          </Callout>
         ) : !canPlan ? (
           <p className="empty-line">Operators and administrators can view upgrade plans.</p>
         ) : (

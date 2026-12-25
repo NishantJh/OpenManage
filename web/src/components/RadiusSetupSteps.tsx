@@ -2,7 +2,7 @@ import { AlertTriangle, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiFetch } from "../api";
 import type { RadiusStatus } from "../types";
-import { Checkbox, Field, TextInput } from "./ui";
+import { Callout, Checkbox, Field, TextInput } from "./ui";
 
 const quote = (s: string) => "'" + s.replace(/'/g, "'\\''") + "'";
 // wideModal fits the commands on screen; long dialogs scroll inside the overlay.
@@ -190,8 +190,7 @@ export default function RadiusSetupSteps({
           placeholder="All Wi-Fi networks on this device"
         />
       </Field>
-      <div className="warning" style={{ marginBottom: 15 }}>
-        <AlertTriangle size={15} />
+      <Callout tone="warn" icon={<AlertTriangle size={16} />}>
         <span>
           <b>
             Every device on these networks disconnects as soon as step 5 runs, including the phone
@@ -202,7 +201,7 @@ export default function RadiusSetupSteps({
           sign in with a username, such as printers or smart plugs, stay off these networks. If
           anything goes wrong, the undo command below restores the old settings.
         </span>
-      </div>
+      </Callout>
       <ol
         style={{
           paddingLeft: 18,

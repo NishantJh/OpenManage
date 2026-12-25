@@ -118,10 +118,10 @@ export default function AddDeviceModal({
           label="Also let this device check Wi-Fi sign-ins (RADIUS). OpenManage creates the shared secret and shows it once, with the steps to set it on the device."
         />
       )}
-      <div className="warning">
-        <AlertTriangle size={15} /> This records the device only. It does not connect to or change
-        it. To manage it over SSH afterwards, open it and select Connect device.
-      </div>
+      <Callout tone="warn" icon={<AlertTriangle size={16} />}>
+        This records the device only. It does not connect to or change it. To manage it over SSH
+        afterwards, open it and select Connect device.
+      </Callout>
       <div className="modal-actions">
         <button type="button" className="secondary" onClick={() => onClose()}>
           Cancel

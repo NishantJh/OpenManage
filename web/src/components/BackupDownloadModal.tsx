@@ -1,4 +1,4 @@
-import { shortTime } from "./ui";
+import { Callout, shortTime } from "./ui";
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Download } from "lucide-react";
@@ -95,15 +95,15 @@ export default function BackupDownloadModal({
             ×
           </button>
         </div>
-        <div className="warning">
+        <Callout tone="warn">
           This file contains the device's root password hash, SSH keys and Wi-Fi passphrases. Store
           it like a password manager export, and do not email or share it.
-        </div>
+        </Callout>
         {insecure && (
-          <div className="warning backup-warning">
+          <Callout tone="warn">
             You are on plain HTTP, so the file and your password cross the network unencrypted. Use
             HTTPS or a trusted network before downloading.
-          </div>
+          </Callout>
         )}
         <Field label="Your password" help="The download is recorded in the audit log.">
           <TextInput
@@ -115,7 +115,7 @@ export default function BackupDownloadModal({
             onChange={setPassword}
           />
         </Field>
-        {error && <div className="error">{error}</div>}
+        {error && <Callout tone="error">{error}</Callout>}
         <div className="modal-actions">
           <Button variant="secondary" onClick={onClose}>
             Cancel

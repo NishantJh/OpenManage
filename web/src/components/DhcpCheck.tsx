@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Checkbox, Field, TextInput } from "./ui";
+import { Callout, Button, Checkbox, Field, TextInput } from "./ui";
 import type { DhcpReservationRecord, IpamHolder } from "../types";
 import { useReservationChange } from "../useReservationChange";
 
@@ -107,7 +107,7 @@ export default function DhcpCheckCard({
     <div>
       <h3>{card.title}</h3>
       <p>{card.message}</p>
-      {rc.error && !fix && <div className="error">{rc.error}</div>}
+      {rc.error && !fix && <Callout tone="error">{rc.error}</Callout>}
       {!fix && !rc.result && (
         <div className="tools">
           {card.fixes.map((f, i) => (
@@ -144,7 +144,7 @@ export default function DhcpCheckCard({
         </div>
       )}
       {rc.dupName && fix && (
-        <div className="warning" style={{ display: "block", margin: "12px 0" }}>
+        <Callout tone="warn">
           <b>Name already used</b>
           <div>{rc.dupName}.</div>
           <Checkbox
@@ -156,10 +156,10 @@ export default function DhcpCheckCard({
             disabled={rc.busy}
             label="Use this name anyway."
           />
-        </div>
+        </Callout>
       )}
       {rc.impact.length > 0 && fix && (
-        <div className="warning" style={{ display: "block", margin: "12px 0" }}>
+        <Callout tone="warn">
           <b>This can move a connected device</b>
           <ul>
             {rc.impact.map((r) => (
@@ -175,7 +175,7 @@ export default function DhcpCheckCard({
             disabled={rc.busy || rc.record !== null}
             label={ackText + "."}
           />
-        </div>
+        </Callout>
       )}
       {rc.record && (
         <div className="ipam-diff">
@@ -184,9 +184,9 @@ export default function DhcpCheckCard({
             <Side label="After" v={rc.record.new} />
           </div>
           {rc.record.warnings.map((w) => (
-            <div className="warning" key={w} style={{ margin: "8px 0" }}>
+            <Callout tone="warn" key={w}>
               {w}
-            </div>
+            </Callout>
           ))}
           <div className="tools" style={{ marginTop: 12 }}>
             <Button
@@ -204,7 +204,7 @@ export default function DhcpCheckCard({
       )}
       {rc.result && (
         <div>
-          <div className={rc.result.status === "applied" ? "notice" : "error"}>
+          <Callout tone={rc.result.status === "applied" ? "ok" : "error"}>
             <b>
               {rc.result.status === "applied"
                 ? "Applied"
@@ -214,7 +214,7 @@ export default function DhcpCheckCard({
               .
             </b>{" "}
             {rc.result.detail}
-          </div>
+          </Callout>
           <div className="tools" style={{ marginTop: 8 }}>
             <Button
               variant="primary"

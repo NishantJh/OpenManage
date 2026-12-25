@@ -401,14 +401,14 @@ export default function VlanWizard({
       step={step}
     >
       {error && (
-        <div className="error">
-          <AlertTriangle size={15} /> {error}
-        </div>
+        <Callout tone="error" icon={<AlertTriangle size={16} />}>
+          {error}
+        </Callout>
       )}
       {notice && (
-        <div className="notice">
-          <CheckCircle2 size={15} /> {notice}
-        </div>
+        <Callout tone="ok" icon={<CheckCircle2 size={16} />}>
+          {notice}
+        </Callout>
       )}
 
       {step === 1 && (
@@ -568,8 +568,8 @@ export default function VlanWizard({
         >
           {blockers.length > 0 ? (
             blockers.map((f, i) => (
-              <div key={f.code + i} className="error">
-                <AlertTriangle size={15} /> {f.text}
+              <Callout tone="error" icon={<AlertTriangle size={16} />} key={f.code + i}>
+                {f.text}
                 {needsReach(f.code, f.device_id) && (
                   <>
                     {" "}
@@ -580,7 +580,7 @@ export default function VlanWizard({
                     />
                   </>
                 )}
-              </div>
+              </Callout>
             ))
           ) : (
             <Callout tone="info" title="Ready to continue">
@@ -712,9 +712,9 @@ export default function VlanWizard({
 
           {routerApply?.status === "applied" && (
             <>
-              <div className="notice">
-                <CheckCircle2 size={15} /> {routerApply.detail || "Router updated."}
-              </div>
+              <Callout tone="ok" icon={<CheckCircle2 size={16} />}>
+                {routerApply.detail || "Router updated."}
+              </Callout>
               <Checkbox
                 checked={routerUndoAck}
                 onChange={setRouterUndoAck}
@@ -790,9 +790,9 @@ export default function VlanWizard({
                 </>
               )}
               {appliedAPs.length > 0 && (
-                <div className="notice">
+                <Callout tone="info">
                   Applied APs: {appliedAPs.map((a) => a.ap_name).join(", ")}
-                </div>
+                </Callout>
               )}
             </>
           )}
@@ -928,9 +928,9 @@ export default function VlanWizard({
           {ssidApply?.status === "previewed" && (
             <>
               {ssidApply.passphrase && (
-                <div className="notice">
+                <Callout tone="info">
                   <b>New passphrase (shown once):</b> <code>{ssidApply.passphrase}</code>
-                </div>
+                </Callout>
               )}
               <ConfigDiff changes={ssidApply.changes} />
               <Button
@@ -943,9 +943,9 @@ export default function VlanWizard({
             </>
           )}
           {ssidApply?.status === "applied" && (
-            <div className="notice">
-              <CheckCircle2 size={15} /> Wi-Fi updated ({ssidApply.ssid}).
-            </div>
+            <Callout tone="ok" icon={<CheckCircle2 size={16} />}>
+              Wi-Fi updated ({ssidApply.ssid}).
+            </Callout>
           )}
           <div className="ui-controls-row">
             <Button variant="secondary" onClick={() => setStep(5)}>

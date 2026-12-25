@@ -759,7 +759,8 @@ export default function ChatDestinations({ onChanged }: { onChanged: () => void 
               label: "",
               render: (d) => (
                 <Menu
-                  label={<MoreHorizontal size={16} />}
+                  label=""
+                  icon={<MoreHorizontal size={16} />}
                   ariaLabel={"Actions for " + d.label}
                   items={[
                     ...(d.kind === "telegram"

@@ -13,6 +13,7 @@ import {
   Skeleton,
   StatusPill,
   useMediaQuery,
+  shortTime,
 } from "../ui";
 
 type UsageDay = {
@@ -154,13 +155,7 @@ export default function DataTab({
             </StatusPill>
             {data.peak_hour && (
               <span className="muted">
-                Peak hour:{" "}
-                {new Date(data.peak_hour).toLocaleString([], {
-                  month: "short",
-                  day: "numeric",
-                  hour: "2-digit",
-                })}{" "}
-                ({fmtBytes(data.peak_bytes)})
+                Peak hour: {shortTime(data.peak_hour)} ({fmtBytes(data.peak_bytes)})
               </span>
             )}
           </div>

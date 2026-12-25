@@ -14,6 +14,7 @@ import {
   Skeleton,
   TextArea,
   TextInput,
+  shortTime,
 } from "./ui";
 
 export type SweepAddress = {
@@ -243,13 +244,11 @@ export default function IpamApOnlyTools() {
             {imported && imported.count > 0 && (
               <p className="muted">
                 {imported.count} leases imported
-                {imported.imported_at
-                  ? " on " + new Date(imported.imported_at).toLocaleString()
-                  : ""}
-                . A new import replaces them.
+                {imported.imported_at ? " on " + shortTime(imported.imported_at) : ""}. A new import
+                replaces them.
               </p>
             )}
-            {notice && <div className="notice">{notice}</div>}
+            {notice && <Callout tone="info">{notice}</Callout>}
           </div>
         )}
       </Card>

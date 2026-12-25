@@ -170,7 +170,7 @@ export default function AppSettings({
       <div className="settings-page">
         <AppearanceCard />
         <AdvancedPages />
-        <div className="notice">Only administrators can change the other app settings.</div>
+        <Callout tone="info">Only administrators can change the other app settings.</Callout>
       </div>
     );
   return (

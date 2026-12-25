@@ -1004,7 +1004,7 @@ export default function DevicePage({
               onRead={setSettingsRead}
             />
           ) : (
-            <div className="notice">Device settings are available to administrators.</div>
+            <Callout tone="info">Device settings are available to administrators.</Callout>
           )}
         </WidgetBoundary>
       )}

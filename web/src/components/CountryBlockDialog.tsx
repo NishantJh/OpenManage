@@ -151,7 +151,7 @@ export default function CountryBlockDialog({
                 />
               </div>
             )}
-            {error && <div className="error">{error}</div>}
+            {error && <Callout tone="error">{error}</Callout>}
             <p className="geo-block-attribution muted">
               IP Geolocation by{" "}
               <a href={preview.attribution_url} target="_blank" rel="noreferrer">

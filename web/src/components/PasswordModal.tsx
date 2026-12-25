@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { KeyRound } from "lucide-react";
 import { apiJSON } from "../api";
-import { Button, Field, TextInput, useDialog } from "./ui";
+import { Callout, Button, Field, TextInput, useDialog } from "./ui";
 
 // One modal for the password flows: a user changing their own password (needs the
 // current one), and an administrator resetting someone else's or a Wi-Fi user's.
@@ -130,7 +130,7 @@ export default function PasswordModal({
             onChange={setConfirm}
           />
         </Field>
-        {error && <div className="error">{error}</div>}
+        {error && <Callout tone="error">{error}</Callout>}
         <div className="modal-actions">
           <Button variant="secondary" onClick={onClose}>
             Cancel

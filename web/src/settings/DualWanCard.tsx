@@ -101,11 +101,11 @@ export default function DualWanCard({
         `/api/devices/${settings.device_id}/mwan3-status/check`,
         "POST",
         {},
-        "Could not check internet backup status",
+        "Could not check the internet lines",
       );
       setLinkStatus(res && Array.isArray(res.interfaces) ? res : null);
     } catch (e) {
-      setCheckError(e instanceof Error ? e.message : "Could not check internet backup status");
+      setCheckError(e instanceof Error ? e.message : "Could not check the internet lines");
     } finally {
       setChecking(false);
     }
@@ -118,11 +118,14 @@ export default function DualWanCard({
   const canEdit = role === "admin" && !busy;
   const activeLine = order[0]?.name ?? lines[0] ?? "";
   const balanced = order.length > 1 && order.every((x) => x.role === "Shared");
-  const modeLabel = balanced ? "Load balanced" : "Failover ready";
+  const modeLabel = balanced ? "Load balanced" : "Failover";
   const statusFor = (name: string) => linkStatus?.interfaces?.find((i) => i.name === name);
-  const onlineFor = (name: string) => {
-    const st = statusFor(name);
-    return st ? st.status === "online" : name === activeLine;
+  // Only a checked status may say a line works.
+  const lineState = (name: string): { cls: string; text: string } => {
+    const st = statusFor(name)?.status;
+    if (!st) return { cls: "idle", text: "Not checked" };
+    if (st === "online") return { cls: "ok", text: "Online" };
+    return { cls: "warn", text: st === "offline" ? "Down" : "Not in use" };
   };
   const hero = (
     <section className="ui-card dual-wan-hero">
@@ -130,7 +133,9 @@ export default function DualWanCard({
         <div>
           <span className="dual-wan-hero-label">Active line</span>
           <div className="dual-wan-hero-pills">
-            <StatusPill tone="ok">{activeLine || "None"}</StatusPill>
+            <StatusPill tone={lineState(activeLine).cls === "ok" ? "ok" : "mute"}>
+              {activeLine || "None"}
+            </StatusPill>
             <StatusPill tone="info">{modeLabel}</StatusPill>
           </div>
         </div>
@@ -156,7 +161,7 @@ export default function DualWanCard({
         </div>
         <div className="dual-wan-health-bars">
           {lines.map((line) => (
-            <div key={line} className={`dual-wan-health-bar ${onlineFor(line) ? "ok" : "warn"}`}>
+            <div key={line} className={`dual-wan-health-bar ${lineState(line).cls}`}>
               <i />
             </div>
           ))}
@@ -164,7 +169,7 @@ export default function DualWanCard({
         <div className="dual-wan-health-labels">
           {lines.map((line) => (
             <span key={line}>
-              {line} · {onlineFor(line) ? "Online" : "Standby"}
+              {line} · {lineState(line).text}
             </span>
           ))}
         </div>
@@ -235,8 +240,8 @@ export default function DualWanCard({
         {hero}
         {orderCard}
         <Callout tone="warn" icon={<AlertTriangle size={15} />}>
-          <b>Managed by hand.</b> OpenManage will not overwrite it. Change it in Settings, Internet
-          backup, in Expert mode.
+          <b>Managed by hand.</b> OpenManage will not overwrite it. Change it in the lists below, in
+          Expert mode.
         </Callout>
       </div>
     );

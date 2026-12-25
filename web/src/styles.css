@@ -226,43 +226,6 @@ td code {
   text-align: center;
   height: 220px;
 }
-.info-card {
-  display: flex;
-  gap: 13px;
-  padding: 16px;
-  border: 1px solid var(--gray-50);
-  background: var(--gray-09);
-  border-radius: 10px;
-  color: var(--violet-11);
-}
-.info-card > div {
-  color: var(--gray-136);
-}
-.info-card b {
-  font-size: 11px;
-}
-.info-card p {
-  font-size: 10px;
-  line-height: 1.6;
-  color: var(--faint);
-  margin: 5px 0 9px;
-}
-.info-card span {
-  display: inline-block;
-  font-size: 8px;
-  letter-spacing: 0.7px;
-  color: var(--violet-16);
-  background: var(--gray-40);
-  padding: 4px 6px;
-  border-radius: 4px;
-}
-.info-card.blue {
-  color: var(--blue-05);
-}
-.info-card.blue span {
-  color: var(--blue-06);
-  background: var(--gray-43);
-}
 footer {
   display: flex;
   justify-content: space-between;
@@ -274,31 +237,6 @@ footer {
 footer a {
   color: var(--violet-10);
   text-decoration: none;
-}
-.notice,
-.error {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 11px 13px;
-  border-radius: 8px;
-  margin: -9px 0 18px;
-  font-size: 11px;
-}
-.notice button {
-  margin-left: auto;
-  background: transparent;
-  border: 0;
-  color: var(--green-07);
-}
-.error button {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: transparent;
-  border: 0;
-  color: var(--orange-11);
 }
 .modal {
   width: min(520px, 100%);
@@ -524,17 +462,7 @@ footer a {
   align-items: center;
   gap: 6px;
 }
-.row-actions-mobile {
-  display: none;
-}
 @media (max-width: 760px) {
-  .row-actions-desktop {
-    display: none;
-  }
-  .row-actions-mobile {
-    display: flex;
-    justify-content: flex-end;
-  }
   /* Keep the backup row actions reachable without scrolling the table sideways. */
   .device-backups .table-scroll th:last-child,
   .device-backups .table-scroll td:last-child {
@@ -599,10 +527,6 @@ footer a {
 .enroll-modal textarea:focus,
 .enroll-modal input:focus {
   border-color: var(--violet);
-}
-.enroll-modal .warning {
-  align-items: flex-start;
-  line-height: 1.5;
 }
 @media (max-width: 560px) {
   .enroll-modal {
@@ -1462,28 +1386,6 @@ tr.selected td {
   border: 1px solid var(--line);
   border-radius: var(--radius-sm, 8px);
 }
-.backup-warning {
-  margin-bottom: 14px;
-}
-.backup-warning ul {
-  margin: 0;
-  padding-left: 18px;
-}
-.backup-warning li {
-  margin: 3px 0;
-}
-.backup-warning .check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0 0;
-  color: var(--orange-13);
-}
-.backup-warning .check input {
-  width: auto;
-  height: auto;
-  margin: 0;
-}
 .restore-modal {
   width: min(560px, 100%);
 }
@@ -1496,12 +1398,6 @@ tr.selected td {
 }
 .restore-history {
   margin-top: 14px;
-}
-.backup-warning {
-  flex-direction: column;
-}
-.backup-warning ul {
-  margin: 0;
 }
 
 .fp-scale path {
@@ -2755,10 +2651,6 @@ tr.selected td {
 }
 .rollout-member > .snapshot-controls {
   margin-top: 10px;
-}
-.rollout-member > .error,
-.rollout-member > .warning {
-  margin: 9px 14px 0;
 }
 .rollout-member .upgrade-job {
   margin-top: 13px;
@@ -4054,8 +3946,6 @@ td:nth-child(4) {
   align-items: center;
   gap: 12px;
 }
-.wifi-roaming .roaming-network .notice,
-.wifi-roaming .roaming-network .error,
 .wifi-roaming .roaming-network .ui-callout {
   margin: 8px 14px;
 }
@@ -4118,13 +4008,6 @@ td:nth-child(4) {
 }
 .wifi-advisor .advisor-item p {
   margin: 0;
-}
-.wifi-advisor .advisor-item .notice {
-  margin: 8px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }
 .roaming-details small {
   overflow-wrap: anywhere;
@@ -4329,10 +4212,6 @@ td:nth-child(4) {
 .network-plan-findings {
   display: grid;
   gap: 8px;
-}
-.network-plan-findings .error,
-.network-plan-findings .warning {
-  margin: 0;
 }
 .port-note {
   display: inline-block;
@@ -4603,16 +4482,11 @@ td:nth-child(4) {
 .wifi-page .roaming-head {
   flex-wrap: wrap;
 }
-.wifi-page .notice,
-.wifi-page .error,
 .wifi-page .ui-callout {
   margin: 10px 14px;
 }
 .wifi-page > .ui-callout {
   margin: 0;
-}
-.wifi-page .wifi-advisor .advisor-item .notice {
-  flex-wrap: wrap;
 }
 .wifi-passphrase-field {
   display: grid;
@@ -4866,13 +4740,6 @@ td:nth-child(4) {
 .applied-fix > button {
   margin-left: auto;
 }
-.applied-fix .notice {
-  margin: 6px 10px;
-  width: auto;
-}
-.applied-fix .notice ul {
-  margin: 6px 0;
-}
 .wiring-note {
   grid-column: 1 / -1;
   padding: 8px 10px;
@@ -5010,52 +4877,12 @@ td:nth-child(4) {
 /* Child bubbles stay inset from the card edge on every page; page-level banners stay flush.
    The tint is stronger than a plain info panel, in both themes, while errors and warnings keep
    their own colours. */
-.notice {
-  border-color: var(--primary-a0250);
-}
 /* Page-level banners size to their message rather than stretching across the page. */
-.content > .notice,
-.content > .error,
-.content > .warning,
 .content > .ui-callout {
   margin-block: 0 16px;
   margin-inline: 0;
 }
 /* Inline actions read as quiet buttons and sit at the end of the banner. */
-.notice > button:not(.primary):not(.secondary),
-.error > button:not(.primary):not(.secondary),
-.warning > button:not(.primary):not(.secondary) {
-  flex: none;
-  margin-left: auto;
-  align-self: center;
-  border: 1px solid currentColor;
-  background: transparent;
-  color: inherit;
-  border-radius: var(--r-ctl);
-  padding: 4px 10px;
-  font: 600 var(--fs-label) var(--font);
-  white-space: nowrap;
-  opacity: 0.8;
-  transition:
-    opacity var(--ease),
-    background var(--ease);
-}
-.notice > button:not(.primary):not(.secondary):hover,
-.error > button:not(.primary):not(.secondary):hover,
-.warning > button:not(.primary):not(.secondary):hover {
-  opacity: 1;
-  background: color-mix(in srgb, currentColor 10%, transparent);
-}
-:root:not([data-theme="dark"]) .notice {
-  background: rgba(59, 91, 253, 0.12);
-  border-color: rgba(59, 91, 253, 0.32);
-  color: #25324a;
-}
-[data-theme="dark"] .notice {
-  background: rgba(45, 212, 191, 0.14);
-  border-color: rgba(45, 212, 191, 0.36);
-  color: #d7e2ee;
-}
 
 /* Layout contract: a container owns its content inset via --gutter (see theme.css tokens), so
    banners and disclosures derive their inset from the parent instead of setting their own. */
@@ -5098,28 +4925,6 @@ td:nth-child(4) {
 .table-card > details > summary:focus-visible {
   outline: 2px solid var(--accent-line);
   outline-offset: -2px;
-}
-.table-card > details .notice,
-.table-card > details .error {
-  margin-inline: var(--gutter, var(--card-pad-x));
-}
-.best-practice .notice > details,
-.best-practice .error > details {
-  flex: 1 1 100%;
-  min-width: 0;
-  margin: 2px 0 0;
-}
-.best-practice .notice details > summary,
-.best-practice .error details > summary {
-  cursor: pointer;
-  color: var(--text-soft);
-  font-size: var(--fs-label);
-  font-weight: 600;
-}
-.best-practice .notice details > small,
-.best-practice .error details > small {
-  display: block;
-  margin-top: 4px;
 }
 .best-practice .applied-fix {
   margin-inline: var(--gutter, var(--card-pad-x));

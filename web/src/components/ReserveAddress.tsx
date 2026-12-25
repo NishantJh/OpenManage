@@ -1,5 +1,5 @@
 import { Lock } from "lucide-react";
-import { Button, Checkbox } from "./ui";
+import { Callout, Button, Checkbox } from "./ui";
 import type { DhcpReservationRecord } from "../types";
 import { useReservationChange } from "../useReservationChange";
 
@@ -40,7 +40,7 @@ export default function ReserveAddress({
     );
   return (
     <div className="reserve-address">
-      {rc.error && <div className="error">{rc.error}</div>}
+      {rc.error && <Callout tone="error">{rc.error}</Callout>}
       {!rc.record && !rc.result && (
         <div className="tools">
           <Button
@@ -59,7 +59,7 @@ export default function ReserveAddress({
         </div>
       )}
       {rc.dupName && (
-        <div className="warning reserve-address-block">
+        <Callout tone="warn">
           <b>Name already used</b>
           <div>{rc.dupName}.</div>
           <Checkbox
@@ -71,10 +71,10 @@ export default function ReserveAddress({
             disabled={rc.busy}
             label="Use this name anyway."
           />
-        </div>
+        </Callout>
       )}
       {rc.impact.length > 0 && (
-        <div className="warning reserve-address-block">
+        <Callout tone="warn">
           <b>This can move a connected device</b>
           <ul>
             {rc.impact.map((r) => (
@@ -90,7 +90,7 @@ export default function ReserveAddress({
             disabled={rc.busy || rc.record !== null}
             label={ackText + "."}
           />
-        </div>
+        </Callout>
       )}
       {rc.record && (
         <div className="ipam-diff">
@@ -108,9 +108,9 @@ export default function ReserveAddress({
             {side("After", rc.record.new)}
           </div>
           {rc.record.warnings.map((w) => (
-            <div className="warning reserve-address-warn" key={w}>
+            <Callout tone="warn" key={w}>
               {w}
-            </div>
+            </Callout>
           ))}
           <div className="tools reserve-address-tools">
             <Button
@@ -127,7 +127,7 @@ export default function ReserveAddress({
         </div>
       )}
       {rc.result && (
-        <div className={rc.result.status === "applied" ? "notice" : "error"}>
+        <Callout tone={rc.result.status === "applied" ? "ok" : "error"}>
           <b>
             {rc.result.status === "applied"
               ? "Reserved"
@@ -138,7 +138,7 @@ export default function ReserveAddress({
           </b>{" "}
           {rc.result.detail}
           {rc.result.status === "applied" && " Run the check again."}
-        </div>
+        </Callout>
       )}
     </div>
   );

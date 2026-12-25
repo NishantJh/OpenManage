@@ -224,8 +224,7 @@ export default function WifiSection({
           </span>
         </summary>
         <div className="advanced-body">
-          <div className="info-card blue">
-            <Info size={20} />
+          <Callout tone="info" icon={<Info size={16} />}>
             <div>
               <b>What is RADIUS for?</b>
               <p>
@@ -239,7 +238,7 @@ export default function WifiSection({
                 and nobody is disconnected unless you set RADIUS up on an access point yourself.
               </p>
             </div>
-          </div>
+          </Callout>
           <div className="section-head">
             <div>
               <p>

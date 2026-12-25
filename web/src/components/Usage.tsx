@@ -24,6 +24,7 @@ import { usageEmptyTitle } from "./usageEmpty";
 import DeviceDetailDrawer from "./clients/DeviceDetailDrawer";
 import { bytesText } from "./ui/format";
 import {
+  Callout,
   BrandBadge,
   Button,
   Card,
@@ -525,7 +526,7 @@ export default function Usage({
   if (!canView)
     return (
       <div className="usage">
-        <div className="notice">Only administrators and operators can see traffic usage.</div>
+        <Callout tone="info">Only administrators and operators can see traffic usage.</Callout>
       </div>
     );
   const list = usage?.interfaces ?? [],
@@ -572,8 +573,8 @@ export default function Usage({
   if (usage && !hasData && !loading) {
     return (
       <div className="usage">
-        {error && <div className="error">{error}</div>}
-        {notice && <div className="notice">{notice}</div>}
+        {error && <Callout tone="error">{error}</Callout>}
+        {notice && <Callout tone="info">{notice}</Callout>}
         <EmptyState
           picture="usage"
           tone="cyan"
@@ -597,8 +598,8 @@ export default function Usage({
   }
   return (
     <div className="usage">
-      {error && <div className="error">{error}</div>}
-      {notice && <div className="notice">{notice}</div>}
+      {error && <Callout tone="error">{error}</Callout>}
+      {notice && <Callout tone="info">{notice}</Callout>}
       <Card
         icon={<Activity size={16} />}
         tone="cyan"
@@ -629,13 +630,13 @@ export default function Usage({
         }
       >
         {usage && !enabled && !isAdmin && (
-          <div className="notice">Usage tracking is off. An administrator can turn it on.</div>
+          <Callout tone="info">Usage tracking is off. An administrator can turn it on.</Callout>
         )}
         {enabled && !hasData && !loading && (
-          <div className="notice">
+          <Callout tone="info">
             No readings yet. The first reading only sets a starting point, so numbers appear after
             the second.
-          </div>
+          </Callout>
         )}
       </Card>
       <Card
@@ -790,11 +791,11 @@ export default function Usage({
         subtitle="Biggest Internet users over the same period, Wi-Fi and wired. Hidden devices are left out. Click a device name for details."
       >
         {devUsage && !devUsage.available ? (
-          <div className="notice">
+          <Callout tone="info">
             {apOnly
               ? "Whole-home wired breakdown needs an OpenWrt router; Wi-Fi device totals are listed below."
               : "To see wired devices too, add the nlbwmon package on the main router."}
-          </div>
+          </Callout>
         ) : (
           <div className="table-card table-scroll">
             <Table>

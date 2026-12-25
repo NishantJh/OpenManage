@@ -190,7 +190,7 @@ function RunActions({
         </>
       )}
       {working && (
-        <div className="notice">{run.status === "applying" ? "Applying…" : "Undoing…"}</div>
+        <Callout tone="info">{run.status === "applying" ? "Applying…" : "Undoing…"}</Callout>
       )}
       {run.status === "applied" && (
         <div className="ui-controls-row">
@@ -215,7 +215,7 @@ function RunActions({
           Start again
         </Button>
       )}
-      {flow.notice && <div className="notice">{flow.notice}</div>}
+      {flow.notice && <Callout tone="info">{flow.notice}</Callout>}
       {flow.error && <Callout tone="error">{flow.error}</Callout>}
     </div>
   );
@@ -278,9 +278,9 @@ function MDNSCard({ unlocked, routerRuns }: { unlocked: boolean; routerRuns: Rou
           {!flow.run && (
             <>
               {eligible.length === 0 ? (
-                <div className="notice">
+                <Callout tone="info">
                   Apply a router VLAN first (not guest) to offer mDNS on it.
-                </div>
+                </Callout>
               ) : (
                 <Select
                   label="Applied router VLAN"
@@ -327,7 +327,7 @@ function MDNSCard({ unlocked, routerRuns }: { unlocked: boolean; routerRuns: Rou
                   </Button>
                 </div>
               )}
-              {installMsg && <div className="notice">{installMsg}</div>}
+              {installMsg && <Callout tone="info">{installMsg}</Callout>}
             </>
           )}
           <RunActions

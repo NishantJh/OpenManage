@@ -15,7 +15,7 @@ import {
   type DeviceChip,
   type DevicesView,
 } from "./devices/deviceFilters";
-import { Chips, Segmented } from "./ui";
+import { Callout, Chips, Segmented } from "./ui";
 
 export default function DeviceTable({
   devices,
@@ -154,7 +154,7 @@ export default function DeviceTable({
           onSetupRouter={onSetupRouter}
         />
       )}
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="error">{error}</Callout>}
     </div>
   );
 }
