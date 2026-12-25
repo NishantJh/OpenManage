@@ -1,4 +1,4 @@
-import { Fragment, useId, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { ChevronDown, RefreshCw } from "lucide-react";
 import { useDialog } from "./dialog";
@@ -8,6 +8,10 @@ import { DeviceArt, artKind } from "./DeviceArt";
 import type { DeviceArtState } from "./DeviceArt";
 import { Illustration } from "./Illustration";
 import type { IllustrationName } from "./Illustration";
+
+let lastClick = 0;
+if (typeof document !== "undefined")
+  document.addEventListener("click", () => (lastClick = Date.now()), true);
 
 export type Tone =
   | "blue"
@@ -523,8 +527,15 @@ export function Callout({
   className?: string;
   focusId?: string;
 }) {
+  // An error that answers a click must be seen: bring it into view if it is off screen.
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (tone === "error" && Date.now() - lastClick < 30000)
+      ref.current?.scrollIntoView?.({ block: "nearest" });
+  }, [tone]);
   return (
     <div
+      ref={ref}
       className={`ui-callout ui-callout-${tone}${className ? " " + className : ""}`}
       {...focusAttr(focusId)}
       role={tone === "error" ? "alert" : tone === "ok" ? "status" : undefined}
