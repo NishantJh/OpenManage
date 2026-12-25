@@ -3633,7 +3633,7 @@ td:nth-child(4) {
   overflow-wrap: anywhere;
 }
 .cc-insight small {
-  color: var(--muted);
+  color: var(--faint);
   font-size: var(--fs-micro);
   overflow-wrap: anywhere;
 }
