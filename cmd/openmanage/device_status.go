@@ -43,12 +43,19 @@ var (
 	statusConnectionsOperation = operation{
 		Name: "status_connections", Label: "Read connection count", Class: operationRead, Roles: rolesOperate,
 		Timeout: statusReadTimeout, OutputLimit: 4 * 1024, Audit: auditBestEffort,
-		command: `cat /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null`,
+		// The @@NAT answer says whether this device translates addresses. An access point does not,
+		// and the traffic it only bridges is never tracked, so its own count stays near zero.
+		command: `cat /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null; echo @@NAT; ` +
+			`{ nft list ruleset; iptables -t nat -S; } 2>/dev/null | grep -qiE 'masquerade|[[:space:]]snat ' && echo 1 || echo 0`,
 	}
 	statusCountersOperation = operation{
 		Name: "status_counters", Label: "Read firewall counters", Class: operationRead, Roles: rolesOperate,
 		Timeout: statusReadTimeout, OutputLimit: 64 * 1024, Audit: auditBestEffort,
-		command: `nft list counters 2>/dev/null; echo @@IPT; iptables -vnL 2>/dev/null`,
+		// fw4 counts inside its rules, so `nft list counters` (named counters only) is empty on a
+		// stock device. Keep each counting rule, with the chain it belongs to. `true` at the end:
+		// a device without iptables must not turn the whole read into a failure.
+		command: `nft list ruleset 2>/dev/null | awk '$1=="chain"||($1=="counter"&&$3=="{"){c=$2} /counter packets|^[ \t]*packets /{sub(/^[ \t]+/,""); print c": "$0}'; ` +
+			`echo @@IPT; iptables -vnL 2>/dev/null; true`,
 	}
 	statusProcessesOperation = operation{
 		Name: "status_processes", Label: "Read process summary", Class: operationRead, Roles: rolesOperate,
@@ -160,12 +167,20 @@ func parseStatusRoutes(out string) []statusRoute {
 type statusConnections struct {
 	Used int `json:"used"`
 	Max  int `json:"max"`
+	// NAT is nil for a snapshot stored before this was read.
+	NAT *bool `json:"nat,omitempty"`
 }
 
-// parseStatusConnections reads nf_conntrack_count then nf_conntrack_max.
+// parseStatusConnections reads nf_conntrack_count then nf_conntrack_max, then the @@NAT answer.
+// A device with no connection table gives neither number, which leaves Max at 0.
 func parseStatusConnections(out string) statusConnections {
-	fields := strings.Fields(out)
 	var c statusConnections
+	table, nat, found := strings.Cut(out, "@@NAT")
+	if found {
+		on := strings.TrimSpace(nat) == "1"
+		c.NAT = &on
+	}
+	fields := strings.Fields(table)
 	if len(fields) > 0 {
 		c.Used, _ = strconv.Atoi(fields[0])
 	}
@@ -324,17 +339,18 @@ func statusRecords(s statusSnapshot, ok statusSections) []deviceRecord {
 		}
 	}
 	if ok.Connections {
-		recs = append(recs, deviceRecord{
-			Category: "network", Entity: entityStatusConnCount, Key: "conntrack",
-			Fields: map[string]string{"used": strconv.Itoa(s.Connections.Used), "max": strconv.Itoa(s.Connections.Max)},
-		})
+		f := map[string]string{"used": strconv.Itoa(s.Connections.Used), "max": strconv.Itoa(s.Connections.Max)}
+		if s.Connections.NAT != nil {
+			f["nat"] = strconv.FormatBool(*s.Connections.NAT)
+		}
+		recs = append(recs, deviceRecord{Category: "network", Entity: entityStatusConnCount, Key: "conntrack", Fields: f})
 	}
 	if ok.Counters {
 		for i, c := range s.Counters {
 			if i >= 200 {
 				break
 			}
-			recs = append(recs, deviceRecord{Category: "network", Entity: entityStatusCounter, Key: strconv.Itoa(i), Fields: map[string]string{"text": c}})
+			recs = append(recs, deviceRecord{Category: "network", Entity: entityStatusCounter, Key: fmt.Sprintf("%04d", i), Fields: map[string]string{"text": c}})
 		}
 	}
 	if ok.Processes {
@@ -413,6 +429,9 @@ func (a *app) loadStatusSnapshot(ctx context.Context, deviceID string) (statusSn
 		case entityStatusConnCount:
 			snap.Connections.Used, _ = strconv.Atoi(f["used"])
 			snap.Connections.Max, _ = strconv.Atoi(f["max"])
+			if on, err := strconv.ParseBool(f["nat"]); err == nil {
+				snap.Connections.NAT = &on
+			}
 		case entityStatusCounter:
 			snap.Counters = append(snap.Counters, f["text"])
 		case entityStatusService:
@@ -473,11 +492,8 @@ func (a *app) readDeviceStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	res = session.run(statusCountersOperation)
 	if res.Status == "ok" {
-		// an empty list is not a read: fw4 can answer ok with nothing to show
-		if lines := parseStatusCounters(res.Output); len(lines) > 0 {
-			got.Counters = true
-			snap.Counters = lines
-		}
+		snap.Counters = parseStatusCounters(res.Output)
+		got.Counters = true
 	}
 	res = session.run(statusProcessesOperation)
 	if res.Status == "ok" {

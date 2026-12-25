@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiJSON } from "../../api";
+import { LIVE_CONNECTIONS_PATH, navigate } from "../../nav";
 import type {
   DeviceLogs,
   DeviceService,
@@ -44,6 +45,42 @@ const serviceActionWords: Record<string, [string, string]> = {
 
 function nothingStored(snapshot: DeviceStatusSnapshot | null): boolean {
   return !snapshot || snapshot.read_at.startsWith("0001");
+}
+
+function ConnectionsView({
+  connections: { used, max, nat },
+  admin,
+}: {
+  connections: DeviceStatusSnapshot["connections"];
+  admin: boolean;
+}) {
+  if (!max) {
+    return (
+      <p className="empty-line">
+        This device did not report a connection table, so there is nothing to count. That is usual
+        when no firewall software is installed. Press Read now to try again.
+      </p>
+    );
+  }
+  return (
+    <>
+      <p>
+        <b>{used}</b> of {max} connection slots in use.
+      </p>
+      {nat === false && (
+        <p className="field-help">
+          This device does not translate addresses, so it is likely an access point. Traffic it only
+          passes between cable and Wi-Fi is not tracked, so this number stays at or near zero. Your
+          router tracks those connections.
+        </p>
+      )}
+      {admin && nat !== undefined && (
+        <Button size="sm" variant="secondary" onClick={() => navigate(LIVE_CONNECTIONS_PATH)}>
+          See live connections on your router
+        </Button>
+      )}
+    </>
+  );
 }
 
 export default function StatusTab({ deviceId, role }: { deviceId: string; role: Role }) {
@@ -218,16 +255,13 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
               />
             )}
             {view === "connections" && (
-              <p>
-                <b>{snapshot!.connections.used}</b> of {snapshot!.connections.max} connection slots
-                in use.
-              </p>
+              <ConnectionsView connections={snapshot!.connections} admin={canChange} />
             )}
             {view === "counters" && (
               <pre className="status-pre">
                 {snapshot!.counters.length > 0
                   ? snapshot!.counters.join("\n")
-                  : "The firewall reported no counters."}
+                  : "No firewall rule on this device counts traffic. That is usual when the firewall is off, as on many access points."}
               </pre>
             )}
             {view === "services" && (

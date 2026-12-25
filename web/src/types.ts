@@ -33,7 +33,7 @@ export type DeviceServiceAction = "start" | "stop" | "restart" | "enable" | "dis
 export type DeviceStatusSnapshot = {
   read_at: string;
   routes: DeviceStatusRoute[];
-  connections: { used: number; max: number };
+  connections: { used: number; max: number; nat?: boolean };
   counters: string[];
   processes: { total: number; rows: string[] };
   services: DeviceService[];

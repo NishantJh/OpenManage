@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// fw4 can answer with no named counters. The read must return an empty list, not null, so
+// A device with no counting rules must give an empty list, not null, so
 // the Status tab can show its plain "no counters" line.
 func TestStatusSnapshotEmptySlicesMarshalAsArrays(t *testing.T) {
 	t.Parallel()

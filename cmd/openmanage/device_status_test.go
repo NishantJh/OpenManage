@@ -238,3 +238,20 @@ func TestStatusRecordsOnlyOnOkSections(t *testing.T) {
 		t.Fatalf("only the connection record expected, got %+v", recs)
 	}
 }
+
+// An access point, a router and a device with no connection table answer differently.
+func TestParseStatusConnectionsStates(t *testing.T) {
+	t.Parallel()
+	ap := parseStatusConnections("0\n262144\n@@NAT\n0")
+	if ap.Used != 0 || ap.Max != 262144 || ap.NAT == nil || *ap.NAT {
+		t.Fatalf("access point = %+v", ap)
+	}
+	router := parseStatusConnections("412\n65536\n@@NAT\n1")
+	if router.Used != 412 || router.NAT == nil || !*router.NAT {
+		t.Fatalf("router = %+v", router)
+	}
+	none := parseStatusConnections("@@NAT\n0")
+	if none.Max != 0 || none.Used != 0 {
+		t.Fatalf("no table = %+v", none)
+	}
+}
