@@ -12,7 +12,7 @@ describe("request time limit", () => {
         init.signal!.addEventListener("abort", () => reject(init.signal!.reason)),
       );
     });
-    await expect(apiFetch("/api/slow")).rejects.toThrow("No answer in time");
+    await expect(apiFetch("/api/devices")).rejects.toThrow("No answer in time");
     requestLimitMs.read = saved;
   });
 });
