@@ -264,7 +264,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 - Open: NB4 leftovers (UX11, UX12, UX15). Lab row L9 (PWA on a real phone).
 - Task hubs (option B picked 2026-12-12): [design/task-hubs.md](docs/dev/design/task-hubs.md), H0-H6 built; lab UI run open.
 - Open findings from suite runs are listed in [testing](docs/dev/testing.md).
-- UI test pass 2026-12-25: statuses say "Not checked" without a reading; one needs-you count; phone tables as cards; reservations list; one message box, table and date style; one 9-step font scale with a CI gate; dialogs fit and return focus.
+- UI test pass 2026-12-25: statuses say "Not checked" without a reading; one needs-you count; phone tables as cards; reservations list; one message box, table and date style; one 9-step font scale with a CI gate; click targets of 24 px or more, heading levels in order; dialogs fit and return focus.
 - UI polish 2026-12-16: client type icons and maker labels, plain setup disclosures, backup row menu on phones, toast success messages, kit spacing tokens.
 - Page polish 2026-12-16: task hub headers no longer repeat the page and tab name; Mesh & extend KPI tiles use a grid; Settings schedules use a balanced 2x2 grid; Simple subtitles match visible tabs; read-source wording is plain.
 - UI followups 2026-12-17: Home redesign (network picture hero, compact Internet health bars, connected devices with type icons and maker badges, speed card in the side column); status light rows aligned; Internet health moved to Health & logs > Checks; Segments renamed VLAN and Path test moved to Local network; Time and NTP card redesigned; maker badges on client lists.

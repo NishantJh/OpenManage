@@ -1800,8 +1800,6 @@ tr.selected td {
   font-size: var(--fs-label);
 }
 .fp-reach-note .ui-btn-link {
-  display: inline;
-  min-height: 0;
   color: var(--primary-text);
   font-weight: var(--fw-semibold);
 }

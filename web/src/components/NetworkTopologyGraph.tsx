@@ -742,7 +742,11 @@ export default function NetworkTopologyGraph({
               className={"topo-edge" + (selectable ? "" : " fixed")}
               role={selectable ? "button" : undefined}
               tabIndex={selectable ? 0 : undefined}
-              aria-label={selectable ? `Show ${b.label} and where it is plugged in` : undefined}
+              aria-label={
+                selectable
+                  ? `${e.look === "unsure" ? "? " : ""}${edgeCaption}: show ${b.label} and where it is plugged in`
+                  : undefined
+              }
               onClick={selectable ? () => pickNode(e.to) : undefined}
               onKeyDown={
                 selectable

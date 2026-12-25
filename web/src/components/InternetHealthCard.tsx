@@ -183,9 +183,9 @@ export default function InternetHealthCard({
                 axis={[at(from), at(from + (to - from) / 2), "Now"]}
               />
               <div className="ih-h">
-                <h4>
+                <h3>
                   {simple ? "Delay" : "Latency"} <span className="muted">ms</span>
-                </h4>
+                </h3>
                 <span className="muted">
                   {simple
                     ? "Lower is better. Point at the chart for details."

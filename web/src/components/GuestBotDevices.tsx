@@ -104,7 +104,7 @@ export default function GuestBotDevices() {
               stateText={r.allow_create ? "Bot may create" : "Off"}
             />
           ))}
-          <h4>Guest networks the bot made</h4>
+          <h3>Guest networks the bot made</h3>
           {nets.length === 0 ? (
             <p className="muted">None right now.</p>
           ) : (

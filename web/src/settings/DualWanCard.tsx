@@ -315,9 +315,9 @@ export default function DualWanCard({
               <FieldRow
                 label="Main connection"
                 help="Used first."
-                render={({ labelId, describedBy }) => (
+                render={({ controlId, describedBy }) => (
                   <Select
-                    id={labelId}
+                    id={controlId}
                     ariaLabel="Main connection"
                     ariaDescribedBy={describedBy}
                     value={first}
@@ -331,9 +331,9 @@ export default function DualWanCard({
               <FieldRow
                 label="Second connection"
                 help="The backup, or the other half of a shared pair."
-                render={({ labelId, describedBy }) => (
+                render={({ controlId, describedBy }) => (
                   <Select
-                    id={labelId}
+                    id={controlId}
                     ariaLabel="Second connection"
                     ariaDescribedBy={describedBy}
                     value={useNewPort ? "__new" : second}
@@ -351,9 +351,9 @@ export default function DualWanCard({
                 <FieldRow
                   label="Port for the second connection"
                   help="This port leaves your home network and becomes the second internet port."
-                  render={({ labelId, describedBy }) => (
+                  render={({ controlId, describedBy }) => (
                     <Select
-                      id={labelId}
+                      id={controlId}
                       ariaLabel="Port for the second connection"
                       ariaDescribedBy={describedBy}
                       value={port}
@@ -368,9 +368,9 @@ export default function DualWanCard({
                 <FieldRow
                   label="How it gets an address"
                   help="Most providers and phone hotspots use automatic (DHCP)."
-                  render={({ labelId, describedBy }) => (
+                  render={({ controlId, describedBy }) => (
                     <Select
-                      id={labelId}
+                      id={controlId}
                       ariaLabel="How it gets an address"
                       ariaDescribedBy={describedBy}
                       value={proto}
@@ -387,9 +387,9 @@ export default function DualWanCard({
                     <FieldRow
                       label="PPPoE username"
                       help="From your provider."
-                      render={({ labelId, describedBy }) => (
+                      render={({ controlId, describedBy }) => (
                         <TextInput
-                          id={labelId}
+                          id={controlId}
                           ariaLabel="PPPoE username"
                           ariaDescribedBy={describedBy}
                           value={username}

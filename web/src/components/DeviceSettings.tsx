@@ -1364,7 +1364,7 @@ export default function DeviceSettings({
                   <div className={focus ? "settings-focus-fields" : undefined}>
                     {focus && (
                       <div className="settings-focus-fields-head">
-                        <h3>{focusFieldsTitle(focus)}</h3>
+                        <h2>{focusFieldsTitle(focus)}</h2>
                         <p>{focusFieldsHelp(focus)}</p>
                       </div>
                     )}
@@ -1397,7 +1397,7 @@ export default function DeviceSettings({
                               technical={f.key}
                               showTechnical={!simple}
                               state={edited ? "edited" : locked ? "locked" : undefined}
-                              render={({ labelId, describedBy }) =>
+                              render={({ controlId, describedBy }) =>
                                 editable ? (
                                   <div
                                     className={
@@ -1425,7 +1425,7 @@ export default function DeviceSettings({
                                       field={f}
                                       value={drafts[f.key] ?? currentValue}
                                       disabled={busy || locked}
-                                      inputId={labelId}
+                                      inputId={controlId}
                                       describedBy={describedBy}
                                       band={sectionBand(settings, f.section)}
                                       simple={simple}

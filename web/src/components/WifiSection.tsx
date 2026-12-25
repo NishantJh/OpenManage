@@ -217,7 +217,7 @@ export default function WifiSection({
         onToggle={(e) => setAdv(e.currentTarget.open)}
       >
         <summary>
-          <h3>Advanced: Wi-Fi sign-in (RADIUS)</h3>
+          <h2>Advanced: Wi-Fi sign-in (RADIUS)</h2>
           <span className="adv-tag">ADVANCED</span>
           <span className="adv-line">
             Optional per-person Wi-Fi logins instead of one shared password; off by default.

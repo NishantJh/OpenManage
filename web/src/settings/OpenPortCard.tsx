@@ -121,9 +121,9 @@ export default function OpenPortCard({
       <FieldRow
         label="What is it for?"
         help="A short name, for example Game server or Camera."
-        render={({ labelId, describedBy }) => (
+        render={({ controlId, describedBy }) => (
           <TextInput
-            id={labelId}
+            id={controlId}
             ariaLabel="What is it for?"
             ariaDescribedBy={describedBy}
             value={name}
@@ -135,9 +135,9 @@ export default function OpenPortCard({
       <FieldRow
         label="Device"
         help="The device that receives the traffic."
-        render={({ labelId, describedBy }) => (
+        render={({ controlId, describedBy }) => (
           <Select
-            id={labelId}
+            id={controlId}
             ariaLabel="Device"
             ariaDescribedBy={describedBy}
             value={client}
@@ -156,9 +156,9 @@ export default function OpenPortCard({
       <FieldRow
         label="Or type the address"
         help="For a device that does not show in the list, such as a wired NAS or printer."
-        render={({ labelId, describedBy }) => (
+        render={({ controlId, describedBy }) => (
           <TextInput
-            id={labelId}
+            id={controlId}
             ariaLabel="Or type the address"
             ariaDescribedBy={describedBy}
             value={manualIP}
@@ -170,9 +170,9 @@ export default function OpenPortCard({
       <FieldRow
         label="Comes from"
         help="Usually the internet (WAN)."
-        render={({ labelId, describedBy }) => (
+        render={({ controlId, describedBy }) => (
           <Select
-            id={labelId}
+            id={controlId}
             ariaLabel="Comes from"
             ariaDescribedBy={describedBy}
             value={defaultSrc}
@@ -187,9 +187,9 @@ export default function OpenPortCard({
       <FieldRow
         label="Goes to"
         help="Usually your home network (LAN)."
-        render={({ labelId, describedBy }) => (
+        render={({ controlId, describedBy }) => (
           <Select
-            id={labelId}
+            id={controlId}
             ariaLabel="Goes to"
             ariaDescribedBy={describedBy}
             value={defaultDest}
@@ -204,9 +204,9 @@ export default function OpenPortCard({
       <FieldRow
         label="Port"
         help="The port the service listens on, for example 25565 for a game server."
-        render={({ labelId, describedBy }) => (
+        render={({ controlId, describedBy }) => (
           <TextInput
-            id={labelId}
+            id={controlId}
             ariaLabel="Port"
             ariaDescribedBy={describedBy}
             type="number"
@@ -219,9 +219,9 @@ export default function OpenPortCard({
       <FieldRow
         label="Protocol"
         help="Most game servers and cameras use TCP."
-        render={({ labelId, describedBy }) => (
+        render={({ controlId, describedBy }) => (
           <Select
-            id={labelId}
+            id={controlId}
             ariaLabel="Protocol"
             ariaDescribedBy={describedBy}
             value={proto}

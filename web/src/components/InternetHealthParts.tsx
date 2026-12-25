@@ -244,7 +244,7 @@ export function Strip({
   return (
     <>
       <div className="ih-h">
-        <h4>{simple ? "Was the Internet up?" : "Availability"}</h4>
+        <h3>{simple ? "Was the Internet up?" : "Availability"}</h3>
         <span className="muted">Each bar {per}</span>
       </div>
       <div
@@ -308,10 +308,10 @@ export function Events({
   const shown = events.slice(0, 6);
   return (
     <div className="ih-box">
-      <h4>
+      <h3>
         {simple ? "What happened" : "Events"}
         <span className="muted">{rangeLabel}</span>
-      </h4>
+      </h3>
       {events.length === 0 ? (
         <p className="muted">Nothing to report. No drops, slow periods or address changes.</p>
       ) : (
@@ -363,7 +363,7 @@ export function SpeedBox({
   if (!last)
     return (
       <div className="ih-box">
-        <h4>{simple ? "Last speed test" : "Speed tests"}</h4>
+        <h3>{simple ? "Last speed test" : "Speed tests"}</h3>
         <p className="muted">
           No speed test yet. This card never starts one. Run a test under Speed &amp; smart queue to
           see it here.
@@ -375,10 +375,10 @@ export function SpeedBox({
   const letter = { good: "A", fair: "B", poor: "C" }[last.grade];
   return (
     <div className="ih-box">
-      <h4>
+      <h3>
         {simple ? "Last speed test" : "Speed tests"}
         <span className="muted">{at(last.t)}</span>
-      </h4>
+      </h3>
       <div className="ih-speed">
         <div>
           <span className="ih-lab">Download</span>

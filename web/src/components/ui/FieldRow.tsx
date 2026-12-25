@@ -2,7 +2,7 @@ import { useId } from "react";
 import type { ReactNode } from "react";
 
 // One setting: label, help, technical name (Expert), control, and state marks.
-// `render` gets the ids so the control can point at its label and help.
+// `render` gets the ids: `controlId` is for the control itself, the others point at label and help.
 export function FieldRow({
   label,
   help,
@@ -18,10 +18,11 @@ export function FieldRow({
   showTechnical?: boolean;
   state?: "changed" | "edited" | "outside" | "locked";
   error?: string;
-  render: (ids: { labelId: string; describedBy: string }) => ReactNode;
+  render: (ids: { labelId: string; controlId: string; describedBy: string }) => ReactNode;
 }) {
   const base = useId(),
     labelId = `${base}-l`,
+    controlId = `${base}-c`,
     helpId = `${base}-h`,
     errId = `${base}-e`,
     hasHelp = Boolean(help || (showTechnical && technical)),
@@ -54,7 +55,7 @@ export function FieldRow({
           </span>
         )}
       </div>
-      <div className="ui-fieldrow-control">{render({ labelId, describedBy })}</div>
+      <div className="ui-fieldrow-control">{render({ labelId, controlId, describedBy })}</div>
     </div>
   );
 }

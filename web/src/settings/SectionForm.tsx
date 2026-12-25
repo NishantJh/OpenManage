@@ -127,9 +127,9 @@ export default function SectionForm({
               : (section.name_help ?? "")
           }
           state={nameTouched && nameError ? "edited" : undefined}
-          render={({ labelId, describedBy }) => (
+          render={({ controlId, describedBy }) => (
             <TextInput
-              id={labelId}
+              id={controlId}
               ariaLabel={section.name_label ?? "Name"}
               ariaDescribedBy={describedBy}
               invalid={nameTouched && Boolean(nameError)}
@@ -155,10 +155,10 @@ export default function SectionForm({
             technical={`${section.package}.${section.type}.${opt.name}`}
             showTechnical={!simple}
             state={err ? "edited" : undefined}
-            render={({ labelId, describedBy }) =>
+            render={({ controlId, describedBy }) =>
               isDropdown ? (
                 <Select
-                  id={labelId}
+                  id={controlId}
                   ariaLabel={opt.label}
                   ariaDescribedBy={describedBy}
                   value={val}
@@ -168,7 +168,7 @@ export default function SectionForm({
                 />
               ) : (
                 <TextInput
-                  id={labelId}
+                  id={controlId}
                   ariaLabel={opt.label}
                   ariaDescribedBy={describedBy}
                   type={opt.kind === "int" ? "number" : "text"}

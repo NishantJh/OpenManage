@@ -143,6 +143,7 @@
   --ok-ink: #067647;
   --warn-ink: #b54708;
   --bad-ink: #b42318;
+  --bad-solid: #d92d20;
   --info-ink: #175cd3;
   /* Floor-plan content follows the canvas theme. */
   --fp-room-fill: #e7e9ef;
@@ -1530,6 +1531,8 @@ textarea:focus-visible {
 /* ---------- Device page ---------- */
 .device-back {
   display: inline-flex;
+  align-self: flex-start;
+  justify-self: start;
   align-items: center;
   gap: 6px;
   font-size: var(--fs-small);
@@ -2008,7 +2011,7 @@ nav a .count {
   height: 16px;
   padding: 0 4px;
   border-radius: var(--r-pill);
-  background: var(--bad);
+  background: var(--bad-solid);
   color: var(--white);
   font-size: var(--fs-micro);
   font-weight: 700;
