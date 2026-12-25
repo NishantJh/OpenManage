@@ -338,16 +338,22 @@ export function brandInfo(vendor?: string): BrandInfo | null {
   };
 }
 
-export function BrandBadge({ vendor, size = 18 }: { vendor?: string; size?: number }) {
+// A word such as SAMSUNG is unreadable in a round badge, so wide logos get a pill.
+function isWordLogo(logo?: BrandLogo): boolean {
+  const [, , w, h] = (logo?.viewBox ?? "0 0 1 1").split(" ").map(Number);
+  return w / h > 2.2;
+}
+
+// One height (ui.css), so the same brand looks the same on every page.
+export function BrandBadge({ vendor }: { vendor?: string }) {
   const brand = brandInfo(vendor);
   if (!brand) return null;
   return (
     <span
-      className={`ui-brand-badge ${brand.className}`}
+      className={`ui-brand-badge ${brand.className}${isWordLogo(brand.logo) ? " ui-brand-word" : ""}`}
       title={vendor}
       role="img"
       aria-label={vendor}
-      style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.48)) }}
     >
       {brand.logo ? (
         <svg viewBox={brand.logo.viewBox} aria-hidden="true">

@@ -316,7 +316,7 @@ function Evidence({ s, showSpan }: { s: AdvisorSuggestion; showSpan: boolean }) 
                   <span key={c.id}>
                     {i > 0 && ", "}
                     {c.label ? c.label + " " : ""}
-                    <BrandBadge vendor={c.vendor} size={14} />
+                    <BrandBadge vendor={c.vendor} />
                     {c.mac ?? c.mac_hint}
                   </span>
                 ))}

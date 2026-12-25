@@ -696,16 +696,30 @@ select.ui-select {
   display: inline-grid;
   place-items: center;
   flex: none;
+  width: 24px;
+  height: 24px;
+  /* Taller than the text line; the row keeps its height. */
+  margin-block: -3px;
+  margin-inline-start: 2px;
   border-radius: 50%;
   color: #fff;
+  font-size: var(--fs-label);
   font-weight: 700;
   line-height: 1;
   vertical-align: middle;
   overflow: hidden;
 }
 .ui-brand-badge svg {
-  width: 80%;
-  height: 80%;
+  width: 70%;
+  height: 70%;
+}
+.ui-brand-word {
+  width: 56px;
+  border-radius: var(--r-pill);
+}
+.ui-brand-word svg {
+  width: 42px;
+  height: 14px;
 }
 .ui-brand-apple {
   background: #111827;

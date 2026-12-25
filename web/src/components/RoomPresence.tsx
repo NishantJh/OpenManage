@@ -112,7 +112,7 @@ export default function RoomPresence() {
               label: "Device",
               render: (c) => (
                 <>
-                  {c.label || "Unknown device"} <BrandBadge vendor={c.vendor} size={16} />{" "}
+                  {c.label || "Unknown device"} <BrandBadge vendor={c.vendor} />{" "}
                   <small>{c.mac ?? c.mac_hint}</small>
                 </>
               ),

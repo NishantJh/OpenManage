@@ -192,7 +192,7 @@ export default function IpamApOnlyTools() {
                       label: "Maker",
                       render: (a) => (
                         <span className="ui-client-name">
-                          <BrandBadge vendor={a.vendor} size={16} />
+                          <BrandBadge vendor={a.vendor} />
                           {sweepMaker(a)}
                         </span>
                       ),

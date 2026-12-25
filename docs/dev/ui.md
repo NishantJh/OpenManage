@@ -167,6 +167,8 @@ Token blocks are in `web/src/theme.css`, one for light and one for dark. Do not 
 
 Type: Plus Jakarta Sans (`@fontsource/plus-jakarta-sans`). Every size is a token: `--fs-display` 30 px (Home headline, big tile number), `--fs-h1` 26 px (page title), `--fs-num` 22 px (small tile number), `--fs-h2` 18 px (section and dialog title), `--fs-h3` 16 px (card title), `--fs-body` 14 px (row title, form field name), `--fs-small` 13 px (text in cards, tables, lists, buttons and fields), `--fs-label` 12 px (notes, fact names, addresses, MACs and versions in mono), `--fs-micro` 11 px (tags, badges, captions; never a sentence). Nothing is smaller than 11 px, except text inside SVG drawings. Use tabular numbers in tables and tiles.
 
+Maker badge (`BrandBadge`): 24 px high everywhere, no size prop. Word logos such as Samsung sit in a 56 px pill.
+
 Light is the default. Dark is `[data-theme="dark"]`, set from the top bar and saved as `om_theme`.
 
 ## Pictures and icons (was 3.4)
