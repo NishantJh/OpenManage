@@ -199,21 +199,21 @@ export default function StatusTab({ deviceId, role }: { deviceId: string; role: 
     setLogsBusy(true);
     setError("");
     try {
-      setLogs(
-        await apiJSON<DeviceLogs>(
-          base + "/status/logs",
-          "POST",
-          {
-            kind,
-            level,
-            search,
-            lines: 200,
-          },
-          "Could not read the logs",
-        ),
+      const next = await apiJSON<DeviceLogs>(
+        base + "/status/logs",
+        "POST",
+        {
+          kind,
+          level,
+          search,
+          lines: 200,
+        },
+        "Could not read the logs",
       );
+      if (shown.current === base) setLogs(next);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not read the logs");
+      if (shown.current === base)
+        setError(e instanceof Error ? e.message : "Could not read the logs");
     } finally {
       setLogsBusy(false);
     }
