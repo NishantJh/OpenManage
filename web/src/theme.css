@@ -6,7 +6,7 @@
   background: var(--gray-02);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  font-size: 14px;
+  font-size: var(--fs-body);
   --bg: #f2f4fb;
   --bg-elevated: #f8fafc;
   --surface: #ffffff;
@@ -58,6 +58,8 @@
   --fs-h3: 16px;
   --fs-h4: 14px;
   --fs-micro: 11px;
+  --fs-num: 22px;
+  --fs-display: 30px;
   --lh-tight: 1.25;
   --lh-body: 1.55;
   --fw-regular: 400;
@@ -971,7 +973,7 @@ body {
 }
 .brand b {
   display: block;
-  font: 700 18px var(--font);
+  font: 700 var(--fs-h2) var(--font);
   color: var(--text);
   letter-spacing: -0.5px;
 }
@@ -983,7 +985,7 @@ body {
   display: block;
   margin-top: 3px;
   color: var(--muted);
-  font-size: 9px !important;
+  font-size: var(--fs-micro) !important;
   letter-spacing: 0.9px;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1035,7 +1037,7 @@ nav a.active svg {
   border-radius: var(--r-pill);
   background: var(--surface-3);
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   font-weight: 700;
   line-height: 1;
 }
@@ -1092,7 +1094,7 @@ nav a.active svg {
   gap: 16px;
 }
 .section-head h2 {
-  font: 600 17px var(--font);
+  font: 600 var(--fs-h3) var(--font);
   margin: 0 0 5px;
   font-family: var(--font-head);
   font-size: var(--fs-h2);
@@ -1255,7 +1257,7 @@ table {
 }
 thead th {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.08em;
   font-weight: 600;
   text-transform: uppercase;
@@ -1279,7 +1281,7 @@ thead th {
 }
 .th-sort span {
   color: var(--faint);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   line-height: 1;
 }
 .th-sort:hover {
@@ -1453,7 +1455,7 @@ textarea:focus-visible {
 
 .status {
   border-radius: var(--r-pill);
-  font-size: 11px;
+  font-size: var(--fs-micro);
   font-weight: 600;
   letter-spacing: 0.03em;
   padding: 5px 10px;
@@ -1488,7 +1490,7 @@ textarea:focus-visible {
 .pill {
   background: var(--surface-3);
   color: var(--text-soft);
-  font-size: 11px;
+  font-size: var(--fs-micro);
   border: 1px solid var(--line);
 }
 .drift-tag {
@@ -1519,7 +1521,7 @@ textarea:focus-visible {
   align-items: center;
   gap: 9px;
   margin: 0 0 6px;
-  font: 600 15px var(--font);
+  font: 600 var(--fs-body) var(--font);
   font-family: var(--font-head);
   font-size: var(--fs-h3);
   color: var(--text);
@@ -1565,7 +1567,7 @@ textarea:focus-visible {
   margin-bottom: 16px;
 }
 .modal-head h2 {
-  font: 600 22px var(--font);
+  font: 600 var(--fs-num) var(--font);
   margin: 8px 0 5px;
   font-family: var(--font-head);
   font-size: var(--fs-h2);
@@ -1580,7 +1582,7 @@ textarea:focus-visible {
 .close {
   background: transparent;
   border: 0;
-  font-size: 24px;
+  font-size: var(--fs-num);
   color: var(--muted);
   border-radius: 8px;
 }
@@ -1600,7 +1602,7 @@ textarea:focus-visible {
 }
 .advanced-block .adv-tag {
   padding: 2px 8px;
-  font-size: 10px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.06em;
   background: var(--surface-3);
   color: var(--muted);
@@ -1670,7 +1672,7 @@ a {
   margin-top: 4px;
   max-width: 620px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
   line-height: 1.5;
 }
 .config-review-actions .tools {
@@ -1707,7 +1709,7 @@ td small,
 .ipam-source,
 .adv-tag,
 .eyebrow {
-  font-size: 11px !important;
+  font-size: var(--fs-micro) !important;
   letter-spacing: 0.04em;
 }
 th {
@@ -1716,7 +1718,7 @@ th {
   height: 40px;
   padding: 0 15px;
   white-space: nowrap;
-  font-size: 11px !important;
+  font-size: var(--fs-micro) !important;
   letter-spacing: 0.08em;
 }
 label {
@@ -1808,7 +1810,7 @@ td {
   font-size: var(--fs-small);
 }
 td b {
-  font-size: var(--fs-body);
+  font-size: var(--fs-small);
 }
 td code,
 .config-value {
@@ -1822,7 +1824,7 @@ td code,
 }
 .nav-group {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-micro);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2008,7 +2010,7 @@ nav a .count {
   border-radius: var(--r-pill);
   background: var(--bad);
   color: var(--white);
-  font-size: 10px;
+  font-size: var(--fs-micro);
   font-weight: 700;
 }
 .account {
@@ -2035,7 +2037,7 @@ nav a .count {
   border-radius: 50%;
   background: var(--violet-soft);
   color: var(--primary-text);
-  font-size: 11px;
+  font-size: var(--fs-micro);
   font-weight: 700;
 }
 .account-name {
@@ -2060,7 +2062,7 @@ nav a .count {
   display: block;
   padding: 6px 8px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-micro);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -2108,7 +2110,7 @@ nav a .count {
   display: block;
   margin-top: 8px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-micro);
   text-decoration: underline;
 }
 .support-license:hover {

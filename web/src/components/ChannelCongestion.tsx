@@ -40,7 +40,7 @@ function ChannelLane({ bar }: { bar: ChannelCongestionBar }) {
       aria-label={channelBarTitle(bar)}
     >
       <span className="cc-lane-ch">{bar.channel}</span>
-      {bar.current && <span className="cc-lane-current">Current</span>}
+      {bar.current && <span className="cc-lane-current">Now</span>}
       <svg
         className="cc-lane-fill"
         viewBox="0 0 100 100"

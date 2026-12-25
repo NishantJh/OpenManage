@@ -735,7 +735,7 @@ export default function Usage({
           {cards.length === 0 && <EmptyState title={loading ? "Loading…" : "No data yet."} />}
         </div>
       ) : (
-        <div className="table-card table-scroll">
+        <div className="table-card table-scroll ui-table-stack">
           <Table>
             <thead>
               <tr>
@@ -763,13 +763,15 @@ export default function Usage({
             <tbody>
               {portRows.map((i) => (
                 <tr key={i.device_id + i.name}>
-                  <td>{i.device_name}</td>
-                  <td title={i.name}>{i.kind === "wifi" ? wifiName(i) : i.label || i.name}</td>
-                  <td>{kindLabel[i.kind] ?? i.kind}</td>
-                  <td>{portClients(i, openMap)}</td>
-                  <td>{bytesText(i.rx_bytes)}</td>
-                  <td>{bytesText(i.tx_bytes)}</td>
-                  <td>{bytesText(i.rx_bytes + i.tx_bytes)}</td>
+                  <td data-label="Device">{i.device_name}</td>
+                  <td data-label="Port" title={i.name}>
+                    {i.kind === "wifi" ? wifiName(i) : i.label || i.name}
+                  </td>
+                  <td data-label="Type">{kindLabel[i.kind] ?? i.kind}</td>
+                  <td data-label="Connected">{portClients(i, openMap)}</td>
+                  <td data-label="Down">{bytesText(i.rx_bytes)}</td>
+                  <td data-label="Up">{bytesText(i.tx_bytes)}</td>
+                  <td data-label="Total">{bytesText(i.rx_bytes + i.tx_bytes)}</td>
                 </tr>
               ))}
               {portRows.length === 0 && (
@@ -797,7 +799,7 @@ export default function Usage({
               : "To see wired devices too, add the nlbwmon package on the main router."}
           </Callout>
         ) : (
-          <div className="table-card table-scroll">
+          <div className="table-card table-scroll ui-table-stack">
             <Table>
               <thead>
                 <tr>
@@ -818,7 +820,7 @@ export default function Usage({
               <tbody>
                 {devRows.map((c) => (
                   <tr key={c.id}>
-                    <td>
+                    <td data-label="Device">
                       <span className="client-cell">
                         <ClientTypeIcon type={c.type} />
                         <span className="ui-client-name">
@@ -842,11 +844,13 @@ export default function Usage({
                         </span>
                       </span>
                     </td>
-                    <td>{c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}</td>
-                    <td>{c.wifi ? "Wi-Fi" : "Wired"}</td>
-                    <td>{bytesText(c.down_bytes)}</td>
-                    <td>{bytesText(c.up_bytes)}</td>
-                    <td>{bytesText(c.down_bytes + c.up_bytes)}</td>
+                    <td data-label="IP">
+                      {c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}
+                    </td>
+                    <td data-label="Type">{c.wifi ? "Wi-Fi" : "Wired"}</td>
+                    <td data-label="Downloaded">{bytesText(c.down_bytes)}</td>
+                    <td data-label="Uploaded">{bytesText(c.up_bytes)}</td>
+                    <td data-label="Total">{bytesText(c.down_bytes + c.up_bytes)}</td>
                   </tr>
                 ))}
                 {devRows.length === 0 && (
@@ -868,7 +872,7 @@ export default function Usage({
         className="usage-section usage-table-card"
         subtitle="Biggest users over the same period, including traffic inside the home, so numbers can be higher than above. Needs device tracking (Map page) on too. Hidden devices are left out. Click a device name to show it on the map."
       >
-        <div className="table-card table-scroll">
+        <div className="table-card table-scroll ui-table-stack">
           <Table>
             <thead>
               <tr>
@@ -895,7 +899,7 @@ export default function Usage({
             <tbody>
               {clientRows.map((c) => (
                 <tr key={c.id}>
-                  <td>
+                  <td data-label="Device">
                     <span className="client-cell">
                       <ClientTypeIcon type={c.type} />
                       <span className="ui-client-name">
@@ -912,13 +916,15 @@ export default function Usage({
                       </span>
                     </span>
                   </td>
-                  <td>{c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}</td>
-                  <td>
+                  <td data-label="IP">
+                    {c.ip ? <code>{c.ip}</code> : <span className="muted">unknown</span>}
+                  </td>
+                  <td data-label="ID">
                     <code>{c.mac ?? c.mac_hint}</code>
                   </td>
-                  <td>{bytesText(c.down_bytes)}</td>
-                  <td>{bytesText(c.up_bytes)}</td>
-                  <td>{bytesText(c.down_bytes + c.up_bytes)}</td>
+                  <td data-label="Downloaded">{bytesText(c.down_bytes)}</td>
+                  <td data-label="Uploaded">{bytesText(c.up_bytes)}</td>
+                  <td data-label="Total">{bytesText(c.down_bytes + c.up_bytes)}</td>
                 </tr>
               ))}
               {clientRows.length === 0 && (

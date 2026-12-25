@@ -164,7 +164,7 @@ describe("Home hero, attention rows, and KPI tile narrow-width CSS (P1)", () => 
 
   it("keeps Home hero headline line-height and narrow-desktop grid roomy", () => {
     expect(stylesCss).toMatch(/\.home-hero-text\s*\{[^}]*min-width:\s*0;/);
-    expect(stylesCss).toMatch(/\.home-hero h2\s*\{[^}]*32px\/1\.28/);
+    expect(stylesCss).toMatch(/\.home-hero h2\s*\{[^}]*var\(--fs-display\)\/1\.28/);
     expect(stylesCss).toMatch(/@media\s*\(max-width:\s*1100px\)\s*\{\s*\.home-hero\s*\{/);
   });
 });

@@ -54,7 +54,7 @@ function Block({ label, text }: { label: string; text: string }) {
           background: "var(--gray-05)",
           border: "1px solid var(--gray-65)",
           borderRadius: 7,
-          fontSize: 10.5,
+          fontSize: "var(--fs-label)",
           lineHeight: 1.6,
           color: "var(--gray-134)",
           overflowX: "auto",
@@ -136,7 +136,7 @@ export default function RadiusSetupSteps({
     .map((s) => s.trim())
     .filter(Boolean);
   const small = {
-    fontSize: 10,
+    fontSize: "var(--fs-label)",
     lineHeight: 1.6,
     color: "var(--gray-99)",
     fontWeight: 400,
@@ -207,7 +207,7 @@ export default function RadiusSetupSteps({
           paddingLeft: 18,
           margin: "0 0 6px",
           color: "var(--gray-124)",
-          fontSize: 11,
+          fontSize: "var(--fs-small)",
           lineHeight: 1.6,
         }}
       >

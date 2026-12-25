@@ -165,7 +165,7 @@ Token blocks are in `web/src/theme.css`, one for light and one for dark. Do not 
 | Motion | `--dur-1` 120 ms, `--dur-2` 200 ms, `--dur-3` 320 ms, `--dur-4` 600 ms, `--ease-out`, `--ease-spring` |
 | Z-layers | See Guards |
 
-Type: Plus Jakarta Sans (`@fontsource/plus-jakarta-sans`). Sizes from tokens: `--fs-h1` 26 px, `--fs-h2` 18 px, `--fs-h3` 16 px, body 14 px, small 13 px, label 12 px, micro 11 px. Addresses, MACs and versions use system mono at 12.5 px. Use tabular numbers in tables and tiles.
+Type: Plus Jakarta Sans (`@fontsource/plus-jakarta-sans`). Every size is a token: `--fs-display` 30 px (Home headline, big tile number), `--fs-h1` 26 px (page title), `--fs-num` 22 px (small tile number), `--fs-h2` 18 px (section and dialog title), `--fs-h3` 16 px (card title), `--fs-body` 14 px (row title, form field name), `--fs-small` 13 px (text in cards, tables, lists, buttons and fields), `--fs-label` 12 px (notes, fact names, addresses, MACs and versions in mono), `--fs-micro` 11 px (tags, badges, captions; never a sentence). Nothing is smaller than 11 px, except text inside SVG drawings. Use tabular numbers in tables and tiles.
 
 Light is the default. Dark is `[data-theme="dark"]`, set from the top bar and saved as `om_theme`.
 
@@ -218,7 +218,7 @@ CI runs the layout guard, retry guard and control gate on every PR (`.github/wor
 
 - **Z-layers** (tokens in `theme.css`): coach 22, search and popover 40, modal 50, sheet 60, confirm 65 (above any open dialog), toast 70. Test: `confirmLayer.test.ts`.
 - **Layout guard** (`scripts/ui-layout-guard.mjs`, rules in `ui-layout-rules.mjs`, self test `node --test scripts/ui-layout-guard.test.mjs`). Walks every route and tab at 390 and 1440, both themes, stress and empty data. Every route needs an entry in `scripts/ui-mockup-map.json`. Baseline: `scripts/ui-layout-baseline.txt`, updated only with a reason. Rule (o) checks side-by-side controls share a top and height; rule (s) checks field labels in one row share a top and buttons or switches beside a field line up with its control.
-- **Control gate** (`scripts/ui-control-gate.sh`) counts raw controls against `scripts/ui-control-baseline.txt`. **Retry guard** (`scripts/ui-retry-guard.mjs`) fails when a Retry or Refresh changes nothing in its card.
+- **Control gate** (`scripts/ui-control-gate.sh`) counts raw controls and font sizes that are not tokens against `scripts/ui-control-baseline.txt`. **Retry guard** (`scripts/ui-retry-guard.mjs`) fails when a Retry or Refresh changes nothing in its card.
 - **Accessibility:** axe (WCAG 2.2 AA) on layout-guard routes, both themes, 390 and 1440, Simple and Expert. Fix serious and critical findings; never silence them.
 - **Dead CSS** (`node scripts/ui-dead-css.mjs`; documented helpers in `scripts/ui-dead-css.allow`). **Duplicate CSS** (`node scripts/ui-css-dupes.mjs`): do not merge a kept duplicate without a pixel and computed-style check.
 - **Passwords:** `TextInput type="password"` with the eye toggle. No raw password inputs. Say "device", not "router", unless the router role is meant.

@@ -95,7 +95,9 @@ export default function AddDeviceModal({
           marginBottom: 15,
         }}
       >
-        <span style={{ fontSize: 11, fontWeight: 600, color: "var(--gray-124)" }}>Role</span>
+        <span style={{ fontSize: "var(--fs-label)", fontWeight: 600, color: "var(--gray-124)" }}>
+          Role
+        </span>
         <Segmented
           label="Device role"
           value={form.role ?? "access_point"}

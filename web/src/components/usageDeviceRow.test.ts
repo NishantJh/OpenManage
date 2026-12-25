@@ -43,8 +43,8 @@ describe("usage device row header wrapping and pill layout (P2)", () => {
     expect(ruleBody(styles, ".usage-device-stats")).toContain(
       "grid-template-columns: repeat(3, minmax(0, 1fr));",
     );
-    expect(ruleBody(styles, ".usage-device-stats span")).toContain("font-size: 11px;");
-    expect(ruleBody(styles, ".usage-meter span")).toContain("font-size: 11px;");
+    expect(ruleBody(styles, ".usage-device-stats span")).toContain("font-size: var(--fs-micro);");
+    expect(ruleBody(styles, ".usage-meter span")).toContain("font-size: var(--fs-micro);");
   });
 
   it("applies unbroken-name wrapping to similar device-row headers", () => {
