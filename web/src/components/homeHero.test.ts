@@ -16,6 +16,27 @@ const d = (
 });
 
 describe("heroVerdict", () => {
+  it("never says the network is up while the internet is down", () => {
+    expect(heroVerdict([d("r", "router", "online")], 0, "down")).toEqual({
+      text: "Your internet is down.",
+      calm: false,
+    });
+    expect(heroVerdict([d("r", "router", "online")], 2, "down").text).toBe(
+      "Your internet is down. 2 things need you.",
+    );
+  });
+  it("shows the internet as working only after a reading", () => {
+    const sub = (internet?: "working" | "down" | null) =>
+      pictureLayout([{ ...d("r", "router", "online"), id: "r", name: "R" }], {}, { internet })
+        .nodes[0].sub;
+    expect([sub("working"), sub("down"), sub(undefined), sub(null)]).toEqual([
+      "Working",
+      "Down",
+      "Not checked",
+      "",
+    ]);
+  });
+
   it("does not say all is well for a device that was never reached", () => {
     expect(heroVerdict([d("a", "access_point", "unknown")], 0)).toEqual({
       text: "1 device has not been checked.",

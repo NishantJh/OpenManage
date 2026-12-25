@@ -77,6 +77,7 @@ import HomeConnectedDevices from "./HomeConnectedDevices";
 import HomeInternetHealthCard from "./HomeInternetHealthCard";
 import { type InternetHealth, internetState } from "./internetHealth";
 import { useApi } from "../useApi";
+import { can } from "../permissions";
 import RouterSetupHomeCard from "./setup/RouterSetupHomeCard";
 import MeshPendingHomeCard from "./mesh/MeshPendingHomeCard";
 import { useUIPrefsContext } from "../useUIPrefs";
@@ -171,7 +172,10 @@ export default function Home({
   const apOnly = isApOnlyMode(networkState);
   const routerKind = routerKindOf(networkState);
   const routerDevice = devices.find((d) => d.role === "router" && d.has_key);
+  // Viewers may not read the line history, so their Home leaves it out.
+  const canHealth = can("get_internet_health");
   const health = useApi<InternetHealth>("/api/internet-health?range=24h", {
+    enabled: canHealth,
     pollMs: 60_000,
     fallback: "Could not load Internet health",
   });
@@ -434,7 +438,7 @@ export default function Home({
         apOnly={apOnly}
         routerKind={routerKind}
         wifiQualityWord={qualitySummary?.word ?? null}
-        internet={internetState(health.data)}
+        internet={canHealth ? internetState(health.data) : null}
         onFix={fixItem}
         onChecks={() => navigate("/checks")}
         onTroubleshoot={role === "admin" ? () => setHelpOpen(true) : undefined}
@@ -771,14 +775,16 @@ export default function Home({
             </div>
           </WidgetBoundary>
 
-          <WidgetBoundary name="Internet health">
-            <HomeInternetHealthCard
-              simple={Boolean(simple)}
-              data={health.data}
-              loading={health.loading}
-              error={health.error}
-            />
-          </WidgetBoundary>
+          {canHealth && (
+            <WidgetBoundary name="Internet health">
+              <HomeInternetHealthCard
+                simple={Boolean(simple)}
+                data={health.data}
+                loading={health.loading}
+                error={health.error}
+              />
+            </WidgetBoundary>
+          )}
 
           {role === "admin" && !apOnly && (
             <WidgetBoundary name="Internet speed">

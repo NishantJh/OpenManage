@@ -10,7 +10,7 @@ import type { InternetState } from "./internetHealth";
 export function heroVerdict(
   devices: Pick<Device, "role" | "status">[],
   needs: number,
-  internet: InternetState = "unknown",
+  internet: InternetState | null = "unknown",
 ): { text: string; calm: boolean } {
   const offline = devices.filter((d) => d.status === "offline");
   if (devices.some((d) => d.role === "router" && d.status === "offline"))
@@ -68,7 +68,8 @@ export default function HomeHero({
   apOnly?: boolean;
   routerKind?: RouterKind;
   wifiQualityWord?: WifiQualityWord | null;
-  internet?: InternetState;
+  /** null: this person may not read the line history. */
+  internet?: InternetState | null;
   onFix: (first: AttentionItem) => void;
   onChecks: () => void;
   onTroubleshoot?: () => void;

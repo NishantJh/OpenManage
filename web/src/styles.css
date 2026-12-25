@@ -3051,7 +3051,7 @@ td:nth-child(4) {
   gap: 8px;
 }
 .support small {
-  color: var(--gray-86);
+  color: var(--faint);
   font-size: var(--fs-label);
 }
 .support-links {

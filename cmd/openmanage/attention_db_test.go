@@ -423,3 +423,20 @@ func TestAttentionOverdueScheduledBackup(t *testing.T) {
 		t.Fatal("overdue raised for a fresh verification")
 	}
 }
+
+// Update checks are off by default, so the feed must say that nothing was compared.
+func TestAttentionSaysWhenFirmwareIsNotChecked(t *testing.T) {
+	db := newEnrollmentTestDB(t)
+	a := &app{db: db}
+	if got := a.firmwareCheckState(t.Context(), nil); got != "off" {
+		t.Fatalf("default settings: got %q, want off", got)
+	}
+	if _, err := db.Exec(t.Context(), `INSERT INTO firmware_settings (id, build_server_enabled, build_server_url)
+		VALUES (TRUE, TRUE, 'https://sysupgrade.openwrt.org')
+		ON CONFLICT (id) DO UPDATE SET build_server_enabled = TRUE`); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.firmwareCheckState(t.Context(), nil); got != "on" {
+		t.Fatalf("build server on: got %q, want on", got)
+	}
+}

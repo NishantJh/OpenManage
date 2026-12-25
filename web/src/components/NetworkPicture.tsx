@@ -38,7 +38,7 @@ const NODE_X = { internet: 46, router: 226, ap: 420 };
 export function pictureLayout(
   devices: Pick<Device, "id" | "name" | "role" | "status">[],
   clientsBy: Record<string, number>,
-  opts?: { apOnly?: boolean; routerKind?: RouterKind; internet?: InternetState },
+  opts?: { apOnly?: boolean; routerKind?: RouterKind; internet?: InternetState | null },
 ): { nodes: PictureNode[]; links: PictureLink[]; more: number; height: number } {
   const router = devices.find((d) => d.role === "router");
   const showForeign = !router && Boolean(opts?.apOnly);
@@ -49,7 +49,7 @@ export function pictureLayout(
   const mid = TOP + ((count - 1) * STEP) / 2;
   const routerDown = router?.status === "offline";
   // Only a stored reading may say the internet works; without one the tile says "Not checked".
-  const internet = opts?.internet ?? "unknown";
+  const internet = opts?.internet;
   const internetDown = !!routerDown || internet === "down";
   const wired = aps.length;
   const nodes: PictureNode[] = [
@@ -68,7 +68,9 @@ export function pictureLayout(
             ? "Slow"
             : internet === "working"
               ? "Working"
-              : "Not checked",
+              : internet === null
+                ? ""
+                : "Not checked",
     },
   ];
   const links: PictureLink[] = [];
@@ -141,7 +143,7 @@ export function NetworkPicture({
   clientsBy: Record<string, number>;
   apOnly?: boolean;
   routerKind?: RouterKind;
-  internet?: InternetState;
+  internet?: InternetState | null;
 }) {
   const { nodes, links, more, height } = pictureLayout(devices, clientsBy, {
     apOnly,

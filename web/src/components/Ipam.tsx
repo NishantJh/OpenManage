@@ -562,7 +562,7 @@ export default function Ipam({
         {moreTabs.length > 0 && (
           <Menu
             label={moreCurrent ? moreCurrent.label : "More"}
-            ariaLabel="More address sections"
+            ariaLabel={(moreCurrent ? moreCurrent.label : "More") + ": address sections"}
             items={moreTabs.map((t) => ({
               label: t.label,
               onSelect: () => changeTab(t.key),
