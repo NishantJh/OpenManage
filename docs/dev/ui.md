@@ -28,8 +28,8 @@ One job has one kit component on every page:
 | Row actions | `Menu` |
 | Status | `StatusPill` |
 | Button | `Button` |
-| List | `DataTable` |
-| Message | `Callout` |
+| List | `DataTable` (on a phone each row becomes a card: first column is the title, every other cell shows its column label) |
+| Message | `Callout` (never a styled `div`; icon goes in `icon`) |
 | Confirm | `ConfirmDialog` |
 
 No raw `select`, `input`, `textarea`, checkbox or `details` menu in pages. If the kit lacks a control, add it to `web/src/components/ui/` first. Pages do not restyle kit controls.
@@ -194,6 +194,9 @@ In `web/src/components/ui/`, styles in `parts.css`. Typed props, tokens only, fo
 
 ## Page rhythm (launch polish, 2026-12-02)
 
+- State only what was checked. "Latest", "Connected" and "Working" need a stored reading; without one show "Not checked".
+- One count, one source: `needsYouIds` feeds the sidebar badge, the Devices chip and the Devices tile. `internetState` feeds the Home sentence, the network picture and **Internet > Connection**.
+- Times: `clockTime`, `shortTime`, `shortDate`, `timeAgo` from the kit (24 h). No raw `toLocaleString`.
 - One page gap: `--page-gap` 20 px (16 px on phones), applied by the page container (`.ui-page-stack`). Children add no margins.
 - Task hub tabs: the page header and tab row already name the hub and tab, so the tab header keeps only the one-line purpose. An Expert-only tab reached by a direct link in Simple shows its title.
 - Cards, not bare sections. One card style. No card nested more than two deep.

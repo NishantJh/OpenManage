@@ -7,6 +7,7 @@ See every subnet and address across your devices in one list. Each conflict come
 - **Addresses** in the sidebar. Tabs: **Overview**, **Addresses**, **Reservations**, **Address plan**, **Automatic**.
 - **Overview > Check my addresses**: one queue of conflicts, DHCP checks and pool advice. It shows one card at a time. Each card says which device is behind the address: name, kind of device, where it connects (access point, network, band, signal, or the cable port) and when it was last seen. **Details** opens the device panel. When two devices claim one address, each shows its own name (or "Unnamed device"), also in the Addresses table.
 - **Overview > Find devices (ping sweep)**: lists the devices that answer on your network, with the maker and brand logo when the MAC prefix is known. Administrators only.
+- **Reservations > Reserved addresses**: every reserved address with its name and MAC. Administrators edit or remove a reservation from the row menu.
 - **Reservations > Find a free address for me**: a folded card that suggests an address outside the DHCP pool.
 
 ## How to use it
