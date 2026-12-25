@@ -1380,6 +1380,10 @@ tr.selected td {
 .device-backups td small {
   white-space: nowrap;
 }
+.device-backups td small.backup-blocked {
+  max-width: 32ch;
+  white-space: normal;
+}
 .restore-summary {
   margin-bottom: 14px;
   padding: 10px 12px;

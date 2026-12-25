@@ -320,9 +320,10 @@ export default function DeviceBackups({
                   <>
                     {backupLabel(b)}{" "}
                     {b.cannot_restore && (
-                      <span title={b.cannot_restore}>
+                      <>
                         <StatusPill tone="bad">Cannot restore</StatusPill>
-                      </span>
+                        <small className="backup-blocked">{b.cannot_restore}</small>
+                      </>
                     )}
                     {b.pinned && (
                       <span title="Pinned for a firmware upgrade, so it is kept and cannot be deleted yet">

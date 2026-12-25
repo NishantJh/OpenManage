@@ -40,9 +40,11 @@ function DfsApplyCountdown() {
     return () => window.clearInterval(id);
   }, []);
   return (
-    <Callout tone="info" icon={<Info size={16} />}>
-      {dfsApplyText(left)}
-    </Callout>
+    <div role="status">
+      <Callout tone="info" icon={<Info size={16} />}>
+        {dfsApplyText(left)}
+      </Callout>
+    </div>
   );
 }
 
@@ -273,7 +275,7 @@ export default function SettingsReviewDrawer({
                 </Callout>
               )}
               {preview?.impact && preview.impact.length > 0 && (
-                <Callout tone="info" data-testid="impact-notice">
+                <Callout tone="info">
                   <b>
                     {preview.impact.every((line) => /reconnect/i.test(line))
                       ? "This change makes devices reconnect:"
