@@ -91,13 +91,10 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 |---|---|---|---|
 | A-F6 | Add device, Wi-Fi step | No-internet message lacks "no internet" and a Retry | Minor |
 | A-N1 | Add device, recovery key | Reload loses the key | Polish |
-| A-R1 | Sidebar, Devices | Badge says 8 need you; Devices page says 0 | Minor |
 | B-F1 | Device settings | Raw UCI path under each label | Minor (Expert only by design; Simple hides it; harness fixed) |
 | B-F2 | Updates > Rollouts | Each visit gets 409; lowercase text, no link | Minor |
 | B-F4 | Command palette | Focus lost on Esc | Fixed 2026-12-16 (focus returns to the app landmark) |
 | B-F5 | Map | Canvas stays white in dark mode | Polish |
-| C-F1 | People | Disable acts with no confirmation | Minor |
-| C-F2 | People | Username rules shown only in a browser tooltip | Minor |
 | C-F3 | Appearance | Radio names repeat the group label | Minor |
 | C-F4 | Integrations | Send test disabled with no reason | Fixed 2026-12-16 (hint names the missing broker host) |
 | C-F5 | Backups, restore | Blocked on a device with no board data; technical wording | Fixed 2026-12-16 (list marks CANNOT RESTORE; plain reason; button disabled) |
@@ -109,7 +106,6 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 | D-5 | Usage, Live connections | "Not available yet" with no way to read (code confirmed) | Minor |
 | D-6 | Software | No UI to install or remove an official package | Minor |
 | D-8 | Device header | Last seen stale | Polish |
-| D-9 | Undo dialog | Title "Review 0 changes" | Polish |
 | E-1 | Easy AP setup plan | Wi-Fi 6 radio mode may be set to HT20/VHT80. Not confirmed in code | Major |
 | E-2 | Wireless, Undo | Previews an older change set; Wi-Fi goes down | Major |
 | E-3 | DFS card | "Could not read radar rules" while device reports DFS-ETSI (message confirmed in code) | Major |
@@ -123,6 +119,8 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 | LB6, LB7 | Speed test kept; nft counters | Not verified in code | Unverified |
 
 Virtual lab run 2026-12-16 (merged main `03276879`): suite A 1 harness failure fixed (A6.3), suite B 0 fail of 177, suite B2 0 fail of 78, suite C 0 fail of 46. Product fixes: manual health and network checks use a fresh SSH login; command palette focus fallback; Home Assistant Send test hint; restore blocked wording and list flag; plain setup disclosures; backup row menu on phones; client type icons and maker labels.
+
+Virtual lab run 2026-12-25 (main `53a067c6` plus the fixes): suite B 0 fail of 177, suite C 0 fail of 46. A click run pressed every button on 48 pages of the demo at 1440 and 390 px, light and dark, with axe on each page and dialog. Font sizes were measured on the same pages: every text uses a `--fs-*` size. Open: heading order skips a level on Checks, UPnP, DHCP and Notifications (axe best practice, not WCAG).
 
 ## 6 Open handoff items
 

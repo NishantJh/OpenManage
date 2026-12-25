@@ -1,6 +1,6 @@
 import { History, Undo2 } from "lucide-react";
 import type { ConfigChangeBatchRecord } from "../types";
-import { Button, shortTime } from "../components/ui";
+import { Button, DataTable, StatusPill, shortTime } from "../components/ui";
 import {
   batchStatusText,
   batchStatusTone,
@@ -49,76 +49,81 @@ export default function SettingsHistory({
         </span>
         <span>Newest first</span>
       </div>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>CHANGES</th>
-              <th>RESULT</th>
-              <th>WHEN</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ record: change, count }) => (
-              <tr key={change.id}>
-                <td>
-                  {change.label === "Smart queue test" ? (
-                    <div className="settings-history-item">
-                      <b>Smart queue test</b>
-                      <span className="config-value">
-                        {count > 1 ? `${count} steps` : "one step"}
-                      </span>
-                    </div>
-                  ) : (
-                    uniqueChanges(change.changes).map((c, idx) => {
-                      const values = changeValues(c);
-                      return (
-                        <div
-                          className="settings-history-item"
-                          key={`${c.setting}-${c.section ?? idx}`}
-                        >
-                          <b>{c.op ? sectionTitle(c, true) : changeLabel(c)}</b>
-                          {c.op ? (
-                            <span className="config-value">{changedOptions(c).join("; ")}</span>
-                          ) : values ? (
-                            <>
-                              <span className="config-value">{values.old}</span> →{" "}
-                              <span className="config-value">{values.next}</span>
-                            </>
-                          ) : null}
-                        </div>
-                      );
-                    })
-                  )}
-                </td>
-                <td>
-                  <span className={"status " + batchStatusTone[change.status]}>
-                    <i />
-                    {batchStatusText[change.status]}
-                  </span>
-                  {change.undo_of && <small>Undo of #{change.undo_of}</small>}
-                  {change.detail && <small>{change.detail}</small>}
-                  {change.can_undo && (
-                    <div className="tools">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => onUndo(change.id)}
-                        title="Put the old values back. Preview first."
+      <DataTable
+        ariaLabel="Recent changes"
+        rows={rows}
+        rowKey={({ record }) => record.id}
+        columns={[
+          {
+            key: "changes",
+            label: "Changes",
+            render: ({ record: change, count }) => (
+              <>
+                {change.label === "Smart queue test" ? (
+                  <div className="settings-history-item">
+                    <b>Smart queue test</b>
+                    <span className="config-value">
+                      {count > 1 ? `${count} steps` : "one step"}
+                    </span>
+                  </div>
+                ) : (
+                  uniqueChanges(change.changes).map((c, idx) => {
+                    const values = changeValues(c);
+                    return (
+                      <div
+                        className="settings-history-item"
+                        key={`${c.setting}-${c.section ?? idx}`}
                       >
-                        <Undo2 size={14} /> Undo
-                      </Button>
-                    </div>
-                  )}
-                </td>
-                <td className="last-seen">{shortTime(change.finished_at ?? change.created_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                        <b>{c.op ? sectionTitle(c, true) : changeLabel(c)}</b>
+                        {c.op ? (
+                          <span className="config-value">{changedOptions(c).join("; ")}</span>
+                        ) : values ? (
+                          <>
+                            <span className="config-value">{values.old}</span> →{" "}
+                            <span className="config-value">{values.next}</span>
+                          </>
+                        ) : null}
+                      </div>
+                    );
+                  })
+                )}
+              </>
+            ),
+          },
+          {
+            key: "result",
+            label: "Result",
+            render: ({ record: change }) => (
+              <>
+                <StatusPill tone={batchStatusTone[change.status]}>
+                  {batchStatusText[change.status]}
+                </StatusPill>
+                {change.undo_of && <small>Undo of #{change.undo_of}</small>}
+                {change.detail && <small>{change.detail}</small>}
+                {change.can_undo && (
+                  <div className="tools">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onUndo(change.id)}
+                      title="Put the old values back. Preview first."
+                    >
+                      <Undo2 size={14} /> Undo
+                    </Button>
+                  </div>
+                )}
+              </>
+            ),
+          },
+          {
+            key: "when",
+            label: "When",
+            render: ({ record: change }) => shortTime(change.finished_at ?? change.created_at),
+          },
+        ]}
+      />
     </div>
   );
 }

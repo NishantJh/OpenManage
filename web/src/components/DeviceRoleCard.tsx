@@ -37,7 +37,7 @@ export default function DeviceRoleCard({
   return (
     <div className="fp-card" style={{ padding: 14, margin: "14px 0" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-        <b style={{ fontSize: 12 }}>Device role</b>
+        <b style={{ fontSize: "var(--fs-label)" }}>Device role</b>
         <div className="fp-seg" role="group" aria-label="Device role">
           {(
             [
@@ -67,9 +67,9 @@ export default function DeviceRoleCard({
         >
           <span />
         </button>
-        <span style={{ fontSize: 11 }}>DHCP host</span>
+        <span style={{ fontSize: "var(--fs-label)" }}>DHCP host</span>
       </div>
-      <p style={{ fontSize: 10, color: "var(--gray-95)", margin: "8px 0 0" }}>
+      <p style={{ fontSize: "var(--fs-label)", color: "var(--gray-95)", margin: "8px 0 0" }}>
         Mark the device that runs DHCP so its lease file names devices on the floor plan. Other
         devices' lease files are ignored. Devices without a DHCP host are named by reverse DNS when
         possible.

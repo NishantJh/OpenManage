@@ -147,7 +147,7 @@ export default function DeviceWiringCard({
         "Could not save the wiring",
       );
       setWiring(saved);
-      setMessage("Wiring saved. The Usage cards and Network page use it now.");
+      setMessage("Wiring saved. Usage and the network picture use it now.");
       onSaved?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save the wiring");

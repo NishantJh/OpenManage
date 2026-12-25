@@ -87,7 +87,7 @@ export default function DeviceRow({
           ) : (
             <b>{shown}</b>
           )}
-          <BrandBadge vendor={c.vendor} size={16} />
+          <BrandBadge vendor={c.vendor} />
         </div>
         <small title={sub}>{sub}</small>
       </div>

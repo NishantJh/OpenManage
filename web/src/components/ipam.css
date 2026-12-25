@@ -117,25 +117,10 @@
   margin-top: var(--space-2);
 }
 
-/* The MAC has its own column on a wide screen; on a phone it sits under the name. */
-.ipam-mac-inline {
-  display: none;
-}
-@media (max-width: 760px) {
-  .ipam-mac-col {
-    display: none;
-  }
-  .ipam-mac-inline {
-    display: block;
-  }
-}
-
-.reserve-address-block {
-  display: block;
-  margin: 12px 0;
-}
-.reserve-address-warn {
-  margin: 8px 0;
+.reserve-address > .ui-callout,
+.dhcp-check > .ui-callout,
+.dhcp-check > div > .ui-callout {
+  margin: var(--space-3) 0;
 }
 .reserve-address-tools {
   margin-top: 12px;

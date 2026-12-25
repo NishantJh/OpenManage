@@ -39,7 +39,7 @@ export default function IpamHolders({
               <Icon size={16} aria-hidden="true" />
               <span className="ipam-holder-body">
                 <b>
-                  {title} <BrandBadge vendor={h.vendor} size={16} />
+                  {title} <BrandBadge vendor={h.vendor} />
                 </b>
                 {h.name && h.guess && <span className="muted"> · {h.guess}</span>}
                 <span className="muted">

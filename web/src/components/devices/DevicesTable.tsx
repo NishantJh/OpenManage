@@ -13,7 +13,7 @@ import { hasManagedRouter, routerKindWords } from "../../networkMode";
 import type { Device, Role, RouterKind } from "../../types";
 import StateFreshness from "../StateFreshness";
 import { findRouterCandidate } from "../setup/routerSetupHelpers";
-import { filterByChip, needsYou, statusText, statusTone, type DeviceChip } from "./deviceFilters";
+import { filterByChip, statusText, statusTone, type DeviceChip } from "./deviceFilters";
 import {
   Button,
   Callout,
@@ -40,6 +40,7 @@ export default function DevicesTable({
   query,
   chip,
   updateReady,
+  needs,
   onChip,
   onRefresh,
   onAdd,
@@ -60,6 +61,7 @@ export default function DevicesTable({
   query: string;
   chip: DeviceChip;
   updateReady: Set<string>;
+  needs: Set<string>;
   onChip: (chip: DeviceChip) => void;
   onRefresh?: () => void;
   onAdd: () => void;
@@ -89,14 +91,14 @@ export default function DevicesTable({
   const chosen = columns?.length ? allKeys.filter((k) => columns.includes(k)) : allKeys;
   const shown = chosen.includes("device") ? chosen : ["device", ...chosen];
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
-  const visible = filterByChip(filtered, chip, updateReady).filter(
+  const visible = filterByChip(filtered, chip, updateReady, needs).filter(
     (d) => roleFilter === "all" || d.role === roleFilter,
   );
   const online = devices.filter((d) => d.status === "online").length,
     offline = devices.filter((d) => d.status === "offline").length,
     unchecked = devices.filter((d) => d.status === "unknown").length,
     changed = devices.filter((d) => d.config_drift).length,
-    needsCount = devices.filter(needsYou).length;
+    needsCount = devices.filter((d) => needs.has(d.id)).length;
   return (
     <>
       <div className="ui-home-kpis">
@@ -137,7 +139,7 @@ export default function DevicesTable({
           value={needsCount}
           icon={<TriangleAlert size={16} />}
           tone={needsCount ? "red" : "gray"}
-          footer={<span>{needsCount ? "Offline, degraded or changed" : "All clear"}</span>}
+          footer={<span>{needsCount ? "Listed on Home" : "All clear"}</span>}
         />
       </div>
 

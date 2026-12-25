@@ -93,3 +93,23 @@ describe("useDialog stacking and enabled flag", () => {
     expect(document.activeElement).toBe(second);
   });
 });
+
+describe("focus return with an autoFocus field", () => {
+  it("goes back to the button that opened the dialog", () => {
+    const trigger = document.createElement("button");
+    document.body.appendChild(trigger);
+    trigger.focus();
+    function AutoFocusDialog() {
+      const ref = useDialog<HTMLDivElement>(() => {});
+      return createElement(
+        "div",
+        { ref, role: "dialog", tabIndex: -1 },
+        createElement("input", { autoFocus: true, "aria-label": "Password" }),
+      );
+    }
+    const { unmount } = render(createElement(AutoFocusDialog));
+    unmount();
+    expect(document.activeElement).toBe(trigger);
+    trigger.remove();
+  });
+});

@@ -27,6 +27,12 @@ export function shortTime(iso: string | number): string {
     hourCycle: "h23",
   });
 }
+// A time on the same day: "06:59" (24 h, like shortTime).
+export function clockTime(iso: string | number): string {
+  const t = new Date(iso);
+  if (!Number.isFinite(t.getTime())) return "–";
+  return t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+}
 // A date without a time, for validity dates and calendar labels.
 export function shortDate(iso: string | number): string {
   const t = new Date(iso);

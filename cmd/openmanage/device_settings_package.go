@@ -29,7 +29,7 @@ var settingsPackageInstalls = map[string]settingsPackageInstall{
 		Op: packageOperation("settings_install_upnp", "Install UPnP service", upnpInstallScript, packageInstallTTL)},
 	"ddns": {Page: "ddns", Label: "Dynamic DNS scripts (ddns-scripts)", Package: "ddns",
 		Op: packageOperation("settings_install_ddns", "Install Dynamic DNS scripts", ddnsInstallScript, packageInstallTTL)},
-	"mwan3": {Page: "mwan3", Label: "Internet backup (mwan3)", Package: "mwan3",
+	"mwan3": {Page: "mwan3", Label: "Dual WAN (mwan3)", Package: "mwan3",
 		Op: packageOperation("settings_install_mwan3", "Install internet backup (mwan3)", mwan3InstallScript, packageInstallTTL)},
 }
 

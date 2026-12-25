@@ -48,9 +48,9 @@ function totp(secret) { // base32 -> RFC 6238
   await step("C1.1", "add person (Operator) appears in the list without reload", page, async () => ({ ok: /bob/.test(await bodyText(page, "main")) }));
   await page.getByRole("button", { name: "Add person" }).click(); await page.getByPlaceholder("e.g. alex").fill("shortpw"); await page.locator("form input[type=password]").first().fill("short"); await page.locator("form button[type=submit]").click(); await page.waitForTimeout(700);
   await step("C1.2", "password under 12 characters refused with a reason", page, async () => { const v = await page.locator("form input[type=password]").first().evaluate(e => e.validationMessage); const a = await alertText(page); return { ok: !!(v || a), detail: `browser: "${v}" alert: "${a}"` }; });
-  await page.getByRole("button", { name: /^cancel$/i }).click().catch(() => {});
+  await page.getByRole("button", { name: /^cancel$/i }).click({ timeout: 800 }).catch(() => {});
   await step("C1.3", "duplicate username refused with a reason", page, async () => { await page.getByRole("button", { name: "Add person" }).click(); await page.getByPlaceholder("e.g. alex").fill("bob"); await page.locator("form input[type=password]").first().fill("Another-long-pass-1"); await page.locator("form button[type=submit]").click(); await page.waitForTimeout(900); await confirmAdmin(page); const a = await alertText(page); return { ok: /already|taken|exists|in use/i.test(a), detail: a }; });
-  await page.getByRole("button", { name: /^cancel$/i }).click().catch(() => {});
+  await page.getByRole("button", { name: /^cancel$/i }).click({ timeout: 800 }).catch(() => {});
   let i = 0;
   for (const nm of hostile) {
     i++; await open();
@@ -58,14 +58,14 @@ function totp(secret) { // base32 -> RFC 6238
       await page.getByRole("button", { name: "Add person" }).click(); await page.getByPlaceholder("e.g. alex").fill(nm); await page.locator("form input[type=password]").first().fill("Hostile-long-pass-1"); await page.locator("form button[type=submit]").click(); await page.waitForTimeout(900); await confirmAdmin(page);
       const v = await page.getByPlaceholder("e.g. alex").evaluate(e => e.validationMessage).catch(() => ""); const a = await alertText(page); const stored = (await bodyText(page, "main")).includes(nm.trim()) && nm.trim() !== "";
       const ok = (!!v || !!a || stored) && !/Traceback|undefined|\[object/.test(await bodyText(page, "main"));
-      const r = { ok, detail: `validation "${v}" alert "${a}" stored=${stored}` }; await page.keyboard.press("Escape"); await page.getByRole("button", { name: /^cancel$/i }).click().catch(() => {}); return r;
+      const r = { ok, detail: `validation "${v}" alert "${a}" stored=${stored}` }; await page.keyboard.press("Escape"); await page.getByRole("button", { name: /^cancel$/i }).click({ timeout: 800 }).catch(() => {}); return r;
     });
   }
   await open();
   await step("C1.4", "change a role (bob to Read-only) takes effect and is explained", page, async () => { await page.getByLabel("Role for bob").selectOption({ label: "Read-only" }); await page.waitForTimeout(800); await flow(page); await page.waitForTimeout(800); const v = await page.getByLabel("Role for bob").inputValue(); return { ok: /read|viewer/i.test(v) || /Read-only/.test(await page.getByLabel("Role for bob").evaluate(e => e.options[e.selectedIndex].text)), detail: "value " + v + "; message: " + (await bodyText(page, "main")).slice(0, 120) }; });
   await step("C1.5", "Disable bob: asks first, status changes without reload", page, async () => { await page.getByRole("button", { name: "Disable bob" }).click(); await page.waitForTimeout(700); const ov = page.locator("[role=dialog], .ui-modal-overlay-confirm").first(); const dlg = await ov.isVisible().catch(() => false) ? (await ov.innerText()).replace(/\n+/g, " | ") : "no dialog"; await flow(page); await page.waitForTimeout(1200); const row = (await page.locator("main tr", { hasText: "bob" }).first().innerText()).replace(/\s+/g, " "); return { ok: /Disabled/i.test(row), detail: `dialog: ${dlg.slice(0, 120)} | row: ${row.slice(0, 100)}` }; });
   await step("C1.6", "a disabled person cannot sign in (plain message)", page, async () => { const r = await launch(1440, 900, "light"); await r.page.goto(BASE + "/"); await signIn(r.page, "bob", "Bob-long-password-1"); await r.page.waitForTimeout(1200); const t = await bodyText(r.page); await r.browser.close(); return { ok: /Sign in to OpenManage/.test(t) && /disabled|invalid|not allowed/i.test(t), detail: t.match(/(disabled|invalid)[^|]*/i)?.[0] }; });
-  await step("C1.7", "Reset password for bob works with confirmation", page, async () => { await page.getByRole("button", { name: "Reset password for bob" }).click(); await page.waitForTimeout(800); const t = await bodyText(page, "[role=dialog], .ui-modal-overlay-confirm, .ui-modal"); await page.keyboard.press("Escape"); await page.getByRole("button", { name: /^cancel$/i }).click().catch(() => {}); return { ok: t.length > 10, detail: t.slice(0, 200) }; });
+  await step("C1.7", "Reset password for bob works with confirmation", page, async () => { await page.getByRole("button", { name: "Reset password for bob" }).click(); await page.waitForTimeout(800); const t = await bodyText(page, "[role=dialog], .ui-modal-overlay-confirm, .ui-modal"); await page.keyboard.press("Escape"); await page.getByRole("button", { name: /^cancel$/i }).click({ timeout: 800 }).catch(() => {}); return { ok: t.length > 10, detail: t.slice(0, 200) }; });
   await browser.close();
 }
 
@@ -150,7 +150,7 @@ function totp(secret) { // base32 -> RFC 6238
   { const dlg2 = page.locator(".ui-modal, [role=dialog]").filter({ hasText: "Restore this backup" }).first(); const al = await alertText(page); const open = await dlg2.isVisible().catch(() => false);
     if (open) {
       rec("C3.6b", "restore on a virtual device (no board data): refused with a plain reason, dialog stays usable", /blocked|could not|refus/i.test(al) ? "PASS" : "NOTE", `reason: "${al}"; dialog still open: ${open} (real-device restore is covered by suites D and E)`, await shot(page, "C3.6b"));
-      await page.getByRole("button", { name: /^cancel$/i }).click().catch(() => {}); await page.keyboard.press("Escape"); await page.waitForTimeout(800);
+      await page.getByRole("button", { name: /^cancel$/i }).click({ timeout: 800 }).catch(() => {}); await page.keyboard.press("Escape"); await page.waitForTimeout(800);
     } }
   const dl = page.getByRole("button", { name: /download/i }).first();
   if (await dl.count()) { await dl.click(); await page.waitForTimeout(800); await step("C3.7", "Download: asks for the admin password and says the file holds secrets", page, async () => { const t = await bodyText(page, "[role=dialog], .ui-modal, .ui-modal-overlay-confirm"); return { ok: /password/i.test(t) && /secret|key|sensitive|keep/i.test(t), detail: t.slice(0, 260) }; }); await page.keyboard.press("Escape"); }

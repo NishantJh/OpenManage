@@ -15,7 +15,7 @@ import {
   type DeviceChip,
   type DevicesView,
 } from "./devices/deviceFilters";
-import { Chips, Segmented } from "./ui";
+import { Callout, Chips, Segmented } from "./ui";
 
 export default function DeviceTable({
   devices,
@@ -23,6 +23,8 @@ export default function DeviceTable({
   loading,
   query,
   updateReady,
+  needs,
+  firmwareChecked = true,
   role = "readonly",
   error,
   onRefresh,
@@ -37,6 +39,8 @@ export default function DeviceTable({
   loading: boolean;
   query: string;
   updateReady: Set<string>;
+  needs: Set<string>;
+  firmwareChecked?: boolean;
   role?: Role;
   error?: string;
   onRefresh?: () => void;
@@ -78,7 +82,7 @@ export default function DeviceTable({
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
   }
 
-  const counts = chipCounts(devices, updateReady);
+  const counts = chipCounts(devices, updateReady, needs);
 
   return (
     <div className="ui-page-stack">
@@ -110,8 +114,9 @@ export default function DeviceTable({
       {view === "cards" ? (
         <DeviceCards
           devices={devices}
-          visible={filterByChip(devices, status, updateReady)}
+          visible={filterByChip(devices, status, updateReady, needs)}
           ready={updateReady}
+          firmwareChecked={firmwareChecked}
           clients={networkState?.clients ?? []}
           loading={loading}
           filterActive={status !== "all"}
@@ -133,6 +138,7 @@ export default function DeviceTable({
           query={query}
           chip={status}
           updateReady={updateReady}
+          needs={needs}
           onChip={setStatus}
           onRefresh={onRefresh}
           onAdd={onAdd}
@@ -148,7 +154,7 @@ export default function DeviceTable({
           onSetupRouter={onSetupRouter}
         />
       )}
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="error">{error}</Callout>}
     </div>
   );
 }

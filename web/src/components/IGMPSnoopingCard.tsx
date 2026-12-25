@@ -154,14 +154,14 @@ export default function IGMPSnoopingCard({ deviceId }: { deviceId: string }) {
       </Callout>
 
       {error && (
-        <div className="error">
-          <AlertTriangle size={15} /> {error}
-        </div>
+        <Callout tone="error" icon={<AlertTriangle size={16} />}>
+          {error}
+        </Callout>
       )}
       {notice && (
-        <div className="notice">
-          <CheckCircle2 size={15} /> {notice}
-        </div>
+        <Callout tone="ok" icon={<CheckCircle2 size={16} />}>
+          {notice}
+        </Callout>
       )}
 
       <Select

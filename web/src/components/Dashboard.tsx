@@ -5,6 +5,7 @@ import AppShell from "../dashboard/AppShell";
 import PageRouter from "../dashboard/PageRouter";
 import { useDevices } from "../dashboard/useDevices";
 import { useAttention } from "./attention/useAttention";
+import { needsYouIds } from "./devices/deviceFilters";
 import { useAudit } from "../dashboard/useAudit";
 import { useMonitoring } from "../dashboard/useMonitoring";
 import { useHealthCheck } from "../dashboard/useHealthCheck";
@@ -119,13 +120,7 @@ export default function Dashboard({
       : [];
   const needsYou = attentionItems.length;
   // The Devices badge counts devices, not items: one device can raise several items.
-  // Some items name a device without its id (advisor items), so a name resolves to a known id first.
-  const idByName = new Map(devices.map((d) => [d.name, d.id]));
-  const devicesNeedYou = new Set(
-    attentionItems.flatMap((i) =>
-      (i.devices ?? []).map((d) => d.id ?? idByName.get(d.name) ?? "name:" + d.name),
-    ),
-  ).size;
+  const devicesNeedYou = needsYouIds(devices, attentionItems).size;
   const updatesReady = attentionItems.filter((i) => i.source === "firmware").length;
   const openWizard = (
     d: Device | null,

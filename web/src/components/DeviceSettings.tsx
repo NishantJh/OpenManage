@@ -976,10 +976,10 @@ export default function DeviceSettings({
         </div>
       )}
       {!enrolled.length && (
-        <div className="notice">Enroll a device before viewing its settings.</div>
+        <Callout tone="info">Enroll a device before viewing its settings.</Callout>
       )}
       {error && (
-        <div className="error">
+        <Callout tone="error">
           {error}
           <Button
             size="sm"
@@ -989,7 +989,7 @@ export default function DeviceSettings({
           >
             {loadingSettings ? "Reading…" : "Retry"}
           </Button>
-        </div>
+        </Callout>
       )}
       {deviceId && !error && loadingSettings && (
         <div className="health-loading">
@@ -997,7 +997,7 @@ export default function DeviceSettings({
         </div>
       )}
       {!loadingSchema && !schema && (
-        <div className="notice">The settings schema is unavailable.</div>
+        <Callout tone="info">The settings schema is unavailable.</Callout>
       )}
       {schema && focus === "port-forwarding" && deviceId && settings && selectedDevice && (
         <div className="port-forwarding">
@@ -1124,7 +1124,7 @@ export default function DeviceSettings({
                               : current?.key === "sqm"
                                 ? "Keep calls and games smooth when your internet is busy."
                                 : current?.key === "software"
-                                  ? "Software and package management are available on the Firmware page."
+                                  ? "Software and package management are available on the Updates page."
                                   : current?.key === "advanced"
                                     ? "The full device configuration, for experts. This is view-only; nothing here can be changed."
                                     : current?.key === "wireless"
@@ -1171,7 +1171,7 @@ export default function DeviceSettings({
             ) : null}
             {deviceId && settings && current?.key === "software" && (
               <div className="settings-empty">
-                <p>Installed software and updates are managed on the Firmware page.</p>
+                <p>Installed software and updates are managed on the Updates page.</p>
                 <Button
                   size="sm"
                   variant="secondary"
@@ -1577,7 +1577,9 @@ export default function DeviceSettings({
           </section>
         </div>
       )}
-      {!reviewOpen && message && <div className={message.tone}>{message.text}</div>}
+      {!reviewOpen && message && (
+        <Callout tone={message.tone === "error" ? "error" : "ok"}>{message.text}</Callout>
+      )}
       {role === "admin" && selectedDevice && !focus && (
         <details className="settings-more">
           <summary>

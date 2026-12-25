@@ -1,3 +1,4 @@
+import type { InternetState } from "./internetHealth";
 import { Globe, Router, Wifi, WifiOff } from "lucide-react";
 import { FOREIGN_ROUTER_ID } from "../networkMode";
 import type { Device, RouterKind } from "../types";
@@ -37,7 +38,7 @@ const NODE_X = { internet: 46, router: 226, ap: 420 };
 export function pictureLayout(
   devices: Pick<Device, "id" | "name" | "role" | "status">[],
   clientsBy: Record<string, number>,
-  opts?: { apOnly?: boolean; routerKind?: RouterKind },
+  opts?: { apOnly?: boolean; routerKind?: RouterKind; internet?: InternetState | null },
 ): { nodes: PictureNode[]; links: PictureLink[]; more: number; height: number } {
   const router = devices.find((d) => d.role === "router");
   const showForeign = !router && Boolean(opts?.apOnly);
@@ -47,6 +48,9 @@ export function pictureLayout(
   const height = TOP * 2 + (count - 1) * STEP + 20;
   const mid = TOP + ((count - 1) * STEP) / 2;
   const routerDown = router?.status === "offline";
+  // Only a stored reading may say the internet works; without one the tile says "Not checked".
+  const internet = opts?.internet;
+  const internetDown = !!routerDown || internet === "down";
   const wired = aps.length;
   const nodes: PictureNode[] = [
     {
@@ -55,8 +59,18 @@ export function pictureLayout(
       role: "internet",
       x: NODE_X.internet,
       y: mid,
-      down: !!routerDown,
-      sub: routerDown ? "Not reachable" : "Working",
+      down: internetDown,
+      sub: routerDown
+        ? "Not reachable"
+        : internet === "down"
+          ? "Down"
+          : internet === "slow"
+            ? "Slow"
+            : internet === "working"
+              ? "Working"
+              : internet === null
+                ? ""
+                : "Not checked",
     },
   ];
   const links: PictureLink[] = [];
@@ -76,7 +90,7 @@ export function pictureLayout(
           ? "Not checked"
           : wired + (wired === 1 ? " device" : " devices"),
     });
-    links.push({ from: "internet", to: routerId, down: !!routerDown });
+    links.push({ from: "internet", to: routerId, down: internetDown });
   } else if (showForeign) {
     nodes.push({
       id: routerId,
@@ -123,13 +137,19 @@ export function NetworkPicture({
   clientsBy,
   apOnly = false,
   routerKind = "unknown",
+  internet = "unknown",
 }: {
   devices: Pick<Device, "id" | "name" | "role" | "status">[];
   clientsBy: Record<string, number>;
   apOnly?: boolean;
   routerKind?: RouterKind;
+  internet?: InternetState | null;
 }) {
-  const { nodes, links, more, height } = pictureLayout(devices, clientsBy, { apOnly, routerKind });
+  const { nodes, links, more, height } = pictureLayout(devices, clientsBy, {
+    apOnly,
+    routerKind,
+    internet,
+  });
   const at = (id: string) => nodes.find((n) => n.id === id);
   const h = height + (more > 0 ? 16 : 0);
   const offline = devices.filter((d) => d.status === "offline").length;

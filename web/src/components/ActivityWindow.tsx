@@ -80,7 +80,7 @@ export default function ActivityWindow({
         {entries.map((e) => (
           <div key={e.seq} className={"activity-row " + e.status}>
             <span className="activity-meta">
-              <time>{new Date(e.time).toLocaleTimeString()}</time> {e.label}
+              <time>{new Date(e.time).toLocaleTimeString([], { hourCycle: "h23" })}</time> {e.label}
               {e.class === "write" && <em>write</em>}
               <span className="activity-state">
                 {e.status === "running"

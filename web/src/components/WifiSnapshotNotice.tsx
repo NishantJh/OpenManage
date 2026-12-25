@@ -25,7 +25,8 @@ export default function WifiSnapshotNotice({
   if (compact)
     return (
       <Callout tone="info" className="wifi-snapshot-hint">
-        No snapshot yet.{" "}
+        {missing.length} access point{missing.length === 1 ? " has" : "s have"} no snapshot yet:{" "}
+        {missing.join(", ")}.{" "}
         <Button variant="link" onClick={onOpenNetworks}>
           Take one on Networks
         </Button>

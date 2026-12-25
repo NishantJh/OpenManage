@@ -1,7 +1,7 @@
 import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Plus, RefreshCw, KeyRound, UserX, UserCheck, Users } from "lucide-react";
+import { Plus, KeyRound, UserX, UserCheck, Users } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Role, UserRecord } from "../types";
 import PasswordModal from "./PasswordModal";
@@ -21,6 +21,7 @@ import {
   Field,
   Select,
   TextInput,
+  RefreshButton,
 } from "./ui";
 
 // Object.keys returns strings; the closed role list keeps both role Selects typed.
@@ -134,14 +135,7 @@ export default function UsersSection({
         subtitle="Who can sign in to OpenManage, and what they can do. Changes sign that person out."
         action={
           <div className="ui-card-actions">
-            <Button
-              size="sm"
-              icon={<RefreshCw size={14} />}
-              busy={loading}
-              onClick={() => void load()}
-            >
-              Refresh
-            </Button>
+            <RefreshButton onRefresh={load} />
             <Button
               size="sm"
               variant="primary"
@@ -158,12 +152,12 @@ export default function UsersSection({
       >
         <div className="ui-stack">
           {message && (
-            <div className={message.tone}>
+            <Callout tone={message.tone === "error" ? "error" : "ok"}>
               {message.text}
               <Button variant="link" size="sm" onClick={() => setMessage(null)}>
                 Dismiss
               </Button>
-            </div>
+            </Callout>
           )}
           <DataTable
             rows={users}

@@ -112,6 +112,16 @@ export function internetVerdict(series: HealthSeries[], now: number = Date.now()
   return { ...base, tone: "ok", title: "Internet is working well" };
 }
 
+/** The one internet state that Home and Internet > Connection show in words. */
+export type InternetState = "working" | "slow" | "down" | "unknown";
+
+export function internetState(h: InternetHealth | null | undefined): InternetState {
+  if (!h?.device || !h.enabled) return "unknown";
+  if ((h.outages ?? []).some((o) => o.ongoing)) return "down";
+  const tone = internetVerdict(h.series ?? []).tone;
+  return tone === "bad" ? "down" : tone === "warn" ? "slow" : tone === "ok" ? "working" : "unknown";
+}
+
 /** SVG path for a line over time. A gap wider than 3 buckets breaks the line. */
 export function linePath(
   points: { t: number; v: number | null }[],

@@ -5,6 +5,7 @@ import {
   filterByChip,
   firmwarePill,
   firmwareVersion,
+  needsYouIds,
   newestFirmwareBranch,
   parseDevicesView,
   updateReadyIds,
@@ -45,7 +46,7 @@ const fleet = [
 
 describe("device chips", () => {
   it("counts All, Online, Needs you and Update ready over the whole fleet", () => {
-    expect(chipCounts(fleet, new Set(["d2"]))).toEqual({
+    expect(chipCounts(fleet, new Set(["d2"]), needsYouIds(fleet, []))).toEqual({
       all: 4,
       online: 2,
       needs: 3,
@@ -55,15 +56,30 @@ describe("device chips", () => {
 
   it("counts a device once when it is both offline and changed", () => {
     const both = [device("d1", { status: "offline", config_drift: true })];
-    expect(chipCounts(both, new Set()).needs).toBe(1);
+    expect(chipCounts(both, new Set(), needsYouIds(both, [])).needs).toBe(1);
   });
 
   it("filters each chip and keeps the fleet order", () => {
     const ready = new Set(["d1"]);
-    expect(filterByChip(fleet, "all", ready).map((d) => d.id)).toEqual(["d1", "d2", "d3", "d4"]);
-    expect(filterByChip(fleet, "online", ready).map((d) => d.id)).toEqual(["d1", "d3"]);
-    expect(filterByChip(fleet, "needs", ready).map((d) => d.id)).toEqual(["d2", "d3", "d4"]);
-    expect(filterByChip(fleet, "update", ready).map((d) => d.id)).toEqual(["d1"]);
+    const needs = needsYouIds(fleet, []);
+    expect(filterByChip(fleet, "all", ready, needs).map((d) => d.id)).toEqual([
+      "d1",
+      "d2",
+      "d3",
+      "d4",
+    ]);
+    expect(filterByChip(fleet, "online", ready, needs).map((d) => d.id)).toEqual(["d1", "d3"]);
+    expect(filterByChip(fleet, "needs", ready, needs).map((d) => d.id)).toEqual(["d2", "d3", "d4"]);
+    expect(filterByChip(fleet, "update", ready, needs).map((d) => d.id)).toEqual(["d1"]);
+  });
+
+  it("adds the devices the attention feed names, but not setup hints", () => {
+    const calm = [device("d1", {}), device("d2", {}), device("d3", {})];
+    const ids = needsYouIds(calm, [
+      attention("security", ["d2", "gone"]),
+      attention("setup", ["d3"]),
+    ]);
+    expect([...ids]).toEqual(["d2"]);
   });
 
   it("reads update-ready devices from the attention firmware items only", () => {
@@ -131,6 +147,13 @@ describe("firmware pill", () => {
       label: "Not checked",
       tone: "mute",
     });
+  });
+
+  it("never says Latest when the release list was not read", () => {
+    const d = device("a", { firmware: "OpenWrt 24.10.4" });
+    expect(firmwarePill(d, new Set(), newest).label).toBe("Latest");
+    expect(firmwarePill(d, new Set(), newest, false).label).toBe("Not checked");
+    expect(firmwarePill(d, new Set(["a"]), newest, false).label).toBe("Update ready");
   });
 
   it("handles a fleet without any firmware", () => {

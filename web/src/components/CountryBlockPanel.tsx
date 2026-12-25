@@ -188,10 +188,10 @@ export default function CountryBlockPanel() {
         )}
 
         {!loading && blocksView && !blocksView.available && (
-          <Callout tone="info" title="No main router yet">
+          <Callout tone="info" title="Internet port not read yet">
             <p>
-              No router with an Internet port has been read yet. Refresh the devices, then come back
-              to block a country.
+              OpenManage has not found a router with an internet port. Refresh your router on
+              Devices, then come back to block a country.
             </p>
           </Callout>
         )}

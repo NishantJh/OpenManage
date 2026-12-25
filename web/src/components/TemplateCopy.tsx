@@ -3,7 +3,7 @@ import { startPoll } from "../useApi";
 import { Copy } from "lucide-react";
 import { apiJSON } from "../api";
 import type { Device, TemplatePlan, TemplateRun } from "../types";
-import { Card, Checkbox, shortTime, Select } from "./ui";
+import { Callout, Card, Checkbox, shortTime, Select } from "./ui";
 
 const runStatus: Record<string, string> = {
   applying: "Copying",
@@ -137,7 +137,7 @@ export default function TemplateCopy({
       title="Copy setup from another device"
       subtitle="Use a working device as a template for this one. Only curated values are copied; secrets never enter the plan."
     >
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="error">{error}</Callout>}
       <div className="tools" style={{ flexWrap: "wrap" }}>
         <Select
           label="Copy from"
@@ -154,9 +154,9 @@ export default function TemplateCopy({
         </button>
       </div>
       {sources.length === 0 && (
-        <div className="notice">
+        <Callout tone="info">
           Enroll another device first; a copy needs a source that OpenManage can read.
-        </div>
+        </Callout>
       )}
       {plan && (
         <div className="roaming-network">
@@ -169,9 +169,9 @@ export default function TemplateCopy({
             </span>
           </div>
           {plan.warnings.map((w) => (
-            <div className="notice" key={w}>
+            <Callout tone="info" key={w}>
               {w}
-            </div>
+            </Callout>
           ))}
           {groups.map((group) => {
             const settingItems = plan.settings.filter((i) => i.group === group);

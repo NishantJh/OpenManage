@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiJSON } from "../api";
-import { Button, Field, Modal, SecretOnceCard, TextInput } from "./ui";
+import {
+  Callout,
+  Button,
+  Field,
+  Modal,
+  SecretOnceCard,
+  TextInput,
+  shortDate,
+  shortTime,
+} from "./ui";
 
 // Two-step login (TOTP, optional, off by default) and read-only API tokens. Both re-check the
 // password; shown-once secrets use the one kit part.
@@ -167,7 +176,7 @@ export function TwoStepModal({
       }
     >
       {body}
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="error">{error}</Callout>}
     </Modal>
   );
 }
@@ -269,10 +278,10 @@ export function ApiTokensModal({ onClose }: { onClose: () => void }) {
             <span className="acct-list-main">
               <b>{t.name}</b>
               <small>
-                Expires {new Date(t.expires_at).toLocaleDateString()} ·{" "}
+                Expires {shortDate(t.expires_at)} ·{" "}
                 {t.last_used_at
                   ? "used " +
-                    new Date(t.last_used_at).toLocaleString() +
+                    shortTime(t.last_used_at) +
                     (t.last_used_ip ? " from " + t.last_used_ip : "")
                   : "never used"}
               </small>
@@ -311,7 +320,7 @@ export function ApiTokensModal({ onClose }: { onClose: () => void }) {
           Create token
         </Button>
       </form>
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="error">{error}</Callout>}
     </Modal>
   );
 }

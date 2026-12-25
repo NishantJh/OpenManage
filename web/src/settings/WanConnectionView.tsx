@@ -1,7 +1,26 @@
 import { AlertTriangle, CheckCircle2, Clock, Globe, Link, RefreshCw } from "lucide-react";
 import type { Device, DeviceSettings } from "../types";
 import { Card, RefreshButton, StatusPill, shortTime, timeAgo } from "../components/ui";
+import {
+  type InternetHealth,
+  type InternetState,
+  internetState,
+} from "../components/internetHealth";
+import { useApi } from "../useApi";
 import { wanSummary } from "./SimpleNetworkCards";
+
+export function connectionStatus(
+  hasWan: boolean,
+  device: Device["status"],
+  line: InternetState,
+): [string, "ok" | "warn" | "bad" | "mute"] {
+  if (!hasWan) return ["Not set up", "mute"];
+  if (device === "offline") return ["Router offline", "bad"];
+  if (line === "down") return ["Internet down", "bad"];
+  if (line === "slow") return ["Slow or unstable", "warn"];
+  if (line === "working") return ["Connected", "ok"];
+  return ["Not checked", "mute"];
+}
 
 // Connection focus view (Internet > Connection, Option C): a status summary beside the
 // connection details, then three small facts. The editable WAN fields render below this view.
@@ -19,9 +38,13 @@ export default function WanConnectionView({
   busy?: boolean;
 }) {
   const wan = wanSummary(settings);
-  const online = device.status === "online";
-  const statusLabel = online ? "Connected" : device.status === "offline" ? "Offline" : "Unknown";
-  const statusTone = online ? "ok" : device.status === "offline" ? "bad" : "mute";
+  // The pill is about the internet line, so it uses the stored line readings of this device.
+  // A device that answers OpenManage can still have no internet.
+  const { data: health } = useApi<InternetHealth>("/api/internet-health?range=24h", {
+    pollMs: 60_000,
+  });
+  const line = health?.device?.id === device.id ? internetState(health) : "unknown";
+  const [statusLabel, statusTone] = connectionStatus(Boolean(wan), device.status, line);
   const address = wan?.ipaddr || (wan ? "Assigned by provider" : "Not configured");
   const lastSeen = device.last_seen_at ? timeAgo(device.last_seen_at) : "Never";
   const drift = device.config_drift ? "Changed outside" : "In sync";
@@ -71,7 +94,7 @@ export default function WanConnectionView({
           )}
           <div className="settings-summary-row">
             <span>Address</span>
-            <b>{wan?.ipaddr || "Assigned by provider"}</b>
+            <b>{address}</b>
           </div>
           {wan?.dns && (
             <div className="settings-summary-row">

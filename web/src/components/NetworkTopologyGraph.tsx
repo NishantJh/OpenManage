@@ -581,10 +581,10 @@ export default function NetworkTopologyGraph({
         {c ? (
           brand?.logo ? (
             <svg
-              x={x + 5}
-              y={y + CH / 2 - 5}
-              width={10}
-              height={10}
+              x={x + 3}
+              y={y + CH / 2 - 7}
+              width={14}
+              height={14}
               viewBox={brand.logo.viewBox}
               aria-hidden="true"
             >
@@ -1077,7 +1077,7 @@ export default function NetworkTopologyGraph({
               {selectedClients.slice(0, 20).map((c) => (
                 <li key={c.key}>
                   <span>
-                    {c.label} <BrandBadge vendor={c.vendor} size={14} />
+                    {c.label} <BrandBadge vendor={c.vendor} />
                   </span>
                   <small>{c.detail}</small>
                 </li>

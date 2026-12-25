@@ -16,6 +16,27 @@ const d = (
 });
 
 describe("heroVerdict", () => {
+  it("never says the network is up while the internet is down", () => {
+    expect(heroVerdict([d("r", "router", "online")], 0, "down")).toEqual({
+      text: "Your internet is down.",
+      calm: false,
+    });
+    expect(heroVerdict([d("r", "router", "online")], 2, "down").text).toBe(
+      "Your internet is down. 2 things need you.",
+    );
+  });
+  it("shows the internet as working only after a reading", () => {
+    const sub = (internet?: "working" | "down" | null) =>
+      pictureLayout([{ ...d("r", "router", "online"), id: "r", name: "R" }], {}, { internet })
+        .nodes[0].sub;
+    expect([sub("working"), sub("down"), sub(undefined), sub(null)]).toEqual([
+      "Working",
+      "Down",
+      "Not checked",
+      "",
+    ]);
+  });
+
   it("does not say all is well for a device that was never reached", () => {
     expect(heroVerdict([d("a", "access_point", "unknown")], 0)).toEqual({
       text: "1 device has not been checked.",
@@ -143,7 +164,7 @@ describe("Home hero, attention rows, and KPI tile narrow-width CSS (P1)", () => 
 
   it("keeps Home hero headline line-height and narrow-desktop grid roomy", () => {
     expect(stylesCss).toMatch(/\.home-hero-text\s*\{[^}]*min-width:\s*0;/);
-    expect(stylesCss).toMatch(/\.home-hero h2\s*\{[^}]*32px\/1\.28/);
+    expect(stylesCss).toMatch(/\.home-hero h2\s*\{[^}]*var\(--fs-display\)\/1\.28/);
     expect(stylesCss).toMatch(/@media\s*\(max-width:\s*1100px\)\s*\{\s*\.home-hero\s*\{/);
   });
 });

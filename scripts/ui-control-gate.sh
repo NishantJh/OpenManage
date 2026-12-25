@@ -2,6 +2,7 @@
 # UI control gate (ratchet). Counts raw controls in web/src outside the shared kit
 # (web/src/components/ui/) and compares them with scripts/ui-control-baseline.txt.
 # A count above its baseline fails: new code must use the kit (docs/ui.md rule 0).
+# Font sizes outside the type scale count too (all of web/src).
 # A count below its baseline also fails until the baseline is lowered, so a cleanup cannot
 # silently creep back. Usage: scripts/ui-control-gate.sh [--update]
 set -euo pipefail
@@ -11,6 +12,13 @@ src=web/src
 
 count() { # $1 = extended regex
   grep -rhoE --include='*.tsx' --include='*.ts' --exclude-dir=ui "$1" "$src" | wc -l | tr -d ' '
+}
+
+# Font sizes come from the --fs-* tokens in theme.css, so a literal size in CSS or JSX counts.
+# SVG drawings (fontSize="9") are in drawing units and are not counted.
+count_font() {
+  { grep -rhE --include='*.css' 'font(-size)?:[^;]*[0-9](px|rem|em|pt)' "$src" | grep -vE '^ *--' || true
+    grep -rhE --include='*.tsx' 'fontSize: *["'"'"']?[0-9]' "$src" || true; } | wc -l | tr -d ' '
 }
 
 declare -A now=(
@@ -23,8 +31,9 @@ declare -A now=(
   [details_menu]="$(count '<details[^>]*menu')"
   [window_confirm]="$(count 'window\.confirm\(')"
   [inline_style]="$(count 'style=\{\{')"
+  [raw_font_size]="$(count_font)"
 )
-keys=(raw_select raw_checkbox raw_button raw_table raw_input raw_textarea details_menu window_confirm inline_style)
+keys=(raw_select raw_checkbox raw_button raw_table raw_input raw_textarea details_menu window_confirm inline_style raw_font_size)
 
 if [ "${1:-}" = "--update" ]; then
   { echo "# Raw UI controls outside web/src/components/ui. Lower only; see scripts/ui-control-gate.sh."

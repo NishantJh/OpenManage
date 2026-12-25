@@ -108,7 +108,8 @@ export default function SqmTunerCard({
     const ringPct =
       suggestion.max_kbps > 0
         ? Math.min(100, Math.max(0, Math.round((currentDown / suggestion.max_kbps) * 100)))
-        : 72;
+        : 0;
+    const limited = currentDown > 0 || currentUp > 0;
     return (
       <div className="ui-page-stack sqm-tuner-focus">
         <Card
@@ -142,8 +143,9 @@ export default function SqmTunerCard({
             </div>
             <div className="sqm-tuner-hero-copy">
               <div className="sqm-tuner-hero-pills">
-                <StatusPill tone="ok">Smart queue on</StatusPill>
-                <StatusPill tone="mute">{modeStatusLabel(settings.mode)}</StatusPill>
+                <StatusPill tone={limited ? "ok" : "mute"}>
+                  {limited ? "Smart queue on" : "Smart queue not set up"}
+                </StatusPill>
               </div>
               <div className="sqm-tuner-hero-limits">
                 <span>

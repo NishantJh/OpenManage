@@ -239,8 +239,8 @@ export default function Sidebar({
             variant="icon"
             className="rail-toggle"
             ariaPressed={rail}
-            ariaLabel={rail ? "Expand the sidebar" : "Collapse the sidebar"}
-            title={rail ? "Expand the sidebar" : "Collapse the sidebar"}
+            ariaLabel={rail ? "Expand sidebar" : "Collapse sidebar"}
+            title={rail ? "Expand sidebar" : "Collapse sidebar"}
             onClick={onToggleRail}
             icon={rail ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           >

@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -84,6 +85,9 @@ type attentionResponse struct {
 	// Reasons says, in plain words, why each unavailable check could not run.
 	Reasons     []attentionFailure `json:"unavailable_reasons,omitempty"`
 	GeneratedAt time.Time          `json:"generated_at"`
+	// FirmwareCheck says whether "no update item" means "up to date": on, off (the build
+	// server is turned off, so nothing was compared) or failed.
+	FirmwareCheck string `json:"firmware_check"`
 }
 
 // attentionCache holds the base feed. It is not keyed by user because the items contain no
@@ -176,7 +180,7 @@ func (a *app) listAttention(w http.ResponseWriter, r *http.Request) {
 		visible = append(visible, item)
 	}
 	hidden = append(hidden, askHidden...)
-	writeJSON(w, http.StatusOK, attentionResponse{Items: visible, Dismissed: hidden, Unavailable: unavailable, Reasons: reasons, GeneratedAt: at})
+	writeJSON(w, http.StatusOK, attentionResponse{Items: visible, Dismissed: hidden, Unavailable: unavailable, Reasons: reasons, GeneratedAt: at, FirmwareCheck: a.firmwareCheckState(r.Context(), unavailable)})
 }
 
 // dismissAttention serves POST /api/attention/{key}/dismiss with {"days": 1..30}.
@@ -347,6 +351,20 @@ func (a *app) cachedAttention(ctx context.Context, force bool) ([]attentionItem,
 	a.attention.items = items
 	a.attention.unavailable = unavailable
 	return items, unavailable, a.attention.at, nil
+}
+
+// firmwareCheckState reports whether the feed compared devices with the release list.
+func (a *app) firmwareCheckState(ctx context.Context, unavailable []string) string {
+	if slices.Contains(unavailable, "firmware") {
+		return "failed"
+	}
+	if _, err := a.firmwareBuildServer(ctx); err != nil {
+		if errors.Is(err, errBuildServerDisabled) {
+			return "off"
+		}
+		return "failed"
+	}
+	return "on"
 }
 
 // attentionReasons returns the plain reasons the last build recorded.

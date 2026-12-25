@@ -115,7 +115,7 @@ export default function RestoreModal({
           . The device goes back to its configuration from that time. Changes made since are lost.
         </div>
       </div>
-      <div className="warning backup-warning">
+      <Callout tone="warn">
         <ul>
           <li>
             The device's configuration is replaced by this backup and the device <b>reboots</b>. It
@@ -131,7 +131,7 @@ export default function RestoreModal({
           </li>
           <li>OpenManage refuses a backup that would lock it out of the device.</li>
         </ul>
-      </div>
+      </Callout>
       {lanNew && (
         <Callout tone="warn" title="The address changes">
           This backup sets the device to {lanNew}, not {device.address}. After the restore the
@@ -139,7 +139,7 @@ export default function RestoreModal({
         </Callout>
       )}
       {needRelease && (
-        <div className="warning backup-warning">
+        <Callout tone="warn">
           {releaseMsg ||
             "This backup was taken on a different OpenWrt release than the device is running."}{" "}
           Old settings can misbehave on a newer release.
@@ -148,7 +148,7 @@ export default function RestoreModal({
             onChange={setAcceptRelease}
             label="I understand and want to restore anyway"
           />
-        </div>
+        </Callout>
       )}
       <Field
         label={

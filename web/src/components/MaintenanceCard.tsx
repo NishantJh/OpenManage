@@ -65,7 +65,7 @@ export default function MaintenanceCard({ device }: { device: Device }) {
         <h3>
           <Wrench size={18} /> Maintenance
         </h3>
-        <div className="error">{loadError}</div>
+        <Callout tone="error">{loadError}</Callout>
       </section>
     ) : null;
   const sel = ops.find((o) => o.name === open);

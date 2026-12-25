@@ -2,7 +2,7 @@ import { AlertTriangle, KeyRound } from "lucide-react";
 import type { FormEvent } from "react";
 import type { Device } from "../types";
 import { enrollGuidance } from "../guidance";
-import { FlowShell } from "./ui";
+import { Callout, FlowShell } from "./ui";
 import { DeviceArt, artKind } from "./ui/DeviceArt";
 export type EnrollForm = { username: string; private_key: string; expected_fingerprint: string };
 
@@ -93,20 +93,19 @@ export default function EnrollModal({
         </small>
       </label>
       {enrollError && (
-        <div className="error enroll-error" role="alert">
-          <AlertTriangle size={17} />
+        <Callout tone="error" icon={<AlertTriangle size={16} />} className="enroll-error">
           <div>
             <b>{enrollError.message}</b>
             {enrollError.code && enrollGuidance[enrollError.code] && (
               <p>{enrollGuidance[enrollError.code]}</p>
             )}
           </div>
-        </div>
+        </Callout>
       )}
-      <div className="warning">
-        <AlertTriangle size={15} /> Use HTTPS for remote access. The key field is cleared after
-        submission; do not submit credentials over untrusted plain HTTP.
-      </div>
+      <Callout tone="warn" icon={<AlertTriangle size={16} />}>
+        Use HTTPS for remote access. The key field is cleared after submission; do not submit
+        credentials over untrusted plain HTTP.
+      </Callout>
       <div className="modal-actions">
         <button type="button" className="secondary" onClick={closeEnrollment}>
           Cancel

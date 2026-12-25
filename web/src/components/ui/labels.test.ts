@@ -57,12 +57,17 @@ describe("updates and rollout labels", () => {
   it("classifies firmware cards cleanly", () => {
     expect(firmwareCardStatus("OpenWrt 25.12.6", true)).toEqual({
       label: "Update ready",
-      tone: "warn",
+      tone: "info",
     });
     expect(firmwareCardStatus("", false)).toEqual({ label: "Not checked", tone: "mute" });
     expect(firmwareCardStatus("OpenWrt 25.12-SNAPSHOT r32295", false).label).toBe("Snapshot");
     expect(firmwareCardStatus("OpenWrt 23.05.4", false)).toEqual({ label: "Old", tone: "warn" });
     expect(firmwareCardStatus("OpenWrt 24.10.0", false)).toEqual({ label: "Latest", tone: "ok" });
+    // The build server is off: nothing was compared, so it must not claim "Latest".
+    expect(firmwareCardStatus("OpenWrt 24.10.0", false, false)).toEqual({
+      label: "Not checked",
+      tone: "mute",
+    });
   });
   it("translates rollout, upgrade, and install statuses into plain words", () => {
     expect(rolloutStatusLabel("awaiting_canary")).toBe("Waiting for first device");

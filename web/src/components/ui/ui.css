@@ -139,7 +139,7 @@
   border-radius: 8px;
   background: transparent;
   color: inherit;
-  font: 400 var(--fs-micro, 11px)/1.15 var(--font);
+  font: 400 var(--fs-micro)/1.15 var(--font);
   white-space: normal;
 }
 .ui-btn-nav:hover {
@@ -670,6 +670,10 @@ select.ui-select {
   gap: var(--space-3);
   min-width: 0;
 }
+/* A cell with only the name: icon and name share one line. */
+.client-cell:has(> .ui-client-name) {
+  align-items: center;
+}
 .client-cell > div {
   min-width: 0;
 }
@@ -692,16 +696,30 @@ select.ui-select {
   display: inline-grid;
   place-items: center;
   flex: none;
+  width: 24px;
+  height: 24px;
+  /* Taller than the text line; the row keeps its height. */
+  margin-block: -3px;
+  margin-inline-start: 2px;
   border-radius: 50%;
   color: #fff;
+  font-size: var(--fs-label);
   font-weight: 700;
   line-height: 1;
   vertical-align: middle;
   overflow: hidden;
 }
 .ui-brand-badge svg {
-  width: 80%;
-  height: 80%;
+  width: 70%;
+  height: 70%;
+}
+.ui-brand-word {
+  width: 56px;
+  border-radius: var(--r-pill);
+}
+.ui-brand-word svg {
+  width: 42px;
+  height: 14px;
 }
 .ui-brand-apple {
   background: #111827;
@@ -794,6 +812,10 @@ select.ui-select {
   flex: 1;
   min-width: 0;
 }
+/* Without a subtitle the title lines up with the middle of the icon and the chevron. */
+.ui-card-title:not(:has(> p)) {
+  align-self: center;
+}
 .ui-card-title h2 {
   display: flex;
   flex-wrap: wrap;
@@ -814,8 +836,10 @@ select.ui-select {
 .ui-card-action {
   flex: none;
 }
+/* Text in a card is small (13 px); names in bold set --fs-body themselves. */
 .ui-card-body {
   padding: var(--space-4) var(--card-pad) var(--card-pad);
+  font-size: var(--fs-small);
 }
 /* Collapsible card: the whole header is the toggle; folded it is just the header row. */
 .ui-card-fold {
@@ -943,7 +967,7 @@ select.ui-select {
   min-width: 0;
 }
 .ui-kpi-value {
-  font-size: 30px;
+  font-size: var(--fs-display);
   font-weight: 700;
   letter-spacing: -0.8px;
   line-height: 1;
@@ -983,7 +1007,7 @@ select.ui-select {
   gap: var(--space-2);
 }
 .ui-kpi-compact .ui-kpi-value {
-  font-size: 22px;
+  font-size: var(--fs-num);
 }
 
 .ui-pill {
@@ -1145,7 +1169,7 @@ select.ui-select {
   color: var(--muted);
   border-radius: var(--r-pill);
   padding: 0 6px;
-  font-size: 10px;
+  font-size: var(--fs-micro);
 }
 
 .ui-chips {
@@ -1174,7 +1198,7 @@ select.ui-select {
 .ui-chip-count {
   border-radius: var(--r-pill);
   padding: 0 6px;
-  font-size: 10px;
+  font-size: var(--fs-micro);
   background: var(--surface-3);
   color: var(--muted);
 }
@@ -1279,7 +1303,7 @@ select.ui-select {
   border-radius: 50%;
   background: var(--surface-3);
   color: var(--text-2);
-  font-size: 11px;
+  font-size: var(--fs-micro);
   font-weight: 700;
 }
 .ui-step.current {
@@ -1319,7 +1343,7 @@ select.ui-select {
   color: var(--muted);
   border-radius: var(--r-pill);
   padding: 0 var(--space-2);
-  font-size: 10px;
+  font-size: var(--fs-micro);
 }
 .ui-disclosure-action {
   margin-left: auto;
@@ -1664,6 +1688,13 @@ details[open] > summary .ui-chev {
   background: var(--rgba-4-8-13-a0720);
   backdrop-filter: blur(6px);
 }
+/* A dialog can open from inside a table cell or a menu, so it starts from its own text rules. */
+.ui-modal-overlay,
+.ui-sheet-overlay,
+.overlay {
+  white-space: normal;
+  text-align: start;
+}
 .ui-modal-overlay-confirm {
   z-index: var(--z-confirm);
 }
@@ -1729,7 +1760,7 @@ details[open] > summary .ui-chev {
 .ui-table th {
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-micro);
   font-weight: 600;
   text-align: left;
   padding: var(--space-3) var(--space-4);
@@ -1937,8 +1968,6 @@ details[open] > summary .ui-chev {
 .settings-form > label > small {
   display: block;
 }
-.settings-form > .notice,
-.settings-form > .error,
 .settings-form > .ui-callout {
   margin: 12px 16px;
 }
@@ -1954,8 +1983,6 @@ details[open] > summary .ui-chev {
 .chat-destinations > .ui-field {
   margin: 12px 16px 0;
 }
-.chat-destinations > .notice,
-.chat-destinations > .error,
 .chat-destinations > .ui-callout {
   margin: 12px 16px;
 }
@@ -2077,7 +2104,7 @@ details[open] > summary .ui-chev {
   font-size: var(--fs-label);
 }
 .ui-kpi-sub {
-  font-size: 16px;
+  font-size: var(--fs-h3);
   font-weight: 600;
   color: var(--muted);
 }
@@ -2254,7 +2281,7 @@ details[open] > summary .ui-chev {
 .ui-feed-day {
   margin: 0 0 10px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--fs-micro);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2290,7 +2317,7 @@ details[open] > summary .ui-chev {
   border-radius: 10px;
   background: var(--pink-soft);
   color: var(--pink-ink);
-  font-size: 11px;
+  font-size: var(--fs-micro);
   font-weight: 700;
 }
 
@@ -2304,9 +2331,7 @@ details[open] > summary .ui-chev {
   gap: 8px;
   margin: 14px 18px 0;
 }
-.guest-wifi-qr > small,
-.guest-wifi-qr > .notice,
-.guest-wifi-qr > .error {
+.guest-wifi-qr > small {
   margin: 12px 18px 0;
 }
 .guest-wifi-qr .roaming-network {
@@ -2327,10 +2352,6 @@ details[open] > summary .ui-chev {
 .guest-wifi-qr .roaming-head small {
   color: var(--muted);
   font-size: var(--fs-label);
-}
-.guest-wifi-qr .roaming-network .notice,
-.guest-wifi-qr .roaming-network .error {
-  margin: 8px 14px;
 }
 .guest-wifi-qr img {
   max-width: 100%;
@@ -2377,9 +2398,6 @@ details[open] > summary .ui-chev {
 .guest-pass-preview .roaming-head small {
   color: var(--muted);
   font-size: var(--fs-label);
-}
-.guest-pass-preview .roaming-network .notice {
-  margin: 0;
 }
 .guest-pass-preview ul {
   margin: 6px 0 0;
@@ -2500,7 +2518,7 @@ details[open] > summary .ui-chev {
     height: auto;
     min-height: 44px;
     padding: 0 8px;
-    font-size: 11px;
+    font-size: var(--fs-micro);
   }
 }
 @media (max-width: 520px) {
@@ -2512,7 +2530,7 @@ details[open] > summary .ui-chev {
   .ui-tabs a {
     padding: 0 6px;
     gap: 4px;
-    font-size: 11px;
+    font-size: var(--fs-micro);
   }
   .ui-tabs button svg,
   .ui-tabs a svg {
@@ -2569,7 +2587,7 @@ details[open] > summary .ui-chev {
     margin-left: 0;
   }
   .ui-device-name h1 {
-    font-size: 21px;
+    font-size: var(--fs-num);
   }
   .ui-device-title {
     flex-basis: calc(100% - 60px);
@@ -2610,9 +2628,7 @@ details[open] > summary .ui-chev {
     padding: 14px;
   }
   .guest-wifi-qr > label,
-  .guest-wifi-qr > small,
-  .guest-wifi-qr > .notice,
-  .guest-wifi-qr > .error {
+  .guest-wifi-qr > small {
     margin-left: 12px;
     margin-right: 12px;
   }
@@ -2664,7 +2680,7 @@ details[open] > summary .ui-chev {
   font-size: var(--fs-small);
 }
 .wifi-secret-once code {
-  font-size: 16px;
+  font-size: var(--fs-h3);
   font-weight: 700;
   letter-spacing: 0.08em;
   overflow-wrap: anywhere;
@@ -2824,7 +2840,7 @@ details.table-card > .ui-table-wrap {
 }
 .ui-dl dt {
   color: var(--muted);
-  font-size: var(--fs-small);
+  font-size: var(--fs-label);
 }
 .ui-dl dd {
   margin: 0;
@@ -2864,7 +2880,7 @@ details.table-card > .ui-table-wrap {
     flex: 1 1 calc(100% - 58px);
   }
   .ui-device-header-compact .ui-device-name h1 {
-    font-size: 21px;
+    font-size: var(--fs-num);
   }
   .settings-assure {
     white-space: normal;
@@ -2873,7 +2889,7 @@ details.table-card > .ui-table-wrap {
     flex: 1 1 calc(100% - 64px);
   }
   .ui-device-name h1 {
-    font-size: 21px;
+    font-size: var(--fs-num);
   }
   .ui-device-header .ui-page-actions {
     width: 100%;
@@ -2941,7 +2957,7 @@ details.table-card > .ui-table-wrap {
   margin-bottom: 12px;
 }
 .guest-pass-secret-code {
-  font-size: 1.05em;
+  font-size: var(--fs-body);
   letter-spacing: 0.06em;
 }
 
@@ -3048,7 +3064,7 @@ details.table-card > .ui-table-wrap {
 }
 .ports-wiring h3 {
   margin: 0;
-  font-size: var(--fs-body, 15px);
+  font-size: var(--fs-body);
 }
 @media (max-width: 640px) {
   .ui-device-art {
@@ -3131,7 +3147,7 @@ details.table-card > .ui-table-wrap {
   text-align: center;
 }
 .ui-health-tile b {
-  font-size: 26px;
+  font-size: var(--fs-h1);
   font-weight: var(--fw-bold);
   letter-spacing: -0.5px;
   line-height: 1.1;
@@ -3199,7 +3215,7 @@ details.table-card > .ui-table-wrap {
     padding: 12px 6px;
   }
   .ui-health-tile b {
-    font-size: 22px;
+    font-size: var(--fs-num);
   }
   .ui-firmware-ready {
     flex-wrap: wrap;
@@ -3305,6 +3321,7 @@ details.table-card > .ui-table-wrap {
   letter-spacing: -0.01em;
 }
 .wifi-suggest-body {
+  font-size: var(--fs-small);
   max-width: 70ch;
   margin: 0;
   color: var(--text-2);
@@ -3550,55 +3567,86 @@ details.table-card > .ui-table-wrap {
   }
 }
 
-/* Chat destinations: on a phone each row stacks into a card, so no sideways scroll. */
+/* DataTable on a phone: each row stacks into a card, so no column or action is cut off. */
 @media (max-width: 760px) {
-  .chat-destinations .ui-table {
+  :is(.ui-table-wrap, .table-scroll).ui-table-stack table {
     min-width: 0;
   }
-  .chat-destinations .ui-table thead {
+  .ui-table-stack table thead {
     display: none;
   }
-  .chat-destinations .ui-table,
-  .chat-destinations .ui-table tbody,
-  .chat-destinations .ui-table tr,
-  .chat-destinations .ui-table td {
+  /* Sortable headers stay as a row of sort buttons above the cards. */
+  .ui-table-stack table thead:has(.th-sort, .ui-th-sort) {
+    display: block;
+  }
+  .ui-table-stack table thead tr:has(.th-sort, .ui-th-sort) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    background: var(--surface-2);
+  }
+  .ui-table-stack table thead tr:has(.th-sort, .ui-th-sort) th {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .ui-table-stack table,
+  .ui-table-stack table tbody,
+  .ui-table-stack table tr,
+  .ui-table-stack table td {
     display: block;
     width: 100%;
   }
-  .chat-destinations .ui-table tr {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 10px;
-    padding: 12px;
+  .ui-table-stack table tr {
+    padding: var(--space-3) var(--space-4);
     border-bottom: 1px solid var(--line-soft);
   }
-  .chat-destinations .ui-table tr:last-child {
+  .ui-table-stack table tr:last-child {
     border-bottom: 0;
   }
-  .chat-destinations .ui-table td {
-    width: auto;
+  .ui-table-stack table td {
+    min-width: 0;
+    max-width: none;
     padding: 0;
     border: 0;
+    overflow-wrap: anywhere;
   }
-  .chat-destinations .ui-table td:first-child {
-    flex: 1 1 100%;
-    padding-right: 48px;
-    font-weight: 600;
-    color: var(--text);
+  .ui-table-stack table td[data-label] {
+    position: relative;
+    min-height: 28px;
+    padding: 4px 0 4px 40%;
+    text-align: right;
   }
-  .chat-destinations .ui-table td:last-child {
+  .ui-table-stack table td[data-label]::before {
+    content: attr(data-label);
     position: absolute;
-    top: 8px;
-    right: 8px;
+    left: 0;
+    top: 5px;
+    width: 38%;
+    color: var(--muted);
+    font-size: var(--fs-label);
+    font-weight: 600;
+    text-align: left;
   }
-  .chat-destinations .audit-section .ui-table td:first-child {
-    padding-right: 0;
+  /* The first column names the row: full width, no label. */
+  .ui-table-stack table td[data-label]:first-child,
+  .ui-table-stack table td[data-label=""] {
+    padding-left: 0;
+    text-align: left;
   }
-  .chat-destinations .audit-section .ui-table td:last-child {
-    position: static;
-    margin-left: auto;
+  .ui-table-stack table td[data-label]:first-child {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .ui-table-stack table td[data-label]:first-child::before,
+  .ui-table-stack table td[data-label=""]::before {
+    display: none;
+  }
+  .ui-table-stack table td[data-label]:not(:first-child):empty {
+    display: none;
+  }
+  .ui-table-stack table td.ui-table-name > :is(b, div, .ui-table-name-text) {
+    min-width: 0;
   }
 }
 
@@ -3757,7 +3805,7 @@ details.table-card > .ui-table-wrap {
    block below it and takes the page gap above it. */
 .ui-subhead {
   margin: 0;
-  font: 600 var(--fs-small, 13px) var(--font);
+  font: 600 var(--fs-small) var(--font);
   color: var(--text-2);
 }
 :is(.ui-card-body, .table-card, .fp-card)
@@ -3849,7 +3897,7 @@ details.table-card > .ui-table-wrap {
   min-width: 0;
 }
 .ui-secret-label {
-  font-size: var(--fs-sm, 13px);
+  font-size: var(--fs-small);
   color: var(--muted);
 }
 .ui-secret-row {
@@ -3885,48 +3933,6 @@ details.table-card > .ui-table-wrap {
   .ui-secret-btn {
     width: 44px;
     height: 44px;
-  }
-}
-
-/* Ping sweep result: on a phone each row becomes a card, so there is no sideways scroll. */
-@media (max-width: 760px) {
-  .sweep-result .ui-table {
-    min-width: 0;
-  }
-  .sweep-result .ui-table thead {
-    display: none;
-  }
-  .sweep-result .ui-table,
-  .sweep-result .ui-table tbody,
-  .sweep-result .ui-table tr,
-  .sweep-result .ui-table td {
-    display: block;
-    width: 100%;
-  }
-  .sweep-result .ui-table tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 10px;
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--line-soft);
-  }
-  .sweep-result .ui-table tr:last-child {
-    border-bottom: 0;
-  }
-  .sweep-result .ui-table td {
-    width: auto;
-    padding: 0;
-    border: 0;
-    color: var(--text-2);
-  }
-  .sweep-result .ui-table td.sweep-ip {
-    font-weight: 600;
-    color: var(--text);
-  }
-  .sweep-result .ui-table td.sweep-mac {
-    flex: 1 1 100%;
-    order: 3;
   }
 }
 
@@ -3977,7 +3983,7 @@ details.table-card > .ui-table-wrap {
 }
 .ih-verdict-text b {
   display: block;
-  font-size: var(--fs-h3, 16px);
+  font-size: var(--fs-h3);
 }
 .ih-verdict-text span {
   color: var(--text-soft);
@@ -4088,7 +4094,7 @@ details.table-card > .ui-table-wrap {
 }
 .ih-h h4 {
   margin: 0;
-  font-size: var(--fs-body, 14px);
+  font-size: var(--fs-body);
   font-weight: 700;
 }
 .ih-h .muted {
@@ -4176,7 +4182,7 @@ details.table-card > .ui-table-wrap {
   justify-content: space-between;
   gap: 8px;
   margin: 0 0 10px;
-  font-size: var(--fs-body, 14px);
+  font-size: var(--fs-body);
 }
 .ih-box h4 .muted {
   font-size: var(--fs-label);
@@ -4244,7 +4250,7 @@ details.table-card > .ui-table-wrap {
   color: var(--muted);
 }
 .ih-v {
-  font-size: 20px;
+  font-size: var(--fs-num);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -4306,7 +4312,7 @@ details.table-card > .ui-table-wrap {
   gap: var(--space-1);
 }
 .hub-tab-title {
-  font-size: 1rem;
+  font-size: var(--fs-h3);
   font-weight: 700;
   color: var(--text);
 }
@@ -4341,7 +4347,7 @@ details.table-card > .ui-table-wrap {
 }
 .tc-ylab {
   fill: var(--muted);
-  font-size: var(--fs-micro, 11px);
+  font-size: var(--fs-micro);
   font-weight: 500;
 }
 .tc-band {
@@ -4368,7 +4374,7 @@ details.table-card > .ui-table-wrap {
 }
 .tc-baselab {
   fill: var(--text-soft);
-  font-size: var(--fs-micro, 11px);
+  font-size: var(--fs-micro);
   font-weight: 600;
   paint-order: stroke;
   stroke: var(--surface);
@@ -4416,7 +4422,7 @@ details.table-card > .ui-table-wrap {
   border-radius: var(--r-ctl);
   background: var(--surface);
   box-shadow: var(--shadow-pop);
-  font-size: var(--fs-small, 13px);
+  font-size: var(--fs-small);
   pointer-events: none;
 }
 .tc-tip.tc-flip {
@@ -4449,8 +4455,42 @@ details.table-card > .ui-table-wrap {
 
 .ih-short {
   margin: 8px 0 12px;
-  font-size: 0.85rem;
+  font-size: var(--fs-small);
 }
 .ih-ap-hint {
   margin-top: 10px;
+}
+
+/* Blocks that follow each other straight inside a card never touch. */
+.ui-card-body
+  > :where(.ui-callout, .ui-table-wrap, .ui-chips, .ui-field, .ui-stack, .devices-columns, small)
+  + :where(.ui-callout, .ui-table-wrap, .ui-field, .ui-btn, .ui-disclosure, .tools) {
+  margin-top: var(--space-3);
+}
+.internet-backup-page,
+.device-firmware {
+  display: flow-root;
+}
+.internet-backup-page > * + * {
+  margin-top: var(--stack-gap);
+}
+.firmware-grid + .ui-card,
+.ui-card + .firmware-grid {
+  margin-top: var(--stack-gap);
+}
+.settings-more > summary + *,
+.fp-card > * + .ui-callout,
+.fp-card > * + .ui-disclosure,
+.internet-backup > .ui-page-stack + .ui-card,
+.guest-pass-preview small + .ui-callout,
+.ui-disclosure-body > .ui-field + small {
+  margin-top: var(--space-3);
+}
+
+/* A field in a card header has a fixed width, so its button fits beside it instead of wrapping. */
+@media (min-width: 761px) {
+  .ui-card-action > .ui-controls-row > .ui-field {
+    flex: none;
+    width: 220px;
+  }
 }

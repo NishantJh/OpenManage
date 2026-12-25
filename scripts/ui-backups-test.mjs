@@ -49,7 +49,7 @@ try {
   await page.getByText("root password hash", { exact: false }).waitFor();
   await page.locator('input[type="password"]').fill("definitely-wrong");
   await page.getByRole("button", { name: /^download$/i }).click();
-  await page.locator(".modal .error").waitFor();
+  await page.locator(".modal .ui-callout-error").waitFor();
   console.log("PASS: a wrong password refuses the download");
   await page.locator('input[type="password"]').fill(password);
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /^download$/i }).click()]);
@@ -100,7 +100,7 @@ try {
   console.log("PASS: restore needs the device name, the password and a second confirmation for a release mismatch");
   await page.getByText("Restore in progress").waitFor();
   await page.getByText("Restore in progress").waitFor({ state: "detached", timeout: 300000 });
-  await page.locator(".restore-history tbody tr").first().getByText("RESTORED", { exact: true }).waitFor();
+  await page.locator(".restore-history tbody tr").first().getByText("Restored", { exact: true }).waitFor();
   console.log("PASS: the page follows the restore from running to restored");
   await shot("restored");
 

@@ -297,14 +297,22 @@ export default function MeshExtendTab({
         />
         <KpiTile
           icon={<Radio size={18} />}
-          tone={!report ? "blue" : roamingIssues > 0 ? "amber" : "teal"}
+          tone={!report || roamingCount === 0 ? "blue" : roamingIssues > 0 ? "amber" : "teal"}
           label="Roaming"
-          value={!report ? "Not checked" : roamingIssues > 0 ? `${roamingIssues} to check` : "Good"}
+          value={
+            !report
+              ? "Not checked"
+              : roamingIssues > 0
+                ? `${roamingIssues} to check`
+                : roamingCount > 0
+                  ? "Good"
+                  : "Not in use"
+          }
           footer={
             !report
               ? "Roaming check unavailable"
               : roamingCount > 0
-                ? `${roamingCount} shared networks`
+                ? `${roamingCount} shared network${roamingCount === 1 ? "" : "s"}`
                 : "No shared networks yet"
           }
         />

@@ -301,7 +301,7 @@ export default function GuestPassPreview({
       {actionDone && <Callout tone="ok">{actionDone}</Callout>}
       {progress && <Callout tone="info">{progress}</Callout>}
       {primary?.preview?.note && groups.length === 0 && (
-        <div className="notice">{primary.preview.note}</div>
+        <Callout tone="info">{primary.preview.note}</Callout>
       )}
       {missingUtils.length > 0 && (
         <Callout tone="info">
@@ -343,9 +343,9 @@ export default function GuestPassPreview({
                 {g.available && g.enabled && <StatusPill tone="ok">Ready</StatusPill>}
               </div>
               {!g.available ? (
-                <div className="notice">{g.unavailableReason}</div>
+                <Callout tone="info">{g.unavailableReason}</Callout>
               ) : g.enabled ? (
-                <div className="notice">Already set up for temporary passes.</div>
+                <p className="muted">Already set up for temporary passes.</p>
               ) : (
                 <>
                   <ul>

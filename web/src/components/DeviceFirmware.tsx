@@ -82,6 +82,7 @@ export default function DeviceFirmware({
   devices,
   role,
   ready = new Set<string>(),
+  checked = true,
   singleDevice,
   onChanged,
   simple = false,
@@ -91,6 +92,8 @@ export default function DeviceFirmware({
   role: Role;
   // Devices with a newer release the store already knows about (from the attention items).
   ready?: Set<string>;
+  // False when the release list was not read, so no device may be called "Latest".
+  checked?: boolean;
   // Set when mounted inside one device's tab so the fleet picker is skipped (audit P5).
   singleDevice?: boolean;
   onChanged: () => void;
@@ -565,7 +568,7 @@ export default function DeviceFirmware({
             <div className="firmware-device-cards">
               {enrolled.map((d) => {
                 const hasUpdate = ready.has(d.id);
-                const status = firmwareCardStatus(d.firmware, hasUpdate);
+                const status = firmwareCardStatus(d.firmware, hasUpdate, checked);
                 const artState =
                   d.status === "offline"
                     ? "offline"

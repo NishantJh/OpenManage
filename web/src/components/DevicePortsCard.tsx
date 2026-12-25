@@ -19,7 +19,7 @@ import PortGrid from "./ports/PortGrid";
 import { buildPortInfo, portInfoFor, withIdlePorts, type PortInfoMap } from "./ports/portLinks";
 import PortNoteDialog from "./ports/PortNoteDialog";
 import type { PortEdit } from "./ports/portState";
-import { Button, Card, EmptyState, StatusPill, useAutoClear } from "./ui";
+import { Callout, Button, Card, EmptyState, StatusPill, useAutoClear } from "./ui";
 
 // The Usage port bay on the device page. The note on an Ethernet port is the same
 // device_port_labels value shown under Network -> Devices and ports and used by Usage, so an
@@ -186,8 +186,8 @@ export default function DevicePortsCard({
           <DeviceWiringCard bare device={device} onSaved={() => setWireKey((n) => n + 1)} />
         </div>
       )}
-      {loadError && <div className="error">{loadError}</div>}
-      {notice && <div className="notice">{notice}</div>}
+      {loadError && <Callout tone="error">{loadError}</Callout>}
+      {notice && <Callout tone="info">{notice}</Callout>}
       {!loaded ? (
         <p className="muted">
           <RefreshCw size={14} /> Reading ports…

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { startPoll } from "../useApi";
-import { Download, HardDriveDownload, MoreHorizontal, Pin, RotateCcw, Trash2 } from "lucide-react";
+import { Download, HardDriveDownload, RotateCcw, Trash2 } from "lucide-react";
 import { apiJSON } from "../api";
 import type {
   BackupResult,
@@ -14,9 +14,11 @@ import BackupDownloadModal from "./BackupDownloadModal";
 import { navigate } from "../nav";
 import RestoreModal from "./RestoreModal";
 import {
+  Callout,
   rememberDevice,
   rememberedDevice,
-  BottomSheet,
+  DataTable,
+  StatusPill,
   Button,
   EmptyState,
   RefreshButton,
@@ -33,16 +35,16 @@ export function backupLabel(b: DeviceBackup): string {
 }
 
 const restoreLabel: Record<DeviceRestore["status"], string> = {
-  running: "RESTORING",
-  done: "RESTORED",
-  failed: "FAILED",
-  interrupted: "INTERRUPTED",
+  running: "Restoring",
+  done: "Restored",
+  failed: "Failed",
+  interrupted: "Interrupted",
 };
-const restoreTone: Record<DeviceRestore["status"], string> = {
-  running: "degraded",
-  done: "online",
-  failed: "offline",
-  interrupted: "offline",
+const restoreTone: Record<DeviceRestore["status"], "ok" | "warn" | "bad"> = {
+  running: "warn",
+  done: "ok",
+  failed: "bad",
+  interrupted: "bad",
 };
 const size = (n: number) => (n < 1024 ? n + " B" : (n / 1024).toFixed(n < 10240 ? 1 : 0) + " KiB");
 
@@ -68,8 +70,7 @@ export default function DeviceBackups({
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [downloading, setDownloading] = useState<DeviceBackup | null>(null),
-    [restoring, setRestoring] = useState<DeviceBackup | null>(null),
-    [actionsFor, setActionsFor] = useState<DeviceBackup | null>(null);
+    [restoring, setRestoring] = useState<DeviceBackup | null>(null);
   const { confirm, dialog } = useConfirm();
   const toast = useToast();
   const current = useRef(""),
@@ -114,7 +115,6 @@ export default function DeviceBackups({
     setRestores([]);
     setError("");
     setBusy(false);
-    setActionsFor(null);
     void load();
   }, [deviceId]);
   const running = restores.some((r) => r.status === "running");
@@ -235,18 +235,22 @@ export default function DeviceBackups({
           )}
         </div>
       </div>
-      {error && <div className="error backup-message">{error}</div>}
+      {error && (
+        <Callout tone="error" className="backup-message">
+          {error}
+        </Callout>
+      )}
       {latest && latest.status === "running" && (
-        <div className="notice">
+        <Callout tone="info">
           Restore in progress{latest.step ? " (" + latest.step + ")" : ""}. The device reboots; this
           can take a few minutes.
-        </div>
+        </Callout>
       )}
       {latest && (latest.status === "failed" || latest.status === "interrupted") && (
-        <div className="error">
+        <Callout tone="error">
           The last restore {latest.status === "failed" ? "failed" : "was interrupted"}
           {latest.detail ? ": " + latest.detail : "."}
-        </div>
+        </Callout>
       )}
       {!loading && backups.length === 0 ? (
         <EmptyState
@@ -269,7 +273,7 @@ export default function DeviceBackups({
         <div className="table-card">
           <div className="table-meta">
             <span>
-              ● &nbsp; Backups &nbsp; <b>{backups.length}</b>
+              Backups <b>{backups.length}</b>
             </span>
             <span>
               Keeping {kept} of {limit}
@@ -277,62 +281,67 @@ export default function DeviceBackups({
               {kept > limit ? " · trimmed at the next new backup" : ""} · newest first
             </span>
           </div>
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>CAPTURED</th>
-                  <th>RELEASE</th>
-                  <th>SIZE</th>
-                  <th>FILES</th>
-                  <th>HOW</th>
-                  <th>
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={6} className="empty">
-                      Loading backups…
-                    </td>
-                  </tr>
-                ) : (
-                  backups.map((b) => (
-                    <tr key={b.id}>
-                      <td className="last-seen">
-                        {shortTime(b.captured_at)}
-                        <small>
-                          {Date.now() - Date.parse(b.last_verified_at) < 5 * 60 * 1000
-                            ? "Matches device now"
-                            : "Last matched " + shortTime(b.last_verified_at)}
-                        </small>
-                      </td>
-                      <td>
-                        {b.release || "—"}
-                        <small>{b.board_name}</small>
-                      </td>
-                      <td>{size(b.size_bytes)}</td>
-                      <td>{b.file_count}</td>
-                      <td>
-                        {backupLabel(b)}
-                        {b.cannot_restore && (
-                          <span className="drift-tag" title={b.cannot_restore}>
-                            CANNOT RESTORE
-                          </span>
-                        )}
-                        {b.pinned && (
-                          <span
-                            className="drift-tag"
-                            title="Pinned for a firmware upgrade, so it is kept and cannot be deleted yet"
-                          >
-                            <Pin size={9} /> PINNED
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        <div className="row-actions row-actions-desktop">
+          <DataTable
+            ariaLabel="Backups"
+            rows={backups}
+            rowKey={(b) => b.id}
+            empty="Loading backups."
+            columns={[
+              {
+                key: "captured",
+                label: "Captured",
+                render: (b) => (
+                  <>
+                    {shortTime(b.captured_at)}
+                    <small>
+                      {Date.now() - Date.parse(b.last_verified_at) < 5 * 60 * 1000
+                        ? "Matches device now"
+                        : "Last matched " + shortTime(b.last_verified_at)}
+                    </small>
+                  </>
+                ),
+              },
+              {
+                key: "release",
+                label: "Release",
+                render: (b) => (
+                  <>
+                    {b.release || "–"}
+                    <small>{b.board_name}</small>
+                  </>
+                ),
+              },
+              { key: "size", label: "Size", render: (b) => size(b.size_bytes) },
+              { key: "files", label: "Files", render: (b) => b.file_count },
+              {
+                key: "how",
+                label: "Why",
+                render: (b) => (
+                  <>
+                    {backupLabel(b)}{" "}
+                    {b.cannot_restore && (
+                      <>
+                        <StatusPill tone="bad">Cannot restore</StatusPill>
+                        <small className="backup-blocked">{b.cannot_restore}</small>
+                      </>
+                    )}
+                    {b.pinned && (
+                      <span title="Pinned for a firmware upgrade, so it is kept and cannot be deleted yet">
+                        <StatusPill tone="info" dot={false}>
+                          Pinned
+                        </StatusPill>
+                      </span>
+                    )}
+                  </>
+                ),
+              },
+              ...(isAdmin
+                ? [
+                    {
+                      key: "actions",
+                      label: "",
+                      render: (b: DeviceBackup) => (
+                        <div className="row-actions">
                           {isAdmin && device && (
                             <Button
                               variant="icon"
@@ -366,63 +375,41 @@ export default function DeviceBackups({
                             />
                           )}
                         </div>
-                        {isAdmin && (
-                          <div className="row-actions-mobile">
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              icon={<MoreHorizontal size={14} />}
-                              ariaLabel={"Actions for backup from " + shortTime(b.captured_at)}
-                              onClick={() => setActionsFor(b)}
-                            >
-                              Actions
-                            </Button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </div>
       )}
       {restores.length > 0 && (
         <div className="table-card restore-history">
           <div className="table-meta">
-            <span>● &nbsp; Restore history</span>
+            <span>Restore history</span>
             <span>Latest {restores.length}</span>
           </div>
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>STARTED</th>
-                  <th>BACKUP</th>
-                  <th>RESULT</th>
-                  <th>DETAIL</th>
-                </tr>
-              </thead>
-              <tbody>
-                {restores.map((r) => (
-                  <tr key={r.id}>
-                    <td className="last-seen">{shortTime(r.created_at)}</td>
-                    <td>
-                      <code>{r.backup_id.slice(0, 8)}</code>
-                    </td>
-                    <td>
-                      <span className={"status " + restoreTone[r.status]}>
-                        <i />
-                        {restoreLabel[r.status]}
-                      </span>
-                    </td>
-                    <td className="last-seen">{r.detail || r.step || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            ariaLabel="Restore history"
+            rows={restores}
+            rowKey={(r) => r.id}
+            columns={[
+              { key: "started", label: "Started", render: (r) => shortTime(r.created_at) },
+              {
+                key: "backup",
+                label: "Backup",
+                render: (r) => <code>{r.backup_id.slice(0, 8)}</code>,
+              },
+              {
+                key: "result",
+                label: "Result",
+                render: (r) => (
+                  <StatusPill tone={restoreTone[r.status]}>{restoreLabel[r.status]}</StatusPill>
+                ),
+              },
+              { key: "detail", label: "Detail", render: (r) => r.detail || r.step || "–" },
+            ]}
+          />
         </div>
       )}
       {downloading && device && (
@@ -436,55 +423,6 @@ export default function DeviceBackups({
             onChanged();
           }}
         />
-      )}
-      {actionsFor && (
-        <BottomSheet
-          title={"Backup from " + shortTime(actionsFor.captured_at)}
-          onClose={() => setActionsFor(null)}
-        >
-          <div className="ui-stack">
-            {device && (
-              <Button
-                variant="secondary"
-                icon={<Download size={15} />}
-                onClick={() => {
-                  setDownloading(actionsFor);
-                  setActionsFor(null);
-                }}
-              >
-                Download backup
-              </Button>
-            )}
-            {device && (
-              <Button
-                variant="secondary"
-                icon={<RotateCcw size={15} />}
-                disabled={running || !!actionsFor.cannot_restore}
-                onClick={() => {
-                  setRestoring(actionsFor);
-                  setActionsFor(null);
-                }}
-              >
-                {actionsFor.cannot_restore ? "Restore blocked" : "Restore backup"}
-              </Button>
-            )}
-            {actionsFor.cannot_restore && (
-              <small className="muted">{actionsFor.cannot_restore}</small>
-            )}
-            <Button
-              variant="danger"
-              icon={<Trash2 size={15} />}
-              disabled={busy || actionsFor.pinned}
-              onClick={() => {
-                const b = actionsFor;
-                setActionsFor(null);
-                void remove(b);
-              }}
-            >
-              {actionsFor.pinned ? "Pinned for a firmware upgrade" : "Delete backup"}
-            </Button>
-          </div>
-        </BottomSheet>
       )}
       {restoring && device && (
         <RestoreModal

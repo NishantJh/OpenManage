@@ -29,7 +29,7 @@
   border-radius: 999px;
   background: var(--surface);
   color: var(--text-soft);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 .ib-chip[aria-pressed="true"] {
   background: var(--primary-soft);
@@ -58,11 +58,11 @@
 }
 .ib-wan b {
   display: block;
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 .ib-wan small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 .ib-pipe {
   width: 2px;
@@ -86,7 +86,7 @@
   gap: 12px;
 }
 .ib-router-head b {
-  font-size: 16px;
+  font-size: var(--fs-h3);
 }
 .ib-router-head small {
   color: var(--muted);
@@ -112,7 +112,7 @@
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-label);
   position: relative;
 }
 .ib-port[aria-pressed="true"] {
@@ -138,7 +138,7 @@
   background: var(--faint);
 }
 .ib-port b {
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 .ib-port small {
   color: var(--muted);
@@ -153,7 +153,7 @@
   border-radius: 10px;
   background: var(--primary);
   color: #fff;
-  font-size: 11px;
+  font-size: var(--fs-micro);
   display: grid;
   place-items: center;
 }
@@ -222,7 +222,7 @@
   color: var(--primary-text);
 }
 .ib-lane-head b {
-  font-size: 14px;
+  font-size: var(--fs-body);
   display: block;
 }
 .ib-lane-head small {
@@ -231,7 +231,7 @@
 .ib-warn {
   color: var(--warn-ink);
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 .ib-tree {
   margin: 0;
@@ -270,17 +270,17 @@
   color: var(--primary-text);
 }
 .ib-node b {
-  font-size: 13px;
+  font-size: var(--fs-small);
   display: block;
 }
 .ib-node small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 .ib-empty {
   padding: 10px 12px 14px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 .ib-foot {
   display: flex;
@@ -288,7 +288,7 @@
   gap: 14px;
   align-items: center;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 .ib-foot b {
   color: var(--text);
@@ -359,11 +359,11 @@
 }
 .at .ib-pl b {
   display: block;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 .at .ib-pl small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 .at .ib-pl .led {
   position: absolute;
@@ -442,7 +442,7 @@
   position: absolute;
   right: 8px;
   bottom: 6px;
-  font-size: 11px;
+  font-size: var(--fs-micro);
   color: var(--muted);
 }
 .at .ib-node {
@@ -505,7 +505,7 @@
 .at .chip small {
   position: absolute;
   top: 26px;
-  font-size: 11px;
+  font-size: var(--fs-micro);
   color: var(--muted);
 }
 .ib-link {
@@ -555,7 +555,7 @@
   height: auto;
   min-height: 0;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--fs-small);
   text-align: left;
 }
 .ib-pl .led {
@@ -598,7 +598,7 @@
 }
 .ib-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-label);
 }
 
 .ib-link-fact {

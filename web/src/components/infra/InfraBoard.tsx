@@ -6,7 +6,6 @@ import {
   Globe,
   Plus,
   Radio,
-  RefreshCw,
   Search,
   ShieldCheck,
   Wifi,
@@ -23,7 +22,7 @@ import type {
 import { buildInfra, describeLinkEvent, flatten, type InfraNode } from "../../infraModel";
 import { apiJSON } from "../../api";
 import type { NetworkSwitch as Sw } from "../../types";
-import { Button, Field, Modal, Segmented, Select, TextInput, useToast } from "../ui";
+import { Button, Field, Modal, Segmented, Select, TextInput, useToast, RefreshButton } from "../ui";
 import { clearConnectionLink, saveConnectionLink, toLinkInput } from "../../connectionsApi";
 import { buildMove, moveTargets, parseNodeId, sameParent } from "../../infraMove";
 import { DndContext, useDndState } from "./dnd";
@@ -295,15 +294,7 @@ export default function InfraBoard({
             ]}
           />
         )}
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={<RefreshCw size={14} />}
-          busy={loading}
-          onClick={onRefresh}
-        >
-          Refresh
-        </Button>
+        <RefreshButton onRefresh={onRefresh} disabled={loading} />
         <Button
           size="sm"
           variant="secondary"
@@ -505,6 +496,7 @@ export default function InfraBoard({
                     weekday: "short",
                     hour: "2-digit",
                     minute: "2-digit",
+                    hourCycle: "h23",
                   })}
                 </i>
               </span>

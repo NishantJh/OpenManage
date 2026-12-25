@@ -250,14 +250,13 @@ export default function FasterRoutingCard({
       </div>
 
       {state.recommendation.tradeoffs.length > 0 && (
-        <div className="offload-tradeoffs">
-          <b>Trade-offs</b>
+        <Callout tone="info" title="Trade-offs">
           <ul>
             {state.recommendation.tradeoffs.map((t) => (
               <li key={t}>{t}</li>
             ))}
           </ul>
-        </div>
+        </Callout>
       )}
 
       {hasChanges && requireDisconnectAck && (

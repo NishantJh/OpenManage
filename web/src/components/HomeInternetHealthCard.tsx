@@ -1,7 +1,6 @@
 import { Activity } from "lucide-react";
 import { navigate } from "../nav";
-import { useApi } from "../useApi";
-import { Button, Card, StatusPill } from "./ui";
+import { Button, Card, StatusPill, clockTime } from "./ui";
 import {
   type InternetHealth,
   cardVerdict,
@@ -11,13 +10,20 @@ import {
 } from "./internetHealth";
 
 // Compact Home view of the same Internet health history shown on Health & logs > Checks.
+// Home loads the history once and shares it with the hero, so both say the same.
 // It reads the store only and never starts a test or changes a setting.
-export default function HomeInternetHealthCard({ simple }: { simple: boolean }) {
+export default function HomeInternetHealthCard({
+  simple,
+  data,
+  loading,
+  error,
+}: {
+  simple: boolean;
+  data: InternetHealth | null | undefined;
+  loading: boolean;
+  error?: string | null;
+}) {
   const range = "24h";
-  const { data, loading, error } = useApi<InternetHealth>(`/api/internet-health?range=${range}`, {
-    pollMs: 60_000,
-    fallback: "Could not load Internet health",
-  });
   const to = Math.floor(Date.now() / 1000);
   const from = to - 86400;
   const series = data?.series ?? [];
@@ -30,7 +36,7 @@ export default function HomeInternetHealthCard({ simple }: { simple: boolean }) 
     summary,
     range,
     simple,
-    at: (t) => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    at: (t) => clockTime(t * 1000),
   });
   const rawPoints = mergePublic(series).filter((p) => p.t >= from && p.t <= to);
   const maxBars = 48;
@@ -149,13 +155,7 @@ export default function HomeInternetHealthCard({ simple }: { simple: boolean }) 
           <div className="home-health-foot">
             <span className="muted">
               {data?.device?.name ?? ""}
-              {summary?.last_at
-                ? " · last check " +
-                  new Date(summary.last_at * 1000).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })
-                : ""}
+              {summary?.last_at ? " · last check " + clockTime(summary.last_at * 1000) : ""}
             </span>
             <Button variant="link" onClick={() => navigate("/health?tab=checks")}>
               Open Health &amp; logs

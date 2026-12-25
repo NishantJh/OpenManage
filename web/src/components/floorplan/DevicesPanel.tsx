@@ -190,7 +190,7 @@ export default function DevicesPanel({
               <div>
                 <span>
                   <b>
-                    {e.label || "Unknown device"} <BrandBadge vendor={e.vendor} size={14} />
+                    {e.label || "Unknown device"} <BrandBadge vendor={e.vendor} />
                   </b>{" "}
                   {eventText(e)}
                 </span>

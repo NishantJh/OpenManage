@@ -138,3 +138,10 @@ func TestAttentionDismissedJSONIsFlat(t *testing.T) {
 		t.Fatalf("dismissed JSON = %s", body)
 	}
 }
+
+// A feed without firmware items means "up to date" only when the release list was read.
+func TestFirmwareCheckState(t *testing.T) {
+	if got := (&app{}).firmwareCheckState(t.Context(), []string{"firmware"}); got != "failed" {
+		t.Fatalf("unavailable source: got %q, want failed", got)
+	}
+}

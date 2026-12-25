@@ -28,8 +28,8 @@ One job has one kit component on every page:
 | Row actions | `Menu` |
 | Status | `StatusPill` |
 | Button | `Button` |
-| List | `DataTable` |
-| Message | `Callout` |
+| List | `DataTable` (on a phone each row becomes a card: first column is the title, every other cell shows its column label) |
+| Message | `Callout` (never a styled `div`; icon goes in `icon`) |
 | Confirm | `ConfirmDialog` |
 
 No raw `select`, `input`, `textarea`, checkbox or `details` menu in pages. If the kit lacks a control, add it to `web/src/components/ui/` first. Pages do not restyle kit controls.
@@ -165,7 +165,9 @@ Token blocks are in `web/src/theme.css`, one for light and one for dark. Do not 
 | Motion | `--dur-1` 120 ms, `--dur-2` 200 ms, `--dur-3` 320 ms, `--dur-4` 600 ms, `--ease-out`, `--ease-spring` |
 | Z-layers | See Guards |
 
-Type: Plus Jakarta Sans (`@fontsource/plus-jakarta-sans`). Sizes from tokens: `--fs-h1` 26 px, `--fs-h2` 18 px, `--fs-h3` 16 px, body 14 px, small 13 px, label 12 px, micro 11 px. Addresses, MACs and versions use system mono at 12.5 px. Use tabular numbers in tables and tiles.
+Type: Plus Jakarta Sans (`@fontsource/plus-jakarta-sans`). Every size is a token: `--fs-display` 30 px (Home headline, big tile number), `--fs-h1` 26 px (page title), `--fs-num` 22 px (small tile number), `--fs-h2` 18 px (section and dialog title), `--fs-h3` 16 px (card title), `--fs-body` 14 px (row title, form field name), `--fs-small` 13 px (text in cards, tables, lists, buttons and fields), `--fs-label` 12 px (notes, fact names, addresses, MACs and versions in mono), `--fs-micro` 11 px (tags, badges, captions; never a sentence). Nothing is smaller than 11 px, except text inside SVG drawings. Use tabular numbers in tables and tiles.
+
+Maker badge (`BrandBadge`): 24 px high everywhere, no size prop. Word logos such as Samsung sit in a 56 px pill.
 
 Light is the default. Dark is `[data-theme="dark"]`, set from the top bar and saved as `om_theme`.
 
@@ -194,6 +196,9 @@ In `web/src/components/ui/`, styles in `parts.css`. Typed props, tokens only, fo
 
 ## Page rhythm (launch polish, 2026-12-02)
 
+- State only what was checked. "Latest", "Connected" and "Working" need a stored reading; without one show "Not checked".
+- One count, one source: `needsYouIds` feeds the sidebar badge, the Devices chip and the Devices tile. `internetState` feeds the Home sentence, the network picture and **Internet > Connection**.
+- Times: `clockTime`, `shortTime`, `shortDate`, `timeAgo` from the kit (24 h). No raw `toLocaleString`.
 - One page gap: `--page-gap` 20 px (16 px on phones), applied by the page container (`.ui-page-stack`). Children add no margins.
 - Task hub tabs: the page header and tab row already name the hub and tab, so the tab header keeps only the one-line purpose. An Expert-only tab reached by a direct link in Simple shows its title.
 - Cards, not bare sections. One card style. No card nested more than two deep.
@@ -215,7 +220,7 @@ CI runs the layout guard, retry guard and control gate on every PR (`.github/wor
 
 - **Z-layers** (tokens in `theme.css`): coach 22, search and popover 40, modal 50, sheet 60, confirm 65 (above any open dialog), toast 70. Test: `confirmLayer.test.ts`.
 - **Layout guard** (`scripts/ui-layout-guard.mjs`, rules in `ui-layout-rules.mjs`, self test `node --test scripts/ui-layout-guard.test.mjs`). Walks every route and tab at 390 and 1440, both themes, stress and empty data. Every route needs an entry in `scripts/ui-mockup-map.json`. Baseline: `scripts/ui-layout-baseline.txt`, updated only with a reason. Rule (o) checks side-by-side controls share a top and height; rule (s) checks field labels in one row share a top and buttons or switches beside a field line up with its control.
-- **Control gate** (`scripts/ui-control-gate.sh`) counts raw controls against `scripts/ui-control-baseline.txt`. **Retry guard** (`scripts/ui-retry-guard.mjs`) fails when a Retry or Refresh changes nothing in its card.
+- **Control gate** (`scripts/ui-control-gate.sh`) counts raw controls and font sizes that are not tokens against `scripts/ui-control-baseline.txt`. **Retry guard** (`scripts/ui-retry-guard.mjs`) fails when a Retry or Refresh changes nothing in its card.
 - **Accessibility:** axe (WCAG 2.2 AA) on layout-guard routes, both themes, 390 and 1440, Simple and Expert. Fix serious and critical findings; never silence them.
 - **Dead CSS** (`node scripts/ui-dead-css.mjs`; documented helpers in `scripts/ui-dead-css.allow`). **Duplicate CSS** (`node scripts/ui-css-dupes.mjs`): do not merge a kept duplicate without a pixel and computed-style check.
 - **Passwords:** `TextInput type="password"` with the eye toggle. No raw password inputs. Say "device", not "router", unless the router role is meant.
