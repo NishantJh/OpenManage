@@ -1,3 +1,44 @@
 .software-gap {
   margin-top: var(--space-6);
 }
+
+/* Confirmed packages: name and version stay together, actions stay on one line. */
+.package-sources .pkg-name small {
+  display: block;
+  color: var(--muted);
+}
+.package-sources .pkg-version {
+  white-space: nowrap;
+}
+.package-sources .pkg-actions {
+  width: 1%;
+}
+.package-sources .pkg-buttons {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+.package-sources .pkg-note .ui-callout .ui-btn {
+  margin-left: var(--space-3);
+}
+.package-sources tr:has(+ .pkg-note) td {
+  border-bottom: 0;
+}
+@media (max-width: 760px) {
+  .package-sources .pkg-actions {
+    width: 100%;
+  }
+  .package-sources .pkg-buttons {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .package-sources .ui-table-stack tr:has(+ .pkg-note) {
+    border-bottom: 0;
+  }
+}
+.package-sources .pkg-note td {
+  border-top: 0;
+  padding-top: 0;
+}

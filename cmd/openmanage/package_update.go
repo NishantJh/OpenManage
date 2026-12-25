@@ -63,6 +63,9 @@ func latestReleaseTag(ctx context.Context, repo string) (string, error) {
 		return "", errors.New("could not reach GitHub to check for a newer release")
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusForbidden {
+		return "", errors.New("GitHub refused the check, usually because of too many requests; try again later")
+	}
 	base, _ := url.Parse(githubBase)
 	loc, err := base.Parse(resp.Header.Get("Location"))
 	if err != nil || resp.StatusCode < 300 || resp.StatusCode > 399 || !packageRedirectAllowed(loc) {

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -55,5 +56,14 @@ func TestLatestReleaseTag(t *testing.T) {
 		if tag, err := latestReleaseTag(context.Background(), "o/r"); err == nil {
 			t.Errorf("location %q gave tag %q, want an error", bad, tag)
 		}
+	}
+}
+
+func TestLatestReleaseTagRateLimited(t *testing.T) {
+	useLocalPackageServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	if _, err := latestReleaseTag(context.Background(), "o/r"); err == nil || !strings.Contains(err.Error(), "too many requests") {
+		t.Fatalf("err %v", err)
 	}
 }
