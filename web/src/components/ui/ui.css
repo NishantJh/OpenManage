@@ -90,7 +90,9 @@
 .ui-btn-link {
   flex-shrink: 1;
   height: auto;
-  min-height: 0;
+  /* 24 px is the smallest click target; the negative margin keeps the text line height. */
+  min-height: 24px;
+  margin-block: -2px;
   padding: 0;
   border: 0;
   background: none;
@@ -120,6 +122,7 @@
    one-word-per-line column. Inline-block keeps the link in sentence flow. */
 .ui-btn-link-nowrap {
   display: inline-block;
+  line-height: 24px;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1057,8 +1060,8 @@ select.ui-select {
 .ui-switch > button {
   position: relative;
   flex: none;
-  width: 38px;
-  height: 22px;
+  width: 42px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-radius: var(--r-pill);
@@ -1070,8 +1073,8 @@ select.ui-select {
   position: absolute;
   top: 3px;
   left: 3px;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--surface);
   box-shadow: var(--shadow-card);
@@ -1081,7 +1084,7 @@ select.ui-select {
   background: var(--primary);
 }
 .ui-switch.on > button > span {
-  transform: translateX(16px);
+  transform: translateX(18px);
 }
 .ui-switch > button:focus-visible {
   outline: 2px solid var(--primary);
@@ -1113,10 +1116,10 @@ select.ui-select {
   .ui-switch > button::before {
     content: "";
     position: absolute;
-    top: 11px;
-    left: 3px;
-    width: 38px;
-    height: 22px;
+    top: 10px;
+    left: 1px;
+    width: 42px;
+    height: 24px;
     border-radius: var(--r-pill);
     background: var(--surface-3);
     transition: background var(--ease);
@@ -1128,8 +1131,8 @@ select.ui-select {
     background: var(--primary);
   }
   .ui-switch > button > span {
-    top: 14px;
-    left: 6px;
+    top: 13px;
+    left: 4px;
   }
 }
 
@@ -2111,6 +2114,22 @@ details[open] > summary .ui-chev {
 .ui-kpi-hero .ui-kpi-sub {
   color: var(--primary-ink);
   opacity: 0.8;
+}
+/* Phones use 44 px (above); with a mouse no target is under 24 px. */
+@media (min-width: 761px) {
+  .ui-card-link,
+  .settings-moved a,
+  .device-back,
+  .ui-th-sort,
+  .th-sort,
+  .ui-check {
+    min-width: 24px;
+    min-height: 24px;
+  }
+  .settings-moved a {
+    display: inline-flex;
+    align-items: center;
+  }
 }
 .ui-card-link {
   display: inline-flex;
@@ -3556,6 +3575,10 @@ details.table-card > .ui-table-wrap {
     width: auto;
     margin: 0;
   }
+  /* The map has a device sheet handle above the bottom bar; the tip goes above that. */
+  html:has(.fp-sheet-handle) .ui-coach {
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+  }
   /* Room above the bottom bar for the floating tip, so no row ever ends up behind it. */
   html[data-coach="open"] .main {
     padding-bottom: calc(152px + env(safe-area-inset-bottom, 0px));
@@ -4092,7 +4115,7 @@ details.table-card > .ui-table-wrap {
   gap: 4px 10px;
   margin: 20px 0 8px;
 }
-.ih-h h4 {
+.ih-h h3 {
   margin: 0;
   font-size: var(--fs-body);
   font-weight: 700;
@@ -4176,7 +4199,7 @@ details.table-card > .ui-table-wrap {
   border: 1px solid var(--line);
   border-radius: var(--r-card);
 }
-.ih-box h4 {
+.ih-box h3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4184,7 +4207,7 @@ details.table-card > .ui-table-wrap {
   margin: 0 0 10px;
   font-size: var(--fs-body);
 }
-.ih-box h4 .muted {
+.ih-box h3 .muted {
   font-size: var(--fs-label);
   font-weight: 500;
 }
@@ -4241,7 +4264,7 @@ details.table-card > .ui-table-wrap {
 }
 .ih-speed {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
   gap: 10px;
 }
 .ih-lab {

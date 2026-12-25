@@ -120,7 +120,7 @@ Lab runs use one lab router and one lab access point, one run at a time. Status 
 
 Virtual lab run 2026-12-16 (merged main `03276879`): suite A 1 harness failure fixed (A6.3), suite B 0 fail of 177, suite B2 0 fail of 78, suite C 0 fail of 46. Product fixes: manual health and network checks use a fresh SSH login; command palette focus fallback; Home Assistant Send test hint; restore blocked wording and list flag; plain setup disclosures; backup row menu on phones; client type icons and maker labels.
 
-Virtual lab run 2026-12-25 (main `53a067c6` plus the fixes): suite B 0 fail of 177, suite C 0 fail of 46. A click run pressed every button on 48 pages of the demo at 1440 and 390 px, light and dark, with axe on each page and dialog. Font sizes were measured on the same pages: every text uses a `--fs-*` size. Open: heading order skips a level on Checks, UPnP, DHCP and Notifications (axe best practice, not WCAG).
+Virtual lab run 2026-12-25 (main `53a067c6` plus the fixes): suite B 0 fail of 177, suite C 0 fail of 46. A click run pressed every button on 48 pages of the demo at 1440 and 390 px, light and dark, with axe on each page and dialog. Font sizes were measured on the same pages: every text uses a `--fs-*` size. The reusable UI suite (axe, contrast, focus, targets, headings; 390, 1440 and 320 px) reported 60 majors on those pages; 59 are fixed. The last one, focus on a floor plan room, is a false report: the room shows focus with its outline stroke.
 
 ## 6 Open handoff items
 
