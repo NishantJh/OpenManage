@@ -47,8 +47,8 @@ type reachAPResult struct {
 }
 
 // reachGrid is a regular 2D signal strength field (dBm) over the floor plan bounds,
-// combining direct line-of-sight wall attenuation with single-hop diffraction through
-// open doors and open wall openings.
+// combining direct line-of-sight wall attenuation, diffraction through open doors and open
+// wall openings, and wall reflections (reach_reflect.go).
 type reachGrid struct {
 	X0   float64   `json:"x0"`
 	Y0   float64   `json:"y0"`
@@ -425,6 +425,7 @@ type preparedWall struct {
 	minY, maxY     float64
 	loss           float64
 	open           bool
+	eta            complex128 // permittivity for reflections, 0 when the wall does not reflect
 }
 
 // prepareWalls resolves each wall's material loss and geometry once per reach estimate so the
@@ -454,7 +455,7 @@ func prepareWalls(walls []reachWall, lt lossTable) []preparedWall {
 			x1: w.X1, y1: w.Y1, x2: w.X2, y2: w.Y2,
 			sx: sx, sy: sy, invLen: invLen,
 			minX: minX, maxX: maxX, minY: minY, maxY: maxY,
-			loss: loss, open: openDoor,
+			loss: loss, open: openDoor, eta: wallPermittivity(w.Material, lt.band),
 		})
 	}
 	return out
@@ -1053,7 +1054,7 @@ func pointRSSIWithPortals(ap reachAPState, tx, ty float64, pw []preparedWall, fl
 	return best
 }
 
-func buildReachGrid(layout floorLayout, pw []preparedWall, states []reachAPState) *reachGrid {
+func buildReachGrid(layout floorLayout, pw []preparedWall, states []reachAPState, bounces int) *reachGrid {
 	if len(layout.Rooms) == 0 || len(states) == 0 {
 		return nil
 	}
@@ -1125,21 +1126,24 @@ func buildReachGrid(layout floorLayout, pw []preparedWall, states []reachAPState
 					best = v
 				}
 			}
-			dbm[rowOff+ix] = math.Round(best*10) / 10
+			dbm[rowOff+ix] = best
 		}
 	}
-	return &reachGrid{
-		X0:   round2(x0),
-		Y0:   round2(y0),
-		Step: round2(step),
-		Cols: cols,
-		Rows: rows,
-		DBM:  dbm,
+	g := &reachGrid{X0: x0, Y0: y0, Step: step, Cols: cols, Rows: rows, DBM: dbm}
+	addReflections(g, pw, states, bounces)
+	for i := range g.DBM {
+		g.DBM[i] = math.Round(g.DBM[i]*10) / 10
 	}
+	g.X0, g.Y0, g.Step = round2(x0), round2(y0), round2(step)
+	return g
 }
 
 // estimateReachLinks is the pure core: floor layout, placed access points and readings in, rays + 2D grid out.
 func estimateReachLinks(layout floorLayout, aps []reachAPInput, band int, samples []roomSample, links []apLink) reachResult {
+	return estimateReachBounces(layout, aps, band, samples, links, reachMaxBounces)
+}
+
+func estimateReachBounces(layout floorLayout, aps []reachAPInput, band int, samples []roomSample, links []apLink, bounces int) reachResult {
 	bandName, p0Base := "5", reachP0Five
 	if band == 24 {
 		bandName, p0Base = "2.4", reachP0TwoFour
@@ -1202,7 +1206,7 @@ func estimateReachLinks(layout floorLayout, aps []reachAPInput, band int, sample
 		nodes := reachDominantPaths(ox, oy, m, nearestPortals(portals, ox, oy, reachPortalRadius, reachMaxPortals), vis)
 		states = append(states, reachAPState{ox: ox, oy: oy, model: m, nodes: nodes})
 	}
-	out.Grid = buildReachGrid(layout, pw, states)
+	out.Grid = buildReachGrid(layout, pw, states, bounces)
 	return out
 }
 

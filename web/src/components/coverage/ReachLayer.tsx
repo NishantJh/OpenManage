@@ -36,8 +36,17 @@ export default function ReachLayer({
         <clipPath id="fp-reach-bounds">
           <rect x={bounds.x} y={bounds.y} width={bounds.w} height={bounds.h} />
         </clipPath>
-        <clipPath id="fp-reach-mask">
-          {zones.weakClipPath && <path d={zones.weakClipPath} clipRule="evenodd" />}
+        {/* A mask, not a clipPath: Chromium XORs overlapping even-odd clip shapes, which blanked
+            every room that also sat inside the weak contour. */}
+        <mask
+          id="fp-reach-mask"
+          maskUnits="userSpaceOnUse"
+          x={bounds.x}
+          y={bounds.y}
+          width={bounds.w}
+          height={bounds.h}
+        >
+          {zones.weakClipPath && <path d={zones.weakClipPath} fill="white" fillRule="evenodd" />}
           {groups.map((g) =>
             g.parts.length === 1 ? (
               <rect
@@ -47,12 +56,13 @@ export default function ReachLayer({
                 width={g.primary.w}
                 height={g.primary.h}
                 rx={rx}
+                fill="white"
               />
             ) : (
-              <path key={g.key} d={unionOutlinePath(g.parts)} clipRule="evenodd" />
+              <path key={g.key} d={unionOutlinePath(g.parts)} fill="white" fillRule="evenodd" />
             ),
           )}
-        </clipPath>
+        </mask>
         <pattern
           id="fp-reach-weak-hatch"
           width={hatchGap}
@@ -84,7 +94,7 @@ export default function ReachLayer({
         );
       })}
       {(zones.strongPath || zones.usablePath || zones.weakPath) && (
-        <g clipPath="url(#fp-reach-mask)">
+        <g mask="url(#fp-reach-mask)">
           {zones.weakPath && (
             <>
               <path

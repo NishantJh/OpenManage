@@ -224,7 +224,7 @@ Scope: what is connected to what, ask cards, probe, path test. User page: [featu
 
 Scope: rooms, walls, doors, floors, reach estimate, AP readings. User page: [features/map.md](docs/features/map.md). Design: [design/map.md](docs/dev/design/map.md). Touch tap readout, Place on map notice and empty-poll warning built 2026-12-14 (lab UI pass 2026-12-14, router).
 
-- Status: Built M1-M6, WD1-WD6. Added 2D open-door/open-wall diffraction grid (bounded), AP `room_id` ownership in Inspector, and AP-room reach grading. Reach summary shows real band distances; Done stays put while saving. Reach fix (fix/signal-estimate): fit/nudge/links use the AP's RF origin, per-AP nearest portals, grid never dropped on big plans. Reach v2 (ext/reach-model-v2): oblique wall penalty, knife-edge diffraction loss, multi-hop dominant-path vertex graph, fit `n` capped at 2.8.
+- Status: Built M1-M6, WD1-WD6. Added 2D open-door/open-wall diffraction grid (bounded), AP `room_id` ownership in Inspector, and AP-room reach grading. Reach summary shows real band distances; Done stays put while saving. Reach fix (fix/signal-estimate): fit/nudge/links use the AP's RF origin, per-AP nearest portals, grid never dropped on big plans. Reach v2 (ext/reach-model-v2): oblique wall penalty, knife-edge diffraction loss, multi-hop dominant-path vertex graph, fit `n` capped at 2.8. Wall reflections (2 bounces, ITU-R P.2040) and room colour mask fix (feat/reach-reflections).
 - L17 AP-to-AP readings passed.
 
 ## 24. Security and accounts
