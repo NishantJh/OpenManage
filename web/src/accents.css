@@ -1,0 +1,156 @@
+/* Accent colors, picked in Settings > Appearance. Light or dark stays a separate choice.
+   "standard" sets no data-accent, so it is the palette in theme.css. Status colors never change. */
+
+:root[data-accent="blue"] {
+  --ac: #3b5bfd;
+  --ac-hover: #2f4be0;
+  --ac-text: #2f4be0;
+  --ac-ink: #ffffff;
+  --hero-a: #2f48e8;
+  --hero-b: #6a4cf5;
+  --hero-c: #3aa0ff;
+  --chev-img-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233b5bfd' stroke-width='2.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="dark"][data-accent="blue"] {
+  --ac: #7c9cff;
+  --ac-hover: #6b8cf5;
+  --ac-text: #a5bbff;
+  --ac-ink: #0a1233;
+  --hero-a: #1c2c9c;
+  --hero-b: #4a2fb8;
+  --hero-c: #1668c4;
+  --chev-img-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237c9cff' stroke-width='2.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+:root[data-accent="teal"] {
+  --ac: #0b7a70;
+  --ac-hover: #09665e;
+  --ac-text: #0b6b62;
+  --ac-ink: #ffffff;
+  --hero-a: #0b6e66;
+  --hero-b: #0e8a7a;
+  --hero-c: #0891b2;
+  --chev-img-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b7a70' stroke-width='2.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="dark"][data-accent="teal"] {
+  --ac: #2dd4bf;
+  --ac-hover: #22c8b5;
+  --ac-text: #5eead4;
+  --ac-ink: #04211d;
+  --hero-a: #0b4f49;
+  --hero-b: #0f6b60;
+  --hero-c: #0e6a85;
+  --chev-img-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232dd4bf' stroke-width='2.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+:root[data-accent="purple"] {
+  --ac: #7c3aed;
+  --ac-hover: #6d28d9;
+  --ac-text: #6d28d9;
+  --ac-ink: #ffffff;
+  --hero-a: #5b21b6;
+  --hero-b: #8b45e8;
+  --hero-c: #a855f7;
+  --chev-img-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237c3aed' stroke-width='2.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="dark"][data-accent="purple"] {
+  --ac: #b794ff;
+  --ac-hover: #a57cf5;
+  --ac-text: #cbb2ff;
+  --ac-ink: #1c0b3d;
+  --hero-a: #3b1b80;
+  --hero-b: #5a2ea6;
+  --hero-c: #6d28a8;
+  --chev-img-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b794ff' stroke-width='2.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+:root[data-accent="pink"] {
+  --ac: #c11574;
+  --ac-hover: #a11062;
+  --ac-text: #a3157a;
+  --ac-ink: #ffffff;
+  --hero-a: #9d1463;
+  --hero-b: #c81e78;
+  --hero-c: #e0529c;
+  --chev-img-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c11574' stroke-width='2.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="dark"][data-accent="pink"] {
+  --ac: #f472b6;
+  --ac-hover: #ec5aa8;
+  --ac-text: #f9a8d4;
+  --ac-ink: #3d0a24;
+  --hero-a: #6e1248;
+  --hero-b: #8f1d5c;
+  --hero-c: #a62a6e;
+  --chev-img-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f472b6' stroke-width='2.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+:root[data-accent] {
+  --primary: var(--ac);
+  --primary-hover: var(--ac-hover);
+  --primary-text: var(--ac-text);
+  --primary-ink: var(--ac-ink);
+  --primary-soft: color-mix(in srgb, var(--ac) 9%, var(--white));
+  --accent: var(--ac);
+  --accent-strong: var(--ac-hover);
+  --accent-ink: var(--ac-ink);
+  --accent-soft: var(--primary-soft);
+  --accent-line: color-mix(in srgb, var(--ac) 35%, transparent);
+}
+
+:root[data-theme="dark"][data-accent] {
+  --primary-soft: color-mix(in srgb, var(--ac) 12%, transparent);
+}
+
+:root[data-accent] .brand-icon {
+  background: linear-gradient(150deg, var(--primary), var(--primary-hover));
+}
+
+:root[data-accent] nav a.active {
+  color: var(--primary-text);
+}
+
+/* Picker dots. Each shows its own color, whatever is selected now. */
+.ui-swatch-dot[data-swatch="standard"] {
+  background: #3b5bfd;
+}
+
+[data-theme="dark"] .ui-swatch-dot[data-swatch="standard"] {
+  background: #2dd4bf;
+}
+
+.ui-swatch-dot[data-swatch="blue"] {
+  background: #3b5bfd;
+}
+
+[data-theme="dark"] .ui-swatch-dot[data-swatch="blue"] {
+  background: #7c9cff;
+}
+
+.ui-swatch-dot[data-swatch="teal"] {
+  background: #0b7a70;
+}
+
+[data-theme="dark"] .ui-swatch-dot[data-swatch="teal"] {
+  background: #2dd4bf;
+}
+
+.ui-swatch-dot[data-swatch="purple"] {
+  background: #7c3aed;
+}
+
+[data-theme="dark"] .ui-swatch-dot[data-swatch="purple"] {
+  background: #b794ff;
+}
+
+.ui-swatch-dot[data-swatch="pink"] {
+  background: #c11574;
+}
+
+[data-theme="dark"] .ui-swatch-dot[data-swatch="pink"] {
+  background: #f472b6;
+}

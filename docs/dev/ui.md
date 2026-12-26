@@ -24,6 +24,7 @@ One job has one kit component on every page:
 | On/off setting | `Toggle` |
 | Checkbox or list tick | `Checkbox` |
 | 2 to 5 options | `Segmented` |
+| Color choice | `SwatchPicker` |
 | Filters with counts | `Chips` |
 | Row actions | `Menu` |
 | Status | `StatusPill` |
@@ -183,6 +184,8 @@ Type: Plus Jakarta Sans (`@fontsource/plus-jakarta-sans`). Every size is a token
 Maker badge (`BrandBadge`): 24 px high everywhere, no size prop. Word logos such as Samsung sit in a 56 px pill.
 
 Light is the default. Dark is `[data-theme="dark"]`, set from the top bar and saved as `om_theme`.
+
+Accent color is a second, separate choice (`[data-accent]`, `om_accent`, `web/src/accents.css`): Standard (no attribute, the `theme.css` palette), Blue, Teal, Purple, Pink. An accent sets only the primary, accent and hero tokens; status and section colours never change. Use `var(--primary*)` or `var(--accent*)` for anything that means "action", never a literal blue or teal. `accents.test.ts` checks contrast. A new accent needs a light and a dark block, a swatch dot, and an entry in `accents` (`labels.ts`). Pick it in **Settings > Appearance** (`SwatchPicker`), also reached from the account menu and the command palette.
 
 ## Pictures and icons (was 3.4)
 

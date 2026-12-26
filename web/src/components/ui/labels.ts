@@ -2,14 +2,24 @@ import type { Role } from "../../types";
 
 export const THEME_STORAGE_KEY = "om_theme";
 export const DENSITY_STORAGE_KEY = "om_density";
+export const ACCENT_STORAGE_KEY = "om_accent";
 export const MOTION_STORAGE_KEY = "om_motion";
 export const APPEARANCE_EVENT = "om-appearance-change";
 
 export type ThemeMode = "light" | "dark";
+export const accents = [
+  { value: "standard", label: "Standard" },
+  { value: "blue", label: "Blue" },
+  { value: "teal", label: "Teal" },
+  { value: "purple", label: "Purple" },
+  { value: "pink", label: "Pink" },
+] as const;
+export type AccentColor = (typeof accents)[number]["value"];
 export type DensityMode = "comfortable" | "compact";
 export type MotionMode = "standard" | "reduce";
 export type AppearancePrefs = {
   theme: ThemeMode;
+  accent: AccentColor;
   density: DensityMode;
   motion: MotionMode;
 };
@@ -51,6 +61,8 @@ export const appearanceLabels = {
   themeHelp: "Also available from the moon icon in the top bar.",
   themeLight: "Light",
   themeDark: "Dark",
+  accentLabel: "Color",
+  accentHelp: "For buttons, links and highlights. Standard is blue in Light and teal in Dark.",
   densityLabel: "Spacing",
   densityHelp: "Compact fits more table rows and card details onto a screen.",
   densityComfortable: "Comfortable",
@@ -65,6 +77,10 @@ export function normalizeTheme(value: string | null | undefined): ThemeMode {
   return value === "dark" ? "dark" : "light";
 }
 
+export function normalizeAccent(value: string | null | undefined): AccentColor {
+  return accents.find((a) => a.value === value)?.value ?? "standard";
+}
+
 export function normalizeDensity(value: string | null | undefined): DensityMode {
   return value === "compact" ? "compact" : "comfortable";
 }
@@ -77,11 +93,12 @@ export function readAppearancePrefs(): AppearancePrefs {
   try {
     return {
       theme: normalizeTheme(localStorage.getItem(THEME_STORAGE_KEY)),
+      accent: normalizeAccent(localStorage.getItem(ACCENT_STORAGE_KEY)),
       density: normalizeDensity(localStorage.getItem(DENSITY_STORAGE_KEY)),
       motion: normalizeMotion(localStorage.getItem(MOTION_STORAGE_KEY)),
     };
   } catch {
-    return { theme: "light", density: "comfortable", motion: "standard" };
+    return { theme: "light", accent: "standard", density: "comfortable", motion: "standard" };
   }
 }
 
@@ -89,6 +106,8 @@ export function applyAppearancePrefs(prefs: AppearancePrefs): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   root.dataset.theme = prefs.theme;
+  if (prefs.accent === "standard") delete root.dataset.accent;
+  else root.dataset.accent = prefs.accent;
   if (prefs.density === "compact") root.dataset.density = "compact";
   else delete root.dataset.density;
   if (prefs.motion === "reduce") root.dataset.motion = "reduce";
@@ -102,6 +121,8 @@ export function saveAppearancePrefs(patch: Partial<AppearancePrefs>): Appearance
   const next: AppearancePrefs = { ...readAppearancePrefs(), ...patch };
   try {
     localStorage.setItem(THEME_STORAGE_KEY, next.theme);
+    if (next.accent === "standard") localStorage.removeItem(ACCENT_STORAGE_KEY);
+    else localStorage.setItem(ACCENT_STORAGE_KEY, next.accent);
     if (next.density === "compact") localStorage.setItem(DENSITY_STORAGE_KEY, "compact");
     else localStorage.removeItem(DENSITY_STORAGE_KEY);
     if (next.motion === "reduce") localStorage.setItem(MOTION_STORAGE_KEY, "reduce");

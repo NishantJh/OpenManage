@@ -40,11 +40,14 @@ Each feature has its own page in [docs/features](docs/features/).
 - **Health & logs:** scheduled checks, Internet health, activity, and diagnostics. See [health](docs/features/health.md).
 - **Usage:** traffic per interface, device, and client. See [usage](docs/features/usage.md).
 - **Security:** typed operations, encrypted secrets, roles, two-step sign-in, firewall, UPnP, VPN, and blocked clients. See [account security](docs/features/account-security.md) and [security](docs/features/security.md).
+- **Appearance:** light or dark, in five colors. See [appearance](docs/features/appearance.md).
 - **RADIUS (optional):** WPA2-Enterprise sign-in. Off by default. See [RADIUS](docs/features/radius.md).
 
 ## Screenshots
 
 Current UI with demo data. Light and dark, Simple and Expert, phone-friendly.
+
+![Home in five colors, light and dark](docs/images/color-themes.webp)
 
 | Home (dark) | Devices |
 |---|---|

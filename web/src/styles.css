@@ -6227,7 +6227,7 @@ td:nth-child(4) {
   color: var(--hero-a);
 }
 .home-hero .ui-btn-primary:hover:not(:disabled) {
-  background: #eef1ff;
+  background: color-mix(in srgb, var(--hero-a) 9%, var(--white));
 }
 .home-hero .ui-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.24);

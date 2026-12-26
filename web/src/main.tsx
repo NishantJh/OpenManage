@@ -7,6 +7,7 @@ import "@fontsource/plus-jakarta-sans/latin-600.css";
 import "@fontsource/plus-jakarta-sans/latin-700.css";
 import "./styles.css";
 import "./theme.css";
+import "./accents.css";
 import "./components/ui/ui.css";
 import "./components/ui/motion.css";
 import "./components/ui/parts.css";
