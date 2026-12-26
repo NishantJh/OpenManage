@@ -1,6 +1,6 @@
 import { Globe, Route } from "lucide-react";
 import type { DeviceSettings } from "../types";
-import { Card, DataTable, StatusPill } from "../components/ui";
+import { Card, DataTable } from "../components/ui";
 import FocusReadRow from "./FocusReadRow";
 import { ipv6Summary } from "./ipv6Summary";
 
@@ -50,8 +50,7 @@ export default function Ipv6FocusView({
         icon={<Globe size={17} aria-hidden="true" />}
         tone="cyan"
         title="IPv6 settings"
-        subtitle="Expert view of WAN6 and global options."
-        action={<StatusPill tone="info">Expert only</StatusPill>}
+        subtitle="WAN6 and global options."
       >
         <DataTable
           ariaLabel="IPv6 settings"

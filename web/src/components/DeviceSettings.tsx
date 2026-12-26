@@ -1498,7 +1498,7 @@ export default function DeviceSettings({
                     key={current?.key}
                     items={[
                       ...fieldNames(fineFields),
-                      ...sectionNames(fineSections),
+                      ...sectionNames(fineSections.filter((s) => !s.owner_link)),
                       ...fineCards.map((c) => c.name),
                     ]}
                     count={

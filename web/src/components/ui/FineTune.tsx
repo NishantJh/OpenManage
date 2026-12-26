@@ -43,7 +43,7 @@ export function FineTune({
         </>
       }
     >
-      {children}
+      <div className="ui-page-stack">{children}</div>
     </Disclosure>
   );
 }
