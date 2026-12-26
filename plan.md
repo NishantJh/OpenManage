@@ -276,6 +276,7 @@ Scope: Simple and Expert modes, command palette, PWA, layout rules. Rules: [dev/
 - Simple mode: Link by Wi-Fi card (auto wpad swap) now shown under the VLAN wizard.
 - Minor findings from the 2026-12-09 lab runs: plain review text, one Activity row per change, Expert-only hints, WireGuard peer cards, mesh members done; Services S3/S5/S6, release picker grouping, VLAN and rollout leftovers open.
 - Waits (feat/wait-spinners): every wait shows a spinner and ends in a result, error or timeout; guard `web/src/waits.test.ts`. Virtual lab only.
+- Color themes (feat/color-themes): Standard, Blue, Teal, Purple, Pink in Settings > Appearance, each in light and dark.
 
 ## 29. Dual WAN
 

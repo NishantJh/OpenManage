@@ -13,7 +13,9 @@ import {
   Segmented,
   Tabs,
   Toggle,
+  accents,
   appearanceLabels,
+  SwatchPicker,
   readAppearancePrefs,
   saveAppearancePrefs,
 } from "./ui";
@@ -73,6 +75,13 @@ function AppearanceCard() {
             ]}
           />
         </Field>
+        <SwatchPicker
+          label={appearanceLabels.accentLabel}
+          help={appearanceLabels.accentHelp}
+          value={prefs.accent}
+          options={accents}
+          onChange={(accent) => setPrefs(saveAppearancePrefs({ accent }))}
+        />
         <Field label={appearanceLabels.densityLabel} help={appearanceLabels.densityHelp}>
           <Segmented
             label={appearanceLabels.densityLabel}

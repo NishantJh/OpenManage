@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Search, LogOut, KeyRound, Moon, Sun, Bell, Menu } from "lucide-react";
+import { Search, LogOut, KeyRound, Moon, Palette, Sun, Bell, Menu } from "lucide-react";
 import type { Device, NetworkState, Role } from "../types";
 import {
   adminOnlyPages,
@@ -182,6 +182,13 @@ export default function AppShell({
       run: toggleTheme,
     },
     {
+      id: "act-color",
+      group: "Actions" as const,
+      label: "Change color theme",
+      keywords: "appearance colour accent blue teal purple pink",
+      run: () => navigate("/preferences?tab=appearance"),
+    },
+    {
       id: "act-mode",
       group: "Actions" as const,
       label: simple ? "Switch to Expert" : "Switch to Simple",
@@ -360,6 +367,12 @@ export default function AppShell({
                 <div className="account-menu" role="menu">
                   <span className="account-role">{roleText}</span>
                   {[
+                    {
+                      label: "Colors and theme",
+                      run: () => navigate("/preferences?tab=appearance"),
+                      show: true,
+                      icon: <Palette size={14} />,
+                    },
                     { label: "Change password", run: onChangePassword, show: true },
                     { label: "Two-step login", run: onTwoStep, show: true },
                     { label: "API tokens", run: onApiTokens, show: role === "admin" },
@@ -375,7 +388,7 @@ export default function AppShell({
                           item.run();
                         }}
                       >
-                        <KeyRound size={14} /> {item.label}
+                        {item.icon ?? <KeyRound size={14} />} {item.label}
                       </button>
                     ))}
                   <button
