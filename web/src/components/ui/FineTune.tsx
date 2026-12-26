@@ -23,14 +23,19 @@ export function FineTune({
 }) {
   const expert = useOptionalUIPrefs()?.simple === false;
   const [picked, setPicked] = useState<boolean | null>(null);
+  const open = force || (picked ?? expert);
   const names = [...new Set(items)];
   const hint = names.slice(0, 3).join(", ") + (names.length > 3 ? " and more" : "");
   return (
     <Disclosure
       className="ui-fine-tune"
       icon={<SlidersHorizontal size={16} />}
-      open={force || (picked ?? expert)}
-      onToggle={setPicked}
+      open={open}
+      // The browser also fires "toggle" for the open state we set ourselves; only a change the
+      // person made is remembered.
+      onToggle={(next) => {
+        if (next !== open) setPicked(next);
+      }}
       title={
         <>
           <b>Fine-tune</b>

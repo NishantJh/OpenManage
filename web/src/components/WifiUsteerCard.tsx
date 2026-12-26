@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Radio, RotateCcw, SlidersHorizontal, Undo2 } from "lucide-react";
 import { apiJSON } from "../api";
@@ -48,13 +47,10 @@ export function usteerTuneApplyBody(s: { setting: string; new_value: number; rea
 
 export default function WifiUsteerCard({
   role,
-  moreSettings,
   onChanged,
   initialState,
 }: {
   role: Role;
-  /** Extra roaming tools shown at the end of Fine-tune. */
-  moreSettings?: ReactNode;
   onChanged: () => void;
   initialState?: UsteerState;
 }) {
@@ -501,7 +497,6 @@ export default function WifiUsteerCard({
                     />
                   </Disclosure>
                 )}
-                {moreSettings}
                 <p className="muted">In LuCI: Network &gt; Wireless, and Services &gt; usteer.</p>
               </FineTune>
               {isAdmin && (

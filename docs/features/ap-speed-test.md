@@ -25,3 +25,5 @@ Measure the link between two devices, over a cable or over the Wi-Fi link that j
 - Nothing is installed, and no setting is changed, without your confirmation.
 
 Design notes: ../dev/design/ap-speed-test.md
+
+Installing the test tool asks you to type the device name. Resent packets are under **Fine-tune**.

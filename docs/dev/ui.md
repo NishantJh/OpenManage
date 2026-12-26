@@ -109,7 +109,7 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | Usage | `/usage` | One page |
 | Wi-Fi & mesh | `/wifi` | Networks, Mesh & extend (`?tab=mesh`), Clients (**Why?** opens the device detail drawer: Signal, Roams, Data, Why & health), Roaming, Channels, Wi-Fi users (RADIUS, administrators) |
 | Guest Wi-Fi | `/guest-wifi` | One page |
-| Internet | `/internet` | Connection (default: status summary + details + WAN settings), Dual WAN (`?tab=dual-wan`: active line/health, line order, add form, lists under Fine-tune; asks before installing mwan3), Speed & smart queue (`?tab=sqm`: status hero, three steps, Find best settings), Dynamic DNS (`?tab=ddns`: install beside entries), IPv6 (`?tab=ipv6`, Expert: prefix cards + settings table) |
+| Internet | `/internet` | Connection (default: status summary + details + WAN settings), Dual WAN (`?tab=dual-wan`: active line/health, your internet lines, add form; Fine-tune in the lines card; asks before installing mwan3), Speed & smart queue (`?tab=sqm`: status hero, three steps, Find best settings), Dynamic DNS (`?tab=ddns`: install beside entries), IPv6 (`?tab=ipv6`, Expert: prefix cards + settings table) |
 | Local network | `/local-network` | Addresses (default, inner segmented control), DHCP and DNS (`?tab=dhcp`), VLAN (`?tab=segments`, VLAN plan), Path test (`?tab=path-test`) |
 | Security | `/security` | Port forwarding (default), Firewall (`?tab=firewall`), UPnP (`?tab=upnp`), VPN (`?tab=vpn`), Blocked clients (`?tab=blocked`) |
 | Updates | `/firmware` | Firmware |
@@ -134,7 +134,7 @@ Simple uses one guided card at a time, plain words, and cards with pictures. Exp
 
 **Tabs.** Every tab and device settings page shows in both modes. A feature that is not set up carries an **Off** label (Dual WAN, Dynamic DNS, IPv6, UPnP, VPN, Wi-Fi users). The label comes from stored router settings (`components/hubs/offFeatures.ts`). When a fact is unknown there is no label.
 
-**Fine-tune.** Settings pages and add or edit forms keep extra settings in one closed section, the `FineTune` kit part. It names what is inside and how many values are set (in a form, how many differ from the default). It opens by itself for an unsaved edit, an error or a search, and starts open in Expert mode. A page with nothing else to show has no Fine-tune section. What goes there: `settingscatalog/levels.go`, mirrored for the demo in `web/src/settings/fineTune.json`.
+**Fine-tune.** Settings pages and add or edit forms keep extra settings in one closed section, the `FineTune` kit part. It names what is inside and how many values are set (in a form, how many differ from the default). It opens by itself for an unsaved edit, an error or a search, and starts open in Expert mode. A page with nothing else to show has no Fine-tune section. Cards (Roaming, Dual WAN, Internet health, Home, Smart queue, VLAN plan, Faster routing, AP speed test) show the same content in both modes, with one plain name each; technical names and extra detail are in their Fine-tune. What goes there: `settingscatalog/levels.go`, mirrored for the demo in `web/src/settings/fineTune.json`.
 
 ## Shortcuts and palette (was 2.2)
 

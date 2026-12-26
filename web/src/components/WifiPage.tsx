@@ -286,55 +286,46 @@ export default function WifiPage({
             >
               <div id="steering-setup">
                 <WidgetBoundary name="Help phones switch access points">
-                  <WifiUsteerCard
-                    role={role}
-                    onChanged={onChanged}
-                    moreSettings={
-                      <>
-                        {isAdmin && (
-                          <Disclosure title="Roaming check">
-                            <p className="muted">
-                              Do all access points offer the same Wi-Fi, so phones can move between
-                              them? This only checks. Nothing is changed.
-                            </p>
-                            <WidgetBoundary name="Roaming check">
-                              <WifiRoaming
-                                report={report}
-                                error={reportError}
-                                loading={reportLoading}
-                                onRefresh={() => void loadReport(true)}
-                                onExclude={(ssid, next) => void excludeNetwork(ssid, next)}
-                              />
-                            </WidgetBoundary>
-                          </Disclosure>
-                        )}
-                        {isAdmin && (
-                          <Disclosure title="Roaming profile">
-                            <p className="muted">
-                              Turn on the standard roaming helpers for one network on all access
-                              points at once, with a backup and one-click undo.
-                            </p>
-                            <WidgetBoundary name="Roaming profile">
-                              <RoamingProfile onChanged={onChanged} />
-                            </WidgetBoundary>
-                          </Disclosure>
-                        )}
-                        {isAdmin && (
-                          <Disclosure title="Learned roaming settings">
-                            <p className="muted">
-                              Waits until enough roaming data is collected, then suggests turning on
-                              fast roaming and later shows whether it helped. This only suggests.
-                            </p>
-                            <WidgetBoundary name="Learned roaming settings">
-                              <LearnedRoaming />
-                            </WidgetBoundary>
-                          </Disclosure>
-                        )}
-                      </>
-                    }
-                  />
+                  <WifiUsteerCard role={role} onChanged={onChanged} />
                 </WidgetBoundary>
               </div>
+              {isAdmin && (
+                <div className="ui-page-stack">
+                  <Disclosure title="Roaming check">
+                    <p className="muted">
+                      Do all access points offer the same Wi-Fi, so phones can move between them?
+                      This only checks. Nothing is changed.
+                    </p>
+                    <WidgetBoundary name="Roaming check">
+                      <WifiRoaming
+                        report={report}
+                        error={reportError}
+                        loading={reportLoading}
+                        onRefresh={() => void loadReport(true)}
+                        onExclude={(ssid, next) => void excludeNetwork(ssid, next)}
+                      />
+                    </WidgetBoundary>
+                  </Disclosure>
+                  <Disclosure title="Roaming profile">
+                    <p className="muted">
+                      Turn on the standard roaming helpers for one network on all access points at
+                      once, with a backup and one-click undo.
+                    </p>
+                    <WidgetBoundary name="Roaming profile">
+                      <RoamingProfile onChanged={onChanged} />
+                    </WidgetBoundary>
+                  </Disclosure>
+                  <Disclosure title="Learned roaming settings">
+                    <p className="muted">
+                      Waits until enough roaming data is collected, then suggests turning on fast
+                      roaming and later shows whether it helped. This only suggests.
+                    </p>
+                    <WidgetBoundary name="Learned roaming settings">
+                      <LearnedRoaming />
+                    </WidgetBoundary>
+                  </Disclosure>
+                </div>
+              )}
             </Section>
           </>
         )}

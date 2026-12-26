@@ -61,7 +61,7 @@ export default function HomeSpeedCard({
       icon={<Gauge size={16} aria-hidden="true" />}
       tone="cyan"
       title="Internet speed"
-      subtitle={`Check how fast your Internet is right now, through ${router.name}.`}
+      subtitle={`Test your speed through ${router.name}.`}
       action={
         <Button variant="primary" onClick={run} disabled={busy}>
           {busy ? "Testing… about 20 s" : last ? "Test again" : "Test speed"}
