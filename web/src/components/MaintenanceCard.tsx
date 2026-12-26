@@ -1,8 +1,8 @@
+import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useState } from "react";
 import { Loading, Button, Callout, Checkbox, Field, TextInput } from "./ui";
 import { Wrench } from "lucide-react";
 import { apiJSON } from "../api";
-import { askAdminPassword } from "./AdminPasswordPrompt";
 import type { Device } from "../types";
 
 type Op = {
@@ -100,12 +100,9 @@ export default function MaintenanceCard({ device }: { device: Device }) {
   }
   async function run(o: Op) {
     let adminPassword: string | undefined;
-    if (o.name === "reboot" || o.erases) {
-      const p = await askAdminPassword(
-        o.erases
-          ? "Resetting " + device.name + " erases it."
-          : "Restarting " + device.name + " takes it offline.",
-      );
+    if (o.erases) {
+      // Only a factory reset re-checks the password.
+      const p = await askAdminPassword("Resetting " + device.name + " erases it.");
       if (p === null) return;
       adminPassword = p;
     }

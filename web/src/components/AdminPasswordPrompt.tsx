@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Modal, TextInput } from "./ui";
 
-// One shared "enter your password" step for destructive admin actions (flash, package
-// install, user admin). askAdminPassword resolves to the password, or null if cancelled.
+// One shared "enter your password" step, used only for the most disruptive actions (factory
+// reset). askAdminPassword resolves to the password, or null if cancelled.
 // The password goes in the request body only and is never stored.
 type Ask = { reason: string; done: (password: string | null) => void };
 let open: ((ask: Ask) => void) | null = null;

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,9 +9,9 @@ import (
 	"time"
 )
 
-// Each guarded endpoint refuses without the signed-in user's password and counts the miss
-// towards the login limit.
-func TestPasswordRecheckEndpoints(t *testing.T) {
+// Only the most disruptive actions re-check the signed-in user's password: factory reset,
+// restore and changing one's own password. Everything else trusts the session.
+func TestPasswordRecheckOnlyForDisruptiveActions(t *testing.T) {
 	db := newEnrollmentTestDB(t)
 	a := &app{db: db}
 	ctx := context.Background()
@@ -24,8 +23,8 @@ func TestPasswordRecheckEndpoints(t *testing.T) {
 	if err := db.QueryRow(ctx, `INSERT INTO users(username,password_hash,role) VALUES('other','x','readonly') RETURNING id::text`).Scan(&target); err != nil {
 		t.Fatal(err)
 	}
-	call := func(h http.HandlerFunc, path, body string, set func(*http.Request)) int {
-		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	call := func(h http.HandlerFunc, body string, set func(*http.Request)) int {
+		req := httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(body))
 		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: userID, Role: "admin"}))
 		req.RemoteAddr = "192.0.2.9:1"
 		if set != nil {
@@ -35,29 +34,26 @@ func TestPasswordRecheckEndpoints(t *testing.T) {
 		h(rec, req)
 		return rec.Code
 	}
-	var jobID int64
-	if err := db.QueryRow(ctx, `INSERT INTO firmware_upgrades(device_id,version,status,plan,image_sha256,expires_at,ready_at)
-		VALUES($1,'1','ready','{}',$2,NOW()+INTERVAL '5 minutes',NOW()) RETURNING id`, deviceID, strings.Repeat("a", 64)).Scan(&jobID); err != nil {
-		t.Fatal(err)
-	}
+	setDev := func(r *http.Request) { r.SetPathValue("id", deviceID) }
+	// Re-checked: a wrong or missing password is 403.
 	for _, tc := range []struct {
 		name string
 		h    http.HandlerFunc
 		body string
-		set  func(*http.Request)
 	}{
-		{"create user", a.createUser, `{"username":"n1","role":"readonly","password":"long-enough-pass","admin_password":"bad"}`, nil},
-		{"reset password", a.resetUserPassword, `{"password":"long-enough-pass","admin_password":"bad"}`, func(r *http.Request) { r.SetPathValue("id", target) }},
-		{"role change", a.updateUser, `{"role":"admin","admin_password":"bad"}`, func(r *http.Request) { r.SetPathValue("id", target) }},
-		{"flash", a.flashFirmwareUpgrade, `{"confirm_name":"test-router","acknowledge_warnings":true,"admin_password":"bad"}`, func(r *http.Request) { r.SetPathValue("id", deviceID); r.SetPathValue("job", fmt.Sprint(jobID)) }},
+		{"factory reset", a.runMaintenanceOp, `{"op":"factory_reset","confirm_name":"test-router","confirm_erase":true,"confirm_physical":true,"confirm_disruptive":true,"admin_password":"bad"}`},
+		{"factory reset, no password", a.runMaintenanceOp, `{"op":"factory_reset","confirm_name":"test-router","confirm_erase":true,"confirm_physical":true,"confirm_disruptive":true}`},
+		{"own password", a.changeOwnPassword, `{"current_password":"bad","new_password":"another-long-pass"}`},
 	} {
-		if c := call(tc.h, "/x", tc.body, tc.set); c != http.StatusForbidden {
-			t.Fatalf("%s with a wrong password: %d", tc.name, c)
+		if c := call(tc.h, tc.body, setDev); c != http.StatusForbidden {
+			t.Errorf("%s with a wrong password: %d, want 403", tc.name, c)
 		}
 	}
-	var n int
-	_ = db.QueryRow(ctx, `SELECT count(*) FROM users`).Scan(&n)
-	if n != 2 {
-		t.Fatalf("a refused create must not add a user, have %d", n)
+	// Not re-checked: no password in the body, and the request is not refused for lacking one.
+	if c := call(a.createUser, `{"username":"n1","role":"readonly","password":"long-enough-pass"}`, nil); c != http.StatusCreated && c != http.StatusOK {
+		t.Errorf("create user without password: %d", c)
+	}
+	if c := call(a.resetUserPassword, `{"password":"long-enough-pass"}`, func(r *http.Request) { r.SetPathValue("id", target) }); c == http.StatusForbidden {
+		t.Errorf("reset password refused without admin password")
 	}
 }

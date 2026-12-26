@@ -69,8 +69,7 @@ func (a *app) checkDeviceHostKey(w http.ResponseWriter, r *http.Request) {
 }
 
 type acceptHostKeyRequest struct {
-	Fingerprint   string `json:"fingerprint"`
-	AdminPassword string `json:"admin_password"`
+	Fingerprint string `json:"fingerprint"`
 }
 
 // acceptDeviceHostKey replaces the saved fingerprint with the one the administrator
@@ -92,10 +91,6 @@ func (a *app) acceptDeviceHostKey(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusBadRequest, enrollCodeInvalidRequest, "Invalid request")
 		return
 	}
-	if !a.verifyUserPassword(w, r, user.ID, req.AdminPassword, "your password is incorrect") {
-		return
-	}
-	req.AdminPassword = ""
 
 	ctx, cancel := context.WithTimeout(r.Context(), 2*hostKeyTimeout)
 	defer cancel()

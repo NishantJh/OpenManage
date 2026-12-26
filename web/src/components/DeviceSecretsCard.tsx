@@ -61,7 +61,6 @@ export default function DeviceSecretsCard({
   const [needDisconnect, setNeedDisconnect] = useState(false);
   const [ack, setAck] = useState(false);
   const [confirmName, setConfirmName] = useState("");
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [history, setHistory] = useState<SecretChange[]>([]);
@@ -96,7 +95,6 @@ export default function DeviceSecretsCard({
     setChange(null);
     setAck(false);
     setConfirmName("");
-    setPassword("");
   }
   useEffect(() => {
     reset();
@@ -166,12 +164,10 @@ export default function DeviceSecretsCard({
         {
           acknowledge_disconnect: ack,
           confirm_name: confirmName,
-          admin_password: password,
         },
         "Could not apply the secret change",
       );
       setChange({ ...change, status: "applying" });
-      setPassword("");
       onChanged?.();
       await loadHistory();
     } catch (e) {
@@ -182,10 +178,7 @@ export default function DeviceSecretsCard({
   }
   const latest = history[0];
   const canApply =
-    change?.status === "previewed" &&
-    confirmName === deviceName &&
-    (!needDisconnect || ack) &&
-    (!target?.needsPassword || password !== "");
+    change?.status === "previewed" && confirmName === deviceName && (!needDisconnect || ack);
   return (
     <Card
       icon={<KeyRound size={16} />}
@@ -252,17 +245,6 @@ export default function DeviceSecretsCard({
                   <Field label={`Type the device name (${deviceName}) to confirm`}>
                     <TextInput value={confirmName} onChange={setConfirmName} disabled={busy} />
                   </Field>
-                  {target?.needsPassword && (
-                    <Field label="Your OpenManage password">
-                      <TextInput
-                        type="password"
-                        autoComplete="current-password"
-                        value={password}
-                        onChange={setPassword}
-                        disabled={busy}
-                      />
-                    </Field>
-                  )}
                   {needDisconnect && (
                     <Checkbox
                       checked={ack}

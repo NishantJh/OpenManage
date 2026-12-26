@@ -46,7 +46,7 @@ export default function PasswordModal({
         await apiJSON(
           (network ? "/api/network-users/" : "/api/users/") + target.id + "/password",
           "POST",
-          network ? { password: next } : { password: next, admin_password: current },
+          { password: next },
           "Could not reset the password",
         );
         onDone(
@@ -97,8 +97,8 @@ export default function PasswordModal({
             ×
           </button>
         </div>
-        {(own || !network) && (
-          <Field label={own ? "Current password" : "Your password"}>
+        {own && (
+          <Field label="Current password">
             <TextInput
               type="password"
               autoComplete="current-password"

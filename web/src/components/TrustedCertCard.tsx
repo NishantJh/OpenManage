@@ -28,7 +28,6 @@ export default function TrustedCertCard({ deviceId }: { deviceId: string }) {
   const [domain, setDomain] = useState("");
   const [validationMethod, setValidationMethod] = useState<"webroot" | "dns">("webroot");
   const [confirmName, setConfirmName] = useState("");
-  const [adminPassword, setAdminPassword] = useState("");
   const [preview, setPreview] = useState<HTTPSCertPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -58,7 +57,6 @@ export default function TrustedCertCard({ deviceId }: { deviceId: string }) {
     setCertPEM("");
     setKeyPEM("");
     setConfirmName("");
-    setAdminPassword("");
     setNotice("");
     void load();
   }, [deviceId]);
@@ -87,7 +85,6 @@ export default function TrustedCertCard({ deviceId }: { deviceId: string }) {
       certPEM,
       keyPEM,
       confirmName,
-      adminPassword,
       deviceName: status.device_name,
     });
     if (!v.ok) {
@@ -105,7 +102,6 @@ export default function TrustedCertCard({ deviceId }: { deviceId: string }) {
       );
       setStatus(res.status);
       setKeyPEM("");
-      setAdminPassword("");
       setConfirmName("");
       setPreview(null);
       setNotice(res.detail);
@@ -123,7 +119,6 @@ export default function TrustedCertCard({ deviceId }: { deviceId: string }) {
       domain,
       validationMethod,
       confirmName,
-      adminPassword,
       status,
     });
     if (!v.ok) {
@@ -140,7 +135,6 @@ export default function TrustedCertCard({ deviceId }: { deviceId: string }) {
         "Could not update ACME certificate settings",
       );
       setStatus(res.status);
-      setAdminPassword("");
       setConfirmName("");
       setNotice(res.detail);
     } catch (e) {
@@ -307,14 +301,6 @@ export default function TrustedCertCard({ deviceId }: { deviceId: string }) {
             value={confirmName}
             onChange={setConfirmName}
             placeholder={status.device_name}
-          />
-        </Field>
-        <Field label="Your OpenManage password">
-          <TextInput
-            type="password"
-            value={adminPassword}
-            onChange={setAdminPassword}
-            placeholder="Password re-check"
           />
         </Field>
       </div>

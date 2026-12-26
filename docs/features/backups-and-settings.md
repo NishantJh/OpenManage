@@ -29,7 +29,7 @@ A backup that OpenManage can never restore (for example, one without the device'
 
 ## Safety and limits
 
-- Backups are encrypted and stored in the database. A download asks for your password and warns that the file holds secrets.
+- Backups are encrypted and stored in the database. A download warns that the file holds secrets and is recorded in the audit log.
 - You can keep 1 to 20 backups per device. The backup taken before a firmware flash is always kept.
 - If a device changes outside OpenManage, it shows **drift**, so you can see that its settings no longer match the last record.
 - The Firewall area shows raw UCI read-only. You cannot break the firewall by typing into it.

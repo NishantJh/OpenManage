@@ -299,17 +299,6 @@ func TestBackupEndpointRoles(t *testing.T) {
 			t.Fatalf("status = %d, want 401", rec.Code)
 		}
 	})
-	t.Run("download needs a password", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, base+"/"+backup+"/download", strings.NewReader(`{}`))
-		req.SetPathValue("id", dev)
-		req.SetPathValue("backup", backup)
-		req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: "u", Role: "admin"}))
-		rec := httptest.NewRecorder()
-		(&app{}).downloadDeviceBackup(rec, req)
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("status = %d, want 400", rec.Code)
-		}
-	})
 }
 
 func TestBackupOperationIsFixedAndReadOnly(t *testing.T) {

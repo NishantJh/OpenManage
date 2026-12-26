@@ -28,7 +28,7 @@ Read [plan.md](plan.md) before you plan work. It holds the status of every featu
 
 - Typed operations only. No generic shell, no arbitrary remote command, no raw package-manager command.
 - Never log, commit or put in audit details: passwords, session tokens, private keys, the encryption key, RADIUS secrets, CSRF tokens, backup contents, sensitive command output. Use generated test keys and fake credentials in fixtures.
-- Secrets are encrypted at rest. Backups are encrypted in `device_backups`. Any restore re-checks the administrator's password.
+- Secrets are encrypted at rest. Backups are encrypted in `device_backups`. Password re-check is only for factory reset, restore, own-password change and turning off two-step login. Do not add it to other actions; the session, role and typed device name are the guard.
 - SSH enrollment needs an independently verified host-key fingerprint.
 - Migrations are additive and restart-safe. Use the next free number under `cmd/openmanage/migrations/`. Never add a `DROP CONSTRAINT` and `ADD CONSTRAINT` pair for a status list. Explain whether a rollback loses data.
 - Consumers read only the store. Do not fetch from devices in a page handler.

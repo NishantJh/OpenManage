@@ -142,24 +142,14 @@ func (a *app) totpStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"enabled": a.totpEnabled(r.Context(), user.ID), "recovery_left": left})
 }
 
-// startTOTP makes a new pending secret (password re-check). Refused while two-step is already on.
+// startTOTP makes a new pending secret. Refused while two-step is already on.
 func (a *app) startTOTP(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "manage_own_two_step") {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	var in struct {
-		Password string `json:"password"`
-	}
-	if err := decodeJSONBody(w, r, userBodyLimit, &in); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request")
-		return
-	}
 	if a.totpEnabled(r.Context(), user.ID) {
 		writeError(w, http.StatusConflict, "two-step login is already on")
-		return
-	}
-	if !a.verifyUserPassword(w, r, user.ID, in.Password, "password is incorrect") {
 		return
 	}
 	key, err := encryptionKey()

@@ -27,7 +27,7 @@ Every route is under `/api`. Each route is listed once, with its role and its ma
 - `POST /api/auth/totp/setup` (`password`): creates a pending secret and returns `{secret, uri, qr_svg}`.
 - `POST /api/auth/totp/enable` (`code`): turns two-step login on and returns 10 one-time `recovery_codes` once.
 - `POST /api/auth/totp/disable` (`password`, `code`): turns two-step login off.
-- `GET /api/api-tokens`, `POST /api/api-tokens`, `DELETE /api/api-tokens/{id}`: list, create and revoke read-only API tokens. Admin. Create takes `name`, `days` (1 to 365), `password` and `code` when two-step login is on. The token is returned once.
+- `GET /api/api-tokens`, `POST /api/api-tokens`, `DELETE /api/api-tokens/{id}`: list, create and revoke read-only API tokens. Admin. Create takes `name`, `days` (1 to 365) and `code` when two-step login is on. The token is returned once.
 - `GET /api/audit`: the latest 100 audit events. Admin.
 
 ## Users and preferences
@@ -77,11 +77,11 @@ The network state is one short-lived snapshot that pages share. It is read-only 
 
 ## Enrollment and the Add device wizard
 
-- `POST /api/devices/{id}/enroll`: checks the pinned SSH host key and public-key login, then stores the management private key encrypted. Body: `username`, `private_key`, `expected_fingerprint` (`SHA256:...`, verified independently) and `admin_password` (the caller's own password, re-checked). Errors carry a stable `code`: `encryption_key_missing`, `encryption_key_invalid`, `invalid_request`, `device_not_found`, `address_not_private`, `invalid_private_key`, `device_unreachable`, `host_key_mismatch`, `ssh_auth_failed`, `key_not_verified`, `server_error`. Only private IP literals on TCP/22 are accepted. It does not change the device's `authorized_keys`.
+- `POST /api/devices/{id}/enroll`: checks the pinned SSH host key and public-key login, then stores the management private key encrypted. Body: `username`, `private_key`, `expected_fingerprint` (`SHA256:...`, verified independently). Errors carry a stable `code`: `encryption_key_missing`, `encryption_key_invalid`, `invalid_request`, `device_not_found`, `address_not_private`, `invalid_private_key`, `device_unreachable`, `host_key_mismatch`, `ssh_auth_failed`, `key_not_verified`, `server_error`. Only private IP literals on TCP/22 are accepted. It does not change the device's `authorized_keys`.
 - `POST /api/devices/{id}/host-key` (Admin): reads the SSH identity the device shows now, with no login. Returns `{pinned, observed, changed}`. Changes nothing.
-- `POST /api/devices/{id}/host-key/accept` (Admin): body `{fingerprint, admin_password}`. Saves a changed host key after the saved login key is proven against it. `409` `host_key_moved` if the device shows a different key; `login_key_rejected` if the saved key fails. Audited as `device.host_key_accepted`. A health check that meets a changed key returns `409` `host_key_changed`.
+- `POST /api/devices/{id}/host-key/accept` (Admin): body `{fingerprint}`. Saves a changed host key after the saved login key is proven against it. `409` `host_key_moved` if the device shows a different key; `login_key_rejected` if the saved key fails. Audited as `device.host_key_accepted`. A health check that meets a changed key returns `409` `host_key_changed`.
 - `POST /api/device-bootstrap/probe`: reads a device's SSH host-key fingerprint for the wizard.
-- `POST /api/device-bootstrap`: body `name`, `address`, `role`, `username`, `password` (the device's), `admin_password` (the caller's, re-checked) and `expected_fingerprint`, or `device_id` for an inventory device with no key yet. Signs in once with the password, installs a generated key, verifies key login and stores the device. The password is never stored, logged or audited. If verification or save fails, the new key is removed with the same password. This is the only path that installs a key on a device.
+- `POST /api/device-bootstrap`: body `name`, `address`, `role`, `username`, `password` (the device's) and `expected_fingerprint`, or `device_id` for an inventory device with no key yet. Signs in once with the password, installs a generated key, verifies key login and stores the device. The password is never stored, logged or audited. If verification or save fails, the new key is removed with the same password. This is the only path that installs a key on a device.
 - `POST /api/devices/{id}/radius-secret`: creates or rotates an AP's RADIUS shared secret, shown once. `DELETE` on the same path removes it. Admin.
 - `POST /api/first-contact/plan`: prepares a new device. Body `role` (`ap` or `router`), and optionally `subnet`, `address`, `gateway`, `prefix`. For an access point it picks the first free address outside the DHCP pool. Returns the address, one SSH line, the lines to paste in the device's web page, a click path per OpenWrt version and an undo line. It only builds text. With `address_mode` (`follow` by default, or `static`) it stores a setup run with a one-time setup key, with the private half sealed, and returns `address_mode`, `setup_run_id`, `expires_at` and `pc_needs_disconnect`. Admin.
 - `POST /api/first-contact/check`: one TCP connect to port 22 at a private IPv4 address, with no login. Returns `ok` and the steps with a plain reason for any failure. Admin.
@@ -181,20 +181,20 @@ Three guided checks that combine stored data with fixed, read-only device comman
 - `POST /api/devices/{id}/igmp-snooping/undo`: disables IGMP snooping and restores the prior querier settings. Audited as `device.igmp_snooping`. Admin.
 - `POST /api/devices/{id}/access/refresh`: one SSH read of the SSH keys and the root password state, stored (`system / ssh key`, `system / device access`) and returned from the store. Admin.
 - `GET /api/devices/{id}/access`: from the store only (no SSH): the device's SSH keys (type, comment, SHA256 fingerprint, `openmanage` flag for the key OpenManage uses; never the key text) and whether root has a password; `known` is false until the first refresh. Admin.
-- `POST /api/devices/{id}/ssh-keys`: adds one plain public key (no options, safe comment). Needs the admin's password; refuses duplicates; reads back the fingerprint. Audited as `device.ssh_key_add` (fingerprint only). Admin.
+- `POST /api/devices/{id}/ssh-keys`: adds one plain public key (no options, safe comment). Refuses duplicates; reads back the fingerprint. Audited as `device.ssh_key_add` (fingerprint only). Admin.
 - `POST /api/devices/{id}/ssh-keys/remove`: removes one key by fingerprint. No password re-check (it only takes access away). OpenManage's own key is refused, and so is the only key on a device that does not hold OpenManage's key. Audited as `device.ssh_key_remove`. Admin.
-- `POST /api/devices/{id}/device-password`: generates a new root password, sets it through the fixed `passwd` operation and returns it once (`Cache-Control: no-store`). Needs the admin's password and the typed device name. Never stored, logged or audited (`device.password_change` has no value). SSH key login is unaffected. Admin.
+- `POST /api/devices/{id}/device-password`: generates a new root password, sets it through the fixed `passwd` operation and returns it once (`Cache-Control: no-store`). Needs the typed device name. Never stored, logged or audited (`device.password_change` has no value). SSH key login is unaffected. Admin.
 - `GET /api/devices/{id}/https-cert`: stored `uhttpd` certificate metadata (subject, issuer, expiry, source), ACME readiness and the `redirect_https` state. No SSH and no key. Admin.
 - `POST /api/devices/{id}/https-cert/preview`: checks a pasted or uploaded PEM certificate and key (match, expiry, SAN or CN against the device). Returns a summary. The key is not logged or stored. Admin.
-- `POST /api/devices/{id}/https-cert/apply`: requires the admin password and the typed device name. Takes a pinned backup, writes `/etc/uhttpd.crt` and `/etc/uhttpd.key` (mode `0600`) with a 60-second restore timer, reloads `uhttpd` and probes port 443. Audited as `device.https_cert`. Admin.
-- `POST /api/devices/{id}/https-cert/acme`: requires the admin password, the typed name and the `acme` package. Configures ACME with `webroot` or `dns` validation and a 60-second rollback. Audited as `device.https_acme`. Admin.
+- `POST /api/devices/{id}/https-cert/apply`: requires the typed device name. Takes a pinned backup, writes `/etc/uhttpd.crt` and `/etc/uhttpd.key` (mode `0600`) with a 60-second restore timer, reloads `uhttpd` and probes port 443. Audited as `device.https_cert`. Admin.
+- `POST /api/devices/{id}/https-cert/acme`: requires the typed name and the `acme` package. Configures ACME with `webroot` or `dns` validation and a 60-second rollback. Audited as `device.https_acme`. Admin.
 - `POST /api/devices/{id}/https-cert/redirect`: toggles `uhttpd.main.redirect_https` with a 60-second rollback. Enabling is refused if the live TLS probe fails. Admin.
 - `GET /api/devices/{id}/offload`: stored offload facts, SQM and firewall config, and the derived recommendation (`wired`, `wifi`, `reason`, `tradeoffs`, `unsupported_reason`). No SSH. Any signed-in role.
 - `POST /api/devices/{id}/offload`: body `{"wired": bool, "wifi": bool, "mode"?: "auto"|"software"|"hardware", "acknowledge_disconnect"?: bool}`. Refused with `409` on an SQM conflict, unsupported hardware, or AP wired offload. Wi-Fi offload needs `acknowledge_disconnect: true` (`400` otherwise). Applies `flow_offloading` with a 60-second rollback, then verifies. Records the opt-in. Admin.
 - `GET /api/devices/{id}/secrets`: up to 50 secret changes, with digests only. Admin.
 - `POST /api/devices/{id}/secrets`: previews a change to an allow-listed secret option (`wireless` key, SAE password, `r0kh`, `r1kh`; PPPoE and WireGuard keys; DDNS password; `uhttpd` key; SNMP community). RADIUS secrets are refused. New and old values are sealed, and only an HMAC digest is stored. Returns `change` and `acknowledge_disconnect_required`. Admin.
-- `POST /api/devices/{id}/secrets/{change}/apply`: applies a previewed secret change through the baseline snapshot, staged write, 60-second rollback and read-back. Requires `confirm_name`. Requires `acknowledge_disconnect: true` for wireless and network keys, and `admin_password` for TLS, roaming and VPN keys. Both sealed values are wiped at the end. Admin.
-- `POST /api/devices/{id}/wireguard/key` (`section`: wg0 to wg3): makes an X25519 key pair on the server, previews the private half through the sealed secret path (same `change` and apply route as above, with `admin_password`) and returns the `public_key`. The private key is never returned. Admin.
+- `POST /api/devices/{id}/secrets/{change}/apply`: applies a previewed secret change through the baseline snapshot, staged write, 60-second rollback and read-back. Requires `confirm_name`. Requires `acknowledge_disconnect: true` for wireless and network keys. Both sealed values are wiped at the end. Admin.
+- `POST /api/devices/{id}/wireguard/key` (`section`: wg0 to wg3): makes an X25519 key pair on the server, previews the private half through the sealed secret path (same `change` and apply route as above) and returns the `public_key`. The private key is never returned. Admin.
 - `POST /api/devices/{id}/wireguard/install` (`{confirm_name}`): installs `wireguard-tools` from the device's own feed, then re-reads the tunnel status. The device name must be typed. Audited. Admin.
 - `POST /api/devices/{id}/settings-packages/install` (`{page: upnp|ddns, confirm_name}`): installs the one fixed package set a Settings page needs (miniupnpd for the fw4 or iptables firewall, or ddns-scripts) from the device's own feed. The device name must be typed. Audited. Admin.
 - `POST /api/devices/{id}/feed-packages/install` (`{packages, confirm_name}`): installs up to 10 packages by name from the device's own feed. Refused if it would upgrade, replace or remove an installed package. The device name must be typed. Audited. Admin.
@@ -321,9 +321,9 @@ Backups are `sysupgrade -b` archives. They are encrypted and bound to the device
 - `POST /api/devices/{id}/backups`: captures a backup.
 - `GET /api/devices/{id}/backups`: lists backups.
 - `DELETE /api/devices/{id}/backups/{backup}`: deletes one backup.
-- `POST /api/devices/{id}/backups/{backup}/download`: returns the decrypted archive. Requires the admin's password, sent in the body so it never appears in a URL. Admin.
+- `POST /api/devices/{id}/backups/{backup}/download`: returns the decrypted archive. No password re-check; the session and role are enough. The call is audited. Admin.
 - `GET /api/devices/{id}/backups/{backup}/restore-preview`: read-only; returns the archived LAN address and proto, the managed address and `address_differs`, so the restore dialog can warn first. Same roles as restore.
-- `POST /api/devices/{id}/backups/{backup}/restore`: restores an archive to the same device and board. Requires the password and the typed device name. The device reboots in the background. Admin.
+- `POST /api/devices/{id}/backups/{backup}/restore`: restores an archive to the same device and board. Requires the signed-in user's `password` and the typed device name. The device reboots in the background. Admin.
 - `GET /api/devices/{id}/restores`: restore history.
 
 ## Firmware
@@ -336,7 +336,7 @@ Backups are `sysupgrade -b` archives. They are encrypted and bound to the device
 - `POST /api/devices/{id}/firmware-upgrades`: starts preparing an upgrade. It builds the image, checks its hash, takes and pins a backup, stages the image in `/tmp` and runs `sysupgrade -T`. Returns at once. Nothing is flashed yet.
 - `GET /api/devices/{id}/firmware-upgrades`: the newest upgrade jobs for a device. Admin or operator.
 - `POST /api/devices/{id}/firmware-upgrades/{job}/cancel`: stops a job that is preparing or ready.
-- `POST /api/devices/{id}/firmware-upgrades/{job}/flash`: starts the flash of a ready job. Requires `confirm_name` (the device name), `admin_password` and `acknowledge_warnings` when the plan has warnings. Returns at once. The server never sends a second flash for the same job. Admin.
+- `POST /api/devices/{id}/firmware-upgrades/{job}/flash`: starts the flash of a ready job. Requires `confirm_name` (the device name) and `acknowledge_warnings` when the plan has warnings. Returns at once. The server never sends a second flash for the same job. Admin.
 - `POST /api/devices/{id}/firmware-upgrades/{job}/acknowledge`: records that a person reviewed the outcome, which releases the pinned backup. Admin or operator.
 - `GET /api/devices/{id}/firmware-stock-diff`: compares the newest inventory with the official image for the release. Needs the build server enabled. Admin or operator.
 - `POST /api/package-sources/{id}/check-update`: checks whether a confirmed GitHub-release package source has a newer release. Returns `up_to_date` or `newer` with a link. Registers nothing. Admin.
@@ -373,7 +373,7 @@ Package files are registered as sources. An administrator reviews and confirms e
 - `POST /api/devices/{id}/wifi-package-upgrades/{upgrade_id}/cancel`: stops an upgrade that has not started its swap.
 - `GET /api/devices/{id}/package-reinstalls`: packages the device lacks that have a confirmed fitting source. Admin or operator.
 - `GET /api/devices/{id}/package-reinstall-batches`, `POST /api/devices/{id}/package-reinstall-batches`: the last five batches, or starts one for the listed `source_ids`. The request sends `confirm_name` and `acknowledge_scripts`. The server recomputes the list and returns `409` if it differs. Admin.
-- `GET /api/maintenance-ops`, `GET /api/devices/{id}/maintenance-ops`, `POST /api/devices/{id}/maintenance`: lists and runs named maintenance operations. A device lists only operations its running services support. Otherwise `409`. `reboot` needs `admin_password`.
+- `GET /api/maintenance-ops`, `GET /api/devices/{id}/maintenance-ops`, `POST /api/devices/{id}/maintenance`: lists and runs named maintenance operations. A device lists only operations its running services support. Otherwise `409`. Only `factory_reset` needs `admin_password` (the caller's own password).
 
 ## Network and VLANs
 

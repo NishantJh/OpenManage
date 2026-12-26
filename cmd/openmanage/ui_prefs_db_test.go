@@ -60,7 +60,7 @@ func TestCreateUserStartsWithSimpleMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := httptest.NewRequest(http.MethodPost, "/api/users", strings.NewReader(
-		`{"username":"newbie","role":"readonly","password":"long-enough-pass","admin_password":"admin-password"}`))
+		`{"username":"newbie","role":"readonly","password":"long-enough-pass"}`))
 	req = req.WithContext(context.WithValue(req.Context(), userContextKey, authUser{ID: adminID, Role: "admin"}))
 	rec := httptest.NewRecorder()
 	a.createUser(rec, req)

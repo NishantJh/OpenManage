@@ -33,7 +33,6 @@ export default function DeviceAccessCard({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [newKey, setNewKey] = useState("");
-  const [pw, setPw] = useState("");
   const [confirmName, setConfirmName] = useState("");
   const [shown, setShown] = useState<DevicePasswordResult | null>(null);
   const [saved, setSaved] = useState(false);
@@ -66,15 +65,10 @@ export default function DeviceAccessCard({
     setShown(null);
     setSaved(false);
     setNotice("");
-    setPw("");
     void load();
   }, [load]);
 
-  async function run(fn: () => Promise<void>, needsPassword = true) {
-    if (needsPassword && !pw) {
-      setError(`Type ${W.yourPassword.toLowerCase()} first.`);
-      return;
-    }
+  async function run(fn: () => Promise<void>) {
     setBusy(true);
     setError("");
     setNotice("");
@@ -83,7 +77,6 @@ export default function DeviceAccessCard({
     } catch (e) {
       setError(e instanceof Error ? e.message : "That did not work");
     } finally {
-      setPw("");
       setBusy(false);
     }
   }
@@ -93,7 +86,7 @@ export default function DeviceAccessCard({
       const next = await apiJSON<DeviceAccess>(
         `/api/devices/${deviceId}/ssh-keys`,
         "POST",
-        { public_key: newKey.trim(), password: pw },
+        { public_key: newKey.trim() },
         "Could not add the key",
       );
       setAccess(next);
@@ -120,7 +113,7 @@ export default function DeviceAccessCard({
       );
       setAccess(next);
       setNotice("Key removed.");
-    }, false);
+    });
   };
 
   const changePassword = () =>
@@ -128,7 +121,7 @@ export default function DeviceAccessCard({
       const res = await apiJSON<DevicePasswordResult>(
         `/api/devices/${deviceId}/device-password`,
         "POST",
-        { password: pw, confirm_name: confirmName },
+        { confirm_name: confirmName },
         "Could not change the device password",
       );
       setShown(res);
@@ -163,17 +156,6 @@ export default function DeviceAccessCard({
         <Callout tone="ok" icon={<CheckCircle2 size={16} />}>
           {notice}
         </Callout>
-      )}
-
-      {(newKey.trim() !== "" || confirmName !== "") && (
-        <TextInput
-          type="password"
-          label={W.yourPassword}
-          value={pw}
-          onChange={setPw}
-          autoComplete="current-password"
-          help="Asked only when you add a key or make a new password."
-        />
       )}
 
       <h4>{W.passwordTitle}</h4>

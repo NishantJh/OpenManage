@@ -1,4 +1,3 @@
-import { askAdminPassword } from "./AdminPasswordPrompt";
 import { startPoll } from "../useApi";
 import {
   Button,
@@ -270,19 +269,13 @@ export default function UpgradeJob({
                         variant="danger"
                         disabled={busy || !nameOk || !allSeen}
                         onClick={() =>
-                          askAdminPassword("Updating " + deviceName + " restarts it.").then(
-                            (pw) => {
-                              if (pw)
-                                return call(
-                                  "/" + job.id + "/flash",
-                                  {
-                                    confirm_name: typed,
-                                    acknowledge_warnings: jobWarnings.length > 0 && allSeen,
-                                    admin_password: pw,
-                                  },
-                                  "Could not start the update",
-                                );
+                          call(
+                            "/" + job.id + "/flash",
+                            {
+                              confirm_name: typed,
+                              acknowledge_warnings: jobWarnings.length > 0 && allSeen,
                             },
+                            "Could not start the update",
                           )
                         }
                       >

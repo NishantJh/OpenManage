@@ -120,7 +120,6 @@ type packageInstallRequest struct {
 	SourceID           int64  `json:"source_id"`
 	ConfirmName        string `json:"confirm_name"`
 	AcknowledgeScripts bool   `json:"acknowledge_scripts"`
-	AdminPassword      string `json:"admin_password"`
 }
 
 // installPackageSource claims the device and starts the install. It returns at once.
@@ -158,9 +157,6 @@ func (a *app) installPackageSource(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.ConfirmName != deviceName {
 		writeError(w, http.StatusBadRequest, "type the device name exactly to confirm the install")
-		return
-	}
-	if !a.verifyUserPassword(w, r, user.ID, in.AdminPassword, "your password is incorrect") {
 		return
 	}
 	if !in.AcknowledgeScripts {

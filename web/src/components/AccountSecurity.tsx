@@ -52,10 +52,7 @@ export function TwoStepModal({
   const start = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      setSetup(
-        await apiJSON<Setup>("/api/auth/totp/setup", "POST", { password }, "Could not start"),
-      );
-      setPassword("");
+      setSetup(await apiJSON<Setup>("/api/auth/totp/setup", "POST", undefined, "Could not start"));
     });
   };
   const enable = (e: FormEvent) => {
@@ -150,15 +147,6 @@ export function TwoStepModal({
     body = (
       <form className="acct-sec" onSubmit={start}>
         <p>Optional. Adds a code from your phone when you sign in. Off by default.</p>
-        <Field label="Password">
-          <TextInput
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={setPassword}
-          />
-        </Field>
         <Button type="submit" variant="primary" disabled={busy}>
           Set up
         </Button>
@@ -194,7 +182,6 @@ export function ApiTokensModal({ onClose }: { onClose: () => void }) {
   const [tokens, setTokens] = useState<Token[]>([]),
     [name, setName] = useState(""),
     [days, setDays] = useState("90"),
-    [password, setPassword] = useState(""),
     [code, setCode] = useState(""),
     [fresh, setFresh] = useState<string | null>(null),
     [saved, setSaved] = useState(false),
@@ -215,13 +202,12 @@ export function ApiTokensModal({ onClose }: { onClose: () => void }) {
       const r = await apiJSON<{ token: string }>(
         "/api/api-tokens",
         "POST",
-        { name, days: Number(days), password, code },
+        { name, days: Number(days), code },
         "Could not create the token",
       );
       setFresh(r.token);
       setSaved(false);
       setName("");
-      setPassword("");
       setCode("");
       await load();
     } catch (e) {
@@ -304,15 +290,6 @@ export function ApiTokensModal({ onClose }: { onClose: () => void }) {
         </Field>
         <Field label="Expires in days (1 to 365)">
           <TextInput required type="number" min={1} max={365} value={days} onChange={setDays} />
-        </Field>
-        <Field label="Your password">
-          <TextInput
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={setPassword}
-          />
         </Field>
         <Field label="Two-step code (only if you turned it on)">
           <TextInput value={code} onChange={setCode} autoComplete="one-time-code" />

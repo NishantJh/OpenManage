@@ -334,8 +334,7 @@ func scriptList(info packageInfo) []string {
 }
 
 type confirmPackageRequest struct {
-	SHA256        string `json:"sha256"`
-	AdminPassword string `json:"admin_password"`
+	SHA256 string `json:"sha256"`
 }
 
 // confirmPackageSource makes a reviewed pending source usable. The administrator repeats
@@ -383,9 +382,6 @@ func (a *app) confirmPackageSource(w http.ResponseWriter, r *http.Request) {
 		return
 	case !strings.EqualFold(strings.TrimSpace(in.SHA256), src.SHA256):
 		writeError(w, http.StatusBadRequest, "the SHA-256 does not match the file under review")
-		return
-	}
-	if !a.verifyUserPassword(w, r, user.ID, in.AdminPassword, "your password is incorrect") {
 		return
 	}
 	var existing int64

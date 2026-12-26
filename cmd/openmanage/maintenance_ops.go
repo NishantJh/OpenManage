@@ -216,7 +216,7 @@ func (a *app) runMaintenanceOp(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusForbidden, "insufficient role for this action")
 			return
 		}
-		if !a.verifyUserPassword(w, r, user.ID, in.AdminPassword, "your password is incorrect") {
+		if m.Erases && !a.verifyUserPassword(w, r, user.ID, in.AdminPassword, "your password is incorrect") {
 			return
 		}
 	}

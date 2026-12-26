@@ -113,8 +113,8 @@ A WireGuard interface section (`network`, `proto=wireguard`) carries `private_ke
 
 Each rule is part of its slice's "done when".
 
-- P1 (L20): password re-check on every save (TOTP when on), typed device name, attention card per change.
-- P2 and P9 (L11): password re-check on key add or device password change. Device password shown once.
+- P1 (L20): typed device name, attention card per change.
+- P2 and P9 (L11): typed device name on device password change. Device password shown once.
 - P3 (L9): changes that open SSH or the web page to the internet are refused or typed-name gated.
 - P4 (L22): logs Admin-only by default; a setting opens them to Operator. Scrubbed.
 - P5 (L23): Operator may run diagnostics. Rate limited, target audited, arguments checked.
