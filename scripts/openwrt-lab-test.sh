@@ -132,7 +132,7 @@ api() { # method path [json-body] -> sets $status, response in $body
   status="$(curl "${args[@]}" "$base_url$2")"
 }
 enroll_body() { # key-file fingerprint
-  python3 -c 'import json,sys; print(json.dumps({"username":"root","private_key":open(sys.argv[1]).read(),"expected_fingerprint":sys.argv[2],"admin_password":sys.argv[3]}))' "$1" "$2" lab-admin-password-123
+  python3 -c 'import json,sys; print(json.dumps({"username":"root","private_key":open(sys.argv[1]).read(),"expected_fingerprint":sys.argv[2]}))' "$1" "$2"
 }
 expect_code() { # http-status error-code label
   [[ "$status" == "$1" ]] || { cat "$body" >&2; fail "$3: HTTP $status (expected $1)"; }
@@ -1204,15 +1204,10 @@ api_as "$bk_op_jar" "$bk_op_csrf" POST "/api/devices/$device_id/backups/$first_b
 api_as "$bk_op_jar" "$bk_op_csrf" DELETE "/api/devices/$device_id/backups/$first_backup"; [[ "$status" == 403 ]] || fail "operator deleted a backup (HTTP $status)"
 echo "PASS: backup roles: operators create, only administrators download or delete, read-only users list metadata"
 
-# Download needs the administrator's password and is audited without content.
-api POST "/api/devices/$device_id/backups/$first_backup/download" '{}'
-[[ "$status" == 400 ]] || fail "download without a password returned HTTP $status"
-api POST "/api/devices/$device_id/backups/$first_backup/download" '{"password":"not-the-password"}'
-[[ "$status" == 403 ]] || fail "download with a wrong password returned HTTP $status"
-[[ "$(psql_om "SELECT count(*) FROM audit_events WHERE action='device.backup_download'")" == 0 ]] || fail "a refused download was audited as a download"
+# Download needs no password re-check and is audited without content.
 download="$work/backup-download.tar.gz"; headers="$work/backup-headers"
 status="$(curl --silent -D "$headers" -o "$download" -w '%{http_code}' -X POST -b "$cookie_jar" -H "X-CSRF-Token: $csrf" \
-  -H 'Content-Type: application/json' --data '{"password":"lab-admin-password-123"}' "$base_url/api/devices/$device_id/backups/$first_backup/download")"
+  -H 'Content-Type: application/json' --data '{}' "$base_url/api/devices/$device_id/backups/$first_backup/download")"
 [[ "$status" == 200 ]] || fail "download returned HTTP $status"
 tr -d '\r' < "$headers" | grep -qi '^cache-control: no-store$' || fail "download is cacheable"
 tr -d '\r' < "$headers" | grep -qi '^content-disposition: attachment' || fail "download is not an attachment"
@@ -1259,7 +1254,7 @@ echo "PASS: backup retention is set per source by the administrator within bound
 api GET "/api/devices/$device_id/backups"
 newest="$(json 'print(d[0]["id"])' < "$body")"; older="$(json 'print(d[1]["id"])' < "$body")"
 psql_om "UPDATE device_backups SET ciphertext=(SELECT ciphertext FROM device_backups WHERE id='$older') WHERE id='$newest'" >/dev/null
-api POST "/api/devices/$device_id/backups/$newest/download" '{"password":"lab-admin-password-123"}'
+api POST "/api/devices/$device_id/backups/$newest/download" '{}'
 [[ "$status" == 500 ]] || fail "a swapped ciphertext was served (HTTP $status)"
 api DELETE "/api/devices/$device_id/backups/$newest"; [[ "$status" == 200 ]] || fail "deleting a backup returned HTTP $status"
 [[ "$(psql_om "SELECT count(*) FROM audit_events WHERE action='device.backup_delete' AND details->>'backup_id'='$newest'")" == 1 ]] || fail "delete was not audited"
