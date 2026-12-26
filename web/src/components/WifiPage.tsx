@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { Device, RoamingReport, Role } from "../types";
+import type { Device, RadiusStatus, RoamingReport, Role } from "../types";
 import { apiJSON } from "../api";
 import { navigate } from "../nav";
 import WifiRoaming from "./WifiRoaming";
@@ -81,6 +81,13 @@ export default function WifiPage({
   const [report, setReport] = useState<RoamingReport | null>(null),
     [reportError, setReportError] = useState(""),
     [reportLoading, setReportLoading] = useState(true);
+  const [radiusOff, setRadiusOff] = useState(false);
+  useEffect(() => {
+    if (!isAdmin) return;
+    apiJSON<RadiusStatus>("/api/radius", "GET")
+      .then((r) => setRadiusOff(r.enabled === false))
+      .catch(() => {});
+  }, [isAdmin, tab]);
   async function loadReport(live = false) {
     setReportLoading(true);
     setReportError("");
@@ -139,13 +146,10 @@ export default function WifiPage({
       <div className="wifi-page">
         <Tabs
           items={tabs
-            .filter(
-              (t) =>
-                (isAdmin || t.key !== "users") &&
-                (!simple || (t.key !== "channels" && t.key !== "users")),
-            )
+            .filter((t) => isAdmin || t.key !== "users")
             .map((t) => ({
               ...t,
+              off: t.key === "users" && radiusOff,
               href: "/wifi?tab=" + t.key,
             }))}
           value={tab}
@@ -224,22 +228,20 @@ export default function WifiPage({
                       >
                         Time zone and NTP
                       </a>
-                      {!simple && (
-                        <>
-                          {" "}
-                          ·{" "}
-                          <a
-                            href="/preferences?tab=integrations"
-                            onClick={(e) => {
-                              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                              e.preventDefault();
-                              navigate("/preferences?tab=integrations");
-                            }}
-                          >
-                            Home Assistant
-                          </a>
-                        </>
-                      )}
+                      <>
+                        {" "}
+                        ·{" "}
+                        <a
+                          href="/preferences?tab=integrations"
+                          onClick={(e) => {
+                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                            e.preventDefault();
+                            navigate("/preferences?tab=integrations");
+                          }}
+                        >
+                          Home Assistant
+                        </a>
+                      </>
                     </p>
                   </div>
                 )}

@@ -36,7 +36,7 @@ type CatalogOption struct {
 	Words       map[string]string `json:"words,omitempty"`
 	Ref         string            `json:"ref,omitempty"` // e.g. "firewall/zone", "network/interface"
 	Depends     []DependsCond     `json:"depends,omitempty"`
-	Level       string            `json:"level,omitempty"`   // "simple" | "advanced" | "expert"
+	Level       string            `json:"level,omitempty"`   // "simple" | "advanced", set by Sections
 	Restart     string            `json:"restart,omitempty"` // "none" | "service" | "wifi" | "interface"
 	Min         *int              `json:"min,omitempty"`
 	Max         *int              `json:"max,omitempty"`
@@ -85,7 +85,6 @@ var sectionList = []CatalogSection{
 		CanDelete: true,
 		Ordered:   true,
 		TitleFrom: "name",
-		Level:     "advanced",
 		Options: []CatalogOption{
 			{
 				Name:        "name",
@@ -94,7 +93,6 @@ var sectionList = []CatalogSection{
 				Kind:        KindString,
 				Required:    true,
 				Placeholder: "Allow SSH from LAN",
-				Level:       "advanced",
 				Restart:     "service",
 			},
 			{
@@ -105,7 +103,6 @@ var sectionList = []CatalogSection{
 				Default: "1",
 				Options: []string{"1", "0"},
 				Words:   map[string]string{"1": "On", "0": "Off"},
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -115,7 +112,6 @@ var sectionList = []CatalogSection{
 				Kind:    KindEnum,
 				Ref:     "firewall/zone",
 				Default: "wan",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -125,7 +121,6 @@ var sectionList = []CatalogSection{
 				Kind:    KindEnum,
 				Ref:     "firewall/zone",
 				Default: "",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -142,7 +137,6 @@ var sectionList = []CatalogSection{
 					"icmp":    "Ping (ICMP)",
 					"all":     "Any protocol",
 				},
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -152,7 +146,6 @@ var sectionList = []CatalogSection{
 				Kind:        "portRange",
 				Placeholder: "443",
 				Depends:     []DependsCond{{Option: "proto", In: []string{"tcp", "udp", "tcp udp"}}},
-				Level:       "advanced",
 				Restart:     "service",
 			},
 			{
@@ -167,7 +160,6 @@ var sectionList = []CatalogSection{
 					"REJECT": "Refuse cleanly",
 					"DROP":   "Drop silently",
 				},
-				Level:   "advanced",
 				Restart: "service",
 			},
 		},
@@ -179,7 +171,6 @@ var sectionList = []CatalogSection{
 		Label:     "Static address reservations",
 		Singular:  "reservation",
 		Help:      "Fixed IP reservations are managed in Addresses so free-IP checks and conflicts stay consistent.",
-		Level:     "advanced",
 		OwnerLink: &OwnerLink{Label: "Manage in Addresses", Path: "/addresses?tab=reservations", Help: "Add, edit or remove fixed IP reservations in Addresses."},
 	},
 	{
@@ -192,10 +183,9 @@ var sectionList = []CatalogSection{
 		CanAdd:    true,
 		CanDelete: true,
 		TitleFrom: "name",
-		Level:     "advanced",
 		Options: []CatalogOption{
-			{Name: "name", Label: "Name", Help: "Host name, for example printer.lan.", Kind: KindString, Required: true, Placeholder: "printer.lan", Level: "advanced", Restart: "service"},
-			{Name: "ip", Label: "Address", Help: "IPv4 address this name points to.", Kind: KindIPv4, Required: true, Placeholder: "192.168.1.20", Level: "advanced", Restart: "service"},
+			{Name: "name", Label: "Name", Help: "Host name, for example printer.lan.", Kind: KindString, Required: true, Placeholder: "printer.lan", Restart: "service"},
+			{Name: "ip", Label: "Address", Help: "IPv4 address this name points to.", Kind: KindIPv4, Required: true, Placeholder: "192.168.1.20", Restart: "service"},
 		},
 	},
 	{
@@ -208,10 +198,9 @@ var sectionList = []CatalogSection{
 		CanAdd:    true,
 		CanDelete: true,
 		TitleFrom: "cname",
-		Level:     "advanced",
 		Options: []CatalogOption{
-			{Name: "cname", Label: "Alias", Help: "The extra name.", Kind: KindString, Required: true, Placeholder: "nas.lan", Level: "advanced", Restart: "service"},
-			{Name: "target", Label: "Points to", Help: "The existing name it should lead to.", Kind: KindString, Required: true, Placeholder: "server.lan", Level: "advanced", Restart: "service"},
+			{Name: "cname", Label: "Alias", Help: "The extra name.", Kind: KindString, Required: true, Placeholder: "nas.lan", Restart: "service"},
+			{Name: "target", Label: "Points to", Help: "The existing name it should lead to.", Kind: KindString, Required: true, Placeholder: "server.lan", Restart: "service"},
 		},
 	},
 	{
@@ -224,14 +213,13 @@ var sectionList = []CatalogSection{
 		CanAdd:    true,
 		CanDelete: true,
 		TitleFrom: "target",
-		Level:     "advanced",
 		Options: []CatalogOption{
-			{Name: "target", Label: "Folder", Help: "Where the drive appears, for example /mnt/usb.", Kind: KindString, Required: true, Placeholder: "/mnt/usb", Level: "advanced", Restart: "service", Check: ValidMountTarget},
-			{Name: "uuid", Label: "Drive ID (UUID)", Help: "Preferred: the UUID of the partition, as shown by block info.", Kind: KindString, Placeholder: "1234-ABCD", Level: "advanced", Restart: "service"},
-			{Name: "device", Label: "Device", Help: "Used only when there is no UUID, for example /dev/sda1.", Kind: KindString, Placeholder: "/dev/sda1", Level: "advanced", Restart: "service", Check: validMountDevice},
-			{Name: "fstype", Label: "File system", Help: "Leave empty to detect it.", Kind: KindEnum, Options: []string{"ext4", "vfat", "ntfs", "exfat", "btrfs", "f2fs"}, Level: "advanced", Restart: "service"},
-			{Name: "options", Label: "Options", Help: "Mount options, for example rw,noatime.", Kind: KindString, Level: "advanced", Restart: "service", Check: validMountOptions},
-			{Name: "enabled", Label: "Mount at boot", Help: "Turn off to keep the entry without using it.", Kind: KindBool, Default: "1", Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Level: "advanced", Restart: "service"},
+			{Name: "target", Label: "Folder", Help: "Where the drive appears, for example /mnt/usb.", Kind: KindString, Required: true, Placeholder: "/mnt/usb", Restart: "service", Check: ValidMountTarget},
+			{Name: "uuid", Label: "Drive ID (UUID)", Help: "Preferred: the UUID of the partition, as shown by block info.", Kind: KindString, Placeholder: "1234-ABCD", Restart: "service"},
+			{Name: "device", Label: "Device", Help: "Used only when there is no UUID, for example /dev/sda1.", Kind: KindString, Placeholder: "/dev/sda1", Restart: "service", Check: validMountDevice},
+			{Name: "fstype", Label: "File system", Help: "Leave empty to detect it.", Kind: KindEnum, Options: []string{"ext4", "vfat", "ntfs", "exfat", "btrfs", "f2fs"}, Restart: "service"},
+			{Name: "options", Label: "Options", Help: "Mount options, for example rw,noatime.", Kind: KindString, Restart: "service", Check: validMountOptions},
+			{Name: "enabled", Label: "Mount at boot", Help: "Turn off to keep the entry without using it.", Kind: KindBool, Default: "1", Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Restart: "service"},
 		},
 	},
 	{
@@ -246,21 +234,20 @@ var sectionList = []CatalogSection{
 		TitleFrom: "domain",
 		NameLabel: "Entry name",
 		NameHelp:  "A short lower-case name: letters, digits and underscore, for example myddns.",
-		Level:     "advanced",
 		Options: []CatalogOption{
-			{Name: "enabled", Label: "Update this entry", Help: "Turn off to keep the entry without updating.", Kind: KindBool, Default: "0", Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Level: "advanced", Restart: "service"},
-			{Name: "service_name", Label: "Provider", Help: "The provider name from the ddns-scripts list, for example duckdns.org or cloudflare.com-v4.", Kind: KindString, Required: true, Placeholder: "duckdns.org", Level: "advanced", Restart: "service", Check: validDDNSProvider},
-			{Name: "domain", Label: "Domain to update", Help: "The name that should follow this network's address.", Kind: KindString, Required: true, Placeholder: "home.example.net", Level: "advanced", Restart: "service", Check: validDDNSHost},
-			{Name: "lookup_host", Label: "Name to check", Help: "The name used to see whether the address already matches. Usually the same as the domain.", Kind: KindString, Placeholder: "home.example.net", Level: "advanced", Restart: "service", Check: validDDNSHost},
-			{Name: "username", Label: "Account name", Help: "The user name or token name at the provider. The password goes in Device secrets.", Kind: KindString, Level: "advanced", Restart: "service", Check: validDDNSUsername},
-			{Name: "use_ipv6", Label: "Address type", Help: "Which kind of internet address to publish.", Kind: KindEnum, Default: "0", Options: []string{"0", "1"}, Words: map[string]string{"0": "IPv4", "1": "IPv6"}, Level: "advanced", Restart: "service"},
-			{Name: "ip_source", Label: "Where the address comes from", Help: "Network: a network on this device (use for a normal internet line). Web: ask an outside site what address you appear to have (use behind another router). Interface: a named port.", Kind: KindEnum, Default: "network", Options: []string{"network", "web", "interface"}, Words: map[string]string{"network": "A network on this device", "web": "Ask a web site", "interface": "A named port"}, Level: "advanced", Restart: "service"},
-			{Name: "ip_network", Label: "Network", Help: "The network that holds the internet address, usually wan.", Kind: KindEnum, Ref: "network/interface", Default: "wan", Depends: []DependsCond{{Option: "ip_source", In: []string{"network"}}}, Level: "advanced", Restart: "service"},
-			{Name: "ip_interface", Label: "Port", Help: "The port name, for example eth1 or pppoe-wan.", Kind: KindString, Placeholder: "eth1", Depends: []DependsCond{{Option: "ip_source", In: []string{"interface"}}}, Level: "advanced", Restart: "service", Check: validDDNSInterface},
-			{Name: "check_interval", Label: "Check every", Help: "How often to look for an address change.", Kind: KindInt, Default: "10", Min: intPtr(1), Max: intPtr(1440), Level: "advanced", Restart: "service"},
-			{Name: "check_unit", Label: "Check unit", Help: "Unit for the check interval.", Kind: KindEnum, Default: "minutes", Options: []string{"minutes", "hours"}, Words: map[string]string{"minutes": "Minutes", "hours": "Hours"}, Level: "advanced", Restart: "service"},
-			{Name: "force_interval", Label: "Force an update every", Help: "Update even when nothing changed, so the provider does not expire the name. 72 hours is usual.", Kind: KindInt, Default: "72", Min: intPtr(1), Max: intPtr(8760), Level: "advanced", Restart: "service"},
-			{Name: "force_unit", Label: "Force unit", Help: "Unit for the forced update.", Kind: KindEnum, Default: "hours", Options: []string{"hours", "days"}, Words: map[string]string{"hours": "Hours", "days": "Days"}, Level: "advanced", Restart: "service"},
+			{Name: "enabled", Label: "Update this entry", Help: "Turn off to keep the entry without updating.", Kind: KindBool, Default: "0", Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Restart: "service"},
+			{Name: "service_name", Label: "Provider", Help: "The provider name from the ddns-scripts list, for example duckdns.org or cloudflare.com-v4.", Kind: KindString, Required: true, Placeholder: "duckdns.org", Restart: "service", Check: validDDNSProvider},
+			{Name: "domain", Label: "Domain to update", Help: "The name that should follow this network's address.", Kind: KindString, Required: true, Placeholder: "home.example.net", Restart: "service", Check: validDDNSHost},
+			{Name: "lookup_host", Label: "Name to check", Help: "The name used to see whether the address already matches. Usually the same as the domain.", Kind: KindString, Placeholder: "home.example.net", Restart: "service", Check: validDDNSHost},
+			{Name: "username", Label: "Account name", Help: "The user name or token name at the provider. The password goes in Device secrets.", Kind: KindString, Restart: "service", Check: validDDNSUsername},
+			{Name: "use_ipv6", Label: "Address type", Help: "Which kind of internet address to publish.", Kind: KindEnum, Default: "0", Options: []string{"0", "1"}, Words: map[string]string{"0": "IPv4", "1": "IPv6"}, Restart: "service"},
+			{Name: "ip_source", Label: "Where the address comes from", Help: "Network: a network on this device (use for a normal internet line). Web: ask an outside site what address you appear to have (use behind another router). Interface: a named port.", Kind: KindEnum, Default: "network", Options: []string{"network", "web", "interface"}, Words: map[string]string{"network": "A network on this device", "web": "Ask a web site", "interface": "A named port"}, Restart: "service"},
+			{Name: "ip_network", Label: "Network", Help: "The network that holds the internet address, usually wan.", Kind: KindEnum, Ref: "network/interface", Default: "wan", Depends: []DependsCond{{Option: "ip_source", In: []string{"network"}}}, Restart: "service"},
+			{Name: "ip_interface", Label: "Port", Help: "The port name, for example eth1 or pppoe-wan.", Kind: KindString, Placeholder: "eth1", Depends: []DependsCond{{Option: "ip_source", In: []string{"interface"}}}, Restart: "service", Check: validDDNSInterface},
+			{Name: "check_interval", Label: "Check every", Help: "How often to look for an address change.", Kind: KindInt, Default: "10", Min: intPtr(1), Max: intPtr(1440), Restart: "service"},
+			{Name: "check_unit", Label: "Check unit", Help: "Unit for the check interval.", Kind: KindEnum, Default: "minutes", Options: []string{"minutes", "hours"}, Words: map[string]string{"minutes": "Minutes", "hours": "Hours"}, Restart: "service"},
+			{Name: "force_interval", Label: "Force an update every", Help: "Update even when nothing changed, so the provider does not expire the name. 72 hours is usual.", Kind: KindInt, Default: "72", Min: intPtr(1), Max: intPtr(8760), Restart: "service"},
+			{Name: "force_unit", Label: "Force unit", Help: "Unit for the forced update.", Kind: KindEnum, Default: "hours", Options: []string{"hours", "days"}, Words: map[string]string{"hours": "Hours", "days": "Days"}, Restart: "service"},
 		},
 	},
 	{
@@ -273,11 +260,10 @@ var sectionList = []CatalogSection{
 		CanAdd:    false,
 		CanDelete: false,
 		TitleFrom: "name",
-		Level:     "advanced",
 		Options: []CatalogOption{
-			{Name: "name", Label: "Name", Help: "Plain name of this light.", Kind: KindString, Level: "advanced", Restart: "none"},
-			{Name: "trigger", Label: "Shows", Help: "When the light is on.", Kind: KindEnum, Options: []string{"none", "default-on", "heartbeat", "netdev", "timer", "usbport", "phy0tpt", "phy1tpt"}, Words: map[string]string{"none": "Off", "default-on": "Always on", "heartbeat": "Heartbeat blink", "netdev": "Network activity", "timer": "Slow blink", "usbport": "USB drive plugged in", "phy0tpt": "Wi-Fi 1 traffic", "phy1tpt": "Wi-Fi 2 traffic"}, Level: "advanced", Restart: "none"},
-			{Name: "default", Label: "On at start", Help: "Whether the light is on before the device finishes starting.", Kind: KindBool, Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Level: "advanced", Restart: "none"},
+			{Name: "name", Label: "Name", Help: "Plain name of this light.", Kind: KindString, Restart: "none"},
+			{Name: "trigger", Label: "Shows", Help: "When the light is on.", Kind: KindEnum, Options: []string{"none", "default-on", "heartbeat", "netdev", "timer", "usbport", "phy0tpt", "phy1tpt"}, Words: map[string]string{"none": "Off", "default-on": "Always on", "heartbeat": "Heartbeat blink", "netdev": "Network activity", "timer": "Slow blink", "usbport": "USB drive plugged in", "phy0tpt": "Wi-Fi 1 traffic", "phy1tpt": "Wi-Fi 2 traffic"}, Restart: "none"},
+			{Name: "default", Label: "On at start", Help: "Whether the light is on before the device finishes starting.", Kind: KindBool, Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Restart: "none"},
 		},
 	},
 	{
@@ -287,7 +273,6 @@ var sectionList = []CatalogSection{
 		Label:     "Wi-Fi networks",
 		Singular:  "network",
 		Help:      "Network names and passwords are managed on the Wi-Fi page so every AP stays in sync.",
-		Level:     "advanced",
 		OwnerLink: &OwnerLink{Label: "Manage in Wi-Fi", Path: "/wifi", Help: "Edit Wi-Fi networks, schedules and passwords on the Wi-Fi page."},
 	},
 	{
@@ -297,7 +282,6 @@ var sectionList = []CatalogSection{
 		Label:     "Bridge VLANs",
 		Singular:  "VLAN",
 		Help:      "Switch ports and VLANs are planned, tested and rolled back together in Local network > VLAN.",
-		Level:     "advanced",
 		OwnerLink: &OwnerLink{Label: "Open VLAN", Path: "/network/plan", Help: "Configure VLANs and port mappings in Local network > VLAN."},
 	},
 	{
@@ -310,7 +294,6 @@ var sectionList = []CatalogSection{
 		CanAdd:    true,
 		CanDelete: true,
 		TitleFrom: "name",
-		Level:     "advanced",
 		Options: []CatalogOption{
 			{
 				Name:        "name",
@@ -319,7 +302,6 @@ var sectionList = []CatalogSection{
 				Kind:        KindString,
 				Required:    true,
 				Placeholder: "guest",
-				Level:       "advanced",
 				Restart:     "service",
 				Check: func(v string) string {
 					if !ZoneNamePattern.MatchString(v) {
@@ -334,7 +316,6 @@ var sectionList = []CatalogSection{
 				Help:        "Network names separated by spaces, for example lan guest. A network can be in one zone only.",
 				Kind:        KindString,
 				Placeholder: "lan",
-				Level:       "advanced",
 				Restart:     "service",
 			},
 			{
@@ -345,7 +326,6 @@ var sectionList = []CatalogSection{
 				Options: []string{"ACCEPT", "REJECT", "DROP"},
 				Words:   map[string]string{"ACCEPT": "Allow", "REJECT": "Refuse (tell the sender)", "DROP": "Drop quietly"},
 				Default: "REJECT",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -356,7 +336,6 @@ var sectionList = []CatalogSection{
 				Options: []string{"ACCEPT", "REJECT", "DROP"},
 				Words:   map[string]string{"ACCEPT": "Allow", "REJECT": "Refuse (tell the sender)", "DROP": "Drop quietly"},
 				Default: "ACCEPT",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -367,7 +346,6 @@ var sectionList = []CatalogSection{
 				Options: []string{"ACCEPT", "REJECT", "DROP"},
 				Words:   map[string]string{"ACCEPT": "Allow", "REJECT": "Refuse (tell the sender)", "DROP": "Drop quietly"},
 				Default: "REJECT",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -378,7 +356,6 @@ var sectionList = []CatalogSection{
 				Default: "0",
 				Options: []string{"0", "1"},
 				Words:   map[string]string{"0": "No", "1": "Yes"},
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -389,7 +366,6 @@ var sectionList = []CatalogSection{
 				Default: "0",
 				Options: []string{"0", "1"},
 				Words:   map[string]string{"0": "No", "1": "Yes"},
-				Level:   "expert",
 				Restart: "service",
 			},
 		},
@@ -405,7 +381,6 @@ var sectionList = []CatalogSection{
 		CanDelete: true,
 		NameLabel: "Network name",
 		NameHelp:  "A short lower-case name: letters, digits and underscore, at most 15, starting with a letter. For example guest or lan2.",
-		Level:     "advanced",
 		Options: []CatalogOption{
 			{
 				Name:     "proto",
@@ -416,7 +391,6 @@ var sectionList = []CatalogSection{
 				Options:  []string{"static", "dhcp", "dhcpv6", "pppoe", "wireguard", "none"},
 				Words:    map[string]string{"static": "Fixed address", "dhcp": "From a DHCP server", "dhcpv6": "IPv6 from the provider", "pppoe": "PPPoE login", "wireguard": "WireGuard tunnel", "none": "Unmanaged"},
 				Default:  "static",
-				Level:    "advanced",
 				Restart:  "interface",
 			},
 			{
@@ -426,7 +400,6 @@ var sectionList = []CatalogSection{
 				Help:        "The port or bridge this network uses, for example br-guest or eth1.",
 				Kind:        KindString,
 				Placeholder: "br-lan",
-				Level:       "advanced",
 				Restart:     "interface",
 			},
 			{
@@ -436,7 +409,6 @@ var sectionList = []CatalogSection{
 				Kind:        "cidr",
 				Placeholder: "192.168.20.1/24",
 				Depends:     []DependsCond{{Option: "proto", In: []string{"static"}}},
-				Level:       "advanced",
 				Restart:     "interface",
 			},
 			{
@@ -445,7 +417,6 @@ var sectionList = []CatalogSection{
 				Help:    "Next hop for a fixed-address network. Leave empty on a local network.",
 				Kind:    KindIPv4,
 				Depends: []DependsCond{{Option: "proto", In: []string{"static"}}},
-				Level:   "advanced",
 				Restart: "interface",
 			},
 			{
@@ -454,7 +425,6 @@ var sectionList = []CatalogSection{
 				Help:    "The password is never entered here.",
 				Kind:    KindString,
 				Depends: []DependsCond{{Option: "proto", In: []string{"pppoe"}}},
-				Level:   "advanced",
 				Restart: "interface",
 			},
 			wgListenPortOption,
@@ -467,7 +437,6 @@ var sectionList = []CatalogSection{
 				Kind:    KindInt,
 				Min:     intPtr(1),
 				Max:     intPtr(64),
-				Level:   "advanced",
 				Restart: "interface",
 			},
 			{
@@ -477,7 +446,6 @@ var sectionList = []CatalogSection{
 				Help:        "Hexadecimal number that picks which block of the prefix this network uses, for example 1a.",
 				Kind:        KindString,
 				Placeholder: "1a",
-				Level:       "expert",
 				Restart:     "interface",
 				Check: func(v string) string {
 					if !ip6hintPattern.MatchString(v) {
@@ -492,7 +460,6 @@ var sectionList = []CatalogSection{
 				Help:    "Fixed IPv6 address with prefix, for example 2001:db8::1/64.",
 				Kind:    "ipv6cidr",
 				Depends: []DependsCond{{Option: "proto", In: []string{"static"}}},
-				Level:   "advanced",
 				Restart: "interface",
 			},
 			{
@@ -501,7 +468,6 @@ var sectionList = []CatalogSection{
 				Help:    "Next hop for a fixed-address network.",
 				Kind:    "ipv6",
 				Depends: []DependsCond{{Option: "proto", In: []string{"static"}}},
-				Level:   "advanced",
 				Restart: "interface",
 			},
 			{
@@ -512,7 +478,6 @@ var sectionList = []CatalogSection{
 				Options: []string{"auto", "no", "48", "52", "56", "60", "62", "64"},
 				Words:   map[string]string{"auto": "Provider decides", "no": "None"},
 				Depends: []DependsCond{{Option: "proto", In: []string{"dhcpv6"}}},
-				Level:   "advanced",
 				Restart: "interface",
 			},
 			{
@@ -523,7 +488,6 @@ var sectionList = []CatalogSection{
 				Options: []string{"try", "force", "none"},
 				Words:   map[string]string{"try": "Ask, go on without", "force": "Must get one", "none": "Do not ask"},
 				Depends: []DependsCond{{Option: "proto", In: []string{"dhcpv6"}}},
-				Level:   "advanced",
 				Restart: "interface",
 			},
 			{
@@ -531,7 +495,6 @@ var sectionList = []CatalogSection{
 				Label:   "Priority",
 				Help:    "Lower numbers are preferred when several networks reach the internet.",
 				Kind:    KindInt,
-				Level:   "expert",
 				Restart: "interface",
 			},
 			{
@@ -541,7 +504,6 @@ var sectionList = []CatalogSection{
 				Kind:    KindInt,
 				Min:     intPtr(576),
 				Max:     intPtr(9000),
-				Level:   "expert",
 				Restart: "interface",
 			},
 			{
@@ -552,7 +514,6 @@ var sectionList = []CatalogSection{
 				Default: "0",
 				Options: []string{"0", "1"},
 				Words:   map[string]string{"0": "No", "1": "Yes"},
-				Level:   "advanced",
 				Restart: "interface",
 			},
 		},
@@ -567,7 +528,6 @@ var sectionList = []CatalogSection{
 		CanAdd:    true,
 		CanDelete: true,
 		TitleFrom: "name",
-		Level:     "advanced",
 		Options: []CatalogOption{
 			{
 				Name:        "name",
@@ -576,7 +536,6 @@ var sectionList = []CatalogSection{
 				Kind:        KindString,
 				Required:    true,
 				Placeholder: "br-guest",
-				Level:       "advanced",
 				Restart:     "interface",
 			},
 			{
@@ -587,7 +546,6 @@ var sectionList = []CatalogSection{
 				Options: []string{"bridge", "8021q", "macvlan"},
 				Words:   map[string]string{"bridge": "Bridge", "8021q": "VLAN on a port", "macvlan": "Second address on a port"},
 				Default: "bridge",
-				Level:   "advanced",
 				Restart: "interface",
 			},
 			{
@@ -596,7 +554,6 @@ var sectionList = []CatalogSection{
 				Help:        "Ports in the bridge, separated by spaces.",
 				Kind:        KindString,
 				Placeholder: "lan3 lan4",
-				Level:       "advanced",
 				Restart:     "interface",
 			},
 			{
@@ -606,7 +563,6 @@ var sectionList = []CatalogSection{
 				Kind:    KindInt,
 				Min:     intPtr(576),
 				Max:     intPtr(9000),
-				Level:   "expert",
 				Restart: "interface",
 			},
 		},
@@ -622,7 +578,6 @@ var sectionList = []CatalogSection{
 		CanDelete: true,
 		Ordered:   true,
 		TitleFrom: "target",
-		Level:     "advanced",
 		Options: []CatalogOption{
 			{
 				Name:     "interface",
@@ -631,7 +586,6 @@ var sectionList = []CatalogSection{
 				Kind:     KindEnum,
 				Ref:      "network/interface",
 				Required: true,
-				Level:    "advanced",
 				Restart:  "service",
 			},
 			{
@@ -641,7 +595,6 @@ var sectionList = []CatalogSection{
 				Kind:        KindString,
 				Required:    true,
 				Placeholder: "192.168.2.0/24",
-				Level:       "advanced",
 				Restart:     "service",
 			},
 			{
@@ -649,7 +602,6 @@ var sectionList = []CatalogSection{
 				Label:   "Netmask",
 				Help:    "Old-style netmask, used only when the target has no /prefix.",
 				Kind:    KindIPv4,
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -657,7 +609,6 @@ var sectionList = []CatalogSection{
 				Label:   "Gateway",
 				Help:    "Next hop address. Leave empty for a directly connected network.",
 				Kind:    KindIPv4,
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -666,7 +617,6 @@ var sectionList = []CatalogSection{
 				Help:    "Lower numbers are tried first.",
 				Kind:    KindInt,
 				Default: "0",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -677,7 +627,6 @@ var sectionList = []CatalogSection{
 				Default: "0",
 				Options: []string{"0", "1"},
 				Words:   map[string]string{"0": "No", "1": "Yes"},
-				Level:   "advanced",
 				Restart: "service",
 			},
 		},
@@ -693,7 +642,6 @@ var sectionList = []CatalogSection{
 		CanDelete: true,
 		Ordered:   true,
 		TitleFrom: "target",
-		Level:     "advanced",
 		Options: []CatalogOption{
 			{
 				Name:     "interface",
@@ -702,7 +650,6 @@ var sectionList = []CatalogSection{
 				Kind:     KindEnum,
 				Ref:      "network/interface",
 				Required: true,
-				Level:    "advanced",
 				Restart:  "service",
 			},
 			{
@@ -712,7 +659,6 @@ var sectionList = []CatalogSection{
 				Kind:        KindString,
 				Required:    true,
 				Placeholder: "2001:db8:1::/64",
-				Level:       "advanced",
 				Restart:     "service",
 			},
 			{
@@ -720,7 +666,6 @@ var sectionList = []CatalogSection{
 				Label:   "Gateway",
 				Help:    "Next hop IPv6 address.",
 				Kind:    "ipv6",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -729,7 +674,6 @@ var sectionList = []CatalogSection{
 				Help:    "Lower numbers are tried first.",
 				Kind:    KindInt,
 				Default: "0",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -740,7 +684,6 @@ var sectionList = []CatalogSection{
 				Default: "0",
 				Options: []string{"0", "1"},
 				Words:   map[string]string{"0": "No", "1": "Yes"},
-				Level:   "advanced",
 				Restart: "service",
 			},
 		},
@@ -756,7 +699,6 @@ var sectionList = []CatalogSection{
 		CanDelete: true,
 		Ordered:   true,
 		TitleFrom: "lookup",
-		Level:     "advanced",
 		Options: []CatalogOption{
 			{
 				Name:    "in",
@@ -764,7 +706,6 @@ var sectionList = []CatalogSection{
 				Help:    "Only packets arriving on this interface match.",
 				Kind:    KindEnum,
 				Ref:     "network/interface",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -773,7 +714,6 @@ var sectionList = []CatalogSection{
 				Help:    "Only packets leaving on this interface match.",
 				Kind:    KindEnum,
 				Ref:     "network/interface",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -782,7 +722,6 @@ var sectionList = []CatalogSection{
 				Help:        "Source address or network to match.",
 				Kind:        KindString,
 				Placeholder: "192.168.1.0/24",
-				Level:       "advanced",
 				Restart:     "service",
 			},
 			{
@@ -791,7 +730,6 @@ var sectionList = []CatalogSection{
 				Help:        "Destination address or network to match.",
 				Kind:        KindString,
 				Placeholder: "0.0.0.0/0",
-				Level:       "advanced",
 				Restart:     "service",
 			},
 			{
@@ -801,7 +739,6 @@ var sectionList = []CatalogSection{
 				Kind:     KindString,
 				Required: true,
 				Default:  "main",
-				Level:    "advanced",
 				Restart:  "service",
 			},
 			{
@@ -810,7 +747,6 @@ var sectionList = []CatalogSection{
 				Help:    "Lower numbers are checked first.",
 				Kind:    KindInt,
 				Default: "1000",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -821,7 +757,6 @@ var sectionList = []CatalogSection{
 				Default: "0",
 				Options: []string{"0", "1"},
 				Words:   map[string]string{"0": "No", "1": "Yes"},
-				Level:   "advanced",
 				Restart: "service",
 			},
 		},
@@ -837,7 +772,6 @@ var sectionList = []CatalogSection{
 		CanDelete: true,
 		Ordered:   true,
 		TitleFrom: "lookup",
-		Level:     "advanced",
 		Options: []CatalogOption{
 			{
 				Name:    "in",
@@ -845,7 +779,6 @@ var sectionList = []CatalogSection{
 				Help:    "Only packets arriving on this interface match.",
 				Kind:    KindEnum,
 				Ref:     "network/interface",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -854,7 +787,6 @@ var sectionList = []CatalogSection{
 				Help:    "Only packets leaving on this interface match.",
 				Kind:    KindEnum,
 				Ref:     "network/interface",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -863,7 +795,6 @@ var sectionList = []CatalogSection{
 				Help:        "Source IPv6 address or network to match.",
 				Kind:        KindString,
 				Placeholder: "2001:db8::/64",
-				Level:       "advanced",
 				Restart:     "service",
 			},
 			{
@@ -872,7 +803,6 @@ var sectionList = []CatalogSection{
 				Help:        "Destination IPv6 address or network to match.",
 				Kind:        KindString,
 				Placeholder: "::/0",
-				Level:       "advanced",
 				Restart:     "service",
 			},
 			{
@@ -882,7 +812,6 @@ var sectionList = []CatalogSection{
 				Kind:     KindString,
 				Required: true,
 				Default:  "main",
-				Level:    "advanced",
 				Restart:  "service",
 			},
 			{
@@ -891,7 +820,6 @@ var sectionList = []CatalogSection{
 				Help:    "Lower numbers are checked first.",
 				Kind:    KindInt,
 				Default: "1000",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -902,7 +830,6 @@ var sectionList = []CatalogSection{
 				Default: "0",
 				Options: []string{"0", "1"},
 				Words:   map[string]string{"0": "No", "1": "Yes"},
-				Level:   "advanced",
 				Restart: "service",
 			},
 		},
@@ -918,7 +845,6 @@ var sectionList = []CatalogSection{
 		CanDelete: true,
 		Ordered:   true,
 		TitleFrom: "name",
-		Level:     "advanced",
 		Options: []CatalogOption{
 			{
 				Name:        "name",
@@ -927,7 +853,6 @@ var sectionList = []CatalogSection{
 				Kind:        KindString,
 				Required:    true,
 				Placeholder: "Game server",
-				Level:       "advanced",
 				Restart:     "service",
 			},
 			{
@@ -938,7 +863,6 @@ var sectionList = []CatalogSection{
 				Default: "tcp",
 				Options: []string{"tcp", "udp", "tcp udp"},
 				Words:   map[string]string{"tcp": "TCP", "udp": "UDP", "tcp udp": "TCP and UDP"},
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -948,7 +872,6 @@ var sectionList = []CatalogSection{
 				Kind:    KindEnum,
 				Ref:     "firewall/zone",
 				Default: "wan",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -958,7 +881,6 @@ var sectionList = []CatalogSection{
 				Kind:        "portRange",
 				Required:    true,
 				Placeholder: "25565",
-				Level:       "advanced",
 				Restart:     "service",
 			},
 			{
@@ -968,7 +890,6 @@ var sectionList = []CatalogSection{
 				Kind:    KindEnum,
 				Ref:     "firewall/zone",
 				Default: "lan",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -978,7 +899,6 @@ var sectionList = []CatalogSection{
 				Kind:        KindIPv4,
 				Required:    true,
 				Placeholder: "192.168.1.50",
-				Level:       "advanced",
 				Restart:     "service",
 			},
 			{
@@ -986,7 +906,6 @@ var sectionList = []CatalogSection{
 				Label:   "Device port",
 				Help:    "Port on the device. Leave empty to use the external port.",
 				Kind:    "portRange",
-				Level:   "advanced",
 				Restart: "service",
 			},
 			{
@@ -997,7 +916,6 @@ var sectionList = []CatalogSection{
 				Default: "1",
 				Options: []string{"0", "1"},
 				Words:   map[string]string{"0": "Off", "1": "On"},
-				Level:   "advanced",
 				Restart: "service",
 			},
 		},
@@ -1010,6 +928,7 @@ func Sections() []CatalogSection {
 	for i, s := range sectionList {
 		out[i] = s
 		out[i].Options = append([]CatalogOption(nil), s.Options...)
+		tagSection(&out[i])
 	}
 	return out
 }

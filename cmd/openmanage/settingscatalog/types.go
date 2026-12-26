@@ -53,6 +53,8 @@ type Field struct {
 	// Management marks address fields on the interface that carries the management path.
 	// Only these need the typed device name and a verified reconnect at the new address.
 	Management bool `json:"management,omitempty"`
+	// Level is "simple" or "advanced" (Fine-tune). TagFields sets it on the way out.
+	Level string `json:"level,omitempty"`
 	// PlainOption exempts a field from the secret-name heuristic when its name merely
 	// contains a trigger word (ft_psk_generate_local is a flag, not a passphrase).
 	PlainOption bool   `json:"-"`

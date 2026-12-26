@@ -35,3 +35,4 @@ export * from "./PortIcon";
 export { default as TimeChart } from "./TimeChart";
 export type { TimeChartLine, TimeChartReadout } from "./TimeChart";
 export * from "./SwatchPicker";
+export * from "./FineTune";

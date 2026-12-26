@@ -19,7 +19,7 @@ Open **Internet** in the sidebar, then the **Dual WAN** tab. If the router does 
 - Nothing changes until you apply the basket. The router checks itself after the change and rolls back if it breaks.
 - Needs an OpenWrt router and an administrator account.
 
-Expert mode lists every connection, the order and share of each line, the policies and the rules. A router whose mwan3 setup was made by hand is not overwritten; OpenManage shows "Managed by hand".
+**Fine-tune** under the card lists every connection, the order and share of each line, the policies and the rules. A router whose mwan3 setup was made by hand is not overwritten; OpenManage shows "Managed by hand".
 
 ## Limits
 

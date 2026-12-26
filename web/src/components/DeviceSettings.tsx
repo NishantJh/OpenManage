@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import type { FormEvent } from "react";
 import {
   Copy,
@@ -48,6 +49,7 @@ import {
   useAutoClear,
   useMediaQuery,
   Chevron,
+  FineTune,
 } from "./ui";
 import { normalizeTimezone } from "../timezone";
 import { sourceWords } from "../stateRefresh";
@@ -63,6 +65,8 @@ import {
 } from "./deviceSettingsCatalog";
 import SettingInput from "../settings/SettingInput";
 import SectionList from "../settings/SectionList";
+import { fieldNames, isFine, sectionNames } from "../settings/fineTune";
+import { offFeatures, SETTINGS_PAGE_FEATURE } from "./hubs/offFeatures";
 import SimpleNetworkCards from "../settings/SimpleNetworkCards";
 import WanConnectionView from "../settings/WanConnectionView";
 import Ipv6FocusView from "../settings/Ipv6FocusView";
@@ -470,21 +474,7 @@ export default function DeviceSettings({
   const ddnsSection =
     allCatalogSections.find((s) => s.package === "ddns" && s.type === "service") ?? null;
   const allPages = orderCatalog(rawPages);
-  // Simple mode hides the Raw UCI menu entry and the routes page (L16 is Advanced only);
-  // a direct ?page=advanced link still opens it.
-  const pages = simple
-    ? allPages.filter(
-        (p) =>
-          p.key !== "advanced" &&
-          p.key !== "routes" &&
-          p.key !== "storage" &&
-          p.key !== "lights" &&
-          p.key !== "startup" &&
-          p.key !== "upnp" &&
-          p.key !== "ddns" &&
-          p.key !== "wireguard",
-      )
-    : allPages;
+  const pages = allPages;
   const current = allPages.find((p) => p.key === pageKey) ?? pages[0];
   const selectedDevice = devices.find((d) => d.id === deviceId);
   const packageNames =
@@ -500,15 +490,20 @@ export default function DeviceSettings({
           (s) =>
             s.page === current?.key &&
             (!query.trim() || matchesSectionQuery(query, s)) &&
-            (!simple || !s.owner_link) &&
-            // Port forwards are the Simple card (L18); the full list is Advanced only.
-            (!simple || s.type !== "redirect") &&
-            // Adding and removing networks and bridges is Advanced (L12/L13).
-            (!simple || (s.type !== "interface" && s.type !== "device")) &&
-            // Zones (L17) are Advanced: Simple shows the guided cards instead.
-            (!simple || s.type !== "zone") &&
             sectionHasContent(s.type, settings),
         );
+  const fineCards: { name: string; card: ReactNode }[] = [];
+  if (role === "admin" && !focus && deviceId) {
+    if (current?.key === "system")
+      fineCards.push({ name: "Watchcat", card: <WatchcatCard deviceId={deviceId} /> });
+    if (current?.key === "access" && selectedDevice)
+      fineCards.push({
+        name: "Trusted certificate",
+        card: <TrustedCertCard deviceId={deviceId} />,
+      });
+    if (current?.key === "interfaces")
+      fineCards.push({ name: "IGMP snooping", card: <IGMPSnoopingCard deviceId={deviceId} /> });
+  }
   const pendingFor = (key: string, packages: string[] = [], fallback?: typeof pageFields) =>
     (settings
       ? fieldsForPage(key, settings, fallback).filter((f) => {
@@ -539,6 +534,16 @@ export default function DeviceSettings({
   const visiblePageFields = activeSection
     ? pageFields.filter((f) => f.group === activeSection)
     : pageFields;
+  // Fine-tune folds the extras away. A page with nothing else to show keeps them open in place.
+  const hasBasics =
+    Boolean(focus) ||
+    visiblePageFields.some((f) => !isFine(f)) ||
+    pageSections.some((s) => !isFine(s));
+  const mainFields = hasBasics ? visiblePageFields.filter((f) => !isFine(f)) : visiblePageFields;
+  const fineFields = hasBasics ? visiblePageFields.filter(isFine) : [];
+  const mainSections = hasBasics ? pageSections.filter((s) => !isFine(s)) : pageSections;
+  const fineSections = hasBasics ? pageSections.filter(isFine) : [];
+  const hasFineTune = fineFields.length + fineSections.length + fineCards.length > 0;
   // One basket for the whole device: edits on any page count, and a review sends them all.
   const changedFields = computeChangedFields(settings, allPages, drafts);
   const totalBasketCount = changedFields.length + sectionOps.length;
@@ -910,6 +915,130 @@ export default function DeviceSettings({
     if (url.href !== window.location.href) window.history.pushState(null, "", url);
   }
 
+  function renderFields(list: typeof pageFields) {
+    if (!settings || !list.length) return null;
+    return (
+      <div className="settings-fields">
+        {list.map((f, i) => {
+          const currentValue = rawFieldValue(settings, f),
+            editable = role === "admin" && f.editable && currentValue !== null;
+          const locked = f.unlock_required && currentValue !== "" && !unlockedFields[f.key];
+          const edited =
+            currentValue !== null && drafts[f.key] !== undefined && drafts[f.key] !== currentValue;
+          return (
+            <Fragment key={f.key}>
+              {!sections.length && f.group && f.group !== list[i - 1]?.group && (
+                <div className="settings-field-group">
+                  <b>{sectionLabel(current?.key ?? "", f.group)}</b>
+                </div>
+              )}
+              <FieldRow
+                label={niceLabel(fieldLabel(current?.key ?? "", f, simple))}
+                help={
+                  edited
+                    ? "Was " + fieldValue(settings, f) + ". " + fieldHelp(f, simple)
+                    : fieldHelp(f, simple)
+                }
+                technical={f.key}
+                showTechnical={!simple || isFine(f)}
+                state={edited ? "edited" : locked ? "locked" : undefined}
+                render={({ controlId, describedBy }) =>
+                  editable ? (
+                    <div className={"settings-editor-control" + (edited ? " is-edited" : "")}>
+                      {f.unlock_required && currentValue !== "" && (
+                        <Checkbox
+                          checked={Boolean(unlockedFields[f.key])}
+                          onChange={(checked) => {
+                            setUnlockedFields((s) => ({ ...s, [f.key]: checked }));
+                            setPreview(null);
+                            setMessage(null);
+                            setAckDisruption(false);
+                            setAckRouterMove(false);
+                          }}
+                          label={"Unlock this existing " + niceLabel(f.label) + " to edit it"}
+                        />
+                      )}
+                      <SettingInput
+                        field={f}
+                        value={drafts[f.key] ?? currentValue}
+                        disabled={busy || locked}
+                        inputId={controlId}
+                        describedBy={describedBy}
+                        band={sectionBand(settings, f.section)}
+                        simple={simple}
+                        dfsUnlocked={dfs.unlocked}
+                        dfsAllowed={dfs.allowed}
+                        dfsRegion={
+                          dfsInfo(f.section)?.region ?? (dfs.unlocked ? "unknown" : undefined)
+                        }
+                        dfsNote={dfsInfo(f.section)?.note}
+                        onAllowDfs={() => void allowDfsChannels()}
+                        allowDfsBusy={dfsSwitchBusy}
+                        onRecheckDfs={() => setDfsReload((n) => n + 1)}
+                        rulesSlot={
+                          dfsInfo(f.section)?.fix ? (
+                            <DfsRulesCard
+                              deviceId={deviceId}
+                              deviceName={devices.find((d) => d.id === deviceId)?.name ?? ""}
+                              country={dfsInfo(f.section)?.country ?? ""}
+                              fix={dfsInfo(f.section)?.fix ?? ""}
+                              issueUrl={dfsInfo(f.section)?.issueUrl}
+                              simple={simple}
+                              onChanged={() => setDfsReload((n) => n + 1)}
+                            />
+                          ) : undefined
+                        }
+                        onChange={(value) => {
+                          setDrafts((d) => ({ ...d, [f.key]: value }));
+                          setPreview(null);
+                          setMessage(null);
+                          setStaleError(false);
+                          setAckDisruption(false);
+                          setAckRouterMove(false);
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <output
+                      className={
+                        "settings-row-value" +
+                        (f.secret
+                          ? " secret-value"
+                          : fieldValue(settings, f) === "Not on this device"
+                            ? " na-value"
+                            : "")
+                      }
+                    >
+                      {fieldValue(settings, f)}
+                    </output>
+                  )
+                }
+              />
+            </Fragment>
+          );
+        })}
+      </div>
+    );
+  }
+
+  function renderSection(sec: (typeof pageSections)[number]) {
+    if (!settings) return null;
+    return (
+      <SectionList
+        key={`${sec.package}.${sec.type}`}
+        section={sec}
+        settings={settings}
+        simple={simple}
+        role={role}
+        busy={busy}
+        sectionOps={sectionOps}
+        onQueueOp={queueSectionOp}
+        onRemoveQueuedOp={removeQueuedSectionOp}
+      />
+    );
+  }
+
+  const off = settings ? offFeatures(settings) : null;
   function catalogList() {
     return (
       <div className="settings-menu-list">
@@ -917,6 +1046,7 @@ export default function DeviceSettings({
           const Icon = pageIcons[p.key] ?? SlidersHorizontal;
           const group = catalogGroupName(p.group);
           const pending = pendingFor(p.key, p.packages, p.fields);
+          const isOff = Boolean(off?.has(SETTINGS_PAGE_FEATURE[p.key]));
           return (
             <Fragment key={p.key}>
               {group !== catalogGroupName(catalogPages[i - 1]?.group ?? "") && (
@@ -928,11 +1058,12 @@ export default function DeviceSettings({
                   "settings-menu-item" + (p.key === (current?.key ?? pageKey) ? " active" : "")
                 }
                 ariaCurrent={p.key === (current?.key ?? pageKey) ? "page" : undefined}
-                ariaLabel={p.label}
+                ariaLabel={isOff ? p.label + ", off" : p.label}
                 onClick={() => selectPage(p.key)}
               >
                 <Icon size={16} />
                 <span className="settings-menu-name">{p.label}</span>
+                {isOff && <span className="ui-tab-off">Off</span>}
                 {pending > 0 && (
                   <span
                     className="settings-pending"
@@ -946,16 +1077,6 @@ export default function DeviceSettings({
           );
         })}
         {!catalogPages.length && <span className="settings-menu-empty">No settings match.</span>}
-        {simple && allPages.length > pages.length && (
-          <span className="settings-menu-empty">
-            {allPages.length - pages.length} more pages are in Expert mode (
-            {allPages
-              .filter((p) => !pages.includes(p))
-              .map((p) => p.label)
-              .join(", ")}
-            ). Turn on Expert to see them.
-          </span>
-        )}
       </div>
     );
   }
@@ -1046,8 +1167,10 @@ export default function DeviceSettings({
           ) : (
             <>
               <DualWanCard settings={settings} role={role} busy={busy} onQueueOp={queueSectionOp} />
-              {!simple &&
-                allCatalogSections
+              <FineTune
+                items={sectionNames(allCatalogSections.filter((s) => s.package === "mwan3"))}
+              >
+                {allCatalogSections
                   .filter((s) => s.package === "mwan3")
                   .map((sec) => (
                     <SectionList
@@ -1062,6 +1185,7 @@ export default function DeviceSettings({
                       onRemoveQueuedOp={removeQueuedSectionOp}
                     />
                   ))}
+              </FineTune>
             </>
           )}
           {role === "admin" && (
@@ -1242,13 +1366,8 @@ export default function DeviceSettings({
                     simple={simple}
                   />
                 )}
-                {!simple && current?.key === "startup" && selectedDevice && (
+                {current?.key === "startup" && selectedDevice && (
                   <StartupCard deviceId={deviceId} deviceName={selectedDevice.name} role={role} />
-                )}
-                {!simple && role === "admin" && current?.key === "system" && (
-                  <>
-                    <WatchcatCard deviceId={deviceId} />
-                  </>
                 )}
                 {role === "admin" && current?.key === "access" && selectedDevice && (
                   <>
@@ -1257,7 +1376,6 @@ export default function DeviceSettings({
                       deviceName={selectedDevice.name}
                       simple={simple}
                     />
-                    {!simple && <TrustedCertCard deviceId={deviceId} />}
                   </>
                 )}
                 {focus === "wan" && settings && selectedDevice && (
@@ -1304,9 +1422,6 @@ export default function DeviceSettings({
                 {simple && !focus && current?.key === "interfaces" && settings && (
                   <SimpleNetworkCards settings={settings} />
                 )}
-                {!simple && !focus && role === "admin" && current?.key === "interfaces" && (
-                  <IGMPSnoopingCard deviceId={deviceId} />
-                )}
                 {securityWarning && <Callout tone="warn">{securityWarning}</Callout>}
                 {current?.key === "firewall" && selectedDevice && (
                   <FasterRoutingCard
@@ -1342,8 +1457,7 @@ export default function DeviceSettings({
                       onApplied={() => void refreshSettings(true)}
                     />
                   )}
-                {simple &&
-                  current?.key === "firewall" &&
+                {current?.key === "firewall" &&
                   focus !== "firewall" &&
                   selectedDevice?.role === "router" &&
                   (() => {
@@ -1361,7 +1475,7 @@ export default function DeviceSettings({
                       />
                     ) : null;
                   })()}
-                {pageFields.length > 0 && (
+                {mainFields.length > 0 && (
                   <div className={focus ? "settings-focus-fields" : undefined}>
                     {focus && (
                       <div className="settings-focus-fields-head">
@@ -1369,122 +1483,7 @@ export default function DeviceSettings({
                         <p>{focusFieldsHelp(focus)}</p>
                       </div>
                     )}
-                    <div className="settings-fields">
-                      {visiblePageFields.map((f, i) => {
-                        const currentValue = rawFieldValue(settings, f),
-                          editable = role === "admin" && f.editable && currentValue !== null;
-                        const locked =
-                          f.unlock_required && currentValue !== "" && !unlockedFields[f.key];
-                        const edited =
-                          currentValue !== null &&
-                          drafts[f.key] !== undefined &&
-                          drafts[f.key] !== currentValue;
-                        return (
-                          <Fragment key={f.key}>
-                            {!sections.length &&
-                              f.group &&
-                              f.group !== visiblePageFields[i - 1]?.group && (
-                                <div className="settings-field-group">
-                                  <b>{sectionLabel(current?.key ?? "", f.group)}</b>
-                                </div>
-                              )}
-                            <FieldRow
-                              label={niceLabel(fieldLabel(current?.key ?? "", f, simple))}
-                              help={
-                                edited
-                                  ? "Was " + fieldValue(settings, f) + ". " + fieldHelp(f, simple)
-                                  : fieldHelp(f, simple)
-                              }
-                              technical={f.key}
-                              showTechnical={!simple}
-                              state={edited ? "edited" : locked ? "locked" : undefined}
-                              render={({ controlId, describedBy }) =>
-                                editable ? (
-                                  <div
-                                    className={
-                                      "settings-editor-control" + (edited ? " is-edited" : "")
-                                    }
-                                  >
-                                    {f.unlock_required && currentValue !== "" && (
-                                      <Checkbox
-                                        checked={Boolean(unlockedFields[f.key])}
-                                        onChange={(checked) => {
-                                          setUnlockedFields((s) => ({ ...s, [f.key]: checked }));
-                                          setPreview(null);
-                                          setMessage(null);
-                                          setAckDisruption(false);
-                                          setAckRouterMove(false);
-                                        }}
-                                        label={
-                                          "Unlock this existing " +
-                                          niceLabel(f.label) +
-                                          " to edit it"
-                                        }
-                                      />
-                                    )}
-                                    <SettingInput
-                                      field={f}
-                                      value={drafts[f.key] ?? currentValue}
-                                      disabled={busy || locked}
-                                      inputId={controlId}
-                                      describedBy={describedBy}
-                                      band={sectionBand(settings, f.section)}
-                                      simple={simple}
-                                      dfsUnlocked={dfs.unlocked}
-                                      dfsAllowed={dfs.allowed}
-                                      dfsRegion={
-                                        dfsInfo(f.section)?.region ??
-                                        (dfs.unlocked ? "unknown" : undefined)
-                                      }
-                                      dfsNote={dfsInfo(f.section)?.note}
-                                      onAllowDfs={() => void allowDfsChannels()}
-                                      allowDfsBusy={dfsSwitchBusy}
-                                      onRecheckDfs={() => setDfsReload((n) => n + 1)}
-                                      rulesSlot={
-                                        dfsInfo(f.section)?.fix ? (
-                                          <DfsRulesCard
-                                            deviceId={deviceId}
-                                            deviceName={
-                                              devices.find((d) => d.id === deviceId)?.name ?? ""
-                                            }
-                                            country={dfsInfo(f.section)?.country ?? ""}
-                                            fix={dfsInfo(f.section)?.fix ?? ""}
-                                            issueUrl={dfsInfo(f.section)?.issueUrl}
-                                            simple={simple}
-                                            onChanged={() => setDfsReload((n) => n + 1)}
-                                          />
-                                        ) : undefined
-                                      }
-                                      onChange={(value) => {
-                                        setDrafts((d) => ({ ...d, [f.key]: value }));
-                                        setPreview(null);
-                                        setMessage(null);
-                                        setStaleError(false);
-                                        setAckDisruption(false);
-                                        setAckRouterMove(false);
-                                      }}
-                                    />
-                                  </div>
-                                ) : (
-                                  <output
-                                    className={
-                                      "settings-row-value" +
-                                      (f.secret
-                                        ? " secret-value"
-                                        : fieldValue(settings, f) === "Not on this device"
-                                          ? " na-value"
-                                          : "")
-                                    }
-                                  >
-                                    {fieldValue(settings, f)}
-                                  </output>
-                                )
-                              }
-                            />
-                          </Fragment>
-                        );
-                      })}
-                    </div>
+                    {renderFields(mainFields)}
                   </div>
                 )}
                 {current?.key === "wireguard" && settings && pageSections.length === 0 && (
@@ -1493,20 +1492,39 @@ export default function DeviceSettings({
                     under Interfaces, then add peers here.
                   </Callout>
                 )}
-                {focus !== "ddns" &&
-                  pageSections.map((sec) => (
-                    <SectionList
-                      key={`${sec.package}.${sec.type}`}
-                      section={sec}
-                      settings={settings}
-                      simple={simple}
-                      role={role}
-                      busy={busy}
-                      sectionOps={sectionOps}
-                      onQueueOp={queueSectionOp}
-                      onRemoveQueuedOp={removeQueuedSectionOp}
-                    />
-                  ))}
+                {focus !== "ddns" && mainSections.map(renderSection)}
+                {hasFineTune && (
+                  <FineTune
+                    key={current?.key}
+                    items={[
+                      ...fieldNames(fineFields),
+                      ...sectionNames(fineSections.filter((s) => !s.owner_link)),
+                      ...fineCards.map((c) => c.name),
+                    ]}
+                    count={
+                      fineFields.filter((f) => (rawFieldValue(settings, f) ?? "") !== "").length
+                    }
+                    force={
+                      Boolean(query.trim()) ||
+                      fineFields.some(
+                        (f) =>
+                          drafts[f.key] !== undefined &&
+                          drafts[f.key] !== rawFieldValue(settings, f),
+                      ) ||
+                      sectionOps.some((op) =>
+                        fineSections.some(
+                          (s) => s.package === op.config && s.type === op.section_type,
+                        ),
+                      )
+                    }
+                  >
+                    {renderFields(fineFields)}
+                    {fineSections.map(renderSection)}
+                    {fineCards.map((c) => (
+                      <Fragment key={c.name}>{c.card}</Fragment>
+                    ))}
+                  </FineTune>
+                )}
                 {packageNames.length > 0 && (!simple || current?.key === "advanced") && (
                   <details className="settings-more settings-tech">
                     <summary>

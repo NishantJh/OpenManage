@@ -240,8 +240,8 @@ export default function DualWanCard({
         {hero}
         {orderCard}
         <Callout tone="warn" icon={<AlertTriangle size={15} />}>
-          <b>Managed by hand.</b> OpenManage will not overwrite it. Change it in the lists below, in
-          Expert mode.
+          <b>Managed by hand.</b> OpenManage will not overwrite it. Change it in the lists under
+          Fine-tune below.
         </Callout>
       </div>
     );

@@ -25,7 +25,7 @@ function makeState(devices: UsteerState["devices"]): UsteerState {
 describe("WifiUsteerCard", () => {
   it("shows failure detail alongside Retry and renders clear Extra packages guidance", () => {
     const detail =
-      "Incomplete setup: nrsyncd (not in stock OpenWrt feeds; give the OpenManage server HTTPS access to GitHub for nrsyncd v1.0.5, or upload and confirm an nrsyncd .apk/.ipk package in Updates → Extra packages (Expert mode), then click Retry) not ready.";
+      "Incomplete setup: nrsyncd (not in stock OpenWrt feeds; give the OpenManage server HTTPS access to GitHub for nrsyncd v1.0.5, or upload and confirm an nrsyncd .apk/.ipk package in Updates → Extra packages, then click Retry) not ready.";
     const html = renderToStaticMarkup(
       createElement(WifiUsteerCard, {
         role: "admin",

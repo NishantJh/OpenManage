@@ -124,7 +124,6 @@ type Props = {
   healthDetail?: HealthDetail;
   attentionItems: AttentionItem[];
   simple: boolean;
-  onSimpleChange?: (simple: boolean) => void;
   onHealthCheck: (d: Device) => void;
   onEnroll: (d: Device) => void;
   onRemove: (d: Device) => void;
@@ -148,7 +147,6 @@ export default function DevicePage({
   healthDetail,
   attentionItems,
   simple,
-  onSimpleChange,
   onHealthCheck,
   onEnroll,
   onRemove,
@@ -660,14 +658,12 @@ export default function DevicePage({
           label="Device pages"
           value={tab}
           onChange={(k) => navigate(deviceTabPath(device.id, k))}
-          items={(simple ? tabs.filter((t) => t.key !== "status" && t.key !== "tools") : tabs).map(
-            (t) => ({
-              key: t.key,
-              label: t.label,
-              icon: t.icon,
-              href: deviceTabPath(device.id, t.key),
-            }),
-          )}
+          items={tabs.map((t) => ({
+            key: t.key,
+            label: t.label,
+            icon: t.icon,
+            href: deviceTabPath(device.id, t.key),
+          }))}
         />
       </div>
 
@@ -1010,19 +1006,6 @@ export default function DevicePage({
             <Callout tone="info">Device settings are available to administrators.</Callout>
           )}
         </WidgetBoundary>
-      )}
-      {simple && (tab === "status" || tab === "tools") && (
-        <Callout tone="info" className="ui-gap-bottom">
-          <span>
-            {tab === "status" ? "Status and Services" : "Tools"} {tab === "status" ? "are" : "is"}{" "}
-            for Expert mode.
-          </span>
-          {onSimpleChange && (
-            <Button variant="secondary" size="sm" onClick={() => onSimpleChange(false)}>
-              Switch to Expert
-            </Button>
-          )}
-        </Callout>
       )}
       {tab === "status" && <StatusTab deviceId={device.id} role={role} />}
       {tab === "tools" && <ToolsTab deviceId={device.id} />}

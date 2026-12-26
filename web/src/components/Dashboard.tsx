@@ -405,7 +405,6 @@ export default function Dashboard({
           username={username}
           role={role}
           simple={uiPrefs.simple}
-          onSimpleChange={(next) => void uiPrefs.setSimple(next)}
           devices={devices}
           filtered={filtered}
           loading={loading}

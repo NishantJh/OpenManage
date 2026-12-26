@@ -7,6 +7,7 @@ import { Tabs } from "../ui";
 import BlockedClientsTab from "./BlockedClientsTab";
 import RouterHubShell from "./RouterHubShell";
 import { HubTabHeader, LuciFold } from "./HubTabChrome";
+import { useOffFeatures } from "./useOffFeatures";
 
 const SECURITY_TAB_META: Record<SecurityTab, { title: string; purpose: string; luci: string }> = {
   "port-forwarding": {
@@ -80,25 +81,21 @@ export default function SecurityHub({
   }
 
   const meta = SECURITY_TAB_META[tab];
+  const off = useOffFeatures(devices, role, tab);
   const items = [
     { key: "port-forwarding" as const, label: "Port forwarding", href: "/security" },
     { key: "firewall" as const, label: "Firewall", href: "/security?tab=firewall" },
-    ...(!simple
-      ? [
-          { key: "upnp" as const, label: "UPnP", href: "/security?tab=upnp" },
-          { key: "vpn" as const, label: "VPN", href: "/security?tab=vpn" },
-        ]
-      : []),
+    { key: "upnp" as const, label: "UPnP", href: "/security?tab=upnp", off: off.has("upnp") },
+    { key: "vpn" as const, label: "VPN", href: "/security?tab=vpn", off: off.has("vpn") },
     { key: "blocked" as const, label: "Blocked clients", href: "/security?tab=blocked" },
   ];
-  const tabVisible = items.some((i) => i.key === tab);
 
   return (
     <div className="ui-page-stack">
       <div className="page-tabs">
         <Tabs label="Security views" value={tab} onChange={setTab} items={items} />
       </div>
-      <HubTabHeader title={meta.title} purpose={meta.purpose} showTitle={!tabVisible} />
+      <HubTabHeader purpose={meta.purpose} />
       {tab === "port-forwarding" ? (
         <PortForwardingPage
           devices={devices}

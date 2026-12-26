@@ -1205,6 +1205,14 @@ select.ui-select {
   font-size: var(--fs-micro);
 }
 
+.ui-tab-off {
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: var(--r-pill);
+  padding: 0 6px;
+  font-size: var(--fs-micro);
+}
+
 .ui-chips {
   display: flex;
   gap: 8px;
@@ -4556,4 +4564,22 @@ details.table-card > .ui-table-wrap {
     flex: none;
     width: 220px;
   }
+}
+
+.ui-fine-tune > summary > span:not(.ui-disclosure-action, .ui-tile) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.ui-fine-tune > summary small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.ui-fine-tune-count {
+  background: var(--surface-3);
+  border-radius: var(--r-pill);
+  padding: 0 8px;
+  font-size: var(--fs-micro);
 }

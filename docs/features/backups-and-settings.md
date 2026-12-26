@@ -37,6 +37,6 @@ A backup that OpenManage can never restore (for example, one without the device'
 - Undo does not cover the management address step or router setup.
 
 Design notes: ../dev/design/settings.md
-- In Simple mode the page list ends with a line naming the pages that need Expert. A review and the Recent changes list name each change in plain words (for example "Edit firewall zone “wan”") and show only the options that change; Off and On replace 0 and 1. The WireGuard page lists a peer card only for a tunnel the device has. A choice that can be left unset offers "Not set (device default)". A new empty bridge does not ask you to confirm that devices reconnect.
+- Every settings page is in the list in both modes. Pages for features that are not set up say **Off**. Extra settings on a page, and in an add or edit form, sit under **Fine-tune**: it shows what is inside and how many values are set. A review and the Recent changes list name each change in plain words (for example "Edit firewall zone “wan”") and show only the options that change; Off and On replace 0 and 1. The WireGuard page lists a peer card only for a tunnel the device has. A choice that can be left unset offers "Not set (device default)". A new empty bridge does not ask you to confirm that devices reconnect.
 
 When you change the address of the router, OpenManage first checks the other devices. If one has a fixed gateway or DNS that points at the old address, it stops and names the device. Change that device first (set its gateway and DNS to the new router address), then move the router.

@@ -10,7 +10,7 @@ import type {
   MonitoringSettings,
   Role,
 } from "../types";
-import { isExpertOnlyPage, sectionOf, usePage, useDeviceRoute } from "../nav";
+import { sectionOf, usePage, useDeviceRoute } from "../nav";
 import type { PageKey } from "../nav";
 import type { useAttention } from "../components/attention/useAttention";
 import { sectionIcons, sectionTones } from "../components/Sidebar";
@@ -82,7 +82,7 @@ const coach: Partial<Record<PageKey, string>> = {
   home: "Start here: what needs you, and what is running.",
   devices: "Pick a device to see its health, settings and backups.",
   floorplan: "Drag a device to its room. Wall types estimate Wi-Fi reach.",
-  wifi: "Manage your Wi-Fi networks, channels, and roaming here. Switch to Expert for tuning.",
+  wifi: "Manage your Wi-Fi networks, channels, and roaming here.",
   usage: "Choose a range, then a device to see its ports and clients.",
   appSettings: "Schedules, notifications and integrations live here.",
 };
@@ -123,14 +123,12 @@ export default function PageRouter({
   auditLoading,
   auditError,
   onChanged,
-  onSimpleChange,
   routerSetupUnlocked = false,
   onSetupRouter,
 }: {
   username: string;
   role: Role;
   simple: boolean;
-  onSimpleChange: (simple: boolean) => void;
   devices: Device[];
   filtered: Device[];
   loading: boolean;
@@ -181,7 +179,6 @@ export default function PageRouter({
           .filter((id): id is string => Boolean(id))
       : [],
   );
-  const showAdvancedCallout = simple && isExpertOnlyPage(page);
   const topBanner = error ? (
     <Callout tone="error" icon={<AlertTriangle size={15} />}>
       <span>{error}</span>
@@ -196,27 +193,8 @@ export default function PageRouter({
         Dismiss
       </Button>
     </Callout>
-  ) : showAdvancedCallout ? (
-    <Callout tone="info" icon={<Info size={15} />}>
-      <span>This page is for Expert mode.</span>
-      <Button variant="secondary" size="sm" onClick={() => onSimpleChange(false)}>
-        Switch to Expert
-      </Button>
-    </Callout>
   ) : null;
-  const heading =
-    page === "appSettings" && simple
-      ? ["Settings", "Notifications, appearance and people for the whole app."]
-      : page === "wifi" && simple
-        ? ["Wi-Fi & mesh", "Your Wi-Fi networks, who is connected and roaming."]
-        : page === "internet" && simple
-          ? ["Internet", "Your WAN connection and smart queue."]
-          : page === "security" && simple
-            ? [
-                "Security",
-                "Port forwarding, firewall and blocked clients. Changes go through review and Undo.",
-              ]
-            : headings[page];
+  const heading = headings[page];
   const coachText =
     page === "appSettings" && simple
       ? "Notifications, appearance and people live here."
@@ -238,7 +216,7 @@ export default function PageRouter({
           }
         />
       )}
-      <SectionTabs role={role} simple={simple} />
+      <SectionTabs role={role} />
       {topBanner}
       <Suspense
         fallback={
@@ -260,7 +238,6 @@ export default function PageRouter({
             healthDetail={healthDetails[deviceRoute.id]}
             attentionItems={attentionItems}
             simple={simple}
-            onSimpleChange={onSimpleChange}
             onHealthCheck={onHealthCheck}
             onEnroll={onEnroll}
             onRemove={onRemove}
@@ -311,12 +288,10 @@ export default function PageRouter({
           <AppSettings
             username={username}
             role={role}
-            simple={simple}
             devices={devices}
             settings={savedSettings}
             onSaved={onSettingsSaved}
             onChanged={onChanged}
-            onSimpleChange={onSimpleChange}
           />
         )}
         {page === "wifi" && (
@@ -336,7 +311,6 @@ export default function PageRouter({
             devices={devices}
             role={role}
             simple={simple}
-            onSimpleChange={onSimpleChange}
             onAddRouter={() => onAddRouter()}
             onRefreshDevices={onRefreshDevices}
           />
@@ -346,7 +320,6 @@ export default function PageRouter({
             devices={devices}
             role={role}
             simple={simple}
-            onSimpleChange={onSimpleChange}
             onAddRouter={onAddRouter}
             onRefreshDevices={onRefreshDevices}
             fallback={

@@ -412,7 +412,15 @@ export function Tabs<T extends string>({
   onChange,
   label,
 }: {
-  items: { key: T; label: string; icon?: ReactNode; count?: number; href?: string }[];
+  items: {
+    key: T;
+    label: string;
+    icon?: ReactNode;
+    count?: number;
+    href?: string;
+    /** The feature behind this tab is not set up. */
+    off?: boolean;
+  }[];
   value: T;
   onChange: (key: T) => void;
   label?: string;
@@ -425,6 +433,7 @@ export function Tabs<T extends string>({
             {item.icon}
             {item.label}
             {item.count !== undefined && <span className="ui-tab-count">{item.count}</span>}
+            {item.off && <span className="ui-tab-off">Off</span>}
           </>
         );
         return item.href ? (

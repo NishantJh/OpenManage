@@ -8,7 +8,7 @@ Manage how your OpenWrt router connects to your internet provider from one place
 - **Dual WAN:** Active line and line health, the line order, then the form to add a second internet line via `mwan3`.
 - **Speed & smart queue:** A status summary, then three steps: choose how limits change, run a speed test, and review the suggestion. **Find best settings** sits below.
 - **Dynamic DNS:** The install card beside the entries list. Once installed, the entries list holds the domains and the left card explains the page.
-- **IPv6 (Expert):** Delegated prefix and local ULA prefix cards, then the IPv6 settings table and editable fields.
+- **IPv6:** Delegated prefix and local ULA prefix cards, then the IPv6 settings table and editable fields.
 
 ## Safety
 

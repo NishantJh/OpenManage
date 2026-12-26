@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import WifiUsteerCard from "./WifiUsteerCard";
-import { isExpertOnlyPage, pathOf } from "../nav";
+import { pathOf } from "../nav";
 
 type UsteerState = NonNullable<ComponentProps<typeof WifiUsteerCard>["initialState"]>;
 
@@ -58,7 +58,6 @@ describe("WifiUsteerCard Open Extra packages navigation", () => {
     fireEvent.click(getByRole("button", { name: "Open Extra packages" }));
     expect(window.location.pathname).toBe("/firmware/packages");
     expect(pathOf("firmwarePackages")).toBe("/firmware/packages");
-    expect(isExpertOnlyPage("firmwarePackages")).toBe(false);
   });
 
   it("navigates to /firmware/packages in Expert mode with the same button", () => {

@@ -4,7 +4,7 @@ See what is plugged into what. Answer the wiring questions OpenManage asks, reco
 
 ## Where to find it
 
-- **Connections** in the sidebar. Tabs: **Connections** and **VLAN plan**. The tagged path test is under **Local network > Path test** (Expert mode).
+- **Connections** in the sidebar. Tabs: **Connections** and **VLAN plan**. The tagged path test is under **Local network > Path test** .
 - On the **Connections** tab: the **Topology**, **Switches**, **Connections** and **Devices and ports** cards.
 - The card **One question about your wiring** appears when OpenManage needs an answer.
 - **Check connections** (Expert mode) checks the links. Problems are listed under **Connection conflicts**.

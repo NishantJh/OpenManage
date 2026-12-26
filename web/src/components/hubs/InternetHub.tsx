@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { Info } from "lucide-react";
 import type { Device, Role } from "../../types";
 import { SECTION_HOME_EVENT, navigate } from "../../nav";
 import DeviceSettings from "../DeviceSettings";
 import InternetBackupPage from "../InternetBackupPage";
-import { Button, Callout, Tabs } from "../ui";
+import { Tabs } from "../ui";
 import RouterHubShell from "./RouterHubShell";
 import { HubTabHeader, LuciFold } from "./HubTabChrome";
+import { useOffFeatures } from "./useOffFeatures";
 
 const INTERNET_TAB_META: Record<InternetTab, { title: string; purpose: string; luci: string }> = {
   connection: {
@@ -48,14 +48,12 @@ export default function InternetHub({
   devices,
   role,
   simple,
-  onSimpleChange,
   onAddRouter,
   onRefreshDevices,
 }: {
   devices: Device[];
   role: Role;
   simple: boolean;
-  onSimpleChange: (simple: boolean) => void;
   onAddRouter?: () => void;
   onRefreshDevices?: () => Promise<void>;
 }) {
@@ -81,27 +79,28 @@ export default function InternetHub({
     navigate(u.pathname + u.search + u.hash);
   }
 
-  const items: { key: InternetTab; label: string; href: string }[] = [
+  const off = useOffFeatures(devices, role, tab);
+  const items: { key: InternetTab; label: string; href: string; off?: boolean }[] = [
     { key: "connection", label: "Connection", href: "/internet" },
-    ...(!simple
-      ? [{ key: "dual-wan" as const, label: "Dual WAN", href: "/internet?tab=dual-wan" }]
-      : []),
+    {
+      key: "dual-wan",
+      label: "Dual WAN",
+      href: "/internet?tab=dual-wan",
+      off: off.has("dual-wan"),
+    },
     { key: "sqm", label: "Speed & smart queue", href: "/internet?tab=sqm" },
-    ...(!simple
-      ? [{ key: "ddns" as const, label: "Dynamic DNS", href: "/internet?tab=ddns" }]
-      : []),
-    ...(!simple ? [{ key: "ipv6" as const, label: "IPv6", href: "/internet?tab=ipv6" }] : []),
+    { key: "ddns", label: "Dynamic DNS", href: "/internet?tab=ddns", off: off.has("ddns") },
+    { key: "ipv6", label: "IPv6", href: "/internet?tab=ipv6", off: off.has("ipv6") },
   ];
 
   const meta = INTERNET_TAB_META[tab];
-  const tabVisible = items.some((i) => i.key === tab);
 
   return (
     <div className="ui-page-stack">
       <div className="page-tabs">
         <Tabs label="Internet views" value={tab} onChange={setTab} items={items} />
       </div>
-      <HubTabHeader title={meta.title} purpose={meta.purpose} showTitle={!tabVisible} />
+      <HubTabHeader purpose={meta.purpose} />
       <RouterHubShell
         hubName="Internet"
         apOnlyNote="Your main router is not managed by OpenManage. Internet settings stay read-only in access-point-only mode."
@@ -155,25 +154,15 @@ export default function InternetHub({
               />
             )}
             {tab === "ipv6" && (
-              <div className="ui-page-stack">
-                {simple && (
-                  <Callout tone="info" icon={<Info size={15} />}>
-                    <span>IPv6 settings are for Expert mode.</span>
-                    <Button variant="secondary" size="sm" onClick={() => onSimpleChange(false)}>
-                      Switch to Expert
-                    </Button>
-                  </Callout>
-                )}
-                <DeviceSettings
-                  key={`${router.id}:ipv6`}
-                  devices={devices}
-                  role={role}
-                  simple={false}
-                  focus="ipv6"
-                  initialDeviceId={router.id}
-                  onAddRouter={onAddRouter}
-                />
-              </div>
+              <DeviceSettings
+                key={`${router.id}:ipv6`}
+                devices={devices}
+                role={role}
+                simple={simple}
+                focus="ipv6"
+                initialDeviceId={router.id}
+                onAddRouter={onAddRouter}
+              />
             )}
           </>
         )}

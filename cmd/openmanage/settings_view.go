@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/NishantJh/OpenManage/cmd/openmanage/settingscatalog"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -137,6 +138,9 @@ func buildDeviceSettings(deviceID string, sc stateConfig, address string, key []
 	firewall := firewallFields(cfg)
 	for i := range firewall {
 		firewall[i].Editable = canEdit && batchEditableField(firewall[i])
+	}
+	for _, list := range [][]settingField{fields, interfaces, dhcp, firewall} {
+		settingscatalog.TagFields(list)
 	}
 	return deviceSettings{
 		DeviceID: deviceID, CapturedAt: sc.ReadAt, ReadAt: sc.ReadAt, ReadSource: sc.Source,

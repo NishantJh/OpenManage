@@ -104,16 +104,16 @@ Source of truth: `web/src/nav.ts` (`pages`, `sections`) and `web/src/dashboard/P
 | --- | --- | --- |
 | Home | `/` | Needs-you card, tiles, devices, actions, activity |
 | Devices | `/devices` | All devices |
-| Device | `/devices/:id` | Overview, Settings, Backups, Firmware (`updates`). Status and Tools are hidden in Simple |
+| Device | `/devices/:id` | Overview, Settings, Status, Tools, Backups, Firmware (`updates`) |
 | Map | `/floor-plan` | Floor plan (default) and Network picture (`?tab=picture`, Topology & Infrastructure). Floors shown inside Floor plan |
 | Usage | `/usage` | One page |
 | Wi-Fi & mesh | `/wifi` | Networks, Mesh & extend (`?tab=mesh`), Clients (**Why?** opens the device detail drawer: Signal, Roams, Data, Why & health), Roaming, Channels, Wi-Fi users (RADIUS, administrators) |
 | Guest Wi-Fi | `/guest-wifi` | One page |
-| Internet | `/internet` | Connection (default: status summary + details + WAN settings), Dual WAN (`?tab=dual-wan`: active line/health, line order, add form, Expert lists; asks before installing mwan3), Speed & smart queue (`?tab=sqm`: status hero, three steps, Find best settings), Dynamic DNS (`?tab=ddns`: install beside entries), IPv6 (`?tab=ipv6`, Expert: prefix cards + settings table) |
-| Local network | `/local-network` | Addresses (default, inner segmented control), DHCP and DNS (`?tab=dhcp`), VLAN (`?tab=segments`, VLAN plan), Path test (`?tab=path-test`, Expert) |
+| Internet | `/internet` | Connection (default: status summary + details + WAN settings), Dual WAN (`?tab=dual-wan`: active line/health, line order, add form, lists under Fine-tune; asks before installing mwan3), Speed & smart queue (`?tab=sqm`: status hero, three steps, Find best settings), Dynamic DNS (`?tab=ddns`: install beside entries), IPv6 (`?tab=ipv6`, Expert: prefix cards + settings table) |
+| Local network | `/local-network` | Addresses (default, inner segmented control), DHCP and DNS (`?tab=dhcp`), VLAN (`?tab=segments`, VLAN plan), Path test (`?tab=path-test`) |
 | Security | `/security` | Port forwarding (default), Firewall (`?tab=firewall`), UPnP (`?tab=upnp`), VPN (`?tab=vpn`), Blocked clients (`?tab=blocked`) |
 | Updates | `/firmware` | Firmware |
-| Updates | `/firmware/rollouts`, `/firmware/software`, `/firmware/packages` | Rollouts, Software, Extra packages. Rollouts and Software are Expert only. Extra packages shows as a tab in Simple and Expert (user-started custom installs) |
+| Updates | `/firmware/rollouts`, `/firmware/software`, `/firmware/packages` | Rollouts, Software, Extra packages. All three show as tabs in Simple and Expert (user-started custom installs) |
 | Health & logs | `/health` | Checks (`?tab=checks`), Activity (`?tab=activity`), Diagnostics (`?tab=diagnostics`, device Tools) |
 | Settings | `/preferences` | Tabs: `people`, `schedules`, `notifications`, `integrations` |
 
@@ -128,9 +128,13 @@ Labels "Updates" and "Connections" are label changes only; URLs are unchanged.
 
 ## Simple and Expert (was 2.1)
 
-One switch in the top bar (`ModeSwitch`) stores the `simple_mode` preference (`PUT /api/preferences/ui`). New users start in Simple. Same pages, same URLs, same safety. Each page has three layers: 1 Verdict (one sentence and one button, both modes), 2 Details (on click in Simple, open in Expert), 3 Raw (behind "More" in Simple, on click in Expert).
+One switch in the top bar (`ModeSwitch`) stores the `simple_mode` preference (`PUT /api/preferences/ui`). New users start in Simple. Same pages, same tabs, same URLs, same safety. The switch will be removed (see Fine-tune below). Each page has three layers: 1 Verdict (one sentence and one button, both modes), 2 Details (on click in Simple, open in Expert), 3 Raw (behind "More" in Simple, on click in Expert).
 
-Simple uses one guided card at a time, plain words, and cards with pictures. Expert shows the full list, tables, technical names in small mono text, compact density, and all tabs. Expert removes explanation and clicks, never safety. Expert keeps preview, backup, the 60-second automatic undo, a typed device name before a flash, and a password before a restore.
+Simple uses one guided card at a time, plain words, and cards with pictures. Expert shows the full list, tables, technical names in small mono text, and compact density. Expert removes explanation and clicks, never safety. Expert keeps preview, backup, the 60-second automatic undo, a typed device name before a flash, and a password before a restore.
+
+**Tabs.** Every tab and device settings page shows in both modes. A feature that is not set up carries an **Off** label (Dual WAN, Dynamic DNS, IPv6, UPnP, VPN, Wi-Fi users). The label comes from stored router settings (`components/hubs/offFeatures.ts`). When a fact is unknown there is no label.
+
+**Fine-tune.** Settings pages and add or edit forms keep extra settings in one closed section, the `FineTune` kit part. It names what is inside and how many values are set (in a form, how many differ from the default). It opens by itself for an unsaved edit, an error or a search, and starts open in Expert mode. A page with nothing else to show has no Fine-tune section. What goes there: `settingscatalog/levels.go`, mirrored for the demo in `web/src/settings/fineTune.json`.
 
 ## Shortcuts and palette (was 2.2)
 
@@ -218,7 +222,7 @@ In `web/src/components/ui/`, styles in `parts.css`. Typed props, tokens only, fo
 - One count, one source: `needsYouIds` feeds the sidebar badge, the Devices chip and the Devices tile. `internetState` feeds the Home sentence, the network picture and **Internet > Connection**.
 - Times: `clockTime`, `shortTime`, `shortDate`, `timeAgo` from the kit (24 h). No raw `toLocaleString`.
 - One page gap: `--page-gap` 20 px (16 px on phones), applied by the page container (`.ui-page-stack`). Children add no margins.
-- Task hub tabs: the page header and tab row already name the hub and tab, so the tab header keeps only the one-line purpose. An Expert-only tab reached by a direct link in Simple shows its title.
+- Task hub tabs: the page header and tab row already name the hub and tab, so the tab header keeps only the one-line purpose.
 - Cards, not bare sections. One card style. No card nested more than two deep.
 - One chevron chip on dropdowns and disclosures; it turns when open. New code uses `Disclosure`, not raw `details`.
 - Phone: card header action top right; tab rows scroll sideways; link actions are primary-coloured.

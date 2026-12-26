@@ -1,5 +1,6 @@
 // Demo mode: replaces fetch for /api/* with in-memory mock data so the UI runs on GitHub Pages with no backend.
 // Only imported when VITE_DEMO=1. Nothing here talks to a real device.
+import fineTune from "./settings/fineTune.json";
 import type * as T from "./types";
 import { checkBody } from "./demoStrict";
 import {
@@ -1747,6 +1748,51 @@ function demoSqmTunerResponse(): T.SqmTunerState {
   };
 }
 
+// The demo's copy of the server's level tagging (settingscatalog/levels.go).
+const fine = fineTune as {
+  fields: Record<string, string[]>;
+  sections: string[];
+  options: Record<string, string[]>;
+};
+function tagDemoFields<F extends { config: string; option: string }>(fields: F[] = []) {
+  return fields.map((f) => ({
+    ...f,
+    level: fine.fields[f.config]?.includes(f.option) ? "advanced" : "simple",
+  }));
+}
+function tagDemoSettings(s: T.DeviceSettings): T.DeviceSettings {
+  return {
+    ...s,
+    fields: tagDemoFields(s.fields),
+    interface_fields: tagDemoFields(s.interface_fields),
+    dhcp_fields: tagDemoFields(s.dhcp_fields),
+    firewall_fields: tagDemoFields(s.firewall_fields),
+  };
+}
+function tagDemoSchema<
+  S extends {
+    pages: { fields: { config?: string; option?: string }[] }[];
+    sections: { package: string; type: string; options?: { name: string }[] }[];
+  },
+>(schema: S) {
+  return {
+    pages: schema.pages.map((p) => ({
+      ...p,
+      fields: tagDemoFields(p.fields as { config: string; option: string }[]),
+    })),
+    sections: schema.sections.map((sec) => {
+      const key = sec.package + "/" + sec.type;
+      return {
+        ...sec,
+        level: fine.sections.includes(key) ? "advanced" : "simple",
+        options: sec.options?.map((o) => ({
+          ...o,
+          level: fine.options[key]?.includes(o.name) ? "advanced" : "simple",
+        })),
+      };
+    }),
+  };
+}
 const demoSettingsCache = new Map<string, T.DeviceSettings>();
 const demoBatchesCache = new Map<string, T.ConfigChangeBatchRecord[]>();
 let demoLed: {
@@ -3501,7 +3547,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     return [200, d];
   }
   m = p.match(/^\/api\/devices\/([^/]+)\/settings$/);
-  if (m && method === "GET") return [200, getDemoDeviceSettings(m[1])];
+  if (m && method === "GET") return [200, tagDemoSettings(getDemoDeviceSettings(m[1]))];
   m = p.match(/^\/api\/devices\/([^/]+)\/watchcat$/);
   if (m && method === "GET") {
     const id = m[1];
@@ -4467,7 +4513,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
   if (p === "/api/config-schema")
     return [
       200,
-      {
+      tagDemoSchema({
         pages: [
           {
             key: "interfaces",
@@ -6260,7 +6306,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
             ],
           },
         ],
-      } satisfies T.DeviceSettingsSchema,
+      } satisfies T.DeviceSettingsSchema),
     ];
   if (p === "/api/wifi/calibration") {
     if (method === "GET") return [200, calibration];

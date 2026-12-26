@@ -6,10 +6,10 @@ Plan, check and flash OpenWrt upgrades. OpenManage never flashes a device on its
 
 - **Updates** in the sidebar: the devices, their versions and the upgrades available.
 - A device's **Firmware** tab: start an upgrade plan for that device.
-- **Updates > Rollouts**: upgrade several devices in stages. Expert mode. If the build server is off, **Create plan** stays off and a line says to turn it on in a device's Firmware tab.
+- **Updates > Rollouts**: upgrade several devices in stages. If the build server is off, **Create plan** stays off and a line says to turn it on in a device's Firmware tab.
 - **Updates > Extra packages**: install packages by name from a device's software feed, or add your own `.apk`/`.ipk` file and install it. Shown in Simple and Expert mode. Feed installs need an administrator and the typed device name, and are refused if they would change other installed packages.
 - **Confirmed packages** (same tab): **Check for update** asks GitHub for a newer release and shows the answer or the error under that package. **Install…** opens a dialog where you pick the device and type its name. After a flash, **Needs reinstalling** lists third-party packages to put back.
-- **Updates > Software**: what a device runs, feed installs, and package sets for each device. Expert mode.
+- **Updates > Software**: what a device runs, feed installs, and package sets for each device.
 
 ## How to use it
 

@@ -1,14 +1,11 @@
 import { useEffect, useState } from "react";
-import { Bell, Clock, Info, Palette, Plug, SlidersHorizontal, Users } from "lucide-react";
+import { Bell, Clock, Palette, Plug, SlidersHorizontal, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Device, MonitoringSettings, Role } from "../types";
-import { advancedPages, navigate, pages, pathOf } from "../nav";
 import {
   APPEARANCE_EVENT,
-  Button,
   Callout,
   Card,
-  Disclosure,
   Field,
   Segmented,
   Tabs,
@@ -111,54 +108,20 @@ function AppearanceCard() {
 // One home for app-wide settings (F1): fleet time/NTP, schedules, notifications and
 // integrations. Simple/Expert depth is set from the top bar (ModeSwitch); this page only
 // lists the pages that stay Expert-only.
-function AdvancedPages() {
-  return (
-    <section className="audit-section">
-      <Disclosure title="Advanced pages" count={advancedPages.length}>
-        <p className="muted">Pages shown in Expert mode.</p>
-        <ul className="ui-stack">
-          {advancedPages.map((key) => {
-            const page = pages.find((p) => p.key === key)!;
-            return (
-              <li key={key}>
-                <a
-                  className="ui-card-link"
-                  href={pathOf(key)}
-                  onClick={(e) => {
-                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                    e.preventDefault();
-                    navigate(pathOf(key));
-                  }}
-                >
-                  {page.label}
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      </Disclosure>
-    </section>
-  );
-}
-
 export default function AppSettings({
   username,
   role,
-  simple = false,
   devices,
   settings,
   onSaved,
   onChanged,
-  onSimpleChange,
 }: {
   username: string;
   role: Role;
-  simple?: boolean;
   devices: Device[];
   settings: MonitoringSettings | null;
   onSaved: (s: MonitoringSettings) => void;
   onChanged: () => void;
-  onSimpleChange?: (simple: boolean) => void;
 }) {
   const [tab, setTabState] = useState<SettingsTab>(tabFromURL);
   const setTab = (next: SettingsTab) => {
@@ -177,7 +140,6 @@ export default function AppSettings({
     return (
       <div className="settings-page">
         <AppearanceCard />
-        <AdvancedPages />
         <Callout tone="info">Only administrators can change the other app settings.</Callout>
       </div>
     );
@@ -185,34 +147,17 @@ export default function AppSettings({
     <div className="settings-page">
       <div className="page-tabs">
         <Tabs
-          items={tabs
-            .filter((t) => !simple || (t.key !== "schedules" && t.key !== "integrations"))
-            .map((t) => ({
-              ...t,
-              href: t.key === "general" ? "/preferences" : "/preferences?tab=" + t.key,
-            }))}
+          items={tabs.map((t) => ({
+            ...t,
+            href: t.key === "general" ? "/preferences" : "/preferences?tab=" + t.key,
+          }))}
           value={tab}
           onChange={setTab}
           label="Settings sections"
         />
       </div>
-      {simple && (tab === "schedules" || tab === "integrations") && (
-        <Callout tone="info" icon={<Info size={15} />}>
-          <span>
-            {tab === "schedules"
-              ? "Schedules are for Expert mode."
-              : "Integrations are for Expert mode."}
-          </span>
-          {onSimpleChange && (
-            <Button variant="secondary" size="sm" onClick={() => onSimpleChange(false)}>
-              Switch to Expert
-            </Button>
-          )}
-        </Callout>
-      )}
       {tab === "general" && (
         <>
-          {!simple && <AdvancedPages />}
           <section className="audit-section">
             <FleetSettings devices={devices} onChanged={onChanged} />
           </section>

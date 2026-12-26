@@ -455,7 +455,7 @@ func parseUsteerSetupOutput(out string) usteerDeviceSetup {
 			missing = append(missing, "usteer")
 		}
 		if !res.NrsyncdInstalled {
-			missing = append(missing, "nrsyncd (not in stock OpenWrt feeds; give the OpenManage server HTTPS access to GitHub for nrsyncd v"+nrsyncdVersion+", or upload and confirm an nrsyncd .apk/.ipk package in Updates → Extra packages (Expert mode), then click Retry)")
+			missing = append(missing, "nrsyncd (not in stock OpenWrt feeds; give the OpenManage server HTTPS access to GitHub for nrsyncd v"+nrsyncdVersion+", or upload and confirm an nrsyncd .apk/.ipk package in Updates → Extra packages, then click Retry)")
 		} else if !res.NrsyncdRunning {
 			missing = append(missing, "nrsyncd (installed but not running)")
 		}
