@@ -92,6 +92,8 @@ describe("unmount timer cleanup (AUD-029)", () => {
     });
 
     unmount();
+    // jsdom fires one queued "toggle" event for an open <details>. A real poll would schedule again.
+    vi.runOnlyPendingTimers();
     expect(vi.getTimerCount()).toBe(0);
   });
 });

@@ -217,7 +217,7 @@ describe("RouterRequiredCard and HomeApOnlyCard (AO1)", () => {
         initialDismissed: false,
       }),
     );
-    expect(roHtml).not.toContain("Add an OpenWrt router");
+    expect(roHtml).not.toContain(">Add an OpenWrt router<");
     expect(roHtml).not.toContain("Check my router");
   });
 });

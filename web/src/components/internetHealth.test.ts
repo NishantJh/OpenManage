@@ -258,7 +258,9 @@ describe("lastSpeed", () => {
 describe("warnCause", () => {
   it("names loss, delay and jitter", () => {
     const v = { tone: "warn", title: "", ms: 200, loss: 8, jitter: 40 } as const;
-    expect(warnCause(v)).toBe("Right now: lost data 8%, slow replies 200 ms, unsteady delay 40 ms.");
+    expect(warnCause(v)).toBe(
+      "Right now: lost data 8%, slow replies 200 ms, unsteady delay 40 ms.",
+    );
     expect(warnCause({ ...v, ms: 20, jitter: 2 })).toBe("Right now: lost data 8%.");
   });
 });

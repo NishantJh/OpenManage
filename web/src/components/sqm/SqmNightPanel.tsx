@@ -1,8 +1,17 @@
 import { useEffect, useState } from "react";
 import { MoonStar, Search } from "lucide-react";
 import type { Role, SqmNightRun, SqmNightRunStatus } from "../../types";
-import { useOptionalUIPrefs } from "../../useUIPrefs";
-import { Button, Callout, Checkbox, Disclosure, Field, Select, TextInput, shortTime } from "../ui";
+import {
+  Button,
+  Callout,
+  Checkbox,
+  Disclosure,
+  Field,
+  FineTune,
+  Select,
+  TextInput,
+  shortTime,
+} from "../ui";
 import { formatMbps, formatMbpsNumber } from "./sqmTunerHelpers";
 import { useSqmNight } from "./useSqmNight";
 
@@ -125,7 +134,6 @@ export default function SqmNightPanel({
   const [draftLimit, setDraftLimit] = useState("");
   const [draftPlanDown, setDraftPlanDown] = useState("");
   const [draftPlanUp, setDraftPlanUp] = useState("");
-  const expert = useOptionalUIPrefs()?.simple === false;
   const st = night.state;
 
   useEffect(() => {
@@ -161,9 +169,9 @@ export default function SqmNightPanel({
     draftOn !== st.settings.night_tune ||
     draftAuto !== st.settings.night_hour_auto ||
     (!draftAuto && Number(draftHour) !== st.settings.night_hour) ||
-    (expert && limitKbps !== null && limitKbps !== st.settings.busy_limit_kbps) ||
-    (expert && planDownKbps !== null && planDownKbps !== st.settings.plan_down_kbps) ||
-    (expert && planUpKbps !== null && planUpKbps !== st.settings.plan_up_kbps);
+    (limitKbps !== null && limitKbps !== st.settings.busy_limit_kbps) ||
+    (planDownKbps !== null && planDownKbps !== st.settings.plan_down_kbps) ||
+    (planUpKbps !== null && planUpKbps !== st.settings.plan_up_kbps);
   const needAck = draftOn && !st.settings.night_tune;
   const busy = night.busy !== "" || st.running;
 
@@ -273,7 +281,17 @@ export default function SqmNightPanel({
                 : `Local time (${zone}). The test takes about 10 minutes.`}
             </span>
           </div>
-          {expert && (
+          <FineTune
+            items={["Busy limit", "Plan speeds"]}
+            count={
+              [
+                st.settings.busy_limit_kbps,
+                st.settings.plan_down_kbps,
+                st.settings.plan_up_kbps,
+              ].filter((v) => v > 0).length
+            }
+            force={limitKbps === null || planInvalid}
+          >
             <Field
               label="Busy limit (Mbit/s)"
               help={`A test waits while other devices use more than this. Leave empty for automatic (now ${formatMbps(st.busy_limit_kbps)}). Low limits can stop tests from ever running; high ones can lag your household.`}
@@ -296,50 +314,46 @@ export default function SqmNightPanel({
                 </p>
               )}
             </Field>
-          )}
-          {expert && (
-            <>
-              <Field
-                label="Plan speed down (Mbit/s)"
-                help="The download speed your internet provider sells. Optional. A test far below it never lowers your limits on its own, and a test above it is capped. Leave empty if unsure."
-                htmlFor="sqm-plan-down"
-              >
-                <TextInput
-                  id="sqm-plan-down"
-                  name="plan_down_mbps"
-                  inputMode="decimal"
-                  value={draftPlanDown}
-                  placeholder="Not set"
-                  disabled={busy}
-                  invalid={planDownKbps === null}
-                  ariaDescribedBy={planDownKbps === null ? "sqm-plan-error" : undefined}
-                  onChange={setDraftPlanDown}
-                />
-              </Field>
-              <Field
-                label="Plan speed up (Mbit/s)"
-                help="The upload speed your internet provider sells. Optional."
-                htmlFor="sqm-plan-up"
-              >
-                <TextInput
-                  id="sqm-plan-up"
-                  name="plan_up_mbps"
-                  inputMode="decimal"
-                  value={draftPlanUp}
-                  placeholder="Not set"
-                  disabled={busy}
-                  invalid={planUpKbps === null}
-                  ariaDescribedBy={planUpKbps === null ? "sqm-plan-error" : undefined}
-                  onChange={setDraftPlanUp}
-                />
-              </Field>
-              {planInvalid && (
-                <p id="sqm-plan-error" className="sqm-tuner-field-error">
-                  Enter a number from 1 to 100000 Mbit/s, or clear the field.
-                </p>
-              )}
-            </>
-          )}
+            <Field
+              label="Plan speed down (Mbit/s)"
+              help="The download speed your internet provider sells. Optional. A test far below it never lowers your limits on its own, and a test above it is capped. Leave empty if unsure."
+              htmlFor="sqm-plan-down"
+            >
+              <TextInput
+                id="sqm-plan-down"
+                name="plan_down_mbps"
+                inputMode="decimal"
+                value={draftPlanDown}
+                placeholder="Not set"
+                disabled={busy}
+                invalid={planDownKbps === null}
+                ariaDescribedBy={planDownKbps === null ? "sqm-plan-error" : undefined}
+                onChange={setDraftPlanDown}
+              />
+            </Field>
+            <Field
+              label="Plan speed up (Mbit/s)"
+              help="The upload speed your internet provider sells. Optional."
+              htmlFor="sqm-plan-up"
+            >
+              <TextInput
+                id="sqm-plan-up"
+                name="plan_up_mbps"
+                inputMode="decimal"
+                value={draftPlanUp}
+                placeholder="Not set"
+                disabled={busy}
+                invalid={planUpKbps === null}
+                ariaDescribedBy={planUpKbps === null ? "sqm-plan-error" : undefined}
+                onChange={setDraftPlanUp}
+              />
+            </Field>
+            {planInvalid && (
+              <p id="sqm-plan-error" className="sqm-tuner-field-error">
+                Enter a number from 1 to 100000 Mbit/s, or clear the field.
+              </p>
+            )}
+          </FineTune>
           {needAck && (
             <Checkbox
               checked={ackNight}
@@ -354,10 +368,7 @@ export default function SqmNightPanel({
               variant="secondary"
               busy={night.busy === "save"}
               disabled={
-                busy ||
-                !changed ||
-                (needAck && !ackNight) ||
-                (expert && (limitKbps === null || planInvalid))
+                busy || !changed || (needAck && !ackNight) || limitKbps === null || planInvalid
               }
               onClick={() =>
                 night.saveSettings(
@@ -366,12 +377,9 @@ export default function SqmNightPanel({
                     night_hour: draftAuto ? st.settings.night_hour : Number(draftHour),
                     night_tz: zone,
                     night_hour_auto: draftAuto,
-                    busy_limit_kbps:
-                      expert && limitKbps !== null ? limitKbps : st.settings.busy_limit_kbps,
-                    plan_down_kbps:
-                      expert && planDownKbps !== null ? planDownKbps : st.settings.plan_down_kbps,
-                    plan_up_kbps:
-                      expert && planUpKbps !== null ? planUpKbps : st.settings.plan_up_kbps,
+                    busy_limit_kbps: limitKbps ?? st.settings.busy_limit_kbps,
+                    plan_down_kbps: planDownKbps ?? st.settings.plan_down_kbps,
+                    plan_up_kbps: planUpKbps ?? st.settings.plan_up_kbps,
                   },
                   ackNight,
                 )

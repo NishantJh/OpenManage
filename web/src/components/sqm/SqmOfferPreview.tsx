@@ -1,4 +1,3 @@
-import { useOptionalUIPrefs } from "../../useUIPrefs";
 import { Button, Callout, Checkbox, Disclosure } from "../ui";
 import type { SqmOfferState } from "../../types";
 import {
@@ -37,7 +36,6 @@ export default function SqmOfferPreview({
   onApply,
 }: SqmOfferPreviewProps) {
   const { plan, speed, cpu } = state;
-  const simple = Boolean(useOptionalUIPrefs()?.simple);
   const warnings = uniqueMessages(plan.warnings, state.warnings);
   const offloadItem = flowOffloadPlanItem(plan);
   const needsPkgs = plan.needs_packages ?? [];
@@ -63,13 +61,9 @@ export default function SqmOfferPreview({
         <b>Changes on {routerName}</b>
         <ul className="sqm-plan-list">
           <li>
-            {simple
-              ? needsPkgs.length > 0
-                ? "A small speed-control add-on is installed first, automatically, if there is room."
-                : "The speed-control add-on is already installed."
-              : needsPkgs.length > 0
-                ? `Packages needed before applying: ${needsPkgs.join(", ")} (installed from official router feeds).`
-                : `Traffic-shaping packages (${state.packages.join(", ") || "sqm-scripts, kmod-sched-cake"}) are already installed.`}
+            {needsPkgs.length > 0
+              ? "A small speed-control add-on is installed first, automatically, if there is room."
+              : "The speed-control add-on is already installed."}
           </li>
           <li>
             Sets a steady ceiling on {plan.interface || "your internet port"} so downloads leave
@@ -105,6 +99,14 @@ export default function SqmOfferPreview({
 
       <Disclosure title="Details" open={initialDetailsOpen}>
         <dl className="sqm-details-grid">
+          <div>
+            <dt>Packages</dt>
+            <dd>
+              {needsPkgs.length > 0
+                ? `Installed before applying, from official router feeds: ${needsPkgs.join(", ")}`
+                : `Already installed: ${state.packages.join(", ") || "sqm-scripts, kmod-sched-cake"}`}
+            </dd>
+          </div>
           <div>
             <dt>Mode</dt>
             <dd>

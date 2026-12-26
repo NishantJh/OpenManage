@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { Gauge } from "lucide-react";
 import type { ApSpeedResult, ApSpeedState, Device, Role } from "../../types";
-import { Button, Callout, Card, Checkbox, Select, StatusPill, TextInput } from "../ui";
-import { useOptionalUIPrefs } from "../../useUIPrefs";
+import { Button, Callout, Card, Checkbox, FineTune, Select, StatusPill, TextInput } from "../ui";
 import {
   AP_SPEED_COPY,
   NeedsInstallError,
@@ -36,8 +35,6 @@ export default function ApSpeedCard({
   initialResult = null,
   initialInstallId = "",
 }: ApSpeedCardProps) {
-  const prefs = useOptionalUIPrefs();
-  const simple = Boolean(prefs?.simple);
   const [state, setState] = useState<ApSpeedState | null>(initialState ?? null);
   const [peerId, setPeerId] = useState("");
   const [ack, setAck] = useState(false);
@@ -85,7 +82,7 @@ export default function ApSpeedCard({
     setBusy(true);
     setError("");
     try {
-      await postApSpeedInstall(installTarget.id, simple ? installTarget.name : typed);
+      await postApSpeedInstall(installTarget.id, typed);
       setInstallId("");
       setTyped("");
       setState(await fetchApSpeed(device.id));
@@ -111,39 +108,23 @@ export default function ApSpeedCard({
 
       {installTarget ? (
         <div className="ap-speed-install">
-          <Callout
-            tone="info"
-            title={
-              simple
-                ? `${installTarget.name} needs a small test tool`
-                : `Install the test tool on ${installTarget.name}?`
-            }
-          >
-            {simple ? (
-              <p>
-                {AP_SPEED_COPY.firstTime} OpenManage adds it once, if there is room, and nothing
-                else changes.
-              </p>
-            ) : (
-              <p>
-                {AP_SPEED_COPY.firstTime} It adds the small package <code>iperf3</code> from the
-                device&apos;s own software list. Nothing else changes.
-              </p>
-            )}
+          <Callout tone="info" title={`Install the test tool on ${installTarget.name}?`}>
+            <p>
+              {AP_SPEED_COPY.firstTime} OpenManage adds it once, if there is room, and nothing else
+              changes.
+            </p>
           </Callout>
-          {!simple && (
-            <TextInput
-              label="Type the device name to confirm"
-              value={typed}
-              onChange={setTyped}
-              placeholder={installTarget.name}
-            />
-          )}
+          <TextInput
+            label="Type the device name to confirm"
+            value={typed}
+            onChange={setTyped}
+            placeholder={installTarget.name}
+          />
           <div className="ap-speed-actions">
             <Button
               variant="primary"
               busy={busy}
-              disabled={busy || (!simple && typed.trim() !== installTarget.name)}
+              disabled={busy || typed.trim() !== installTarget.name}
               onClick={() => install()}
             >
               Install and continue
@@ -190,7 +171,11 @@ export default function ApSpeedCard({
             <b>{mbps(result.down_mbps)} Mbit/s</b> down · <b>{mbps(result.up_mbps)} Mbit/s</b> up to{" "}
             {result.peer_name} ({linkLabel(result.link)})
           </p>
-          {!simple && <p className="muted">Resent packets: {result.retransmits}</p>}
+          <FineTune items={["Resent packets", "Test tool"]}>
+            <p className="muted">
+              Resent packets: {result.retransmits}. Measured with <code>iperf3</code>.
+            </p>
+          </FineTune>
         </div>
       )}
 
@@ -203,7 +188,6 @@ export default function ApSpeedCard({
               <span>
                 {mbps(r.down_mbps)} / {mbps(r.up_mbps)} Mbit/s
               </span>
-              {!simple && <span className="muted">{r.retransmits} resent</span>}
             </li>
           ))}
         </ul>
