@@ -48,7 +48,6 @@ describe("WifiUsteerCard Open Extra packages navigation", () => {
     const { getByRole, container } = render(
       createElement(WifiUsteerCard, {
         role: "admin",
-        simple: true,
         onChanged: () => {},
         initialState: partialState(),
       }),
@@ -65,7 +64,6 @@ describe("WifiUsteerCard Open Extra packages navigation", () => {
     const { getByRole, container } = render(
       createElement(WifiUsteerCard, {
         role: "admin",
-        simple: false,
         onChanged: () => {},
         initialState: partialState(),
       }),

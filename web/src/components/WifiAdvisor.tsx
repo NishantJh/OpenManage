@@ -1,5 +1,14 @@
 import { focusAttr } from "../focus";
-import { BrandBadge, DataTable, Button, Callout, Disclosure, StatusPill, shortTime } from "./ui";
+import {
+  BrandBadge,
+  DataTable,
+  Button,
+  Callout,
+  Disclosure,
+  FineTune,
+  StatusPill,
+  shortTime,
+} from "./ui";
 import { useEffect, useState } from "react";
 import { Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
@@ -14,12 +23,10 @@ const when = (s: string) => shortTime(s);
 // through the server optimize run, which changes one access point at a time and can undo.
 export default function WifiAdvisor({
   role,
-  simple = false,
   autoFixTrigger = 0,
   onAutoFixTriggered,
 }: {
   role: Role;
-  simple?: boolean;
   autoFixTrigger?: number;
   onAutoFixTriggered?: () => void;
 }) {
@@ -107,56 +114,100 @@ export default function WifiAdvisor({
           An administrator can apply these settings; this view is read-only.
         </Callout>
       )}
-      {report && report.types.length > 0 && (
-        <div className="roaming-section-pad">
-          <Disclosure title="Roaming by device type" count={report.types.length}>
-            <div className="ui-stack">
-              <small className="muted">
-                Type is guessed from each device's name, so renaming a device fixes a wrong guess.
-                "Clinging" means connected to a weak access point while a much stronger one was in
-                range.
-              </small>
-              <DataTable<AdvisorTypeStat>
-                rowKey={(t) => t.type}
-                rows={report.types}
-                columns={[
-                  { key: "type", label: "Type", render: (t) => t.label },
-                  { key: "clients", label: "Devices", render: (t) => t.clients },
-                  { key: "roams", label: "Roams", render: (t) => t.roams },
-                  { key: "bf", label: "Back and forth", render: (t) => t.back_and_forth },
-                  {
-                    key: "sticky",
-                    label: "Clinging hours",
-                    render: (t) =>
-                      `${t.sticky_hours} of ${t.connected_hours} (${t.sticky_percent}%)`,
-                  },
-                ]}
-              />
-            </div>
-          </Disclosure>
-        </div>
-      )}
       {report && report.suggestions.length > 0 && (
-        <div className="roaming-cards-grid">
-          {groupSuggestions(report.suggestions).map((g) => (
-            <Suggestion
-              key={g.map((x) => x.code + x.title + (x.setting ?? "") + x.detail).join("|")}
-              group={g}
-              onApply={role === "admin" ? triggerOptimize : undefined}
-            />
-          ))}
-        </div>
+        <SuggestionList
+          groups={groupSuggestions(report.suggestions)}
+          onApply={role === "admin" ? triggerOptimize : undefined}
+        />
       )}
-      {role === "admin" && !simple && (
-        <div className="roaming-section-pad">
-          <RadioPlanPreview
-            onOpenOptimize={() => {
-              const el = document.getElementById("optimize-panel");
-              el?.scrollIntoView({ behavior: "smooth", block: "start" });
-              el?.focus({ preventScroll: true });
-            }}
-          />
-        </div>
+      <div className="roaming-section-pad">
+        <FineTune items={["By device type", "Radio plan"]}>
+          {report && report.types.length > 0 && (
+            <Disclosure title="Roaming by device type" count={report.types.length}>
+              <div className="ui-stack">
+                <small className="muted">
+                  Type is guessed from each device's name, so renaming a device fixes a wrong guess.
+                  "Clinging" means connected to a weak access point while a much stronger one was in
+                  range.
+                </small>
+                <DataTable<AdvisorTypeStat>
+                  rowKey={(t) => t.type}
+                  rows={report.types}
+                  columns={[
+                    { key: "type", label: "Type", render: (t) => t.label },
+                    { key: "clients", label: "Devices", render: (t) => t.clients },
+                    { key: "roams", label: "Roams", render: (t) => t.roams },
+                    { key: "bf", label: "Back and forth", render: (t) => t.back_and_forth },
+                    {
+                      key: "sticky",
+                      label: "Clinging hours",
+                      render: (t) =>
+                        `${t.sticky_hours} of ${t.connected_hours} (${t.sticky_percent}%)`,
+                    },
+                  ]}
+                />
+              </div>
+            </Disclosure>
+          )}
+          {role === "admin" && (
+            <RadioPlanPreview
+              onOpenOptimize={() => {
+                const el = document.getElementById("optimize-panel");
+                el?.scrollIntoView({ behavior: "smooth", block: "start" });
+                el?.focus({ preventScroll: true });
+              }}
+            />
+          )}
+        </FineTune>
+      </div>
+    </div>
+  );
+}
+
+// The short list: the two findings worth most, each opening into its full card with evidence.
+function SuggestionList({
+  groups,
+  onApply,
+}: {
+  groups: AdvisorSuggestion[][];
+  onApply?: () => void;
+}) {
+  const [all, setAll] = useState(false);
+  const [open, setOpen] = useState("");
+  const sorted = [...groups].sort(
+    (a, b) => Number(b[0].severity === "warning") - Number(a[0].severity === "warning"),
+  );
+  const shown = all ? sorted : sorted.slice(0, 2);
+  return (
+    <div className="advisor-list">
+      {shown.map((g) => {
+        const s = g[0];
+        const key = g.map((x) => x.code + x.title + (x.setting ?? "") + x.detail).join("|");
+        const title = (g.length > 1 && sharedText(g)?.title) || s.title;
+        return (
+          <div className="advisor-row" key={key}>
+            <div className="advisor-row-head">
+              <b>{title}</b>
+              <StatusPill tone={s.severity === "warning" ? "warn" : "info"}>
+                {s.severity === "warning" ? "Worth fixing" : "Worth a look"}
+              </StatusPill>
+              <Button
+                size="sm"
+                variant="secondary"
+                ariaExpanded={open === key}
+                onClick={() => setOpen(open === key ? "" : key)}
+              >
+                {open === key ? "Close" : "Review"}
+              </Button>
+            </div>
+            {open === key && <Suggestion group={g} onApply={onApply} />}
+          </div>
+        );
+      })}
+      {sorted.length > 2 && (
+        <Button size="sm" variant="secondary" onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${sorted.length}`}
+        </Button>
       )}
     </div>
   );

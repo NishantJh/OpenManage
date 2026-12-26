@@ -60,7 +60,6 @@ describe("WifiUsteerCard", () => {
     const html = renderToStaticMarkup(
       createElement(WifiUsteerCard, {
         role: "admin",
-        simple: true,
         onChanged: () => {},
         initialState: makeState([
           {

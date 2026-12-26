@@ -1036,8 +1036,8 @@
 .internet-backup .ui-card + .ui-card {
   margin-top: var(--page-gap, var(--stack-gap));
 }
-.internet-backup > .ui-fine-tune {
-  margin-top: var(--page-gap, var(--stack-gap));
+.dual-wan-order-card .ui-fine-tune {
+  margin-top: var(--stack-gap);
 }
 .internet-backup .ui-fine-tune .ui-page-stack > .ui-card {
   margin-top: 0;

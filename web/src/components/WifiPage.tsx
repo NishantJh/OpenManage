@@ -269,76 +269,73 @@ export default function WifiPage({
             {/* The advisor's one primary action leads the tab (audit P9); the sections below
                 are the evidence. */}
             <Section
-              title="Roaming advisor"
-              desc="Where devices cling to a weak access point, bounce between two, or where the Wi-Fi is weak or crowded. This only suggests."
+              title="Make roaming better"
+              desc="Where devices cling to a weak access point, bounce between two, or where the Wi-Fi is weak or crowded. Nothing changes until you apply."
             >
-              <WidgetBoundary name="Roaming advisor">
+              <WidgetBoundary name="Make roaming better">
                 <WifiAdvisor
                   role={role}
-                  simple={simple}
                   autoFixTrigger={autoFixTick}
                   onAutoFixTriggered={() => setAutoFixTick(0)}
                 />
               </WidgetBoundary>
             </Section>
             <Section
-              title={
-                simple
-                  ? "Help phones switch access points"
-                  : "Steering and 802.11k neighbour sharing"
-              }
-              desc={
-                simple
-                  ? "Guides phones to the strongest access point automatically without dropping connections."
-                  : "Share 802.11k neighbour reports across access points (nrsyncd) and guide roaming with usteer. Observe-only and soft hints by default; hard disconnect is opt-in."
-              }
+              title="Help phones switch access points"
+              desc="Phones move to the strongest access point by themselves."
             >
               <div id="steering-setup">
-                <WidgetBoundary name="Steering and 802.11k neighbour sharing">
-                  <WifiUsteerCard role={role} simple={simple} onChanged={onChanged} />
+                <WidgetBoundary name="Help phones switch access points">
+                  <WifiUsteerCard
+                    role={role}
+                    onChanged={onChanged}
+                    moreSettings={
+                      <>
+                        {isAdmin && (
+                          <Disclosure title="Roaming check">
+                            <p className="muted">
+                              Do all access points offer the same Wi-Fi, so phones can move between
+                              them? This only checks. Nothing is changed.
+                            </p>
+                            <WidgetBoundary name="Roaming check">
+                              <WifiRoaming
+                                report={report}
+                                error={reportError}
+                                loading={reportLoading}
+                                onRefresh={() => void loadReport(true)}
+                                onExclude={(ssid, next) => void excludeNetwork(ssid, next)}
+                              />
+                            </WidgetBoundary>
+                          </Disclosure>
+                        )}
+                        {isAdmin && (
+                          <Disclosure title="Roaming profile">
+                            <p className="muted">
+                              Turn on the standard roaming helpers for one network on all access
+                              points at once, with a backup and one-click undo.
+                            </p>
+                            <WidgetBoundary name="Roaming profile">
+                              <RoamingProfile onChanged={onChanged} />
+                            </WidgetBoundary>
+                          </Disclosure>
+                        )}
+                        {isAdmin && (
+                          <Disclosure title="Learned roaming settings">
+                            <p className="muted">
+                              Waits until enough roaming data is collected, then suggests turning on
+                              fast roaming and later shows whether it helped. This only suggests.
+                            </p>
+                            <WidgetBoundary name="Learned roaming settings">
+                              <LearnedRoaming />
+                            </WidgetBoundary>
+                          </Disclosure>
+                        )}
+                      </>
+                    }
+                  />
                 </WidgetBoundary>
               </div>
             </Section>
-            {!simple && (
-              <Section
-                title="Roaming check"
-                desc="Do all access points offer the same Wi-Fi, so phones can move between them? This only checks. Nothing is changed."
-              >
-                {isAdmin ? (
-                  <WidgetBoundary name="Roaming check">
-                    <WifiRoaming
-                      report={report}
-                      error={reportError}
-                      loading={reportLoading}
-                      onRefresh={() => void loadReport(true)}
-                      onExclude={(ssid, next) => void excludeNetwork(ssid, next)}
-                    />
-                  </WidgetBoundary>
-                ) : (
-                  <Callout tone="info">The roaming check is available to administrators.</Callout>
-                )}
-              </Section>
-            )}
-            {isAdmin && !simple && (
-              <Section
-                title="Roaming profile"
-                desc="Turn on the standard roaming helpers for one network on all access points at once, with a backup and one-click undo."
-              >
-                <WidgetBoundary name="Roaming profile">
-                  <RoamingProfile onChanged={onChanged} />
-                </WidgetBoundary>
-              </Section>
-            )}
-            {isAdmin && !simple && (
-              <Section
-                title="Learned roaming settings"
-                desc="Waits until enough roaming data is collected, then suggests turning on fast roaming and later shows whether it helped. This only suggests."
-              >
-                <WidgetBoundary name="Learned roaming settings">
-                  <LearnedRoaming />
-                </WidgetBoundary>
-              </Section>
-            )}
           </>
         )}
 

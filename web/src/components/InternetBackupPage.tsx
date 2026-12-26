@@ -105,12 +105,6 @@ export default function InternetBackupPage({
           />
         </div>
       )}
-      {!simple && (
-        <Callout tone="info">
-          Uses the mwan3 package. Each connection is tested by pinging several internet addresses.
-          One lost ping never switches the line.
-        </Callout>
-      )}
       <DeviceSettings
         key={deviceId}
         devices={devices}

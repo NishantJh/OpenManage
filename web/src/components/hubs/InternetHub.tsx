@@ -167,7 +167,8 @@ export default function InternetHub({
           </>
         )}
       </RouterHubShell>
-      <LuciFold simple={simple} luciPath={meta.luci} />
+      {/* Dual WAN says where it is in LuCI inside its own Fine-tune. */}
+      {tab !== "dual-wan" && <LuciFold simple={simple} luciPath={meta.luci} />}
     </div>
   );
 }

@@ -72,6 +72,7 @@ import WanConnectionView from "../settings/WanConnectionView";
 import Ipv6FocusView from "../settings/Ipv6FocusView";
 import DdnsFocusView from "../settings/DdnsFocusView";
 import OpenPortCard from "../settings/OpenPortCard";
+import { lineNames, lineOrder, wanLines } from "../settings/dualWanModel";
 import DualWanCard from "../settings/DualWanCard";
 import DeviceSecretsCard from "./DeviceSecretsCard";
 import WireGuardToolCard from "./WireGuardToolCard";
@@ -1166,26 +1167,48 @@ export default function DeviceSettings({
             />
           ) : (
             <>
-              <DualWanCard settings={settings} role={role} busy={busy} onQueueOp={queueSectionOp} />
-              <FineTune
-                items={sectionNames(allCatalogSections.filter((s) => s.package === "mwan3"))}
-              >
-                {allCatalogSections
-                  .filter((s) => s.package === "mwan3")
-                  .map((sec) => (
-                    <SectionList
-                      key={`${sec.package}.${sec.type}`}
-                      section={sec}
-                      settings={settings}
-                      simple={simple}
-                      role={role}
-                      busy={busy}
-                      sectionOps={sectionOps}
-                      onQueueOp={queueSectionOp}
-                      onRemoveQueuedOp={removeQueuedSectionOp}
-                    />
-                  ))}
-              </FineTune>
+              <DualWanCard
+                settings={settings}
+                role={role}
+                busy={busy}
+                onQueueOp={queueSectionOp}
+                fineTune={
+                  <FineTune
+                    items={[
+                      "Tests",
+                      ...sectionNames(allCatalogSections.filter((s) => s.package === "mwan3")),
+                    ]}
+                  >
+                    <p className="muted">
+                      Uses the mwan3 package. Each line is tested by pinging several internet
+                      addresses. One lost ping never switches the line.
+                    </p>
+                    <p className="muted">
+                      OpenWrt names:{" "}
+                      {[...lineNames(lineOrder(settings), wanLines(settings))]
+                        .map(([name, plain]) => `${plain} is ${name}`)
+                        .join(", ")}
+                      .
+                    </p>
+                    {allCatalogSections
+                      .filter((s) => s.package === "mwan3")
+                      .map((sec) => (
+                        <SectionList
+                          key={`${sec.package}.${sec.type}`}
+                          section={sec}
+                          settings={settings}
+                          simple={simple}
+                          role={role}
+                          busy={busy}
+                          sectionOps={sectionOps}
+                          onQueueOp={queueSectionOp}
+                          onRemoveQueuedOp={removeQueuedSectionOp}
+                        />
+                      ))}
+                    <p className="muted">In LuCI: Network &gt; MultiWAN Manager.</p>
+                  </FineTune>
+                }
+              />
             </>
           )}
           {role === "admin" && (
