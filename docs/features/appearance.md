@@ -4,11 +4,13 @@ Open **Settings > Appearance**, or choose **Colors and theme** in the account me
 
 | Setting | Choices |
 | --- | --- |
-| Theme | Light or Dark. The moon icon in the top bar switches too. |
-| Color | Standard, Blue, Teal, Purple, or Pink. Standard is blue in Light and teal in Dark. |
+| Background | White, Gray (light), Navy, or Black (dark). |
+| Highlight color | Standard, Blue, Teal, Purple, or Pink. Standard is blue on light backgrounds and teal on dark ones. |
 | Spacing | Comfortable or Compact. |
 | Reduce motion | Simple fades only. |
 
-The color changes buttons, links, highlights, and the Home banner. Green, amber, and red always keep their meaning.
+The moon icon in the top bar switches between your light and your dark background.
+
+The highlight color changes buttons, links, highlights, and the Home banner. Green, amber, and red status marks always keep their meaning.
 
 These choices are saved in this browser only.
