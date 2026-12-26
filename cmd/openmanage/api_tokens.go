@@ -143,10 +143,9 @@ func (a *app) createAPIToken(w http.ResponseWriter, r *http.Request) {
 	}
 	user := r.Context().Value(userContextKey).(authUser)
 	var in struct {
-		Name     string `json:"name"`
-		Days     int    `json:"days"`
-		Password string `json:"password"`
-		TwoStep  string `json:"code"`
+		Name    string `json:"name"`
+		Days    int    `json:"days"`
+		TwoStep string `json:"code"`
 	}
 	if err := decodeJSONBody(w, r, userBodyLimit, &in); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request")
@@ -159,9 +158,6 @@ func (a *app) createAPIToken(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Days < 1 || in.Days > apiTokenMaxDays {
 		writeError(w, http.StatusBadRequest, "expiry must be 1 to 365 days")
-		return
-	}
-	if !a.verifyUserPassword(w, r, user.ID, in.Password, "password is incorrect") {
 		return
 	}
 	if a.totpEnabled(r.Context(), user.ID) && !a.checkSecondFactor(r.Context(), user.ID, in.TwoStep) {

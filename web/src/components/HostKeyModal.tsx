@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { apiJSON } from "../api";
 import type { Device } from "../types";
 import { Button, Modal } from "./ui";
-import { askAdminPassword } from "./AdminPasswordPrompt";
 
 type Status = { pinned: string; observed: string; changed: boolean };
 
@@ -42,17 +41,13 @@ export default function HostKeyModal({
   }, [device.id]);
   const accept = async () => {
     if (!status) return;
-    const admin_password = await askAdminPassword(
-      "Saving a new key trusts whatever answers at " + device.address + " from now on.",
-    );
-    if (!admin_password) return;
     setBusy(true);
     setError("");
     try {
       await apiJSON(
         base + "/accept",
         "POST",
-        { fingerprint: status.observed, admin_password },
+        { fingerprint: status.observed },
         "Could not save the new key",
       );
       onAccepted();

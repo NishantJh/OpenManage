@@ -306,22 +306,9 @@ func TestSecretOptionListAndPasswordRules(t *testing.T) {
 	if !secretOptionIsList("r0kh") || !secretOptionIsList("r1kh") || secretOptionIsList("key") {
 		t.Error("only r0kh and r1kh are list options")
 	}
-	for _, tc := range []struct {
-		cfg, opt string
-		want     bool
-	}{
-		{"uhttpd", "key", true}, {"wireless", "r0kh", true}, {"wireless", "r1kh", true},
-		{"network", "private_key", true}, {"network", "preshared_key", true},
-		{"wireless", "key", false}, {"network", "password", false}, {"ddns", "password", false}, {"snmpd", "community", false},
-	} {
-		if got := secretOptionNeedsPassword(tc.cfg, tc.opt); got != tc.want {
-			t.Errorf("%s.%s needs password = %v, want %v", tc.cfg, tc.opt, got, tc.want)
-		}
-	}
 }
 
-// Apply refuses without the typed device name and, for TLS/roaming/VPN keys, without the
-// signed-in user's password; the legacy Wi-Fi passphrase routes never see these rows.
+// Apply refuses without the typed device name; the legacy Wi-Fi passphrase routes never see these rows.
 func TestSecretChangeApplyGuardsDB(t *testing.T) {
 	db := newEnrollmentTestDB(t)
 	if db == nil {
@@ -361,14 +348,6 @@ func TestSecretChangeApplyGuardsDB(t *testing.T) {
 	}
 	if code := apply(a.applySecretChange, ddns, `{}`); code != http.StatusBadRequest || status(ddns) != "previewed" {
 		t.Fatalf("missing device name: code=%d status=%s", code, status(ddns))
-	}
-
-	tls := insert("uhttpd", "main", "key")
-	if code := apply(a.applySecretChange, tls, `{"confirm_name":"test-router","admin_password":"not-the-password"}`); code != http.StatusForbidden || status(tls) != "previewed" {
-		t.Fatalf("wrong password must stop a TLS key change: code=%d status=%s", code, status(tls))
-	}
-	if code := apply(a.applySecretChange, tls, `{"confirm_name":"test-router"}`); code != http.StatusForbidden || status(tls) != "previewed" {
-		t.Fatalf("missing password must stop a TLS key change: code=%d status=%s", code, status(tls))
 	}
 
 	// The Wi-Fi passphrase apply route cannot pick up a general secret row.

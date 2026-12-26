@@ -4,11 +4,10 @@ import type { FormEvent } from "react";
 import { Download } from "lucide-react";
 import { apiFetch } from "../api";
 import type { Device, DeviceBackup } from "../types";
-import { Button, Field, TextInput, useDialog } from "./ui";
+import { Button, useDialog } from "./ui";
 
 // A backup archive is root-equivalent for the device (it holds its password hashes, keys and
-// Wi-Fi passphrases), so the administrator re-enters their password for every download.
-// The password travels in the POST body only.
+// Wi-Fi passphrases). The warning shows before every download; the signed-in session is enough.
 export default function BackupDownloadModal({
   device,
   backup,
@@ -20,8 +19,7 @@ export default function BackupDownloadModal({
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
-  const [password, setPassword] = useState(""),
-    [busy, setBusy] = useState(false),
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const titleId = useId(),
     dialogRef = useDialog<HTMLFormElement>(onClose);
@@ -36,7 +34,7 @@ export default function BackupDownloadModal({
       const r = await apiFetch(
         "/api/devices/" + device.id + "/backups/" + backup.id + "/download",
         "POST",
-        { password },
+        undefined,
         { signal: (abort.current = new AbortController()).signal },
       );
       if (!r.ok) {
@@ -64,7 +62,6 @@ export default function BackupDownloadModal({
       setError(e instanceof Error ? e.message : "Could not download the backup");
     } finally {
       setBusy(false);
-      setPassword("");
     }
   }
   return (
@@ -101,26 +98,17 @@ export default function BackupDownloadModal({
         </Callout>
         {insecure && (
           <Callout tone="warn">
-            You are on plain HTTP, so the file and your password cross the network unencrypted. Use
-            HTTPS or a trusted network before downloading.
+            You are on plain HTTP, so the file crosses the network unencrypted. Use HTTPS or a
+            trusted network before downloading.
           </Callout>
         )}
-        <Field label="Your password" help="The download is recorded in the audit log.">
-          <TextInput
-            type="password"
-            autoComplete="current-password"
-            required
-            autoFocus
-            value={password}
-            onChange={setPassword}
-          />
-        </Field>
+        <p className="muted">The download is recorded in the audit log.</p>
         {error && <Callout tone="error">{error}</Callout>}
         <div className="modal-actions">
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button busy={busy} variant="primary" type="submit" disabled={busy || !password}>
+          <Button busy={busy} variant="primary" type="submit" disabled={busy}>
             {busy ? (
               "Preparing…"
             ) : (

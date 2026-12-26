@@ -1,4 +1,3 @@
-import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Plus, KeyRound, UserX, UserCheck, Users } from "lucide-react";
@@ -73,17 +72,10 @@ export default function UsersSection({
     setBusyId(u.id);
     setMessage(null);
     try {
-      const pw = change.role
-        ? await askAdminPassword("Changing a role changes what " + u.username + " can do.")
-        : undefined;
-      if (change.role && !pw) {
-        setBusyId("");
-        return;
-      }
       const data = await apiJSON<UserRecord>(
         "/api/users/" + u.id,
         "PATCH",
-        pw ? { ...change, admin_password: pw } : change,
+        change,
         "Could not update " + u.username,
       );
       setUsers((prev) => prev.map((x) => (x.id === u.id ? data : x)));
@@ -104,17 +96,7 @@ export default function UsersSection({
     setAddError("");
     setMessage(null);
     try {
-      const pw = await askAdminPassword("Adding a person gives them access.");
-      if (!pw) {
-        setSaving(false);
-        return;
-      }
-      const data = await apiJSON<UserRecord>(
-        "/api/users",
-        "POST",
-        { ...form, admin_password: pw },
-        "Could not add person",
-      );
+      const data = await apiJSON<UserRecord>("/api/users", "POST", form, "Could not add person");
       setUsers((prev) => [...prev, data]);
       setShowAdd(false);
       setForm({ username: "", role: "operator", password: "" });

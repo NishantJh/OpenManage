@@ -5,7 +5,7 @@ Plan for a WireGuard tunnel on a device (LuCI Network > Interfaces > WireGuard, 
 ## Rules
 
 - Typed operations and catalog sections only. No raw `wg` command from the browser.
-- A private key or preshared key never appears in a preview, run row, audit row, log or API response. Keys go through the sealed secret path (`secret_change.go`, `secretOptionPolicy`, which already allows `private_key` and `preshared_key` on `network`). Replacing one asks for the administrator's password.
+- A private key or preshared key never appears in a preview, run row, audit row, log or API response. Keys go through the sealed secret path (`secret_change.go`, `secretOptionPolicy`, which already allows `private_key` and `preshared_key` on `network`).
 - The public key is not secret. It is read from the device and shown, and a generated key is shown as its public key only.
 - A tunnel never carries the path OpenManage uses to reach the device. A peer that would route the management address into the tunnel, or replace the default route, is refused unless the user ticks the disruption box; the 60 s rollback of the safe change workflow covers it.
 - The package is `wireguard-tools` (the kernel module ships with 24.10 and later images). The page shows only when it is installed. Installing it is an extra package, so the user is asked first.
@@ -31,7 +31,7 @@ Plan for a WireGuard tunnel on a device (LuCI Network > Interfaces > WireGuard, 
 - Peers: one catalog section per tunnel (`wireguard_wg0` to `wireguard_wg3`, `settingscatalog/wireguard.go`) on the WireGuard page (Advanced only); `sectionTypeAllowed` lets the `wireguard_` prefix through. Fields are validated (public key is 32 bytes of base64, allowed addresses are parsed). `public_key` is plain, not secret (`ucicfg.plainOptions`).
 - Guards (`settings_wireguard_guard.go`): peer needs its tunnel, no shared public key, no routed allowed address that covers the management address. A full tunnel (0.0.0.0/0 or ::/0 with routes on) sets the default-route flag, which needs the typed device name.
 - Records: peers are `network / wireguard peer`.
-- Key: `POST /api/devices/{id}/wireguard/key` (`device_wireguard.go`) makes an X25519 pair, seals the private half with the normal secret preview (`createSecretPreview`) and returns only the public half; the apply step asks for the admin password. The WireGuard page has "Make a key"; the private key is never in a response.
+- Key: `POST /api/devices/{id}/wireguard/key` (`device_wireguard.go`) makes an X25519 pair, seals the private half with the normal secret preview (`createSecretPreview`) and returns only the public half. The WireGuard page has "Make a key"; the private key is never in a response.
 - Status: Status > WireGuard (shown when `wg` exists) lists peers with last contact and bytes. The read is `statusWireGuardOperation`; its awk filter drops the private and preshared key columns on the device. Stored as volatile `network / wireguard tool, tunnel, peer status`.
 - The page shows on every device. The status read tells whether `wg` exists; if not, the chip is hidden and the page shows "WireGuard tools" with an install button that asks for the device name first. `opWireGuardInstall` runs opkg or apk with the constant package name.
 

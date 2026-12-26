@@ -140,14 +140,14 @@ func TestFlashClaimChecksAndAcknowledge(t *testing.T) {
 	if c := flash(`{"confirm_name":"wrong-name","acknowledge_warnings":true}`); c != http.StatusBadRequest {
 		t.Fatalf("wrong device name: %d", c)
 	}
-	if c := flash(`{"admin_password":"test-admin-password","confirm_name":"test-router"}`); c != http.StatusBadRequest {
+	if c := flash(`{"confirm_name":"test-router"}`); c != http.StatusBadRequest {
 		t.Fatalf("unacknowledged warnings: %d", c)
 	}
 	if s, _ := status(); s != "ready" {
 		t.Fatalf("a refused flash must leave the job ready, status = %q", s)
 	}
 	_, _ = db.Exec(ctx, `UPDATE firmware_upgrades SET expires_at=NOW()-INTERVAL '1 minute' WHERE id=$1`, id)
-	if c := flash(`{"admin_password":"test-admin-password","confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusConflict {
+	if c := flash(`{"confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusConflict {
 		t.Fatalf("expired image: %d", c)
 	}
 	_, _ = db.Exec(ctx, `UPDATE firmware_upgrades SET expires_at=NOW()+INTERVAL '10 minutes' WHERE id=$1`, id)
@@ -158,7 +158,7 @@ func TestFlashClaimChecksAndAcknowledge(t *testing.T) {
 		VALUES (20,$1,$1,'R','A','running',NOW()+INTERVAL '10 minutes',NOW())`, deviceID); err != nil {
 		t.Fatal(err)
 	}
-	if c := flash(`{"admin_password":"test-admin-password","confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusConflict {
+	if c := flash(`{"confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusConflict {
 		t.Fatalf("flash during a VLAN path test: %d", c)
 	}
 	_, _ = db.Exec(ctx, `DELETE FROM vlan_path_tests`)
@@ -167,7 +167,7 @@ func TestFlashClaimChecksAndAcknowledge(t *testing.T) {
 		VALUES($1,'default_radio0','Home',ARRAY['key']::text[],false,'applying',$2) RETURNING id`, deviceID, userID).Scan(&wifiID); err != nil {
 		t.Fatal(err)
 	}
-	if c := flash(`{"admin_password":"test-admin-password","confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusConflict {
+	if c := flash(`{"confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusConflict {
 		t.Fatalf("flash during a Wi-Fi key change: %d", c)
 	}
 	_, _ = db.Exec(ctx, `DELETE FROM wifi_secret_changes WHERE id=$1`, wifiID)
@@ -177,10 +177,10 @@ func TestFlashClaimChecksAndAcknowledge(t *testing.T) {
 
 	// The claim succeeds; the device has no credentials here, so the job ends as stopped
 	// before any command is sent, and releases the backup it pinned.
-	if c := flash(`{"admin_password":"test-admin-password","confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusAccepted {
+	if c := flash(`{"confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusAccepted {
 		t.Fatalf("valid flash: %d", c)
 	}
-	if c := flash(`{"admin_password":"test-admin-password","confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusConflict {
+	if c := flash(`{"confirm_name":"test-router","acknowledge_warnings":true}`); c != http.StatusConflict {
 		t.Fatalf("a second flash of the same job: %d", c)
 	}
 	var s, detail string

@@ -60,10 +60,9 @@ type httpsCertStatus struct {
 }
 
 type httpsCertCustomRequest struct {
-	CertPEM       string `json:"cert_pem"`
-	KeyPEM        string `json:"key_pem"`
-	ConfirmName   string `json:"confirm_name"`
-	AdminPassword string `json:"admin_password"`
+	CertPEM     string `json:"cert_pem"`
+	KeyPEM      string `json:"key_pem"`
+	ConfirmName string `json:"confirm_name"`
 }
 
 type httpsCertACMERequest struct {
@@ -71,7 +70,6 @@ type httpsCertACMERequest struct {
 	Domain           string `json:"domain"`
 	ValidationMethod string `json:"validation_method"` // webroot or dns
 	ConfirmName      string `json:"confirm_name"`
-	AdminPassword    string `json:"admin_password"`
 }
 
 type httpsRedirectRequest struct {
@@ -440,9 +438,6 @@ func (a *app) applyDeviceHTTPSCert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	if !a.verifyUserPassword(w, r, user.ID, req.AdminPassword, "your password is incorrect") {
-		return
-	}
 	st, code, msg := a.loadHTTPSCertStatusFromStore(r.Context(), id, time.Now().UTC())
 	if code != 0 {
 		writeError(w, code, msg)
@@ -545,9 +540,6 @@ func (a *app) applyDeviceHTTPSACME(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := r.Context().Value(userContextKey).(authUser)
-	if !a.verifyUserPassword(w, r, user.ID, req.AdminPassword, "your password is incorrect") {
-		return
-	}
 	st, code, msg := a.loadHTTPSCertStatusFromStore(r.Context(), id, time.Now().UTC())
 	if code != 0 {
 		writeError(w, code, msg)

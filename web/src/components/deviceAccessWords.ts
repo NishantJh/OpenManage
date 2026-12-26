@@ -15,7 +15,6 @@ export const ACCESS_WORDS = {
     "The device web page cannot accept the password. Make a new password to repair it. The new one replaces the old one.",
   passwordHelp:
     "OpenManage makes a new password and shows it once. It is not saved anywhere. OpenManage keeps signing in with its own key.",
-  yourPassword: "Your OpenManage password",
   typeName: "Type the device name to confirm",
   saved: "I saved it",
 } as const;

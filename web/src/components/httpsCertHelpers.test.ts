@@ -18,12 +18,11 @@ const baseCertStatus: HTTPSCertStatus = {
 };
 
 describe("httpsCertHelpers", () => {
-  it("validates PEM cert/key, device name, and admin password", () => {
+  it("validates PEM cert/key, device name", () => {
     const bad = validateCustomCertForm({
       certPEM: "not pem",
       keyPEM: "",
       confirmName: "Main router",
-      adminPassword: "pw",
       deviceName: "Main router",
     });
     expect(bad.ok).toBe(false);
@@ -32,7 +31,6 @@ describe("httpsCertHelpers", () => {
       certPEM: "-----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----",
       keyPEM: "-----BEGIN EC PRIVATE KEY-----\nxyz\n-----END EC PRIVATE KEY-----",
       confirmName: "Main router",
-      adminPassword: "pw",
       deviceName: "Main router",
     });
     expect(ok.ok).toBe(true);
@@ -44,7 +42,6 @@ describe("httpsCertHelpers", () => {
       domain: "router.lan",
       validationMethod: "webroot",
       confirmName: "Main router",
-      adminPassword: "pw",
       status: baseCertStatus,
     });
     expect(blocked.ok).toBe(false);
@@ -54,7 +51,6 @@ describe("httpsCertHelpers", () => {
       domain: "router.example.com",
       validationMethod: "dns",
       confirmName: "Main router",
-      adminPassword: "pw",
       status: baseCertStatus,
     });
     expect(allowed.ok).toBe(true);

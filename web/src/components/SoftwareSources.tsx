@@ -1,6 +1,5 @@
 import "./software.css";
 import { startPoll } from "../useApi";
-import { askAdminPassword } from "./AdminPasswordPrompt";
 import { useEffect, useRef, useState } from "react";
 import {
   Cpu,
@@ -230,12 +229,10 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
       "review",
       "confirm",
       async () => {
-        const pw = await askAdminPassword("Confirming a package lets it run as root on devices.");
-        if (!pw) return;
         await apiJSON(
           "/api/package-sources/" + review.id + "/confirm",
           "POST",
-          { sha256: typedHash.trim(), admin_password: pw },
+          { sha256: typedHash.trim() },
           "Could not confirm the package",
         );
         toast(review.name + " " + review.version + " is confirmed and can be installed.", "ok");
@@ -309,10 +306,6 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
       "install",
       "install",
       async () => {
-        const pw = await askAdminPassword(
-          "Installing " + pick.name + " runs it as root on " + device.name + ".",
-        );
-        if (!pw) return;
         await apiJSON(
           "/api/devices/" + device.id + "/package-installs",
           "POST",
@@ -320,7 +313,6 @@ export default function SoftwareSources({ devices, role }: { devices: Device[]; 
             source_id: pick.id,
             confirm_name: typedName,
             acknowledge_scripts: scriptsOk || pick.info.scripts.length === 0,
-            admin_password: pw,
           },
           "Could not start the install",
         );

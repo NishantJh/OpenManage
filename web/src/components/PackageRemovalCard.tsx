@@ -3,7 +3,6 @@ import { startPoll } from "../useApi";
 import { PackageMinus } from "lucide-react";
 import { apiJSON } from "../api";
 import type { PackageRemovalJob, Role } from "../types";
-import { askAdminPassword } from "./AdminPasswordPrompt";
 import {
   Button,
   Callout,
@@ -172,10 +171,6 @@ function RemoveDialog({
   const ready = typedPkg === pkg && typedName === deviceName && ack;
 
   async function start() {
-    const password = await askAdminPassword(
-      "Removing " + pkg + " runs its removal script as root on " + deviceName + ".",
-    );
-    if (!password) return;
     setBusy(true);
     setError("");
     try {
@@ -189,7 +184,6 @@ function RemoveDialog({
             confirm_name: typedName,
             apply_now: true,
             acknowledge_scripts: ack,
-            admin_password: password,
           },
           "Could not start the removal",
         ),

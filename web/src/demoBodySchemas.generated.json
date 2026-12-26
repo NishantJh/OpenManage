@@ -64,7 +64,6 @@
   },
   "PATCH /api/users/{id}": {
     "fields": {
-      "admin_password": {},
       "disabled": {},
       "role": {}
     }
@@ -80,8 +79,7 @@
     "fields": {
       "code": {},
       "days": {},
-      "name": {},
-      "password": {}
+      "name": {}
     }
   },
   "POST /api/attention/{key}/dismiss": {
@@ -111,11 +109,6 @@
   "POST /api/auth/totp/enable": {
     "fields": {
       "code": {}
-    }
-  },
-  "POST /api/auth/totp/setup": {
-    "fields": {
-      "password": {}
     }
   },
   "POST /api/bot-chats/{destination}": {
@@ -161,7 +154,6 @@
   "POST /api/device-bootstrap": {
     "fields": {
       "address": {},
-      "admin_password": {},
       "device_id": {},
       "dhcp_host": {},
       "expected_fingerprint": {},
@@ -195,11 +187,6 @@
     "fields": {
       "acknowledge_slowdown": {},
       "peer_id": {}
-    }
-  },
-  "POST /api/devices/{id}/backups/{backup}/download": {
-    "fields": {
-      "password": {}
     }
   },
   "POST /api/devices/{id}/backups/{backup}/restore": {
@@ -255,8 +242,7 @@
   },
   "POST /api/devices/{id}/device-password": {
     "fields": {
-      "confirm_name": {},
-      "password": {}
+      "confirm_name": {}
     }
   },
   "POST /api/devices/{id}/dhcp-reservation-changes/{change}/undo": {
@@ -293,7 +279,6 @@
   },
   "POST /api/devices/{id}/enroll": {
     "fields": {
-      "admin_password": {},
       "expected_fingerprint": {},
       "private_key": {},
       "username": {}
@@ -313,7 +298,6 @@
   "POST /api/devices/{id}/firmware-upgrades/{job}/flash": {
     "fields": {
       "acknowledge_warnings": {},
-      "admin_password": {},
       "confirm_name": {}
     }
   },
@@ -345,13 +329,11 @@
   },
   "POST /api/devices/{id}/host-key/accept": {
     "fields": {
-      "admin_password": {},
       "fingerprint": {}
     }
   },
   "POST /api/devices/{id}/https-cert/acme": {
     "fields": {
-      "admin_password": {},
       "confirm_name": {},
       "domain": {},
       "enabled": {},
@@ -360,7 +342,6 @@
   },
   "POST /api/devices/{id}/https-cert/apply": {
     "fields": {
-      "admin_password": {},
       "cert_pem": {},
       "confirm_name": {},
       "key_pem": {}
@@ -368,7 +349,6 @@
   },
   "POST /api/devices/{id}/https-cert/preview": {
     "fields": {
-      "admin_password": {},
       "cert_pem": {},
       "confirm_name": {},
       "key_pem": {}
@@ -421,7 +401,6 @@
   "POST /api/devices/{id}/package-installs": {
     "fields": {
       "acknowledge_scripts": {},
-      "admin_password": {},
       "confirm_name": {},
       "source_id": {}
     }
@@ -439,7 +418,6 @@
   "POST /api/devices/{id}/package-removals": {
     "fields": {
       "acknowledge_scripts": {},
-      "admin_password": {},
       "apply_now": {},
       "confirm_name": {},
       "confirm_package_name": {},
@@ -463,7 +441,6 @@
   "POST /api/devices/{id}/secrets/{change}/apply": {
     "fields": {
       "acknowledge_disconnect": {},
-      "admin_password": {},
       "confirm_name": {}
     }
   },
@@ -568,7 +545,6 @@
   },
   "POST /api/devices/{id}/ssh-keys": {
     "fields": {
-      "password": {},
       "public_key": {}
     }
   },
@@ -1085,7 +1061,6 @@
   },
   "POST /api/package-sources/{id}/confirm": {
     "fields": {
-      "admin_password": {},
       "sha256": {}
     }
   },
@@ -1166,7 +1141,6 @@
   },
   "POST /api/users": {
     "fields": {
-      "admin_password": {},
       "password": {},
       "role": {},
       "username": {}
@@ -1174,7 +1148,6 @@
   },
   "POST /api/users/{id}/password": {
     "fields": {
-      "admin_password": {},
       "password": {}
     }
   },

@@ -68,7 +68,6 @@ type bootstrapRequest struct {
 	Username            string `json:"username"`
 	Password            string `json:"password"`
 	ExpectedFingerprint string `json:"expected_fingerprint"`
-	AdminPassword       string `json:"admin_password"` // OpenManage user's own password, not the device's
 }
 
 // generateManagementKey returns a new ed25519 key as an unencrypted OpenSSH private
@@ -221,11 +220,6 @@ func (a *app) bootstrapDevice(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusUnprocessableEntity, enrollCodeAddressRejected, "Only private IP addresses are accepted; DNS names, link-local, and public addresses are rejected")
 		return
 	}
-
-	if !a.verifyUserPassword(w, r, user.ID, req.AdminPassword, "your password is incorrect") {
-		return
-	}
-	req.AdminPassword = ""
 
 	if blocked, wait := bootstrapLimiter.isBlocked(req.Address, time.Now()); blocked {
 		writeLoginRateLimited(w, wait)

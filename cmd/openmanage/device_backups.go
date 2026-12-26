@@ -372,17 +372,7 @@ func (a *app) downloadDeviceBackup(w http.ResponseWriter, r *http.Request) {
 	if !require(w, r, "download_device_backup") {
 		return
 	}
-	var in struct {
-		Password string `json:"password"`
-	}
-	if err := decodeJSONBody(w, r, backupBodyLimit, &in); err != nil || in.Password == "" {
-		writeError(w, http.StatusBadRequest, "password is required to download a backup")
-		return
-	}
 	user := r.Context().Value(userContextKey).(authUser)
-	if !a.verifyUserPassword(w, r, user.ID, in.Password, "password is incorrect") {
-		return
-	}
 	key, err := encryptionKey()
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "server encryption key is not configured")

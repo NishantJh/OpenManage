@@ -9,7 +9,6 @@ export type SecretTarget = {
   section: string;
   option: string;
   label: string;
-  needsPassword: boolean;
   disconnects: boolean;
 };
 
@@ -23,13 +22,6 @@ const optionLabels: Record<string, string> = {
   "wireless.r0kh": "Fast roaming key (R0KH)",
   "wireless.r1kh": "Fast roaming key (R1KH)",
 };
-
-export function secretNeedsPassword(config: string, option: string): boolean {
-  return (
-    ["r0kh", "r1kh", "private_key", "preshared_key"].includes(option) ||
-    (config === "uhttpd" && option === "key")
-  );
-}
 
 export function secretDisconnects(config: string): boolean {
   return config === "wireless" || config === "network";
@@ -70,7 +62,6 @@ export function listSecretTargets(settings: DeviceSettings | null | undefined): 
           section: s.name,
           option: o.name,
           label: label + " · " + s.name,
-          needsPassword: secretNeedsPassword(config, o.name),
           disconnects: secretDisconnects(config),
         });
       }

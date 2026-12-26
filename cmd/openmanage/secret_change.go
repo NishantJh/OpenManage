@@ -543,7 +543,6 @@ type secretChangePreviewRequest struct {
 type secretChangeApplyRequest struct {
 	AcknowledgeDisconnect bool   `json:"acknowledge_disconnect"`
 	ConfirmName           string `json:"confirm_name"`
-	AdminPassword         string `json:"admin_password"` // keys only: see secretOptionNeedsPassword
 }
 
 func secretChangeAAD(cfgName, side, deviceID string, id int64) string {
@@ -567,16 +566,6 @@ func validSecretValue(cfgName, option, val string) bool {
 		}
 	}
 	return true
-}
-
-// secretOptionNeedsPassword is true for TLS, roaming and VPN keys: the signed-in user's own
-// password is checked again before one of them is replaced (settings-full L5).
-func secretOptionNeedsPassword(cfgName, option string) bool {
-	switch option {
-	case "r0kh", "r1kh", "private_key", "preshared_key":
-		return true
-	}
-	return cfgName == "uhttpd" && option == "key"
 }
 
 // secretOptionIsList is true for options UCI stores as lists; they are written back as a
@@ -840,10 +829,6 @@ func (a *app) applySecretChange(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.ConfirmName != deviceName {
 		writeError(w, http.StatusBadRequest, "type the device name exactly to confirm the secret change")
-		return
-	}
-	if secretOptionNeedsPassword(cfgName, optionName) &&
-		!a.verifyUserPassword(w, r, user.ID, in.AdminPassword, "your password is incorrect") {
 		return
 	}
 	if secretOptionRequiresDisconnect(cfgName) && !in.AcknowledgeDisconnect {

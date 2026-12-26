@@ -286,7 +286,6 @@ func accessViewOf(keys []sshKeyEntry, unreadable int, root rootPassword) deviceA
 
 type sshKeyAddRequest struct {
 	PublicKey string `json:"public_key"`
-	Password  string `json:"password"`
 }
 
 // POST /api/devices/{id}/ssh-keys: add one key after the admin password re-check.
@@ -305,10 +304,6 @@ func (a *app) addDeviceSSHKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, _ := r.Context().Value(userContextKey).(authUser)
-	if !a.verifyUserPassword(w, r, user.ID, in.Password, "your password is incorrect") {
-		return
-	}
-	in.Password = ""
 	releaseOp, claimed := a.claimOpsOrReply(w, r, "ssh_access", r.PathValue("id"))
 	if !claimed {
 		return
@@ -413,7 +408,6 @@ func (a *app) removeDeviceSSHKey(w http.ResponseWriter, r *http.Request) {
 }
 
 type devicePasswordRequest struct {
-	Password    string `json:"password"`
 	ConfirmName string `json:"confirm_name"`
 }
 
@@ -443,10 +437,6 @@ func (a *app) changeDevicePassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "type the device name to confirm")
 		return
 	}
-	if !a.verifyUserPassword(w, r, user.ID, in.Password, "your password is incorrect") {
-		return
-	}
-	in.Password = ""
 	password, err := generateDevicePassword()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "could not make a password")
