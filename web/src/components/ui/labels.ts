@@ -11,7 +11,7 @@ export const APPEARANCE_EVENT = "om-appearance-change";
 export type ThemeMode = "light" | "dark";
 export const backgrounds = [
   { value: "white", label: "White", theme: "light" },
-  { value: "amber", label: "Amber", theme: "light" },
+  { value: "gray", label: "Gray", theme: "light" },
   { value: "navy", label: "Navy", theme: "dark" },
   { value: "black", label: "Black", theme: "dark" },
 ] as const;
@@ -29,7 +29,7 @@ export type MotionMode = "standard" | "reduce";
 export type AppearancePrefs = {
   theme: ThemeMode;
   // Each side remembers its own background, so the top-bar toggle keeps both choices.
-  lightBg: "white" | "amber";
+  lightBg: "white" | "gray";
   darkBg: "navy" | "black";
   accent: AccentColor;
   density: DensityMode;
@@ -96,7 +96,7 @@ export function currentBackground(prefs: AppearancePrefs): Background {
 }
 
 export function backgroundPatch(next: Background): Partial<AppearancePrefs> {
-  if (next === "white" || next === "amber") return { theme: "light", lightBg: next };
+  if (next === "white" || next === "gray") return { theme: "light", lightBg: next };
   return { theme: "dark", darkBg: next };
 }
 
@@ -112,7 +112,7 @@ export function readAppearancePrefs(): AppearancePrefs {
   try {
     return {
       theme: normalizeTheme(localStorage.getItem(THEME_STORAGE_KEY)),
-      lightBg: localStorage.getItem(LIGHT_BG_STORAGE_KEY) === "amber" ? "amber" : "white",
+      lightBg: localStorage.getItem(LIGHT_BG_STORAGE_KEY) === "gray" ? "gray" : "white",
       darkBg: localStorage.getItem(DARK_BG_STORAGE_KEY) === "black" ? "black" : "navy",
       accent: normalizeAccent(localStorage.getItem(ACCENT_STORAGE_KEY)),
       density: normalizeDensity(localStorage.getItem(DENSITY_STORAGE_KEY)),
@@ -135,7 +135,7 @@ export function applyAppearancePrefs(prefs: AppearancePrefs): void {
   const root = document.documentElement;
   root.dataset.theme = prefs.theme;
   const background = currentBackground(prefs);
-  if (background === "amber" || background === "black") root.dataset.bg = background;
+  if (background === "gray" || background === "black") root.dataset.bg = background;
   else delete root.dataset.bg;
   if (prefs.accent === "standard") delete root.dataset.accent;
   else root.dataset.accent = prefs.accent;
@@ -143,7 +143,7 @@ export function applyAppearancePrefs(prefs: AppearancePrefs): void {
   else delete root.dataset.density;
   if (prefs.motion === "reduce") root.dataset.motion = "reduce";
   else delete root.dataset.motion;
-  const themeColor = { white: "#f4f6fb", amber: "#ffe6b3", navy: "#080c12", black: "#000000" };
+  const themeColor = { white: "#f4f6fb", gray: "#e2e2e2", navy: "#080c12", black: "#000000" };
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute("content", themeColor[background]);

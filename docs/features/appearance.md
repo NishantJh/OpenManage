@@ -4,7 +4,7 @@ Open **Settings > Appearance**, or choose **Colors and theme** in the account me
 
 | Setting | Choices |
 | --- | --- |
-| Background | White, Amber (light), Navy, or Black (dark). |
+| Background | White, Gray (light), Navy, or Black (dark). |
 | Highlight color | Standard, Blue, Teal, Purple, or Pink. Standard is blue on light backgrounds and teal on dark ones. |
 | Spacing | Comfortable or Compact. |
 | Reduce motion | Simple fades only. |
