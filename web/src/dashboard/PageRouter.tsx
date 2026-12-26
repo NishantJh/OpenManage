@@ -382,7 +382,6 @@ export default function PageRouter({
             onAdd={onAdd}
             onAddRouter={onAddRouter}
             onPrepare={onPrepare}
-            simple={simple}
             attention={attention}
             onReviewChanges={onReviewChanges}
             routerSetupUnlocked={routerSetupUnlocked}

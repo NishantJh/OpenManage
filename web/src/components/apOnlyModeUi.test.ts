@@ -160,7 +160,6 @@ describe("RouterRequiredCard and HomeApOnlyCard (AO1)", () => {
     const adminHtml = renderToStaticMarkup(
       createElement(HomeApOnlyCard, {
         role: "admin",
-        simple: false,
         routerKind: "other",
         devices: [apDevice],
         onAddRouter: () => {},
@@ -173,12 +172,11 @@ describe("RouterRequiredCard and HomeApOnlyCard (AO1)", () => {
     expect(adminHtml).toContain(AP_WORKS_SUMMARY);
     expect(adminHtml).toContain("Add an OpenWrt router");
     expect(adminHtml).toContain("Check my router");
-    expect(adminHtml).toContain("Features needing an OpenWrt router");
+    expect(adminHtml).toContain("What needs an OpenWrt router");
 
     const openwrtHtml = renderToStaticMarkup(
       createElement(HomeApOnlyCard, {
         role: "admin",
-        simple: true,
         routerKind: "openwrt",
         devices: [apDevice],
         onAddRouter: () => {},
@@ -190,7 +188,6 @@ describe("RouterRequiredCard and HomeApOnlyCard (AO1)", () => {
     const dismissedHtml = renderToStaticMarkup(
       createElement(HomeApOnlyCard, {
         role: "admin",
-        simple: true,
         routerKind: "other",
         devices: [apDevice],
         onAddRouter: () => {},
@@ -202,7 +199,6 @@ describe("RouterRequiredCard and HomeApOnlyCard (AO1)", () => {
     const opHtml = renderToStaticMarkup(
       createElement(HomeApOnlyCard, {
         role: "operator",
-        simple: true,
         routerKind: "unknown",
         devices: [apDevice],
         onAddRouter: () => {},
@@ -215,7 +211,6 @@ describe("RouterRequiredCard and HomeApOnlyCard (AO1)", () => {
     const roHtml = renderToStaticMarkup(
       createElement(HomeApOnlyCard, {
         role: "readonly",
-        simple: true,
         routerKind: "other",
         devices: [apDevice],
         onAddRouter: () => {},

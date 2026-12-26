@@ -44,15 +44,7 @@ export function Verdict({ v, lastAt }: { v: CardVerdict; lastAt: string }) {
   );
 }
 
-export function Kpis({
-  s,
-  simple,
-  outages,
-}: {
-  s: Summary;
-  simple: boolean;
-  outages: { seconds: number }[];
-}) {
+export function Kpis({ s, outages }: { s: Summary; outages: { seconds: number }[] }) {
   const down = outages.reduce((a, o) => a + o.seconds, 0);
   const tiles: {
     label: string;
@@ -64,52 +56,40 @@ export function Kpis({
   }[] = [];
   const up = s.uptime_pct;
   tiles.push({
-    label: simple ? "Up time" : "Availability",
-    value: up == null ? "-" : pctText(up, simple ? 1 : 2),
+    label: "Up time",
+    value: up == null ? "-" : pctText(up, 1),
     unit: up == null ? "" : "%",
     grade: up == null ? null : gradeUptime(up),
     foot: outages.length
-      ? simple
-        ? `${outages.length} drop${outages.length === 1 ? "" : "s"}, ${durationText(down)} in total`
-        : `${outages.length} outage${outages.length === 1 ? "" : "s"} · ${durationText(down)} down`
-      : simple
-        ? "No drops"
-        : "No outages",
+      ? `${outages.length} drop${outages.length === 1 ? "" : "s"}, ${durationText(down)} in total`
+      : "No drops",
   });
   const ms = s.median_ms;
   tiles.push({
-    label: simple ? "Delay" : "Latency (median)",
+    label: "Delay",
     value: ms == null ? "-" : String(Math.round(ms)),
     unit: ms == null ? "" : "ms",
     grade: ms == null ? null : gradeLatency(ms, s.baseline_ms),
-    foot: simple
-      ? s.baseline_ms == null
-        ? "Lower is better"
-        : `Normal for you: ${Math.round(s.baseline_ms)} ms`
-      : [
-          s.p95_ms == null ? "" : `p95 ${Math.round(s.p95_ms)} ms`,
-          s.baseline_ms == null ? "" : `baseline ${Math.round(s.baseline_ms)} ms`,
-        ]
-          .filter(Boolean)
-          .join(" · ") || "Lower is better",
+    foot:
+      s.baseline_ms == null ? "Lower is better" : `Normal for you: ${Math.round(s.baseline_ms)} ms`,
   });
   const j = s.jitter_ms;
   const jg = j == null ? null : gradeJitter(j);
   tiles.push({
-    label: simple ? "Steadiness" : "Jitter",
+    label: "Steadiness",
     value: j == null ? "-" : j.toFixed(j < 10 ? 1 : 0),
     unit: j == null ? "" : "ms",
     grade: jg,
-    word: simple ? (jg === "good" ? "Steady" : jg === "fair" ? "Bumpy" : "Jumpy") : undefined,
-    foot: simple ? "How much delay jumps. Under 10 ms is good" : "Good < 10 · Poor > 30 ms",
+    word: jg === "good" ? "Steady" : jg === "fair" ? "Bumpy" : "Jumpy",
+    foot: "How much delay jumps. Under 10 ms is good",
   });
   const l = s.loss_pct;
   tiles.push({
-    label: simple ? "Lost data" : "Packet loss",
+    label: "Lost data",
     value: l == null ? "-" : l.toFixed(l < 10 ? 1 : 0),
     unit: l == null ? "" : "%",
     grade: l == null ? null : gradeLoss(l),
-    foot: simple ? "Under 1% is good" : "Good < 1% · Poor > 5%",
+    foot: "Under 1% is good",
   });
   return (
     <div className="ih-kpis">
@@ -149,17 +129,7 @@ const RATING_WORD: Record<Rating, string> = {
   poor: "Poor",
 };
 
-export function GoodFor({
-  s,
-  down,
-  isDown,
-  simple,
-}: {
-  s: Summary;
-  down: number | null;
-  isDown: boolean;
-  simple: boolean;
-}) {
+export function GoodFor({ s, down, isDown }: { s: Summary; down: number | null; isDown: boolean }) {
   const labId = useId();
   if (s.median_ms == null) return null;
   const rows = goodFor(
@@ -169,7 +139,7 @@ export function GoodFor({
   return (
     <div className="ih-uses">
       <span className="ih-uses-lab" id={labId}>
-        {simple ? "Good for" : "Use-case rating"}
+        {"Good for"}
       </span>
       <ul className="ih-uses-list" aria-labelledby={labId}>
         {rows.map((r) => (
@@ -219,6 +189,28 @@ export function Facts({ wan }: { wan: Wan }) {
   );
 }
 
+/** The same figures as the tiles under their technical names, for Fine-tune. */
+export function TechFacts({ s }: { s: Summary }) {
+  const rows: [string, number | null, number, string][] = [
+    ["Availability", s.uptime_pct, 2, "%"],
+    ["Latency (median)", s.median_ms, 0, " ms"],
+    ["Latency (p95)", s.p95_ms, 0, " ms"],
+    ["Baseline", s.baseline_ms, 0, " ms"],
+    ["Jitter", s.jitter_ms, 1, " ms"],
+    ["Packet loss", s.loss_pct, 1, "%"],
+  ];
+  return (
+    <dl className="ih-facts">
+      {rows.map(([name, v, digits, unit]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{v == null ? "-" : v.toFixed(digits) + unit}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 const CELL_WORD: Record<Cell, string> = {
   up: "up",
   some: "some data lost",
@@ -230,13 +222,11 @@ export function Strip({
   cells,
   from,
   cellS,
-  simple,
   axis,
 }: {
   cells: Cell[];
   from: number;
   cellS: number;
-  simple: boolean;
   axis: [string, string, string];
 }) {
   const count = (c: Cell) => cells.filter((x) => x === c).length;
@@ -244,7 +234,7 @@ export function Strip({
   return (
     <>
       <div className="ih-h">
-        <h3>{simple ? "Was the Internet up?" : "Availability"}</h3>
+        <h3>{"Was the Internet up?"}</h3>
         <span className="muted">Each bar {per}</span>
       </div>
       <div
@@ -296,12 +286,10 @@ const EV_ICON = {
 
 export function Events({
   events,
-  simple,
   rangeLabel,
   at,
 }: {
   events: HealthEvent[];
-  simple: boolean;
   rangeLabel: string;
   at: (t: number) => string;
 }) {
@@ -309,7 +297,7 @@ export function Events({
   return (
     <div className="ih-box">
       <h3>
-        {simple ? "What happened" : "Events"}
+        {"What happened"}
         <span className="muted">{rangeLabel}</span>
       </h3>
       {events.length === 0 ? (
@@ -341,15 +329,7 @@ export function Events({
 
 const mbps = (v: number) => (v < 10 ? v.toFixed(1) : String(Math.round(v)));
 
-export function SpeedBox({
-  tests,
-  simple,
-  at,
-}: {
-  tests: SpeedPoint[];
-  simple: boolean;
-  at: (t: number) => string;
-}) {
+export function SpeedBox({ tests, at }: { tests: SpeedPoint[]; at: (t: number) => string }) {
   const last = lastSpeed(tests);
   const link = (
     <Button
@@ -363,7 +343,7 @@ export function SpeedBox({
   if (!last)
     return (
       <div className="ih-box">
-        <h3>{simple ? "Last speed test" : "Speed tests"}</h3>
+        <h3>{"Last speed test"}</h3>
         <p className="muted">
           No speed test yet. This card never starts one. Run a test under Speed &amp; smart queue to
           see it here.
@@ -372,11 +352,10 @@ export function SpeedBox({
       </div>
     );
   const max = Math.max(1, ...tests.flatMap((t) => [t.down_mbps, t.up_mbps]));
-  const letter = { good: "A", fair: "B", poor: "C" }[last.grade];
   return (
     <div className="ih-box">
       <h3>
-        {simple ? "Last speed test" : "Speed tests"}
+        {"Last speed test"}
         <span className="muted">{at(last.t)}</span>
       </h3>
       <div className="ih-speed">
@@ -395,14 +374,12 @@ export function SpeedBox({
           </div>
         </div>
         <div>
-          <span className="ih-lab">{simple ? "Lag when busy" : "Loaded latency"}</span>
+          <span className="ih-lab">{"Lag when busy"}</span>
           <div className="ih-v">
             +{Math.round(last.extraMs)}
             <small>ms</small>
           </div>
-          <StatusPill tone={gradeTone(last.grade)}>
-            {simple ? GRADE_WORD[last.grade] : `Grade ${letter}`}
-          </StatusPill>
+          <StatusPill tone={gradeTone(last.grade)}>{GRADE_WORD[last.grade]}</StatusPill>
         </div>
       </div>
       <div

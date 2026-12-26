@@ -68,7 +68,6 @@ describe("HomeSpeedCard", () => {
         role: "readonly",
         devices: [router],
         networkState: net,
-        simple: true,
       }),
     );
     expect(container.textContent).toBe("");
@@ -85,7 +84,6 @@ describe("HomeSpeedCard", () => {
         role: "admin",
         devices: [router],
         networkState: net,
-        simple: true,
       }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Test speed" }));
@@ -106,7 +104,6 @@ describe("HomeSpeedCard", () => {
         role: "admin",
         devices: [router],
         networkState: net,
-        simple: true,
       }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Test speed" }));

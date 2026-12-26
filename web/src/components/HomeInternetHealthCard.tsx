@@ -13,12 +13,10 @@ import {
 // Home loads the history once and shares it with the hero, so both say the same.
 // It reads the store only and never starts a test or changes a setting.
 export default function HomeInternetHealthCard({
-  simple,
   data,
   loading,
   error,
 }: {
-  simple: boolean;
   data: InternetHealth | null | undefined;
   loading: boolean;
   error?: string | null;
@@ -35,7 +33,6 @@ export default function HomeInternetHealthCard({
     outages,
     summary,
     range,
-    simple,
     at: (t) => clockTime(t * 1000),
   });
   const rawPoints = mergePublic(series).filter((p) => p.t >= from && p.t <= to);

@@ -3,7 +3,7 @@ import { RefreshCw, X } from "lucide-react";
 import type { Device, HealthDetail, HealthNet, HealthResponse, HealthStorage } from "../types";
 import { netRows } from "./healthNet";
 import { plainError } from "../plainError";
-import { Loading, Button, useDialog, shortTime } from "./ui";
+import { Loading, Button, FineTune, useDialog, shortTime } from "./ui";
 
 const mb = (kb: number) => (kb / 1024).toFixed(kb >= 10240 ? 0 : 1) + " MB";
 const store = (s: HealthStorage) => s.used_percent + "% of " + mb(s.size_kb);
@@ -56,12 +56,10 @@ function NetworkPanel({
   net,
   busy,
   failed,
-  simple,
 }: {
   net: HealthNet | null;
   busy: boolean;
   failed: boolean;
-  simple: boolean;
 }) {
   return (
     <section className="health-result" aria-label="Network checks">
@@ -88,21 +86,23 @@ function NetworkPanel({
               <span className="health-net-dot" aria-hidden />
               <div>
                 <b>{f.title}</b>
-                {simple && f.fix && <small>{f.fix}</small>}
+                {f.fix && <small>{f.fix}</small>}
               </div>
             </li>
           ))}
         </ul>
       )}
-      {net && !simple && (
-        <dl className="health-detail">
-          {netRows(net).map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
+      {net && (
+        <FineTune items={netRows(net).map(([k]) => k)}>
+          <dl className="health-detail">
+            {netRows(net).map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </FineTune>
       )}
     </section>
   );
@@ -115,7 +115,6 @@ export default function HealthModal({
   net,
   netBusy,
   netFailed,
-  simple,
   onClose,
   onRunAgain,
 }: {
@@ -125,7 +124,6 @@ export default function HealthModal({
   net: HealthNet | null;
   netBusy: boolean;
   netFailed: boolean;
-  simple: boolean;
   onClose: () => void;
   onRunAgain: () => void;
 }) {
@@ -179,7 +177,7 @@ export default function HealthModal({
             </div>
             <div className="health-results">
               {healthResult.detail && <DetailPanel d={healthResult.detail} />}
-              <NetworkPanel net={net} busy={netBusy} failed={netFailed} simple={simple} />
+              <NetworkPanel net={net} busy={netBusy} failed={netFailed} />
               {healthResult.results.map((item) => (
                 <section className="health-result" key={item.name}>
                   <div className="health-result-head">
