@@ -189,7 +189,9 @@ Maker badge (`BrandBadge`): 24 px high everywhere, no size prop. Word logos such
 
 Light is the default. Dark is `[data-theme="dark"]`, set from the top bar and saved as `om_theme`.
 
-Accent color is a second, separate choice (`[data-accent]`, `om_accent`, `web/src/accents.css`): Standard (no attribute, the `theme.css` palette), Blue, Teal, Purple, Pink. An accent sets only the primary, accent and hero tokens; status and section colours never change. Use `var(--primary*)` or `var(--accent*)` for anything that means "action", never a literal blue or teal. `accents.test.ts` checks contrast. A new accent needs a light and a dark block, a swatch dot, and an entry in `accents` (`labels.ts`). Pick it in **Settings > Appearance** (`SwatchPicker`), also reached from the account menu and the command palette.
+Background is White or Gray (`data-theme="light"`) and Navy or Black (`data-theme="dark"`). Gray and Black add `data-bg`, so theme selectors keep working. `om_bg_light` and `om_bg_dark` remember each side for the top-bar toggle. `web/src/backgrounds.css` is generated from the neutral tokens in `theme.css`: run `python3 scripts/ui-gen-backgrounds.py` after changing a token. `backgrounds.test.ts` checks contrast.
+
+Accent color is a separate choice (`[data-accent]`, `om_accent`, `web/src/accents.css`): Standard (no attribute, the `theme.css` palette), Blue, Teal, Purple, Pink. An accent sets only the primary, accent and hero tokens; status and section colours never change. Use `var(--primary*)` or `var(--accent*)` for anything that means "action", never a literal blue or teal. `accents.test.ts` checks contrast. A new accent needs a light and a dark block, a swatch dot, and an entry in `accents` (`labels.ts`). Pick it in **Settings > Appearance** (`SwatchPicker`), also reached from the account menu and the command palette.
 
 ## Pictures and icons (was 3.4)
 

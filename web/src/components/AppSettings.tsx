@@ -11,6 +11,9 @@ import {
   Tabs,
   Toggle,
   accents,
+  backgrounds,
+  backgroundPatch,
+  currentBackground,
   appearanceLabels,
   SwatchPicker,
   readAppearancePrefs,
@@ -61,17 +64,13 @@ function AppearanceCard() {
       subtitle={appearanceLabels.subtitle}
     >
       <div className="ui-stack">
-        <Field label={appearanceLabels.themeLabel} help={appearanceLabels.themeHelp}>
-          <Segmented
-            label={appearanceLabels.themeLabel}
-            value={prefs.theme}
-            onChange={(theme) => setPrefs(saveAppearancePrefs({ theme }))}
-            options={[
-              { value: "light", label: appearanceLabels.themeLight },
-              { value: "dark", label: appearanceLabels.themeDark },
-            ]}
-          />
-        </Field>
+        <SwatchPicker
+          label={appearanceLabels.backgroundLabel}
+          help={appearanceLabels.backgroundHelp}
+          value={currentBackground(prefs)}
+          options={backgrounds}
+          onChange={(bg) => setPrefs(saveAppearancePrefs(backgroundPatch(bg)))}
+        />
         <SwatchPicker
           label={appearanceLabels.accentLabel}
           help={appearanceLabels.accentHelp}
