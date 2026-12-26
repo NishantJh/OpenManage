@@ -271,6 +271,7 @@ export type SettingField = {
   group?: string;
   risk: string;
   management?: boolean;
+  level?: string;
   help: string;
   config: string;
   section: string;

@@ -33,6 +33,7 @@ func (a *app) getConfigSchema(w http.ResponseWriter, r *http.Request) {
 			f.Editable = canDo(user.Role, "edit_settings_fields") && batchEditableField(f)
 			p.Fields = append(p.Fields, f)
 		}
+		settingscatalog.TagFields(p.Fields)
 		pages = append(pages, p)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{

@@ -58,17 +58,16 @@ var mwan3Sections = []CatalogSection{
 		TitleFrom: "",
 		NameLabel: "Network name",
 		NameHelp:  "The existing network this line uses, for example wan or wan2.",
-		Level:     "advanced",
 		Options: []CatalogOption{
-			{Name: "enabled", Label: "Watch this line", Help: "Off keeps the line out of failover and balancing.", Kind: KindBool, Default: "1", Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Level: "advanced", Restart: "service"},
-			{Name: "family", Label: "Address type", Help: "Which kind of internet address this line carries.", Kind: KindEnum, Default: "ipv4", Options: []string{"ipv4", "ipv6"}, Words: map[string]string{"ipv4": "IPv4", "ipv6": "IPv6"}, Level: "advanced", Restart: "service"},
-			{Name: "track_ip", Label: "Test addresses", Help: "Internet addresses pinged to see if the line works. Use several, from different providers.", Kind: KindList, Required: true, Placeholder: "1.1.1.1 9.9.9.9 8.8.8.8", Level: "advanced", Restart: "service", Check: checkMwan3TrackHost},
-			{Name: "reliability", Label: "Tests that must answer", Help: "How many test addresses must answer for the line to count as up. 2 of 3 is usual: one lost ping never switches the line.", Kind: KindInt, Default: "2", Min: intPtr(1), Max: intPtr(8), Level: "advanced", Restart: "service"},
-			{Name: "count", Label: "Pings per test", Help: "Pings sent to each address every time.", Kind: KindInt, Default: "1", Min: intPtr(1), Max: intPtr(10), Level: "expert", Restart: "service"},
-			{Name: "timeout", Label: "Wait for an answer (s)", Help: "Seconds to wait for each ping.", Kind: KindInt, Default: "2", Min: intPtr(1), Max: intPtr(30), Level: "expert", Restart: "service"},
-			{Name: "interval", Label: "Test every (s)", Help: "Seconds between tests.", Kind: KindInt, Default: "5", Min: intPtr(1), Max: intPtr(300), Level: "expert", Restart: "service"},
-			{Name: "down", Label: "Failed tests to mark down", Help: "Failed tests in a row before the line counts as down.", Kind: KindInt, Default: "3", Min: intPtr(1), Max: intPtr(20), Level: "expert", Restart: "service"},
-			{Name: "up", Label: "Good tests to mark up", Help: "Good tests in a row before the line counts as up again.", Kind: KindInt, Default: "3", Min: intPtr(1), Max: intPtr(20), Level: "expert", Restart: "service"},
+			{Name: "enabled", Label: "Watch this line", Help: "Off keeps the line out of failover and balancing.", Kind: KindBool, Default: "1", Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Restart: "service"},
+			{Name: "family", Label: "Address type", Help: "Which kind of internet address this line carries.", Kind: KindEnum, Default: "ipv4", Options: []string{"ipv4", "ipv6"}, Words: map[string]string{"ipv4": "IPv4", "ipv6": "IPv6"}, Restart: "service"},
+			{Name: "track_ip", Label: "Test addresses", Help: "Internet addresses pinged to see if the line works. Use several, from different providers.", Kind: KindList, Required: true, Placeholder: "1.1.1.1 9.9.9.9 8.8.8.8", Restart: "service", Check: checkMwan3TrackHost},
+			{Name: "reliability", Label: "Tests that must answer", Help: "How many test addresses must answer for the line to count as up. 2 of 3 is usual: one lost ping never switches the line.", Kind: KindInt, Default: "2", Min: intPtr(1), Max: intPtr(8), Restart: "service"},
+			{Name: "count", Label: "Pings per test", Help: "Pings sent to each address every time.", Kind: KindInt, Default: "1", Min: intPtr(1), Max: intPtr(10), Restart: "service"},
+			{Name: "timeout", Label: "Wait for an answer (s)", Help: "Seconds to wait for each ping.", Kind: KindInt, Default: "2", Min: intPtr(1), Max: intPtr(30), Restart: "service"},
+			{Name: "interval", Label: "Test every (s)", Help: "Seconds between tests.", Kind: KindInt, Default: "5", Min: intPtr(1), Max: intPtr(300), Restart: "service"},
+			{Name: "down", Label: "Failed tests to mark down", Help: "Failed tests in a row before the line counts as down.", Kind: KindInt, Default: "3", Min: intPtr(1), Max: intPtr(20), Restart: "service"},
+			{Name: "up", Label: "Good tests to mark up", Help: "Good tests in a row before the line counts as up again.", Kind: KindInt, Default: "3", Min: intPtr(1), Max: intPtr(20), Restart: "service"},
 		},
 	},
 	{
@@ -79,11 +78,10 @@ var mwan3Sections = []CatalogSection{
 		TitleFrom: "interface",
 		NameLabel: "Entry name",
 		NameHelp:  "A short name. OpenManage's own entries start with om_.",
-		Level:     "expert",
 		Options: []CatalogOption{
-			{Name: "interface", Label: "Internet connection", Help: "One of the connections above.", Kind: KindEnum, Ref: "mwan3/interface", Required: true, Level: "expert", Restart: "service", Check: checkMwan3Name},
-			{Name: "metric", Label: "Rank", Help: "1 is used first. A higher rank is a backup.", Kind: KindInt, Default: "1", Min: intPtr(1), Max: intPtr(1000), Level: "expert", Restart: "service"},
-			{Name: "weight", Label: "Share", Help: "Relative share of traffic when several lines have the same rank.", Kind: KindInt, Default: "1", Min: intPtr(1), Max: intPtr(1000), Level: "expert", Restart: "service"},
+			{Name: "interface", Label: "Internet connection", Help: "One of the connections above.", Kind: KindEnum, Ref: "mwan3/interface", Required: true, Restart: "service", Check: checkMwan3Name},
+			{Name: "metric", Label: "Rank", Help: "1 is used first. A higher rank is a backup.", Kind: KindInt, Default: "1", Min: intPtr(1), Max: intPtr(1000), Restart: "service"},
+			{Name: "weight", Label: "Share", Help: "Relative share of traffic when several lines have the same rank.", Kind: KindInt, Default: "1", Min: intPtr(1), Max: intPtr(1000), Restart: "service"},
 		},
 	},
 	{
@@ -94,10 +92,9 @@ var mwan3Sections = []CatalogSection{
 		TitleFrom: "",
 		NameLabel: "Policy name",
 		NameHelp:  "A short name. OpenManage's own policies start with om_.",
-		Level:     "expert",
 		Options: []CatalogOption{
-			{Name: "use_member", Label: "Line entries", Help: "Entries from Line order, separated by spaces.", Kind: KindList, Required: true, Level: "expert", Restart: "service", Check: checkMwan3Names},
-			{Name: "last_resort", Label: "If every line is down", Help: "What happens to traffic when no line works.", Kind: KindEnum, Default: "unreachable", Options: []string{"unreachable", "blackhole", "default"}, Words: map[string]string{"unreachable": "Refuse it", "blackhole": "Drop it quietly", "default": "Use the normal route"}, Level: "expert", Restart: "service"},
+			{Name: "use_member", Label: "Line entries", Help: "Entries from Line order, separated by spaces.", Kind: KindList, Required: true, Restart: "service", Check: checkMwan3Names},
+			{Name: "last_resort", Label: "If every line is down", Help: "What happens to traffic when no line works.", Kind: KindEnum, Default: "unreachable", Options: []string{"unreachable", "blackhole", "default"}, Words: map[string]string{"unreachable": "Refuse it", "blackhole": "Drop it quietly", "default": "Use the normal route"}, Restart: "service"},
 		},
 	},
 	{
@@ -109,10 +106,9 @@ var mwan3Sections = []CatalogSection{
 		TitleFrom: "",
 		NameLabel: "Rule name",
 		NameHelp:  "A short name, for example work_laptop.",
-		Level:     "expert",
 		Options: []CatalogOption{
-			{Name: "use_policy", Label: "Policy", Help: "The way to use the lines for this traffic.", Kind: KindEnum, Ref: "mwan3/policy", Required: true, Level: "expert", Restart: "service", Check: checkMwan3Name},
-			{Name: "src_ip", Label: "From address", Help: "Only traffic from this address or network, for example 192.168.1.50 or 192.168.1.0/24.", Kind: KindString, Level: "expert", Restart: "service", Check: func(v string) string {
+			{Name: "use_policy", Label: "Policy", Help: "The way to use the lines for this traffic.", Kind: KindEnum, Ref: "mwan3/policy", Required: true, Restart: "service", Check: checkMwan3Name},
+			{Name: "src_ip", Label: "From address", Help: "Only traffic from this address or network, for example 192.168.1.50 or 192.168.1.0/24.", Kind: KindString, Restart: "service", Check: func(v string) string {
 				if net.ParseIP(v) != nil {
 					return ""
 				}
@@ -121,7 +117,7 @@ var mwan3Sections = []CatalogSection{
 				}
 				return "From address must be an IP address or network"
 			}},
-			{Name: "dest_ip", Label: "To address", Help: "Only traffic to this address or network. 0.0.0.0/0 means everywhere.", Kind: KindString, Level: "expert", Restart: "service", Check: func(v string) string {
+			{Name: "dest_ip", Label: "To address", Help: "Only traffic to this address or network. 0.0.0.0/0 means everywhere.", Kind: KindString, Restart: "service", Check: func(v string) string {
 				if net.ParseIP(v) != nil {
 					return ""
 				}
@@ -130,9 +126,9 @@ var mwan3Sections = []CatalogSection{
 				}
 				return "To address must be an IP address or network"
 			}},
-			{Name: "proto", Label: "Protocol", Help: "Only this protocol.", Kind: KindEnum, Default: "all", Options: []string{"all", "tcp", "udp", "icmp"}, Words: map[string]string{"all": "Any", "tcp": "TCP", "udp": "UDP", "icmp": "Ping"}, Level: "expert", Restart: "service"},
-			{Name: "dest_port", Label: "To port", Help: "Only this port or range. Needs TCP or UDP.", Kind: "portRange", Level: "expert", Restart: "service", Depends: []DependsCond{{Option: "proto", In: []string{"tcp", "udp"}}}},
-			{Name: "sticky", Label: "Keep a connection on one line", Help: "Keeps repeat connections from one device to one site on the same line. Needed by sites that dislike a changing address.", Kind: KindBool, Default: "0", Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Level: "expert", Restart: "service"},
+			{Name: "proto", Label: "Protocol", Help: "Only this protocol.", Kind: KindEnum, Default: "all", Options: []string{"all", "tcp", "udp", "icmp"}, Words: map[string]string{"all": "Any", "tcp": "TCP", "udp": "UDP", "icmp": "Ping"}, Restart: "service"},
+			{Name: "dest_port", Label: "To port", Help: "Only this port or range. Needs TCP or UDP.", Kind: "portRange", Restart: "service", Depends: []DependsCond{{Option: "proto", In: []string{"tcp", "udp"}}}},
+			{Name: "sticky", Label: "Keep a connection on one line", Help: "Keeps repeat connections from one device to one site on the same line. Needed by sites that dislike a changing address.", Kind: KindBool, Default: "0", Options: []string{"1", "0"}, Words: map[string]string{"1": "On", "0": "Off"}, Restart: "service"},
 		},
 	},
 }

@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import type { CatalogOption, CatalogSection, DeviceSettings } from "../types";
-import { Button, FieldRow, Select, TextInput } from "../components/ui";
+import { Button, FieldRow, FineTune, Select, TextInput } from "../components/ui";
+import { isFine } from "./fineTune";
 import {
   initialSectionValues,
   isOptionVisible,
@@ -116,6 +117,49 @@ export default function SectionForm({
     onSubmit(cleaned, askName ? name : undefined);
   }
 
+  const fine = visibleOptions.filter(isFine);
+
+  function renderOption(opt: CatalogOption) {
+    const val = values[opt.name] ?? "";
+    const err = touched[opt.name] ? validateSectionOption(opt, val) : "";
+    const help = err ? `${err}. ${opt.help}` : opt.help;
+    const isDropdown = Boolean(opt.ref) || opt.kind === "enum" || opt.kind === "bool";
+    return (
+      <FieldRow
+        key={opt.name}
+        label={opt.label}
+        help={help}
+        technical={`${section.package}.${section.type}.${opt.name}`}
+        showTechnical={!simple || isFine(opt)}
+        state={err ? "edited" : undefined}
+        render={({ controlId, describedBy }) =>
+          isDropdown ? (
+            <Select
+              id={controlId}
+              ariaLabel={opt.label}
+              ariaDescribedBy={describedBy}
+              value={val}
+              invalid={Boolean(err)}
+              onChange={(next) => setValue(opt.name, next)}
+              options={optionChoices(opt, settings, val)}
+            />
+          ) : (
+            <TextInput
+              id={controlId}
+              ariaLabel={opt.label}
+              ariaDescribedBy={describedBy}
+              type={opt.kind === "int" ? "number" : "text"}
+              placeholder={opt.placeholder}
+              invalid={Boolean(err)}
+              value={val}
+              onChange={(next) => setValue(opt.name, next)}
+            />
+          )
+        }
+      />
+    );
+  }
+
   return (
     <form className="settings-batch-editor" onSubmit={handleSubmit}>
       {askName && (
@@ -142,46 +186,21 @@ export default function SectionForm({
           )}
         />
       )}
-      {visibleOptions.map((opt) => {
-        const val = values[opt.name] ?? "";
-        const err = touched[opt.name] ? validateSectionOption(opt, val) : "";
-        const help = err ? `${err}. ${opt.help}` : opt.help;
-        const isDropdown = Boolean(opt.ref) || opt.kind === "enum" || opt.kind === "bool";
-        return (
-          <FieldRow
-            key={opt.name}
-            label={opt.label}
-            help={help}
-            technical={`${section.package}.${section.type}.${opt.name}`}
-            showTechnical={!simple}
-            state={err ? "edited" : undefined}
-            render={({ controlId, describedBy }) =>
-              isDropdown ? (
-                <Select
-                  id={controlId}
-                  ariaLabel={opt.label}
-                  ariaDescribedBy={describedBy}
-                  value={val}
-                  invalid={Boolean(err)}
-                  onChange={(next) => setValue(opt.name, next)}
-                  options={optionChoices(opt, settings, val)}
-                />
-              ) : (
-                <TextInput
-                  id={controlId}
-                  ariaLabel={opt.label}
-                  ariaDescribedBy={describedBy}
-                  type={opt.kind === "int" ? "number" : "text"}
-                  placeholder={opt.placeholder}
-                  invalid={Boolean(err)}
-                  value={val}
-                  onChange={(next) => setValue(opt.name, next)}
-                />
-              )
-            }
-          />
-        );
-      })}
+      {visibleOptions.filter((o) => !isFine(o)).map(renderOption)}
+      {fine.length > 0 && (
+        <FineTune
+          items={fine.map((o) => o.label)}
+          count={
+            fine.filter(
+              (o) => (values[o.name] ?? "") !== "" && values[o.name] !== (o.default ?? ""),
+            ).length
+          }
+          countWord="changed"
+          force={fine.some((o) => touched[o.name] && errors[o.name])}
+        >
+          {fine.map(renderOption)}
+        </FineTune>
+      )}
       <div className="tools">
         <Button
           variant="primary"

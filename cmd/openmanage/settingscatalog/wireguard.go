@@ -98,24 +98,24 @@ func WGReplacesDefaultRoute(vals map[string]string) bool {
 var wgListenPortOption = CatalogOption{
 	Name: "listen_port", Label: "Listen port", Help: "UDP port the tunnel waits on. 51820 is usual. Leave empty on a device that only calls out.",
 	Kind: "port", Placeholder: "51820", Depends: []DependsCond{{Option: "proto", In: []string{"wireguard"}}},
-	Level: "advanced", Restart: "interface",
+	Restart: "interface",
 }
 
 var wgAddressesOption = CatalogOption{
 	Name: "addresses", Label: "Tunnel addresses", Help: "This device's address inside the tunnel, with prefix, for example 10.8.0.1/24. Separate several with spaces. Set the private key in Device secrets (Settings > System).",
 	Kind: KindList, Placeholder: "10.8.0.1/24", Depends: []DependsCond{{Option: "proto", In: []string{"wireguard"}}},
-	Level: "advanced", Restart: "interface", Check: checkWGAddresses,
+	Restart: "interface", Check: checkWGAddresses,
 }
 
 func wgPeerOptions() []CatalogOption {
 	return []CatalogOption{
-		{Name: "description", Label: "Name", Help: "A short name for this peer, for example phone.", Kind: KindString, Required: true, Level: "advanced", Restart: "interface", Check: checkWGDescription},
-		{Name: "public_key", Label: "Public key", Help: "The peer's public key (not a secret). Each peer on a tunnel needs its own.", Kind: KindKey, Required: true, Level: "advanced", Restart: "interface", Check: checkWGPublicKey},
-		{Name: "allowed_ips", Label: "Allowed addresses", Help: "Addresses this peer may use, for example 10.8.0.2/32. 0.0.0.0/0 sends all internet traffic through the peer.", Kind: KindList, Required: true, Placeholder: "10.8.0.2/32", Level: "advanced", Restart: "interface", Check: checkWGAllowedIPs},
-		{Name: "endpoint_host", Label: "Peer address", Help: "Where to reach the peer: a host name or IP address. Leave empty if the peer calls in.", Kind: KindString, Level: "advanced", Restart: "interface", Check: checkWGEndpointHost},
-		{Name: "endpoint_port", Label: "Peer port", Help: "The peer's UDP port.", Kind: "port", Placeholder: "51820", Level: "advanced", Restart: "interface"},
-		{Name: "persistent_keepalive", Label: "Keep-alive (seconds)", Help: "Send a packet this often so a peer behind NAT stays reachable. 25 is usual; 0 is off.", Kind: KindInt, Min: intPtr(0), Max: intPtr(65535), Level: "advanced", Restart: "interface"},
-		{Name: "route_allowed_ips", Label: "Add routes", Help: "Send traffic for the allowed addresses through the tunnel. With 0.0.0.0/0 this replaces the internet route and needs the device name typed to confirm.", Kind: KindBool, Default: "0", Options: []string{"0", "1"}, Words: map[string]string{"0": "No", "1": "Yes"}, Level: "advanced", Restart: "interface"},
+		{Name: "description", Label: "Name", Help: "A short name for this peer, for example phone.", Kind: KindString, Required: true, Restart: "interface", Check: checkWGDescription},
+		{Name: "public_key", Label: "Public key", Help: "The peer's public key (not a secret). Each peer on a tunnel needs its own.", Kind: KindKey, Required: true, Restart: "interface", Check: checkWGPublicKey},
+		{Name: "allowed_ips", Label: "Allowed addresses", Help: "Addresses this peer may use, for example 10.8.0.2/32. 0.0.0.0/0 sends all internet traffic through the peer.", Kind: KindList, Required: true, Placeholder: "10.8.0.2/32", Restart: "interface", Check: checkWGAllowedIPs},
+		{Name: "endpoint_host", Label: "Peer address", Help: "Where to reach the peer: a host name or IP address. Leave empty if the peer calls in.", Kind: KindString, Restart: "interface", Check: checkWGEndpointHost},
+		{Name: "endpoint_port", Label: "Peer port", Help: "The peer's UDP port.", Kind: "port", Placeholder: "51820", Restart: "interface"},
+		{Name: "persistent_keepalive", Label: "Keep-alive (seconds)", Help: "Send a packet this often so a peer behind NAT stays reachable. 25 is usual; 0 is off.", Kind: KindInt, Min: intPtr(0), Max: intPtr(65535), Restart: "interface"},
+		{Name: "route_allowed_ips", Label: "Add routes", Help: "Send traffic for the allowed addresses through the tunnel. With 0.0.0.0/0 this replaces the internet route and needs the device name typed to confirm.", Kind: KindBool, Default: "0", Options: []string{"0", "1"}, Words: map[string]string{"0": "No", "1": "Yes"}, Restart: "interface"},
 	}
 }
 
@@ -127,7 +127,7 @@ func wgPeerSections() []CatalogSection {
 			Page: "wireguard", Package: "network", Type: "wireguard_" + n,
 			Label: "Peers of " + n, Singular: "peer",
 			Help:   "Computers, phones or sites that connect through the tunnel " + n + ". Make the tunnel first under Interfaces (protocol WireGuard, name " + n + "), set its private key in Device secrets, then add peers here. Put the tunnel in a firewall zone (Settings > Firewall) or its traffic is blocked.",
-			CanAdd: true, CanDelete: true, TitleFrom: "description", Level: "advanced",
+			CanAdd: true, CanDelete: true, TitleFrom: "description",
 			Options: wgPeerOptions(),
 		})
 	}
