@@ -119,7 +119,7 @@ func (a *app) ingestMwan3Status(ctx context.Context, source, deviceID string, it
 
 func (a *app) loadStoredMwan3Status(ctx context.Context, deviceID string) (mwan3StatusResponse, error) {
 	rows, err := a.db.Query(ctx,
-		`SELECT key, fields, updated_at FROM device_records WHERE device_id=$1 AND category='network' AND entity=$2 ORDER BY key`,
+		`SELECT key, fields, read_at FROM device_records WHERE device_id=$1 AND category='network' AND entity=$2 ORDER BY key`,
 		deviceID, entityWanLink)
 	if err != nil {
 		return mwan3StatusResponse{Interfaces: []mwan3InterfaceStatus{}}, err
