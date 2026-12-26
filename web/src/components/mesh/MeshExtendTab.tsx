@@ -279,10 +279,7 @@ export default function MeshExtendTab({
 
   return (
     <div className="ui-page-stack">
-      <HubTabHeader
-        title="Mesh & extend"
-        purpose="Extend Wi-Fi to weak rooms, check backhaul links, and manage access point roles."
-      />
+      <HubTabHeader purpose="Extend Wi-Fi to weak rooms, check backhaul links, and manage access point roles." />
       <div className="ui-kpi-grid">
         <KpiTile
           icon={<Wifi size={18} />}

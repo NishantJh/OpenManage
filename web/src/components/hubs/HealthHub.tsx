@@ -103,14 +103,13 @@ export default function HealthHub({
   ];
 
   const meta = HEALTH_TAB_META[tab];
-  const tabVisible = items.some((i) => i.key === tab);
 
   return (
     <div className="ui-page-stack">
       <div className="page-tabs">
         <Tabs label="Health and logs views" value={tab} onChange={setTab} items={items} />
       </div>
-      <HubTabHeader title={meta.title} purpose={meta.purpose} showTitle={!tabVisible} />
+      <HubTabHeader purpose={meta.purpose} />
       {tab === "checks" && monitorError && (
         <Callout tone="error" icon={<AlertTriangle size={15} />}>
           <span>{monitorError}</span>

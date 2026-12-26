@@ -53,7 +53,6 @@ export default function VlanWizard({
 }) {
   // The Path test page is Expert only; say so instead of leaving a Simple user to hunt for it.
   const simpleMode = useUIPrefsContext().simple;
-  const expertNote = simpleMode ? " Path test is in Expert mode: switch to Expert to open it." : "";
   const devices: Device[] = useNetworkState().state?.devices ?? [];
   const apDevices = devices.filter((d) => d.role === "access_point");
 
@@ -638,7 +637,7 @@ export default function VlanWizard({
               <p className="muted">
                 OpenManage does not write to managed switches. Run the Path test now (Local network,
                 Path test, same VLAN id), before the router step: it cannot run once the VLAN
-                exists.{expertNote} Then continue to the router step.
+                exists. Then continue to the router step.
               </p>
             </Card>
           )}
@@ -962,7 +961,7 @@ export default function VlanWizard({
           <Callout tone="warn" title="Remember switch safety">
             If you configured a Horaco / SST-WTG4E2S managed switch manually, run the Path test
             before the router step (it cannot run once the VLAN exists) and verify traffic before
-            pressing Save on the switch.{expertNote}
+            pressing Save on the switch.
           </Callout>
           <div className="ui-controls-row">
             <Button variant="secondary" onClick={() => setStep(1)}>

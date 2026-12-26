@@ -63,6 +63,7 @@ import {
 } from "./deviceSettingsCatalog";
 import SettingInput from "../settings/SettingInput";
 import SectionList from "../settings/SectionList";
+import { offFeatures, SETTINGS_PAGE_FEATURE } from "./hubs/offFeatures";
 import SimpleNetworkCards from "../settings/SimpleNetworkCards";
 import WanConnectionView from "../settings/WanConnectionView";
 import Ipv6FocusView from "../settings/Ipv6FocusView";
@@ -470,21 +471,7 @@ export default function DeviceSettings({
   const ddnsSection =
     allCatalogSections.find((s) => s.package === "ddns" && s.type === "service") ?? null;
   const allPages = orderCatalog(rawPages);
-  // Simple mode hides the Raw UCI menu entry and the routes page (L16 is Advanced only);
-  // a direct ?page=advanced link still opens it.
-  const pages = simple
-    ? allPages.filter(
-        (p) =>
-          p.key !== "advanced" &&
-          p.key !== "routes" &&
-          p.key !== "storage" &&
-          p.key !== "lights" &&
-          p.key !== "startup" &&
-          p.key !== "upnp" &&
-          p.key !== "ddns" &&
-          p.key !== "wireguard",
-      )
-    : allPages;
+  const pages = allPages;
   const current = allPages.find((p) => p.key === pageKey) ?? pages[0];
   const selectedDevice = devices.find((d) => d.id === deviceId);
   const packageNames =
@@ -910,6 +897,7 @@ export default function DeviceSettings({
     if (url.href !== window.location.href) window.history.pushState(null, "", url);
   }
 
+  const off = settings ? offFeatures(settings) : null;
   function catalogList() {
     return (
       <div className="settings-menu-list">
@@ -917,6 +905,7 @@ export default function DeviceSettings({
           const Icon = pageIcons[p.key] ?? SlidersHorizontal;
           const group = catalogGroupName(p.group);
           const pending = pendingFor(p.key, p.packages, p.fields);
+          const isOff = Boolean(off?.has(SETTINGS_PAGE_FEATURE[p.key]));
           return (
             <Fragment key={p.key}>
               {group !== catalogGroupName(catalogPages[i - 1]?.group ?? "") && (
@@ -928,11 +917,12 @@ export default function DeviceSettings({
                   "settings-menu-item" + (p.key === (current?.key ?? pageKey) ? " active" : "")
                 }
                 ariaCurrent={p.key === (current?.key ?? pageKey) ? "page" : undefined}
-                ariaLabel={p.label}
+                ariaLabel={isOff ? p.label + ", off" : p.label}
                 onClick={() => selectPage(p.key)}
               >
                 <Icon size={16} />
                 <span className="settings-menu-name">{p.label}</span>
+                {isOff && <span className="ui-tab-off">Off</span>}
                 {pending > 0 && (
                   <span
                     className="settings-pending"
@@ -946,16 +936,6 @@ export default function DeviceSettings({
           );
         })}
         {!catalogPages.length && <span className="settings-menu-empty">No settings match.</span>}
-        {simple && allPages.length > pages.length && (
-          <span className="settings-menu-empty">
-            {allPages.length - pages.length} more pages are in Expert mode (
-            {allPages
-              .filter((p) => !pages.includes(p))
-              .map((p) => p.label)
-              .join(", ")}
-            ). Turn on Expert to see them.
-          </span>
-        )}
       </div>
     );
   }
@@ -1242,7 +1222,7 @@ export default function DeviceSettings({
                     simple={simple}
                   />
                 )}
-                {!simple && current?.key === "startup" && selectedDevice && (
+                {current?.key === "startup" && selectedDevice && (
                   <StartupCard deviceId={deviceId} deviceName={selectedDevice.name} role={role} />
                 )}
                 {!simple && role === "admin" && current?.key === "system" && (

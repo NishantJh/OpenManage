@@ -1,13 +1,5 @@
 import { Fragment } from "react";
-import {
-  navigate,
-  pathOf,
-  sectionOf,
-  sections,
-  usePage,
-  advancedPages,
-  SECTION_HOME_EVENT,
-} from "../nav";
+import { navigate, pathOf, sectionOf, sections, usePage, SECTION_HOME_EVENT } from "../nav";
 import type { SectionKey } from "../nav";
 import {
   House,
@@ -83,10 +75,6 @@ export default function Sidebar({
   const section = sectionOf(usePage());
   const ui = useUIPrefsContext();
   const { prefs, togglePin, isPinned } = ui;
-  // A section with only advanced pages would be hidden too; none today, but keep the rule.
-  const visible = sections.filter(
-    (s) => !simple || s.pages.some((p) => !advancedPages.includes(p)),
-  );
   const pinnedPages = simple ? [] : sections.filter((s) => isPinned("page-" + s.key));
   const pinnedDevices = simple ? [] : devices.filter((d) => isPinned("dev-" + d.id));
   return (
@@ -158,7 +146,7 @@ export default function Sidebar({
         {(["overview", "network", "system"] as const).map((group) => (
           <Fragment key={group}>
             <div className="nav-group">{groupLabel[group]}</div>
-            {visible
+            {sections
               .filter((s) => s.group === group)
               .map((s) => {
                 const to = pathOf(s.pages[0]);

@@ -1205,6 +1205,14 @@ select.ui-select {
   font-size: var(--fs-micro);
 }
 
+.ui-tab-off {
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: var(--r-pill);
+  padding: 0 6px;
+  font-size: var(--fs-micro);
+}
+
 .ui-chips {
   display: flex;
   gap: 8px;

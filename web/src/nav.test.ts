@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  advancedPages,
   deviceTabPath,
   hubTabLinks,
-  isExpertOnlyPage,
   LIVE_CONNECTIONS_PATH,
   mergeLegacyPath,
   pages,
@@ -54,21 +52,6 @@ describe("sectionOf", () => {
 });
 
 describe("page tables", () => {
-  it("lists only real page keys as advanced pages", () => {
-    const keys = new Set(pages.map((p) => p.key));
-    for (const key of advancedPages) {
-      expect(keys.has(key)).toBe(true);
-    }
-  });
-
-  it("marks exactly the advanced pages as expert-only", () => {
-    for (const page of pages) {
-      expect(isExpertOnlyPage(page.key)).toBe(advancedPages.includes(page.key));
-    }
-    expect(isExpertOnlyPage("firmwareRollouts")).toBe(true);
-    expect(isExpertOnlyPage("firmware")).toBe(false);
-  });
-
   it("has unique paths that start with a slash", () => {
     const paths = pages.map((p) => p.path);
     expect(new Set(paths).size).toBe(paths.length);
