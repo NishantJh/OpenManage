@@ -8690,3 +8690,10 @@ progress.easy-spinner:indeterminate {
 .advisor-row > .roaming-card {
   margin-top: 8px;
 }
+
+/* A switch with its one line of help under it. */
+.ui-switch-row {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}

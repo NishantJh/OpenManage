@@ -164,6 +164,12 @@ export default function WifiAdvisor({
   );
 }
 
+// One line on why a finding matters, for the closed row.
+function firstSentence(group: AdvisorSuggestion[]) {
+  const text = (group.length > 1 && sharedText(group)?.text) || group[0].detail;
+  return text.split(/(?<=\.)\s/)[0];
+}
+
 // The short list: the two findings worth most, each opening into its full card with evidence.
 function SuggestionList({
   groups,
@@ -200,6 +206,7 @@ function SuggestionList({
                 {open === key ? "Close" : "Review"}
               </Button>
             </div>
+            {open !== key && <small className="muted">{firstSentence(g)}</small>}
             {open === key && <Suggestion group={g} onApply={onApply} />}
           </div>
         );

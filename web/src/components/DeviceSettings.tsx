@@ -1173,12 +1173,7 @@ export default function DeviceSettings({
                 busy={busy}
                 onQueueOp={queueSectionOp}
                 fineTune={
-                  <FineTune
-                    items={[
-                      "Tests",
-                      ...sectionNames(allCatalogSections.filter((s) => s.package === "mwan3")),
-                    ]}
-                  >
+                  <FineTune items={["Tests", "Sharing", "Rules"]}>
                     <p className="muted">
                       Uses the mwan3 package. Each line is tested by pinging several internet
                       addresses. One lost ping never switches the line.

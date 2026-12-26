@@ -12,6 +12,7 @@ import {
   Disclosure,
   Field,
   FineTune,
+  Toggle,
   RefreshButton,
   StatusPill,
   TextInput,
@@ -216,17 +217,19 @@ export default function WifiUsteerCard({
         ) : (
           <>
             <div className="ui-stack">
-              <Checkbox
-                label="Guide phones to the strongest access point"
-                checked={enabled}
-                onChange={setEnabled}
-                disabled={!isAdmin || busy !== ""}
-                help={
-                  enabled
+              <div className="ui-switch-row">
+                <Toggle
+                  label="Guide phones to the strongest access point"
+                  checked={enabled}
+                  onChange={setEnabled}
+                  disabled={!isAdmin || busy !== ""}
+                />
+                <small className="muted">
+                  {enabled
                     ? "Gentle hints only, unless you change it in Fine-tune."
-                    : "Off. Software already added to access points stays until you remove it."
-                }
-              />
+                    : "Off. Software already added to access points stays until you remove it."}
+                </small>
+              </div>
               {isAdmin && enabled && !dirty && (
                 <>
                   <Checkbox
@@ -263,20 +266,30 @@ export default function WifiUsteerCard({
                 <p className="muted">
                   Uses usteer to guide phones and nrsyncd to share neighbour reports (802.11k).
                 </p>
-                <Checkbox
-                  label="Ask phones to move (802.11v)"
-                  checked={askToMove}
-                  onChange={setAskToMove}
-                  disabled={!isAdmin || !enabled || busy !== ""}
-                  help="Lets access points politely suggest a stronger AP to 802.11v devices without dropping them."
-                />
-                <Checkbox
-                  label="Prefer 5 GHz and 6 GHz (band steering)"
-                  checked={bandSteering}
-                  onChange={setBandSteering}
-                  disabled={!isAdmin || !enabled || busy !== ""}
-                  help="Steers dual-band clients toward 5 GHz and 6 GHz radios when signal strength is good."
-                />
+                <div className="ui-switch-row">
+                  <Toggle
+                    label="Ask phones to move (802.11v)"
+                    checked={askToMove}
+                    onChange={setAskToMove}
+                    disabled={!isAdmin || !enabled || busy !== ""}
+                  />
+                  <small className="muted">
+                    Lets access points politely suggest a stronger AP to 802.11v devices without
+                    dropping them.
+                  </small>
+                </div>
+                <div className="ui-switch-row">
+                  <Toggle
+                    label="Prefer 5 GHz and 6 GHz (band steering)"
+                    checked={bandSteering}
+                    onChange={setBandSteering}
+                    disabled={!isAdmin || !enabled || busy !== ""}
+                  />
+                  <small className="muted">
+                    Steers dual-band clients toward 5 GHz and 6 GHz radios when signal strength is
+                    good.
+                  </small>
+                </div>
                 <Checkbox
                   label="Auto-tune thresholds daily"
                   checked={autoTune}

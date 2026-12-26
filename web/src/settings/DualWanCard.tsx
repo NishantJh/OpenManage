@@ -226,8 +226,12 @@ export default function DualWanCard({
                   {balanced
                     ? `${entry.share}% of the traffic`
                     : entry.rank === 1
-                      ? "Used first"
-                      : "Takes over if the line above fails"}
+                      ? st.cls === "ok" && used
+                        ? "Used now"
+                        : "Used first"
+                      : entry.rank === 2
+                        ? "Takes over if the main line fails"
+                        : "Takes over if the lines above fail"}
                 </small>
               </div>
               <StatusPill
