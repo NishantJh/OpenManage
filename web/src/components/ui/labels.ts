@@ -2,11 +2,20 @@ import type { Role } from "../../types";
 
 export const THEME_STORAGE_KEY = "om_theme";
 export const DENSITY_STORAGE_KEY = "om_density";
+export const LIGHT_BG_STORAGE_KEY = "om_bg_light";
+export const DARK_BG_STORAGE_KEY = "om_bg_dark";
 export const ACCENT_STORAGE_KEY = "om_accent";
 export const MOTION_STORAGE_KEY = "om_motion";
 export const APPEARANCE_EVENT = "om-appearance-change";
 
 export type ThemeMode = "light" | "dark";
+export const backgrounds = [
+  { value: "white", label: "White", theme: "light" },
+  { value: "amber", label: "Amber", theme: "light" },
+  { value: "navy", label: "Navy", theme: "dark" },
+  { value: "black", label: "Black", theme: "dark" },
+] as const;
+export type Background = (typeof backgrounds)[number]["value"];
 export const accents = [
   { value: "standard", label: "Standard" },
   { value: "blue", label: "Blue" },
@@ -19,6 +28,9 @@ export type DensityMode = "comfortable" | "compact";
 export type MotionMode = "standard" | "reduce";
 export type AppearancePrefs = {
   theme: ThemeMode;
+  // Each side remembers its own background, so the top-bar toggle keeps both choices.
+  lightBg: "white" | "amber";
+  darkBg: "navy" | "black";
   accent: AccentColor;
   density: DensityMode;
   motion: MotionMode;
@@ -57,11 +69,9 @@ export const authLabels = {
 export const appearanceLabels = {
   heading: "Appearance",
   subtitle: "How OpenManage looks on this device.",
-  themeLabel: "Theme",
-  themeHelp: "Also available from the moon icon in the top bar.",
-  themeLight: "Light",
-  themeDark: "Dark",
-  accentLabel: "Color",
+  backgroundLabel: "Background",
+  backgroundHelp: "The moon icon in the top bar switches between your light and dark background.",
+  accentLabel: "Highlight color",
   accentHelp: "For buttons, links and highlights. Standard is blue in Light and teal in Dark.",
   densityLabel: "Spacing",
   densityHelp: "Compact fits more table rows and card details onto a screen.",
@@ -81,6 +91,15 @@ export function normalizeAccent(value: string | null | undefined): AccentColor {
   return accents.find((a) => a.value === value)?.value ?? "standard";
 }
 
+export function currentBackground(prefs: AppearancePrefs): Background {
+  return prefs.theme === "dark" ? prefs.darkBg : prefs.lightBg;
+}
+
+export function backgroundPatch(next: Background): Partial<AppearancePrefs> {
+  if (next === "white" || next === "amber") return { theme: "light", lightBg: next };
+  return { theme: "dark", darkBg: next };
+}
+
 export function normalizeDensity(value: string | null | undefined): DensityMode {
   return value === "compact" ? "compact" : "comfortable";
 }
@@ -93,12 +112,21 @@ export function readAppearancePrefs(): AppearancePrefs {
   try {
     return {
       theme: normalizeTheme(localStorage.getItem(THEME_STORAGE_KEY)),
+      lightBg: localStorage.getItem(LIGHT_BG_STORAGE_KEY) === "amber" ? "amber" : "white",
+      darkBg: localStorage.getItem(DARK_BG_STORAGE_KEY) === "black" ? "black" : "navy",
       accent: normalizeAccent(localStorage.getItem(ACCENT_STORAGE_KEY)),
       density: normalizeDensity(localStorage.getItem(DENSITY_STORAGE_KEY)),
       motion: normalizeMotion(localStorage.getItem(MOTION_STORAGE_KEY)),
     };
   } catch {
-    return { theme: "light", accent: "standard", density: "comfortable", motion: "standard" };
+    return {
+      theme: "light",
+      lightBg: "white",
+      darkBg: "navy",
+      accent: "standard",
+      density: "comfortable",
+      motion: "standard",
+    };
   }
 }
 
@@ -106,21 +134,27 @@ export function applyAppearancePrefs(prefs: AppearancePrefs): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   root.dataset.theme = prefs.theme;
+  const background = currentBackground(prefs);
+  if (background === "amber" || background === "black") root.dataset.bg = background;
+  else delete root.dataset.bg;
   if (prefs.accent === "standard") delete root.dataset.accent;
   else root.dataset.accent = prefs.accent;
   if (prefs.density === "compact") root.dataset.density = "compact";
   else delete root.dataset.density;
   if (prefs.motion === "reduce") root.dataset.motion = "reduce";
   else delete root.dataset.motion;
+  const themeColor = { white: "#f4f6fb", amber: "#ffe6b3", navy: "#080c12", black: "#000000" };
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", prefs.theme === "dark" ? "#080c12" : "#f4f6fb");
+    ?.setAttribute("content", themeColor[background]);
 }
 
 export function saveAppearancePrefs(patch: Partial<AppearancePrefs>): AppearancePrefs {
   const next: AppearancePrefs = { ...readAppearancePrefs(), ...patch };
   try {
     localStorage.setItem(THEME_STORAGE_KEY, next.theme);
+    localStorage.setItem(LIGHT_BG_STORAGE_KEY, next.lightBg);
+    localStorage.setItem(DARK_BG_STORAGE_KEY, next.darkBg);
     if (next.accent === "standard") localStorage.removeItem(ACCENT_STORAGE_KEY);
     else localStorage.setItem(ACCENT_STORAGE_KEY, next.accent);
     if (next.density === "compact") localStorage.setItem(DENSITY_STORAGE_KEY, "compact");

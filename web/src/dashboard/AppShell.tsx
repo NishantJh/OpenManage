@@ -184,8 +184,8 @@ export default function AppShell({
     {
       id: "act-color",
       group: "Actions" as const,
-      label: "Change color theme",
-      keywords: "appearance colour accent blue teal purple pink",
+      label: "Change background or color",
+      keywords: "appearance theme colour accent amber black navy white blue teal purple pink",
       run: () => navigate("/preferences?tab=appearance"),
     },
     {
