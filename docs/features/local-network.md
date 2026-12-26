@@ -7,7 +7,7 @@ Manage IP addresses, DHCP/DNS, VLANs, and VLAN path tests from one place (`/loca
 - **Addresses:** View active leases, neighbour entries, static reservations, address conflicts, and automatic rules.
 - **DHCP and DNS:** Edit router address pools, local hostnames, and upstream DNS resolvers through review and Undo.
 - **VLAN:** Plan VLANs across your router and access points before applying anything.
-- **Path test (Expert):** Verify that a VLAN crosses cables and unmanaged switches before applying it.
+- **Path test:** Verify that a VLAN crosses cables and unmanaged switches before applying it.
 
 ## Redirects
 

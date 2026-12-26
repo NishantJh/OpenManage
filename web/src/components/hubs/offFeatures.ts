@@ -1,5 +1,5 @@
 import type { DeviceSettings } from "../../types";
-import { mwan3Present, wanLines } from "../../settings/dualWanModel";
+import { handEdited, mwan3Present, wanLines } from "../../settings/dualWanModel";
 
 export type OffFeature = "dual-wan" | "ddns" | "ipv6" | "upnp" | "vpn";
 
@@ -15,7 +15,9 @@ export function offFeatures(settings: DeviceSettings): Set<OffFeature> {
   if (!settings.packages.network) return off;
   const nets = list("network", "interface").filter((s) => value(s, "disabled") !== "1");
 
-  if (!mwan3Present(settings) || wanLines(settings).length < 2) off.add("dual-wan");
+  // A hand-written mwan3 file may name lines we do not recognise, so it never reads "Off".
+  if (!mwan3Present(settings) || (!handEdited(settings) && wanLines(settings).length < 2))
+    off.add("dual-wan");
   if (!list("ddns", "service").some((s) => value(s, "enabled") === "1")) off.add("ddns");
   if (!nets.some((s) => value(s, "proto") === "dhcpv6" || value(s, "ip6assign"))) off.add("ipv6");
   if (!settings.packages.upnpd || list("upnpd", "upnpd").some((s) => value(s, "enabled") === "0"))
