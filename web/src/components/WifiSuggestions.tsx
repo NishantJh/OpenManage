@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { apiJSON } from "../api";
 import type { AdvisorReport, PracticeReport, RoamingReport } from "../types";
 import { Button, Drawer, Illustration } from "./ui";
+import { useRoamingExcludedChange } from "./roamingExclude";
 
 type Suggestion = {
   id: string;
@@ -43,6 +44,11 @@ export default function WifiSuggestions({
       live = false;
     };
   }, []);
+  useRoamingExcludedChange(() => {
+    apiJSON<AdvisorReport>("/api/wifi/advisor", "GET", undefined, "")
+      .then(setAdvisor)
+      .catch(() => {});
+  });
   const items: Suggestion[] = [];
   const nonUniform = (report?.networks ?? []).filter((n) => !n.excluded && !n.uniform);
   for (const n of nonUniform)

@@ -138,9 +138,10 @@ func counterDelta(last, cur int64) int64 {
 	return cur
 }
 
-// parseWifiLabels turns the appended `network.wireless status` JSON into printable labels,
-// so a usage row for phy0-ap0 reads "HomeWiFi · 5 GHz" instead of the raw interface name.
-func parseWifiLabels(output string) map[string]string {
+// wifiIface is one wireless interface from the appended `network.wireless status` JSON.
+type wifiIface struct{ ssid, band string }
+
+func parseWifiStatusIfaces(output string) map[string]wifiIface {
 	idx := strings.Index(output, "@@ wifi")
 	if idx < 0 {
 		return nil
@@ -164,21 +165,43 @@ func parseWifiLabels(output string) map[string]string {
 	if json.Unmarshal([]byte(raw), &radios) != nil {
 		return nil
 	}
-	labels := map[string]string{}
+	out := map[string]wifiIface{}
 	for _, radio := range radios {
 		band := wifiBandLabel(radio.Config.Band, radio.Config.Hwmode)
 		for _, iface := range radio.Interfaces {
 			if !usageIfaceName.MatchString(iface.Ifname) || iface.Config.SSID == "" {
 				continue
 			}
-			label := iface.Config.SSID
-			if band != "" {
-				label += " · " + band
-			}
-			labels[iface.Ifname] = label
+			out[iface.Ifname] = wifiIface{ssid: iface.Config.SSID, band: band}
+		}
+	}
+	return out
+}
+
+// parseWifiLabels turns the wireless status into printable labels, so a usage row for
+// phy0-ap0 reads "HomeWiFi · 5 GHz" instead of the raw interface name.
+func parseWifiLabels(output string) map[string]string {
+	ifaces := parseWifiStatusIfaces(output)
+	if ifaces == nil {
+		return nil
+	}
+	labels := map[string]string{}
+	for name, i := range ifaces {
+		labels[name] = i.ssid
+		if i.band != "" {
+			labels[name] += " · " + i.band
 		}
 	}
 	return labels
+}
+
+// parseWifiSSIDs maps each wireless interface to its network name.
+func parseWifiSSIDs(output string) map[string]string {
+	out := map[string]string{}
+	for name, i := range parseWifiStatusIfaces(output) {
+		out[name] = i.ssid
+	}
+	return out
 }
 
 func wifiBandLabel(band, hwmode string) string {

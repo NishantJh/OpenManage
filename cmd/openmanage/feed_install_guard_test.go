@@ -22,7 +22,7 @@ func runGuard(t *testing.T, stub string, script string) (int, string, string) {
 	}
 	// A PATH with only the stub and basic tools, so opkg is absent and the apk branch runs.
 	sh, _ := exec.LookPath("sh")
-	for _, tool := range []string{"awk", "df", "grep", "echo", "cat"} {
+	for _, tool := range []string{"awk", "df", "grep", "echo", "cat", "sleep"} {
 		if p, err := exec.LookPath(tool); err == nil {
 			_ = os.Symlink(p, filepath.Join(dir, tool))
 		}

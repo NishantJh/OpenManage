@@ -350,6 +350,7 @@ var readOperationBucket = map[string]string{
 	"opUCIConfigExists":           "not stored: whether a UCI package file exists, so a missing one reads as empty during a section add",
 	"opUCIGetConfig":              "not stored: live section IDs and order for batch section ops; the apply stores the full config",
 	"usteerPkgEnvOperation":       "not stored: one-shot package manager and arch check to match a confirmed nrsyncd package source during usteer setup",
+	"usteerStateOperation":        "wifi_usteer_setup and wifi / neighbour sync (ingestUsteerState)",
 }
 
 // writeOperations are sent through runWrite and change the device or its rpcd session.

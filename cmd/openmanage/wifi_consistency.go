@@ -247,7 +247,7 @@ func roamingIssues(members []roamingMember, apDevices map[string]string) []roami
 			}
 		}
 		if !hasSync {
-			add("note", "neighbor_sync_missing", "Neighbour reports (802.11k) are on for "+join(k[true])+" but neighbour report sync is not installed, so clients may not receive accurate neighbour lists. Install nrsyncd on these access points.")
+			add("note", "neighbor_sync_missing", "Neighbour reports (802.11k) are on for "+join(k[true])+" but neighbour report sync (nrsyncd) is not running, so clients may not receive accurate neighbour lists. Set it up on these access points.")
 		}
 	}
 	if len(v[true]) > 0 && len(v[false]) > 0 {

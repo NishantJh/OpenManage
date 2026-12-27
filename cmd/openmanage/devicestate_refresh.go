@@ -34,6 +34,9 @@ type refreshRead struct {
 	// Obs is the read-only port/neighbour observation. Nil when the read failed; the stored
 	// observation is kept then.
 	Obs *vlanObservation
+	// Usteer is what usteer and nrsyncd look like now. Nil when not read (or no radios); the
+	// stored state is kept then.
+	Usteer *usteerDeviceSetup
 }
 
 // deviceRefreshResult is one device's outcome. Error is plain words, never device output.
@@ -99,6 +102,11 @@ func (a *app) readDeviceNow(ctx context.Context, deviceID string) (refreshRead, 
 		obs := parseVLANObservation(res.Output)
 		out.Obs = &obs
 	}
+	if res := session.run(usteerStateOperation); res.Status == "ok" {
+		if got, ok := parseUsteerState(res.Output); ok {
+			out.Usteer = &got
+		}
+	}
 	return out, nil
 }
 
@@ -130,6 +138,9 @@ func (a *app) refreshDeviceWith(ctx context.Context, deviceID string, read func(
 	}
 	if got.Obs != nil {
 		a.ingestPortObservation(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, *got.Obs)
+	}
+	if got.Usteer != nil {
+		a.ingestUsteerState(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, *got.Usteer)
 	}
 	a.clearFollowMisses(context.WithoutCancel(ctx), deviceID)
 	now := time.Now().UTC()

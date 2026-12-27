@@ -494,6 +494,11 @@ func (a *app) loadHomeWifiTrouble(ctx context.Context, now time.Time) ([]homeWif
 		return nil, 0, err
 	}
 
+	skip, err := a.loadRoamSkip(ctx, from)
+	if err != nil {
+		return nil, 0, err
+	}
+
 	hours := map[string][]diagHour{}
 	hourSet := map[time.Time]bool{}
 	hrows, err := a.db.Query(ctx, `SELECT encode(h.client_key,'hex'), h.device_id::text, h.hour,
@@ -516,7 +521,7 @@ func (a *app) loadHomeWifiTrouble(ctx context.Context, now time.Time) ([]homeWif
 			st.Hist[i] = int(hist[i])
 		}
 		hourSet[hour] = true
-		hours[id] = append(hours[id], diagHour{DeviceID: deviceID, Hour: hour, Stats: st.summary()})
+		hours[id] = append(hours[id], diagHour{DeviceID: deviceID, Hour: hour, Stats: st.summary(), NoRoam: skip.hour(id, hour)})
 	}
 	hrows.Close()
 	if err := hrows.Err(); err != nil {
@@ -538,6 +543,7 @@ func (a *app) loadHomeWifiTrouble(ctx context.Context, now time.Time) ([]homeWif
 			erows.Close()
 			return nil, 0, err
 		}
+		e.NoRoam = skip.event(id, e.At)
 		events[id] = append(events[id], e)
 	}
 	erows.Close()
