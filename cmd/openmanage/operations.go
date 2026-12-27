@@ -339,13 +339,16 @@ func (s *deviceSession) executeRaw(op operation, stdin []byte) ([]byte, operatio
 // abandonGrace is how long a read may take to end after its session is closed.
 const abandonGrace = 2 * time.Second
 
+// writeGraceMax caps the extra wait for a slow write.
+const writeGraceMax = 30 * time.Second
+
 var errCommandAbandoned = errors.New("command did not end")
 
 // waitRun runs op and returns when it ends, or when its time limit (or, on a pooled
 // link, the poll's context) passes. Closing a session does not end a stuck command:
 // dropbear answers only when the process exits. So after the close this waits a short
-// grace and then leaves the command behind. A write gets its full limit again as
-// grace, so a slow change is not overtaken by the next step.
+// grace and then leaves the command behind. A write gets a longer grace (its limit,
+// at most writeGraceMax), so a slow change is not overtaken by the next step.
 func (s *deviceSession) waitRun(session *ssh.Session, op operation) (error, bool) {
 	done := make(chan error, 1)
 	go func() { done <- session.Run(op.command) }()
@@ -365,7 +368,7 @@ func (s *deviceSession) waitRun(session *ssh.Session, op operation) (error, bool
 	}
 	grace := abandonGrace
 	if op.Class == operationWrite {
-		grace = op.Timeout
+		grace = min(op.Timeout, writeGraceMax) // stays inside the route limits
 	}
 	go func() { _ = session.Close() }()
 	select {
