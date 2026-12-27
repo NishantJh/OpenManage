@@ -3197,9 +3197,6 @@ details.table-card > .ui-table-wrap {
 .ui-health-grid-4 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.ui-health-hot b {
-  color: var(--danger, #c0392b);
-}
 .ui-health-tile {
   display: grid;
   gap: 2px;
@@ -3207,6 +3204,9 @@ details.table-card > .ui-table-wrap {
   border-radius: var(--r-ctl);
   background: var(--surface-2);
   text-align: center;
+}
+.ui-health-tile.ui-health-hot b {
+  color: var(--red-11);
 }
 .ui-health-tile b {
   font-size: var(--fs-h1);
