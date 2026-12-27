@@ -68,6 +68,9 @@ A guest SSID on the home network: no VLAN, no zone, no new subnet, Wi-Fi client 
 
 - The card says: "Guests share your home network and can reach your devices and the router's page. For a separate guest network, use VLANs."
 - The SSID is tagged as guest with a user fact (`kind guest_network`, key `<device id>|<section>`), so QR, pass keys, and the bot find it.
+- Chosen devices only: the form ticks nothing (except the only device). The run row records them. The add-device profile and copy settings ignore guest sections (`om_guest_*`, or a `guest*` network).
+- A device is done only when each new section has an enabled hostapd object, polled within the rollback window. A radio in its radar check counts. Otherwise the apply is rolled back.
+- Later stops: the client poll stores the broadcasting sections (`wifi`/`on air`). Attention lists every enabled AP network or radio missing from a read newer than 15 minutes, on any device that answers. Scheduled networks are skipped; a radar wait is quiet for 11 minutes.
 - Safe change workflow per device: access points first, router last; the first failure stops. One shared network at a time. Admin only.
 - The passphrase is sealed in `shared_wifi_secrets` under `guest-network:<run id>`, never in a run row or audit.
 - Routes: `POST /api/guest-wifi/shared` (preview), `.../apply`, `.../undo`, `GET .../runs`.

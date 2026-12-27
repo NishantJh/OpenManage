@@ -63,6 +63,7 @@ var wifiClientsOperation = operation{
 		`echo "##hosts"; uci -q show dhcp 2>/dev/null | grep -E '^dhcp[.][^.]+(=host|[.](name|mac)=)' | head -n 512; ` +
 		`echo "##neigh"; ip -4 neigh show 2>/dev/null | awk '$4=="lladdr" {print $5, $1}' | head -n 256; ` +
 		`echo "##stations"; for i in $(iw dev 2>/dev/null | awk '$1=="Interface"{print $2}'); do iw dev "$i" station dump 2>/dev/null; done | head -c ` + strconv.Itoa(stationOutputCap) + `; ` +
+		`echo "##radar"; for n in $(ubus list 'hostapd.*'); do ubus call "$n" get_status 2>/dev/null | grep -q '"DFS"' && echo "${n#hostapd.}"; done; ` +
 		`echo "##usteer"; ubus call usteer get_clients 2>/dev/null | head -c 524288; ` +
 		`for n in $(ubus list 'hostapd.*'); do echo "@@ $n"; ubus call "$n" get_clients; done; ` +
 		`echo "@@ wifi"; ubus call network.wireless status 2>/dev/null | head -c ` + strconv.Itoa(wifiStatusCap) + `; true`,
@@ -657,6 +658,9 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 	a.leaseNames.set(deviceID, leases)
 	if labels := parseWifiLabels(result.Output); labels != nil {
 		a.wifiLabels.set(deviceID, labels)
+	}
+	if err := a.storeOnAir(ctx, deviceID, result.Output); err != nil {
+		log.Printf("guest network check could not store results for device %s", deviceID)
 	}
 	clients := parseWifiClients(result.Output)
 	ssids := parseWifiSSIDs(result.Output)

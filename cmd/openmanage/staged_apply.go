@@ -45,6 +45,9 @@ type stagedApplySpec struct {
 	// Health, when set, checks the touched services on the fresh connection after the
 	// read-back matched (empty result: healthy). It is polled until the confirm deadline.
 	Health func(verify *deviceSession) string
+	// Require, when set, is polled with the built-in health check: a change that must start
+	// something (a new Wi-Fi network) is not done until it returns "".
+	Require func(after applyHealth) string
 	// NoHealth turns the built-in service health check off (it watches dnsmasq and the
 	// radios that were up before the apply, by what Touched lists).
 	NoHealth bool

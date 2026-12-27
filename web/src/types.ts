@@ -970,6 +970,7 @@ export type GuestNetworkDevicePlan = {
   reason?: string;
   detail?: string;
   radios: GuestNetworkRadioPlan[];
+  off_air?: string[];
 };
 export type GuestNetworkRun = {
   id: number;
