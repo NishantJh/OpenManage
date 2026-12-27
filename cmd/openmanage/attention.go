@@ -47,9 +47,10 @@ type attentionEvidence struct {
 }
 
 type attentionAction struct {
-	Kind  string `json:"kind"` // navigate or preview
+	Kind  string `json:"kind"` // navigate, preview or repair
 	Path  string `json:"path"`
 	Label string `json:"label,omitempty"`
+	Radio string `json:"radio,omitempty"` // repair: the radio to restart
 }
 
 type attentionItem struct {

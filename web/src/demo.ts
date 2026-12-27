@@ -4048,6 +4048,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         ],
       } satisfies T.GuestWifiGroups,
     ];
+  if (p === "/api/wifi-repair/settings") return [200, { automatic: true }];
   if (p === "/api/guest-wifi/shared/runs") return [200, []];
   if (p === "/api/guest-wifi/shared" && method === "POST") {
     const picks = (body?.device_ids || []) as string[];

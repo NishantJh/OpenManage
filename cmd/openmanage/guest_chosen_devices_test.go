@@ -132,3 +132,84 @@ func TestUnmatchableNamesAreUnknown(t *testing.T) {
 		t.Fatal("a status without section names must mean unknown")
 	}
 }
+
+const repairPoll = "@@ hostapd.phy0-ap0\n{\"clients\":{}}\n@@ hostapd.phy1-ap0\n{\"clients\":{\"aa:bb:cc:dd:ee:ff\":{\"assoc\":true}}}\n@@ wifi\n" +
+	`{"radio0":{"interfaces":[{"section":"a","ifname":"phy0-ap0"}]},"radio1":{"interfaces":[{"section":"b","ifname":"phy1-ap0"}]}}`
+
+func TestRepairKnowsWhoIsConnected(t *testing.T) {
+	t.Parallel()
+	if macs, known := radioClients(repairPoll, "radio0"); !known || len(macs) != 0 {
+		t.Fatalf("radio0 = %v %v, want empty", macs, known)
+	}
+	if macs, known := radioClients(repairPoll, "radio1"); !known || len(macs) != 1 {
+		t.Fatalf("radio1 = %v %v, want one", macs, known)
+	}
+	both := strings.Replace(repairPoll, `{"clients":{}}`, `{"clients":{"aa:bb:cc:dd:ee:ff":{"assoc":true}}}`, 1)
+	if macs, _ := radioClients(both, "radio1"); len(macs) != 1 {
+		t.Fatalf("a phone listed on both radios must count on each: %v", macs)
+	}
+	broken := strings.Replace(repairPoll, `{"clients":{}}`, "timed out", 1)
+	if _, known := radioClients(broken, "radio0"); known {
+		t.Fatal("an unreadable client list must not count as nobody")
+	}
+	if _, known := radioClients("", "radio0"); known {
+		t.Fatal("no answer must not count as nobody")
+	}
+	cfg := mkCfg(map[string]string{"wireless.m": "wifi-iface", "wireless.m.device": "radio0", "wireless.m.mode": "mesh"})
+	if !radioHasLink(cfg, "radio0") || radioHasLink(cfg, "radio1") {
+		t.Fatal("a mesh link must block the automatic restart")
+	}
+}
+
+func TestRepairWaitsForASecondPollAndResets(t *testing.T) {
+	t.Parallel()
+	var r repairTries
+	if got := r.observe("d", []string{"radio1"}); len(got) != 0 {
+		t.Fatalf("first sight acted: %v", got)
+	}
+	if got := r.observe("d", []string{"radio1"}); len(got) != 1 {
+		t.Fatalf("second sight = %v", got)
+	}
+	r.add("d|radio1")
+	r.add("d|radio1")
+	if r.count("d|radio1") < repairMaxTries {
+		t.Fatal("tries not counted")
+	}
+	r.observe("d", nil)
+	if r.count("d|radio1") != 0 {
+		t.Fatal("a healthy radio must reset the tries")
+	}
+}
+
+func TestHealthCheckReportsSilentWifi(t *testing.T) {
+	t.Parallel()
+	cfg := mkCfg(map[string]string{
+		"wireless.radio0": "wifi-device", "wireless.radio0.band": "2g",
+		"wireless.a": "wifi-iface", "wireless.a.device": "radio0", "wireless.a.mode": "ap", "wireless.a.ssid": "Hall",
+	})
+	up := "@@ hostapd.phy0-ap0\n{}\n@@ wifi\n" + `{"radio0":{"interfaces":[{"section":"a","ifname":"phy0-ap0"}]}}`
+	if row, ok := wifiHealthRow(cfg, up, true, nil); !ok || row.Status != "ok" {
+		t.Fatalf("on air = %+v %v", row, ok)
+	}
+	down := strings.Replace(up, "@@ hostapd.phy0-ap0\n{}\n", "", 1)
+	if row, _ := wifiHealthRow(cfg, down, true, nil); row.Status != "error" || !strings.Contains(row.Error, "Not broadcasting") {
+		t.Fatalf("off air = %+v", row)
+	}
+	if row, _ := wifiHealthRow(cfg, "", false, nil); !strings.Contains(row.Error, "Could not check") {
+		t.Fatalf("unread = %+v", row)
+	}
+	if _, ok := wifiHealthRow(mkCfg(map[string]string{}), up, true, nil); ok {
+		t.Fatal("a device without Wi-Fi gets no row")
+	}
+}
+
+func TestRepairSilentRadioAtOnce(t *testing.T) {
+	t.Parallel()
+	off := []offAir{{Radio: "radio1"}, {Radio: "radio1", Section: "a"}, {Radio: "radio0", Section: "b"}}
+	if got := repairCandidates(off, nil); len(got) != 1 || got[0] != "radio1" {
+		t.Fatalf("first sight = %v, want only the silent radio", got)
+	}
+	if got := repairCandidates(off, []string{"radio1", "radio0"}); len(got) != 2 {
+		t.Fatalf("second sight = %v", got)
+	}
+}

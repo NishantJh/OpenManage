@@ -21,7 +21,9 @@ Share a guest network with a QR code, send the code to a chat, and create tempor
 
 ## If a network stops broadcasting
 
-Home shows **<name> is not broadcasting on <device>** (or a whole band) when a network or radio is on in the settings but not on the air, and the guest network card names the band. This covers every Wi-Fi network, not only guests. It uses the Wi-Fi client check, so **client tracking** must be on. A device that does not answer shows nothing. A 5 GHz radar check counts as waiting for up to 11 minutes.
+Home shows **<name> is not broadcasting on <device>** (or a whole band) when a network or radio is on in the settings but not on the air, and the guest network card names the band. This covers every Wi-Fi network, not only guests. It uses the Wi-Fi client check, or the scheduled device check when client tracking is off. A device **Health check** also has a **Wi-Fi broadcasting** line. A device that does not answer shows nothing. A 5 GHz radar check counts as waiting for up to 11 minutes.
+
+Press **Repair** on that alert. It says who is connected on that radio, then restarts only that radio and reports the result. No setting changes. OpenManage also does this by itself: at once when nothing on the radio is broadcasting, and after two checks when one network is off beside working ones and no one is connected on that radio (a restart would drop them, so otherwise you decide). At most twice until the radio works again. Turn that off under **Wi-Fi > Networks > Repair by itself**.
 
 ## Safety and limits
 

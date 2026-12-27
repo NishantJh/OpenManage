@@ -469,6 +469,9 @@ Wi-Fi (network) users are separate from OpenManage logins. Setup is in [radius](
 Design: [guest Wi-Fi](dev/design/guest-wifi.md).
 
 - `GET /api/guest-wifi`: guest Wi-Fi groups. Any role.
+- `GET /api/devices/{id}/wifi-repair?radio=radio1`: who a radio restart would disconnect (`known`, `clients`). `known` is `false` when it cannot be told. Admin or operator.
+- `POST /api/devices/{id}/wifi-repair`: restarts that one radio (`{radio}`) and reads back whether it broadcasts. No setting changes. Returns `status` (`repaired`, `checking` for a radar check, `still_off`, `busy`, `skipped`, `failed`) and `detail`. Audited as `device.wifi_repair`. Admin or operator.
+- `GET /api/wifi-repair/settings` (any role), `PUT` (`{automatic}`, admin): whether OpenManage restarts a dead radio by itself when nobody is connected on it. On by default.
 - `GET /api/devices/{id}/guest-wifi`: guest networks in the latest snapshot (UCI network `guest*`, or the guest label). Never returns a passphrase. Admin or operator.
 - `GET /api/devices/{id}/guest-wifi/{section}/qr.svg`: a join QR code as SVG, `Cache-Control: no-store`. Each fetch is audited without the passphrase. Nothing is served if the audit write fails. Admin or operator.
 - `POST /api/devices/{id}/guest-wifi/{section}/send`: sends the guest QR as a PNG to a Telegram or Discord destination. Body `destination_id`, `confirm_passphrase_leaves_network` (must be `true`), and optional `include_passphrase_text`. 10 sends per user per hour (`429`). Audited as `guest_wifi.qr_sent`, including failed attempts. Admin or operator.

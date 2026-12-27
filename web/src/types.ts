@@ -2377,7 +2377,7 @@ export type AttentionItem = {
     to?: string;
     figures?: { label: string; value: number; unit?: string }[];
   };
-  action: { kind: "navigate" | "preview"; path: string; label?: string };
+  action: { kind: "navigate" | "preview" | "repair"; path: string; label?: string; radio?: string };
   since: string;
   dismissible: boolean;
   ask?: ConnectionAsk;

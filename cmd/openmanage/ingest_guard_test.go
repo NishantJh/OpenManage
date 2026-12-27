@@ -13,6 +13,7 @@ import (
 // ingestReaderNotStored lists functions that read a device (session.run) and do not end in
 // ingest or capture, with the reason (docs/device-data.md 9.2 rule 1).
 var ingestReaderNotStored = map[string]string{
+	"readRadio":                       "Wi-Fi repair: who is connected, read before one restart and not kept; the verify step stores what is on the air",
 	"readApplyWANProbe":               "audit W1/W4: gateway, public ping and name lookup compared before and after one apply or restore; judged once, the outcome is the change's or restore's status",
 	"readRestoreHealth":               "audit W4: radios and dnsmasq the restored config expects, read once after a restore and judged at once; the outcome is the restore's status",
 	"sampleInternetHealth":            "time series in internet_health_samples (like usage_hourly), not device_records",
@@ -356,7 +357,8 @@ var readOperationBucket = map[string]string{
 // writeOperations are sent through runWrite and change the device or its rpcd session.
 var writeOperations = map[string]bool{
 	"opUCISet": true, "opUCIAdd": true, "opUCIEnsureConfig": true, "opUCIDelete": true, "opUCIRevert": true, "opUCIOrder": true, "opUCIApply": true, "opUCIConfirm": true, "opUCIRollback": true,
-	"opSessionCreate": true, "opSessionGrant": true, "opSessionDestroy": true,
+	"wifiRadioRestartOperation": true,
+	"opSessionCreate":           true, "opSessionGrant": true, "opSessionDestroy": true,
 }
 
 // operationName names the operation an argument stands for: an identifier (unwrapped from

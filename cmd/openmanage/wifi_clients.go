@@ -660,8 +660,9 @@ func (a *app) pollWifiClients(parent context.Context, deviceID string) {
 		a.wifiLabels.set(deviceID, labels)
 	}
 	if err := a.storeOnAir(ctx, deviceID, result.Output); err != nil {
-		log.Printf("guest network check could not store results for device %s", deviceID)
+		log.Printf("Wi-Fi broadcast check could not store results for device %s", deviceID)
 	}
+	a.autoRepair(ctx, deviceID, result.Output)
 	clients := parseWifiClients(result.Output)
 	ssids := parseWifiSSIDs(result.Output)
 	for i := range clients {

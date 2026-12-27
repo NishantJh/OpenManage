@@ -111,8 +111,8 @@ func (a *app) storeOnAir(ctx context.Context, deviceID, output string) error {
 
 // offAir is one network, or a whole radio (no section), that should broadcast and does not.
 type offAir struct {
-	DeviceID, DeviceName, Section, SSID, Band string
-	ReadAt                                    time.Time
+	DeviceID, DeviceName, Section, SSID, Band, Radio string
+	ReadAt                                           time.Time
 }
 
 // waitingSections are the sections still inside a normal radar wait. After radarCheckMax
@@ -146,15 +146,33 @@ func offAirNetworks(cfg uciConfig, broadcasting string, scheduled map[string]boo
 			}
 			expected++
 			if !on[section] {
-				missing = append(missing, offAir{Section: section, SSID: cfg[p+"ssid"], Band: r.Band})
+				missing = append(missing, offAir{Section: section, SSID: cfg[p+"ssid"], Band: r.Band, Radio: r.Radio})
 			}
 		}
 		if expected > 0 && len(missing) == expected {
-			missing = append([]offAir{{Band: r.Band}}, missing...)
+			missing = append([]offAir{{Band: r.Band, Radio: r.Radio}}, missing...)
 		}
 		out = append(out, missing...)
 	}
 	return out
+}
+
+// scheduledSSIDs are the names a schedule or pause may switch off.
+func (a *app) scheduledSSIDs(ctx context.Context) (map[string]bool, error) {
+	rows, err := a.db.Query(ctx, `SELECT ssid FROM wifi_schedules WHERE enabled OR paused_until > NOW()`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var ssid string
+		if err := rows.Scan(&ssid); err != nil {
+			return nil, err
+		}
+		out[ssid] = true
+	}
+	return out, rows.Err()
 }
 
 // networksOffAir checks every answering device that has a fresh broadcasting read.
@@ -183,20 +201,8 @@ func (a *app) networksOffAir(ctx context.Context, now time.Time) ([]offAir, erro
 	if err := rows.Err(); err != nil || len(reads) == 0 {
 		return nil, err
 	}
-	scheduled := map[string]bool{}
-	sched, err := a.db.Query(ctx, `SELECT ssid FROM wifi_schedules WHERE enabled OR paused_until > NOW()`)
+	scheduled, err := a.scheduledSSIDs(ctx)
 	if err != nil {
-		return nil, err
-	}
-	defer sched.Close()
-	for sched.Next() {
-		var ssid string
-		if err := sched.Scan(&ssid); err != nil {
-			return nil, err
-		}
-		scheduled[ssid] = true
-	}
-	if err := sched.Err(); err != nil {
 		return nil, err
 	}
 	var out []offAir
@@ -219,7 +225,13 @@ func (a *app) attentionOffAirItems(ctx context.Context, now time.Time) ([]attent
 	if err != nil {
 		return nil, err
 	}
-	return offAirItems(off), nil
+	items := offAirItems(off)
+	for i := range items {
+		if a.repair.count(items[i].Devices[0].ID+"|"+items[i].Action.Radio) >= repairMaxTries {
+			items[i].Detail += " OpenManage restarted this radio twice and it is still off. Check its channel."
+		}
+	}
+	return items, nil
 }
 
 func offAirItems(off []offAir) []attentionItem {
@@ -231,7 +243,7 @@ func offAirItems(off []offAir) []attentionItem {
 			Severity: "warning", Source: "devices",
 			Devices:  []attentionDevice{{ID: o.DeviceID, Name: o.DeviceName}},
 			Evidence: attentionEvidence{To: attentionTime(o.ReadAt)},
-			Action:   attentionAction{Kind: "navigate", Path: "/devices/" + o.DeviceID, Label: "Open device"},
+			Action:   attentionAction{Kind: "repair", Path: "/devices/" + o.DeviceID, Label: "Repair", Radio: o.Radio},
 			Since:    o.ReadAt, Dismissible: true,
 		}
 		if o.Section == "" {

@@ -127,6 +127,8 @@ export default function HealthModal({
   onClose: () => void;
   onRunAgain: () => void;
 }) {
+  const healthy =
+    healthResult?.status === "online" && healthResult.results.every((r) => r.status === "ok");
   const titleId = useId(),
     dialogRef = useDialog<HTMLDivElement>(onClose);
   return (
@@ -162,17 +164,9 @@ export default function HealthModal({
           </div>
         ) : healthResult ? (
           <>
-            <div
-              className={
-                "health-summary " + (healthResult.status === "online" ? "healthy" : "degraded")
-              }
-            >
+            <div className={"health-summary " + (healthy ? "healthy" : "degraded")}>
               <span className="health-dot" />
-              <b>
-                {healthResult.status === "online"
-                  ? "Device reachable"
-                  : "Some checks need attention"}
-              </b>
+              <b>{healthy ? "Device reachable" : "Some checks need attention"}</b>
               <small>Checked {shortTime(healthResult.checked_at)}</small>
             </div>
             <div className="health-results">
