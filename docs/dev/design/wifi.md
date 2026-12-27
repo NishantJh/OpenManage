@@ -34,7 +34,7 @@ Turns on 802.11r/k/v for one SSID on every AP that offers it. Preview reads each
 
 `GET/PUT /api/wifi/usteer` and `POST /api/wifi/usteer/setup` install and configure `usteer` and `nrsyncd` per device, APs before the router. Observe-only is the default. `hard_kick` is off and needs acknowledgement. Auto-tune applies at most one small step per day and pauses itself if trouble grows. Not yet checked on real APs.
 
-Installed and running flags come only from the device: a setup run, or the read-only `usteer_state` probe (device refresh, and after a setup run that gave no answer). A failed run keeps the last flags; `wifi_usteer_setup.probed_at` NULL means unknown. The index update is bounded (`om_t`); installs are never killed. `nrsyncd` alone never triggers a feed refresh. Each setup step prints a `STEP:` marker so a timeout can name it. `ubus` calls are limited to 3 s.
+Installed and running flags come only from the device: a setup run, or the read-only `usteer_state` probe (device refresh, and after a setup run that gave no answer). A failed run keeps the last flags; `wifi_usteer_setup.probed_at` NULL means unknown. The index update is bounded (`om_t`); installs are never killed. `nrsyncd` alone never triggers a feed refresh. Each setup step prints a `STEP:` marker so a timeout can name it. `ubus` calls are limited to 3 s. Devices run in parallel with their own limit (`usteerDeviceTimeout`); 802.11k/v edits stay one at a time. The nrsyncd init script waits 5 minutes for one `hostapd.*` object per enabled AP iface, so the restart is detached when the counts differ (`nrsyncdRestartScript`). A command that ignores its limit has its SSH connection dropped. API tokens may read `GET /api/wifi/usteer`.
 
 ### Multi-AP placement (R2, R3)
 
