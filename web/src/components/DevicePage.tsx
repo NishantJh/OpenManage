@@ -1,3 +1,4 @@
+import TrackingOff, { useTracking } from "./TrackingOff";
 import ChangesCard from "./ChangesCard";
 import SetupPreview from "./SetupPreview";
 import ApSpeedCard from "./apspeed/ApSpeedCard";
@@ -158,6 +159,7 @@ export default function DevicePage({
 }: Props) {
   const networkState = useNetworkState().state;
   const snapshotClients = networkState?.clients;
+  const [tracking, recheckTracking] = useTracking("client");
   const clients = (snapshotClients ?? []).filter((c) => c.device_id === device?.id && c.connected);
   const sharedUsage = useSharedUsage();
   const usage = (sharedUsage?.interfaces ?? []).filter((i) => i.device_id === device?.id);
@@ -742,7 +744,7 @@ export default function DevicePage({
                   subtitle={
                     connectedRows.length
                       ? `${wifiRows.length} on Wi-Fi, ${wiredRows.length} by cable`
-                      : "Client tracking may be off"
+                      : "No clients seen"
                   }
                   action={
                     <Button size="sm" variant="ghost" onClick={() => navigate("/wifi?tab=clients")}>
@@ -750,7 +752,8 @@ export default function DevicePage({
                     </Button>
                   }
                 >
-                  {phone ? (
+                  {tracking === false && <TrackingOff kind="client" onOn={recheckTracking} />}
+                  {tracking === false && connectedRows.length === 0 ? null : phone ? (
                     <div className="ui-client-list">
                       {connectedRows.map((r) => (
                         <div className="ui-client-row" key={r.key}>

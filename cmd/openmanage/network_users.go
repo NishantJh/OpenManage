@@ -162,7 +162,7 @@ func (a *app) updateNetworkUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !after.Disabled {
-		a.radius.clearUserFailures(after.Username)
+		a.radius.Load().clearUserFailures(after.Username)
 	}
 	writeJSON(w, http.StatusOK, after)
 }
@@ -221,7 +221,7 @@ func (a *app) resetNetworkUserPassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not reset password")
 		return
 	}
-	a.radius.clearUserFailures(username)
+	a.radius.Load().clearUserFailures(username)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -270,11 +270,14 @@ func (a *app) getRADIUSStatus(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not load RADIUS settings")
 		return
 	}
-	out := map[string]any{"enabled": a.radius != nil, "listen_addr": "", "dropped_packets": int64(0), "clients": clients,
+	server := a.radius.Load()
+	_, keyErr := encryptionKey()
+	out := map[string]any{"enabled": server != nil, "env_managed": radiusEnvAddr() != "", "install": updateKind(),
+		"key_ready": keyErr == nil, "listen_addr": "", "dropped_packets": int64(0), "clients": clients,
 		"certificate": certificate, "server_address": serverAddress}
-	if a.radius != nil {
-		out["listen_addr"] = a.radius.addr
-		out["dropped_packets"] = a.radius.dropped.Load()
+	if server != nil {
+		out["listen_addr"] = server.addr
+		out["dropped_packets"] = server.dropped.Load()
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -388,7 +391,7 @@ func (a *app) rotateRADIUSSecret(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not create RADIUS secret")
 		return
 	}
-	a.radius.invalidateClients()
+	a.radius.Load().invalidateClients()
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, map[string]string{"secret": secret})
 }
@@ -424,6 +427,6 @@ func (a *app) deleteRADIUSSecret(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not remove RADIUS secret")
 		return
 	}
-	a.radius.invalidateClients()
+	a.radius.Load().invalidateClients()
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

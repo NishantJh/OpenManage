@@ -1,19 +1,10 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import {
-  Info,
-  Plus,
-  KeyRound,
-  UserX,
-  UserCheck,
-  RotateCw,
-  Trash2,
-  Copy,
-  Download,
-} from "lucide-react";
+import { Plus, KeyRound, UserX, UserCheck, RotateCw, Trash2, Copy, Download } from "lucide-react";
 import { apiFetch, apiJSON } from "../api";
 import type { Device, NetworkUser, RadiusStatus } from "../types";
 import PasswordModal from "./PasswordModal";
+import RadiusSwitch from "./RadiusSwitch";
 import RadiusSetupSteps, { wideModal } from "./RadiusSetupSteps";
 import {
   Button,
@@ -36,9 +27,11 @@ import {
 export default function WifiSection({
   devices,
   onChanged,
+  onStatus,
 }: {
   devices: Device[];
   onChanged: () => void;
+  onStatus?: (enabled: boolean) => void;
 }) {
   const [users, setUsers] = useState<NetworkUser[]>([]),
     [status, setStatus] = useState<RadiusStatus | null>(null),
@@ -71,7 +64,9 @@ export default function WifiSection({
       const [u, s] = await Promise.all([apiFetch("/api/network-users"), apiFetch("/api/radius")]);
       if (!u.ok || !s.ok) throw Error();
       setUsers(await u.json());
-      setStatus(await s.json());
+      const next: RadiusStatus = await s.json();
+      setStatus(next);
+      onStatus?.(next.enabled);
     } catch {
       setMessage({ tone: "error", text: "Could not load Wi-Fi sign-in settings." });
     } finally {
@@ -221,64 +216,41 @@ export default function WifiSection({
           <h2>Advanced: Wi-Fi sign-in (RADIUS)</h2>
           <span className="adv-tag">ADVANCED</span>
           <span className="adv-line">
-            Optional per-person Wi-Fi logins instead of one shared password; off by default.
+            Optional per-person Wi-Fi logins instead of one shared password.
           </span>
         </summary>
         <div className="advanced-body">
-          <Callout tone="info" icon={<Info size={16} />}>
-            <div>
-              <b>What is RADIUS for?</b>
-              <p>
-                Normally everyone joins Wi-Fi with one shared password. RADIUS lets each person or
-                device join with their own username and password instead, so you can switch one
-                person off without changing the password for everyone else. It is off unless you
-                turn it on in the server settings.
-              </p>
-              <p>
-                Your existing Wi-Fi names and passwords are not changed by anything on this page,
-                and nobody is disconnected unless you set RADIUS up on an access point yourself.
-              </p>
+          {!status &&
+            (loading ? (
+              <Loading label="Checking Wi-Fi sign-in…" />
+            ) : (
+              <RefreshButton onRefresh={() => load()} disabled={loading} />
+            ))}
+          {status && <RadiusSwitch status={status} onChanged={load} />}
+          {status?.enabled && (
+            <div className="section-head">
+              <div>
+                <p>
+                  Wi-Fi users and the access points allowed to check them. Wi-Fi users cannot sign
+                  in to OpenManage.
+                </p>
+              </div>
+              <div className="tools">
+                <RefreshButton readDevices onRefresh={() => load()} disabled={loading} />
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setMessage(null);
+                    setShowAdd(true);
+                  }}
+                  icon={<Plus size={15} />}
+                >
+                  Add Wi-Fi user
+                </Button>
+              </div>
             </div>
-          </Callout>
-          <div className="section-head">
-            <div>
-              <p>
-                Wi-Fi users and the access points allowed to check them. Wi-Fi users cannot sign in
-                to OpenManage.
-              </p>
-            </div>
-            <div className="tools">
-              <RefreshButton readDevices onRefresh={() => load()} disabled={loading} />
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setMessage(null);
-                  setShowAdd(true);
-                }}
-                icon={<Plus size={15} />}
-              >
-                Add Wi-Fi user
-              </Button>
-            </div>
-          </div>
-          {status && (
-            <Callout tone="info">
-              {status.enabled ? (
-                <>
-                  RADIUS is listening on UDP <b>{status.listen_addr}</b>.{" "}
-                  {status.dropped_packets > 0 && (
-                    <>Ignored packets since start: {status.dropped_packets}.</>
-                  )}
-                </>
-              ) : (
-                <>
-                  Wi-Fi sign-in is turned off in the server settings, so nothing here affects your
-                  Wi-Fi.
-                </>
-              )}
-            </Callout>
           )}
-          {status?.certificate && (
+          {status?.enabled && status.certificate && (
             <div className="table-card cert-card">
               <div className="table-meta">
                 <span>● &nbsp; Server certificate</span>
@@ -357,128 +329,133 @@ export default function WifiSection({
               </Button>
             </Callout>
           )}
-          <div className="table-card">
-            <div className="table-meta">
-              <span>
-                ● &nbsp; Wi-Fi users &nbsp; <b>{users.length}</b>
-              </span>
-              <span>Disabled users are kept for the audit trail</span>
-            </div>
-            <DataTable<NetworkUser>
-              ariaLabel="Wi-Fi users"
-              rowKey={(u) => u.id}
-              rows={users}
-              empty={loading ? <Loading label="Loading Wi-Fi users…" /> : "No Wi-Fi users yet."}
-              columns={[
-                { key: "user", label: "Wi-Fi user", render: (u) => <b>{u.username}</b> },
-                {
-                  key: "status",
-                  label: "Status",
-                  render: (u) => (
-                    <span className={"status " + (u.disabled ? "offline" : "online")}>
-                      <i />
-                      {u.disabled ? "DISABLED" : "ACTIVE"}
-                    </span>
-                  ),
-                },
-                {
-                  key: "created",
-                  label: "Created",
-                  className: "last-seen",
-                  render: (u) => shortTime(u.created_at),
-                },
-                {
-                  key: "actions",
-                  label: "",
-                  render: (u) => (
-                    <div className="row-actions">
-                      <Button
-                        variant="secondary"
-                        className="row-action"
-                        title="Reset Wi-Fi password"
-                        ariaLabel={"Reset Wi-Fi password for " + u.username}
-                        onClick={() => {
-                          setMessage(null);
-                          setResetTarget(u);
-                        }}
-                      >
-                        <KeyRound size={15} />
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        className="row-action"
-                        title={u.disabled ? "Re-enable" : "Disable"}
-                        ariaLabel={
-                          (u.disabled ? "Enable Wi-Fi user " : "Disable Wi-Fi user ") + u.username
-                        }
-                        disabled={busyId === u.id}
-                        onClick={() => toggle(u)}
-                      >
-                        {u.disabled ? <UserCheck size={15} /> : <UserX size={15} />}
-                      </Button>
-                    </div>
-                  ),
-                },
-              ]}
-            />
-          </div>
-          <div className="table-card">
-            <div className="table-meta">
-              <span>
-                ● &nbsp; Access points with a secret &nbsp; <b>{withSecret.length}</b>
-              </span>
-              <span>Requests are accepted only from the device's address</span>
-            </div>
-            <DataTable<(typeof withSecret)[number]>
-              ariaLabel="Devices with a RADIUS secret"
-              rowKey={(r) => r.d.id}
-              rows={withSecret}
-              empty="No device has a RADIUS secret yet."
-              columns={[
-                { key: "device", label: "Device", render: ({ d }) => <b>{d.name}</b> },
-                {
-                  key: "address",
-                  label: "Address",
-                  className: "last-seen",
-                  render: ({ d }) => d.address,
-                },
-                {
-                  key: "secret",
-                  label: "Secret",
-                  className: "last-seen",
-                  render: ({ c }) => "Set " + shortTime(c.rotated_at),
-                },
-                {
-                  key: "actions",
-                  label: "",
-                  render: ({ d }) => (
-                    <div className="row-actions">
-                      <Button
-                        variant="secondary"
-                        className="row-action"
-                        title="Rotate secret"
-                        ariaLabel={"Rotate RADIUS secret for " + d.name}
-                        disabled={busyId === d.id}
-                        onClick={() => rotate(d, true)}
-                      >
-                        <RotateCw size={15} />
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        className="row-action"
-                        title="Remove secret"
-                        ariaLabel={"Remove RADIUS secret for " + d.name}
-                        disabled={busyId === d.id}
-                        onClick={() => remove(d)}
-                      >
-                        <Trash2 size={15} />
-                      </Button>
-                    </div>
-                  ),
-                },
-              ]}
-            />
-          </div>
+          {status?.enabled && (
+            <>
+              <div className="table-card">
+                <div className="table-meta">
+                  <span>
+                    ● &nbsp; Wi-Fi users &nbsp; <b>{users.length}</b>
+                  </span>
+                  <span>Disabled users are kept for the audit trail</span>
+                </div>
+                <DataTable<NetworkUser>
+                  ariaLabel="Wi-Fi users"
+                  rowKey={(u) => u.id}
+                  rows={users}
+                  empty={loading ? <Loading label="Loading Wi-Fi users…" /> : "No Wi-Fi users yet."}
+                  columns={[
+                    { key: "user", label: "Wi-Fi user", render: (u) => <b>{u.username}</b> },
+                    {
+                      key: "status",
+                      label: "Status",
+                      render: (u) => (
+                        <span className={"status " + (u.disabled ? "offline" : "online")}>
+                          <i />
+                          {u.disabled ? "DISABLED" : "ACTIVE"}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "created",
+                      label: "Created",
+                      className: "last-seen",
+                      render: (u) => shortTime(u.created_at),
+                    },
+                    {
+                      key: "actions",
+                      label: "",
+                      render: (u) => (
+                        <div className="row-actions">
+                          <Button
+                            variant="secondary"
+                            className="row-action"
+                            title="Reset Wi-Fi password"
+                            ariaLabel={"Reset Wi-Fi password for " + u.username}
+                            onClick={() => {
+                              setMessage(null);
+                              setResetTarget(u);
+                            }}
+                          >
+                            <KeyRound size={15} />
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            className="row-action"
+                            title={u.disabled ? "Re-enable" : "Disable"}
+                            ariaLabel={
+                              (u.disabled ? "Enable Wi-Fi user " : "Disable Wi-Fi user ") +
+                              u.username
+                            }
+                            disabled={busyId === u.id}
+                            onClick={() => toggle(u)}
+                          >
+                            {u.disabled ? <UserCheck size={15} /> : <UserX size={15} />}
+                          </Button>
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
+              </div>
+              <div className="table-card">
+                <div className="table-meta">
+                  <span>
+                    ● &nbsp; Access points with a secret &nbsp; <b>{withSecret.length}</b>
+                  </span>
+                  <span>Requests are accepted only from the device's address</span>
+                </div>
+                <DataTable<(typeof withSecret)[number]>
+                  ariaLabel="Devices with a RADIUS secret"
+                  rowKey={(r) => r.d.id}
+                  rows={withSecret}
+                  empty="No device has a RADIUS secret yet."
+                  columns={[
+                    { key: "device", label: "Device", render: ({ d }) => <b>{d.name}</b> },
+                    {
+                      key: "address",
+                      label: "Address",
+                      className: "last-seen",
+                      render: ({ d }) => d.address,
+                    },
+                    {
+                      key: "secret",
+                      label: "Secret",
+                      className: "last-seen",
+                      render: ({ c }) => "Set " + shortTime(c.rotated_at),
+                    },
+                    {
+                      key: "actions",
+                      label: "",
+                      render: ({ d }) => (
+                        <div className="row-actions">
+                          <Button
+                            variant="secondary"
+                            className="row-action"
+                            title="Rotate secret"
+                            ariaLabel={"Rotate RADIUS secret for " + d.name}
+                            disabled={busyId === d.id}
+                            onClick={() => rotate(d, true)}
+                          >
+                            <RotateCw size={15} />
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            className="row-action"
+                            title="Remove secret"
+                            ariaLabel={"Remove RADIUS secret for " + d.name}
+                            disabled={busyId === d.id}
+                            onClick={() => remove(d)}
+                          >
+                            <Trash2 size={15} />
+                          </Button>
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
+              </div>
+            </>
+          )}
           {status?.enabled && withoutSecret.length > 0 && (
             <details className="table-card">
               <summary className="table-meta">

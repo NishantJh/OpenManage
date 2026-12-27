@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Bell, CircleCheck, Info, TriangleAlert } from "lucide-react";
 import { apiJSON } from "../../api";
 import { navigate } from "../../nav";
+import { turnOnMonitoring } from "../TrackingOff";
+import { can } from "../../permissions";
 import { STATE_REFRESHED_EVENT } from "../../stateRefresh";
 import type { AttentionItem, AttentionSeverity, AttentionView, Device, Role } from "../../types";
 import {
@@ -18,6 +20,13 @@ import {
 } from "../ui";
 import type { Load } from "./useAttention";
 import { ConnectionAskActions } from "../ConnectionAskCard";
+
+// Setup items that are one switch: turn it on right here.
+const SETUP_SWITCH: Record<string, Parameters<typeof turnOnMonitoring>[0]> = {
+  "setup:monitoring": { enabled: true },
+  "setup:snapshots": { snapshots_enabled: true },
+  "setup:tracking": { client_tracking_enabled: true },
+};
 
 const severityLabel: Record<AttentionSeverity, string> = {
   problem: "Problem",
@@ -118,6 +127,20 @@ export default function AttentionCard({
       }
     }
     navigate(item.action.kind === "navigate" ? attentionPath(item) : item.action.path);
+  }
+
+  async function turnOn(item: AttentionItem) {
+    setBusyKey(item.key);
+    setActionError("");
+    try {
+      await turnOnMonitoring(SETUP_SWITCH[item.key]);
+      window.dispatchEvent(new Event(STATE_REFRESHED_EVENT));
+      await onReload();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Could not turn it on");
+    } finally {
+      setBusyKey("");
+    }
   }
 
   async function handleDismiss(item: AttentionItem) {
@@ -239,9 +262,15 @@ export default function AttentionCard({
                   title={item.title}
                   subtitle={item.detail}
                   action={
-                    <Button size="sm" onClick={() => openItem(item)}>
-                      {item.action.label ?? "Open"}
-                    </Button>
+                    SETUP_SWITCH[item.key] && can("update_monitoring_settings") ? (
+                      <Button size="sm" busy={busyKey === item.key} onClick={() => turnOn(item)}>
+                        Turn on
+                      </Button>
+                    ) : (
+                      <Button size="sm" onClick={() => openItem(item)}>
+                        {item.action.label ?? "Open"}
+                      </Button>
+                    )
                   }
                 />
               ))}

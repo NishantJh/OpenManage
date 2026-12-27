@@ -15,6 +15,7 @@ import {
   timeAgo,
   useMediaQuery,
   Loading,
+  FeatureOff,
 } from "./ui";
 import {
   type InternetHealth,
@@ -157,9 +158,14 @@ export default function InternetHealthCard({
       {data?.device && (
         <>
           {!data.enabled ? (
-            <div className="muted">
-              Internet health history is off. Turn it on below to start collecting.
-            </div>
+            <FeatureOff
+              title="Internet health history is off"
+              does="Records delay, lost data and outages of your Internet line. The router sends 12 tiny pings a minute (about 1 KB); history is kept 7 days."
+              needs={role === "admin" ? "Needs a router." : "Ask an administrator to turn it on."}
+              turnOn={role === "admin" && { busy: saving, onClick: () => void toggle(true) }}
+            >
+              {err && <Callout tone="error">{err}</Callout>}
+            </FeatureOff>
           ) : series.length === 0 ? (
             <div className="muted">
               No readings yet. The first one arrives within a minute of the router being online.
@@ -252,7 +258,7 @@ export default function InternetHealthCard({
             )}
             <SpeedBox tests={speedRecent} at={at} />
           </div>
-          {role === "admin" && (
+          {role === "admin" && data.enabled && (
             <div className="ih-setting">
               <Checkbox
                 checked={data.enabled}

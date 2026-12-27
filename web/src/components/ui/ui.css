@@ -4615,3 +4615,21 @@ details.table-card > .ui-table-wrap {
   color: var(--red-11);
   font-weight: var(--fw-bold);
 }
+
+.ui-feature-off {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  text-align: left;
+}
+.ui-feature-off > p {
+  margin: 0;
+}
+.ui-feature-off-needs {
+  color: var(--muted);
+}

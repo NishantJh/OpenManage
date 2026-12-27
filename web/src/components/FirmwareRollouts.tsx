@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Rocket } from "lucide-react";
 import { startPoll } from "../useApi";
 import { apiJSON } from "../api";
-import { deviceTabPath, navigate } from "../nav";
 import type {
   Device,
   FirmwareHardwareQualification,
@@ -17,6 +16,7 @@ import UpgradeJob from "./UpgradeJob";
 import {
   Button,
   Callout,
+  FeatureOff,
   Card,
   Checkbox,
   Field,
@@ -167,6 +167,26 @@ export default function FirmwareRollouts({
       setError(e instanceof Error ? e.message : "Could not load the selected update plan");
     }
   }
+  const [turningOn, setTurningOn] = useState(false);
+  const [settingsTick, setSettingsTick] = useState(0);
+  async function turnOnBuildServer() {
+    setTurningOn(true);
+    setError("");
+    try {
+      const cur = await apiJSON<FirmwareSettings>("/api/firmware/settings", "GET");
+      await apiJSON(
+        "/api/firmware/settings",
+        "PUT",
+        { build_server_enabled: true, build_server_url: cur.build_server_url },
+        "Could not turn on the build server",
+      );
+      setSettingsTick((n) => n + 1);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not turn on the build server");
+    } finally {
+      setTurningOn(false);
+    }
+  }
   useEffect(() => {
     if (!canRead) return;
     let live = true;
@@ -209,7 +229,7 @@ export default function FirmwareRollouts({
     return () => {
       live = false;
     };
-  }, [canRead]);
+  }, [canRead, settingsTick]);
   useEffect(() => {
     if (selectedID !== null) {
       setDetail(null);
@@ -385,7 +405,7 @@ export default function FirmwareRollouts({
   const createBlockReason = !enrolled.length
     ? "Add devices before making an update plan."
     : buildServerOff
-      ? "No releases to choose: the firmware build server is off. Turn it on in a device's Firmware tab, then reopen this form."
+      ? "No releases to choose: turn on the build server first."
       : !version
         ? "No stable release is available yet. Refresh, or check the firmware settings."
         : !canaryID
@@ -413,21 +433,12 @@ export default function FirmwareRollouts({
   return (
     <section className="firmware-rollouts ui-stack">
       {buildServerOff && (
-        <Callout tone="warn" className="backup-message">
-          Firmware build server is off. Turn it on in a device's Firmware tab.{" "}
-          {enrolled.length > 0 && (
-            <a
-              href={deviceTabPath(enrolled[0].id, "updates")}
-              onClick={(e) => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                e.preventDefault();
-                navigate(deviceTabPath(enrolled[0].id, "updates"));
-              }}
-            >
-              Open a device
-            </a>
-          )}
-        </Callout>
+        <FeatureOff
+          title="Build server is off"
+          does="Lists releases and builds update images. Only the device model and current release are sent to the build server."
+          needs={canAdmin ? undefined : "Ask an administrator to turn it on."}
+          turnOn={canAdmin && { busy: turningOn, onClick: () => void turnOnBuildServer() }}
+        />
       )}
       <Card
         icon={<Rocket size={16} aria-hidden="true" />}
@@ -436,7 +447,7 @@ export default function FirmwareRollouts({
         subtitle="Update one device first. If it works, update the rest in small groups. Nothing starts until you say so."
         action={
           <div className="tools">
-            {canAdmin && (
+            {canAdmin && !buildServerOff && (
               <Button
                 variant={showCreate ? "secondary" : "primary"}
                 onClick={() => setShowCreate((v) => !v)}

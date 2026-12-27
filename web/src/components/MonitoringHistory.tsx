@@ -1,16 +1,7 @@
+import TrackingOff, { useTracking } from "./TrackingOff";
 import { Activity, CircleCheck, Clock, Router } from "lucide-react";
 import type { MonitoringCheck } from "../types";
-import { navigate } from "../nav";
-import {
-  Button,
-  Card,
-  DataTable,
-  EmptyState,
-  KpiTile,
-  RefreshButton,
-  StatusPill,
-  timeAgo,
-} from "./ui";
+import { Card, DataTable, EmptyState, KpiTile, RefreshButton, StatusPill, timeAgo } from "./ui";
 
 const statusText: Record<MonitoringCheck["status"], string> = {
   online: "Online",
@@ -32,13 +23,25 @@ export default function MonitoringHistory({
   monitorHistory: MonitoringCheck[];
   onRefresh: () => void;
 }) {
+  const [checking, recheck] = useTracking("checks");
   const checks = monitorHistory.length;
   const passed = monitorHistory.filter((c) => c.status === "online").length;
   const uptime = checks ? Math.round((passed / checks) * 100) : 0;
   const devices = new Set(monitorHistory.map((c) => c.device_id)).size;
   const last = monitorHistory[0];
+  const off = checking === false && (
+    <TrackingOff
+      kind="checks"
+      onOn={() => {
+        recheck();
+        onRefresh();
+      }}
+    />
+  );
+  if (off && !checks) return <div className="ui-page-stack">{off}</div>;
   return (
     <div className="ui-page-stack">
+      {off}
       <div className="ui-home-kpis">
         <KpiTile
           compact
@@ -89,18 +92,7 @@ export default function MonitoringHistory({
           rowKey={(c) => c.id}
           empty={
             checks ? undefined : (
-              <EmptyState
-                picture="activity"
-                tone="blue"
-                title="No checks recorded yet. Turn on automatic checks in Settings."
-                action={
-                  <Button
-                    onClick={() => navigate("/preferences?tab=schedules&focus=monitoring-schedule")}
-                  >
-                    Open Settings
-                  </Button>
-                }
-              />
+              <EmptyState picture="activity" tone="blue" title="No checks recorded yet." />
             )
           }
           columns={[

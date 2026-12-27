@@ -64,6 +64,10 @@ Every check, refresh, read, scan, test, save, apply, install and page or tab loa
 - `web/src/waits.test.ts` fails on wait words without `Loading` or `busy`, and on a `Button` that drops its promise.
 - Try it with the demo: `?slow=3000` delays every answer.
 
+## Features that are off
+
+One `FeatureOff` card: what it does, what it needs, and the switch right there. If only a server change can do it, show the exact step for this install. While off, hide the tables and buttons that do nothing, and do not repeat "off" elsewhere on the page. A failed or unfinished check never shows as off. Tracking switches use `TrackingOff`.
+
 ## Element checklist
 
 Every element (button, link, field, toggle, tab, chip, card, table, pill, menu, dialog, chart, tile, message) must pass all of these before merge. The PR body carries the list with each item ticked or excepted.

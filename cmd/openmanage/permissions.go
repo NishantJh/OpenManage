@@ -281,6 +281,7 @@ var permissions = map[string][]string{
 	"resume_firmware_rollout":                   rolesAdmin,
 	"revert_auto_channel":                       rolesAdmin,
 	"rotate_r_a_d_i_u_s_secret":                 rolesAdmin,
+	"set_r_a_d_i_u_s_enabled":                   rolesAdmin,
 	"run_maintenance_op":                        rolesOperate,
 	"run_v_l_a_n_path_test":                     rolesAdmin,
 	"send_guest_pass_q_r":                       rolesOperate,

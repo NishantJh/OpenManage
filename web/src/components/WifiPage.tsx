@@ -330,7 +330,11 @@ export default function WifiPage({
 
         {tab === "users" && isAdmin && (
           <section className="audit-section">
-            <WifiSection devices={devices} onChanged={onChanged} />
+            <WifiSection
+              devices={devices}
+              onChanged={onChanged}
+              onStatus={(enabled) => setRadiusOff(!enabled)}
+            />
           </section>
         )}
       </div>

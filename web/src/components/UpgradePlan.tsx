@@ -12,6 +12,7 @@ import type {
 import {
   Button,
   Callout,
+  FeatureOff,
   Card,
   Chevron,
   Disclosure,
@@ -239,29 +240,23 @@ export default function UpgradePlan({
         }
       >
         {!enabled ? (
-          <Callout tone="info" icon={<CloudDownload size={16} />}>
-            <div>
-              <b>Build server is off</b>
-              <p>
-                Optional. To list releases and build an image, OpenManage sends this device's model
-                and current release to <b>{host}</b>; nothing else leaves your network. Without it,
-                Updates still shows each device's version and saved package list, but cannot prepare
-                or build an image.
-              </p>
-              {role === "admin" ? (
-                <div className="snapshot-controls">
-                  <Button busy={busy} variant="primary" onClick={() => turnOn()} disabled={busy}>
-                    {busy ? "Turning on…" : "Turn on the build server"}
-                  </Button>
-                </div>
-              ) : (
-                <p>Ask an administrator to turn it on.</p>
-              )}
-              {role === "admin" && addressForm}
-              {error && <p>{error}</p>}
-              <span>OPT-IN</span>
-            </div>
-          </Callout>
+          <FeatureOff
+            title="Build server is off"
+            does={
+              <>
+                Lists releases and builds update images. It sends this device&apos;s model and
+                current release to <b>{host}</b>; nothing else leaves your network. Without it,
+                Updates still shows each device&apos;s version and saved package list.
+              </>
+            }
+            needs={
+              role === "admin" ? "Needs internet access." : "Ask an administrator to turn it on."
+            }
+            turnOn={role === "admin" && { busy, onClick: () => void turnOn() }}
+          >
+            {role === "admin" && addressForm}
+            {error && <Callout tone="error">{error}</Callout>}
+          </FeatureOff>
         ) : !canPlan ? (
           <p className="empty-line">Operators and administrators can view upgrade plans.</p>
         ) : (

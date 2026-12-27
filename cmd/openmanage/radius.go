@@ -23,7 +23,7 @@ import (
 
 // The built-in RADIUS listener (docs/radius.md, milestone 2). It answers
 // PAP Access-Requests from enrolled APs only, and is off unless
-// OPENMANAGE_RADIUS_LISTEN is set. EAP is rejected until EAP-TTLS lands.
+// an administrator switches it on or OPENMANAGE_RADIUS_LISTEN is set. EAP is rejected until EAP-TTLS lands.
 
 const (
 	radiusMaxInFlight     = 16

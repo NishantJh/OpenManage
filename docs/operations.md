@@ -301,7 +301,7 @@ Ports default to 18081 and 18082 (`OPENMANAGE_DRILL_SRC_PORT`, `OPENMANAGE_DRILL
 
 OpenManage can answer RADIUS for WPA2-Enterprise sign-in. It is off by default. The full setup, including the AP commands and the iPhone test, is in [Wi-Fi sign-in setup](radius.md).
 
-In short: set `OPENMANAGE_RADIUS_LISTEN` in `.env`, publish UDP 1812 on the LAN address only, and restart. Never forward UDP 1812 from the internet. Packets are accepted only from an enrolled AP's inventory address.
+In short: press **Turn on** on the Wi-Fi users tab. In Docker, publish UDP 1812 on the LAN address only and run `docker compose up -d`. Never forward UDP 1812 from the internet. Packets are accepted only from an enrolled AP's inventory address.
 
 ## Monitoring
 
