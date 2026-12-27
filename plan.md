@@ -116,7 +116,7 @@ Scope: VLAN plans, purposes, tagged path tests, mDNS reflector, AP guest zone. U
 
 Scope: address inventory, reservations, conflicts, stale cleanup. User page: [features/addresses.md](docs/features/addresses.md).
 
-- Status: Built I1-I5, I2b, I3b, B4 Wake on LAN (behind default-closed `wolUnlocked` gate until lab UI pass), B5 full IEEE OUI list bundled offline. Automatic rules I3b, I5 and stale removal are opt-in per router, off by default. Part 0 and P1-P10 are in the design doc.
+- Status: Built I1-I5, I2b, I3b, B4 Wake on LAN (behind default-closed `wolUnlocked` gate until lab UI pass), B5 full IEEE OUI list bundled offline. Automatic rules I3b, I5 and stale removal are opt-in per router, off by default. Part 0 and P1-P10 are in the design doc. Check my addresses says it is not fully checked while no DHCP host is marked.
 - Open: P9 real-device test.
 - Planned: IPAM v2 (Part 0, A1-A4, B2-B4, C1-C3), new-device alerts, rogue DHCP, DHCP options, wake-on-LAN.
 - Design: [design/addresses.md](docs/dev/design/addresses.md).

@@ -24,7 +24,7 @@ const rules: [RegExp, string][] = [
     "The device did not give its settings. Try again.",
   ],
   [
-    /pinned host-key verification failed/i,
+    /device refused the sign-in/i,
     "The device answered but did not let OpenManage sign in. It may have been reset, or its SSH key removed. Remove the device and add it again.",
   ],
   [/ssh|rpcd/i, unreachable],

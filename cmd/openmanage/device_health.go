@@ -90,12 +90,17 @@ func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, "could not connect to the enrolled device over SSH")
 		return
 	}
-	if err != nil {
+	if signInRefused(err) {
 		a.markSignInFailed(r.Context(), target.ID)
 	}
 	if errors.Is(err, errHostKeyMismatch) {
 		a.recordHealthCheckOutcome(r, "device.health_check.failed", target.ID, "host_key_changed")
 		writeErrorCode(w, http.StatusConflict, hostKeyChangedCode, hostKeyChangedText)
+		return
+	}
+	if signInRefused(err) {
+		a.recordHealthCheckOutcome(r, "device.health_check.failed", target.ID, "ssh_or_host_key_failed")
+		writeError(w, http.StatusBadGateway, "the device refused the sign-in")
 		return
 	}
 	if err != nil {
