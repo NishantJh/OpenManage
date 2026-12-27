@@ -351,16 +351,22 @@ func usteerSetupOperation(vals map[string]string) operation {
 		"  [ -f /etc/init.d/nrsyncd ] || apk info -e nrsyncd >/dev/null 2>&1 || need=\"$need nrsyncd\"\n" +
 		"  [ -f /etc/init.d/umdns ] || apk info -e umdns >/dev/null 2>&1 || need=\"$need umdns\"\n" +
 		"  if [ -n \"$need\" ]; then\n" +
-		"    apk update >/dev/null 2>&1 || echo \"INSTALL_ERR:update\"\n" +
-		"    if om_guard $need 2>/dev/null; then for p in $need; do apk add \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; done; else echo \"INSTALL_ERR:guard\"; fi\n" +
+		"    apk update >/dev/null 2>&1 && OM_FEED_UPDATED=1 || echo \"INSTALL_ERR:update\"\n" +
+		"    for p in $need; do\n" +
+		"      if om_guard $p 2>/tmp/.om-guard.err; then apk add \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; else echo \"INSTALL_ERR:$p:$(sed -n 's/.*OM_GUARD://p' /tmp/.om-guard.err | head -n 1)\"; fi\n" +
+		"    done\n" +
+		"    rm -f /tmp/.om-guard.err\n" +
 		"  fi\n" +
 		"elif command -v opkg >/dev/null 2>&1; then\n" +
 		"  [ -f /etc/init.d/usteer ] || opkg status usteer 2>/dev/null | grep -q \"Status: install\" || need=\"$need usteer\"\n" +
 		"  [ -f /etc/init.d/nrsyncd ] || opkg status nrsyncd 2>/dev/null | grep -q \"Status: install\" || need=\"$need nrsyncd\"\n" +
 		"  [ -f /etc/init.d/umdns ] || opkg status umdns 2>/dev/null | grep -q \"Status: install\" || need=\"$need umdns\"\n" +
 		"  if [ -n \"$need\" ]; then\n" +
-		"    opkg update >/dev/null 2>&1 || echo \"INSTALL_ERR:update\"\n" +
-		"    if om_guard $need 2>/dev/null; then for p in $need; do opkg install \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; done; else echo \"INSTALL_ERR:guard\"; fi\n" +
+		"    opkg update >/dev/null 2>&1 && OM_FEED_UPDATED=1 || echo \"INSTALL_ERR:update\"\n" +
+		"    for p in $need; do\n" +
+		"      if om_guard $p 2>/tmp/.om-guard.err; then opkg install \"$p\" >/dev/null 2>&1 || echo \"INSTALL_ERR:$p\"; else echo \"INSTALL_ERR:$p:$(sed -n 's/.*OM_GUARD://p' /tmp/.om-guard.err | head -n 1)\"; fi\n" +
+		"    done\n" +
+		"    rm -f /tmp/.om-guard.err\n" +
 		"  fi\n" +
 		"fi\n" +
 		"cfg_ok=0\n" +
@@ -399,7 +405,7 @@ func usteerSetupOperation(vals map[string]string) operation {
 	return operation{
 		Name: "opUsteerSetup", Label: "Configure usteer and 802.11k neighbour sync",
 		Class: operationWrite, Roles: rolesAdmin,
-		Timeout: 90 * time.Second, OutputLimit: 32 * 1024, Audit: auditTransactional,
+		Timeout: 240 * time.Second, OutputLimit: 32 * 1024, Audit: auditTransactional,
 		command: cmd,
 	}
 }
@@ -410,6 +416,14 @@ func parseUsteerSetupOutput(out string) usteerDeviceSetup {
 	fields := strings.Fields(out)
 	for _, f := range fields {
 		if pkg, ok := strings.CutPrefix(f, "INSTALL_ERR:"); ok && pkg != "" {
+			name, reason, _ := strings.Cut(pkg, ":")
+			if name == "nrsyncd" && reason == "simulate" {
+				// Not in stock feeds: expected, installed from the pinned archive next.
+				continue
+			}
+			if msg, known := feedGuardMessages[reason]; known {
+				pkg = name + " (" + msg + ")"
+			}
 			installErrs = append(installErrs, pkg)
 			continue
 		}
