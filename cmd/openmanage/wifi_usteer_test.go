@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -202,12 +203,12 @@ func TestBuild11kWirelessItemsAndOptInGuard(t *testing.T) {
 		"wireless.w0.mode": "ap",
 		"wireless.w0.ssid": "Home",
 	}
-	itemsFull, notesFull := build11kWirelessItems(cfg, variantFull)
+	itemsFull, notesFull := build11kWirelessItems(cfg, variantFull, nil)
 	if len(itemsFull) != 2 || len(notesFull) != 0 {
 		t.Fatalf("full wpad should stage ieee80211k+bss_transition, got %+v, notes=%v", itemsFull, notesFull)
 	}
 	for _, v := range []hostapdVariant{variantBasic, variantMini, variantUnknown} {
-		items, notes := build11kWirelessItems(cfg, v)
+		items, notes := build11kWirelessItems(cfg, v, nil)
 		if len(items) != 1 || items[0].Setting != "wireless.w0.ieee80211k" || items[0].Value != "1" {
 			t.Fatalf("%s must write ONLY ieee80211k=1, got %+v", v, items)
 		}
@@ -398,5 +399,37 @@ func TestParseUsteerSetupOutputGuardReasons(t *testing.T) {
 	}
 	if strings.Contains(res.Detail, "nrsyncd (the package cannot") {
 		t.Fatalf("nrsyncd feed miss must not be reported: %q", res.Detail)
+	}
+}
+
+// A network marked "Never add roaming" never gets 802.11k or 802.11v from the opt-in.
+func TestBuild11kSkipsExcludedNetwork(t *testing.T) {
+	t.Parallel()
+	cfg := uciConfig{"wireless.a": "wifi-iface", "wireless.a.mode": "ap", "wireless.a.ssid": "Guest"}
+	items, notes := build11kWirelessItems(cfg, variantFull, map[string]bool{"Guest": true})
+	if len(items) != 0 || len(notes) != 1 {
+		t.Fatalf("items %+v notes %v", items, notes)
+	}
+}
+
+// usteer steers only networks that are not marked, and names cannot break the shell script.
+func TestUsteerSteersOnlyUnmarkedNetworks(t *testing.T) {
+	t.Parallel()
+	cfg := uciConfig{"wireless.a": "wifi-iface", "wireless.a.ssid": "Home", "wireless.b": "wifi-iface", "wireless.b.ssid": "Guest"}
+	got := steerableSSIDs([]roamingDevice{{Cfg: cfg}}, map[string]bool{"Guest": true})
+	if len(got) != 1 || got[0] != "Home" {
+		t.Fatalf("steerable = %v", got)
+	}
+	if got := steerableSSIDs([]roamingDevice{{Cfg: cfg}}, map[string]bool{"Guest": true, "Home": true}); len(got) != 1 || got[0] != usteerNoNetwork {
+		t.Fatalf("all marked must not mean steer all: %v", got)
+	}
+	name := `a'b "$(reboot)`
+	script := "uci() { if [ \"$1\" = add_list ]; then printf '%s' \"${2#*=}\"; fi; return 0; }\n" + usteerSSIDListCommands([]string{name})
+	out, err := exec.Command("sh", "-c", script).Output()
+	if err != nil || string(out) != name {
+		t.Fatalf("shell saw %q, err %v", out, err)
+	}
+	if strings.Contains(usteerSSIDListCommands([]string{name}), "'") {
+		t.Fatal("the commands sit inside sh -c quotes and must hold no single quote")
 	}
 }

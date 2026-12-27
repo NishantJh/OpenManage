@@ -50,6 +50,18 @@ type rawRoamEvent struct {
 	ToName    string
 	SignalDBM *int
 	At        time.Time
+	NoRoam    bool
+}
+
+// roamingRoams are the moves that count for bounce findings.
+func roamingRoams(sorted []rawRoamEvent) []advisorRoam {
+	out := []advisorRoam{}
+	for _, e := range sorted {
+		if e.Kind == "roam" && e.FromID != "" && e.ToID != "" && !e.NoRoam {
+			out = append(out, advisorRoam{From: e.FromID, To: e.ToID, At: e.At})
+		}
+	}
+	return out
 }
 
 // buildClientRoamsSummary computes bounce flags, roams/day, ping-pong count (reusing
@@ -95,7 +107,7 @@ func buildClientRoamsSummary(clientID string, events []rawRoamEvent, windowDays 
 	if !isMobileClientType(clientType) {
 		for i := 1; i < len(advisorRoams); i++ {
 			p, c := advisorRoams[i-1], advisorRoams[i]
-			if p.To == c.From && p.From == c.To && c.At.Sub(p.At) <= advisorPingPongWindow {
+			if p.To == c.From && p.From == c.To && c.At.Sub(p.At) <= advisorPingPongWindow && !sorted[roamIdxs[i]].NoRoam {
 				bounceAt[roamIdxs[i]] = true
 			}
 		}
@@ -162,7 +174,7 @@ func buildClientRoamsSummary(clientID string, events []rawRoamEvent, windowDays 
 		WindowDays:    windowDays,
 		RoamCount:     len(advisorRoams),
 		RoamsPerDay:   roamsPerDay,
-		PingPongCount: learnedBounces(advisorRoams, map[string]string{clientID: clientType}),
+		PingPongCount: learnedBounces(roamingRoams(sorted), map[string]string{clientID: clientType}),
 		Drops:         countDrops(diagEvents, since),
 		TimeOnAP:      timeOnAP,
 		Roams:         roams,
@@ -178,12 +190,14 @@ func (a *app) loadClientRoams(ctx context.Context, id string, now time.Time) (cl
 	if days > clientRoamsMaxDays {
 		days = clientRoamsMaxDays
 	}
-	var excluded bool
-	_ = a.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM wifi_roaming_excluded WHERE client_key=decode($1,'hex'))`, id).Scan(&excluded)
 	var label string
 	_ = a.db.QueryRow(ctx, `SELECT COALESCE(NULLIF(label,''), dhcp_name) FROM wifi_clients WHERE client_key=decode($1,'hex')`, id).Scan(&label)
 
 	from := now.UTC().Add(-time.Duration(days) * 24 * time.Hour)
+	skip, err := a.loadRoamSkip(ctx, from)
+	if err != nil {
+		return clientRoamsResponse{}, err
+	}
 	rows, err := a.db.Query(ctx, `SELECT e.kind,
 			COALESCE(e.from_device_id::text,''), COALESCE(fd.name,''),
 			COALESCE(e.to_device_id::text,''), COALESCE(td.name,''),
@@ -204,13 +218,14 @@ func (a *app) loadClientRoams(ctx context.Context, id string, now time.Time) (cl
 		if err := rows.Scan(&e.Kind, &e.FromID, &e.FromName, &e.ToID, &e.ToName, &e.SignalDBM, &e.At); err != nil {
 			return clientRoamsResponse{}, err
 		}
+		e.NoRoam = skip.event(id, e.At)
 		events = append(events, e)
 	}
 	if err := rows.Err(); err != nil {
 		return clientRoamsResponse{}, err
 	}
 	res := buildClientRoamsSummary(id, events, days, now, classifyClientType(label))
-	res.Excluded = excluded
+	res.Excluded = skip.client(id)
 	return res, nil
 }
 

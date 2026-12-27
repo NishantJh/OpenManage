@@ -113,6 +113,7 @@ func inRange(t, from, to time.Time) bool { return !t.Before(from) && t.Before(to
 
 // learnedMeasure computes the metrics for [from, to).
 func learnedMeasure(in advisorInput, from, to time.Time) learnedMetrics {
+	in = in.RoamingOnly()
 	sub := advisorInput{DeviceNames: in.DeviceNames, Rooms: in.Rooms, ClientTypes: in.ClientTypes}
 	days := map[string]bool{}
 	for _, h := range in.Hours {

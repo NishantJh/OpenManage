@@ -22,6 +22,14 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
 5. In the **802.11k neighbour sharing and usteer steering** card, save a changed setting before pressing **Install & apply to APs**. The card says why the button is off.
    Each package installs on its own, after one feed refresh, so one missing package no longer blocks the others. A slow device gets up to 4 minutes. A failed install names the reason (no feed, no space, would upgrade other packages).
 
+## Networks that must not roam
+
+Open **Wi-Fi > Roaming > Fine-tune > Roaming check** and select **Never add roaming to** *network*. For that network:
+
+- No roaming warnings or suggestions, on any page. Roaming history of devices on it is not judged (bouncing, clinging to a weak access point). Weak coverage and channel warnings still count these devices.
+- Setup, the roaming profile and the 802.11k option never turn on 802.11r, k or v for it. Settings already on the device stay as they are.
+- usteer stops steering it the next time you press **Install & apply to APs**. Nothing changes on a device before that.
+
 ## Disconnect a device from Wi-Fi
 
 1. Open **Wi-Fi**, then **Clients**. You can also use **Connected now** on a device page.

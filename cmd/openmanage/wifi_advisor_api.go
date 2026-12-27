@@ -89,6 +89,11 @@ func (a *app) loadAdvisorInputSince(ctx context.Context, since time.Time) (advis
 		return in, err
 	}
 
+	skip, err := a.loadRoamSkip(ctx, since)
+	if err != nil {
+		return in, err
+	}
+
 	hoursCut, roamsCut := false, false
 	hrows, err := a.db.Query(ctx, `SELECT encode(client_key,'hex'), device_id::text, hour, samples, connected_samples, min_dbm, max_dbm, histogram
 		FROM wifi_signal_hourly WHERE hour >= $1 ORDER BY hour DESC LIMIT $2`, since, advisorMaxHourRows+1)
@@ -111,6 +116,7 @@ func (a *app) loadAdvisorInputSince(ctx context.Context, since time.Time) (advis
 			st.Hist[i] = int(hist[i])
 		}
 		h.Stats = st.summary() // the histogram is dropped here
+		h.NoRoam = skip.hour(h.ClientID, h.Hour)
 		in.Hours = append(in.Hours, h)
 	}
 	hrows.Close()
@@ -134,6 +140,7 @@ func (a *app) loadAdvisorInputSince(ctx context.Context, since time.Time) (advis
 			rrows.Close()
 			return in, err
 		}
+		e.NoRoam = skip.event(e.ClientID, e.At)
 		in.Roams = append(in.Roams, e)
 	}
 	rrows.Close()
@@ -182,7 +189,29 @@ func (a *app) loadAdvisorInputSince(ctx context.Context, since time.Time) (advis
 		return in, err
 	}
 	in.RoamingExcluded = excl
+	if in.NeighSync, err = a.loadNeighSync(ctx); err != nil {
+		return in, err
+	}
 	return in, nil
+}
+
+// loadNeighSync reads the stored neighbour report sync fact per access point.
+func (a *app) loadNeighSync(ctx context.Context) (map[string]bool, error) {
+	rows, err := a.db.Query(ctx, `SELECT device_id::text, fields->>'running' FROM device_records
+		WHERE category='wifi' AND entity=$1 AND fields ? 'running'`, entityNeighSync)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id, running string
+		if err := rows.Scan(&id, &running); err != nil {
+			return nil, err
+		}
+		out[id] = running == "true"
+	}
+	return out, rows.Err()
 }
 
 // attachAdvisorClients fills each suggestion's client list with the keyed ID and masked MAC

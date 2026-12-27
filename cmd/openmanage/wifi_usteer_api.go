@@ -433,6 +433,42 @@ func installPinnedNrsyncd(ctx context.Context, session *deviceSession) (bool, st
 	return true, ""
 }
 
+// usteerNoNetwork is a name no network has: with every network marked, an empty list would
+// mean "steer all".
+const usteerNoNetwork = "openmanage-no-steering"
+
+// usteerSteerOnly is the networks usteer may steer, or nil when none is marked.
+func (a *app) usteerSteerOnly(ctx context.Context) ([]string, error) {
+	excluded, err := a.loadRoamingExcluded(ctx)
+	if err != nil || len(excluded) == 0 {
+		return nil, err
+	}
+	key, err := encryptionKey()
+	if err != nil {
+		return nil, err
+	}
+	devices, status, msg := a.loadRoamingDevices(ctx, key)
+	if status != 0 {
+		return nil, errors.New(msg)
+	}
+	return steerableSSIDs(devices, excluded), nil
+}
+
+func steerableSSIDs(devices []roamingDevice, excluded map[string]bool) []string {
+	seen := map[string]bool{}
+	for _, d := range devices {
+		for _, sec := range apNetworks(d.Cfg) {
+			if ssid := d.Cfg["wireless."+sec+".ssid"]; ssid != "" && !excluded[ssid] {
+				seen[ssid] = true
+			}
+		}
+	}
+	if len(seen) == 0 {
+		return []string{usteerNoNetwork}
+	}
+	return advisorKeys(seen)
+}
+
 func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, userID string, set usteerSettings) (usteerDeviceSetup, error) {
 	now := time.Now().UTC()
 	setup := usteerDeviceSetup{DeviceID: deviceID, DeviceName: name, Status: "failed", CheckedAt: &now}
@@ -458,7 +494,13 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 	}
 	defer session.Close()
 
-	op := usteerSetupOperation(usteerConfigValues(set))
+	steerOnly, err := a.usteerSteerOnly(dctx)
+	if err != nil {
+		setup.Detail = "Could not read the networks marked \"Never add roaming\"."
+		a.saveUsteerDeviceSetup(ctx, setup)
+		return setup, errors.New(setup.Detail)
+	}
+	op := usteerSetupOperation(usteerConfigValues(set), steerOnly...)
 	res := session.runWriteFixed(op)
 	if res.Status != "ok" {
 		setup.Detail = res.Error
@@ -568,7 +610,11 @@ func (a *app) apply11kWirelessOptIn(ctx context.Context, deviceID, userID string
 		return "", err
 	}
 	wpad := a.deviceWifiPackageInfo(ctx, deviceID).Variant
-	inputs, notes := build11kWirelessItems(cfg, wpad)
+	excluded, err := a.loadRoamingExcluded(ctx)
+	if err != nil {
+		return "", err
+	}
+	inputs, notes := build11kWirelessItems(cfg, wpad, excluded)
 	if len(inputs) == 0 {
 		return strings.Join(notes, " "), nil
 	}
