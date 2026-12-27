@@ -48,3 +48,5 @@ If a check cannot run, the card **Needs you** on Home says which check and why. 
 Design notes: ../dev/device-data.md
 
 The device **Health** card shows processor, memory, storage and, when the device has a sensor, its hottest temperature in °C. The scheduled check reads these, so the card fills without a manual check. **Run check** reads them again. The temperature turns red 10 °C below the sensor's own hot or critical limit, or at 80 °C when the device reports no limit or a higher one. A device with no sensor shows no temperature tile.
+
+The **Your devices** list on Home and the **Devices** page (cards and table) show the same temperature. It is left out for a device that has no sensor, is offline or not checked yet, or has no reading from the last 2 hours. Viewers do not see it.

@@ -214,6 +214,8 @@ In `web/src/components/ui/`, styles in `parts.css`. Typed props, tokens only, fo
 
 **Home.** Greeting and a count of items that need the user. One warm "Needs you" `GuidedCard` at a time. The hero keeps the network picture. Below it: **Needs you**, **Connected devices** (client type icon and maker badge), **Your devices**, **At a glance** tiles (online count, Wi-Fi clients by band with a quality word, data today, updates ready), **Internet health** (compact vertical bars, uptime, median delay, outages), **Internet speed**, **Do something**, and **Recent activity**. The usage chart stays on Home (decision 6). Wi-Fi quality poor adds one Needs you item that links to Wi-Fi. The "Needs you" Retry calls `GET /api/attention?refresh=1` and reports what happened. The next item comes from `components/attention/nextItem.ts`.
 
+**Device temperature.** `DeviceTemp` shows it beside the model (Home **Your devices**, Devices table) and as a card fact (Devices cards). Red at the warning point (`tempWarnC`). Nothing without a recent reading.
+
 **Guided flows.** `FlowShell` gives full-screen steps with device art and a step checklist. It can also be embedded in a page. `CopyBlock`, `SubSteps` and `CheckButton` are presentation only. The flow logic lives with each flow (for example `web/src/components/setup/`). A flow's state is a union. Each flow's design lives in its feature design doc.
 
 ## Page rhythm (launch polish, 2026-12-02)

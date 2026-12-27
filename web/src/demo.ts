@@ -461,6 +461,11 @@ const mk = (
   wifi_absent: false,
   ...extra,
 });
+// Same readings as the demo health detail: ids ending "2" have no sensor.
+const withDemoTemp = (d: T.Device): T.Device =>
+  d.status === "online" && !d.id.endsWith("2")
+    ? { ...d, temperature_c: 52.3, temperature_limit_c: 115 }
+    : d;
 let devices: T.Device[] = [
   mk(
     "d1",
@@ -3515,8 +3520,9 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     }
     // /?empty in demo mode previews the first-run Home (UX13, OB0b).
     if (typeof location !== "undefined" && location.search.includes("empty")) return [200, []];
-    if (demoHas("ap_only")) return [200, devices.filter((d) => d.role !== "router")];
-    return [200, devices];
+    const withTemps = devices.map(withDemoTemp);
+    if (demoHas("ap_only")) return [200, withTemps.filter((d) => d.role !== "router")];
+    return [200, withTemps];
   }
   if (/^\/api\/devices\/[^/]+\/feed-packages\/install$/.test(p) && method === "POST")
     return [200, { installed: ["htop"] }];
@@ -7273,7 +7279,7 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
         read_source: "refresh",
         network_mode: "router",
         router_kind: "unknown",
-        devices,
+        devices: devices.map(withDemoTemp),
         clients,
         user_facts: [],
       },

@@ -12,6 +12,9 @@ export type Device = {
   dhcp_host: boolean;
   has_key: boolean;
   wifi_absent: boolean;
+  // Set on the device list when the device has a sensor and was read recently.
+  temperature_c?: number;
+  temperature_limit_c?: number;
 };
 export type DeviceStatusRoute = {
   family: string;

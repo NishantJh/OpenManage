@@ -691,6 +691,7 @@ export function DevicePicker({
     statusTone?: StatusTone;
     artState?: DeviceArtState;
     connected?: string;
+    temperature?: ReactNode;
     firmwarePill?: { label: string; tone: StatusTone };
     unmanaged?: boolean;
   }[];
@@ -767,6 +768,12 @@ export function DevicePicker({
                   <span className="ui-device-fact">
                     <span>Connected</span>
                     <span title={device.connected}>{device.connected}</span>
+                  </span>
+                )}
+                {device.temperature && (
+                  <span className="ui-device-fact">
+                    <span>Temperature</span>
+                    {device.temperature}
                   </span>
                 )}
                 {device.firmware && (
