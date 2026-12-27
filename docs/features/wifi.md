@@ -22,6 +22,7 @@ Manage your Wi-Fi networks, roaming, channels and clients in one place. OpenMana
 5. In the **802.11k neighbour sharing and usteer steering** card, save a changed setting before pressing **Install & apply to APs**. The card says why the button is off.
    Each package installs on its own, after one feed refresh, so one missing package no longer blocks the others. The package list refresh stops after 60 seconds. A failed install names the reason (no feed, no space, would upgrade other packages), and a timeout names the step it stopped at.
    If only `nrsyncd` is missing and `umdns` and `iwinfo` are installed, the device does not use its package feed: OpenManage sends `nrsyncd`.
+   Devices are set up side by side, each with its own time limit. `nrsyncd` starts only when every enabled Wi-Fi network is broadcasting; if one is not (for example it is on a switched-off radio), the device shows the counts and the network names, and nothing waits for it.
    **Not installed** means the device was checked and does not have the package. **Not checked** means OpenManage has no answer from the device yet; **Refresh** reads it.
 
 ## Networks that must not roam
