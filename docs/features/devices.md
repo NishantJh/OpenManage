@@ -43,7 +43,7 @@ If a check cannot run, the card **Needs you** on Home says which check and why. 
 - **Settings > Startup** reads the device the first time you open it, so the list is not empty. Turning a service on or off at boot shows what it is doing on the button.
 - Fleet settings, Time: choosing a city also sets the zone name on the devices. **Revert to profile** shows a line while it reads the device, until the preview appears.
 - A **Settings > Scheduled tasks** read also reads the services, so the Add-task form can offer them. The boot toggle takes a few seconds on small devices because it waits for the device to confirm; the button says what it is doing.
-- **Status** and **Tools** tabs show in both modes. A **Degraded** device says its read-only checks failed; run a check for details.
+- **Status** and **Tools** tabs show in both modes. A **Degraded** device says its read-only checks failed; run a check for details. A command that does not finish in time is given up on, so one stuck device does not stop the checks of the others.
 
 Design notes: ../dev/device-data.md
 

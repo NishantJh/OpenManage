@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sync"
 	"time"
 )
 
@@ -19,11 +20,14 @@ type healthCheckResponse struct {
 // boundedBuffer keeps at most limit bytes. It must not embed bytes.Buffer: io.Copy
 // would then use the promoted ReadFrom and bypass the limit in Write.
 type boundedBuffer struct {
+	mu    sync.Mutex // an abandoned command can still write while the result is read
 	buf   bytes.Buffer
 	limit int
 }
 
 func (b *boundedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	remaining := b.limit - b.buf.Len()
 	if remaining <= 0 {
 		return 0, errors.New("output limit exceeded")
@@ -35,7 +39,11 @@ func (b *boundedBuffer) Write(p []byte) (int, error) {
 	return b.buf.Write(p)
 }
 
-func (b *boundedBuffer) String() string { return b.buf.String() }
+func (b *boundedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
 
 func (a *app) runDeviceHealthCheck(w http.ResponseWriter, r *http.Request) {
 	if _, ok := pathDeviceID(w, r); !ok {
