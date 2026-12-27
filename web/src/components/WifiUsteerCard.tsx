@@ -158,7 +158,8 @@ export default function WifiUsteerCard({
     try {
       const data = await apiJSON<UsteerState>(path, "POST", body, fallback);
       syncDraft(data);
-      setNotice(msg);
+      // A warning means it did not all work: no success line beside it.
+      setNotice(data.warning ? "" : msg);
       onChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : fallback);

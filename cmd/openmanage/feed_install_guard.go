@@ -16,9 +16,9 @@ const feedGuardExit = 3
 
 // om_t runs a command and kills it after $1 seconds (BusyBox has no timeout). Only for reads
 // such as the index update: killing a running install can break the package database.
-const feedTimeLimitFn = `om_t() { s=$1; shift; "$@" & p=$!; ` +
-	`( i=0; while [ $i -lt $s ] && kill -0 $p; do sleep 1; i=$((i+1)); done; kill $p ) >/dev/null 2>&1 </dev/null & ` +
-	`wait $p; }; `
+const feedTimeLimitFn = `om_t() { om_s=$1; shift; "$@" & om_p=$!; ` +
+	`( om_i=0; while [ $om_i -lt $om_s ] && kill -0 $om_p; do sleep 1 || exit 0; om_i=$((om_i+1)); done; kill $om_p ) >/dev/null 2>&1 </dev/null & ` +
+	`wait $om_p; }; `
 
 // feedUpdateSeconds bounds the package index update: a device without a working route or DNS
 // to its feed can otherwise hang until the whole SSH command times out.

@@ -35,7 +35,7 @@ func TestUsteerStateSurvivesFailedRun(t *testing.T) {
 	if !ok {
 		t.Fatal("state not parsed")
 	}
-	a.recordUsteerState(ctx, ingestSourceRefresh, deviceID, got)
+	a.ingestUsteerState(ctx, ingestSourceRefresh, deviceID, got)
 	a.saveUsteerFailure(ctx, deviceID, "command timed out")
 	if r := read(); !r.Known || !r.UsteerInstalled || !r.UsteerRunning || r.Detail != "command timed out" {
 		t.Fatalf("failed run dropped the read state: %+v", r)
@@ -44,12 +44,12 @@ func TestUsteerStateSurvivesFailedRun(t *testing.T) {
 	// A set-up device that runs again clears the old failure; one that stopped becomes partial.
 	a.saveUsteerDeviceSetup(ctx, usteerDeviceSetup{DeviceID: deviceID, Status: "ok", UsteerInstalled: true, ConfigApplied: true})
 	a.saveUsteerFailure(ctx, deviceID, "command timed out")
-	a.recordUsteerState(ctx, ingestSourceRefresh, deviceID, got)
+	a.ingestUsteerState(ctx, ingestSourceRefresh, deviceID, got)
 	if r := read(); r.Status != "ok" || strings.Contains(r.Detail, "timed out") {
 		t.Fatalf("running device stays failed: %+v", r)
 	}
 	gone, _ := parseUsteerState("usteer_installed=0 usteer_running=0 nrsyncd_installed=0 nrsyncd_running=0")
-	a.recordUsteerState(ctx, ingestSourceRefresh, deviceID, gone)
+	a.ingestUsteerState(ctx, ingestSourceRefresh, deviceID, gone)
 	if r := read(); r.Status != "partial" || r.UsteerInstalled {
 		t.Fatalf("removed package not reported: %+v", r)
 	}
@@ -75,7 +75,7 @@ func TestFeedUpdateHasTimeLimit(t *testing.T) {
 	if err != nil || string(out) != "ok\nfailed\nkilled\nfast\n" {
 		t.Fatalf("om_t: %v %q", err, out)
 	}
-	if !parseUsteerSetupOutput("INSTALL_ERR:update INSTALL_ERR:nrsyncd:feed usteer_installed=1").FeedUnreachable {
-		t.Fatal("unreachable feed not flagged")
+	if got := usteerStepWords("STEP:update STEP:install:usteer"); got != "installing usteer" {
+		t.Fatalf("step = %q", got)
 	}
 }

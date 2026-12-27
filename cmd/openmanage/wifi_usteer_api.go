@@ -297,9 +297,9 @@ func (a *app) saveUsteerFailure(ctx context.Context, deviceID, detail string) {
 		deviceID, detail)
 }
 
-// recordUsteerState stores what a read-only probe found. A set-up device that stopped running
+// ingestUsteerState stores what a read-only probe found. A set-up device that stopped running
 // becomes partial; one that runs with its config applied clears an earlier failure.
-func (a *app) recordUsteerState(ctx context.Context, source, deviceID string, got usteerDeviceSetup) {
+func (a *app) ingestUsteerState(ctx context.Context, source, deviceID string, got usteerDeviceSetup) {
 	_, err := a.db.Exec(ctx, `INSERT INTO wifi_usteer_setup AS s(device_id, status, usteer_installed, usteer_running, nrsyncd_installed, nrsyncd_running, checked_at, probed_at)
 		VALUES($1,'pending',$2,$3,$4,$5,NOW(),NOW())
 		ON CONFLICT (device_id) DO UPDATE SET
@@ -330,7 +330,7 @@ func (a *app) probeUsteerState(ctx context.Context, source, deviceID string, tar
 	defer session.Close()
 	if res := session.run(usteerStateOperation); res.Status == "ok" {
 		if got, ok := parseUsteerState(res.Output); ok {
-			a.recordUsteerState(pctx, source, deviceID, got)
+			a.ingestUsteerState(pctx, source, deviceID, got)
 		}
 	}
 }
@@ -512,14 +512,18 @@ func (a *app) setupOneUsteerDevice(ctx context.Context, deviceID, name, source, 
 		if setup.Detail == "" {
 			setup.Detail = "usteer setup command failed."
 		}
+		if step := usteerStepWords(res.Output); step != "" {
+			setup.Detail += " while " + step
+		}
 		a.saveUsteerFailure(context.WithoutCancel(ctx), deviceID, setup.Detail)
 		a.probeUsteerState(ctx, source, deviceID, target)
 		return setup, errors.New(setup.Detail)
 	}
 
 	parsed := parseUsteerSetupOutput(res.Output)
-	// Without the feed the nrsyncd dependencies cannot be installed either.
-	if !parsed.NoWifiRadios && !parsed.NrsyncdInstalled && !parsed.FeedUnreachable {
+	// nrsyncd comes from the server, so it installs without the feed when its
+	// dependencies are already on the device.
+	if !parsed.NoWifiRadios && !parsed.NrsyncdInstalled {
 		installed, reason := a.installConfirmedNrsyncdSource(dctx, session, deviceID)
 		if !installed && reason == "" {
 			installed, reason = installPinnedNrsyncd(dctx, session)

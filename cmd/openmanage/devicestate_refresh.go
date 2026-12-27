@@ -140,7 +140,7 @@ func (a *app) refreshDeviceWith(ctx context.Context, deviceID string, read func(
 		a.ingestPortObservation(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, *got.Obs)
 	}
 	if got.Usteer != nil {
-		a.recordUsteerState(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, *got.Usteer)
+		a.ingestUsteerState(context.WithoutCancel(ctx), ingestSourceRefresh, deviceID, *got.Usteer)
 	}
 	a.clearFollowMisses(context.WithoutCancel(ctx), deviceID)
 	now := time.Now().UTC()

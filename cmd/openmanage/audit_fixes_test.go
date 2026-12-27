@@ -10,7 +10,7 @@ import (
 
 func TestUsteerSetupOperationShellSyntax(t *testing.T) {
 	op := usteerSetupOperation(map[string]string{"roam_scan_snr": "-65"})
-	if !strings.Contains(op.command, "{ ubus call usteer get_clients") {
+	if !strings.Contains(op.command, "{ ubus -t 3 call usteer get_clients") {
 		t.Fatalf("expected brace group for u_run check, got:\n%s", op.command)
 	}
 	// Validate POSIX shell syntax of the full outer command string.

@@ -169,7 +169,7 @@ func TestUsteerSetupOperationAndOutputParser(t *testing.T) {
 	if !strings.Contains(op.command, "[ -f /etc/init.d/nrsyncd ]") || !strings.Contains(op.command, "need=\"$need umdns\"") {
 		t.Fatalf("usteerSetupOperation must detect pre-installed nrsyncd and ensure umdns: %s", op.command)
 	}
-	if !strings.Contains(op.command, `ubus call service list '\''{"name":"nrsyncd"}'\''`) || !strings.Contains(op.command, `"running": true`) {
+	if !strings.Contains(op.command, `ubus -t 3 call service list '\''{"name":"nrsyncd"}'\''`) || !strings.Contains(op.command, `"running": true`) {
 		t.Fatalf("usteerSetupOperation must include procd service status fallback for nrsyncd: %s", op.command)
 	}
 
