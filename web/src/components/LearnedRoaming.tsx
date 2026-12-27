@@ -3,6 +3,7 @@ import { startPoll } from "../useApi";
 import { Fragment, useEffect, useState } from "react";
 import { AlertTriangle, Info, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
+import { useRoamingExcludedChange } from "./roamingExclude";
 import type { LearnedReport, RoamingRun } from "../types";
 
 // Learned roaming settings (R8). Advice only: shows how much data has been collected, then a
@@ -39,6 +40,10 @@ export default function LearnedRoaming() {
   useEffect(() => {
     void load();
   }, []);
+  useRoamingExcludedChange(() => {
+    setRun(null);
+    void load();
+  });
   useEffect(() => {
     if (!pending) return;
     return startPoll(() => {
@@ -50,11 +55,12 @@ export default function LearnedRoaming() {
       )
         .then((runs) => {
           const found = runs.find((x) => x.id === pending.id);
-          if (!found || found.status === "previewing" || found.status === "preparing") return;
+          if (!found || ["previewing", "preparing", "applying"].includes(found.status)) return;
           setPending(null);
           setRun(found);
           if (found.status === "failed")
-            setError(found.detail || "Could not preview the roaming profile");
+            setError(found.detail || "The roaming change did not work");
+          if (found.status === "applied" || found.status === "partial") void load();
         })
         .catch(() => {
           /* the next poll retries */
@@ -85,15 +91,15 @@ export default function LearnedRoaming() {
     setBusy("apply");
     setError("");
     try {
-      await apiJSON<RoamingRun>(
+      const applying = await apiJSON<RoamingRun>(
         "/api/wifi/roaming-profile/" + run.id + "/apply",
         "POST",
         { acknowledge_reconnect: true },
         "Could not apply the roaming profile",
       );
-      setRun(null);
+      setRun(applying);
+      setPending({ ssid: applying.ssid, id: applying.id });
       setAck(false);
-      await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not apply the roaming profile");
     } finally {
@@ -206,7 +212,15 @@ export default function LearnedRoaming() {
                       </li>
                     ))}
                   </ul>
-                  {run.status === "previewed" && ready.length > 0 ? (
+                  {run.status === "applying" ? (
+                    <Callout tone="info" icon={<RefreshCw size={14} className="spin" />}>
+                      Applying one access point at a time.
+                    </Callout>
+                  ) : run.status === "applied" ? (
+                    <Callout tone="ok">Applied. {run.detail}</Callout>
+                  ) : run.status === "partial" || run.status === "failed" ? (
+                    <Callout tone="error">{run.detail || "The change did not finish."}</Callout>
+                  ) : run.status === "previewed" && ready.length > 0 ? (
                     <div className="ui-stack">
                       <Checkbox
                         checked={ack}

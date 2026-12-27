@@ -187,6 +187,25 @@ type Suggestion struct {
 	DeviceIDs  []string   `json:"-"`
 	RadioPair  *RadioPair `json:"-"`
 	RadarRadio *Radio     `json:"-"`
+	// StrongerIDs are the access points that clinging devices should move to. No finding may
+	// make one of them quieter.
+	StrongerIDs []string `json:"-"`
+	// Fix is what "Review fix" on this finding's card changes, filled with the radio plan.
+	Fix *Fix `json:"fix,omitempty"`
+}
+
+// FixItem names one change of the optimize preview that belongs to a finding.
+type FixItem struct {
+	Kind     string `json:"kind"` // "roaming", "channel" or "power"
+	DeviceID string `json:"device_id,omitempty"`
+	SSID     string `json:"ssid,omitempty"`
+}
+
+// Fix lists the changes one finding offers. Why says what stops a change that would
+// otherwise be offered.
+type Fix struct {
+	Items []FixItem `json:"items"`
+	Why   string    `json:"why,omitempty"`
 }
 
 // RadioPair is the two radios a channel-clash suggestion is about.
@@ -454,8 +473,9 @@ func stickyClients(in Input, idx Index) []Suggestion {
 			Title: fmt.Sprintf("Devices cling to %s", in.name(dev)),
 			Detail: fmt.Sprintf("These devices stayed connected to %s with a weak signal while another access point (most often %s) heard them at least %.0f dB stronger, in several separate hours.",
 				in.name(dev), in.name(topOther), StickyMarginDB),
-			Setting: roamingAdvice(in, []string{dev, topOther}, fmt.Sprintf("Lowering the transmit power slightly on %s can also help it let go of far-away devices sooner.", in.name(dev))),
-			Devices: in.names(dev, topOther),
+			Setting:     roamingAdvice(in, []string{dev, topOther}, false, fmt.Sprintf("Lowering the transmit power slightly on %s helps it let go of far-away devices sooner.", in.name(dev))),
+			StrongerIDs: Keys(g.otherAP),
+			Devices:     in.names(dev, topOther),
 			// Only the AP clients cling to is too loud; the stronger one must keep its power.
 			DeviceIDs: []string{dev},
 		}
@@ -514,7 +534,8 @@ func weakCoverage(in Input, idx Index) []Suggestion {
 			Title: "Weak Wi-Fi " + strings.TrimPrefix(p, "near ") + coverageSuffix(p),
 			Detail: fmt.Sprintf("Even the strongest access point here is weak (below %.0f dBm) in %d of %d checked hours. Moving this access point closer, or adding one, is the usual fix. OpenManage cannot do this for you.",
 				WeakDBM, a.weak, a.total),
-			Devices: in.names(Keys(a.aps)...),
+			Devices:   in.names(Keys(a.aps)...),
+			DeviceIDs: Keys(a.aps),
 		}
 		setEvidence(&s, hourSpan{a.span.from, a.span.to.Add(time.Hour)}, a.clients,
 			Figure{"Best AP, typical signal", Round1(a.weakSum / float64(a.weak)), "dBm"},
@@ -599,6 +620,17 @@ func apOverlap(in Input, idx Index) []Suggestion {
 		out = append(out, s)
 	}
 	return out
+}
+
+// GapSSIDs lists the networks on these access points that miss a roaming option.
+func GapSSIDs(in Input, ids []string) []string {
+	out := map[string]bool{}
+	for _, gap := range RoamingGaps(in, ids) {
+		if a, b := strings.Index(gap, " ("), strings.LastIndex(gap, "): "); a >= 0 && b > a {
+			out[gap[a+2:b]] = true
+		}
+	}
+	return Keys(out)
 }
 
 // RoamingGaps checks the given access points against the roaming checklist (802.11r,
@@ -751,12 +783,13 @@ func neighborSyncMissing(in Input) []Suggestion {
 }
 
 // off, mentions usteer only when it is configured, and adds the given physical hint.
-func roamingAdvice(in Input, ids []string, powerHint string) string {
+// steerHint is for bouncing only: a higher usteer threshold makes a clinging device cling longer.
+func roamingAdvice(in Input, ids []string, steerHint bool, powerHint string) string {
 	var parts []string
 	if gaps := RoamingGaps(in, ids); len(gaps) > 0 {
 		parts = append(parts, "Turn on "+strings.Join(gaps, "; ")+".")
 	}
-	if advisorHasUsteer(in, ids) {
+	if steerHint && advisorHasUsteer(in, ids) {
 		parts = append(parts, "usteer is installed; raise its signal-difference threshold so devices are not pushed back and forth.")
 	}
 	if powerHint != "" {
@@ -846,7 +879,7 @@ func pingPong(in Input) []Suggestion {
 			Title: fmt.Sprintf("Devices bounce between %s and %s", in.name(p.a), in.name(p.b)),
 			Detail: fmt.Sprintf("Devices moved from one of these access points to the other and back within %d minutes, %d times. That usually means both are about equally strong where the devices sit, or steering is too eager.",
 				int(PingPongWindow.Minutes()), a.bounces),
-			Setting:   roamingAdvice(in, []string{p.a, p.b}, "Lowering the transmit power on one of the two can also help."),
+			Setting:   roamingAdvice(in, []string{p.a, p.b}, true, "Lowering the transmit power on one of the two can also help."),
 			Devices:   in.names(p.a, p.b),
 			DeviceIDs: []string{p.a, p.b},
 		}

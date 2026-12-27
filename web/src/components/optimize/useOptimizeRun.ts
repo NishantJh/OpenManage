@@ -160,10 +160,30 @@ export function useOptimizeRun() {
     [take],
   );
 
+  // A change already running (started before a reload, or from another card) is shown
+  // instead of a second preview, which the server would refuse.
+  const resume = useCallback(async () => {
+    try {
+      const runs = await apiJSON<OptimizeRun[]>(
+        "/api/wifi/optimize",
+        "GET",
+        undefined,
+        "Could not read the Wi-Fi changes",
+      );
+      const active = Array.isArray(runs)
+        ? runs.find((r) => r.status === "applying" || r.status === "undoing")
+        : undefined;
+      if (active && alive.current) take(active);
+      return !!active;
+    } catch {
+      return false;
+    }
+  }, [take]);
+
   const reset = useCallback(() => {
     stop();
     setState({ phase: "idle", run: null, message: "" });
   }, [stop]);
 
-  return { state, preview, apply, undo, reload, reset };
+  return { state, preview, apply, undo, reload, reset, resume };
 }

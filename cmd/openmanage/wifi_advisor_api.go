@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"sort"
+	"strings"
 	"time"
 )
 
@@ -27,7 +29,23 @@ func (a *app) wifiAdvisor(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not build roaming suggestions")
 		return
 	}
+	changed, err := a.dropHistoryBeforeChanges(r.Context(), &in)
+	if err != nil {
+		log.Printf("roaming advisor could not read the applied changes")
+		writeError(w, http.StatusInternalServerError, "could not build roaming suggestions")
+		return
+	}
 	rep := analyzeAdvisor(in, now)
+	if len(changed) > 0 {
+		rep.Notes = append(rep.Notes, "Wi-Fi settings on "+strings.Join(changed, ", ")+" changed recently. Only history since the change is used for them.")
+	}
+	roles, err := a.loadDeviceRoles(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not read device roles")
+		return
+	}
+	// Fills each finding's Fix, so a card offers exactly what its review will change.
+	buildAdvisorRadioPlan(rep, in.Devices, roles, now, in.RoamingExcluded)
 	if err := a.attachAdvisorClients(r.Context(), &rep); err != nil {
 		log.Printf("roaming advisor could not load client names")
 		writeError(w, http.StatusInternalServerError, "could not build roaming suggestions")
@@ -43,6 +61,52 @@ func (a *app) wifiAdvisor(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, rep)
+}
+
+// dropHistoryBeforeChanges removes signal and roaming history from before the newest applied
+// radio or roaming change on each access point, so a fixed finding does not stay for a week.
+// It returns the names of the access points concerned.
+func (a *app) dropHistoryBeforeChanges(ctx context.Context, in *advisorInput) ([]string, error) {
+	rows, err := a.db.Query(ctx, `SELECT device_id::text, MAX(COALESCE(applied_at, finished_at, created_at)) FROM config_changes
+		WHERE status='applied' AND COALESCE(applied_at, finished_at, created_at) >= $1
+		AND (setting || ' ' || COALESCE(batch_changes::text,'')) ~ 'wireless\.[A-Za-z0-9_@\[\]-]+\.(txpower|channel|ieee80211r|ieee80211k|bss_transition)'
+		GROUP BY device_id`, time.Now().Add(-advisorWindow))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	since := map[string]time.Time{}
+	names := []string{}
+	for rows.Next() {
+		var id string
+		var at time.Time
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, err
+		}
+		since[id] = at
+		names = append(names, in.DeviceNames[id])
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(since) == 0 {
+		return nil, nil
+	}
+	hours := in.Hours[:0]
+	for _, h := range in.Hours {
+		if h.Hour.After(since[h.DeviceID]) {
+			hours = append(hours, h)
+		}
+	}
+	roams := in.Roams[:0]
+	for _, r := range in.Roams {
+		if r.At.After(since[r.From]) && r.At.After(since[r.To]) {
+			roams = append(roams, r)
+		}
+	}
+	in.Hours, in.Roams = hours, roams
+	sort.Strings(names)
+	return names, nil
 }
 
 func (a *app) loadAdvisorInput(ctx context.Context, now time.Time) (advisorInput, error) {
