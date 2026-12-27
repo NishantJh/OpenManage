@@ -69,6 +69,7 @@ import SqmOfferCard from "./sqm/SqmOfferCard";
 import { eligibleSqmRouter } from "./sqm/sqmHelpers";
 import { canRunApSpeed } from "./apspeed/apSpeedHelpers";
 import TidyUpCard from "./TidyUpCard";
+import TrackingOff, { useTracking } from "./TrackingOff";
 import WelcomeFlow from "./WelcomeFlow";
 import { WELCOME_KEY, shouldShowWelcome } from "../welcome";
 import AttentionCard from "./attention/AttentionCard";
@@ -233,6 +234,7 @@ export default function Home({
   const [showAll, setShowAll] = useState(false);
   const repair = useWifiRepair(role);
   const [welcome, setWelcome] = useState(false);
+  const [usageTracking, recheckUsage] = useTracking("usage");
   const canSeeUsage = role === "admin" || role === "operator";
   useEffect(() => {
     if (initialWifiScores !== undefined) {
@@ -701,7 +703,7 @@ export default function Home({
                     <div className="home-wifi-kpi-foot">
                       <span>
                         {clientsNow === null
-                          ? "Client tracking is off"
+                          ? "Not known yet"
                           : bandSplit || "Connected to your access points"}
                       </span>
                       <div className="home-wifi-quality-row">
@@ -729,7 +731,7 @@ export default function Home({
                   ) : (
                     <span>
                       {clientsNow === null
-                        ? "Client tracking is off"
+                        ? "Not known yet"
                         : bandSplit || "Connected to your access points"}
                     </span>
                   )
@@ -759,17 +761,21 @@ export default function Home({
                 tone="orange"
                 footer={
                   <span>
-                    {updatesReady[0]?.devices?.[0]?.name
-                      ? updatesReady[0].devices[0].name
-                      : firmwareCheck === "off"
-                        ? "Update checks are off"
-                        : firmwareCheck === "failed"
-                          ? "Could not check for updates"
-                          : devices.some((d) => !d.firmware)
-                            ? "Not every device has been checked"
-                            : devices.some((d) => /\bSNAPSHOT\b/.test(d.firmware))
-                              ? "Snapshot builds are not checked"
-                              : "Everything is up to date"}
+                    {updatesReady[0]?.devices?.[0]?.name ? (
+                      updatesReady[0].devices[0].name
+                    ) : firmwareCheck === "off" ? (
+                      <Button variant="link" onClick={() => navigate("/firmware/rollouts")}>
+                        Build server is off: turn on
+                      </Button>
+                    ) : firmwareCheck === "failed" ? (
+                      "Could not check for updates"
+                    ) : devices.some((d) => !d.firmware) ? (
+                      "Not every device has been checked"
+                    ) : devices.some((d) => /\bSNAPSHOT\b/.test(d.firmware)) ? (
+                      "Snapshot builds are not checked"
+                    ) : (
+                      "Everything is up to date"
+                    )}
                   </span>
                 }
               />
@@ -782,6 +788,7 @@ export default function Home({
                 data={health.data}
                 loading={health.loading}
                 error={health.error}
+                onChanged={health.reload}
               />
             </WidgetBoundary>
           )}
@@ -1007,21 +1014,10 @@ export default function Home({
                 </span>
               </div>
             </>
+          ) : usageTracking === false ? (
+            <TrackingOff kind="usage" onOn={recheckUsage} />
           ) : (
-            <EmptyState
-              picture="usage"
-              tone="cyan"
-              title={
-                canSeeUsage
-                  ? "Usage tracking is off. Turn it on to see traffic for your network."
-                  : "An administrator can turn on usage tracking."
-              }
-              action={
-                canSeeUsage ? (
-                  <Button onClick={() => navigate("/usage")}>Open Usage</Button>
-                ) : undefined
-              }
-            />
+            <EmptyState picture="usage" tone="cyan" title="No traffic counted yet." />
           )}
         </Card>
       </WidgetBoundary>

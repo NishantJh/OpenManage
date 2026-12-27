@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -140,8 +141,9 @@ type app struct {
 	haAPI haRegistryFetcher
 	// haState remembers when the registries were last read, in memory only.
 	haState haAPIState
-	// radius is nil unless OPENMANAGE_RADIUS_LISTEN is set.
-	radius *radiusServer
+	// radius is nil while Wi-Fi sign-in is off (radius_switch.go).
+	radius    atomic.Pointer[radiusServer]
+	radiusCtl radiusControl
 	// probeDeps replaces the device-side port probe; tests set it.
 	probeDeps *portProbeDeps
 	// probeMu and probeLast keep the port probe to one run per five minutes.
@@ -730,6 +732,7 @@ func registerRoutes(a *app, register func(pattern string, h func(http.ResponseWr
 	handle("PATCH /api/network-users/{id}", a.updateNetworkUser)
 	handle("POST /api/network-users/{id}/password", a.resetNetworkUserPassword)
 	handle("GET /api/radius", a.getRADIUSStatus)
+	handle("PUT /api/radius/enabled", a.setRADIUSEnabled)
 	handle("PUT /api/radius/settings", a.updateRADIUSSettings)
 	handle("GET /api/radius/ca.pem", a.downloadRADIUSCA)
 	handle("GET /api/radius/apple-profile", a.downloadAppleWiFiProfile)
@@ -935,30 +938,7 @@ func runApp(ctx context.Context) {
 	}
 	mux := http.NewServeMux()
 	registerRoutes(a, mux.HandleFunc)
-	radiusDone := make(chan struct{})
-	if addr := strings.TrimSpace(env("OPENMANAGE_RADIUS_LISTEN", "")); addr != "" {
-		key, keyErr := encryptionKey()
-		if keyErr != nil {
-			log.Fatalf("RADIUS listener: %v", keyErr)
-		}
-		conn, listenErr := net.ListenPacket("udp", addr)
-		if listenErr != nil {
-			log.Fatalf("RADIUS listener: %v", listenErr)
-		}
-		cert, info, certErr := ensureRADIUSCertificate(ctx, pool, key)
-		if certErr != nil {
-			log.Fatalf("RADIUS certificate: %v", certErr)
-		}
-		log.Printf("RADIUS CA fingerprint %s; server certificate valid until %s", info.CAFingerprint, info.ServerNotAfter.Format(time.DateOnly))
-		a.radius = newRADIUSServer(pool, key, addr, cert)
-		log.Printf("RADIUS listening on udp %s", addr)
-		go func() {
-			defer close(radiusDone)
-			a.radius.serve(ctx, conn)
-		}()
-	} else {
-		close(radiusDone)
-	}
+	a.startSavedRADIUS(ctx)
 	// Before any handler or background job runs: a row a restart left "applying" must never
 	// block the first request (settings safety L0a). Bounded by its own 30 s timeout.
 	a.recoverInterruptedRuns(ctx)
@@ -1024,11 +1004,7 @@ func runApp(ctx context.Context) {
 	case <-monitorWait.Done():
 		log.Printf("monitoring scheduler did not stop before timeout")
 	}
-	select {
-	case <-radiusDone:
-	case <-monitorWait.Done():
-		log.Printf("RADIUS listener did not stop before timeout")
-	}
+	a.stopRADIUS()
 	scanWait, cancelScan := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelScan()
 	if !waitGroupDone(&a.firstContactScans.wg, scanWait) {
@@ -1516,7 +1492,7 @@ func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "could not delete device and record audit event")
 		return
 	}
-	a.radius.invalidateClients()
+	a.radius.Load().invalidateClients()
 	a.forgetDevice(id)
 	w.WriteHeader(http.StatusNoContent)
 }

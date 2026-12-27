@@ -5,7 +5,17 @@ import { apiFetch, apiJSON } from "../api";
 import type { GuestPassKey } from "../types";
 import type { GuestPassReadyTarget } from "./GuestPassPreview";
 import { can } from "../permissions";
-import { Button, Callout, Field, Modal, Select, StatusPill, shortTime, Loading } from "./ui";
+import {
+  Button,
+  Callout,
+  FeatureOff,
+  Field,
+  Modal,
+  Select,
+  StatusPill,
+  shortTime,
+  Loading,
+} from "./ui";
 
 type TaggedKey = GuestPassKey & { deviceID: string; deviceName: string };
 
@@ -227,7 +237,15 @@ export default function GuestPassKeys({
     }
   }
 
-  if (off || devices.length === 0) return null;
+  if (devices.length === 0) return null;
+  if (off)
+    return canCreate ? (
+      <FeatureOff
+        title="Temporary guest passes are off"
+        does="Gives a visitor their own Wi-Fi password that stops working by itself."
+        needs="Turned off on the server. In .env remove OPENMANAGE_GUEST_PASS_KEYS, then restart (Docker: docker compose up -d)."
+      />
+    ) : null;
   const live = (keys ?? []).filter((k) => k.status === "active");
   const past = (keys ?? []).filter((k) => k.status !== "active");
   // Hide the empty keys list until the guest network is actually enabled for pass keys.

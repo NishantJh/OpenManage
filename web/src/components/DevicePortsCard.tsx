@@ -1,3 +1,4 @@
+import TrackingOff from "./TrackingOff";
 import { useEffect, useRef, useState } from "react";
 import { startPoll } from "../useApi";
 import { Cable, Pencil } from "lucide-react";
@@ -192,18 +193,16 @@ export default function DevicePortsCard({
         <p className="muted">
           <Loading label="Reading ports…" />
         </p>
+      ) : rows.length === 0 && !enabled ? (
+        <TrackingOff kind="usage" onOn={() => setEnabled(true)} />
       ) : rows.length === 0 ? (
         <EmptyState
           picture="devices"
           tone="indigo"
-          title={
-            enabled
-              ? "No ports read for this device yet."
-              : "Usage tracking is off, so ports are not read."
-          }
+          title="No ports read for this device yet."
           action={
             <Button size="sm" onClick={() => navigate("/usage")}>
-              {enabled ? "Open Usage" : "Turn on usage tracking"}
+              Open Usage
             </Button>
           }
         />

@@ -29,11 +29,7 @@ Only the PAP path is built. The alternatives are not built: PEAP-MSCHAPv2 would 
 
 ## 1. Turn on RADIUS in OpenManage
 
-1. Add to `.env`, using the OpenManage host's LAN address for the port mapping below:
-
-   ```
-   OPENMANAGE_RADIUS_LISTEN=:1812
-   ```
+1. Open **Wi-Fi & mesh > Wi-Fi users** and press **Turn on**. (Or set `OPENMANAGE_RADIUS_LISTEN=:1812` in `.env`, which also locks the switch.) The steps below are for Docker. On Windows or a source install, only open UDP 1812 in the firewall; the tab shows the command.
 
 2. In `compose.yaml`, under the `app` service `ports:`, add a UDP mapping bound to the LAN address only:
 
@@ -41,7 +37,7 @@ Only the PAP path is built. The alternatives are not built: PEAP-MSCHAPv2 would 
    - "192.168.1.10:1812:1812/udp"
    ```
 
-3. `docker compose up -d`. The app log shows `RADIUS listening on udp :1812` and the CA fingerprint.
+3. `docker compose up -d`. The switch is remembered. The app log shows `RADIUS listening on udp :1812` and the CA fingerprint.
 4. The dashboard's **Wi-Fi sign-in (RADIUS)** section shows the **Server certificate** card and the fingerprint.
 
 Never forward UDP 1812 from the internet.
@@ -108,7 +104,7 @@ If step 1 fails:
 
 ## 6. Clean up
 
-Restore the AP's Wi-Fi settings with `cp /root/wireless.before-radius /etc/config/wireless; wifi reload`. In the dashboard, remove the AP's RADIUS secret. To turn RADIUS off, unset `OPENMANAGE_RADIUS_LISTEN`, remove the port mapping and restart. The CA is kept, so profiles installed earlier still work if RADIUS is turned on again.
+Restore the AP's Wi-Fi settings with `cp /root/wireless.before-radius /etc/config/wireless; wifi reload`. In the dashboard, remove the AP's RADIUS secret. To turn RADIUS off, press **Turn off** on the Wi-Fi users tab (or unset `OPENMANAGE_RADIUS_LISTEN`), remove the port mapping and restart. The CA is kept, so profiles installed earlier still work if RADIUS is turned on again.
 
 ## Open work
 

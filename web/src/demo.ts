@@ -3232,6 +3232,8 @@ function shapeDemo(p: string, method: string, res: [number, unknown]): [number, 
   }
   return res;
 }
+let demoRadiusOn = false;
+
 function route(path: string, method: string, body: any): [number, unknown] | null {
   const res = routeBase(path, method, body);
   if (res && method === "GET" && path.split("?")[0] === "/api/network-state" && res[0] === 200) {
@@ -9091,12 +9093,19 @@ function routeBase(path: string, method: string, body: any): [number, unknown] |
     }
     return [200, firmwareSettings satisfies T.FirmwareSettings];
   }
+  if (p === "/api/radius/enabled" && method === "PUT") {
+    demoRadiusOn = body?.enabled === true;
+    return [200, { enabled: demoRadiusOn }];
+  }
   if (p === "/api/radius")
     return [
       200,
       {
-        enabled: false,
-        listen_addr: "",
+        enabled: demoRadiusOn,
+        env_managed: false,
+        install: "docker",
+        key_ready: true,
+        listen_addr: demoRadiusOn ? ":1812" : "",
         dropped_packets: 0,
         clients: [],
         certificate: null,

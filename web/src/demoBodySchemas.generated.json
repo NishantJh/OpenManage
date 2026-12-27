@@ -1539,6 +1539,11 @@
   "PUT /api/preferences/ui": {
     "open": true
   },
+  "PUT /api/radius/enabled": {
+    "fields": {
+      "enabled": {}
+    }
+  },
   "PUT /api/radius/settings": {
     "fields": {
       "server_address": {}

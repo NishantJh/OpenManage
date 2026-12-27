@@ -462,6 +462,7 @@ Wi-Fi (network) users are separate from OpenManage logins. Setup is in [radius](
 
 - `GET /api/network-users`, `POST /api/network-users`: list and create Wi-Fi users. `PATCH /api/network-users/{id}` and `POST /api/network-users/{id}/password` change one. Admin.
 - `GET /api/radius`: listener and certificate status. Admin.
+- `PUT /api/radius/enabled`: turns the listener on or off (`{"enabled": true}`). Refused while `OPENMANAGE_RADIUS_LISTEN` is set. Admin.
 - `PUT /api/radius/settings`: saves the OpenManage LAN address that APs send RADIUS requests to. Admin.
 - `GET /api/radius/ca.pem`: downloads the RADIUS CA. `GET /api/radius/apple-profile`: generates the Apple Wi-Fi profile. Both admin.
 

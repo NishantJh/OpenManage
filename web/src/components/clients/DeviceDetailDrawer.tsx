@@ -303,9 +303,7 @@ export default function DeviceDetailDrawer({
       {tab === "signal" && <SignalTab clientId={clientId} />}
       {tab === "roams" && <RoamsTab clientId={clientId} />}
       {tab === "data" && <DataTab clientId={clientId} onClose={onClose} />}
-      {tab === "sites" && canSeeSites && (
-        <SitesTab clientId={clientId} isAdmin={canManageSites} onClose={onClose} />
-      )}
+      {tab === "sites" && canSeeSites && <SitesTab clientId={clientId} isAdmin={canManageSites} />}
       {tab === "diagnosis" && (
         <>
           {state.phase === "loading" && <Skeleton rows={4} label="Diagnosing this device" />}

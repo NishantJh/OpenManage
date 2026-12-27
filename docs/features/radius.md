@@ -10,7 +10,7 @@ Each person signs in to Wi-Fi with their own username and password. A RADIUS ser
 
 ## How to use it
 
-1. An administrator turns the listener on by setting `OPENMANAGE_RADIUS_LISTEN` on the server. The card shows the UDP address it listens on.
+1. An administrator presses **Turn on** on the **Wi-Fi sign-in is off** card. The card then shows the UDP address it listens on and the one port step for your install (Docker port line, or firewall command). Setting `OPENMANAGE_RADIUS_LISTEN` on the server also turns it on, and locks the switch.
 2. Press **Add Wi-Fi user** for each person.
 3. For each access point that checks users, press **Create secret**. OpenManage shows the steps to set it on the access point.
 4. Install the CA certificate on each phone or computer. Use the download link on the card.

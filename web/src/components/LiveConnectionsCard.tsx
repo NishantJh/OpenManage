@@ -1,3 +1,4 @@
+import TrackingOff from "./TrackingOff";
 import { useEffect, useRef, useState } from "react";
 import { Activity, RefreshCw } from "lucide-react";
 import { apiJSON } from "../api";
@@ -192,6 +193,7 @@ function LiveConnectionsBody({
   selectedCountry?: string;
   onSelectCountry: (code: string) => void;
 }) {
+  const [tracked, setTracked] = useState(false);
   const kind = liveConnectionsViewKind(data);
   if (kind === "unavailable") {
     return (
@@ -281,20 +283,10 @@ function LiveConnectionsBody({
         </p>
       )}
 
-      {data.client_tracking_on === false && (
-        <p className="live-flow-offload-note muted">
-          24 h device totals need client tracking, which is off.{" "}
-          <a
-            href="/preferences?tab=schedules"
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-              e.preventDefault();
-              navigate("/preferences?tab=schedules");
-            }}
-          >
-            Open Schedules
-          </a>
-        </p>
+      {data.client_tracking_on === false && !tracked && (
+        <TrackingOff kind="client" onOn={() => setTracked(true)}>
+          <p>24 h totals per device start after you turn it on.</p>
+        </TrackingOff>
       )}
 
       {showOffloadNote && (

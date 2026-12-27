@@ -420,6 +420,9 @@ export type RadiusCertificate = {
 };
 export type RadiusStatus = {
   enabled: boolean;
+  env_managed?: boolean;
+  install?: string;
+  key_ready?: boolean;
   listen_addr: string;
   dropped_packets: number;
   clients: RadiusClient[];

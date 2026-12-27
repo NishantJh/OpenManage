@@ -1,7 +1,7 @@
+import TrackingOff from "../TrackingOff";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Info, RefreshCw, Trash2 } from "lucide-react";
 import { apiJSON } from "../../api";
-import { navigate } from "../../nav";
 import {
   Button,
   Callout,
@@ -42,11 +42,9 @@ function fmtBytes(n: number): string {
 export default function SitesTab({
   clientId,
   isAdmin = false,
-  onClose,
 }: {
   clientId: string;
   isAdmin?: boolean;
-  onClose: () => void;
 }) {
   const [days, setDays] = useState<"1" | "7">("1");
   const [data, setData] = useState<ClientSitesResponse | null>(null);
@@ -130,23 +128,7 @@ export default function SitesTab({
       )}
       {loading && !error && <Skeleton rows={3} label="Loading sites visited" />}
       {!loading && !error && data && !data.enabled && (
-        <Callout tone="info" icon={<Info size={15} />}>
-          <span>
-            Site history is off by default for privacy. When enabled in Settings, OpenManage keeps
-            only a local 14-day summary of top domains named by your router&apos;s DNS log. Nothing
-            ever leaves this app.
-          </span>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              onClose();
-              navigate("/preferences?tab=general");
-            }}
-          >
-            Open Settings
-          </Button>
-        </Callout>
+        <TrackingOff kind="sites" onOn={() => setReloadTick((n) => n + 1)} />
       )}
       {!loading && !error && data && data.enabled && (
         <>

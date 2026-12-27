@@ -98,7 +98,7 @@ Scope: upgrade plans, checked images, desired package sets (5a-5d), staged rollo
 
 Scope: built-in RADIUS server for WPA2-Enterprise. User page: [features/radius.md](docs/features/radius.md). Setup: [radius.md](docs/radius.md).
 
-- Status: Built, lab stage. Off unless `OPENMANAGE_RADIUS_LISTEN` is set. EAP-TTLS only. Wi-Fi users tab holds the RADIUS section.
+- Status: Built, lab stage. Off until an administrator turns it on in the Wi-Fi users tab (or `OPENMANAGE_RADIUS_LISTEN` is set). EAP-TTLS only. Wi-Fi users tab holds the RADIUS section.
 - Open: Android and Windows client tests.
 - Planned: MAC auth, AP push, dynamic VLAN.
 - Design: none yet. Setup notes are in [radius.md](docs/radius.md).

@@ -1,3 +1,4 @@
+import TrackingOff, { useTracking } from "./TrackingOff";
 import { useState } from "react";
 import StateFreshness from "./StateFreshness";
 import UserFactLine from "./UserFactLine";
@@ -17,13 +18,13 @@ import {
   timeAgo,
 } from "./ui";
 import WhyDrawer from "./clients/WhyDrawer";
-import { navigate } from "../nav";
 
 // The client list comes from the shared network snapshot, not a page-specific fetch, so it is
 // the same data the Map and the device page read (plan.md Section 18).
 export default function WifiClients({ devices, role }: { devices: Device[]; role: Role }) {
   const { state, error, loading, refresh } = useNetworkState();
   const clients = state?.clients ?? null;
+  const [tracking, recheck] = useTracking("client");
   const [why, setWhy] = useState<WifiClient | null>(null);
   const apName = (id: string) => devices.find((d) => d.id === id)?.name ?? "-";
   const connected = clients?.filter((c) => c.connected).length ?? 0;
@@ -33,13 +34,24 @@ export default function WifiClients({ devices, role }: { devices: Device[]; role
       tone="violet"
       title="Wi-Fi clients"
       subtitle={
-        clients
-          ? connected + " connected of " + clients.length + " tracked"
-          : loading
-            ? "Loading clients."
-            : "Client tracking may be off"
+        tracking === false
+          ? undefined
+          : clients
+            ? connected + " connected of " + clients.length + " tracked"
+            : loading
+              ? "Loading clients."
+              : "Not known yet"
       }
     >
+      {tracking === false && (
+        <TrackingOff
+          kind="client"
+          onOn={() => {
+            recheck();
+            void refresh();
+          }}
+        />
+      )}
       {error && (
         <Callout tone="error">
           {error}{" "}
@@ -49,92 +61,85 @@ export default function WifiClients({ devices, role }: { devices: Device[]; role
         </Callout>
       )}
       <StateFreshness />
-      <DataTable
-        rows={clients ?? []}
-        rowKey={(c) => c.id}
-        empty={
-          clients ? (
-            <EmptyState
-              picture="devices"
-              tone="violet"
-              title="No Wi-Fi clients tracked yet. Turn on client tracking on the Map page."
-              action={
-                <Button variant="secondary" onClick={() => navigate("/floor-plan")}>
-                  Open the Map
-                </Button>
-              }
-            />
-          ) : (
-            <div className="muted">Loading clients.</div>
-          )
-        }
-        columns={[
-          {
-            key: "client",
-            label: "Client",
-            className: "ui-table-name",
-            render: (c) => (
-              <div className="client-cell">
-                <ClientTypeIcon type={c.type} />
-                <div>
-                  <b>
-                    {c.label || c.name || "Unnamed device"} <BrandBadge vendor={c.vendor} />
-                  </b>
-                  <small className="muted mono">
-                    {c.mac ?? c.mac_hint}
-                    {c.vendor && <span className="client-vendor"> · {c.vendor}</span>}
-                  </small>
-                  {c.label && <UserFactLine kind="client" id={c.id} />}
+      {tracking !== false && (
+        <DataTable
+          rows={clients ?? []}
+          rowKey={(c) => c.id}
+          empty={
+            clients ? (
+              <EmptyState picture="devices" tone="violet" title="No Wi-Fi clients seen yet." />
+            ) : (
+              <div className="muted">Loading clients.</div>
+            )
+          }
+          columns={[
+            {
+              key: "client",
+              label: "Client",
+              className: "ui-table-name",
+              render: (c) => (
+                <div className="client-cell">
+                  <ClientTypeIcon type={c.type} />
+                  <div>
+                    <b>
+                      {c.label || c.name || "Unnamed device"} <BrandBadge vendor={c.vendor} />
+                    </b>
+                    <small className="muted mono">
+                      {c.mac ?? c.mac_hint}
+                      {c.vendor && <span className="client-vendor"> · {c.vendor}</span>}
+                    </small>
+                    {c.label && <UserFactLine kind="client" id={c.id} />}
+                  </div>
                 </div>
-              </div>
-            ),
-          },
-          {
-            key: "ap",
-            label: "Access point",
-            className: "ui-table-name",
-            render: (c) => <span className="ui-table-name-text">{apName(c.device_id)}</span>,
-          },
-          {
-            key: "status",
-            label: "Status",
-            render: (c) => (
-              <StatusPill tone={c.connected ? "ok" : "mute"}>
-                {c.connected ? "Connected" : "Seen recently"}
-              </StatusPill>
-            ),
-          },
-          {
-            key: "signal",
-            label: "Signal",
-            className: "num",
-            render: (c) => (c.signal_dbm === null ? "-" : c.signal_dbm + " dBm"),
-          },
-          { key: "seen", label: "Last seen", render: (c) => timeAgo(c.last_seen) },
-          {
-            key: "why",
-            label: "",
-            render: (c) => (
-              <div className="ui-table-actions">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  ariaLabel={"Why: " + (c.label || c.name || "unnamed device")}
-                  onClick={() => setWhy(c)}
-                >
-                  Why?
-                </Button>
-                <KickClientButton
-                  clientId={c.id}
-                  label={c.label || c.name || "this device"}
-                  connected={c.connected}
-                  role={role}
-                />
-              </div>
-            ),
-          },
-        ]}
-      />
+              ),
+            },
+            {
+              key: "ap",
+              label: "Access point",
+              className: "ui-table-name",
+              render: (c) => <span className="ui-table-name-text">{apName(c.device_id)}</span>,
+            },
+            {
+              key: "status",
+              label: "Status",
+              render: (c) => (
+                <StatusPill tone={c.connected ? "ok" : "mute"}>
+                  {c.connected ? "Connected" : "Seen recently"}
+                </StatusPill>
+              ),
+            },
+            {
+              key: "signal",
+              label: "Signal",
+              className: "num",
+              render: (c) => (c.signal_dbm === null ? "-" : c.signal_dbm + " dBm"),
+            },
+            { key: "seen", label: "Last seen", render: (c) => timeAgo(c.last_seen) },
+            {
+              key: "why",
+              label: "",
+              render: (c) => (
+                <div className="ui-table-actions">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    ariaLabel={"Why: " + (c.label || c.name || "unnamed device")}
+                    onClick={() => setWhy(c)}
+                  >
+                    Why?
+                  </Button>
+                  <KickClientButton
+                    clientId={c.id}
+                    label={c.label || c.name || "this device"}
+                    connected={c.connected}
+                    role={role}
+                  />
+                </div>
+              ),
+            },
+          ]}
+        />
+      )}
       {why && (
         <WhyDrawer
           clientId={why.id}

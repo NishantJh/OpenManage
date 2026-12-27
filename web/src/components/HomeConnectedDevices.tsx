@@ -1,3 +1,5 @@
+import TrackingOff, { useTracking } from "./TrackingOff";
+import { useNetworkState } from "../networkState";
 import { Users } from "lucide-react";
 import { navigate } from "../nav";
 import type { Device, WifiClient } from "../types";
@@ -14,6 +16,8 @@ export default function HomeConnectedDevices({
   devices: Device[];
   loading: boolean;
 }) {
+  const [tracking, recheck] = useTracking("client");
+  const { refresh } = useNetworkState();
   const connected = (clients ?? []).filter((c) => c.connected);
   const apName = (id: string) => devices.find((d) => d.id === id)?.name ?? "Access point";
   return (
@@ -23,11 +27,13 @@ export default function HomeConnectedDevices({
       tone="violet"
       title="Connected devices"
       subtitle={
-        clients
-          ? `${connected.length} ${connected.length === 1 ? "client" : "clients"} on Wi-Fi right now`
-          : loading
-            ? "Loading clients."
-            : "Client tracking may be off"
+        tracking === false
+          ? undefined
+          : clients
+            ? `${connected.length} ${connected.length === 1 ? "client" : "clients"} on Wi-Fi right now`
+            : loading
+              ? "Loading clients."
+              : "Not known yet"
       }
       action={
         <Button variant="ghost" size="sm" onClick={() => navigate("/wifi?tab=clients")}>
@@ -35,13 +41,21 @@ export default function HomeConnectedDevices({
         </Button>
       }
     >
-      {connected.length === 0 ? (
+      {tracking === false ? (
+        <TrackingOff
+          kind="client"
+          onOn={() => {
+            recheck();
+            void refresh();
+          }}
+        />
+      ) : connected.length === 0 ? (
         <p className="muted">
           {clients
             ? "No Wi-Fi clients connected right now."
             : loading
               ? "Loading clients."
-              : "Turn on client tracking on the Map page to see connected devices."}
+              : "No client data yet."}
         </p>
       ) : (
         <ul className="home-client-list">

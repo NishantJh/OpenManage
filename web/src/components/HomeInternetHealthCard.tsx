@@ -1,6 +1,9 @@
+import { useState } from "react";
+import { apiJSON } from "../api";
+import { can } from "../permissions";
 import { Activity } from "lucide-react";
 import { navigate } from "../nav";
-import { Button, Card, StatusPill, clockTime } from "./ui";
+import { Button, Card, StatusPill, clockTime, Callout, FeatureOff } from "./ui";
 import {
   type InternetHealth,
   cardVerdict,
@@ -16,11 +19,28 @@ export default function HomeInternetHealthCard({
   data,
   loading,
   error,
+  onChanged,
 }: {
   data: InternetHealth | null | undefined;
   loading: boolean;
   error?: string | null;
+  onChanged: () => unknown;
 }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState("");
+  const admin = can("put_internet_health");
+  async function turnOn() {
+    setBusy(true);
+    setFailed("");
+    try {
+      await apiJSON("/api/internet-health", "PUT", { enabled: true }, "Could not turn it on");
+      await onChanged();
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : "Could not turn it on");
+    } finally {
+      setBusy(false);
+    }
+  }
   const range = "24h";
   const to = Math.floor(Date.now() / 1000);
   const from = to - 86400;
@@ -95,12 +115,14 @@ export default function HomeInternetHealthCard({
         </p>
       )}
       {data?.device && !data.enabled && (
-        <p className="muted">
-          Internet health history is off.{" "}
-          <Button variant="link" onClick={() => navigate("/health?tab=checks")}>
-            Turn it on in Health &amp; logs
-          </Button>
-        </p>
+        <FeatureOff
+          title="Internet health history is off"
+          does="Records delay, lost data and outages of your Internet line. The router sends 12 tiny pings a minute (about 1 KB)."
+          needs={admin ? undefined : "Ask an administrator to turn it on."}
+          turnOn={admin && { busy, onClick: () => void turnOn() }}
+        >
+          {failed && <Callout tone="error">{failed}</Callout>}
+        </FeatureOff>
       )}
       {data?.device && data.enabled && !hasData && (
         <p className="muted">

@@ -1,3 +1,4 @@
+import TrackingOff from "./TrackingOff";
 import { useEffect, useRef, useState } from "react";
 import { Activity, ChartColumn, Globe, Router as RouterIcon, Wifi } from "lucide-react";
 import { apiJSON } from "../api";
@@ -586,6 +587,13 @@ export default function Usage({
   // No data at all: one empty state instead of a page of empty sections, so nothing repeats
   // (audit P7 / H4). Tracking off is the fresh-install state; on with no readings means the
   // first reading has not happened yet.
+  if (usage && !enabled && !hasData && !loading) {
+    return (
+      <div className="usage">
+        <TrackingOff kind="usage" onOn={() => void load()} />
+      </div>
+    );
+  }
   if (usage && !hasData && !loading) {
     return (
       <div className="usage">
@@ -596,17 +604,7 @@ export default function Usage({
           tone="cyan"
           title={usageEmptyTitle(enabled, Boolean(usage?.collecting))}
           action={
-            enabled ? (
-              <RefreshButton
-                onRefresh={() => void load()}
-                readDevices
-                label="Read the devices now"
-              />
-            ) : isAdmin ? (
-              <Button variant="primary" busy={busy} onClick={() => setTracking(true)}>
-                Turn on
-              </Button>
-            ) : undefined
+            <RefreshButton onRefresh={() => void load()} readDevices label="Read the devices now" />
           }
         />
       </div>
