@@ -1,3 +1,4 @@
+import { statusText } from "../deviceStatus";
 import { Antenna } from "lucide-react";
 import { useNetworkState } from "../networkState";
 import { navigate } from "../nav";
@@ -51,7 +52,7 @@ export default function WifiAccessPoints({
               const chans = [...(channels.get(d.id) ?? [])];
               const sub =
                 d.status !== "online"
-                  ? "Offline"
+                  ? statusText[d.status]
                   : chans.length
                     ? "Ch " + chans.join(" · ")
                     : "Online";
@@ -60,7 +61,13 @@ export default function WifiAccessPoints({
                 <li key={d.id}>
                   <DeviceArt
                     kind={artKind(d.role, d.model)}
-                    state={d.status === "online" ? "online" : "offline"}
+                    state={
+                      d.status === "online"
+                        ? "online"
+                        : d.status === "offline"
+                          ? "offline"
+                          : "attention"
+                    }
                     size={32}
                     label={d.name}
                   />
